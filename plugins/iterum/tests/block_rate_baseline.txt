@@ -7,166 +7,100 @@ presets-rate-0|preset:Freeze/Harmonic_Bed|rate|48k vs 44.1k|rms_db  # unassigned
 presets-rate-0|preset:Freeze/Harmonic_Bed|rate|96k vs 44.1k|centroid_pct  # unassigned
 presets-rate-0|preset:Freeze/Harmonic_Bed|rate|96k vs 44.1k|peak_db  # BR-045 ruled 2026-12-02
 presets-rate-0|preset:Freeze/Harmonic_Bed|rate|96k vs 44.1k|rms_db  # unassigned
-presets-rate-0|preset:Granular/Cloud_Nine|rate|192k vs 44.1k|peak_db  # BR-250 ruled 2026-12-02
 presets-rate-0|preset:Shimmer/Vocal_Halo|rate|192k vs 44.1k|correlation  # unassigned
-presets-rate-0|preset:Shimmer/Vocal_Halo|rate|192k vs 44.1k|echo_ms[3]  # unassigned
 presets-rate-0|preset:Shimmer/Vocal_Halo|rate|192k vs 44.1k|release_ms  # unassigned
 presets-rate-0|preset:Shimmer/Vocal_Halo|rate|96k vs 44.1k|correlation  # BR-167 ruled 2026-12-02
 presets-rate-0|preset:Shimmer/Vocal_Halo|rate|96k vs 44.1k|release_ms  # unassigned
 presets-rate-0|preset:Spectral/Resonant_Sweep|rate|192k vs 44.1k|correlation  # BR-165 ruled 2026-12-02
-presets-rate-0|preset:Spectral/Resonant_Sweep|rate|192k vs 44.1k|peak_db  # BR-165
 presets-rate-0|preset:Spectral/Resonant_Sweep|rate|192k vs 44.1k|release_ms  # BR-165
 presets-rate-0|preset:Spectral/Resonant_Sweep|rate|48k vs 44.1k|correlation  # BR-165
-presets-rate-0|preset:Spectral/Resonant_Sweep|rate|48k vs 44.1k|peak_db  # BR-165
 presets-rate-0|preset:Spectral/Resonant_Sweep|rate|48k vs 44.1k|release_ms  # BR-165
-presets-rate-0|preset:Spectral/Resonant_Sweep|rate|96k vs 44.1k|centroid_pct  # BR-165
 presets-rate-0|preset:Spectral/Resonant_Sweep|rate|96k vs 44.1k|correlation  # BR-165 ruled 2026-12-02
-presets-rate-0|preset:Spectral/Resonant_Sweep|rate|96k vs 44.1k|peak_db  # BR-165
 presets-rate-0|preset:Spectral/Resonant_Sweep|rate|96k vs 44.1k|release_ms  # BR-165
 presets-rate-0|preset:Tape/Tape_Saturation|rate|192k vs 44.1k|onset_ms[1]  # BR-166
+presets-rate-0|preset:Tape/Tape_Saturation|rate|192k vs 44.1k|onset_ms[2]  # unassigned ruled 2026-12-11
 presets-rate-0|preset:Tape/Tape_Saturation|rate|192k vs 44.1k|peak_db  # unassigned
-presets-rate-0|preset:Tape/Tape_Saturation|rate|192k vs 44.1k|release_ms  # BR-166 ruled 2026-12-02
 presets-rate-0|preset:Tape/Tape_Saturation|rate|96k vs 44.1k|peak_db  # unassigned
-presets-rate-0|preset:Tape/Tape_Saturation|rate|96k vs 44.1k|release_ms  # BR-166 ruled 2026-12-02
-presets-rate-1|preset:BBD/Classic_Chorus|rate|192k vs 44.1k|peak_db  # BR-164
-presets-rate-1|preset:BBD/Vintage_Flange|rate|192k vs 44.1k|centroid_pct  # BR-164
-presets-rate-1|preset:BBD/Vintage_Flange|rate|48k vs 44.1k|centroid_pct  # BR-164
-presets-rate-1|preset:BBD/Vintage_Flange|rate|96k vs 44.1k|centroid_pct  # BR-164
-presets-rate-1|preset:MultiTap/Tight_Pocket|rate|192k vs 44.1k|release_ms  # unassigned
-presets-rate-1|preset:MultiTap/Tight_Pocket|rate|48k vs 44.1k|centroid_pct  # BR-250 ruled 2026-12-02
-presets-rate-1|preset:MultiTap/Tight_Pocket|rate|48k vs 44.1k|release_ms  # unassigned
-presets-rate-1|preset:MultiTap/Tight_Pocket|rate|96k vs 44.1k|release_ms  # unassigned
-presets-rate-1|preset:PingPong/Synth_Panorama|rate|192k vs 44.1k|centroid_pct  # unassigned
-presets-rate-1|preset:PingPong/Synth_Panorama|rate|96k vs 44.1k|centroid_pct  # unassigned
-presets-rate-1|preset:Reverse/Ghostly|rate|192k vs 44.1k|centroid_pct  # unassigned
-presets-rate-1|preset:Reverse/Ghostly|rate|96k vs 44.1k|centroid_pct  # unassigned
+presets-rate-1|preset:Shimmer/Dark_Shimmer|rate|48k vs 44.1k|correlation  # unassigned ruled 2026-12-11
 presets-rate-1|preset:Spectral/Crystal_Diffusion|rate|192k vs 44.1k|correlation  # BR-010, BR-165 ruled 2026-12-02
-presets-rate-1|preset:Spectral/Crystal_Diffusion|rate|192k vs 44.1k|echo_ms[0]  # BR-010
-presets-rate-1|preset:Spectral/Crystal_Diffusion|rate|192k vs 44.1k|peak_db  # BR-165
 presets-rate-1|preset:Spectral/Crystal_Diffusion|rate|192k vs 44.1k|release_ms  # BR-165
-presets-rate-1|preset:Spectral/Crystal_Diffusion|rate|48k vs 44.1k|echo_ms[0]  # BR-010
 presets-rate-1|preset:Spectral/Crystal_Diffusion|rate|48k vs 44.1k|release_ms  # BR-165
 presets-rate-1|preset:Spectral/Crystal_Diffusion|rate|96k vs 44.1k|correlation  # BR-010, BR-165 ruled 2026-12-02
-presets-rate-1|preset:Spectral/Crystal_Diffusion|rate|96k vs 44.1k|echo_ms[0]  # BR-010
 presets-rate-1|preset:Spectral/Crystal_Diffusion|rate|96k vs 44.1k|peak_db  # BR-165
 presets-rate-1|preset:Spectral/Crystal_Diffusion|rate|96k vs 44.1k|release_ms  # BR-165 ruled 2026-12-02
-presets-rate-1|preset:Spectral/Spectral_Freeze|rate|192k vs 44.1k|centroid_pct  # BR-165
 presets-rate-1|preset:Spectral/Spectral_Freeze|rate|192k vs 44.1k|correlation  # BR-165
 presets-rate-1|preset:Spectral/Spectral_Freeze|rate|192k vs 44.1k|echo_ms[0]  # BR-010 ruled 2026-12-02
-presets-rate-1|preset:Spectral/Spectral_Freeze|rate|192k vs 44.1k|echo_ms[1]  # BR-165, BR-010 ruled 2026-12-02
-presets-rate-1|preset:Spectral/Spectral_Freeze|rate|192k vs 44.1k|echo_ms[2]  # BR-010 ruled 2026-12-02
-presets-rate-1|preset:Spectral/Spectral_Freeze|rate|192k vs 44.1k|echo_ms[3]  # BR-010 ruled 2026-12-02
 presets-rate-1|preset:Spectral/Spectral_Freeze|rate|192k vs 44.1k|release_ms  # BR-165
 presets-rate-1|preset:Spectral/Spectral_Freeze|rate|192k vs 44.1k|rms_db  # BR-165
 presets-rate-1|preset:Spectral/Spectral_Freeze|rate|48k vs 44.1k|correlation  # BR-165
 presets-rate-1|preset:Spectral/Spectral_Freeze|rate|48k vs 44.1k|echo_ms[0]  # BR-010
-presets-rate-1|preset:Spectral/Spectral_Freeze|rate|48k vs 44.1k|echo_ms[1]  # BR-165, BR-010 ruled 2026-12-02
-presets-rate-1|preset:Spectral/Spectral_Freeze|rate|48k vs 44.1k|echo_ms[3]  # BR-010
 presets-rate-1|preset:Spectral/Spectral_Freeze|rate|48k vs 44.1k|rms_db  # BR-165
-presets-rate-1|preset:Spectral/Spectral_Freeze|rate|96k vs 44.1k|centroid_pct  # BR-165
 presets-rate-1|preset:Spectral/Spectral_Freeze|rate|96k vs 44.1k|correlation  # BR-165
 presets-rate-1|preset:Spectral/Spectral_Freeze|rate|96k vs 44.1k|echo_ms[0]  # BR-010 ruled 2026-12-02
-presets-rate-1|preset:Spectral/Spectral_Freeze|rate|96k vs 44.1k|echo_ms[1]  # BR-165, BR-010 ruled 2026-12-02
-presets-rate-1|preset:Spectral/Spectral_Freeze|rate|96k vs 44.1k|echo_ms[3]  # BR-010 ruled 2026-12-02
 presets-rate-1|preset:Spectral/Spectral_Freeze|rate|96k vs 44.1k|release_ms  # BR-165
 presets-rate-1|preset:Spectral/Spectral_Freeze|rate|96k vs 44.1k|rms_db  # BR-165
-presets-rate-1|preset:Tape/VHS_Memory|rate|192k vs 44.1k|onset_ms[2]  # BR-166
-presets-rate-1|preset:Tape/VHS_Memory|rate|192k vs 44.1k|release_ms  # unassigned
-presets-rate-1|preset:Tape/VHS_Memory|rate|48k vs 44.1k|onset_ms[2]  # BR-166
-presets-rate-1|preset:Tape/VHS_Memory|rate|48k vs 44.1k|release_ms  # unassigned
-presets-rate-1|preset:Tape/VHS_Memory|rate|96k vs 44.1k|release_ms  # unassigned
-presets-rate-2|preset:Reverse/Long_Tail_Reverse|rate|192k vs 44.1k|centroid_pct  # unassigned
-presets-rate-2|preset:Reverse/Long_Tail_Reverse|rate|96k vs 44.1k|centroid_pct  # unassigned
-presets-rate-2|preset:Shimmer/Detune_Wash|rate|192k vs 44.1k|centroid_pct  # BR-006, BR-123 ruled 2026-12-02
 presets-rate-2|preset:Shimmer/Detune_Wash|rate|192k vs 44.1k|correlation  # BR-006, BR-123 ruled 2026-12-02
+presets-rate-2|preset:Shimmer/Detune_Wash|rate|192k vs 44.1k|echo_ms[3]  # unassigned ruled 2026-12-11
 presets-rate-2|preset:Shimmer/Detune_Wash|rate|192k vs 44.1k|release_ms  # BR-006, BR-123 ruled 2026-12-02
-presets-rate-2|preset:Shimmer/Detune_Wash|rate|48k vs 44.1k|centroid_pct  # BR-006, BR-123 ruled 2026-12-02
 presets-rate-2|preset:Shimmer/Detune_Wash|rate|48k vs 44.1k|correlation  # BR-006, BR-123 ruled 2026-12-02
 presets-rate-2|preset:Shimmer/Detune_Wash|rate|48k vs 44.1k|echo_ms[3]  # BR-006, BR-123 ruled 2026-12-02
 presets-rate-2|preset:Shimmer/Detune_Wash|rate|48k vs 44.1k|release_ms  # BR-006, BR-123 ruled 2026-12-02
-presets-rate-2|preset:Shimmer/Detune_Wash|rate|96k vs 44.1k|centroid_pct  # unassigned
 presets-rate-2|preset:Shimmer/Detune_Wash|rate|96k vs 44.1k|correlation  # BR-006, BR-123 ruled 2026-12-02
+presets-rate-2|preset:Shimmer/Detune_Wash|rate|96k vs 44.1k|echo_ms[3]  # unassigned ruled 2026-12-11
 presets-rate-2|preset:Shimmer/Detune_Wash|rate|96k vs 44.1k|release_ms  # BR-006, BR-123 ruled 2026-12-02
 presets-rate-2|preset:Spectral/Frequency_Cascade|rate|192k vs 44.1k|onset_ms[2]  # BR-165 ruled 2026-12-02
 presets-rate-2|preset:Spectral/Frequency_Cascade|rate|192k vs 44.1k|peak_db  # BR-165
-presets-rate-2|preset:Spectral/Frequency_Cascade|rate|192k vs 44.1k|release_ms  # BR-165
 presets-rate-2|preset:Spectral/Frequency_Cascade|rate|48k vs 44.1k|onset_ms[2]  # BR-165
 presets-rate-2|preset:Spectral/Frequency_Cascade|rate|48k vs 44.1k|peak_db  # BR-165
-presets-rate-2|preset:Spectral/Frequency_Cascade|rate|48k vs 44.1k|release_ms  # BR-165
 presets-rate-2|preset:Spectral/Frequency_Cascade|rate|96k vs 44.1k|onset_ms[2]  # BR-165
 presets-rate-2|preset:Spectral/Frequency_Cascade|rate|96k vs 44.1k|peak_db  # BR-165
-presets-rate-2|preset:Spectral/Frequency_Cascade|rate|96k vs 44.1k|release_ms  # BR-165
 presets-rate-2|preset:Spectral/Treble_Trail|rate|192k vs 44.1k|correlation  # BR-165 ruled 2026-12-02
 presets-rate-2|preset:Spectral/Treble_Trail|rate|192k vs 44.1k|onset_ms[1]  # BR-165 ruled 2026-12-02
 presets-rate-2|preset:Spectral/Treble_Trail|rate|192k vs 44.1k|peak_db  # BR-165 ruled 2026-12-02
-presets-rate-2|preset:Spectral/Treble_Trail|rate|192k vs 44.1k|release_ms  # BR-165 ruled 2026-12-02
 presets-rate-2|preset:Spectral/Treble_Trail|rate|48k vs 44.1k|correlation  # BR-165
 presets-rate-2|preset:Spectral/Treble_Trail|rate|48k vs 44.1k|onset_ms[1]  # BR-165
 presets-rate-2|preset:Spectral/Treble_Trail|rate|48k vs 44.1k|peak_db  # BR-165
-presets-rate-2|preset:Spectral/Treble_Trail|rate|48k vs 44.1k|release_ms  # BR-165
 presets-rate-2|preset:Spectral/Treble_Trail|rate|96k vs 44.1k|correlation  # BR-165 ruled 2026-12-02
 presets-rate-2|preset:Spectral/Treble_Trail|rate|96k vs 44.1k|onset_ms[1]  # BR-165 ruled 2026-12-02
 presets-rate-2|preset:Spectral/Treble_Trail|rate|96k vs 44.1k|peak_db  # BR-165
-presets-rate-2|preset:Spectral/Treble_Trail|rate|96k vs 44.1k|release_ms  # BR-165 ruled 2026-12-02
-presets-rate-3|preset:PingPong/Asymmetric|rate|192k vs 44.1k|centroid_pct  # unassigned
-presets-rate-3|preset:PingPong/Asymmetric|rate|48k vs 44.1k|centroid_pct  # unassigned
-presets-rate-3|preset:PingPong/Asymmetric|rate|96k vs 44.1k|centroid_pct  # unassigned
-presets-rate-3|preset:Reverse/Random_Chaos|rate|192k vs 44.1k|centroid_pct  # unassigned
-presets-rate-3|preset:Reverse/Random_Chaos|rate|96k vs 44.1k|centroid_pct  # unassigned
-presets-rate-3|preset:Shimmer/Fifth_Up|rate|192k vs 44.1k|correlation  # unassigned
+presets-rate-3|preset:Digital/Wide_Stereo|rate|192k vs 44.1k|release_ms  # T9.2 probe straddle, held 2026-12-11 (not accepted)
+presets-rate-3|preset:Digital/Wide_Stereo|rate|96k vs 44.1k|release_ms  # T9.2 probe straddle, held 2026-12-11 (not accepted)
 presets-rate-3|preset:Shimmer/Fifth_Up|rate|192k vs 44.1k|echo_ms[3]  # BR-006, BR-123 ruled 2026-12-02
 presets-rate-3|preset:Shimmer/Fifth_Up|rate|192k vs 44.1k|peak_db  # BR-006, BR-123 ruled 2026-12-02
-presets-rate-3|preset:Shimmer/Fifth_Up|rate|192k vs 44.1k|release_ms  # unassigned
 presets-rate-3|preset:Shimmer/Fifth_Up|rate|48k vs 44.1k|echo_ms[3]  # BR-006, BR-123 ruled 2026-12-02
 presets-rate-3|preset:Shimmer/Fifth_Up|rate|48k vs 44.1k|peak_db  # unassigned
-presets-rate-3|preset:Shimmer/Fifth_Up|rate|48k vs 44.1k|release_ms  # unassigned
 presets-rate-3|preset:Shimmer/Fifth_Up|rate|96k vs 44.1k|echo_ms[3]  # BR-006, BR-123 ruled 2026-12-02
 presets-rate-3|preset:Shimmer/Fifth_Up|rate|96k vs 44.1k|peak_db  # BR-006, BR-123 ruled 2026-12-02
-presets-rate-3|preset:Shimmer/Fifth_Up|rate|96k vs 44.1k|release_ms  # unassigned
-presets-rate-3|preset:Spectral/Ghost_Frequencies|rate|192k vs 44.1k|echo_ms[0]  # BR-010
 presets-rate-3|preset:Spectral/Ghost_Frequencies|rate|192k vs 44.1k|peak_db  # BR-165
 presets-rate-3|preset:Spectral/Ghost_Frequencies|rate|192k vs 44.1k|release_ms  # BR-165
 presets-rate-3|preset:Spectral/Ghost_Frequencies|rate|48k vs 44.1k|peak_db  # BR-165
 presets-rate-3|preset:Spectral/Ghost_Frequencies|rate|48k vs 44.1k|release_ms  # BR-165
-presets-rate-3|preset:Spectral/Ghost_Frequencies|rate|96k vs 44.1k|echo_ms[0]  # BR-010
 presets-rate-3|preset:Spectral/Ghost_Frequencies|rate|96k vs 44.1k|peak_db  # BR-165
 presets-rate-3|preset:Spectral/Ghost_Frequencies|rate|96k vs 44.1k|release_ms  # BR-165
-presets-rate-3|preset:Tape/LoFi_Groove|rate|192k vs 44.1k|onset_ms[1]  # BR-166
+presets-rate-3|preset:Tape/LoFi_Groove|rate|192k vs 44.1k|onset_ms[1]  # unassigned ruled 2026-12-11
 presets-rate-3|preset:Tape/LoFi_Groove|rate|192k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-3|preset:Tape/LoFi_Groove|rate|192k vs 44.1k|peak_db  # unassigned
 presets-rate-3|preset:Tape/LoFi_Groove|rate|96k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-3|preset:Tape/Warm_Bass|rate|192k vs 44.1k|onset_ms[1]  # BR-166
-presets-rate-3|preset:Tape/Warm_Bass|rate|192k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-3|preset:Tape/Warm_Bass|rate|192k vs 44.1k|peak_db  # unassigned
-presets-rate-3|preset:Tape/Warm_Bass|rate|96k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-3|preset:Tape/Warm_Bass|rate|96k vs 44.1k|peak_db  # unassigned
-presets-rate-4|preset:Digital/Dotted_Eighth|rate|192k vs 44.1k|centroid_pct  # unassigned
-presets-rate-4|preset:Digital/Dotted_Eighth|rate|48k vs 44.1k|centroid_pct  # unassigned
-presets-rate-4|preset:Digital/Dotted_Eighth|rate|96k vs 44.1k|centroid_pct  # unassigned
-presets-rate-4|preset:MultiTap/Fibonacci_Rhythm|rate|192k vs 44.1k|centroid_pct  # unassigned
-presets-rate-4|preset:MultiTap/Fibonacci_Rhythm|rate|48k vs 44.1k|centroid_pct  # unassigned
-presets-rate-4|preset:MultiTap/Fibonacci_Rhythm|rate|96k vs 44.1k|centroid_pct  # unassigned
-presets-rate-4|preset:PingPong/Guitar_Spread|rate|192k vs 44.1k|centroid_pct  # unassigned
-presets-rate-4|preset:PingPong/Guitar_Spread|rate|96k vs 44.1k|centroid_pct  # unassigned
 presets-rate-4|preset:PingPong/Wide_Pong|rate|192k vs 44.1k|peak_db  # unassigned
 presets-rate-4|preset:PingPong/Wide_Pong|rate|96k vs 44.1k|peak_db  # unassigned
-presets-rate-4|preset:Reverse/Short_Flip|rate|192k vs 44.1k|centroid_pct  # unassigned
 presets-rate-4|preset:Reverse/Short_Flip|rate|192k vs 44.1k|peak_db  # BR-116 ruled 2026-12-02
 presets-rate-4|preset:Reverse/Short_Flip|rate|192k vs 44.1k|release_ms  # unassigned
-presets-rate-4|preset:Reverse/Short_Flip|rate|96k vs 44.1k|centroid_pct  # unassigned
+presets-rate-4|preset:Shimmer/Heavenly|rate|192k vs 44.1k|peak_db  # unassigned ruled 2026-12-11
 presets-rate-4|preset:Shimmer/Heavenly|rate|48k vs 44.1k|peak_db  # BR-167 ruled 2026-12-09
-presets-rate-4|preset:Spectral/Low_End_Spread|rate|192k vs 44.1k|onset_ms[1]  # BR-165
+presets-rate-4|preset:Shimmer/Heavenly|rate|96k vs 44.1k|peak_db  # unassigned ruled 2026-12-11
+presets-rate-4|preset:Spectral/Low_End_Spread|rate|192k vs 44.1k|onset_ms[2]  # unassigned ruled 2026-12-11
 presets-rate-4|preset:Spectral/Low_End_Spread|rate|192k vs 44.1k|peak_db  # BR-165 ruled 2026-12-02
 presets-rate-4|preset:Spectral/Low_End_Spread|rate|192k vs 44.1k|release_ms  # BR-165
-presets-rate-4|preset:Spectral/Low_End_Spread|rate|48k vs 44.1k|onset_ms[1]  # BR-165
+presets-rate-4|preset:Spectral/Low_End_Spread|rate|48k vs 44.1k|onset_ms[2]  # unassigned ruled 2026-12-11
 presets-rate-4|preset:Spectral/Low_End_Spread|rate|48k vs 44.1k|peak_db  # BR-165
 presets-rate-4|preset:Spectral/Low_End_Spread|rate|48k vs 44.1k|release_ms  # BR-165 ruled 2026-12-02
-presets-rate-4|preset:Spectral/Low_End_Spread|rate|96k vs 44.1k|onset_ms[1]  # BR-165
+presets-rate-4|preset:Spectral/Low_End_Spread|rate|96k vs 44.1k|onset_ms[2]  # unassigned ruled 2026-12-11
 presets-rate-4|preset:Spectral/Low_End_Spread|rate|96k vs 44.1k|peak_db  # BR-165
 presets-rate-4|preset:Spectral/Low_End_Spread|rate|96k vs 44.1k|release_ms  # BR-165 ruled 2026-12-02
-presets-rate-4|preset:Tape/Old_Radio|rate|192k vs 44.1k|onset_ms[2]  # BR-166
-presets-rate-4|preset:Tape/Old_Radio|rate|48k vs 44.1k|onset_ms[2]  # BR-166
-presets-rate-4|preset:Tape/Worn_Cassette|rate|192k vs 44.1k|release_ms  # unassigned
+presets-rate-4|preset:Tape/Old_Radio|rate|96k vs 44.1k|release_ms  # unassigned ruled 2026-12-11
 presets-rate-4|preset:Tape/Worn_Cassette|rate|96k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-5|preset:Freeze/Fifths_Drone|rate|192k vs 44.1k|centroid_pct  # unassigned
 presets-rate-5|preset:Freeze/Fifths_Drone|rate|192k vs 44.1k|peak_db  # BR-045 ruled 2026-12-02
@@ -174,29 +108,21 @@ presets-rate-5|preset:Freeze/Fifths_Drone|rate|192k vs 44.1k|rms_db  # unassigne
 presets-rate-5|preset:Freeze/Fifths_Drone|rate|48k vs 44.1k|centroid_pct  # unassigned
 presets-rate-5|preset:Freeze/Fifths_Drone|rate|48k vs 44.1k|rms_db  # unassigned
 presets-rate-5|preset:Freeze/Fifths_Drone|rate|96k vs 44.1k|centroid_pct  # unassigned
-presets-rate-5|preset:Freeze/Fifths_Drone|rate|96k vs 44.1k|peak_db  # unassigned
 presets-rate-5|preset:Freeze/Fifths_Drone|rate|96k vs 44.1k|rms_db  # unassigned
-presets-rate-5|preset:PingPong/Modulated_Space|rate|192k vs 44.1k|centroid_pct  # unassigned
 presets-rate-5|preset:PingPong/Modulated_Space|rate|192k vs 44.1k|peak_db  # unassigned
 presets-rate-5|preset:PingPong/Modulated_Space|rate|48k vs 44.1k|peak_db  # unassigned
-presets-rate-5|preset:PingPong/Modulated_Space|rate|96k vs 44.1k|centroid_pct  # unassigned
 presets-rate-5|preset:PingPong/Modulated_Space|rate|96k vs 44.1k|peak_db  # unassigned
-presets-rate-5|preset:Reverse/Alternating_Reality|rate|192k vs 44.1k|centroid_pct  # unassigned
-presets-rate-5|preset:Reverse/Alternating_Reality|rate|96k vs 44.1k|centroid_pct  # unassigned
-presets-rate-5|preset:Reverse/Swell_Up|rate|192k vs 44.1k|centroid_pct  # unassigned
-presets-rate-5|preset:Reverse/Swell_Up|rate|96k vs 44.1k|centroid_pct  # unassigned
 presets-rate-5|preset:Shimmer/Infinite_Rise|rate|192k vs 44.1k|correlation  # BR-250 ruled 2026-12-02
-presets-rate-5|preset:Shimmer/Infinite_Rise|rate|192k vs 44.1k|peak_db  # unassigned
-presets-rate-5|preset:Shimmer/Infinite_Rise|rate|48k vs 44.1k|correlation  # BR-250 ruled 2026-12-02
-presets-rate-5|preset:Shimmer/Infinite_Rise|rate|96k vs 44.1k|peak_db  # BR-250 ruled 2026-12-02
 presets-rate-5|preset:Spectral/Mono_to_Wide|rate|192k vs 44.1k|centroid_pct  # BR-165 ruled 2026-12-02
 presets-rate-5|preset:Spectral/Mono_to_Wide|rate|192k vs 44.1k|correlation  # BR-165
 presets-rate-5|preset:Spectral/Mono_to_Wide|rate|192k vs 44.1k|onset_ms[1]  # BR-165 ruled 2026-12-02
 presets-rate-5|preset:Spectral/Mono_to_Wide|rate|192k vs 44.1k|onset_ms[2]  # BR-165 ruled 2026-12-02
+presets-rate-5|preset:Spectral/Mono_to_Wide|rate|192k vs 44.1k|release_ms  # unassigned ruled 2026-12-11
 presets-rate-5|preset:Spectral/Mono_to_Wide|rate|48k vs 44.1k|centroid_pct  # BR-165 ruled 2026-12-02
 presets-rate-5|preset:Spectral/Mono_to_Wide|rate|48k vs 44.1k|correlation  # BR-165
 presets-rate-5|preset:Spectral/Mono_to_Wide|rate|48k vs 44.1k|onset_ms[1]  # BR-165
 presets-rate-5|preset:Spectral/Mono_to_Wide|rate|48k vs 44.1k|onset_ms[2]  # BR-165
+presets-rate-5|preset:Spectral/Mono_to_Wide|rate|48k vs 44.1k|release_ms  # unassigned ruled 2026-12-11
 presets-rate-5|preset:Spectral/Mono_to_Wide|rate|96k vs 44.1k|centroid_pct  # BR-165
 presets-rate-5|preset:Spectral/Mono_to_Wide|rate|96k vs 44.1k|correlation  # BR-165 ruled 2026-12-02
 presets-rate-5|preset:Spectral/Mono_to_Wide|rate|96k vs 44.1k|onset_ms[1]  # BR-165
@@ -204,27 +130,13 @@ presets-rate-5|preset:Spectral/Mono_to_Wide|rate|96k vs 44.1k|onset_ms[2]  # BR-
 presets-rate-5|preset:Spectral/Mono_to_Wide|rate|96k vs 44.1k|release_ms  # BR-165 ruled 2026-12-02
 presets-rate-5|preset:Tape/Slapback_Echo|rate|192k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-5|preset:Tape/Slapback_Echo|rate|192k vs 44.1k|peak_db  # unassigned
-presets-rate-6|preset:Digital/Modulated_Space|rate|192k vs 44.1k|centroid_pct  # unassigned
-presets-rate-6|preset:Digital/Modulated_Space|rate|192k vs 44.1k|peak_db  # unassigned
-presets-rate-6|preset:Digital/Modulated_Space|rate|192k vs 44.1k|release_ms  # unassigned
-presets-rate-6|preset:Digital/Modulated_Space|rate|48k vs 44.1k|centroid_pct  # unassigned
+presets-rate-5|preset:Tape/Slapback_Echo|rate|48k vs 44.1k|tail_minus60_ms  # unassigned ruled 2026-12-11
+presets-rate-5|preset:Tape/Slapback_Echo|rate|96k vs 44.1k|tail_minus60_ms  # unassigned ruled 2026-12-11
+presets-rate-6|preset:BBD/Space_Echo|rate|192k vs 44.1k|release_ms  # T9.2 probe straddle, held 2026-12-11 (not accepted)
 presets-rate-6|preset:Digital/Modulated_Space|rate|96k vs 44.1k|centroid_pct  # unassigned
-presets-rate-6|preset:Digital/Modulated_Space|rate|96k vs 44.1k|peak_db  # unassigned
-presets-rate-6|preset:Digital/Modulated_Space|rate|96k vs 44.1k|release_ms  # unassigned
-presets-rate-6|preset:Reverse/Backward_Glance|rate|192k vs 44.1k|centroid_pct  # unassigned
-presets-rate-6|preset:Reverse/Backward_Glance|rate|96k vs 44.1k|centroid_pct  # unassigned
-presets-rate-6|preset:Shimmer/Octave_Below|rate|192k vs 44.1k|echo_ms[1]  # BR-006, BR-123 ruled 2026-12-02
-presets-rate-6|preset:Shimmer/Octave_Below|rate|192k vs 44.1k|echo_ms[2]  # unassigned
-presets-rate-6|preset:Shimmer/Octave_Below|rate|192k vs 44.1k|echo_ms[3]  # unassigned
-presets-rate-6|preset:Shimmer/Octave_Below|rate|192k vs 44.1k|release_ms  # unassigned
-presets-rate-6|preset:Shimmer/Octave_Below|rate|48k vs 44.1k|correlation  # unassigned
-presets-rate-6|preset:Shimmer/Octave_Below|rate|48k vs 44.1k|echo_ms[1]  # BR-006, BR-123 ruled 2026-12-02
-presets-rate-6|preset:Shimmer/Octave_Below|rate|48k vs 44.1k|echo_ms[2]  # unassigned
+presets-rate-6|preset:Shimmer/Octave_Below|rate|48k vs 44.1k|echo_ms[2]  # unassigned ruled 2026-12-11
 presets-rate-6|preset:Shimmer/Octave_Below|rate|48k vs 44.1k|release_ms  # unassigned
-presets-rate-6|preset:Shimmer/Octave_Below|rate|96k vs 44.1k|echo_ms[1]  # BR-006, BR-123 ruled 2026-12-02
-presets-rate-6|preset:Shimmer/Octave_Below|rate|96k vs 44.1k|echo_ms[2]  # unassigned
 presets-rate-6|preset:Shimmer/Octave_Below|rate|96k vs 44.1k|echo_ms[3]  # BR-006, BR-123 ruled 2026-12-02
-presets-rate-6|preset:Shimmer/Octave_Below|rate|96k vs 44.1k|release_ms  # unassigned
 presets-rate-6|preset:Spectral/Prism|rate|192k vs 44.1k|correlation  # BR-165 ruled 2026-12-02
 presets-rate-6|preset:Spectral/Prism|rate|192k vs 44.1k|onset_ms[1]  # BR-165 ruled 2026-12-02
 presets-rate-6|preset:Spectral/Prism|rate|48k vs 44.1k|correlation  # BR-165
@@ -235,75 +147,46 @@ presets-rate-6|preset:Tape/Splice_Madness|rate|192k vs 44.1k|band_distance_db  #
 presets-rate-6|preset:Tape/Splice_Madness|rate|192k vs 44.1k|centroid_pct  # BR-166
 presets-rate-6|preset:Tape/Splice_Madness|rate|192k vs 44.1k|release_ms  # unassigned
 presets-rate-6|preset:Tape/Splice_Madness|rate|192k vs 44.1k|rms_db  # unassigned
-presets-rate-6|preset:Tape/Splice_Madness|rate|48k vs 44.1k|release_ms  # unassigned
 presets-rate-6|preset:Tape/Splice_Madness|rate|96k vs 44.1k|band_distance_db  # unassigned
 presets-rate-6|preset:Tape/Splice_Madness|rate|96k vs 44.1k|centroid_pct  # BR-166
 presets-rate-6|preset:Tape/Splice_Madness|rate|96k vs 44.1k|release_ms  # unassigned
 presets-rate-6|preset:Tape/Splice_Madness|rate|96k vs 44.1k|rms_db  # unassigned
-presets-rate-7|preset:Digital/Ping_Pong_Lite|rate|192k vs 44.1k|release_ms  # unassigned
-presets-rate-7|preset:Digital/Ping_Pong_Lite|rate|96k vs 44.1k|release_ms  # unassigned
-presets-rate-7|preset:MultiTap/Sixteenth_Grid|rate|192k vs 44.1k|centroid_pct  # unassigned
-presets-rate-7|preset:MultiTap/Sixteenth_Grid|rate|48k vs 44.1k|centroid_pct  # BR-250 ruled 2026-12-02
-presets-rate-7|preset:Reverse/Drum_Reverse|rate|192k vs 44.1k|centroid_pct  # unassigned
-presets-rate-7|preset:Reverse/Drum_Reverse|rate|96k vs 44.1k|centroid_pct  # unassigned
-presets-rate-7|preset:Shimmer/Bright_Stars|rate|192k vs 44.1k|correlation  # unassigned
-presets-rate-7|preset:Shimmer/Bright_Stars|rate|192k vs 44.1k|echo_ms[2]  # unassigned
-presets-rate-7|preset:Shimmer/Bright_Stars|rate|192k vs 44.1k|echo_ms[3]  # BR-250 ruled 2026-12-02
+presets-rate-7|preset:BBD/Subtle_Widen|rate|192k vs 44.1k|tail_minus60_ms  # T9.2 probe straddle, held 2026-12-11 (not accepted)
+presets-rate-7|preset:BBD/Subtle_Widen|rate|96k vs 44.1k|tail_minus60_ms  # T9.2 probe straddle, held 2026-12-11 (not accepted)
 presets-rate-7|preset:Shimmer/Bright_Stars|rate|48k vs 44.1k|correlation  # unassigned
-presets-rate-7|preset:Shimmer/Bright_Stars|rate|48k vs 44.1k|echo_ms[2]  # BR-250 ruled 2026-12-02
-presets-rate-7|preset:Shimmer/Bright_Stars|rate|48k vs 44.1k|echo_ms[3]  # BR-250 ruled 2026-12-02
-presets-rate-7|preset:Shimmer/Bright_Stars|rate|96k vs 44.1k|echo_ms[3]  # BR-250 ruled 2026-12-02
+presets-rate-7|preset:Shimmer/Bright_Stars|rate|96k vs 44.1k|correlation  # unassigned ruled 2026-12-11
 presets-rate-7|preset:Shimmer/Subtle_Shine|rate|192k vs 44.1k|correlation  # BR-167 ruled 2026-12-02
+presets-rate-7|preset:Shimmer/Subtle_Shine|rate|192k vs 44.1k|echo_ms[3]  # unassigned ruled 2026-12-11
 presets-rate-7|preset:Shimmer/Subtle_Shine|rate|192k vs 44.1k|peak_db  # BR-167 ruled 2026-12-02
 presets-rate-7|preset:Shimmer/Subtle_Shine|rate|192k vs 44.1k|release_ms  # unassigned
 presets-rate-7|preset:Shimmer/Subtle_Shine|rate|96k vs 44.1k|correlation  # BR-167 ruled 2026-12-02
+presets-rate-7|preset:Shimmer/Subtle_Shine|rate|96k vs 44.1k|echo_ms[3]  # unassigned ruled 2026-12-11
 presets-rate-7|preset:Shimmer/Subtle_Shine|rate|96k vs 44.1k|peak_db  # BR-167 ruled 2026-12-02
 presets-rate-7|preset:Shimmer/Subtle_Shine|rate|96k vs 44.1k|release_ms  # unassigned
 presets-rate-7|preset:Spectral/Rainbow_Scatter|rate|192k vs 44.1k|correlation  # BR-165 ruled 2026-12-02
-presets-rate-7|preset:Spectral/Rainbow_Scatter|rate|192k vs 44.1k|peak_db  # BR-165
 presets-rate-7|preset:Spectral/Rainbow_Scatter|rate|48k vs 44.1k|correlation  # BR-165
 presets-rate-7|preset:Spectral/Rainbow_Scatter|rate|48k vs 44.1k|peak_db  # BR-165
 presets-rate-7|preset:Spectral/Rainbow_Scatter|rate|96k vs 44.1k|correlation  # BR-165
-presets-rate-7|preset:Spectral/Rainbow_Scatter|rate|96k vs 44.1k|peak_db  # BR-165
 presets-rate-7|preset:Tape/Studio_Reel|rate|192k vs 44.1k|onset_ms[2]  # BR-166
 presets-rate-7|preset:Tape/Studio_Reel|rate|192k vs 44.1k|peak_db  # unassigned
-rate176-automation|automation|rate|176.4k vs 44.1k|centroid_pct  # unassigned
-rate176-automation|automation|rate|176.4k vs 44.1k|decay_ms  # BR-116 ruled 2026-12-02
+presets-rate-7|preset:Tape/Studio_Reel|rate|48k vs 44.1k|tail_minus60_ms  # T9.2 probe straddle, held 2026-12-11 (not accepted)
 rate176-automation|automation|rate|176.4k vs 44.1k|peak_db  # BR-011, BR-117, BR-163 ruled 2026-12-02
 rate176-feedback-max|feedback-max|rate|176.4k vs 44.1k|band_distance_db  # unassigned
-rate176-mode-bbd|mode-bbd|rate|176.4k vs 44.1k|band_distance_db  # BR-164
 rate176-mode-digital|mode-digital|rate|176.4k vs 44.1k|band_distance_db  # BR-011, BR-163
-rate176-mode-reverse|mode-reverse|rate|176.4k vs 44.1k|decay_ms  # BR-157 ruled 2026-12-02
+rate176-mode-shimmer|mode-shimmer|rate|176.4k vs 44.1k|release_ms  # T9.2 probe straddle, held 2026-12-11 (not accepted)
 rate176-sweep-noise|sweep-noise|rate|176.4k vs 44.1k|peak_db  # unassigned
-rate192-automation|automation|rate|192k vs 44.1k|centroid_pct  # unassigned
-rate192-automation|automation|rate|192k vs 44.1k|decay_ms  # BR-116 ruled 2026-12-02
+rate192-automation|automation|rate|192k vs 44.1k|peak_db  # unassigned ruled 2026-12-11
 rate192-feedback-max|feedback-max|rate|192k vs 44.1k|band_distance_db  # unassigned
-rate192-mode-bbd|mode-bbd|rate|192k vs 44.1k|band_distance_db  # BR-164
 rate192-mode-digital|mode-digital|rate|192k vs 44.1k|band_distance_db  # BR-011, BR-163
-rate192-mode-reverse|mode-reverse|rate|192k vs 44.1k|decay_ms  # BR-157 ruled 2026-12-02
-rate192-mode-spectral|mode-spectral|rate|192k vs 44.1k|peak_db  # BR-165
+rate192-mode-shimmer|mode-shimmer|rate|192k vs 44.1k|release_ms  # T9.2 probe straddle, held 2026-12-11 (not accepted)
 rate192-sweep-noise|sweep-noise|rate|192k vs 44.1k|peak_db  # unassigned
 rate48-automation|automation|rate|48k vs 44.1k|centroid_pct  # unassigned
 rate48-feedback-max|feedback-max|rate|48k vs 44.1k|band_distance_db  # unassigned
 rate48-mode-digital|mode-digital|rate|48k vs 44.1k|band_distance_db  # BR-011, BR-163
 rate48-mode-digital|mode-digital|rate|48k vs 44.1k|peak_db  # BR-011, BR-163
-rate48-mode-reverse|mode-reverse|rate|48k vs 44.1k|decay_ms  # BR-157 ruled 2026-12-02
-rate88-mode-bbd|mode-bbd|rate|88.2k vs 44.1k|band_distance_db  # BR-164
 rate88-mode-digital|mode-digital|rate|88.2k vs 44.1k|band_distance_db  # BR-011, BR-163
-rate88-mode-reverse|mode-reverse|rate|88.2k vs 44.1k|decay_ms  # BR-157 ruled 2026-12-02
-rate96-automation|automation|rate|96k vs 44.1k|centroid_pct  # unassigned
+rate88-mode-shimmer|mode-shimmer|rate|88.2k vs 44.1k|release_ms  # T9.2 probe straddle, held 2026-12-11 (not accepted)
 rate96-automation|automation|rate|96k vs 44.1k|peak_db  # BR-011, BR-117, BR-163 ruled 2026-12-02
-rate96-mode-bbd|mode-bbd|rate|96k vs 44.1k|band_distance_db  # BR-164
 rate96-mode-digital|mode-digital|rate|96k vs 44.1k|band_distance_db  # BR-011, BR-163
 rate96-mode-digital|mode-digital|rate|96k vs 44.1k|peak_db  # BR-011, BR-163
-rate96-mode-reverse|mode-reverse|rate|96k vs 44.1k|decay_ms  # BR-157 ruled 2026-12-02
-rate96-mode-spectral|mode-spectral|rate|96k vs 44.1k|peak_db  # BR-165
-reconfigure-mode-bbd|mode-bbd|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-159
-reconfigure-mode-bbd|mode-bbd|reconfigure|44.1k/512 -> 96k/64|residual_peak_db  # BR-159
-reconfigure-mode-bbd|mode-bbd|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-159
-reconfigure-mode-bbd|mode-bbd|reconfigure|44.1k/512 setState after setup|residual_peak_db  # BR-159
-reconfigure-mode-bbd|mode-bbd|reconfigure|44.1k/64 -> 44.1k/8192|residual_peak_db  # BR-159
-reconfigure-mode-bbd|mode-bbd|reconfigure|44.1k/8192 -> 44.1k/32|residual_peak_db  # BR-159
-reconfigure-mode-reverse|mode-reverse|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-162
-reconfigure-mode-shimmer-pitch|mode-shimmer-pitch|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-162
-reconfigure-mode-shimmer|mode-shimmer|reconfigure|44.1k/512 reactivate|residual_peak_db  # BR-162
+rate96-mode-shimmer|mode-shimmer|rate|96k vs 44.1k|release_ms  # T9.2 probe straddle, held 2026-12-11 (not accepted)

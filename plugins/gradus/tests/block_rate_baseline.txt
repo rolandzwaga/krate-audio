@@ -1,7 +1,5 @@
 # Gradus block-rate baseline: rows that fail today; only shrinks (specs/block-rate-audit/)
 Gradus_BlockRate_Presets_Rate_7|preset:Arp Advanced/Kitchen_Sink|rate|192k vs 44.1k|band_distance_db  # BR-200
-Gradus_BlockRate_Presets_Rate_7|preset:Arp Advanced/Kitchen_Sink|rate|48k vs 44.1k|band_distance_db  # BR-200
-Gradus_BlockRate_Presets_Rate_7|preset:Arp Advanced/Kitchen_Sink|rate|96k vs 44.1k|band_distance_db  # BR-200
 Gradus_BlockRate_Presets_Rate_7|preset:Arp v1.7/Dotted_Echo|rate|192k vs 44.1k|band_distance_db  # BR-073, BR-195, BR-197 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_7|preset:Arp v1.7/Dotted_Echo|rate|48k vs 44.1k|band_distance_db  # BR-073, BR-195, BR-197 ruled 2026-12-02
 Gradus_BlockRate_Presets_Rate_7|preset:Arp v1.7/Dotted_Echo|rate|96k vs 44.1k|band_distance_db  # BR-073, BR-195, BR-197 ruled 2026-12-02
@@ -10,8 +8,6 @@ Gradus_BlockRate_Rate_ev-echoes_192k|ev-echoes|rate|192k vs 44.1k|rms_db  # unas
 Gradus_BlockRate_Rate_ev-echoes_48k|ev-echoes|rate|48k vs 44.1k|rms_db  # BR-073, BR-195, BR-197 ruled 2026-12-02
 Gradus_BlockRate_Rate_ev-echoes_88k|ev-echoes|rate|88.2k vs 44.1k|rms_db  # unassigned
 Gradus_BlockRate_Rate_ev-echoes_96k|ev-echoes|rate|96k vs 44.1k|rms_db  # unassigned
-Gradus_BlockRate_Rate_ev-free-rate_48k|ev-free-rate|rate|44.1k vs definition|mod_rate_centroid_hz_vs_definition  # BR-204
-Gradus_BlockRate_Rate_retrigger-128_48k|retrigger-128|rate|48k vs 44.1k|release_ms  # BR-077, BR-138 ruled 2026-12-02
 Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|192k/64 -> 44.1k/512|mismatched_events  # BR-199
 Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|192k/64 -> 44.1k/512|residual_peak_db  # BR-199
 Gradus_BlockRate_Reconfigure_ev-groove|ev-groove|reconfigure|44.1k/512 -> 96k/64|mismatched_events  # BR-199

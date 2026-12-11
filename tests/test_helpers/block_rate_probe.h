@@ -68,8 +68,10 @@
 // applies on that OS only) and an optional "  # <comment>" (the finding that
 // explains the row, "# unassigned" when none does). The case fails on a bad or
 // error row whose key is not listed, and on a listed key of the case whose rows
-// are now ok or that no row has (stale: remove the line). Listed rows that still
-// fail, and unlisted suspicious rows, are allowed. Each failing row prints as
+// all read at most 0.8 x their bar (value against bar; ok rows count) or that no
+// row has (stale: remove the line). A listed key with a bad or error row, a row
+// above 0.8 x its bar, or a suspicious row with no bar (no value judged against
+// one) stays tolerated; unlisted suspicious rows are allowed. Each failing row prints as
 //   PROBE <plugin> | <scenario> | <check> | <config> | <metric> = <value> | bar <bar> | <verdict> | <detail>
 // each stale key as "STALE <key>", and every case prints one summary line
 //   BLOCK-RATE <plugin> <case>: <n> rows, <a> tolerated by the baseline, <u> unlisted failing, <s> stale
@@ -143,6 +145,13 @@ enum class ProbeTier { Full, Broad };
 /// OneKnotPerBlock: one knot per covered block at its last sample (or the ramp's end inside it), plus the ramp's start.
 enum class ProbeHostModel { BlockEdgeKnots, OneKnotPerBlock };
 
+/// The tone-burst frequencies ProbeSignals::toneBurst made on this thread since the last ProbeScenario::input(), which
+/// takes them into ProbeScenario::burstHz (RULE-1210).
+inline std::vector<double>& pendingToneBurstHz() {
+    thread_local std::vector<double> hz;
+    return hz;
+}
+
 struct ProbeScenario {
     struct Note {
         double time = 0.0;
@@ -202,11 +211,13 @@ struct ProbeScenario {
     double modFrom = -1.0;  // modulation analysis window (s); < 0: derived from the notes
     double modTo = -1.0;
     double expectModHz = 0.0;  // the modulation rate the definition gives (parameter display), 0: none
+    double expectCentroidModHz = 0.0;  // the centroid trace's defined rate when it differs from expectModHz, 0: expectModHz
     bool echoes = false;       // an effect's echo times after the first onset
     double echoDelay = 0.0;    // the expected echo spacing (s); 0: unknown (withEchoes() without a delay)
     double envWindow = -1.0;   // envelope trace window (s); < 0: derived (envelopeWindowSeconds)
     std::vector<PitchWindow> pitchWindows;
     std::vector<double> extraOnsets;  // onset times the notes do not give (input bursts)
+    std::vector<double> burstHz;      // the tone bursts of the input (Hz), taken by input() from toneBurst
 
     // ---- builder ----
     ProbeScenario& named(std::string n) { name = std::move(n); return *this; }
@@ -237,9 +248,13 @@ struct ProbeScenario {
     ProbeScenario& stop(double t) { transport.push_back({t, TransportKind::Stop, 0.0}); return *this; }
     ProbeScenario& startTempo(double bpm) { initialTempo = bpm; return *this; }
     ProbeScenario& startStopped() { initiallyPlaying = false; return *this; }
+    /// The input signal. The tone bursts ProbeSignals::toneBurst made since the last input() call on this thread are its
+    /// bursts (burstHz), so build each input's bursts right before passing it here.
     ProbeScenario& input(InputFn fn, double endSeconds = -1.0) {
         inputSignal = std::move(fn);
         inputEnd = endSeconds;
+        burstHz = std::move(pendingToneBurstHz());
+        pendingToneBurstHz().clear();
         return *this;
     }
     /// Pitched: the fundamental (Hz) the first note should sound; 0 takes the MIDI pitch of the first note.
@@ -264,6 +279,8 @@ struct ProbeScenario {
         modTo = to;
         return *this;
     }
+    /// The centroid trace repeats at a rate other than the level trace's (e.g. a step pattern longer than one step).
+    ProbeScenario& centroidModulatedAt(double hz) { expectCentroidModHz = hz; return *this; }
     /// Echo times with the delay unknown: no echo rows are judged (one n/a row per rate).
     ProbeScenario& withEchoes() { echoes = true; echoDelay = 0.0; return *this; }
     /// Echo times searched around k x delaySeconds after the dry burst's peak (k = 1..4).
@@ -359,8 +376,10 @@ inline ProbeScenario::InputFn sweep(double f0, double f1, double t0, double t1, 
     };
 }
 
-/// A Hann-windowed tone burst of `len` seconds at `t0`.
+/// A Hann-windowed tone burst of `len` seconds at `t0`. Its frequency goes to the next ProbeScenario::input() call on
+/// this thread, whose envelope window then cancels the burst's power ripple (envelopeWindowSeconds).
 inline ProbeScenario::InputFn toneBurst(double hz, double t0, double len, double amp) {
+    pendingToneBurstHz().push_back(hz);
     return [=](int, int, double t) {
         if (t < t0 || t >= t0 + len) return 0.0f;
         const double w = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * (t - t0) / len);
@@ -1439,13 +1458,17 @@ inline double peakFrequency(const std::vector<double>& x, double fs, double lo, 
     return (static_cast<double>(best) + std::clamp(delta, -1.0, 1.0)) * df;
 }
 
-/// Envelope trace on a fixed 10 kHz time grid (rate-independent): RMS over 2 ms of the mean channel power.
+/// Envelope trace on a fixed 10 kHz time grid (rate-independent): RMS over 2 ms of the mean channel power. The window
+/// keeps its fractional length in samples (the last sample weighted by the fraction), so a window of whole ripple
+/// periods cancels the ripple at every rate (RULE-1210).
 inline constexpr double kTraceRate = 10000.0;
 inline std::vector<double> envelopeTrace(const Render& r, std::size_t latency, double windowSeconds = 0.002) {
     const double sr = r.sampleRate;
     const std::size_t chans = std::max<std::size_t>(1, r.mainChannels);
     const std::size_t n = r.length() > latency ? r.length() - latency : 0;
-    const auto W = static_cast<std::size_t>(std::max<std::int64_t>(1, std::llround(windowSeconds * sr)));
+    const double Wf = std::max(1.0, windowSeconds * sr);
+    const auto W = static_cast<std::size_t>(Wf);
+    const double frac = Wf - static_cast<double>(W);
     std::vector<double> p(n, 0.0);
     double acc = 0.0;
     std::vector<double> inst(n, 0.0);
@@ -1458,7 +1481,8 @@ inline std::vector<double> envelopeTrace(const Render& r, std::size_t latency, d
         inst[i] = v / static_cast<double>(chans);
         acc += inst[i];
         if (i >= W) acc -= inst[i - W];
-        p[i] = std::sqrt(std::max(0.0, acc / static_cast<double>(W)));
+        const double edge = i >= W ? frac * inst[i - W] : 0.0;
+        p[i] = std::sqrt(std::max(0.0, (acc + edge) / Wf));
     }
     const auto m = static_cast<std::size_t>(static_cast<double>(n) / sr * kTraceRate);
     std::vector<double> trace(m, 0.0);
@@ -1571,7 +1595,7 @@ struct Features {
     double peakDb = -600.0, rmsDb = -600.0;  // peakDb: the true peak (truePeak)
     std::vector<double> onsetsMs;  // per onset, re its scheduled time; kNa: not found, kNaGated: sound before the event
     double attackMs = -1.0, decayMs = -1.0, releaseMs = -1.0, tailMs = -1.0;
-    double envPeakAt = -1.0;  // the trace peak (s) of the first onset, from which attack and decay are measured
+    double envPeakAt = -1.0;  // the trace peak (s) of the first onset, whose level scales attack and decay
     bool tailBeyond = false;
     double offLevel = -1.0;  // the trace level at the end of the playing; -1: the playing ends outside the render
     double modWindowSec = 0.0;  // the modulation analysis window (s); 0: not analysed
@@ -1628,9 +1652,10 @@ inline std::vector<ProbeScenario::PitchWindow> pitchWindowsOf(const ProbeScenari
 }
 
 /// The envelope trace's RMS window (s): the scenario's override, else two periods of the lowest fundamental the
-/// scenario names (its pitch windows' expected Hz and, when notes are pitches, its notes), clamped to [2, 50] ms; 2 ms
-/// when it names none. Two periods of the fundamental are four periods of its power ripple, which then cancels
-/// (BR-217): a 2 ms window kept 0.61 of a 130.8 Hz note's ripple and snapped crossings to its crests.
+/// scenario names (its pitch windows' expected Hz, its input's tone bursts and, when notes are pitches, its notes),
+/// clamped to [2, 50] ms; 2 ms when it names none. Two periods of the fundamental are four periods of its power ripple,
+/// which then cancels (BR-217): a 2 ms window kept 0.61 of a 130.8 Hz note's ripple and snapped crossings to its crests;
+/// it nulled only multiples of 500 Hz, so a 440 Hz burst's decay and a 330 Hz burst's onset snapped too (RULE-1210).
 inline double envelopeWindowSeconds(const ProbeScenario& sc, bool notesArePitches) {
     if (sc.envWindow > 0.0) return sc.envWindow;
     double fLow = 0.0;
@@ -1639,6 +1664,7 @@ inline double envelopeWindowSeconds(const ProbeScenario& sc, bool notesArePitche
     };
     if (sc.pitched)
         for (const auto& pw : pitchWindowsOf(sc)) take(pw.expectHz);
+    for (const double hz : sc.burstHz) take(hz);
     if (notesArePitches)
         for (const auto& n : sc.notes) take(midiHz(n.pitch));
     if (fLow <= 0.0) return 0.002;
@@ -1723,8 +1749,12 @@ inline Features extractFeatures(const Render& r, const ProbeScenario& sc, bool n
             const double a10 = firstRise(tr, t - 0.005, noteEnd, 0.1 * pk);
             const double a90 = firstRise(tr, t - 0.005, noteEnd, 0.9 * pk);
             if (a10 >= 0.0 && a90 >= a10) f.attackMs = 1000.0 * (a90 - a10);
-            const double d = firstFall(tr, pkAt, noteEnd, 0.5 * pk);
-            if (d >= 0.0) f.decayMs = 1000.0 * (d - pkAt);
+            // Decay runs from the rise through 0.9 x peak, not from the peak itself: on a flat top a sub-ripple level
+            // difference moves the argmax by whole ripple periods or across the plateau (RULE-1210).
+            if (a90 >= 0.0) {
+                const double d = firstFall(tr, a90, noteEnd, 0.5 * pk);
+                if (d >= 0.0) f.decayMs = 1000.0 * (d - a90);
+            }
         }
     }
     // Release (-20 dB re the level at the end of the playing) and tail (-60 dB, last time above); neither below the
@@ -1740,7 +1770,12 @@ inline Features extractFeatures(const Render& r, const ProbeScenario& sc, bool n
             for (std::size_t k = kEnd; k < tr.size(); ++k)
                 if (tr[k] >= 1e-3 * eOff) last = k;
             f.tailBeyond = last + 1 >= tr.size();
-            f.tailMs = 1000.0 * (static_cast<double>(last) / kTraceRate - end);
+            // The crossing is interpolated between the last trace sample at or above the level and the next one, so
+            // the tail resolves far finer than the 0.1 ms trace step (RULE-1210-OPEN-TAIL-RESOLUTION).
+            double lastAt = static_cast<double>(last);
+            if (last + 1 < tr.size() && tr[last] > tr[last + 1])
+                lastAt += (tr[last] - 1e-3 * eOff) / (tr[last] - tr[last + 1]);
+            f.tailMs = 1000.0 * (lastAt / kTraceRate - end);
         }
     }
     // Modulation rate of the level and of the spectral centroid.
@@ -1782,6 +1817,36 @@ inline Features extractFeatures(const Render& r, const ProbeScenario& sc, bool n
                 cen.push_back(den > 0.0 ? num / den : (cen.empty() ? 0.0 : cen.back()));
             }
             f.modCentroidHz = modulationRate(cen, 200.0, &f.modCentroidStrength);
+        }
+    }
+    // Release of a modulated scenario (user ruling (a), 2026-12-11, RULE-1210-OPEN-MODULATED-RELEASE): read on the trace
+    // smoothed over one modulation period (the declared rate, else the measured level rate when it is a rate), a
+    // centred RMS of the trace, both the level at the end of the playing and the -20 dB crossing; an amplitude-
+    // modulation trough then cannot decide the crossing. Tail and the audibility floor stay on the raw trace.
+    if (sc.modulated && f.offLevel >= kReleaseFloor) {
+        double modHz = sc.expectModHz;
+        if (modHz <= 0.0 && f.modLevelStrength >= kModStrengthFloor) modHz = f.modLevelHz;
+        if (modHz > 0.0) {
+            const std::size_t m = tr.size();
+            std::vector<double> cum(m + 1, 0.0);  // cum[j]: sum of tr^2 over [0, j)
+            for (std::size_t k = 0; k < m; ++k) cum[k + 1] = cum[k] + tr[k] * tr[k];
+            // Integral of tr^2 (sample k spans [k - 0.5, k + 0.5)) from -0.5 to x, x clamped to the trace.
+            const auto integral = [&](double x) {
+                x = std::clamp(x, -0.5, static_cast<double>(m) - 0.5);
+                const auto j = std::min(m - 1, static_cast<std::size_t>(x + 0.5));
+                return cum[j] + (x + 0.5 - static_cast<double>(j)) * tr[j] * tr[j];
+            };
+            const double half = 0.5 * kTraceRate / modHz;
+            std::vector<double> smooth(m, 0.0);
+            for (std::size_t k = 0; k < m; ++k) {
+                const double x = static_cast<double>(k);
+                const double lo = std::max(-0.5, x - half), hi = std::min(static_cast<double>(m) - 0.5, x + half);
+                smooth[k] = std::sqrt(std::max(0.0, (integral(hi) - integral(lo)) / std::max(1e-12, hi - lo)));
+            }
+            const auto kEnd = static_cast<std::size_t>(end * kTraceRate);
+            const double eOffSmooth = kEnd < m ? smooth[kEnd] : 0.0;
+            const double rel = firstFall(smooth, end, dur, 0.1 * eOffSmooth);
+            f.releaseMs = rel >= 0.0 ? 1000.0 * (rel - end) : -1.0;
         }
     }
     // Echo times, from the declared delay d (BR-218): the dry burst's trace peak tp in [t0, t0 + min(d / 2, 0.2 s));
@@ -1838,6 +1903,13 @@ inline std::string verdictOf(double absDiff, double bar) {
     if (absDiff > 0.5 * bar) return "suspicious";
     return "ok";
 }
+
+// Cross-OS hysteresis for listed lines (T9.1 ruling (d), run 21, 2026-12-11): a listed key goes stale only when every
+// row reads at most kListedStaleFractionOfBar x its bar, and T9.1 deleted the lines whose rows all read at most
+// kDeleteListedFractionOfBar x bar on Windows. A deleted line fails on another OS only if that OS reads more than 10 %
+// of the bar higher; a kept line goes stale there only if it reads more than 10 % of the bar lower. No bar moves.
+inline constexpr double kListedStaleFractionOfBar = 0.8;
+inline constexpr double kDeleteListedFractionOfBar = 0.9;
 
 }  // namespace BlockRateProbeDetail
 
@@ -2260,16 +2332,17 @@ std::vector<ProbeRow> runRateChecks(const BlockRateHooks<Controller, Processor>&
         };
         // B3: a rate defined in Hz is judged against its definition, once per scenario.
         if (sc.modulated && sc.expectModHz > 0.0 && slice.part == 0) {
-            const auto defRow = [&](const std::string& metric, double hz, double strength) {
+            const auto defRow = [&](const std::string& metric, double hz, double strength, double defined) {
                 if (hz <= 0.0 || !modRule(hz, strength, fr.modWindowSec).empty()) return;
-                const double bar = 0.02 * sc.expectModHz;
-                sink.add({"", sc.name, "rate", "44.1k vs definition", metric, hz - sc.expectModHz, "Hz", bar,
-                          D::verdictOf(std::fabs(hz - sc.expectModHz), bar),
+                const double bar = 0.02 * defined;
+                sink.add({"", sc.name, "rate", "44.1k vs definition", metric, hz - defined, "Hz", bar,
+                          D::verdictOf(std::fabs(hz - defined), bar),
                           D::fmt(hz, 5) + " Hz at 44.1k (strength " + D::fmt(strength, 3) + "), definition " +
-                              D::fmt(sc.expectModHz, 5) + " Hz"});
+                              D::fmt(defined, 5) + " Hz"});
             };
-            defRow("mod_rate_level_hz_vs_definition", fr.modLevelHz, fr.modLevelStrength);
-            defRow("mod_rate_centroid_hz_vs_definition", fr.modCentroidHz, fr.modCentroidStrength);
+            defRow("mod_rate_level_hz_vs_definition", fr.modLevelHz, fr.modLevelStrength, sc.expectModHz);
+            defRow("mod_rate_centroid_hz_vs_definition", fr.modCentroidHz, fr.modCentroidStrength,
+                   sc.expectCentroidModHz > 0.0 ? sc.expectCentroidModHz : sc.expectModHz);
         }
         for (std::size_t ri = 0; ri < rates.size(); ++ri) {
             if (ri % slice.parts != slice.part) continue;
@@ -2698,6 +2771,15 @@ inline int verdictRank(const std::string& v) {
     return 3;
 }
 
+/// True when a row lets a listed key go stale: ok, or suspicious by its value against its bar (verdictOf) and at most
+/// kListedStaleFractionOfBar x the bar. A suspicious row with no bar or no judged value keeps its key listed.
+inline bool rowLetsListedKeyGoStale(const ProbeRow& r) {
+    if (r.verdict == "ok") return true;
+    if (r.verdict != "suspicious") return false;
+    const double a = std::fabs(r.value);
+    return verdictOf(a, r.bar) == "suspicious" && a <= kListedStaleFractionOfBar * r.bar;
+}
+
 }  // namespace BlockRateProbeDetail
 
 /// The baseline key of a row: <case>|<scenario>|<check>|<config>|<metric>.
@@ -2710,10 +2792,10 @@ inline std::string blockRateBaselineKey(const std::string& caseName, const Probe
 /// The rows of one case against the baseline lines that apply to it (its <case> field, this OS or no OS).
 struct BaselineJudgement {
     std::size_t rows = 0;                  // rows of the case
-    std::size_t tolerated = 0;             // listed keys whose worst row is still bad, error or suspicious
+    std::size_t tolerated = 0;             // listed keys not stale: a row bad, error, bar-less suspicious or above 0.8 x bar
     std::vector<ProbeRow> unlisted;        // the worst row of each bad / error key the baseline does not list
     std::vector<std::string> unlistedKeys;
-    std::vector<std::string> stale;        // listed keys whose worst row is ok, or that no row of the case has
+    std::vector<std::string> stale;        // listed keys whose rows all read at most 0.8 x bar, or that no row has
     std::vector<std::string> failingKeys;  // every bad / error key, sorted: what BLOCK_RATE_BASELINE=record writes
 };
 
@@ -2730,16 +2812,19 @@ inline BaselineJudgement judgeAgainstBaseline(const std::vector<ProbeRow>& rows,
         if (D::parseBaselineLine(raw, l) && l.appliesHere() && l.caseField() == caseField) listed.insert(l.key);
     }
     std::map<std::string, const ProbeRow*> worst;
+    std::set<std::string> keepsListed;  // keys with a row that keeps a listed line (rowLetsListedKeyGoStale is false)
     for (const auto& r : rows) {
-        const auto [it, inserted] = worst.emplace(blockRateBaselineKey(caseName, r), &r);
+        const std::string key = blockRateBaselineKey(caseName, r);
+        const auto [it, inserted] = worst.emplace(key, &r);
         if (!inserted && D::verdictRank(r.verdict) > D::verdictRank(it->second->verdict)) it->second = &r;
+        if (!D::rowLetsListedKeyGoStale(r)) keepsListed.insert(key);
     }
     for (const auto& [key, row] : worst) {
         const int rank = D::verdictRank(row->verdict);
         const bool isListed = listed.count(key) != 0;
         if (rank >= 2) j.failingKeys.push_back(key);
         if (isListed) {
-            if (rank == 0) j.stale.push_back(key);
+            if (keepsListed.count(key) == 0) j.stale.push_back(key);
             else ++j.tolerated;
         } else if (rank >= 2) {
             j.unlisted.push_back(*row);

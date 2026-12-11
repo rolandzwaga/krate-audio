@@ -31,6 +31,7 @@
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/note_value.h>
 #include <krate/dsp/core/stereo_utils.h>
+#include <krate/dsp/primitives/crossfading_delay_line.h>  // LinearReadMatch (T9.8)
 #include <krate/dsp/primitives/delay_line.h>
 #include <krate/dsp/primitives/lfo.h>
 #include <krate/dsp/primitives/smoother.h>
@@ -164,6 +165,12 @@ public:
         delayLineL_.prepare(sampleRate, maxDelaySeconds);
         delayLineR_.prepare(sampleRate, maxDelaySeconds);
 
+        // The 44.1 kHz read response above 44.1 kHz (T9.8): none at and below it.
+        const LinearReadMatchTable* readMatchTable = LinearReadMatchTable::forRate(sampleRate, ownReadMatchTable_);
+        for (auto& match : readMatch_)
+            match.setTable(readMatchTable);
+        readMatchOn_ = readMatchTable != nullptr;
+
         // Prepare modulation LFOs (Layer 1)
         lfoL_.prepare(sampleRate);
         lfoR_.prepare(sampleRate);
@@ -214,6 +221,8 @@ public:
     void startIncrementalReset() noexcept {
         delayLineL_.startIncrementalReset();
         delayLineR_.startIncrementalReset();
+        for (auto& match : readMatch_)
+            match.reset();
         lfoL_.reset();
         lfoR_.reset();
         limiter_.reset();
@@ -460,6 +469,16 @@ public:
                 activeRatio_ = lrRatio_;
                 getRatioMultipliers(activeRatio_, activeLeftMult_, activeRightMult_);
                 ratioFadeGain_ = 0.0f;
+                // A tap that fades out keeps its read section; the one fading in
+                // starts from silence, as its gain does (T9.8).
+                if (fadeFromLeftMult_ != activeLeftMult_) {
+                    readMatch_[kMatchFadeL] = readMatch_[kMatchL];
+                    readMatch_[kMatchL].reset();
+                }
+                if (fadeFromRightMult_ != activeRightMult_) {
+                    readMatch_[kMatchFadeR] = readMatch_[kMatchR];
+                    readMatch_[kMatchR].reset();
+                }
             }
 
             // Keep LFOs running even when not applied
@@ -476,18 +495,32 @@ public:
                 return msToSamples(delayMs);
             };
 
+            // Above 44.1 kHz a read goes through its LinearReadMatch section
+            // (T9.8): the 44.1 kHz read's response at the same delay in ms, or,
+            // while the LFO sweeps the delay, that response averaged over the sweep.
+            const auto read = [&](DelayLine& line, std::size_t match, float delaySamples) noexcept {
+                const float y = line.readLinear(delaySamples);
+                if (!readMatchOn_)
+                    return y;
+                if (currentModDepth > 0.0f)
+                    readMatch_[match].setSweepAverage();
+                else
+                    readMatch_[match].setDelaySamples(delaySamples);
+                return readMatch_[match].process(y);
+            };
+
             // Read delayed samples
-            float delayedL = delayLineL_.readLinear(tapDelaySamples(activeLeftMult_, lfoValueL));
-            float delayedR = delayLineR_.readLinear(tapDelaySamples(activeRightMult_, lfoValueR));
+            float delayedL = read(delayLineL_, kMatchL, tapDelaySamples(activeLeftMult_, lfoValueL));
+            float delayedR = read(delayLineR_, kMatchR, tapDelaySamples(activeRightMult_, lfoValueR));
             if (ratioFadeGain_ < 1.0f) {
                 ratioFadeGain_ = std::min(1.0f, ratioFadeGain_ + ratioFadeIncrement_);
                 const float fadeOut = 1.0f - ratioFadeGain_;
                 if (fadeFromLeftMult_ != activeLeftMult_) {
-                    const float oldL = delayLineL_.readLinear(tapDelaySamples(fadeFromLeftMult_, lfoValueL));
+                    const float oldL = read(delayLineL_, kMatchFadeL, tapDelaySamples(fadeFromLeftMult_, lfoValueL));
                     delayedL = oldL * fadeOut + delayedL * ratioFadeGain_;
                 }
                 if (fadeFromRightMult_ != activeRightMult_) {
-                    const float oldR = delayLineR_.readLinear(tapDelaySamples(fadeFromRightMult_, lfoValueR));
+                    const float oldR = read(delayLineR_, kMatchFadeR, tapDelaySamples(fadeFromRightMult_, lfoValueR));
                     delayedR = oldR * fadeOut + delayedR * ratioFadeGain_;
                 }
             }
@@ -622,6 +655,17 @@ private:
     // Layer 1 primitives
     DelayLine delayLineL_;
     DelayLine delayLineR_;
+
+    // The 44.1 kHz read response above 44.1 kHz (T9.8): one section per read
+    // tap (the live and the fading-out tap of each channel), the table they
+    // share (owned only at a non-standard rate), and whether there is one.
+    static constexpr std::size_t kMatchL = 0;
+    static constexpr std::size_t kMatchFadeL = 1;
+    static constexpr std::size_t kMatchR = 2;
+    static constexpr std::size_t kMatchFadeR = 3;
+    std::unique_ptr<LinearReadMatchTable> ownReadMatchTable_;
+    std::array<LinearReadMatch, 4> readMatch_{};
+    bool readMatchOn_ = false;
     LFO lfoL_;
     LFO lfoR_;
 

@@ -33,6 +33,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 
 
 namespace Krate::DSP {
@@ -230,7 +231,38 @@ public:
         modulationEnvelope_.setReleaseTime(30.0f); // Fast release
 
         // Configure radio static low-pass filter (~5kHz cutoff for AM radio bandwidth)
-        radioLowPass_.configure(FilterType::Lowpass, 5000.0f, 0.707f, 0.0f, sampleRate);
+        // Above 44.1 kHz the section is refitted to the 44.1 kHz filter's magnitude up to
+        // 16 kHz (design 2.24 policy 2, block-rate T9.7): the RBJ section's bilinear zero
+        // sits at Nyquist, so at a higher rate its 12.5-16 kHz stopband was 5-6 dB shallower
+        // (Iterum's BBD clock noise fills that band). The fit is cached per rate, because
+        // prepare() also runs from real-time resets (CharacterProcessor's
+        // restoreConstructionSettings). 44.1 kHz and below keep today's coefficients.
+        if (static_cast<double>(sampleRate) > kVoicingReferenceRateHz) {
+            if (sampleRate != radioFitRate_) {
+                const BiquadCoefficients ref = BiquadCoefficients::calculate(
+                    FilterType::Lowpass, 5000.0f, 0.707f, 0.0f, static_cast<float>(kVoicingReferenceRateHz));
+                const auto refMagnitude = [ref](double f) noexcept {
+                    const double w = 2.0 * std::numbers::pi * f / kVoicingReferenceRateHz;
+                    const double nr = ref.b0 + ref.b1 * std::cos(w) + ref.b2 * std::cos(2.0 * w);
+                    const double ni = ref.b1 * std::sin(w) + ref.b2 * std::sin(2.0 * w);
+                    const double dr = 1.0 + ref.a1 * std::cos(w) + ref.a2 * std::cos(2.0 * w);
+                    const double di = ref.a1 * std::sin(w) + ref.a2 * std::sin(2.0 * w);
+                    return std::sqrt((nr * nr + ni * ni) / std::max(dr * dr + di * di, 1e-300));
+                };
+                const ReferenceSectionFit fit = fitSectionToReference(
+                    refMagnitude, [](double) noexcept { return 1.0; }, static_cast<double>(sampleRate), 20.0,
+                    16000.0, 2);
+                radioFitCoeffs_ = BiquadCoefficients{.b0 = static_cast<float>(fit.b0),
+                                                     .b1 = static_cast<float>(fit.b1),
+                                                     .b2 = static_cast<float>(fit.b2),
+                                                     .a1 = static_cast<float>(fit.a1),
+                                                     .a2 = static_cast<float>(fit.a2)};
+                radioFitRate_ = sampleRate;
+            }
+            radioLowPass_.setCoefficients(radioFitCoeffs_);
+        } else {
+            radioLowPass_.configure(FilterType::Lowpass, 5000.0f, 0.707f, 0.0f, sampleRate);
+        }
 
         reset();
     }
@@ -818,6 +850,10 @@ private:
 
     // Radio static low-pass filter (~5kHz bandwidth for AM radio character)
     Biquad radioLowPass_;
+    /// The rate radioFitCoeffs_ was fitted for (0 = none yet) and the section fitted there
+    /// above 44.1 kHz (block-rate T9.7); prepare() refits only when the rate changes.
+    float radioFitRate_ = 0.0f;
+    BiquadCoefficients radioFitCoeffs_{};
 };
 
 } // namespace Krate::DSP

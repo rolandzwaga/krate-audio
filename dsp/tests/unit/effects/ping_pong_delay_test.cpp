@@ -20,8 +20,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <complex>
 #include <cstdint>
 #include <memory>
+#include <numbers>
 #include <numeric>
 #include <span>
 #include <vector>
@@ -1138,6 +1140,137 @@ TEST_CASE("PingPongDelay: prepare and reset after use render like a fresh delay 
     }
     SECTION("burst at 0 s, 44.1 kHz / 512 -> 96 kHz / 64") {
         br162CheckMove(44100.0, 512, 96000.0, 64, 0.0);
+    }
+}
+
+// =============================================================================
+// Block-rate audit T9.8 (RULE-1210-OPEN-LINEAR-READ-RESPONSE): the fractional
+// read keeps the 44.1 kHz linear-read response in Hz at every rate
+// =============================================================================
+// The block-rate probe's 24 bands (40 Hz - 16 kHz, energy per band, a band more
+// than 60 dB under the strongest reads as that floor), test-local because the
+// probe header needs the VST3 SDK, which the dsp test targets do not link.
+
+namespace {
+
+constexpr int kPplBands = 24;
+
+void pplFft(std::vector<std::complex<double>>& a) {
+    const std::size_t n = a.size();
+    for (std::size_t i = 1, j = 0; i < n; ++i) {
+        std::size_t bit = n >> 1;
+        for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) std::swap(a[i], a[j]);
+    }
+    for (std::size_t len = 2; len <= n; len <<= 1) {
+        const double ang = -2.0 * std::numbers::pi / static_cast<double>(len);
+        const std::complex<double> w(std::cos(ang), std::sin(ang));
+        for (std::size_t i = 0; i < n; i += len) {
+            std::complex<double> c(1.0, 0.0);
+            for (std::size_t k = 0; k < len / 2; ++k) {
+                const std::complex<double> t = a[i + k + len / 2] * c;
+                a[i + k + len / 2] = a[i + k] - t;
+                a[i + k] += t;
+                c *= w;
+            }
+        }
+    }
+}
+
+/// The 24 band levels (dB) of the energy of the channels, summed.
+std::array<double, kPplBands> pplBandsDb(const std::vector<std::vector<float>>& chans, double sr) {
+    constexpr double kLo = 40.0;
+    constexpr double kHi = 16000.0;
+    std::size_t len = 0;
+    for (const auto& c : chans) len = std::max(len, c.size());
+    std::size_t n = 1;
+    while (n < std::max<std::size_t>(len, static_cast<std::size_t>(sr))) n <<= 1;
+    const double df = sr / static_cast<double>(n);
+    std::array<double, kPplBands> e{};
+    const double ratio = std::pow(kHi / kLo, 1.0 / kPplBands);
+    std::vector<std::complex<double>> a(n);
+    for (const auto& c : chans) {
+        std::fill(a.begin(), a.end(), std::complex<double>{});
+        for (std::size_t i = 0; i < c.size(); ++i) a[i] = c[i];
+        pplFft(a);
+        for (std::size_t k = 1; k < n / 2; ++k) {
+            const double f = static_cast<double>(k) * df;
+            if (f < kLo || f >= kHi) continue;
+            const int b = std::min(kPplBands - 1, static_cast<int>(std::floor(std::log(f / kLo) / std::log(ratio))));
+            e[static_cast<std::size_t>(b)] += 2.0 * std::norm(a[k]) / static_cast<double>(n) / sr;
+        }
+    }
+    double mx = 0.0;
+    for (double v : e) mx = std::max(mx, v);
+    std::array<double, kPplBands> db{};
+    for (std::size_t b = 0; b < db.size(); ++b) db[b] = 10.0 * std::log10(std::max(e[b], mx * 1e-6 + 1e-300));
+    return db;
+}
+
+/// The largest band difference (dB) of `a` from `ref`.
+double pplWorstBandDiffDb(const std::array<double, kPplBands>& a, const std::array<double, kPplBands>& ref) {
+    double w = 0.0;
+    for (std::size_t b = 0; b < a.size(); ++b) w = std::max(w, std::fabs(a[b] - ref[b]));
+    return w;
+}
+
+/// 375 ms at 2:1 (L 16537.5, R 8268.75 samples at 44.1 kHz; whole numbers at the other
+/// rates), feedback 0.45, fully wet, 5 s in 512-sample calls. The input is the same in
+/// physical units at every rate: an impulse whose energy per Hz does not depend on the
+/// rate (static), or a 4 s log sweep 20 Hz - 20 kHz (modulated: the read's fraction
+/// sweeps while each band passes).
+std::vector<std::vector<float>> pplRender(double fs, bool modulated) {
+    PingPongDelay delay;
+    delay.prepare(fs, 512, 1000.0f);
+    delay.setDelayTimeMs(375.0f);
+    delay.setLRRatio(LRRatio::TwoToOne);
+    delay.setFeedback(0.45f);
+    delay.setCrossFeedback(0.0f);
+    delay.setMix(1.0f);
+    if (modulated) {
+        delay.setModulationDepth(0.3f);
+        delay.setModulationRate(1.0f);
+    }
+    delay.snapParameters();
+    const auto n = static_cast<std::size_t>(5.0 * fs);
+    std::vector<std::vector<float>> out(2, std::vector<float>(n, 0.0f));
+    constexpr double kSweepS = 4.0;
+    constexpr double kSweepF0 = 20.0;
+    const double sweepK = std::log(20000.0 / kSweepF0);
+    for (std::size_t i = 0; i < n; ++i) {
+        float x = 0.0f;
+        if (!modulated) {
+            x = (i == 0) ? static_cast<float>(0.01 * fs / 44100.0) : 0.0f;
+        } else {
+            const double t = static_cast<double>(i) / fs;
+            if (t < kSweepS)
+                x = static_cast<float>(0.01 * std::sin(2.0 * std::numbers::pi * kSweepF0 * kSweepS / sweepK *
+                                                       (std::exp(t * sweepK / kSweepS) - 1.0)));
+        }
+        out[0][i] = x;
+        out[1][i] = x;
+    }
+    const BlockContext ctx{fs, 512, 120.0, 4, 4, true};
+    for (std::size_t pos = 0; pos < n; pos += 512) {
+        const std::size_t len = std::min<std::size_t>(512, n - pos);
+        delay.process(out[0].data() + pos, out[1].data() + pos, len, ctx);
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("PingPongDelay: a fractional delay keeps the 44.1 kHz read response at every rate (T9.8)",
+          "[effects][ping_pong][rate][block-rate]") {
+    for (const bool modulated : {false, true}) {
+        INFO((modulated ? "modulated (depth 0.3, 1 Hz)" : "static"));
+        const auto ref = pplBandsDb(pplRender(44100.0, modulated), 44100.0);
+        for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+            INFO("sample rate " << fs);
+            const auto bands = pplBandsDb(pplRender(fs, modulated), fs);
+            CHECK(pplWorstBandDiffDb(bands, ref) <= 0.5);
+        }
     }
 }
 

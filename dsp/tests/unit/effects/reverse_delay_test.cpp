@@ -292,8 +292,11 @@ TEST_CASE("ReverseDelay reset behavior (FR-025)", "[reverse-delay][FR-025][reset
     delay.process(left.data(), right.data(), 441, ctx);
     delay.process(left.data(), right.data(), 441, ctx);
 
-    // Reset
+    // Reset (it returns every setting to its construction value, so they are set again)
     delay.reset();
+    delay.setChunkSizeMs(10.0f);
+    delay.setDryWetMix(100.0f);
+    delay.snapParameters();
 
     // Process again - should behave like fresh start
     std::fill(left.begin(), left.end(), 0.5f);
@@ -409,6 +412,13 @@ TEST_CASE("ReverseDelay filter does not break reversal", "[reverse-delay][filter
     delay.setChunkSizeMs(10.0f);  // 441 samples for fast testing
     delay.setDryWetMix(100.0f);    // 100% wet
     delay.setFeedbackAmount(0.0f); // No feedback
+    // reset() returns every setting to its construction value, so each section sets them again after it
+    auto resetAndSetUp = [&delay] {
+        delay.reset();
+        delay.setChunkSizeMs(10.0f);
+        delay.setDryWetMix(100.0f);
+        delay.setFeedbackAmount(0.0f);
+    };
 
     // Helper lambda to detect reversal - checks for decreasing pattern
     auto hasDecreasingPattern = [](const std::vector<float>& output, size_t startIdx, size_t checkLength) {
@@ -432,9 +442,9 @@ TEST_CASE("ReverseDelay filter does not break reversal", "[reverse-delay][filter
     };
 
     SECTION("reversal works without filter") {
+        resetAndSetUp();
         delay.setFilterEnabled(false);
         delay.snapParameters();
-        delay.reset();
 
         // Process first chunk with ramp (0, 1, 2, ..., 440)
         std::vector<float> left(441);
@@ -457,11 +467,11 @@ TEST_CASE("ReverseDelay filter does not break reversal", "[reverse-delay][filter
     }
 
     SECTION("reversal still works with filter enabled") {
+        resetAndSetUp();
         delay.setFilterEnabled(true);
         delay.setFilterCutoff(4000.0f);  // Reasonable lowpass cutoff
         delay.setFilterType(FilterType::Lowpass);
         delay.snapParameters();
-        delay.reset();
 
         // Process first chunk with ramp (0, 1, 2, ..., 440)
         std::vector<float> left(441);
@@ -485,11 +495,11 @@ TEST_CASE("ReverseDelay filter does not break reversal", "[reverse-delay][filter
     }
 
     SECTION("reversal works with highpass filter") {
+        resetAndSetUp();
         delay.setFilterEnabled(true);
         delay.setFilterCutoff(200.0f);  // Low highpass cutoff
         delay.setFilterType(FilterType::Highpass);
         delay.snapParameters();
-        delay.reset();
 
         // Process first chunk with ramp
         std::vector<float> left(441);
@@ -624,5 +634,31 @@ TEST_CASE("ReverseDelay: prepare and reset after use render like a fresh delay (
     }
     SECTION("Alternating, 44.1 kHz / 512 -> 44.1 kHz / 512") {
         br162CheckMove(44100.0, 512, 44100.0, 512, PlaybackMode::Alternating);
+    }
+}
+
+// Block-rate audit T9.9 (RULE-1210, BR-162; design 2.20): Iterum's re-activation
+// calls reset() only, with no prepare(). A delay used for 1.5 s and then reset
+// renders what a fresh one renders, sample for sample over 1 s.
+TEST_CASE("ReverseDelay: reset after use renders like a fresh delay (RULE-1210, BR-162)",
+          "[effects][reverse][reconfigure][BR-162]") {
+    constexpr double fs = 44100.0;
+    constexpr std::size_t block = 512;
+    const auto input = br162Input(fs);
+    const std::span<const float> oneSecond(input.data(), static_cast<std::size_t>(fs));
+    for (const PlaybackMode mode : {PlaybackMode::FullReverse, PlaybackMode::Alternating}) {
+        for (int channel = 0; channel < 2; ++channel) {
+            INFO("mode " << static_cast<int>(mode) << " channel " << (channel == 0 ? "L" : "R"));
+            const auto factory = [] { return br162Make(fs, block); };
+            const auto useThenReset = [&](std::unique_ptr<ReverseDelay>& d) {
+                Br162Render use{fs, block, channel, mode};
+                const std::span<const float> used(input.data(), static_cast<std::size_t>(1.5 * fs));
+                (void)Krate::TestSupport::partition_check_detail::renderInCalls(
+                    d, use, used, {Krate::TestSupport::kPartitionReferenceBlock});
+                (*d).reset();
+            };
+            Krate::TestSupport::checkResetEqualsFresh(factory, useThenReset, Br162Render{fs, block, channel, mode},
+                                                      oneSecond, 0.0);
+        }
     }
 }

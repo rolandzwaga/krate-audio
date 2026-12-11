@@ -5010,3 +5010,64 @@ TEST_CASE("SeraphisEngine_ControlClockRewindsOnSilence", "[seraphis][engine][con
         Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input));
     }
 }
+
+// Block-rate audit T9.6 (RULE-1210-OPEN-ENGINE-ALLOCATOR-REACTIVATE): silence()
+// brings the engine back to what prepare() left, the voice allocator included.
+// The plugin's setActive(false) calls silence(); a host that deactivates and
+// re-activates without setupProcessing never re-prepares. Every slot has its own
+// seed (FR-050), so a note that lands on another slot than a fresh engine's is
+// another waveform: the re-activated render must take the slot a fresh one takes
+// and render it sample for sample.
+TEST_CASE("SeraphisEngine_SilenceRendersAsFresh", "[seraphis][engine]") {
+    constexpr std::size_t kHalfSecond = 24000u;  // 0.5 s at 48 kHz
+    constexpr std::size_t kBlock = 512u;
+    // One bit per slot the allocator holds (not Idle).
+    const auto busySlots = [](const SeraphisEngine& engine) {
+        std::uint32_t mask = 0u;
+        for (std::size_t v = 0; v < SeraphisEngine::kMaxVoices; ++v) {
+            if (engine.getVoiceState(v) != VoiceState::Idle) {
+                mask |= slotBit(v);
+            }
+        }
+        return mask;
+    };
+
+    auto fresh = makeEngine(4);
+    fresh->noteOn(midi(67), kVel);
+    const std::uint32_t freshSlots = busySlots(*fresh);
+    std::vector<float> refL(kHalfSecond, 0.0f);
+    std::vector<float> refR(kHalfSecond, 0.0f);
+    renderInto(*fresh, refL.data(), refR.data(), kHalfSecond, kBlock);
+
+    auto live = makeEngine(4);
+    live->noteOn(midi(55), kVel);
+    live->noteOn(midi(62), kVel);
+    std::vector<float> gotL(kHalfSecond, 0.0f);
+    std::vector<float> gotR(kHalfSecond, 0.0f);
+    renderInto(*live, gotL.data(), gotR.data(), kHalfSecond, kBlock);
+    live->silence();
+    live->noteOn(midi(67), kVel);
+    const std::uint32_t liveSlots = busySlots(*live);
+    renderInto(*live, gotL.data(), gotR.data(), kHalfSecond, kBlock);
+
+    // Non-vacuity: the reference sounds.
+    REQUIRE(peakOf(refL, refR) > 0.0f);
+    REQUIRE(freshSlots == slotBit(0));  // the first note-on takes slot 0, and nothing else is held
+
+    std::size_t firstDiff = kHalfSecond;
+    float worst = 0.0f;
+    for (std::size_t i = 0; i < kHalfSecond; ++i) {
+        const float d = std::max(std::fabs(refL[i] - gotL[i]), std::fabs(refR[i] - gotR[i]));
+        if (d > 0.0f && firstDiff == kHalfSecond) {
+            firstDiff = i;
+        }
+        worst = std::max(worst, d);
+    }
+    INFO("held slots after silence() 0x" << std::hex << liveSlots << " (fresh 0x" << freshSlots << ")" << std::dec
+                                         << ", first differing sample " << firstDiff << ", max |diff| "
+                                         << 20.0 * std::log10(std::max(static_cast<double>(worst), 1e-30)) << " dB");
+    REQUIRE(liveSlots == freshSlots);
+    // The allocation serials restart with the pool, as prepare() leaves them.
+    REQUIRE(live->getVoiceAllocationSerial(0) == fresh->getVoiceAllocationSerial(0));
+    REQUIRE(firstDiff == kHalfSecond);
+}

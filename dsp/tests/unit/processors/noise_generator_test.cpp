@@ -2972,3 +2972,79 @@ TEST_CASE("NoiseGenerator: crackle, velvet and rumble keep level and spectrum in
     INFO("VinylCrackle 44.1k seed sets: " << crackleA.levelDb << " dB vs " << crackleB.levelDb << " dB");
     CHECK(std::abs(crackleA.levelDb - crackleB.levelDb) <= 0.2);
 }
+
+// =============================================================================
+// Block-rate audit T9.7 (RULE-1210-OPEN-RADIO-LOWPASS-WARP): the RadioStatic
+// low-pass (5 kHz, Q 0.707) keeps its 44.1 kHz response at every rate
+// =============================================================================
+// The RBJ section's bilinear zero at Nyquist made the 12.5-16 kHz stopband
+// deeper at 44.1 kHz than above it (+5 to +6 dB at 96 / 192 kHz), which is the
+// band Iterum's BBD clock noise fills. The filter's response per band is read
+// as RadioStatic's band power over White's, both rendered with the same seed at
+// the same rate (both consume the same white sequence), so the noise statistics
+// cancel and only the filter is compared against its 44.1 kHz response.
+
+TEST_CASE("NoiseGenerator: RadioStatic low-pass keeps its 44.1 kHz response at every rate (T9.7)",
+          "[noise][rate][block-rate]") {
+    constexpr double kSeconds = 5.0;
+    const std::vector<std::uint32_t> seeds = {71u};
+    auto responseDb = [&](double fs) {
+        const Br104Measurement radio = br104Measure(NoiseType::RadioStatic, fs, kSeconds, seeds);
+        const Br104Measurement white = br104Measure(NoiseType::White, fs, kSeconds, seeds);
+        std::array<double, kBr104NumBands> r{};
+        for (std::size_t b = 0; b < r.size(); ++b) r[b] = radio.bandsDb[b] - white.bandsDb[b];
+        return r;
+    };
+    const auto ref = responseDb(44100.0);
+    constexpr std::array<double, 5> kRates = {48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+    for (const double fs : kRates) {
+        const auto here = responseDb(fs);
+        for (std::size_t b = 0; b < here.size(); ++b) {
+            const double lo = kBr104BandLoHz * std::pow(kBr104BandHiHz / kBr104BandLoHz,
+                                                        static_cast<double>(b) / kBr104NumBands);
+            INFO("RadioStatic at " << fs << " Hz, band " << b << " (from " << lo << " Hz): " << here[b]
+                                   << " dB vs " << ref[b] << " dB at 44.1k");
+            CHECK(std::abs(here[b] - ref[b]) <= 0.5);
+        }
+    }
+}
+
+TEST_CASE("NoiseGenerator: RadioStatic at 44.1 kHz is the 5 kHz RBJ low-pass, sample for sample (T9.7)",
+          "[noise][rate][block-rate]") {
+    // The 44.1 kHz render is the voicing reference (B3): the generator's output
+    // must be the white sequence through Biquad(Lowpass, 5000, 0.707) at 44.1 kHz,
+    // clamped, times the settled level and master gains, exactly.
+    constexpr std::uint32_t kSeed = 72u;
+    constexpr std::size_t kBlock = 512;
+    constexpr std::size_t kLength = 44100;
+    constexpr std::size_t kSettle = 4410;  // the 5 ms smoothers complete well before 0.1 s
+
+    NoiseGenerator gen;
+    gen.setSeed(kSeed);
+    gen.prepare(44100.0f, kBlock);
+    gen.setNoiseEnabled(NoiseType::RadioStatic, true);
+    gen.setNoiseLevel(NoiseType::RadioStatic, 0.0f);
+    gen.setMasterLevel(0.0f);
+    std::vector<float> out(kLength);
+    for (std::size_t done = 0; done < kLength; done += kBlock)
+        gen.process(out.data() + done, std::min(kBlock, kLength - done));
+
+    Xorshift32 rng;
+    rng.seed(kSeed);
+    Biquad reference;
+    reference.configure(FilterType::Lowpass, 5000.0f, 0.707f, 0.0f, 44100.0f);
+    const float levelGain = dbToGain(0.0f);
+    const float masterGain = dbToGain(0.0f);
+    std::size_t mismatches = 0;
+    std::size_t firstMismatch = kLength;
+    for (std::size_t n = 0; n < kLength; ++n) {
+        const float radio = std::clamp(reference.process(rng.nextFloat()), -1.0f, 1.0f);
+        const float expected = (radio * levelGain) * masterGain;
+        if (n >= kSettle && out[n] != expected) {
+            ++mismatches;
+            firstMismatch = std::min(firstMismatch, n);
+        }
+    }
+    INFO("first mismatch at sample " << firstMismatch);
+    CHECK(mismatches == 0);
+}

@@ -1667,3 +1667,27 @@ TEST_CASE("ShimmerDelay: prepare and reset after use render like a fresh delay (
         br162CheckMove(44100.0, 512, 96000.0, 64);
     }
 }
+
+// Block-rate audit T9.9 (RULE-1210, BR-162; design 2.20): Iterum's re-activation
+// calls reset() only, with no prepare(). A delay used for 1.5 s and then reset
+// renders what a fresh one renders, sample for sample over 1 s.
+TEST_CASE("ShimmerDelay: reset after use renders like a fresh delay (RULE-1210, BR-162)",
+          "[effects][shimmer][reconfigure][BR-162]") {
+    constexpr double fs = 44100.0;
+    constexpr std::size_t block = 512;
+    const auto input = br162Input(fs);
+    const std::span<const float> oneSecond(input.data(), static_cast<std::size_t>(fs));
+    for (int channel = 0; channel < 2; ++channel) {
+        INFO("channel " << (channel == 0 ? "L" : "R"));
+        const auto factory = [] { return br162Make(fs, block); };
+        const auto useThenReset = [&](std::unique_ptr<ShimmerDelay>& d) {
+            Br162Render use{fs, block, channel};
+            const std::span<const float> used(input.data(), static_cast<std::size_t>(1.5 * fs));
+            (void)Krate::TestSupport::partition_check_detail::renderInCalls(
+                d, use, used, {Krate::TestSupport::kPartitionReferenceBlock});
+            (*d).reset();
+        };
+        Krate::TestSupport::checkResetEqualsFresh(factory, useThenReset, Br162Render{fs, block, channel},
+                                                  oneSecond, 0.0);
+    }
+}

@@ -1133,10 +1133,19 @@ TEST_CASE("BBDDelay feedback produces repeating echoes", "[features][bbd-delay][
     delay.setMix(1.0f);       // Full wet to measure echoes
     delay.setModulation(0.0f); // No modulation for clean measurement
     delay.setAge(0.0f);        // Minimal character effects
+    // reset() returns every setting to its construction value, so each section sets them again after it
+    auto resetAndSetUp = [&delay](float feedback) {
+        delay.reset();
+        delay.setTime(kDelayMs);
+        delay.setMix(1.0f);
+        delay.setModulation(0.0f);
+        delay.setAge(0.0f);
+        delay.setFeedback(feedback);
+        delay.snapParameters();
+    };
 
     SECTION("with feedback 0%, only one echo appears") {
-        delay.setFeedback(0.0f);
-        delay.reset();
+        resetAndSetUp(0.0f);
 
         // Send an impulse
         std::vector<float> left(44100, 0.0f);
@@ -1174,8 +1183,7 @@ TEST_CASE("BBDDelay feedback produces repeating echoes", "[features][bbd-delay][
     }
 
     SECTION("with feedback 50%, multiple echoes appear") {
-        delay.setFeedback(0.5f);
-        delay.reset();
+        resetAndSetUp(0.5f);
 
         // Send an impulse
         std::vector<float> left(44100, 0.0f);
@@ -1245,9 +1253,15 @@ TEST_CASE("BBDDelay feedback transition doesn't cause distortion",
     delay.setModulation(0.0f); // No modulation
     delay.setAge(0.0f);        // Minimal character effects
 
-    // Phase 1: Build up signal with moderate feedback
-    delay.setFeedback(0.7f);
+    // Phase 1: Build up signal with moderate feedback (reset() returns every setting to its construction
+    // value, so they are set again after it)
     delay.reset();
+    delay.setTime(kDelayMs);
+    delay.setMix(1.0f);
+    delay.setModulation(0.0f);
+    delay.setAge(0.0f);
+    delay.setFeedback(0.7f);
+    delay.snapParameters();
 
     std::vector<float> left(kBlockSize, 0.0f);
     std::vector<float> right(kBlockSize, 0.0f);
@@ -1344,23 +1358,26 @@ TEST_CASE("BBDDelay spectral analysis: older era creates more harmonics",
     SECTION("SAD1024 era has more harmonics than MN3005") {
         // MN3005: cleanest chip (drive 0.1)
         // SAD1024: oldest/noisiest chip (drive 0.6)
+        // reset() returns every setting to its construction value, so the settings follow it
         BBDDelay delayClean;
         delayClean.prepare(sampleRate, 512, 1000.0f);
+        delayClean.reset();
         delayClean.setTime(100.0f);
         delayClean.setMix(1.0f);
         delayClean.setFeedback(0.0f);
         delayClean.setEra(BBDChipModel::MN3005);  // Cleanest chip
         delayClean.setModulation(0.0f);
-        delayClean.reset();
+        delayClean.snapParameters();
 
         BBDDelay delayVintage;
         delayVintage.prepare(sampleRate, 512, 1000.0f);
+        delayVintage.reset();
         delayVintage.setTime(100.0f);
         delayVintage.setMix(1.0f);
         delayVintage.setFeedback(0.0f);
         delayVintage.setEra(BBDChipModel::SAD1024);  // Oldest/noisiest chip
         delayVintage.setModulation(0.0f);
-        delayVintage.reset();
+        delayVintage.snapParameters();
 
         const size_t totalSamples = fftSize * 4;
         std::vector<float> cleanL(totalSamples);
@@ -1802,5 +1819,120 @@ TEST_CASE("BR-164 BBD compander times are the 44.1 kHz times at every rate",
                 CHECK(std::abs(t / t44 - 1.0) <= 0.02);
             }
         }
+    }
+}
+
+// =============================================================================
+// Block-rate audit T9.9 (RULE-1210, BR-159; design 2.20): a delay that was used
+// and then reset (Iterum's setActive), or prepared again and reset, renders what
+// a fresh one renders, sample for sample. The parameters are set before every
+// call, in the order of Iterum's applyModeParams for BBD, so a fresh delay glides
+// from its construction values to them; a reset one must glide the same way.
+// =============================================================================
+
+namespace {
+
+constexpr float kBbdResetMaxDelayMs = 1000.0f;  // what Iterum's setupProcessing passes
+
+/// 2 s at fs: a 30 ms burst of seeded noise (amplitude 0.5) from 0.05 s, then silence.
+std::vector<float> bbdResetInput(double fs) {
+    std::vector<float> in(static_cast<std::size_t>(2.0 * fs), 0.0f);
+    const auto start = static_cast<std::size_t>(0.05 * fs);
+    const auto length = static_cast<std::size_t>(0.03 * fs);
+    std::uint32_t state = 0x1234567u;
+    for (std::size_t i = start; i < start + length; ++i) {
+        state = state * 1664525u + 1013904223u;
+        in[i] = 0.5f * (static_cast<float>(state >> 8) / 8388608.0f - 1.0f);
+    }
+    return in;
+}
+
+/// Construct, prepare, reset: the host order Iterum uses.
+std::unique_ptr<BBDDelay> bbdResetMake(double fs, std::size_t maxBlock) {
+    auto d = std::make_unique<BBDDelay>();
+    d->prepare(fs, maxBlock, kBbdResetMaxDelayMs);
+    (*d).reset();
+    return d;
+}
+
+/// Iterum's BBD setters, in its order, with non-default values.
+void bbdResetApply(BBDDelay& d) {
+    d.setTime(320.0f);
+    d.setTimeMode(TimeMode::Free);
+    d.setNoteValue(NoteValue::Quarter, NoteModifier::None);
+    d.setFeedback(0.55f);
+    d.setModulation(0.3f);
+    d.setModulationRate(1.3f);
+    d.setAge(0.4f);
+    d.setEra(BBDChipModel::MN3205);
+    d.setMix(0.6f);
+}
+
+/// Sets the parameters, then renders samples [offset, offset + n) of the mono
+/// input on both channels in process() calls of at most maxBlock samples, and
+/// writes channel `channel` (0 = L, 1 = R) into `out`.
+struct BbdResetRender {
+    double fs = 44100.0;
+    std::size_t maxBlock = 512;
+    int channel = 0;
+
+    void operator()(std::unique_ptr<BBDDelay>& d, std::span<const float> in, std::span<float> out,
+                    std::size_t offset, std::size_t n) const {
+        bbdResetApply(*d);
+        const BlockContext ctx{.sampleRate = fs, .tempoBPM = 120.0};
+        std::vector<float> l(in.begin() + static_cast<std::ptrdiff_t>(offset),
+                             in.begin() + static_cast<std::ptrdiff_t>(offset + n));
+        std::vector<float> r = l;
+        for (std::size_t at = 0; at < n; at += maxBlock) {
+            d->process(l.data() + at, r.data() + at, std::min(maxBlock, n - at), ctx);
+        }
+        const auto& src = channel == 0 ? l : r;
+        std::copy(src.begin(), src.end(), out.begin() + static_cast<std::ptrdiff_t>(offset));
+    }
+};
+
+/// A delay used for 1.5 s at useFs / useBlock, then (when `reprepare`) prepared
+/// at fs / block, then reset, against a fresh delay prepared at fs / block:
+/// sample-exact over 1 s.
+void bbdResetCheckMove(double useFs, std::size_t useBlock, double fs, std::size_t block, bool reprepare) {
+    const auto input = bbdResetInput(fs);
+    const auto useInput = bbdResetInput(useFs);
+    const std::span<const float> oneSecond(input.data(), static_cast<std::size_t>(fs));
+    for (int channel = 0; channel < 2; ++channel) {
+        INFO("channel " << (channel == 0 ? "L" : "R"));
+        const auto factory = [useFs, useBlock] { return bbdResetMake(useFs, useBlock); };
+        const auto freshFactory = [fs, block] { return bbdResetMake(fs, block); };
+        const auto useThenReset = [&](std::unique_ptr<BBDDelay>& d) {
+            BbdResetRender use{useFs, useBlock, channel};
+            const std::span<const float> used(useInput.data(), static_cast<std::size_t>(1.5 * useFs));
+            (void)Krate::TestSupport::partition_check_detail::renderInCalls(
+                d, use, used, {Krate::TestSupport::kPartitionReferenceBlock});
+            if (reprepare) {
+                d->prepare(fs, block, kBbdResetMaxDelayMs);
+            }
+            (*d).reset();
+        };
+        // The used object comes from the use configuration; the reference is a fresh one at fs / block
+        BbdResetRender render{fs, block, channel};
+        const auto reference = Krate::TestSupport::partition_check_detail::renderReference(
+            freshFactory, render, oneSecond);
+        auto object = factory();
+        useThenReset(object);
+        const auto actual = Krate::TestSupport::partition_check_detail::renderInCalls(
+            object, render, oneSecond, {Krate::TestSupport::kPartitionReferenceBlock});
+        Krate::TestSupport::partition_check_detail::requireAllWithin(
+            {Krate::TestSupport::partition_check_detail::compare("reset", reference, actual, 0.0)});
+    }
+}
+
+}  // namespace
+
+TEST_CASE("BBDDelay: reset after use renders like a fresh delay (RULE-1210, BR-159)",
+          "[effects][bbd-delay][reconfigure][BR-159]") {
+    SECTION("44.1 kHz / 512 reactivate (reset only)") {
+        bbdResetCheckMove(44100.0, 512, 44100.0, 512, false);
+    }
+    SECTION("44.1 kHz / 512 -> 96 kHz / 64 (prepare, then reset)") {
+        bbdResetCheckMove(44100.0, 512, 96000.0, 64, true);
     }
 }

@@ -341,7 +341,10 @@ T::ProbeScenario scenario(const std::string& key) {
             .param(0.9503, G::kArpEuclideanStepsId, listN(8 - 2, 31))
             .param(0.9503, G::kArpEuclideanRotationId, listN(1, 32))
             .ramp(1.0, 1.6, G::kArpFreeRateId, freeRateN(13.7), freeRateN(3.1))
-            .isModulated(13.7, 0.15, 0.9);
+            // Three held notes in UpDown repeat every 2 x (3 - 1) = 4 steps, so the pitch (the centroid) repeats at a
+            // quarter of the 13.7 Hz step rate while the level follows the steps.
+            .isModulated(13.7, 0.15, 0.9)
+            .centroidModulatedAt(13.7 / 4.0);
     } else if (key == "audition") {
         // The audition voice as audio: saw, decay 2000 ms, volume 0.5; a waveform switch to square between two notes.
         // Each pitch window lies inside ONE sounding arp note (BR-202): gate 100 %, Retrigger Note and note value 1/4,

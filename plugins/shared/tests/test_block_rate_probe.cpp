@@ -70,6 +70,7 @@ enum class ToyKind : std::uint8_t {
     EchoDelay,          // an effect: input into a 300 ms feedback delay (feedback 0.5)
     EchoDelayRatey,     // the same with the delay fixed at 13230 samples
     LevelLfo,           // the level moves with a 4 Hz sine (rate-correct)
+    LevelAndPitchLfo,   // the level moves with an 8 Hz sine and the pitch (so the centroid) with a 2 Hz sine (T9.5)
     NoiseLevel,         // the level is seeded noise held per 5 ms (no LFO)
     LongTail,           // a 5 s release
     QuietAboveRef,      // the level is 20 dB lower at every rate above 44.1 kHz (T7.6)
@@ -281,6 +282,8 @@ public:
             const double t = static_cast<double>(samplesSinceActivation_ + i) / sampleRate_;
             if constexpr (K == ToyKind::LevelLfo) {
                 g *= 1.0 + 0.5 * std::sin(2.0 * std::numbers::pi * 4.0 * t);
+            } else if constexpr (K == ToyKind::LevelAndPitchLfo) {
+                g *= 1.0 + 0.5 * std::sin(2.0 * std::numbers::pi * 8.0 * t);
             } else if constexpr (K == ToyKind::NoiseLevel) {
                 auto z = static_cast<std::uint64_t>(std::floor(t / 0.005)) * 0x9E3779B97F4A7C15ull + 0x2545F4914F6CDD1Dull;
                 z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
@@ -295,7 +298,8 @@ public:
             for (auto& v : voices_) {
                 if (!v.active) continue;
                 sum += 0.25 * v.velocity * v.env * std::sin(v.phase);
-                const double f = 440.0 * std::pow(2.0, (v.pitch - 69) / 12.0);
+                double f = 440.0 * std::pow(2.0, (v.pitch - 69) / 12.0);
+                if constexpr (K == ToyKind::LevelAndPitchLfo) f *= 1.0 + 0.6 * std::sin(2.0 * std::numbers::pi * 2.0 * t);
                 const double rate = K == ToyKind::Ratey ? 44100.0 : sampleRate_;
                 v.phase += 2.0 * std::numbers::pi * f / rate;
                 if (v.phase > 2.0 * std::numbers::pi) v.phase -= 2.0 * std::numbers::pi;
@@ -713,6 +717,51 @@ TEST_CASE("BlockRateProbe_SelfTest_BaselineJudgement", "[block-rate][selftest]")
     CHECK(empty.unlistedKeys.size() == 10u);
     CHECK(empty.stale.empty());
     CHECK(empty.tolerated == 0u);
+
+    // A listed key goes stale when every row reads at most kListedStaleFractionOfBar x its bar (value against bar,
+    // not the verdict string); above that, a bad row, or a bar-less suspicious row keeps it tolerated.
+    const auto barRow = [](const std::string& config, double value, double bar) {
+        TS::ProbeRow r = syntheticRow("r", config, TS::BlockRateProbeDetail::verdictOf(std::fabs(value), bar));
+        r.check = "rate";
+        r.metric = "band_distance_db";
+        r.value = value;
+        r.bar = bar;
+        return r;
+    };
+    const auto rateKey = [&](const std::string& config) { return TS::blockRateBaselineKey(kCase, barRow(config, 0.0, 1.0)); };
+    const double staleAt = TS::BlockRateProbeDetail::kListedStaleFractionOfBar;
+    const std::vector<TS::ProbeRow> barRows{
+        barRow("P", 0.6 * 1.5, 1.5),   // listed, 0.6 x bar (suspicious) -> stale
+        barRow("P", -0.2, 1.5),        //   and an ok row
+        barRow("Q", -staleAt, 1.0),    // listed, exactly the stale fraction, negative -> stale
+        barRow("R", 0.85 * 1.5, 1.5),  // listed, 0.85 x bar -> tolerated
+        barRow("S", 0.6 * 1.5, 1.5),   // listed, one row 0.6 x bar, one 1.01 x bar (bad) -> tolerated
+        barRow("S", 1.01 * 1.5, 1.5),
+        [&] {                          // listed, bar-less suspicious row -> tolerated
+            TS::ProbeRow r = barRow("T", 3.0, 0.0);
+            r.verdict = "suspicious";
+            return r;
+        }(),
+        [&] {                          // listed, suspicious with no value judged ("onset found at one rate only") -> tolerated
+            TS::ProbeRow r = barRow("V", 0.0, 1.0);
+            r.verdict = "suspicious";
+            return r;
+        }(),
+        barRow("U", TS::BlockRateProbeDetail::kDeleteListedFractionOfBar * 1.5, 1.5),  // unlisted, 0.9 x bar -> allowed
+    };
+    REQUIRE(barRows[0].verdict == "suspicious");
+    REQUIRE(barRows[3].verdict == "suspicious");
+    REQUIRE(barRows[5].verdict == "bad");
+    REQUIRE(barRows[8].verdict == "suspicious");
+    const std::vector<std::string> barLines{rateKey("P") + "  # BR-010", rateKey("Q"), rateKey("R") + "  # BR-011 ruled 2026-12-02",
+                                            rateKey("S"), rateKey("T"), rateKey("V")};
+    const TS::BaselineJudgement b = TS::judgeAgainstBaseline(barRows, kCase, barLines);
+    std::vector<std::string> barStale = b.stale;
+    std::sort(barStale.begin(), barStale.end());
+    CHECK(barStale == std::vector<std::string>{rateKey("P"), rateKey("Q")});
+    CHECK(b.tolerated == 4u);  // R, S, T, V
+    CHECK(b.unlistedKeys.empty());
+    CHECK(b.failingKeys == std::vector<std::string>{rateKey("S")});
 }
 
 TEST_CASE("BlockRateProbe_SelfTest_BaselineModes", "[block-rate][selftest]") {
@@ -932,6 +981,97 @@ TEST_CASE("BlockRateProbe_Harness_LowPitchEnvelope", "[block-rate][selftest]") {
     CHECK(allOk(decay));
 }
 
+/// A 440 Hz tone with a 100 ms plateau: four Hann bursts of 100 ms, 50 ms apart (22 cycles: in phase), whose sum is
+/// flat between 70 and 220 ms. Burst k's amplitude is 0.4 x (1 + tilt x k / 3).
+static Krate::TestSupport::ProbeScenario plateauBurstScenario(double tilt) {
+    namespace TS = Krate::TestSupport;
+    std::vector<TS::ProbeScenario::InputFn> parts;
+    parts.reserve(4);
+    for (int k = 0; k < 4; ++k)
+        parts.push_back(TS::ProbeSignals::toneBurst(440.0, 0.02 + 0.05 * k, 0.1, 0.4 * (1.0 + tilt * k / 3.0)));
+    TS::ProbeScenario s;
+    // The render ends before the toy's first echo (300 ms after the first burst).
+    s.named("burst-decay")
+        .lasting(0.31)
+        .input([parts](int bus, int ch, double t) {
+            float v = 0.0f;
+            for (const auto& p : parts) v += p(bus, ch, t);
+            return v;
+        }, 0.27)
+        .onsetAt(0.02);
+    return s;
+}
+
+TEST_CASE("BlockRateProbe_Harness_BurstRippleDecay", "[block-rate][selftest]") {
+    namespace TS = Krate::TestSupport;
+    namespace D = TS::BlockRateProbeDetail;
+    // RULE-1210: a 440 Hz tone's power ripples at 880 Hz (1.136 ms). Two renders whose levels differ by 0.01 dB (the
+    // second rises by 0.01 dB across its plateau) must measure the same decay: its anchor is no ripple crest.
+    const auto hooks = toyHooks<ToyKind::EchoDelay>("harness-burst-decay");
+    const auto features = [&hooks](const TS::ProbeScenario& s) {
+        const D::Timeline tl = D::buildTimeline(s, D::kRefRate, {}, D::resolveParamInfo<BlockRateToyController>(""));
+        return D::extractFeatures(D::freshRender(hooks, s, tl, D::kRefRate, D::fixedPlan(512)), s);
+    };
+    const D::Features flat = features(plateauBurstScenario(0.0));
+    const D::Features tilted = features(plateauBurstScenario(std::pow(10.0, 0.01 / 20.0) - 1.0));
+    std::printf("SELFTEST plateau decay: peak %+.5f dB, decay %.4f ms (flat %.4f ms)\n", tilted.peakDb - flat.peakDb,
+                tilted.decayMs, flat.decayMs);
+    REQUIRE(flat.decayMs > 0.0);
+    REQUIRE(tilted.decayMs > 0.0);
+    REQUIRE(std::fabs(tilted.peakDb - flat.peakDb) <= 0.0101);
+    CHECK(std::fabs(tilted.decayMs - flat.decayMs) < 0.1);
+}
+
+TEST_CASE("BlockRateProbe_Harness_BurstRippleOnsets", "[block-rate][selftest]") {
+    namespace TS = Krate::TestSupport;
+    namespace S = TS::ProbeSignals;
+    namespace D = TS::BlockRateProbeDetail;
+    // RULE-1210: a 1000 / 660 / 330 Hz burst phrase (Iterum's preset phrase), the input itself sampled at each rate.
+    // The 660 and 330 Hz bursts rise slowly (3 s Hann), so their onsets are first crossings on rippled slopes; they
+    // must agree across rates at eight phases of the ripple against the slope (the bursts shifted by 1/8 of 1.515 ms).
+    constexpr double kLen = 3.0;
+    constexpr int kVariants = 8;
+    for (int variant = 0; variant < kVariants; ++variant) {
+        const double d = 0.001515 * variant / kVariants;
+        const auto b0 = S::toneBurst(1000.0, 0.05, 0.02, 0.5);
+        const auto b1 = S::toneBurst(660.0, 0.10 + d, kLen, 0.35);
+        const auto b2 = S::toneBurst(330.0, 0.15 + kLen + d, kLen, 0.4);
+        TS::ProbeScenario s;
+        s.named("burst-onsets")
+            .lasting(0.4 + kLen + d)
+            .input([b0, b1, b2](int bus, int ch, double t) { return b0(bus, ch, t) + b1(bus, ch, t) + b2(bus, ch, t); },
+                   0.15 + 2.0 * kLen + d)
+            .onsetAt(0.05)
+            .onsetAt(0.10 + d)
+            .onsetAt(0.15 + kLen + d);
+        std::vector<std::pair<double, D::Features>> at;
+        for (const double rate : {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+            D::Render r;
+            r.sampleRate = rate;
+            r.mainChannels = 2;
+            const auto n = static_cast<std::size_t>(std::llround(s.duration * rate));
+            r.channels.assign(2, std::vector<float>(n, 0.0f));
+            for (std::size_t i = 0; i < n; ++i)
+                for (std::size_t c = 0; c < 2; ++c)
+                    r.channels[c][i] = s.inputSignal(0, static_cast<int>(c), static_cast<double>(i) / rate);
+            at.emplace_back(rate, D::extractFeatures(r, s));
+        }
+        const auto& ref = at.front().second;
+        REQUIRE(ref.onsetsMs.size() == 3u);
+        for (std::size_t i = 1; i < at.size(); ++i) {
+            const auto& f = at[i].second;
+            REQUIRE(f.onsetsMs.size() == 3u);
+            for (std::size_t k = 1; k < 3; ++k) {
+                std::printf("SELFTEST burst onset[%zu] variant %d %.1f Hz: %+.4f ms (44.1k %.4f ms)\n", k, variant,
+                            at[i].first, f.onsetsMs[k] - ref.onsetsMs[k], ref.onsetsMs[k]);
+                INFO("variant " << variant << ", rate " << at[i].first << ", onset " << k);
+                REQUIRE(ref.onsetsMs[k] >= 0.0);
+                CHECK(std::fabs(f.onsetsMs[k] - ref.onsetsMs[k]) < 0.1);
+            }
+        }
+    }
+}
+
 TEST_CASE("BlockRateProbe_Harness_Echoes", "[block-rate][selftest]") {
     namespace TS = Krate::TestSupport;
     namespace D = TS::BlockRateProbeDetail;
@@ -1018,6 +1158,29 @@ TEST_CASE("BlockRateProbe_Harness_ModulationStrength", "[block-rate][selftest]")
     CHECK(allNa(noiseRows));
 }
 
+TEST_CASE("BlockRateProbe_Harness_CentroidDefinitionRate", "[block-rate][selftest]") {
+    // T9.5: the centroid trace is judged against its own declared rate: a level at 8 Hz and a centroid at 2 Hz, both
+    // declared, both definition rows ok; with only the level rate declared the centroid row is judged against it.
+    namespace TS = Krate::TestSupport;
+    TS::ProbeScenario both;
+    both.named("lfo2").lasting(2.0).note(0.05, 57, 0.8f, 1.9).pitchedAt(220.0).isModulated(8.0, 0.3, 1.8).centroidModulatedAt(2.0);
+    const Rows rows = TS::runRateChecks(toyHooks<ToyKind::LevelAndPitchLfo>("harness-lfo2"), {both}, "harness");
+    const auto levelDef = rowsWhere(rows, "rate", "44.1k vs definition", "mod_rate_level_hz_vs_definition");
+    const auto centroidDef = rowsWhere(rows, "rate", "44.1k vs definition", "mod_rate_centroid_hz_vs_definition");
+    printRows("level definition", levelDef);
+    printRows("centroid definition", centroidDef);
+    REQUIRE(levelDef.size() == 1u);
+    REQUIRE(centroidDef.size() == 1u);
+    CHECK(levelDef.front()->verdict == "ok");
+    CHECK(centroidDef.front()->verdict == "ok");
+    TS::ProbeScenario levelOnly = both;
+    levelOnly.named("lfo2-level-only").centroidModulatedAt(0.0);
+    const Rows rows2 = TS::runRateChecks(toyHooks<ToyKind::LevelAndPitchLfo>("harness-lfo2"), {levelOnly}, "harness");
+    const auto centroidDef2 = rowsWhere(rows2, "rate", "44.1k vs definition", "mod_rate_centroid_hz_vs_definition");
+    REQUIRE(centroidDef2.size() == 1u);
+    CHECK(centroidDef2.front()->verdict == "bad");
+}
+
 TEST_CASE("BlockRateProbe_Harness_OnsetAndPeak", "[block-rate][selftest]") {
     namespace TS = Krate::TestSupport;
     namespace D = TS::BlockRateProbeDetail;
@@ -1081,6 +1244,77 @@ TEST_CASE("BlockRateProbe_Harness_TailPastRender", "[block-rate][selftest]") {
     printRows("tail", tail);
     REQUIRE(tail.size() == 5u);
     CHECK(allNa(tail));
+}
+
+// T9.3: tail_minus60_ms is read at sample resolution (interpolated between the 10 kHz trace samples), not at the trace
+// step of 0.1 ms. Two exponential tails of about 1.8 ms whose -60 dB crossings differ by 0.03 ms straddle a trace step.
+TEST_CASE("BlockRateProbe_Harness_TailResolution", "[block-rate][selftest]") {
+    namespace TS = Krate::TestSupport;
+    namespace D = TS::BlockRateProbeDetail;
+    constexpr double sr = 44100.0;
+    constexpr double noteEnd = 0.2;
+    TS::ProbeScenario s;
+    s.named("tail-res").lasting(0.4).note(0.1, 57, 0.8f, 0.1);
+    s.envWindow = 1.0 / sr;
+    const auto tailOf = [&](double tailMs) {
+        const double tau = tailMs * 1e-3 / std::log(1000.0);
+        D::Render r;
+        r.sampleRate = sr;
+        r.mainChannels = 1;
+        std::vector<float> ch(static_cast<std::size_t>(0.4 * sr), 0.0f);
+        for (std::size_t i = 0; i < ch.size(); ++i) {
+            const double t = static_cast<double>(i) / sr;
+            if (t >= 0.1 && t < noteEnd) ch[i] = 1.0f;
+            else if (t >= noteEnd) ch[i] = static_cast<float>(std::exp(-(t - noteEnd) / tau));
+        }
+        r.channels.push_back(std::move(ch));
+        return D::extractFeatures(r, s, true).tailMs;
+    };
+    const double a = tailOf(1.78);
+    const double b = tailOf(1.81);
+    INFO("tail A " << a << " ms, tail B " << b << " ms");
+    CHECK(std::abs(b - a) < 0.05);
+    CHECK(std::abs(a - 1.78) < 0.05);
+    CHECK(std::abs(b - 1.81) < 0.05);
+}
+
+// T9.4 (RULE-1210-OPEN-MODULATED-RELEASE, ruling (a), 2026-12-11): a 220 Hz tone amplitude-modulated at 5 Hz, depth 1
+// (the LFO keeps running), released with a decay that reaches -20 dB 300 ms after the note-off. Two renders whose
+// note-offs lie 0.1 ms apart, on either side of the point where the raw trace's -20 dB crossing moves from this LFO
+// trough to the next: for a scenario declared modulated, release_ms is read on the trace smoothed over one declared
+// modulation period, so a trough does not decide it.
+TEST_CASE("BlockRateProbe_Harness_ModulatedRelease", "[block-rate][selftest]") {
+    namespace TS = Krate::TestSupport;
+    namespace D = TS::BlockRateProbeDetail;
+    constexpr double sr = 44100.0;
+    constexpr double kOn = 0.1;
+    constexpr double kLfoHz = 5.0;
+    constexpr double kCarrierHz = 220.0;  // MIDI 57: the envelope window is two of its periods
+    const auto releaseOf = [&](double noteOff) {
+        TS::ProbeScenario s;
+        s.named("mod-release").lasting(2.0).note(kOn, 57, 0.8f, noteOff - kOn).isModulated(kLfoHz, 0.3, noteOff);
+        D::Render r;
+        r.sampleRate = sr;
+        r.mainChannels = 1;
+        std::vector<float> ch(static_cast<std::size_t>(2.0 * sr), 0.0f);
+        for (std::size_t i = 0; i < ch.size(); ++i) {
+            const double t = static_cast<double>(i) / sr;
+            if (t < kOn) continue;
+            const double lfo = 0.5 * (1.0 - std::cos(2.0 * std::numbers::pi * kLfoHz * (t - kOn)));
+            const double decay = t < noteOff ? 1.0 : std::pow(10.0, -(t - noteOff) / 0.3);
+            ch[i] = static_cast<float>(0.5 * lfo * decay * std::sin(2.0 * std::numbers::pi * kCarrierHz * t));
+        }
+        r.channels.push_back(std::move(ch));
+        return D::extractFeatures(r, s, true).releaseMs;
+    };
+    // On the raw trace the first note-off crosses -20 dB in this trough (7.9 ms), the second only near the next one
+    // (203 ms): measured with today's definition on the audited probe.
+    const double a = releaseOf(1.0965);
+    const double b = releaseOf(1.0966);
+    INFO("release A " << a << " ms, release B " << b << " ms");
+    REQUIRE(a >= 0.0);
+    REQUIRE(b >= 0.0);
+    CHECK(std::abs(b - a) < 1.0);
 }
 
 // T7.6 (user ruling, 2026-12-10): release_ms and tail_minus60_ms are n/a when the level at note-off is below the

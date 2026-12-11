@@ -31,6 +31,7 @@
 #include <krate/dsp/core/math_constants.h>
 #include <krate/dsp/core/note_value.h>
 #include <krate/dsp/primitives/biquad.h>
+#include <krate/dsp/primitives/crossfading_delay_line.h>  // LinearReadMatch (T9.8)
 #include <krate/dsp/primitives/delay_line.h>
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/core/audio_constants.h>
@@ -143,6 +144,9 @@ struct Tap {
     // Filter (configured via configure() method)
     Biquad filter{};
     float cachedSampleRate = 44100.0f;
+
+    // The 44.1 kHz read response above 44.1 kHz (T9.8)
+    LinearReadMatch readMatch{};
 
     // Computed state
     float currentGain = 0.0f;       // Linear gain from levelDb
@@ -442,6 +446,10 @@ private:
     // State
     std::array<Tap, kMaxTaps> taps_{};
     DelayLine delayLine_;           // Shared delay buffer
+    // The table the taps' read sections share above 44.1 kHz (T9.8), owned only
+    // at a non-standard rate, and whether there is one (false at and below 44.1 kHz)
+    std::unique_ptr<LinearReadMatchTable> ownReadMatchTable_;
+    bool readMatchOn_ = false;
     OnePoleSmoother masterLevelSmoother_;
     OnePoleSmoother dryWetSmoother_;
 };
@@ -458,6 +466,11 @@ inline void TapManager::prepare(float sampleRate, size_t /*maxBlockSize*/,
     // Allocate delay line for maximum delay time
     const float maxDelaySeconds = maxDelayMs * 0.001f;
     delayLine_.prepare(static_cast<double>(sampleRate), maxDelaySeconds);
+
+    // The 44.1 kHz read response above 44.1 kHz (T9.8): none at and below it.
+    const LinearReadMatchTable* readMatchTable =
+        LinearReadMatchTable::forRate(static_cast<double>(sampleRate), ownReadMatchTable_);
+    readMatchOn_ = readMatchTable != nullptr;
 
     // Initialize all 16 taps
     for (auto& tap : taps_) {
@@ -480,6 +493,7 @@ inline void TapManager::prepare(float sampleRate, size_t /*maxBlockSize*/,
 
         // Store sample rate for filter configuration
         tap.cachedSampleRate = sampleRate;
+        tap.readMatch.setTable(readMatchTable);
 
         // Initial computed state
         tap.currentGain = 0.0f;
@@ -510,6 +524,7 @@ inline void TapManager::startIncrementalReset() noexcept {
 
     for (auto& tap : taps_) {
         tap.filter.reset();
+        tap.readMatch.reset();
     }
     snapSmoothers();
 }
@@ -858,6 +873,12 @@ inline void TapManager::process(const float* leftIn, const float* rightIn,
 
             // Read from delay line with interpolation (SC-003: within 1 sample accuracy)
             float sample = delayLine_.readLinear(delaySamples);
+
+            // Above 44.1 kHz: the 44.1 kHz read's response at the same delay in ms (T9.8)
+            if (readMatchOn_) {
+                tap.readMatch.setDelaySamples(delaySamples);
+                sample = tap.readMatch.process(sample);
+            }
 
             // Apply filter (FR-015 to FR-018)
             if (tap.filterMode != TapFilterMode::Bypass) {

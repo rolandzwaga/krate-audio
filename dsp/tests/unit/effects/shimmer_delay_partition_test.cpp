@@ -152,6 +152,13 @@ TEST_CASE("ShimmerDelay_ResetEqualsFresh", "[effects][shimmer][block-rate]") {
                 d->setPitchSemitones(12.0f);
                 ShimmerDelay& delay = *d;
                 delay.reset();
+                // reset() returns every setting to its construction value: the factory's settings again
+                delay.setDelayTimeMs(300.0f);
+                delay.setFeedbackAmount(0.6f);
+                delay.setShimmerMix(100.0f);
+                delay.setDryWetMix(100.0f);
+                delay.setPitchSemitones(12.0f);
+                delay.snapParameters();
             };
             Krate::TestSupport::checkResetEqualsFresh(factory, useThenReset, render,
                                                       std::span<const float>(source.left), kShBar);

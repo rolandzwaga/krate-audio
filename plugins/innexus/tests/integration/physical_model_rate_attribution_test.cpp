@@ -626,6 +626,42 @@ void attribute(const Group& g, std::vector<std::string>& lines) {
     }
 }
 
+/// T9.4: the mod-free scenario's amplitude-LFO phase at the note-off, read off the probe's envelope trace: a sinusoid
+/// at the LFO rate the ramp ends on (6 Hz), with an offset and a linear trend, least-squares fitted over the 0.5 s
+/// before the note-off; the phase is the time (ms) from the last level crest to the note-off.
+double modFreePhaseMsAtNoteOff(const Hooks& hooks, const Prepared& p, double sr, double lfoHz) {
+    const D::Render r = renderOnce(hooks, p, sr, -1);
+    const std::vector<double> tr =
+        D::envelopeTrace(r, std::min<std::size_t>(r.latency, r.length()), D::envelopeWindowSeconds(p.sc, true));
+    const double tOff = D::playingEnd(p.sc);
+    const double w = 2.0 * std::numbers::pi * lfoHz;
+    // Normal equations of [cos, sin, 1, t] (t re the note-off).
+    double a[4][5] = {};
+    const auto k0 = static_cast<std::size_t>((tOff - 0.5) * D::kTraceRate);
+    const auto k1 = std::min(tr.size(), static_cast<std::size_t>(tOff * D::kTraceRate));
+    for (std::size_t k = k0; k < k1; ++k) {
+        const double t = static_cast<double>(k) / D::kTraceRate - tOff;
+        const double basis[4] = {std::cos(w * t), std::sin(w * t), 1.0, t};
+        for (int i = 0; i < 4; ++i) {
+            for (int j = 0; j < 4; ++j) a[i][j] += basis[i] * basis[j];
+            a[i][4] += basis[i] * tr[k];
+        }
+    }
+    for (int c = 0; c < 4; ++c) {  // Gauss-Jordan (the matrix is well conditioned over 3 LFO periods)
+        for (int i = 0; i < 4; ++i) {
+            if (i == c) continue;
+            const double m = a[i][c] / a[c][c];
+            for (int j = c; j < 5; ++j) a[i][j] -= m * a[c][j];
+        }
+    }
+    const double cosCoef = a[0][4] / a[0][0];
+    const double sinCoef = a[1][4] / a[1][1];
+    const double periodMs = 1000.0 / lfoHz;
+    // Crest at t = atan2(sin, cos) / w (mod the period); the last one at or before the note-off.
+    const double crestMs = 1000.0 * std::atan2(sinCoef, cosCoef) / w;
+    return std::fmod(std::fmod(-crestMs, periodMs) + periodMs, periodMs);
+}
+
 }  // namespace
 
 TEST_CASE("Innexus_PhysicalModelRateAttribution", "[innexus][sample_rate][attribution]") {
@@ -639,4 +675,22 @@ TEST_CASE("Innexus_PhysicalModelRateAttribution", "[innexus][sample_rate][attrib
     for (const Group& g : table) attribute(g, lines);
     INFO("one ATTRIBUTION line per row of the table");
     REQUIRE(lines.size() == expected);
+    SECTION("mod-free: the amplitude LFO's phase at the note-off per rate (T9.4)") {
+        const auto it = std::find_if(table.begin(), table.end(), [](const Group& g) { return g.key == "mod-free"; });
+        REQUIRE(it != table.end());
+        const Hooks hooks = makeHooks(it->residualSource);
+        const Prepared asIs = prepare(*it, {});
+        constexpr double kLfoHz = 6.0;  // Mod 1 at the end of its 3 -> 6 Hz ramp
+        const double periodMs = 1000.0 / kLfoHz;
+        const double ref = modFreePhaseMsAtNoteOff(hooks, asIs, kRefRate, kLfoHz);
+        for (double sr : {kRefRate, 48000.0, 96000.0}) {
+            const double ph = sr == kRefRate ? ref : modFreePhaseMsAtNoteOff(hooks, asIs, sr, kLfoHz);
+            const double d = std::remainder(ph - ref, periodMs);
+            std::printf("LFO-PHASE mod-free %s: %s ms after the last level crest at the note-off (period %s ms), %s ms "
+                        "against 44.1k\n",
+                        D::rateLabel(sr).c_str(), D::fmt(ph, 5).c_str(), D::fmt(periodMs, 5).c_str(),
+                        D::fmt(d, 4).c_str());
+            std::fflush(stdout);
+        }
+    }
 }

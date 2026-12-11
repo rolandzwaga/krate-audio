@@ -275,6 +275,9 @@ public:
     void setProcessorLatencyCompensation(std::size_t samples) noexcept {
         const auto capacity = static_cast<std::size_t>(kMaxLatencyCompSeconds * sampleRate_);
         processorLatencyComp_ = std::min(samples, capacity);
+        // The read is earlier than the 44.1 kHz render's by as much (T9.8).
+        delayL_.setReadMatchReferenceOffsetSamples(static_cast<float>(processorLatencyComp_));
+        delayR_.setReadMatchReferenceOffsetSamples(static_cast<float>(processorLatencyComp_));
         bypassCompL_.reset();
         bypassCompR_.reset();
     }

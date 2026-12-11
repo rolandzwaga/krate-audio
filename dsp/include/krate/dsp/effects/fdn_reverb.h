@@ -134,13 +134,26 @@ public:
         sampleRate_ = sampleRate;
 
         // -- Scale delay lengths from 48kHz reference (FR-009) --
+        // The lengths are those of 44.1 kHz, carried to sampleRate in seconds
+        // (T9.12): a pass through a line or a diffuser step takes its length
+        // plus one sample, and that sample was a 44.1 kHz sample when the Hall
+        // was voiced. Scaled from the 48 kHz table directly, a loop at 192 kHz
+        // came round 87 us sooner and every mode sat 0.6 % higher. The part of
+        // a sample the integer read cannot reach is a first-order allpass.
+        matchRate_ = sampleRate != kVoicingReferenceRateHz;
         for (size_t i = 0; i < kNumChannels; ++i) {
-            size_t scaled = static_cast<size_t>(
-                std::round(static_cast<double>(kRefDelays[i]) * sampleRate / kReferenceSampleRate));
+            const size_t at44k1 = std::clamp(
+                static_cast<size_t>(std::round(static_cast<double>(kRefDelays[i]) * kVoicingReferenceRateHz
+                                               / kReferenceSampleRate)),
+                static_cast<size_t>(0.003 * kVoicingReferenceRateHz),
+                static_cast<size_t>(0.020 * kVoicingReferenceRateHz));
+            const FractionalRead read = readAtRate(at44k1, sampleRate);
+            lineReadSamples_[i] = read.latency;
+            lineAllpass_[i].eta = read.eta;
             // Enforce 3ms min / 20ms max per FR-009 rule 3
             size_t minDelay = static_cast<size_t>(0.003 * sampleRate);
             size_t maxDelay = static_cast<size_t>(0.020 * sampleRate);
-            delayLengths_[i] = std::clamp(scaled, minDelay, maxDelay);
+            delayLengths_[i] = std::clamp(read.length, minDelay, maxDelay);
         }
 
         // -- Allocate contiguous delay buffer with power-of-2 sections --
@@ -169,10 +182,13 @@ public:
         for (size_t step = 0; step < kNumDiffuserSteps; ++step) {
             for (size_t ch = 0; ch < kNumChannels; ++ch) {
                 size_t idx = step * kNumChannels + ch;
-                size_t scaled = static_cast<size_t>(
+                const size_t at44k1 = std::max(static_cast<size_t>(
                     std::round(static_cast<double>(kDiffRefDelays[step][ch])
-                               * sampleRate / kReferenceSampleRate));
-                scaled = std::max(scaled, size_t(1));
+                               * kVoicingReferenceRateHz / kReferenceSampleRate)), size_t(1));
+                const FractionalRead read = readAtRate(at44k1, sampleRate);
+                diffuserReadSamples_[idx] = read.latency;
+                diffuserAllpass_[idx].eta = read.eta;
+                size_t scaled = read.length;
                 diffuserDelayLengths_[idx] = scaled;
 
                 size_t secSize = nextPowerOf2(scaled + 4);
@@ -189,8 +205,8 @@ public:
         // the channels, so every pass through a line also pays, on average, this
         // much diffuser delay; the Jot gains below count it (R-220).
         meanDiffuserTransit_ = 0.0f;
-        for (const size_t length : diffuserDelayLengths_) {
-            meanDiffuserTransit_ += static_cast<float>(length + 1);
+        for (const float transit : diffuserReadSamples_) {
+            meanDiffuserTransit_ += transit;
         }
         meanDiffuserTransit_ /= static_cast<float>(kNumChannels);
 
@@ -214,6 +230,9 @@ public:
 
         // -- DC blocker coefficient: ~40Hz -3dB point at any sample rate --
         dcBlockR_ = 1.0f - (250.0f / static_cast<float>(sampleRate));
+
+        // -- Damping match sections (T9.12): fitted once per prepare, off at 44.1 kHz --
+        buildDampMatchTable(sampleRate);
 
         // -- Initialize parameters to defaults --
         ReverbParams defaultParams;
@@ -239,6 +258,13 @@ public:
             filterStates_[i] = 0.0f;
             dcBlockX_[i] = 0.0f;
             dcBlockY_[i] = 0.0f;
+            dampMatchState_[i] = {};
+            lineAllpass_[i].x1 = 0.0;
+            lineAllpass_[i].y1 = 0.0;
+        }
+        for (auto& allpass : diffuserAllpass_) {
+            allpass.x1 = 0.0;
+            allpass.y1 = 0.0;
         }
 
         // Reset pre-delay
@@ -339,6 +365,7 @@ public:
                     } else {
                         delReads[i] = delayBufReadLinear(i, delayF);
                     }
+                    if (matchRate_) delReads[i] = lineAllpass_[i].process(delReads[i]);
                 }
 
                 // -- Step 4: One-pole damping filters via SIMD (FR-011, FR-015a) --
@@ -347,11 +374,19 @@ public:
                     for (size_t i = 0; i < kNumChannels; ++i) {
                         filterStates_[i] = delReads[i];
                         processed[i] = delReads[i];
+                        if (matchRate_) dampMatchState_[i].hold(delReads[i]);
                     }
                 } else {
                     fdnApplyFilterBankSIMD(delReads, filterStates_,
                                            subBlockFilterCoeffs,
                                            processed, kNumChannels);
+                    // Away from 44.1 kHz the one-pole is followed by the section
+                    // that brings its response to the 44.1 kHz one's (T9.12).
+                    if (matchRate_) {
+                        for (size_t i = 0; i < kNumChannels; ++i) {
+                            processed[i] = dampMatchState_[i].process(dampMatchLine_[i], processed[i]);
+                        }
+                    }
                     // Apply per-channel Jot DC gain after filter bank
                     for (size_t i = 0; i < kNumChannels; ++i) {
                         processed[i] *= subBlockFilterGainDC[i];
@@ -374,6 +409,7 @@ public:
                         size_t idx = step * kNumChannels + ch;
                         float delayed = diffuserBufRead(step, ch,
                                                         diffuserDelayLengths_[idx]);
+                        if (matchRate_) delayed = diffuserAllpass_[idx].process(delayed);
                         diffuserBufWrite(step, ch, processed[ch]);
                         processed[ch] = delayed;
                     }
@@ -443,6 +479,41 @@ public:
     [[nodiscard]] double lfoCosForTest(size_t j) const noexcept { return lfoCosState_[j]; }
 
 private:
+    /// A read of a line or a diffuser step, length + 1 samples behind its write,
+    /// then (away from 44.1 kHz) a first-order Thiran allpass of d samples.
+    struct FractionalRead {
+        size_t length = 0;     // the integer read length
+        double eta = 0.0;      // allpass (eta + z^-1) / (1 + eta z^-1), d = (1 - eta) / (1 + eta)
+        float latency = 0.0f;  // length + 1 (+ d): the samples one pass takes
+    };
+
+    /// A read voiced at 44.1 kHz, length L, at fs with the same delay in seconds:
+    /// (L + 1) fs / 44100 samples, split into an integer read and d in [0.5, 1.5)
+    /// for the allpass. 44.1 kHz keeps L and no allpass, by a branch.
+    [[nodiscard]] static FractionalRead readAtRate(size_t lengthAt44k1, double fs) noexcept {
+        if (fs == kVoicingReferenceRateHz)
+            return {lengthAt44k1, 0.0f, static_cast<float>(lengthAt44k1 + 1)};
+        const double total = static_cast<double>(lengthAt44k1 + 1) * fs / kVoicingReferenceRateHz;
+        const double whole = std::max(std::floor(total - 0.5), 1.0);
+        const double d = total - whole;
+        return {static_cast<size_t>(whole) - 1, (1.0 - d) / (1.0 + d),
+                static_cast<float>(total)};
+    }
+
+    /// First-order allpass state (double: its own recursion, dsp/CLAUDE.md).
+    struct ReadAllpass {
+        double eta = 0.0;
+        double x1 = 0.0;
+        double y1 = 0.0;
+        [[nodiscard]] float process(float in) noexcept {
+            const double x = static_cast<double>(in);
+            const double y = (eta * x) + x1 - (eta * y1);
+            x1 = x;
+            y1 = y;
+            return static_cast<float>(y);
+        }
+    };
+
     // =========================================================================
     // Internal parameter update
     // =========================================================================
@@ -504,7 +575,7 @@ private:
         float sr = static_cast<float>(sampleRate_);
         for (size_t i = 0; i < kNumChannels; ++i) {
             const float loopSamples =
-                static_cast<float>(delayLengths_[i] + 1) + meanDiffuserTransit_;
+                lineReadSamples_[i] + meanDiffuserTransit_;
             // Per-channel ideal gain at DC (Jot formula)
             float gDC = std::pow(10.0f, -3.0f * loopSamples / (t60dc * sr));
             filterGainDC_[i] = std::clamp(gDC * dcBlockPassbandNorm, 0.0f, 1.0f);
@@ -513,6 +584,13 @@ private:
             const float coeff =
                 static_cast<float>(jotDampingCoeff(t60dc, t60nyq, loopSamples / sr, sr));
             filterCoeffs_[i] = std::clamp(coeff, 0.001f, 1.0f);
+            // The one-pole above matches the 44.1 kHz filter at 11.025 kHz only;
+            // the section takes the rest of 40 Hz - 16 kHz to it (T9.12, ruling
+            // (a)): the fitted node pair of the 44.1 kHz coefficient, blended.
+            if (matchRate_) {
+                const double a44 = jotDampingCoeff(t60dc, t60nyq, loopSamples / sr, kVoicingReferenceRateHz);
+                dampMatchLine_[i] = dampMatchSectionFor(a44);
+            }
         }
 
         // Store parameters
@@ -547,6 +625,173 @@ private:
         }
         // Max excursion: 5% of longest delay
         lfoMaxExcursion_ = modDepth * (static_cast<float>(delayLengths_[kNumChannels - 1]) * 0.05f);
+    }
+
+    // =========================================================================
+    // Damping match (T9.12, design 2.24 policy 2, ruling (a) of 2026-12-11)
+    // =========================================================================
+
+    /// One second-order section y = b0 x + b1 x1 + b2 x2 - a1 y1 - a2 y2.
+    struct DampMatchSection {
+        double b0 = 1.0;
+        double b1 = 0.0;
+        double b2 = 0.0;
+        double a1 = 0.0;
+        double a2 = 0.0;
+    };
+
+    /// Direct-form-I state of one line's section (double: the section sits in
+    /// the loop, where a float residual recirculates).
+    struct DampMatchState {
+        double x1 = 0.0;
+        double x2 = 0.0;
+        double y1 = 0.0;
+        double y2 = 0.0;
+        [[nodiscard]] float process(const DampMatchSection& s, float in) noexcept {
+            const double x = static_cast<double>(in);
+            const double y = (s.b0 * x) + (s.b1 * x1) + (s.b2 * x2) - (s.a1 * y1) - (s.a2 * y2);
+            x2 = x1;
+            x1 = x;
+            y2 = y1;
+            y1 = y;
+            return static_cast<float>(y);
+        }
+        /// Freeze bypasses the section: its state follows the line, as the
+        /// one-pole's does, so the release starts from the held level.
+        void hold(float v) noexcept {
+            x1 = x2 = y1 = y2 = static_cast<double>(v);
+        }
+    };
+
+    /// Nodes over K = 2 (1 - a44) / a44^2, the 44.1 kHz one-pole's loss scale
+    /// (|H44|^-2 = 1 + K (1 - cos w)), log-spaced on [kDampMatchMinK, kDampMatchMaxK];
+    /// below the first node the section blends to the identity (K = 0).
+    static constexpr int kDampMatchNodes = 128;
+    static constexpr double kDampMatchMinK = 1.0e-4;
+    static constexpr double kDampMatchMaxK = 1.0e5;
+    static constexpr double kDampMatchLowHz = 40.0;
+    static constexpr double kDampMatchHighHz = 16000.0;
+
+    /// |H| of the damping one-pole y += a (x - y) at fs.
+    [[nodiscard]] static double dampOnePoleMagnitude(double a, double fs, double f) noexcept {
+        const double b = 1.0 - a;
+        const double w = 2.0 * std::numbers::pi * f / fs;
+        return a / std::sqrt(std::max((1.0 + (b * b)) - (2.0 * b * std::cos(w)), 1e-300));
+    }
+
+    /// |H| of a section at fs.
+    [[nodiscard]] static double dampSectionMagnitude(const DampMatchSection& s, double fs, double f) noexcept {
+        const double w = 2.0 * std::numbers::pi * f / fs;
+        const double nr = s.b0 + (s.b1 * std::cos(w)) + (s.b2 * std::cos(2.0 * w));
+        const double ni = -((s.b1 * std::sin(w)) + (s.b2 * std::sin(2.0 * w)));
+        const double dr = 1.0 + (s.a1 * std::cos(w)) + (s.a2 * std::cos(2.0 * w));
+        const double di = -((s.a1 * std::sin(w)) + (s.a2 * std::sin(2.0 * w)));
+        return std::sqrt(((nr * nr) + (ni * ni)) / std::max((dr * dr) + (di * di), 1e-300));
+    }
+
+    /// The fs coefficient setParamsInternal runs for a 44.1 kHz coefficient a44:
+    /// jotDampingCoeff fed a one-sample loop whose decay ratio gives a44.
+    [[nodiscard]] static double dampCoeffAtRate(double a44, double fs) noexcept {
+        const double ratio = a44 / (2.0 - a44);  // inverse of a44 = 2 r / (1 + r)
+        constexpr double kLoopSeconds = 1.0 / kVoicingReferenceRateHz;
+        constexpr double kNoDcDecaySeconds = 1.0e6;
+        const double t60Nyq = -3.0 / (kVoicingReferenceRateHz * std::log10(ratio));
+        const double c = jotDampingCoeff(kNoDcDecaySeconds, t60Nyq, kLoopSeconds, fs);
+        return std::clamp(c, 0.001, 1.0);  // the clamp setParamsInternal applies
+    }
+
+    /// The section that brings the fs one-pole of a44 to the 44.1 kHz one-pole
+    /// on 40 Hz - 16 kHz: unity at DC (the Jot gain owns the DC decay) and the
+    /// pair never above unity up to fs / 2 (the loop must not grow).
+    [[nodiscard]] static DampMatchSection fitDampMatchSection(double a44, double fs) noexcept {
+        if (a44 >= 1.0) return {};
+        const double c = dampCoeffAtRate(a44, fs);
+        const ReferenceSectionFit fit = fitSectionToReference(
+            [a44](double f) { return dampOnePoleMagnitude(a44, kVoicingReferenceRateHz, f); },
+            [c, fs](double f) { return dampOnePoleMagnitude(c, fs, f); }, fs, kDampMatchLowHz,
+            kDampMatchHighHz, 2);
+        const double num = fit.b0 + fit.b1 + fit.b2;
+        const double den = 1.0 + fit.a1 + fit.a2;
+        double scale = (std::fabs(num) > 1e-12) ? den / num : 1.0;
+        DampMatchSection s{fit.b0 * scale, fit.b1 * scale, fit.b2 * scale, fit.a1, fit.a2};
+        double peak = 1.0;
+        constexpr int kPeakPoints = 1024;
+        for (int k = 0; k <= kPeakPoints; ++k) {
+            const double f = 0.5 * fs * static_cast<double>(k) / kPeakPoints;
+            peak = std::max(peak, dampSectionMagnitude(s, fs, f) * dampOnePoleMagnitude(c, fs, f));
+        }
+        scale = 1.0 / peak;
+        s.b0 *= scale;
+        s.b1 *= scale;
+        s.b2 *= scale;
+        return s;
+    }
+
+    struct DampMatchTable {
+        DampMatchSection node[kDampMatchNodes];
+    };
+
+    /// The fitted node sections at fs (control thread).
+    [[nodiscard]] static DampMatchTable fitDampMatchTable(double fs) noexcept {
+        DampMatchTable table{};
+        for (int k = 0; k < kDampMatchNodes; ++k) {
+            const double t = static_cast<double>(k) / static_cast<double>(kDampMatchNodes - 1);
+            const double loss = kDampMatchMinK * std::pow(kDampMatchMaxK / kDampMatchMinK, t);
+            const double a44 = 2.0 / (1.0 + std::sqrt(1.0 + (2.0 * loss)));  // K a^2 + 2 a - 2 = 0
+            table.node[k] = fitDampMatchSection(a44, fs);
+        }
+        return table;
+    }
+
+    /// The table of a standard rate, fitted once per process; nullptr for other rates.
+    [[nodiscard]] static const DampMatchTable* cachedDampMatchTable(double fs) noexcept {
+        if (fs == 48000.0) {
+            static const DampMatchTable table = fitDampMatchTable(48000.0);
+            return &table;
+        }
+        if (fs == 88200.0) {
+            static const DampMatchTable table = fitDampMatchTable(88200.0);
+            return &table;
+        }
+        if (fs == 96000.0) {
+            static const DampMatchTable table = fitDampMatchTable(96000.0);
+            return &table;
+        }
+        if (fs == 176400.0) {
+            static const DampMatchTable table = fitDampMatchTable(176400.0);
+            return &table;
+        }
+        if (fs == 192000.0) {
+            static const DampMatchTable table = fitDampMatchTable(192000.0);
+            return &table;
+        }
+        return nullptr;
+    }
+
+    /// Control thread (prepare): the node table at fs; off at 44.1 kHz by a branch.
+    void buildDampMatchTable(double fs) noexcept {
+        for (auto& line : dampMatchLine_) line = {};
+        if (!matchRate_) return;
+        const DampMatchTable* cached = cachedDampMatchTable(fs);
+        dampMatchTable_ = (cached != nullptr) ? *cached : fitDampMatchTable(fs);
+    }
+
+    /// The section for a44: the two nearest nodes in log K, blended (below the
+    /// first node, linearly in K towards the identity).
+    [[nodiscard]] DampMatchSection dampMatchSectionFor(double a44) const noexcept {
+        const double a = std::clamp(a44, 1.0e-6, 1.0);
+        const double loss = 2.0 * (1.0 - a) / (a * a);
+        const auto blend = [](const DampMatchSection& lo, const DampMatchSection& hi, double w) {
+            return DampMatchSection{lo.b0 + (w * (hi.b0 - lo.b0)), lo.b1 + (w * (hi.b1 - lo.b1)),
+                                    lo.b2 + (w * (hi.b2 - lo.b2)), lo.a1 + (w * (hi.a1 - lo.a1)),
+                                    lo.a2 + (w * (hi.a2 - lo.a2))};
+        };
+        if (loss <= kDampMatchMinK) return blend(DampMatchSection{}, dampMatchTable_.node[0], loss / kDampMatchMinK);
+        const double x = std::log(loss / kDampMatchMinK) / std::log(kDampMatchMaxK / kDampMatchMinK)
+                       * static_cast<double>(kDampMatchNodes - 1);
+        const int k = std::clamp(static_cast<int>(x), 0, kDampMatchNodes - 2);
+        const double w = std::clamp(x - static_cast<double>(k), 0.0, 1.0);
+        return blend(dampMatchTable_.node[k], dampMatchTable_.node[k + 1], w);
     }
 
     // =========================================================================
@@ -629,6 +874,16 @@ private:
     alignas(32) float dcBlockX_[kNumChannels] = {};
     alignas(32) float dcBlockY_[kNumChannels] = {};
     alignas(32) float feedbackGains_[kNumChannels] = {};
+
+    // Rate match (T9.12): fractional reads and the damping match, off at 44.1 kHz
+    bool matchRate_ = false;
+    float lineReadSamples_[kNumChannels] = {};  // samples one pass through a line takes
+    float diffuserReadSamples_[kNumDiffuserSteps * kNumChannels] = {};
+    ReadAllpass lineAllpass_[kNumChannels] = {};
+    ReadAllpass diffuserAllpass_[kNumDiffuserSteps * kNumChannels] = {};
+    DampMatchTable dampMatchTable_{};
+    DampMatchSection dampMatchLine_[kNumChannels] = {};
+    DampMatchState dampMatchState_[kNumChannels] = {};
 
     // =========================================================================
     // Main delay buffer (contiguous, FR-009)

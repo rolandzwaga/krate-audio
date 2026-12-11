@@ -186,14 +186,12 @@ public:
         feedbackNetwork_.setSaturationType(SaturationType::Tape);  // Tape uses tanh
         feedbackNetwork_.setSaturationDrive(0.0f);  // Transparent until needed
 
-        // Prepare CharacterProcessor in BBD mode
+        // Prepare CharacterProcessor (restoreConstructionSettings() puts it in BBD mode)
         character_.prepare(sampleRate, maxBlockSize);
-        character_.setMode(CharacterMode::BBD);
 
         // Prepare modulation LFO (triangle waveform per FR-011)
         modulationLfo_.prepare(sampleRate);
         modulationLfo_.setWaveform(Waveform::Triangle);
-        modulationLfo_.setFrequency(kDefaultModRate);
 
         // Prepare smoothers
         timeSmoother_.configure(kSmoothingTimeMs, static_cast<float>(sampleRate));
@@ -203,38 +201,38 @@ public:
         ageSmoother_.configure(kSmoothingTimeMs, static_cast<float>(sampleRate));
         makeupSmoother_.configure(kSmoothingTimeMs, static_cast<float>(sampleRate));
 
-        // Initialize to defaults
-        timeSmoother_.snapTo(kDefaultDelayMs);
-        feedbackSmoother_.snapTo(kDefaultFeedback);
-        mixSmoother_.snapTo(kDefaultMix);
-        modulationDepthSmoother_.snapTo(0.0f);
-        ageSmoother_.snapTo(kDefaultAge);
-
-        // Apply initial era settings
-        applyEraCharacteristics();
-        makeupSmoother_.snapTo(dbToGain(chipSpec().makeupDb));
-        updateBandwidth();
+        // Every value a setter writes, from its construction value, with the smoothers on it
+        restoreConstructionSettings();
 
         prepared_ = true;
     }
 
     /// @brief Reset all internal state
-    /// @post Delay lines cleared, smoothers snapped to current values
+    /// @post Delay lines cleared; every value a setter writes back at its construction value, so the owner's
+    /// next parameter set glides from there as on a fresh delay (block-rate T9.9, design 2.20)
     void reset() noexcept {
+        if (prepared_) {
+            restoreConstructionSettings();
+        }
         feedbackNetwork_.reset();
         character_.reset();
         modulationLfo_.reset();
 
+        // Reset compander state
+        compressorEnvelope_ = 0.0f;
+        expanderEnvelope_ = 0.0f;
+    }
+
+    /// @brief Jump to the values the setters last wrote, without a glide: the time, feedback, mix, modulation
+    /// depth, age and chip makeup smoothers. reset() returns to the construction state; snapParameters() after
+    /// the setters starts the render on them. Nothing else changes. No allocation.
+    void snapParameters() noexcept {
         timeSmoother_.snapTo(delayTimeMs_);
         feedbackSmoother_.snapTo(feedback_);
         mixSmoother_.snapTo(mix_);
         modulationDepthSmoother_.snapTo(modulationDepth_);
         ageSmoother_.snapTo(age_);
         makeupSmoother_.snapTo(dbToGain(chipSpec().makeupDb));
-
-        // Reset compander state
-        compressorEnvelope_ = 0.0f;
-        expanderEnvelope_ = 0.0f;
     }
 
     /// @brief Check if prepared for processing
@@ -558,6 +556,41 @@ private:
             case BBDChipModel::MN3005:
             default: return kMN3005Spec;
         }
+    }
+
+    /// @brief Return every member a setter writes to its construction value and apply it to the prepared
+    /// LFO, CharacterProcessor (BBD mode) and loop filter, with the smoothers on it, so a re-prepared or
+    /// re-activated delay glides to its owner's parameters as a fresh one does (block-rate design 2.20, T9.9;
+    /// RULE-1210, BR-159). prepare() and reset() only. No allocation.
+    void restoreConstructionSettings() noexcept {
+        delayTimeMs_ = kDefaultDelayMs;
+        syncedDelayMs_ = kDefaultDelayMs;
+        feedback_ = kDefaultFeedback;
+        modulationDepth_ = 0.0f;
+        modulationRate_ = kDefaultModRate;
+        age_ = kDefaultAge;
+        mix_ = kDefaultMix;
+        era_ = BBDChipModel::MN3005;
+        timeMode_ = TimeMode::Free;
+        noteValue_ = NoteValue::Eighth;
+        noteModifier_ = NoteModifier::None;
+
+        modulationLfo_.setFrequency(kDefaultModRate);
+
+        // The character's own defaults (clock noise level included), then BBD mode
+        character_.restoreConstructionSettings();
+        character_.setMode(CharacterMode::BBD);
+
+        timeSmoother_.snapTo(delayTimeMs_);
+        feedbackSmoother_.snapTo(feedback_);
+        mixSmoother_.snapTo(mix_);
+        modulationDepthSmoother_.snapTo(modulationDepth_);
+        ageSmoother_.snapTo(age_);
+
+        // The era's drive and makeup, and the bandwidth of the construction delay
+        applyEraCharacteristics();
+        makeupSmoother_.snapTo(dbToGain(chipSpec().makeupDb));
+        updateBandwidth();
     }
 
     /// @brief Apply era-specific characteristics to processors

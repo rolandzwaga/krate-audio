@@ -1301,11 +1301,21 @@ private:
         sumGainHeld_ = sumGain_.getCurrentValue();
         controlClock_.reset();
         nonFinitePending_ = 0u;
+        // Block-rate T9.6: the allocator back to what prepare() leaves. Its
+        // timestamps pick the slot of the next note (Oldest), and every slot has
+        // its own seed (FR-050), so a pool left as the last pass used it starts
+        // the next note on another slot, another waveform, than a fresh engine.
+        allocator_.reset();
+        allocator_.setAllocationMode(AllocationMode::Oldest);
+        allocator_.setStealMode(StealMode::Hard);
+        static_cast<void>(allocator_.setVoiceCount(polyphony_));  // nothing to release: all idle
         // Every voice has just been reset(), so no slot is carrying a tail an
         // FR-047 teardown could still be needed for and no note-on is waiting to
-        // be snapshotted. voiceSerial_/nextSerial_ are deliberately NOT rewound:
-        // they are allocation ORDER, and SC-011 clause 5 asserts they are
-        // strictly increasing across note events for the life of the engine.
+        // be snapshotted. Block-rate T9.6: the allocation serials restart with
+        // the pool, as in prepare() (FR-045 step 4's tie-break key): every slot
+        // is idle, so no order is left for an exact-level tie to break on.
+        voiceSerial_.fill(std::uint64_t{0});
+        nextSerial_ = 1u;
         orphanTail_ = 0u;
         bloomOnPending_ = 0u;
         // No note is waiting to be announced any more, and the snapshots describe

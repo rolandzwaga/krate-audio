@@ -1372,3 +1372,231 @@ TEST_CASE("FDNReverb_SlowLfoHoldsFrequencyAt192k", "[effects][fdn][lfo][block-ra
     INFO("level " << worstLevelDb << " dB");
     CHECK(worstLevelDb < 0.05);
 }
+
+// =============================================================================
+// T9.12 (block-rate audit, RULE-1210-OPEN-RUINAE-HALL-FDN): Ruinae's Hall is
+// FDNReverb. At 96 / 192 kHz the plugin's Hall tail ran +50.7 / +95.8 ms long
+// and its L/R correlation moved -0.055 / -0.087 against 44.1 kHz. B3: every
+// octave band decays as at 44.1 kHz and the stereo image stays.
+// Measured on the same physical input at every rate (an impulse of height
+// fs / 44100, so its band-limited content is the same), every band capped at
+// 0.45 x 44.1 kHz so no rate is measured above the reference band.
+// =============================================================================
+
+namespace {
+
+constexpr std::array<double, 8> kHallBandsHz = {125.0, 250.0, 500.0, 1000.0,
+                                                2000.0, 4000.0, 8000.0, 16000.0};
+
+/// Double-precision RBJ biquad (a float section at 88 Hz / 192 kHz has a noise floor).
+struct HallRateBiquad {
+    double b0 = 1.0, b1 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0;
+    double x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0;
+    double process(double x) noexcept {
+        const double y = (b0 * x) + (b1 * x1) + (b2 * x2) - (a1 * y1) - (a2 * y2);
+        x2 = x1;
+        x1 = x;
+        y2 = y1;
+        y1 = y;
+        return y;
+    }
+};
+
+HallRateBiquad makeHallRateSection(double fs, double fc, double q, bool highpass) {
+    const double w0 = 2.0 * std::numbers::pi * fc / fs;
+    const double cw = std::cos(w0);
+    const double alpha = std::sin(w0) / (2.0 * q);
+    const double a0 = 1.0 + alpha;
+    HallRateBiquad s;
+    s.b0 = (highpass ? (1.0 + cw) : (1.0 - cw)) * 0.5 / a0;
+    s.b1 = (highpass ? -(1.0 + cw) : (1.0 - cw)) / a0;
+    s.b2 = s.b0;
+    s.a1 = -2.0 * cw / a0;
+    s.a2 = (1.0 - alpha) / a0;
+    return s;
+}
+
+/// 4th-order Butterworth band; loHz 0 = low-pass only. The upper edge never
+/// passes 0.45 x 44.1 kHz.
+struct HallRateBand {
+    std::array<HallRateBiquad, 4> s{};
+    bool hasHp = true;
+    double process(double x) noexcept {
+        double y = x;
+        for (size_t k = hasHp ? 0 : 2; k < s.size(); ++k) y = s[k].process(y);
+        return y;
+    }
+};
+
+HallRateBand makeHallRateBand(double fs, double loHz, double hiHz) {
+    constexpr double kQ[2] = {0.541196100146197, 1.306562964876377};
+    HallRateBand b;
+    b.hasHp = loHz > 0.0;
+    const double hi = std::min(hiHz, 0.45 * 44100.0);
+    for (size_t k = 0; k < 2; ++k) {
+        if (b.hasHp) b.s[k] = makeHallRateSection(fs, loHz, kQ[k], true);
+        b.s[2 + k] = makeHallRateSection(fs, hi, kQ[k], false);
+    }
+    return b;
+}
+
+struct HallRateMeasure {
+    std::array<double, kHallBandsHz.size()> t60{};
+    double correlation = 0.0;
+};
+
+HallRateMeasure measureHallAtRate(double fs, const ReverbParams& base, double seconds) {
+    auto reverb = std::make_unique<FDNReverb>();
+    reverb->prepare(fs);
+    ReverbParams params = base;
+    params.mix = 1.0f;
+    reverb->setParams(params);
+
+    const auto total = static_cast<size_t>(std::llround(seconds * fs));
+    std::vector<float> left(total, 0.0f);
+    std::vector<float> right(total, 0.0f);
+    left[0] = static_cast<float>(fs / 44100.0);
+    right[0] = left[0];
+    for (size_t offset = 0; offset < total; offset += 512) {
+        const size_t n = std::min<size_t>(512, total - offset);
+        reverb->processBlock(left.data() + offset, right.data() + offset, n);
+    }
+
+    HallRateMeasure m;
+    const auto hop = static_cast<size_t>(std::llround(0.01 * fs));
+    const double hopSeconds = static_cast<double>(hop) / fs;
+    for (size_t b = 0; b < kHallBandsHz.size(); ++b) {
+        auto band = makeHallRateBand(fs, kHallBandsHz[b] / std::sqrt(2.0), kHallBandsHz[b] * std::sqrt(2.0));
+        std::vector<double> energy;
+        for (size_t start = 0; start + hop <= total; start += hop) {
+            double e = 0.0;
+            for (size_t i = start; i < start + hop; ++i) {
+                const double y = band.process(0.5 * (static_cast<double>(left[i]) + right[i]));
+                e += y * y;
+            }
+            energy.push_back(e);
+        }
+        m.t60[b] = TestUtils::schroederT60(energy, hopSeconds);
+    }
+    // Pearson L/R correlation of the reference band (40 Hz to 0.45 x 44.1 kHz).
+    auto lpL = makeHallRateBand(fs, 40.0, 0.45 * 44100.0);
+    auto lpR = makeHallRateBand(fs, 40.0, 0.45 * 44100.0);
+    double sxy = 0.0, sxx = 0.0, syy = 0.0;
+    for (size_t i = 0; i < total; ++i) {
+        const double a = lpL.process(left[i]);
+        const double c = lpR.process(right[i]);
+        sxy += a * c;
+        sxx += a * a;
+        syy += c * c;
+    }
+    m.correlation = (sxx > 0.0 && syy > 0.0) ? sxy / std::sqrt(sxx * syy) : 1.0;
+    return m;
+}
+
+struct HallRateSetting {
+    const char* name;
+    float roomSize;
+    float damping;
+    float preDelayMs;
+    double seconds;
+};
+
+// fx-reverb-hall (Ruinae's reverb defaults), Cathedral Organ, Vowel Descent.
+constexpr std::array<HallRateSetting, 3> kHallRateSettings = {{
+    {"fx-reverb-hall", 0.5f, 0.5f, 0.0f, 12.0},
+    {"Cathedral_Organ", 0.085f, 0.0429f, 40.0f, 4.0},
+    {"Vowel_Descent", 0.0267f, 0.0484f, 0.0f, 3.0},
+}};
+
+} // namespace
+
+TEST_CASE("FDNReverb_HallOctaveT60AndCorrelationMatch44k1AtEveryRate",
+          "[effects][fdn][fdn_reverb][rate][block-rate]") {
+    for (const HallRateSetting& setting : kHallRateSettings) {
+        ReverbParams params;
+        params.roomSize = setting.roomSize;
+        params.damping = setting.damping;
+        params.preDelayMs = setting.preDelayMs;
+        const HallRateMeasure ref = measureHallAtRate(44100.0, params, setting.seconds);
+        for (double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+            const HallRateMeasure m = measureHallAtRate(fs, params, setting.seconds);
+            for (size_t b = 0; b < kHallBandsHz.size(); ++b) {
+                INFO(setting.name << " at " << fs << " Hz, " << kHallBandsHz[b] << " Hz octave: T60 " << m.t60[b]
+                                  << " s vs " << ref.t60[b] << " s at 44.1 kHz");
+                REQUIRE(ref.t60[b] > 0.0);
+                CHECK(std::abs(m.t60[b] - ref.t60[b]) <= 0.05 * ref.t60[b]);
+            }
+            INFO(setting.name << " at " << fs << " Hz: L/R correlation " << m.correlation << " vs "
+                              << ref.correlation << " at 44.1 kHz");
+            CHECK(std::abs(m.correlation - ref.correlation) <= 0.05);
+        }
+    }
+}
+
+// A pitched note excites the few modes next to its frequency, so its Hall level
+// and stereo image depend on where the modes sit, i.e. on the loop times in
+// seconds. Each read of a line or a diffuser step is length + 1 samples late;
+// with the lengths scaled from the 48 kHz table the loop at 192 kHz came round
+// 87 us sooner than at 44.1 kHz (the plugin's fx-reverb-hall: 800 Hz band
+// +6.5 dB, correlation -0.081 at 192 kHz). Bars as the plugin probe's: level per
+// note within 1.5 dB, L/R correlation within 0.05.
+namespace {
+
+struct HallNoteMeasure {
+    double energy = 0.0;
+    double correlation = 0.0;
+};
+
+HallNoteMeasure measureHallNote(double fs, double noteHz) {
+    auto reverb = std::make_unique<FDNReverb>();
+    reverb->prepare(fs);
+    ReverbParams params;  // Ruinae's defaults: size 0.5, damping 0.5
+    params.roomSize = 0.5f;
+    params.damping = 0.5f;
+    params.mix = 1.0f;
+    reverb->setParams(params);
+
+    const auto total = static_cast<size_t>(std::llround(3.0 * fs));
+    const auto note = static_cast<size_t>(std::llround(0.5 * fs));
+    std::vector<float> left(total, 0.0f);
+    std::vector<float> right(total, 0.0f);
+    for (size_t i = 0; i < note; ++i) {
+        left[i] = static_cast<float>(0.5 * std::sin(2.0 * std::numbers::pi * noteHz * static_cast<double>(i) / fs));
+        right[i] = left[i];
+    }
+    for (size_t offset = 0; offset < total; offset += 512) {
+        const size_t n = std::min<size_t>(512, total - offset);
+        reverb->processBlock(left.data() + offset, right.data() + offset, n);
+    }
+    double sxy = 0.0, sxx = 0.0, syy = 0.0;
+    for (size_t i = 0; i < total; ++i) {
+        const double a = left[i];
+        const double c = right[i];
+        sxy += a * c;
+        sxx += a * a;
+        syy += c * c;
+    }
+    HallNoteMeasure m;
+    m.energy = (sxx + syy) / fs;
+    m.correlation = (sxx > 0.0 && syy > 0.0) ? sxy / std::sqrt(sxx * syy) : 1.0;
+    return m;
+}
+
+} // namespace
+
+TEST_CASE("FDNReverb_HallNoteLevelAndImageMatch44k1AtEveryRate",
+          "[effects][fdn][fdn_reverb][rate][block-rate]") {
+    constexpr std::array<double, 6> kNotesHz = {220.0, 330.0, 523.25, 784.0, 1046.5, 1568.0};
+    std::array<HallNoteMeasure, kNotesHz.size()> ref{};
+    for (size_t k = 0; k < kNotesHz.size(); ++k) ref[k] = measureHallNote(44100.0, kNotesHz[k]);
+    for (double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        for (size_t k = 0; k < kNotesHz.size(); ++k) {
+            const HallNoteMeasure m = measureHallNote(fs, kNotesHz[k]);
+            const double levelDb = 10.0 * std::log10(m.energy / ref[k].energy);
+            INFO("rate " << fs << " Hz, note " << kNotesHz[k] << " Hz: level " << levelDb
+                         << " dB vs 44.1 kHz, correlation " << m.correlation << " vs " << ref[k].correlation);
+            CHECK(std::abs(levelDb) <= 1.5);
+            CHECK(std::abs(m.correlation - ref[k].correlation) <= 0.05);
+        }
+    }
+}

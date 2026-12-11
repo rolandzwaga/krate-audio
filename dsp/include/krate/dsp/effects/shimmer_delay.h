@@ -619,9 +619,13 @@ private:
     /// @brief Return every member a setter writes to its construction value, and the
     /// shimmer processor and feedback network the setters and prepare() configure to
     /// never-used ones (block-rate design 2.20, BR-162): a re-prepared delay then glides
-    /// to its owner's parameters as a fresh one does. prepare() only; reset() keeps the
-    /// held values (a mode switch).
+    /// to its owner's parameters as a fresh one does. prepare() only (it frees what the
+    /// components hold); reset() restores the values alone (restoreSetterValues()).
     void restoreConstructionSettings() noexcept;
+
+    /// @brief Return every member a setter writes to its construction value (no
+    /// allocation, no component touched): restoreConstructionSettings() and reset()
+    void restoreSetterValues() noexcept;
 
     // =========================================================================
     // Member Variables
@@ -737,6 +741,18 @@ inline void ShimmerDelay::prepare(double sampleRate, size_t maxBlockSize, float 
 }
 
 inline void ShimmerDelay::reset() noexcept {
+    // Every value a setter writes back at its construction value, applied to the components as prepare()
+    // applies it, so the owner's next parameter set glides from there as on a fresh delay (block-rate T9.9,
+    // design 2.20). The components keep their memory: no allocation (Iterum resets on a mode switch)
+    restoreSetterValues();
+    shimmerProcessor_.setPitchMode(pitchMode_);
+    feedbackNetwork_.setProcessorRouteMix(shimmerMix_);
+    feedbackNetwork_.setDelayTimeMs(delayTimeMs_);
+    feedbackNetwork_.setFeedbackAmount(feedbackAmount_);
+    feedbackNetwork_.setFilterEnabled(filterEnabled_);
+    feedbackNetwork_.setFilterCutoff(filterCutoffHz_);
+    shimmerProcessor_.setDiffusionSize(diffusionSize_);
+
     // Reset feedback network (includes delay lines, filter, limiter)
     feedbackNetwork_.reset();
 
@@ -868,6 +884,10 @@ inline void ShimmerDelay::restoreConstructionSettings() noexcept {
     std::construct_at(&feedbackNetwork_);
     std::destroy_at(&shimmerProcessor_);
     std::construct_at(&shimmerProcessor_);
+    restoreSetterValues();
+}
+
+inline void ShimmerDelay::restoreSetterValues() noexcept {
     delayTimeMs_ = kDefaultDelayMs;
     timeMode_ = TimeMode::Free;
     noteValue_ = NoteValue::Quarter;

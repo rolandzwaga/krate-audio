@@ -3753,3 +3753,76 @@ TEST_CASE("VoragoEngine_SeamReadbackProbe", "[.probe][systems][vorago]") {
     engine->setGhostDensity(std::numeric_limits<float>::quiet_NaN());
     REQUIRE(engine->getGhostDensity() == Catch::Approx(0.6f));
 }
+
+// =============================================================================
+// Block-rate audit T9.6 (RULE-1210-OPEN-ENGINE-ALLOCATOR-REACTIVATE): silence()
+// brings the engine back to what prepare() left, the voice allocator included
+// =============================================================================
+//
+// The plugin's setActive(false) calls silence(); a host that deactivates and
+// re-activates without setupProcessing never re-prepares. Every slot has its own
+// seed (FR-045), so a note that lands on another slot than a fresh engine's is
+// another waveform: the re-activated render must take the slot a fresh one takes
+// and render it sample for sample.
+
+TEST_CASE("VoragoEngine_SilenceRendersAsFresh", "[systems][vorago]") {
+    constexpr std::size_t kHalfSecond = 24000u;  // 0.5 s at 48 kHz
+    constexpr std::array<std::size_t, 1> kBlocks{512u};
+
+    VoragoEngineConfig cfg{};
+    cfg.atmosCaptureSeconds = 1.0f;  // the atmosphere is not what this case measures
+    const auto build = [&cfg]() {
+        auto engine = std::make_unique<VoragoEngine>();
+        engine->setSeed(0x5C0071u);
+        engine->prepare(kSampleRate48, cfg);
+        applyFastAttack(*engine);
+        engine->setPolyphony(4u);
+        return engine;
+    };
+    // One bit per slot the allocator holds (not Idle).
+    const auto busySlots = [](const VoragoEngine& engine) {
+        std::uint32_t mask = 0u;
+        for (std::size_t v = 0; v < VoragoEngine::kMaxVoices; ++v) {
+            if (engine.getVoiceState(v) != VoiceState::Idle) {
+                mask |= (1u << v);
+            }
+        }
+        return mask;
+    };
+
+    auto fresh = build();
+    fresh->noteOn(57u, 100u);
+    const std::uint32_t freshSlots = busySlots(*fresh);
+    const StereoRender ref = renderPartitioned(*fresh, kHalfSecond, std::span<const std::size_t>(kBlocks));
+
+    auto live = build();
+    live->noteOn(45u, 100u);
+    live->noteOn(52u, 90u);
+    static_cast<void>(renderPartitioned(*live, kHalfSecond, std::span<const std::size_t>(kBlocks)));
+    live->silence();
+    live->noteOn(57u, 100u);
+    const std::uint32_t liveSlots = busySlots(*live);
+    const StereoRender got = renderPartitioned(*live, kHalfSecond, std::span<const std::size_t>(kBlocks));
+
+    // Non-vacuity: the reference sounds.
+    REQUIRE(peakOf(std::span<const float>(ref.l)) > 0.0f);
+    REQUIRE(freshSlots == 1u);  // the first note-on takes slot 0, and nothing else is held
+
+    std::size_t firstDiff = kHalfSecond;
+    float worst = 0.0f;
+    for (std::size_t i = 0; i < kHalfSecond; ++i) {
+        const float d = std::max(std::fabs(ref.l[i] - got.l[i]), std::fabs(ref.r[i] - got.r[i]));
+        if (d > 0.0f && firstDiff == kHalfSecond) {
+            firstDiff = i;
+        }
+        worst = std::max(worst, d);
+    }
+    INFO("held slots after silence() 0x" << std::hex << liveSlots << " (fresh 0x" << freshSlots << ")" << std::dec
+                                         << ", first differing sample " << firstDiff << ", max |diff| "
+                                         << 20.0 * std::log10(std::max(static_cast<double>(worst), 1e-30)) << " dB");
+    REQUIRE(liveSlots == freshSlots);
+    // The allocation serials restart with the pool, as prepare() leaves them.
+    REQUIRE(live->getVoiceAllocationSerial(0) == fresh->getVoiceAllocationSerial(0));
+    REQUIRE(bitIdentical(ref.l, got.l));
+    REQUIRE(bitIdentical(ref.r, got.r));
+}

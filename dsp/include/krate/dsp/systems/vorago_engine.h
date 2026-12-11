@@ -1644,10 +1644,20 @@ private:
         controlClock_.reset();
         lastFog_ = 0.0f;  // BR-221: no control step has folded since the rewind
         nonFinitePending_ = 0u;
+        // Block-rate T9.6: the allocator back to what prepare() leaves (step 4).
+        // Its timestamps pick the slot of the next note (Oldest), and every slot
+        // has its own seed, so a pool left as the last pass used it starts the
+        // next note on another slot, another waveform, than a fresh engine.
+        allocator_.reset();
+        allocator_.setAllocationMode(AllocationMode::Oldest);
+        allocator_.setStealMode(StealMode::Hard);
+        static_cast<void>(allocator_.setVoiceCount(polyphony_));  // nothing to release: all idle
         // Every voice has just been reset(), so no slot is carrying a tail a
-        // teardown could still be needed for. voiceSerial_/nextSerial_ are
-        // deliberately NOT rewound: they are allocation ORDER, and the steal
-        // tie-break reads them for the life of the engine.
+        // teardown could still be needed for. Block-rate T9.6: the allocation
+        // serials restart with the pool, as in prepare(): every slot is idle, so
+        // no order is left for the steal tie-break to keep.
+        voiceSerial_.fill(std::uint64_t{0});
+        nextSerial_ = 1u;
         orphanTail_ = 0u;
         retriggerSlot_ = -1;
         // No note-on is in flight, so no teardown can be owed. lastStolenVoice_
