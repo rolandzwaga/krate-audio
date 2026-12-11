@@ -4291,7 +4291,7 @@ User ruling 2026-12-11: the Iterum preset generator copies normalised Motor Spee
 
 ### T9.58 — Shared: ContinuousBody::reset() returns the resonator-bypass flag to its default before it snaps the bypass ramp, so a reconfigured Seraphis voice starts like a fresh one (follow-up of T9.18)
 
-- Findings: RULE-1210-OPEN-SERAPHIS-AUTOMATION-RECONFIGURE
+- Findings: RULE-1211-T918-CONTINUOUSBODY-RESET-BYPASS (the fix of T9.18's RULE-1210-OPEN-SERAPHIS-AUTOMATION-RECONFIGURE)
 - Flags: CROSS-PLUGIN IMPACT, BASELINE
 - Prerequisites: T9.18
 - Model: opus
@@ -4304,7 +4304,7 @@ T9.18 attributed the five Seraphis automation reconfigure rows to `ContinuousBod
 
 ### T9.59 — Membrum: the click layer drives the body with the same physical noise at every rate, and Friction's held level is keyed to a deterministic strike reference (follow-up of T9.24)
 
-- Findings: RULE-1210-OPEN-MEMBRUM-FRICTION-NOISE-MULTIHIT
+- Findings: RULE-1211-T924-MEMBRUM-CLICK-LAYER-RATE (the fix of T9.24's RULE-1210-OPEN-MEMBRUM-FRICTION-NOISE-MULTIHIT)
 - Flags: REFERENCE-SOUND, BASELINE, VERIFY-FIRST
 - Prerequisites: none
 - Model: opus
@@ -4317,7 +4317,7 @@ T9.24 (run 23) confirmed the Friction and NoiseBurst multi-hit rows move systema
 
 ### T9.60 — Shared: WaveguideString resamples its 44.1 kHz reference burst band-limited, so every rate carries 44.1 kHz's burst spectrum (follow-up of T9.25)
 
-- Findings: RULE-1210-OPEN-MEMBRUM-STRING-BODY
+- Findings: RULE-1211-T925-WAVEGUIDE-BURST-RESAMPLE (the fix of T9.25's RULE-1210-OPEN-MEMBRUM-STRING-BODY)
 - Flags: CROSS-PLUGIN IMPACT, BASELINE
 - Prerequisites: T9.25
 - Model: opus
