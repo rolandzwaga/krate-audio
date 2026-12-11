@@ -239,7 +239,7 @@ const EXEC_RULES = `EXECUTION RULES:
 
 // In-run rulings: the main loop asks the user and writes the answer to rulingFile(); a cheap waiter polls for it.
 const RUN_TAG = String(A.run_tag || `phase${A.phase}`).replace(/[^A-Za-z0-9_-]/g, '')
-const MAX_RULING_WAITS = 2
+const MAX_RULING_WAITS = 3
 const RULING_WAIT_MIN = 60
 const rulingFile = (id, k) => `${LOG_ROOT}/rulings/${RUN_TAG}-${id}-r${k}.md`
 // A finished task that asks a question waits too (run 9: T5.4 and T5.25 finished "done" with a question, were parked
