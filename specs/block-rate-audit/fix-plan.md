@@ -481,6 +481,17 @@ Tasks that stop for the user's ruling
 | Q9-H (12 rows: Gradus) | before | ev-groove reconfigure rows (mismatched_events and residual_peak_db, 6 moves, BR-199): a performed Dice overlay survives prepare() under R17 (b), so the moved instance plays the dice and the fresh one does not. T6.5 said "ev-groove closes or is tied to R17 (b) with proof". (a) Tie the 12 rows to R17 (b) with the proof (labelled, listed); (b) R17 (a): prepare() and prepareRetainingPanicNoteOff() clear the overlays (arpeggiator_core.h:286, a host re-activation then drops a performed Dice; Ruinae shares the core). | (a) | (a) (pre-authorised default, 2026-12-11): not a sample-rate difference (the moved and the fresh instance render at the same rate and block size; the mismatch is the performed Dice overlay that R17 (b) keeps), so the rows are labelled only after the proof. Task: T9.46. |
 | Q9-I (29 rows: Innexus) | before | Sidechain analysis in the 48 kHz family (sc-freeze, sc-gap, sc-high, sc-low; onset -5.2 ms at 48k, band 2.6 dB): the analysis frame and hop follow the rate's power-of-two sizes; 16 siblings were ruled 2026-12-02 (BR-063, BR-066). (a) Resample the sidechain to 44.1 kHz before analysis (a fix task; analysis identical at every rate); (b) join the ruled siblings; (c) per-bin analysis in Hz. | (a) | (a) (pre-authorised default, 2026-12-11): the 48-family sidechain is resampled to 44.1 kHz before analysis, in front of an unchanged LiveAnalysisPipeline (T9.47 answer (c)), so no test assertion changes. Task: T9.47. |
 | Q9-J (2 rows: Vorago) | before | evolve-default-15s mod_rate_level_hz reads 0.284 / 0.441 Hz at 48 / 192k against 0.263 Hz at 44.1k (bar 0.0053 Hz; audit ok); on a 15 s render the estimator's resolution is coarser than the bar. (a) A probe task: the modulation-rate estimate is interpolated or the scenario declares a longer analysis (no bar changes); (b) a Vorago attribution (the evolution rate genuinely moves); (c) rule the rows. | (a), then (b) if the rows survive | (a), then (b) if the rows survive (pre-authorised default, 2026-12-11); (c) not taken (standing same-sound rule). Task: T9.48. |
+| T9.1 (run 21) | in-run | Stale rule: a listed key whose rows are all inside their bar. A row near the bar flips between OSes. | (a) stale at 1.0 x bar / (d) (a) with hysteresis | (main loop on the user's authorisation, 2026-12-11) (d): stale only when every row reads at most 0.8 x bar; lines deleted at or below 0.9 x bar on the Windows run; named constants. No bar moved. |
+| T9.2 (run 21) | in-run | 7 Iterum Tape onset rows (BR-166 labels) trend smoothly with the rate; 131 rows the ripple fix turned red. | (1) new fix task / keep; (2) classify: probe defect vs render differs | (main loop on the user's authorisation, 2026-12-11) (1) new task T9.51; (2) 80 render-differs rows "unassigned ruled 2026-12-11", handed to their owners (notes, T9.53); 51 same-render rows "T9.2 probe straddle, held 2026-12-11 (not accepted)" until T9.50. |
+| T9.8 (run 21) | in-run | Shimmer/Dark_Shimmer 48k correlation red after the matched read; 9 more rows exposed. | (a) / (c) / compensate the sections' group delay | (main loop on the user's authorisation, 2026-12-11) Group-delay compensation tried: it closed Dark_Shimmer but reopened 5 rows (Shimmer / Reverse feedback reacts chaotically), so it was backed out (f:/tmp/block-rate-fix/T9.8/attempt-groupdelay-comp.patch). The 10 rows are "unassigned ruled 2026-12-11" and go to T9.21 (Iterum 6) and T9.13 (Ruinae 4) as notes. No R-RATE in phase 9. |
+| T9.9 (run 21) | in-run | Iterum mode switch into BBD / Shimmer / Reverse now glides from construction values (reset() equals a fresh instance). | (a) accept / (b) restore Iterum's values on switch | (main loop on the user's authorisation, 2026-12-11) (a); listed for the user's review (f:/tmp/block-rate-fix/T9.9/modeswitch-compare.txt). |
+| T9.10 (run 21) | in-run | The excitation-law cause is refuted; the cause is ContinuousBody's clause-5 stationarity gate (10 ms RMS jitter on low notes). Fix A keeps 44.1 kHz bit-identical but exposes 4 rows and worsens 2 Vorago 48k scenes; fix B is phase-stable but moves Ice Shelf's 44.1 kHz onset by up to 8 dB. | (A) / (B) / (C) no production change | (main loop on the user's authorisation, 2026-12-11) (C): no production change tonight; A and B saved as patches with WAVs under f:/tmp/block-rate-fix/T9.10/; **open for the user**. |
+| T9.11 (run 21) | in-run | Ruinae ladder: the 1x ladder's near-Nyquist parasitic tone at 44.1 kHz is the term. The TPT fix closes 289 of 475 rows; one SelfOscillatingFilter case asserts the step bound of the user's 2026-11-21 ruling. | r1 measure; r2 (B) clean the ladder at every rate (Q9-E); r3 the step-bound test | (main loop on the user's authorisation, 2026-12-11) r2 (B) under the user's Q9-D / Q9-E ruling; r3: 39 newly failing rows listed "unassigned ruled 2026-12-11"; replacing the step bound with a kick detector changes an assertion: **open for the user** (f:/tmp/block-rate-fix/T9.11/). |
+| T9.12 (run 21) | in-run | The Hall fix exposed 31 Ruinae rows. | sibling labels / open findings | (main loop on the user's authorisation, 2026-12-11) "unassigned ruled 2026-12-11", routed to T9.13 (f:/tmp/block-rate-fix/T9.12/final-result.md). No R-RATE in phase 9. |
+| T9.14 (run 21) | in-run | DistortionAdapter's type processors keep state across reset() / setType. | widen to DistortionAdapter::reset / setType | (main loop on the user's authorisation, 2026-12-11) Yes: allocation-free return of every type processor to its construction state, inside DistortionAdapter; a shared processor gets restoreConstructionState() only if it cannot be reset from outside. |
+| T9.50 | before | Crossing-time comparison over a level band with a 0.25 dB rms level guard: delta (a) 0.1 dB (259 rows cleared, 18 straddle rows stay red) / (b) 0.2 dB (362 cleared, 6 stay red) / (c) other; rows of other findings it clears: leave as stale / stay listed. | (a) | **Open for the user**: a crossing tolerance changes what passes, which is the user's call (bars). The 51 straddle lines stay "held (not accepted)" until then. |
+| T9.51 | after_verification | Iterum Tape wet-path delay fix: (a) head times plus a wet-only delay to the 44.1 kHz time / (b) (a) plus the tape oversampler designed from the 44.1 kHz prototype / (c) another stage Step 1 names. | (a) | (a) (pre-authorised default, 2026-12-11); (b) if T9.21 attributes the Tape peak_db rows to the oversampler band. |
+| T9.53 | after_result | A Cathedral_Organ decay row still red after T9.12's Hall fix. | extend T9.12's fix / route by the attributed stage | As the brief's question (pre-authorised default, 2026-12-11); never a label. |
 
 ## Findings to tasks
 
@@ -4202,7 +4213,7 @@ Ruling Q9-J (a) then (b): the estimator already interpolates (worst 0.0005 Hz on
 
 - Findings: ADOPT-T9.49 (no rows: the CHANGELOG lines of every phase-9 change)
 - Flags: none
-- Prerequisites: T9.1, T9.2, T9.3, T9.4, T9.5, T9.6, T9.7, T9.8, T9.9, T9.10, T9.11, T9.12, T9.13, T9.14, T9.15, T9.16, T9.17, T9.18, T9.19, T9.20, T9.21, T9.22, T9.23, T9.24, T9.25, T9.26, T9.27, T9.28, T9.29, T9.30, T9.31, T9.32, T9.33, T9.34, T9.35, T9.36, T9.37, T9.38, T9.39, T9.40, T9.41, T9.42, T9.43, T9.44, T9.45, T9.46, T9.47, T9.48
+- Prerequisites: T9.1, T9.2, T9.3, T9.4, T9.5, T9.6, T9.7, T9.8, T9.9, T9.10, T9.11, T9.12, T9.13, T9.14, T9.15, T9.16, T9.17, T9.18, T9.19, T9.20, T9.21, T9.22, T9.23, T9.24, T9.25, T9.26, T9.27, T9.28, T9.29, T9.30, T9.31, T9.32, T9.33, T9.34, T9.35, T9.36, T9.37, T9.38, T9.39, T9.40, T9.41, T9.42, T9.43, T9.44, T9.45, T9.46, T9.47, T9.48, T9.51, T9.53
 - Model: sonnet
 - Runs alone: no
 - Ruling: none
@@ -4210,6 +4221,45 @@ Ruling Q9-J (a) then (b): the estimator already interpolates (worst 0.0005 Hz on
 - Touches: `plugins/iterum/CHANGELOG.md`: +; `plugins/disrumpo/CHANGELOG.md`: +; `plugins/ruinae/CHANGELOG.md`: +; `plugins/innexus/CHANGELOG.md`: +; `plugins/gradus/CHANGELOG.md`: +; `plugins/membrum/CHANGELOG.md`: +; `plugins/seraphis/CHANGELOG.md`: +; `plugins/vorago/CHANGELOG.md`: +; `plugins/profundum/CHANGELOG.md`: +. New files: none.
 
 CHANGELOG reconciliation as T7.4: after every phase-9 task, each audible or visible phase-9 change has its line under the plugin's open version; wrong or duplicated phase-9 lines are reported, not edited. Brief: [tasks/T9.49.md](tasks/T9.49.md)
+
+### T9.50 — Shared probe: crossing-time rows compared over a level band, with an independent level guard, so a sub-0.25 dB straddle no longer reads as a time difference
+
+- Findings: RULE-1211-PROBE-CROSSING-STRADDLE
+- Flags: CROSS-PLUGIN IMPACT, BASELINE
+- Prerequisites: T9.2, T9.3
+- Model: opus
+- Runs alone: yes
+- Ruling: before
+- Estimate: 300 min
+- Touches: `tests/test_helpers/block_rate_probe.h`: `Features`, `extractFeatures`, `runRateChecks:timeRow`, `runRateChecks:onset rows`, +; `plugins/shared/tests/test_block_rate_probe.cpp`: +; `tools/lint-block-rate-probe.js`: `RULED`, `LINE_SHAPE`, `selfTest`; `plugins/iterum/tests/block_rate_baseline.txt`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +; `plugins/gradus/tests/block_rate_baseline.txt`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +; `plugins/seraphis/tests/block_rate_baseline.txt`: +; `plugins/vorago/tests/block_rate_baseline.txt`: +; `plugins/profundum/tests/block_rate_baseline.txt`: +. New files: none.
+
+Probe change: crossing-time rows compared over a level band with an independent 0.25 dB level guard, so a sub-0.25 dB straddle no longer reads as a time difference; deletes the 51 "T9.2 probe straddle, held" lines it clears. Its delta is a bar question, held for the user (ruling row T9.50). Brief: [tasks/T9.50.md](tasks/T9.50.md)
+
+### T9.51 — Iterum Tape: the wet path's delay is the 44.1 kHz time at every rate, so the 20 ms tape comb, and the burst onsets it moves, match 44.1 kHz
+
+- Findings: RULE-1211-ITERUM-TAPE-ONSET-DRIFT
+- Flags: VERIFY-FIRST, CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- Prerequisites: T9.8, T9.21
+- Model: opus
+- Runs alone: no
+- Ruling: after_verification
+- Estimate: 360 min
+- Touches: `dsp/include/krate/dsp/effects/tape_delay.h`: `TapeDelay::prepare`, `TapeDelay::process`, `TapeDelay::restoreConstructionSettings`, +; `dsp/include/krate/dsp/systems/character_processor.h`: `CharacterProcessor::prepare`, `CharacterProcessor::processTape`; `dsp/include/krate/dsp/primitives/oversampler.h`: `Oversampler::configureIirFilters`; `dsp/tests/unit/effects/tape_delay_test.cpp`: +; `plugins/iterum/tests/block_rate_baseline.txt`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; `plugins/iterum/CHANGELOG.md`: +; `plugins/ruinae/CHANGELOG.md`: +. New files: none.
+
+The Tape presets store motor speed ~1 ms, so each is a 20 ms comb; the wet path's read-before-write sample and the tape oversampler's group delay are fixed in host samples, which moves the 330 / 660 Hz burst onsets with the rate (7 BR-166-labelled rows plus 2 render-differs siblings). Fix default (a): head times and a wet-only delay brought to the 44.1 kHz time, 44.1 kHz bit-identical. Brief: [tasks/T9.51.md](tasks/T9.51.md)
+
+### T9.53 — Ruinae: Cathedral_Organ's 96 / 192k decay rows T9.2 added close with T9.12's Hall fix (addendum to T9.12)
+
+- Findings: RULE-1211-T92-DIFFERS-RUINAE-HALL
+- Flags: VERIFY-FIRST, REFERENCE-SOUND, BASELINE
+- Prerequisites: T9.12
+- Model: opus
+- Runs alone: no
+- Ruling: after_result
+- Estimate: 120 min
+- Touches: `dsp/include/krate/dsp/effects/fdn_reverb.h`: `FDNReverb::setParamsInternal`; `dsp/tests/unit/effects/fdn_reverb_test.cpp`: +; `plugins/ruinae/tests/integration/preset_rate_outlier_attribution_test.cpp`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; `plugins/ruinae/CHANGELOG.md`: +. New files: none.
+
+T9.12 merged in run 21 before the hand-over, so its 2 Cathedral_Organ decay rows T9.2 added (96 / 192k, 65.3 vs 68.5 ms) are closed here under T9.12's recorded ruling, or routed by the stage the attribution names. Brief: [tasks/T9.53.md](tasks/T9.53.md)
 
 ## Phase 8 — Versions and changelogs
 
