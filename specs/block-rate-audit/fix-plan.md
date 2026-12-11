@@ -448,7 +448,7 @@ Tasks that stop for the user's ruling
 | T9.5 | before | Gradus ev-free-rate centroid definition row (the plugin is right): (a) a declared centroid rate; (b) definition row for the level trace only unless declared; (c) keep listed as ruled. | (a) | (a) (pre-authorised default, 2026-12-11) |
 | T9.6 | after_result | If the allocator reset alone leaves reactivate rows red: may silence() rewind the voice serials (kept for SC-011 clause 5)? If SC-011 forbids it, a follow-up fix task; the rows never stay listed. | yes, if SC-011 still passes | yes, if SC-011 still passes; otherwise a follow-up fix task (pre-authorised default, 2026-12-11) |
 | T9.8 | before | Iterum linear fractional read: (a) matched read for static and modulated delays; (b) static first, the modulated-delay rows to a follow-up fix task. Ruling the 33 rows is not an option. | (b), modulated rows to a later ruling with numbers (as drafted) | (a): static and modulated delays matched in this task; the drafted default left the modulated rows open (standing same-sound rule) |
-| T9.11 | after_verification | Ruinae ladder (405 rows; 47 presets change at 44.1 kHz under (a)): (a) TPT / oversampled ladder at every rate; (b) policy 3 resampler; (c) policy 2 fit, taken only if every row then passes. | (b) | (b) (pre-authorised default, 2026-12-11): fix; no rate difference accepted |
+| T9.11 | after_verification | Ruinae ladder (405 rows; 47 presets change at 44.1 kHz under (a)): (a) TPT / oversampled ladder at every rate; (b) policy 3 resampler; (c) policy 2 fit, taken only if every row then passes. | (b) | (b) (pre-authorised default, 2026-12-11): fix; no rate difference accepted Superseded in run 21: TPT ladder at every rate under the user's Q9-D / Q9-E ruling (row "T9.11 (run 21)"). |
 | T9.12 | after_verification | Ruinae Hall FDN damping: (a) fit over 40 Hz-16 kHz, revisiting BR-044; (b) the Hall at 44.1 kHz through a resampler pair. Keeping the one-frequency match and ruling the rows is not an option. | (a) | (a) (pre-authorised default, 2026-12-11): fix; no rate difference accepted |
 | T9.13 | after_result | Ruinae residual stages: a fix task, or the phase-9 task that owns the stage; a 44.1 kHz-only fold-back gets the Q9-E treatment. | per stage | per stage a fix task or the owning task; no stage ruled correct with a rate difference (pre-authorised default, 2026-12-11; standing same-sound rule) |
 | T9.15 | after_result | Disrumpo stages: a fix task, or the phase-9 task that owns the stage (T9.37, T9.40, T9.41, T9.43, T9.44); a 44.1 kHz-only fold-back gets the Q9-E treatment; no row joins an earlier ruled family. | per stage | per stage a fix task or the owning task (pre-authorised default, 2026-12-11; standing same-sound rule) |
@@ -485,13 +485,15 @@ Tasks that stop for the user's ruling
 | T9.2 (run 21) | in-run | 7 Iterum Tape onset rows (BR-166 labels) trend smoothly with the rate; 131 rows the ripple fix turned red. | (1) new fix task / keep; (2) classify: probe defect vs render differs | (main loop on the user's authorisation, 2026-12-11) (1) new task T9.51; (2) 80 render-differs rows "unassigned ruled 2026-12-11", handed to their owners (notes, T9.53); 51 same-render rows "T9.2 probe straddle, held 2026-12-11 (not accepted)" until T9.50. |
 | T9.8 (run 21) | in-run | Shimmer/Dark_Shimmer 48k correlation red after the matched read; 9 more rows exposed. | (a) / (c) / compensate the sections' group delay | (main loop on the user's authorisation, 2026-12-11) Group-delay compensation tried: it closed Dark_Shimmer but reopened 5 rows (Shimmer / Reverse feedback reacts chaotically), so it was backed out (f:/tmp/block-rate-fix/T9.8/attempt-groupdelay-comp.patch). The 10 rows are "unassigned ruled 2026-12-11" and go to T9.21 (Iterum 6) and T9.13 (Ruinae 4) as notes. No R-RATE in phase 9. |
 | T9.9 (run 21) | in-run | Iterum mode switch into BBD / Shimmer / Reverse now glides from construction values (reset() equals a fresh instance). | (a) accept / (b) restore Iterum's values on switch | (main loop on the user's authorisation, 2026-12-11) (a); listed for the user's review (f:/tmp/block-rate-fix/T9.9/modeswitch-compare.txt). |
-| T9.10 (run 21) | in-run | The excitation-law cause is refuted; the cause is ContinuousBody's clause-5 stationarity gate (10 ms RMS jitter on low notes). Fix A keeps 44.1 kHz bit-identical but exposes 4 rows and worsens 2 Vorago 48k scenes; fix B is phase-stable but moves Ice Shelf's 44.1 kHz onset by up to 8 dB. | (A) / (B) / (C) no production change | (main loop on the user's authorisation, 2026-12-11) (C): no production change tonight; A and B saved as patches with WAVs under f:/tmp/block-rate-fix/T9.10/; **open for the user**. |
-| T9.11 (run 21) | in-run | Ruinae ladder: the 1x ladder's near-Nyquist parasitic tone at 44.1 kHz is the term. The TPT fix closes 289 of 475 rows; one SelfOscillatingFilter case asserts the step bound of the user's 2026-11-21 ruling. | r1 measure; r2 (B) clean the ladder at every rate (Q9-E); r3 the step-bound test | (main loop on the user's authorisation, 2026-12-11) r2 (B) under the user's Q9-D / Q9-E ruling; r3: 39 newly failing rows listed "unassigned ruled 2026-12-11"; replacing the step bound with a kick detector changes an assertion: **open for the user** (f:/tmp/block-rate-fix/T9.11/). |
+| T9.10 (run 21) | in-run | The excitation-law cause is refuted; the cause is ContinuousBody's clause-5 stationarity gate (10 ms RMS jitter on low notes). Fix A keeps 44.1 kHz bit-identical but exposes 4 rows and worsens 2 Vorago 48k scenes; fix B is phase-stable but moves Ice Shelf's 44.1 kHz onset by up to 8 dB. | (A) / (B) / (C) no production change | (main loop on the user's authorisation, 2026-12-11) (C): no production change tonight; A and B saved as patches with WAVs under f:/tmp/block-rate-fix/T9.10/; **open for the user**. (user, 2026-12-11) Fix B (smoothed clause-5 gate, applied on top of A): the 44.1 kHz sound change is accepted as ruled; new task T9.56. T9.16 and T9.19 wait for it. |
+| T9.11 (run 21) | in-run | Ruinae ladder: the 1x ladder's near-Nyquist parasitic tone at 44.1 kHz is the term. The TPT fix closes 289 of 475 rows; one SelfOscillatingFilter case asserts the step bound of the user's 2026-11-21 ruling. | r1 measure; r2 (B) clean the ladder at every rate (Q9-E); r3 the step-bound test | (main loop on the user's authorisation, 2026-12-11) r2 (B) under the user's Q9-D / Q9-E ruling; r3: 39 newly failing rows listed "unassigned ruled 2026-12-11"; replacing the step bound with a kick detector changes an assertion: **open for the user** (f:/tmp/block-rate-fix/T9.11/). (user, 2026-12-11) Kick detector: replace the step bound in that SelfOscillatingFilter case with a detector that still catches a deliberate reset kick (f:/tmp/block-rate-fix/T9.11/kick-detector-test.patch); land the TPT ladder. |
 | T9.12 (run 21) | in-run | The Hall fix exposed 31 Ruinae rows. | sibling labels / open findings | (main loop on the user's authorisation, 2026-12-11) "unassigned ruled 2026-12-11", routed to T9.13 (f:/tmp/block-rate-fix/T9.12/final-result.md). No R-RATE in phase 9. |
 | T9.14 (run 21) | in-run | DistortionAdapter's type processors keep state across reset() / setType. | widen to DistortionAdapter::reset / setType | (main loop on the user's authorisation, 2026-12-11) Yes: allocation-free return of every type processor to its construction state, inside DistortionAdapter; a shared processor gets restoreConstructionState() only if it cannot be reset from outside. |
-| T9.50 | before | Crossing-time comparison over a level band with a 0.25 dB rms level guard: delta (a) 0.1 dB (259 rows cleared, 18 straddle rows stay red) / (b) 0.2 dB (362 cleared, 6 stay red) / (c) other; rows of other findings it clears: leave as stale / stay listed. | (a) | **Open for the user**: a crossing tolerance changes what passes, which is the user's call (bars). The 51 straddle lines stay "held (not accepted)" until then. |
+| T9.50 | before | Crossing-time comparison over a level band with a 0.25 dB rms level guard: delta (a) 0.1 dB (259 rows cleared, 18 straddle rows stay red) / (b) 0.2 dB (362 cleared, 6 stay red) / (c) other; rows of other findings it clears: leave as stale / stay listed. | (a) | **Open for the user**: a crossing tolerance changes what passes, which is the user's call (bars). The 51 straddle lines stay "held (not accepted)" until then. (user, 2026-12-11) (1)(a) 0.1 dB, with the 0.25 dB rms level guard; (2)(a) cleared rows of other findings leave as stale, each reported to its owning task; (3) straddle rows still red become "unassigned ruled 2026-12-11" for fix tasks; (4) 0.25 dB. |
 | T9.51 | after_verification | Iterum Tape wet-path delay fix: (a) head times plus a wet-only delay to the 44.1 kHz time / (b) (a) plus the tape oversampler designed from the 44.1 kHz prototype / (c) another stage Step 1 names. | (a) | (a) (pre-authorised default, 2026-12-11); (b) if T9.21 attributes the Tape peak_db rows to the oversampler band. |
 | T9.53 | after_result | A Cathedral_Organ decay row still red after T9.12's Hall fix. | extend T9.12's fix / route by the attributed stage | As the brief's question (pre-authorised default, 2026-12-11); never a label. |
+| T9.56 | after_result | A pinned test still red with A + B (Seraphis seed spread; Vorago SC-010(a) golden), or a rate row A + B opens. | fix / re-capture the golden only for the ruled sound change | As the brief's question (pre-authorised default, 2026-12-11); the seed spread is never re-pinned; never a label. |
+| T9.57 | after_verification | Tape preset Motor Speed per preset: (a) a musical time from the name and genre, inertia 100 + 900 x the stored value / (b) 500 ms / speed / (c) user times. | (a) | (user, 2026-12-11) Yes, fix the generator; (a) is the pre-authorised default, before / after WAVs in the morning report. |
 
 ## Findings to tasks
 
@@ -3784,7 +3786,7 @@ The Disrumpo preset, type and envelope rows not covered by a ruling are attribut
 
 - Findings: RULE-1210-OPEN-VORAGO-LEVEL-RISE (Vorago 363)
 - Flags: VERIFY-FIRST, BASELINE
-- Prerequisites: T9.10
+- Prerequisites: T9.10, T9.56
 - Model: opus
 - Runs alone: no
 - Ruling: after_result
@@ -3823,7 +3825,7 @@ Seraphis automation reconfigure rows keep a residual after T9.6. A bisection tes
 
 - Findings: RULE-1210-OPEN-SERAPHIS-RATE-ATTRIBUTION (Seraphis 257)
 - Flags: VERIFY-FIRST, BASELINE
-- Prerequisites: T9.10, T9.36, T9.39
+- Prerequisites: T9.10, T9.36, T9.39, T9.56
 - Model: opus
 - Runs alone: no
 - Ruling: after_result
@@ -4213,7 +4215,7 @@ Ruling Q9-J (a) then (b): the estimator already interpolates (worst 0.0005 Hz on
 
 - Findings: ADOPT-T9.49 (no rows: the CHANGELOG lines of every phase-9 change)
 - Flags: none
-- Prerequisites: T9.1, T9.2, T9.3, T9.4, T9.5, T9.6, T9.7, T9.8, T9.9, T9.10, T9.11, T9.12, T9.13, T9.14, T9.15, T9.16, T9.17, T9.18, T9.19, T9.20, T9.21, T9.22, T9.23, T9.24, T9.25, T9.26, T9.27, T9.28, T9.29, T9.30, T9.31, T9.32, T9.33, T9.34, T9.35, T9.36, T9.37, T9.38, T9.39, T9.40, T9.41, T9.42, T9.43, T9.44, T9.45, T9.46, T9.47, T9.48, T9.51, T9.53
+- Prerequisites: T9.1, T9.2, T9.3, T9.4, T9.5, T9.6, T9.7, T9.8, T9.9, T9.10, T9.11, T9.12, T9.13, T9.14, T9.15, T9.16, T9.17, T9.18, T9.19, T9.20, T9.21, T9.22, T9.23, T9.24, T9.25, T9.26, T9.27, T9.28, T9.29, T9.30, T9.31, T9.32, T9.33, T9.34, T9.35, T9.36, T9.37, T9.38, T9.39, T9.40, T9.41, T9.42, T9.43, T9.44, T9.45, T9.46, T9.47, T9.48, T9.51, T9.53, T9.50, T9.56, T9.57
 - Model: sonnet
 - Runs alone: no
 - Ruling: none
@@ -4239,7 +4241,7 @@ Probe change: crossing-time rows compared over a level band with an independent 
 
 - Findings: RULE-1211-ITERUM-TAPE-ONSET-DRIFT
 - Flags: VERIFY-FIRST, CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
-- Prerequisites: T9.8, T9.21
+- Prerequisites: T9.8, T9.21, T9.57
 - Model: opus
 - Runs alone: no
 - Ruling: after_verification
@@ -4260,6 +4262,32 @@ The Tape presets store motor speed ~1 ms, so each is a 20 ms comb; the wet path'
 - Touches: `dsp/include/krate/dsp/effects/fdn_reverb.h`: `FDNReverb::setParamsInternal`; `dsp/tests/unit/effects/fdn_reverb_test.cpp`: +; `plugins/ruinae/tests/integration/preset_rate_outlier_attribution_test.cpp`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; `plugins/ruinae/CHANGELOG.md`: +. New files: none.
 
 T9.12 merged in run 21 before the hand-over, so its 2 Cathedral_Organ decay rows T9.2 added (96 / 192k, 65.3 vs 68.5 ms) are closed here under T9.12's recorded ruling, or routed by the stage the attribution names. Brief: [tasks/T9.53.md](tasks/T9.53.md)
+
+### T9.56 — Shared: ContinuousBody's clause-5 stationarity gate reads a smoothed level, so the excitation estimate does not depend on the window phase (fix B, user ruling 2026-12-11)
+
+- Findings: RULE-1211-CONTINUOUSBODY-AGC-RATE
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- Prerequisites: T9.10
+- Model: opus
+- Runs alone: no
+- Ruling: after_result
+- Estimate: 300 min
+- Touches: `dsp/include/krate/dsp/systems/continuous_body.h`: `ContinuousBody::updateExcitationComp`, `ContinuousBody::engineDriveFor`, `ContinuousBody::restartEstimatorWindow`, `ContinuousBody::clearExcitationComp`, `ContinuousBody::stateFinite`, +; `dsp/tests/unit/systems/continuous_body_test.cpp`: +; `plugins/seraphis/tests/block_rate_baseline.txt`: +; `plugins/vorago/tests/block_rate_baseline.txt`: +; `plugins/seraphis/CHANGELOG.md`: +; `plugins/vorago/CHANGELOG.md`: +. New files: none.
+
+User ruling 2026-12-11 on T9.10: fix B. ContinuousBody's clause-5 gate compares a 50 ms smoothed window RMS with the 300 ms reference (on top of fix A's physical-time estimator), so the accepted windows no longer depend on the note phase; Ice Shelf's 44.1 kHz onset changes (3-8 s -19.7 -> -24.9 dB), as ruled. Brief: [tasks/T9.56.md](tasks/T9.56.md)
+
+### T9.57 — Iterum presets: the generator writes every field in its parameter's unit (Tape Motor Speed and Motor Inertia in ms), and the Tape presets are regenerated
+
+- Findings: RULE-1211-ITERUM-TAPE-PRESET-UNITS
+- Flags: VERIFY-FIRST, REFERENCE-SOUND, BASELINE
+- Prerequisites: T9.8
+- Model: opus
+- Runs alone: no
+- Ruling: after_verification
+- Estimate: 240 min
+- Touches: `tools/preset_generator.cpp`: `TapePreset`, `copyTape`, `createTapePresets`, +; `plugins/iterum/resources/presets/Tape/LoFi_Groove.vstpreset`: +; `plugins/iterum/resources/presets/Tape/Old_Radio.vstpreset`: +; `plugins/iterum/resources/presets/Tape/Slapback_Echo.vstpreset`: +; `plugins/iterum/resources/presets/Tape/Splice_Madness.vstpreset`: +; `plugins/iterum/resources/presets/Tape/Studio_Reel.vstpreset`: +; `plugins/iterum/resources/presets/Tape/Tape_Saturation.vstpreset`: +; `plugins/iterum/resources/presets/Tape/VHS_Memory.vstpreset`: +; `plugins/iterum/resources/presets/Tape/Vintage_Dub.vstpreset`: +; `plugins/iterum/resources/presets/Tape/Warm_Bass.vstpreset`: +; `plugins/iterum/resources/presets/Tape/Worn_Cassette.vstpreset`: +; `plugins/iterum/tests/block_rate_baseline.txt`: +; `plugins/iterum/CHANGELOG.md`: +. New files: none.
+
+User ruling 2026-12-11: the Iterum preset generator copies normalised Motor Speed / Inertia values into millisecond fields, so every Tape preset is a 20 ms comb; the generator is fixed, every field checked against its unit, and the Tape presets regenerated. Brief: [tasks/T9.57.md](tasks/T9.57.md)
 
 ## Phase 8 — Versions and changelogs
 
