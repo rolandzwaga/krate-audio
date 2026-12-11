@@ -116,9 +116,9 @@ Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Attractor_Pan|rate|192k vs 44.1k|
 Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Attractor_Pan|rate|48k vs 44.1k|decay_ms  # unassigned ruled 2026-12-11
 Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Attractor_Pan|rate|96k vs 44.1k|decay_ms  # unassigned ruled 2026-12-11
 Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Attractor_Pan|rate|96k vs 44.1k|latency_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|192k vs 44.1k|attack_ms  # unassigned ruled 2026-12-11
-Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|192k vs 44.1k|decay_ms  # unassigned ruled 2026-12-11
-Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|192k vs 44.1k|latency_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|192k vs 44.1k|attack_ms  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-12
+Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|192k vs 44.1k|decay_ms  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-12
+Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|192k vs 44.1k|latency_ms  # unassigned, inaudible, user listening 2026-12-12
 Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|192k vs 44.1k|release_ms  # BR-014, BR-017, BR-019 ruled 2026-12-02
 Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|48k vs 44.1k|release_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_2|preset:Chaos/Rossler_Morph|rate|96k vs 44.1k|band_distance_db  # unassigned
@@ -495,8 +495,8 @@ Disrumpo_BlockRate_Presets_Rate_7|preset:Pads/Stochastic_Drift|rate|192k vs 44.1
 Disrumpo_BlockRate_Presets_Rate_7|preset:Pads/Stochastic_Drift|rate|96k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Random_Scan|rate|192k vs 44.1k|decay_ms  # unassigned ruled 2026-12-11
 Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Random_Scan|rate|192k vs 44.1k|latency_ms  # unassigned
-Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Random_Scan|rate|96k vs 44.1k|decay_ms  # unassigned ruled 2026-12-11
-Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Random_Scan|rate|96k vs 44.1k|latency_ms  # unassigned
+Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Random_Scan|rate|96k vs 44.1k|decay_ms  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-12
+Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Random_Scan|rate|96k vs 44.1k|latency_ms  # unassigned, inaudible, user listening 2026-12-12
 Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Wide_Sweep|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Wide_Sweep|rate|192k vs 44.1k|peak_db  # unassigned
 Disrumpo_BlockRate_Presets_Rate_7|preset:Sweep/Wide_Sweep|rate|96k vs 44.1k|latency_ms  # unassigned

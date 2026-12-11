@@ -124,8 +124,8 @@ presets-rate-6|preset:Spectral/Prism|rate|96k vs 44.1k|correlation  # BR-165 rul
 presets-rate-6|preset:Spectral/Prism|rate|96k vs 44.1k|onset_ms[1]  # BR-165 ruled 2026-12-02
 presets-rate-7|preset:BBD/Subtle_Widen|rate|192k vs 44.1k|tail_minus60_ms  # unassigned ruled 2026-12-11
 presets-rate-7|preset:BBD/Subtle_Widen|rate|96k vs 44.1k|tail_minus60_ms  # unassigned ruled 2026-12-11
-presets-rate-7|preset:Granular/Ambient_Drift|rate|192k vs 44.1k|centroid_pct  # unassigned ruled 2026-12-11
-presets-rate-7|preset:Granular/Ambient_Drift|rate|96k vs 44.1k|centroid_pct  # unassigned ruled 2026-12-11
+presets-rate-7|preset:Granular/Ambient_Drift|rate|192k vs 44.1k|centroid_pct  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-12
+presets-rate-7|preset:Granular/Ambient_Drift|rate|96k vs 44.1k|centroid_pct  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-12
 presets-rate-7|preset:Shimmer/Bright_Stars|rate|48k vs 44.1k|correlation  # unassigned
 presets-rate-7|preset:Shimmer/Bright_Stars|rate|96k vs 44.1k|correlation  # unassigned ruled 2026-12-11
 presets-rate-7|preset:Shimmer/Subtle_Shine|rate|192k vs 44.1k|correlation  # BR-167 ruled 2026-12-02

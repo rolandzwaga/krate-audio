@@ -4215,7 +4215,7 @@ Ruling Q9-J (a) then (b): the estimator already interpolates (worst 0.0005 Hz on
 
 - Findings: ADOPT-T9.49 (no rows: the CHANGELOG lines of every phase-9 change)
 - Flags: none
-- Prerequisites: T9.1, T9.2, T9.3, T9.4, T9.5, T9.6, T9.7, T9.8, T9.9, T9.10, T9.11, T9.12, T9.14, T9.16, T9.18, T9.22, T9.23, T9.25, T9.26, T9.28, T9.31, T9.32, T9.33, T9.42, T9.43, T9.46, T9.47, T9.50, T9.56, T9.57, T9.58, T9.59, T9.60, T9.61, T9.62, T9.63, T9.64, T9.65, T9.66, T9.67, T9.68, T9.69, T9.70
+- Prerequisites: T9.1, T9.2, T9.3, T9.4, T9.5, T9.6, T9.7, T9.8, T9.9, T9.10, T9.11, T9.12, T9.14, T9.16, T9.18, T9.22, T9.23, T9.25, T9.26, T9.28, T9.31, T9.32, T9.33, T9.42, T9.43, T9.46, T9.47, T9.50, T9.56, T9.57, T9.58, T9.59, T9.60, T9.61, T9.62, T9.63, T9.64, T9.65, T9.66, T9.67, T9.68, T9.69, T9.70, T9.71
 - Model: sonnet
 - Runs alone: no
 - Ruling: none
@@ -4457,6 +4457,19 @@ T9.60 (run 24) bisected the String-body rows it does not close: the 192 kHz cent
 - Touches: `plugins/membrum/src/dsp/exciters/noise_burst_exciter.h`: +; `plugins/membrum/tests/unit/exciters/test_friction_clap_rate_level.cpp`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +; `plugins/membrum/CHANGELOG.md`: +. New files: none.
 
 With the click layer fixed (T9.59), NoiseBurst still loses about 0.5 dB and 7 % centroid at 176.4 / 192 kHz on 256-hit means; the click-off bisect puts it in NoiseBurstExciter itself. Brief: [tasks/T9.70.md](tasks/T9.70.md)
+
+### T9.71 — Disrumpo: Sample Rate Crush (192 kHz), Spectral Pad (96 kHz, stereo field) and Sharp Focus (192 kHz) sound different from 44.1 kHz (user listening, follow-up of T9.43)
+
+- Findings: RULE-1212-T943-AUDIBLE-PRESETS
+- Flags: REFERENCE-SOUND, BASELINE, VERIFY-FIRST
+- Prerequisites: T9.43, T9.67
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 360 min
+- Touches: `plugins/disrumpo/src/dsp/distortion_adapter.cpp`: *; `plugins/disrumpo/src/dsp/distortion_adapter.h`: +; `plugins/disrumpo/src/dsp/band_processor.h`: *; `plugins/disrumpo/src/dsp/distortion_types.h`: +; `plugins/disrumpo/src/dsp/sweep_processor.h`: +; `plugins/disrumpo/src/processor/processor.cpp`: +; `plugins/disrumpo/tests/unit/block_rate_test.cpp`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +; `plugins/disrumpo/CHANGELOG.md`: +. New files: none.
+
+The user heard three of the five T9.43 presets differ from 44.1 kHz (2026-12-12): Sample Rate Crush at 192 kHz, Spectral Pad's stereo field at 96 kHz, Sharp Focus at 192 kHz. Rossler Morph and Random Scan sounded the same. The task bisects each preset to its component and fixes it. Brief: [tasks/T9.71.md](tasks/T9.71.md)
 
 ## Phase 8 — Versions and changelogs
 
