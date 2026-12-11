@@ -676,19 +676,18 @@ private:
     /// The nonlinear (tanh) processing in the ladder filter causes the
     /// self-oscillation frequency to be slightly below the cutoff. This
     /// is due to the amplitude-dependent gain reduction from tanh saturation,
-    /// which shifts the phase crossover frequency downward. The offset is
-    /// larger at lower frequencies (higher oscillation amplitude → more
-    /// compression) and negligible above ~1.5 kHz.
+    /// which shifts the phase crossover frequency downward. With the ladder's
+    /// zero-delay TPT stages the offset is the same at every frequency and
+    /// sample rate: -70.5 cents (measured 110 Hz - 7 kHz at 44.1 - 192 kHz,
+    /// block-rate audit T9.11).
     ///
-    /// Compensation: linear ramp from +4.3% at DC to 0% at 1500 Hz.
+    /// Compensation: +4.16 % (70.5 cents) at every frequency.
     /// Derived empirically for k=5.0, kThermal=1.22, 4x iteration.
     ///
     /// @param targetOscFreq Desired oscillation frequency in Hz
     /// @return Compensated cutoff frequency to pass to LadderFilter
     [[nodiscard]] float calculateCompensatedCutoff(float targetOscFreq) const noexcept {
-        // Linear compensation ramp: full boost at low freq, zero above 1500 Hz
-        float ratio = std::max(0.0f, 1.0f - targetOscFreq / 1500.0f);
-        float compensation = 1.0f + 0.043f * ratio;
+        constexpr float compensation = 1.0416f;
         float compensatedFreq = targetOscFreq * compensation;
         float maxCutoff = static_cast<float>(sampleRate_) * 0.45f;
         return std::clamp(compensatedFreq, kMinFrequency, maxCutoff);

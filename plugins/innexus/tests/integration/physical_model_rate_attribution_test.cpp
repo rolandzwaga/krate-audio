@@ -32,6 +32,10 @@
 #include "test_helpers/block_rate_probe.h"
 
 #include <krate/dsp/primitives/adsr_envelope.h>
+#include <krate/dsp/primitives/biquad.h>
+#include <krate/dsp/processors/bow_exciter.h>
+#include <krate/dsp/processors/impact_exciter.h>
+#include <krate/dsp/processors/modal_resonator_bank.h>
 #include <krate/dsp/processors/harmonic_snapshot.h>
 #include <krate/dsp/processors/harmonic_types.h>
 #include <krate/dsp/processors/residual_types.h>
@@ -39,6 +43,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -692,5 +697,163 @@ TEST_CASE("Innexus_PhysicalModelRateAttribution", "[innexus][sample_rate][attrib
                         D::fmt(d, 4).c_str());
             std::fflush(stdout);
         }
+    }
+}
+
+// ==============================================================================
+// T9.27 (RULE-1210-OPEN-INNEXUS-EXCITER-INTO-MODAL): the Impact and Bow exciters into the modal bank, top band
+// ==============================================================================
+// specs/block-rate-audit/tasks/T9.27.md. pm-impact-modal and pm-bow-modal at 44.1 / 96 / 192 kHz: the probe's top band
+// (12.47 to 16 kHz) of the full render, then the voice's exciter-into-modal chain alone (InnexusVoice::prepare,
+// Processor::handleNoteOn and the Impact / Bow branch of Processor::render, on the injected 220 Hz frame) in four
+// variants: as the voice runs it; the drive into the bank scaled by 44100 / fs as the Residual exciter's is; the
+// exciter output low-passed at 20 kHz (4th-order Butterworth); the bank without its modes at or above 22.05 kHz. One
+// "TOPBAND <scenario> <what> <rate>: ..." line per measurement. Assertion: pm-impact-modal's full-render top band at
+// 96 and 192 kHz within 1.5 dB of 44.1 kHz's (the probe's band bar).
+namespace {
+
+constexpr std::size_t kTopBand = static_cast<std::size_t>(D::kNumBands - 1);  // from 12.47 kHz
+constexpr double kChainSeconds = 0.9;
+
+enum class ChainVariant : std::uint8_t { AsIs, DriveScaled, ExciterLowpassed, HighModesRemoved };
+
+const char* chainVariantName(ChainVariant v) {
+    switch (v) {
+        case ChainVariant::AsIs: return "chain as the voice runs it";
+        case ChainVariant::DriveScaled: return "chain, drive x 44100/fs";
+        case ChainVariant::ExciterLowpassed: return "chain, exciter low-passed at 20 kHz";
+        case ChainVariant::HighModesRemoved: return "chain, modes >= 22.05 kHz removed";
+    }
+    return "";
+}
+
+struct ChainResult {
+    std::vector<double> bandsDb;
+    int modesRemoved = 0;
+    float highestModeHz = 0.0f;
+};
+
+/// The exciter (1 Impact, 2 Bow) into the modal bank, configured as the voice configures them for the physical-model
+/// state of the scenario, kChainSeconds from the note-on (velocity 0.9, note 57 = the frame's 220 Hz).
+ChainResult renderChain(int exciter, double sr, ChainVariant variant) {
+    I::ComponentState c;
+    physicalModel(exciter, 0)(c);
+    const Krate::DSP::HarmonicFrame frame = makeFrame(kSourceF0, 24, 0.0, 1.0, 0.35);
+    ChainResult res;
+    std::array<float, Krate::DSP::kMaxPartials> freqs{};
+    std::array<float, Krate::DSP::kMaxPartials> amps{};
+    int n = 0;
+    for (int k = 0; k < frame.numPartials; ++k) {
+        const auto& p = frame.partials[static_cast<std::size_t>(k)];
+        if (variant == ChainVariant::HighModesRemoved && p.frequency >= 0.5 * kRefRate) {
+            ++res.modesRemoved;
+            continue;
+        }
+        freqs[static_cast<std::size_t>(n)] = p.frequency;
+        amps[static_cast<std::size_t>(n)] = p.amplitude;
+        ++n;
+    }
+    auto bank = std::make_unique<Krate::DSP::ModalResonatorBank>();
+    bank->prepare(sr);
+    bank->setDynamicsEnabled(I::InnexusVoice::kPhysicalModelDynamics);
+    bank->setRateInvariantExcitation(true, kRefRate);
+    bank->setModes(freqs.data(), amps.data(), n, c.resonanceDecay, c.resonanceBrightness, c.resonanceStretch,
+                   c.resonanceScatter);
+    for (int k = 0; k < bank->getNumModes(); ++k) res.highestModeHz = std::max(res.highestModeHz, bank->getModeFrequency(k));
+
+    auto impact = std::make_unique<Krate::DSP::ImpactExciter>();
+    auto bow = std::make_unique<Krate::DSP::BowExciter>();
+    Krate::DSP::ADSREnvelope adsr;
+    constexpr float kVelocity = 0.9f;
+    if (exciter == 1) {
+        impact->prepare(sr, 0);
+        impact->trigger(kVelocity, c.impactHardness, c.impactMass, c.impactBrightness * 2.0f - 1.0f, c.impactPosition,
+                        kSourceF0);
+    } else {
+        bow->prepare(sr);
+        bow->setOversamplingEnabled(false);
+        bow->setPressure(c.bowPressure);
+        bow->setSpeed(c.bowSpeed);
+        bow->setPosition(c.bowPosition);
+        bow->trigger(kVelocity);
+        adsr.prepare(static_cast<float>(sr));
+        adsr.setRetriggerMode(Krate::DSP::RetriggerMode::Hard);
+        adsr.gate(true);
+        bank->setBowModeActive(true);
+        bank->setBowPosition(c.bowPosition);
+    }
+    std::array<Krate::DSP::Biquad, 2> lowpass;
+    for (std::size_t s = 0; s < lowpass.size(); ++s)
+        lowpass[s].configure(Krate::DSP::FilterType::Lowpass, 20000.0f, Krate::DSP::butterworthQ(s, lowpass.size()), 0.0f,
+                             static_cast<float>(sr));
+    const float drive = variant == ChainVariant::DriveScaled ? static_cast<float>(kRefRate / sr) : 1.0f;
+
+    std::vector<float> out(static_cast<std::size_t>(std::llround(kChainSeconds * sr)));
+    for (float& y : out) {
+        float x = 0.0f;
+        if (exciter == 1) {
+            x = impact->process(bank->getFeedbackVelocity());
+        } else {
+            bow->setEnvelopeValue(adsr.process());
+            bow->setResonatorEnergy(bank->getControlEnergy());
+            x = bow->process(bank->getFeedbackVelocity());
+        }
+        if (variant == ChainVariant::ExciterLowpassed) x = lowpass[1].process(lowpass[0].process(x));
+        y = bank->processSample(x * drive, 1.0f);
+    }
+    const std::vector<std::vector<float>> chans{out};
+    res.bandsDb = D::bandEnergiesDb(D::energySpectrum(chans, 1, sr, 0, out.size()));
+    return res;
+}
+
+double strongestBand(const std::vector<double>& bands) { return *std::max_element(bands.begin(), bands.end()); }
+
+}  // namespace
+
+TEST_CASE("Innexus_ExciterIntoModalTopBand", "[innexus][sample_rate][attribution]") {
+    const std::vector<double> rates{kRefRate, 96000.0, 192000.0};
+    const auto emit = [](const std::string& line) {
+        std::printf("%s\n", line.c_str());
+        std::fflush(stdout);
+    };
+    std::vector<double> impactTop;  // pm-impact-modal's full-render top band per rate
+    for (const int exciter : {1, 2}) {
+        const std::string key = exciter == 1 ? "pm-impact-modal" : "pm-bow-modal";
+        const Group g = makeGroup(key, true, defaultsWith(physicalModel(exciter, 0)), physicalModelPlay(), {}, {}, {}, "");
+        const Hooks hooks = makeHooks(true);
+        const Prepared p = prepare(g, {});
+        std::vector<D::Features> full;
+        for (double sr : rates) full.push_back(fullRender(hooks, p, sr, key));
+        for (std::size_t i = 0; i < rates.size(); ++i) {
+            const double top = full[i].bandsDb[kTopBand];
+            emit("TOPBAND " + key + " full render " + D::rateLabel(rates[i]) + ": top band " + D::fmt(top, 5) + " dB (" +
+                 D::fmt(top - full[0].bandsDb[kTopBand], 4) + " dB re 44.1k), strongest band " +
+                 D::fmt(strongestBand(full[i].bandsDb), 5) + " dB, peak " + D::fmt(full[i].peakDb, 4) + " dBFS (" +
+                 D::fmt(full[i].peakDb - full[0].peakDb, 4) + " re 44.1k), rms " + D::fmt(full[i].rmsDb, 4) + " dBFS (" +
+                 D::fmt(full[i].rmsDb - full[0].rmsDb, 4) + " re 44.1k)");
+            if (exciter == 1) impactTop.push_back(top);
+        }
+        for (const ChainVariant v : {ChainVariant::AsIs, ChainVariant::DriveScaled, ChainVariant::ExciterLowpassed,
+                                     ChainVariant::HighModesRemoved}) {
+            std::vector<ChainResult> chain;
+            for (double sr : rates) chain.push_back(renderChain(exciter, sr, v));
+            for (std::size_t i = 0; i < rates.size(); ++i) {
+                const double top = chain[i].bandsDb[kTopBand];
+                const double strong = strongestBand(chain[i].bandsDb);
+                const double top0 = chain[0].bandsDb[kTopBand];
+                const double strong0 = strongestBand(chain[0].bandsDb);
+                emit("TOPBAND " + key + " " + chainVariantName(v) + " " + D::rateLabel(rates[i]) + ": top band " +
+                     D::fmt(top, 5) + " dB (" + D::fmt(top - top0, 4) + " dB re 44.1k), strongest band " + D::fmt(strong, 5) +
+                     " dB (" + D::fmt(strong - strong0, 4) + " re 44.1k), top re strongest " +
+                     D::fmt((top - strong) - (top0 - strong0), 4) + " dB re 44.1k | modes removed " +
+                     std::to_string(chain[i].modesRemoved) + ", highest mode " + D::fmt(chain[i].highestModeHz, 6) + " Hz");
+            }
+        }
+    }
+    REQUIRE(impactTop.size() == rates.size());
+    for (std::size_t i = 1; i < rates.size(); ++i) {
+        INFO("pm-impact-modal top band (12.47 kHz up) at " << D::rateLabel(rates[i]) << ": " << impactTop[i] << " dB vs "
+                                                           << impactTop[0] << " dB at 44.1k (bar 1.5 dB)");
+        CHECK(std::fabs(impactTop[i] - impactTop[0]) <= 1.5);
     }
 }

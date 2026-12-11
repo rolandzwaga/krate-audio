@@ -217,6 +217,22 @@ public:
         inputGate_ = 0.0;
     }
 
+    /// @brief Return every setting and state to a default-constructed instance's, prepared at the
+    /// current sample rate: a re-used instance then runs as a fresh one does (its smoothers glide
+    /// from the defaults, not from the last use). reset() keeps the settings and smoothers.
+    ///
+    /// @note Real-time safe once prepared: the delay buffer prepare() sized is kept
+    void restoreConstructionState() noexcept {
+        const bool wasPrepared = prepared_;
+        const double rate = static_cast<double>(sampleRate_);
+        DelayLine buffer = std::move(delayLine_);
+        *this = FeedbackDistortion{};
+        delayLine_ = std::move(buffer);
+        if (wasPrepared) {
+            prepare(rate, 0);  // rt-alloc-ok: the delay buffer kept above was sized by the first prepare(); no growth
+        }
+    }
+
     // =========================================================================
     // Processing (FR-024, FR-025, FR-026, FR-027, FR-028, FR-029)
     // =========================================================================

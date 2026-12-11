@@ -158,12 +158,21 @@ public:
 
     /// @brief Default constructor.
     /// @post Object in unprepared state. Must call prepare() before processing.
-    GranularDistortion() noexcept
-        : buffer_(kBufferSize, 0.0f), rng_(kDefaultSeed) {
+    GranularDistortion() noexcept : GranularDistortion(WithoutHistory{}) {
+        buffer_.assign(kBufferSize, 0.0f);
+    }
+
+private:
+    struct WithoutHistory {};
+    /// @brief Every member at its construction value except the history buffer, left empty
+    /// (restoreConstructionState keeps the buffer it has).
+    explicit GranularDistortion(WithoutHistory) noexcept : rng_(kDefaultSeed) {
         // Initialize envelope table
         GrainEnvelope::generate(envelopeTable_.data(), kEnvelopeTableSize,
                                 GrainEnvelopeType::Hann);
     }
+
+public:
 
     /// @brief Destructor.
     ~GranularDistortion() = default;
@@ -266,6 +275,23 @@ public:
         grainsTriggeredCount_ = 0;
         debugLastProcessedGrainCount_ = 0;
         debugLastActiveGrainCount_ = 0;
+    }
+
+    /// @brief Return every setting and state to a default-constructed instance's, prepared at the
+    /// current sample rate: a re-used instance then runs as a fresh one does (its smoothers glide
+    /// from the defaults, not from the last use). reset() keeps the settings and smoothers. The
+    /// reference rate returns to none: an owner that sets one sets it again and re-prepares.
+    ///
+    /// @note Real-time safe once prepared: the history buffer prepare() sized is kept
+    void restoreConstructionState() noexcept {
+        const bool wasPrepared = prepared_;
+        const double rate = sampleRate_;
+        std::vector<float> history = std::move(buffer_);  // rt-alloc-ok: a move, the buffer prepare() sized
+        *this = GranularDistortion{WithoutHistory{}};
+        buffer_ = std::move(history);
+        if (wasPrepared) {
+            prepare(rate, 0);  // rt-alloc-ok: the history buffer kept above holds the ring prepare() sized
+        }
     }
 
     // =========================================================================

@@ -41,6 +41,7 @@
 #include "pad_config_apply.h"
 
 #include <krate/dsp/core/random.h>
+#include <krate/dsp/primitives/one_pole.h>
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/primitives/svf.h>
 
@@ -93,6 +94,9 @@ public:
     /// Wire-noise band: the snare's own noise-layer cutoff
     /// (NoiseLayer::cutoffHzFromNorm), at this design Q.
     static constexpr float kWireBandQ = 0.7f;
+    /// T9.23: above 48 kHz, the wire band's stand-in for the 48 kHz
+    /// reference's band edge (see prepare()).
+    static constexpr float kWireReferenceBandHz = 18700.0f;
     /// Envelope follower of the receiver's tonal answer (design values).
     static constexpr float kWireAttackSec = 0.001f;
     static constexpr float kWireReleaseSec = 0.020f;
@@ -138,11 +142,27 @@ public:
         }
         // Block-rate T5.35 (BR-086): white noise through a band fixed in Hz
         // keeps a share of its power that falls as 1 / fs; the wire level is
-        // brought to Membrum's 48 kHz level reference (ruling R12) over the
-        // noise-layer cutoff knob that sets the wire band.
-        wireRateGain_.build(Krate::DSP::NoiseColor::White, sampleRate, kWireBandQ,
-                            Krate::DSP::SVFMode::Bandpass,
-                            [](float u) { return NoiseLayer::cutoffHzFromNorm(u); });
+        // brought to Membrum's 48 kHz level reference (ruling R12).
+        // T9.23 (RULE-1210-OPEN-MEMBRUM-COUPLING-WIRE-BAND): matching the
+        // band's TOTAL power to 48 kHz (T5.35's curve) moved 1.1 to 1.6 dB
+        // (2-4 kHz, 88.2 to 192 kHz, measured in test_coupling_receivers.cpp)
+        // of it out of the wire band into the band's upper skirt
+        // above 24 kHz, which the 48 kHz reference does not have (its
+        // bilinear band-pass falls to zero at 24 kHz). So the noise keeps the
+        // 48 kHz power per Hz (amplitude sqrt(fs / 48 kHz)), and above 48 kHz
+        // a one-pole low-pass stands in for the reference's warp: 18.7 kHz
+        // matches its quadratic loss, (x / tan x)^2 = 1 - (2/3) x^2 with
+        // x = pi f / 48 kHz, so 1 / (1 + (f / fl)^2) needs fl = 48 kHz /
+        // (pi sqrt(2/3)).
+        wireRateGain_ = sampleRate == kLevelCalibrationSampleRate
+            ? 1.0f
+            : static_cast<float>(std::sqrt(sampleRate / kLevelCalibrationSampleRate));
+        wireReferenceBand_ = sampleRate > kLevelCalibrationSampleRate;
+        for (auto& r : recv_)
+        {
+            r.wireLowpass.prepare(sampleRate);
+            r.wireLowpass.setCutoff(kWireReferenceBandHz);
+        }
         clock_ = 0u;
         prepared_ = true;
     }
@@ -156,6 +176,7 @@ public:
         for (auto& r : recv_)
             clearState(r);
         smoother_.snapTo(globalTarget_);
+        clock_ = 0u;
     }
 
     /// Global Coupling: 0 bypasses; (0, 1] maps to -46 .. -26 dB, the map
@@ -227,7 +248,6 @@ public:
         r.wires = snare;
         if (snare)
             r.wireFilter.setCutoff(NoiseLayer::cutoffHzFromNorm(cfg.noiseLayerCutoff));
-        r.wireRateGain = snare ? wireRateGain_.at(cfg.noiseLayerCutoff) : 1.0f;
         r.enabled = n > 0;
         if (!r.enabled)
             clearState(r);
@@ -350,19 +370,22 @@ public:
                     const float a = std::abs(y[s]);
                     const float c = a > env ? wireAttack_ : wireRelease_;
                     env = a + c * (env - a);
-                    const float amp = kWireGain * r.wireRateGain
+                    const float amp = kWireGain * wireRateGain_
                                     * std::max(0.0f, env - kWireCriticalAmplitude);
                     if (amp > 0.0f)
                     {
                         const float noise = wireNoiseAt(
                             r.noiseSeed, clock_ + static_cast<std::uint32_t>(s));
-                        const float band = r.wireFilter.process(noise);
+                        float band = r.wireFilter.process(noise);
+                        if (wireReferenceBand_)
+                            band = r.wireLowpass.process(band);
                         y[s] += amp * band;
                         audible = true;
                     }
                     else if (audible)
                     {
                         r.wireFilter.reset();
+                        r.wireLowpass.reset();
                         audible = false;
                     }
                 }
@@ -434,7 +457,7 @@ private:
         bool  wireAudible = false;  ///< T4.6: the wires sounded on the last sample
         Krate::DSP::SVF        wireFilter;
         std::uint32_t          noiseSeed = 1u;  ///< T4.6: the pad's wire-noise stream
-        float wireRateGain = 1.0f;  ///< T5.35: wire level at the 48 kHz reference
+        Krate::DSP::OnePoleLP  wireLowpass;  ///< T9.23: the reference band edge above 48 kHz
     };
 
     /// T4.6: the wire noise at absolute sample `t` of pad stream `seed`,
@@ -468,6 +491,7 @@ private:
         }
         r.wireEnv = 0.0f;
         r.wireFilter.reset();
+        r.wireLowpass.reset();
     }
 
     std::unique_ptr<DrumVoice> probe_;
@@ -476,7 +500,8 @@ private:
     std::unique_ptr<float[]> driveBuf_;
     std::unique_ptr<float[]> recvBuf_;
     Krate::DSP::OnePoleSmoother smoother_;
-    LevelCalibration::RateGainCurve<17> wireRateGain_{};  ///< T5.35: over noise-layer cutoff
+    float  wireRateGain_ = 1.0f;         ///< T9.23: the 48 kHz noise power per Hz
+    bool   wireReferenceBand_ = false;   ///< T9.23: wireLowpass runs (above 48 kHz)
     float  globalTarget_ = 0.0f;
     float  wireAttack_   = 0.0f;
     float  wireRelease_  = 0.0f;

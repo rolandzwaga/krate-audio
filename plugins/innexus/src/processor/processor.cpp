@@ -185,7 +185,7 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state)
             }
             residualGeometryValid_ = false;
             syncResidualGeometry();
-            residualModalDriveScale_ = (sampleRate_ == Krate::DSP::kVoicingReferenceRateHz)
+            modalDriveScale_ = (sampleRate_ == Krate::DSP::kVoicingReferenceRateHz)
                 ? 1.0f
                 : static_cast<float>(Krate::DSP::kVoicingReferenceRateHz / sampleRate_);
         }
@@ -1881,10 +1881,9 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
                 break;
             }
             float residualSample = excitation;
-            // The residual into the modal bank as a force integrated per sample (T5.19; 1 at 44.1 kHz)
-            const float modalExcitation = (exciterType == ExciterType::Residual && residualModalDriveScale_ != 1.0f)
-                ? excitation * residualModalDriveScale_
-                : excitation;
+            // Every exciter into the modal bank as a force integrated per sample (T5.19 the residual, T9.27 Impact and
+            // Bow; 1 at 44.1 kHz)
+            const float modalExcitation = (modalDriveScale_ != 1.0f) ? excitation * modalDriveScale_ : excitation;
 
             // M2: Mix harmonic and residual per voice
             // Phase 3: expressionBrightness modulates the harmonic/residual balance.

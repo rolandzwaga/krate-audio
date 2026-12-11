@@ -37,7 +37,6 @@
   "dsp/include/krate/dsp/primitives/delay_line.h | local state | DelayLine::processFixedTap",
   "dsp/include/krate/dsp/primitives/hard_clip_polyblamp.h | HardClipPolyBLAMP::corrections_ | applyCorrection",
   "dsp/include/krate/dsp/primitives/ladder_filter.h | LadderFilter::state_ | processLinear",
-  "dsp/include/krate/dsp/primitives/ladder_filter.h | LadderFilter::state_ | processNonlinear",
   "dsp/include/krate/dsp/primitives/lfo.h | LFO::crossfadeProgress_ | process",
   "dsp/include/krate/dsp/primitives/noise_oscillator.h | NoiseOscillator::brown_ | processBrown",
   "dsp/include/krate/dsp/primitives/one_pole.h | LeakyIntegrator::state_ | process",

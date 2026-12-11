@@ -109,9 +109,8 @@ Membrum_BlockRate_Rate_choke_96k|choke|rate|96k vs 44.1k|decay_ms  # unassigned
 Membrum_BlockRate_Rate_choke_96k|choke|rate|96k vs 44.1k|peak_db  # unassigned
 Membrum_BlockRate_Rate_choke_96k|choke|rate|96k vs 44.1k|release_ms  # BR-210
 Membrum_BlockRate_Rate_choke_96k|choke|rate|96k vs 44.1k|tail_minus60_ms  # unassigned
-Membrum_BlockRate_Rate_coupling_176k|coupling|rate|176.4k vs 44.1k|band_distance_db  # BR-086
-Membrum_BlockRate_Rate_coupling_88k|coupling|rate|88.2k vs 44.1k|band_distance_db  # BR-086
-Membrum_BlockRate_Rate_coupling_96k|coupling|rate|96k vs 44.1k|band_distance_db  # BR-086
+Membrum_BlockRate_Rate_coupling_88k|coupling|rate|88.2k vs 44.1k|band_distance_db  # T9.59 click layer (uncoupled kick/tom 2-3.6 kHz), ruled 2026-12-11
+Membrum_BlockRate_Rate_coupling_96k|coupling|rate|96k vs 44.1k|band_distance_db  # T9.59 click layer (uncoupled kick/tom 2-3.6 kHz), ruled 2026-12-11
 Membrum_BlockRate_Rate_default_176k|default|rate|176.4k vs 44.1k|band_distance_db  # unassigned
 Membrum_BlockRate_Rate_default_176k|default|rate|176.4k vs 44.1k|decay_ms  # unassigned
 Membrum_BlockRate_Rate_default_192k|default|rate|192k vs 44.1k|band_distance_db  # unassigned
@@ -226,5 +225,3 @@ Membrum_BlockRate_Rate_unnatural_192k|unnatural|rate|192k vs 44.1k|band_distance
 Membrum_BlockRate_Rate_unnatural_192k|unnatural|rate|192k vs 44.1k|decay_ms  # T9.2 probe straddle, held 2026-12-11 (not accepted)
 Membrum_BlockRate_Rate_velocity_192k|velocity|rate|192k vs 44.1k|band_distance_db  # unassigned
 Membrum_BlockRate_Rate_velocity_192k|velocity|rate|192k vs 44.1k|centroid_pct  # unassigned
-Membrum_BlockRate_Reconfigure_automation|automation|reconfigure|44.1k/512 reactivate|residual_peak_db  # unassigned
-Membrum_BlockRate_Reconfigure_coupling|coupling|reconfigure|44.1k/512 reactivate|residual_peak_db  # unassigned

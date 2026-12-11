@@ -237,9 +237,14 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state) {
         spectrumRingWritePos_ = 0;  // no stale audio joins the new activation's (D-133)
         spectrumRingFilled_ = 0;
         meterAccum_.reset();
-        crossoverL_.reset();
-        crossoverR_.reset();
+        // Cleared and snapped to the stored crossover frequencies, as setupProcessing leaves a fresh
+        // instance: reset() kept a glide a setState since then started (block-rate audit T9.14)
+        crossoverL_.prepare(sampleRate_, bandCount_.load(std::memory_order_relaxed));
+        crossoverR_.prepare(sampleRate_, bandCount_.load(std::memory_order_relaxed));
         for (auto& proc : bandProcessors_) {
+            // The sweep intensity process() sets per block starts from 0, as setupProcessing's prepare() leaves
+            // it: a re-activated band glided from its last play's intensity (block-rate audit T9.14)
+            proc.setSweepIntensity(0.0f);
             proc.reset();
         }
         // The latency the current settings need applies at once (no audio to dip, D-026);

@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Master gain, stereo width, spread, oscillator levels and mix position are smoothed per sample** — automating them no longer clicks or steps once per buffer. Continuous parameters take effect on a fixed 11.6 ms grid, switches and triggers at their exact sample; static presets sound the same. Arp_Self_Modulator is about 1 dB louder because Arp Pitch modulation now updates at every arp note.
 - **Portamento in constant-time mode and the self-oscillating filter glide take their displayed time at every sample rate** — long glides at 44.1 kHz change by up to 7 %.
 - **Spectral distortion voices keep the 44.1 kHz latency in milliseconds at every rate**, so they sound as at 44.1 kHz (the Spectral distortion tail is about 11 % longer).
+- **The Ladder and Self-Oscillating filters are cleaner at 44.1 kHz and sound the same at every sample rate.** At 44.1 and 48 kHz the ladder added a parasitic tone near 22 kHz when its cutoff opened high; it is gone, so presets that sweep the Ladder filter open are up to 3.7 dB quieter in the audible band (Fill_Cascade, Arp_Self_Modulator, Supersaw, Modulation_Maze). The Self-Oscillating filter rings louder (Self_Osc_Ping, Ping_Garden up to +3 dB), stays in tune up to 7 kHz, and keeps oscillating through fast filter-envelope sweeps at 44.1 kHz as it already did at 96 and 192 kHz.
 
 ### Fixed
 

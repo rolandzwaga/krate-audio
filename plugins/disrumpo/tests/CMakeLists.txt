@@ -104,6 +104,7 @@ add_executable(disrumpo_tests
     unit/controller/preset_state_paths_test.cpp   # specs/state-path-audit: the shared one-writer / one-apply probe
     unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
     unit/block_rate_test.cpp           # block size and sample rate (B1..B4, block_rate_probe.h, block_rate_baseline.txt)
+    unit/processor_reactivate_fresh_test.cpp   # a re-activated instance renders what a fresh one renders (block-rate T9.14)
 
     # Editor open/close lifecycle regression (willClose UAF guard)
     unit/controller/editor_lifecycle_test.cpp

@@ -195,6 +195,12 @@ public:
             : -1;
     }
 
+    /// @brief Whether a voice's bow exciter runs 2x oversampled (TEST ONLY); false if out of range.
+    [[nodiscard]] bool testVoiceBowOversampling(size_t v) const
+    {
+        return v < voices_.size() && voices_[v].bowExciter.isOversamplingEnabled();
+    }
+
     /// @brief Residual-synth loadFrame() call count for a voice (TEST ONLY).
     /// Used to verify evolution/blend frame rebuilds are hop-rate gated (WI-6).
     size_t testResidualLoadFrameCount(size_t v) const
@@ -941,11 +947,12 @@ private:
     std::size_t residualGeometryFftSize_ = 0;
     double residualGeometryHopSeconds_ = 0.0;
     bool residualGeometryValid_ = false;
-    // The Residual exciter's drive into the modal resonator (T5.19): 44100 / fs, exactly 1 by a branch at 44.1 kHz.
-    // The residual's PSD is in Hz at every rate, and the modal bank sums its input per sample (H / fs matched, T5.20),
-    // so the drive carries 1 / fs as a force integrated per sample does. The waveguide's loop gain is per period: it
-    // takes the residual as is.
-    float residualModalDriveScale_ = 1.0f;
+    // Every exciter's drive into the modal resonator (T5.19 the Residual, T9.27 Impact and Bow): 44100 / fs, exactly 1
+    // by a branch at 44.1 kHz. The exciters' outputs are per-sample forces at every rate, and the modal bank sums its
+    // input per sample (H / fs matched, T5.20), so the drive carries 1 / fs as a force integrated per sample does
+    // (unscaled, the Impact and Bow drive overdrove the bank's soft clip, +12 / +19 dB in the 12.47 kHz band at
+    // 96 / 192 kHz). The waveguide's loop gain is per period: it takes the excitation as is.
+    float modalDriveScale_ = 1.0f;
 
     // Block-rate landings 2 and 3a (T3.31, T3.32): the control values the regions of render read, written at the start
     // of every slice (a delivered step or an event can change them at any slice start).

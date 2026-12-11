@@ -14,6 +14,7 @@
 
 #include <cmath>
 #include <algorithm>
+#include <memory>
 #include <numbers>
 
 namespace Disrumpo {
@@ -376,6 +377,43 @@ void DistortionAdapter::reset() noexcept {
     typeFadeRemaining_ = 0;
     lastOutput_ = 0.0f;
     hasOutput_ = false;
+}
+
+void DistortionAdapter::restoreConstructionState() noexcept {
+    // Every type processor as a fresh adapter's (block-rate audit T9.14, design 2.20): reset() clears the run state,
+    // but each processor kept what it held at its last use (settings, smoothers, Fuzz's transistor), so a type
+    // selected after a host re-activation glided from that use where a fresh adapter glides from the defaults.
+    // Allocation-free: the processors without buffers take a default-constructed value, the ones with buffers return
+    // to it inside them (their restoreConstructionState). Chaos and Spectral are left to reset(): they keep no
+    // setting the active type's routing does not set again, and no smoother. Then everything is prepared at the
+    // current rate, as prepare() and setProcessingRate() leave a fresh adapter, and the active type's settings are
+    // routed again. Not in reset(): a lane switch (attachSpare, flipLanes) keeps a spare's processors as they were.
+    for (auto& stage : tube_) {
+        stage = Krate::DSP::TubeStage{};
+    }
+    tape_ = Krate::DSP::TapeSaturator{};
+    fuzz_ = Krate::DSP::FuzzProcessor{};
+    wavefolder_ = Krate::DSP::WavefolderProcessor{};
+    srReducer_ = Krate::DSP::SampleRateReducer{};
+    temporal_ = Krate::DSP::TemporalDistortion{};
+    ringSaturation_ = Krate::DSP::RingSaturation{};
+    feedbackDist_.restoreConstructionState();
+    aliasing_ = Krate::DSP::AliasingEffect{};
+    bitwiseMangler_ = Krate::DSP::BitwiseMangler{};
+    formant_ = Krate::DSP::FormantDistortion{};
+    granular_.restoreConstructionState();
+    std::destroy_at(&fractal_);  // not movable; holds no buffer, so nothing is freed or allocated
+    std::construct_at(&fractal_);
+    stochastic_ = Krate::DSP::StochasticShaper{};
+    allpassSaturator_.restoreConstructionState();
+    rawBitCrusher_ = Krate::DSP::BitCrusher{};
+    jitterRng_ = kJitterRngSeed;
+    prepareRateDependent(sampleRate_);
+    stochastic_.setOffsetCompensation(true);  // as prepare() sets it (D-142)
+    routeParamsToProcessor();
+
+    fadeFromRunning_ = false;  // as constructed: nothing to fade from
+    reset();
 }
 
 void DistortionAdapter::warmStartFrom(const DistortionAdapter& other) noexcept {

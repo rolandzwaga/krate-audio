@@ -281,6 +281,11 @@ public:
     /// @brief Reset all internal state.
     void reset() noexcept;
 
+    /// @brief reset(), with every type processor back to a fresh adapter's (block-rate audit T9.14): its
+    /// settings and smoothers as constructed, prepared at the current rate, the active type's settings routed
+    /// again. For a host re-activation (BandProcessor::reset); a lane switch keeps reset(). Allocation-free.
+    void restoreConstructionState() noexcept;
+
     // =========================================================================
     // Type Selection
     // =========================================================================
@@ -597,8 +602,9 @@ private:
     /// Bitcrush dither mode: 0=Truncate (no dither), 1=Dither (use dither amount)
     int bitcrushDitherMode_ = 0;
 
-    /// PRNG state for bitcrush jitter (xorshift32)
-    uint32_t jitterRng_ = 0x5A3E7B91u;
+    /// PRNG state for bitcrush jitter (xorshift32), from its seed at construction and reset()
+    static constexpr uint32_t kJitterRngSeed = 0x5A3E7B91u;
+    uint32_t jitterRng_ = kJitterRngSeed;
 
     // =========================================================================
     // Tape-Specific Processing State

@@ -128,6 +128,14 @@ public:
     /// @note FR-002: Resets all delay buffers, filter states, and feedback values
     void reset() noexcept;
 
+    /// @brief Return every setting and state to a default-constructed instance's, prepared at the
+    /// current sample rate: a re-used instance then runs as a fresh one does (its smoothers glide
+    /// from the defaults, not from the last use). reset() keeps the settings and smoothers. The
+    /// reference rates return to none: an owner that sets them sets them again and re-prepares.
+    ///
+    /// @note Real-time safe once prepared: the Karplus-Strong delay prepare() sized is kept
+    void restoreConstructionState() noexcept;
+
     /// @brief Take over @p other's loop and DC-blocker state (warm start), keeping this
     /// instance's sample rate and parameters.
     ///
@@ -713,6 +721,17 @@ inline void AllpassSaturator::reset() noexcept {
         stage.reset();
     }
     matrixLastOutputs_.fill(0.0f);
+}
+
+inline void AllpassSaturator::restoreConstructionState() noexcept {
+    const bool wasPrepared = prepared_;
+    const double rate = sampleRate_;
+    DelayLine buffer = std::move(ksDelay_);
+    *this = AllpassSaturator{};
+    ksDelay_ = std::move(buffer);
+    if (wasPrepared) {
+        prepare(rate, 0);  // rt-alloc-ok: the Karplus-Strong delay kept above was sized by the first prepare()
+    }
 }
 
 inline void AllpassSaturator::primeAtDc(Biquad& filter, float input) noexcept {

@@ -716,19 +716,6 @@ Disrumpo_BlockRate_Rate_transport_176k|transport|rate|176.4k vs 44.1k|latency_ms
 Disrumpo_BlockRate_Rate_transport_192k|transport|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Rate_transport_88k|transport|rate|88.2k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Rate_transport_96k|transport|rate|96k vs 44.1k|latency_ms  # unassigned
-Disrumpo_BlockRate_Reconfigure_automation|automation|reconfigure|44.1k/512 reactivate|residual_peak_db  # unassigned
-Disrumpo_BlockRate_Reconfigure_automation|automation|reconfigure|44.1k/512 setState after setup|residual_peak_db  # unassigned
-Disrumpo_BlockRate_Reconfigure_band-count|band-count|reconfigure|44.1k/512 reactivate|residual_peak_db  # unassigned
-Disrumpo_BlockRate_Reconfigure_band-count|band-count|reconfigure|44.1k/512 setState after setup|residual_peak_db  # unassigned
-Disrumpo_BlockRate_Reconfigure_mod-drive-tone|mod-drive-tone|reconfigure|44.1k/512 reactivate|residual_peak_db  # unassigned
-Disrumpo_BlockRate_Reconfigure_mod-morph|mod-morph|reconfigure|44.1k/512 reactivate|residual_peak_db  # unassigned
-Disrumpo_BlockRate_Reconfigure_mod-sources|mod-sources|reconfigure|44.1k/512 reactivate|residual_peak_db  # unassigned
-Disrumpo_BlockRate_Reconfigure_morph-os|morph-os|reconfigure|44.1k/512 reactivate|residual_peak_db  # unassigned
-Disrumpo_BlockRate_Reconfigure_morph-os|morph-os|reconfigure|44.1k/512 setState after setup|residual_peak_db  # unassigned
-Disrumpo_BlockRate_Reconfigure_morph|morph|reconfigure|44.1k/512 reactivate|residual_peak_db  # unassigned
-Disrumpo_BlockRate_Reconfigure_os-switch|os-switch|reconfigure|44.1k/512 reactivate|residual_peak_db  # unassigned
-Disrumpo_BlockRate_Reconfigure_os-switch|os-switch|reconfigure|44.1k/512 setState after setup|residual_peak_db  # unassigned
-Disrumpo_BlockRate_Reconfigure_transport|transport|reconfigure|44.1k/512 reactivate|residual_peak_db  # unassigned
 Disrumpo_BlockRate_Types_Rate_0_192k|type-0-Soft_Clip|rate|192k vs 44.1k|latency_ms  # unassigned
 Disrumpo_BlockRate_Types_Rate_0_192k|type-14-Aliasing|rate|192k vs 44.1k|latency_ms  # BR-117, BR-234
 Disrumpo_BlockRate_Types_Rate_0_192k|type-14-Aliasing|rate|192k vs 44.1k|onset_ms[1]  # BR-117, BR-234 ruled 2026-12-02

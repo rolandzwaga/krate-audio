@@ -426,6 +426,9 @@ void Processor::applyState(const ComponentState& s)
     bowSpeed_.store(s.bowSpeed);
     bowPosition_.store(s.bowPosition);
     bowOversampling_.store(s.bowOversampling);
+    // The parameter path (kBowOversamplingId) applies the switch to every voice's bow; a load must too.
+    for (auto& v : voices_)
+        v.bowExciter.setOversamplingEnabled(s.bowOversampling > 0.5f);
     bodySize_.store(s.bodySize);
     bodyMaterial_.store(s.bodyMaterial);
     bodyMix_.store(s.bodyMix);

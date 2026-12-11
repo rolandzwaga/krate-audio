@@ -1830,59 +1830,105 @@ TEST_CASE("SelfOscillatingFilter watchdog re-seed is inaudible below the oscilla
     }
 }
 
+// Kick detector for the sweep case below. A reset kick (process() with the
+// kick armed clears the ladder and feeds it a unit impulse) cuts the
+// oscillation off between two samples. A self-oscillation, however fast it is
+// swept, follows x[n] = 2c x[n-1] - x[n-2] closely over 2 ms; the kick breaks
+// that recurrence. Per sample: the residual of that predictor (c fitted by
+// least squares over the preceding 2 ms) over the largest residual of those
+// 2 ms. Returns the largest such ratio in [from, to).
+static float largestKickRatio(const std::vector<float>& x, double fs, size_t from, size_t to) {
+    const size_t w = static_cast<size_t>(std::lround(0.002 * fs));
+    to = std::min(to, x.size());
+    std::vector<float> residual(to, 0.0f);
+    for (size_t n = w + 2; n < to; ++n) {
+        double num = 0.0;
+        double den = 0.0;
+        for (size_t m = n - w; m < n; ++m) {
+            num += static_cast<double>(x[m - 1]) * (static_cast<double>(x[m]) + static_cast<double>(x[m - 2]));
+            den += static_cast<double>(x[m - 1]) * static_cast<double>(x[m - 1]);
+        }
+        const double c = den > 0.0 ? num / den : 0.0;
+        residual[n] = static_cast<float>(
+            std::abs(static_cast<double>(x[n]) - (c * static_cast<double>(x[n - 1]) - static_cast<double>(x[n - 2]))));
+    }
+    float largest = 0.0f;
+    for (size_t n = std::max(from, 2 * w + 2); n < to; ++n) {
+        float before = 0.0f;
+        for (size_t m = n - w; m < n; ++m) {
+            before = std::max(before, residual[m]);
+        }
+        largest = std::max(largest, residual[n] / std::max(before, 1e-6f));
+    }
+    return largest;
+}
+
 // R-020 / R-091 (Ruinae audit T1.17): a fast per-sample cutoff sweep, as a
-// synth voice's filter envelope drives it, must neither reset the ladder on
-// every sample (a train of full-scale kicks) nor leave the filter silent once
-// the sweep has passed the top of the range, where the ladder stops
-// oscillating and nothing re-excited it.
+// synth voice's filter envelope drives it, must neither reset the ladder
+// (a kick) nor leave the filter silent once the sweep has passed the top of
+// the range, where the ladder stops oscillating and nothing re-excited it.
+// At every rate (block-rate audit T9.11). The kick detector replaces a bound
+// on the per-sample step (user ruling 2026-12-11): the zero-delay ladder
+// oscillates at full level through the top of the sweep, where its own tone
+// steps 0.55 / 1.4 per sample at 44.1 kHz. A deliberately kicked render
+// proves the detector still catches a reset kick.
 TEST_CASE("SelfOscillatingFilter keeps oscillating through a fast cutoff sweep",
           "[processors][self-osc]") {
-    for (const float resonance : {0.95f, 1.0f}) {
-        SECTION("resonance " + std::to_string(resonance)) {
-            SelfOscillatingFilter filter;
-            filter.prepare(kTestSampleRate, kTestBlockSize);
-            filter.setResonance(resonance);
-            filter.setFrequency(1000.0f);
+    constexpr float kKickRatio = 2.0f;
+    for (const double fs : {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        for (const float resonance : {0.95f, 1.0f}) {
+            SECTION("fs " + std::to_string(static_cast<int>(fs)) + " resonance " + std::to_string(resonance)) {
+                // Envelope: 0.1 ms linear attack, then an exponential decay that
+                // reaches -60 dB at 400 ms. Cutoff = 1000 Hz * 2^(48 st * env / 12).
+                const size_t attackSamples = static_cast<size_t>(0.0001 * fs) + 1;
+                const double decayTau = 0.4 / std::log(1000.0);
+                const size_t sweepEnd = static_cast<size_t>(0.4 * fs);
+                const size_t numSamples = static_cast<size_t>(fs);  // 1 s
+                const size_t kicks[] = {static_cast<size_t>(0.1 * fs), static_cast<size_t>(0.25 * fs)};
 
-            // Envelope: 0.1 ms linear attack, then an exponential decay that
-            // reaches -60 dB at 400 ms. Cutoff = 1000 Hz * 2^(48 st * env / 12).
-            const size_t attackSamples =
-                static_cast<size_t>(0.0001 * kTestSampleRate) + 1;
-            const double decayTau = 0.4 / std::log(1000.0);
-            const size_t sweepEnd = static_cast<size_t>(0.4 * kTestSampleRate);
-            const size_t numSamples = static_cast<size_t>(kTestSampleRate);  // 1 s
+                const auto render = [&](bool kicked) {
+                    SelfOscillatingFilter filter;
+                    filter.prepare(fs, kTestBlockSize);
+                    filter.setResonance(resonance);
+                    filter.setFrequency(1000.0f);
+                    std::vector<float> output(numSamples);
+                    for (size_t n = 0; n < numSamples; ++n) {
+                        double env = 0.0;
+                        if (n < attackSamples) {
+                            env = static_cast<double>(n + 1) / static_cast<double>(attackSamples);
+                        } else {
+                            const double t = static_cast<double>(n - attackSamples) / fs;
+                            env = std::exp(-t / decayTau);
+                        }
+                        const float cutoff = 1000.0f * static_cast<float>(std::exp2(48.0 * env / 12.0));
+                        if (kicked && (n == kicks[0] || n == kicks[1])) {
+                            filter.setFrequency(cutoff + 20.0f);  // a > 10 Hz jump arms the reset kick
+                        }
+                        filter.setCutoffModulated(cutoff);
+                        output[n] = filter.process(0.0f);
+                    }
+                    return output;
+                };
 
-            std::vector<float> output(numSamples);
-            for (size_t n = 0; n < numSamples; ++n) {
-                double env = 0.0;
-                if (n < attackSamples) {
-                    env = static_cast<double>(n + 1) / static_cast<double>(attackSamples);
-                } else {
-                    const double t = static_cast<double>(n - attackSamples) / kTestSampleRate;
-                    env = std::exp(-t / decayTau);
-                }
-                const float cutoff =
-                    1000.0f * static_cast<float>(std::exp2(48.0 * env / 12.0));
-                filter.setCutoffModulated(cutoff);
-                output[n] = filter.process(0.0f);
+                const std::vector<float> output = render(false);
+                const float sweepRatio = largestKickRatio(output, fs, 0, sweepEnd);
+                const std::vector<float> tail(output.begin() + static_cast<std::ptrdiff_t>(numSamples / 2),
+                                              output.end());
+                const float tailRms = calculateRMS(tail);
+
+                const std::vector<float> kickedOutput = render(true);
+                const size_t window = static_cast<size_t>(std::lround(0.002 * fs));
+                const float kick1 = largestKickRatio(kickedOutput, fs, kicks[0], kicks[0] + window);
+                const float kick2 = largestKickRatio(kickedOutput, fs, kicks[1], kicks[1] + window);
+
+                INFO("fs " << fs << " resonance " << resonance << ": rms[0.5 s, 1 s) = " << tailRms
+                           << ", kick ratio during sweep = " << sweepRatio << ", deliberate kicks at 0.1 s / 0.25 s = "
+                           << kick1 << " / " << kick2);
+                REQUIRE(tailRms > 0.1f);
+                REQUIRE(sweepRatio < kKickRatio);
+                REQUIRE(kick1 > kKickRatio);
+                REQUIRE(kick2 > kKickRatio);
             }
-
-            float maxStep = 0.0f;
-            for (size_t n = 1; n < sweepEnd; ++n) {
-                maxStep = std::max(maxStep, std::abs(output[n] - output[n - 1]));
-            }
-            const std::vector<float> tail(output.begin() + static_cast<std::ptrdiff_t>(numSamples / 2),
-                                          output.end());
-            const float tailRms = calculateRMS(tail);
-
-            INFO("resonance " << resonance << ": rms[0.5 s, 1 s) = " << tailRms
-                              << ", max |dOut| during sweep = " << maxStep);
-            // At resonance 1.0 the oscillating tone itself (peak ~0.63 at
-            // ~2.8 kHz) steps ~0.25 per sample at 44.1 kHz, so its bound is 0.4
-            // (user ruling 2026-11-21); the reset kicks read 0.65 / 1.18.
-            const float maxStepBound = resonance < 1.0f ? 0.2f : 0.4f;
-            REQUIRE(tailRms > 0.1f);
-            REQUIRE(maxStep < maxStepBound);
         }
     }
 }

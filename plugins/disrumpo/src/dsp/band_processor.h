@@ -239,6 +239,45 @@ public:
         muteSmoother_.snapTo(targetMute_);
         sweepSmoother_.snapTo(targetSweep_);
 
+        // The shapers as prepare() leaves a fresh band's (block-rate audit T9.14): lane 0 runs the home set at the host
+        // rate, lane 1 holds none, and every adapter has the default type and settings until its slot configures it. A
+        // re-activated band kept its lane roles, clock factor and the old settings of its last play (an identical-type
+        // or spare adapter took its old type into the next one). Allocation-free
+        if (shaperStore_ && lane1_) {
+            forEachLane([this](Lane& lane) {
+                setClockFactor(lane, 1);
+                for (size_t c = 0; c < 2; ++c) {
+                    for (size_t k = 0; k < kHomeSlots; ++k) {
+                        setSlot(lane, c, k, nullptr);
+                    }
+                }
+            });
+            activeLane_ = 0;
+            crossfading_ = false;
+            xfadePos_ = 0;
+            xfadeHold_ = 0;
+            for (size_t c = 0; c < 2; ++c) {
+                for (size_t k = 0; k < kHomeSlots; ++k) {
+                    home_[c][k] = &(*shaperStore_)[c * kHomeSlots + k];
+                }
+                for (size_t j = 0; j < kSpareAdapters; ++j) {
+                    spare_[c][j] = &(*shaperStore_)[2 * kHomeSlots + c * kSpareAdapters + j];
+                }
+            }
+            for (DistortionAdapter& adapter : *shaperStore_) {
+                adapter.setProcessingRate(sampleRate_);
+                adapter.setType(DistortionType::SoftClip);
+                adapter.setParams(DistortionParams{});
+                adapter.setCommonParams(DistortionCommonParams{});
+                adapter.restoreConstructionState();
+            }
+            for (size_t c = 0; c < 2; ++c) {
+                for (size_t k = 0; k < kHomeSlots; ++k) {
+                    setSlot(lane0_, c, k, home_[c][k], true);
+                }
+            }
+        }
+
         forEachLane([](Lane& lane) {
             lane.os2x.reset();
             lane.os4x.reset();
