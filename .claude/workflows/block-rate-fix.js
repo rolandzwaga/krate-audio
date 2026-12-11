@@ -525,6 +525,7 @@ async function runTask(t, n, taskBase) {
   let waits = 0
   for (let i = 0; i < plan.length; i++) {
     const a = i + 1
+    let ruledNow = false
     let impl = await agent(implPrompt(t, n, taskBase, a, feedback, i === 0 ? ctx : { ...ctx, redo: null }), {
       label: `impl:${t.task_id}:lane${n}:a${a}:${plan[i].model}`,
       phase: plan[i].phaseName,
@@ -548,6 +549,7 @@ async function runTask(t, n, taskBase) {
       // Kept in ctx: a later attempt and every review must see it (run 10: T5.51's reviewer refused the row the
       // ruling ordered, and the retry would have run without the ruling).
       ctx.ruling = [ctx.ruling, `IN-RUN RULING ${waits} (user, answered during this run): ${String(w.ruling).trim()}`].filter(Boolean).join('\n\n')
+      ruledNow = true
       impl = await agent(implPrompt(t, n, taskBase, a, feedbackOf(impl, null), { ...ctx, redo: null, continuation: true }), {
         label: `impl:${t.task_id}:lane${n}:a${a}r${waits}:${plan[i].model}`,
         phase: plan[i].phaseName,
@@ -571,6 +573,18 @@ async function runTask(t, n, taskBase) {
       const ruling = String(impl.ruling_needed || '').trim()
       log(`${t.task_id}: ${impl.status} on attempt ${a} (${plan[i].model}) in lane ${n}; commit ${String(review.commit).slice(0, 9)}${ruling ? '; WAITS FOR A RULING, not merged' : ''}`)
       return { id: t.task_id, outcome: ruling ? 'parked' : impl.status, lane: n, commit: String(review.commit).trim(), model: plan[i].model, attempts }
+    }
+    // A reviewed refuted lead with nothing to commit (its test went to another task by ruling) is report-only: its lane
+    // is its base. Run 23: T9.20 retried twice because the reviewer had no commit to name.
+    if (impl && impl.status === 'refuted' && review && review.ok && !/^[0-9a-f]{40}$/.test(String(review.commit).trim())) {
+      log(`${t.task_id}: refuted on attempt ${a} (${plan[i].model}) in lane ${n}; nothing to commit, accepted as report-only`)
+      return { id: t.task_id, outcome: 'refuted', lane: n, commit: taskBase, model: plan[i].model, attempts }
+    }
+    // A blocked stop right after an in-run ruling ends the task: the ruling decided it, a retry only repeats it.
+    // Run 23: T9.17, held by ruling as "deferred_phase10", ran twice more.
+    if (impl && ruledNow && impl.status === 'blocked') {
+      log(`${t.task_id}: blocked after its in-run ruling on attempt ${a} (${impl.blocker_kind}): ${impl.blocker}`)
+      return { id: t.task_id, outcome: 'blocked', blocker_kind: impl.blocker_kind, blocker: impl.blocker, lane: n, model: plan[i].model, attempts }
     }
     // An attempt that asks the user a question stops here, whatever its status: a retry cannot answer it (it only
     // re-measures, at full cost; T5.9 reported "failed" with a ruling question and ran twice, 2026-12-06).
