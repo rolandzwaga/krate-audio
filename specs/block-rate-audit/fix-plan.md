@@ -441,6 +441,46 @@ Tasks that stop for the user's ruling
 | CPU lane (final, phase 6) | after the lane | Final lane (base cb01b2523, 11 suites, 96 timing cases, 2026-12-10): 10 suites green, which confirms T6.17, T6.18 and T6.20 (ContinuousBody Strings 39730.4 ns static against 46000). dsp_systems red twice on two cases: NoiseOrganism_CpuBudget (a) 95607.0 / 97876.4 ns (bar 93798) and VoiceEngine_CpuPoly4 25.31 / 28.21 % (bar 25). By name on an idle machine: NoiseOrganism 102933.8. | fix task / machine | (main loop, 2026-12-10) Machine, not code: an interleaved A/B, the cb01b2523 exe against HEAD on the same idle machine, three rounds, reads old 115182 / 97875 / 96832 against new 107289 / 98101 / 94379 ns, and old 30.3 / 27.4 / 27.6 against new 28.7 / 28.1 / 27.1 %. The pre-phase-6 code that passed the phase-5 lane is red too, and phase 6 is not slower. No fix task; the bars are not moved. Both cases sit within a few % of their bars and need the quiet machine they passed on. |
 | T7.2 (run 17) | in-run | The closing probe run found 30 failing rate rows no baseline listed (Disrumpo 25, Ruinae 1, Membrum 2, Profundum 2), and 4305 listed rows remain over the nine baselines (749 ruled or accepted, 2279 unassigned): the close condition is not met. | (1) rows: split / all regressions / R-RATE for all; (2) close: commit and plan a follow-up / hold phase 8 / report only | (user, 2026-12-10) (1) Split: R-RATE extended to phase 7 for the 26 Disrumpo / Ruinae rows with listed siblings; the 4 Membrum / Profundum rows are held for T7.5 as regressions under investigation. (2) T7.2 is committed as measured, NOT closed; the open rows (close/open-rows.md) go into a follow-up fix plan for the user to review. |
 | T7.5 (run 18) | after result | Both plugins' four held rows first fail at a509b3cc5 (phase 5, run 13). Membrum: the ruled T5.78 pad trims took the kit out of the -1 dBTP bus limiter at 96 / 192 kHz and exposed a String-body level drift (pads 23 / 24 / 27, 1.0-2.4 dB louder at 44.1 kHz than at 48-192 kHz). Profundum: release_ms is measured from about -114 dBFS at note-off; the renders only differ below about -128 dBFS. | Membrum: rule the rows / fix the drift now (T7.6) / fix it in phase 9. Profundum: fix the probe (n/a below a -100 dBFS floor) / rule the rows / fix the DSP tail | (user, 2026-12-10) Standing rule: a preset sounds the same at every sample rate; no rate row is accepted as character. Membrum: the drift is a B2 defect, fixed in phase 9; the two rows stay held until then. Profundum: a probe defect, fixed in T7.6 (release and tail n/a below -100 dBFS at note-off; the 1.44 ms bar unchanged). T7.5 ends with the lint self-tests only. |
+| T9.1 | before | Listed keys inside their bar (474 open, 73 ruled lines): (a) stale now; (b) stale after a nightly Linux [long] read; (c) keep the half-bar rule. | (b) | (b) (pre-authorised default, 2026-12-11) |
+| T9.2 | after_result | Rows the ripple-free envelope turns red: a new finding with a fix task, or revert the measurement change? | new finding per row | a new finding with a fix task per row; the measurement change is not reverted to hide a row (pre-authorised default, 2026-12-11; standing same-sound rule) |
+| T9.3 | after_result | Rows the sample-resolution tail turns red: a new finding with a fix task, or revert? | new finding per row | a new finding with a fix task per row; the measurement change is not reverted to hide a row (pre-authorised default, 2026-12-11; standing same-sound rule) |
+| T9.4 | before | Release of a modulated scenario: (a) read on the envelope smoothed over the modulation period; a mod-free LFO phase difference at note-off is a plugin defect (fix task). Keeping the metric and ruling the Innexus transport row is not an option. | (a) | (a) (pre-authorised default, 2026-12-11) |
+| T9.5 | before | Gradus ev-free-rate centroid definition row (the plugin is right): (a) a declared centroid rate; (b) definition row for the level trace only unless declared; (c) keep listed as ruled. | (a) | (a) (pre-authorised default, 2026-12-11) |
+| T9.6 | after_result | If the allocator reset alone leaves reactivate rows red: may silence() rewind the voice serials (kept for SC-011 clause 5)? If SC-011 forbids it, a follow-up fix task; the rows never stay listed. | yes, if SC-011 still passes | yes, if SC-011 still passes; otherwise a follow-up fix task (pre-authorised default, 2026-12-11) |
+| T9.8 | before | Iterum linear fractional read: (a) matched read for static and modulated delays; (b) static first, the modulated-delay rows to a follow-up fix task. Ruling the 33 rows is not an option. | (b), modulated rows to a later ruling with numbers (as drafted) | (a): static and modulated delays matched in this task; the drafted default left the modulated rows open (standing same-sound rule) |
+| T9.11 | after_verification | Ruinae ladder (405 rows; 47 presets change at 44.1 kHz under (a)): (a) TPT / oversampled ladder at every rate; (b) policy 3 resampler; (c) policy 2 fit, taken only if every row then passes. | (b) | (b) (pre-authorised default, 2026-12-11): fix; no rate difference accepted |
+| T9.12 | after_verification | Ruinae Hall FDN damping: (a) fit over 40 Hz-16 kHz, revisiting BR-044; (b) the Hall at 44.1 kHz through a resampler pair. Keeping the one-frequency match and ruling the rows is not an option. | (a) | (a) (pre-authorised default, 2026-12-11): fix; no rate difference accepted |
+| T9.13 | after_result | Ruinae residual stages: a fix task, or the phase-9 task that owns the stage; a 44.1 kHz-only fold-back gets the Q9-E treatment. | per stage | per stage a fix task or the owning task; no stage ruled correct with a rate difference (pre-authorised default, 2026-12-11; standing same-sound rule) |
+| T9.15 | after_result | Disrumpo stages: a fix task, or the phase-9 task that owns the stage (T9.37, T9.40, T9.41, T9.43, T9.44); a 44.1 kHz-only fold-back gets the Q9-E treatment; no row joins an earlier ruled family. | per stage | per stage a fix task or the owning task (pre-authorised default, 2026-12-11; standing same-sound rule) |
+| T9.16 | after_result | Vorago level-rise stages: a fix in physical units; where the 44.1 kHz render loses the energy, the Q9-E treatment as a fix task. | per stage | per stage a fix task; no rate difference accepted (pre-authorised default, 2026-12-11; standing same-sound rule) |
+| T9.17 | after_verification | Vorago SmearDecoherence: (c) rate-invariant decohere draws (control-rate draws follow 44.1 kHz time, ruling Q9-A); stochastic judging and zeroing the decoherence in the scenario are not taken. | (c) | (c) (pre-authorised default, 2026-12-11; ruling Q9-A) |
+| T9.18 | after_result | Seraphis automation reconfigure stage: fix in this task, or a separate task for a shared header? | separate task if the header has other consumers | a separate task if the header has other consumers, else in this task; fixed either way (pre-authorised default, 2026-12-11) |
+| T9.19 | after_result | Seraphis stages: a fix task, or the phase-9 task that owns the stage (T9.10, T9.33-T9.36, T9.38-T9.39); echo 0: probe detector fix or SpectralDelay fix? | per stage | per stage a fix task or the owning task; echo 0 decided on the window dump, fixed either way (pre-authorised default, 2026-12-11) |
+| T9.21 | after_result | Iterum Shimmer / Reverse / Tape / residue stages: fix tasks (Tape fold-back: the Q9-E treatment; Shimmer: no T5.77-style keep-listed ruling); the Ping_Pong_Lite regression commit: named and fixed. | per stage; the regression is fixed | per stage a fix task; the regression is fixed (pre-authorised default, 2026-12-11; standing same-sound rule) |
+| T9.24 | after_result | Membrum Friction / NoiseBurst multi-hit means: realisation (judged on N-seed means by T9.33, ruling Q9-A) or click-drive defect (fix task)? | per measurement | per measurement (pre-authorised default, 2026-12-11; ruling Q9-A) |
+| T9.25 | after_verification | Membrum String body reference: (a) 48 kHz (R12); (b) 44.1 kHz with an R12 exception; (c) wait for the localisation. | (a) | (a) (pre-authorised default, 2026-12-11) |
+| T9.26 | after_verification | Membrum 44.1-family rows (Q3): (a) 44.1 family to 48 kHz; (b) 48 family to 44.1 kHz; (c) Membrum's probe reference becomes 48 kHz. Under every answer, a row that still differs becomes a fix task. | (c), R12 applied to the probe | (c), and every row that still differs from the 48 kHz reference becomes a fix task (pre-authorised default, 2026-12-11; standing same-sound rule) |
+| T9.27 | after_result | Innexus bowed-coupling and residual-modal rows the drive fix leaves: a follow-up fix task naming the stage (a rate-dependent-by-design ruling is not available). | per stage (the drafted rate-dependent-by-design alternative is withdrawn) | a fix task per stage (standing same-sound rule) |
+| T9.28 | before | Innexus Bow Oversampling from state: (a) every load; (b) new state version only; (c) keep. | (a) | (a) (pre-authorised default, 2026-12-11) |
+| T9.29 | after_verification | Innexus sc-feedback target (the 44.1 kHz level or its +4.27 dBFS overshoot); the sidechain release rows are re-read after T9.47 and each still red gets a fix task (R25 (b) is not used to keep them). | 44.1 kHz level is the target | the 44.1 kHz level is the target; release rows fixed, not tied to R25 (b) (pre-authorised default, 2026-12-11; standing same-sound rule) |
+| T9.30 | after_verification | Reopen BR-240 and align the split-sum bands (REFERENCE-SOUND), or keep it refuted and send the 63 rows to T9.31? | decided on the experiment's table | decided on the experiment's table; either way the rows are fixed (the alignment here, or T9.31's fix tasks) (pre-authorised default, 2026-12-11) |
+| T9.31 | after_result | Profundum sub-groups: a fix task per sub-group; the BR-114 ruled siblings are fixed with them, never joined to the ruling. | per sub-group | a fix task per sub-group (standing same-sound rule) |
+| T9.33 | after_result | Stochastic probe: time rows newly measured on the mean envelope that come out red, and scenarios whose two-set floor stays above half a bar at 64 seeds: a new finding with a fix task for the source? | a new finding with a fix task | a new finding with a fix task; never a baseline row or a moved bar (pre-authorised default, 2026-12-11) |
+| T9.34 | after_verification | Coupled chaos presets still diverging on the 44.1 kHz grid: (a) coupling input decimated to 44.1 kHz; (b) coupled level quantised (REFERENCE-SOUND); (c) coupling moved off the attractor state (REFERENCE-SOUND). Rows red only from a cell fixed in samples: (d) the step at its exact host sample; (e) that engine's cell in 44.1 kHz time. | the first of (a), (b), (c) that closes the coupled rows; (d) | the first of (a), (b), (c) that closes the coupled rows; (d) (pre-authorised default, 2026-12-11): fix; no rate difference accepted |
+| T9.35 | after_verification | Ruinae Chaos oscillator (audio-rate chaos): (a) at 44.1 kHz through a resampler pair; (b) integrated on the 44.1 kHz grid and interpolated. | (a) | (a) (pre-authorised default, 2026-12-11) |
+| T9.36 | after_result | Vorago 48 kHz rows still red after the grid and the means: (a) attribute and a fix task per stage; (b) the state change at its own host sample, or Vorago's grid in 44.1 kHz time. | (a) | (a) (pre-authorised default, 2026-12-11): fix; no rate difference accepted |
+| T9.37 | after_result | Disrumpo chaos rows still red after T9.34 and this task: a fix task per bisected stage, never an exception? | a fix task per row | a fix task per row (pre-authorised default, 2026-12-11) |
+| T9.47 | before | Q9-I (a) against three CHECKs (live_analysis_rate_tests.cpp:209-242) that pin the 48 kHz analysis: (a) the resampler inside the pipeline and the three expectations replaced (an assertion change); (b) keep the test and do not take Q9-I (a); (c) the Processor resamples in front of an unchanged pipeline, so the CHECKs hold as written. | (c) (the drafted default (a) changed three assertions) | (c): fixes Q9-I without changing an assertion (binding test-edit rule, user 2026-12-10/11; standing same-sound rule) |
+| Q9-A (370 rows: Ruinae 173, Vorago 116, Disrumpo 63, Membrum 18) | before | Stochastic and chaotic scenarios are judged on one render: Ruinae's noise / chaos / granular sources, Vorago's G3 random processes, Disrumpo's Chaos type and Chaos mod source, Membrum's noise exciters. Each rate draws a different realisation. (a) Per source, a statistics test (multi-seed means against a same-rate two-set floor, the T5.41 / T5.45 method) proves the property, and the rows are recorded as accepted exceptions under it (the T5.45 precedent, fix-plan.md:368); (b) the probe judges scenarios declared stochastic on N-seed means (a probe task; no bar changes, the judged quantity does); (c) make each source rate-invariant (draws indexed by 44.1 kHz time), per-plugin fix tasks that change no 44.1 kHz render. | (a), with each statistics test written before any row is relabelled; a source whose means do not hold becomes a fix task | Mixed (user, 2026-12-11): control-rate random and chaotic processes (chaos maps, random LFOs, grain scheduling, random walks, S&H) step on a 44.1 kHz time grid, draws indexed by 44.1 kHz time, so every rate plays the same sequence (no 44.1 kHz render change); audio-rate noise is judged by the probe on multi-seed means (scenarios declared stochastic; the judged quantity changes, no bar changes). (a) not taken. Tasks: T9.33 (probe; Membrum 18), T9.34 (shared grid, ModulationEngine sources, ChaosWaveshaper), T9.35 (Ruinae generators), T9.36 (Vorago 116), T9.37 (Disrumpo 63). |
+| Q9-B (339 rows: Ruinae 245, Iterum 69, Seraphis 25) | before | Power-of-two FFT frames scaled with the rate (R14 size (a)) are 0.919 of the 44.1 kHz time at 48 / 96 / 192 kHz and exact at 88.2 / 176.4 kHz; these rows show that family split (Ruinae harmonizer / spectral / vocoder presets, Iterum Spectral, Seraphis effects-wander / -delay / -cycle, transport band, atmosphere). 7 Iterum Spectral onset rows are re-read after T9.2 first. (a) Rule them under R14 as the frame-size consequence (listed, labelled); (b) mixed-radix frame sizes (pffft 2^a 3^b 5^c) so every rate has the 44.1 kHz frame time; (c) design 2.24 policy 3: the spectral stage runs at 44.1 kHz through a StreamingResampler pair (latency, CPU); (d) per-bin parameters laid over Hz at the 44.1 kHz geometry (the R14 (c) echo treatment extended). | (b), after one Seraphis and one Ruinae preset confirm the split at 88.2 / 176.4 kHz (the verifier's advice) | (b) (pre-authorised default, 2026-12-11), after the 88.2 / 176.4 kHz confirmation; where (b) cannot close a stage, (c) policy 3 for that stage as a fix task; (a) not taken (standing same-sound rule). Tasks: T9.38 (shared FFT / STFT), T9.39 (SpectralDelay, AetherReverb, AtmosphereEngine: Iterum 69, Seraphis 25, Ruinae 4), T9.40 (Ruinae voice FFT stages 241; Disrumpo type 23). |
+| Q9-C (338 rows: Disrumpo) | before | Disrumpo's reported latency is a fixed 11 samples (the worst band processor latency, processor.cpp:1006 updateLatencyAndTail): 0.249 ms at 44.1 kHz, 0.057 ms at 192 kHz, so every latency_ms row fails. (a) Pad the latency to the 44.1 kHz time with dsp/include/krate/dsp/primitives/reference_latency_pad.h, as R9 (a) did for Profundum's limiter (reported latency changes at every rate but 44.1 kHz); (b) rule fixed-sample latency correct (the host compensates whatever is reported). | (a), the R9 precedent | (a) (pre-authorised default, 2026-12-11): the reported latency is the 44.1 kHz time at every rate. Task: T9.41 part A. |
+| Q9-D (68 rows: Disrumpo) | before | peak_db rows of scenarios whose 44.1 kHz reference is over 0 dBTP after the host-rate clipper: the clipper bounds the samples, the true peak between them depends on the rate, so the higher rates read lower. (a) Rule correct (the 44.1 kHz reference carries inter-sample overs the higher rates do not); (b) the output clipper becomes true-peak aware or oversampled at every rate (changes the 44.1 kHz sound: REFERENCE-SOUND, CPU). | (a), as the T5.45 "44.1 kHz carries it, higher rates cleaner" ruling | (b) (user, 2026-12-11): the output safety stage is true-peak aware or oversampled at every rate, cleaning 44.1 kHz to match the higher rates; REFERENCE-SOUND: fingerprints before / after with tools/compare-block-rate-fingerprints.js (every row reported) and THD+N vs dry at -18 dBFS before / after. (a) not taken. Task: T9.41 part B. |
+| Q9-E (35 rows: Iterum 11, Disrumpo 24) | before | Fold-back present only in the 44.1 kHz reference: Iterum's digital-era (G5) rows, and Disrumpo's os-1x / 2x / 4x / switch aliasing rows (band / centroid / rms; os-1x 12, os-2x 4, os-4x 2, os-switch 6). (a) The 44.1 kHz render is the reference; higher rates keep their cleaner response; accepted exceptions (the T5.45 ruling of 2026-12-06, fix-plan.md:334); (b) oversample at 44.1 kHz too (changes the 44.1 kHz sound). | (a), the T5.45 precedent | (b) (user, 2026-12-11): 44.1 kHz is cleaned (oversampled) where its fold-back is unintended, REFERENCE-SOUND with fingerprints and THD+N vs dry before / after; where the fold-back is a designed character it is kept and the higher rates reproduce it (the stage runs at its fixed internal rate at every host rate). (a) not taken. Tasks: T9.42 (Iterum: the 80s / Lo-Fi era stage designed, reproduced at every rate; the Serge wavefolder unintended, cleaned), T9.43 (Disrumpo: the Oversample Max cap and the 1x types designed, reproduced at every rate). |
+| Q9-F (19 rows: Disrumpo, inside T9.15's 253) | before | Presets with a RingSaturation band (Rectify_Blend 6, Ring_Mod_Lead 4, Ring_Bass 7, Snare_Crack peak 2) show the ring-path signature of BR-237, whose rows "stay until T5.57 lands" (fix-plan.md:367). (a) Tie them to BR-237 / T5.57 (labelled, not closed); (b) T9.15 attributes them with the other preset rows. | (a) | (b) as a fix task (standing same-sound rule): the default (a) tied the rows to BR-237 without closing them; T5.57 and T5.66 have landed and the rows still fail. Task: T9.44 (attribute, then fix the ring path or clean a 44.1 kHz-only fold-back). |
+| Q9-G (1 row: Ruinae) | before | Ruinae modmatrix-lfo `44.1k vs definition` mod_rate_centroid row is labelled BR-049, but its cause is BR-181 (the centroid trace reads twice the 3.3 Hz LFO from near-Nyquist roll-off, report.md:768, :4715). (a) Relabel BR-181 and give BR-181 a task; (b) answer it with T9.5's ruling (the centroid definition row), which removes it under T9.5 (b); (c) keep the BR-049 label. | (b) if T9.5 is ruled (b), else (a) | (a) (pre-authorised default, 2026-12-11; T9.5 takes (a), so the "(b) if T9.5 is ruled (b)" branch does not apply): relabelled BR-181. Task: T9.45. |
+| Q9-H (12 rows: Gradus) | before | ev-groove reconfigure rows (mismatched_events and residual_peak_db, 6 moves, BR-199): a performed Dice overlay survives prepare() under R17 (b), so the moved instance plays the dice and the fresh one does not. T6.5 said "ev-groove closes or is tied to R17 (b) with proof". (a) Tie the 12 rows to R17 (b) with the proof (labelled, listed); (b) R17 (a): prepare() and prepareRetainingPanicNoteOff() clear the overlays (arpeggiator_core.h:286, a host re-activation then drops a performed Dice; Ruinae shares the core). | (a) | (a) (pre-authorised default, 2026-12-11): not a sample-rate difference (the moved and the fresh instance render at the same rate and block size; the mismatch is the performed Dice overlay that R17 (b) keeps), so the rows are labelled only after the proof. Task: T9.46. |
+| Q9-I (29 rows: Innexus) | before | Sidechain analysis in the 48 kHz family (sc-freeze, sc-gap, sc-high, sc-low; onset -5.2 ms at 48k, band 2.6 dB): the analysis frame and hop follow the rate's power-of-two sizes; 16 siblings were ruled 2026-12-02 (BR-063, BR-066). (a) Resample the sidechain to 44.1 kHz before analysis (a fix task; analysis identical at every rate); (b) join the ruled siblings; (c) per-bin analysis in Hz. | (a) | (a) (pre-authorised default, 2026-12-11): the 48-family sidechain is resampled to 44.1 kHz before analysis, in front of an unchanged LiveAnalysisPipeline (T9.47 answer (c)), so no test assertion changes. Task: T9.47. |
+| Q9-J (2 rows: Vorago) | before | evolve-default-15s mod_rate_level_hz reads 0.284 / 0.441 Hz at 48 / 192k against 0.263 Hz at 44.1k (bar 0.0053 Hz; audit ok); on a 15 s render the estimator's resolution is coarser than the bar. (a) A probe task: the modulation-rate estimate is interpolated or the scenario declares a longer analysis (no bar changes); (b) a Vorago attribution (the evolution rate genuinely moves); (c) rule the rows. | (a), then (b) if the rows survive | (a), then (b) if the rows survive (pre-authorised default, 2026-12-11); (c) not taken (standing same-sound rule). Task: T9.48. |
 
 ## Findings to tasks
 
@@ -3530,6 +3570,647 @@ Outcome (run 18): attributed, not fixed here. Membrum goes to phase 9 and Profun
 
 The probe measures release (-20 dB) and tail (-60 dB) relative to the level at the end of the playing whenever that level is above -140 dBFS. A sound that has already died away (Profundum Eight Oh Boom, about -114 dBFS at note-off) then yields a time decided by float residue. Raise the gate to -100 dBFS, report a pair with one side under the floor as n/a or suspicious (never a silent pass), add probe self-tests, and delete the release / tail rows that become stale, including the two Profundum T7.5 held lines. No bar moves. Brief: [tasks/T7.6.md](tasks/T7.6.md)
 
+## Phase 9 — Open rows after the close
+
+T7.2's closing run left 3584 open baseline lines across the nine plugins (Ruinae 1199, Disrumpo 768, Vorago 499, Seraphis 299, Iterum 235, Membrum 226, Innexus 202, Profundum 136, Gradus 20) and the run-17 ruling sent them to a follow-up plan. Each verified cause group is one task below: the probe tasks first (they change what every plugin measures), then shared code, then per plugin (T9.1-T9.32); then the tasks of the cause groups Q9-A to Q9-J of the rulings table (T9.33-T9.48), which the user ruled on 2026-12-10/11 (Q9-A, Q9-D, Q9-E) or which take the plan's pre-authorised default; T9.49 reconciles the CHANGELOGs last. Standing rule (user, 2026-12-10/11): a preset sounds the same at every sample rate, 44.1 to 192 kHz; no rate row is accepted as character or ruled away, and a ruling only chooses how to fix. T6.4 (Iterum digital reset, 6 rows) and T6.6 (Ruinae reconfigure, 16 rows) were planned in phase 6 and never run; they keep their rows. No task moves a bar, drops a block size, rate, scenario or preset, or adds a baseline row.
+
+### T9.1 — Shared probe: a listed key whose rows are back inside their bar goes stale; the inside-bar lines leave the nine baselines
+
+- Findings: RULE-1210-OPEN-LISTED-INSIDE-BAR (all nine plugins; 474 open lines whose worst row is inside its bar (207 of them in no other group: Ruinae 177, Profundum 15, Innexus 12, Gradus 3), plus 73 ruled)
+- Flags: CROSS-PLUGIN IMPACT, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: yes
+- Ruling: before
+- Estimate: 240 min
+- Touches: `tests/test_helpers/block_rate_probe.h`: `judgeAgainstBaseline`, `file header contract comment`; `plugins/shared/tests/test_block_rate_probe.cpp`: `BlockRateProbe_SelfTest_BaselineJudgement`, +; `plugins/iterum/tests/block_rate_baseline.txt`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +; `plugins/gradus/tests/block_rate_baseline.txt`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +; `plugins/seraphis/tests/block_rate_baseline.txt`: +; `plugins/vorago/tests/block_rate_baseline.txt`: +; `plugins/profundum/tests/block_rate_baseline.txt`: +. New files: none.
+
+The probe tolerates a listed key whose worst row is inside its bar (`judgeAgainstBaseline` marks a key stale only at rank 0), so such a line can never leave a baseline. After the ruling, a key whose rows are all inside their bar is reported stale (value against the bar, not the verdict string) and the inside-bar lines are deleted when the ruling allows. No bar moves. Brief: [tasks/T9.1.md](tasks/T9.1.md)
+
+### T9.2 — Shared probe: attack, decay and onset times of tone bursts no longer snap to the envelope's power-ripple crests
+
+- Findings: RULE-1210-OPEN-ENVELOPE-RIPPLE (Iterum 19, Disrumpo 6; 7 Iterum Spectral onset rows re-read)
+- Flags: CROSS-PLUGIN IMPACT, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: yes
+- Ruling: after_result
+- Estimate: 240 min
+- Touches: `tests/test_helpers/block_rate_probe.h`: `ProbeScenario`, `toneBurst`, `envelopeWindowSeconds`, `extractFeatures:attack-decay`; `plugins/shared/tests/test_block_rate_probe.cpp`: `BlockRateProbe_Harness_LowPitchEnvelope`, +; `plugins/iterum/tests/block_rate_baseline.txt`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +; `plugins/gradus/tests/block_rate_baseline.txt`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +; `plugins/seraphis/tests/block_rate_baseline.txt`: +; `plugins/vorago/tests/block_rate_baseline.txt`: +; `plugins/profundum/tests/block_rate_baseline.txt`: +. New files: none.
+
+The time metrics of a tone burst snap to the crests of the envelope's power ripple at twice the tone frequency, so attack, decay and onset jump by a ripple period between rates. The burst frequency is recorded on the scenario, the envelope window spans whole ripple periods at fractional length, and decay is anchored on the rising side; probe self-tests pin both, and every plugin's block-rate cases re-run. Brief: [tasks/T9.2.md](tasks/T9.2.md)
+
+### T9.3 — Shared probe: tail_minus60_ms read at sample resolution instead of the 10 kHz trace step
+
+- Findings: RULE-1210-OPEN-TAIL-RESOLUTION (Disrumpo 3)
+- Flags: CROSS-PLUGIN IMPACT, BASELINE
+- Prerequisites: none
+- Model: sonnet
+- Runs alone: yes
+- Ruling: after_result
+- Estimate: 150 min
+- Touches: `tests/test_helpers/block_rate_probe.h`: `extractFeatures:release-tail`; `plugins/shared/tests/test_block_rate_probe.cpp`: `BlockRateProbe_Harness_TailPastRender`, +; `plugins/iterum/tests/block_rate_baseline.txt`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +; `plugins/gradus/tests/block_rate_baseline.txt`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +; `plugins/seraphis/tests/block_rate_baseline.txt`: +; `plugins/vorago/tests/block_rate_baseline.txt`: +; `plugins/profundum/tests/block_rate_baseline.txt`: +. New files: none.
+
+tail_minus60_ms is read on the 10 kHz trace, so a tail moves by one trace step between rates. The last -60 dB crossing is interpolated between trace samples; the bar and the -60 dB definition are unchanged, and the three Disrumpo tail rows are re-read. Brief: [tasks/T9.3.md](tasks/T9.3.md)
+
+### T9.4 — Shared probe: the release of a modulated scenario is not decided by a modulation trough; Innexus mod-free release checked against the LFO phase
+
+- Findings: RULE-1210-OPEN-MODULATED-RELEASE (Innexus 3)
+- Flags: CROSS-PLUGIN IMPACT, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: yes
+- Ruling: before
+- Estimate: 180 min
+- Touches: `tests/test_helpers/block_rate_probe.h`: `extractFeatures:release-tail`; `plugins/shared/tests/test_block_rate_probe.cpp`: +; `plugins/innexus/tests/integration/physical_model_rate_attribution_test.cpp`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +; `plugins/iterum/tests/block_rate_baseline.txt`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; `plugins/gradus/tests/block_rate_baseline.txt`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +; `plugins/seraphis/tests/block_rate_baseline.txt`: +; `plugins/vorago/tests/block_rate_baseline.txt`: +; `plugins/profundum/tests/block_rate_baseline.txt`: +. New files: none.
+
+Innexus transport 48k release reads 319 ms against 9.95 ms at 44.1 kHz on an otherwise identical render: the -20 dB crossing lands in an amplitude-modulation trough at one rate. Under the ruling, a scenario declared modulated reads release on the envelope smoothed over the modulation period. The mod-free LFO phase at note-off is measured first; a phase difference is a plugin defect, not this task. Brief: [tasks/T9.4.md](tasks/T9.4.md)
+
+### T9.5 — Shared probe: the centroid-trace modulation rate is judged against its own declared definition; Gradus ev-free-rate declares 13.7/4 Hz
+
+- Findings: RULE-1210-OPEN-CENTROID-DEFINITION (Gradus 1)
+- Flags: CROSS-PLUGIN IMPACT, BASELINE
+- Prerequisites: none
+- Model: sonnet
+- Runs alone: no
+- Ruling: before
+- Estimate: 120 min
+- Touches: `tests/test_helpers/block_rate_probe.h`: `ProbeScenario`, `runRateChecks:defRow`; `plugins/shared/tests/test_block_rate_probe.cpp`: +; `plugins/gradus/tests/unit/block_rate_test.cpp`: `ev-free-rate scenario`; `plugins/gradus/tests/block_rate_baseline.txt`: +. New files: none.
+
+Gradus ev-free-rate's definition row compares the centroid trace (3.42 Hz, the 4-step UpDown cycle) with the 13.7 Hz step rate; the level trace reads 13.705 Hz and every per-rate row passes. The plugin is right; the ruling decides how the probe declares the centroid rate. Brief: [tasks/T9.5.md](tasks/T9.5.md)
+
+### T9.6 — Shared engines: VoragoEngine and SeraphisEngine return their voice allocator to its post-prepare state when silenced, so a re-activated instance renders as a fresh one
+
+- Findings: RULE-1210-OPEN-ENGINE-ALLOCATOR-REACTIVATE (Vorago 9, Seraphis 12)
+- Flags: CROSS-PLUGIN IMPACT, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: after_result
+- Estimate: 240 min
+- Touches: `dsp/include/krate/dsp/systems/vorago_engine.h`: `VoragoEngine::silence`, `VoragoEngine::clearRunState`; `dsp/include/krate/dsp/systems/seraphis_engine.h`: `SeraphisEngine::silence`, `SeraphisEngine::clearRunState`; `plugins/vorago/src/processor/processor.cpp`: `Processor::setActive`; `dsp/tests/unit/systems/vorago_engine_test.cpp`: +; `dsp/tests/unit/systems/seraphis_engine_test.cpp`: +; `plugins/vorago/tests/block_rate_baseline.txt`: +; `plugins/seraphis/tests/block_rate_baseline.txt`: +. New files: none.
+
+VoragoEngine and SeraphisEngine keep their voice allocator state through silence, so a re-activated instance does not start as a fresh one (design 2.20). `silence()` / `clearRunState()` reset the allocator to its construction state; reactivate rows re-run, and the voice-serial question is asked only if rows remain. Brief: [tasks/T9.6.md](tasks/T9.6.md)
+
+### T9.7 — Shared: NoiseGenerator's RadioStatic low-pass keeps its 44.1 kHz response above 44.1 kHz (Iterum BBD clock noise in the 12.5-16 kHz band)
+
+- Findings: RULE-1210-OPEN-RADIO-LOWPASS-WARP (Iterum 4)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 180 min
+- Touches: `dsp/include/krate/dsp/processors/noise_generator.h`: `NoiseGenerator::prepare`, +; `dsp/tests/unit/processors/noise_generator_test.cpp`: +; `plugins/iterum/tests/block_rate_baseline.txt`: +; `plugins/vorago/tests/block_rate_baseline.txt`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +. New files: none.
+
+The RadioStatic low-pass in NoiseGenerator is a bilinear filter whose response above 44.1 kHz differs from the 44.1 kHz one in the 12.5-16 kHz band (Iterum BBD clock noise). Above 44.1 kHz it is fitted to the 44.1 kHz response (design 2.24 policy 2, fitSectionToReference); a branch keeps 44.1 kHz bit-identical; every consumer is gated. Brief: [tasks/T9.7.md](tasks/T9.7.md)
+
+### T9.8 — Shared: a fractional delay read keeps the 44.1 kHz linear-interpolation response in Hz at every rate (CrossfadingDelayLine, PingPongDelay, TapManager)
+
+- Findings: RULE-1210-OPEN-LINEAR-READ-RESPONSE (Iterum 33)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, CPU, MACOS, BASELINE
+- Prerequisites: T9.7
+- Model: opus
+- Runs alone: no
+- Ruling: before
+- Estimate: 360 min
+- Touches: `dsp/include/krate/dsp/primitives/crossfading_delay_line.h`: `CrossfadingDelayLine::read`, +; `dsp/include/krate/dsp/effects/ping_pong_delay.h`: `PingPongDelay::process`; `dsp/include/krate/dsp/systems/tap_manager.h`: `TapManager::process`; `dsp/tests/unit/primitives/crossfading_delay_line_test.cpp`: +; `dsp/tests/unit/effects/ping_pong_delay_test.cpp`: +; `dsp/tests/unit/systems/tap_manager_test.cpp`: +; `plugins/iterum/tests/block_rate_baseline.txt`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +. New files: none.
+
+Every Iterum delay engine reads its line with linear interpolation, whose high-frequency loss at a fractional delay is largest at 44.1 kHz; a delay fractional only at 44.1 kHz is 15 % brighter at the other rates. Under the ruling, the read response is matched in Hz with a fitted section bypassed at 44.1 kHz. Brief: [tasks/T9.8.md](tasks/T9.8.md)
+
+### T9.9 — Shared: BBDDelay, ShimmerDelay and ReverseDelay reset() return to the construction state (design 2.20), as TapeDelay does
+
+- Findings: RULE-1210-OPEN-DELAY-RESET-NOT-FRESH (Iterum 9)
+- Flags: CROSS-PLUGIN IMPACT, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 min
+- Touches: `dsp/include/krate/dsp/effects/bbd_delay.h`: `BBDDelay::prepare`, `BBDDelay::reset`, +; `dsp/include/krate/dsp/effects/shimmer_delay.h`: `ShimmerDelay::reset`; `dsp/include/krate/dsp/effects/reverse_delay.h`: `ReverseDelay::reset`; `dsp/tests/unit/effects/bbd_delay_test.cpp`: +; `dsp/tests/unit/effects/shimmer_delay_test.cpp`: +; `dsp/tests/unit/effects/reverse_delay_test.cpp`: +; `plugins/iterum/tests/block_rate_baseline.txt`: +. New files: none.
+
+BBDDelay, ShimmerDelay and ReverseDelay `reset()` do not return to the construction state (the T6.21 tape precedent), so a reactivated Iterum differs from a fresh one. Each reset restores the construction settings; the digital rows stay with T6.4. Brief: [tasks/T9.9.md](tasks/T9.9.md)
+
+### T9.10 — Shared: ContinuousBody's modal banks against the rate-invariant excitation law (VERIFY-FIRST candidate for the Seraphis and Vorago voice-level drift)
+
+- Findings: RULE-1210-OPEN-CONTINUOUS-BODY-EXCITATION (verification for the Seraphis 241 and Vorago 363 rows owned by T9.19 and T9.16)
+- Flags: VERIFY-FIRST, CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 min
+- Touches: `dsp/include/krate/dsp/systems/continuous_body.h`: `ContinuousBody::prepare`, +; `dsp/tests/unit/systems/continuous_body_test.cpp`: +; `plugins/seraphis/tests/block_rate_baseline.txt`: +; `plugins/vorago/tests/block_rate_baseline.txt`: +. New files: none.
+
+ContinuousBody drives its modal banks without the rate-invariant excitation law the modal bank offers. A verification test renders the Seraphis and Vorago body settings with and without it; if the opt-in brings the body within the bars, ContinuousBody::prepare adopts it (44.1 kHz unchanged), else the task records a refutation. T9.16 and T9.19 wait for it. Brief: [tasks/T9.10.md](tasks/T9.10.md)
+
+### T9.11 — Ruinae: the Nonlinear ladder (and the SelfOscillating filter that wraps it) keeps its 44.1 kHz response at every rate
+
+- Findings: RULE-1210-OPEN-RUINAE-LADDER-RATE (Ruinae 405)
+- Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: after_verification
+- Estimate: 420 min
+- Touches: `dsp/include/krate/dsp/primitives/ladder_filter.h`: `LadderFilter::processNonlinear`, +; `plugins/ruinae/src/engine/ruinae_voice.h`: `RuinaeVoice::prepareAllFilters`; `dsp/tests/unit/primitives/ladder_filter_test.cpp`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +. New files: none.
+
+Ruinae builds its ladder at 1x and runs the nonlinear ladder per sample, so its resonance and drive change with the rate (405 preset rows). An attribution names each mechanism's share; the ruling then picks a TPT / oversampled ladder, a resampler pair, or a fitted response. Brief: [tasks/T9.11.md](tasks/T9.11.md)
+
+### T9.12 — Ruinae: the Hall reverb (FDNReverb) decays per octave band and correlates as at 44.1 kHz at every rate
+
+- Findings: RULE-1210-OPEN-RUINAE-HALL-FDN (Ruinae 58)
+- Flags: VERIFY-FIRST, CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: after_verification
+- Estimate: 300 min
+- Touches: `dsp/include/krate/dsp/effects/fdn_reverb.h`: `FDNReverb::setParamsInternal`; `dsp/tests/unit/effects/fdn_reverb_test.cpp`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +. New files: none.
+
+Ruinae Hall's FDN damping matches the 44.1 kHz gain at 11.025 kHz only (BR-044 ruling), and the 192k tail and centroid rows may follow the shape elsewhere. Verify by attribution; the ruling picks a 40 Hz-16 kHz fit or the Hall at 44.1 kHz through a resampler pair (keeping BR-044 and ruling the rows is not an option). Brief: [tasks/T9.12.md](tasks/T9.12.md)
+
+### T9.13 — Ruinae: stage attribution of the rate rows no cause explains (26 presets and 7 component scenarios)
+
+- Findings: RULE-1210-OPEN-RUINAE-RESIDUAL-ATTRIBUTION (Ruinae 110)
+- Flags: VERIFY-FIRST, BASELINE
+- Prerequisites: T9.11, T9.12, T9.33, T9.35, T9.40
+- Model: opus
+- Runs alone: no
+- Ruling: after_result
+- Estimate: 360 min
+- Touches: `plugins/ruinae/tests/integration/preset_rate_outlier_attribution_test.cpp`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +. New files: none.
+
+The Ruinae preset and scenario rows no verified group explains (92 preset, 18 scenario) are attributed stage by stage after the ladder, Hall, random-grid and voice-FFT tasks land; each named stage becomes a fix task or goes to the phase-9 task that owns it (a 44.1 kHz-only fold-back gets the Q9-E treatment). Brief: [tasks/T9.13.md](tasks/T9.13.md)
+
+### T9.14 — Disrumpo: a re-activated instance (and a setState after setupProcessing) renders what a fresh one renders
+
+- Findings: RULE-1210-OPEN-DISRUMPO-REACTIVATE (Disrumpo 13)
+- Flags: BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 min
+- Touches: `plugins/disrumpo/src/processor/processor.cpp`: `Processor::setActive`; `plugins/disrumpo/src/dsp/band_processor.h`: `BandProcessor::reset`; `plugins/disrumpo/tests/CMakeLists.txt`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +. New files: `plugins/disrumpo/tests/unit/processor_reactivate_fresh_test.cpp`.
+
+A re-activated Disrumpo, or one given setState after setupProcessing, renders differently from a fresh instance (13 reconfigure rows). Bisect the lane factor and target, the smoothers snapped only in setupProcessing and the modulation sources, then bring the live state to fresh (design 2.20) without allocating in setActive; a new reactivate-equals-fresh test pins it. Brief: [tasks/T9.14.md](tasks/T9.14.md)
+
+### T9.15 — Disrumpo: stage attribution of the preset rate rows (44.1 vs 48 family, band type), the Spectral type-23 rows and the envelope-time residue
+
+- Findings: RULE-1210-OPEN-DISRUMPO-ATTRIBUTION (Disrumpo 253, of which the 19 Ring Saturation rows are T9.44's and the 12 type-23 Spectral rows T9.40's; it attributes what T9.37, T9.40, T9.41, T9.43 and T9.44 leave)
+- Flags: VERIFY-FIRST, BASELINE
+- Prerequisites: T9.2, T9.3, T9.37, T9.40, T9.41, T9.43, T9.44
+- Model: opus
+- Runs alone: no
+- Ruling: after_result
+- Estimate: 420 min
+- Touches: `plugins/disrumpo/tests/CMakeLists.txt`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +. New files: `plugins/disrumpo/tests/integration/rate_stage_attribution_test.cpp`.
+
+The Disrumpo preset, type and envelope rows not covered by a ruling are attributed per band type and stage after the probe tasks T9.2 / T9.3 and the Disrumpo fix tasks T9.37, T9.40, T9.41, T9.43, T9.44 land, in a new attribution test; each stage becomes a fix task or goes to the task that owns it, never to an earlier ruled family. Brief: [tasks/T9.15.md](tasks/T9.15.md)
+
+### T9.16 — Vorago: name the stage whose level and brightness rise with the sample rate (default voicing, multi-seed)
+
+- Findings: RULE-1210-OPEN-VORAGO-LEVEL-RISE (Vorago 363)
+- Flags: VERIFY-FIRST, BASELINE
+- Prerequisites: T9.10
+- Model: opus
+- Runs alone: no
+- Ruling: after_result
+- Estimate: 360 min
+- Touches: `dsp/tests/unit/systems/vorago_rate_attribution_test.cpp`: +; `plugins/vorago/tests/block_rate_baseline.txt`: +. New files: none.
+
+Vorago's level rises with the rate on 363 rows. After T9.10, the attribution test extends to name the stage(s); each becomes a fix in physical units, or, where the 44.1 kHz render loses the energy, the Q9-E treatment as a fix task. Brief: [tasks/T9.16.md](tasks/T9.16.md)
+
+### T9.17 — Vorago: dry-pitched with SmearDecoherence at 0 separates SpectralSmear's random phase redraw from its frame effects (first onset and 48k release)
+
+- Findings: RULE-1210-OPEN-VORAGO-SMEAR-DECOHERENCE (Vorago 9)
+- Flags: VERIFY-FIRST, CROSS-PLUGIN IMPACT, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: after_verification
+- Estimate: 240 min
+- Touches: `dsp/tests/unit/systems/vorago_rate_attribution_test.cpp`: +; `dsp/include/krate/dsp/processors/spectral_smear.h`: `SpectralSmear::decohere`; `plugins/vorago/tests/unit/block_rate_test.cpp`: `dry-pitched scenario`; `plugins/vorago/tests/block_rate_baseline.txt`: +. New files: none.
+
+Vorago dry-pitched rows may be SpectralSmear's per-frame phase redraw, whose draw count follows the bin count. Verify with SmearDecoherence 0; under ruling Q9-A the draws become rate-invariant (indexed by bin frequency and frame time, 44.1 kHz unchanged). Brief: [tasks/T9.17.md](tasks/T9.17.md)
+
+### T9.18 — Seraphis: find the run state the automation scenario leaves behind that neither setState nor setupProcessing restores
+
+- Findings: RULE-1210-OPEN-SERAPHIS-AUTOMATION-RECONFIGURE (Seraphis 5)
+- Flags: VERIFY-FIRST, BASELINE
+- Prerequisites: T9.6
+- Model: opus
+- Runs alone: no
+- Ruling: after_result
+- Estimate: 300 min
+- Touches: `plugins/seraphis/tests/CMakeLists.txt`: +; `plugins/seraphis/tests/block_rate_baseline.txt`: +. New files: `plugins/seraphis/tests/integration/automation_reconfigure_attribution_test.cpp`.
+
+Seraphis automation reconfigure rows keep a residual after T9.6. A bisection test names the stage carrying it; the fix is in that stage or a separate task. Brief: [tasks/T9.18.md](tasks/T9.18.md)
+
+### T9.19 — Seraphis: stage attribution of the voice-path rate drift, the automation centroid, the 48 kHz-family rows the frame ruling does not cover, and effects-delay echo 0
+
+- Findings: RULE-1210-OPEN-SERAPHIS-RATE-ATTRIBUTION (Seraphis 257)
+- Flags: VERIFY-FIRST, BASELINE
+- Prerequisites: T9.10, T9.36, T9.39
+- Model: opus
+- Runs alone: no
+- Ruling: after_result
+- Estimate: 420 min
+- Touches: `plugins/seraphis/tests/CMakeLists.txt`: +; `plugins/seraphis/tests/block_rate_baseline.txt`: +. New files: `plugins/seraphis/tests/integration/rate_stage_attribution_test.cpp`.
+
+The Seraphis rate rows not explained by the frame family (241 preset, 14 frame-group, 2 echo) are attributed after T9.10, T9.36 and T9.39, in a new attribution test; each stage becomes a fix task or goes to the phase-9 task that owns it. Brief: [tasks/T9.19.md](tasks/T9.19.md)
+
+### T9.20 — Shared: PitchSync's pitch-detector window and hop follow the 44.1 kHz time at every rate (VERIFY-FIRST, Iterum Harmonic Drones presets)
+
+- Findings: RULE-1210-OPEN-PITCHSYNC-DETECTOR-WINDOW (Iterum 14)
+- Flags: VERIFY-FIRST, CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 min
+- Touches: `dsp/include/krate/dsp/processors/pitch_shift_processor.h`: `PitchSyncGranularShifter::prepare`; `dsp/tests/unit/processors/pitch_shift_processor_test.cpp`: +; `plugins/iterum/tests/CMakeLists.txt`: +; `plugins/iterum/tests/block_rate_baseline.txt`: +. New files: `plugins/iterum/tests/unit/freeze_drone_rate_test.cpp`.
+
+PitchSync's pitch-detector window is a power of two (0.919 of the 44.1 kHz time at 48 / 96 / 192 kHz), and the Harmonic Drones presets read 44.1 kHz as the outlier. Verify on six rates; if confirmed, `PitchSyncGranularShifter::prepare` sizes the window from the 44.1 kHz time. Brief: [tasks/T9.20.md](tasks/T9.20.md)
+
+### T9.21 — Iterum: localise the Shimmer, unfiltered Reverse, Tape and Digital / Ping-Pong residue rate rows
+
+- Findings: RULE-1210-OPEN-ITERUM-RATE-ATTRIBUTION (Iterum 70)
+- Flags: VERIFY-FIRST, BASELINE
+- Prerequisites: T9.2, T9.7, T9.8, T9.42
+- Model: opus
+- Runs alone: no
+- Ruling: after_result
+- Estimate: 420 min
+- Touches: `plugins/iterum/tests/CMakeLists.txt`: +; `plugins/iterum/tests/block_rate_baseline.txt`: +. New files: `plugins/iterum/tests/unit/rate_stage_attribution_test.cpp`.
+
+Iterum Shimmer, unfiltered Reverse, Tape and Digital / Ping-Pong residue rows are localised after T9.2 / T9.7 / T9.8, including the commit that regressed Ping_Pong_Lite's release since the audit. Brief: [tasks/T9.21.md](tasks/T9.21.md)
+
+### T9.22 — Membrum: PadReceiverBank::reset() rewinds the snare-wire noise clock, so a re-activated instance plays the wires as a fresh one
+
+- Findings: RULE-1210-OPEN-MEMBRUM-WIRE-CLOCK (Membrum 2)
+- Flags: BASELINE
+- Prerequisites: none
+- Model: sonnet
+- Runs alone: no
+- Ruling: none
+- Estimate: 90 min
+- Touches: `plugins/membrum/src/dsp/pad_receivers.h`: `PadReceiverBank::reset`; `plugins/membrum/tests/unit/processor/test_coupling_receivers.cpp`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +. New files: none.
+
+`PadReceiverBank::reset()` leaves the snare-wire noise clock running, so a re-activated Membrum plays a different wire realisation from a fresh one. `reset()` rewinds the clock as `prepare()` does. Brief: [tasks/T9.22.md](tasks/T9.22.md)
+
+### T9.23 — Membrum: the coupling wires keep their 2-3.6 kHz band level above 88.2 kHz in the processor's coupling path (BR-086, T5.35 unfinished)
+
+- Findings: RULE-1210-OPEN-MEMBRUM-COUPLING-WIRE-BAND (Membrum 4)
+- Flags: BASELINE
+- Prerequisites: T9.22
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 min
+- Touches: `plugins/membrum/src/dsp/pad_receivers.h`: `PadReceiverBank::process`; `plugins/membrum/tests/unit/processor/test_coupling_receivers.cpp`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +. New files: none.
+
+The coupling wires lose 3.4-4.75 dB in the 2-3.6 kHz band at 88.2 kHz and up in the processor's coupling path (BR-086, T5.35's own acceptance condition). Localise between the envelope, the rate-gain lookup and the drive path, and fix the stage found. Brief: [tasks/T9.23.md](tasks/T9.23.md)
+
+### T9.24 — Membrum: multi-hit level and spectrum of the Friction and NoiseBurst exciters per rate, so their rows are either a defect or a realisation
+
+- Findings: RULE-1210-OPEN-MEMBRUM-FRICTION-NOISE-MULTIHIT (Membrum 12, and a measurement of the 6 NoiseBurst rows under Q9-A)
+- Flags: VERIFY-FIRST, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: after_result
+- Estimate: 180 min
+- Touches: `plugins/membrum/tests/unit/exciters/test_friction_clap_rate_level.cpp`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +. New files: none.
+
+Friction and NoiseBurst rows may be one click / noise realisation each. 64-hit power means per rate against a two-set 48 kHz floor decide whether they are realisation (Q9-A) or a click-drive defect. Brief: [tasks/T9.24.md](tasks/T9.24.md)
+
+### T9.25 — Membrum: localise the String body's rate drift (body-string and the eight String-body kits), multi-hit at six rates
+
+- Findings: RULE-1210-OPEN-MEMBRUM-STRING-BODY (Membrum 38, plus the 2 lines T7.5 held)
+- Flags: VERIFY-FIRST, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: after_verification
+- Estimate: 300 min
+- Touches: `plugins/membrum/tests/unit/bodies/test_string_body.cpp`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +. New files: none.
+
+The String body and its eight kits drift consistently since the WaveguideString tasks. Multi-hit localisation over HF-decay loss, burst, read match and gain reference, then the R12-side ruling. Brief: [tasks/T9.25.md](tasks/T9.25.md)
+
+### T9.26 — Membrum: localise the 44.1-family outlier rows and the high-rate spectral drift (control grid, internal 2x paths, modal bank, limiter)
+
+- Findings: RULE-1210-OPEN-MEMBRUM-RATE-ATTRIBUTION (Membrum 152)
+- Flags: VERIFY-FIRST, BASELINE
+- Prerequisites: T9.2, T9.3
+- Model: opus
+- Runs alone: no
+- Ruling: after_verification
+- Estimate: 420 min
+- Touches: `plugins/membrum/tests/integration/test_kit_rate_invariance.cpp`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +. New files: none.
+
+Membrum's 44.1-family outliers and high-rate spectral drift are localised (control grid, internal 2x paths, modal bank above 48 kHz, limiter, click layer) after T9.2 / T9.3; the family rows go to ruling Q3. Brief: [tasks/T9.26.md](tasks/T9.26.md)
+
+### T9.27 — Innexus: the Impact and Bow exciters drive the modal bank as at 44.1 kHz (top-band lift, bowed coupling, residual-modal release)
+
+- Findings: RULE-1210-OPEN-INNEXUS-EXCITER-INTO-MODAL (Innexus 120)
+- Flags: VERIFY-FIRST, REFERENCE-SOUND, BASELINE
+- Prerequisites: T9.28
+- Model: opus
+- Runs alone: no
+- Ruling: after_result
+- Estimate: 420 min
+- Touches: `plugins/innexus/src/processor/processor.cpp`: `Processor::setActive`, `Processor::render`; `plugins/innexus/tests/integration/physical_model_rate_attribution_test.cpp`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +. New files: none.
+
+The residual drives Innexus's modal bank through a 44100 / fs force scale, the Impact and Bow exciters do not, and every modal Impact / Bow preset gains 6-19 dB in its top band at 96 / 192 kHz. Verify between drive scale, exciter spectrum and modes above the reference Nyquist; fix the stage found, 44.1 kHz bit-identical. Brief: [tasks/T9.27.md](tasks/T9.27.md)
+
+### T9.28 — Innexus: Bow Oversampling from saved state reaches the bow exciters (the pm-bow-oversampled scenario measures the 2x bow)
+
+- Findings: RULE-1210-OPEN-INNEXUS-BOW-OVERSAMPLING-STATE (Innexus: gives meaning to 11 pm-bow-oversampled rows counted in T9.27)
+- Flags: STATE-COMPAT, PRESET-IMPACT, BASELINE
+- Prerequisites: none
+- Model: sonnet
+- Runs alone: no
+- Ruling: before
+- Estimate: 120 min
+- Touches: `plugins/innexus/src/processor/processor_state.cpp`: `Processor::applyState`; `plugins/innexus/tests/unit/processor/bow_exciter_switch_test.cpp`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +. New files: none.
+
+Innexus stores Bow Oversampling from state but never applies it to the bow exciters (only the parameter path does), so pm-bow-oversampled measures the 1x bow. Apply it in `applyState` per the ruling. Brief: [tasks/T9.28.md](tasks/T9.28.md)
+
+### T9.29 — Innexus: localise the sidechain feedback level loss and the sidechain release rows (analysis hop)
+
+- Findings: RULE-1210-OPEN-INNEXUS-SIDECHAIN-FEEDBACK-HOP (Innexus 38)
+- Flags: VERIFY-FIRST, BASELINE
+- Prerequisites: T9.47
+- Model: opus
+- Runs alone: no
+- Ruling: after_verification
+- Estimate: 300 min
+- Touches: `plugins/innexus/tests/integration/sidechain_slice_test.cpp`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +. New files: none.
+
+Innexus sc-feedback loses 3-4 dB above 48 kHz against a 44.1 kHz reference that peaks at +4.27 dBFS, and the sidechain release rows move with the analysis hop. Localise per stage after T9.47 puts the analysis on 44.1 kHz; the ruling decides the level target, and release rows still red get a fix task. Brief: [tasks/T9.29.md](tasks/T9.29.md)
+
+### T9.30 — Profundum: split-sum experiment on the core excitation and HarmonicFold (residual time alignment against the aliasing reading), 63 preset rows
+
+- Findings: RULE-1210-OPEN-PROFUNDUM-SPLIT-SUM (Profundum 63)
+- Flags: VERIFY-FIRST, CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: after_verification
+- Estimate: 360 min
+- Touches: `plugins/profundum/tests/integration/rate_stage_attribution_test.cpp`: +; `plugins/profundum/tests/block_rate_baseline.txt`: +. New files: none.
+
+An experiment-only alignment of the split-sum bands in the core excitation and HarmonicFold, on the 63 preset rows, decides whether BR-240 (ruled refuted 2026-12-07) is reopened. Brief: [tasks/T9.30.md](tasks/T9.30.md)
+
+### T9.31 — Profundum: attribute Punch Anchor, the envelope-time rows, the 44.1 kHz tail outlier and the drop scenario
+
+- Findings: RULE-1210-OPEN-PROFUNDUM-RATE-ATTRIBUTION (Profundum 58)
+- Flags: VERIFY-FIRST, BASELINE
+- Prerequisites: T9.2, T9.3, T9.30
+- Model: opus
+- Runs alone: no
+- Ruling: after_result
+- Estimate: 420 min
+- Touches: `plugins/profundum/tests/integration/rate_stage_attribution_test.cpp`: +; `plugins/profundum/tests/block_rate_baseline.txt`: +. New files: none.
+
+Punch Anchor, the envelope-time rows, the 44.1 kHz tail outlier and the drop scenario are attributed after T9.2 / T9.3 / T9.30, extending Profundum_RateStageAttribution. Brief: [tasks/T9.31.md](tasks/T9.31.md)
+
+### T9.32 — Shared: MidiNoteDelay places each echo at the rounded exact time (no truncated per-echo delay), Gradus ev-echoes
+
+- Findings: RULE-1210-OPEN-MIDI-NOTE-DELAY-ROUNDING (Gradus 4)
+- Flags: VERIFY-FIRST, MACOS, BASELINE
+- Prerequisites: none
+- Model: sonnet
+- Runs alone: no
+- Ruling: none
+- Estimate: 150 min
+- Touches: `dsp/include/krate/dsp/processors/midi_note_delay.h`: `MidiNoteDelay::scheduleEchoes`; `dsp/tests/unit/processors/midi_note_delay_test.cpp`: +; `plugins/gradus/tests/block_rate_baseline.txt`: +. New files: none.
+
+MidiNoteDelay truncates the per-echo delay and multiplies it, so 44.1 kHz echoes of a 1/16 at 120 BPM drift half a sample per echo where every other rate is exact. Verify on the 44.1 kHz render; if confirmed, each echo is placed at the llround of its exact time. Brief: [tasks/T9.32.md](tasks/T9.32.md)
+
+### T9.33 — Shared probe: scenarios declared stochastic (audio-rate noise) are judged on N-seed means against a same-rate two-set floor; Membrum's noise exciters close
+
+- Findings: RULE-1210-OPEN-STOCHASTIC-MEANS-PROBE (Q9-A: Membrum 18 closed (exciter-clap 12, exciter-noiseburst 6); makes judgeable Ruinae 74 on 15 Noise-oscillator presets (24 with Noise as the only random source) and Vorago 116)
+- Flags: CROSS-PLUGIN IMPACT, BASELINE
+- Prerequisites: T9.2, T9.24
+- Model: opus
+- Runs alone: yes
+- Ruling: after_result
+- Estimate: 420 min
+- Touches: `tests/test_helpers/block_rate_probe.h`: `ProbeScenario`, `BlockRateHooks`, `runRateChecks`, +; `plugins/shared/tests/test_block_rate_probe.cpp`: +; `tools/lint-block-rate-probe.js`: +; `plugins/membrum/tests/unit/block_rate_test.cpp`: `makeHooks`, `scenario`; `plugins/membrum/src/voice_pool/voice_pool.cpp`: `VoicePool::noteOn`; `plugins/membrum/src/voice_pool/voice_pool.h`: +; `plugins/ruinae/tests/unit/block_rate_test.cpp`: `makeHooks`, `scenario`; `dsp/include/krate/dsp/systems/oscillator_adapters.h`: `OscillatorAdapter`, +; `plugins/ruinae/src/engine/ruinae_engine.h`: +; `plugins/vorago/tests/unit/block_rate_test.cpp`: `makeHooks`, `scenario`; `dsp/include/krate/dsp/systems/noise_organism.h`: `NoiseOrganism::setSeed`, +; `dsp/include/krate/dsp/systems/vorago_engine.h`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; `plugins/vorago/tests/block_rate_baseline.txt`: +. New files: none.
+
+Ruling Q9-A, audio-rate half: a scenario is declared stochastic only for audio-rate noise (a comment names the source; the lint enforces it). A new `reseedNoise` hook varies only the noise seeds (salt 0 is today's render, so 44.1 kHz fingerprints cannot move); the probe judges such scenarios on 16-seed means per rate with the same metrics and bars, against a two-set floor at the reference rate (N doubles to 64; a floor still above half a bar is a failing row). Scenarios whose reseed changes nothing keep today's one-render judgement with an n/a row. Brief: [tasks/T9.33.md](tasks/T9.33.md)
+
+### T9.34 — Shared: a drift-free 44.1 kHz reference tick grid, and ModulationEngine's random and chaotic sources (Chaos, Random, S&H, Rungler) plus ChaosWaveshaper stepped on it
+
+- Findings: RULE-1210-OPEN-CONTROL-RANDOM-GRID-SHARED (Q9-A: Ruinae rows with Random 30, S&H 27, Chaos 27, Rungler 14, modmatrix-chaos 5 (per source, overlapping; 20 rows with only these sources) and Disrumpo 63 (24 of them with ChaosWaveshaper), closed with T9.37)
+- Flags: VERIFY-FIRST, CROSS-PLUGIN IMPACT, MACOS, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: after_verification
+- Estimate: 480 min
+- Touches: `dsp/include/krate/dsp/core/control_clock.h`: +; `dsp/tests/unit/core/control_clock_test.cpp`: +; `dsp/include/krate/dsp/processors/chaos_mod_source.h`: `ChaosModSource::prepare`, `ChaosModSource::process`, `ChaosModSource::processBlock`; `dsp/include/krate/dsp/processors/random_source.h`: `RandomSource::prepare`, `RandomSource::process`, `RandomSource::processBlock`; `dsp/include/krate/dsp/processors/sample_hold_source.h`: `SampleHoldSource::prepare`, `SampleHoldSource::process`, `SampleHoldSource::processBlock`; `dsp/include/krate/dsp/processors/rungler.h`: `Rungler::prepare`, `Rungler::process`, `Rungler::processBlock`; `dsp/include/krate/dsp/primitives/chaos_waveshaper.h`: `ChaosWaveshaper::prepare`, `ChaosWaveshaper::processInternal`, `ChaosWaveshaper::updateLorenz`, `ChaosWaveshaper::updateRossler`, `ChaosWaveshaper::updateChua`, `ChaosWaveshaper::updateHenon`; `dsp/include/krate/dsp/systems/modulation_engine.h`: `ModulationEngine::process`, `ModulationEngine::processCells`; `dsp/tests/unit/processors/chaos_mod_source_test.cpp`: +; `dsp/tests/unit/processors/random_source_test.cpp`: +; `dsp/tests/unit/processors/sample_hold_source_test.cpp`: +; `dsp/tests/unit/processors/rungler_test.cpp`: +; `dsp/tests/unit/primitives/chaos_waveshaper_test.cpp`: +; `plugins/ruinae/tests/unit/block_rate_test.cpp`: `scenario`; `plugins/ruinae/tests/block_rate_baseline.txt`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +; `plugins/seraphis/tests/block_rate_baseline.txt`: +; `plugins/vorago/tests/block_rate_baseline.txt`: +; `plugins/ruinae/CHANGELOG.md`: +; `plugins/disrumpo/CHANGELOG.md`: +. New files: none.
+
+Ruling Q9-A, control-rate half, shared code: a drift-free 44.1 kHz tick grid (core/control_clock.h, integer arithmetic, exact under fast-math, identical to today at 44.1 kHz) on which ModulationEngine's Chaos, Random, S&H and Rungler sources and ChaosWaveshaper step. Today the 32-sample interval rounds to 35 at 48 kHz (the attractor runs 0.47 % slow), random and S&H steps land at the end of the crossing cell, Rungler edges are quantised to host samples and ChaosWaveshaper's Euler step follows the rate. Brief: [tasks/T9.34.md](tasks/T9.34.md)
+
+### T9.35 — Ruinae: the Particle and Chaos oscillators, the granular delay and distortion step their draws and attractors on the 44.1 kHz time grid
+
+- Findings: RULE-1210-OPEN-RUINAE-CONTROL-RANDOM-GRID (Q9-A: Ruinae rows with granular delay 74, Particle 55, Chaos oscillator 34, granular distortion 20, arp spice 4, humanize 11 (per source, overlapping; 24 rows with only these sources))
+- Flags: VERIFY-FIRST, CROSS-PLUGIN IMPACT, CPU, BASELINE
+- Prerequisites: T9.33, T9.34
+- Model: opus
+- Runs alone: no
+- Ruling: after_verification
+- Estimate: 480 min
+- Touches: `dsp/include/krate/dsp/processors/particle_oscillator.h`: `ParticleOscillator::prepare`, `ParticleOscillator::process`, `ParticleOscillator::processBlock`, `ParticleOscillator::handleSpawn`, `ParticleOscillator::spawnParticle`; `dsp/include/krate/dsp/processors/chaos_oscillator.h`: `ChaosOscillator::prepare`, `ChaosOscillator::processBlock`, `ChaosOscillator::updateDt`, `ChaosOscillator::integrateOneStep`; `dsp/include/krate/dsp/systems/oscillator_adapters.h`: `OscillatorAdapter`; `dsp/include/krate/dsp/processors/grain_scheduler.h`: `GrainScheduler::process`; `dsp/include/krate/dsp/systems/granular_engine.h`: `GranularEngine::process`, `GranularEngine::triggerNewGrain`; `dsp/include/krate/dsp/processors/granular_distortion.h`: `GranularDistortion::process`, `GranularDistortion::triggerGrain`; `dsp/tests/unit/processors/particle_oscillator_test.cpp`: +; `dsp/tests/unit/processors/chaos_oscillator_test.cpp`: +; `dsp/tests/unit/effects/granular_delay_test.cpp`: +; `dsp/tests/unit/processors/granular_distortion_test.cpp`: +; `plugins/ruinae/tests/unit/block_rate_test.cpp`: `scenario`; `plugins/ruinae/tests/block_rate_baseline.txt`: +; `plugins/iterum/tests/block_rate_baseline.txt`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +; `plugins/ruinae/CHANGELOG.md`: +; `plugins/iterum/CHANGELOG.md`: +; `plugins/disrumpo/CHANGELOG.md`: +. New files: none.
+
+Ruinae's own random and chaotic generators step on the 44.1 kHz grid: the Particle oscillator (its drift draws share the spawn generator, so the whole sequence diverges from the first drift update), the granular delay and granular distortion schedulers, and the Chaos oscillator, an audio-rate attractor that runs at 44.1 kHz through a resampler pair under the default. Control-rate `isStochastic` flags come off and those time rows must pass; the arp code is check-only (Gradus shares it). Brief: [tasks/T9.35.md](tasks/T9.35.md)
+
+### T9.36 — Vorago: the drift lanes, random walks, stochastic filter, bloom clock, slow events and dust draw per 44.1 kHz reference tick, so every rate plays the 44.1 kHz realisation
+
+- Findings: RULE-1210-OPEN-VORAGO-CONTROL-RANDOM-GRID (Q9-A: Vorago 116 (the open 48 kHz peak / rms / band / centroid rows: 93 preset, 23 scenario))
+- Flags: CROSS-PLUGIN IMPACT, CPU, BASELINE
+- Prerequisites: T9.17, T9.33, T9.34
+- Model: opus
+- Runs alone: no
+- Ruling: after_result
+- Estimate: 480 min
+- Touches: `dsp/include/krate/dsp/processors/brownian_drift.h`: `BrownianDrift::prepare`, `BrownianDrift::process`, `BrownianDrift::processBlock`, `BrownianDrift::advanceControlStep`; `dsp/include/krate/dsp/systems/harmonic_cloud.h`: `HarmonicCloud::updateControl`, `HarmonicCloud::advanceControlStepAllLanes`; `dsp/include/krate/dsp/processors/stochastic_filter.h`: `StochasticFilter::updateModulation`, `StochasticFilter::calculateWalkValue`, `StochasticFilter::calculateJumpValue`, `StochasticFilter::calculateLorenzValue`; `dsp/include/krate/dsp/systems/bloom_engine.h`: `BloomEngine::controlStep`; `dsp/include/krate/dsp/processors/slow_event_scheduler.h`: `SlowEventScheduler::process`, `SlowEventScheduler::processBlock`, `SlowEventScheduler::drawCycle`; `dsp/include/krate/dsp/systems/resonance_drift_network.h`: `ResonanceDriftNetwork::updateControl`; `dsp/include/krate/dsp/systems/noise_organism.h`: `NoiseOrganism::updateControl`, `NoiseOrganism::acquireGrain`, `NoiseOrganism::renderDust`; `dsp/tests/unit/processors/brownian_drift_test.cpp`: +; `dsp/tests/unit/systems/harmonic_cloud_test.cpp`: +; `dsp/tests/unit/processors/stochastic_filter_test.cpp`: +; `dsp/tests/unit/systems/bloom_engine_test.cpp`: +; `dsp/tests/unit/processors/slow_event_scheduler_test.cpp`: +; `dsp/tests/unit/systems/resonance_drift_network_test.cpp`: +; `dsp/tests/unit/systems/noise_organism_test.cpp`: +; `plugins/vorago/tests/block_rate_baseline.txt`: +; `plugins/seraphis/tests/block_rate_baseline.txt`: +; `plugins/profundum/tests/block_rate_baseline.txt`: +; `plugins/vorago/CHANGELOG.md`: +; `plugins/seraphis/CHANGELOG.md`: +; `plugins/profundum/CHANGELOG.md`: +. New files: none.
+
+Vorago's drift lanes, BrownianDrift, StochasticFilter, BloomEngine's clock, ResonanceDriftNetwork, NoiseOrganism's dust and lanes and SlowEventScheduler draw per tick of a grid fixed in samples; the draw index follows 44.1 kHz time while the 64-sample grid stays (R2). Rows that stay red get an attribution and a fix task. Brief: [tasks/T9.36.md](tasks/T9.36.md)
+
+### T9.37 — Disrumpo: the chaos presets play the 44.1 kHz attractor at every rate (StochasticShaper on the 44.1 kHz grid, mod-sources judged per render, the 63 chaos rows closed)
+
+- Findings: RULE-1210-OPEN-DISRUMPO-CHAOS-GRID (Q9-A: Disrumpo 63)
+- Flags: BASELINE
+- Prerequisites: T9.34
+- Model: opus
+- Runs alone: no
+- Ruling: after_result
+- Estimate: 300 min
+- Touches: `dsp/include/krate/dsp/primitives/stochastic_shaper.h`: `StochasticShaper::prepare`, `StochasticShaper::reset`, `StochasticShaper::process`; `dsp/tests/unit/primitives/stochastic_shaper_test.cpp`: +; `plugins/disrumpo/src/dsp/distortion_adapter.cpp`: `DistortionAdapter::prepareRateDependent`; `plugins/disrumpo/tests/unit/block_rate_test.cpp`: `scenario`; `plugins/disrumpo/tests/block_rate_baseline.txt`: +; `plugins/disrumpo/CHANGELOG.md`: +. New files: none.
+
+Disrumpo's chaos presets play the 44.1 kHz attractor at every rate: StochasticShaper (Disrumpo its only user) moves onto the grid, DistortionAdapter gives ChaosWaveshaper its reference rate for oversampled bands, and the mod-sources scenario loses its `isStochastic` flag (no audio-rate noise in Disrumpo, so its rows are judged per render). Any row still red is bisected and gets a fix task. Brief: [tasks/T9.37.md](tasks/T9.37.md)
+
+### T9.38 — Shared FFT: frames in the 44.1 kHz time at every rate (pffft mixed-radix sizes), after the 48 kHz-family split is confirmed at 88.2 / 176.4 kHz
+
+- Findings: RULE-1210-OPEN-FFT-FRAME-48K-FAMILY-SHARED (Q9-B groundwork for 339 rows (Ruinae 245, Iterum 69, Seraphis 25); closes none itself)
+- Flags: VERIFY-FIRST, CROSS-PLUGIN IMPACT, CPU
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 300 min
+- Touches: `dsp/include/krate/dsp/primitives/fft.h`: `FFT::prepare`, +; `dsp/include/krate/dsp/primitives/stft.h`: `FFTSizeSet::prepareReducedSizes`, `STFT::prepare`, `OverlapAdd::prepare`; `dsp/tests/unit/primitives/fft_test.cpp`: +; `dsp/tests/unit/primitives/stft_test.cpp`: +; `plugins/ruinae/tests/integration/preset_rate_outlier_attribution_test.cpp`: +. New files: none.
+
+Ruling Q9-B (b), groundwork: verify the 48 kHz-family split at 88.2 / 176.4 kHz on one Ruinae and one Seraphis preset, then a `referenceTimedFrame` helper (the exact 44.1 kHz frame length and the smallest valid pffft size 32 x 2^a 3^b 5^c at or above it) and mixed-radix / zero-padded frames in FFT and STFT. No render changes. Brief: [tasks/T9.38.md](tasks/T9.38.md)
+
+### T9.39 — Shared: SpectralDelay, AetherReverb's diffusion and AtmosphereEngine run their frames in the 44.1 kHz time (Iterum Spectral, Seraphis send / atmosphere, Ruinae spectral delay)
+
+- Findings: RULE-1210-OPEN-FFT-FRAME-48K-FAMILY-EFFECTS (Q9-B: Iterum 69, Seraphis 25, Ruinae 4 (98))
+- Flags: CROSS-PLUGIN IMPACT, CPU, BASELINE
+- Prerequisites: T9.38, T9.2
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 420 min
+- Touches: `dsp/include/krate/dsp/effects/spectral_delay.h`: `SpectralDelay::prepare`, `SpectralDelay::applyFFTSize`, `SpectralDelay::setReservedFFTSizeRange`; `dsp/include/krate/dsp/effects/aether_reverb.h`: `AetherReverb::prepare`; `dsp/include/krate/dsp/systems/atmosphere_engine.h`: `AtmosphereEngine::prepare`, `AtmosphereEngine::snapFftSize`; `plugins/seraphis/src/processor/processor.cpp`: `Processor::setupProcessing`; `dsp/tests/unit/effects/spectral_delay_test.cpp`: +; `dsp/tests/unit/effects/aether_reverb_spectral_test.cpp`: +; `dsp/tests/unit/systems/atmosphere_engine_spectral_test.cpp`: +; `plugins/iterum/tests/block_rate_baseline.txt`: +; `plugins/seraphis/tests/block_rate_baseline.txt`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +. New files: none.
+
+SpectralDelay, AetherReverb's diffusion and AtmosphereEngine run their frames in the 44.1 kHz time (Iterum Spectral, Seraphis send and atmosphere, Ruinae spectral delay). Step 1 picks the nearest valid size or the zero-padded exact frame; if neither closes the rows, the stage runs at 44.1 kHz through a resampler pair (design 2.24, policy 3). Brief: [tasks/T9.39.md](tasks/T9.39.md)
+
+### T9.40 — Ruinae: the voice's FFT stages (SpectralFreeze / Additive oscillators, SpectralMorph mixer, SpectralDistortion) and the PhaseVocoder harmonizer run their frames in the 44.1 kHz time
+
+- Findings: RULE-1210-OPEN-FFT-FRAME-48K-FAMILY-RUINAE-VOICE (Q9-B: Ruinae 241; Disrumpo 12 (type-23 Spectral))
+- Flags: CROSS-PLUGIN IMPACT, CPU, BASELINE
+- Prerequisites: T9.35, T9.38, T9.39
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 480 min
+- Touches: `dsp/include/krate/dsp/systems/oscillator_adapters.h`: `OscillatorAdapter::prepare`; `dsp/include/krate/dsp/processors/spectral_freeze_oscillator.h`: `SpectralFreezeOscillator::prepare`; `dsp/include/krate/dsp/processors/spectral_morph_filter.h`: `SpectralMorphFilter::prepare`; `dsp/include/krate/dsp/processors/spectral_distortion.h`: `SpectralDistortion::prepare`, `SpectralDistortion::fftSizeScaleFor`; `dsp/include/krate/dsp/processors/pitch_shift_processor.cpp`: `PhaseVocoderPitchShifter::prepare`; `plugins/ruinae/src/engine/ruinae_voice.h`: `RuinaeVoice::prepare`, `RuinaeVoice::prepareAllDistortions`; `plugins/disrumpo/src/dsp/distortion_adapter.h`: `DistortionAdapter::latencyFor`; `dsp/tests/unit/processors/spectral_morph_filter_test.cpp`: +; `dsp/tests/unit/processors/spectral_distortion_test.cpp`: +; `dsp/tests/unit/processors/pitch_shift_processor_test.cpp`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +. New files: none.
+
+Ruinae's voice FFT stages (SpectralFreeze and Additive oscillators, SpectralMorph mixer, SpectralDistortion) and the PhaseVocoder harmonizer run their frames in the 44.1 kHz time; Disrumpo's Spectral type shares SpectralDistortion and its reported latency follows through `DistortionAdapter::latencyFor`. Brief: [tasks/T9.40.md](tasks/T9.40.md)
+
+### T9.41 — Disrumpo: the reported latency is the 44.1 kHz time at every rate, and the output safety stage bounds the true peak so it reads the same at every rate
+
+- Findings: RULE-1210-OPEN-DISRUMPO-LATENCY-SAMPLES, RULE-1210-OPEN-DISRUMPO-CLIPPER-TRUE-PEAK (Q9-C: Disrumpo 338 latency rows; Q9-D: Disrumpo 68 clamp peak rows)
+- Flags: REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 420 min
+- Touches: `plugins/disrumpo/src/processor/processor.cpp`: `Processor::updateLatencyAndTail`, `Processor::setupProcessing`, `Processor::render`; `plugins/disrumpo/src/processor/processor.h`: +; `plugins/disrumpo/src/dsp/band_processor.h`: `BandProcessor::getWorstCaseLatency`, +; `plugins/disrumpo/src/dsp/output_safety_clipper.h`: `OutputSafetyClipper::prepare`, `OutputSafetyClipper::process`, +; `plugins/disrumpo/tests/dsp/output_safety_clipper_tests.cpp`: +; `plugins/disrumpo/tests/integration/processor_rate_parity_test.cpp`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +. New files: none.
+
+Ruling Q9-C (a): the reported latency is padded to the 44.1 kHz time at every rate through the existing delay lines (no allocating pad at run time). Ruling Q9-D (user): the output safety stage bounds the true peak (clipper oversampled to at least 176.4 kHz with a true-peak catch, or a TruePeakLimiter with look-ahead in ms), which cleans the 44.1 kHz inter-sample overs: REFERENCE-SOUND, fingerprints and THD+N vs dry before and after. Brief: [tasks/T9.41.md](tasks/T9.41.md)
+
+### T9.42 — Iterum Digital: the 80s / Lo-Fi era stage folds back at every rate as it does at 44.1 kHz (run at 44.1 kHz), and the wavefolder's unintended fold-back is cleaned at 44.1 kHz
+
+- Findings: RULE-1210-OPEN-ITERUM-DIGITAL-ERA-FOLDBACK (Q9-E: Iterum 11 (mode-digital 7, automation 4))
+- Flags: VERIFY-FIRST, CROSS-PLUGIN IMPACT, REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: T9.8
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 420 min
+- Touches: `dsp/include/krate/dsp/systems/character_processor.h`: `CharacterProcessor::prepare`, `CharacterProcessor::reset`, `CharacterProcessor::processDigitalVintage`, +; `dsp/include/krate/dsp/effects/digital_delay.h`: `DigitalDelay::prepare`, `DigitalDelay::process`, +; `dsp/include/krate/dsp/systems/feedback_network.h`: `FeedbackNetwork::processSample`, +; `dsp/tests/unit/systems/character_processor_test.cpp`: +; `dsp/tests/unit/effects/digital_delay_test.cpp`: +; `plugins/iterum/tests/block_rate_baseline.txt`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +. New files: none.
+
+Ruling Q9-E (user), both cases: the 80s / Lo-Fi era stage aliases by design (digital_delay.h:854, :875), so it runs at 44.1 kHz inside a resampler pair at every host rate and the higher rates reproduce the 44.1 kHz fold-back; the Serge wavefolder's fold-back is unintended, so it is oversampled to at least 176.4 kHz at every rate (REFERENCE-SOUND). Step 1 measures which stage owns which row. Brief: [tasks/T9.42.md](tasks/T9.42.md)
+
+### T9.43 — Disrumpo: a band runs its shapers at the same physical clock at every host rate (Oversample Max and the 1x types clocked from the 44.1 / 48 kHz base), so a capped or 1x band folds back the same at every rate
+
+- Findings: RULE-1210-OPEN-DISRUMPO-OS-CLOCK-HOST-RELATIVE (Q9-E: Disrumpo 24 (os-1x 12, os-2x 4, os-4x 2, os-switch 6))
+- Flags: VERIFY-FIRST, CPU, BASELINE
+- Prerequisites: T9.41
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 480 min
+- Touches: `plugins/disrumpo/src/dsp/band_processor.h`: `BandProcessor::prepare`, `BandProcessor::setMaxOversampleFactor`, `BandProcessor::getWorstCaseLatency`, `BandProcessor::latencyAtClock`, `BandProcessor::groupDelayAtClock`, `BandProcessor::planFor`, `BandProcessor::maxReachableFactor`, `BandProcessor::runLaneSpan`, `BandProcessor::processOversampledBlock`, +; `plugins/disrumpo/tests/dsp/oversampling_limit_tests.cpp`: +; `plugins/disrumpo/tests/integration/processor_rate_parity_test.cpp`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +. New files: none.
+
+Ruling Q9-E (user), designed-character case: Oversample Max is a user parameter whose only audible effect is the aliasing it lets through (accepted for CPU, ruling 2026-11-11) and the 1x types are 1x because their aliasing is intended, so a band runs its shapers at base x factor from the 44.1 / 48 kHz base at every host rate, downsampled around the shaper above it. 44.1 and 48 kHz stay bit-identical; 88.2-192 kHz renders of the presets that use these bands change and are reported. Brief: [tasks/T9.43.md](tasks/T9.43.md)
+
+### T9.44 — Disrumpo: the Ring Saturation presets keep their 44.1 kHz sound at every rate (19 rows T5.57 left: Rectify_Blend, Ring_Mod_Lead, Ring_Bass, Snare_Crack)
+
+- Findings: RULE-1211-OPEN-DISRUMPO-RING-PRESETS (Q9-F: Disrumpo 19 (Rectify_Blend 6, Ring_Mod_Lead 4, Ring_Bass 7, Snare_Crack 2))
+- Flags: VERIFY-FIRST, CROSS-PLUGIN IMPACT, REFERENCE-SOUND, CPU, BASELINE
+- Prerequisites: T9.2, T9.3, T9.37, T9.40, T9.41
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 360 min
+- Touches: `dsp/include/krate/dsp/primitives/ring_saturation.h`: `RingSaturation::updateFrequencyTracker`, `RingSaturation::processChunk`, `RingSaturation::processStage`, `RingSaturation::advanceCarrierPhase`, +; `plugins/disrumpo/src/dsp/distortion_adapter.cpp`: `DistortionAdapter::routeParamsToProcessor`, `DistortionAdapter::processRawFor`, `DistortionAdapter::processBlock`, `DistortionAdapter::prepareRateDependent`; `plugins/disrumpo/src/dsp/distortion_adapter.h`: `DistortionAdapter::applyPendingCarrierLead`; `plugins/disrumpo/src/dsp/band_processor.h`: `BandProcessor::carrierLeadSeconds`, `BandProcessor::beginLaneSpan`; `plugins/disrumpo/src/dsp/distortion_types.h`: `getRecommendedOversample`; `dsp/tests/unit/primitives/ring_saturation_test.cpp`: +; `plugins/disrumpo/tests/dsp/type_rate_localisation_test.cpp`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +; `plugins/disrumpo/CHANGELOG.md`: +. New files: none.
+
+Ruling Q9-F as a fix task: T5.57 and T5.66 have landed and the four Ring Saturation presets still fail. Attribute first (each band solo, routes off, ring settings toward type 17, 8x and 16x oversampling, Snare_Crack's clipper peaks), then fix in physical units, or clean 44.1 kHz where fold-back appears only there (Ring Saturation is a 4x type, so its aliasing is not designed); rows of other stages go to the task that owns the stage. Brief: [tasks/T9.44.md](tasks/T9.44.md)
+
+### T9.45 — Ruinae: modmatrix-lfo's centroid definition row relabelled BR-181 and closed: why the centroid trace runs at twice the 3.3 Hz LFO at every rate
+
+- Findings: RULE-1211-REOPEN-BR-181 (Q9-G: Ruinae 1)
+- Flags: VERIFY-FIRST, REFERENCE-SOUND, BASELINE
+- Prerequisites: T9.5, T9.35
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 180 min
+- Touches: `plugins/ruinae/tests/unit/block_rate_test.cpp`: `scenario`; `plugins/ruinae/tests/CMakeLists.txt`: +; `plugins/ruinae/tests/block_rate_baseline.txt`: +. New files: `plugins/ruinae/tests/integration/modmatrix_lfo_centroid_rate_test.cpp`.
+
+Ruling Q9-G (a): since T5.37 the modmatrix-lfo centroid trace reads 6.6 Hz at every rate, so no rate differs; open is only the trace's defined rate. Attribute (static cutoff sweep, each route alone, quiet frames excluded); if the centroid genuinely turns over twice per LFO cycle the hook declares 6.6 Hz through T9.5's field, with the derivation, and the row is relabelled BR-181 and closed. Brief: [tasks/T9.45.md](tasks/T9.45.md)
+
+### T9.46 — Gradus: prove the 12 ev-groove reconfigure rows are the Dice overlay R17 (b) keeps, and label them BR-199 ruled
+
+- Findings: RULE-1211-REOPEN-BR-199 (Q9-H: Gradus 12)
+- Flags: BASELINE
+- Prerequisites: none
+- Model: sonnet
+- Runs alone: no
+- Ruling: none
+- Estimate: 120 min
+- Touches: `plugins/gradus/tests/unit/processor/set_active_flush_test.cpp`: +; `plugins/gradus/tests/block_rate_baseline.txt`: +. New files: none.
+
+Ruling Q9-H (a): the 12 ev-groove reconfigure rows compare a moved instance that keeps its performed Dice overlay (R17 (b)) with a fresh one, at the same rate and block size. A committed Harness test proves it (a two-roll instance after each of the six moves equals a fresh instance given the same rolls, and differs from a plain fresh one; a local counterfactual that clears the overlays turns the rows ok) before the rows are labelled BR-199 ruled. Brief: [tasks/T9.46.md](tasks/T9.46.md)
+
+### T9.47 — Innexus: the live sidechain is analysed at 44.1 kHz at every host rate (the 48 kHz family resampled before analysis)
+
+- Findings: RULE-1211-REOPEN-BR-063, RULE-1211-REOPEN-BR-066 (Q9-I: Innexus 29 open, plus the 16 sibling lines ruled 2026-12-02)
+- Flags: CROSS-PLUGIN IMPACT, CPU, BASELINE
+- Prerequisites: T9.2, T9.27
+- Model: opus
+- Runs alone: no
+- Ruling: before
+- Estimate: 360 min
+- Touches: `plugins/innexus/src/processor/processor.cpp`: `Processor::setupProcessing`, `Processor::setActive`, `Processor::nextCut`, `Processor::processSidechainSlice`, `Processor::syncResidualGeometry`; `plugins/innexus/src/processor/processor.h`: `Processor::livePhysicsPeriodSeconds`, +; `dsp/include/krate/dsp/primitives/streaming_resampler.h`: +; `dsp/tests/unit/primitives/streaming_resampler_test.cpp`: +; `plugins/innexus/tests/unit/processor/live_analysis_rate_tests.cpp`: +; `plugins/innexus/tests/block_rate_baseline.txt`: +; `plugins/innexus/CHANGELOG.md`: +. New files: none.
+
+Ruling Q9-I (a) as answer (c): in the 48 kHz family the Processor resamples the sidechain to 44.1 kHz in front of an unchanged LiveAnalysisPipeline prepared at 44.1 kHz, so the analysis is identical at every rate and no test assertion changes; the 44.1 kHz family keeps today's path (44.1 kHz bit-identical). The live hop is 512 / 44100 s everywhere; the resampler gains a const query so frames are cut at the exact host sample; latency 0.83 ms by the resampler's formula. Brief: [tasks/T9.47.md](tasks/T9.47.md)
+
+### T9.48 — Probe and Vorago: evolve-default-15s's level modulation rate (0.284 / 0.441 Hz at 48 / 192k against 0.263 Hz) — estimator accuracy proven, then the Vorago stage named
+
+- Findings: RULE-1211-REOPEN-BR-226 (Q9-J: Vorago 2)
+- Flags: VERIFY-FIRST, CROSS-PLUGIN IMPACT, BASELINE
+- Prerequisites: T9.16, T9.36
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 min
+- Touches: `tests/test_helpers/block_rate_probe.h`: `modulationRate`, `peakFrequency`; `plugins/shared/tests/test_block_rate_probe.cpp`: +; `plugins/vorago/tests/unit/block_rate_test.cpp`: `scenario`; `plugins/vorago/tests/CMakeLists.txt`: +; `plugins/vorago/tests/block_rate_baseline.txt`: +. New files: `plugins/vorago/tests/integration/evolve_mod_rate_attribution_test.cpp`.
+
+Ruling Q9-J (a) then (b): the estimator already interpolates (worst 0.0005 Hz on clean 2-3-cycle signals against a 0.0053 Hz bar), and drift explains 48k's 0.284 Hz but not 192k's 0.441 Hz. A probe self-test pins the estimator (fixed only if red), a Vorago attribution names the stage with a disposition per cause, and a longer analysis is used only where single renders differ by drift alone. Brief: [tasks/T9.48.md](tasks/T9.48.md)
+
+### T9.49 — Shared: phase-9 CHANGELOG reconciliation: every audible or visible phase-9 change has its line under each plugin's unreleased version
+
+- Findings: ADOPT-T9.49 (no rows: the CHANGELOG lines of every phase-9 change)
+- Flags: none
+- Prerequisites: T9.1, T9.2, T9.3, T9.4, T9.5, T9.6, T9.7, T9.8, T9.9, T9.10, T9.11, T9.12, T9.13, T9.14, T9.15, T9.16, T9.17, T9.18, T9.19, T9.20, T9.21, T9.22, T9.23, T9.24, T9.25, T9.26, T9.27, T9.28, T9.29, T9.30, T9.31, T9.32, T9.33, T9.34, T9.35, T9.36, T9.37, T9.38, T9.39, T9.40, T9.41, T9.42, T9.43, T9.44, T9.45, T9.46, T9.47, T9.48
+- Model: sonnet
+- Runs alone: no
+- Ruling: none
+- Estimate: 90 min
+- Touches: `plugins/iterum/CHANGELOG.md`: +; `plugins/disrumpo/CHANGELOG.md`: +; `plugins/ruinae/CHANGELOG.md`: +; `plugins/innexus/CHANGELOG.md`: +; `plugins/gradus/CHANGELOG.md`: +; `plugins/membrum/CHANGELOG.md`: +; `plugins/seraphis/CHANGELOG.md`: +; `plugins/vorago/CHANGELOG.md`: +; `plugins/profundum/CHANGELOG.md`: +. New files: none.
+
+CHANGELOG reconciliation as T7.4: after every phase-9 task, each audible or visible phase-9 change has its line under the plugin's open version; wrong or duplicated phase-9 lines are reported, not edited. Brief: [tasks/T9.49.md](tasks/T9.49.md)
+
 ## Phase 8 — Versions and changelogs
 
 Bump every plugin the audit changed by one patch version and turn its `## [Unreleased]` changelog lines (T7.4) into that version's section. Added at the user's request of 2026-12-03 (ruling "Phase 8": patch). It is the plan's only change to a `version.json`; phases 1 to 7 still never touch one.
@@ -3538,7 +4219,7 @@ Bump every plugin the audit changed by one patch version and turn its `## [Unrel
 
 - Findings: RULE-1203-VERSION-BUMP (no finding of its own: the user's request)
 - Flags: none
-- Prerequisites: T7.4, T7.5 (its fix may add a Membrum or Profundum changelog line)
+- Prerequisites: T7.4, T7.5, T7.6, T9.49 (phase 9 runs before the version bump, so one patch version carries every change; T9.49 reconciles the phase-9 changelog lines)
 - Model: sonnet
 - Runs alone: yes
 - Ruling: none (ruled "Phase 8", 2026-12-03: patch)
