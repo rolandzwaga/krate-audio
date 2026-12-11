@@ -3981,7 +3981,7 @@ An experiment-only alignment of the split-sum bands in the core excitation and H
 
 - Findings: RULE-1210-OPEN-PROFUNDUM-RATE-ATTRIBUTION (Profundum 58)
 - Flags: VERIFY-FIRST, BASELINE
-- Prerequisites: T9.2, T9.3, T9.30
+- Prerequisites: T9.2, T9.3 (T9.30 not run: inaudible, ruling 2026-12-11)
 - Model: opus
 - Runs alone: no
 - Ruling: after_result
@@ -4007,7 +4007,7 @@ MidiNoteDelay truncates the per-echo delay and multiplies it, so 44.1 kHz echoes
 
 - Findings: RULE-1210-OPEN-STOCHASTIC-MEANS-PROBE (Q9-A: Membrum 18 closed (exciter-clap 12, exciter-noiseburst 6); makes judgeable Ruinae 74 on 15 Noise-oscillator presets (24 with Noise as the only random source) and Vorago 116)
 - Flags: CROSS-PLUGIN IMPACT, BASELINE
-- Prerequisites: T9.2, T9.24
+- Prerequisites: T9.2 (T9.24 measured in run 23; its verdict is in the brief)
 - Model: opus
 - Runs alone: yes
 - Ruling: after_result
@@ -4137,7 +4137,7 @@ Ruling Q9-E (user), both cases: the 80s / Lo-Fi era stage aliases by design (dig
 
 - Findings: RULE-1210-OPEN-DISRUMPO-OS-CLOCK-HOST-RELATIVE (Q9-E: Disrumpo 24 (os-1x 12, os-2x 4, os-4x 2, os-switch 6))
 - Flags: VERIFY-FIRST, CPU, BASELINE
-- Prerequisites: T9.41
+- Prerequisites: none (T9.41 not run: inaudible; latency bar in the brief, ruling 2026-12-11)
 - Model: opus
 - Runs alone: no
 - Ruling: none
@@ -4215,7 +4215,7 @@ Ruling Q9-J (a) then (b): the estimator already interpolates (worst 0.0005 Hz on
 
 - Findings: ADOPT-T9.49 (no rows: the CHANGELOG lines of every phase-9 change)
 - Flags: none
-- Prerequisites: T9.1, T9.2, T9.3, T9.4, T9.5, T9.6, T9.7, T9.8, T9.9, T9.10, T9.11, T9.12, T9.13, T9.14, T9.15, T9.16, T9.17, T9.18, T9.19, T9.20, T9.21, T9.22, T9.23, T9.24, T9.25, T9.26, T9.27, T9.28, T9.29, T9.30, T9.31, T9.32, T9.33, T9.34, T9.35, T9.36, T9.37, T9.38, T9.39, T9.40, T9.41, T9.42, T9.43, T9.44, T9.45, T9.46, T9.47, T9.48, T9.51, T9.53, T9.50, T9.56, T9.57
+- Prerequisites: T9.1, T9.2, T9.3, T9.4, T9.5, T9.6, T9.7, T9.8, T9.9, T9.10, T9.11, T9.12, T9.14, T9.16, T9.18, T9.22, T9.23, T9.25, T9.26, T9.28, T9.29, T9.31, T9.32, T9.33, T9.42, T9.43, T9.46, T9.47, T9.50, T9.56, T9.57, T9.58, T9.59, T9.60
 - Model: sonnet
 - Runs alone: no
 - Ruling: none
@@ -4289,6 +4289,45 @@ User ruling 2026-12-11 on T9.10: fix B. ContinuousBody's clause-5 gate compares 
 
 User ruling 2026-12-11: the Iterum preset generator copies normalised Motor Speed / Inertia values into millisecond fields, so every Tape preset is a 20 ms comb; the generator is fixed, every field checked against its unit, and the Tape presets regenerated. Brief: [tasks/T9.57.md](tasks/T9.57.md)
 
+### T9.58 — Shared: ContinuousBody::reset() returns the resonator-bypass flag to its default before it snaps the bypass ramp, so a reconfigured Seraphis voice starts like a fresh one (follow-up of T9.18)
+
+- Findings: RULE-1210-OPEN-SERAPHIS-AUTOMATION-RECONFIGURE
+- Flags: CROSS-PLUGIN IMPACT, BASELINE
+- Prerequisites: T9.18
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 120 min
+- Touches: `dsp/include/krate/dsp/systems/continuous_body.h`: `ContinuousBody::reset`, +; `dsp/tests/unit/systems/continuous_body_test.cpp`: +; `plugins/seraphis/tests/integration/automation_reconfigure_attribution_test.cpp`: `kLeftoverOnBase`; `plugins/seraphis/tests/block_rate_baseline.txt`: +; `plugins/seraphis/CHANGELOG.md`: +; `plugins/vorago/CHANGELOG.md`: +. New files: none.
+
+T9.18 attributed the five Seraphis automation reconfigure rows to `ContinuousBody::resonatorBypass_`: reset() snaps the bypass ramp from a stale setter-written flag, so a moved instance starts bypassed and ramps out over 10 ms while a fresh one never was. reset() returns the flag to its default first (design 2.20: reset equals a fresh instance); `kLeftoverOnBase` goes false and the five rows leave the baseline. Brief: [tasks/T9.58.md](tasks/T9.58.md)
+
+### T9.59 — Membrum: the click layer drives the body with the same physical noise at every rate, and Friction's held level is keyed to a deterministic strike reference (follow-up of T9.24)
+
+- Findings: RULE-1210-OPEN-MEMBRUM-FRICTION-NOISE-MULTIHIT
+- Flags: REFERENCE-SOUND, BASELINE, VERIFY-FIRST
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 min
+- Touches: `plugins/membrum/src/dsp/click_layer.h`: +; `plugins/membrum/src/dsp/drum_voice.h`: +; `plugins/membrum/src/dsp/exciters/noise_burst_exciter.h`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +; `plugins/membrum/CHANGELOG.md`: +; `plugins/membrum/tests/`: +. New files: none.
+
+T9.24 (run 23) confirmed the Friction and NoiseBurst multi-hit rows move systematically with the rate (64-hit means): the click layer is host-rate white noise, so less of its energy lands in the audible band at a higher rate, and Friction keys its held level to one noisy strike. The click layer drives the body with the same physical noise at every rate, Friction keys its held level to a deterministic reference (ruled 2026-12-11), and the task also owns the Membrum coupling 88.2 / 96 kHz rows (ruling run23-T9.23-r1). The user heard the Membrum pairs differ (2026-12-11). Brief: [tasks/T9.59.md](tasks/T9.59.md)
+
+### T9.60 — Shared: WaveguideString resamples its 44.1 kHz reference burst band-limited, so every rate carries 44.1 kHz's burst spectrum (follow-up of T9.25)
+
+- Findings: RULE-1210-OPEN-MEMBRUM-STRING-BODY
+- Flags: CROSS-PLUGIN IMPACT, BASELINE
+- Prerequisites: T9.25
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 240 min
+- Touches: `dsp/include/krate/dsp/processors/waveguide_string.h`: `WaveguideString::writeReferenceBurst`, +; `dsp/tests/unit/processors/`: +; `plugins/membrum/tests/block_rate_baseline.txt`: +; `plugins/membrum/CHANGELOG.md`: +. New files: none.
+
+T9.25 (run 23) localised the String body's rate drift to WaveguideString::writeReferenceBurst, which resamples its 44.1 kHz reference burst without band-limiting; the user ruled option 1 (band-limited resample). T9.25 landed its tests; this task makes every rate carry 44.1 kHz's burst spectrum and closes the String-body rows. Brief: [tasks/T9.60.md](tasks/T9.60.md)
+
 ## Phase 8 — Versions and changelogs
 
 Bump every plugin the audit changed by one patch version and turn its `## [Unreleased]` changelog lines (T7.4) into that version's section. Added at the user's request of 2026-12-03 (ruling "Phase 8": patch). It is the plan's only change to a `version.json`; phases 1 to 7 still never touch one.
@@ -4305,6 +4344,48 @@ Bump every plugin the audit changed by one patch version and turn its `## [Unrel
 - Touches: `plugins/<plugin>/version.json` and `plugins/<plugin>/CHANGELOG.md` of each affected plugin. New files: none.
 
 Run by the main loop, not in block-rate-fix lanes (text only, no build). For each plugin with an `## [Unreleased]` section from T7.4: if its `version.json` equals its latest tag on origin (`git ls-remote --tags origin`), bump the patch number; if it is already ahead (unreleased), keep it and merge the lines into that version's section. Rename the section to `## [x.y.Z] - <date>`. One commit for the phase, never pushed or tagged. Brief: [tasks/T8.1.md](tasks/T8.1.md)
+
+## Phase 10 — Deferred to after the release, and rows the user did not hear
+
+User rulings 2026-12-11: the deep holes are deferred to phase 10, and "listening decides": a rate group the user hears
+differ is fixed, one the user cannot hear is not. Inaudible rows stay listed with the label "inaudible, user listening
+2026-12-11". State, reset and reactivate bugs, aliasing fold-back (T9.42) and musical-time truncation (T9.32) are fixed
+whatever the listening says. The briefs of the tasks below stay in tasks/; phase 9 runs skip them and T9.49 does not wait
+for them.
+
+### Deferred (to run in phase 10)
+
+| Task | Why it waits |
+|---|---|
+| T9.13 | Ruinae Obsidian / Polymeter brightness (user heard it slightly: a fix, later) |
+| T9.15 | Disrumpo non-chaos residue; runs after the Disrumpo phase-10 tasks it routes rows to |
+| T9.17 | held for phase 10 (ruling run23-T9.17-r1, option A) |
+| T9.19 | Seraphis Aftermath tremolo at 44.1 kHz (heard); re-rendered for the user after T9.56, which may close it |
+| T9.34 | the 44.1 kHz reference tick grid for ModulationEngine random / chaotic sources (Obsidian / Polymeter, heard slightly) |
+| T9.35 | Ruinae Particle / Chaos / granular on the 44.1 kHz grid (Granular Fog: not heard; kept for the shared grid) |
+| T9.36 | Vorago drift / random lanes on the 44.1 kHz tick (Lightless: heard) |
+| T9.37 | Disrumpo chaos presets on the 44.1 kHz attractor |
+| T9.38 | shared FFT frames in 44.1 kHz time |
+| T9.39 | SpectralDelay, AetherReverb diffusion and AtmosphereEngine frames in 44.1 kHz time |
+| T9.40 | Ruinae FFT stages and the PhaseVocoder harmonizer in 44.1 kHz time |
+| T9.44 | Disrumpo Ring Saturation presets |
+| T9.45 | Ruinae modmatrix-lfo centroid row |
+| T9.48 | probe estimator and Vorago evolve-default level-modulation rate |
+| (new) | the 3 Seraphis `44.1k/512 reactivate` rows (BR-213), which no task owns yet |
+
+### Not fixed: the user heard no difference (listening, 2026-12-11)
+
+| Task | What was compared |
+|---|---|
+| T9.21 | Iterum Shimmer / Reverse / Tape / Digital residue: every Iterum pair sounded the same |
+| T9.27 | Innexus bow-modal: no difference heard (anything run 23 merged for it stays) |
+| T9.30 | Profundum pressure-front: sounded exactly the same |
+| T9.41 | Disrumpo latency / true-peak rows: only os_switch was heard (T9.43 fixes it) |
+| T9.51 | Iterum Tape wet-path delay: no difference heard |
+| T9.53 | Ruinae Cathedral_Organ decay rows: no difference heard |
+
+Their rows stay in the baselines with the label "inaudible, user listening 2026-12-11"; a row that later passes is
+deleted as usual.
 
 ## Completion checklist
 
