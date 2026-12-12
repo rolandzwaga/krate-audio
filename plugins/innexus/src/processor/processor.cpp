@@ -229,6 +229,7 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state)
         voiceAllocator_.reset();
         liveAnalysis_.reset();
         liveResampler_.reset();  // its history and read position, with the pipeline's hop grid (T9.47)
+        liveResamplerOut_ = 0;
         // The smoothers setupProcessing snaps, snapped here again as it snaps them: a re-activation without
         // setupProcessing, or a state loaded after it, starts them where a fresh instance does, not where the previous
         // session or the setup-time values left them
@@ -639,6 +640,7 @@ void Processor::processSidechainSlice(std::size_t offset, std::size_t n, const f
             // completes it, so a frame still falls on the sample nextCut cut at
             const std::size_t m =
                 liveResampler_.process(analysisIn, n, liveResampledBuffer_.data(), liveResampledBuffer_.size());
+            liveResamplerOut_ += m;
             liveAnalysis_.pushSamples(liveResampledBuffer_.data(), m);
         }
         else
@@ -763,9 +765,33 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
     // --- Load a live frame emitted at this sample (T3.33) ---
     // The previous slice ended where the live analysis emitted it (nextCut), so it is loaded here, at its sample.
     const bool newLiveFrameThisSlice = liveAnalysis_.hasNewFrame();
+    // T9.65: the 48 kHz family loads it on the host sample that completes its last 44.1 kHz sample j, whose instant
+    // lies frac(j fs / 44.1 kHz) samples later: the load's offset, in (-1, 0] host samples (exact: j fs is an integer).
+    // The 44.1 kHz family loads on the instant.
+    const double liveFrameLoadOffset =
+        liveResampled_ && liveResamplerOut_ > 0
+            ? -std::fmod(static_cast<double>(liveResamplerOut_ - 1) * sampleRate_, Krate::DSP::kVoicingReferenceRateHz) /
+                  Krate::DSP::kVoicingReferenceRateHz
+            : 0.0;
     if (newLiveFrameThisSlice)
     {
         currentLiveFrame_ = liveAnalysis_.consumeFrame();
+        // T9.66: the 48 kHz family analyses the sidechain behind the resampler's latency, so a frame's phases are that
+        // much older than at 44.1 kHz; a voice seeded from them (its first load) would start on a waveform that lags
+        // the 44.1 kHz one, under the bandwidth noise generated on the 44.1 kHz grid. Advanced by the latency, they are
+        // the 44.1 kHz frame's phases.
+        if (liveResampled_)
+        {
+            constexpr double kTwoPi = 6.283185307179586;
+            const double latencySeconds = liveResampler_.latencySamples() / Krate::DSP::kVoicingReferenceRateHz;
+            for (int p = 0; p < currentLiveFrame_.numPartials; ++p)
+            {
+                auto& partial = currentLiveFrame_.partials[static_cast<std::size_t>(p)];
+                partial.phase = static_cast<float>(std::remainder(
+                    static_cast<double>(partial.phase) + kTwoPi * static_cast<double>(partial.frequency) * latencySeconds,
+                    kTwoPi));
+            }
+        }
         currentLiveResidualFrame_ = liveAnalysis_.consumeResidualFrame();
         currentLivePolyFrame_ = liveAnalysis_.consumePolyphonicFrame();
     }
@@ -1352,7 +1378,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
             // M6 FR-025: Apply modulator amplitude modulation
             applyModulatorAmplitude(mod1Enabled, mod2Enabled);
             applyHarmonicPhysics(livePhysicsPeriodSeconds());  // once per live frame
-            broadcastFrameToVoices(activePartialCount, true);
+            broadcastFrameToVoices(activePartialCount, true, liveFrameLoadOffset);
         }
         else
         {
@@ -1376,7 +1402,7 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
                     voice_.spectralDecay.processBlock(voice_.morphedFrame);
 
                     // Re-load decayed frame into all active voices
-                    broadcastFrameToVoices(activePartialCount, true);
+                    broadcastFrameToVoices(activePartialCount, true, liveFrameLoadOffset);
                 }
             }
         }
@@ -2361,7 +2387,7 @@ void Processor::applyModulatorAmplitude(bool mod1Enabled, bool mod2Enabled)
 // ==============================================================================
 // Broadcast Morphed Frame to All Active Voices
 // ==============================================================================
-void Processor::broadcastFrameToVoices(int activePartialCount, bool loadResidual)
+void Processor::broadcastFrameToVoices(int activePartialCount, bool loadResidual, double loadOffsetSamples)
 {
     const float brightness = brightnessSmoother_.getCurrentValue();
     const float transientEmp = transientEmphasisSmoother_.getCurrentValue();
@@ -2402,6 +2428,7 @@ void Processor::broadcastFrameToVoices(int activePartialCount, bool loadResidual
         // intentionally reducing amplitudes toward zero.
         const bool decaying = voice_.spectralDecay.isActive() &&
                               !voice_.spectralDecay.isFullyDecayed();
+        v.oscillatorBank.setReferenceLoadOffset(loadOffsetSamples);   // T9.65
         v.oscillatorBank.loadFrame(v.morphedFrame, targetPitch, decaying);
 
         // Spec 127 FR-019: Update modal resonator modes on frame advance

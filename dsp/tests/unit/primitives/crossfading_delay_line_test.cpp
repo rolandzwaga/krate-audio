@@ -188,6 +188,83 @@ TEST_CASE("CrossfadingDelayLine: the 44.1 kHz render is the plain linear read's,
     CHECK(identical);
 }
 
+namespace {
+
+/// The echo time in seconds of a 1 kHz Hann burst of 20 ms through a line at @p delayMs (write, then read): the lag
+/// of the cross-correlation peak (parabolic), searched +-0.4 ms around the delay. @p viaCrossfade: the line reaches
+/// the delay by a crossfade from a longer one, finished before the burst, so the live tap is the incoming one.
+double lrmEchoSeconds(double fs, double delayMs, bool viaCrossfade) {
+    CrossfadingDelayLine line;
+    line.prepare(fs, 1.0f);
+    const auto delay = static_cast<float>(delayMs * fs / 1000.0);
+    std::size_t start = 0;
+    if (viaCrossfade) {
+        line.snapToDelaySamples(2.0f * delay + 1000.0f);
+        line.setDelaySamples(delay);
+        start = static_cast<std::size_t>(std::llround(0.05 * fs));  // the 20 ms crossfade ends before it
+    } else {
+        line.snapToDelaySamples(delay);
+    }
+    const auto burstLen = static_cast<std::size_t>(std::llround(0.02 * fs));
+    std::vector<double> burst(burstLen);
+    for (std::size_t i = 0; i < burstLen; ++i) {
+        const double t = static_cast<double>(i) / fs;
+        burst[i] = 0.5 * (0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * t / 0.02)) *
+                   std::sin(2.0 * std::numbers::pi * 1000.0 * t);
+    }
+    const auto n = start + burstLen + static_cast<std::size_t>(std::llround((delayMs / 1000.0 + 0.002) * fs));
+    std::vector<double> out(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        const double x = (i >= start && i < start + burstLen) ? burst[i - start] : 0.0;
+        out[i] = static_cast<double>(line.process(static_cast<float>(x)));
+    }
+    if (viaCrossfade) {
+        REQUIRE_FALSE(line.isCrossfading());
+    }
+    const auto lagOf = [&](std::size_t lag) {
+        double s = 0.0;
+        for (std::size_t i = 0; i < burstLen && start + lag + i < n; ++i) s += burst[i] * out[start + lag + i];
+        return s;
+    };
+    const auto centre = static_cast<std::size_t>(std::llround(delayMs / 1000.0 * fs));
+    const auto span = static_cast<std::size_t>(std::llround(0.0004 * fs));
+    std::size_t best = centre > span ? centre - span : 1;
+    const std::size_t first = best;
+    double bestV = lagOf(best);
+    for (std::size_t lag = first; lag <= centre + span; ++lag) {
+        const double v = lagOf(lag);
+        if (v > bestV) {
+            bestV = v;
+            best = lag;
+        }
+    }
+    const double a = lagOf(best - 1);
+    const double c = lagOf(best + 1);
+    const double den = a - 2.0 * bestV + c;
+    const double frac = den != 0.0 ? 0.5 * (a - c) / den : 0.0;
+    return (static_cast<double>(best) + frac) / fs;
+}
+
+} // namespace
+
+TEST_CASE("CrossfadingDelayLine: a read lands on the 44.1 kHz echo time within one sample at every rate (T9.75)",
+          "[delay][crossfade][rate][block-rate]") {
+    // Above 44.1 kHz the read's sections (T9.8) add the 44.1 kHz read's fraction as a minimum-phase delay, about
+    // m44 x fs / 44100 less the inverse section's m: 375 ms reads 2 samples late at 176.4 kHz. The bar is one sample
+    // of the rate under test on the echo time in seconds against the 44.1 kHz echo of the same delay.
+    for (const bool viaCrossfade : {false, true}) {
+        for (const double delayMs : {1.0, 1.25, 3.0, 37.3, 237.0, 375.0}) {
+            const double reference = lrmEchoSeconds(44100.0, delayMs, viaCrossfade);
+            for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0, 50000.0}) {
+                const double here = lrmEchoSeconds(fs, delayMs, viaCrossfade);
+                INFO("delay " << delayMs << " ms @ " << fs << " Hz" << (viaCrossfade ? " (via a crossfade)" : "")
+                              << ": late against 44.1 kHz by " << (here - reference) * fs << " samples");
+                CHECK(std::fabs(here - reference) * fs <= 1.0);
+            }
+        }
+    }
+}
+
 // =============================================================================
 // Basic Functionality Tests
 // =============================================================================
@@ -1006,8 +1083,8 @@ TEST_CASE("CrossfadingDelayLine: the crossfade threshold is the same time at eve
         CrossfadingDelayLine delay;
         delay.prepare(fs, 1.0f);
 
-        // 100, 109, 200, 218, 400, 435 samples at the six rates.
-        const float expected = fs == 44100.0 ? 100.0f : static_cast<float>(std::llround(100.0 * fs / 44100.0));
+        // 100, 108.84, 200, 217.69, 400, 435.37 samples at the six rates: the same time exactly (T9.75).
+        const float expected = fs == 44100.0 ? 100.0f : static_cast<float>(100.0 * fs / 44100.0);
         CHECK(CrossfadingDelayLine::thresholdSamplesFor(fs) == expected);
         CHECK(delay.getCrossfadeThresholdSamples() == expected);
 

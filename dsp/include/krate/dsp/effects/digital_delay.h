@@ -28,6 +28,7 @@
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/note_value.h>
 #include <krate/dsp/core/crossfade_utils.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/primitives/biquad.h>
 #include <krate/dsp/primitives/lfo.h>
 #include <krate/dsp/primitives/smoother.h>
@@ -192,6 +193,12 @@ public:
         // loop's tap and lands on the delay time; Pristine reads the loop's tap. 0 at 44.1 kHz.
         eraLatencySamples_ = character_.getDigitalVintageLatencySamples();
         feedbackNetwork_.setOutputLeadSamples(eraLatencySamples_);
+        // The loop reads before it writes, so an echo arrives one sample after the delay time: 22.7 us at 44.1 kHz,
+        // 5.2 us at 192 kHz. Away from 44.1 kHz every read is that difference longer, so the echoes land where the
+        // 44.1 kHz ones do, and the lines keep the 44.1 kHz read response of the delay time (T9.75). 0 at 44.1 kHz.
+        referenceReadOffsetMs_ = static_cast<float>(1000.0 / kVoicingReferenceRateHz - 1000.0 / sampleRate);
+        feedbackNetwork_.setReadMatchReferenceOffsetSamples(
+            static_cast<float>(1.0 - sampleRate / kVoicingReferenceRateHz));
 
         // Prepare DynamicsProcessor as limiter (high ratio + low threshold), one per channel so a loud channel's gain
         // reduction never reaches the other
@@ -319,7 +326,7 @@ public:
         widthSmoother_.snapTo(width_);
 
         // Snap FeedbackNetwork parameters to avoid transients in tests
-        feedbackNetwork_.setDelayTimeMs(delayTimeMs_);
+        feedbackNetwork_.setDelayTimeMs(delayTimeMs_ + referenceReadOffsetMs_);
         feedbackNetwork_.setFeedbackAmount(feedback_);
     }
 
@@ -699,14 +706,16 @@ public:
                 }
                 float earlyL = 0.0f;
                 float earlyR = 0.0f;
-                feedbackNetwork_.processSampleWithLead(left[i], right[i], earlyL, earlyR, modulatedDelay, leadDelay,
-                                                       currentFeedback, ctx);
+                feedbackNetwork_.processSampleWithLead(left[i], right[i], earlyL, earlyR,
+                                                       modulatedDelay + referenceReadOffsetMs_,
+                                                       leadDelay + referenceReadOffsetMs_, currentFeedback, ctx);
                 if (era_ != DigitalEra::Pristine) {
                     left[i] = earlyL;
                     right[i] = earlyR;
                 }
             } else {
-                feedbackNetwork_.processSample(left[i], right[i], modulatedDelay, currentFeedback, ctx);
+                feedbackNetwork_.processSample(left[i], right[i], modulatedDelay + referenceReadOffsetMs_,
+                                               currentFeedback, ctx);
             }
         }
 
@@ -945,6 +954,7 @@ private:
     FeedbackNetwork feedbackNetwork_;
     CharacterProcessor character_;
     double eraLatencySamples_ = 0.0;  ///< the era stage's wet-path delay away from 44.1 kHz (T9.42), 0 at 44.1 kHz
+    float referenceReadOffsetMs_ = 0.0f;  ///< 1 / 44.1 kHz - 1 / fs: the loop's read lengthened to 44.1 kHz's (T9.75)
 
     // Layer 2 components
     std::array<DynamicsProcessor, 2> limiter_;  ///< [0] left, [1] right

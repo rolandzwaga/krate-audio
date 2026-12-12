@@ -7,6 +7,11 @@
 //   192 kHz DC-corner record.
 // ==============================================================================
 
+#include "dsp_partition_check.h"
+
+// allocation_detector.h ONLY (the operator new replacements live in one TU of dsp_processors_tests).
+#include <allocation_detector.h>
+
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -20,7 +25,9 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <numbers>
+#include <span>
 #include <vector>
 
 using namespace Krate::DSP;
@@ -294,4 +301,180 @@ TEST_CASE("OversampledResidualPath_PrimeDc", "[processors][profundum][shape-char
     INFO("max |output| over 200 samples after primeDc: " << worst << " (before priming: " << before << ")");
     CHECK(worst < 1e-3f);
     CHECK(p.stateFinite());
+}
+
+// =============================================================================
+// Block-rate audit T9.72 (RULE-1212-T961-ENVELOPE-RESTART-REMAINDER): ReferenceLag and the path's referenceLag
+// =============================================================================
+
+namespace {
+
+constexpr std::array<double, 6> kOrpRates{44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+
+/// Low-frequency group delay (s) of an impulse response sampled at rate `fs`: the phase slope over 20 .. 80 Hz.
+double orpGroupDelaySeconds(const std::vector<double>& h, double fs) {
+    const auto phaseAt = [&](double hz) {
+        double re = 0.0;
+        double im = 0.0;
+        for (std::size_t i = 0; i < h.size(); ++i) {
+            const double w = 2.0 * std::numbers::pi * hz * static_cast<double>(i) / fs;
+            re += h[i] * std::cos(w);
+            im -= h[i] * std::sin(w);
+        }
+        return std::atan2(im, re);
+    };
+    return -(phaseAt(80.0) - phaseAt(20.0)) / (2.0 * std::numbers::pi * 60.0);
+}
+
+/// The impulse response of the path's up -> (res = 0) -> down round trip, and of its upsampler alone (at F·fs).
+struct OrpResponses {
+    std::vector<double> roundTrip;
+    std::vector<double> up;
+};
+OrpResponses orpResponses(double fs, bool referenceLag) {
+    constexpr std::size_t kLen = 8192;
+    OversampledResidualPath p;
+    p.prepare(fs, referenceLag);
+    const std::size_t factor = p.factor();
+    OrpResponses r;
+    r.roundTrip.resize(kLen);
+    r.up.resize(kLen * factor);
+    std::array<float, OversampledResidualPath::kMaxFactor> u{};
+    const std::array<float, OversampledResidualPath::kMaxFactor> zeros{};
+    for (std::size_t i = 0; i < kLen; ++i) {
+        p.upsample(i == 0 ? 1.0f : 0.0f, u.data());
+        for (std::size_t k = 0; k < factor; ++k)
+            r.up[i * factor + k] = static_cast<double>(u[k]);
+        r.roundTrip[i] = static_cast<double>(p.downsample(u.data(), zeros.data()));
+    }
+    return r;
+}
+
+/// A nonlinear owner of the path: res = u^3 / 2 - the linear share, lin = u.
+float orpOwnerSample(OversampledResidualPath& p, float x) {
+    std::array<float, OversampledResidualPath::kMaxFactor> u{};
+    std::array<float, OversampledResidualPath::kMaxFactor> res{};
+    p.upsample(x, u.data());
+    for (std::size_t k = 0; k < p.factor(); ++k)
+        res[k] = 0.5f * u[k] * u[k] * u[k];
+    return p.downsample(u.data(), res.data());
+}
+
+}  // namespace
+
+// The up / down split of the round-trip delay is the oversampler's own (PolyphaseHalfband_GroupDelayRecorded's
+// measurement applied to upsample alone).
+TEST_CASE("OversampledResidualPath_ReferenceLagDelays", "[processors][profundum][shape-character-parts][sample_rate]") {
+    for (const std::size_t factor : {std::size_t{2}, std::size_t{4}}) {
+        PolyphaseHalfbandOversampler os;
+        os.setFactor(factor);
+        constexpr std::size_t kLen = 8192;
+        std::vector<double> up(kLen * factor);
+        std::vector<double> rt(kLen);
+        std::array<float, PolyphaseHalfbandOversampler::kMaxFactor> buf{};
+        for (std::size_t i = 0; i < kLen; ++i) {
+            os.upsample(i == 0 ? 1.0f : 0.0f, buf.data());
+            for (std::size_t k = 0; k < factor; ++k)
+                up[i * factor + k] = static_cast<double>(buf[k]);
+            rt[i] = static_cast<double>(os.downsample(buf.data()));
+        }
+        constexpr double kFs = 48000.0;
+        const double upHost = orpGroupDelaySeconds(up, kFs * static_cast<double>(factor)) * kFs;
+        const double rtHost = orpGroupDelaySeconds(rt, kFs) * kFs;
+        const double pinnedUp = factor == 2 ? OversampledResidualPath::kUpDelay2x : OversampledResidualPath::kUpDelay4x;
+        const double pinnedRt =
+            factor == 2 ? OversampledResidualPath::kRoundTripDelay2x : OversampledResidualPath::kRoundTripDelay4x;
+        INFO("F = " << factor << ": up " << upHost << " (pinned " << pinnedUp << "), round trip " << rtHost
+                    << " (pinned " << pinnedRt << ") host samples");
+        CHECK(std::abs(upHost - pinnedUp) < 1e-4);
+        CHECK(std::abs(rtHost - pinnedRt) < 1e-4);
+    }
+}
+
+// B2 / B3: with referenceLag the path's round trip and its upsampler lag the input by their 44.1 kHz time in seconds
+// at every rate; at 44.1 kHz referenceLag changes nothing (bit-identical), and without it the path is exactly the
+// halfband round trip (OversampledResidualPath_LinearRoundTripExact).
+TEST_CASE("OversampledResidualPath_ReferenceLagSecondsMatch44k1",
+          "[processors][profundum][shape-character-parts][sample_rate]") {
+    const double refRt = OversampledResidualPath::kRoundTripDelay4x / 44100.0;
+    const double refUp = OversampledResidualPath::kUpDelay4x / 44100.0;
+    for (const double fs : kOrpRates) {
+        const OrpResponses on = orpResponses(fs, true);
+        const OrpResponses off = orpResponses(fs, false);
+        OversampledResidualPath p;
+        p.prepare(fs, true);
+        const double factor = static_cast<double>(p.factor());
+        const double rt = orpGroupDelaySeconds(on.roundTrip, fs);
+        const double up = orpGroupDelaySeconds(on.up, fs * factor);
+        std::printf("OversampledResidualPath_ReferenceLagSecondsMatch44k1 fs %.0f: round trip %.3f us (44.1 kHz %.3f), "
+                    "up %.3f us (44.1 kHz %.3f), without the lag %.3f us\n",
+                    fs, rt * 1e6, refRt * 1e6, up * 1e6, refUp * 1e6, orpGroupDelaySeconds(off.roundTrip, fs) * 1e6);
+        INFO("fs " << fs << ": round trip " << rt * 1e6 << " us vs " << refRt * 1e6 << " us, up " << up * 1e6
+                   << " us vs " << refUp * 1e6 << " us");
+        CHECK(std::abs(rt - refRt) < 0.05e-6);   // 0.05 us: 1/450 of a sample at 44.1 kHz
+        CHECK(std::abs(up - refUp) < 0.05e-6);
+        if (fs <= 44100.0) {
+            CHECK(on.roundTrip == off.roundTrip);
+            CHECK(on.up == off.up);
+        }
+    }
+}
+
+// ReferenceLag itself: inactive (process leaves the samples untouched) at and below 44.1 kHz, active above, and its
+// configure keeps the state (reset clears it).
+TEST_CASE("OversampledResidualPath_ReferenceLagIdentityAt44k1", "[processors][profundum][shape-character-parts][sample_rate]") {
+    for (const double fs : {22050.0, 44100.0}) {
+        OversampledResidualPath::ReferenceLag lag;
+        lag.configure(fs, 4);
+        lag.reset();
+        CHECK_FALSE(lag.active());
+        std::array<float, 4> v{0.25f, -0.5f, 0.125f, 1.0f};
+        const auto before = v;
+        lag.process(v.data(), v.size());
+        CHECK(v == before);
+    }
+    for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        OversampledResidualPath::ReferenceLag lag;
+        lag.configure(fs, fs > OversampledResidualPath::kFourTimesLimitHz ? 2 : 4);
+        INFO("fs " << fs);
+        CHECK(lag.active());
+    }
+}
+
+// The path with referenceLag in any partition of the host calls and after a reset renders as a fresh one (it is
+// per-sample; the delay lines and allpass state are cleared by reset), and processes without allocating.
+TEST_CASE("OversampledResidualPath_ReferenceLagPartitionAndReset",
+          "[processors][profundum][shape-character-parts][sample_rate]") {
+    for (const double fs : {48000.0, 192000.0}) {
+        const auto input = orpNoise(static_cast<std::size_t>(fs / 4.0), 0x7a72u);
+        const auto factory = [fs] {
+            OversampledResidualPath p;
+            p.prepare(fs, true);
+            return p;
+        };
+        const auto render = [](OversampledResidualPath& p, std::span<const float> in, std::span<float> out,
+                               std::size_t offset, std::size_t n) {
+            for (std::size_t i = 0; i < n; ++i)
+                out[offset + i] = orpOwnerSample(p, in[offset + i]);
+        };
+        INFO("fs " << fs);
+        Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input));
+        const auto useThenReset = [&input](OversampledResidualPath& p) {
+            for (std::size_t i = 0; i < 4096; ++i)
+                static_cast<void>(orpOwnerSample(p, input[i]));
+            p.reset();
+        };
+        Krate::TestSupport::checkResetEqualsFresh(factory, useThenReset, render, std::span<const float>(input));
+
+        OversampledResidualPath p = factory();
+        auto& detector = TestHelpers::AllocationDetector::instance();
+        detector.startTracking();
+        float sink = 0.0f;
+        for (std::size_t i = 0; i < 4096; ++i)
+            sink += orpOwnerSample(p, input[i]);
+        const std::size_t count = detector.stopTracking();
+        CHECK(count == std::size_t{0});
+        CHECK(p.stateFinite());
+        CHECK(detail::isFinite(sink));
+    }
 }

@@ -123,20 +123,21 @@ public:
 
     [[nodiscard]] float read() noexcept {
         if (!crossfading_) {
-            const float live = delayLine_.readLinear(activeIsTapA_ ? tapADelaySamples_ : tapBDelaySamples_);
-            if (!matchOn_) return live;
+            const float liveDelay = activeIsTapA_ ? tapADelaySamples_ : tapBDelaySamples_;
+            if (!matchOn_) return delayLine_.readLinear(liveDelay);
             Krate::DSP::LinearReadMatch& m = activeIsTapA_ ? matchA_ : matchB_;
-            m.setDelaySamples(activeIsTapA_ ? tapADelaySamples_ : tapBDelaySamples_);
-            return m.process(live);
+            const float at = m.setAlignedDelaySamples(liveDelay);  // T9.75: the read the sections land on the delay from
+            return m.process(delayLine_.readLinear(at));
         }
         float tapAOutput = delayLine_.readLinear(tapADelaySamples_);
         float tapBOutput = delayLine_.readLinear(tapBDelaySamples_);
         if (matchOn_) {
             if (crossfadePosition_ == 0.0f) (activeIsTapA_ ? matchB_ : matchA_).reset();
-            matchA_.setDelaySamples(tapADelaySamples_);
-            matchB_.setDelaySamples(tapBDelaySamples_);
-            tapAOutput = matchA_.process(tapAOutput);
-            tapBOutput = matchB_.process(tapBOutput);
+            // T9.75: each tap is read where its sections land it on the tap's delay.
+            const float atA = matchA_.setAlignedDelaySamples(tapADelaySamples_);
+            const float atB = matchB_.setAlignedDelaySamples(tapBDelaySamples_);
+            tapAOutput = matchA_.process(delayLine_.readLinear(atA));
+            tapBOutput = matchB_.process(delayLine_.readLinear(atB));
         }
         float output = tapAOutput * tapAGain_ + tapBOutput * tapBGain_;
         if (crossfading_) {

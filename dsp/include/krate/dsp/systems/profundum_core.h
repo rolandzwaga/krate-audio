@@ -380,6 +380,11 @@ public:
     static constexpr float kExcitationSmoothMs = 5.0f;
     static constexpr float kExcitationCeiling = 6.0f;
     static_assert(kExcitationCeiling < 2.0f * kBankHeadroom, "SC-019");
+    /// T9.61: the low-frequency group delay of PolyphaseHalfbandOversampler's up -> down round trip in host samples
+    /// at 4x and 2x (PolyphaseHalfband_GroupDelayRecorded; pinned by ProfundumCore_ExcitationOsDelayMatchesOversampler).
+    /// T9.72: the one owner is OversampledResidualPath (its ReferenceLag compensates the excitation residual).
+    static constexpr double kExcitationOsDelay4x = OversampledResidualPath::kRoundTripDelay4x;
+    static constexpr double kExcitationOsDelay2x = OversampledResidualPath::kRoundTripDelay2x;
 
     /// Stores the sanitised pending value (FR-043); latched at the next control update. No-op
     /// before prepare (Phase 1 FR-061 pattern).
@@ -1151,6 +1156,12 @@ private:
             ch.splitOs.configure(kExcitationSplitHz, kButterworthQ, osRate);
             OversampledResidualPath::configureResidualNotches(ch.notch, sr);
             ch.dc.prepare(sr, kExcitationDcCornerHz);
+            // T9.61 (block-rate audit): the oversampled residual lags the zero-delay base band by the oversampler's
+            // round trip, a fixed count of host samples per factor, so its lag in seconds (and with it the phase at
+            // which the residual's partials meet the base band's below the 500 Hz split) shrank as the rate rose:
+            // 192 kHz read 12 % darker than 44.1 kHz. Above 44.1 kHz the residual is delayed by the rest of the
+            // 44.1 kHz lag (T9.72: the shared OversampledResidualPath::ReferenceLag). 44.1 kHz and below: no delay.
+            ch.lag.configure(sr, factor);
         }
         mixS_.configure(kExcitationSmoothMs, fs);
         log2DriveS_.configure(kExcitationSmoothMs, fs);
@@ -1252,6 +1263,7 @@ private:
         ch.dc.reset();
         ch.dcIn = 0.0f;
         ch.dcOut = 0.0f;
+        ch.lag.reset();   // T9.61: the residual delay carries the residual too
     }
 
     /// Engage from idle (FR-007): clear the residual-carrying state and seed the ADAA history from
@@ -1373,6 +1385,7 @@ private:
 
                 // Decimate through the 2fs notch hook (plan S2.2), then the 2 Hz DC blocker.
                 auto& notch = ch.notch;
+                ch.lag.process(ch.buf.data(), factor);   // T9.61: the 44.1 kHz lag in seconds (prepareExcitation)
                 const float r = ch.os.downsample(ch.buf.data(), [&notch](float t) noexcept {
                     for (Biquad& bq : notch)
                         t = bq.process(t);
@@ -1406,6 +1419,8 @@ private:
                 if (!detail::isFinite(v))
                     return false;
             }
+            if (!ch.lag.stateFinite())   // T9.61 (the residual delay's allpass)
+                return false;
         }
         return detail::isFinite(mixS_.getCurrentValue()) && detail::isFinite(log2DriveS_.getCurrentValue())
                && detail::isFinite(biasS_.getCurrentValue());
@@ -1423,6 +1438,7 @@ private:
         float v1 = 0.0f;      // ADAA history: previous argument
         float s1 = 1.0f;      // ADAA history: √(1 + v1²)
         std::array<float, PolyphaseHalfbandOversampler::kMaxFactor> buf{};
+        OversampledResidualPath::ReferenceLag lag;   // T9.61 / T9.72: the residual's 44.1 kHz lag in seconds
     };
 
     std::array<ExcitationChannel, 2> excChannels_{};

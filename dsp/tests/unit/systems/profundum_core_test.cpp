@@ -21,6 +21,7 @@
 
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/scoped_denormal_mode.h>   // KRATE_HAS_SSE_DENORMAL_CONTROL, <xmmintrin.h>
+#include <krate/dsp/primitives/polyphase_halfband_oversampler.h>
 #include <krate/dsp/processors/harmonic_types.h>
 #include <krate/dsp/processors/spectral_shape_recipe.h>
 #include <krate/dsp/systems/profundum_core.h>
@@ -2034,4 +2035,124 @@ TEST_CASE("ProfundumCore_NoAllocationOnAudioThread", "[systems][profundum]") {
     REQUIRE(counts[3] == 0);
     REQUIRE(sumSquares > 0.0);   // non-vacuity: the core rendered sound
     REQUIRE(core->stateFinite());
+}
+
+// ==============================================================================
+// T9.61 (block-rate audit, RULE-1211-T931-PROFUNDUM-EXCITATION-TILT): the excitation's drive-dependent tilt is the
+// same at every host rate. Envelope Restart's endpoint A (depth 0.5, body 0.3, curvature 0.2, edge 0.8, shift 0.5,
+// excitation mix 0.6, drive 0.7) on A1 at 48 .. 192 kHz (the excitation at 4x up to 96 kHz, 2x above) against
+// 44.1 kHz: the core tap's centroid and 24 log bands (40 Hz .. 16 kHz, rectangular, both channels: the block-rate
+// probe's descriptors, tests/test_helpers/block_rate_probe.h) with the probe's bars (centroid 5 %, band distance
+// 1.5 dB), at the preset's drive and at both ends of the drive range.
+// ==============================================================================
+
+namespace {
+
+struct ExcitationRateReading {
+    double centroidHz = 0.0;
+    std::vector<double> bandsDb;
+};
+
+ExcitationRateReading excitationRateReading(double fs, float drive) {
+    auto core = std::make_unique<ProfundumCore>();
+    core->prepare(fs);
+    core->setExcitation(ProfundumCore::ExcitationControls{.mix = 0.6f, .drive = drive, .asymmetry = 0.0f});
+    const SpectralShapeRecipe::Controls c{.depth = 0.5f, .body = 0.3f, .bodyCurvature = 0.2f, .bodyEmphasis = 0.0f,
+                                          .edge = 0.8f, .shift = 0.5f};
+    const auto r = PT::renderCore(*core, c, 55.0f, 1.0);
+
+    // The probe's energySpectrum / bandEnergiesDb / centroidHz over [0.25 s, 1 s).
+    const auto from = static_cast<std::size_t>(std::llround(0.25 * fs));
+    const std::size_t len = r.L.size() - from;
+    std::size_t n = 1;
+    while (n < std::max(len, static_cast<std::size_t>(fs)))
+        n <<= 1;
+    const double df = fs / static_cast<double>(n);
+    std::vector<double> energy(n / 2 + 1, 0.0);
+    std::vector<std::complex<double>> a(n);
+    for (const std::vector<float>* ch : {&r.L, &r.R}) {
+        std::fill(a.begin(), a.end(), std::complex<double>{});
+        for (std::size_t i = 0; i < len; ++i)
+            a[i] = (*ch)[from + i];
+        PT::fftDouble(a);
+        for (std::size_t k = 1; k < n / 2; ++k)
+            energy[k] += 2.0 * std::norm(a[k]) / static_cast<double>(n) / fs;
+    }
+    constexpr int kBands = 24;
+    constexpr double kLo = 40.0;
+    constexpr double kHi = 16000.0;
+    const double ratio = std::pow(kHi / kLo, 1.0 / kBands);
+    std::vector<double> e(kBands, 0.0);
+    double num = 0.0;
+    double den = 0.0;
+    for (std::size_t k = 1; k < energy.size(); ++k) {
+        const double f = static_cast<double>(k) * df;
+        if (f >= 20.0 && f <= kHi) {
+            num += f * energy[k];
+            den += energy[k];
+        }
+        if (f < kLo || f >= kHi)
+            continue;
+        const int b = std::min(kBands - 1, static_cast<int>(std::floor(std::log(f / kLo) / std::log(ratio))));
+        e[static_cast<std::size_t>(b)] += energy[k];
+    }
+    double mx = 0.0;
+    for (const double v : e)
+        mx = std::max(mx, v);
+    ExcitationRateReading out;
+    out.centroidHz = den > 0.0 ? num / den : 0.0;
+    out.bandsDb.resize(e.size());
+    for (std::size_t b = 0; b < e.size(); ++b)
+        out.bandsDb[b] = 10.0 * std::log10(std::max(e[b], mx * 1e-6 + 1e-300));
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("ProfundumCore_ExcitationTiltSameAtEveryRate", "[systems][profundum][sample_rate]") {
+    for (const float drive : {0.7f, 0.0f, 1.0f}) {
+        const ExcitationRateReading ref = excitationRateReading(44100.0, drive);
+        REQUIRE(ref.centroidHz > 0.0);
+        for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+            const ExcitationRateReading got = excitationRateReading(fs, drive);
+            double s2 = 0.0;
+            for (std::size_t b = 0; b < ref.bandsDb.size(); ++b) {
+                const double d = got.bandsDb[b] - ref.bandsDb[b];
+                s2 += d * d;
+            }
+            const double dist = std::sqrt(s2 / static_cast<double>(ref.bandsDb.size()));
+            const double centroidPct = 100.0 * (got.centroidHz - ref.centroidHz) / ref.centroidHz;
+            INFO("drive " << drive << " at " << fs << " Hz: centroid " << got.centroidHz << " vs " << ref.centroidHz
+                          << " Hz (" << centroidPct << " %), band distance " << dist << " dB");
+            CHECK(std::abs(centroidPct) <= 5.0);
+            CHECK(dist <= 1.5);
+        }
+    }
+}
+
+// T9.61: the round-trip delays the excitation compensates are the oversampler's own (the phase slope over 20 .. 80 Hz
+// at 48 kHz of an impulse through up -> down, as PolyphaseHalfband_GroupDelayRecorded measures it).
+TEST_CASE("ProfundumCore_ExcitationOsDelayMatchesOversampler", "[systems][profundum][sample_rate]") {
+    constexpr double kFs = 48000.0;
+    constexpr std::size_t kLen = 8192;
+    for (const std::size_t factor : {std::size_t{2}, std::size_t{4}}) {
+        Krate::DSP::PolyphaseHalfbandOversampler os;
+        os.setFactor(factor);
+        std::vector<double> h(kLen, 0.0);
+        std::array<float, Krate::DSP::PolyphaseHalfbandOversampler::kMaxFactor> buf{};
+        for (std::size_t i = 0; i < kLen; ++i) {
+            os.upsample(i == 0 ? 1.0f : 0.0f, buf.data());
+            h[i] = static_cast<double>(os.downsample(buf.data()));
+        }
+        const auto phaseAt = [&h](double hz) {
+            std::complex<double> acc{};
+            for (std::size_t i = 0; i < h.size(); ++i)
+                acc += h[i] * std::polar(1.0, -PT::kTwoPi * hz * static_cast<double>(i) / kFs);
+            return std::arg(acc);
+        };
+        const double slope = -(phaseAt(80.0) - phaseAt(20.0)) / (PT::kTwoPi * 60.0 / kFs);
+        const double pinned = factor == 2 ? ProfundumCore::kExcitationOsDelay2x : ProfundumCore::kExcitationOsDelay4x;
+        INFO("F = " << factor << ": measured " << slope << " samples, pinned " << pinned);
+        CHECK(std::abs(slope - pinned) < 1e-4);
+    }
 }

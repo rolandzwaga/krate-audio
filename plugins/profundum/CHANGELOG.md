@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **At 96 kHz and above the harmonic cap, the residual notches, the base-band alignment and the compressor sidechain behave as at 44.1 kHz**; the sidechain runs oversampled at 88.2 and 96 kHz.
 - **Envelope times (Resonant / Poly Swell and similar) hold at 192 kHz.**
 - **The Drop lands the same way at 176.4 and 192 kHz as at 44.1 kHz** — the phase lock could bend the drop the other way at those rates, which gave it more low end.
+- **Excitation is as bright at 48 to 192 kHz as at 44.1 kHz** — it read up to 14 % darker at 192 kHz (Harmonic / Envelope Restart and most driven presets); 44.1 kHz is unchanged.
+- **Harmonic Fold, Shape and Character (Crush most of all) sound the same at 48 to 192 kHz as at 44.1 kHz** — their oversampled paths now keep the 44.1 kHz timing in milliseconds, so Crush's hold points fall on the same part of the waveform and the Anchor lines up with the shaped signal as at 44.1 kHz. Harmonic / Envelope Restart read up to 21 % darker at 96 and 192 kHz; 44.1 kHz is unchanged.
 
 ## [1.1.1] - 2026-12-01
 

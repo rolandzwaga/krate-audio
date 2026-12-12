@@ -142,6 +142,7 @@ public:
             ch.splitOs.configure(kSplitHz, kButterworthQ, osRate);
             OversampledResidualPath::configureResidualNotches(ch.notch, sampleRate);
             ch.dc.prepare(sampleRate, kDcCornerHz);
+            ch.lag.configure(sampleRate, factor);   // T9.72: the residual's 44.1 kHz lag in seconds
         }
 
         amountSmoother_.configure(kAmountSmoothMs, fs);
@@ -257,7 +258,7 @@ public:
                 return false;
             if (!ch.splitBase.stateFinite() || !ch.splitOs.stateFinite())
                 return false;
-            if (!detail::isFinite(ch.dcIn) || !detail::isFinite(ch.dcOut))
+            if (!detail::isFinite(ch.dcIn) || !detail::isFinite(ch.dcOut) || !ch.lag.stateFinite())
                 return false;
             for (const auto& n : ch.notch) {
                 if (!biquadFinite(n))
@@ -314,6 +315,7 @@ private:
         float dcIn = 0.0f;   // mirrors of the DC blocker's last input / output (its x1_/y1_
         float dcOut = 0.0f;  // are private), so stateFinite() can see them
         std::array<float, PolyphaseHalfbandOversampler::kMaxFactor> buf{};
+        OversampledResidualPath::ReferenceLag lag;   // T9.72: the residual's 44.1 kHz lag in seconds
         // Detector (S4.4), one per channel (C-4).
         std::array<float, kDetectorSegments> ring{};
         float ringMax = 0.0f;   // max over ring, refreshed when a segment completes
@@ -362,6 +364,7 @@ private:
         ch.dcIn = 0.0f;
         ch.dcOut = 0.0f;
         ch.buf.fill(0.0f);
+        ch.lag.reset();
     }
 
     void resetState() noexcept {
@@ -546,6 +549,9 @@ private:
             const float loOs = ch.splitOs.process(u);
             ch.buf[i] = phiFold(u, G, invG, m) - m.c * (loOs + m.oneMinusW * (u - loOs));
         }
+        // Block-rate audit T9.72: above 44.1 kHz the residual is delayed by the rest of the 44.1 kHz lag in seconds
+        // against the zero-delay base band (OversampledResidualPath::ReferenceLag); 44.1 kHz and below: untouched.
+        ch.lag.process(ch.buf.data(), factor);
 
         // Decimate through the 2fs notch hook (S2.2), then the 2 Hz DC blocker.
         auto& notch = ch.notch;

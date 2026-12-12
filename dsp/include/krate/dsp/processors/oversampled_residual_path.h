@@ -25,6 +25,7 @@
 #include <krate/dsp/primitives/dc_blocker.h>
 #include <krate/dsp/primitives/polyphase_halfband_oversampler.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -104,8 +105,94 @@ public:
         notches[kNotchRatios.size()].setCoefficients(residualNotchFit(sampleRate));
     }
 
+    /// Block-rate audit T9.72 (lifted from ProfundumCore, T9.61): the low-frequency group delay of the halfband
+    /// up -> down round trip in host samples at 4x and 2x (PolyphaseHalfband_GroupDelayRecorded; pinned by
+    /// ProfundumCore_ExcitationOsDelayMatchesOversampler).
+    static constexpr double kRoundTripDelay4x = 4.34389;
+    static constexpr double kRoundTripDelay2x = 3.23991;
+    /// T9.72: the upsampler's share of it (the phase slope over 20 .. 80 Hz of an impulse through upsample alone,
+    /// pinned by OversampledResidualPath_ReferenceLagDelays), and the decimator's share (the rest).
+    static constexpr double kUpDelay4x = 2.546944;
+    static constexpr double kUpDelay2x = 1.869955;
+    static constexpr double kDownDelay4x = kRoundTripDelay4x - kUpDelay4x;
+    static constexpr double kDownDelay2x = kRoundTripDelay2x - kUpDelay2x;
+
+    /// Block-rate audit T9.72 (T9.61's compensation, shared by ProfundumCore's excitation and HarmonicFold): a
+    /// residual that leaves a zero-delay base band for the oversampled round trip lags it by a fixed count of host
+    /// samples per factor, so its lag in seconds (and with it the phase at which the residual meets the base band
+    /// below the split) shrinks as the rate rises, and the stage reads darker above 44.1 kHz. ReferenceLag delays
+    /// the residual at the oversampled rate by the rest of the 44.1 kHz (4x) lag in seconds: integer samples + a
+    /// first-order Thiran allpass, whose phase delay stays flat across the audible band there. At 44.1 kHz and
+    /// below it is inactive and process() leaves the samples untouched (bit-identical). Heap-free, noexcept.
+    /// Capacity: the line length, a power of two above the largest whole delay (ReferenceLag: 64, the whole round
+    /// trip at 192 kHz is 31.3 oversampled samples; the path's up and down shares stay under 19).
+    template <std::size_t Capacity>
+    class BasicReferenceLag {
+    public:
+        static constexpr std::size_t kCapacity = Capacity;
+
+        /// Control thread (prepare): the delay for this rate and factor. The state is kept; reset() clears it.
+        /// delay4x / delay2x: the lag being brought to its 44.1 kHz (4x) value in seconds, in host samples at each
+        /// factor (default: the whole round trip; OversampledResidualPath splits it into its up and down shares).
+        void configure(double sampleRate, std::size_t factor, double delay4x = kRoundTripDelay4x,
+                       double delay2x = kRoundTripDelay2x) noexcept {
+            const double osDelay = factor == 2 ? delay2x : delay4x;
+            const double extra =
+                (delay4x * sampleRate / kVoicingReferenceRateHz - osDelay) * static_cast<double>(factor);
+            // The 44.1 kHz test is explicit: d·44100/44100 - d need not round to exactly 0.
+            on_ = sampleRate > kVoicingReferenceRateHz && extra > 0.0;
+            whole_ = 0;
+            a_ = 0.0f;
+            if (on_) {
+                const double whole = extra < 1.5 ? 0.0 : std::floor(extra - 0.5);   // fraction in [0.5, 1.5) when whole > 0
+                whole_ = std::min(static_cast<std::size_t>(whole), kCapacity - 1);
+                const double d = extra - static_cast<double>(whole_);
+                a_ = static_cast<float>((1.0 - d) / (1.0 + d));
+            }
+        }
+
+        void reset() noexcept {
+            line_.fill(0.0f);
+            pos_ = 0;
+            apX1_ = 0.0f;
+            apY1_ = 0.0f;
+        }
+
+        [[nodiscard]] bool active() const noexcept { return on_; }
+
+        /// In place on n oversampled residual samples; a no-op while inactive.
+        void process(float* buf, std::size_t n) noexcept {
+            if (!on_)
+                return;
+            constexpr std::size_t kMask = kCapacity - 1;
+            for (std::size_t i = 0; i < n; ++i) {
+                line_[pos_] = buf[i];
+                const float delayed = line_[(pos_ + kCapacity - whole_) & kMask];
+                pos_ = (pos_ + 1) & kMask;
+                buf[i] = a_ * (delayed - apY1_) + apX1_;
+                apX1_ = delayed;
+                apY1_ = buf[i];
+            }
+        }
+
+        /// The allpass state (apX1 is the delay line's last output).
+        [[nodiscard]] bool stateFinite() const noexcept { return detail::isFinite(apX1_) && detail::isFinite(apY1_); }
+
+    private:
+        static_assert((kCapacity & (kCapacity - 1)) == 0, "power of two (mask)");
+        std::array<float, kCapacity> line_{};
+        std::size_t pos_ = 0;
+        float apX1_ = 0.0f;   // the Thiran allpass's previous input and output
+        float apY1_ = 0.0f;
+        std::size_t whole_ = 0;
+        float a_ = 0.0f;
+        bool on_ = false;
+    };
+    using ReferenceLag = BasicReferenceLag<64>;
+    using ShareLag = BasicReferenceLag<32>;   // the path's up and down shares (referenceLag)
+
     /// Factor (4x up to kFourTimesLimitHz, 2x above), notches at 2fs, DC blocker at fs; resets.
-    void prepare(double sampleRate) noexcept {
+    void prepare(double sampleRate, bool referenceLag = false) noexcept {
         const std::size_t factor = (sampleRate <= kFourTimesLimitHz) ? std::size_t{4} : std::size_t{2};
         up_.setFactor(factor);
         downLin_.setFactor(factor);
@@ -113,6 +200,20 @@ public:
         configureResidualNotches(notch_, sampleRate);
         // DC blocker at its defined kResidualDcHz at every rate.
         dc_.prepare(sampleRate, kResidualDcHz);
+        // Block-rate audit T9.72, referenceLag (opt-in; off: exactly the halfband round trip): the oversampled
+        // samples sit at their 44.1 kHz time after the input in seconds (an owner's pitch-synchronous grid, Crush's
+        // hold points, reads the waveform at the same phase), and the output lags the input by the 44.1 kHz round
+        // trip in seconds (a zero-delay path summed with it, the Anchor, meets it at the same phase). 44.1 kHz and
+        // below: inactive, bit-identical.
+        if (referenceLag) {
+            upLag_.configure(sampleRate, factor, kUpDelay4x, kUpDelay2x);
+            downLinLag_.configure(sampleRate, factor, kDownDelay4x, kDownDelay2x);
+            downResLag_.configure(sampleRate, factor, kDownDelay4x, kDownDelay2x);
+        } else {
+            upLag_ = ShareLag{};
+            downLinLag_ = ShareLag{};
+            downResLag_ = ShareLag{};
+        }
         reset();
     }
 
@@ -127,6 +228,9 @@ public:
         dcIn_ = 0.0f;
         dcOut_ = 0.0f;
         linBase_ = 0.0f;
+        upLag_.reset();
+        downLinLag_.reset();
+        downResLag_.reset();
     }
 
     [[nodiscard]] std::size_t factor() const noexcept { return up_.factor(); }
@@ -143,10 +247,24 @@ public:
     }
 
     /// Writes factor() samples at the oversampled rate.
-    void upsample(float x, float* u) noexcept { up_.upsample(x, u); }
+    void upsample(float x, float* u) noexcept {
+        up_.upsample(x, u);
+        upLag_.process(u, up_.factor());   // T9.72 (prepare)
+    }
 
     /// lin, res: factor() samples each. Returns D(lin) + DC(D_notch(res)).
     [[nodiscard]] float downsample(const float* lin, const float* res) noexcept {
+        std::array<float, kMaxFactor> linLagged{};   // T9.72: the decimator's share of the 44.1 kHz lag (prepare)
+        std::array<float, kMaxFactor> resLagged{};
+        if (downLinLag_.active()) {
+            const std::size_t factor = up_.factor();
+            std::copy_n(lin, factor, linLagged.data());
+            std::copy_n(res, factor, resLagged.data());
+            downLinLag_.process(linLagged.data(), factor);
+            downResLag_.process(resLagged.data(), factor);
+            lin = linLagged.data();
+            res = resLagged.data();
+        }
         const float linBase = downLin_.downsample(lin);
         linBase_ = linBase;
         const float resBase = downRes_.downsample(res, [this](float v) noexcept {
@@ -172,11 +290,14 @@ public:
             if (!detail::isFinite(n.getZ1()) || !detail::isFinite(n.getZ2()))
                 return false;
         }
+        if (!upLag_.stateFinite() || !downLinLag_.stateFinite() || !downResLag_.stateFinite())
+            return false;
         return detail::isFinite(dcIn_) && detail::isFinite(dcOut_);
     }
 
 private:
     PolyphaseHalfbandOversampler up_, downLin_, downRes_;  // up_ upsamples only; down* decimate only
+    ShareLag upLag_, downLinLag_, downResLag_;              // T9.72: the 44.1 kHz lag in seconds (prepare)
     ResidualNotches notch_{};
     DCBlocker dc_;
     float dcIn_ = 0.0f, dcOut_ = 0.0f;                     // mirrors for stateFinite (harmonic_fold.h:312-313 pattern)

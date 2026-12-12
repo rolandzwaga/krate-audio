@@ -2350,7 +2350,7 @@ TEST_CASE("BassCharacter_DryShareNoComb", "[systems][profundum][shape-character]
     std::vector<float> ref(kN);
     {
         OversampledResidualPath path;
-        path.prepare(kBcsFs);
+        path.prepare(kBcsFs, true);   // as the stage prepares its slots' paths (T9.72: the 44.1 kHz lag in seconds)
         REQUIRE(path.factor() == 4);
         std::array<float, OversampledResidualPath::kMaxFactor> u{};
         std::array<float, OversampledResidualPath::kMaxFactor> lin{};

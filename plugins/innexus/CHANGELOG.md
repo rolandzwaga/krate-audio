@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Physical-model voices are tuned correctly at every sample rate** — they were +147 cents sharp at 48 kHz, +1347 cents at 96 kHz and +2547 cents at 192 kHz. Bow and modal excitation keep their level, and modal decays hold their time at every rate.
 - **Live sidechain analysis tracks the same pitch range at every rate** — the lowest detectable pitch rose from 86 Hz to 188 Hz at 96 kHz and 375 Hz at 192 kHz; the noise gate decides once per analysis hop instead of once per buffer.
+- **Noisy partials play the same level and release at every sample rate** — the bandwidth noise ran at the host rate, so the sidechain release and the level at the end of a note differed by up to 2 dB and 19 ms from 44.1 kHz.
+- **Analysis feedback plays as loud above 44.1 kHz as at 44.1 kHz** — with the sidechain fed back into the analysis it played 3 to 4 dB quieter at 88.2 kHz and above.
 - **The live sidechain is analysed at 44.1 kHz at every host rate** — at 48, 96 and 192 kHz it was analysed at 48 kHz, so frames, onsets and the harmonic physics ran on a different hop than at 44.1 kHz.
 - **Notes and trigger parameters start at the exact sample the host places them**, and automation no longer depends on the host's buffer size; a live sidechain frame loads at the sample where its analysis completes.
 - **A sample analysed at another rate than the host plays its noise layer at the right frequencies without gaps**, also a 48 kHz file at a 44.1 kHz host (such projects change).

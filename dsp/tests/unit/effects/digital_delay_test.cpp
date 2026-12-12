@@ -2560,3 +2560,190 @@ TEST_CASE("DigitalDelay T9.42: echo times with the era on equal the 44.1 kHz one
         }
     }
 }
+
+// =============================================================================
+// Block-rate audit T9.75 (RULE-1212-T942-DIGITAL-REMAINDER): the loop's echo time, the loop's peak and the Lo-Fi
+// island's peak against the 44.1 kHz reference
+// =============================================================================
+
+namespace {
+
+struct DdrLoop {
+    DigitalEra era = DigitalEra::Pristine;
+    float age = 0.3f;
+    float feedback = 0.55f;
+    float modDepth = 0.3f;
+    float wavefold = 0.0f;
+    float width = 150.0f;
+};
+
+/// ddrRenderModeDigital()'s render with the loop's settings open (the attribution of T9.75).
+std::array<std::vector<float>, 2> ddrRenderLoop(double fs, const DdrLoop& s) {
+    DigitalDelay delay;
+    delay.prepare(fs, 512, 10000.0f);
+    delay.reset();
+    delay.setTimeMode(TimeMode::Free);
+    delay.setTime(237.0f);
+    delay.setFeedback(s.feedback);
+    delay.setLimiterCharacter(LimiterCharacter::Medium);
+    delay.setEra(s.era);
+    delay.setAge(s.age);
+    delay.setModulationDepth(s.modDepth);
+    delay.setModulationRate(2.3f);
+    delay.setModulationWaveform(Waveform::Triangle);
+    delay.setMix(0.6f);
+    delay.setWidth(s.width);
+    delay.setWavefoldAmount(s.wavefold);
+    delay.setWavefoldModel(WavefolderModel::Serge);
+    delay.setWavefoldSymmetry(0.2f);
+    const auto n = static_cast<std::size_t>(std::llround(2.5 * fs));
+    std::array<std::vector<float>, 2> out{std::vector<float>(n, 0.0f), std::vector<float>(n, 0.0f)};
+    for (std::size_t i = 0; i < n; ++i) {
+        const double t = static_cast<double>(i) / fs;
+        for (const double t0 : {0.1, 1.4}) {
+            if (t >= t0 && t < t0 + 0.02) {
+                const double w = 0.5 - 0.5 * std::cos(2.0 * kDdrPi * (t - t0) / 0.02);
+                out[0][i] = static_cast<float>(0.5 * w * std::sin(2.0 * kDdrPi * 1000.0 * (t - t0)));
+                out[1][i] = out[0][i];
+            }
+        }
+    }
+    BlockContext ctx;
+    ctx.sampleRate = fs;
+    ctx.tempoBPM = 120.0;
+    for (std::size_t at = 0; at < n; at += 512) {
+        const std::size_t len = std::min<std::size_t>(512, n - at);
+        ctx.blockSize = len;
+        delay.process(out[0].data() + at, out[1].data() + at, len, ctx);
+    }
+    return out;
+}
+
+/// The echo time in seconds of one 1 kHz Hann burst of 20 ms at 50 ms through @p delayMs, no feedback, no
+/// modulation, wet only: the lag of the cross-correlation peak of the left output with the burst (parabolic).
+double ddrEchoSeconds(double fs, float delayMs, DigitalEra era) {
+    DigitalDelay delay;
+    delay.prepare(fs, 512, 10000.0f);
+    delay.reset();
+    delay.setTimeMode(TimeMode::Free);
+    delay.setTime(delayMs);
+    delay.setFeedback(0.0f);
+    delay.setEra(era);
+    delay.setAge(0.3f);
+    delay.setModulationDepth(0.0f);
+    delay.setMix(1.0f);
+    constexpr double t0 = 0.05;
+    const auto burstLen = static_cast<std::size_t>(std::llround(0.02 * fs));
+    const auto start = static_cast<std::size_t>(std::llround(t0 * fs));
+    std::vector<float> burst(burstLen);
+    for (std::size_t i = 0; i < burstLen; ++i) {
+        const double t = static_cast<double>(i) / fs;
+        const double w = 0.5 - 0.5 * std::cos(2.0 * kDdrPi * t / 0.02);
+        burst[i] = static_cast<float>(0.5 * w * std::sin(2.0 * kDdrPi * 1000.0 * t));
+    }
+    const auto n = static_cast<std::size_t>(std::llround((t0 + 0.1 + delayMs / 1000.0) * fs));
+    std::vector<float> left(n, 0.0f);
+    std::vector<float> right(n, 0.0f);
+    std::copy(burst.begin(), burst.end(), left.begin() + static_cast<std::ptrdiff_t>(start));
+    std::copy(burst.begin(), burst.end(), right.begin() + static_cast<std::ptrdiff_t>(start));
+    BlockContext ctx;
+    ctx.sampleRate = fs;
+    for (std::size_t at = 0; at < n; at += 512) {
+        const std::size_t len = std::min<std::size_t>(512, n - at);
+        ctx.blockSize = len;
+        delay.process(left.data() + at, right.data() + at, len, ctx);
+    }
+    const auto lagOf = [&](std::size_t lag) {
+        double s = 0.0;
+        for (std::size_t i = 0; i < burstLen && start + lag + i < n; ++i)
+            s += static_cast<double>(burst[i]) * left[start + lag + i];
+        return s;
+    };
+    const auto centre = static_cast<std::size_t>(std::llround(delayMs / 1000.0 * fs));
+    const auto span = static_cast<std::size_t>(std::llround(0.0004 * fs));
+    std::size_t best = centre > span ? centre - span : 1;
+    const std::size_t first = best;
+    double bestV = lagOf(best);
+    for (std::size_t lag = first; lag <= centre + span; ++lag) {
+        const double v = lagOf(lag);
+        if (v > bestV) {
+            bestV = v;
+            best = lag;
+        }
+    }
+    const double a = lagOf(best - 1);
+    const double c = lagOf(best + 1);
+    const double den = a - 2.0 * bestV + c;
+    const double frac = den != 0.0 ? 0.5 * (a - c) / den : 0.0;
+    return (static_cast<double>(best) + frac) / fs;
+}
+
+}  // namespace
+
+TEST_CASE("DigitalDelay T9.75: Pristine echo times equal the 44.1 kHz ones within one sample",
+          "[features][digital-delay][rate]") {
+    // The bar is one sample of the rate under test on the echo time in seconds against the 44.1 kHz echo of the same
+    // delay (T9.42's brief, asserted here for the loop itself). The search spans +-0.4 ms around the set delay, under
+    // half a period of the 1 kHz burst, so the correlation peak is the echo's, not a neighbouring cycle's.
+    for (const float delayMs : {1.0f, 1.25f, 1.5f, 2.0f, 3.0f, 37.3f, 237.0f, 375.0f}) {
+        const double reference = ddrEchoSeconds(44100.0, delayMs, DigitalEra::Pristine);
+        WARN("delay " << delayMs << " ms @ 44100 Hz: echo at " << reference * 1000.0 << " ms, late against the set "
+                      << "delay by " << (reference - delayMs / 1000.0) * 44100.0 << " samples");
+        for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+            const double here = ddrEchoSeconds(fs, delayMs, DigitalEra::Pristine);
+            WARN("delay " << delayMs << " ms @ " << fs << " Hz: echo at " << here * 1000.0 << " ms, late against "
+                          << "44.1 kHz by " << (here - reference) * fs << " samples");
+            CHECK(std::fabs(here - reference) * fs <= 1.0);
+        }
+    }
+}
+
+TEST_CASE("DigitalDelay T9.75: the Pristine mode-digital loop peaks as at 44.1 kHz at every rate",
+          "[features][digital-delay][rate]") {
+    // The mode-digital render with neither stage (Pristine, wavefold 0): its true peak within 0.5 dB of the 44.1 kHz
+    // render's (the block-rate probe's peak bar). The attribution renders (modulation off, feedback off, width 100 %)
+    // are reported.
+    const DdrLoop neither{};
+    const DdrLoop noMod{DigitalEra::Pristine, 0.3f, 0.55f, 0.0f, 0.0f, 150.0f};
+    const DdrLoop noFeedback{DigitalEra::Pristine, 0.3f, 0.0f, 0.3f, 0.0f, 150.0f};
+    const DdrLoop narrow{DigitalEra::Pristine, 0.3f, 0.55f, 0.3f, 0.0f, 100.0f};
+    const std::array<std::pair<const char*, DdrLoop>, 4> settings{{
+        {"neither (Pristine, wavefold 0)", neither},
+        {"neither, modulation 0", noMod},
+        {"neither, feedback 0", noFeedback},
+        {"neither, width 100 %", narrow},
+    }};
+    for (const auto& [name, s] : settings) {
+        const double referenceDb = ddrFeatures(ddrRenderLoop(44100.0, s), 44100.0).peakDb;
+        for (std::size_t r = 0; r < kDdrRates.size(); ++r) {
+            const double fs = kDdrRates[r];
+            if (fs == 44100.0) continue;
+            const double peakDb = ddrFeatures(ddrRenderLoop(fs, s), fs).peakDb - referenceDb;
+            WARN(name << " @ " << fs << " Hz: peak " << peakDb << " dB against 44.1 kHz");
+            if (&s == &settings[0].second) CHECK(std::fabs(peakDb) <= 0.5);
+        }
+    }
+}
+
+TEST_CASE("DigitalDelay T9.75: Lo-Fi Age 1 peaks as at 44.1 kHz at every rate", "[features][digital-delay][rate]") {
+    // Lo-Fi Age 1 (factor 4, 4 bit) in the mode-digital render without the wavefolder and the modulation (whose
+    // crossfades the loop's peak case covers): true peak within 0.5 dB and band distance within 1.5 dB of the
+    // 44.1 kHz render (the block-rate probe's bars).
+    const DdrLoop lofi{DigitalEra::LoFi, 1.0f, 0.55f, 0.0f, 0.0f, 150.0f};
+    const DdrFeatures reference = ddrFeatures(ddrRenderLoop(44100.0, lofi), 44100.0);
+    for (std::size_t r = 0; r < kDdrRates.size(); ++r) {
+        const double fs = kDdrRates[r];
+        if (fs == 44100.0) continue;
+        const DdrFeatures f = ddrFeatures(ddrRenderLoop(fs, lofi), fs);
+        double s2 = 0.0;
+        for (std::size_t b = 0; b < f.bandsDb.size(); ++b) {
+            const double d = f.bandsDb[b] - reference.bandsDb[b];
+            s2 += d * d;
+        }
+        const double distance = std::sqrt(s2 / kDdrBands);
+        const double peakDb = f.peakDb - reference.peakDb;
+        WARN("Lo-Fi Age 1 @ " << fs << " Hz: peak " << peakDb << " dB, band_distance " << distance << " dB");
+        CHECK(std::fabs(peakDb) <= 0.5);
+        CHECK(distance <= 1.5);
+    }
+}

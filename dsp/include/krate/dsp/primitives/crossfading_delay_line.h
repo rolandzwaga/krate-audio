@@ -82,9 +82,16 @@ public:
     /// Fits the table for @p sampleRate (> 44.1 kHz).
     explicit LinearReadMatchTable(double sampleRate) noexcept
         : toReference_(kVoicingReferenceRateHz / sampleRate) {
-        for (int i = 0; i < kPoints; ++i)
+        for (int i = 0; i < kPoints; ++i) {
             nodes_[static_cast<std::size_t>(i)] = fitNode(kMStep * static_cast<double>(i), sampleRate);
+            maxDcGroupDelay_ = std::max(maxDcGroupDelay_, dcGroupDelay(nodes_[static_cast<std::size_t>(i)]));
+        }
     }
+
+    /// The largest DC group delay of the grid's sections, samples at fs (T9.75):
+    /// how much earlier than its delay an aligned read can sit, give or take the
+    /// interpolation between grid points.
+    [[nodiscard]] double maxDcGroupDelay() const noexcept { return maxDcGroupDelay_; }
 
     /// The table for @p sampleRate: nullptr at and below 44.1 kHz (the read
     /// needs no section), one table per process for the standard rates, and
@@ -161,6 +168,16 @@ public:
         return std::sqrt((nr * nr + ni * ni) / std::max(dr * dr + di * di, 1e-300));
     }
 
+    /// The group delay in samples of @p s at DC (T9.75): the delay at low
+    /// frequencies that the section, minimum phase, adds to its read.
+    [[nodiscard]] static double dcGroupDelay(const Section& s) noexcept {
+        const double num = s.b0 + s.b1 + s.b2;
+        const double den = 1.0 + s.a1 + s.a2;
+        const double numDelay = (std::fabs(num) > 1e-12) ? (s.b1 + 2.0 * s.b2) / num : 0.0;
+        const double denDelay = (std::fabs(den) > 1e-12) ? (s.a1 + 2.0 * s.a2) / den : 0.0;
+        return numDelay - denDelay;
+    }
+
 private:
     template <int kRateHz>
     [[nodiscard]] static const LinearReadMatchTable& standardTable() noexcept {
@@ -195,6 +212,7 @@ private:
 
     std::array<Section, static_cast<std::size_t>(kPoints)> nodes_{};
     double toReference_ = 1.0;
+    double maxDcGroupDelay_ = 0.0;
 };
 
 /// The matching section of one read tap: its coefficients and its state.
@@ -210,6 +228,12 @@ public:
         referenceOffset_ = 0.0;
         key_ = kNoKey;
         previous_ = kNoKey;
+        readDelay_ = 0.0f;
+        sweepLead_ = 0.0f;
+        if (table_ != nullptr) {
+            const double p = LinearReadMatchTable::inversePole(kSweepM);
+            sweepLead_ = static_cast<float>(LinearReadMatchTable::dcGroupDelay(table_->at(kSweepM)) - p / (1.0 + p));
+        }
         reset();
     }
 
@@ -257,6 +281,34 @@ public:
         choose(std::min(d44, 1.0 - d44), std::min(dFs, 1.0 - dFs));
     }
 
+    /// setDelaySamples() for an owner that reads the tap where this returns
+    /// (samples at fs; T9.75). The sections are minimum phase: read at the
+    /// delay itself, the inverse section takes the read's fraction away and
+    /// the 44.1 kHz section adds the 44.1 kHz fraction back (about
+    /// m44 x fs / 44100 samples), so the echo landed up to 2 samples late at
+    /// 176.4 kHz. The returned read lands the read and its sections on
+    /// @p delaySamples at low frequencies: a moving tap reads the sweep
+    /// sections' group delay earlier; a still one reads where
+    /// read - h(read) = delay - g (g the 44.1 kHz section's group delay, h the
+    /// inverse section's), with the inverse chosen for that read's fraction.
+    /// Use this or setDelaySamples() on one match, never both.
+    [[nodiscard]] KRATE_DETAIL_FORCEINLINE float setAlignedDelaySamples(float delaySamples) noexcept {
+        const float clamped = std::max(delaySamples, 0.0f);
+        if (table_ == nullptr)
+            return clamped;
+        const bool moving = previous_ >= 0.0f && std::fabs(clamped - previous_) > kMovingSamples;
+        previous_ = clamped;
+        if (moving) {
+            setSweepAverage();
+            return std::max(clamped - sweepLead_, 0.0f);
+        }
+        if (clamped != key_) {
+            key_ = clamped;
+            chooseAligned(clamped);
+        }
+        return readDelay_;
+    }
+
     /// The sections for a modulated read, whose fraction sweeps [0, 1) at both
     /// rates: the 44.1 kHz response averaged over the sweep. The mean of |H|^2
     /// over a uniform fraction is 1 - (1/3)(1 - cos w), the read at
@@ -296,6 +348,30 @@ private:
         inverseGain_ = 1.0 + inversePole_;
     }
 
+    /// The inverse section's largest group-delay cut p / (1 + p) (its pole held at kMaxInversePole).
+    static constexpr double kInverseHold =
+        LinearReadMatchTable::kMaxInversePole / (1.0 + LinearReadMatchTable::kMaxInversePole);
+
+    /// The sections and the read of a still tap at @p delay (see
+    /// setAlignedDelaySamples()). The inverse section's group delay is
+    /// -h(f), h(f) = min(f, 1 - f, kInverseHold) for the read's fraction f, so
+    /// read - h(read) is flat over f in [0, kInverseHold], rises by
+    /// 1 - 2 kInverseHold over the hold and by 2 df above it: every target has
+    /// one read with f >= kInverseHold.
+    void chooseAligned(float delay) noexcept {
+        const double at44 = (static_cast<double>(delay) + referenceOffset_) * table_->toReference();
+        const double d44 = at44 - std::floor(at44);
+        section_ = table_->at(std::min(d44, 1.0 - d44));
+        const double target = static_cast<double>(delay) - LinearReadMatchTable::dcGroupDelay(section_);
+        const double whole = std::floor(target);
+        const double t = target - whole;
+        const double f = (t <= 1.0 - 2.0 * kInverseHold) ? t + kInverseHold : 0.5 * (1.0 + t);
+        readDelay_ = static_cast<float>(std::max(whole + f, 0.0));
+        const auto dFs = static_cast<double>(readDelay_ - std::floor(readDelay_));  // readLinear's fraction
+        inversePole_ = LinearReadMatchTable::inversePole(std::min(dFs, 1.0 - dFs));
+        inverseGain_ = 1.0 + inversePole_;
+    }
+
     const LinearReadMatchTable* table_ = nullptr;
     LinearReadMatchTable::Section section_{};
     double inverseGain_ = 1.0;
@@ -308,6 +384,8 @@ private:
     double x2_ = 0.0;
     double y1_ = 0.0;
     double y2_ = 0.0;
+    float readDelay_ = 0.0f;   ///< a still tap's aligned read (setAlignedDelaySamples(), T9.75)
+    float sweepLead_ = 0.0f;   ///< the sweep sections' group delay at DC, samples (T9.75)
 };
 
 /// @brief Delay line with click-free delay time changes using two-tap crossfading.
@@ -355,9 +433,14 @@ public:
     static constexpr float kCrossfadeThresholdSamplesAt44k1 = 100.0f;
 
     /// @brief The crossfade threshold in samples at @p sampleRate: 100 at 44.1 kHz
-    /// (by a branch), llround(100 x fs / 44100) elsewhere.
+    /// (by a branch), exactly 100 x fs / 44100 elsewhere. Rounded to whole samples
+    /// (109 at 48 kHz) a modulated delay crossfaded at other moments than at
+    /// 44.1 kHz, and the loop's peak moved with them (T9.75).
     [[nodiscard]] static float thresholdSamplesFor(double sampleRate) noexcept {
-        return static_cast<float>(referenceScaledSamples(kCrossfadeThresholdSamplesAt44k1, sampleRate));
+        const double fs = detail::flooredRateHz(sampleRate);
+        if (fs == kVoicingReferenceRateHz)
+            return kCrossfadeThresholdSamplesAt44k1;
+        return static_cast<float>(static_cast<double>(kCrossfadeThresholdSamplesAt44k1) * fs / kVoicingReferenceRateHz);
     }
 
     // =========================================================================
@@ -405,6 +488,8 @@ public:
         readMatchA_.setTable(readMatchTable);
         readMatchB_.setTable(readMatchTable);
         readMatchOn_ = readMatchTable != nullptr;
+        // An aligned read sits up to the sections' group delay before its tap (T9.75).
+        readLeadBound_ = readMatchOn_ ? static_cast<float>(std::ceil(readMatchTable->maxDcGroupDelay())) + 1.0f : 0.0f;
 
         // Calculate crossfade increment per sample
         setCrossfadeTime(kDefaultCrossfadeTimeMs);
@@ -656,8 +741,10 @@ public:
 
     /// @brief Get current effective delay in samples.
     /// @brief Shortest delay either tap reads at, or will once it reaches its target
+    /// (above 44.1 kHz less the most an aligned read sits before its tap, T9.75)
     [[nodiscard]] float getShortestDelaySamples() const noexcept {
-        return std::min({tapADelaySamples_, tapBDelaySamples_, targetDelaySamples_});
+        const float shortest = std::min({tapADelaySamples_, tapBDelaySamples_, targetDelaySamples_});
+        return readMatchOn_ ? std::max(shortest - readLeadBound_, 0.0f) : shortest;
     }
 
     [[nodiscard]] float getCurrentDelaySamples() const noexcept {
@@ -690,31 +777,39 @@ private:
         readMatchB_.reset();
     }
 
-    /// The live tap's read through its section (above 44.1 kHz only, T9.8).
+    /// The live tap's read through its section (above 44.1 kHz only, T9.8),
+    /// read where the section lands it on the tap's delay (T9.75).
     [[nodiscard]] KRATE_DETAIL_FORCEINLINE float matchedLiveRead() noexcept {
         LinearReadMatch& match = activeIsTapA_ ? readMatchA_ : readMatchB_;
-        match.setDelaySamples(activeIsTapA_ ? tapADelaySamples_ : tapBDelaySamples_);
+        const float readDelay = match.setAlignedDelaySamples(activeIsTapA_ ? tapADelaySamples_ : tapBDelaySamples_);
+        if (readDelay != activeTapReadDelay_) {
+            activeTap_ = delayLine_.makeLinearTap(readDelay);
+            activeTapReadDelay_ = readDelay;
+        }
         return match.process(delayLine_.readLinear(activeTap_));
     }
 
     /// Both taps' reads through their sections during a crossfade (above
-    /// 44.1 kHz only, T9.8); the incoming tap's starts from silence.
+    /// 44.1 kHz only, T9.8), each read where its section lands it on the
+    /// tap's delay (T9.75), replacing the plain reads; the incoming tap's
+    /// starts from silence. (read() keeps its plain reads ahead of this, the
+    /// 44.1 kHz shape: rearranged, the 44.1 kHz crossfade moved by an ulp.)
     KRATE_DETAIL_FORCEINLINE void matchCrossfadeReads(float& tapAOutput, float& tapBOutput) noexcept {
         if (crossfadePosition_ == 0.0f) {
             (activeIsTapA_ ? readMatchB_ : readMatchA_).reset();
         }
-        readMatchA_.setDelaySamples(tapADelaySamples_);
-        readMatchB_.setDelaySamples(tapBDelaySamples_);
-        tapAOutput = readMatchA_.process(tapAOutput);
-        tapBOutput = readMatchB_.process(tapBOutput);
+        const float readA = readMatchA_.setAlignedDelaySamples(tapADelaySamples_);
+        const float readB = readMatchB_.setAlignedDelaySamples(tapBDelaySamples_);
+        tapAOutput = readMatchA_.process(delayLine_.readLinear(readA));
+        tapBOutput = readMatchB_.process(delayLine_.readLinear(readB));
     }
 
     /// Re-derive activeTap_ from the live tap's position. Every write to
     /// activeIsTapA_, to the live tap's position, or to the buffer's maximum
     /// delay (prepare) is followed by a call.
     void refreshActiveTap() noexcept {
-        activeTap_ = delayLine_.makeLinearTap(activeIsTapA_ ? tapADelaySamples_
-                                                            : tapBDelaySamples_);
+        activeTapReadDelay_ = activeIsTapA_ ? tapADelaySamples_ : tapBDelaySamples_;
+        activeTap_ = delayLine_.makeLinearTap(activeTapReadDelay_);
     }
 
     DelayLine delayLine_;               ///< Underlying delay buffer
@@ -746,6 +841,8 @@ private:
     LinearReadMatch readMatchA_;
     LinearReadMatch readMatchB_;
     bool readMatchOn_ = false;
+    float activeTapReadDelay_ = 0.0f;  ///< The delay activeTap_ reads (the aligned read above 44.1 kHz, T9.75)
+    float readLeadBound_ = 0.0f;  ///< the most an aligned read sits before its tap, samples (T9.75)
 };
 
 } // namespace Krate::DSP

@@ -2157,3 +2157,96 @@ TEST_CASE("HarmonicFold_SplitSumMatches44k1AtEveryRate", "[processors][profundum
         CHECK(dist <= 1.5);
     }
 }
+
+namespace {
+
+/// Power-weighted centroid (Hz) of HarmonicFold's output at `amount` on a 1/k harmonic series at f0 (every
+/// partial below 8 kHz, -12 dBFS RMS), over its harmonics in 20 Hz - 16 kHz: a Hann-windowed direct DFT over the
+/// same second of the held tone at every rate (after 0.5 s of settling).
+double foldHarmonicCentroidHz(double fs, float amount, double f0) {
+    constexpr std::size_t kBlock = 512;
+    HarmonicFold fold;
+    fold.setAmount(amount);
+    fold.setFundamentalHz(static_cast<float>(f0));
+    fold.prepare(fs, kBlock);
+    const auto settle = static_cast<std::size_t>(std::lround(0.5 * fs));
+    const auto len = static_cast<std::size_t>(std::lround(1.0 * fs));
+    const std::size_t total = settle + len;
+    const auto partials = static_cast<int>(std::floor(8000.0 / f0));
+    double ms = 0.0;
+    for (int k = 1; k <= partials; ++k)
+        ms += 0.5 / (static_cast<double>(k) * k);
+    const double scale = std::pow(10.0, -12.0 / 20.0) / std::sqrt(ms);
+    std::vector<double> acc(total, 0.0);
+    for (int k = 1; k <= partials; ++k) {   // each partial by a rotating phasor
+        const double w = 2.0 * std::numbers::pi * f0 * static_cast<double>(k) / fs;
+        const double cw = std::cos(w);
+        const double sw = std::sin(w);
+        double re = 1.0;
+        double im = 0.0;
+        for (std::size_t i = 0; i < total; ++i) {
+            acc[i] += im / static_cast<double>(k);
+            const double nre = re * cw - im * sw;
+            im = re * sw + im * cw;
+            re = nre;
+        }
+    }
+    std::vector<float> buf(total);
+    for (std::size_t i = 0; i < total; ++i)
+        buf[i] = static_cast<float>(scale * acc[i]);
+    for (std::size_t i = 0; i < total; i += kBlock)
+        fold.processBlock(buf.data() + i, buf.data() + i, std::min(kBlock, total - i));
+    std::vector<double> y(len);
+    for (std::size_t i = 0; i < len; ++i)
+        y[i] = (0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(i) / static_cast<double>(len)))
+               * static_cast<double>(buf[settle + i]);
+    double num = 0.0;
+    double den = 0.0;
+    for (int k = 1; static_cast<double>(k) * f0 <= 16000.0; ++k) {
+        const double hz = static_cast<double>(k) * f0;
+        if (hz < 20.0)
+            continue;
+        const double w = 2.0 * std::numbers::pi * hz / fs;
+        const double cw = std::cos(w);
+        const double sw = std::sin(w);
+        double pr = 1.0;
+        double pi = 0.0;
+        double re = 0.0;
+        double im = 0.0;
+        for (std::size_t i = 0; i < len; ++i) {
+            re += y[i] * pr;
+            im -= y[i] * pi;
+            const double npr = pr * cw - pi * sw;
+            pi = pr * sw + pi * cw;
+            pr = npr;
+        }
+        const double p = re * re + im * im;
+        num += hz * p;
+        den += p;
+    }
+    return den > 0.0 ? num / den : 0.0;
+}
+
+}  // namespace
+
+// Block-rate audit T9.72 (RULE-1212-T961-ENVELOPE-RESTART-REMAINDER, B2): the zero-delay base band meets the
+// oversampled residual, which lags it by the halfband round trip, a fixed count of host samples per factor. Its lag
+// in seconds must be the 44.1 kHz one at every rate, or the fold reads brighter or darker above 44.1 kHz: the output
+// centroid at every rate within the block-rate probe's centroid bar (5 %) of 44.1 kHz.
+TEST_CASE("HarmonicFold_CentroidMatches44k1AtEveryRate", "[processors][profundum][edge-fold][sample_rate]") {
+    for (const float amount : {35.0f, 70.0f}) {
+        for (const double f0 : {55.0, 110.0}) {
+            const double ref = foldHarmonicCentroidHz(44100.0, amount, f0);
+            for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+                const double c = foldHarmonicCentroidHz(fs, amount, f0);
+                const double pct = 100.0 * (c - ref) / ref;
+                std::printf("HarmonicFold_CentroidMatches44k1AtEveryRate: amount %.0f f0 %.0f fs %.0f: %.2f Hz vs %.2f Hz "
+                            "at 44.1 kHz (%+.2f %%)\n",
+                            static_cast<double>(amount), f0, fs, c, ref, pct);
+                INFO("amount " << amount << ", f0 " << f0 << " Hz, fs " << fs << ": centroid " << c << " Hz vs " << ref
+                               << " Hz at 44.1 kHz (" << pct << " %)");
+                CHECK(std::abs(pct) <= 5.0);
+            }
+        }
+    }
+}

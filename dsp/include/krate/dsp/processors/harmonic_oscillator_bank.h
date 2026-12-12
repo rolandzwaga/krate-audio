@@ -151,49 +151,7 @@ public:
             (kAmpSmoothTimeSec * static_cast<float>(sampleRate)));
         normGainSmoothed_ = 1.0f;
 
-        // Per-partial noise LP filter for bandwidth modulation.
-        // 4th-order Chebyshev Type I at 500 Hz with 1 dB ripple (~24 dB/oct).
-        // Loris uses 3rd-order Chebyshev; 4th-order is even steeper and maps
-        // cleanly to 2 biquad stages without needing a 1st-order section.
-        constexpr float kNoiseLpCutoffHz = 500.0f;
-        constexpr float kNoiseLpRippleDb = 1.0f;
-        constexpr size_t kNoiseLpStages = 2;
-        for (size_t s = 0; s < kNoiseLpStages; ++s) {
-            float q = FilterDesign::chebyshevQ(s, kNoiseLpStages, kNoiseLpRippleDb);
-            noiseLpCoeffs_[s] = BiquadCoefficients::calculate(
-                FilterType::Lowpass, kNoiseLpCutoffHz, q, 0.0f,
-                static_cast<float>(sampleRate));
-        }
-
-        // WI-8: measure the LCG->cascade output power for unit input and derive a
-        // gain so the filtered noise has E[noise^2] = 0.5, which makes the Loris
-        // bandwidth term ampMod = sqrt(1-bw) + noise*sqrt(2*bw) energy-preserving.
-        {
-            uint32_t seed = 0x9E3779B9u;
-            std::array<float, kNoiseLpNumStages> z1{};
-            std::array<float, kNoiseLpNumStages> z2{};
-            constexpr int kWarmup = 1024;
-            constexpr int kMeasure = 32768;
-            double sumSq = 0.0;
-            for (int n = 0; n < kWarmup + kMeasure; ++n) {
-                seed = seed * 1664525u + 1013904223u;
-                float x = static_cast<float>(static_cast<int32_t>(seed))
-                    * (1.0f / 2147483648.0f);
-                for (size_t s = 0; s < kNoiseLpNumStages; ++s) {
-                    const auto& c = noiseLpCoeffs_[s];
-                    float y = c.b0 * x + z1[s];
-                    z1[s] = c.b1 * x - c.a1 * y + z2[s];
-                    z2[s] = c.b2 * x - c.a2 * y;
-                    x = y;
-                }
-                if (n >= kWarmup)
-                    sumSq += static_cast<double>(x) * x;
-            }
-            const float rms =
-                std::sqrt(static_cast<float>(sumSq / static_cast<double>(kMeasure)));
-            constexpr float kTargetRms = 0.70710678f; // sqrt(0.5)
-            noiseNormGain_ = kTargetRms / std::max(rms, 1e-9f);
-        }
+        designNoiseLowpass();
 
         // Crossfade length in samples (FR-040, default 3ms)
         crossfadeLengthSamples_ = static_cast<int>(
@@ -204,6 +162,7 @@ public:
         crossfadeThresholdRatio_ = semitonesToRatio(1.0f);
 
         detuneRateMatch_ = detuneReferenceRate_ > 0.0 && sampleRate != detuneReferenceRate_;
+        retuneRateMatch_ = retuneReferenceRate_ > 0.0 && sampleRate != retuneReferenceRate_;
 
         // A prepared bank renders like a fresh one (BR-192); reset() keeps the noise
         // sequence running, since consumers call it per note or strike.
@@ -255,6 +214,10 @@ public:
         // Reset per-partial noise filter state
         for (auto& arr : noiseLpZ1_) arr.fill(0.0f);
         for (auto& arr : noiseLpZ2_) arr.fill(0.0f);
+        noiseRefPrev_.fill(0.0f);
+        noiseRefNext_.fill(0.0f);
+        noiseRefClock_ = 0.0;
+        noiseNextTick_ = 0;
         sourcePitch_.fill(0.0f);
         sourceId_.fill(0);
         polyMode_ = false;
@@ -276,6 +239,9 @@ public:
     void loadFrame(const HarmonicFrame& frame, float targetPitch,
                    bool skipNormalization = false) noexcept {
         if (!prepared_) return;
+        const bool seedReference = !frameLoaded_ && retuneRateMatch_ && !continuousFrequencyUpdates_;   // T9.65
+        catchUpReferenceNoise(pendingLoadOffset_);   // T9.66: before the frame replaces the bandwidths
+        takeReferenceLoadOffset();
 
         // Detect large pitch jumps for crossfade (FR-040)
         if (frameLoaded_ && targetPitch_ > 0.0f && targetPitch > 0.0f) {
@@ -385,6 +351,8 @@ public:
         // Recalculate frequencies and anti-aliasing for all active partials
         recalculateFrequencies();
         recalculateAntiAliasing();
+        if (seedReference)
+            applyReferenceRateSeed();
 
         // Check if any partial has bandwidth (for SIMD fast path selection)
         hasBandwidth_ = false;
@@ -456,6 +424,9 @@ public:
                               const float* sourcePitches,
                               float defaultPitch) noexcept {
         if (!prepared_) return;
+        const bool seedReference = !frameLoaded_ && retuneRateMatch_ && !continuousFrequencyUpdates_;   // T9.65
+        catchUpReferenceNoise(pendingLoadOffset_);   // T9.66: before the frame replaces the bandwidths
+        takeReferenceLoadOffset();
 
         // Detect large pitch jumps for crossfade (FR-040) using default pitch
         if (frameLoaded_ && targetPitch_ > 0.0f && defaultPitch > 0.0f) {
@@ -517,6 +488,8 @@ public:
         // Recalculate frequencies using per-source pitches
         recalculateSourceFrequencies();
         recalculateAntiAliasing();
+        if (seedReference)
+            applyReferenceRateSeed();
 
         // Check bandwidth for SIMD fast path selection
         hasBandwidth_ = false;
@@ -791,6 +764,64 @@ public:
     }
     [[nodiscard]] double detuneReferenceRate() const noexcept { return detuneReferenceRate_; }
 
+    /// @brief Opt in to the reference-rate retune (block-rate audit T9.65, ruling B3). Off by
+    /// default (0): every other consumer unchanged.
+    ///
+    /// With setContinuousFrequencyUpdates off, a frequency change keeps the MCF state (s, c)
+    /// under the new coefficient, which re-rolls the partial's rendered amplitude by
+    ///   sqrt(Q2 / Q1),  Q = s^2 + c^2 + eps s c,
+    /// a factor that depends on the phase and on eps: large at 44.1 kHz for high partials, small
+    /// at higher rates, so a sequence of frames that moves frequencies a lot (a chaotic analysis)
+    /// plays louder at 44.1 kHz than above it. With a reference rate, each change of a partial's
+    /// effective coefficient through the frame / pitch / inharmonicity path (recalculateFrequencies,
+    /// recalculateSourceFrequencies) applies the re-roll the reference rate's MCF applies at the
+    /// partial's phase for the same two frequencies: its amplitude factor and its new phase, so the
+    /// partial continues where it continues at the reference rate. The state carries the reference
+    /// rate's MCF amplitude (the first frame's seed is mapped too) and the elliptical correction
+    /// is the reference rate's cos(pi f / ref), so the level after a change, and its transient while
+    /// the amplitude smoother settles, are the reference rate's (a host-rate correction left the
+    /// 88.2 / 176.4 kHz bank 0.4 / 0.8 dB below 44.1 kHz). Detune spread
+    /// and external multiplier moves are not retuned. Ignored while setContinuousFrequencyUpdates
+    /// is on. At the reference rate the bank renders bit for bit as with the opt-in off (a branch).
+    /// @param referenceRateHz the rate whose frequency-change level the bank reproduces; 0 = off
+    /// @note Real-time safe; reset() and prepare() keep the setting.
+    void setReferenceRateRetune(double referenceRateHz) noexcept {
+        retuneReferenceRate_ = referenceRateHz > 0.0 ? referenceRateHz : 0.0;
+        retuneRateMatch_ = retuneReferenceRate_ > 0.0 && sampleRate_ != retuneReferenceRate_;
+    }
+    [[nodiscard]] double referenceRateRetune() const noexcept { return retuneReferenceRate_; }
+
+    /// @brief Opt in to the reference-rate bandwidth noise (block-rate audit T9.66, ruling B3). Off
+    /// by default (0): every other consumer unchanged.
+    ///
+    /// The bandwidth noise (an LCG through a 500 Hz lowpass, per partial) runs at the host rate, so
+    /// every rate plays another noise realisation in time, and the level of a noisy frame at a given
+    /// instant differs from the reference rate's by up to 2 dB. With a reference rate the noise is
+    /// generated on the reference rate's sample grid: at each reference tick the LCG draws for each
+    /// partial with bandwidth, in the order and with the lowpass coefficients the reference rate
+    /// uses, and the host rate reads it linearly interpolated (one reference tick late, so that a
+    /// frame's bandwidths take effect at the tick of its reference instant; setReferenceLoadOffset
+    /// gives that instant). At the reference rate the bank renders bit for bit as with the opt-in off
+    /// (a branch).
+    /// @param referenceRateHz the rate whose noise realisation the bank reproduces; 0 = off
+    /// @note NOT real-time safe (it re-derives the noise lowpass); call it around prepare().
+    ///       reset() and prepare() keep the setting.
+    void setNoiseReferenceRate(double referenceRateHz) noexcept {
+        noiseReferenceRate_ = referenceRateHz > 0.0 ? referenceRateHz : 0.0;
+        designNoiseLowpass();
+    }
+    [[nodiscard]] double noiseReferenceRate() const noexcept { return noiseReferenceRate_; }
+
+    /// @brief The next loadFrame / loadPolyphonicFrame's load instant minus the reference rate's instant of the same
+    /// frame, in this rate's samples (block-rate audit T9.65): a frame due between two samples loads at one of them,
+    /// and its re-roll then happens at a phase w d away from the reference rate's, which decorrelates the re-roll
+    /// walk (+1 dB at 48 kHz). With it the reference-rate retune re-rolls each partial at the phase it has at the
+    /// reference instant: it turns the phase back by w1 d, re-rolls, and forward by w2 d. Taken against the first
+    /// load's offset (a constant offset changes nothing). Consumed by the next load (0 when not set); used only
+    /// while setReferenceRateRetune is in effect.
+    /// @note Real-time safe
+    void setReferenceLoadOffset(double samples) noexcept { pendingLoadOffset_ = samples; }
+
     /// @brief Restore the exact centre pan tables that reset() writes (Profundum FR-064).
     /// Refills panLeft_/panRight_ with kCenterPanGain; touches no phase, amplitude, detune,
     /// panPosition_ or cache state. For callers that never use setStereoSpread().
@@ -850,6 +881,8 @@ public:
                 ampSmoothCoeff_, n, sumL, sumR);
         } else {
             // Scalar path: handles bandwidth modulation
+            // T9.66: the reference-grid noise (setNoiseReferenceRate), interpolated at this sample.
+            const float noiseFrac = noiseRateMatch_ ? referenceNoiseFraction() : 0.0f;
             for (int i = 0; i < n; ++i) {
                 // Amplitude smoothing (FR-041)
                 float target = targetAmplitude_[i] * antiAliasGain_[i];
@@ -867,7 +900,9 @@ public:
                 float bw = bandwidth_[i];
                 float ampMod = 1.0f;
                 if (bw > 1e-4f) {
-                    float noise = nextFilteredNoise(i);
+                    float noise = noiseRateMatch_
+                        ? noiseRefPrev_[i] + noiseFrac * (noiseRefNext_[i] - noiseRefPrev_[i])
+                        : nextFilteredNoise(i);
                     ampMod = std::sqrt(1.0f - bw) + noise * std::sqrt(2.0f * bw);
                 }
 
@@ -919,6 +954,8 @@ public:
         // Nothing above n is fading any more: shrink the scan window. loadFrame
         // raises it again whenever a larger partial count becomes active.
         if (!tailActive) tailScanEnd_ = static_cast<size_t>(n);
+        if (noiseRateMatch_)
+            advanceReferenceNoiseClock();
 
         // Apply crossfade if active (FR-040)
         if (crossfadeRemaining_ > 0) {
@@ -978,6 +1015,8 @@ public:
 
         float sum = 0.0f;
         const int n = activePartials_;
+        // T9.66: the reference-grid noise (setNoiseReferenceRate), interpolated at this sample.
+        const float noiseFrac = (noiseRateMatch_ && hasBandwidth_) ? referenceNoiseFraction() : 0.0f;
 
         for (int i = 0; i < n; ++i) {
             // Amplitude smoothing (FR-041)
@@ -993,7 +1032,9 @@ public:
             float bw = bandwidth_[i];
             float ampMod = 1.0f;
             if (bw > 1e-4f) {
-                float noise = nextFilteredNoise(i);
+                float noise = noiseRateMatch_
+                    ? noiseRefPrev_[i] + noiseFrac * (noiseRefNext_[i] - noiseRefPrev_[i])
+                    : nextFilteredNoise(i);
                 ampMod = std::sqrt(1.0f - bw) + noise * std::sqrt(2.0f * bw);
             }
 
@@ -1031,6 +1072,8 @@ public:
         // Nothing above n is fading any more: shrink the scan window. loadFrame
         // raises it again whenever a larger partial count becomes active.
         if (!tailActive) tailScanEnd_ = static_cast<size_t>(n);
+        if (noiseRateMatch_)
+            advanceReferenceNoiseClock();
 
         // Apply crossfade if active (FR-040)
         if (crossfadeRemaining_ > 0) {
@@ -1130,6 +1173,104 @@ private:
         return (bandwidth > 0.0f) ? std::min(bandwidth, 1.0f) : 0.0f;
     }
 
+    /// @brief Design the bandwidth-noise lowpass and its gain, at the host rate or, with
+    /// setNoiseReferenceRate in effect, at the reference rate (T9.66).
+    /// @note NOT real-time safe
+    void designNoiseLowpass() noexcept {
+        noiseRateMatch_ = noiseReferenceRate_ > 0.0 && sampleRate_ != noiseReferenceRate_;
+        noiseRefStep_ = noiseRateMatch_ ? noiseReferenceRate_ / sampleRate_ : 1.0;
+        const double noiseRate = noiseRateMatch_ ? noiseReferenceRate_ : sampleRate_;
+
+        // Per-partial noise LP filter for bandwidth modulation.
+        // 4th-order Chebyshev Type I at 500 Hz with 1 dB ripple (~24 dB/oct).
+        // Loris uses 3rd-order Chebyshev; 4th-order is even steeper and maps
+        // cleanly to 2 biquad stages without needing a 1st-order section.
+        constexpr float kNoiseLpCutoffHz = 500.0f;
+        constexpr float kNoiseLpRippleDb = 1.0f;
+        constexpr size_t kNoiseLpStages = 2;
+        for (size_t s = 0; s < kNoiseLpStages; ++s) {
+            float q = FilterDesign::chebyshevQ(s, kNoiseLpStages, kNoiseLpRippleDb);
+            noiseLpCoeffs_[s] = BiquadCoefficients::calculate(
+                FilterType::Lowpass, kNoiseLpCutoffHz, q, 0.0f,
+                static_cast<float>(noiseRate));
+        }
+
+        // WI-8: measure the LCG->cascade output power for unit input and derive a
+        // gain so the filtered noise has E[noise^2] = 0.5, which makes the Loris
+        // bandwidth term ampMod = sqrt(1-bw) + noise*sqrt(2*bw) energy-preserving.
+        {
+            uint32_t seed = 0x9E3779B9u;
+            std::array<float, kNoiseLpNumStages> z1{};
+            std::array<float, kNoiseLpNumStages> z2{};
+            constexpr int kWarmup = 1024;
+            constexpr int kMeasure = 32768;
+            double sumSq = 0.0;
+            for (int n = 0; n < kWarmup + kMeasure; ++n) {
+                seed = seed * 1664525u + 1013904223u;
+                float x = static_cast<float>(static_cast<int32_t>(seed))
+                    * (1.0f / 2147483648.0f);
+                for (size_t s = 0; s < kNoiseLpNumStages; ++s) {
+                    const auto& c = noiseLpCoeffs_[s];
+                    float y = c.b0 * x + z1[s];
+                    z1[s] = c.b1 * x - c.a1 * y + z2[s];
+                    z2[s] = c.b2 * x - c.a2 * y;
+                    x = y;
+                }
+                if (n >= kWarmup)
+                    sumSq += static_cast<double>(x) * x;
+            }
+            const float rms =
+                std::sqrt(static_cast<float>(sumSq / static_cast<double>(kMeasure)));
+            constexpr float kTargetRms = 0.70710678f; // sqrt(0.5)
+            noiseNormGain_ = kTargetRms / std::max(rms, 1e-9f);
+        }
+    }
+
+    /// @brief One reference-grid noise tick (T9.66): each partial with bandwidth draws, in the
+    /// order the host-rate loop draws them; the previous tick's value is kept for interpolation.
+    void drawReferenceNoiseTick() noexcept {
+        for (int i = 0; i < activePartials_; ++i) {
+            if (bandwidth_[i] > 1e-4f) {
+                noiseRefPrev_[i] = noiseRefNext_[i];
+                noiseRefNext_[i] = nextFilteredNoise(i);
+            }
+        }
+        ++noiseNextTick_;
+    }
+
+    /// @brief Draw the reference ticks due at this sample (up to floor of its reference instant)
+    /// and return the sample's interpolation fraction between the last two ticks (T9.66).
+    [[nodiscard]] float referenceNoiseFraction() noexcept {
+        const double tick = std::floor(noiseRefClock_);
+        while (static_cast<double>(noiseNextTick_) <= tick)
+            drawReferenceNoiseTick();
+        return static_cast<float>(noiseRefClock_ - tick);
+    }
+
+    /// @brief Advance the reference clock by one host sample (T9.66). Ticks of a frame without
+    /// bandwidth draw nothing, so they are skipped rather than drawn.
+    void advanceReferenceNoiseClock() noexcept {
+        if (!hasBandwidth_)
+            noiseNextTick_ = std::max(noiseNextTick_, static_cast<int64_t>(std::floor(noiseRefClock_)) + 1);
+        noiseRefClock_ += noiseRefStep_;
+    }
+
+    /// @brief At a load (before the frame replaces the bandwidths), draw with the outgoing frame
+    /// every reference tick before the load's reference instant (T9.66). The first load after a
+    /// reset is tick 0. loadOffset: the load's instant minus its reference instant, host samples.
+    void catchUpReferenceNoise(double loadOffset) noexcept {
+        if (!noiseRateMatch_)
+            return;
+        if (!frameLoaded_) {
+            noiseRefClock_ = loadOffset * noiseRefStep_;
+            noiseNextTick_ = 0;
+            return;
+        }
+        const double instant = std::round(noiseRefClock_ - loadOffset * noiseRefStep_);
+        while (static_cast<double>(noiseNextTick_) < instant)
+            drawReferenceNoiseTick();
+    }
+
     /// @brief Generate a LP-filtered noise sample for bandwidth modulation.
     /// Uses a per-partial 4th-order Chebyshev Type I LP at 500 Hz (1 dB ripple)
     /// for steep rolloff, matching Loris's filtered noise approach.
@@ -1181,6 +1322,11 @@ private:
     /// @brief Recalculate epsilon for all active partials using per-source pitches.
     void recalculateSourceFrequencies() noexcept {
         constexpr float kMaxEpsilon = 1.99f;
+        const bool retune = referenceRetuneDue();
+        std::array<float, kMaxPartials> before{};   // T9.65: the coefficients the states ran at
+        if (retune)
+            for (size_t i = 0; std::cmp_less(i, activePartials_); ++i)
+                before[i] = effectiveCoefficient(i);
         for (int i = 0; i < activePartials_; ++i) {
             float freq = computeSourcePartialFrequency(i);
             float eps = 2.0f * std::sin(kPi * freq * inverseSampleRate_);
@@ -1188,6 +1334,8 @@ private:
         }
         continuityDirty_ = true;
         updateDetuneRateCorrection();
+        if (retune)
+            applyReferenceRateRetune(before);
     }
 
     /// @brief Recalculate epsilon for all active partials.
@@ -1198,6 +1346,11 @@ private:
         // Maximum safe epsilon to prevent MCF divergence near Nyquist
         // |epsilon| must be < 2.0; use 1.99 as safety margin
         constexpr float kMaxEpsilon = 1.99f;
+        const bool retune = referenceRetuneDue();
+        std::array<float, kMaxPartials> before{};   // T9.65: the coefficients the states ran at
+        if (retune)
+            for (size_t i = 0; std::cmp_less(i, activePartials_); ++i)
+                before[i] = effectiveCoefficient(i);
 
         for (int i = 0; i < activePartials_; ++i) {
             float freq = computePartialFrequency(i);
@@ -1206,6 +1359,8 @@ private:
         }
         continuityDirty_ = true;
         updateDetuneRateCorrection();
+        if (retune)
+            applyReferenceRateRetune(before);
     }
 
     /// @brief Recalculate anti-aliasing gains (FR-038).
@@ -1229,6 +1384,12 @@ private:
             // pre-compensate by multiplying by cos(pi*f/fs).
             float mcfCorrection = std::cos(kPi * freq * inverseSampleRate_);
             mcfCorrection = std::max(mcfCorrection, 0.0f); // past Nyquist -> silence
+            // T9.65: under the reference-rate retune the state carries the reference rate's MCF
+            // amplitude, so the correction is the reference rate's (silent past its Nyquist).
+            if (retuneRateMatch_ && !continuousFrequencyUpdates_) {
+                const float refHalf = static_cast<float>(0.5 * retuneReferenceRate_);
+                mcfCorrection = freq < refHalf ? std::cos(0.5f * kPi * freq / refHalf) : 0.0f;
+            }
 
             float aaGain;
             if (freq <= fadeStart) {
@@ -1424,6 +1585,134 @@ private:
     bool detuneRateMatch_ = false;   ///< opt-in on and the rate is not the reference rate
     alignas(32) std::array<float, kMaxPartials> detuneRateCorrection_{};   ///< per-partial factor on the detune
     alignas(32) std::array<float, kMaxPartials> effectiveDetune_{};        ///< detune x correction, per render
+    /// Opt-in (block-rate audit T9.65): see setReferenceRateRetune. 0 = off.
+    double retuneReferenceRate_ = 0.0;
+    bool retuneRateMatch_ = false;   ///< opt-in on and the rate is not the reference rate
+    double pendingLoadOffset_ = 0.0;   ///< setReferenceLoadOffset, for the next load (samples)
+    double loadOrigin_ = 0.0;          ///< the first load's offset (samples)
+    double loadDelta_ = 0.0;           ///< the last load's offset against the first's (samples)
+    /// Opt-in (block-rate audit T9.66): see setNoiseReferenceRate. 0 = off.
+    double noiseReferenceRate_ = 0.0;
+    bool noiseRateMatch_ = false;   ///< opt-in on and the rate is not the reference rate
+    double noiseRefStep_ = 1.0;     ///< reference ticks per host sample
+    double noiseRefClock_ = 0.0;    ///< reference instant of the next rendered sample (ticks since the first load)
+    int64_t noiseNextTick_ = 0;     ///< the next reference tick to draw
+    alignas(32) std::array<float, kMaxPartials> noiseRefPrev_{};   ///< per-partial noise at the tick before the last
+    alignas(32) std::array<float, kMaxPartials> noiseRefNext_{};   ///< per-partial noise at the last drawn tick
+
+    /// A load takes the offset setReferenceLoadOffset gave it (T9.65); the first load sets the origin.
+    void takeReferenceLoadOffset() noexcept {
+        if (!frameLoaded_)
+            loadOrigin_ = pendingLoadOffset_;
+        loadDelta_ = pendingLoadOffset_ - loadOrigin_;
+        pendingLoadOffset_ = 0.0;
+    }
+
+    /// The reference-rate retune applies to this frequency update (setReferenceRateRetune).
+    [[nodiscard]] bool referenceRetuneDue() const noexcept {
+        return retuneRateMatch_ && frameLoaded_ && !continuousFrequencyUpdates_;
+    }
+
+    /// The coefficient partial @p i renders with (processStereo's clamp of eps x detune).
+    [[nodiscard]] float effectiveCoefficient(size_t i) const noexcept {
+        const float detune = detuneRateMatch_ ? detuneMultiplier_[i] * detuneRateCorrection_[i]
+                                              : detuneMultiplier_[i];
+        return std::clamp(epsilon_[i] * detune, -1.99f, 1.99f);
+    }
+
+    /// The reference rate's coefficient for the frequency coefficient @p eps plays at this rate.
+    [[nodiscard]] double referenceCoefficient(double eps) const noexcept {
+        constexpr double kPiD = std::numbers::pi;
+        const double hz = std::asin(std::clamp(0.5 * eps, -1.0, 1.0)) * sampleRate_ / kPiD;
+        const double angle = std::clamp(kPiD * hz / retuneReferenceRate_, -0.5 * kPiD, 0.5 * kPiD);
+        return std::clamp(2.0 * std::sin(angle), -1.99, 1.99);
+    }
+
+    /// Reference-rate retune: @p before holds the effective coefficient each active partial's state
+    /// ran at before the update. Per partial whose coefficient moved, at its phase psi the reference
+    /// rate's state is (sR, cR) = (sin psi, cos(psi + hR1)), sin hR = epsR / 2; read under epsR2 it
+    /// has the phase psi2 and the amplitude AR2 (AR1 = 1). This rate's state is rewritten to the
+    /// phase psi2 and its amplitude A scaled by AR2: the state keeps the reference rate's MCF
+    /// amplitude, and recalculateAntiAliasing's correction is the reference rate's cos(hR), so the
+    /// rendered level, and its transient while the amplitude smoother moves to the new correction,
+    /// are the reference rate's.
+    void applyReferenceRateRetune(const std::array<float, kMaxPartials>& before) noexcept {
+        const auto n = static_cast<size_t>(activePartials_);
+        for (size_t i = 0; i < n; ++i) {
+            const double e1 = before[i];
+            const double e2 = effectiveCoefficient(i);
+            if (e1 == e2)
+                continue;
+            const double s = sinState_[i];
+            const double c = cosState_[i];
+            const double q1 = s * s + c * c + e1 * s * c;
+            if (!(q1 > 1e-30))
+                continue;
+            // This rate: s = A sin psi, c = A cos(psi + h1), A cos h1 = sqrt(q1).
+            const double h1s = 0.5 * e1;
+            const double h1c = std::sqrt(std::max(1.0 - h1s * h1s, 1e-12));
+            const double amp = std::sqrt(q1) / h1c;
+            const double sinHere = s / amp;
+            const double cosHere = (c / amp + sinHere * h1s) / h1c;
+            // The phase at the reference instant: loadDelta_ samples before (setReferenceLoadOffset).
+            const double back = 2.0 * std::asin(std::clamp(h1s, -1.0, 1.0)) * loadDelta_;
+            const double sinPsi = sinHere * std::cos(back) - cosHere * std::sin(back);
+            const double cosPsi = cosHere * std::cos(back) + sinHere * std::sin(back);
+            // The reference rate's state at the same phase, and its re-roll factor.
+            const double r1 = referenceCoefficient(e1);
+            const double r2 = referenceCoefficient(e2);
+            const double hRs = 0.5 * r1;
+            const double hRc = std::sqrt(std::max(1.0 - hRs * hRs, 0.0));
+            const double sR = sinPsi;
+            const double cR = cosPsi * hRc - sinPsi * hRs;
+            const double qR1 = sR * sR + cR * cR + r1 * sR * cR;
+            const double qR2 = sR * sR + cR * cR + r2 * sR * cR;
+            if (!(qR1 > 1e-30) || !(qR2 > 1e-30))
+                continue;
+            // The reference state read under the new coefficient: amplitude AR2, phase psi2.
+            const double hR2s = 0.5 * r2;
+            const double hR2c = std::sqrt(std::max(1.0 - hR2s * hR2s, 1e-12));
+            const double ampR2 = std::sqrt(qR2) / hR2c;
+            const double sinRef2 = sR / ampR2;
+            const double cosRef2 = (cR / ampR2 + sinRef2 * hR2s) / hR2c;
+            // ... carried forward to this load's instant at the new frequency.
+            const double h2s = 0.5 * e2;
+            const double forward = 2.0 * std::asin(std::clamp(h2s, -1.0, 1.0)) * loadDelta_;
+            const double sinPsi2 = sinRef2 * std::cos(forward) + cosRef2 * std::sin(forward);
+            const double cosPsi2 = cosRef2 * std::cos(forward) - sinRef2 * std::sin(forward);
+            // This rate's state at phase psi2, its amplitude A scaled by the reference rate's AR2.
+            const double h2c = std::sqrt(std::max(1.0 - h2s * h2s, 1e-12));
+            const double amp2 = amp * ampR2;
+            sinState_[i] = static_cast<float>(amp2 * sinPsi2);
+            cosState_[i] = static_cast<float>(amp2 * (cosPsi2 * h2c - sinPsi2 * h2s));
+        }
+    }
+
+    /// Reference-rate seed (first frame, with the retune): the seed (sin phi, cos phi) is read as
+    /// the reference rate's state under epsR, amplitude AR and phase psiR; this rate's state is
+    /// rewritten to the phase psiR with the amplitude AR (the convention applyReferenceRateRetune
+    /// keeps), so the partial starts at the reference rate's level.
+    void applyReferenceRateSeed() noexcept {
+        const auto n = static_cast<size_t>(activePartials_);
+        for (size_t i = 0; i < n; ++i) {
+            const double e = effectiveCoefficient(i);
+            const double r = referenceCoefficient(e);
+            const double sR = sinState_[i];
+            const double cR = cosState_[i];
+            const double qR = sR * sR + cR * cR + r * sR * cR;
+            if (!(qR > 1e-30))
+                continue;
+            const double hRs = 0.5 * r;
+            const double hRc = std::sqrt(std::max(1.0 - hRs * hRs, 1e-12));
+            const double ampR = std::sqrt(qR) / hRc;
+            const double sinPsi = sR / ampR;
+            const double cosPsi = (cR / ampR + sinPsi * hRs) / hRc;
+            const double hs = 0.5 * e;
+            const double hc = std::sqrt(std::max(1.0 - hs * hs, 1e-12));
+            sinState_[i] = static_cast<float>(ampR * sinPsi);
+            cosState_[i] = static_cast<float>(ampR * (cosPsi * hc - sinPsi * hs));
+        }
+    }
     /// Profundum Phase 9 T029 (bit-identical): set by every writer of epsilon_, detuneMultiplier_,
     /// activePartials_ or continuityEps_; reconcileContinuity() returns at once while it is clear. A
     /// pass with no writer since the previous one finds every entry already at its target, so

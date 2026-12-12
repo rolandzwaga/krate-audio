@@ -163,6 +163,18 @@ struct InnexusVoice
         // voicing reference (ruling B3); a branch at 44.1 kHz.
         oscillatorBank.setDetuneReferenceRate(Krate::DSP::kVoicingReferenceRateHz);
         transitionBank.setDetuneReferenceRate(Krate::DSP::kVoicingReferenceRateHz);
+        // RULE-1211-T929-HARMONIC-BANK-REROLL-RATE (block-rate audit T9.65): a
+        // frame's frequency change re-rolls each partial's level as it does at
+        // 44.1 kHz, so a chaotic analysis (sc-feedback) plays as loud at every
+        // rate; a branch at 44.1 kHz.
+        oscillatorBank.setReferenceRateRetune(Krate::DSP::kVoicingReferenceRateHz);
+        transitionBank.setReferenceRateRetune(Krate::DSP::kVoicingReferenceRateHz);
+        // RULE-1211-T929-INNEXUS-SIDECHAIN-RELEASE-LEVEL (block-rate audit T9.66):
+        // the bandwidth noise plays the 44.1 kHz realisation, so a noisy frame
+        // has the 44.1 kHz level at every instant (the sidechain release
+        // reference); a branch at 44.1 kHz.
+        oscillatorBank.setNoiseReferenceRate(Krate::DSP::kVoicingReferenceRateHz);
+        transitionBank.setNoiseReferenceRate(Krate::DSP::kVoicingReferenceRateHz);
         modalResonator.prepare(sampleRate);
         modalResonator.setDynamicsEnabled(kPhysicalModelDynamics);
         // BR-189 (block-rate audit T5.20): each mode's energy per unit

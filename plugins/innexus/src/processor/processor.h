@@ -578,6 +578,16 @@ private:
         const std::size_t analysisSamples = liveAnalysis_.samplesToNextFrame();
         return liveResampled_ ? liveResampler_.inputSamplesForOutputs(analysisSamples) : analysisSamples;
     }
+    /// A sidechain note-on load's offset, this load's instant minus its 44.1 kHz instant (block-rate T9.66), on the
+    /// live loads' timeline: a live load (broadcastFrameToVoices) is taken on the host sample that completes its last
+    /// 44.1 kHz sample j, floor(j fs / 44.1 kHz) + 1, against 44.1 kHz's load at sample j + 1, and is passed the offset
+    /// -frac(j fs / 44.1 kHz) (T9.65), which leaves out the constant 1 - fs / 44.1 kHz. A note-on, placed by its own
+    /// host sample, takes that constant's opposite, so a voice's live loads fall on its note-on's 44.1 kHz grid
+    /// (the bandwidth noise's reference ticks, HarmonicOscillatorBank::setNoiseReferenceRate). 0 for the 44.1 kHz family.
+    [[nodiscard]] double liveNoteLoadOffset() const noexcept
+    {
+        return liveResampled_ ? sampleRate_ / Krate::DSP::kVoicingReferenceRateHz - 1.0 : 0.0;
+    }
     /// The sidechain path of one slice (T3.33), after its synthesis: the mono output [offset, offset + n) into the
     /// feedback ring, the downmix with the ring's feedback mixed in, and pushSamples (Sidechain mode only).
     void processSidechainSlice(std::size_t offset, std::size_t n, const float* outL, const float* outR) noexcept;
@@ -591,7 +601,8 @@ private:
     /// Broadcast the current morphed frame (in voice_) to all active voices.
     /// Each voice loads at its own pitch (midiNote + pitchBend + expressionTuning).
     /// Also broadcasts residual frame if residual synth is prepared.
-    void broadcastFrameToVoices(int activePartialCount, bool loadResidual);
+    /// loadOffsetSamples: this load's instant minus its 44.1 kHz instant (HarmonicOscillatorBank::setReferenceLoadOffset).
+    void broadcastFrameToVoices(int activePartialCount, bool loadResidual, double loadOffsetSamples = 0.0);
 
     // =========================================================================
     // Parameter Atomics
@@ -854,6 +865,9 @@ private:
     Krate::DSP::StreamingResampler liveResampler_;
     /// The resampled sidechain of one slice: maxOutputSamples(kMaxSliceSamples), sized in setupProcessing.
     std::vector<float> liveResampledBuffer_;
+    /// 44.1 kHz samples out of liveResampler_ since its reset (block-rate T9.65): where a live frame loads against
+    /// its 44.1 kHz instant (render).
+    std::uint64_t liveResamplerOut_ = 0;
 
     /// Latest harmonic frame from live analysis
     Krate::DSP::HarmonicFrame currentLiveFrame_{};

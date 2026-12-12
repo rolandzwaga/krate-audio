@@ -311,6 +311,21 @@ public:
         leadPrimed_ = false;
     }
 
+    /// @brief Samples (at the prepared rate) by which the loop's delay time is shorter than the one the 44.1 kHz
+    ///        render reads (negative: longer), for the lines' 44.1 kHz read response
+    ///        (CrossfadingDelayLine::setReadMatchReferenceOffsetSamples, block-rate audit T9.75): a caller that
+    ///        lengthens the delay time away from 44.1 kHz keeps that response. The early read's lines take it on top
+    ///        of their lead, so call it after setOutputLeadSamples(). prepare() leaves 0.
+    void setReadMatchReferenceOffsetSamples(float samples) noexcept {
+        delayLineL_.setReadMatchReferenceOffsetSamples(samples);
+        delayLineR_.setReadMatchReferenceOffsetSamples(samples);
+        if (leadOn_) {
+            const auto leadSamples = static_cast<float>(static_cast<double>(leadMs_) * sampleRate_ / 1000.0);
+            leadLineL_.setReadMatchReferenceOffsetSamples(leadSamples + samples);
+            leadLineR_.setReadMatchReferenceOffsetSamples(leadSamples + samples);
+        }
+    }
+
     /// @brief processSample(), and the read setOutputLeadSamples() asks for into @p leadLeft / @p leadRight (the
     ///        loop's own output when no lead is set). @p left / @p right are the loop's output, as from
     ///        processSample(). @p leadDelayMs is the delay time the loop will be given L samples from now (the

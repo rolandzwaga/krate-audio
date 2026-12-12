@@ -403,6 +403,8 @@ void Processor::handleNoteOn(int noteNumber, float velocity, int32_t noteId)
             voice.antiClickSamplesRemaining = voice.antiClickLengthSamples;
         }
 
+        // T9.66: the note-on load on the live loads' 44.1 kHz timeline (the bandwidth noise follows it)
+        voice.oscillatorBank.setReferenceLoadOffset(isSidechainMode ? liveNoteLoadOffset() : 0.0);
         initVoiceForNoteOn(
             voice, noteNumber, velocity, noteId,
             voice.pitchBendSemitones,
@@ -446,6 +448,8 @@ void Processor::handleNoteOn(int noteNumber, float velocity, int32_t noteId)
             {
             case Krate::DSP::VoiceEvent::Type::NoteOn:
             {
+                // T9.66: the note-on load on the live loads' 44.1 kHz timeline (the bandwidth noise follows it)
+                voice.oscillatorBank.setReferenceLoadOffset(isSidechainMode ? liveNoteLoadOffset() : 0.0);
                 initVoiceForNoteOn(
                     voice, noteNumber, velocity, noteId,
                     0.0f, // fresh pitch bend for new voice
