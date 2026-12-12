@@ -493,6 +493,7 @@ Tasks that stop for the user's ruling
 | T9.51 | after_verification | Iterum Tape wet-path delay fix: (a) head times plus a wet-only delay to the 44.1 kHz time / (b) (a) plus the tape oversampler designed from the 44.1 kHz prototype / (c) another stage Step 1 names. | (a) | (a) (pre-authorised default, 2026-12-11); (b) if T9.21 attributes the Tape peak_db rows to the oversampler band. |
 | T9.53 | after_result | A Cathedral_Organ decay row still red after T9.12's Hall fix. | extend T9.12's fix / route by the attributed stage | As the brief's question (pre-authorised default, 2026-12-11); never a label. |
 | T9.56 | after_result | A pinned test still red with A + B (Seraphis seed spread; Vorago SC-010(a) golden), or a rate row A + B opens. | fix / re-capture the golden only for the ruled sound change | As the brief's question (pre-authorised default, 2026-12-11); the seed spread is never re-pinned; never a label. |
+| T9.76 | before | With the AllpassChain loop capped at 0.98 the chain rings as a resonator instead of latching on DC, so 'BandProcessor: a lane switch adds no burst over the held renders' (oversampling_crossfade_tests.cpp:526) fails for Allpass Resonant (held renders -29.6 dBFS against the -61 dBFS input bar; the switch itself adds at most 0.07 dB). May that case use the DC-blocker types' bar ('no more than 3 dB over the held renders')? And do the 9 moved 44.1 kHz rows (Spectral Pad, Allpass_Shimmer, 4 tail rows +61..+128 %) sound right (listen-now/T9.71/partA-allpass-limit-on vs -off)? | allow the 3 dB bar if the user hears part A as right | |
 | T9.57 | after_verification | Tape preset Motor Speed per preset: (a) a musical time from the name and genre, inertia 100 + 900 x the stored value / (b) 500 ms / speed / (c) user times. | (a) | (user, 2026-12-11) Yes, fix the generator; (a) is the pre-authorised default, before / after WAVs in the morning report. |
 
 ## Findings to tasks
@@ -4215,7 +4216,7 @@ Ruling Q9-J (a) then (b): the estimator already interpolates (worst 0.0005 Hz on
 
 - Findings: ADOPT-T9.49 (no rows: the CHANGELOG lines of every phase-9 change)
 - Flags: none
-- Prerequisites: T9.1, T9.2, T9.3, T9.4, T9.5, T9.6, T9.7, T9.8, T9.9, T9.10, T9.11, T9.12, T9.14, T9.16, T9.18, T9.22, T9.23, T9.25, T9.26, T9.28, T9.31, T9.32, T9.33, T9.42, T9.43, T9.46, T9.47, T9.50, T9.56, T9.57, T9.58, T9.59, T9.60, T9.61, T9.62, T9.63, T9.64, T9.65, T9.66, T9.67, T9.68, T9.69, T9.70, T9.71
+- Prerequisites: T9.1, T9.2, T9.3, T9.4, T9.5, T9.6, T9.7, T9.8, T9.9, T9.10, T9.11, T9.12, T9.14, T9.16, T9.18, T9.22, T9.23, T9.25, T9.26, T9.28, T9.31, T9.32, T9.33, T9.42, T9.43, T9.46, T9.47, T9.50, T9.56, T9.57, T9.58, T9.59, T9.60, T9.61, T9.62, T9.63, T9.64, T9.65, T9.66, T9.67, T9.68, T9.69, T9.70, T9.71, T9.72, T9.73, T9.74, T9.75, T9.76, T9.77
 - Model: sonnet
 - Runs alone: no
 - Ruling: none
@@ -4332,7 +4333,7 @@ T9.25 (run 23) localised the String body's rate drift to WaveguideString::writeR
 
 - Findings: RULE-1211-T931-PROFUNDUM-EXCITATION-TILT
 - Flags: CROSS-PLUGIN IMPACT, REFERENCE-SOUND, BASELINE, VERIFY-FIRST
-- Prerequisites: T9.31
+- Prerequisites: T9.31, T9.73
 - Model: opus
 - Runs alone: no
 - Ruling: none
@@ -4470,6 +4471,84 @@ With the click layer fixed (T9.59), NoiseBurst still loses about 0.5 dB and 7 % 
 - Touches: `plugins/disrumpo/src/dsp/distortion_adapter.cpp`: *; `plugins/disrumpo/src/dsp/distortion_adapter.h`: +; `plugins/disrumpo/src/dsp/band_processor.h`: *; `plugins/disrumpo/src/dsp/distortion_types.h`: +; `plugins/disrumpo/src/dsp/sweep_processor.h`: +; `plugins/disrumpo/src/processor/processor.cpp`: +; `plugins/disrumpo/tests/unit/block_rate_test.cpp`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +; `plugins/disrumpo/CHANGELOG.md`: +. New files: none.
 
 The user heard three of the five T9.43 presets differ from 44.1 kHz (2026-12-12): Sample Rate Crush at 192 kHz, Spectral Pad's stereo field at 96 kHz, Sharp Focus at 192 kHz. Rossler Morph and Random Scan sounded the same. The task bisects each preset to its component and fixes it. Brief: [tasks/T9.71.md](tasks/T9.71.md)
+
+### T9.72 — Profundum: Envelope Restart's remaining brightness rows (HarmonicFold lag, Crush, residual), follow-up of T9.61
+
+- Findings: RULE-1212-T961-ENVELOPE-RESTART-REMAINDER
+- Flags: REFERENCE-SOUND, BASELINE, SHARED-CODE, VERIFY-FIRST
+- Prerequisites: T9.61, T9.62
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 360 min
+- Touches: `dsp/include/krate/dsp/processors/oversampled_residual_path.h`: +; `dsp/include/krate/dsp/processors/harmonic_fold.h`: *; `dsp/include/krate/dsp/systems/profundum_core.h`: +; `plugins/profundum/tests/block_rate_baseline.txt`: +; `plugins/profundum/CHANGELOG.md`: +. New files: none.
+
+T9.61 (run 25) leaves eight Envelope Restart rows: the HarmonicFold zero-delay-base / oversampled-residual lag (a shared helper with T9.61's compensation), Crush after T9.62, and a residual with everything nonlinear off. Brief: [tasks/T9.72.md](tasks/T9.72.md)
+
+### T9.73 — Profundum: the preset-load-under-held-note step metric reads sample alignment, not the load transient (SC-028; unblocks T9.61)
+
+- Findings: RULE-1212-T961-SC028-ALIGNMENT
+- Flags: VERIFY-FIRST
+- Prerequisites: none
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 180 min
+- Touches: `plugins/profundum/tests/integration/preset_rt_test.cpp`: +; `plugins/profundum/src/processor/processor.cpp`: +; `plugins/profundum/CHANGELOG.md`: +. New files: none.
+
+T9.61 (run 25) turned Profundum_PresetLoadUnderHeldNote red at 48 kHz, but both of its readings are sub-sample alignment readings of one physical-unit edge. The metric becomes alignment-robust with the bar of 2 kept; the restore edge is shaped only if it is still above 2. T9.61 then lands on top. Brief: [tasks/T9.73.md](tasks/T9.73.md)
+
+### T9.74 — Seraphis / Vorago: the 72 rate rows T9.56's estimator onset law opens (follow-up of T9.56)
+
+- Findings: RULE-1212-T956-OPENED-ROWS
+- Flags: REFERENCE-SOUND, BASELINE, SHARED-CODE, VERIFY-FIRST
+- Prerequisites: T9.56
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 480 min
+- Touches: `dsp/include/krate/dsp/processors/continuous_body.h`: *; `plugins/seraphis/tests/block_rate_baseline.txt`: +; `plugins/vorago/tests/block_rate_baseline.txt`: +; `plugins/seraphis/CHANGELOG.md`: +; `plugins/vorago/CHANGELOG.md`: +. New files: none.
+
+T9.56's ContinuousBody estimator onset law (run 25, parked for the user's listening) closes 157 rows and opens 72 Seraphis / Vorago rows. Runs only if the user accepts T9.56. Brief: [tasks/T9.74.md](tasks/T9.74.md)
+
+### T9.75 — Iterum Digital: Pristine echo-time offset at high rates, the 48 kHz-family loop peak, the 48k automation centroid and the Lo-Fi 192 kHz island passband (follow-up of T9.42)
+
+- Findings: RULE-1212-T942-DIGITAL-REMAINDER
+- Flags: REFERENCE-SOUND, BASELINE, SHARED-CODE, VERIFY-FIRST
+- Prerequisites: T9.42
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 360 min
+- Touches: `dsp/include/krate/dsp/effects/digital_delay.h`: *; `dsp/include/krate/dsp/systems/feedback_network.h`: +; `dsp/include/krate/dsp/primitives/streaming_resampler.h`: +; `plugins/iterum/tests/block_rate_baseline.txt`: +; `plugins/iterum/CHANGELOG.md`: +. New files: none.
+
+T9.42 (run 25) asserted only the era stage's share. The Pristine DigitalDelay echo-time offset (1-3 samples early at 88.2-192 kHz), the Digital loop's 48 kHz-family peak, the 48k automation centroid and the Lo-Fi 192 kHz island passband are fixed here. Brief: [tasks/T9.75.md](tasks/T9.75.md)
+
+### T9.76 — Disrumpo: turn on the AllpassChain loop-gain cap, so Spectral Pad's chance-latched one-ear drone goes (T9.71 part A; needs the user's ruling and listening)
+
+- Findings: RULE-1212-T971-ALLPASS-CHAIN-LATCH
+- Flags: REFERENCE-SOUND, BASELINE
+- Prerequisites: T9.71
+- Model: opus
+- Runs alone: no
+- Ruling: before
+- Estimate: 120 min
+- Touches: `plugins/disrumpo/src/dsp/distortion_adapter.cpp`: +; `plugins/disrumpo/tests/dsp/oversampling_crossfade_tests.cpp`: +; `plugins/disrumpo/tests/block_rate_baseline.txt`: +; `plugins/disrumpo/CHANGELOG.md`: +. New files: none.
+
+T9.71 part A: the AllpassChain loop-gain cap is committed off. Turning it on removes Spectral Pad's chance-latched one-ear drone (a state bug), but changes one existing lane-switch assertion and 9 rows at 44.1 kHz, so it waits for the user's ruling and listening. Brief: [tasks/T9.76.md](tasks/T9.76.md)
+
+### T9.77 — Profundum: Punch Anchor still brighter at 96 / 192 kHz after T9.61 and T9.72 (follow-up of T9.62, which refuted the Crush kernel)
+
+- Findings: RULE-1212-T962-PUNCH-ANCHOR-OPEN
+- Flags: REFERENCE-SOUND, BASELINE, SHARED-CODE, VERIFY-FIRST
+- Prerequisites: T9.61, T9.72
+- Model: opus
+- Runs alone: no
+- Ruling: none
+- Estimate: 300 min
+- Touches: `dsp/include/krate/dsp/systems/bass_character_stage.h`: +; `dsp/include/krate/dsp/processors/harmonic_fold.h`: +; `dsp/include/krate/dsp/systems/profundum_core.h`: +; `plugins/profundum/tests/block_rate_baseline.txt`: +; `plugins/profundum/CHANGELOG.md`: +. New files: none.
+
+T9.62 (run 25) refuted the Crush HoldEngine kernel as Punch Anchor's cause. The user heard Punch Anchor as different, so its rows are re-read after T9.61 and T9.72 and what is left is attributed in the plugin chain and fixed. Brief: [tasks/T9.77.md](tasks/T9.77.md)
 
 ## Phase 8 — Versions and changelogs
 
