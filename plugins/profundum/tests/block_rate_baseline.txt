@@ -7,8 +7,8 @@ Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Dark To Bright|rate|192k vs 4
 Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Dark To Bright|rate|96k vs 44.1k|attack_ms  # unassigned
 Profundum_BlockRate_Presets_Rate_2|preset:Kicks/Club Kick|rate|192k vs 44.1k|band_distance_db  # BR-228
 Profundum_BlockRate_Presets_Rate_2|preset:Kicks/Club Kick|rate|96k vs 44.1k|band_distance_db  # unassigned ruled 2026-12-11
-Profundum_BlockRate_Presets_Rate_2|preset:Plucked/Punch Anchor|rate|192k vs 44.1k|band_distance_db  # BR-242
-Profundum_BlockRate_Presets_Rate_2|preset:Plucked/Punch Anchor|rate|192k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Presets_Rate_2|preset:Plucked/Punch Anchor|rate|192k vs 44.1k|band_distance_db  # BR-242, inaudible, user listening 2026-12-12
+Profundum_BlockRate_Presets_Rate_2|preset:Plucked/Punch Anchor|rate|192k vs 44.1k|centroid_pct  # BR-242, inaudible, user listening 2026-12-12
 Profundum_BlockRate_Presets_Rate_2|preset:Resonant/Poly Swell|rate|192k vs 44.1k|attack_ms  # unassigned ruled 2026-12-11
 Profundum_BlockRate_Presets_Rate_3|preset:Plucked/Rebound|rate|192k vs 44.1k|attack_ms  # unassigned
 Profundum_BlockRate_Presets_Rate_3|preset:Plucked/Rebound|rate|192k vs 44.1k|band_distance_db  # unassigned ruled 2026-12-11
