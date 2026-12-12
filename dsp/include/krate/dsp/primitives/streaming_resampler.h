@@ -16,6 +16,11 @@
 // - Passband to min(20 kHz, 0.4535 x the lower rate), stopband from the lower
 //   rate minus that edge, Kaiser designed for kStopbandDb: images (up) and
 //   aliases into the passband (down) are at least 90 dB down.
+// - Latency::Low (opt-in at prepare(), block-rate audit T9.64): passband to
+//   min(18 kHz, 0.408 x the lower rate), 100 dB Kaiser, about half the kernel.
+//   A 44.1 kHz island (host -> 44.1 kHz -> host) round trip is 0.80 ms at
+//   every host rate 48..192 kHz (Standard: 1.67 ms); the 90 dB bar holds for
+//   the 18 kHz passband. The default (Latency::Standard) is the kernel above.
 // - A reduced denominator up to kMaxExactPhases gets one coefficient row per
 //   phase (every 44.1 kHz <-> 48 / 88.2 / 96 / 176.4 / 192 kHz pair); any
 //   other ratio interpolates linearly between kInterpolatedPhases rows.
@@ -64,9 +69,20 @@ public:
     static constexpr double kMinRateHz = 1000.0;
     static constexpr double kMaxRateHz = 1536000.0;
 
+    /// Low-latency Kaiser design attenuation (the bar is 90 dB).
+    static constexpr double kLowLatencyStopbandDb = 100.0;
+    /// The low-latency passband edge at 44.1 kHz; that fraction of the lower rate below it.
+    static constexpr double kLowLatencyPassbandEdgeHz = 18000.0;
+
+    /// The kernel prepare() designs.
+    enum class Latency : std::uint8_t {
+        Standard,   ///< kStopbandDb, passband to kPassbandEdgeHz (the default)
+        Low         ///< kLowLatencyStopbandDb, passband to kLowLatencyPassbandEdgeHz: about half the delay
+    };
+
     /// Designs the kernel for fsIn -> fsOut and sizes the history for calls of
     /// up to maxBlock input samples (longer calls are cut internally); resets.
-    void prepare(double fsIn, double fsOut, std::size_t maxBlock) {
+    void prepare(double fsIn, double fsOut, std::size_t maxBlock, Latency latency = Latency::Standard) {
         fsIn = clampRate(fsIn);
         fsOut = clampRate(fsOut);
         const auto inMilli = static_cast<std::int64_t>(std::llround(fsIn * 1000.0));
@@ -76,12 +92,15 @@ public:
         den_ = outMilli / g;
         maxBlock_ = std::max<std::size_t>(maxBlock, 1);
 
+        const bool low = latency == Latency::Low;
+        const double stopbandDb = low ? kLowLatencyStopbandDb : kStopbandDb;
         const double fsLow = std::min(fsIn, fsOut);
-        const double fPass = std::min(kPassbandEdgeHz, 0.4535 * fsLow);
+        const double fPass = low ? std::min(kLowLatencyPassbandEdgeHz, kLowLatencyPassbandEdgeHz / 44100.0 * fsLow)
+                                 : std::min(kPassbandEdgeHz, 0.4535 * fsLow);
         const double fStop = fsLow - fPass;
         const double cutoff = 0.5 * fsLow / fsIn;   // cycles per input sample
         constexpr double kTwoPiD = 6.283185307179586;
-        const double lengthLow = (kStopbandDb - 7.95) / (2.285 * kTwoPiD * (fStop - fPass) / fsLow);
+        const double lengthLow = (stopbandDb - 7.95) / (2.285 * kTwoPiD * (fStop - fPass) / fsLow);
         const double halfIn = 0.5 * lengthLow * fsIn / fsLow;
         half_ = std::max<std::size_t>(static_cast<std::size_t>(std::ceil(halfIn)), 1);
         taps_ = 2 * half_;
@@ -90,7 +109,7 @@ public:
         phases_ = exact_ ? static_cast<std::size_t>(den_) : kInterpolatedPhases;
         const std::size_t rows = exact_ ? phases_ : phases_ + 1;
         table_.assign(rows * taps_, 0.0f);
-        const double beta = 0.1102 * (kStopbandDb - 8.7);
+        const double beta = 0.1102 * (stopbandDb - 8.7);
         const double i0Beta = static_cast<double>(Window::besselI0(static_cast<float>(beta)));
         const double radius = static_cast<double>(half_);
         constexpr double kPiD = 3.141592653589793;
@@ -182,7 +201,8 @@ public:
         return needed > 0 ? static_cast<std::size_t>(needed) : 0;
     }
 
-    /// Latency in output samples: H input samples x fsOut / fsIn.
+    /// Latency in output samples: H input samples x fsOut / fsIn. Both kernels are
+    /// symmetric (linear phase), so this is the group delay at every frequency.
     [[nodiscard]] double latencySamples() const noexcept {
         if (taps_ == 0)
             return 0.0;

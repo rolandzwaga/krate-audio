@@ -1029,6 +1029,7 @@ public:
             // Amount sets (feedback_exciter.h), so the loop dies out.
             auto& bank = bodyBank_.getSharedBank();
             usedLevelCurve_.fill(0.0f);
+            frictionExpectedPeak_ = 0.0f;
             if (bodyBank_.getCurrentType() == BodyModelType::String)
             {
                 // T2.11 (MB-175, MB-221): String runs a WaveguideString, not
@@ -1124,6 +1125,29 @@ public:
                         usedLevelCurve_ = suppliedLevelCurve_;
                     }
                     measuredStrikeLevel = strikeLevelFromCurve(usedLevelCurve_, velocity);
+                }
+                // T9.68 (T9.59 item 4, ruling 2026-12-11): a held Friction note's level
+                // reference is the strike's EXPECTED body peak at this
+                // velocity (the mean over the fixed probe seeds, measured with
+                // the gains), not the peak of this hit's strike: the click
+                // layer's noise made that one draw per hit, and the held level
+                // of one pad spread over about 6 dB from hit to hit. A
+                // Friction pad has no measured strike level, so its level
+                // curve carries these peaks (measured, supplied and handed
+                // out as the strike-level curve, StrikeNormGains::levelCurve).
+                if (exciterBank_.getPendingType() == ExciterType::Friction)
+                {
+                    if (!gainsSupplied_)
+                    {
+                        measureFrictionPeakSteps(bank, strikeLevelStepMask(velocity) | strikeLevelProbeSteps_);
+                        usedLevelCurve_ = frictionPeakCurve_;
+                    }
+                    else
+                    {
+                        usedLevelCurve_ = suppliedLevelCurve_;
+                    }
+                    frictionExpectedPeak_ =
+                        frictionPeakFromCurve(usedLevelCurve_, velocity) * g * bodyTrimGain_;
                 }
             }
             // NOTE: the secondary (shell) bank's output gain is set AFTER
@@ -2000,7 +2024,8 @@ private:
         {
             if (bow.isHoldPending())
             {
-                bow.setStrikePeak(frictionStrikePeak_);
+                // T9.68: the expected strike peak, where measured.
+                bow.setStrikePeak(frictionExpectedPeak_ > 0.0f ? frictionExpectedPeak_ : frictionStrikePeak_);
                 trackStrikePeak_ = false;
             }
             setBowTaps(true);
@@ -3219,6 +3244,7 @@ private:
             // full-velocity point is 1 by definition, the others are probed
             // on demand (measureStrikeLevelSteps).
             strikeLevelCurve_.fill(0.0f);
+            frictionPeakCurve_.fill(0.0f);  // T9.68
             strikeLevelRefAmpSq_ = 0.0f;
             if (body != BodyModelType::String && strikeNormRefEnergy_ > 0.0f)
                 strikeLevelCurve_[kStrikeLevelSteps - 1] = 1.0f;
@@ -3313,6 +3339,43 @@ private:
     {
         return level / std::max(velocity, 1.0e-3f)
              * std::sqrt(clickLayer_.burstMs(1.0f) / clickLayer_.burstMs(velocity));
+    }
+
+    // T9.68 (T9.59 item 4, ruling 2026-12-11): probe the points of `mask` (the strike-level
+    // grid, v_k = (k + 1) / kStrikeLevelSteps) of a Friction pad's expected
+    // strike peak the cached curve does not hold yet: the mean peak at unity
+    // bank gain over the kStrikeProbeSeeds fixed probe seeds (the click at the
+    // drive a Friction note plays, kClickDriveFraction), as the strike-norm
+    // gain is probed. Cached with the strike-norm gain; allocation-free.
+    void measureFrictionPeakSteps(Krate::DSP::ModalResonatorBank& bank, std::uint32_t mask) noexcept
+    {
+        for (int j = 0; j < kStrikeLevelSteps; ++j)
+        {
+            const auto ji = static_cast<std::size_t>(j);
+            if ((mask & (1u << j)) == 0u || frictionPeakCurve_[ji] > 0.0f)
+                continue;
+            const float v = static_cast<float>(j + 1) / static_cast<float>(kStrikeLevelSteps);
+            float refAmpSq = 0.0f;
+            frictionPeakCurve_[ji] =
+                probeStrikePeakExcited(bank, ExciterType::Friction, v, refAmpSq, kStrikeProbeSeeds);
+        }
+    }
+
+    // T9.68: the expected strike peak at `velocity` (unity bank gain) from
+    // `curve`, interpolated as strikeLevelFromCurve interpolates a level;
+    // 0 when a point it needs was not measured.
+    [[nodiscard]] static float frictionPeakFromCurve(const StrikeLevelCurve& curve, float velocity) noexcept
+    {
+        float top = 0.0f;
+        for (float p : curve)
+            top = std::max(top, p);
+        if (top <= 0.0f)
+            return 0.0f;
+        StrikeLevelCurve ratio{};
+        for (std::size_t k = 0; k < ratio.size(); ++k)
+            ratio[k] = curve[k] / top;
+        const float level = strikeLevelFromCurve(ratio, velocity);
+        return level > 0.0f ? level * top : 0.0f;
     }
 
     // T2.11 (MB-175, MB-221): the String body's strike peak, measured like
@@ -4403,6 +4466,12 @@ private:
     StrikeLevelCurve suppliedLevelCurve_{};
     StrikeLevelCurve usedLevelCurve_{};
     std::uint32_t    strikeLevelProbeSteps_ = 0;
+    // T9.68: a Friction pad's expected strike peak (unity bank gain) on the
+    // same grid, cached with the strike-norm gain (supplied and used as the
+    // level curve), and this note's expected strike peak in body units (0 =
+    // none: the tracked peak).
+    StrikeLevelCurve frictionPeakCurve_{};
+    float            frictionExpectedPeak_ = 0.0f;
     // T4.13: this note's gain on the click's direct output (level / velocity
     // when the strike level is measured, else 1).
     float            clickDirectGain_ = 1.0f;

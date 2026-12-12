@@ -385,7 +385,7 @@
       "scope": "Krate::DSP::DropPhaseLock",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/drop_phase_lock.h",
-      "line": 391
+      "line": 405
     },
     {
       "name": "BranchOut",
@@ -409,7 +409,7 @@
       "scope": "Krate::DSP::WaveguideString",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/waveguide_string.h",
-      "line": 694
+      "line": 698
     },
     {
       "name": "BrownianDrift",
@@ -441,7 +441,7 @@
       "scope": "Krate::DSP::DropPhaseLock",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/drop_phase_lock.h",
-      "line": 234
+      "line": 241
     },
     {
       "name": "CarrierState",
@@ -529,7 +529,7 @@
       "scope": "Krate::DSP",
       "layer": "systems",
       "header": "dsp/include/krate/dsp/systems/character_processor.h",
-      "line": 88
+      "line": 90
     },
     {
       "name": "ChebyshevShaper",
@@ -897,7 +897,7 @@
       "scope": "Krate::DSP",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/drop_phase_lock.h",
-      "line": 64
+      "line": 71
     },
     {
       "name": "DuckingDelay",
@@ -1033,7 +1033,7 @@
       "scope": "Krate::DSP::DropPhaseLock",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/drop_phase_lock.h",
-      "line": 229
+      "line": 236
     },
     {
       "name": "Event",
@@ -2721,7 +2721,7 @@
       "scope": "Krate::DSP::DropPhaseLock",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/drop_phase_lock.h",
-      "line": 219
+      "line": 226
     },
     {
       "name": "PrepareConfig",
@@ -2985,7 +2985,7 @@
       "scope": "Krate::DSP::WaveguideString",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/waveguide_string.h",
-      "line": 1408
+      "line": 1446
     },
     {
       "name": "ReadSectionInUse",
@@ -2993,7 +2993,7 @@
       "scope": "Krate::DSP::WaveguideString",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/waveguide_string.h",
-      "line": 1418
+      "line": 1456
     },
     {
       "name": "Rectifier",
@@ -3809,7 +3809,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/streaming_resampler.h",
-      "line": 56
+      "line": 61
     },
     {
       "name": "SubharmonicEngine",

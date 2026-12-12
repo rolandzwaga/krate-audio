@@ -135,6 +135,8 @@ public:
         feedbackBufferL_.resize(maxBlockSize);
         feedbackBufferR_.resize(maxBlockSize);
 
+        leadOn_ = false;  // setOutputLeadSamples() after prepare() turns the early read on
+        leadMs_ = 0.0f;
         prepared_ = true;
     }
 
@@ -170,13 +172,22 @@ public:
 
         // Reset processing state so parameters can snap again
         hasProcessed_ = false;
+
+        // The early read's lines (setOutputLeadSamples), cleared with the loop's and snapped again
+        if (leadOn_) {
+            leadLineL_.startIncrementalReset();
+            leadLineR_.startIncrementalReset();
+        }
+        leadPrimed_ = false;
     }
 
     /// @brief Clear up to @p budget more delay-line samples (deducted from it).
     /// @return true once the started reset is complete.
     bool continueIncrementalReset(std::size_t& budget) noexcept {
         return delayLineL_.continueIncrementalReset(budget) &&
-               delayLineR_.continueIncrementalReset(budget);
+               delayLineR_.continueIncrementalReset(budget) &&
+               (!leadOn_ || (leadLineL_.continueIncrementalReset(budget) &&
+                             leadLineR_.continueIncrementalReset(budget)));
     }
 
     /// @brief Check if prepared
@@ -275,6 +286,64 @@ public:
         hasProcessed_ = true;
         delaySmoother_.setTarget(targetDelayMs_);
         processStereoFrame(left, right);
+    }
+
+    /// @brief Also read the delay @p samples (at the prepared rate, may be fractional) EARLIER than the loop does,
+    ///        for a stage after the network that delays the output by that much (block-rate audit T9.42: a stage
+    ///        resampled to 44.1 kHz): the stage's output then lands on the delay time. The loop's read is
+    ///        unchanged. A second pair of lines takes the loop's writes, so this allocates: call it after
+    ///        prepare(), never on the audio thread. 0 (the state prepare() leaves) turns it off.
+    ///        processSampleWithLead() returns the early read; its delay time comes in L samples ahead of the
+    ///        loop's and is smoothed as the loop's, so the read leaves the stage on the loop's trajectory.
+    void setOutputLeadSamples(double samples) noexcept {
+        leadOn_ = prepared_ && samples > 0.0;
+        if (!leadOn_) {
+            leadMs_ = 0.0f;
+            return;
+        }
+        leadMs_ = static_cast<float>(samples * 1000.0 / sampleRate_);
+        leadDelaySmoother_.configure(kSmoothingTimeMs, static_cast<float>(sampleRate_));
+        for (CrossfadingDelayLine* line : {&leadLineL_, &leadLineR_}) {
+            line->prepare(sampleRate_, maxDelayMs_ / 1000.0f);
+            // The early read keeps the 44.1 kHz read response of the delay time (T9.8)
+            line->setReadMatchReferenceOffsetSamples(static_cast<float>(samples));
+        }
+        leadPrimed_ = false;
+    }
+
+    /// @brief processSample(), and the read setOutputLeadSamples() asks for into @p leadLeft / @p leadRight (the
+    ///        loop's own output when no lead is set). @p left / @p right are the loop's output, as from
+    ///        processSample(). @p leadDelayMs is the delay time the loop will be given L samples from now (the
+    ///        caller's control run that far ahead); it is smoothed as the loop's and read L earlier.
+    void processSampleWithLead(float& left, float& right, float& leadLeft, float& leadRight, float delayMs,
+                               float leadDelayMs, float feedback, const BlockContext& ctx) noexcept {
+        processSample(left, right, delayMs, feedback, ctx);
+        if (!leadOn_ || !prepared_) {
+            leadLeft = left;
+            leadRight = right;
+            return;
+        }
+        // The loop's delay L samples from now, smoothed as the loop's (snapped with it), read L earlier; read
+        // before this sample's write
+        const float leadTarget = std::clamp(leadDelayMs, 0.0f, maxDelayMs_);
+        if (!leadPrimed_) {
+            leadDelaySmoother_.snapTo(leadTarget);
+        } else {
+            leadDelaySmoother_.setTarget(leadTarget);
+        }
+        const float readMs = leadDelaySmoother_.process() - leadMs_;
+        if (!leadPrimed_) {
+            leadLineL_.snapToDelayMs(readMs);
+            leadLineR_.snapToDelayMs(readMs);
+            leadPrimed_ = true;
+        } else {
+            leadLineL_.setDelayMs(readMs);
+            leadLineR_.setDelayMs(readMs);
+        }
+        leadLeft = leadLineL_.read();
+        leadRight = leadLineR_.read();
+        leadLineL_.write(lastToDelayL_);
+        leadLineR_.write(lastToDelayR_);
     }
 
     // =========================================================================
@@ -445,6 +514,16 @@ private:
     // Layer 1 primitives
     CrossfadingDelayLine delayLineL_;
     CrossfadingDelayLine delayLineR_;
+
+    // The early read (setOutputLeadSamples): a second pair of lines written as the loop's, read leadMs_ earlier
+    CrossfadingDelayLine leadLineL_;
+    CrossfadingDelayLine leadLineR_;
+    float leadMs_ = 0.0f;
+    OnePoleSmoother leadDelaySmoother_;  ///< the loop's delaySmoother_, run on the delay time L samples ahead
+    bool leadOn_ = false;
+    bool leadPrimed_ = false;  ///< the lead lines have been snapped since setOutputLeadSamples() / reset
+    float lastToDelayL_ = 0.0f;  ///< the sample processStereoFrame() wrote to the loop's lines last
+    float lastToDelayR_ = 0.0f;
     OnePoleSmoother feedbackSmoother_;
     OnePoleSmoother delaySmoother_;
     OnePoleSmoother crossFeedbackSmoother_;
@@ -558,6 +637,8 @@ private:
         // Write mixed signal to delay lines
         delayLineL_.write(toDelayL);
         delayLineR_.write(toDelayR);
+        lastToDelayL_ = toDelayL;  // for the early read's lines (processSampleWithLead)
+        lastToDelayR_ = toDelayR;
 
         // Output is the delayed signal, or with setOutputProcessed(true) that signal after the loop's filters,
         // saturation and DC blocker (before the cross-feedback)

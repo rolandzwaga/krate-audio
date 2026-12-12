@@ -652,6 +652,10 @@ const std::vector<LimiterHeadroomTrim> kLimiterHeadroomTrims = {
     {.kit="Orchestral", .pad=1, .levelDb=-0.9},            {.kit="Rock Big Room", .pad=16, .levelDb=-1.1},
     {.kit="Latin Perc", .pad=20, .levelDb=-2.2},           {.kit="Experimental FX Kit", .pad=8, .levelDb=-0.3},
     {.kit="Glass Bell Garden", .pad=31, .levelDb=-0.5},
+    // Fix plan T9.60 (ruling run24-T9.60-r3): the String loop is linear now,
+    // so this pad's hottest velocity-127 hits keep the peak the old clipping
+    // shaved off (-0.95 dBTP at 48 kHz); the same trim at every rate.
+    {.kit="World Metal", .pad=22, .levelDb=-0.5},
 };
 
 // Fix plan T5.78 (block-rate audit, RULE-1209-MEMBRUM-UNNATURAL-LIMITER): the

@@ -233,6 +233,12 @@ public:
     ///   mode to match and rings as set; its response at 0 Hz, which a 48 kHz
     ///   render does not have, is subtracted through kappa (a heavily damped
     ///   ultrasonic mode otherwise adds a direct path to the audio band).
+    /// - Each lightly damped mode well below a third of the reference rate
+    ///   adds a g to a second direct term, highpassed above the lowest such mode,
+    ///   which gives its skirt (its answer well above its frequency) the
+    ///   reference skirt's level up to that third (skirtDirectCoefficient,
+    ///   skirtWeight, skirtTerm; block-rate audit T9.70). Not while bow mode
+    ///   is on. getDirectGain() does not include it.
     /// All of it is skipped by a branch at the reference rate, so a render
     /// there is unchanged. Takes effect at the next setModes / updateModes /
     /// retuneModes; `getModeFrequency` keeps returning the frequency that was
@@ -326,6 +332,7 @@ public:
         std::memset(cosState_, 0, sizeof(cosState_));
         envelopeState_ = 0.0f;
         previousEnvelope_ = 0.0f;
+        skirtHp_.reset();  // T9.70
         if (releaseRate_ != 0.0f) {
             releaseRate_ = 0.0f;
             updateDampingLaw(storedDampingLaw_);
@@ -408,6 +415,7 @@ public:
         std::memset(cosState_, 0, sizeof(cosState_));
         envelopeState_ = 0.0f;
         previousEnvelope_ = 0.0f;
+        skirtHp_.reset();  // T9.70
         releaseRate_ = 0.0f;  // a note-on ends any release
         decayDitherState_ = kDecayDitherSeed;  // a note-on renders the same whatever came before
         computeModeCoefficients(frequencies, amplitudes, numPartials,
@@ -677,6 +685,11 @@ public:
         // without it evaluates the same expression as before.
         if (directGain_ != 0.0f)
             modeSum += directGain_ * ex;
+        // T9.70: its skirt term (a branch, like the direct term); not in a
+        // bowed loop, whose velocity taps read this output (the term belongs
+        // to a strike; fed back, it moved Innexus's bowed pitch).
+        if (skirtGain_ != 0.0f && !bowModeActive_)
+            modeSum += skirtTerm(ex);
 
         const float output = applyOutputStage(modeSum);
         // setBowInjectionThroughInputGains: bow mode on the SIMD path still
@@ -719,6 +732,9 @@ public:
             // processSampleNoSmooth).
             if (directGain_ != 0.0f)
                 modeSum += directGain_ * ex;
+            // T9.70: its skirt term (see processSampleNoSmooth).
+            if (skirtGain_ != 0.0f && !bowModeActive_)
+                modeSum += skirtTerm(ex);
 
             output[i] = applyOutputStage(modeSum);
         }
@@ -1114,6 +1130,17 @@ private:
     /// or less not at all).
     static constexpr float kPoleMatchFull = 0.7f;
     static constexpr float kPoleMatchNone = 0.4f;
+    /// setRateInvariantExcitation: the frequency, as a fraction of the
+    /// reference rate, where the skirt term matches the reference skirt
+    /// (16 kHz at 48 kHz, the top of the block-rate probe's bands; T9.70).
+    static constexpr float kSkirtAnchorFraction = 1.0f / 3.0f;
+    /// setRateInvariantExcitation: the decay per reference sample up to which
+    /// a mode takes its whole part of the skirt term (48 /s, tau 21 ms at
+    /// 48 kHz); none from twice it (T9.70, skirtWeight).
+    static constexpr float kSkirtDampingFull = 0.001f;
+    /// setRateInvariantExcitation: the skirt term's highpass sits this many
+    /// times above the lowest mode that takes part (T9.70, updateSkirtTerm).
+    static constexpr double kSkirtHighpassOverLowestMode = 2.0;
     /// setRateInvariantExcitation: `retuneModes` keeps the amplitude of a mode
     /// whose radius is at least this; below it the mode is gone within one
     /// retune interval (0.9^32 = 0.03).
@@ -1244,6 +1271,10 @@ private:
     alignas(32) float decayTarget_[kMaxModes]{};
     /// State of the per-sample dither on 1 - R (nextDecayDither).
     std::uint32_t decayDitherState_ = kDecayDitherSeed;
+    /// T9.70: setRateInvariantExcitation's skirt term (skirtTerm): its gain
+    /// and its highpass. Last, for the reason at excitationRefRate_.
+    float skirtGain_ = 0.0f;
+    BiquadSectionD skirtHp_{};
 
     /// Recompute harmonic weights for bowed-mode excitation (FR-024).
     /// Weight per mode k: sin((k+1) * pi * bowPosition_)
@@ -1308,6 +1339,107 @@ private:
             f.z2 = static_cast<float>(d.z2);
         }
         bowedModeUsesDouble_[k] = useDouble;
+    }
+
+    /// setRateInvariantExcitation's skirt term (block-rate audit T9.70): the
+    /// direct gain per unit input gain of a ringing mode, at a rate other than
+    /// the reference. Well above its frequency a lightly damped mode answers
+    /// like the integrator g / (1 - z^-1), |H| = g / (2 sin(pi f / fs)), whose
+    /// shape near Nyquist depends on the rate: against the reference mode
+    /// (scaled by fs / ref) it reads (fs / ref) sin(pi f / fs) /
+    /// sin(pi f / ref) too low, -1.25 dB at 16 kHz at 96 kHz (a membrane whose
+    /// modes sit below 2.5 kHz had its 7.6-16 kHz output 0.3-1.2 dB weak at
+    /// 88.2-192 kHz). That skirt is H = (g / 2)(1 - j cot(pi f / fs)), so a
+    /// direct term a g gives it the magnitude g sqrt((1/2 + a)^2 +
+    /// cot^2(pi f / fs) / 4), which matches the reference skirt's at
+    /// f_a = ref / 3 (16 kHz at 48 kHz) when (1/2 + a)^2 = r^2 / (4 sin^2(pi / 3))
+    /// - 1 / (4 sin^2(pi f_a / fs)) + 1/4, r = fs / ref; below f_a it is
+    /// within 0.1 dB of the reference shape at 96 and 192 kHz. Near a mode's
+    /// own frequency the term is negligible against the ring. Below a mode,
+    /// where the reference and this rate agree, it does not belong: the term
+    /// runs through a second-order highpass an octave above the lowest ringing
+    /// mode (skirtTerm), so it does not lift the bands under the body's modes,
+    /// where the bank answers weakly (a membrane's 40-200 Hz bands read
+    /// +1.5 dB at 192 kHz without it). Second order: there the bank answers
+    /// as j g f fs / (2 pi f_k^2), and a one-pole's j f / f_c is in phase with
+    /// it (a 2 kHz heavy set read +0.56 dB at 250-500 Hz at 96 kHz), while a
+    /// second-order section's -(f / f_c)^2 is in quadrature (and is the sign of
+    /// the reference's own real part there). 0 at the reference rate (r = 1).
+    [[nodiscard]] float skirtDirectCoefficient() const noexcept
+    {
+        const float r = sampleRate_ / excitationRefRate_;
+        const float sinA = std::sin(std::numbers::pi_v<float> * kSkirtAnchorFraction * excitationRefRate_
+                                    / sampleRate_);
+        const float sinRef = std::sin(std::numbers::pi_v<float> * kSkirtAnchorFraction);
+        const float sq = r * r / (4.0f * sinRef * sinRef) - 1.0f / (4.0f * sinA * sinA) + 0.25f;
+        return std::sqrt(std::max(sq, 0.0f)) - 0.5f;
+    }
+
+    /// T9.70: how much of a mode's gain the skirt term takes. The flat term
+    /// holds for a mode answering well above its frequency, and a ringing
+    /// mode's answer between and below its neighbours is not that skirt: in
+    /// full up to kSkirtDampingFull per reference sample, fading to none at
+    /// twice it, and by 1 - (f / f_a)^2 in frequency, none at the anchor f_a
+    /// (a mode near it has no skirt below f_a to correct, and its term would
+    /// only reach the bands under it). The damping bound keeps the term off
+    /// sets whose modes are short and crowd the bands the term reaches: with
+    /// it at the light-damping tier (0.01) a 2 to 20 kHz set of 1 to 12 ms
+    /// modes read +0.89 dB at 2-4 kHz under a pitch sweep at 96 kHz ("MB-276
+    /// bank: a pitch sweep", bar 0.5; +0.39 without the term), +0.41 here.
+    [[nodiscard]] float skirtWeight(float f, float decayRate) const noexcept
+    {
+        const float x = decayRate / excitationRefRate_;
+        const float damping = std::clamp(2.0f - x / kSkirtDampingFull, 0.0f, 1.0f);
+        const float u = f / (kSkirtAnchorFraction * excitationRefRate_);
+        return damping * std::max(1.0f - u * u, 0.0f);
+    }
+
+    /// T9.70: skirtGain_ and skirtHp_ for the modes computeModeCoefficients
+    /// has just set (at a rate other than the reference): the skirt-weighted
+    /// sum of their input gains below the reference rate's Nyquist guard, and
+    /// the highpass an octave above the lowest mode with a weight (the
+    /// section's phase above its corner adds to the skirt's own, so it sits as
+    /// low as the bands under the modes allow). A pass of its own, after
+    /// that loop, which recomputes f_w and the decay rate with the loop's
+    /// expressions: under MSVC /fp:fast any change to the loop moves the code
+    /// emitted for it, and the sum inside the loop moved Innexus's bowed voice
+    /// at 44.1 kHz by +3.79 cents (centroid +11 %, "RULE-1207-BOW-VOICING
+    /// bank"), a rate where the term is not even used.
+    void updateSkirtTerm(const float* frequencies, int numPartials, float b1, float b3, float B,
+                         float C) noexcept
+    {
+        float skirtSum = 0.0f;
+        float skirtLowHz = kNyquistGuard * excitationRefRate_;
+        for (int k = 0; k < numPartials; ++k) {
+            if (!active_[k])
+                continue;
+            const float n_k = static_cast<float>(k + 1);
+            float f_w = frequencies[k] * std::sqrt(1.0f + B * n_k * n_k);
+            f_w *= (1.0f + C * std::sin(static_cast<float>(k) * kScatterD));
+            if (f_w >= kNyquistGuard * excitationRefRate_)
+                continue;
+            float decayRate = b1 + b3 * f_w * f_w;
+            if (hasExtraDecayRate_)
+                decayRate += extraDecayRate_[k];
+            if (hasDecayRateScale_)
+                decayRate = std::max(decayRate * decayRateScale_[k], kMinDecayRate);
+            if (releaseRate_ > 0.0f)
+                decayRate += releaseRate_;
+            const float w = skirtWeight(f_w, decayRate);
+            skirtSum += w * inputGainTarget_[k];
+            if (w > 0.0f)
+                skirtLowHz = std::min(skirtLowHz, f_w);
+        }
+        skirtGain_ = skirtDirectCoefficient() * skirtSum;
+        skirtHp_.setCoefficients(highpassSectionD(kSkirtHighpassOverLowestMode * static_cast<double>(skirtLowHz),
+                                                  std::numbers::sqrt2 / 2.0, static_cast<double>(sampleRate_)));
+    }
+
+    /// T9.70: the skirt term for one excitation sample: skirtGain_ x the
+    /// excitation through a Butterworth highpass above the lowest ringing mode.
+    [[nodiscard]] float skirtTerm(float ex) noexcept
+    {
+        return skirtGain_ * static_cast<float>(skirtHp_.process(static_cast<double>(ex)));
     }
 
     /// setRateInvariantExcitation, one mode below the reference rate's Nyquist
@@ -1651,6 +1783,10 @@ private:
 
         // The direct term of setRateInvariantExcitation; 0 without it.
         directGain_ = directSum;
+        // T9.70: its skirt term; 0 without it (and at the reference rate).
+        skirtGain_ = 0.0f;
+        if (rateReferenced)
+            updateSkirtTerm(frequencies, numPartials, b1, b3, B, C);
 
         // Deactivate and zero coefficient TARGETS for modes beyond numPartials.
         for (int k = numPartials; k < kMaxModes; ++k) {
@@ -1831,6 +1967,9 @@ private:
         // processSampleNoSmooth).
         if (directGain_ != 0.0f)
             output += directGain_ * ex;
+        // T9.70: its skirt term (see processSampleNoSmooth).
+        if (skirtGain_ != 0.0f && !bowModeActive_)
+            output += skirtTerm(ex);
 
         output = applyOutputStage(output);
 

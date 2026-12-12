@@ -37,6 +37,17 @@
 // 96 kHz against 48 kHz, T4.39's stage captures). At twice the rate the burst
 // is the one a 96 kHz render plays. At 88.2 kHz and above it runs at the
 // host rate, as before.
+//
+// Resampling (T9.70, RULE-1211-T959-NOISEBURST-EXCITER-RATE): above
+// kResampledBurstRate (96 kHz) the burst runs at 96 kHz, the rate a 48 kHz and
+// a 96 kHz render run it at, and a StreamingResampler brings it to the host
+// rate (as ClickLayer does from 48 kHz, T9.59). Run at 176.4 or 192 kHz, the
+// SVF's bilinear response held more of the burst near 12-24 kHz than at
+// 96 kHz, and the level calibration, which holds the burst's total power,
+// took that from the band that drives the body's modes: the strike read
+// -0.5 dB and its body modes up to -0.7 dB against 48 kHz, so the rate-exact
+// click and noise layers weighed more (256-hit centroid -1.3 % of the -1.7 %
+// left at 192 kHz after the body fix). Up to 96 kHz nothing changes (a branch).
 // ==============================================================================
 
 #include "dsp/level_calibration.h"
@@ -44,6 +55,7 @@
 #include <krate/dsp/core/noise_color.h>
 #include <krate/dsp/primitives/noise_oscillator.h>
 #include <krate/dsp/primitives/polyphase_halfband_oversampler.h>
+#include <krate/dsp/primitives/streaming_resampler.h>
 #include <krate/dsp/primitives/svf.h>
 
 #include <algorithm>
@@ -58,6 +70,9 @@ struct NoiseBurstExciter
 {
     /// T4.39: host rates below this run the burst at twice the rate.
     static constexpr double kOversampleBelowRate = 88200.0;
+    /// T9.70: host rates above this run the burst at this rate (the rate a
+    /// 48 kHz and a 96 kHz render run it at) and resample it to the host rate.
+    static constexpr double kResampledBurstRate = 2.0 * kLevelCalibrationSampleRate;
 
     void prepare(double sampleRate, std::uint32_t voiceId) noexcept
     {
@@ -65,6 +80,12 @@ struct NoiseBurstExciter
         // below kOversampleBelowRate); sampleRate_ is that rate.
         oversampled_ = sampleRate < kOversampleBelowRate;
         sampleRate_ = oversampled_ ? 2.0 * sampleRate : sampleRate;
+        // T9.70: above kResampledBurstRate the burst runs at that rate and is
+        // resampled to the host rate (see the banner).
+        resampled_ = sampleRate > kResampledBurstRate;
+        if (resampled_)
+            sampleRate_ = kResampledBurstRate;
+        hostRate_ = sampleRate;
         decimator_.setFactor(2);
         noise_.prepare(sampleRate_);
         // Violet noise (+6 dB/oct) has the highest spectral centroid of all
@@ -88,6 +109,12 @@ struct NoiseBurstExciter
         // the internal rate).
         rateGain_.build(Krate::DSP::NoiseColor::Violet, sampleRate_, 2.0,
                         Krate::DSP::SVFMode::Lowpass, cutoffForVelocity);
+        // T9.70: allocates the kernel and history here, never on a trigger.
+        if (resampled_)
+        {
+            resampler_.prepare(sampleRate_, sampleRate, 1);
+            latencyOutputs_ = static_cast<int>(std::llround(resampler_.latencySamples()));
+        }
         reset();
     }
 
@@ -102,6 +129,10 @@ struct NoiseBurstExciter
         decayK_      = 1.0f;
         amplitude_   = 0.0f;
         active_      = false;
+        hostIdx_        = 0;  // T9.70
+        hostBurstTotal_ = 0;
+        if (resampled_)
+            resampler_.reset();
     }
 
     /// Phase 7: plumb PadConfig::noiseBurstDuration (normalized 0..1) into
@@ -155,6 +186,20 @@ struct NoiseBurstExciter
         amplitude_ = (0.2f + 0.8f * velocity) * rateGain_.at(velocity);
 
         active_ = true;
+
+        // T9.70: the burst at the host rate lasts as long in ms; the
+        // resampler's first latencyOutputs_ outputs (its latency) are taken
+        // off here, so the host-rate burst starts at the trigger (as
+        // ClickLayer does, T9.59).
+        if (resampled_)
+        {
+            hostBurstTotal_ = std::max(2, static_cast<int>(std::lround(
+                                              durationMs * 1e-3f * static_cast<float>(hostRate_))));
+            hostIdx_ = 0;
+            resampler_.reset();
+            for (int i = 0; i < latencyOutputs_; ++i)
+                (void)nextResampled();
+        }
     }
 
     /// T4.13 (MB-229): the level a strike at `velocity` delivers, relative to
@@ -172,6 +217,17 @@ struct NoiseBurstExciter
 
     [[nodiscard]] float process(float /*bodyFeedback*/) noexcept
     {
+        // T9.70: above kResampledBurstRate, the burst resampled.
+        if (resampled_)
+        {
+            if (hostIdx_ >= hostBurstTotal_)
+            {
+                active_ = false;
+                return 0.0f;
+            }
+            ++hostIdx_;
+            return nextResampled();
+        }
         if (sampleIdx_ >= burstTotal_)
         {
             active_ = false;
@@ -189,6 +245,8 @@ struct NoiseBurstExciter
 
     [[nodiscard]] bool isActive() const noexcept
     {
+        if (resampled_)  // T9.70
+            return active_ && hostIdx_ < hostBurstTotal_;
         return active_ && sampleIdx_ < burstTotal_;
     }
 
@@ -226,6 +284,25 @@ private:
         return 800.0f * std::pow(12.0f, velocity);
     }
 
+    /// T9.70: one host-rate output of the resampled burst, feeding the
+    /// resampler burst samples until it completes one (each output needs at
+    /// most two of them above kResampledBurstRate; the bound only guards the
+    /// loop).
+    [[nodiscard]] float nextResampled() noexcept
+    {
+        float y = 0.0f;
+        if (resampler_.process(nullptr, 0, &y, 1) == 1)
+            return y;
+        for (int i = 0; i < kMaxInputsPerOutput; ++i)
+        {
+            const float x = step();
+            if (resampler_.process(&x, 1, &y, 1) == 1)
+                return y;
+        }
+        return 0.0f;
+    }
+    static constexpr int kMaxInputsPerOutput = 8;
+
     Krate::DSP::NoiseOscillator noise_{};
     Krate::DSP::SVF             filter_{};
     LevelCalibration::RateGainCurve<17> rateGain_{};
@@ -242,6 +319,13 @@ private:
     bool   active_           = false;
     std::uint32_t hitSeed_    = 0;      // T2.23: setHitSeed() value ^ 0xB357
     bool          hasHitSeed_ = false;
+    // T9.70: the burst at kResampledBurstRate resampled to the host rate.
+    Krate::DSP::StreamingResampler resampler_;
+    bool   resampled_       = false;    // host rate above kResampledBurstRate
+    double hostRate_        = 44100.0;
+    int    latencyOutputs_  = 0;        // resampler latency, host samples
+    int    hostBurstTotal_  = 0;        // burst length at the host rate
+    int    hostIdx_         = 0;        // host samples of the burst played
 };
 
 } // namespace Membrum

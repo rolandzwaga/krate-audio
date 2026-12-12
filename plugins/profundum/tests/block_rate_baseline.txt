@@ -100,10 +100,6 @@ Profundum_BlockRate_Rate_anchor_192k|anchor|rate|192k vs 44.1k|tail_minus60_ms  
 Profundum_BlockRate_Rate_anchor_48k|anchor|rate|48k vs 44.1k|tail_minus60_ms  # unassigned
 Profundum_BlockRate_Rate_anchor_88k|anchor|rate|88.2k vs 44.1k|tail_minus60_ms  # unassigned
 Profundum_BlockRate_Rate_anchor_96k|anchor|rate|96k vs 44.1k|tail_minus60_ms  # unassigned
-Profundum_BlockRate_Rate_drop_176k|drop|rate|176.4k vs 44.1k|band_distance_db  # BR-242
-Profundum_BlockRate_Rate_drop_176k|drop|rate|176.4k vs 44.1k|centroid_pct  # BR-242
-Profundum_BlockRate_Rate_drop_192k|drop|rate|192k vs 44.1k|band_distance_db  # BR-242
-Profundum_BlockRate_Rate_drop_192k|drop|rate|192k vs 44.1k|centroid_pct  # BR-242
 Profundum_BlockRate_Rate_hot_48k|hot|rate|48k vs 44.1k|tail_minus60_ms  # BR-114
 Profundum_BlockRate_Rate_hot_96k|hot|rate|96k vs 44.1k|tail_minus60_ms  # BR-114
 Profundum_BlockRate_Rate_low-A1_192k|low-A1|rate|192k vs 44.1k|tail_minus60_ms  # unassigned

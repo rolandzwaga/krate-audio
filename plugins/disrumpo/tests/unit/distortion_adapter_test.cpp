@@ -3959,3 +3959,120 @@ TEST_CASE("DistortionAdapter: AllpassResonant and Granular match the 44.1 kHz ho
         }
     }
 }
+
+// Block-rate audit T9.67 (RULE-1211-T943-DISTORTION-ADAPTER-RERATE-STATE): an adapter re-rated up (a band's
+// oversampling factor) and back down to its host rate, then reset, plays as a fresh adapter prepared at that rate.
+// T9.43 measured a SineFold adapter re-rated 88.2 -> 44.1 kHz at rms +2.40 dB, band distance 2.96 dB, centroid -11 %.
+// The bars are the probe's rate bars (checkBlockRateInvariance: rms 0.5 dB, band distance 1.5 dB, centroid 5 %).
+// Green on the unchanged adapter (every type: rms 0.000 dB, band distance 0.000 dB, centroid 0.00 %): refuted at the
+// adapter, which re-derives every rate-dependent member in prepareRateDependent; this case keeps it that way.
+#include "test_helpers/block_rate_probe.h"
+
+namespace {
+
+struct T967Render {
+    double rmsDb = 0.0;
+    std::vector<double> bandsDb;
+    double centroid = 0.0;
+};
+
+/// The test signal at @p rate: four tones at -22 dBFS each, deterministic at every rate.
+std::vector<float> t967Signal(double rate, std::size_t n) {
+    std::vector<float> x(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        const double t = static_cast<double>(i) / rate;
+        double v = 0.0;
+        for (const double f : {110.0, 440.0, 1760.0, 5000.0}) {
+            v += 0.08 * std::sin(2.0 * std::numbers::pi * f * t);
+        }
+        x[i] = static_cast<float>(v);
+    }
+    return x;
+}
+
+void t967Process(DistortionAdapter& adapter, const std::vector<float>& in, std::vector<float>& out) {
+    out.assign(in.size(), 0.0f);
+    constexpr std::size_t kBlock = 512;
+    for (std::size_t i = 0; i < in.size(); i += kBlock) {
+        const auto n = static_cast<int>(std::min(kBlock, in.size() - i));
+        adapter.processBlock(in.data() + i, out.data() + i, n);
+    }
+}
+
+T967Render t967Measure(const std::vector<float>& y, double rate) {
+    namespace D = Krate::TestSupport::BlockRateProbeDetail;
+    const std::size_t from = static_cast<std::size_t>(0.1 * rate);  // past the type fade and the filters' settling
+    T967Render r;
+    double s = 0.0;
+    for (std::size_t i = from; i < y.size(); ++i) s += static_cast<double>(y[i]) * y[i];
+    r.rmsDb = 10.0 * std::log10(std::max(s / static_cast<double>(y.size() - from), 1e-30));
+    const std::vector<std::vector<float>> chans{y};
+    const auto sp = D::energySpectrum(chans, 1, rate, from, y.size());
+    r.bandsDb = D::bandEnergiesDb(sp);
+    r.centroid = D::centroidHz(sp);
+    return r;
+}
+
+void t967Configure(DistortionAdapter& adapter, DistortionType type) {
+    adapter.setType(type);
+    adapter.setCommonParams({.drive = 2.0f, .mix = 1.0f, .toneHz = 4000.0f});
+    DistortionParams params;
+    params.folds = 3.0f;
+    params.shape = 0.3f;
+    params.smoothness = 0.2f;
+    adapter.setParams(params);
+}
+
+}  // namespace
+
+TEST_CASE("DistortionAdapter re-rated up and back down plays as a fresh adapter at that rate (T9.67)",
+          "[disrumpo][adapter][rate][T9.67]") {
+    struct Move { double base; int factor; };
+    const Move moves[] = {{44100.0, 2}, {48000.0, 4}};
+    constexpr int kMaxFactor = 4;
+    for (const auto& move : moves) {
+        const auto n = static_cast<std::size_t>(move.base);  // 1 s
+        const auto input = t967Signal(move.base, n);
+        const double upRate = move.base * move.factor;
+        const auto upInput = t967Signal(upRate, static_cast<std::size_t>(0.25 * upRate));
+        for (int t = 0; t < kDistortionTypeCount; ++t) {
+            const auto type = static_cast<DistortionType>(t);
+            DistortionAdapter fresh;
+            fresh.prepare(move.base, kTestBlockSize * kMaxFactor, kMaxFactor);
+            t967Configure(fresh, type);
+            fresh.reset();
+            std::vector<float> yFresh;
+            t967Process(fresh, input, yFresh);
+
+            DistortionAdapter rerated;
+            rerated.prepare(move.base, kTestBlockSize * kMaxFactor, kMaxFactor);
+            t967Configure(rerated, type);
+            rerated.setProcessingRate(upRate);
+            std::vector<float> scratch;
+            t967Process(rerated, upInput, scratch);
+            rerated.setProcessingRate(move.base);
+            rerated.reset();
+            std::vector<float> yRerated;
+            t967Process(rerated, input, yRerated);
+
+            const auto a = t967Measure(yFresh, move.base);
+            const auto b = t967Measure(yRerated, move.base);
+            double s2 = 0.0;
+            for (std::size_t k = 0; k < a.bandsDb.size(); ++k) {
+                const double d = b.bandsDb[k] - a.bandsDb[k];
+                s2 += d * d;
+            }
+            const double bandDistance = std::sqrt(s2 / static_cast<double>(a.bandsDb.size()));
+            const double centroidPct = a.centroid > 0.0 ? 100.0 * (b.centroid - a.centroid) / a.centroid : 0.0;
+            std::printf("T9.67 %-16s %.1f -> %.1f -> %.1f kHz: rms %+.3f dB, band distance %.3f dB, centroid %+.2f %%\n",
+                        getTypeName(type), move.base / 1000.0, upRate / 1000.0, move.base / 1000.0, b.rmsDb - a.rmsDb,
+                        bandDistance, centroidPct);
+            INFO(getTypeName(type) << " " << move.base << " -> " << upRate << " -> " << move.base << " Hz: rms "
+                                   << (b.rmsDb - a.rmsDb) << " dB, band distance " << bandDistance << " dB, centroid "
+                                   << centroidPct << " %");
+            CHECK(std::abs(b.rmsDb - a.rmsDb) <= 0.5);
+            CHECK(bandDistance <= 1.5);
+            CHECK(std::abs(centroidPct) <= 5.0);
+        }
+    }
+}

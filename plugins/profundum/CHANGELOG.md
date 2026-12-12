@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The reported tail is an exact number of samples** at every rate.
 - **At 96 kHz and above the harmonic cap, the residual notches, the base-band alignment and the compressor sidechain behave as at 44.1 kHz**; the sidechain runs oversampled at 88.2 and 96 kHz.
 - **Envelope times (Resonant / Poly Swell and similar) hold at 192 kHz.**
+- **The Drop lands the same way at 176.4 and 192 kHz as at 44.1 kHz** — the phase lock could bend the drop the other way at those rates, which gave it more low end.
 
 ## [1.1.1] - 2026-12-01
 

@@ -353,20 +353,27 @@ TEST_CASE("WaveguideString_RetuneIsInert")
     // 1441.458813 -> 1441.223581). Captured from the MSVC Release build;
     // purpose and tolerances unchanged. Previous reference: rms 0.1552411833,
     // peak 0.9994250536, meanAbs 0.1025008298, totalVariation 1441.458813.
+    // Re-captured 2026-12-11 (block-rate audit T9.60, user ruling run24-T9.60-r1):
+    // above 44.1 kHz noteOn's noise burst is now the 44.1 kHz burst resampled
+    // band-limited (windowed sinc) onto the loop, so this 48 kHz render moved
+    // (worst metric rel err 0.0267, checkpoint[1] 0.874904 -> 0.839796).
+    // Captured from the MSVC Release build; purpose and tolerances unchanged.
+    // Previous reference: rms 0.1552385758, peak 0.9995148182, meanAbs
+    // 0.1024983174, totalVariation 1441.223581.
     TestUtils::RenderFingerprint reference;
-    reference.rms = 0.1552385758;
-    reference.peak = 0.9995148182;
-    reference.meanAbs = 0.1024983174;
-    reference.totalVariation = 1441.223581;
+    reference.rms = 0.1522296062;
+    reference.peak = 0.9979626536;
+    reference.meanAbs = 0.09976643816;
+    reference.totalVariation = 1459.69025;
     reference.checkpoints = {
-        -0.0770623311f,  0.874903738f,    -0.205566615f,  0.44829011f,
-        -0.260360926f,   0.0230035223f,   -0.338585049f,  -0.164799079f,
-        0.337820649f,    -0.169490993f,   0.0896006003f,  -0.166086525f,
-        0.146702141f,    0.0389237739f,   -0.103002332f,  -0.0172156282f,
-        0.00256915041f,  0.00608538743f,  -0.110547595f,  0.0732462183f,
-        0.0110813035f,   0.066049315f,    -0.0689151585f, 0.0134623311f,
-        0.0223263651f,   -0.0389631689f,  -0.0224825796f, -0.0137065733f,
-        0.0838421509f,   -0.0557352602f,  0.0178708453f,  -0.0167597551f};
+        -0.0649946555f,  0.839796484f,    -0.181128904f,  0.416767865f,
+        -0.240487218f,   0.0161372516f,   -0.344056576f,  -0.153824151f,
+        0.337671489f,    -0.166891962f,   0.0899614096f,  -0.159763634f,
+        0.131435037f,    0.0405178815f,   -0.108515672f,  -0.00591796311f,
+        0.00692141009f,  -0.00399949076f, -0.106469773f,  0.070861727f,
+        0.0145087522f,   0.0622041821f,   -0.0654596612f, 0.0116228219f,
+        0.0210952181f,   -0.0409121923f,  -0.0223541223f, -0.00667120563f,
+        0.0796964541f,   -0.0543874986f,  0.015785981f,   -0.0161937345f};
 
     WaveguideString string;
     configureTestString(string);

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The Digital delay's 80s and Lo-Fi eras alias the same way at every sample rate as at 44.1 kHz** — above 44.1 kHz the era stage now runs at 44.1 kHz, so its fold-back lands where it does at 44.1 kHz; echo times are unchanged and 44.1 kHz sounds exactly as before.
 - **Master gain, stereo width, spread, oscillator levels and mix position are smoothed per sample** — automating them no longer clicks or steps once per buffer. Continuous parameters take effect on a fixed 11.6 ms grid, switches and triggers at their exact sample; static presets sound the same. Arp_Self_Modulator is about 1 dB louder because Arp Pitch modulation now updates at every arp note.
 - **Portamento in constant-time mode and the self-oscillating filter glide take their displayed time at every sample rate** — long glides at 44.1 kHz change by up to 7 %.
 - **Spectral distortion voices keep the 44.1 kHz latency in milliseconds at every rate**, so they sound as at 44.1 kHz (the Spectral distortion tail is about 11 % longer).

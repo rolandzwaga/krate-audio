@@ -16,9 +16,11 @@
 // dsp_processors_tests; this TU includes only the detector.
 #include <allocation_detector.h>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <complex>
 #include <memory>
 #include <numbers>
 #include <numeric>
@@ -2525,6 +2527,273 @@ TEST_CASE("T5.59 WaveguideString: the linear read damps the same per period as 4
             INFO("f0 " << f0 << " Hz, brightness 0, fs " << fs << " Hz: " << d
                  << " dB/period, 44.1 kHz " << ref);
             CHECK(std::abs(d - ref) <= 0.1);
+        }
+    }
+}
+
+// T9.60 (RULE-1211-T925-WAVEGUIDE-BURST-RESAMPLE): above 44.1 kHz noteOn's
+// burst is the 44.1 kHz string's burst resampled onto this rate's loop
+// (writeReferenceBurst). The burst stage alone (no excitation input) must
+// carry 44.1 kHz's spectrum at every rate, within the block-rate probe's B2
+// bars: centroid 5 %, 24-band distance 1.5 dB (40 Hz..16 kHz, bands more than
+// 60 dB under the strongest read -60 dB, as the probe measures them). Power
+// mean of four seeds, 0.5 s per hit, each spectrum zero-padded to at least 1 s.
+namespace {
+
+void t960Fft(std::vector<std::complex<double>>& a)
+{
+    const size_t n = a.size();
+    for (size_t i = 1, j = 0; i < n; ++i) {
+        size_t bit = n >> 1;
+        for (; (j & bit) != 0; bit >>= 1)
+            j ^= bit;
+        j ^= bit;
+        if (i < j)
+            std::swap(a[i], a[j]);
+    }
+    for (size_t len = 2; len <= n; len <<= 1) {
+        const double ang = -2.0 * std::numbers::pi / static_cast<double>(len);
+        const std::complex<double> wl(std::cos(ang), std::sin(ang));
+        for (size_t i = 0; i < n; i += len) {
+            std::complex<double> w(1.0, 0.0);
+            for (size_t k = 0; k < len / 2; ++k) {
+                const auto u = a[i + k];
+                const auto v = a[i + k + len / 2] * w;
+                a[i + k] = u + v;
+                a[i + k + len / 2] = u - v;
+                w *= wl;
+            }
+        }
+    }
+}
+
+struct T960Burst {
+    double centroidHz = 0.0;
+    std::array<double, 24> bandsDb{};
+};
+
+T960Burst t960BurstStage(double fs, float f0, bool allpassLoop)
+{
+    constexpr int kBands = 24;
+    constexpr double kLo = 40.0;
+    constexpr double kHi = 16000.0;
+    const auto len = static_cast<size_t>(std::lround(0.5 * fs));
+    size_t n = 1;
+    while (n < std::max(len, static_cast<size_t>(fs)))
+        n <<= 1;
+    const double df = fs / static_cast<double>(n);
+    std::vector<double> energy(n / 2 + 1, 0.0);
+    std::vector<std::complex<double>> a(n);
+    for (uint32_t seed = 0; seed < 4; ++seed) {
+        Krate::DSP::WaveguideString ws;
+        ws.prepare(fs);
+        if (allpassLoop) {
+            // Membrum's String body: allpass loop read, HF decay at 4 kHz.
+            ws.setLoopInterpolation(Krate::DSP::WaveguideString::LoopInterpolation::Allpass);
+            ws.setHighFrequencyDecay(0.6f, 4000.0f);
+        }
+        ws.prepareVoice(seed);
+        ws.setFrequency(f0);
+        ws.setDecay(1.5f);
+        ws.setPickPosition(0.13f);
+        ws.noteOn(f0, 0.8f);
+        std::fill(a.begin(), a.end(), std::complex<double>{});
+        for (size_t i = 0; i < len; ++i)
+            a[i] = static_cast<double>(ws.process(0.0f));
+        t960Fft(a);
+        for (size_t k = 1; k < n / 2; ++k)
+            energy[k] += 2.0 * std::norm(a[k]) / static_cast<double>(n) / fs;
+    }
+    T960Burst r;
+    double num = 0.0;
+    double den = 0.0;
+    std::array<double, kBands> e{};
+    const double ratio = std::pow(kHi / kLo, 1.0 / kBands);
+    for (size_t k = 1; k < energy.size(); ++k) {
+        const double f = static_cast<double>(k) * df;
+        if (f >= 20.0 && f <= kHi) {
+            num += f * energy[k];
+            den += energy[k];
+        }
+        if (f < kLo || f >= kHi)
+            continue;
+        const int b = std::min(kBands - 1, static_cast<int>(std::floor(std::log(f / kLo) / std::log(ratio))));
+        e[static_cast<size_t>(b)] += energy[k];
+    }
+    r.centroidHz = den > 0.0 ? num / den : 0.0;
+    double mx = 0.0;
+    for (const double v : e)
+        mx = std::max(mx, v);
+    for (size_t b = 0; b < e.size(); ++b)
+        r.bandsDb[b] = 10.0 * std::log10(std::max(e[b], mx * 1e-6 + 1e-300));
+    return r;
+}
+
+} // namespace
+
+TEST_CASE("T9.60 WaveguideString: the burst stage carries 44.1 kHz's spectrum at every rate",
+          "[processors][waveguide_string][sample_rate]")
+{
+    for (const bool allpassLoop : {false, true}) {
+        for (const float f0 : {110.0f, 220.0f, 440.0f}) {
+            const T960Burst ref = t960BurstStage(44100.0, f0, allpassLoop);
+            REQUIRE(ref.centroidHz > 0.0);
+            for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+                const T960Burst got = t960BurstStage(fs, f0, allpassLoop);
+                const double centroidPct = 100.0 * (got.centroidHz - ref.centroidHz) / ref.centroidHz;
+                double s2 = 0.0;
+                for (size_t b = 0; b < ref.bandsDb.size(); ++b) {
+                    const double d = got.bandsDb[b] - ref.bandsDb[b];
+                    s2 += d * d;
+                }
+                const double bandDistance = std::sqrt(s2 / static_cast<double>(ref.bandsDb.size()));
+                INFO((allpassLoop ? "allpass loop" : "linear loop") << ", f0 " << f0 << " Hz, fs " << fs
+                     << " Hz: centroid " << got.centroidHz << " Hz vs " << ref.centroidHz << " Hz at 44.1 kHz ("
+                     << centroidPct << " %), band distance " << bandDistance << " dB");
+                CHECK(std::abs(centroidPct) <= 5.0);
+                CHECK(bandDistance <= 1.5);
+            }
+        }
+    }
+}
+
+namespace {
+
+// T9.69 (RULE-1211-T960-STRING-HF-DECAY-192K): partials 2, 8, 32 and 48 of a
+// 250 Hz string, at 500 Hz, 2, 8 and 12 kHz. An octave band's Schroeder T60
+// mixes partials whose weights follow the burst noise (two seeds 15 % apart at
+// 44.1 kHz); a partial's decay is the loop's per-period gain at its frequency.
+constexpr float kT969F0 = 250.0f;
+constexpr std::array<int, 4> kT969Partials{2, 8, 32, 48};
+
+/// Hann-windowed DFT level in dB of x[start, start + len) at `hz`.
+double t969LevelDb(const std::vector<float>& x, double fs, double hz, size_t start, size_t len)
+{
+    const double dw = 2.0 * std::numbers::pi * hz / fs;
+    double re = 0.0;
+    double im = 0.0;
+    for (size_t i = 0; i < len; ++i) {
+        const double w = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(i)
+                                              / static_cast<double>(len - 1));
+        const double v = w * static_cast<double>(x[start + i]);
+        const double ph = dw * static_cast<double>(start + i);
+        re += v * std::cos(ph);
+        im -= v * std::sin(ph);
+    }
+    return 10.0 * std::log10(re * re + im * im + 1e-300);
+}
+
+/// T60 in seconds of each partial: the frequency is found on the first
+/// 100 ms window (+-60 Hz, 1 Hz steps), the level read every 10 ms from
+/// 50 ms on, and a least-squares line fitted until the level is 40 dB down.
+std::array<double, 4> t969PartialT60(double fs, uint32_t seed)
+{
+    // Membrum's String body: allpass loop read, HF decay set at 4 kHz.
+    Krate::DSP::WaveguideString ws;
+    ws.prepare(fs);
+    ws.setLoopInterpolation(Krate::DSP::WaveguideString::LoopInterpolation::Allpass);
+    ws.setHighFrequencyDecay(1.0f, 4000.0f);
+    ws.prepareVoice(seed);
+    ws.setStiffness(0.0f);
+    ws.setPickPosition(0.3f);
+    ws.setFrequency(kT969F0);
+    ws.setDecay(3.0f);
+    ws.noteOn(kT969F0, 0.5f);
+    std::vector<float> x(static_cast<size_t>(std::lround(3.0 * fs)));
+    for (auto& s : x)
+        s = ws.process(0.0f);
+    const auto len = static_cast<size_t>(std::lround(0.1 * fs));
+    const auto hop = static_cast<size_t>(std::lround(0.01 * fs));
+    const auto first = static_cast<size_t>(std::lround(0.05 * fs));
+    std::array<double, 4> t60{};
+    for (size_t p = 0; p < kT969Partials.size(); ++p) {
+        const double nominal = static_cast<double>(kT969F0) * kT969Partials[p];
+        double hz = nominal;
+        double best = -1e300;
+        for (int k = -60; k <= 60; ++k) {
+            const double db = t969LevelDb(x, fs, nominal + k, first, len);
+            if (db > best) {
+                best = db;
+                hz = nominal + k;
+            }
+        }
+        double st = 0.0;
+        double sd = 0.0;
+        double stt = 0.0;
+        double stDb = 0.0;
+        double n = 0.0;
+        for (size_t start = first; start + len <= x.size(); start += hop) {
+            const double db = t969LevelDb(x, fs, hz, start, len);
+            if (db < best - 40.0)
+                break;
+            const double t = static_cast<double>(start) / fs;
+            st += t;
+            sd += db;
+            stt += t * t;
+            stDb += t * db;
+            n += 1.0;
+        }
+        const double den = n * stt - st * st;
+        const double slope = (n >= 5.0 && den > 0.0) ? (n * stDb - st * sd) / den : 0.0;
+        t60[p] = slope < 0.0 ? -60.0 / slope : 0.0;
+    }
+    return t60;
+}
+
+} // namespace
+
+TEST_CASE("T9.69 WaveguideString: the HF-decay loss gives 44.1 kHz's T60 per partial at every rate",
+          "[processors][waveguide_string][hf_decay][sample_rate]")
+{
+    // f0 250 Hz, 3 s at DC, 1 s at 4 kHz (Membrum's String: the allpass loop,
+    // the HF decay at StringMapper::kHfRefHz). The floor is the 44.1 kHz T60
+    // of the same partial under another burst noise: 0.0006 %, a partial's
+    // decay does not depend on the noise. The bar, 3 %, is that floor plus the
+    // residual of a filter matched at two frequencies (at most 1.7 % over
+    // f0 40..800 Hz, T60 0.3..8 s, 5..400 dB/s extra at 4 kHz, partials up to
+    // 16 kHz); today's one-pole read -6.3 % (8 kHz) and -16.0 % (12 kHz) at
+    // 192 kHz.
+    const auto ref = t969PartialT60(44100.0, 7u);
+    const auto other = t969PartialT60(44100.0, 11u);
+    double floorPct = 0.0;
+    for (size_t p = 0; p < kT969Partials.size(); ++p) {
+        INFO("partial " << kT969Partials[p] << ": T60 " << ref[p] << " s (seed 7), " << other[p]
+             << " s (seed 11) at 44.1 kHz");
+        REQUIRE(ref[p] > 0.0);
+        floorPct = std::max(floorPct, 100.0 * std::abs(other[p] / ref[p] - 1.0));
+    }
+    // 48 kHz keeps today's one-pole (Membrum's voicing reference, R12; the
+    // next case pins it): its 12 kHz partial reads -3.4 %.
+    for (const double fs : {88200.0, 96000.0, 176400.0, 192000.0}) {
+        const auto got = t969PartialT60(fs, 7u);
+        for (size_t p = 0; p < kT969Partials.size(); ++p) {
+            const double devPct = 100.0 * (got[p] / ref[p] - 1.0);
+            INFO("fs " << fs << " Hz, partial " << kT969Partials[p] << " (" << kT969F0 * kT969Partials[p]
+                 << " Hz): T60 " << got[p] << " s vs " << ref[p] << " s at 44.1 kHz (" << devPct
+                 << " %), two-seed floor " << floorPct << " %");
+            CHECK(std::abs(devPct) <= 3.0);
+        }
+    }
+}
+
+TEST_CASE("T9.69 WaveguideString: at 44.1 and 48 kHz the HF-decay loss is today's one-pole",
+          "[processors][waveguide_string][hf_decay][sample_rate]")
+{
+    // The matched one-zero / one-pole starts at 88.2 kHz: below it the loss
+    // the string runs is designOnePoleLossCoeff's, bit for bit, so the 44.1
+    // and 48 kHz renders of every consumer stay where they were.
+    for (const double fs : {44100.0, 48000.0}) {
+        Krate::DSP::WaveguideString ws;
+        ws.prepare(fs);
+        ws.setHighFrequencyDecay(1.0f, 4000.0f);
+        for (const float f0 : {50.0f, 250.0f, 800.0f}) {
+            for (const float t60 : {0.5f, 3.0f}) {
+                const auto d = ws.designHighFrequencyLoss(f0, t60);
+                INFO("fs " << fs << " Hz, f0 " << f0 << " Hz, T60 " << t60 << " s");
+                CHECK(d.z == 0.0f);
+                CHECK(d.a == Krate::DSP::WaveguideString::designOnePoleLossCoeff(
+                                 f0, static_cast<float>(fs), t60, 1.0f, 4000.0f));
+            }
         }
     }
 }

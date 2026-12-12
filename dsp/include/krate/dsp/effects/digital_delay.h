@@ -187,6 +187,11 @@ public:
         // Prepare CharacterProcessor in Clean mode (Pristine default)
         character_.prepare(sampleRate, maxBlockSize);
         character_.setMode(CharacterMode::Clean);
+        // Away from 44.1 kHz the 80s / Lo-Fi era stage runs at 44.1 kHz and delays the wet path by its resampling
+        // round trip (T9.42). It is outside the loop, so the era's wet signal is read that much earlier than the
+        // loop's tap and lands on the delay time; Pristine reads the loop's tap. 0 at 44.1 kHz.
+        eraLatencySamples_ = character_.getDigitalVintageLatencySamples();
+        feedbackNetwork_.setOutputLeadSamples(eraLatencySamples_);
 
         // Prepare DynamicsProcessor as limiter (high ratio + low threshold), one per channel so a loud channel's gain
         // reduction never reaches the other
@@ -216,6 +221,13 @@ public:
         modulationLfo_.prepare(sampleRate);
         modulationLfo_.setWaveform(Waveform::Sine);
         modulationLfo_.setFrequency(kDefaultModRate);
+        // The early read's delay time is the loop's L samples ahead (T9.42): an LFO that copy and a smoother
+        // projection over L
+        leadLfo_.prepare(sampleRate);
+        leadLfo_.setWaveform(Waveform::Sine);
+        syncLeadLfo();
+        leadSmootherCoeff_ = std::pow(OnePoleSmoother::coefficientFor(kSmoothingTimeMs, static_cast<float>(sampleRate)),
+                                      eraLatencySamples_);
 
         // Prepare smoothers
         timeSmoother_.configure(kSmoothingTimeMs, static_cast<float>(sampleRate));
@@ -229,13 +241,6 @@ public:
         timeSmoother_.snapTo(kDefaultDelayMs);
         feedbackSmoother_.snapTo(kDefaultFeedback);
         snapGlidingSmoothersToPrepared();
-
-        // Configure 80s era anti-aliasing filters (FR-009)
-        // Lowpass at 14kHz to simulate ~32kHz ADC Nyquist
-        antiAliasFilterL_.configure(FilterType::Lowpass, k80sAntiAliasHz, 0.707f, 0.0f,
-                                    static_cast<float>(sampleRate));
-        antiAliasFilterR_.configure(FilterType::Lowpass, k80sAntiAliasHz, 0.707f, 0.0f,
-                                    static_cast<float>(sampleRate));
 
         // Allocate dry buffers sized for maxBlockSize (REGRESSION FIX: was static 8192)
         // This prevents discontinuities when processing blocks larger than 8192 samples
@@ -289,8 +294,7 @@ public:
         wavefolderL2_.reset();
         wavefolderR2_.reset();
         modulationLfo_.reset();
-        antiAliasFilterL_.reset();
-        antiAliasFilterR_.reset();
+        leadLfo_.reset();
 
         timeSmoother_.snapTo(delayTimeMs_);
         feedbackSmoother_.snapTo(feedback_);
@@ -471,6 +475,7 @@ public:
         rateHz = std::clamp(rateHz, 0.1f, 10.0f);
         modulationRate_ = rateHz;
         modulationLfo_.setFrequency(rateHz);
+        syncLeadLfo();
     }
 
     /// @brief Get modulation rate
@@ -483,6 +488,7 @@ public:
     void setModulationWaveform(Waveform waveform) noexcept {
         modulationWaveform_ = waveform;
         modulationLfo_.setWaveform(waveform);
+        leadLfo_.setWaveform(waveform);
     }
 
     /// @brief Get modulation waveform
@@ -674,7 +680,34 @@ public:
 
             // Run the feedback network for this sample with its modulated delay
             // and feedback (it has the delay + feedback built in)
-            feedbackNetwork_.processSample(left[i], right[i], modulatedDelay, currentFeedback, ctx);
+            if (eraLatencySamples_ > 0.0) {
+                // The era's wet path takes the early read (see prepare()); both are written every sample so
+                // an era change finds each read current. Its delay time is this one L samples ahead: the
+                // smoothers projected over L (exact while their targets hold), the LFO a phase L ahead
+                const auto timeTarget = static_cast<double>(timeSmoother_.getTarget());
+                const auto depthTarget = static_cast<double>(modulationDepthSmoother_.getTarget());
+                const double leadTime =
+                    timeTarget + (static_cast<double>(currentDelayMs) - timeTarget) * leadSmootherCoeff_;
+                const double leadDepth =
+                    depthTarget + (static_cast<double>(currentModDepth) - depthTarget) * leadSmootherCoeff_;
+                const float leadLfoValue = leadLfo_.process();
+                float leadDelay = static_cast<float>(leadTime);
+                if (currentModDepth > 0.0f) {
+                    leadDelay = std::clamp(
+                        static_cast<float>(leadTime + static_cast<double>(leadLfoValue) * leadDepth * 0.1 * leadTime),
+                        kMinDelayMs, maxDelayMs_);
+                }
+                float earlyL = 0.0f;
+                float earlyR = 0.0f;
+                feedbackNetwork_.processSampleWithLead(left[i], right[i], earlyL, earlyR, modulatedDelay, leadDelay,
+                                                       currentFeedback, ctx);
+                if (era_ != DigitalEra::Pristine) {
+                    left[i] = earlyL;
+                    right[i] = earlyR;
+                }
+            } else {
+                feedbackNetwork_.processSample(left[i], right[i], modulatedDelay, currentFeedback, ctx);
+            }
         }
 
         // Apply wavefold distortion to feedback output (before era character)
@@ -729,15 +762,6 @@ public:
         for (size_t i = 0; i < samplesToProcess; ++i) {
             const float dryMono = (dryBufferL_[i] + dryBufferR_[i]) * 0.5f;
             envelopeBuffer_[i] = noiseEnvelope_.processSample(dryMono);
-        }
-
-        // Apply anti-aliasing filter for 80s/Lo-Fi era (FR-009)
-        // Simulates the Nyquist filter of early ~32kHz ADCs
-        if (antiAliasEnabled_) {
-            for (size_t i = 0; i < numSamples; ++i) {
-                left[i] = antiAliasFilterL_.process(left[i]);
-                right[i] = antiAliasFilterR_.process(right[i]);
-            }
         }
 
         // Apply era-based character processing
@@ -824,6 +848,13 @@ private:
     // Internal Helpers
     // =========================================================================
 
+    /// @brief The early read's LFO (T9.42): modulationLfo_'s rate, its phase eraLatencySamples_ ahead
+    void syncLeadLfo() noexcept {
+        const float hz = modulationLfo_.frequency();
+        leadLfo_.setFrequency(hz);
+        leadLfo_.setPhaseOffset(static_cast<float>(eraLatencySamples_ * static_cast<double>(hz) / sampleRate_ * 360.0));
+    }
+
     /// @brief Apply era-specific settings to CharacterProcessor
     void applyEraSettings() noexcept {
         switch (era_) {
@@ -832,7 +863,7 @@ private:
                 character_.setMode(CharacterMode::Clean);
                 character_.setDigitalDitherAmount(0.0f);  // No dither noise
                 feedbackNetwork_.setFilterEnabled(false);
-                antiAliasEnabled_ = false;
+                character_.setDigitalAntiAliasCutoff(0.0f);
                 break;
 
             case DigitalEra::EightiesDigital:
@@ -850,8 +881,8 @@ private:
                 feedbackNetwork_.setFilterEnabled(true);
                 feedbackNetwork_.setFilterType(FilterType::Lowpass);
                 feedbackNetwork_.setFilterCutoff(12000.0f - age_ * 4000.0f); // 12kHz -> 8kHz
-                // Enable anti-alias filter for 32kHz simulation (FR-009)
-                antiAliasEnabled_ = true;
+                // Enable anti-alias filter for 32kHz simulation (FR-009): the era stage's, at 44.1 kHz (T9.42)
+                character_.setDigitalAntiAliasCutoff(k80sAntiAliasHz);
                 break;
 
             case DigitalEra::LoFi:
@@ -866,7 +897,7 @@ private:
                 // NO feedback filtering for LoFi (raw/aggressive sound)
                 feedbackNetwork_.setFilterEnabled(false);
                 // NO anti-aliasing for LoFi (aliasing is part of the character)
-                antiAliasEnabled_ = false;
+                character_.setDigitalAntiAliasCutoff(0.0f);
                 break;
         }
     }
@@ -913,6 +944,7 @@ private:
     // Layer 3 components
     FeedbackNetwork feedbackNetwork_;
     CharacterProcessor character_;
+    double eraLatencySamples_ = 0.0;  ///< the era stage's wet-path delay away from 44.1 kHz (T9.42), 0 at 44.1 kHz
 
     // Layer 2 components
     std::array<DynamicsProcessor, 2> limiter_;  ///< [0] left, [1] right
@@ -927,6 +959,8 @@ private:
 
     // Modulation LFO (Layer 1)
     LFO modulationLfo_;
+    LFO leadLfo_;                     ///< modulationLfo_ a phase of eraLatencySamples_ ahead (the early read, T9.42)
+    double leadSmootherCoeff_ = 1.0;  ///< a smoother's coefficient to the power eraLatencySamples_
 
     // Parameters
     float delayTimeMs_ = kDefaultDelayMs;        ///< Delay time (FR-001)
@@ -966,10 +1000,6 @@ private:
     std::vector<float> wavefoldTempL_;  ///< Temp buffer for wavefold crossfade
     std::vector<float> wavefoldTempR_;  ///< Temp buffer for wavefold crossfade
 
-    // 80s era anti-aliasing filter (FR-009)
-    Biquad antiAliasFilterL_;
-    Biquad antiAliasFilterR_;
-    bool antiAliasEnabled_ = false;
 };
 
 } // namespace Krate::DSP

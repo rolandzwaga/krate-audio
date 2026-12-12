@@ -46,12 +46,19 @@
 // per hold (T005 ruling (ii), applied by T023 epoch 6): a hold's samples are
 // counted and folded in once, as count * (f_h - f_res)/fs, when the next hold
 // starts; the per-sample loop never touches the mirror.
+//
+// Rate invariance (block-rate audit T9.63, bars B2 / B3): the core's 16-sample hold is a shorter time at a higher
+// rate, so Phi_hat moves by ~0.008 cycles from 44.1 to 192 kHz, enough to flip the C-4 choice where the candidates'
+// |gamma| nearly tie (+3.5 st onto one integer at 44.1 kHz, -3.5 st onto the other at 192 kHz). Away from 44.1 kHz
+// the candidates and the choice come from the 44.1 kHz staircase (holds of 16 x fs / 44100 samples); the landing
+// is still solved on the core's own 16-sample staircase. At 44.1 kHz a branch keeps the solve as it was.
 // ==============================================================================
 
 #pragma once
 
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/drop_curve.h>
+#include <krate/dsp/core/rate_reference.h>
 
 #include <algorithm>
 #include <array>
@@ -279,7 +286,14 @@ private:
                            std::size_t updateInterval, std::size_t gridPhase, double minF, double capF,
                            double bumpLen, double carryAt0, double carrySlope, double carryLen) noexcept {
         const std::size_t U = updateInterval == 0 ? 1 : updateInterval;
-        const double phi = static_cast<double>(gridPhase % U);
+        buildCacheHeld(c, curve, fRes, fs, static_cast<double>(U), static_cast<double>(gridPhase % U), minF, capF,
+                       bumpLen, carryAt0, carrySlope, carryLen);
+    }
+
+    /// buildCache for holds of U samples (fractional for the 44.1 kHz staircase, T9.63), the first at sample phi.
+    static void buildCacheHeld(PredictorCache& c, const DropCurve& curve, double fRes, double fs, double U, double phi,
+                               double minF, double capF, double bumpLen, double carryAt0, double carrySlope,
+                               double carryLen) noexcept {
         const double invD = bumpLen > 0.0 ? 1.0 / bumpLen : 0.0;
         const auto bAt = [&](double n) { return invD > 0.0 ? bump(n * invD) : 0.0; };
         const auto dPlusCarry = [&](double n) {
@@ -289,7 +303,7 @@ private:
         c.minF = minF;
         c.capF = capF;
         c.invFs = 1.0 / fs;
-        c.U = static_cast<double>(U);
+        c.U = U;
 
         // Samples [0, phi): the noteOn f0 (d_c[0]; b(0) = 0, so gamma-independent).
         {
@@ -493,6 +507,13 @@ private:
         return {.gamma = g, .residual = residual, .feasible = true};
     }
 
+    /// T9.63: the gamma that lands `target` on the 44.1 kHz staircase (refCache_), by one Newton step from the gamma
+    /// solved on the core's staircase; the two differ by the hold bias (~0.05 st), so the step's error is ~1e-4 st.
+    [[nodiscard]] double referenceGamma(double gamma, double target) const noexcept {
+        const Evaluation e = evaluate(refCache_, gamma);
+        return e.dPhi > 0.0 ? gamma - (e.phi - target) / e.dPhi : gamma;
+    }
+
     /// The running correction gamma * b(n / D_s) + carry(n) and its slope (st per sample) at the
     /// next sample: the bridged carry's start (S5.5); 0 once landed or with no plan.
     [[nodiscard]] double runningCorrection() const noexcept {
@@ -564,8 +585,19 @@ private:
         const Evaluation at0 = evaluate(cache_, 0.0);
         predicted_ = at0.phi;
 
+        // T9.63: away from 44.1 kHz the candidates and the choice come from the 44.1 kHz staircase (file header).
+        const bool atReference = sampleRate_ == kVoicingReferenceRateHz;
+        double decisionPhi = at0.phi;
+        if (!atReference) {
+            buildCacheHeld(refCache_, curve_, fRes_, sampleRate_,
+                           static_cast<double>(kPitchUpdateInterval) * sampleRate_ / kVoicingReferenceRateHz,
+                           static_cast<double>(pendingGridPhase_ % kPitchUpdateInterval), minF_, capF_, D, carryC0_,
+                           carrySlope_, carryLen_);
+            decisionPhi = evaluate(refCache_, 0.0).phi;
+        }
+
         // C-4 on the total (kept accumulator + this trajectory): its neighbouring integers.
-        const double total0 = offset + at0.phi;
+        const double total0 = offset + decisionPhi;
         const double nLo = std::floor(total0);
         const double nHi = std::ceil(total0);
         BracketEnds ends;
@@ -574,10 +606,17 @@ private:
         double bestTarget = nLo;
         if (nHi != nLo) {
             const CandidateResult b = solveCandidate(nHi - offset, at0, ends);
-            // Exactly one feasible: take it. Both: the smaller |gamma|. Neither: the smaller residual.
+            // Exactly one feasible: take it. Both: the smaller |gamma| (on the 44.1 kHz staircase). Neither: the
+            // smaller residual.
             bool takeB = b.feasible;
             if (a.feasible == b.feasible) {
-                takeB = a.feasible ? std::abs(b.gamma) < std::abs(a.gamma) : b.residual < a.residual;
+                if (!a.feasible)
+                    takeB = b.residual < a.residual;
+                else if (atReference)
+                    takeB = std::abs(b.gamma) < std::abs(a.gamma);
+                else
+                    takeB = std::abs(referenceGamma(b.gamma, nHi - offset)) <
+                            std::abs(referenceGamma(a.gamma, nLo - offset));
             }
             if (takeB) {
                 best = b;
@@ -694,6 +733,7 @@ private:
     }
 
     PredictorCache cache_{};
+    PredictorCache refCache_{};  // the 44.1 kHz staircase for the C-4 choice (T9.63); unused at 44.1 kHz
     DropCurve curve_{};
     DropCurve pendingCurve_{};
     double sampleRate_ = 48000.0;

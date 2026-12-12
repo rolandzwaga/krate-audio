@@ -1084,3 +1084,78 @@ TEST_CASE("DropPhaseLock_NoAllocation", "[processors][profundum][drop-lock]") {
     CHECK(probeObserved == 42);
     CHECK(control >= 1u);
 }
+
+// ------------------------------------------------------------------------------
+// Block-rate audit T9.63 (RULE-1211-T931-PROFUNDUM-DROP-PHASE-LOCK, bars B2 / B3): the landing integer is the one
+// 44.1 kHz lands on, at every rate. The core holds its pitch for 16 samples, a shorter time at a higher rate, so the
+// predicted excess moves by about 0.008 cycles from 44.1 to 192 kHz (Profundum's drop scenario, A1: 0.4689 -> 0.4611).
+// Where the two candidates' |gamma| nearly tie that flipped the C-4 choice: +3.49 st onto 1 cycle at 44.1 kHz,
+// -3.53 st onto 0 at 176.4 / 192 kHz, which the user heard as more low end at 192 kHz (listening 2026-12-11).
+// ------------------------------------------------------------------------------
+TEST_CASE("DropPhaseLock_RateInvariantLanding", "[processors][profundum][drop-lock][sample_rate]") {
+    constexpr std::array<double, 6> kAllRates{44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+    struct Landing {
+        double target = 0.0;
+        double gamma = 0.0;
+        bool feasible = true;
+    };
+    const auto land = [](double fs, int note, float amount, float timeMs, float shape, float rebound,
+                         std::size_t gridPhase) {
+        auto env = makeTriggeredEnv(fs, amount, timeMs, shape, rebound);
+        DropPhaseLock lock;
+        lock.prepare(fs);
+        lock.trigger(env.plannedCurve(), static_cast<float>(midiHz(note)), gridPhase, kMinF0,
+                     static_cast<float>(0.45 * fs), Kind::SnapReset);
+        (void)lock.process(env.process());
+        return Landing{.target = lock.targetCycles(), .gamma = lock.correctionGamma(),
+                       .feasible = lock.landingFeasible()};
+    };
+
+    SECTION("Profundum's drop scenario: Drop 12 st, 80 ms, A1 and E1") {
+        constexpr int kA1 = 33;
+        for (const int note : {kA1, kE1}) {
+            for (const std::size_t gridPhase : {std::size_t{0}, std::size_t{5}}) {
+                const Landing ref = land(44100.0, note, 12.0f, 80.0f, 0.0f, 0.0f, gridPhase);
+                for (const double fs : kAllRates) {
+                    const Landing at = land(fs, note, 12.0f, 80.0f, 0.0f, 0.0f, gridPhase);
+                    INFO("note " << note << ", grid phase " << gridPhase << ", " << fs << " Hz: target " << at.target
+                                 << " (44.1 kHz " << ref.target << "), gamma " << at.gamma << " st (44.1 kHz "
+                                 << ref.gamma << ")");
+                    CHECK(at.target == ref.target);
+                    CHECK(at.feasible == ref.feasible);
+                    // Same integer: gamma differs only by the hold bias (0.04 st at 192 kHz); the flip is 7 st.
+                    CHECK(std::abs(at.gamma - ref.gamma) <= 0.1);
+                }
+            }
+        }
+    }
+
+    SECTION("a sweep of notes, amounts, times, shapes and rebounds") {
+        int cases = 0;
+        int mismatches = 0;
+        for (const int note : {kE0, 21, kE1, 33, kE2, 45}) {
+            for (const float amount : {6.0f, 12.0f, 24.0f}) {
+                for (const float timeMs : {20.0f, 80.0f, 300.0f}) {
+                    for (const double shape : {0.0, 0.5, 1.0}) {
+                        for (const float rebound : {0.0f, 1.0f}) {
+                            const Landing ref = land(44100.0, note, amount, timeMs, shapeParam(shape), rebound, 0);
+                            for (const double fs : kAllRates) {
+                                const Landing at = land(fs, note, amount, timeMs, shapeParam(shape), rebound, 0);
+                                ++cases;
+                                if (at.target == ref.target && at.feasible == ref.feasible)
+                                    continue;
+                                ++mismatches;
+                                UNSCOPED_INFO("note " << note << ", A " << amount << " st, T " << timeMs << " ms, shape "
+                                                      << shape << ", rebound " << rebound << ", " << fs
+                                                      << " Hz: target " << at.target << " (44.1 kHz " << ref.target
+                                                      << "), gamma " << at.gamma << " (44.1 kHz " << ref.gamma << ")");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        INFO(mismatches << " of " << cases << " landings chose another integer than 44.1 kHz");
+        CHECK(mismatches == 0);
+    }
+}

@@ -44,9 +44,11 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "dsp/default_kit.h"
+#include "dsp/drum_voice.h"
 #include "dsp/exciter_type.h"
 #include "dsp/exciters/friction_exciter.h"
 #include "dsp/pad_config.h"
+#include "dsp/pad_config_apply.h"
 #include "voice_pool/voice_pool.h"
 
 #include "test_helpers/block_rate_probe.h"
@@ -364,7 +366,8 @@ double octaveDistance(const ClapSet& x, const ClapSet& ref)
 
 // ---- Friction and NoiseBurst, many hits (T9.24) --------------------------------
 
-constexpr int    kMeanHits       = 64;
+// 256 hits: the 64-hit reading at 192 kHz sat 0.003 dB inside the level bar, T9.70
+constexpr int    kMeanHits       = 256;
 // 256 hits: the 64-hit two-set centroid floor (6.13 %) sat above the 5 % bar, T9.59 r2
 constexpr int    kFrictionMeanHits = 256;
 constexpr std::array<float, 3> kProbeVelocities{0.4f, 0.75f, 1.0f};  // block_rate_test.cpp threeHits
@@ -552,4 +555,98 @@ TEST_CASE("Friction_LevelIsRateIndependentOverManyHits", "[exciter][friction][sa
 TEST_CASE("NoiseBurst_LevelIsRateIndependentOverManyHits", "[exciter][noiseburst][sample_rate]")
 {
     checkMultiHitMeans("NOISEBURST-MEANS", Membrum::ExciterType::NoiseBurst, kMeanHits);
+}
+
+TEST_CASE("Friction_ReusedVoiceStrikesLikeAFreshOne", "[exciter][friction][voice_reuse]")
+{
+    // T9.68 (RULE-1211-T959-FRICTION-VOICE-REUSE-STATE): the Friction pad with
+    // its click layer off, held hits on one pool (8 voices, so hits 8.. reuse
+    // a voice whose last note was a held bow). Each hit's strike (0-41 ms)
+    // against the same hit (same hit count, so the same seeds) as the first
+    // note of a fresh pool: within 1 dB. Before the fix a reused voice struck
+    // 20-26 dB weaker (T9.59).
+    constexpr std::uint32_t kReuseHits = 12;
+    constexpr double kStrikeBarDb = 1.0;
+    for (const double sr : {48000.0, 44100.0})
+    {
+        auto cfg = hiBongo(Membrum::ExciterType::Friction);
+        cfg.clickLayerMix = 0.0f;
+        auto reused = makePool(sr, cfg);
+        for (std::uint32_t h = 0; h < kReuseHits; ++h)
+        {
+            reused->setPadHitCountForTest(padIndex(), h);
+            const auto x = renderHit(*reused, sr, kFrictionVelocity, kFrictionHoldS, 0.5);
+            auto fresh = makePool(sr, cfg);
+            fresh->setPadHitCountForTest(padIndex(), h);
+            const auto y = renderHit(*fresh, sr, kFrictionVelocity, kFrictionHoldS, 0.5);
+            REQUIRE(allFinite(x));
+            REQUIRE(allFinite(y));
+            const double strike = measure(x, sr, 0.0, kStrikeEndS).rmsDb - measure(y, sr, 0.0, kStrikeEndS).rmsDb;
+            const double held   = measure(x, sr, kHeldFromS, kHeldToS).rmsDb - measure(y, sr, kHeldFromS, kHeldToS).rmsDb;
+            std::printf("REUSE %6.0f Hz hit %2u: strike %+.2f dB, held %+.2f dB against a fresh voice\n", sr, h, strike,
+                        held);
+            INFO(sr << " Hz, hit " << h << ": strike " << strike << " dB against a fresh voice's (bar " << kStrikeBarDb
+                    << " dB)");
+            CHECK(std::fabs(strike) <= kStrikeBarDb);
+        }
+    }
+    std::fflush(stdout);
+}
+
+// T9.70 (ruling run25-T9.70-r1, part 1): the NoiseBurst drift at 88.2 / 96 kHz
+// (centroid -3.6 % with the same burst) is the Membrane body's. The Hi Bongo
+// pad's modes all sit below 2.5 kHz, so its 7.6-16 kHz output is the modes'
+// skirt, where each mode answers like the integrator 1 / (1 - z^-1), whose
+// level near the rate's Nyquist depends on the rate: 0.4-1 dB weaker at
+// 96 kHz than at 48 kHz. One fixed excitation (a unit sample, flat at every
+// rate) into the pad's bank as its voice configures it: the 7.6-16 kHz bands
+// (the probe's bands 21-23) against 48 kHz's, the level offset of the
+// 40 Hz-2.2 kHz bands taken out (the bank's level per unit sample follows the
+// rate by design), within kLevelDb at every rate.
+TEST_CASE("NoiseBurst_MembraneBodyHighBandsAreRateIndependent", "[exciter][noiseburst][sample_rate][body]")
+{
+    constexpr std::size_t kOffsetBands = 16;  // bands 0..15, 40 Hz-2.2 kHz
+    constexpr std::size_t kFirstHigh   = 21;  // 7.6 kHz
+    std::array<std::vector<double>, kRates.size()> bands{};
+    for (std::size_t i = 0; i < kRates.size(); ++i)
+    {
+        const double sr = kRates[i];
+        Membrum::DrumVoice v;
+        v.prepare(sr, 0u);
+        auto cfg = hiBongo(Membrum::ExciterType::NoiseBurst);
+        cfg.noiseLayerMix = 0.0f;
+        cfg.clickLayerMix = 0.0f;
+        Membrum::applyPadConfigToVoice(v, cfg);
+        v.noteOn(1.0f);
+        auto& bank = v.getBodyBankForTest().getSharedBank();
+        bank.reset();
+        const auto n = static_cast<std::size_t>(sr);
+        std::vector<float> in(n, 0.0f);
+        std::vector<float> out(n, 0.0f);
+        in[0] = 1.0e-3f;  // small: the bank's output stage stays linear
+        bank.processBlock(in.data(), out.data(), static_cast<int>(n));
+        REQUIRE(allFinite(out));
+        bands[i] = D::bandEnergiesDb(D::energySpectrum({out}, 1, sr, 0, n));
+    }
+    const auto& ref = bands[kRefIndex];
+    for (std::size_t i = 0; i < kRates.size(); ++i)
+    {
+        if (i == kRefIndex)
+            continue;
+        double offset = 0.0;
+        for (std::size_t b = 0; b < kOffsetBands; ++b)
+            offset += bands[i][b] - ref[b];
+        offset /= static_cast<double>(kOffsetBands);
+        std::printf("MEMBRANE-BODY %6.0f Hz vs 48k (offset %+.2f dB taken out), 7.6-16 kHz bands:", kRates[i], offset);
+        for (std::size_t b = kFirstHigh; b < D::kNumBands; ++b)
+            std::printf(" %+.2f", bands[i][b] - ref[b] - offset);
+        std::printf(" dB\n");
+        for (std::size_t b = kFirstHigh; b < D::kNumBands; ++b)
+        {
+            const double d = bands[i][b] - ref[b] - offset;
+            INFO(kRates[i] << " Hz, band " << b << ": " << d << " dB against 48 kHz (bar " << kLevelDb << ")");
+            CHECK(std::fabs(d) <= kLevelDb);
+        }
+    }
+    std::fflush(stdout);
 }

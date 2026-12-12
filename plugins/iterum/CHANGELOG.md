@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Digital mode's 80s and Lo-Fi eras alias the same way at every sample rate as at 44.1 kHz** — above 44.1 kHz the era stage (its 80s anti-alias filter, sample-rate reducer and bit crusher) now runs at 44.1 kHz, so its fold-back lands where it does at 44.1 kHz; echo times are unchanged and 44.1 kHz sounds exactly as before.
 - **Mode sounds no longer depend on the host's buffer size or sample rate** *(shared DSP)* — Shimmer pitch, Tape drive, BBD saturation, MultiTap pattern morphs and the Freeze capture points now move on a fixed time grid instead of once per audio buffer, so a project renders the same at 64, 512 or 2048-sample buffers. A few presets change slightly at 44.1 kHz as a result (for example Shimmer / Subtle Shine is about 1.2 dB quieter at its peak and Tape / Vintage Dub about 0.5 dB).
 - **BBD mode modulation, feedback, bandwidth and saturation move every sample** — they used to step once per audio buffer, which gave an audible zipper at small buffers; BBD presets with modulation now sound the same at every buffer size.
 - **Ping-Pong in Synced mode glides to a new tempo, note value or L/R ratio** — discrete changes of note value, ratio and Free / Synced now crossfade over 20 ms instead of jumping.

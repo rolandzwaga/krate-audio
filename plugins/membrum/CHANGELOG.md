@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Snare Buzz keeps its level at 88.2 to 192 kHz** — at 44.1 kHz it is about 0.4 dB lower (48 kHz is unchanged).
 - **Seven pads of the Unnatural kits are trimmed** so they stay under the bus limiter at 44.1 and 48 kHz.
 - **The bus limiter look-ahead is 1 ms at every sample rate.**
+- **The String body's strike noise has the same spectrum at every sample rate**, and the String body and the kits that use it are about 0.6 dB quieter at every sample rate, because the level calibration now reads the String burst's true peak (T9.60). World Metal's pad 22 is 0.5 dB lower so its loudest hits stay under the bus limiter.
 
 ### Fixed
 
@@ -20,7 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **No crash when the host deactivates the main output**, and unsorted event lists from the host are handled in order.
 - **String-body drums keep their loop level at every sample rate** — Friction and Clap exciters keep their level, and low-pitched string bodies (below 47 Hz) are fully excited at 192 kHz.
 - **No heap corruption when the sample rate or buffer size changes.**
+- **String-body drums keep their high-frequency decay at 88.2 to 192 kHz** — the upper partials rang up to 16 % shorter at 192 kHz than at 44.1 kHz, which made the String body sound slightly darker there (44.1 and 48 kHz are unchanged).
+- **Noise Burst pads keep their level and brightness at 88.2 to 192 kHz** — the burst and the noise layer play the same sound at 176.4 and 192 kHz as at 96 kHz, and the drum bodies keep the top of their spectrum (7.6 to 16 kHz) at every sample rate as at 48 kHz (the Hi Bongo with a Noise Burst read 4 to 7 % darker above 96 kHz before; 48 kHz is unchanged).
 - **The click layer sounds the same at every sample rate** — each hit plays the same click at 44.1 and 88.2 to 192 kHz as at 48 kHz, so the Friction, Noise Burst and coupled kick and tom pads keep their level and tone at high sample rates.
+- **A Friction pad hits as hard on its ninth note as on its first** — a voice that had just played a held Friction note struck the next one 20 to 26 dB too quietly.
+- **A held Friction note sustains at a steady level from hit to hit** — the held bow's level follows the pad's expected strike instead of one random draw of the click noise: the hit-to-hit spread drops from about 10 dB to about 2.5 dB, and the mean held level over 48 hits moves only +0.27 dB.
 
 ## [1.1.1] - 2026-12-01
 

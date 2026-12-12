@@ -25,7 +25,9 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <numeric>
 #include <span>
+#include <utility>
 #include <vector>
 
 using namespace Krate::DSP;
@@ -387,4 +389,256 @@ TEST_CASE("StreamingResampler_InputSamplesForOutputs", "[primitives][streaming_r
         CHECK(neverZero);
         CHECK(exact);
     }
+}
+
+// ==============================================================================
+// Block-rate T9.64: the opt-in low-latency kernel (Latency::Low) for a 44.1 kHz
+// island inside the host rate (Iterum Digital's era stage, T9.42). Bars: round
+// trip host -> 44.1 kHz -> host below 0.9 ms at every host rate (the 1 ms
+// minimum delay with -10 % modulation), passband 20 Hz to 18 kHz within 0.1 dB,
+// images and aliases into it at least 90 dB down, reported latency = measured,
+// partition invariance, reset == fresh, no allocation. The default kernel stays
+// today's (T5.60) kernel.
+// ==============================================================================
+
+namespace {
+
+constexpr auto kLow = StreamingResampler::Latency::Low;
+
+/// Every pair a consumer prepares today: 44.1 kHz <-> the host rates (Shimmer,
+/// Innexus) and 48 kHz -> the host rates (Membrum's click burst).
+std::vector<RatePair> consumerPairs() {
+    std::vector<RatePair> pairs = referencePairs();
+    for (const double fs : {44100.0, 88200.0, 96000.0, 176400.0, 192000.0})
+        pairs.push_back({48000.0, fs});
+    return pairs;
+}
+
+/// Today's (T5.60) kernel, frozen here as the reference: a 105 dB Kaiser
+/// windowed sinc, passband min(20 kHz, 0.4535 x the lower rate), H input samples
+/// of half length, one unity-DC row per phase, evaluated in double. Returns H.
+std::size_t referenceRender(double fsIn, double fsOut, const std::vector<float>& in, std::vector<double>& out) {
+    const auto inMilli = static_cast<std::int64_t>(std::llround(fsIn * 1000.0));
+    const auto outMilli = static_cast<std::int64_t>(std::llround(fsOut * 1000.0));
+    const std::int64_t g = std::gcd(inMilli, outMilli);
+    const std::int64_t num = inMilli / g;
+    const std::int64_t den = outMilli / g;
+    const double fsLow = std::min(fsIn, fsOut);
+    const double fPass = std::min(20000.0, 0.4535 * fsLow);
+    const double fStop = fsLow - fPass;
+    const double cutoff = 0.5 * fsLow / fsIn;
+    const double lengthLow = (105.0 - 7.95) / (2.285 * 2.0 * kPiD * (fStop - fPass) / fsLow);
+    const auto half = std::max<std::size_t>(static_cast<std::size_t>(std::ceil(0.5 * lengthLow * fsIn / fsLow)), 1);
+    const std::size_t taps = 2 * half;
+    const double beta = 0.1102 * (105.0 - 8.7);
+    const double i0Beta = static_cast<double>(Window::besselI0(static_cast<float>(beta)));
+    std::vector<double> rows(static_cast<std::size_t>(den) * taps);
+    for (std::int64_t p = 0; p < den; ++p) {
+        double sum = 0.0;
+        double* row = rows.data() + static_cast<std::size_t>(p) * taps;
+        for (std::size_t j = 0; j < taps; ++j) {
+            const double tau = static_cast<double>(j) - static_cast<double>(half - 1) -
+                               static_cast<double>(p) / static_cast<double>(den);
+            const double x = 2.0 * cutoff * tau;
+            const double sinc = (x == 0.0) ? 1.0 : std::sin(kPiD * x) / (kPiD * x);
+            const double u = tau / static_cast<double>(half);
+            const double win = static_cast<double>(Window::besselI0(
+                                   static_cast<float>(beta * std::sqrt(std::max(1.0 - u * u, 0.0))))) /
+                               i0Beta;
+            row[j] = 2.0 * cutoff * sinc * win;
+            sum += row[j];
+        }
+        for (std::size_t j = 0; j < taps; ++j)
+            row[j] /= sum;
+    }
+    // Output k sits at input position k num / den, latency H: its last tap reads
+    // input floor(k num / den), the first 2H - 1 before it (zeros before the start).
+    out.clear();
+    for (std::int64_t k = 0;; ++k) {
+        const std::int64_t q = (k * num) / den;
+        if (std::cmp_greater_equal(q, in.size()))
+            break;
+        const double* row = rows.data() + static_cast<std::size_t>((k * num) % den) * taps;
+        double y = 0.0;
+        for (std::size_t j = 0; j < taps; ++j) {
+            const std::int64_t i = q + static_cast<std::int64_t>(j) - static_cast<std::int64_t>(taps - 1);
+            if (i >= 0)
+                y += row[j] * static_cast<double>(in[static_cast<std::size_t>(i)]);
+        }
+        out.push_back(y);
+    }
+    return half;
+}
+
+/// Latency in output samples measured from a tone's phase (|latency| below half its period).
+double measuredLatency(const std::vector<float>& out, double tone, double fsOut, std::size_t begin) {
+    const ToneFit t = fitTone(out, tone, fsOut, begin, out.size());
+    return -t.phase * fsOut / (2.0 * kPiD * tone);
+}
+
+} // namespace
+
+TEST_CASE("StreamingResampler_DefaultModeKeepsTodaysKernel", "[primitives][streaming_resampler]") {
+    // The default and Latency::Standard both run today's kernel: the same taps,
+    // the same latency and today's output (within float accumulation, far below
+    // what any change of the design moves).
+    for (const auto& p : consumerPairs()) {
+        const std::vector<float> in = testSignal(static_cast<std::size_t>(0.05 * p.fsIn), p.fsIn);
+        std::vector<double> reference;
+        const std::size_t half = referenceRender(p.fsIn, p.fsOut, in, reference);
+        StreamingResampler byDefault;
+        StreamingResampler standard;
+        byDefault.prepare(p.fsIn, p.fsOut, 512);
+        standard.prepare(p.fsIn, p.fsOut, 512, StreamingResampler::Latency::Standard);
+        const std::vector<float> a = render(byDefault, in, 512);
+        const std::vector<float> b = render(standard, in, 512);
+        REQUIRE(a.size() == reference.size());
+        REQUIRE(b.size() == reference.size());
+        double worst = 0.0;
+        for (std::size_t k = 0; k < a.size(); ++k)
+            worst = std::max({worst, std::fabs(static_cast<double>(a[k]) - reference[k]),
+                              std::fabs(static_cast<double>(b[k]) - reference[k])});
+        INFO("fsIn " << p.fsIn << " -> fsOut " << p.fsOut << ": H " << half << ", taps " << byDefault.tapsPerOutput()
+                     << ", latency " << byDefault.latencySamples() << ", worst |output - today's kernel| " << worst);
+        CHECK(byDefault.tapsPerOutput() == 2 * half);
+        CHECK(standard.tapsPerOutput() == 2 * half);
+        CHECK(std::fabs(byDefault.latencySamples() - static_cast<double>(half) * p.fsOut / p.fsIn) <= 1e-9);
+        CHECK(std::fabs(standard.latencySamples() - byDefault.latencySamples()) <= 1e-12);
+        CHECK(worst <= 1e-5);
+    }
+}
+
+TEST_CASE("StreamingResampler_LowLatencyIslandRoundTripUnder0p9ms", "[primitives][streaming_resampler]") {
+    // host -> 44.1 kHz -> host through two Latency::Low resamplers: the reported
+    // round trip (down latency at 44.1 kHz plus up latency at the host rate) is
+    // below 0.9 ms and equals the one measured from a tone through the cascade.
+    constexpr double kTone = 250.0;   // period 4 ms: the phase reads any latency below 2 ms
+    for (const double host : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        StreamingResampler down;
+        StreamingResampler up;
+        down.prepare(host, 44100.0, 512, kLow);
+        up.prepare(44100.0, host, down.maxOutputSamples(512), kLow);
+        const double reportedMs = 1000.0 * (down.latencySamples() / 44100.0 + up.latencySamples() / host);
+
+        const std::vector<float> in = sine(kTone, host, static_cast<std::size_t>(0.2 * host));
+        const std::vector<float> mid = render(down, in, 512);
+        const std::vector<float> out = render(up, mid, 512);
+        const double measuredMs =
+            1000.0 * measuredLatency(out, kTone, host, 2 * settledStart(down) + 2 * settledStart(up)) / host;
+        INFO("host " << host << ": down " << down.latencySamples() << " samples at 44.1 kHz (" << down.tapsPerOutput()
+                     << " taps), up " << up.latencySamples() << " samples at the host rate (" << up.tapsPerOutput()
+                     << " taps), round trip reported " << reportedMs << " ms, measured " << measuredMs << " ms");
+        CHECK(reportedMs < 0.9);
+        CHECK(std::fabs(measuredMs - reportedMs) * host / 1000.0 <= 0.02);
+    }
+}
+
+TEST_CASE("StreamingResampler_LowLatencyLatencyMatchesMeasured", "[primitives][streaming_resampler]") {
+    // Both kernels are symmetric (linear phase): the reported latency is the group delay.
+    constexpr double kTone = 500.0;
+    for (const auto& p : referencePairs()) {
+        StreamingResampler r;
+        r.prepare(p.fsIn, p.fsOut, 512, kLow);
+        const std::vector<float> in = sine(kTone, p.fsIn, static_cast<std::size_t>(0.2 * p.fsIn));
+        const std::vector<float> out = render(r, in, 512);
+        const double measured = measuredLatency(out, kTone, p.fsOut, settledStart(r));
+        INFO("fsIn " << p.fsIn << " -> fsOut " << p.fsOut << ": reported " << r.latencySamples() << ", measured "
+                     << measured << " output samples");
+        CHECK(std::fabs(measured - r.latencySamples()) <= 0.01);
+    }
+}
+
+TEST_CASE("StreamingResampler_LowLatencyPassbandFlatImagesRejected", "[primitives][streaming_resampler]") {
+    for (const auto& p : referencePairs()) {
+        for (const double f : {20.0, 100.0, 1000.0, 5000.0, 10000.0, 15000.0, 16000.0, 17000.0, 18000.0}) {
+            StreamingResampler r;
+            r.prepare(p.fsIn, p.fsOut, 512, kLow);
+            const std::vector<float> in = sine(f, p.fsIn, static_cast<std::size_t>(0.3 * p.fsIn));
+            const std::vector<float> out = render(r, in, 512);
+            REQUIRE(out.size() > settledStart(r) + 1000);
+            const ToneFit t = fitTone(out, f, p.fsOut, settledStart(r), out.size());
+            const double gainDb = 20.0 * std::log10(t.amplitude / 0.5);
+            INFO("fsIn " << p.fsIn << " -> fsOut " << p.fsOut << ", " << f << " Hz: gain " << gainDb
+                         << " dB, images and noise " << t.residualDb << " dB re the tone");
+            CHECK(std::fabs(gainDb) <= 0.1);
+            CHECK(t.residualDb <= -90.0);
+        }
+    }
+}
+
+TEST_CASE("StreamingResampler_LowLatencyAliasesRejected", "[primitives][streaming_resampler]") {
+    // Down to 44.1 kHz: input from 44.1 - 18 = 26.1 kHz up folds into the 18 kHz passband.
+    for (const double fsIn : {88200.0, 96000.0, 176400.0, 192000.0}) {
+        for (const double f : {26200.0, 30000.0, 40000.0, 0.45 * fsIn}) {
+            StreamingResampler r;
+            r.prepare(fsIn, 44100.0, 512, kLow);
+            const std::vector<float> in = sine(f, fsIn, static_cast<std::size_t>(0.3 * fsIn));
+            const std::vector<float> out = render(r, in, 512);
+            const std::size_t begin = settledStart(r);
+            REQUIRE(out.size() > begin + 1000);
+            double power = 0.0;
+            for (std::size_t k = begin; k < out.size(); ++k)
+                power += static_cast<double>(out[k]) * static_cast<double>(out[k]);
+            power /= static_cast<double>(out.size() - begin);
+            const double levelDb = 10.0 * std::log10(std::max(power, 1e-300) / (0.5 * 0.5 / 2.0));
+            INFO("fsIn " << fsIn << ", " << f << " Hz: output " << levelDb << " dB re the input tone");
+            CHECK(levelDb <= -90.0);
+        }
+    }
+}
+
+TEST_CASE("StreamingResampler_LowLatencyPartitionInvariantResetEqualsFresh", "[primitives][streaming_resampler]") {
+    auto renderCall = [](Cursored& o, std::span<const float> in, std::span<float> out, std::size_t offset,
+                         std::size_t n) {
+        const std::size_t k = o.r.process(in.data() + offset, n, o.scratch.data(), o.scratch.size());
+        for (std::size_t i = 0; i < k; ++i, ++o.written)
+            if (o.written < out.size())
+                out[o.written] = o.scratch[i];
+    };
+    for (const auto& p : referencePairs()) {
+        INFO("fsIn " << p.fsIn << " -> fsOut " << p.fsOut);
+        auto factory = [p] {
+            Cursored o;
+            o.r.prepare(p.fsIn, p.fsOut, 512, kLow);
+            o.scratch.assign(o.r.maxOutputSamples(8192), 0.0f);
+            return o;
+        };
+        const std::vector<float> input = testSignal(65536, p.fsIn);
+        Krate::TestSupport::checkPartitionInvariant(factory, renderCall, std::span<const float>(input), 0.0);
+        auto useThenReset = [](Cursored& o) {
+            const std::vector<float> used = testSignal(3000, 48000.0);
+            (void)o.r.process(used.data(), 500, o.scratch.data(), o.scratch.size());
+            (void)o.r.process(used.data() + 500, 2500, o.scratch.data(), o.scratch.size());
+            o.r.reset();
+        };
+        const std::vector<float> shortInput = testSignal(24000, p.fsIn);
+        Krate::TestSupport::checkResetEqualsFresh(factory, useThenReset, renderCall,
+                                                  std::span<const float>(shortInput), 0.0);
+    }
+}
+
+TEST_CASE("StreamingResampler_LowLatencyProcessAllocatesNothing", "[primitives][streaming_resampler]") {
+    StreamingResampler up;
+    StreamingResampler down;
+    up.prepare(44100.0, 192000.0, 512, kLow);
+    down.prepare(192000.0, 44100.0, 512, kLow);
+    const std::vector<float> in = testSignal(20000, 44100.0);
+    std::vector<float> out(up.maxOutputSamples(8192));
+
+    TestHelpers::ThreadScopedAllocationScope scope;
+    TestHelpers::allocateObservably();
+    INFO("the detector must count in this image");
+    REQUIRE(scope.getAllocationCount() > 0u);
+
+    TestHelpers::ThreadScopedAllocationScope inner;   // restarts the counter at 0
+    std::size_t produced = 0;
+    for (StreamingResampler* r : {&up, &down}) {
+        produced += r->process(nullptr, 0, out.data(), out.size());
+        for (const std::size_t n : {std::size_t{1}, std::size_t{7}, std::size_t{512}, std::size_t{8192}})
+            produced += r->process(in.data(), n, out.data(), out.size());
+        r->reset();
+        produced += r->process(in.data(), 333, out.data(), out.size());
+    }
+    CHECK(inner.getAllocationCount() == 0u);
+    CHECK(produced > 0u);
 }

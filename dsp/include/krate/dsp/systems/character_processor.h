@@ -21,9 +21,11 @@
 
 #include <krate/dsp/primitives/lfo.h>
 #include <krate/dsp/primitives/smoother.h>
+#include <krate/dsp/primitives/biquad.h>
 #include <krate/dsp/primitives/bit_crusher.h>
 #include <krate/dsp/primitives/sample_rate_reducer.h>
 #include <krate/dsp/primitives/oversampler.h>
+#include <krate/dsp/primitives/streaming_resampler.h>
 #include <krate/dsp/processors/saturation_processor.h>
 #include <krate/dsp/processors/noise_generator.h>
 #include <krate/dsp/processors/multimode_filter.h>
@@ -111,6 +113,11 @@ public:
     /// BBD clock noise RNG seed, ONE for both channels: the clock noise stays identical in L and R
     static constexpr std::uint32_t kBbdClockNoiseSeed = 0x6A09E667u;
     static constexpr size_t kTapeDriveGridSamples = 512;  ///< samples per tape drive smoother step
+    /// Digital Vintage away from 44.1 kHz (T9.42): the input's first sample lands within this many 44.1 kHz
+    /// samples of the 44.1 kHz grid; at most kDigitalZeros.size() - 1 zeros are fed in to get there
+    static constexpr double kDigitalGridTolerance = 0.02;
+    static constexpr std::array<float, 64> kDigitalZeros{};
+    static constexpr float kDigitalAntiAliasQ = 0.707f;  ///< Butterworth Q of the anti-alias low-pass
     /// The tape saturation smoother took two steps per 512-sample cell before the drive cell existed (one on the left
     /// pass, one on the right). Its one step per cell is configured with the time divided by this, which squares the
     /// coefficient and so keeps the glide pace of the 44.1 kHz / 512 render.
@@ -189,19 +196,59 @@ public:
         bbdClockNoise_.setSeed(kBbdClockNoiseSeed);
         bbdClockNoiseR_.setSeed(kBbdClockNoiseSeed);
 
+        // Digital vintage runs at 44.1 kHz at every other host rate, between a down / up StreamingResampler
+        // pair in its low-latency mode (block-rate audit T9.42, shared-design 2.24 policy 3; about 0.8 ms
+        // round trip at every host rate, T9.64), with the anti-alias low-pass: its reducer's hold images fold back
+        // around 22.05 kHz, the era's designed aliasing, so they fold where they do at 44.1 kHz. At 44.1 kHz
+        // the reducer and the crusher run at the host rate, as before.
+        digitalAtHostRate_ = (sampleRate == kVoicingReferenceRateHz);
+        const double digitalRate = digitalAtHostRate_ ? sampleRate : kVoicingReferenceRateHz;
+        digitalPrimeSamples_ = 0;
+        digitalWarmupSamples_ = 0;
+        if (!digitalAtHostRate_) {
+            for (size_t ch = 0; ch < 2; ++ch) {
+                digitalDown_[ch].prepare(sampleRate, kVoicingReferenceRateHz, maxBlockSize,
+                                         StreamingResampler::Latency::Low);
+            }
+            const size_t referenceBlock = digitalDown_[0].maxOutputSamples(maxBlockSize);
+            digitalReference_.assign(referenceBlock, 0.0f);
+            for (size_t ch = 0; ch < 2; ++ch) {
+                digitalUp_[ch].prepare(kVoicingReferenceRateHz, sampleRate, referenceBlock,
+                                       StreamingResampler::Latency::Low);
+                // One chunk's outputs plus what earlier chunks produced ahead
+                digitalFifo_[ch].assign(digitalUp_[ch].maxOutputSamples(referenceBlock) + maxBlockSize, 0.0f);
+            }
+            // The 44.1 kHz samples land on the 44.1 kHz render's grid: reset() feeds the down resampler the fewest
+            // zeros that put the input's first sample within kDigitalGridTolerance of a 44.1 kHz sample (and drops
+            // as many outputs, so the latency stays the round trip's), and the reducer and crusher start their
+            // clocks on that sample, as they do on the first sample at 44.1 kHz
+            const double ratio = sampleRate / kVoicingReferenceRateHz;
+            const double downAtReference = digitalDown_[0].latencySamples();
+            for (size_t p = 0; p < kDigitalZeros.size(); ++p) {
+                const double at = downAtReference + static_cast<double>(p) / ratio;
+                if (std::abs(at - std::round(at)) <= kDigitalGridTolerance) {
+                    digitalPrimeSamples_ = p;
+                    break;
+                }
+            }
+            digitalWarmupSamples_ = static_cast<size_t>(
+                std::llround(downAtReference + static_cast<double>(digitalPrimeSamples_) / ratio));
+        }
+
         // Digital vintage components (separate L/R for proper stereo)
-        bitCrusherL_.prepare(sampleRate);
-        bitCrusherR_.prepare(sampleRate);
+        bitCrusherL_.prepare(digitalRate);
+        bitCrusherR_.prepare(digitalRate);
         // Use different RNG seed for right channel so dither is uncorrelated between channels
         bitCrusherR_.setSeed(0x87654321u);
+        digitalRate_ = digitalRate;
+        configureDigitalAntiAlias();
 
-        // The reduction factor and the crusher run against the 44.1 kHz voicing reference: an era's
-        // emulated ADC rate and its quantisation noise per Hz are the same at every rate (BR-011, BR-163)
+        // The reduction factor runs against the 44.1 kHz voicing reference (BR-011, BR-163): the identity
+        // here, since the reducer runs at 44.1 kHz at every host rate
         sampleRateReducerL_.setReferenceRate(kVoicingReferenceRateHz);
         sampleRateReducerR_.setReferenceRate(kVoicingReferenceRateHz);
-        sampleRateReducerL_.prepare(sampleRate);
-        sampleRateReducerR_.prepare(sampleRate);
-        crushStep_ = (sampleRate == kVoicingReferenceRateHz) ? 1.0 : sampleRate / kVoicingReferenceRateHz;
+        sampleRateReducerL_.prepare(digitalRate);
+        sampleRateReducerR_.prepare(digitalRate);
 
         // Parameter smoothers. Both saturation smoothers step once per drive cell, a cell of
         // kTapeDriveGridSamples at 44.1 kHz defined in time (block-rate audit T2.15, design 2.8), so
@@ -313,8 +360,24 @@ public:
         bitCrusherR_.reset();
         sampleRateReducerL_.reset();
         sampleRateReducerR_.reset();
-        crushPhase_.fill(crushStep_);  // the first sample crushes
-        crushHeld_.fill(0.0f);
+        for (size_t ch = 0; ch < 2; ++ch) {
+            digitalAntiAlias_[ch].reset();
+            digitalDown_[ch].reset();
+            digitalUp_[ch].reset();
+            std::fill(digitalFifo_[ch].begin(), digitalFifo_[ch].end(), 0.0f);
+            digitalFifoCount_[ch] = 0;
+            digitalWarmup_[ch] = digitalWarmupSamples_;
+            digitalDrop_[ch] = 0;
+            if (!digitalAtHostRate_ && digitalPrimeSamples_ > 0) {
+                // The grid-aligning zeros (see prepare()), taken through the island; their outputs are dropped
+                digitalDrop_[ch] = digitalPrimeSamples_;
+                for (size_t done = 0; done < digitalPrimeSamples_;) {
+                    const size_t piece = std::min(digitalPrimeSamples_ - done, maxBlockSize_);
+                    runDigitalIsland(ch, kDigitalZeros.data(), piece);
+                    done += piece;
+                }
+            }
+        }
 
         std::fill(workBufferL_.begin(), workBufferL_.end(), 0.0f);
         std::fill(workBufferR_.begin(), workBufferR_.end(), 0.0f);
@@ -369,6 +432,13 @@ private:
             if (!detail::isFinite(buffer[i])) {
                 buffer[i] = 0.0f;
             }
+        }
+
+        // At 44.1 kHz the Digital Vintage anti-alias low-pass filters the whole input, both halves of a mode
+        // crossfade included, as DigitalDelay's own filter did ahead of this processor; elsewhere it runs inside
+        // the 44.1 kHz island (runDigitalIsland)
+        if (digitalAtHostRate_) {
+            applyDigitalAntiAlias(isRightChannel_ ? 1 : 0, buffer, numSamples);
         }
 
         // If crossfading, process both modes and blend
@@ -564,6 +634,26 @@ public:
         bitCrusherR_.setDither(amount);
     }
 
+    /// @brief Digital Vintage's anti-alias low-pass (an emulated ADC's Nyquist filter, Q 0.707) ahead of the
+    ///        reducer, at the reducer's 44.1 kHz rate at every host rate (T9.42); @p cutoffHz 0 (the default) is off.
+    ///        At 44.1 kHz it filters the whole input while on, whatever the mode (its owner turns it off with
+    ///        Digital Vintage); elsewhere only Digital Vintage's 44.1 kHz island
+    void setDigitalAntiAliasCutoff(float cutoffHz) noexcept {
+        if (cutoffHz > 0.0f && cutoffHz != digitalAntiAliasHz_) {
+            digitalAntiAliasHz_ = cutoffHz;
+            configureDigitalAntiAlias();
+        }
+        digitalAntiAliasOn_ = cutoffHz > 0.0f;
+    }
+
+    /// @brief Host samples by which Digital Vintage's output lags its input: the 44.1 kHz resampling round
+    /// trip away from 44.1 kHz (generally fractional, about 0.8 ms), 0 at 44.1 kHz. The other modes add none.
+    [[nodiscard]] double getDigitalVintageLatencySamples() const noexcept {
+        if (digitalAtHostRate_) return 0.0;
+        return digitalDown_[0].latencySamples() * sampleRate_ / kVoicingReferenceRateHz +
+               digitalUp_[0].latencySamples();
+    }
+
 private:
     // =========================================================================
     // Private Methods
@@ -699,41 +789,65 @@ private:
 
     /// @brief Process Digital Vintage mode
     void processDigitalVintage(float* buffer, size_t numSamples) noexcept {
-        if (crushStep_ != 1.0) {
-            // Above or below 44.1 kHz the crusher runs on the reference clock: its dither and
-            // quantisation error are drawn once per 44.1 kHz-equivalent sample and held, so the noise
-            // density per Hz is the 44.1 kHz one (BR-011). The held ERROR is added to the reducer's
-            // output, so a held level lands on the quantisation grid while the reducer's sub-sample
-            // edges keep their timing (holding the crushed value would snap them back to the
-            // crusher's clock and fill the hold's spectral nulls)
-            const size_t ch = isRightChannel_ ? 1 : 0;
+        // Use separate L/R instances for proper stereo (each has independent state)
+        const size_t ch = isRightChannel_ ? 1 : 0;
+        if (digitalAtHostRate_) {
+            // Apply sample rate reduction first (creates aliasing), then bit crushing
             (isRightChannel_ ? sampleRateReducerR_ : sampleRateReducerL_).process(buffer, numSamples);
-            BitCrusher& crusher = isRightChannel_ ? bitCrusherR_ : bitCrusherL_;
-            double phase = crushPhase_[ch];
-            float held = crushHeld_[ch];
-            for (size_t i = 0; i < numSamples; ++i) {
-                phase += 1.0;
-                if (phase >= crushStep_) {
-                    phase -= crushStep_;
-                    held = crusher.process(buffer[i]) - buffer[i];
-                }
-                buffer[i] += held;
-            }
-            crushPhase_[ch] = phase;
-            crushHeld_[ch] = held;
+            (isRightChannel_ ? bitCrusherR_ : bitCrusherL_).process(buffer, numSamples);
             return;
         }
-        // Use separate L/R instances for proper stereo (each has independent state)
-        if (isRightChannel_) {
-            // Apply sample rate reduction first (creates aliasing)
-            sampleRateReducerR_.process(buffer, numSamples);
-            // Apply bit crushing
-            bitCrusherR_.process(buffer, numSamples);
-        } else {
-            // Apply sample rate reduction first (creates aliasing)
-            sampleRateReducerL_.process(buffer, numSamples);
-            // Apply bit crushing
-            bitCrusherL_.process(buffer, numSamples);
+        // Down to 44.1 kHz, reduce and crush there, back up; the outputs come from the FIFO, which always
+        // holds at least as many samples as have gone in (latency: getDigitalVintageLatencySamples())
+        runDigitalIsland(ch, buffer, numSamples);
+        std::vector<float>& fifo = digitalFifo_[ch];
+        size_t& count = digitalFifoCount_[ch];
+        const size_t take = std::min(numSamples, count);
+        std::copy_n(fifo.begin(), take, buffer);
+        std::fill(buffer + take, buffer + numSamples, 0.0f);
+        std::copy(fifo.begin() + static_cast<std::ptrdiff_t>(take), fifo.begin() + static_cast<std::ptrdiff_t>(count),
+                  fifo.begin());
+        count -= take;
+    }
+
+    /// @brief @p numSamples host-rate samples of channel @p ch down to 44.1 kHz, through the anti-alias low-pass,
+    ///        the reducer and the crusher (from the first sample on the 44.1 kHz grid on) and back up into the
+    ///        channel's FIFO, less the outputs of the grid-aligning zeros reset() fed in
+    void runDigitalIsland(size_t ch, const float* in, size_t numSamples) noexcept {
+        const size_t atReference =
+            digitalDown_[ch].process(in, numSamples, digitalReference_.data(), digitalReference_.size());
+        const size_t warm = std::min(digitalWarmup_[ch], atReference);
+        std::fill_n(digitalReference_.begin(), warm, 0.0f);
+        digitalWarmup_[ch] -= warm;
+        applyDigitalAntiAlias(ch, digitalReference_.data() + warm, atReference - warm);
+        (ch == 1 ? sampleRateReducerR_ : sampleRateReducerL_).process(digitalReference_.data() + warm, atReference - warm);
+        (ch == 1 ? bitCrusherR_ : bitCrusherL_).process(digitalReference_.data() + warm, atReference - warm);
+        std::vector<float>& fifo = digitalFifo_[ch];
+        size_t& count = digitalFifoCount_[ch];
+        count += digitalUp_[ch].process(digitalReference_.data(), atReference, fifo.data() + count, fifo.size() - count);
+        const size_t drop = std::min(digitalDrop_[ch], count);
+        if (drop > 0) {
+            std::copy(fifo.begin() + static_cast<std::ptrdiff_t>(drop), fifo.begin() + static_cast<std::ptrdiff_t>(count),
+                      fifo.begin());
+            count -= drop;
+            digitalDrop_[ch] -= drop;
+        }
+    }
+
+    /// @brief Channel @p ch's anti-alias low-pass over @p numSamples at the reducer's rate, when it is on
+    void applyDigitalAntiAlias(size_t ch, float* buffer, size_t numSamples) noexcept {
+        if (!digitalAntiAliasOn_) return;
+        for (size_t i = 0; i < numSamples; ++i) {
+            buffer[i] = digitalAntiAlias_[ch].process(buffer[i]);
+        }
+    }
+
+    /// @brief Both channels' anti-alias low-passes at digitalAntiAliasHz_ and the reducer's rate (once both are set)
+    void configureDigitalAntiAlias() noexcept {
+        if (digitalAntiAliasHz_ <= 0.0f || digitalRate_ <= 0.0) return;
+        for (auto& filter : digitalAntiAlias_) {
+            filter.configure(FilterType::Lowpass, digitalAntiAliasHz_, kDigitalAntiAliasQ, 0.0f,
+                             static_cast<float>(digitalRate_));
         }
     }
 
@@ -779,9 +893,22 @@ private:
     BitCrusher bitCrusherR_;
     SampleRateReducer sampleRateReducerL_;
     SampleRateReducer sampleRateReducerR_;
-    double crushStep_ = 1.0;                     ///< fs / 44100: host samples per reference crusher tick
-    std::array<double, 2> crushPhase_{1.0, 1.0};  ///< per channel, host samples since the last tick
-    std::array<float, 2> crushHeld_{};            ///< per channel, the last crusher error (crushed - input)
+    // Away from 44.1 kHz: host rate -> 44.1 kHz -> reducer, crusher -> host rate, per channel (T9.42)
+    bool digitalAtHostRate_ = true;
+    std::array<StreamingResampler, 2> digitalDown_;
+    std::array<StreamingResampler, 2> digitalUp_;
+    std::vector<float> digitalReference_;          ///< one chunk at 44.1 kHz (the channels take turns)
+    std::array<std::vector<float>, 2> digitalFifo_;  ///< per channel, host-rate outputs produced ahead
+    std::array<size_t, 2> digitalFifoCount_{};
+    size_t digitalPrimeSamples_ = 0;   ///< zeros reset() feeds in to land on the 44.1 kHz grid
+    size_t digitalWarmupSamples_ = 0;  ///< 44.1 kHz samples before the input's first sample
+    std::array<size_t, 2> digitalWarmup_{};  ///< per channel, 44.1 kHz samples left before the reducer's clock starts
+    std::array<size_t, 2> digitalDrop_{};    ///< per channel, priming outputs still to drop
+    // Digital Vintage's anti-alias low-pass (setDigitalAntiAliasCutoff), per channel at the reducer's rate
+    std::array<Biquad, 2> digitalAntiAlias_;
+    double digitalRate_ = 0.0;  ///< the reducer's rate: 44.1 kHz at every host rate
+    float digitalAntiAliasHz_ = 0.0f;
+    bool digitalAntiAliasOn_ = false;
 
     // Parameter smoothers
     OnePoleSmoother tapeSaturationSmoother_;

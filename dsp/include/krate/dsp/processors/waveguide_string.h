@@ -400,8 +400,12 @@ private:
         if (rhoStale) {
             const float smoothedFreq = std::exp2(smoothedLogFreq);
             cachedRho_ = computeRho(smoothedFreq, smoothedDecay);
-            if (hfDecayEnabled_)
-                cachedLossA_ = designLossCoeff(smoothedFreq, smoothedDecay);
+            if (hfDecayEnabled_) {
+                // From 88.2 kHz up with the one-zero matched to 44.1 kHz (T9.69).
+                const BrightnessLossDesign d = designHighFrequencyLoss(smoothedFreq, smoothedDecay);
+                cachedBrightnessZ_ = d.z;
+                cachedLossA_ = d.a;
+            }
             if (loopInterpolation_ == LoopInterpolation::Allpass) {
                 // With a unity-gain read, the in-loop DC blocker is the only
                 // other gain in the loop: above a few times its 3.5 Hz cutoff
@@ -468,9 +472,9 @@ private:
         if (onePoleLoss) {
             // One-pole loss filter (setHighFrequencyDecay, T4.4 / MB-209):
             // H(z) = rho (1 + a) / (1 + a z^-1); lossState_ holds the
-            // previous OUTPUT. From 88.2 kHz up the brightness (T5.49) puts
-            // the one-zero (1 - z) + z z^-1 in front of it.
-            if (brightnessMatched) {
+            // previous OUTPUT. From 88.2 kHz up the brightness (T5.49) and
+            // the HF decay (T9.69) put the one-zero (1 - z) + z z^-1 in front of it.
+            if (brightnessRateScaled_) {
                 const float xIn = x;
                 x = (1.0f - cachedBrightnessZ_) * xIn + cachedBrightnessZ_ * brightnessZState_;
                 brightnessZState_ = xIn;
@@ -725,27 +729,48 @@ public:
         const double t1 = 1.0 - g * brightnessRefX1_;
         const double t2 = 1.0 - g * brightnessRefX2_;
         const double x1 = brightnessX1_;
-        const double x2 = brightnessX2_;
         const double b1 = 0.5 * (1.0 - t1);
-        const double b2 = 0.5 * (1.0 - t2);
-        const double det = x1 * x2 * (t2 - t1);
-        double u = 0.0;
-        double c = -1.0;
-        if (det != 0.0) {
-            u = (b1 * t2 * x2 - t1 * x1 * b2) / det;
-            c = (x1 * b2 - x2 * b1) / det;
-        }
+        auto [u, c] = solveTwoPointLoss(t1, t2);
         if (u < 0.0 || u > 0.25 || c < 0.0) {
             u = std::clamp(u, 0.0, 0.25);
             c = (t1 > 0.0 && x1 > 0.0) ? std::max(0.0, (b1 - u * x1) / (t1 * x1)) : 0.0;
         }
-        // z = (1 - sqrt(1 - 4u)) / 2 and the root of c a^2 + (2c + 1) a + c
-        // in (-1, 0], both in their non-cancelling forms.
+        return lossDesignFrom(u, c);
+    }
+
+    /// @brief The HF-decay loss filter at this rate (setHighFrequencyDecay;
+    /// T9.69, RULE-1211-T960-STRING-HF-DECAY-192K).
+    ///
+    /// At 44.1 and 48 kHz it is the one-pole of designOnePoleLossCoeff
+    /// (z = 0), unchanged. That one-pole's squared gain per period is
+    /// 1 / (1 + 2 c (1 - cos w)): designed at each rate to meet the target at
+    /// refHz, it damped the partials above refHz faster the higher the rate,
+    /// because 1 - cos w keeps rising where 44.1 kHz's flattens towards its
+    /// Nyquist (the 8 and 12 kHz partials of a 250 Hz string, 1 s at 4 kHz:
+    /// T60 -6.3 % and -16.0 % at 192 kHz). From 88.2 kHz up it is a one-zero
+    /// times a one-pole, unity at DC, whose gain equals the 44.1 kHz
+    /// one-pole's at kBrightnessMatchLowHz and kBrightnessMatchHighHz (the
+    /// system designBrightnessLoss solves). Matching that flattening asks for
+    /// u < 0: a one-zero that lifts the top (z < 0, its zero inside the unit
+    /// circle) under a steeper one-pole. The loop stays passive while
+    /// u + c >= 0 (squared gain (1 - 2 u x) / (1 + 2 c x) <= 1); a solution
+    /// outside that, or with u > 1/4 or c < 0, falls back to the one-pole.
+    [[nodiscard]] BrightnessLossDesign designHighFrequencyLoss(float f0, float t60) const noexcept
+    {
         BrightnessLossDesign d;
-        d.z = static_cast<float>(2.0 * u / (1.0 + std::sqrt(std::max(0.0, 1.0 - 4.0 * u))));
-        d.a = static_cast<float>(std::clamp(
-            -2.0 * c / (std::sqrt(4.0 * c + 1.0) + 2.0 * c + 1.0), -0.999, 0.0));
-        return d;
+        d.a = designLossCoeff(f0, t60);
+        if (!brightnessRateScaled_)
+            return d;
+        constexpr auto srRef = static_cast<float>(kVoicingReferenceRateHz);
+        const auto aRef = static_cast<double>(designOnePoleLossCoeff(
+            f0, srRef, t60, hfT60Ref_, std::min(hfRefHz_, srRef * 0.45f)));
+        const double cRef = -aRef / ((1.0 + aRef) * (1.0 + aRef));
+        const double t1 = 1.0 / (1.0 + 2.0 * cRef * brightnessRefX1_);
+        const double t2 = 1.0 / (1.0 + 2.0 * cRef * brightnessRefX2_);
+        const auto [u, c] = solveTwoPointLoss(t1, t2);
+        if (u > 0.25 || c < 0.0 || u + c < 0.0)
+            return d;
+        return lossDesignFrom(u, c);
     }
 
     // =========================================================================
@@ -897,14 +922,15 @@ public:
         // Loop gain at f0 (FR-027)
         float wGain = 2.0f * std::numbers::pi_v<float> * f0 / sr;
         float lossGainAtF0 = 0.0f;
-        if (hfDecayEnabled_) {
+        if (hfDecayEnabled_ && !brightnessRateScaled_) {
             // One-pole: |H(w0)| = rho (1 + a) / sqrt(1 + 2 a cos w0 + a^2).
             const float a = designLossCoeff(f0, decayTime_);
             lossGainAtF0 = rho * (1.0f + a)
                 / std::sqrt(std::max(1.0f + 2.0f * a * std::cos(wGain) + a * a, 1e-12f));
-        } else if (brightnessMatched) {
-            // T5.49: the one-zero with z times the one-pole with a.
-            const BrightnessLossDesign d = designBrightnessLoss(S);
+        } else if (hfDecayEnabled_ || brightnessMatched) {
+            // T5.49 / T9.69: the one-zero with z times the one-pole with a.
+            const BrightnessLossDesign d = hfDecayEnabled_ ? designHighFrequencyLoss(f0, decayTime_)
+                                                           : designBrightnessLoss(S);
             const float cw = std::cos(wGain);
             lossGainAtF0 = rho * (1.0f + d.a)
                 * std::sqrt((1.0f - d.z) * (1.0f - d.z) + 2.0f * d.z * (1.0f - d.z) * cw
@@ -936,8 +962,8 @@ public:
         // default a branch keeps the original constant expression.
         // T5.67 (RULE-1208-WAVEGUIDE-ONSET-LEVEL): above 44.1 kHz the burst is
         // the one the 44.1 kHz string builds for this note (its loop length,
-        // lowpass and comb, the same noise), resampled linearly onto this
-        // loop (writeReferenceBurst). A burst drawn at this rate is another
+        // lowpass and comb, the same noise), resampled band-limited onto this
+        // loop (writeReferenceBurst, T9.60). A burst drawn at this rate is another
         // noise, with its own low harmonics and energy above 22.05 kHz: its
         // onset level was off 44.1 kHz's by up to 0.76 dB at 110 Hz.
         const bool referenceBurst = readRateMatched_;
@@ -1372,22 +1398,34 @@ private:
 
     /// noteOn()'s reference burst (T5.67): `burst` holds one period of the
     /// 44.1 kHz burst (`refLen` samples); write it into the loop as `loopLen`
-    /// samples, read periodically by linear interpolation, times `gain`.
-    /// Linear, not band-limited: every written sample lies between two
-    /// 44.1 kHz burst samples, so the loop never holds a peak the 44.1 kHz
-    /// loop does not. A band-limited (sinc) read rebuilt the burst's
-    /// intersample peaks and pushed a hot loop into its soft clip (Membrum,
-    /// 80 Hz at 48 kHz: velocity linearity -32.9 dB against -40); the onset
-    /// level matches within 0.2 dB either way.
+    /// samples, read periodically through the windowed sinc of the glide
+    /// read (glideSincTable, rows linearly interpolated, the period wrapped
+    /// circularly), times `gain`. T9.60 (RULE-1211-T925-WAVEGUIDE-BURST-
+    /// RESAMPLE): the linear read of T5.67 is a lowpass (about -1.5 dB at
+    /// 10 kHz, -4 dB at 16 kHz), so every rate above 44.1 kHz carried a
+    /// darker burst than 44.1 kHz's (burst-stage centroid -6 to -12 %); the
+    /// band-limited read keeps 44.1 kHz's burst spectrum up to 16 kHz.
     void writeReferenceBurst(const float* burst, size_t refLen, size_t loopLen, float gain) noexcept
     {
         const double step = static_cast<double>(refLen) / static_cast<double>(loopLen);
         for (size_t j = 0; j < loopLen; ++j) {
             const double pos = static_cast<double>(j) * step;
             const auto i0 = static_cast<size_t>(pos);
-            const auto frac = static_cast<float>(pos - static_cast<double>(i0));
-            const size_t i1 = (i0 + 1 == refLen) ? 0 : i0 + 1;
-            bridgeSideDelay_.write((burst[i0] + frac * (burst[i1] - burst[i0])) * gain);
+            const double phase = (pos - static_cast<double>(i0)) * static_cast<double>(kGlideSincPhases);
+            const int p = std::min(static_cast<int>(phase), kGlideSincPhases - 1);
+            const auto u = static_cast<float>(phase - static_cast<double>(p));
+            const float* row0 = glideSinc_ + static_cast<size_t>(p) * static_cast<size_t>(kGlideSincTaps);
+            const float* row1 = row0 + kGlideSincTaps;
+            // Row tap t weighs burst[i0 + kGlideSincHalf - t] (the row is
+            // stored oldest first, the sample kGlideSincHalf ahead of i0 at
+            // tap 0), taken modulo the period.
+            size_t idx = (i0 + static_cast<size_t>(kGlideSincHalf)) % refLen;
+            float acc = 0.0f;
+            for (size_t t = 0; t < static_cast<size_t>(kGlideSincTaps); ++t) {
+                acc += (row0[t] + u * (row1[t] - row0[t])) * burst[idx];
+                idx = (idx == 0) ? refLen - 1 : idx - 1;
+            }
+            bridgeSideDelay_.write(acc * gain);
         }
     }
 
@@ -1636,6 +1674,37 @@ private:
                                       std::min(hfRefHz_, sr * 0.45f));
     }
 
+    /// The one-zero / one-pole pair {u, c} whose squared gain
+    /// (1 - 2 u x) / (1 + 2 c x) is t1 at kBrightnessMatchLowHz and t2 at
+    /// kBrightnessMatchHighHz at this rate (x = 1 - cos w): the linear system
+    /// u x + c t x = (1 - t) / 2. A singular system returns {0, -1}.
+    [[nodiscard]] std::pair<double, double> solveTwoPointLoss(double t1, double t2) const noexcept
+    {
+        const double x1 = brightnessX1_;
+        const double x2 = brightnessX2_;
+        const double b1 = 0.5 * (1.0 - t1);
+        const double b2 = 0.5 * (1.0 - t2);
+        const double det = x1 * x2 * (t2 - t1);
+        double u = 0.0;
+        double c = -1.0;
+        if (det != 0.0) {
+            u = (b1 * t2 * x2 - t1 * x1 * b2) / det;
+            c = (x1 * b2 - x2 * b1) / det;
+        }
+        return {u, c};
+    }
+
+    /// z = (1 - sqrt(1 - 4u)) / 2 and the root of c a^2 + (2c + 1) a + c
+    /// in (-1, 0], both in their non-cancelling forms.
+    [[nodiscard]] static BrightnessLossDesign lossDesignFrom(double u, double c) noexcept
+    {
+        BrightnessLossDesign d;
+        d.z = static_cast<float>(2.0 * u / (1.0 + std::sqrt(std::max(0.0, 1.0 - 4.0 * u))));
+        d.a = static_cast<float>(std::clamp(
+            -2.0 * c / (std::sqrt(4.0 * c + 1.0) + 2.0 * c + 1.0), -0.999, 0.0));
+        return d;
+    }
+
     /// Phase delay at f0, in samples, of the loss filter in use: the one-pole
     /// rho (1 + a) / (1 + a z^-1) when setHighFrequencyDecay() is set
     /// (designed for f0 and the stored decay), else the one-zero
@@ -1645,6 +1714,17 @@ private:
         if (!hfDecayEnabled_ && brightnessRateScaled_) {  // T5.49: the matched one-zero and one-pole
             const BrightnessLossDesign d = designBrightnessLoss(S);
             return computeLossPhaseDelay(f0, sr, d.z) + computeOnePolePhaseDelay(f0, sr, d.a);
+        }
+        if (brightnessRateScaled_) {
+            // T9.69: the HF decay's one-zero, z <= 0 (a phase lead,
+            // computeLossPhaseDelay would floor it at 0), and its one-pole.
+            const BrightnessLossDesign d = designHighFrequencyLoss(f0, decayTime_);
+            const double w0 = 2.0 * std::numbers::pi * static_cast<double>(f0) / static_cast<double>(sr);
+            const auto z = static_cast<double>(d.z);
+            const double dZero = (w0 < 1e-10)
+                ? z
+                : -std::atan2(-z * std::sin(w0), (1.0 - z) + z * std::cos(w0)) / w0;
+            return dZero + computeOnePolePhaseDelay(f0, sr, d.a);
         }
         if (!hfDecayEnabled_)
             return computeLossPhaseDelay(f0, sr, S);

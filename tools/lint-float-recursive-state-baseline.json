@@ -165,7 +165,6 @@
   "dsp/include/krate/dsp/systems/bass_stereo_field.h | BassStereoField::wideEngage_ | advanceControl",
   "dsp/include/krate/dsp/systems/character_processor.h | CharacterProcessor::crossfadePosition_ | processChunk",
   "dsp/include/krate/dsp/systems/character_processor.h | CharacterProcessor::crossfadePosition_ | processStereo",
-  "dsp/include/krate/dsp/systems/character_processor.h | CharacterProcessor::crushHeld_ | processDigitalVintage",
   "dsp/include/krate/dsp/systems/continuous_body.h | ContinuousBody::cloudPeakAccum_ | runCloud",
   "dsp/include/krate/dsp/systems/continuous_body.h | ContinuousBody::couplingEnv_ | updateExcitationComp",
   "dsp/include/krate/dsp/systems/continuous_body.h | ContinuousBody::engineInEnv_ | updateExcitationComp",
