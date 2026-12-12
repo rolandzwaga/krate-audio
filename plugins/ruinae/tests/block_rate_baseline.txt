@@ -80,7 +80,7 @@ Ruinae_BlockRate_Presets_Rate_10|preset:Leads/PWM_Sweep|rate|192k vs 44.1k|centr
 Ruinae_BlockRate_Presets_Rate_10|preset:Leads/PWM_Sweep|rate|96k vs 44.1k|centroid_pct  # unassigned
 Ruinae_BlockRate_Presets_Rate_10|preset:Pads/Cathedral_Organ|rate|192k vs 44.1k|attack_ms  # unassigned ruled 2026-12-11
 Ruinae_BlockRate_Presets_Rate_10|preset:Pads/Cathedral_Organ|rate|192k vs 44.1k|correlation  # unassigned
-Ruinae_BlockRate_Presets_Rate_10|preset:Pads/Cathedral_Organ|rate|192k vs 44.1k|decay_ms  # unassigned ruled 2026-12-11
+Ruinae_BlockRate_Presets_Rate_10|preset:Pads/Cathedral_Organ|rate|192k vs 44.1k|decay_ms  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-11
 Ruinae_BlockRate_Presets_Rate_10|preset:Pads/Cathedral_Organ|rate|192k vs 44.1k|release_ms  # unassigned
 Ruinae_BlockRate_Presets_Rate_10|preset:Pads/Cathedral_Organ|rate|192k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_10|preset:Pads/Cathedral_Organ|rate|48k vs 44.1k|attack_ms  # unassigned
@@ -88,7 +88,7 @@ Ruinae_BlockRate_Presets_Rate_10|preset:Pads/Cathedral_Organ|rate|48k vs 44.1k|d
 Ruinae_BlockRate_Presets_Rate_10|preset:Pads/Cathedral_Organ|rate|96k vs 44.1k|attack_ms  # unassigned ruled 2026-12-11
 Ruinae_BlockRate_Presets_Rate_10|preset:Pads/Cathedral_Organ|rate|96k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_10|preset:Pads/Cathedral_Organ|rate|96k vs 44.1k|correlation  # unassigned
-Ruinae_BlockRate_Presets_Rate_10|preset:Pads/Cathedral_Organ|rate|96k vs 44.1k|decay_ms  # unassigned ruled 2026-12-11
+Ruinae_BlockRate_Presets_Rate_10|preset:Pads/Cathedral_Organ|rate|96k vs 44.1k|decay_ms  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-11
 Ruinae_BlockRate_Presets_Rate_10|preset:Pads/Cathedral_Organ|rate|96k vs 44.1k|rms_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_10|preset:Pads/Warm_Tape|rate|192k vs 44.1k|band_distance_db  # unassigned
 Ruinae_BlockRate_Presets_Rate_10|preset:Rhythmic/Granular_Cascade|rate|192k vs 44.1k|band_distance_db  # unassigned
