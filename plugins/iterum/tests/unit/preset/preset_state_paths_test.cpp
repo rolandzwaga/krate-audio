@@ -20,5 +20,7 @@ TEST_CASE("Iterum_PresetStatePaths", "[iterum][presets][state][state-paths]") {
     Krate::TestSupport::PresetStatePathsHooks<Iterum::Controller, Iterum::Processor> hooks;
     hooks.presetManager = [](Iterum::Controller& c, const std::filesystem::path& user,
                              const std::filesystem::path& factory) { return c.presetManagerForTest(user, factory); };
+    // Iterum delivers through the shared BlockAutomation (block-rate adoption step 3, T3.26)
+    hooks.blockAutomationMoves = true;
     Krate::TestSupport::checkPresetStatePaths(hooks);
 }

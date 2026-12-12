@@ -109,6 +109,18 @@ public:
 
         // Set default frequency
         updatePhaseIncrement();
+        updateKernelReference();
+    }
+
+    /// @brief Band-limit the edges with the kernel width a refFs render uses, in time:
+    /// above refFs the BLEP kernel spans the same seconds (and so has the same
+    /// high-frequency roll-off in Hz) as at refFs (BR-181). 0 (default) = off.
+    /// At or below refFs, and with the reference off, the kernel is today's.
+    /// Order-independent with prepare(); prepare() keeps the reference.
+    /// @param refFs Reference sample rate in Hz (e.g. kVoicingReferenceRateHz), 0 = off
+    void setReferenceRate(double refFs) noexcept {
+        referenceRate_ = (refFs > 0.0) ? static_cast<float>(refFs) : 0.0f;
+        updateKernelReference();
     }
 
     /// @brief Reset phase and internal state without changing configuration.
@@ -197,6 +209,10 @@ public:
 
         // Compute dt for this sample
         const float dt = (sampleRate_ > 0.0f) ? (effectiveFreq / sampleRate_) : 0.0f;
+        // BLEP kernel width (BR-181): above the reference rate the kernel spans the
+        // seconds a reference-rate render uses; otherwise dt itself, by a branch.
+        // The naive waveform, the phase increment and the integrator keep dt.
+        const float dtK = stretchKernel_ ? std::min(effectiveFreq * invReferenceRate_, kernelDtMax_) : dt;
 
         // Read current phase and apply PM offset (FR-020)
         // Guard against NaN/Inf in PM offset (FR-033)
@@ -221,7 +237,7 @@ public:
                 // Scale by 2: polyBlep4 corrects a unit step (0->1), but the
                 // sawtooth has a step of amplitude 2 (+1 to -1 at wrap).
                 output = 2.0f * t - 1.0f;
-                output -= 2.0f * polyBlep4(t, dt);
+                output -= 2.0f * polyBlep4(t, dtK);
                 break;
 
             case OscWaveform::Square: {
@@ -231,8 +247,8 @@ public:
                 // Scale by 2: polyBlep4 corrects a unit step, but each square
                 // edge has amplitude 2 (from -1 to +1 or +1 to -1).
                 output = (t < 0.5f) ? 1.0f : -1.0f;
-                output += 2.0f * polyBlep4(t, dt);
-                output -= 2.0f * polyBlep4(static_cast<float>(wrapPhase(effectivePhase + 0.5)), dt);
+                output += 2.0f * polyBlep4(t, dtK);
+                output -= 2.0f * polyBlep4(static_cast<float>(wrapPhase(effectivePhase + 0.5)), dtK);
                 break;
             }
 
@@ -242,10 +258,10 @@ public:
                 // Falling edge at phase=pw (from +1 to -1): SUBTRACT correction
                 // Scale by 2: same reasoning as Square.
                 output = (t < pulseWidth_) ? 1.0f : -1.0f;
-                output += 2.0f * polyBlep4(t, dt);
+                output += 2.0f * polyBlep4(t, dtK);
                 output -= 2.0f * polyBlep4(
                     static_cast<float>(wrapPhase(effectivePhase + 1.0 - static_cast<double>(pulseWidth_))),
-                    dt);
+                    dtK);
                 break;
             }
 
@@ -254,8 +270,8 @@ public:
                 // First compute the PolyBLEP-corrected square (50% duty cycle)
                 // Scale by 2: same reasoning as Square.
                 float square = (t < 0.5f) ? 1.0f : -1.0f;
-                square += 2.0f * polyBlep4(t, dt);
-                square -= 2.0f * polyBlep4(static_cast<float>(wrapPhase(effectivePhase + 0.5)), dt);
+                square += 2.0f * polyBlep4(t, dtK);
+                square -= 2.0f * polyBlep4(static_cast<float>(wrapPhase(effectivePhase + 0.5)), dtK);
 
                 // Leaky integrator with frequency-dependent coefficient
                 float leak = 1.0f - (4.0f * effectiveFreq / sampleRate_);
@@ -345,6 +361,21 @@ private:
         phaseAcc_.increment = static_cast<double>(dt_);
     }
 
+    /// @brief Derive the kernel-width rule of setReferenceRate() (BR-181): stretch
+    /// only when a reference is set and the rate is above it, decided by a branch on
+    /// the stored rates, so at or below the reference the kernel takes dt itself.
+    void updateKernelReference() noexcept {
+        stretchKernel_ = (referenceRate_ > 0.0f) && (sampleRate_ > referenceRate_);
+        if (stretchKernel_) {
+            invReferenceRate_ = 1.0f / referenceRate_;
+            // The clamp a refFs render reaches: (refFs / 2 - 0.001) / refFs.
+            kernelDtMax_ = (referenceRate_ * 0.5f - 0.001f) / referenceRate_;
+        } else {
+            invReferenceRate_ = 0.0f;
+            kernelDtMax_ = 0.0f;
+        }
+    }
+
     /// @brief Branchless output sanitization (FR-036).
     /// NaN detection via bit manipulation, clamp to [-2.0, 2.0].
     [[nodiscard]] static float sanitize(float x) noexcept {
@@ -368,8 +399,12 @@ private:
     float integrator_ = 0.0f;                          // Leaky integrator state (Triangle)
     float fmOffset_ = 0.0f;                            // FM offset in Hz (per-sample)
     float pmOffset_ = 0.0f;                            // PM offset in radians (per-sample)
+    float referenceRate_ = 0.0f;                       // Kernel reference rate in Hz (0 = off)
+    float invReferenceRate_ = 0.0f;                    // 1 / referenceRate_ while stretching
+    float kernelDtMax_ = 0.0f;                         // Kernel dt clamp of a referenceRate_ render
     OscWaveform waveform_ = OscWaveform::Sine;         // Active waveform
     bool phaseWrapped_ = false;                        // Last process() produced a wrap
+    bool stretchKernel_ = false;                       // sampleRate_ > referenceRate_ > 0
 };
 
 } // namespace Krate::DSP

@@ -15,13 +15,16 @@
 // allocation_detector.h ONLY: the global operator new/delete replacements live in
 // brownian_drift_test.cpp, the one owner in dsp_processors_tests.
 #include <allocation_detector.h>
+#include "dsp_partition_check.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <numeric>
+#include <memory>
 #include <set>
+#include <span>
 #include <vector>
 
 using Catch::Approx;
@@ -1492,5 +1495,130 @@ TEST_CASE("GranularDistortion block path equals per-sample processing", "[granul
         CHECK(block.getGrainsTriggeredCount() == perSample.getGrainsTriggeredCount());
         CHECK(block.getGrainsTriggeredCount() > 50u);
         CHECK(maxDiff <= 1.0e-6f);
+    }
+}
+
+// =============================================================================
+// BR-023: Position looks back the same time at every rate once a reference rate is set
+// =============================================================================
+// Disrumpo clocks Granular at 2x: at a 44.1 kHz host the history spans 32767 samples at
+// 88.2 kHz (371.5 ms). With setReferenceRate(88200) Position 1 reaches back that far at every
+// prepared rate; without a reference the history stays 32767 samples (today's behaviour).
+
+namespace {
+
+/// Seconds from an impulse at 0.1 s to the first output sample above 1e-4, Position 1 (the
+/// oldest history), no jitter, 5 ms grains, density 8, drive 1, mix 1; -1 when none in 1 s.
+double granularImpulseLookbackSeconds(double fs, double referenceRate) {
+    GranularDistortion gd;
+    if (referenceRate > 0.0) gd.setReferenceRate(referenceRate);
+    gd.prepare(fs, 512);
+    gd.setPosition(1.0f);
+    gd.setPositionJitter(0.0f);
+    gd.setGrainSize(5.0f);
+    gd.setGrainDensity(8.0f);
+    gd.setDrive(1.0f);
+    gd.setMix(1.0f);
+    const auto impulseAt = static_cast<std::size_t>(std::llround(0.1 * fs));
+    const auto total = static_cast<std::size_t>(std::llround(1.0 * fs));
+    std::vector<float> block(512);
+    std::size_t n = 0;
+    while (n < total) {
+        const std::size_t len = std::min(block.size(), total - n);
+        for (std::size_t k = 0; k < len; ++k) block[k] = (n + k == impulseAt) ? 1.0f : 0.0f;
+        gd.process(block.data(), len);
+        for (std::size_t k = 0; k < len; ++k) {
+            if (n + k > impulseAt && std::abs(block[k]) > 1.0e-4f) {
+                return static_cast<double>(n + k - impulseAt) / fs;
+            }
+        }
+        n += len;
+    }
+    return -1.0;
+}
+
+}  // namespace
+
+TEST_CASE("GranularDistortion: Position spans the same time at every rate with a reference rate (BR-023)",
+          "[granular][rate]") {
+    constexpr double kReference = 88200.0;
+    const double expected = 32767.0 / kReference;  // 371.5 ms
+
+    SECTION("with a reference the lookback is 32767 / 88200 s at every rate") {
+        for (const double fs : {44100.0, 88200.0, 96000.0, 176400.0, 192000.0, 384000.0}) {
+            const double lookback = granularImpulseLookbackSeconds(fs, kReference);
+            INFO("fs " << fs << " Hz: lookback " << lookback * 1000.0 << " ms, expected " << expected * 1000.0
+                       << " ms");
+            CHECK(std::abs(lookback - expected) <= 0.02 * expected);
+        }
+    }
+
+    SECTION("without a reference the history stays 32767 samples at every rate") {
+        for (const double fs : {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+            const double lookback = granularImpulseLookbackSeconds(fs, 0.0);
+            const double samples = 32767.0 / fs;
+            INFO("fs " << fs << " Hz: lookback " << lookback * 1000.0 << " ms, expected " << samples * 1000.0
+                       << " ms");
+            CHECK(std::abs(lookback - samples) <= 0.02 * samples);
+        }
+    }
+
+    SECTION("re-preparing within the reserved history allocates nothing") {
+        // Disrumpo's pattern: a 192 kHz host, prepared at its maximum clock factor first, then
+        // moved between factors (the reference is 44100 x the factor), then a lower rate
+        constexpr double kHost = 192000.0;
+        GranularDistortion gd;
+        gd.setReferenceRate(44100.0 * 8.0);
+        gd.prepare(kHost * 8.0, 512);
+        std::size_t observed = 0;
+        {
+            [[maybe_unused]] const TestHelpers::AllocationScope scope;
+            for (const double factor : {4.0, 2.0, 1.0, 8.0, 1.0}) {
+                gd.setReferenceRate(44100.0 * factor);
+                gd.prepare(kHost * factor, 512);
+            }
+            gd.setReferenceRate(kReference);
+            gd.prepare(96000.0, 512);
+            observed = TestHelpers::AllocationDetector::instance().getAllocationCount();
+        }
+        INFO("allocations observed: " << observed);
+        CHECK(observed == 0u);
+    }
+
+    SECTION("partition invariant and reset equals fresh with a reference set") {
+        constexpr double kFs = 192000.0;
+        std::vector<float> input(static_cast<std::size_t>(kFs));
+        for (std::size_t i = 0; i < input.size(); ++i) {
+            input[i] = 0.5f * std::sin(kTestTwoPi * 440.0f * static_cast<float>(i) / static_cast<float>(kFs));
+        }
+        // Parameters before prepare(), which snaps the smoothers to them (as reset() does)
+        const auto factory = [] {
+            auto gd = std::make_unique<GranularDistortion>();
+            gd->setPosition(0.7f);
+            gd->setPositionJitter(10.0f);
+            gd->setGrainSize(20.0f);
+            gd->setGrainDensity(4.0f);
+            gd->setDrive(3.0f);
+            gd->setMix(1.0f);
+            gd->setReferenceRate(kReference);
+            gd->prepare(kFs, 512);
+            return gd;
+        };
+        const auto render = [](std::unique_ptr<GranularDistortion>& gd, std::span<const float> in,
+                               std::span<float> out, std::size_t offset, std::size_t n) {
+            std::copy_n(in.begin() + static_cast<std::ptrdiff_t>(offset), n,
+                        out.begin() + static_cast<std::ptrdiff_t>(offset));
+            gd->process(out.data() + offset, n);
+        };
+        Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input));
+
+        const auto useThenReset = [&](std::unique_ptr<GranularDistortion>& gd) {
+            std::vector<float> scratch(input.begin(), input.begin() + 48000);
+            gd->process(scratch.data(), scratch.size());
+            gd->setReferenceRate(kReference);
+            gd->prepare(kFs, 512);
+            (*gd).reset();
+        };
+        Krate::TestSupport::checkResetEqualsFresh(factory, useThenReset, render, std::span<const float>(input));
     }
 }

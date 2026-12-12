@@ -14,6 +14,7 @@
 
 #include <cmath>
 #include <algorithm>
+#include <memory>
 #include <numbers>
 
 namespace Disrumpo {
@@ -47,7 +48,8 @@ double triangleFoldF2(double x, double t) noexcept {
 }
 
 /// The factor AllpassResonant's presets were voiced at (4x until round 3, user ruling 2026-11-11):
-/// above it the adapter keeps the damping cutoff in Hz it had there (routeParamsToProcessor).
+/// the damping reference is 44.1 kHz times the clock factor, at most this one (prepareRateDependent,
+/// BR-024), so above it the damping cutoff in Hz stays the one it had there.
 constexpr double kAllpassVoicedFactor = 4.0;
 
 /// ADAA2 input step at or below which a difference quotient takes its limit (argument units,
@@ -116,6 +118,17 @@ double softClipIntegral(double x, double t, double h, double c) noexcept {
 /// Fuzz / AsymmetricFuzz makeup slope: 0.95 dB per unit of drive, in nepers (0.95 / 20 * ln 10).
 constexpr float kFuzzMakeupNepersPerDrive = 0.10939f;
 
+/// The Fuzz / AsymmetricFuzz output makeup at @p drive (setCommonParams, the drive smoother).
+float fuzzMakeupFor(float drive) noexcept {
+    return drive > 1.0f ? std::exp(kFuzzMakeupNepersPerDrive * (drive - 1.0f)) : 1.0f;
+}
+
+/// The drive and tone smoothers' normalized units (DistortionAdapter::driveSmoother_, toneSmoother_).
+constexpr float kDriveSmootherScale = 10.0f;
+constexpr float kToneMinHz = 200.0f;
+constexpr float kToneMaxHz = 8000.0f;
+constexpr float kToneSpanHz = kToneMaxHz - kToneMinHz;
+
 /// Drive re-stage (user ruling 2026-11-10): +18 dB, exact as a power of two.
 constexpr float kDriveReference = 8.0f;
 
@@ -180,9 +193,11 @@ void DistortionAdapter::prepare(double sampleRate, int maxBlockSize, int maxOver
     wavefoldTriangle_.setType(Krate::DSP::WavefoldType::Triangle);
 
     // SpectralDistortion allocates in prepare() (STFT / FFT setup), so it is prepared
-    // once, at the host rate, and never re-rated (Spectral recommends 1x). Allocate for
-    // the largest FFT size the plugin offers; the active size then changes without
-    // allocating (routeParamsToProcessor runs on the audio thread).
+    // once, at the host rate: its FFT size follows the host rate (the slot's size at
+    // 44.1 kHz, scaled, BR-028), and a clocked rate only re-labels its bins
+    // (prepareRateDependent, BR-027). Allocate for the largest FFT size the plugin offers;
+    // the active size then changes without allocating (routeParamsToProcessor runs on the
+    // audio thread).
     spectral_.prepare(sampleRate, kSpectralMaxFftSize);
     spectral_.setActiveFftSize(static_cast<std::size_t>(typeParams_.fftSize));
 
@@ -208,6 +223,8 @@ void DistortionAdapter::prepare(double sampleRate, int maxBlockSize, int maxOver
     mixSmoother_.setTarget(std::clamp(commonParams_.mix, 0.0f, 1.0f));
     mixSmoother_.snapToTarget();
     currentMix_ = mixSmoother_.getTarget();
+    // ... and so do drive and tone
+    snapDriveAndTone();
 }
 
 void DistortionAdapter::setProcessingRate(double rate) noexcept {
@@ -236,8 +253,11 @@ void DistortionAdapter::prepareRateDependent(double rate) noexcept {
     sampleRate_ = rate;
     const auto blockSize = static_cast<size_t>(maxBlockSize_);
 
-    // Mix smoothing (kMixSmoothingMs at the clocked rate)
+    // Mix, drive and tone smoothing (kMixSmoothingMs, kDriveSmoothingMs, kToneSmoothingMs at the clocked rate)
     mixSmoother_.configure(kMixSmoothingMs, static_cast<float>(rate));
+    driveSmoother_.configure(kDriveSmoothingMs, static_cast<float>(rate));
+    gateStep_ = static_cast<float>(1000.0 / (static_cast<double>(kDriveSmoothingMs) * rate));
+    toneSmoother_.configure(kToneSmoothingMs, static_cast<float>(rate));
 
     // Tone filter and DC blocker (10Hz cutoff)
     toneFilter_.prepare(rate);
@@ -265,6 +285,9 @@ void DistortionAdapter::prepareRateDependent(double rate) noexcept {
 
     // Digital-category processors
     rawBitCrusher_.prepare(rate);
+    // The ratio is against 44.1 kHz times the band's clock factor (BR-117, design 2.18): a 44.1 kHz host is
+    // unchanged at every clock factor (the reference equals the rate) and every other host matches it
+    srReducer_.setReferenceRate(Krate::DSP::kVoicingReferenceRateHz * (rate / hostRate_));
     srReducer_.prepare(rate);
 
     // Dynamic/temporal
@@ -272,17 +295,30 @@ void DistortionAdapter::prepareRateDependent(double rate) noexcept {
 
     // Hybrid-category processors
     ringSaturation_.prepare(rate);
+    carrierLeadPending_ = true;  // the 44.1 kHz carrier phase at its first sample (setCarrierLead)
     feedbackDist_.prepare(rate, blockSize);  // rt-alloc-ok: within the max-rate capacity (above)
+    // AllpassResonant's cutoffs against 44.1 kHz times the band's clock factor (BR-024): the damping law at most at
+    // the factor its presets were voiced at, Karplus-Strong's at the clock. A 44.1 kHz host keeps its cutoffs at every
+    // factor and every other host matches it in Hz.
+    const double clockFactor = rate / hostRate_;
+    allpassSaturator_.setDampingReferenceRate(Krate::DSP::kVoicingReferenceRateHz *
+                                              std::min(clockFactor, kAllpassVoicedFactor));
+    allpassSaturator_.setKarplusReferenceRate(Krate::DSP::kVoicingReferenceRateHz * clockFactor);
     allpassSaturator_.prepare(rate, blockSize);  // rt-alloc-ok: within the max-rate capacity (above)
 
     // Digital continued
+    aliasing_.setReferenceRate(Krate::DSP::kVoicingReferenceRateHz * (rate / hostRate_));
     aliasing_.prepare(rate, blockSize);
     bitwiseMangler_.prepare(rate);
 
-    // Experimental-category processors (Spectral: see prepare())
+    // Experimental-category processors (Spectral: allocated in prepare(); here its bins are
+    // re-labelled for the clocked rate, no allocation, BR-027)
+    spectral_.setSampleRate(rate);
     chaos_.prepare(rate, blockSize);  // rt-alloc-ok: within the max-rate capacity (above)
     formant_.prepare(rate, blockSize);
-    granular_.prepare(rate, blockSize);
+    // Granular's history spans the same time as at a 44.1 kHz host at this clock factor (BR-023)
+    granular_.setReferenceRate(Krate::DSP::kVoicingReferenceRateHz * clockFactor);
+    granular_.prepare(rate, blockSize);  // rt-alloc-ok: capacity reserved at prepare(maxProcessingRate); fs / refFs is the same at every clock factor
     fractal_.prepare(rate, blockSize);
     stochastic_.prepare(rate);
 }
@@ -304,6 +340,7 @@ void DistortionAdapter::reset() noexcept {
     srReducer_.reset();
     temporal_.reset();
     ringSaturation_.reset();
+    carrierLeadPending_ = true;  // the 44.1 kHz carrier phase at its first sample (setCarrierLead)
     feedbackDist_.reset();
     allpassSaturator_.reset();
     aliasing_.reset();
@@ -329,10 +366,11 @@ void DistortionAdapter::reset() noexcept {
     dryDelay_.reset();
     padDelay_.reset();
 
-    // Mix: no glide to finish after a reset
+    // Mix, drive and tone: no glide to finish after a reset
     mixSmoother_.setTarget(std::clamp(commonParams_.mix, 0.0f, 1.0f));
     mixSmoother_.snapToTarget();
     currentMix_ = mixSmoother_.getTarget();
+    snapDriveAndTone();
 
     // Type-change fade (D-141): every processor is clear, nothing to fade from
     resetPending_ = false;
@@ -341,7 +379,52 @@ void DistortionAdapter::reset() noexcept {
     hasOutput_ = false;
 }
 
+void DistortionAdapter::restoreConstructionState() noexcept {
+    // Every type processor as a fresh adapter's (block-rate audit T9.14, design 2.20): reset() clears the run state,
+    // but each processor kept what it held at its last use (settings, smoothers, Fuzz's transistor), so a type
+    // selected after a host re-activation glided from that use where a fresh adapter glides from the defaults.
+    // Allocation-free: the processors without buffers take a default-constructed value, the ones with buffers return
+    // to it inside them (their restoreConstructionState). Chaos and Spectral are left to reset(): they keep no
+    // setting the active type's routing does not set again, and no smoother. Then everything is prepared at the
+    // current rate, as prepare() and setProcessingRate() leave a fresh adapter, and the active type's settings are
+    // routed again. Not in reset(): a lane switch (attachSpare, flipLanes) keeps a spare's processors as they were.
+    for (auto& stage : tube_) {
+        stage = Krate::DSP::TubeStage{};
+    }
+    tape_ = Krate::DSP::TapeSaturator{};
+    fuzz_ = Krate::DSP::FuzzProcessor{};
+    wavefolder_ = Krate::DSP::WavefolderProcessor{};
+    srReducer_ = Krate::DSP::SampleRateReducer{};
+    temporal_ = Krate::DSP::TemporalDistortion{};
+    ringSaturation_ = Krate::DSP::RingSaturation{};
+    feedbackDist_.restoreConstructionState();
+    aliasing_ = Krate::DSP::AliasingEffect{};
+    bitwiseMangler_ = Krate::DSP::BitwiseMangler{};
+    formant_ = Krate::DSP::FormantDistortion{};
+    granular_.restoreConstructionState();
+    std::destroy_at(&fractal_);  // not movable; holds no buffer, so nothing is freed or allocated
+    std::construct_at(&fractal_);
+    stochastic_ = Krate::DSP::StochasticShaper{};
+    allpassSaturator_.restoreConstructionState();
+    rawBitCrusher_ = Krate::DSP::BitCrusher{};
+    jitterRng_ = kJitterRngSeed;
+    prepareRateDependent(sampleRate_);
+    stochastic_.setOffsetCompensation(true);  // as prepare() sets it (D-142)
+    routeParamsToProcessor();
+
+    fadeFromRunning_ = false;  // as constructed: nothing to fade from
+    reset();
+}
+
 void DistortionAdapter::warmStartFrom(const DistortionAdapter& other) noexcept {
+    // Before its first sample, Fuzz starts on the transistor and settings routed to it since reset() (block-rate
+    // audit T9.43): it set the transistor at its first sample, so a cleared Silicon Fuzz crossfaded from Germanium
+    // (unbounded at drive) and its smoothers glided from where reset() snapped them, a burst of up to +11 dBFS heard
+    // through an oversampling crossfade no latency dip covers. reset() ends the type crossfade and snaps the smoothers
+    if (!hasOutput_ && (currentType_ == DistortionType::Fuzz || currentType_ == DistortionType::AsymmetricFuzz)) {
+        fuzz_.setFuzzType(typeParams_.transistor == 0 ? Krate::DSP::FuzzType::Germanium : Krate::DSP::FuzzType::Silicon);
+        fuzz_.reset();
+    }
     // The next output of a blocker is x - (x[n-1] - R y[n-1]): at x = 0, minus the mean it removes
     const auto seed = [](Krate::DSP::DCBlocker& to, const Krate::DSP::DCBlocker& from) {
         Krate::DSP::DCBlocker probe = from;
@@ -367,6 +450,17 @@ void DistortionAdapter::setType(DistortionType type) noexcept {
     currentType_ = type;
     updateDCBlockerState();
     updateBlockLatency();
+    // A switch to Fuzz before the first output since prepare()/reset() takes a fresh Fuzz processor, as a fresh
+    // adapter has: reset() keeps what the processor held at its last use (its smoothers and transistor type), so
+    // after a host re-activation the switch glided from the old use instead of from the fresh state (block-rate
+    // audit T5.48, the drive-extremes reactivate row). The caller's setParams routes it next. Allocation-free
+    const auto usesFuzz = [](DistortionType t) {
+        return t == DistortionType::Fuzz || t == DistortionType::AsymmetricFuzz;
+    };
+    if (changed && !hasOutput_ && usesFuzz(type) && !usesFuzz(previousType)) {
+        fuzz_ = Krate::DSP::FuzzProcessor{};
+        fuzz_.prepare(sampleRate_, static_cast<size_t>(maxBlockSize_));
+    }
     if (!changed || !hasOutput_) {
         // processSameFamily re-asserts the type every sample: no switch. Before the first
         // processed sample (after prepare() / reset()) every processor is clear already.
@@ -468,6 +562,7 @@ void DistortionAdapter::resetProcessorFor(DistortionType type) noexcept {
             break;
         case DistortionType::RingSaturation:
             ringSaturation_.reset();
+            carrierLeadPending_ = true;  // the 44.1 kHz carrier phase at its first sample (setCarrierLead)
             break;
         case DistortionType::FeedbackDist:
             feedbackDist_.reset();
@@ -503,14 +598,18 @@ void DistortionAdapter::updateBlockLatency() noexcept {
         // setParams runs per sample on the morph path: nothing to do in the common case
         if (blockLatency_ != 0) {
             blockLatency_ = 0;
+            specPad_ = 0;
             refreshLatencyMode();
         }
         return;
     }
-    // The active FFT size follows typeParams_ (a no-op when unchanged), so the latency is
-    // the processor's own: FFT size - 1 (getProcessingLatency)
+    // The active FFT size follows typeParams_ (a no-op when unchanged). The processor's own
+    // latency is its FFT size - 1; the reported one is the slot's 44.1 kHz latency in the same
+    // ms (latencyFor, R14 (a)), and specPad_ makes up the difference (0 at 44.1 kHz)
     spectral_.setActiveFftSize(static_cast<std::size_t>(typeParams_.fftSize));
-    blockLatency_ = std::clamp(static_cast<int>(spectral_.latency()) - 1, 0, kMaxLatencySamples);
+    const int own = std::clamp(static_cast<int>(spectral_.latency()) - 1, 0, kMaxLatencySamples);
+    blockLatency_ = std::max(own, latencyFor(DistortionType::Spectral, typeParams_.fftSize, hostRate_));
+    specPad_ = blockLatency_ - own;
     refreshLatencyMode();
 }
 
@@ -577,17 +676,70 @@ void DistortionAdapter::setCommonParams(const DistortionCommonParams& params) no
         mixSmoother_.snapToTarget();
         currentMix_ = mixSmoother_.getTarget();
     }
-    // Fuzz / AsymmetricFuzz level makeup above drive 1 (user ruling 2026-11-10): 0.95 dB per unit of
-    // drive, fitted to the level the 1 / drive^2 clean blend loses at -18 dBFS (Init: 1.9 / 4.3 /
-    // 9.0 dB at drive 3 / 6 / 10), so their output stays level from drive 1 to 10
-    fuzzMakeup_ = params.drive > 1.0f ? std::exp(kFuzzMakeupNepersPerDrive * (params.drive - 1.0f)) : 1.0f;
-    toneFilter_.setCutoff(std::clamp(params.toneHz, 200.0f, 8000.0f));
+    // Drive and tone glide to the new values over kDriveSmoothingMs / kToneSmoothingMs (BR-018); before the
+    // first output they start there, and a smoother already within its completion threshold of the new value
+    // takes it at once (the value is then the parameter exactly)
+    driveSmoother_.setTarget(params.drive / kDriveSmootherScale);
+    const float toneHz = std::clamp(params.toneHz, kToneMinHz, kToneMaxHz);
+    toneSmoother_.setTarget((toneHz - kToneMinHz) / kToneSpanHz);
+    if (!hasOutput_) {
+        snapDriveAndTone();
+    } else {
+        if (driveSmoother_.isComplete()) {
+            // Fuzz / AsymmetricFuzz level makeup above drive 1 (user ruling 2026-11-10): 0.95 dB per unit of
+            // drive, fitted to the level the 1 / drive^2 clean blend loses at -18 dBFS (Init: 1.9 / 4.3 /
+            // 9.0 dB at drive 3 / 6 / 10), so their output stays level from drive 1 to 10
+            currentDrive_ = params.drive;
+            fuzzMakeup_ = fuzzMakeupFor(currentDrive_);
+        }
+        if (toneSmoother_.isComplete()) {
+            toneFilter_.setCutoff(toneHz);
+        }
+    }
     // Temporal and Stochastic take the Drive inside routeParamsToProcessor() (they are not
     // pre-scaled), so a Drive change must re-route them: callers set the type parameters
     // before the common ones (MorphEngine::setNodes)
     if (driveChanged &&
         (currentType_ == DistortionType::Temporal || currentType_ == DistortionType::Stochastic)) {
         routeParamsToProcessor();
+    }
+}
+
+void DistortionAdapter::snapDriveAndTone() noexcept {
+    driveSmoother_.setTarget(commonParams_.drive / kDriveSmootherScale);
+    driveSmoother_.snapToTarget();
+    currentDrive_ = commonParams_.drive;
+    fuzzMakeup_ = fuzzMakeupFor(currentDrive_);
+    gateWeight_ = gateTarget();
+    const float toneHz = std::clamp(commonParams_.toneHz, kToneMinHz, kToneMaxHz);
+    toneSmoother_.setTarget((toneHz - kToneMinHz) / kToneSpanHz);
+    toneSmoother_.snapToTarget();
+    toneFilter_.setCutoff(toneHz);
+}
+
+void DistortionAdapter::stepDriveAndTone() noexcept {
+    if (!driveSmoother_.isComplete()) {
+        const float d = driveSmoother_.process();
+        // Settled: the parameter exactly (OnePoleSmoother::process snaps only one step later)
+        currentDrive_ = driveSmoother_.isComplete() ? commonParams_.drive : d * kDriveSmootherScale;
+        fuzzMakeup_ = fuzzMakeupFor(currentDrive_);
+    }
+    // Drive gate fade (T5.48): linear, landing on 0 or 1 exactly (clamp)
+    const float gate = gateTarget();
+    if (gateWeight_ < gate) {
+        gateWeight_ = std::min(gateWeight_ + gateStep_, 1.0f);
+    } else if (gateWeight_ > gate) {
+        gateWeight_ = std::max(gateWeight_ - gateStep_, 0.0f);
+    }
+    if (!toneSmoother_.isComplete()) {
+        const float t = toneSmoother_.process();
+        const float toneHz = toneSmoother_.isComplete() ? std::clamp(commonParams_.toneHz, kToneMinHz, kToneMaxHz)
+                                                        : kToneMinHz + t * kToneSpanHz;
+        toneFilter_.setCutoff(toneHz);
+        // The outgoing type of a type-change fade runs beside the new one with its own copy of the tone filter
+        if (typeFadeRemaining_ > 0 && fadeFromRunning_) {
+            fadeToneFilter_.setCutoff(toneHz);
+        }
     }
 }
 
@@ -607,14 +759,18 @@ float DistortionAdapter::process(float input) noexcept {
         resetPending_ = false;
     }
     currentMix_ = mixSmoother_.process();
+    stepDriveAndTone();
     float out = 0.0f;
     if (!latent_) {
         out = processWithDry(input, input);
     } else {
         // A latent type mixes (and passes through) its dry image delayed by its own latency,
-        // and the owner's alignment pads the output up to its slowest member's latency (D-081)
+        // and the owner's alignment pads the output up to its slowest member's latency (D-081).
+        // Spectral above 44.1 kHz reads its input specPad_ late from the same line, so its
+        // output arrives at blockLatency_ (R14 (a)); the branch keeps specPad_ 0 bit-identical
         dryDelay_.write(input);
-        padDelay_.write(processWithDry(input, dryDelay_.read(static_cast<size_t>(blockLatency_))));
+        const float shaperInput = specPad_ == 0 ? input : dryDelay_.read(static_cast<size_t>(specPad_));
+        padDelay_.write(processWithDry(shaperInput, dryDelay_.read(static_cast<size_t>(blockLatency_))));
         out = padDelay_.read(static_cast<size_t>(std::max(0, alignLatency_ - blockLatency_)));
     }
     if (typeFadeRemaining_ > 0) {
@@ -650,17 +806,20 @@ float DistortionAdapter::processWithDryFor(DistortionType type, float input, flo
     }
 
     // Drive Gate: drive exactly 0 is an exact passthrough of the dry image (the
-    // input, delayed by a latent type's latency)
-    if (commonParams_.drive <= 0.0f) {
+    // input, delayed by a latent type's latency). The smoothed drive of this sample
+    // (process()): exactly 0 once its smoother settles at 0. A closed gate fade
+    // (gateWeight_ 0) is the passthrough too
+    if (currentDrive_ <= 0.0f || gateWeight_ <= 0.0f) {
         return dry;
     }
 
     // Below kDriveBlendFull the wet path runs at that drive and is blended in by
     // drive / kDriveBlendFull, so the transfer is continuous from the passthrough
     // at 0 into the driven curve (D-014: the old hard gate at 1e-4 stepped a
-    // linear-region shaper from unity to -80 dB)
-    const float wetWeight = std::min(commonParams_.drive / kDriveBlendFull, 1.0f);
-    const float drive = std::max(commonParams_.drive, kDriveBlendFull);
+    // linear-region shaper from unity to -80 dB). The gate fade scales it while the
+    // drive target leaves or returns to 0 (T5.48); at rest it is exactly 1
+    const float wetWeight = std::min(currentDrive_ / kDriveBlendFull, 1.0f) * gateWeight_;
+    const float drive = std::max(currentDrive_, kDriveBlendFull);
 
     // Apply drive scaling
     // Temporal handles drive internally via setBaseDrive() — skip external scaling
@@ -721,7 +880,9 @@ void DistortionAdapter::processBlock(const float* input, float* output, int numS
     // process() per sample while a reset or a type fade is pending, and always for a latent
     // type (its dry image and padding run through delay lines)
     int i = 0;
-    while (i < numSamples && (resetPending_ || latent_ || typeFadeRemaining_ > 0 || !mixSmoother_.isComplete())) {
+    while (i < numSamples && (resetPending_ || latent_ || typeFadeRemaining_ > 0 || !mixSmoother_.isComplete() ||
+                              !driveSmoother_.isComplete() || !toneSmoother_.isComplete() ||
+                              gateWeight_ != gateTarget())) {
         output[i] = process(input[i]);
         ++i;
     }
@@ -736,17 +897,17 @@ void DistortionAdapter::processBlock(const float* input, float* output, int numS
     const int n = numSamples - i;
     const bool adaaDry = usesAdaa(currentType_) && adaaActive();
     const bool adaa2Dry = adaaDry && usesAdaa2(currentType_);  // one clocked sample, not half
-    if (commonParams_.drive <= 0.0f && !adaaDry) {
+    if (currentDrive_ <= 0.0f && !adaaDry) {
         std::copy_n(in, n, out);  // Drive Gate: exact passthrough
         adaaDryPrev_ = in[n - 1];
-    } else if (commonParams_.drive <= 0.0f) {
+    } else if (currentDrive_ <= 0.0f) {
         for (int k = 0; k < n; ++k) {  // Drive Gate: the dry image, ADAA-aligned (processWithDry)
             out[k] = adaa2Dry ? adaaDryPrev_ : 0.5f * (in[k] + adaaDryPrev_);
             adaaDryPrev_ = in[k];
         }
     } else {
-        const float wetWeight = std::min(commonParams_.drive / kDriveBlendFull, 1.0f);
-        const float drive = std::max(commonParams_.drive, kDriveBlendFull);
+        const float wetWeight = std::min(currentDrive_ / kDriveBlendFull, 1.0f);
+        const float drive = std::max(currentDrive_, kDriveBlendFull);
         const bool scaleInput = currentType_ != DistortionType::Temporal &&
                                 currentType_ != DistortionType::Stochastic;
         const bool restage = restagesDrive(currentType_);
@@ -785,7 +946,10 @@ void DistortionAdapter::processBlock(const float* input, float* output, int numS
                 for (int k = 0; k < len; ++k) shaped[static_cast<size_t>(k)] = in[start + k] * preGain;
                 switch (currentType_) {
                     case DistortionType::Fractal: fractal_.process(shaped.data(), count); break;
-                    case DistortionType::RingSaturation: ringSaturation_.processBlock(shaped.data(), count); break;
+                    case DistortionType::RingSaturation:
+                        applyPendingCarrierLead();
+                        ringSaturation_.processBlock(shaped.data(), count);
+                        break;
                     case DistortionType::Granular: granular_.process(shaped.data(), count); break;
                     case DistortionType::Formant: formant_.process(shaped.data(), count); break;
                     default: shapeCurveChunk(shaped.data(), count); break;
@@ -1170,6 +1334,7 @@ float DistortionAdapter::processRawFor(DistortionType type, float input) noexcep
         // =====================================================================
         case DistortionType::RingSaturation:
             // D16: Ring modulation + saturation
+            applyPendingCarrierLead();
             return ringSaturation_.process(input);
 
         case DistortionType::FeedbackDist:
@@ -1236,7 +1401,7 @@ float DistortionAdapter::fuzzCleanExcess(float fuzzInput) const noexcept {
     // here: 0 dB). Above drive 1 that clean share is scaled by 1 / drive^2, so it falls as the drive
     // rises and more drive means a dirtier output, not a cleaner one (user ruling 2026-11-10;
     // 1 / drive held it level and the THD+N flat); this is the part removed.
-    const float drive = commonParams_.drive;
+    const float drive = currentDrive_;
     if (drive <= 1.0f) return 0.0f;
     return (1.0f - 1.0f / (drive * drive)) * (1.0f - fuzz_.getFuzz()) * fuzzInput;
 }
@@ -1603,24 +1768,9 @@ void DistortionAdapter::routeParamsToProcessor() noexcept {
             int satIdx = std::clamp(p.allpassSatType, 0, 3);
             allpassSaturator_.setSaturationCurve(kSatTypes[satIdx]);
 
-            // Damping. AllpassSaturator maps it to a loop lowpass cutoff from 0.45 x its rate down
-            // to 100 Hz, so the cutoff follows the clocked rate: at 8x Allpass Shimmer's loop
-            // (damping 0.25: 15.9 kHz at 4x, 26.8 kHz at 8x) sustained itself, its -58 dBFS input
-            // coming out at -12.6 dBFS (round 3). Above 4x the host rate, the rate the type was
-            // voiced at, the damping is remapped to give the cutoff it gives there, in Hz. Karplus
-            // Strong scales its own cutoff with it, rate-independent: unchanged.
-            {
-                float damping = p.allpassDamp;
-                const double voicedRate = hostRate_ * kAllpassVoicedFactor;
-                if (sampleRate_ > voicedRate && topo != static_cast<int>(Krate::DSP::NetworkTopology::KarplusStrong)) {
-                    constexpr double kMinCutoff = 100.0;  // AllpassSaturator::setDamping's floor
-                    const double maxNow = 0.45 * sampleRate_;
-                    const double maxVoiced = 0.45 * voicedRate;
-                    const double cutoff = maxVoiced * std::pow(kMinCutoff / maxVoiced, static_cast<double>(damping));
-                    damping = static_cast<float>(std::log(cutoff / maxNow) / std::log(kMinCutoff / maxNow));
-                }
-                allpassSaturator_.setDamping(damping);
-            }
+            // Damping: its loop cutoff in Hz is set by the damping reference prepareRateDependent passes (44100 x the
+            // clock factor, at most the voiced factor 4)
+            allpassSaturator_.setDamping(p.allpassDamp);
             break;
         }
 

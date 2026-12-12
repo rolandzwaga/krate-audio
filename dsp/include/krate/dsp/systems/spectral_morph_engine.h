@@ -329,7 +329,7 @@ public:
         }
         numStates_ = clamped;
         const float ceiling = static_cast<float>(numStates_ - 1);
-        position_ = std::clamp(position_, 0.0f, ceiling);
+        position_ = std::clamp(position_, 0.0, static_cast<double>(ceiling));
         targetPosition_ = std::clamp(targetPosition_, 0.0f, ceiling);
         armStateFade();
     }
@@ -438,7 +438,7 @@ public:
     // rather than reading past the array.
     // -------------------------------------------------------------------------
 
-    [[nodiscard]] float getTravelPosition() const noexcept { return position_; }
+    [[nodiscard]] float getTravelPosition() const noexcept { return static_cast<float>(position_); }
 
     [[nodiscard]] float getCompletionFraction(std::size_t i) const noexcept {
         return i < kStatePartials ? completion_[i] : 0.0f;
@@ -461,7 +461,7 @@ public:
 
     /// @brief True when no internal state value is NaN or Inf.
     [[nodiscard]] bool stateFinite() const noexcept {
-        if (!isFiniteValue(position_) || !isFiniteValue(targetPosition_)
+        if (!detail::isFinite(position_) || !isFiniteValue(targetPosition_)
             || !isFiniteValue(travelRate_) || !isFiniteValue(bloom_) || !isFiniteValue(fadeX_)) {
             return false;
         }
@@ -613,7 +613,7 @@ private:
     /// @brief FR-051/FR-052. Recomputed per chunk; the per-partial completion
     /// POINTS are config-rate (setBloom).
     void recomputeCompletion() noexcept {
-        const float u = position_ - std::floor(position_);
+        const auto u = static_cast<float>(position_ - std::floor(position_));
         for (std::size_t i = 0; i < kStatePartials; ++i) {
             completion_[i] = std::clamp(u * invCompletionPoint_[i], 0.0f, 1.0f);
         }
@@ -725,16 +725,16 @@ private:
             target = unit * static_cast<float>(numStates_ - 1);
         }
 
-        const float cap = travelRate_ * static_cast<float>(numStates_ - 1) * dt;
-        const float delta = target - position_;
+        const auto cap = static_cast<double>(travelRate_ * static_cast<float>(numStates_ - 1) * dt);
+        const double delta = static_cast<double>(target) - position_;
         ++totalChunks_;
         if (std::abs(delta) > cap) {
-            position_ += (delta > 0.0f ? cap : -cap);
+            position_ += (delta > 0.0 ? cap : -cap);
             ++limiterActiveChunks_;
         } else {
             position_ = target;
         }
-        position_ = std::clamp(position_, 0.0f, static_cast<float>(numStates_ - 1));
+        position_ = std::clamp(position_, 0.0, static_cast<double>(numStates_ - 1));
     }
 
     // -------------------------------------------------------------------------
@@ -747,8 +747,9 @@ private:
     std::array<int, static_cast<std::size_t>(kMaxStates)> slotNumPartials_{};
     int numStates_ = kMinStates;
 
-    // Travel
-    float position_ = 0.0f;
+    // Travel. position_ is double (T5.74): the slowest slew cap is a few float ulps of the position, so a
+    // float position rounded every chunk's step to whole ulps (3.4 % slow at 192 kHz, 0.4 % at 44.1 kHz).
+    double position_ = 0.0;
     float targetPosition_ = 0.0f;
     float travelRate_ = kMinTravelRate;
     TravelMode mode_ = TravelMode::External;

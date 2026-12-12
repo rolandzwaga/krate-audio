@@ -43,5 +43,7 @@ TEST_CASE("Disrumpo_PresetStatePaths", "[disrumpo][presets][state][state-paths]"
     hooks.presetManager = [](Disrumpo::Controller& c, const std::filesystem::path& user,
                              const std::filesystem::path& factory) { return c.presetManagerForTest(user, factory); };
     hooks.normalizeStateForCompare = blankInstanceId;
+    // A pending curve value is in getState and a later setState drops it (block-rate T3.29, design 2.3)
+    hooks.blockAutomationMoves = true;
     Krate::TestSupport::checkPresetStatePaths(hooks);
 }

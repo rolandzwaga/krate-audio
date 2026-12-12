@@ -284,7 +284,7 @@ TEST_CASE("GrainProcessor processGrain", "[processors][grain-processor][layer2]"
                 .reverse = reverse
             };
             processor.initializeGrain(grain, params);
-            const float before = grain.readPosition;
+            const double before = grain.readPosition;
             (void)processor.processGrain(grain, delayL, delayR, writeAdvance);
             return grain.readPosition - before;
         };

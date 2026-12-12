@@ -63,6 +63,11 @@ const DrumVoice& VoicePool::releasingVoiceRef(int slot) const noexcept
     return (*voiceStoragePtr_)[shadowIndex_[static_cast<std::size_t>(slot)]];
 }
 
+float VoicePool::mainVoiceStealLevel(int slot) const noexcept
+{
+    return (*voiceStoragePtr_)[mainIndex_[static_cast<std::size_t>(slot)]].stealLevel();
+}
+
 // ------------------------------------------------------------------
 // Lifecycle
 // ------------------------------------------------------------------
@@ -454,7 +459,8 @@ void VoicePool::processBlock(float* outL, float* outR,
     // used to release a voice after any host block whose peak was below
     // -60 dBFS, so the voice length depended on the host block size and a
     // 1-16 sample host cut hits at their onset. The per-block peak below
-    // only feeds voice stealing (currentLevel).
+    // only feeds the meter (currentLevel); Quietest stealing reads the
+    // voice's own follower (DrumVoice::stealLevel, T4.5).
     // setMaxPolyphony clamps to kMaxVoices; the min states that bound for GCC's
     // -Warray-bounds, which cannot see it through the meta_ indexing below.
     const int activeSlots = std::min(maxPolyphony_, kMaxVoices);
@@ -496,28 +502,18 @@ void VoicePool::processBlock(float* outL, float* outR,
                     }
                 }
             }
+
+            // Block-rate T4.7 (BR-206): the voice retires at a point of its
+            // voice time inside this call; the slot is freed now, before the
+            // processor applies the next event, so a note-on at a later sample
+            // finds it free at every host block size.
+            if (!mainVoice(slot).isActive() && meta_[slot].state == VoiceSlotState::Active)
+                finishRetiredSlot(slot);
         }
         else if (meta_[slot].state == VoiceSlotState::Active)
         {
-            // Voice naturally finished -- FR-115.
-            // T1.9 (MB-050 / MB-105): a voice that finishes while its MIDI
-            // note is still held leaves its allocator slot Active, and
-            // voiceFinished() ignores a slot that is not Releasing. Release
-            // the note first so the slot returns to Idle; the later MIDI
-            // note-off then finds no Active slot for it. A same-note
-            // retrigger reuses the note's own slot, so at most one slot
-            // holds this note.
-            const auto allocSlot = static_cast<std::size_t>(slot);
-            if (allocator_.getVoiceState(allocSlot) == Krate::DSP::VoiceState::Active)
-            {
-                [[maybe_unused]] const auto released =
-                    allocator_.noteOff(meta_[slot].originatingNote);
-                assert(released.size() <= 1);
-            }
-
-            meta_[slot].state        = VoiceSlotState::Free;
-            meta_[slot].currentLevel = 0.0f;
-            allocator_.voiceFinished(allocSlot);
+            // A voice that went inactive outside a render (a kit switch wipe).
+            finishRetiredSlot(slot);
         }
     }
 
@@ -818,10 +814,13 @@ bool VoicePool::isAnyVoiceActive() const noexcept
 
 int VoicePool::selectQuietestActiveSlot() const noexcept
 {
-    // FR-122 / FR-128: lowest currentLevel; tiebreak oldest noteOnSampleCount,
-    // then ascending slot index. T1.9 (MB-049): a voice triggered in the
+    // FR-122 / FR-128: lowest steal level; tiebreak oldest noteOnSampleCount,
+    // then ascending slot index. T4.5 (BR-081): the level is the voice's
+    // per-sample follower in voice time (DrumVoice::stealLevel), not the peak
+    // of the last render call, whose length the host's block cut decides.
+    // T1.9 (MB-049): a voice triggered in the
     // current block (noteOnSampleCount == sampleCounter_) has not rendered
-    // yet, so it has no measured level -- its currentLevel 0 is not "quiet",
+    // yet, so it has no measured level -- its level 0 is not "quiet",
     // it is the most recent hit. Such voices are never candidates; if every
     // active voice was triggered in this block the function returns -1 and
     // the allocator's Oldest steal applies.
@@ -835,7 +834,7 @@ int VoicePool::selectQuietestActiveSlot() const noexcept
         if (meta_[slot].noteOnSampleCount == sampleCounter_)
             continue;
 
-        const float level = meta_[slot].currentLevel;
+        const float level = mainVoiceStealLevel(slot);
         const std::uint64_t age = meta_[slot].noteOnSampleCount;
         if (bestSlot < 0 ||
             level < bestLevel ||
@@ -847,6 +846,29 @@ int VoicePool::selectQuietestActiveSlot() const noexcept
         }
     }
     return bestSlot;
+}
+
+void VoicePool::finishRetiredSlot(int slot) noexcept
+{
+    // Voice naturally finished -- FR-115.
+    // T1.9 (MB-050 / MB-105): a voice that finishes while its MIDI
+    // note is still held leaves its allocator slot Active, and
+    // voiceFinished() ignores a slot that is not Releasing. Release
+    // the note first so the slot returns to Idle; the later MIDI
+    // note-off then finds no Active slot for it. A same-note
+    // retrigger reuses the note's own slot, so at most one slot
+    // holds this note.
+    const auto allocSlot = static_cast<std::size_t>(slot);
+    if (allocator_.getVoiceState(allocSlot) == Krate::DSP::VoiceState::Active)
+    {
+        [[maybe_unused]] const auto released =
+            allocator_.noteOff(meta_[slot].originatingNote);
+        assert(released.size() <= 1);
+    }
+
+    meta_[slot].state        = VoiceSlotState::Free;
+    meta_[slot].currentLevel = 0.0f;
+    allocator_.voiceFinished(allocSlot);
 }
 
 void VoicePool::beginFastRelease(int slot, bool force, bool linear) noexcept

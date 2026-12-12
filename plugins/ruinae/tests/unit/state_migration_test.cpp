@@ -1510,6 +1510,12 @@ void applyValues(Ruinae::Processor& proc, const ValueMap& values) {
     data.numSamples = 0;
     data.inputParameterChanges = &pc;
     proc.process(data);
+    // A Continuous value waits for the reference cell tick (block-rate T3.20,
+    // design 5.1): one reference cell of samples (512 at this suite's 44.1 kHz)
+    // always crosses a tick, where the values reach the packs at full precision.
+    data.numSamples = 512;
+    data.inputParameterChanges = nullptr;
+    proc.process(data);
 }
 
 std::vector<uint8_t> savedState(Ruinae::Processor& proc) {

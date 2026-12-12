@@ -214,7 +214,23 @@ public:
         dcBlocker_.reset();
         limiterEnvelope_.reset();
         feedbackSample_ = 0.0f;
-        inputGate_ = 0.0f;
+        inputGate_ = 0.0;
+    }
+
+    /// @brief Return every setting and state to a default-constructed instance's, prepared at the
+    /// current sample rate: a re-used instance then runs as a fresh one does (its smoothers glide
+    /// from the defaults, not from the last use). reset() keeps the settings and smoothers.
+    ///
+    /// @note Real-time safe once prepared: the delay buffer prepare() sized is kept
+    void restoreConstructionState() noexcept {
+        const bool wasPrepared = prepared_;
+        const double rate = static_cast<double>(sampleRate_);
+        DelayLine buffer = std::move(delayLine_);
+        *this = FeedbackDistortion{};
+        delayLine_ = std::move(buffer);
+        if (wasPrepared) {
+            prepare(rate, 0);  // rt-alloc-ok: the delay buffer kept above was sized by the first prepare(); no growth
+        }
     }
 
     // =========================================================================
@@ -315,12 +331,14 @@ public:
                 // Release controlled by decayCoeff_ (derived from decay time)
                 inputGate_ *= decayCoeff_;
             }
-            inputGate_ = detail::flushDenormal(inputGate_);
+            if (std::abs(inputGate_) < static_cast<double>(kDenormalThreshold)) {
+                inputGate_ = 0.0;
+            }
             // Map gate to feedback multiplier: saturate at 1.0 so normal
             // playing doesn't reduce feedback, but silence decays it.
             // decayAmount_ controls how much the gate affects feedback:
             // 0 = no effect, 1 = full gating
-            const float gateNorm = std::min(inputGate_ * 10.0f, 1.0f);
+            const float gateNorm = std::min(static_cast<float>(inputGate_) * 10.0f, 1.0f);
             effectiveFeedback *= 1.0f - decayAmount_ * (1.0f - gateNorm);
         }
 
@@ -525,13 +543,19 @@ public:
         const float releaseMs = 50.0f + decayAmount_ * decayAmount_ * 4950.0f;
         // One-pole coefficient: exp(-1 / (releaseMs * sampleRate / 1000))
         if (sampleRate_ > 0.0f) {
-            const float releaseSamples = releaseMs * sampleRate_ * 0.001f;
-            decayCoeff_ = std::exp(-1.0f / releaseSamples);
+            // Double (T5.72): float exp(-1 / releaseSamples) is quantised next to 1, so a
+            // 5 s release ran 2.7 % fast at 192 kHz (0.11 % at 44.1 kHz); the gate is double too.
+            const double releaseSamples =
+                static_cast<double>(releaseMs) * static_cast<double>(sampleRate_) * 0.001;
+            decayCoeff_ = std::exp(-1.0 / releaseSamples);
         }
     }
 
     /// @brief Get current decay amount.
     [[nodiscard]] float getDecay() const noexcept { return decayAmount_; }
+
+    /// @brief The decay gate's input envelope (tests only).
+    [[nodiscard]] double inputGateForTest() const noexcept { return inputGate_; }
 
     // =========================================================================
     // Info (SC-007)
@@ -599,7 +623,7 @@ private:
     int filterType_ = 1;               ///< 0=Off, 1=LP, 2=BP, 3=HP
     int stages_ = 1;                   ///< Number of cascaded filter stages (1-4)
     float decayAmount_ = 0.0f;         ///< Decay amount [0,1] (0=off)
-    float decayCoeff_ = 0.999f;        ///< One-pole release coefficient
+    double decayCoeff_ = 0.999;       ///< One-pole release coefficient
     bool limiterEnabled_ = true;       ///< Soft limiter on (default) or bypassed
 
     // =========================================================================
@@ -615,7 +639,7 @@ private:
 
     float feedbackSample_ = 0.0f;  ///< Previous output for feedback (unused after refactor)
     float lastToneFreq_ = 0.0f;   ///< Last configured tone filter frequency
-    float inputGate_ = 0.0f;      ///< Input envelope for decay gating
+    double inputGate_ = 0.0;     ///< Input envelope for decay gating
     bool prepared_ = false;
 };
 

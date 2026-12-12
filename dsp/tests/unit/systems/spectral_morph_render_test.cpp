@@ -717,8 +717,13 @@ TEST_CASE("HarmonicCloud_SpectralTargetIsNeutralWhenIdentity", "[spectral_morph]
         REQUIRE(before.size() == kClause4PreSamples);
 
         cloud.prepare(kClause4RateAfter);
-        // prepare()/reset() must NOT drop the target - it is configuration, not
-        // per-partial state.
+        // prepare()/reset() drop the latched target and return the fundamental
+        // to 220 Hz: both are run state (design 2.20, run-7 ruling 2026-12-08),
+        // and the owner supplies them again, as SeraphisVoice does. The
+        // recompute at the NEW rate is then what the measurement below checks.
+        REQUIRE_FALSE(cloud.hasSpectralTarget());
+        cloud.setFundamentalHz(kF0Hz);
+        cloud.setSpectralTarget(ratios.data(), amplitudes.data(), HarmonicCloud::kMaxPartials);
         REQUIRE(cloud.hasSpectralTarget());
         // reset() sets gate_ = false, so the note has to be re-armed or the
         // render below is the quiescent zero-fill.

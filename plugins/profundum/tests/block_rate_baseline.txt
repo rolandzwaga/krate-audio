@@ -1,0 +1,115 @@
+Profundum_BlockRate_Presets_Rate_0|preset:Animated/Body Wave|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_0|preset:Animated/Body Wave|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_0|preset:Animated/Tidal Fold|rate|192k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_0|preset:Animated/Tidal Fold|rate|192k vs 44.1k|rms_db  # BR-228
+Profundum_BlockRate_Presets_Rate_0|preset:Animated/Tidal Fold|rate|96k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_0|preset:Animated/Tidal Fold|rate|96k vs 44.1k|rms_db  # BR-228
+Profundum_BlockRate_Presets_Rate_0|preset:Plucked/Hard Attack|rate|192k vs 44.1k|band_distance_db  # BR-228 ruled 2026-12-02
+Profundum_BlockRate_Presets_Rate_0|preset:Plucked/Hard Attack|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_0|preset:Plucked/Hard Attack|rate|192k vs 44.1k|correlation  # BR-228
+Profundum_BlockRate_Presets_Rate_0|preset:Plucked/Hard Attack|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_0|preset:Plucked/Hard Attack|rate|96k vs 44.1k|correlation  # BR-228
+Profundum_BlockRate_Presets_Rate_0|preset:Resonant/Legato Line|rate|192k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_1|preset:Animated/Breathing Depth|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Dark To Bright|rate|192k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Dark To Bright|rate|192k vs 44.1k|rms_db  # BR-228
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Dark To Bright|rate|96k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Wide Harmonics|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Wide Harmonics|rate|192k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Wide Harmonics|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Wide Harmonics|rate|96k vs 44.1k|decay_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_1|preset:Plucked/Poly Pluck|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_2|preset:Kicks/Club Kick|rate|192k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_2|preset:Plucked/Punch Anchor|rate|192k vs 44.1k|band_distance_db  # BR-242
+Profundum_BlockRate_Presets_Rate_2|preset:Plucked/Punch Anchor|rate|192k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Presets_Rate_2|preset:Plucked/Punch Anchor|rate|48k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Presets_Rate_2|preset:Plucked/Punch Anchor|rate|96k vs 44.1k|band_distance_db  # BR-242
+Profundum_BlockRate_Presets_Rate_2|preset:Plucked/Punch Anchor|rate|96k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Presets_Rate_3|preset:Driven/Crushed Basalt|rate|192k vs 44.1k|decay_ms  # BR-113, BR-239, BR-240 ruled 2026-12-02
+Profundum_BlockRate_Presets_Rate_3|preset:Driven/Rectified Floor|rate|192k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_3|preset:Driven/Rectified Floor|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_3|preset:Driven/Rectified Floor|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_3|preset:Harmonic/Envelope Restart|rate|192k vs 44.1k|attack_ms  # BR-242
+Profundum_BlockRate_Presets_Rate_3|preset:Harmonic/Envelope Restart|rate|192k vs 44.1k|band_distance_db  # BR-242
+Profundum_BlockRate_Presets_Rate_3|preset:Harmonic/Envelope Restart|rate|192k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Presets_Rate_3|preset:Harmonic/Envelope Restart|rate|192k vs 44.1k|correlation  # BR-242
+Profundum_BlockRate_Presets_Rate_3|preset:Harmonic/Envelope Restart|rate|192k vs 44.1k|rms_db  # BR-242
+Profundum_BlockRate_Presets_Rate_3|preset:Harmonic/Envelope Restart|rate|48k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Presets_Rate_3|preset:Harmonic/Envelope Restart|rate|96k vs 44.1k|band_distance_db  # BR-242
+Profundum_BlockRate_Presets_Rate_3|preset:Harmonic/Envelope Restart|rate|96k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Presets_Rate_3|preset:Harmonic/Envelope Restart|rate|96k vs 44.1k|correlation  # BR-242
+Profundum_BlockRate_Presets_Rate_3|preset:Plucked/Rebound|rate|192k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_3|preset:Plucked/Rebound|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_3|preset:Plucked/Rebound|rate|192k vs 44.1k|decay_ms  # unassigned ruled 2026-12-11
+Profundum_BlockRate_Presets_Rate_3|preset:Plucked/Rebound|rate|96k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_3|preset:Plucked/Rebound|rate|96k vs 44.1k|decay_ms  # unassigned ruled 2026-12-11
+Profundum_BlockRate_Presets_Rate_3|preset:Resonant/Restrike|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_3|preset:Resonant/Restrike|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_4|preset:Driven/Fault Line|rate|192k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_4|preset:Driven/Fault Line|rate|192k vs 44.1k|correlation  # BR-228
+Profundum_BlockRate_Presets_Rate_4|preset:Driven/Rectified Follow|rate|192k vs 44.1k|rms_db  # BR-228
+Profundum_BlockRate_Presets_Rate_4|preset:Driven/Rectified Follow|rate|96k vs 44.1k|rms_db  # BR-228
+Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Techno Kick|rate|192k vs 44.1k|attack_ms  # BR-228 ruled 2026-12-02
+Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Techno Kick|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Techno Kick|rate|192k vs 44.1k|decay_ms  # BR-228 ruled 2026-12-02
+Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Techno Kick|rate|96k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_4|preset:Resonant/Slow Swell|rate|192k vs 44.1k|band_distance_db  # BR-242
+Profundum_BlockRate_Presets_Rate_4|preset:Resonant/Slow Swell|rate|192k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Presets_Rate_4|preset:Sub/Mono Bedrock|rate|192k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_4|preset:Sub/Mono Bedrock|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_5|preset:Animated/Mass Tide|rate|192k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_5|preset:Driven/Struck Fold|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_5|preset:Driven/Struck Fold|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_5|preset:Resonant/Glide Path|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_6|preset:Animated/Orbiting Field|rate|192k vs 44.1k|band_distance_db  # BR-228 ruled 2026-12-02
+Profundum_BlockRate_Presets_Rate_6|preset:Animated/Orbiting Field|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_6|preset:Animated/Orbiting Field|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_6|preset:Driven/Folded Mass|rate|192k vs 44.1k|band_distance_db  # BR-228 ruled 2026-12-02
+Profundum_BlockRate_Presets_Rate_6|preset:Driven/Folded Mass|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|192k vs 44.1k|attack_ms  # BR-242
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|192k vs 44.1k|band_distance_db  # BR-242
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|192k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|192k vs 44.1k|correlation  # BR-242
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|96k vs 44.1k|attack_ms  # BR-242
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|96k vs 44.1k|band_distance_db  # BR-242
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|96k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|96k vs 44.1k|correlation  # BR-242
+Profundum_BlockRate_Presets_Rate_6|preset:Kicks/Gabber Kick|rate|192k vs 44.1k|rms_db  # BR-228
+Profundum_BlockRate_Presets_Rate_6|preset:Kicks/Gabber Kick|rate|96k vs 44.1k|rms_db  # BR-228
+Profundum_BlockRate_Presets_Rate_6|preset:Resonant/Gravity Well|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_6|preset:Resonant/Gravity Well|rate|192k vs 44.1k|correlation  # BR-228
+Profundum_BlockRate_Presets_Rate_6|preset:Resonant/Gravity Well|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_6|preset:Resonant/Gravity Well|rate|96k vs 44.1k|correlation  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Animated/Shifting Spectrum|rate|192k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Animated/Shifting Spectrum|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Animated/Shifting Spectrum|rate|192k vs 44.1k|rms_db  # BR-228 ruled 2026-12-02
+Profundum_BlockRate_Presets_Rate_7|preset:Animated/Shifting Spectrum|rate|96k vs 44.1k|band_distance_db  # BR-228 ruled 2026-12-02
+Profundum_BlockRate_Presets_Rate_7|preset:Animated/Shifting Spectrum|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Harmonic/Spread Choir|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Plucked/Ghost Kick|rate|192k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Plucked/Ghost Kick|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Plucked/Ghost Kick|rate|96k vs 44.1k|attack_ms  # unassigned
+Profundum_BlockRate_Presets_Rate_7|preset:Plucked/Ghost Kick|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Resonant/Halfway Morph|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Resonant/Halfway Morph|rate|96k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Sub/Continuous Phase|rate|192k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Sub/Continuous Phase|rate|192k vs 44.1k|centroid_pct  # BR-228
+Profundum_BlockRate_Presets_Rate_7|preset:Sub/Under Octave|rate|96k vs 44.1k|band_distance_db  # BR-228
+Profundum_BlockRate_Rate_anchor_176k|anchor|rate|176.4k vs 44.1k|tail_minus60_ms  # unassigned
+Profundum_BlockRate_Rate_anchor_192k|anchor|rate|192k vs 44.1k|tail_minus60_ms  # unassigned
+Profundum_BlockRate_Rate_anchor_48k|anchor|rate|48k vs 44.1k|tail_minus60_ms  # unassigned
+Profundum_BlockRate_Rate_anchor_88k|anchor|rate|88.2k vs 44.1k|tail_minus60_ms  # unassigned
+Profundum_BlockRate_Rate_anchor_96k|anchor|rate|96k vs 44.1k|tail_minus60_ms  # unassigned
+Profundum_BlockRate_Rate_drop_176k|drop|rate|176.4k vs 44.1k|band_distance_db  # BR-242
+Profundum_BlockRate_Rate_drop_176k|drop|rate|176.4k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Rate_drop_192k|drop|rate|192k vs 44.1k|band_distance_db  # BR-242
+Profundum_BlockRate_Rate_drop_192k|drop|rate|192k vs 44.1k|centroid_pct  # BR-242
+Profundum_BlockRate_Rate_hot_48k|hot|rate|48k vs 44.1k|tail_minus60_ms  # BR-114
+Profundum_BlockRate_Rate_hot_96k|hot|rate|96k vs 44.1k|tail_minus60_ms  # BR-114
+Profundum_BlockRate_Rate_low-A1_192k|low-A1|rate|192k vs 44.1k|tail_minus60_ms  # unassigned
+Profundum_BlockRate_Rate_low-A1_48k|low-A1|rate|48k vs 44.1k|tail_minus60_ms  # unassigned
+Profundum_BlockRate_Rate_low-A1_96k|low-A1|rate|96k vs 44.1k|tail_minus60_ms  # unassigned
+Profundum_BlockRate_Rate_stereo-field_176k|stereo-field|rate|176.4k vs 44.1k|tail_minus60_ms  # unassigned
+Profundum_BlockRate_Rate_stereo-field_192k|stereo-field|rate|192k vs 44.1k|tail_minus60_ms  # BR-114 ruled 2026-12-02
+Profundum_BlockRate_Rate_stereo-field_48k|stereo-field|rate|48k vs 44.1k|tail_minus60_ms  # unassigned
+Profundum_BlockRate_Rate_stereo-field_96k|stereo-field|rate|96k vs 44.1k|tail_minus60_ms  # unassigned

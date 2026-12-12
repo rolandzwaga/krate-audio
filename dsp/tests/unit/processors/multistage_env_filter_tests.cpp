@@ -2010,3 +2010,28 @@ TEST_CASE("MultiStageEnvelopeFilter getEnvelopeValue returns normalized position
     }
     REQUIRE(filter.getEnvelopeValue() >= 0.9f);
 }
+
+// Block-rate audit T5.73 (float recursive state): a 5 s stage at 192 kHz steps the float stage phase by 5.2e-7, 8.7 ulps
+// of the phase near 1, which every add rounds the same way: the stage ran 1.34 % long (float-state/T5.73.md).
+TEST_CASE("MultiStageEnvelopeFilter: a long stage at 192 kHz keeps its time",
+          "[multistage-env-filter][block-rate][float-drift]") {
+    constexpr double fs = 192000.0;
+    for (const float stageMs : {1000.0f, 5000.0f, 10000.0f}) {
+        MultiStageEnvelopeFilter filter;
+        filter.prepare(fs);
+        filter.setNumStages(2);
+        filter.setStageTarget(0, 2000.0f);
+        filter.setStageTime(0, stageMs);
+        filter.setStageTarget(1, 500.0f);
+        filter.setStageTime(1, 100.0f);
+        filter.trigger();
+        const double expected = static_cast<double>(stageMs) * 1e-3 * fs;
+        size_t n = 0;
+        while (filter.getCurrentStage() == 0 && n < static_cast<size_t>(2.0 * expected)) {
+            (void)filter.process(0.0f);
+            ++n;
+        }
+        INFO(stageMs << " ms stage: " << n << " samples (exact " << expected << ")");
+        CHECK(std::abs(static_cast<double>(n) - expected) <= 1e-3 * expected);
+    }
+}

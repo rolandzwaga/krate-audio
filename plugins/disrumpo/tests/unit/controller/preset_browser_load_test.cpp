@@ -127,14 +127,14 @@ constexpr DistortionType kCurrentType = DistortionType::Tube;
 std::vector<uint8_t> makePreset(bool variantB) {
     Rig rig(48000.0);
     const auto pick = [variantB](double a, double b) { return variantB ? b : a; };
-    rig.apply({{makeGlobalParamId(GlobalParamType::kGlobalInputGain), pick(0.25, 0.75)},
+    rig.applyNow({{makeGlobalParamId(GlobalParamType::kGlobalInputGain), pick(0.25, 0.75)},
                {nodeId(0, 0, NodeParamType::kNodeDrive), pick(0.2, 0.6)}});
     for (int band = 0; band < 2; ++band) {
-        rig.apply({{nodeId(band, 0, NodeParamType::kNodeType), typeNorm(kShadowType)}});
-        rig.apply({{shapeId(band, 0, 0), pick(0.125, 0.875)},
+        rig.applyNow({{nodeId(band, 0, NodeParamType::kNodeType), typeNorm(kShadowType)}});
+        rig.applyNow({{shapeId(band, 0, 0), pick(0.125, 0.875)},
                    {shapeId(band, 0, 1), pick(0.25, 0.625)}});
-        rig.apply({{nodeId(band, 0, NodeParamType::kNodeType), typeNorm(kCurrentType)}});
-        rig.apply({{shapeId(band, 0, 0), pick(0.375, 0.5625)}});
+        rig.applyNow({{nodeId(band, 0, NodeParamType::kNodeType), typeNorm(kCurrentType)}});
+        rig.applyNow({{shapeId(band, 0, 0), pick(0.375, 0.5625)}});
     }
     return getStateBytes(*rig.p);
 }

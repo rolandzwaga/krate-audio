@@ -39,6 +39,7 @@
 
 #pragma once
 
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/interpolation.h>
 #include <krate/dsp/core/math_constants.h>
@@ -51,6 +52,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 #include <vector>
 
 
@@ -352,12 +354,24 @@ public:
         inputDiffCoeff1_ = defaultParams.diffusion * 0.75f;
         inputDiffCoeff2_ = defaultParams.diffusion * 0.625f;
 
+        // -- Sub-block grid (FR-002) on an absolute clock, rewound here --
+        // The held values start at the snapped defaults; the first sub-block
+        // (a tick) recomputes them.
+        subBlockClock_.prepare(ControlClock::fixedSamples(kSubBlockSize));
+        heldDecay_ = defaultDecay;
+        heldDryGain_ = std::cos(defaultParams.mix * kHalfPi);
+        heldWetGain_ = std::sin(defaultParams.mix * kHalfPi);
+        heldWidth_ = defaultParams.width;
+        heldInputGain_ = 1.0f;
+        heldPreDelaySamples_ = defaultPreDelaySamples;
+        heldModDepth_ = defaultParams.modDepth;
+
         // -- Gordon-Smith LFO state (FR-001) --
         // Initialize at phase 0: sin=0, cos=1
-        sinState_ = 0.0f;
-        cosState_ = 1.0f;
-        lfoEpsilon_ = 2.0f * static_cast<float>(std::sin(
-            kPi * static_cast<double>(defaultParams.modRate) / sampleRate));
+        sinState_ = 0.0;
+        cosState_ = 1.0;
+        lfoEpsilon_ = 2.0 * std::sin(
+            std::numbers::pi * static_cast<double>(defaultParams.modRate) / sampleRate);
 
         // -- Tank state --
         tankAOut_ = 0.0f;
@@ -395,8 +409,11 @@ public:
         for (auto& s : inputDiffState_) s = 0.0f;
 
         // LFO - reinitialize at phase 0 (FR-001)
-        sinState_ = 0.0f;
-        cosState_ = 1.0f;
+        sinState_ = 0.0;
+        cosState_ = 1.0;
+
+        // Sub-block grid - rewind, the next sample starts a sub-block (FR-002)
+        subBlockClock_.reset();
     }
 
     // =========================================================================
@@ -458,15 +475,17 @@ public:
         diffusion2Smoother_.setTarget(diffusion * 0.625f);
 
         // -- LFO rate (FR-001: Gordon-Smith epsilon) --
-        float newEpsilon = 2.0f * static_cast<float>(std::sin(
-            kPi * static_cast<double>(modRate) / sampleRate_));
+        // Double phasor and epsilon (T5.75): at 0.01 Hz / 192 kHz eps is 3.3e-7
+        // and a float phasor rounded every step to whole ulps (0.27 % slow).
+        const double newEpsilon = 2.0 * std::sin(
+            std::numbers::pi * static_cast<double>(modRate) / sampleRate_);
         if (newEpsilon != lfoEpsilon_) {
             // Renormalize phasor states to unit circle when epsilon changes
             // to prevent amplitude drift (Gordon-Smith phasor is only
             // amplitude-stable when epsilon is constant)
-            float r2 = sinState_ * sinState_ + cosState_ * cosState_;
-            if (r2 > 0.0f) {
-                float invR = 1.0f / std::sqrt(r2);
+            const double r2 = sinState_ * sinState_ + cosState_ * cosState_;
+            if (r2 > 0.0) {
+                const double invR = 1.0 / std::sqrt(r2);
                 sinState_ *= invR;
                 cosState_ *= invR;
             }
@@ -529,57 +548,66 @@ public:
     /// @brief Process a block of stereo samples in-place (FR-024).
     ///
     /// Uses 16-sample sub-blocks for block-rate parameter smoothing (FR-002).
+    /// The sub-blocks lie on an absolute grid (subBlockClock_) that survives
+    /// every call: a call that starts mid-sub-block continues the sub-block it
+    /// is in, so the render does not depend on how the caller cuts its calls.
     /// Parameter changes arriving via setParams() are latched at the next
     /// sub-block boundary (FR-002, FR-003).
     void processBlock(float* left, float* right, size_t numSamples) noexcept {
-        using namespace reverb_detail;
-
         if (!prepared_) return;
 
-        size_t offset = 0;
-        while (offset < numSamples) {
-            const size_t blockLen = std::min(kSubBlockSize, numSamples - offset);
+        subBlockClock_.forEachPiece(numSamples, [&](size_t offset, size_t length, bool startsOnTick) {
+            if (startsOnTick) {
+                // -- Update smoothers once per sub-block (FR-002) --
+                float decay = decaySmoother_.process();
+                const float dampCutoff = dampingSmoother_.process();
+                const float dryGain = dryGainSmoother_.process();
+                const float wetGain = wetGainSmoother_.process();
+                const float width = widthSmoother_.process();
+                float inputGain = inputGainSmoother_.process();
+                const float preDelaySamples = preDelaySmoother_.process();
+                const float diff1 = diffusion1Smoother_.process();
+                const float diff2 = diffusion2Smoother_.process();
+                const float modDepth = modDepthSmoother_.process();
 
-            // -- Update smoothers once per sub-block (FR-002) --
-            float decay = decaySmoother_.process();
-            const float dampCutoff = dampingSmoother_.process();
-            const float dryGain = dryGainSmoother_.process();
-            const float wetGain = wetGainSmoother_.process();
-            const float width = widthSmoother_.process();
-            float inputGain = inputGainSmoother_.process();
-            const float preDelaySamples = preDelaySmoother_.process();
-            const float diff1 = diffusion1Smoother_.process();
-            const float diff2 = diffusion2Smoother_.process();
-            const float modDepth = modDepthSmoother_.process();
+                // Advance smoothers for the rest of the whole sub-block (FR-002),
+                // once, even when the sub-block is split across calls
+                const size_t rest = subBlockClock_.interval() - 1;
+                decaySmoother_.advanceSamples(rest);
+                dampingSmoother_.advanceSamples(rest);
+                dryGainSmoother_.advanceSamples(rest);
+                wetGainSmoother_.advanceSamples(rest);
+                widthSmoother_.advanceSamples(rest);
+                inputGainSmoother_.advanceSamples(rest);
+                preDelaySmoother_.advanceSamples(rest);
+                diffusion1Smoother_.advanceSamples(rest);
+                diffusion2Smoother_.advanceSamples(rest);
+                modDepthSmoother_.advanceSamples(rest);
 
-            // Advance smoothers for remaining sub-block samples (FR-002)
-            if (blockLen > 1) {
-                decaySmoother_.advanceSamples(blockLen - 1);
-                dampingSmoother_.advanceSamples(blockLen - 1);
-                dryGainSmoother_.advanceSamples(blockLen - 1);
-                wetGainSmoother_.advanceSamples(blockLen - 1);
-                widthSmoother_.advanceSamples(blockLen - 1);
-                inputGainSmoother_.advanceSamples(blockLen - 1);
-                preDelaySmoother_.advanceSamples(blockLen - 1);
-                diffusion1Smoother_.advanceSamples(blockLen - 1);
-                diffusion2Smoother_.advanceSamples(blockLen - 1);
-                modDepthSmoother_.advanceSamples(blockLen - 1);
+                // In freeze mode, snap values
+                if (freeze_) {
+                    if (decay > 0.999f) decay = 1.0f;
+                    if (inputGain < 0.001f) inputGain = 0.0f;
+                }
+
+                // -- Update filter coefficients once per sub-block (FR-003) --
+                tankADamping_.setCutoff(dampCutoff);
+                tankBDamping_.setCutoff(dampCutoff);
+                inputDiffCoeff1_ = diff1;
+                inputDiffCoeff2_ = diff2;
+
+                // -- Hold the values for the sub-block --
+                heldDecay_ = decay;
+                heldDryGain_ = dryGain;
+                heldWetGain_ = wetGain;
+                heldWidth_ = width;
+                heldInputGain_ = inputGain;
+                heldPreDelaySamples_ = preDelaySamples;
+                heldModDepth_ = modDepth;
             }
 
-            // In freeze mode, snap values
-            if (freeze_) {
-                if (decay > 0.999f) decay = 1.0f;
-                if (inputGain < 0.001f) inputGain = 0.0f;
-            }
-
-            // -- Update filter coefficients once per sub-block (FR-003) --
-            tankADamping_.setCutoff(dampCutoff);
-            tankBDamping_.setCutoff(dampCutoff);
-            inputDiffCoeff1_ = diff1;
-            inputDiffCoeff2_ = diff2;
-
-            // -- Process sub-block samples with held values --
-            for (size_t i = 0; i < blockLen; ++i) {
+            // -- Process the piece's samples with the held values --
+            for (size_t i = 0; i < length; ++i) {
                 float& l = left[offset + i];
                 float& r = right[offset + i];
 
@@ -590,12 +618,10 @@ public:
                 const float dryL = l;
                 const float dryR = r;
 
-                processOneSample(l, r, dryL, dryR, decay, dryGain, wetGain,
-                                 width, inputGain, preDelaySamples, modDepth);
+                processOneSample(l, r, dryL, dryR, heldDecay_, heldDryGain_, heldWetGain_,
+                                 heldWidth_, heldInputGain_, heldPreDelaySamples_, heldModDepth_);
             }
-
-            offset += blockLen;
-        }
+        });
     }
 
     // =========================================================================
@@ -606,6 +632,10 @@ public:
     [[nodiscard]] bool isPrepared() const noexcept {
         return prepared_;
     }
+
+    /// @brief The Gordon-Smith LFO phasor (tests only).
+    [[nodiscard]] double lfoSinForTest() const noexcept { return sinState_; }
+    [[nodiscard]] double lfoCosForTest() const noexcept { return cosState_; }
 
     /// @brief Get the total contiguous delay buffer size in samples (FR-004).
     [[nodiscard]] size_t totalBufferSize() const noexcept {
@@ -713,8 +743,8 @@ private:
         float lfoA = 0.0f;
         float lfoB = 0.0f;
         if (modDepth > 0.0001f) {
-            lfoA = sinState_ * modDepth * maxExcursion_;
-            lfoB = cosState_ * modDepth * maxExcursion_;
+            lfoA = static_cast<float>(sinState_) * modDepth * maxExcursion_;
+            lfoB = static_cast<float>(cosState_) * modDepth * maxExcursion_;
         }
 
         // -- Tank A processing (FR-004, FR-005) --
@@ -835,8 +865,8 @@ private:
         right = dryGain * dryR + wetGain * wetR;
 
         // -- Advance Gordon-Smith LFO (FR-001) --
-        float newSin = sinState_ + lfoEpsilon_ * cosState_;
-        float newCos = cosState_ - lfoEpsilon_ * newSin;
+        const double newSin = sinState_ + lfoEpsilon_ * cosState_;
+        const double newCos = cosState_ - lfoEpsilon_ * newSin;
         sinState_ = newSin;
         cosState_ = newCos;
     }
@@ -931,9 +961,9 @@ private:
     // =========================================================================
     // Gordon-Smith LFO state (FR-001)
     // =========================================================================
-    float sinState_ = 0.0f;
-    float cosState_ = 1.0f;
-    float lfoEpsilon_ = 0.0f;
+    double sinState_ = 0.0;     ///< double: see setParams (T5.75)
+    double cosState_ = 1.0;
+    double lfoEpsilon_ = 0.0;
     float maxExcursion_ = 0.0f;
 
     // =========================================================================
@@ -949,6 +979,18 @@ private:
     OnePoleSmoother diffusion1Smoother_;
     OnePoleSmoother diffusion2Smoother_;
     OnePoleSmoother modDepthSmoother_;
+
+    // =========================================================================
+    // Sub-block grid (FR-002): absolute, carried across processBlock() calls
+    // =========================================================================
+    ControlClock subBlockClock_;
+    float heldDecay_ = 0.0f;           ///< Freeze-snapped decay of the current sub-block
+    float heldDryGain_ = 0.0f;
+    float heldWetGain_ = 0.0f;
+    float heldWidth_ = 0.0f;
+    float heldInputGain_ = 0.0f;       ///< Freeze-snapped input gain of the current sub-block
+    float heldPreDelaySamples_ = 0.0f;
+    float heldModDepth_ = 0.0f;
 };
 
 } // namespace Krate::DSP

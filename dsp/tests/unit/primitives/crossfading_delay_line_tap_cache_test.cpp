@@ -27,6 +27,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <random>
 #include <vector>
 
@@ -36,17 +37,18 @@ using Krate::DSP::DelayLine;
 namespace {
 
 // =============================================================================
-// CrossfadingDelayLine as of fd0de402, verbatim but for the name and the comments
+// CrossfadingDelayLine as of fd0de402, verbatim but for the name and the comments, plus T9.8's read sections
 // =============================================================================
 class FrozenXfadeDelay {
 public:
     static constexpr float kDefaultCrossfadeTimeMs = 20.0f;
     static constexpr float kMinCrossfadeTimeMs = 5.0f;
     static constexpr float kMaxCrossfadeTimeMs = 100.0f;
-    static constexpr float kCrossfadeThresholdSamples = 100.0f;
 
     void prepare(double sampleRate, float maxDelaySeconds) noexcept {
         sampleRate_ = sampleRate;
+        // The live class's threshold rule since T5.14 (BR-116), so the bit-for-bit check compares like with like.
+        thresholdSamples_ = CrossfadingDelayLine::thresholdSamplesFor(sampleRate);
         delayLine_.prepare(sampleRate, maxDelaySeconds);
         tapADelaySamples_ = 0.0f;
         tapBDelaySamples_ = 0.0f;
@@ -57,6 +59,11 @@ public:
         crossfading_ = false;
         crossfadePosition_ = 0.0f;
         setCrossfadeTime(kDefaultCrossfadeTimeMs);
+        // T9.8: the live class's read sections above 44.1 kHz, so the bit-for-bit check compares like with like.
+        const Krate::DSP::LinearReadMatchTable* table = Krate::DSP::LinearReadMatchTable::forRate(sampleRate, ownTable_);
+        matchA_.setTable(table);
+        matchB_.setTable(table);
+        matchOn_ = table != nullptr;
     }
 
     void reset() noexcept {
@@ -68,6 +75,8 @@ public:
         activeIsTapA_ = true;
         crossfading_ = false;
         crossfadePosition_ = 0.0f;
+        matchA_.reset();
+        matchB_.reset();
     }
 
     void setCrossfadeTime(float timeMs) noexcept {
@@ -88,7 +97,7 @@ public:
         }
         const float activePosition = activeIsTapA_ ? tapADelaySamples_ : tapBDelaySamples_;
         const float driftFromActive = std::abs(clampedDelay - activePosition);
-        if (driftFromActive >= kCrossfadeThresholdSamples) {
+        if (driftFromActive >= thresholdSamples_) {
             crossfading_ = true;
             crossfadePosition_ = 0.0f;
         }
@@ -114,10 +123,21 @@ public:
 
     [[nodiscard]] float read() noexcept {
         if (!crossfading_) {
-            return delayLine_.readLinear(activeIsTapA_ ? tapADelaySamples_ : tapBDelaySamples_);
+            const float live = delayLine_.readLinear(activeIsTapA_ ? tapADelaySamples_ : tapBDelaySamples_);
+            if (!matchOn_) return live;
+            Krate::DSP::LinearReadMatch& m = activeIsTapA_ ? matchA_ : matchB_;
+            m.setDelaySamples(activeIsTapA_ ? tapADelaySamples_ : tapBDelaySamples_);
+            return m.process(live);
         }
-        const float tapAOutput = delayLine_.readLinear(tapADelaySamples_);
-        const float tapBOutput = delayLine_.readLinear(tapBDelaySamples_);
+        float tapAOutput = delayLine_.readLinear(tapADelaySamples_);
+        float tapBOutput = delayLine_.readLinear(tapBDelaySamples_);
+        if (matchOn_) {
+            if (crossfadePosition_ == 0.0f) (activeIsTapA_ ? matchB_ : matchA_).reset();
+            matchA_.setDelaySamples(tapADelaySamples_);
+            matchB_.setDelaySamples(tapBDelaySamples_);
+            tapAOutput = matchA_.process(tapAOutput);
+            tapBOutput = matchB_.process(tapBOutput);
+        }
         float output = tapAOutput * tapAGain_ + tapBOutput * tapBGain_;
         if (crossfading_) {
             crossfadePosition_ += crossfadeIncrement_;
@@ -174,7 +194,12 @@ private:
     float crossfadePosition_ = 0.0f;
     float crossfadeIncrement_ = 0.01f;
     float crossfadeTimeMs_ = kDefaultCrossfadeTimeMs;
+    float thresholdSamples_ = CrossfadingDelayLine::kCrossfadeThresholdSamplesAt44k1;
     double sampleRate_ = 44100.0;
+    std::unique_ptr<Krate::DSP::LinearReadMatchTable> ownTable_;
+    Krate::DSP::LinearReadMatch matchA_;
+    Krate::DSP::LinearReadMatch matchB_;
+    bool matchOn_ = false;
 };
 
 [[nodiscard]] std::uint32_t bitsOf(float v) noexcept { return std::bit_cast<std::uint32_t>(v); }

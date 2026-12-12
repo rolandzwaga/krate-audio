@@ -3,6 +3,7 @@
 // ==============================================================================
 
 #include "processor.h"
+#include "parameters/state_ranges.h"
 #include "state/component_state.h"
 
 #include "pluginterfaces/base/ibstream.h"
@@ -15,6 +16,123 @@
 
 namespace Innexus {
 
+namespace {
+
+/// A normalized parameter value laid onto a state image in the state's units: the conversions of Processor::onParam
+/// (processor_params.cpp), on the image only. Pure: it touches no atomic and calls no DSP (block-rate design 2.3).
+void applyNormalizedToState(ComponentState& s, Steinberg::Vst::ParamID id, double normalized) noexcept
+{
+    const auto v = static_cast<float>(normalized);
+    const float v01 = std::clamp(v, 0.0f, 1.0f);
+    const float flag = v > 0.5f ? 1.0f : 0.0f;
+    // ADSR times: logarithmic 1-5000 ms
+    const auto adsrMs = [v]() noexcept {
+        constexpr float kMin = 1.0f;
+        constexpr float kMax = 5000.0f;
+        return std::clamp(kMin * std::pow(kMax / kMin, v), kMin, kMax);
+    };
+    switch (id)
+    {
+    case kBypassId: s.bypass = v; break;
+    case kMasterGainId: s.masterGain = v; break;
+    case kReleaseTimeId:
+    {
+        constexpr float kMinMs = 20.0f;
+        constexpr float kMaxMs = 5000.0f;
+        s.releaseTimeMs = std::clamp(kMinMs * std::pow(kMaxMs / kMinMs, v), kMinMs, kMaxMs);
+        break;
+    }
+    case kInharmonicityAmountId: s.inharmonicityAmount = v01; break;
+    case kPartialCountId: s.partialCount = v; break;
+    case kHarmonicLevelId: s.harmonicLevel = v01; break;
+    case kResidualLevelId: s.residualLevel = v01; break;
+    case kResidualBrightnessId: s.residualBrightness = v01; break;
+    case kTransientEmphasisId: s.transientEmphasis = v01; break;
+    case kInputSourceId: s.inputSource = v > 0.5f ? 1 : 0; break;
+    case kLatencyModeId: s.latencyMode = v > 0.5f ? 1 : 0; break;
+    case kFreezeId: s.freeze = v > 0.5f ? std::int8_t{1} : std::int8_t{0}; break;
+    case kMorphPositionId: s.morphPosition = v01; break;
+    case kHarmonicFilterTypeId: s.harmonicFilterType = static_cast<std::int32_t>(std::round(v * 4.0f)); break;
+    case kResponsivenessId: s.responsiveness = v01; break;
+    case kMemorySlotId: s.selectedSlot = std::clamp(static_cast<int>(std::round(v01 * 7.0f)), 0, 7); break;
+    case kStereoSpreadId: s.stereoSpread = v01; break;
+    case kEvolutionEnableId: s.evolutionEnable = flag; break;
+    case kEvolutionSpeedId: s.evolutionSpeed = v01; break;
+    case kEvolutionDepthId: s.evolutionDepth = v01; break;
+    case kEvolutionModeId: s.evolutionMode = v; break;
+    case kMod1EnableId: s.mod1Enable = flag; break;
+    case kMod1WaveformId: s.mod1Waveform = v; break;
+    case kMod1RateId: s.mod1Rate = v01; break;
+    case kMod1DepthId: s.mod1Depth = v01; break;
+    case kMod1RangeStartId: s.mod1RangeStart = v01; break;
+    case kMod1RangeEndId: s.mod1RangeEnd = v01; break;
+    case kMod1TargetId: s.mod1Target = v; break;
+    case kMod1RateSyncId: s.mod1RateSync = flag; break;
+    case kMod1NoteValueId: s.mod1NoteValue = v01; break;
+    case kMod2EnableId: s.mod2Enable = flag; break;
+    case kMod2WaveformId: s.mod2Waveform = v; break;
+    case kMod2RateId: s.mod2Rate = v01; break;
+    case kMod2DepthId: s.mod2Depth = v01; break;
+    case kMod2RangeStartId: s.mod2RangeStart = v01; break;
+    case kMod2RangeEndId: s.mod2RangeEnd = v01; break;
+    case kMod2TargetId: s.mod2Target = v; break;
+    case kMod2RateSyncId: s.mod2RateSync = flag; break;
+    case kMod2NoteValueId: s.mod2NoteValue = v01; break;
+    case kDetuneSpreadId: s.detuneSpread = v01; break;
+    case kBlendEnableId: s.blendEnable = flag; break;
+    case kBlendSlotWeight1Id:
+    case kBlendSlotWeight2Id:
+    case kBlendSlotWeight3Id:
+    case kBlendSlotWeight4Id:
+    case kBlendSlotWeight5Id:
+    case kBlendSlotWeight6Id:
+    case kBlendSlotWeight7Id:
+    case kBlendSlotWeight8Id: s.blendSlotWeights[id - kBlendSlotWeight1Id] = v01; break;
+    case kBlendLiveWeightId: s.blendLiveWeight = v01; break;
+    case kWarmthId: s.warmth = v01; break;
+    case kCouplingId: s.coupling = v01; break;
+    case kStabilityId: s.stability = v01; break;
+    case kEntropyId: s.entropy = v01; break;
+    case kAnalysisFeedbackId: s.feedbackAmount = v01; break;
+    case kAnalysisFeedbackDecayId: s.feedbackDecay = v01; break;
+    case kAdsrAttackId: s.adsrAttackMs = adsrMs(); break;
+    case kAdsrDecayId: s.adsrDecayMs = adsrMs(); break;
+    case kAdsrSustainId: s.adsrSustainLevel = v01; break;
+    case kAdsrReleaseId: s.adsrReleaseMs = adsrMs(); break;
+    case kAdsrAmountId: s.adsrAmount = v01; break;
+    case kAdsrTimeScaleId: s.adsrTimeScale = std::clamp(0.25f + v * (4.0f - 0.25f), 0.25f, 4.0f); break;
+    case kAdsrAttackCurveId: s.adsrAttackCurve = std::clamp(-1.0f + v * 2.0f, -1.0f, 1.0f); break;
+    case kAdsrDecayCurveId: s.adsrDecayCurve = std::clamp(-1.0f + v * 2.0f, -1.0f, 1.0f); break;
+    case kAdsrReleaseCurveId: s.adsrReleaseCurve = std::clamp(-1.0f + v * 2.0f, -1.0f, 1.0f); break;
+    case kVoiceModeId: s.voiceMode = v01; break;
+    case kPhysModelMixId: s.physModelMix = v01; break;
+    case kResonanceDecayId: s.resonanceDecay = std::clamp(ResonanceDecayRange::toSeconds(v), 0.01f, 5.0f); break;
+    case kResonanceBrightnessId: s.resonanceBrightness = v01; break;
+    case kResonanceStretchId: s.resonanceStretch = v01; break;
+    case kResonanceScatterId: s.resonanceScatter = v01; break;
+    case kResonanceTypeId: s.resonanceType = v01; break;
+    case kWaveguideStiffnessId: s.waveguideStiffness = v01; break;
+    case kWaveguidePickPositionId: s.waveguidePickPosition = v01; break;
+    case kBowPressureId: s.bowPressure = v01; break;
+    case kBowSpeedId: s.bowSpeed = v01; break;
+    case kBowPositionId: s.bowPosition = v01; break;
+    case kBowOversamplingId: s.bowOversampling = flag; break;
+    case kExciterTypeId: s.exciterType = v01; break;
+    case kImpactHardnessId: s.impactHardness = v01; break;
+    case kImpactMassId: s.impactMass = v01; break;
+    case kImpactBrightnessId: s.impactBrightness = v01; break;
+    case kImpactPositionId: s.impactPosition = v01; break;
+    case kBodySizeId: s.bodySize = v01; break;
+    case kBodyMaterialId: s.bodyMaterial = v01; break;
+    case kBodyMixId: s.bodyMix = v01; break;
+    case kSympatheticAmountId: s.sympatheticAmount = v01; break;
+    case kSympatheticDecayId: s.sympatheticDecay = v01; break;
+    default: break;  // the memory triggers and kAnalysisModeId are not part of the state
+    }
+}
+
+} // namespace
+
 // ==============================================================================
 // State Management (T083: FR-056, SC-009)
 // ==============================================================================
@@ -26,6 +144,11 @@ Steinberg::tresult PLUGIN_API Processor::getState(Steinberg::IBStream* state)
     // The snapshot holds the 8 memory slots (about 12 KB): off the stack
     auto s = std::make_unique<ComponentState>();
     captureState(*s);
+    // A curve value the host sent that has not reached its reference-cell tick yet (a parameter flushed while no audio
+    // runs, block-rate design 2.3) is part of the state: laid onto the image, never through a parameter handler.
+    slicer_->readPending([&s](Steinberg::Vst::ParamID id, double normalized) {
+        applyNormalizedToState(*s, id, normalized);
+    });
     // The one writer of the Innexus state layout (state/component_state.h)
     return writeComponentState(*s, instanceId_, state);
 }
@@ -165,6 +288,9 @@ Steinberg::tresult PLUGIN_API Processor::setState(Steinberg::IBStream* state)
     if (readComponentState(state, *loaded) != Steinberg::kResultOk)
         return Steinberg::kResultFalse;
     applyState(*loaded);
+    // A host curve value still waiting for its reference-cell tick never overwrites this load (design 2.3): the slicer
+    // drops it at the next process() call (an atomic request; no lock, nothing freed on the audio thread).
+    slicer_->requestStateLoaded();
     return Steinberg::kResultOk;
 }
 
@@ -200,13 +326,9 @@ void Processor::applyState(const ComponentState& s)
         newAnalysis->analysisHopSize = analysisHopSize;
         newAnalysis->residualFrames = s.residualFrames;
 
-        if (analysisFFTSize > 0 && analysisHopSize > 0)
-        {
-            for (auto& voice : voices_)
-            {
-                voice.residualSynth.prepare(analysisFFTSize, analysisHopSize, static_cast<float>(sampleRate_));
-            }
-        }
+        // No voice is touched here (BR-129): the voices were prepared in setActive() for the only sizes a state can
+        // carry (state/component_state.h admits kShortWindowConfig only); the per-analysis geometry is applied by the
+        // audio thread (syncResidualGeometry() in process()). A message thread never touches a voice.
 
         auto* old = currentAnalysis_.exchange(newAnalysis, std::memory_order_acq_rel);
         pendingDeletion_ = old;
@@ -214,8 +336,8 @@ void Processor::applyState(const ComponentState& s)
 
     // --- M3 parameters (sidechain) ---
     inputSource_.store(s.inputSource > 0 ? 1.0f : 0.0f);
+    // The live analysis takes the mode at the next process() call (BR-129)
     latencyMode_.store(s.latencyMode > 0 ? 1.0f : 0.0f);
-    liveAnalysis_.setLatencyMode(s.latencyMode > 0 ? LatencyMode::HighPrecision : LatencyMode::LowLatency);
 
     // --- M4 parameters (musical control) ---
     freeze_.store(s.freeze != 0 ? 1.0f : 0.0f);
@@ -304,6 +426,9 @@ void Processor::applyState(const ComponentState& s)
     bowSpeed_.store(s.bowSpeed);
     bowPosition_.store(s.bowPosition);
     bowOversampling_.store(s.bowOversampling);
+    // The parameter path (kBowOversamplingId) applies the switch to every voice's bow; a load must too.
+    for (auto& v : voices_)
+        v.bowExciter.setOversamplingEnabled(s.bowOversampling > 0.5f);
     bodySize_.store(s.bodySize);
     bodyMaterial_.store(s.bodyMaterial);
     bodyMix_.store(s.bodyMix);

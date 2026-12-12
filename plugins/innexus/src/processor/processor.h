@@ -30,7 +30,10 @@
 #include "dsp/harmonic_modulator.h"
 #include "dsp/harmonic_physics.h"
 #include "dsp/spectral_decay_envelope.h"
+#include "processor/block_slicer.h"
 
+#include <krate/dsp/core/block_context.h>
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/processors/harmonic_frame_utils.h>
 #include <krate/dsp/processors/harmonic_oscillator_bank.h>
 #include <krate/dsp/processors/harmonic_snapshot.h>
@@ -38,7 +41,10 @@
 #include <krate/dsp/processors/residual_synthesizer.h>
 #include <krate/dsp/processors/residual_types.h>
 #include <krate/dsp/primitives/adsr_envelope.h>
+#include <krate/dsp/primitives/delay_line.h>
+#include <krate/dsp/primitives/grid_delivered_value.h>
 #include <krate/dsp/primitives/smoother.h>
+#include <krate/dsp/primitives/streaming_resampler.h>
 #include <krate/dsp/systems/sympathetic_resonance.h>
 #include <krate/dsp/systems/voice_allocator.h>
 #include <krate/dsp/core/midi_utils.h>
@@ -54,6 +60,8 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <tuple>
+#include <vector>
 
 namespace Innexus {
 
@@ -73,6 +81,8 @@ public:
     Steinberg::tresult PLUGIN_API setActive(Steinberg::TBool state) override;
     Steinberg::tresult PLUGIN_API setupProcessing(
         Steinberg::Vst::ProcessSetup& newSetup) override;
+    /// The release and resonance tail (BR-136, design 2.6); relaxed atomics only, any host thread.
+    Steinberg::uint32 PLUGIN_API getTailSamples() override;
     Steinberg::tresult PLUGIN_API process(
         Steinberg::Vst::ProcessData& data) override;
     Steinberg::tresult PLUGIN_API setBusArrangements(
@@ -101,7 +111,7 @@ public:
     }
 
     // --- MIDI Event Dispatcher Callbacks ---
-    // Used by Krate::Plugins::dispatchMidiEvents (midi_event_dispatcher.h)
+    // Used by Krate::Plugins::dispatchMidiEvent (midi_event_dispatcher.h), from onEvent
     void onNoteOn(int16_t pitch, float velocity, int32_t noteId);
     void onNoteOff(int16_t pitch, int32_t noteId);
     void onPitchBend(float bipolar);
@@ -110,6 +120,41 @@ public:
     // Backward-compatible overloads for tests (noteId defaults to -1)
     void onNoteOn(int16_t pitch, float velocity) { onNoteOn(pitch, velocity, -1); }
     void onNoteOff(int16_t pitch) { onNoteOff(pitch, -1); }
+
+    /// The slicer's parameter-queue capacity: at least every parameter the controller registers (every ID lies
+    /// below it).
+    static constexpr std::size_t kMaxQueues = 1024;
+    static_assert(static_cast<std::size_t>(kSympatheticDecayId) < kMaxQueues,
+                  "one automation queue per registered parameter");
+
+    // --- The shared host-block slicer's handler (block_slicer.h; block-rate adoption landing 1, T3.30) ---
+    /// Landing 3a (T3.32): Trigger for the memory buttons, Discrete for every stepCount > 0 ID, Continuous otherwise.
+    [[nodiscard]] static Krate::Plugins::AutomationPolicy policyOf(Steinberg::Vst::ParamID id) noexcept;
+    /// One delivered value (normalized 0.0 to 1.0): the parameter atomics and their side effects.
+    void onParam(Steinberg::Vst::ParamID id, double value, Krate::Plugins::AutomationPolicy policy);
+    /// At the position of the delivery: the responsiveness forwarded to the live analysis, the input-source switch
+    /// and its crossfade (T3.33), the modulator rate targets (a Discrete enable, sync or note-value step lands between
+    /// ticks); onCell and render read the other atomics onParam wrote.
+    void onParamsDelivered(std::size_t offset) noexcept;
+    /// The plugin's own cut source (T3.33): in Sidechain mode with a sidechain bus, the offset in the call where the
+    /// live analysis emits its next frame, so a slice ends there and the next one loads the frame at that sample;
+    /// otherwise the call's end.
+    [[nodiscard]] std::size_t nextCut(std::size_t from) const noexcept;
+    /// Nothing to do at a cut: the frame emitted there is loaded by the render that starts at it.
+    void onCut(std::size_t /*offset*/) noexcept {}
+    /// One MIDI event, through the shared dispatcher, at the slice start equal to its sample offset (T3.32).
+    void onEvent(const Steinberg::Vst::Event& e);
+    /// The output for the samples [offset, offset + n); the slicer cuts a call at every reference-cell tick.
+    void render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx);
+    /// Landing 2 (T3.31): every reference-cell tick is wanted, so the slicer cuts there.
+    [[nodiscard]] static bool wantsCell() noexcept { return true; }
+    /// A reference-cell tick at offset: the ADSR setters and the modulator rate targets run here, before the events
+    /// at the tick (T3.32); the cell's other control work (physics and morph smoothers, frozen-frame morph load,
+    /// spectral decay step) runs at the start of the slice that begins here, after the slice's control regions.
+    void onCell(std::size_t offset) noexcept;
+    /// The first slice after activation: master gain starts at its parameter value (a static preset renders as
+    /// before).
+    void snapToParameters() noexcept;
 
     // --- Public API for analysis (used by setState to trigger re-analysis) ---
     void loadSample(const std::string& filePath);
@@ -126,6 +171,33 @@ public:
     /// @brief Sends the pending controller messages now, as the timer does (TEST ONLY).
     void flushControllerMessagesForTest() { flushControllerMessages(); }
 
+    /// @brief The latency mode the live analysis pipeline runs in (TEST ONLY, BR-129).
+    [[nodiscard]] LatencyMode liveLatencyModeForTest() const noexcept { return liveAnalysis_.getLatencyMode(); }
+
+    /// @brief The live analysis pipeline (TEST ONLY, T9.47): its analysis rate and whether a frame waits to be loaded.
+    [[nodiscard]] const LiveAnalysisPipeline& liveAnalysisForTest() const noexcept { return liveAnalysis_; }
+
+    /// @brief Host samples still to push before the live analysis emits its next frame (TEST ONLY, T9.47): the
+    /// distance nextCut cuts at.
+    [[nodiscard]] std::size_t liveHostSamplesToNextFrameForTest() const noexcept
+    {
+        return liveHostSamplesToNextFrame();
+    }
+
+    /// @brief The live frame the last render loaded (TEST ONLY, T9.47).
+    [[nodiscard]] const Krate::DSP::HarmonicFrame& currentLiveFrameForTest() const noexcept
+    {
+        return currentLiveFrame_;
+    }
+
+    /// @brief The harmonic level, residual level, brightness and transient emphasis smoothers' current plain values,
+    /// in that order (TEST ONLY, BR-130).
+    [[nodiscard]] std::array<float, 4> levelSmootherValuesForTest() const noexcept
+    {
+        return {harmonicLevelSmoother_.getCurrentValue(), residualLevelSmoother_.getCurrentValue(),
+                brightnessSmoother_.getCurrentValue(), transientEmphasisSmoother_.getCurrentValue()};
+    }
+
     /// @brief Whether the message timer exists (TEST ONLY): nullptr in a bare Linux test (no run loop).
     [[nodiscard]] bool hasMessageTimerForTest() const noexcept { return messageTimer_.get() != nullptr; }
 
@@ -139,6 +211,12 @@ public:
         return v < voices_.size()
             ? voices_[v].activeResonanceType_
             : -1;
+    }
+
+    /// @brief Whether a voice's bow exciter runs 2x oversampled (TEST ONLY); false if out of range.
+    [[nodiscard]] bool testVoiceBowOversampling(size_t v) const
+    {
+        return v < voices_.size() && voices_[v].bowExciter.isOversamplingEnabled();
     }
 
     /// @brief Residual-synth loadFrame() call count for a voice (TEST ONLY).
@@ -272,6 +350,12 @@ public:
         return voice_.freezeRecoverySamplesRemaining;
     }
 
+    /// @brief Get one voice's state (TEST ONLY).
+    const InnexusVoice& getVoiceForTest(int index) const
+    {
+        return (*voicesPtr_)[static_cast<size_t>(index)];
+    }
+
     /// @brief Get freeze parameter value (TEST ONLY).
     float getFreeze() const
     {
@@ -294,7 +378,7 @@ public:
     bool getAutoFreezeActive() const { return voice_.isFrozen; }
 
     /// @brief Get morph position smoother (TEST ONLY).
-    const Krate::DSP::OnePoleSmoother& getMorphPositionSmoother() const
+    const Krate::DSP::GridDeliveredValue& getMorphPositionSmoother() const
     {
         return morphPositionSmoother_;
     }
@@ -435,8 +519,12 @@ public:
     float getSympatheticDecay() const { return sympatheticDecay_.load(std::memory_order_relaxed); }
     int getSympatheticResonatorCount() const { return sympatheticResonance_.getActiveResonatorCount(); }
 
-    /// @brief Get const reference to the feedback buffer (TEST ONLY, for SC-006 verification).
-    const std::array<float, 8192>& getFeedbackBuffer() const { return feedbackBuffer_; }
+    /// @brief The analysis feedback ring's delay D in samples (TEST ONLY): ControlClock::referenceTime(512, fs).
+    std::size_t testFeedbackDelaySamples() const noexcept { return feedbackDelaySamples_; }
+
+    /// @brief One read of the analysis feedback ring (TEST ONLY, SC-006, T3.33): the mono output written d samples
+    /// before the last one (d = 0: the last one).
+    float testFeedbackRingRead(std::size_t d) const noexcept { return feedbackRing_.read(d); }
 
     /// @brief Send display data to controller: the shared display buffer (Tier 3)
     /// and a DataExchange block (Tier 1/2), both pre-allocated.
@@ -445,19 +533,54 @@ public:
 
 
 private:
-    void processParameterChanges(Steinberg::Vst::IParameterChanges* changes);
-    void processEvents(Steinberg::Vst::IEventList* events);
     void handleNoteOn(int noteNumber, float velocity, int32_t noteId);
     void handleNoteOff(int noteNumber, int32_t noteId);
     void handlePitchBend(float bendSemitones);
     void updateReleaseDecayCoeff(InnexusVoice& voice);
     void checkForNewAnalysis();
+    /// Gives every voice's residual synth the geometry its frames were analysed with (T5.19, BR-065): the sample
+    /// analysis's rate, FFT size and hop time in Sample mode with a residual analysis, else the live pipeline's
+    /// (analysis rate, short-window FFT and its hop in host samples, T5.33). Only when it changed; no allocation (audio thread safe).
+    void syncResidualGeometry() noexcept;
+    /// Sets the harmonic level, residual level, brightness and transient emphasis smoothers' targets from their
+    /// parameters (the one normalized-to-plain conversion) and, when @p snap, snaps them there (BR-130). No allocation.
+    void syncLevelSmoothers(bool snap) noexcept;
+    /// The enabled modulators' rate-smoother targets from the rate, sync and note-value atomics and the tempo (M6,
+    /// FR-024, FR-033): at every reference-cell tick and after every delivery (T3.32).
+    void updateModRateTargets() noexcept;
     void cleanupPendingDeletion();
     /// Sends the controller messages process() requested (recalledAdsrPending_, detectedAdsrPending_). Message thread
     /// only: the timer, notify() and setActive() (the flush points when Timer::create returns nullptr, Linux tests).
     void flushControllerMessages();
     void applyModulatorAmplitude(bool mod1Enabled, bool mod2Enabled);
-    void applyHarmonicPhysics() noexcept;
+    /// Runs the harmonic physics on voice_.morphedFrame; periodSeconds is the time since the previous call on this
+    /// path, so its dynamics run in time (FR-018, block-rate T5.33, BR-066).
+    void applyHarmonicPhysics(double periodSeconds) noexcept;
+    /// A sample-mode frame load: frames advance in the file's own 512-sample frames, k = 1 at every host rate.
+    static constexpr double kSamplePhysicsPeriodSeconds = HarmonicPhysics::kReferenceFramePeriodSeconds;
+    /// A live sidechain frame: one live analysis hop, 512 samples at the 44.1 kHz analysis rate at every host rate
+    /// (T5.33, T9.47).
+    [[nodiscard]] double livePhysicsPeriodSeconds() const noexcept
+    {
+        return sampleRate_ > 0.0 ? liveHopSeconds() : kSamplePhysicsPeriodSeconds;
+    }
+    /// The live analysis hop in seconds: the short hop at the pipeline's analysis rate (44.1 kHz at every host rate
+    /// once prepared, T9.47).
+    [[nodiscard]] double liveHopSeconds() const noexcept
+    {
+        return static_cast<double>(kShortWindowConfig.hopSize) / liveAnalysis_.analysisSampleRate();
+    }
+    /// Host samples still to push before the live analysis emits its next frame (never 0): nextCut's distance. With
+    /// the 44.1 kHz resampler in front (T9.47) the pipeline counts 44.1 kHz samples, and the resampler names the host
+    /// sample that completes the last of them.
+    [[nodiscard]] std::size_t liveHostSamplesToNextFrame() const noexcept
+    {
+        const std::size_t analysisSamples = liveAnalysis_.samplesToNextFrame();
+        return liveResampled_ ? liveResampler_.inputSamplesForOutputs(analysisSamples) : analysisSamples;
+    }
+    /// The sidechain path of one slice (T3.33), after its synthesis: the mono output [offset, offset + n) into the
+    /// feedback ring, the downmix with the ring's feedback mixed in, and pushSamples (Sidechain mode only).
+    void processSidechainSlice(std::size_t offset, std::size_t n, const float* outL, const float* outR) noexcept;
 
     /// Find voice by noteId. Returns nullptr if not found.
     InnexusVoice* findVoiceByNoteId(int32_t noteId);
@@ -630,10 +753,11 @@ private:
     std::array<Krate::DSP::OnePoleSmoother, 9> blendWeightSmootherArray_; // 5ms (FR-041): [0-7]=slots, [8]=live
 
     // Harmonic Physics smoothers (Spec A: 122-harmonic-physics)
-    Krate::DSP::OnePoleSmoother warmthSmoother_;
-    Krate::DSP::OnePoleSmoother couplingSmoother_;
-    Krate::DSP::OnePoleSmoother stabilitySmoother_;
-    Krate::DSP::OnePoleSmoother entropySmoother_;
+    // Read on the reference cell (block-rate T3.31): the value of cell k depends only on k
+    Krate::DSP::GridDeliveredValue warmthSmoother_;
+    Krate::DSP::GridDeliveredValue couplingSmoother_;
+    Krate::DSP::GridDeliveredValue stabilitySmoother_;
+    Krate::DSP::GridDeliveredValue entropySmoother_;
 
     // ADSR Envelope — per-voice (in voice_.adsr / voice_.adsrAmountSmoother)
 
@@ -678,13 +802,30 @@ private:
     // =========================================================================
     // Sidechain Routing (FR-001, FR-011, FR-014)
     // =========================================================================
-    /// Pre-allocated stereo-to-mono downmix buffer (max 8192 samples)
-    std::array<float, 8192> sidechainBuffer_{};
+    /// The slicer's cap (block-rate design 2.4, T3.33): no slice is longer than the sidechain downmix buffer, whatever
+    /// the host passes; a constant, never derived from maxSamplesPerBlock.
+    static constexpr std::size_t kMaxSliceSamples = 8192;
+
+    /// Pre-allocated stereo-to-mono downmix buffer of one slice
+    std::array<float, kMaxSliceSamples> sidechainBuffer_{};
+    static_assert(kMaxSliceSamples == std::tuple_size_v<decltype(sidechainBuffer_)>,
+                  "the slice cap is the size of the sidechain downmix buffer");
 
     /// Crossfade state for input source switching (FR-011)
     int sourceCrossfadeSamplesRemaining_ = 0;
     int sourceCrossfadeLengthSamples_ = 0;
-    float sourceCrossfadeOldLevel_ = 0.0f;
+
+    /// Start a two-signal transition of lengthSamples on every active voice
+    /// (BR-191, ruling R19 (a)): each copies its live bank as the outgoing
+    /// signal, then the live bank takes the new frame.
+    void beginHarmonicTransitionOnActiveVoices(int lengthSamples) noexcept
+    {
+        for (auto& v : voices_)
+        {
+            if (v.active)
+                v.beginHarmonicTransition(lengthSamples);
+        }
+    }
 
     /// Tracks previous input source to detect switches
     int previousInputSource_ = 0; // 0 = Sample
@@ -692,8 +833,11 @@ private:
     // =========================================================================
     // Analysis Feedback Loop (Spec B: FR-005, FR-006, FR-016)
     // =========================================================================
-    /// Pre-allocated mono feedback buffer sized to max block size (same as sidechainBuffer_)
-    std::array<float, 8192> feedbackBuffer_{};
+    /// The mono output, back into the analysis input one reference cell later (BR-054, T3.33): a ring of
+    /// feedbackDelaySamples_ = ControlClock::referenceTime(512, fs), prepared in setupProcessing; written per sample
+    /// in Sidechain mode. At 44.1 kHz with 512-sample blocks it is the previous block, as the block buffer was.
+    Krate::DSP::DelayLine feedbackRing_;
+    std::size_t feedbackDelaySamples_ = 0;
 
     /// Tracks previous freeze state for feedback buffer clear on disengage (FR-016)
     bool previousFreezeForFeedback_ = false;
@@ -702,6 +846,14 @@ private:
     // Live Analysis Pipeline (FR-003, FR-005, FR-008, FR-009)
     // =========================================================================
     LiveAnalysisPipeline liveAnalysis_;
+
+    /// Every host rate analyses at 44.1 kHz (block-rate T9.47, BR-063, BR-066). The 44.1 kHz family reaches it
+    /// through the pipeline's own decimator (88.2 / 176.4 kHz by 2 / 4); any other rate (the 48 kHz family) is
+    /// resampled to 44.1 kHz here, in front of a pipeline prepared at 44.1 kHz. Prepared in setupProcessing.
+    bool liveResampled_ = false;
+    Krate::DSP::StreamingResampler liveResampler_;
+    /// The resampled sidechain of one slice: maxOutputSamples(kMaxSliceSamples), sized in setupProcessing.
+    std::vector<float> liveResampledBuffer_;
 
     /// Latest harmonic frame from live analysis
     Krate::DSP::HarmonicFrame currentLiveFrame_{};
@@ -722,7 +874,6 @@ private:
     /// Crossfade from frozen to live when manual freeze is disengaged (FR-006)
     int manualFreezeRecoverySamplesRemaining_ = 0;
     int manualFreezeRecoveryLengthSamples_ = 0;
-    float manualFreezeRecoveryOldLevel_ = 0.0f;
     static constexpr float kManualFreezeRecoveryTimeSec = 0.010f; // 10ms
 
     /// WI-6: down-counter that gates evolution/blend frame reconstruction to the
@@ -735,7 +886,7 @@ private:
     // =========================================================================
     // Morph Interpolation (M4: FR-010 to FR-018)
     // =========================================================================
-    Krate::DSP::OnePoleSmoother morphPositionSmoother_;
+    Krate::DSP::GridDeliveredValue morphPositionSmoother_;  // on the reference cell (block-rate T3.31)
     // morphedFrame_ and morphedResidualFrame_ are now in voice_
 
     // =========================================================================
@@ -805,8 +956,68 @@ private:
     // Processing State
     // =========================================================================
     double sampleRate_ = 44100.0;
-    double tempoBPM_ = 120.0;   // host tempo for modulator sync
     std::string loadedFilePath_; // for state persistence (FR-056)
+
+    // =========================================================================
+    // The shared host-block slicer (T3.30)
+    // =========================================================================
+    // Heap-allocated with the object: about 300 KiB, too large for a Processor that lives on a stack (tests, tools).
+    using Slicer = Krate::Plugins::HostBlockSlicer<kMaxQueues>;
+    std::unique_ptr<Slicer> slicer_ = std::make_unique<Slicer>();
+
+    /// The reference cell (block-rate design 2.9), handed to the slicer; no handler member wants it yet.
+    Krate::DSP::ControlClock cell_;
+
+    /// The call being processed, set in process() around slicer_->run() for render and nextCut.
+    Steinberg::Vst::ProcessData* callData_ = nullptr;
+    /// The analysis, read in process() before slicer_->run() in every call, read by render.
+    const SampleAnalysis* callAnalysis_ = nullptr;
+    /// The offset in the call the rendered slices reached (T3.33): the live analysis stands there, so its next frame
+    /// is emitted samplesToNextFrame() later (nextCut). 0 at the call start, offset + n after each render.
+    std::size_t callRenderedTo_ = 0;
+    /// The ADSR gate, written by onCell at every reference-cell tick (T3.32), read by render.
+    bool callAdsrActive_ = false;
+    /// Written by render when it reaches its end, read by the publishing after run(); cleared in process().
+    bool callRendered_ = false;
+    bool callHasSoundOutput_ = false;
+
+    // Block-rate T5.19 (BR-065, BR-188): the analysis geometry the voices' residual synths were last given by
+    // syncResidualGeometry() (rate, FFT size, hop seconds); valid = false forces the next call to set it.
+    double residualGeometryRate_ = 0.0;
+    std::size_t residualGeometryFftSize_ = 0;
+    double residualGeometryHopSeconds_ = 0.0;
+    bool residualGeometryValid_ = false;
+    // Every exciter's drive into the modal resonator (T5.19 the Residual, T9.27 Impact and Bow): 44100 / fs, exactly 1
+    // by a branch at 44.1 kHz. The exciters' outputs are per-sample forces at every rate, and the modal bank sums its
+    // input per sample (H / fs matched, T5.20), so the drive carries 1 / fs as a force integrated per sample does
+    // (unscaled, the Impact and Bow drive overdrove the bank's soft clip, +12 / +19 dB in the 12.47 kHz band at
+    // 96 / 192 kHz). The waveguide's loop gain is per period: it takes the excitation as is.
+    float modalDriveScale_ = 1.0f;
+
+    // Block-rate landings 2 and 3a (T3.31, T3.32): the control values the regions of render read, written at the start
+    // of every slice (a delivered step or an event can change them at any slice start).
+    std::size_t callHopSizeInSamples_ = 0;
+    std::size_t callTotalFrames_ = 0;
+    int callActivePartialCount_ = 0;
+    float callPhysModelMix_ = 0.0f;
+    ExciterType callExciterType_ = ExciterType::Residual;
+    bool callHasSampleResidual_ = false;
+    bool callHasResidual_ = false;
+    bool callMod1Enabled_ = false;
+    bool callMod2Enabled_ = false;
+    bool callEvolutionEnabled_ = false;
+    bool callBlendEnabled_ = false;
+    int callMaxVoices_ = 1;
+    /// Set by onCell; the slice that starts at the tick runs the cell's work and clears it (the silent return too).
+    bool cellWorkDue_ = false;
+    /// The global clocks (modulators, evolution, frame rebuild, the per-sample smoothers) are stopped: set at the
+    /// first reference-cell tick with no voice active (and at activation), cleared when a note-on activates a voice
+    /// (BR-057, ruling R24 (b)). While set and no voice sounds, render takes the silent return.
+    bool globalClocksStopped_ = true;
+
+    /// Master gain, smoothed per sample (design 2.12, ruling R3); snapped on the first slice after activation.
+    static constexpr float kMasterGainSmoothMs = 20.0f;
+    Krate::DSP::OnePoleSmoother masterGainSmoother_;
 };
 
 } // namespace Innexus

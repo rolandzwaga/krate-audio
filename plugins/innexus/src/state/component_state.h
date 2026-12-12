@@ -20,6 +20,11 @@
 // plain -1..+1; readComponentState migrates them (parameters/state_ranges.h).
 // Version 1 also carried a timbral blend after the harmonic memory, discarded.
 //
+// VERSION 4 (block-rate audit T6.17, BR-059, ruling R23 (b)): version 3's
+// layout. Before it, Body Size and Body Material never reached the body
+// resonator, so a stream of version 3 or lower loads both at their defaults
+// (restoreInertBodyShape), the sound it had; from version 4 they act.
+//
 // A field the stream does not reach, or carries invalid, takes its default (a
 // load is decided by the stream alone); the defaults are a fresh processor's.
 // The stream ends with the instance-ID trailer (kInstanceIdMarker + uint64),
@@ -309,6 +314,15 @@ inline float flag(float v) { return v > 0.5f ? 1.0f : 0.0f; }
 
 }  // namespace component_state_detail
 
+/// Body Size and Body Material at their defaults (kBodySizeId / kBodyMaterialId's registered 0.5): the values every
+/// state written before version 4 rendered with, whatever it stored (BR-059, ruling R23 (b)). Also applied by the
+/// factory preset generator, whose per-preset values never acted before the fix.
+inline void restoreInertBodyShape(ComponentState& s) noexcept
+{
+    s.bodySize = 0.5f;      // ComponentState::bodySize's default
+    s.bodyMaterial = 0.5f;  // ComponentState::bodyMaterial's default
+}
+
 /// Reads an Innexus component state of any loadable version from @p state into @p out (which starts at a fresh
 /// processor's values). kResultFalse, with @p out unchanged, for a stream too short to carry the version or of a
 /// version this build cannot load: nothing may be applied from it.
@@ -531,6 +545,8 @@ inline Steinberg::tresult readComponentState(Steinberg::IBStream* state, Compone
           &s.waveguidePickPosition, &s.bowPressure, &s.bowSpeed, &s.bowPosition, &s.bowOversampling, &s.bodySize,
           &s.bodyMaterial, &s.bodyMix, &s.sympatheticAmount, &s.sympatheticDecay})
         readFloat(streamer, *field, clamp01);
+    if (version <= 3)
+        restoreInertBodyShape(s);
 
     // SharedDisplayBridge: the instance-ID trailer
     Steinberg::int32 marker = 0;

@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/math_constants.h>
 #include <krate/dsp/core/scale_harmonizer.h>
@@ -148,6 +149,14 @@ public:
             voice.pitchSmoother.configure(kPitchSmoothTimeMs, sampleRateF);
         }
 
+        // The control grid (T2.13, design 2.8): fixed in samples (ruling R2's
+        // policy for engine grids), the length of the calls Ruinae's effects
+        // chain makes at 512-sample host blocks.
+        cellClock_.prepare(ControlClock::fixedSamples(kControlCellSamples));
+        renderCount_ = 0;
+        heldSharedPeriod_ = 0.0f;
+        heldSharedConfidence_ = 0.0f;
+
         // Configure global dry/wet smoothers (10ms)
         dryLevelSmoother_.configure(kDryWetSmoothTimeMs, sampleRateF);
         wetLevelSmoother_.configure(kDryWetSmoothTimeMs, sampleRateF);
@@ -169,9 +178,10 @@ public:
         // Same window size as the per-voice detectors in PitchSyncGranularShifter
         sharedPitchDetector_.prepare(sampleRate, PitchDetector::fullRangeWindowSize(sampleRate));
 
-        // Prepare shared-analysis resources for PhaseVocoder mode (spec 065)
-        constexpr auto fftSize = PitchShiftProcessor::getPhaseVocoderFFTSize();
-        constexpr auto hopSize = PitchShiftProcessor::getPhaseVocoderHopSize();
+        // Prepare shared-analysis resources for PhaseVocoder mode (spec 065),
+        // at the frame the prepared voices use at this rate (T5.7)
+        const auto fftSize = voices_[0].pitchShifter.getPhaseVocoderActiveFftSize();
+        const auto hopSize = voices_[0].pitchShifter.getPhaseVocoderActiveHopSize();
         sharedStft_.prepare(fftSize, hopSize, WindowType::Hann);
         sharedAnalysisSpectrum_.prepare(fftSize);
         pvVoiceScratch_.resize(maxBlockSize, 0.0f);
@@ -245,6 +255,12 @@ public:
 
         // Reset pitch tracking state
         lastDetectedNote_ = -1;
+
+        // Rewind the control grid; the shifters' own grids were rewound above.
+        cellClock_.reset();
+        renderCount_ = 0;
+        heldSharedPeriod_ = 0.0f;
+        heldSharedConfidence_ = 0.0f;
     }
 
     /// @brief Check whether prepare() has been called successfully.
@@ -301,115 +317,116 @@ private:
         std::fill(outputL, outputL + numSamples, 0.0f);
         std::fill(outputR, outputR + numSamples, 0.0f);
 
-        // Which voices sound this block: the active ones not yet faded to
-        // silence, plus removed voices still fading out (R-178).
-        const int renderCount = updateVoiceRenderState();
+        // The call is cut at the absolute 64-sample cell grid (block-rate audit
+        // T2.13, design 2.8): all control-rate work happens once per cell, at
+        // its tick, and the per-sample work runs per piece. Nothing depends on
+        // where the caller cuts its calls.
+        cellClock_.forEachPiece(numSamples, [&](std::size_t offset, std::size_t len,
+                                                bool startsOnTick) {
+            if (startsOnTick) {
+                cellStart();
+            }
+            float* dryOut = nullptr;
+            if constexpr (!kAddDry) {
+                dryOut = dryGainOut + offset;
+            }
+            renderPiece<kAddDry>(input + offset, outputL + offset, outputR + offset,
+                                 dryOut, len);
+        });
+    }
+
+    /// Control-rate work of one 64-sample cell, at its tick. For calls that
+    /// are whole cells starting on ticks this is the order the per-call code
+    /// had: the previous cell's mode-switch completion, the count-scale target,
+    /// the render state, then each voice's pitch for the cell.
+    void cellStart() noexcept {
+        // 1. A pending Pitch Shift Mode switch completes once the wet fade
+        //    reached 0 or the bus was silent in the previous cell (R-176).
+        if (requestedPitchShiftMode_ != pitchShiftMode_ &&
+            (modeSwitchGain_ <= 0.0f || !wetRendering_)) {
+            applyPitchShiftMode();
+            if (wetRendering_) {
+                // The wet bus is at 0: fade the new mode's voices in.
+                applyVoiceFadeIn();
+            }
+            modeSwitchGain_ = 1.0f;
+        }
+
+        // 2. Scale the wet bus by 1/sqrt(N) for gain-neutral voice stacking,
+        //    where N is the number of audible (non-muted) voices. The scale is
+        //    smoothed over 10 ms: a step in N is a gain step on the whole
+        //    harmony bus (R-178). It snaps when the bus was silent last cell.
+        voiceCountScaleSmoother_.setTarget(computeVoiceCountScale());
+        if (!wetRendering_) {
+            voiceCountScaleSmoother_.snapToTarget();
+        }
+
+        // 3. Which voices sound this cell: the active ones not yet faded to
+        //    silence, plus removed voices still fading out (R-178).
+        renderCount_ = updateVoiceRenderState();
+        bool anyRendered = false;
+        for (int v = 0; v < renderCount_; ++v) {
+            anyRendered = anyRendered || voices_[static_cast<std::size_t>(v)].rendered;
+        }
+        wetRendering_ = anyRendered;
 
         // FR-018: If numVoices==0, skip all voice processing and pitch tracking
-        if (renderCount > 0) {
-            // Step 1: Push input to PitchTracker (Scalic mode only, FR-008/FR-009)
+        if (renderCount_ == 0) {
+            return;
+        }
+
+        // 4. Scalic (FR-008/FR-009): the note the tracker holds BEFORE this
+        //    cell's input is pushed; a note detected in cell k retargets k+1.
+        if (harmonyMode_ == HarmonyMode::Scalic && pitchTracker_.isPitchValid()) {
+            lastDetectedNote_ = pitchTracker_.getMidiNote();
+        }
+
+        // 5. PitchSync: the shared detector's result, read by the same causal
+        //    rule and held for the cell.
+        if (pitchShiftMode_ == PitchMode::PitchSync) {
+            heldSharedPeriod_ = sharedPitchDetector_.getDetectedPeriod();
+            heldSharedConfidence_ = sharedPitchDetector_.getConfidence();
+        }
+
+        // 6. Each voice's pitch for the cell: the smoother's first sample of
+        //    the cell, then advanced through the rest of it. A muted voice
+        //    follows its real target too, so an unmuted voice starts at its
+        //    interval rather than gliding from unison (R-179).
+        const std::size_t restOfCell = cellClock_.interval() - 1;
+        for (int v = 0; v < renderCount_; ++v) {
+            auto& voice = voices_[static_cast<std::size_t>(v)];
+            if (!voice.rendered && v >= numActiveVoices_) continue;
+            voice.pitchSmoother.setTarget(computeTargetSemitones(voice));
+            const float smoothedPitch = voice.pitchSmoother.process();
+            if (restOfCell > 0) {
+                voice.pitchSmoother.advanceSamples(restOfCell);
+            }
+            voice.pitchShifter.setSemitones(smoothedPitch);
+        }
+    }
+
+    /// The per-sample work on one piece of a cell (no pitch changes inside a
+    /// cell): the analysis pushes, the voices, and the dry / wet blend.
+    template <bool kAddDry>
+    void renderPiece(const float* input, float* outputL, float* outputR,
+                     float* dryGainOut, std::size_t numSamples) noexcept {
+        if (renderCount_ > 0) {
+            // Push input to PitchTracker (Scalic mode only, FR-008/FR-009)
             if (harmonyMode_ == HarmonyMode::Scalic) {
                 pitchTracker_.pushBlock(input, numSamples);
-                if (pitchTracker_.isPitchValid()) {
-                    lastDetectedNote_ = pitchTracker_.getMidiNote();
-                }
             }
 
             if (pitchShiftMode_ == PitchMode::PhaseVocoder) {
                 // ====== SHARED-ANALYSIS PATH (spec 065) ======
-
-                // Step 2: Compute pitch parameters for all active voices
-                // (same as standard path: pitch smoother target + advancement)
-                for (int v = 0; v < renderCount; ++v) {
-                    auto& voice = voices_[static_cast<std::size_t>(v)];
-                    if (!voice.rendered) {
-                        if (v < numActiveVoices_) {
-                            advanceMutedVoice(voice, numSamples);
-                        }
-                        continue;
-                    }
-
-                    const float targetSemitones = computeTargetSemitones(voice);
-                    voice.pitchSmoother.setTarget(targetSemitones);
-                    float smoothedPitch = voice.pitchSmoother.process();
-                    if (numSamples > 1) {
-                        voice.pitchSmoother.advanceSamples(numSamples - 1);
-                    }
-
-                    // Store the smoothed pitch for use during frame processing.
-                    // We set it on the PitchShiftProcessor so the formant
-                    // preserve state is consistent.
-                    voice.pitchShifter.setSemitones(smoothedPitch);
-                }
-
-                // Step 3: Push input to shared STFT (once for all voices)
-                sharedStft_.pushSamples(input, numSamples);
-
-                // Step 4: Process all ready analysis frames
-                while (sharedStft_.canAnalyze()) {
-                    sharedStft_.analyze(sharedAnalysisSpectrum_);
-
-                    // Pass shared spectrum to each active voice
-                    for (int v = 0; v < renderCount; ++v) {
-                        auto& voice = voices_[static_cast<std::size_t>(v)];
-                        if (!voice.rendered) continue;
-
-                        float pitchRatio = semitonesToRatio(
-                            voice.pitchShifter.getSemitones());
-
-                        // FR-025: Unity-pitch bypass at engine level
-                        // Matches PhaseVocoderPitchShifter::processUnityPitch()
-                        // behavior for SC-002 output equivalence
-                        if (std::abs(pitchRatio - 1.0f) < 0.0001f) {
-                            voice.pitchShifter.synthesizePassthrough(
-                                sharedAnalysisSpectrum_);
-                        } else {
-                            voice.pitchShifter.processWithSharedAnalysis(
-                                sharedAnalysisSpectrum_, pitchRatio);
-                        }
-                    }
-                }
-
-                // Step 5: Pull output from each voice and apply level/pan/delay
-                for (int v = 0; v < renderCount; ++v) {
-                    auto& voice = voices_[static_cast<std::size_t>(v)];
-                    if (!voice.rendered) continue;
-
-                    // Pull OLA output into pvVoiceScratch_
-                    std::size_t available =
-                        voice.pitchShifter.sharedAnalysisSamplesAvailable();
-                    std::size_t toPull = std::min(numSamples, available);
-
-                    // FR-013a/T037: Zero-fill pvVoiceScratch_ first, then
-                    // overwrite with pulled samples. Samples not covered by
-                    // pullSharedAnalysisOutput remain zero.
-                    std::fill(pvVoiceScratch_.begin(),
-                              pvVoiceScratch_.begin() +
-                                  static_cast<std::ptrdiff_t>(numSamples),
-                              0.0f);
-                    if (toPull > 0) {
-                        voice.pitchShifter.pullSharedAnalysisOutput(
-                            pvVoiceScratch_.data(), toPull);
-                    }
-
-                    // FR-025: Apply per-voice delay POST-pitch in PV mode
-                    applyOnsetDelay(voice, pvVoiceScratch_.data(),
-                                    voiceScratch_.data(), numSamples);
-
-                    // Per-sample accumulation with level and pan smoothing
-                    accumulateVoice(voice, outputL, outputR, numSamples);
-                }
+                renderPhaseVocoderPiece(input, outputL, outputR, numSamples);
             } else if (pitchShiftMode_ == PitchMode::PitchSync) {
                 // ====== SHARED PITCH DETECTION PATH (PitchSync optimization) ======
                 // Run a single PitchDetector on the input and pass results to all voices.
                 // Eliminates 75% redundant autocorrelation for 4-voice configurations.
-
-                // Step 2a: Run shared pitch detection ONCE for all voices
+                // The voices take the period and confidence held at the cell's tick.
                 sharedPitchDetector_.pushBlock(input, numSamples);
-                const float sharedPeriod = sharedPitchDetector_.getDetectedPeriod();
-                const float sharedConfidence = sharedPitchDetector_.getConfidence();
 
-                for (int v = 0; v < renderCount; ++v) {
+                for (int v = 0; v < renderCount_; ++v) {
                     auto& voice = voices_[static_cast<std::size_t>(v)];
 
                     // A muted voice keeps running its delay and shifter, and
@@ -418,71 +435,42 @@ private:
                     // no audio from before the mute (R-179).
                     if (!voice.rendered && v >= numActiveVoices_) continue;
 
-                    // Step 2b: Compute target semitones (same as standard path)
-                    voice.pitchSmoother.setTarget(computeTargetSemitones(voice));
-
-                    float smoothedPitch = voice.pitchSmoother.process();
-                    voice.pitchShifter.setSemitones(smoothedPitch);
-
-                    if (numSamples > 1) {
-                        voice.pitchSmoother.advanceSamples(numSamples - 1);
-                    }
-
-                    // Step 3: Process delay line (pre-pitch in non-PV modes)
+                    // Process delay line (pre-pitch in non-PV modes)
                     applyOnsetDelay(voice, input, delayScratch_.data(), numSamples);
 
-                    // Step 4: Process pitch shift with shared pitch detection
+                    // Process pitch shift with shared pitch detection
                     voice.pitchShifter.processWithSharedPitch(
                         delayScratch_.data(), voiceScratch_.data(), numSamples,
-                        sharedPeriod, sharedConfidence);
+                        heldSharedPeriod_, heldSharedConfidence_);
 
-                    // Step 5: Per-sample accumulation with level and pan smoothing
+                    // Per-sample accumulation with level and pan smoothing
                     accumulateOrAdvance(voice, outputL, outputR, numSamples);
                 }
             } else {
                 // ====== STANDARD PER-VOICE PATH (Simple, Granular) ======
 
-                for (int v = 0; v < renderCount; ++v) {
+                for (int v = 0; v < renderCount_; ++v) {
                     auto& voice = voices_[static_cast<std::size_t>(v)];
 
                     // Muted voices: see the PitchSync path above.
                     if (!voice.rendered && v >= numActiveVoices_) continue;
 
-                    // Step 2: Compute target semitones
-                    voice.pitchSmoother.setTarget(computeTargetSemitones(voice));
-
-                    float smoothedPitch = voice.pitchSmoother.process();
-                    voice.pitchShifter.setSemitones(smoothedPitch);
-
-                    if (numSamples > 1) {
-                        voice.pitchSmoother.advanceSamples(numSamples - 1);
-                    }
-
-                    // Step 3: Process delay line (pre-pitch in non-PV modes)
+                    // Process delay line (pre-pitch in non-PV modes)
                     applyOnsetDelay(voice, input, delayScratch_.data(), numSamples);
 
-                    // Step 4: Process pitch shift
+                    // Process pitch shift
                     voice.pitchShifter.process(delayScratch_.data(),
                                                voiceScratch_.data(), numSamples);
 
-                    // Step 5: Per-sample accumulation with level and pan smoothing
+                    // Per-sample accumulation with level and pan smoothing
                     accumulateOrAdvance(voice, outputL, outputR, numSamples);
                 }
             }
         }
 
-        // Step 6-7: Per-sample dry/wet blend (FR-017 steps 6-7)
-        // Scale wet bus by 1/sqrt(N) for gain-neutral voice stacking,
-        // where N is the number of audible (non-muted) voices. The scale is
-        // smoothed over 10 ms: a step in N is a gain step on the whole
-        // harmony bus (R-178). It snaps when the bus was silent last block.
-        voiceCountScaleSmoother_.setTarget(computeVoiceCountScale());
-        if (!wetRendering_) {
-            voiceCountScaleSmoother_.snapToTarget();
-        }
-
-        // A requested Pitch Shift Mode change fades the wet bus out first
-        // (R-176); the switch itself happens once the fade reaches 0.
+        // Per-sample dry/wet blend (FR-017 steps 6-7). A requested Pitch Shift
+        // Mode change fades the wet bus out first (R-176); the switch itself
+        // happens at the first tick after the fade reaches 0.
         const bool modeSwitchPending = requestedPitchShiftMode_ != pitchShiftMode_;
 
         for (std::size_t s = 0; s < numSamples; ++s) {
@@ -505,20 +493,98 @@ private:
                 dryGainOut[s] = dryGain;
             }
         }
+    }
 
-        bool anyRendered = false;
-        for (int v = 0; v < renderCount; ++v) {
-            anyRendered = anyRendered || voices_[static_cast<std::size_t>(v)].rendered;
-        }
-        wetRendering_ = anyRendered;
-
-        if (modeSwitchPending && (modeSwitchGain_ <= 0.0f || !anyRendered)) {
-            applyPitchShiftMode();
-            if (anyRendered) {
-                // The wet bus is at 0: fade the new mode's voices in.
-                applyVoiceFadeIn();
+    /// The PhaseVocoder path on one piece. The shared STFT is fed one sample
+    /// at a time so that a frame lands on the sample that completes it: the
+    /// samples before it render from the OLA as it was, and the frame's output
+    /// starts at that sample, whatever the piece lengths (B1; the same rule
+    /// PitchShiftProcessor's own phase vocoder follows since T2.12). Pulling a
+    /// whole call after its frames placed a frame's output by where the call
+    /// started.
+    void renderPhaseVocoderPiece(const float* input, float* outputL, float* outputR,
+                                 std::size_t numSamples) noexcept {
+        // Muted voices keep their level, pan and onset delay in step.
+        for (int v = 0; v < renderCount_; ++v) {
+            auto& voice = voices_[static_cast<std::size_t>(v)];
+            if (!voice.rendered && v < numActiveVoices_) {
+                advanceMutedVoice(voice, numSamples);
             }
-            modeSwitchGain_ = 1.0f;
+        }
+
+        std::size_t start = 0;
+        for (std::size_t s = 0; s < numSamples; ++s) {
+            // Push input to shared STFT (once for all voices)
+            sharedStft_.pushSamples(input + s, 1);
+            if (!sharedStft_.canAnalyze()) continue;
+
+            // Sample s completes a frame: [start, s) renders without it.
+            if (s > start) {
+                pullPhaseVocoderVoices(outputL + start, outputR + start, s - start);
+            }
+            start = s;
+
+            // Process all ready analysis frames
+            while (sharedStft_.canAnalyze()) {
+                sharedStft_.analyze(sharedAnalysisSpectrum_);
+
+                // Pass shared spectrum to each active voice
+                for (int v = 0; v < renderCount_; ++v) {
+                    auto& voice = voices_[static_cast<std::size_t>(v)];
+                    if (!voice.rendered) continue;
+
+                    float pitchRatio = semitonesToRatio(
+                        voice.pitchShifter.getSemitones());
+
+                    // FR-025: Unity-pitch bypass at engine level
+                    // Matches PhaseVocoderPitchShifter::processUnityPitch()
+                    // behavior for SC-002 output equivalence
+                    if (std::abs(pitchRatio - 1.0f) < 0.0001f) {
+                        voice.pitchShifter.synthesizePassthrough(
+                            sharedAnalysisSpectrum_);
+                    } else {
+                        voice.pitchShifter.processWithSharedAnalysis(
+                            sharedAnalysisSpectrum_, pitchRatio);
+                    }
+                }
+            }
+        }
+        pullPhaseVocoderVoices(outputL + start, outputR + start, numSamples - start);
+    }
+
+    /// Pull numSamples of each rendered PhaseVocoder voice's OLA output and
+    /// mix it with its onset delay, level and pan.
+    void pullPhaseVocoderVoices(float* outputL, float* outputR,
+                                std::size_t numSamples) noexcept {
+        for (int v = 0; v < renderCount_; ++v) {
+            auto& voice = voices_[static_cast<std::size_t>(v)];
+            if (!voice.rendered) continue;
+
+            // Pull OLA output into pvVoiceScratch_
+            std::size_t available =
+                voice.pitchShifter.sharedAnalysisSamplesAvailable();
+            std::size_t toPull = std::min(numSamples, available);
+
+            // FR-013a/T037: Zero-fill pvVoiceScratch_ first, then
+            // overwrite with pulled samples. Samples not covered by
+            // pullSharedAnalysisOutput remain zero.
+            std::fill(pvVoiceScratch_.begin(),
+                      pvVoiceScratch_.begin() +
+                          static_cast<std::ptrdiff_t>(numSamples),
+                      0.0f);
+            if (toPull > 0) {
+                voice.pitchShifter.pullSharedAnalysisOutput(
+                    pvVoiceScratch_.data(), toPull);
+            }
+            // The frame lag at 44.1 kHz in ms (T5.7): 0 samples at 44.1 kHz.
+            voice.pitchShifter.padSharedOutput(pvVoiceScratch_.data(), numSamples);
+
+            // FR-025: Apply per-voice delay POST-pitch in PV mode
+            applyOnsetDelay(voice, pvVoiceScratch_.data(),
+                            voiceScratch_.data(), numSamples);
+
+            // Per-sample accumulation with level and pan smoothing
+            accumulateVoice(voice, outputL, outputR, numSamples);
         }
     }
 
@@ -754,7 +820,7 @@ private:
         float targetSemitones = 0.0f; // total semitone shift (interval + detune)
         float linearGain      = 1.0f; // dbToGain(levelDb), 0 if muted
         float delayTargetSamples = 0.0f; // delayMs * sampleRate / 1000
-        float delaySamples    = 0.0f; // smoothed read tap, glides to the target
+        double delaySamples   = 0.0;  // smoothed read tap, glides to the target (double: T5.74)
 
         // Fade on activation and removal (prevents clicks when numVoices
         // changes or the pitch shift mode switches). Linear ramp, applied
@@ -825,17 +891,18 @@ private:
     }
 
     /// Advance the onset-delay read tap one sample toward its target:
-    /// one-pole glide, capped at kMaxDelaySlewPerSample.
+    /// one-pole glide, capped at kMaxDelaySlewPerSample. The tap is double (T5.74): in float the step
+    /// diff * (1 - c) fell under half an ulp of the tap before the 1e-3 snap, and the glide stalled
+    /// 0.94 samples short at 50 ms / 192 kHz (0.054 at 44.1 kHz).
     float nextDelaySamples(Voice& voice) const noexcept {
-        const float diff = voice.delayTargetSamples - voice.delaySamples;
-        if (std::abs(diff) < 1e-3f) {
+        const double diff = static_cast<double>(voice.delayTargetSamples) - voice.delaySamples;
+        if (std::abs(diff) < 1e-3) {
             voice.delaySamples = voice.delayTargetSamples;
         } else {
-            voice.delaySamples += std::clamp(diff * delaySmoothStep_,
-                                             -kMaxDelaySlewPerSample,
-                                             kMaxDelaySlewPerSample);
+            constexpr auto kMaxSlew = static_cast<double>(kMaxDelaySlewPerSample);
+            voice.delaySamples += std::clamp(diff * static_cast<double>(delaySmoothStep_), -kMaxSlew, kMaxSlew);
         }
-        return voice.delaySamples;
+        return static_cast<float>(voice.delaySamples);
     }
 
     /// Onset delay: the line is always written, so the tap never reads audio
@@ -904,19 +971,17 @@ private:
     /// the point of muting it. But if the smoothers are frozen too, unmuting
     /// resumes them from wherever they were left: the level smoother jumps to
     /// full gain in one block rather than ramping over its 5 ms, which clicks.
-    /// The pitch smoother follows the voice's real target, so an unmuted voice
-    /// starts at its interval rather than gliding from unison (R-179). The
-    /// onset delay follows the shifter here, so its line is written with the
-    /// silence the voice produces.
+    /// The pitch smoother follows the voice's real target (in cellStart(), on
+    /// the cell grid), so an unmuted voice starts at its interval rather than
+    /// gliding from unison (R-179). The onset delay follows the shifter here,
+    /// so its line is written with the silence the voice produces, and so
+    /// does the shifter's lag pad (T5.7), so an unmuted voice stays aligned.
     void advanceMutedVoice(Voice& voice, std::size_t numSamples) noexcept {
-        voice.pitchSmoother.setTarget(computeTargetSemitones(voice));
-        const float smoothedPitch = voice.pitchSmoother.process();
-        if (numSamples > 1) {
-            voice.pitchSmoother.advanceSamples(numSamples - 1);
-        }
-        voice.pitchShifter.setSemitones(smoothedPitch);
         voice.levelSmoother.advanceSamples(numSamples);
         voice.panSmoother.advanceSamples(numSamples);
+        std::fill(pvVoiceScratch_.begin(),
+                  pvVoiceScratch_.begin() + static_cast<std::ptrdiff_t>(numSamples), 0.0f);
+        voice.pitchShifter.padSharedOutput(pvVoiceScratch_.data(), numSamples);
         for (std::size_t s = 0; s < numSamples; ++s) {
             voice.delayLine.write(0.0f);
             (void)nextDelaySamples(voice);
@@ -999,6 +1064,15 @@ private:
     std::size_t maxBlockSize_     = 0;
     bool        prepared_         = false;
     int         lastDetectedNote_ = -1; // Last valid MIDI note from PitchTracker
+
+    // The control grid (block-rate audit T2.13, design 2.8): control-rate
+    // work (render state, mode switch, pitch, tracker read-out) at every tick
+    // of an absolute 64-sample grid whose phase survives every call.
+    static constexpr std::size_t kControlCellSamples = 64;
+    ControlClock cellClock_;
+    int          renderCount_          = 0;    ///< voice loop bound, set at the cell's tick
+    float        heldSharedPeriod_     = 0.0f; ///< PitchSync: detector period read at the tick
+    float        heldSharedConfidence_ = 0.0f; ///< PitchSync: detector confidence read at the tick
 };
 
 } // namespace Krate::DSP

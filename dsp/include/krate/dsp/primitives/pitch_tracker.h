@@ -62,16 +62,21 @@ public:
 
     /// @brief Initialize the tracker for the given sample rate and window size.
     /// @param sampleRate Audio sample rate in Hz (e.g. 44100.0)
-    /// @param windowSize Analysis window size in samples (default 256)
+    /// @param windowSize Analysis window size in samples; the default
+    ///        (PitchDetector::kRateDerivedWindow) derives it from the rate.
     /// @post PitchDetector prepared, smoother configured, all state reset.
     /// @note This method allocates (via PitchDetector). Call from setup, not audio thread.
     void prepare(double sampleRate,
-                 std::size_t windowSize = kDefaultWindowSize) noexcept {
+                 std::size_t windowSize = PitchDetector::kRateDerivedWindow) noexcept {
         sampleRate_ = sampleRate;
-        windowSize_ = windowSize;
-        hopSize_ = windowSize / 4;
+        windowSize_ = (windowSize == PitchDetector::kRateDerivedWindow)
+                          ? PitchDetector::referenceWindowSize(sampleRate)
+                          : windowSize;
 
         detector_.prepare(sampleRate, windowSize);
+        // One pipeline run per detection: the detector's hop (1.45 ms for the
+        // rate-derived window, windowSize / 4 for an explicit one).
+        hopSize_ = detector_.hopSize();
 
         minNoteDurationSamples_ = static_cast<std::size_t>(
             minNoteDurationMs_ / 1000.0 * sampleRate);

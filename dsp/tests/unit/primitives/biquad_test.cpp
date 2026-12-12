@@ -1518,5 +1518,150 @@ TEST_CASE("All filter types stable at all sample rates", "[biquad][US5][samplera
 }
 
 // ==============================================================================
+// T5.61 (block-rate audit, RULE-1207-FLOAT-DRIFT-SWEEP): float recursive state
+// ==============================================================================
+// A float RBJ section at a low fc/fs drifts from its response: cos(omega) and the
+// poles round to float, and the float TDF2 state rounds once more. Measured against
+// a double reference (specs/block-rate-audit/float-state/T5.61.md): LP 20 Hz at
+// 192 kHz +0.82 dB, Q 30 band-pass at fc/fs 1.5e-3 0.17 dB. The bar: 0.05 dB.
+
+namespace {
+
+// RBJ low-pass (0), high-pass (1) or band-pass (2) in double, TDF2 double state.
+struct T561RbjDouble {
+    double b0 = 0.0, b1 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0, z1 = 0.0, z2 = 0.0;
+    T561RbjDouble(int type, double fc, double q, double fs) {
+        const double w = 2.0 * std::numbers::pi * fc / fs;
+        const double c = std::cos(w);
+        const double alpha = std::sin(w) / (2.0 * q);
+        const double a0 = 1.0 + alpha;
+        if (type == 0) { b0 = (1.0 - c) / 2.0 / a0; b1 = (1.0 - c) / a0; b2 = b0; }
+        else if (type == 1) { b0 = (1.0 + c) / 2.0 / a0; b1 = -(1.0 + c) / a0; b2 = b0; }
+        else { b0 = alpha / a0; b1 = 0.0; b2 = -alpha / a0; }
+        a1 = -2.0 * c / a0;
+        a2 = (1.0 - alpha) / a0;
+    }
+    double process(double x) {
+        const double y = b0 * x + z1;
+        z1 = b1 * x - a1 * y + z2;
+        z2 = b2 * x - a2 * y;
+        return y;
+    }
+};
+
+// Level bound 20 log10(1 + rms(float - double) / rms(double)) of a sine at fc, measured
+// over the last second after `settleSeconds`.
+template <typename Filter, typename Reference>
+double t561LevelBoundDb(Filter& filter, Reference& reference, double fs, double fc, double settleSeconds) {
+    const auto settle = static_cast<size_t>(settleSeconds * fs);
+    const auto total = settle + static_cast<size_t>(fs);
+    double refPower = 0.0;
+    double errPower = 0.0;
+    for (size_t i = 0; i < total; ++i) {
+        const auto x = static_cast<float>(0.5 * std::sin(2.0 * std::numbers::pi * fc * static_cast<double>(i) / fs));
+        const double y = static_cast<double>(filter.process(x));
+        const double r = reference.process(static_cast<double>(x));
+        if (i >= settle) {
+            refPower += r * r;
+            errPower += (y - r) * (y - r);
+        }
+    }
+    return 20.0 * std::log10(1.0 + std::sqrt(errPower / refPower));
+}
+
+} // namespace
+
+TEST_CASE("Biquad: a low corner stays within 0.05 dB of the double RBJ response at every rate",
+          "[biquad][block-rate][float-drift]") {
+    struct Case { int type; double fc; double q; double fs; };
+    const Case cases[] = {
+        {0, 20.0, 0.7071, 192000.0},   // float: +0.82 dB
+        {1, 20.0, 0.7071, 192000.0},   // float: 0.16 dB
+        {2, 288.0, 30.0, 192000.0},    // float: 0.17 dB (fc/fs 1.5e-3, Q 30)
+        {0, 20.0, 0.7071, 48000.0},    // float: 0.30 dB
+        {0, 10.0, 0.7071, 44100.0},    // float: 0.13 dB, already at the reference rate
+    };
+    constexpr FilterType kTypes[] = {FilterType::Lowpass, FilterType::Highpass, FilterType::Bandpass};
+    for (const auto& c : cases) {
+        Biquad bq;
+        bq.configure(kTypes[c.type], static_cast<float>(c.fc), static_cast<float>(c.q), 0.0f, static_cast<float>(c.fs));
+        T561RbjDouble ref(c.type, c.fc, c.q, c.fs);
+        const double bound = t561LevelBoundDb(bq, ref, c.fs, c.fc, std::max(3.0, 30.0 * c.q / c.fc));
+        INFO("type " << c.type << " fc " << c.fc << " Q " << c.q << " fs " << c.fs << ": bound " << bound << " dB");
+        CHECK(bound < 0.05);
+    }
+}
+
+TEST_CASE("BiquadCascade: a low corner at 192 kHz holds its response, in blocks as per sample",
+          "[biquad][block-rate][float-drift]") {
+    constexpr double fs = 192000.0;
+    constexpr double fc = 20.0;
+    BiquadCascade<4> block;
+    block.setButterworth(FilterType::Lowpass, static_cast<float>(fc), static_cast<float>(fs));
+    BiquadCascade<4> sample = block;
+
+    // Per stage against the double reference (each stage is an RBJ low-pass at its Butterworth Q).
+    double worst = 0.0;
+    for (size_t s = 0; s < 4; ++s) {
+        Biquad stage = block.stage(s);
+        stage.reset();
+        T561RbjDouble ref(0, fc, static_cast<double>(butterworthQ(s, 4)), fs);
+        worst = std::max(worst, t561LevelBoundDb(stage, ref, fs, fc, 3.0));
+    }
+    INFO("worst stage bound " << worst << " dB");
+    CHECK(worst < 0.05);
+
+    // processBlock (the SSE2 skewed path) and process() give the same output
+    std::vector<float> in(4096);
+    for (size_t i = 0; i < in.size(); ++i) {
+        in[i] = static_cast<float>(0.5 * std::sin(2.0 * std::numbers::pi * 37.0 * static_cast<double>(i) / fs));
+    }
+    std::vector<float> blockOut = in;
+    for (size_t off = 0; off < blockOut.size(); off += 512) {
+        block.processBlock(blockOut.data() + off, 512);
+    }
+    float maxDiff = 0.0f;
+    for (size_t i = 0; i < in.size(); ++i) {
+        maxDiff = std::max(maxDiff, std::abs(sample.process(in[i]) - blockOut[i]));
+    }
+    CHECK(maxDiff == 0.0f);
+}
+
+TEST_CASE("SmoothedBiquad: a coefficient glide at 192 kHz ends on the target filter",
+          "[biquad][block-rate][float-drift]") {
+    // The float coefficient smoother stalled short of the target: LP 1000 -> 100 Hz in 10 ms
+    // ended -11.9 dB off the target filter at 192 kHz (-1.03 dB for 1000 -> 30 Hz at 44.1 kHz).
+    for (const double fs : {44100.0, 192000.0}) {
+        for (const float target : {100.0f, 30.0f}) {
+            SmoothedBiquad smoothed;
+            smoothed.setSmoothingTime(10.0f, static_cast<float>(fs));
+            smoothed.setTarget(FilterType::Lowpass, 1000.0f, 0.7071f, 0.0f, static_cast<float>(fs));
+            smoothed.snapToTarget();
+            smoothed.setTarget(FilterType::Lowpass, target, 0.7071f, 0.0f, static_cast<float>(fs));
+            Biquad direct;
+            direct.setCoefficients(BiquadCoefficients::calculate(FilterType::Lowpass, target, 0.7071f, 0.0f,
+                                                                 static_cast<float>(fs)));
+            const auto n = static_cast<size_t>(4.0 * fs);
+            const auto from = static_cast<size_t>(3.0 * fs);
+            double ps = 0.0;
+            double pd = 0.0;
+            for (size_t i = 0; i < n; ++i) {
+                const auto x = static_cast<float>(
+                    0.5 * std::sin(2.0 * std::numbers::pi * static_cast<double>(target) * static_cast<double>(i) / fs));
+                const double a = smoothed.process(x);
+                const double b = direct.process(x);
+                if (i >= from) {
+                    ps += a * a;
+                    pd += b * b;
+                }
+            }
+            const double levelDb = 10.0 * std::log10(ps / pd);
+            INFO("fs " << fs << " target " << target << " Hz: " << levelDb << " dB");
+            CHECK(std::abs(levelDb) < 0.05);
+        }
+    }
+}
+
+// ==============================================================================
 // End of Biquad Tests
 // ==============================================================================

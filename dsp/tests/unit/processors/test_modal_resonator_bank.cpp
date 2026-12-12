@@ -461,6 +461,57 @@ TEST_CASE("ModalResonatorBank flushSilentModes zeros decayed states",
     REQUIRE(bank.getNumActiveModes() == 0);
 }
 
+// Block-rate audit T4.7 (BR-206, ruling "T4.7 (1)"): with
+// setReactivateRingingModes, a mode culled in a call that ended before the
+// strike reached it (a 1-sample first call) must come back when the strike
+// gives it energy, so damp() still releases it. The same input in one call and
+// in two must render the same.
+TEST_CASE("ModalResonatorBank a mode culled before the strike is re-activated by it",
+          "[modal_resonator_bank][denormal][block-size]")
+{
+    Krate::DSP::ModalResonatorBank split;
+    Krate::DSP::ModalResonatorBank whole;
+    split.prepare(kSampleRate);
+    whole.prepare(kSampleRate);
+    split.setReactivateRingingModes(true);
+    whole.setReactivateRingingModes(true);
+    configureSingleMode(split, 440.0f, 1.0f, 0.5f, 0.5f);
+    configureSingleMode(whole, 440.0f, 1.0f, 0.5f, 0.5f);
+
+    const float in[2] = {0.0f, 1.0f};
+    float outSplit[2] = {};
+    float outWhole[2] = {};
+    split.processBlock(&in[0], &outSplit[0], 1); // silent call: culls the mode
+    REQUIRE(split.getNumActiveModes() == 0);
+    split.processBlock(&in[1], &outSplit[1], 1); // the strike
+    whole.processBlock(in, outWhole, 2);
+    REQUIRE(split.getNumActiveModes() == 1);
+
+    split.damp(0.999f);
+    whole.damp(0.999f);
+
+    constexpr int kBlock = 512;
+    constexpr int kBlocks = 16;
+    std::array<float, kBlock> zeros{};
+    std::array<float, kBlock> a{};
+    std::array<float, kBlock> b{};
+    float peak = std::max(std::abs(outWhole[0]), std::abs(outWhole[1]));
+    float maxDiff = std::max(std::abs(outSplit[0] - outWhole[0]),
+                             std::abs(outSplit[1] - outWhole[1]));
+    for (int blk = 0; blk < kBlocks; ++blk) {
+        split.processBlock(zeros.data(), a.data(), kBlock);
+        whole.processBlock(zeros.data(), b.data(), kBlock);
+        for (int i = 0; i < kBlock; ++i) {
+            peak = std::max(peak, std::abs(b[static_cast<std::size_t>(i)]));
+            maxDiff = std::max(maxDiff, std::abs(a[static_cast<std::size_t>(i)]
+                                                 - b[static_cast<std::size_t>(i)]));
+        }
+    }
+    INFO("max |split - whole| = " << maxDiff << ", peak = " << peak);
+    REQUIRE(peak > 0.0f);
+    REQUIRE(maxDiff <= 1e-4f * peak);
+}
+
 // =============================================================================
 // T028: Chaigne-Lambourg Damping Behavior Tests (SC-005, SC-006)
 // =============================================================================
@@ -2466,5 +2517,389 @@ TEST_CASE("ModalResonatorBank retuneModes: a 48-mode membrane pitch sweep keeps 
         CHECK(r44.minDb == Approx(-6.38).margin(0.25));
         CHECK(r44.medianDb == Approx(-1.48).margin(0.25));
         CHECK(r96.minDb == Approx(-1.04).margin(0.25));
+    }
+}
+
+// =============================================================================
+// setDynamicsEnabled (block-rate audit, BR-062 / ruling R22 (b))
+// =============================================================================
+// Innexus prepares its bank for the RATE only: the smoothing, the envelope
+// attack and the energy followers stay at the values an unprepared bank has (0),
+// so its 44.1 kHz render does not move while the modes ring at their Hz at every
+// host rate.
+
+namespace {
+
+/// One mode (or the harmonic set) struck by one impulse of `impulse`, `seconds`
+/// long at `fs`.
+std::vector<float> r22Render(Krate::DSP::ModalResonatorBank& bank, double fs, double seconds,
+                             float impulse = 0.1f)
+{
+    const auto n = static_cast<size_t>(std::llround(seconds * fs));
+    std::vector<float> out(n);
+    for (size_t i = 0; i < n; ++i)
+        out[i] = bank.processSample(i == 0 ? impulse : 0.0f);
+    return out;
+}
+
+double r22Peak(const std::vector<float>& x)
+{
+    double p = 0.0;
+    for (const float v : x)
+        p = std::max(p, static_cast<double>(std::abs(v)));
+    return p;
+}
+
+double r22MaxDiff(const std::vector<float>& a, const std::vector<float>& b)
+{
+    double d = 0.0;
+    for (size_t i = 0; i < std::min(a.size(), b.size()); ++i)
+        d = std::max(d, std::abs(static_cast<double>(a[i]) - static_cast<double>(b[i])));
+    return d;
+}
+
+/// Frequency over [t0, t1] s from the interpolated positive-going zero crossings.
+double r22ZeroCrossingHz(const std::vector<float>& x, double fs, double t0, double t1)
+{
+    const auto i0 = static_cast<size_t>(std::llround(t0 * fs));
+    const auto i1 = std::min(x.size(), static_cast<size_t>(std::llround(t1 * fs)));
+    double first = -1.0;
+    double last = -1.0;
+    int count = 0;
+    for (size_t i = std::max<size_t>(i0, 1); i < i1; ++i)
+    {
+        if (x[i - 1] < 0.0f && x[i] >= 0.0f)
+        {
+            const double a = x[i - 1];
+            const double b = x[i];
+            const double t = static_cast<double>(i - 1) + (-a / (b - a));
+            if (first < 0.0) first = t;
+            last = t;
+            ++count;
+        }
+    }
+    if (count < 2) return 0.0;
+    return static_cast<double>(count - 1) * fs / (last - first);
+}
+
+/// Time (s) for the RMS envelope (10 ms windows on a 1 ms grid) to fall 20 dB
+/// from its maximum; -1 when it never does.
+double r22Decay20dB(const std::vector<float>& x, double fs)
+{
+    const auto win = static_cast<size_t>(std::llround(0.010 * fs));
+    std::vector<double> env;
+    for (int k = 0;; ++k)
+    {
+        const auto start = static_cast<size_t>(std::llround(0.001 * k * fs));
+        if (start + win > x.size()) break;
+        double sum = 0.0;
+        for (size_t i = start; i < start + win; ++i)
+            sum += static_cast<double>(x[i]) * static_cast<double>(x[i]);
+        env.push_back(std::sqrt(sum / static_cast<double>(win)));
+    }
+    size_t maxIdx = 0;
+    for (size_t i = 1; i < env.size(); ++i)
+        if (env[i] > env[maxIdx]) maxIdx = i;
+    const double target = env[maxIdx] * 0.1;
+    for (size_t i = maxIdx + 1; i < env.size(); ++i)
+    {
+        if (env[i] <= target)
+        {
+            const double d0 = 20.0 * std::log10(env[i - 1]);
+            const double d1 = 20.0 * std::log10(std::max(env[i], 1e-30));
+            const double dt = 20.0 * std::log10(target);
+            const double frac = (d0 - d1) > 0.0 ? (d0 - dt) / (d0 - d1) : 0.0;
+            return 0.001 * (static_cast<double>(i - 1 - maxIdx) + frac);
+        }
+    }
+    return -1.0;
+}
+
+} // anonymous namespace
+
+TEST_CASE("ModalResonatorBank: setDynamicsEnabled(false) keeps the unprepared dynamics at the prepared rate",
+          "[modal_resonator_bank][rate][R22]")
+{
+    using Krate::DSP::ModalResonatorBank;
+
+    SECTION("44.1 kHz: prepared with dynamics off renders as a bank that was never prepared")
+    {
+        ModalResonatorBank a; // never prepared: rate 44100, every dynamics coefficient 0
+        ModalResonatorBank b;
+        b.prepare(44100.0);
+        b.setDynamicsEnabled(false);
+        REQUIRE_FALSE(b.getDynamicsEnabled());
+        REQUIRE(b.isPrepared());
+
+        configureHarmonicModes(a, 220.0f, 8);
+        configureHarmonicModes(b, 220.0f, 8);
+        const auto outA = r22Render(a, 44100.0, 1.0);
+        const auto outB = r22Render(b, 44100.0, 1.0);
+        const double peak = r22Peak(outA);
+        const double diff = r22MaxDiff(outA, outB);
+        INFO("peak " << peak << ", max |A - B| " << diff);
+        REQUIRE(peak > 0.0);
+        CHECK(diff <= 1e-6 * peak);
+    }
+
+    SECTION("96 kHz: a 1000 Hz mode rings at 1000 Hz and decays as at 44.1 kHz")
+    {
+        ModalResonatorBank b96;
+        b96.prepare(96000.0);
+        b96.setDynamicsEnabled(false);
+        configureSingleMode(b96, 1000.0f);
+        const auto out96 = r22Render(b96, 96000.0, 1.0);
+
+        ModalResonatorBank b44;
+        b44.prepare(44100.0);
+        b44.setDynamicsEnabled(false);
+        configureSingleMode(b44, 1000.0f);
+        const auto out44 = r22Render(b44, 44100.0, 1.0);
+
+        // Why the prepare matters: a bank left at its default 44100 and run at
+        // 96 kHz rings at 1000 x 96000 / 44100 = 2177 Hz.
+        ModalResonatorBank unprepared;
+        configureSingleMode(unprepared, 1000.0f);
+        const auto outU = r22Render(unprepared, 96000.0, 1.0);
+
+        const double f96 = r22ZeroCrossingHz(out96, 96000.0, 0.05, 0.55);
+        const double fU = r22ZeroCrossingHz(outU, 96000.0, 0.05, 0.55);
+        const double cents = 1200.0 * std::log2(f96 / 1000.0);
+        const double d96 = r22Decay20dB(out96, 96000.0);
+        const double d44 = r22Decay20dB(out44, 44100.0);
+        INFO("96 kHz: " << f96 << " Hz (" << cents << " cents), -20 dB decay " << d96 * 1000.0
+                        << " ms; 44.1 kHz: " << d44 * 1000.0 << " ms; unprepared at 96 kHz: " << fU << " Hz");
+        CHECK(std::abs(cents) <= 1.0);
+        REQUIRE(d44 > 0.0);
+        REQUIRE(d96 > 0.0);
+        CHECK(std::abs(d96 - d44) <= 0.02 * d44);
+        CHECK(fU == Approx(1000.0 * 96000.0 / 44100.0).epsilon(0.01));
+    }
+
+    SECTION("setDynamicsEnabled(true) restores the prepared dynamics; off before prepare() stays off")
+    {
+        ModalResonatorBank onOnly; // only prepared
+        onOnly.prepare(48000.0);
+        REQUIRE(onOnly.getDynamicsEnabled());
+
+        ModalResonatorBank offThenOn;
+        offThenOn.prepare(48000.0);
+        offThenOn.setDynamicsEnabled(false);
+        offThenOn.setDynamicsEnabled(true);
+        REQUIRE(offThenOn.getDynamicsEnabled());
+
+        ModalResonatorBank offBeforePrepare;
+        offBeforePrepare.setDynamicsEnabled(false);
+        offBeforePrepare.prepare(48000.0);
+        REQUIRE_FALSE(offBeforePrepare.getDynamicsEnabled());
+        REQUIRE(offBeforePrepare.isPrepared());
+
+        ModalResonatorBank offAfterPrepare;
+        offAfterPrepare.prepare(48000.0);
+        offAfterPrepare.setDynamicsEnabled(false);
+
+        for (auto* bank : {&onOnly, &offThenOn, &offBeforePrepare, &offAfterPrepare})
+            configureHarmonicModes(*bank, 220.0f, 8);
+        const auto outOn = r22Render(onOnly, 48000.0, 1.0);
+        const auto outOffThenOn = r22Render(offThenOn, 48000.0, 1.0);
+        const auto outOffBefore = r22Render(offBeforePrepare, 48000.0, 1.0);
+        const auto outOffAfter = r22Render(offAfterPrepare, 48000.0, 1.0);
+
+        const double peak = r22Peak(outOn);
+        INFO("peak " << peak << "; on vs off->on " << r22MaxDiff(outOn, outOffThenOn)
+                     << "; off-before vs off-after " << r22MaxDiff(outOffBefore, outOffAfter)
+                     << "; on vs off " << r22MaxDiff(outOn, outOffAfter));
+        REQUIRE(peak > 0.0);
+        CHECK(r22MaxDiff(outOn, outOffThenOn) <= 1e-6 * peak);
+        CHECK(r22MaxDiff(outOffBefore, outOffAfter) <= 1e-6 * peak);
+        // The switch is not vacuous: the 5 ms envelope attack and the 2 ms
+        // coefficient smoothing change the render.
+        CHECK(r22MaxDiff(outOn, outOffAfter) > 1e-3 * peak);
+    }
+}
+
+// Block-rate audit T5.73 (float recursive state). The 2 ms coefficient smoother moves the float radius by
+// (1 - c) (target - r); near R = 1 that step drops under half an ulp 1.15e-5 short of the target at 192 kHz (2.6e-6 at
+// 44.1 kHz), so a decay retuned without a snap rang 20 % off its t60 (float-state/T5.73.md).
+TEST_CASE("ModalResonatorBank: a decay retuned without a snap rings at its target at 192 kHz",
+          "[modal_resonator_bank][block-rate][float-drift]")
+{
+    using Bank = Krate::DSP::ModalResonatorBank;
+    constexpr double fs = 192000.0;
+    constexpr int kBlock = 64;
+    Bank bank;
+    bank.prepare(fs);
+    bank.setOutputSoftClipThreshold(0.0f);  // linear output: the decay is read from the render
+    const float freq = 1000.0f;
+    const float amp = 0.1f;
+    bank.setModes(&freq, &amp, 1, Bank::DampingLaw{.b1 = 6.9077553f / 2.0f, .b3 = 0.0f}, 0.0f, 0.0f);
+    std::vector<float> in(kBlock, 0.0f);
+    std::vector<float> out(kBlock, 0.0f);
+    in[0] = 1.0f;
+    bank.processBlock(in.data(), out.data(), kBlock);
+    in[0] = 0.0f;
+    bank.updateModes(&freq, &amp, 1, Bank::DampingLaw{.b1 = 6.9077553f / 2.5f, .b3 = 0.0f}, 0.0f, 0.0f);
+    const double rTarget = static_cast<double>(bank.getRadiusTargets()[0]);
+
+    std::vector<double> y;
+    y.reserve(static_cast<size_t>(1.2 * fs) + kBlock);
+    while (y.size() < static_cast<size_t>(1.2 * fs)) {
+        bank.processBlock(in.data(), out.data(), kBlock);
+        for (const float v : out) y.push_back(static_cast<double>(v));
+    }
+    // 100 periods per window, the windows 500 periods (0.5 s) apart
+    const auto rms = [&](size_t from) {
+        const auto w = static_cast<size_t>(0.1 * fs);
+        double s = 0.0;
+        for (size_t i = from; i < from + w; ++i) s += y[i] * y[i];
+        return std::sqrt(s / static_cast<double>(w));
+    };
+    const auto gap = static_cast<size_t>(0.5 * fs);
+    const double measuredDb = 20.0 * std::log10(rms(static_cast<size_t>(0.6 * fs)) / rms(static_cast<size_t>(0.1 * fs)));
+    const double expectedDb = 20.0 * std::log10(rTarget) * static_cast<double>(gap);
+    INFO("decay over 0.5 s " << measuredDb << " dB, the target radius gives " << expectedDb << " dB");
+    CHECK(std::abs(measuredDb - expectedDb) < 0.05);
+}
+
+// Block-rate audit T5.73: the bowed-mode velocity taps are RBJ band-passes at Q 50. A float section at a low corner
+// (fc / fs 2.6e-4: 50 Hz at 192 kHz) read -7.4 dB at its centre, and 100 Hz -0.58 dB (float-state/T5.73.md). The
+// bank drives one mode with a sine at the corner and 1 % above it; the tap sum must match the RBJ band-pass run in
+// double over the same bank output.
+TEST_CASE("ModalResonatorBank: a low bowed-mode tap at 192 kHz keeps its band-pass response",
+          "[modal_resonator_bank][block-rate][float-drift]")
+{
+    using Bank = Krate::DSP::ModalResonatorBank;
+    constexpr double fs = 192000.0;
+    constexpr double q = 50.0;
+    for (const float fc : {50.0f, 100.0f, 200.0f}) {
+        for (const double detune : {1.0, 1.01}) {
+            Bank bank;
+            bank.prepare(fs);
+            const float amp = 1.0f;
+            bank.setModes(&fc, &amp, 1, 0.2f, 0.5f, 0.0f, 0.0f);
+            bank.setBowModeActive(true);
+            // The tap's corner as initBowedModeFilters derives it from the mode's epsilon
+            const float eps = bank.getEpsilonTargets()[0];
+            const double fBpf = static_cast<double>(std::asin(eps * 0.5f) * static_cast<float>(fs)
+                                                    / std::numbers::pi_v<float>);
+            const double w0 = 2.0 * std::numbers::pi * fBpf / fs;
+            const double alpha = std::sin(w0) / (2.0 * q);
+            const double a0 = 1.0 + alpha;
+            const double b0 = alpha / a0, b2 = -alpha / a0, a1 = -2.0 * std::cos(w0) / a0, a2 = (1.0 - alpha) / a0;
+            const double f = fBpf * detune;
+            const double tau = q / (std::numbers::pi * fBpf);
+            const auto n = static_cast<size_t>(fs * (12.0 * tau + 0.5));
+            const auto w = static_cast<size_t>(fs * std::max(0.1, 20.0 / f));
+            double z1 = 0.0, z2 = 0.0;
+            double sumTap = 0.0, sumRef = 0.0;
+            for (size_t i = 0; i < n; ++i) {
+                const auto x = static_cast<float>(1.0e-3 * std::sin(2.0 * std::numbers::pi * f * static_cast<double>(i) / fs));
+                const auto y = static_cast<double>(bank.processSample(x));
+                const auto v = static_cast<double>(bank.getFeedbackVelocity());
+                const double r = b0 * y + z1;
+                z1 = -a1 * r + z2;
+                z2 = b2 * y - a2 * r;
+                if (i >= n - w) {
+                    sumTap += v * v;
+                    sumRef += r * r;
+                }
+            }
+            const double errDb = 10.0 * std::log10(sumTap / sumRef);
+            INFO(fc << " Hz at " << detune << " fc: the tap sum reads " << errDb << " dB against the double band-pass");
+            CHECK(std::abs(errDb) < 0.05);
+        }
+    }
+}
+
+// Block-rate audit T5.82 (RULE-1209-MODAL-BANK-RADIUS-TARGET-QUANT). Near R = 1 a float radius holds 1 - R in steps of
+// 6e-8, so a long decay's t60 was quantized: +0.60 % at t60 = 10 s at 192 kHz, -0.46 % at 40 s at 44.1 kHz
+// (float-state/T5.73.md). Every mode decay holds its t60 within 0.1 % at every rate, up to the longest t60 the bank
+// takes (ln(1000) / kMinDecayRate through setModes, longer through updateDampingLaw), released or not.
+namespace {
+
+/// Strikes the bank's single mode, then reads the ripple-free amplitude 0.25 s and 4.25 s after the strike.
+/// @return the measured t60 in seconds
+double t5_82MeasureT60(Krate::DSP::ModalResonatorBank& bank, double fs)
+{
+    constexpr int kBlock = 512;
+    std::vector<float> in(kBlock, 0.0f);
+    std::vector<float> out(kBlock, 0.0f);
+    in[0] = 1.0f;
+    bank.processBlock(in.data(), out.data(), kBlock);
+    in[0] = 0.0f;
+    const auto renderTo = [&](double seconds, long long& done) {
+        const auto until = static_cast<long long>(seconds * fs);
+        while (done < until) {
+            const auto n = static_cast<int>(std::min<long long>(kBlock, until - done));
+            bank.processBlock(in.data(), out.data(), n);
+            done += n;
+        }
+    };
+    long long done = kBlock;
+    renderTo(0.25, done);
+    const double a0 = static_cast<double>(bank.getModalAmplitudeSq());
+    const long long n0 = done;
+    renderTo(4.25, done);
+    const double a1 = static_cast<double>(bank.getModalAmplitudeSq());
+    const double seconds = static_cast<double>(done - n0) / fs;
+    const double rate = -0.5 * std::log(a1 / a0) / seconds;  // amplitude decay rate, s^-1
+    return std::log(1000.0) / rate;
+}
+
+}  // namespace
+
+TEST_CASE("ModalResonatorBank: long decays hold their t60 within 0.1 % at every rate",
+          "[modal_resonator_bank][block-rate][float-drift]")
+{
+    using Bank = Krate::DSP::ModalResonatorBank;
+    const double ln1000 = std::log(1000.0);
+    constexpr float kFloorB1 = 0.2f;  // the bank's kMinDecayRate: the longest t60 setModes takes (34.5 s)
+    const float freq = 440.0f;
+    const float amp = 0.5f;
+    const auto check = [&](double fs, const char* what, double setT60, double measuredT60) {
+        const double err = measuredT60 / setT60 - 1.0;
+        INFO(what << " at " << fs << " Hz: set t60 " << setT60 << " s, measured " << measuredT60 << " s ("
+                  << 100.0 * err << " %)");
+        CHECK(std::abs(err) < 1.0e-3);
+    };
+
+    for (const double fs : {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        // Through setModes: 10 s and the longest t60 the b1 floor allows.
+        for (const float b1 : {static_cast<float>(ln1000 / 10.0), kFloorB1}) {
+            Bank bank;
+            bank.prepare(fs);
+            bank.setModes(&freq, &amp, 1, Bank::DampingLaw{.b1 = b1, .b3 = 0.0f}, 0.0f, 0.0f);
+            check(fs, "setModes", ln1000 / static_cast<double>(b1), t5_82MeasureT60(bank, fs));
+        }
+        // Through updateDampingLaw (b1 not floored): 40 s.
+        {
+            const auto b1 = static_cast<float>(ln1000 / 40.0);
+            Bank bank;
+            bank.prepare(fs);
+            bank.setModes(&freq, &amp, 1, Bank::DampingLaw{.b1 = 1.0f, .b3 = 0.0f}, 0.0f, 0.0f);
+            bank.updateDampingLaw(Bank::DampingLaw{.b1 = b1, .b3 = 0.0f});
+            bank.snapCoefficients();
+            check(fs, "updateDampingLaw", ln1000 / static_cast<double>(b1), t5_82MeasureT60(bank, fs));
+        }
+        // A release on a long law: raiseReleaseDecayRate to a 10 s total, and damp() with the per-sample scale
+        // of the same added rate (the expected rate reads the float scale damp() was handed).
+        {
+            const float b1 = kFloorB1;
+            const auto added = static_cast<float>(ln1000 / 10.0) - b1;
+            Bank raised;
+            raised.prepare(fs);
+            raised.setModes(&freq, &amp, 1, Bank::DampingLaw{.b1 = b1, .b3 = 0.0f}, 0.0f, 0.0f);
+            raised.raiseReleaseDecayRate(added);
+            check(fs, "raiseReleaseDecayRate", ln1000 / (static_cast<double>(b1) + static_cast<double>(added)),
+                  t5_82MeasureT60(raised, fs));
+
+            const auto scale = static_cast<float>(std::exp(-static_cast<double>(added) / fs));
+            Bank damped;
+            damped.prepare(fs);
+            damped.setModes(&freq, &amp, 1, Bank::DampingLaw{.b1 = b1, .b3 = 0.0f}, 0.0f, 0.0f);
+            damped.damp(scale);
+            const double dampRate = static_cast<double>(b1) - std::log(static_cast<double>(scale)) * fs;
+            check(fs, "damp", ln1000 / dampRate, t5_82MeasureT60(damped, fs));
+        }
     }
 }

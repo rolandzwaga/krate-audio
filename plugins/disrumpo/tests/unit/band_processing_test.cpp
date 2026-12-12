@@ -13,9 +13,14 @@
 
 #include "dsp/band_processor.h"
 #include "dsp/band_state.h"
+#include "../test_support/disrumpo_rig.h"
 
 #include <array>
 #include <cmath>
+#include <cstdio>
+#include <memory>
+#include <numbers>
+#include <vector>
 
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
@@ -322,4 +327,79 @@ TEST_CASE("BandProcessor reset clears smoother states", "[band][US3]") {
 
     // After reset, smoothing state should be cleared
     // Next process should start fresh
+}
+
+// =============================================================================
+// Drive gate (block-rate audit T5.48, RULE-1206-DRIVE-GATE-CROSSFADE)
+// =============================================================================
+
+TEST_CASE("BandProcessor drive gate opening and closing crossfades like a factor change",
+          "[band][oversampling][crossfade][drive-gate]") {
+    // A band at 2x or 4x runs at 1x while its drive is 0 (an exact passthrough). Drive 0 -> 5
+    // (and back to 0) moves it between the 1x passthrough and the oversampled clock: that switch
+    // crossfades over kFactorCrossfadeMs like a factor change (D-034, follow-up 6), so the output
+    // has no run of exact zeros (a cold oversampler switched in place) and its largest sample step
+    // around the change stays within 1.3 x the steady windows' (the law of "Parameter steps during
+    // playback keep the jump ratio at most 1.3").
+    constexpr size_t kBlock = 512;
+    struct TypeCase {
+        Disrumpo::DistortionType type;
+        int factor;
+        const char* name;
+    };
+    for (const double sr : {44100.0, 96000.0}) {
+        for (const TypeCase& tc : {TypeCase{Disrumpo::DistortionType::Tube, 2, "Tube"},
+                                   TypeCase{Disrumpo::DistortionType::HardClip, 4, "HardClip"}}) {
+            // The processor's path: a morph band whose nodes carry the drive
+            auto bp = std::make_unique<Disrumpo::BandProcessor>();
+            bp->prepare(sr, kBlock);
+            const auto nodesAt = [&tc](float drive) {
+                std::array<Disrumpo::MorphNode, Disrumpo::kMaxMorphNodes> nodes = {
+                    {Disrumpo::MorphNode(0, 0.0f, 0.0f, tc.type), Disrumpo::MorphNode(1, 1.0f, 0.0f, tc.type),
+                     Disrumpo::MorphNode(2, 0.0f, 1.0f, tc.type), Disrumpo::MorphNode(3, 1.0f, 1.0f, tc.type)}};
+                for (auto& node : nodes) node.commonParams.drive = drive;
+                return nodes;
+            };
+            bp->setMorphEnabled(true);
+            bp->setMorphNodes(nodesAt(0.0f), 2);
+            REQUIRE(bp->getOversampleFactor() == tc.factor);
+
+            const auto len = static_cast<size_t>(sr * 1.5);
+            const size_t openAt = (static_cast<size_t>(sr * 0.5) / kBlock) * kBlock;
+            const size_t closeAt = (static_cast<size_t>(sr * 1.0) / kBlock) * kBlock;
+            const double amp = std::pow(10.0, -12.0 / 20.0);
+            std::vector<float> outL(len);
+            std::vector<float> outR(len);
+            for (size_t i = 0; i < len; ++i) {
+                outL[i] = static_cast<float>(
+                    amp * std::sin(2.0 * std::numbers::pi * 220.0 * static_cast<double>(i) / sr));
+                outR[i] = outL[i];
+            }
+            for (size_t start = 0; start < len; start += kBlock) {
+                if (start == openAt) {
+                    bp->setMorphNodes(nodesAt(5.0f), 2);
+                } else if (start == closeAt) {
+                    bp->setMorphNodes(nodesAt(0.0f), 2);
+                }
+                bp->processBlock(outL.data() + start, outR.data() + start, std::min(kBlock, len - start));
+            }
+
+            // No run of exact zeros once the input has started
+            size_t run = 0;
+            size_t longestZeroRun = 0;
+            for (size_t i = 1; i < len; ++i) {
+                run = outL[i] == 0.0f ? run + 1 : 0;
+                longestZeroRun = std::max(longestZeroRun, run);
+            }
+            const auto cont = Disrumpo::TestSupport::stepContinuity(outL, {openAt, closeAt}, sr, 1);
+            std::printf("T5.48 %s %.0f Hz: open jump ratio %.3f, close jump ratio %.3f, longest zero run %zu\n",
+                        tc.name, sr, cont[0].ratio, cont[1].ratio, longestZeroRun);
+            INFO(tc.name << " at " << sr << " Hz: open ratio " << cont[0].ratio << ", close ratio " << cont[1].ratio
+                         << ", longest zero run " << longestZeroRun);
+            CHECK(longestZeroRun <= 1);
+            CHECK(cont[0].nonFinite == 0);
+            CHECK(cont[0].ratio <= 1.3);
+            CHECK(cont[1].ratio <= 1.3);
+        }
+    }
 }

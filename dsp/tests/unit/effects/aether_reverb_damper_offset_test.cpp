@@ -90,20 +90,19 @@ constexpr std::uint32_t kNegInfBits = 0xFF800000u;
 // ------------------------------------------------------------------------------
 // The shipped damping law, recomputed from PUBLIC data only.
 //
-// Transcribed line for line from AetherReverb::updateDecayAndDamping()
-// (aether_reverb.h:3138-3149), including the gDC > 1e-10f guard at :3145 that
-// the prose summary elides. `m` comes from getEffectiveDelayLengthSamples(i),
+// Transcribed from AetherReverb::updateDecayAndDamping() (since BR-044 the
+// gDC > 1e-10f guard lives in jotDampingCoeff). `m` comes from
+// getEffectiveDelayLengthSamples(i),
 // which is the same effectiveDelay_[i] the engine reads at :3142.
 // ------------------------------------------------------------------------------
 [[nodiscard]] float shippedDampCoeff(float m, float decaySeconds, float damping,
                                      float sr) noexcept {
     const float t60dc = decaySeconds;
     const float t60nyq = t60dc * std::pow(kDampingNyquistRatioMirror, damping);
-    const float gDC = std::pow(10.0f, -3.0f * m / (t60dc * sr));
-    const float gNyq = std::pow(10.0f, -3.0f * m / (t60nyq * sr));
-    float ratio = (gDC > 1e-10f) ? (gNyq / gDC) : 1.0f;
-    ratio = std::clamp(ratio, 0.0f, 1.0f);
-    return std::clamp((2.0f * ratio) / (1.0f + ratio), 0.001f, 1.0f);
+    // BR-044: the Jot law is computed at 44.1 kHz and brought to sr by the
+    // shared jotDampingCoeff (core/rate_reference.h), as the engine does.
+    return std::clamp(static_cast<float>(Krate::DSP::jotDampingCoeff(t60dc, t60nyq, m / sr, sr)),
+                      0.001f, 1.0f);
 }
 
 // ------------------------------------------------------------------------------

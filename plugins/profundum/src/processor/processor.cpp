@@ -16,7 +16,6 @@
 #include "plugin_ids.h"
 
 #include "pluginterfaces/vst/ivstattributes.h"
-#include "pluginterfaces/vst/ivstprocesscontext.h"
 
 #include "preset/preset_state_transport.h"  // Phase 13 FR-031, state-path-audit: preset save / browser load
 // Phase 12 T020 (plan 4.4): DataExchangeHandler's definition (forward-declared in processor.h).
@@ -51,31 +50,6 @@ constexpr std::uint8_t kLeafAmpReleaseMs = 21;
 static_assert(std::string_view(Krate::DSP::BassMorphEngine::kLawTable[kLeafAmpReleaseMs].name) == "ampEnv.releaseMs",
               "getTailSamples reads leaf 21 as the amp release (morph_state.h:210)");
 
-// FR-060: ceil(ms * fs / 1000) as an exact integer under /fp:fast and -ffast-math. Those modes may replace the
-// division by a multiplication with the inexact reciprocal 0.001 (or reassociate it with the product), so a quotient
-// that is exactly an integer can land one ulp above it and ceil() adds a sample. The quotient is corrected against
-// q * 1000, which is exact for any tail length.
-[[nodiscard]] double ceilMsToSamples(double ms, double fs) noexcept {
-    const double x = ms * fs;
-    double q = std::ceil(x / 1000.0);
-    if ((q - 1.0) * 1000.0 >= x) {
-        q -= 1.0;
-    } else if (q * 1000.0 < x) {
-        q += 1.0;
-    }
-    return q;
-}
-
-// Plan 3.2 (V-proc:48-54): clamp into [0, total - 1]; past-the-end -> last
-// sample, negative -> 0 (FR-025). total > 0 here (guard 5 returned otherwise).
-[[nodiscard]] std::int32_t clampOffset(int32 o, std::size_t total) noexcept {
-    const auto last = static_cast<std::int32_t>(total - 1u);
-    if (o < 0) {
-        return 0;
-    }
-    return (o > last) ? last : static_cast<std::int32_t>(o);
-}
-
 // Plan 3.2 (V-proc:58-60, FR-026): v > 0 maps to [1, 127], so a tiny velocity
 // (0.003) is still a note-on and never the engine's velocity-0 note-off
 // (engine.h:264-270).
@@ -87,26 +61,25 @@ static_assert(std::string_view(Krate::DSP::BassMorphEngine::kLawTable[kLeafAmpRe
     return pitch >= 0 && pitch <= 127;
 }
 
-// FR-010: the LAST point of a queue, finite (bit-pattern test, fast-math immune) and clamped to [0, 1].
-// False (nothing to apply) for an empty queue, a failed read or a non-finite value.
-[[nodiscard]] bool lastPointOf(IParamValueQueue* queue, ParamValue& value) noexcept {
-    if (queue == nullptr) {
-        return false;
+// Block-rate T3.3 (design section 3 Profundum (3)): every ID the controller registers with stepCount > 0 (the
+// StringListParameters, the toggles and Pitch Bend Range), sorted: AutomationPolicy::Discrete. The processor includes
+// no controller code, so the list is restated here; Profundum_BlockRate_Policy_registered fails on any mismatch.
+constexpr std::array<ParamID, 29> kSteppedParamIds{
+    kVoiceModeId,          kPolyphonyId,          kAnchorWaveformId,      kAnchorModeId,           kNoteMonoPriorityId,
+    kNoteLegatoId,         kNotePortamentoModeId, kNoteGlideModeId,       kNoteMemoryId,           kNoteRetriggerId,
+    kNotePitchBendRangeId, kCharacterId,          kFieldImageModeId,      kFieldMotionSourceId,    kFieldSyncId,
+    kFieldSyncRateId,      kMotionSourceId,       kMotionTargetId,        kMotionCycleShapeId,     kMotionCycleSyncId,
+    kMotionCycleSyncRateId, kMotionCycleRetriggerId, kMotionPolarityId,   kMorphAnchorModeId,      kMorphEditTargetId,
+    kMorphModSourceId,     kMorphModCycleShapeId, kMorphModCycleSyncId,   kMorphModCycleSyncRateId};
+static_assert(std::is_sorted(kSteppedParamIds.begin(), kSteppedParamIds.end()), "binary_search needs a sorted table");
+
+// The stepped E-parameters (Sound routes among kSteppedParamIds): heldSoundSteps_ holds one value per such ID.
+[[nodiscard]] constexpr std::size_t countSteppedSoundRoutes() noexcept {
+    std::size_t n = 0;
+    for (const ParamID id : kSteppedParamIds) {
+        n += (id < static_cast<ParamID>(kNumRoutedIds) && kParamRoutes[id].kind == RouteKind::Sound) ? 1u : 0u;
     }
-    const int32 count = queue->getPointCount();
-    if (count <= 0) {
-        return false;
-    }
-    int32 offset = 0;
-    ParamValue v = 0.0;
-    if (queue->getPoint(count - 1, offset, v) != kResultTrue) {
-        return false;
-    }
-    if (!Krate::DSP::detail::isFinite(v)) {  // db_utils.h:125 (double)
-        return false;
-    }
-    value = std::clamp(v, 0.0, 1.0);
-    return true;
+    return n;
 }
 
 using EndpointBlob = std::array<std::byte, Krate::DSP::kMorphStateBytes>;
@@ -127,6 +100,64 @@ using EndpointBlob = std::array<std::byte, Krate::DSP::kMorphStateBytes>;
     return e == 1u ? Krate::DSP::BassMorphEngine::Endpoint::B : Krate::DSP::BassMorphEngine::Endpoint::A;
 }
 
+// Block-rate T3.3 (design 2.3 "getState"): one pending (id, normalized) pair laid onto the state image getState built
+// from the atomics, with the parameter's own taper: the image's block round-trips through a LOCAL pack and the handler
+// the audio thread uses, so no live atomic is written and no endpoint is marked dirty. A Sound value goes to the
+// endpoint @p editTarget selects (a pending value is delivered before any Edit Target step, so the target in force is
+// the one it was made for). Performance IDs (4-7) are never persisted. Any thread.
+void applyPendingToSnapshot(ComponentState& snapshot, std::size_t editTarget, ParamID id, double value) noexcept {
+    if (id >= static_cast<ParamID>(kNumRoutedIds)) {
+        return;
+    }
+    switch (kParamRoutes[id].kind) {
+        case RouteKind::Global: {
+            GlobalParams local;
+            applyGlobalState(snapshot.global, local);
+            handleGlobalParamChange(local, id, value);
+            snapshot.global = toGlobalState(local);
+            return;
+        }
+        case RouteKind::Macro: {
+            MacroParams local;
+            applyMacroState(snapshot.macro, local);
+            handleMacroParamChange(local, id, value);
+            snapshot.macro = toMacroState(local);
+            return;
+        }
+        case RouteKind::Note: {
+            NoteParams local;
+            applyNoteState(snapshot.note, local);
+            handleNoteParamChange(local, id, value);
+            snapshot.note = toNoteState(local);
+            return;
+        }
+        case RouteKind::MorphControl: {
+            MorphControlParams local;
+            applyMorphControlState(snapshot.morph, local);
+            static_cast<void>(handleMorphControlParamChange(local, id, value));
+            snapshot.morph = toMorphControlState(local);
+            return;
+        }
+        case RouteKind::MorphMod: {
+            MorphModParams local;
+            applyMorphModState(snapshot.morphMod, local);
+            static_cast<void>(handleMorphModParamChange(local, id, value));
+            snapshot.morphMod = toMorphModState(local);
+            return;
+        }
+        case RouteKind::Sound: {
+            EndpointParams local;
+            local.store(leafBitsOf(snapshot.endpoints[editTarget]));
+            static_cast<void>(handleSoundParamChange(local, id, value));
+            snapshot.endpoints[editTarget] = morphStateFromLeafBits(local.load());
+            return;
+        }
+        case RouteKind::Performance:
+        case RouteKind::None:
+            return;
+    }
+}
+
 // Plan 4.5: "an empty result means the caller uses the default name".
 [[nodiscard]] EndpointName nameOrDefault(const EndpointName& name, Krate::DSP::BassMorphEngine::Endpoint e) noexcept {
     return name.length == 0u ? defaultEndpointName(e) : name;
@@ -137,8 +168,9 @@ using EndpointBlob = std::array<std::byte, Krate::DSP::kMorphStateBytes>;
 // T014's endpoint_names.h keeps its own constants so it stays independent of plugin_ids.h; T019 ties them here.
 static_assert(kEndpointNameBytes == kEndpointNameMaxBytes, "endpoint_names.h and plugin_ids.h agree on 31 bytes");
 static_assert(kEndpointNameBlock == kEndpointNameBlockBytes, "endpoint_names.h and plugin_ids.h agree on 32 bytes");
+static_assert(countSteppedSoundRoutes() <= Processor::kMaxHeldSoundSteps, "heldSoundSteps_ holds one value per ID");
 
-Processor::Processor() {
+Processor::Processor() : slicer_(std::make_unique<Slicer>()) {  // control thread (createInstance)
     setControllerClass(kControllerUID);
 }
 
@@ -233,6 +265,10 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup) {
     // 3. engine.h:147; allocates (control thread). FR-043: the persisted seed is in force from prepare on
     //    (setSeed only stores it, engine.h:373; prepare ends in reset(), which derives the drift seeds).
     engine_->setSeed(seed_.load(std::memory_order_relaxed));
+    // Block-rate T3.3 (design 2.3): no process() runs here. The curve values a parameter-only call left pending (FR-043:
+    // a host may flush parameters before setup) reach the store now, before step 3a pushes it and reset() below
+    // clears what the slicer holds.
+    slicer_->flushPending(*this);
     // 3a. FR-064 (SC-018 AT-11): setState() may have run first. The endpoint slots and the engine setters go in
     //     BEFORE prepare: prepare resolves its initial state (voices, Mass law, dynamics, field, post stages) from
     //     the endpoints and position the engine holds (engine.h:147-196), so the first block renders the loaded
@@ -244,16 +280,27 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup) {
     Krate::DSP::ProfundumEngineConfig cfg = makeProfundumEngineConfig();
     cfg.seams = engineSeamsForTest_;
     engine_->prepare(sr, cfg);
+    lastPushedCmp_ = static_cast<CompareMode>(compareMode_.load(std::memory_order_relaxed));  // step 3a's push
+    // Block-rate T3.1 (design 2.4, 2.9): the reference cell and the slicer. No maxSlice: the engine splits on its
+    // own 32-sample grid (engine.h:420-440). T3.2 (design 2.8): the engine's grid is the controller clock; the engine
+    // advances it inside processBlock, the slicer only reads it. The engine lives from initialize() to terminate(),
+    // so the pointer outlives every process() call.
+    cell_.prepare(Krate::DSP::ControlClock::referenceTime(512, sr));
+    slicer_->prepare(sr, Krate::Plugins::SliceClocks{.cell = {.clock = &cell_, .slicerAdvances = true},
+                                                     .controller = {.clock = &engine_->controlClock(),
+                                                                    .slicerAdvances = false},
+                                                     .maxSlice = 0});
     spectrum_.prepare(sr);  // Phase 12 FR-073 (plan 4.4): control thread; every later frame carries this rate
     // 3b. FR-052 (Vorago processor.cpp:214): no note sounds across a re-prepare, so the sustain latch forgets
     //     everything without releasing.
     latch_.clearWithoutRelease();
     // 4. smoother.h:160
     outputGain_.configure(kOutputGainSmoothMs, static_cast<float>(sr));
-    snapGainPending_ = true;
     // 5. (step 3a applied the endpoint slots and the setters before prepare.)
     // 6.
     prepared_ = true;
+    // Block-rate T3.2: arms the slicer's activation snap (snapToParameters) for the first rendered slice.
+    (*slicer_).reset();
     tailSampleRate_.store(sr, std::memory_order_release);  // FR-060 (plan 4.5.7)
     return AudioEffect::setupProcessing(setup);
 }
@@ -264,7 +311,11 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup) {
 // context exists (SC-017.7).
 tresult PLUGIN_API Processor::setActive(TBool state) {
     if (state != 0) {
-        snapGainPending_ = true;  // no allocation (SC-017.7)
+        // Block-rate T3.1: rewinds the cell, clears pending values and the transport; T3.2: arms the activation snap
+        // (snapToParameters, the output gain). No allocation (SC-017.7). T3.3: no process() runs, so the curve values
+        // a parameter-only call left pending are delivered first, never cleared.
+        slicer_->flushPending(*this);
+        (*slicer_).reset();
         // Phase 12 FR-071 / FR-076 (plan 4.4): open the spectrum queue. Host thread, audio stopped: the SDK
         // fallback's allocations in onActivate (dataexchange.cpp:76-105) never reach the audio thread. processSetup
         // is the AudioEffect member setupProcessing() filled. The first process() probes whether it opened.
@@ -285,6 +336,8 @@ tresult PLUGIN_API Processor::setActive(TBool state) {
         if (dataExchangeHandler_ != nullptr) {
             dataExchangeHandler_->onDeactivate();
         }
+        // Block-rate T3.1 / T3.3: no process() runs; every pending curve value is delivered and pushed once.
+        slicer_->flushPending(*this);
         // FR-052 (plan 4.5.6; Vorago processor.cpp:250): release every latched note before the reset. Processing has
         // stopped, so the engine's event queue is safe to write here.
         latch_.releaseAll([this](std::uint8_t n) noexcept {
@@ -341,201 +394,240 @@ tresult PLUGIN_API Processor::disconnect(IConnectionPoint* other) {
     return AudioEffect::disconnect(other);
 }
 
-// FR-024, FR-025, FR-029, FR-030 (plan 2.5.6, 3.2).
+// FR-024, FR-025, FR-029, FR-030 (plan 2.5.6, 3.2). Block-rate T3.1 (design section 4, step 1): the thread
+// hand-offs stay before the shared slicer's run(); the parameter read, the event order, the slice loop, the bus
+// guards and the tempo are the slicer's (block_slicer.h); the rendering is render(), the per-call publishing stays
+// after run(). T3.2 (design section 4, step 2): the pushes run where a value is delivered (onParamsDelivered) or
+// once after a request, and the restore hand-off is consumed before run().
 tresult PLUGIN_API Processor::process(ProcessData& data) {
     const Krate::DSP::ScopedDenormalMode denormalGuard;  // FIRST statement (FR-024.1)
     // Plan 4.5.1 step 1: the compare mode is read ONCE per call (FR-032).
-    const auto cmp = static_cast<CompareMode>(compareMode_.load(std::memory_order_relaxed));
+    cmp_ = static_cast<CompareMode>(compareMode_.load(std::memory_order_relaxed));
+    // Block-rate T3.2 (design section 3 Profundum (4)): the push runs where a value is delivered, so a compare mode
+    // that differs from the one last pushed (a kMsgCompare, the reset to A.B in setActive(false) or setState) asks
+    // for one push in this call. Taken here, after the once-per-call read (FR-032), never in notify.
+    if (cmp_ != lastPushedCmp_) {
+        slicer_->requestParamPush();
+    }
     applyPendingCopy();  // step 2, FR-030: before the parameters, so a same-block edit lands on top of the copy
-    processParameterChanges(data.inputParameterChanges);  // FR-024.2: before the guards
-    // Plan 4.5.1 step 4 (FR-052): every early return after the parameters still owes the latch this block's pedal
-    // points (state only, and only when prepared; Vorago processor.cpp:839-846).
-    if (data.numOutputs <= 0 || data.outputs == nullptr) {
-        applyPendingPedalPointsImmediately();
-        return kResultOk;  // guard 2: parameter-only call
-    }
-    if (data.outputs[0].channelBuffers32 == nullptr) {
-        applyPendingPedalPointsImmediately();
-        return kResultOk;  // guard 3
-    }
-    if (data.outputs[0].numChannels < 2) {
-        applyPendingPedalPointsImmediately();
-        return kResultOk;  // guard 4
-    }
-    if (data.numSamples <= 0) {
-        applyPendingPedalPointsImmediately();
-        return kResultOk;  // guard 5
-    }
-    const auto total = static_cast<std::size_t>(data.numSamples);
-    float* outL = data.outputs[0].channelBuffers32[0];
-    float* outR = data.outputs[0].channelBuffers32[1];
-    if (outL == nullptr || outR == nullptr) {
-        applyPendingPedalPointsImmediately();
-        return kResultOk;  // guard 6
-    }
-    if (!prepared_ || engine_ == nullptr) {  // guard 7: the not-ready path
-        std::fill_n(outL, total, 0.0f);
-        std::fill_n(outR, total, 0.0f);
-        data.outputs[0].silenceFlags = 3;
-        applyPendingPedalPointsImmediately();  // step 5: unprepared, so the points are dropped (as in Vorago)
-        return kResultOk;
-    }
-
-    // Plan 4.5.1 step 6 (FR-052): setState asked for the latch to forget everything without releasing.
-    if (clearLatchPending_.exchange(false, std::memory_order_acquire)) {
+    out_ = Krate::Plugins::resolveMainOut(data);  // FR-030 guards 2-4 and 6 (process_bus.h)
+    callRenders_ = out_.valid && data.numSamples > 0 && prepared_ && engine_ != nullptr;
+    // Plan 4.5.1 step 6 (FR-052): setState asked for the latch to forget everything without releasing. Block-rate T3.3:
+    // taken before every call that can dispatch events (a zero-length call dispatches them too, BR-126).
+    if (prepared_ && engine_ != nullptr && clearLatchPending_.exchange(false, std::memory_order_acquire)) {
         latch_.clearWithoutRelease();
     }
-
-    applyEndpoints();         // plan 4.5.1 step 7 (FR-013, FR-055)
-    pushParamsToEngine(cmp);  // step 8, FR-024.4: every rendered block (change-only no-ops in the engine)
-    applyPendingRestore();    // step 9, FR-042: endpoints, then the explicit morph fields, then the runtime blob
-    if (data.processContext != nullptr &&
-        (data.processContext->state & ProcessContext::kTempoValid) != 0) {
-        // FR-027; engine.h:299-303 keeps the previous tempo for a non-finite or <= 0 value.
-        engine_->setTempoBpm(static_cast<float>(data.processContext->tempo));
+    if (callRenders_) {
+        // Phase 12 FR-071 (plan 4.4): the one-time queue probe. The SDK gives the processor no open / closed signal
+        // (onActivate returns void), so the first process() after activation asks for a block, once, on the audio
+        // thread ("call only in process call", dataexchange.h:90). Nothing was sent in this activation and
+        // numBlocks = 4, so an invalid block means the queue did not open; a valid one stays locked as the current
+        // block until the first publish sends it (lockBlock, dataexchange.cpp:249-250). ProbePending implies a
+        // handler exists.
+        if (queueState_.load(std::memory_order_acquire) == SpectrumQueueState::ProbePending) {
+            const Steinberg::Vst::DataExchangeBlock block = dataExchangeHandler_->getCurrentOrNewBlock();
+            const bool open = block.blockID != Steinberg::Vst::InvalidDataExchangeBlockID && block.data != nullptr &&
+                              block.size >= sizeof(ProfundumSpectrumFrame);
+            queueState_.store(open ? SpectrumQueueState::Open : SpectrumQueueState::Closed,
+                              std::memory_order_release);
+        }
+        spectrumOn_ = queueState_.load(std::memory_order_relaxed) == SpectrumQueueState::Open || spectrumForced_;
+        lastSliceCount_ = 0;
+        // Block-rate T3.2 (BR-244, design section 3 Profundum (5)): the restore hand-off is consumed BEFORE the
+        // block's parameter points. The endpoints and morph fields the state loaded reach the engine first, so a
+        // restore's re-snap (restoreMorphRuntime -> resetDependents) lands on the LOADED state; this call's t = 0
+        // automation then arrives through onParamsDelivered and slews as in an instance without setState (plan
+        // 4.5.1 step 9: endpoints, then the explicit morph fields, then the runtime blob).
+        if (restorePending()) {
+            applyEndpoints();
+            pushParamsToEngine(cmp_);
+            applyPendingRestore();
+        }
     }
-    outputGain_.setTarget(globalParams_.outputGain.load(std::memory_order_relaxed));  // smoother.h:170
-    if (snapGainPending_) {
-        outputGain_.snapTo(outputGain_.getTarget());  // smoother.h:263
-        snapGainPending_ = false;
+
+    // FR-024.2 / FR-025 / FR-052: every parameter point and event of the call, a call without samples or output
+    // included (onParam / onEvent decide what such a call applies).
+    const tresult result = slicer_->run(data, *this, Krate::Plugins::SliceOptions{.needsAudioOut = true});
+    // Block-rate T3.3 (FR-024.2, FR-043): an unprepared processor has no reference cell, so no tick would ever deliver
+    // a curve value; they reach the store at once, as setupProcessing would deliver them.
+    if (!prepared_ || engine_ == nullptr) {
+        slicer_->flushPending(*this);
     }
 
-    // Plan 3.2 / FR-025: the first kMaxEventsPerBlock events, offsets clamped,
-    // stable-sorted by offset.
-    const std::size_t numSorted = buildEventOrder(data.inputEvents, total);
+    if (callRenders_) {
+        // Plan 4.5.1 step 12 (FR-041, FR-032): publish the runtime blob of every rendered block, on the cmp read
+        // once at the top of this call, and freeze the publication while the compare is A or B.
+        // FR-042: the consumed restore sequence is marked applied only AFTER the publication, so getState keeps
+        // writing the loaded blob until the restored engine's own blob has been published (plan 4.5.2 precedence
+        // 1).
+        if (cmp_ == CompareMode::AB) {
+            publishRuntime();
+            restoreAppliedSeq_.store(restoreSeenSeq_, std::memory_order_release);
+        }
+        publishSpectrumFrame();  // Phase 12 FR-071 (plan 4.4): at most one frame per call, after the slice loop
+        data.outputs[0].silenceFlags = 0;  // FR-024.6: every rendered block
+    } else if (out_.valid && data.numSamples > 0) {
+        data.outputs[0].silenceFlags = 3;  // guard 7, the not-ready path: render() wrote zeros
+    }
+    return result;
+}
 
-    // Plan 3.2 overflow queue (V-proc:375-415): events past kMaxEventsPerBlock are
-    // NOT stored. They are read straight from data.inputEvents in list order once
-    // the sorted queue is exhausted, each at max(clampOffset, previous effective
-    // offset) seeded with the last sorted offset - non-decreasing, so the cursor
-    // never rewinds and nothing is dropped or allocated.
-    const int32 eventCount = (data.inputEvents != nullptr) ? data.inputEvents->getEventCount() : 0;
-    const std::size_t overflowEnd =
-        (eventCount > 0) ? std::max(static_cast<std::size_t>(eventCount), kMaxEventsPerBlock)
-                         : kMaxEventsPerBlock;
-    std::size_t next = 0;                           // sorted-queue read index
-    std::size_t overflowNext = kMaxEventsPerBlock;  // overflow-queue list index
-    std::int32_t overflowMax = (numSorted > 0) ? eventOrder_[numSorted - 1u].offset : 0;
+// ---- Block-rate T3.1: the HostBlockSlicer handler ----
 
-    // The ONE "next pending event" helper feeding both the dispatch loop and the
-    // slice-end computation (plan 2.5.6): sorted queue first, then overflow.
-    Event pending{};
-    std::int32_t pendingOffset = 0;
-    bool havePending = false;
-    const auto loadPending = [&]() noexcept {
-        while (!havePending) {
-            if (next < numSorted) {
-                if (data.inputEvents->getEvent(eventOrder_[next].listIndex, pending) == kResultOk) {
-                    pendingOffset = eventOrder_[next].offset;
-                    havePending = true;
-                }
-                ++next;
-            } else if (overflowNext < overflowEnd) {
-                if (data.inputEvents->getEvent(static_cast<int32>(overflowNext), pending) ==
-                    kResultOk) {
-                    overflowMax = std::max(clampOffset(pending.sampleOffset, total), overflowMax);
-                    pendingOffset = overflowMax;
-                    havePending = true;
-                }
-                ++overflowNext;
-            } else {
+// Block-rate T3.3 (design section 3 Profundum (3), 2.3): the MIDI-mapped Pitch Bend, Mod Wheel and Channel Pressure are
+// Controller (every point a step, delivered at the engine's 32-sample tick); Sustain is a Pedal (transitions at their
+// offsets, after the notes at the same offset, FR-052); every ID the controller registers with stepCount > 0 is
+// Discrete (at its offset); every other ID is Continuous (the host's curve on the reference cell).
+// Profundum_BlockRate_Policy_registered holds the table to the controller's registration.
+Krate::Plugins::AutomationPolicy Processor::policyOf(ParamID id) noexcept {
+    using Krate::Plugins::AutomationPolicy;
+    if (id == kSustainPedalId) {
+        return AutomationPolicy::Pedal;
+    }
+    if (id == kPitchBendId || id == kModWheelId || id == kChannelPressureId) {
+        return AutomationPolicy::Controller;
+    }
+    return std::binary_search(kSteppedParamIds.begin(), kSteppedParamIds.end(), id) ? AutomationPolicy::Discrete
+                                                                                     : AutomationPolicy::Continuous;
+}
+
+// Block-rate T3.43 (ruling 2026-12-04, row "T3.42 (c)"): an Edit Target step re-targets every E-parameter, the IDs
+// whose kParamRoutes kind is RouteKind::Sound (onParam routes them to the endpoint the Edit Target in force selects), so
+// such an ID's next curve value is delivered again when equal: Mass 0 on A, Edit Target B, Mass 0 writes B
+// (Profundum_MassPerformanceOffset). No other step re-targets anything; every other ID stays change-only.
+bool Processor::retargets(ParamID stepId, ParamID id) noexcept {
+    return stepId == kMorphEditTargetId && id < static_cast<ParamID>(kNumRoutedIds) &&
+           kParamRoutes[id].kind == RouteKind::Sound;
+}
+
+// FR-010 / FR-011 (plan 4.5.1 step 3). The value arrives finite and clamped to [0, 1] (block_automation.h).
+//   Edit Target: applied at its offset. An Edit Target change alone writes nothing else (SC-009 #2);
+//   a continuous E-parameter (a Sound route): written at once to the slot of the Edit Target in force when it is
+//     delivered. The slicer delivers every pending curve value before a step (design 2.3), so an edit made before
+//     an Edit Target point reaches the endpoint it was made for;
+//   a stepped E-parameter (a Sound route, Discrete): a step of the same position as an Edit Target point, delivered
+//     in queue order, so it is held until onParamsDelivered routes it to the slot the position's final Edit Target
+//     selects, whatever the queue order (FR-010 pass 2);
+//   Sustain Pedal (FR-052): the display mirror, then the latch, only on a prepared engine; an unprepared call drops
+//     the transition (Vorago processor.cpp:839-846);
+//   everything else: routed by kParamRoutes at once (the slot argument is read only for Sound routes).
+void Processor::onParam(ParamID id, double value, Krate::Plugins::AutomationPolicy /*policy*/) noexcept {
+    if (id == kSustainPedalId) {
+        static_cast<void>(handlePerformanceParamChange(perfParams_, kSustainPedalId, value));
+        if (prepared_ && engine_ != nullptr) {
+            applyPedalPoint(value >= 0.5);
+        }
+        return;
+    }
+    if (id == kMorphEditTargetId) {
+        static_cast<void>(handleMorphControlParamChange(morphParams_, kMorphEditTargetId, value));
+        return;
+    }
+    if (id < static_cast<ParamID>(kNumRoutedIds) && kParamRoutes[id].kind == RouteKind::Sound &&
+        policyOf(id) == Krate::Plugins::AutomationPolicy::Discrete) {
+        for (std::size_t k = 0; k < numHeldSoundSteps_; ++k) {
+            if (heldSoundSteps_[k].first == id) {
+                heldSoundSteps_[k].second = value;  // the last point of an ID at this position wins
                 return;
             }
         }
-    };
-
-    // Phase 12 FR-071 (plan 4.4): the one-time queue probe. The SDK gives the processor no open / closed signal
-    // (onActivate returns void), so the first process() after activation asks for a block, once, on the audio thread
-    // ("call only in process call", dataexchange.h:90). Nothing was sent in this activation and numBlocks = 4, so an
-    // invalid block means the queue did not open; a valid one stays locked as the current block until the first
-    // publish sends it (lockBlock, dataexchange.cpp:249-250). ProbePending implies a handler exists.
-    if (queueState_.load(std::memory_order_acquire) == SpectrumQueueState::ProbePending) {
-        const Steinberg::Vst::DataExchangeBlock block = dataExchangeHandler_->getCurrentOrNewBlock();
-        const bool open = block.blockID != Steinberg::Vst::InvalidDataExchangeBlockID && block.data != nullptr &&
-                          block.size >= sizeof(ProfundumSpectrumFrame);
-        queueState_.store(open ? SpectrumQueueState::Open : SpectrumQueueState::Closed, std::memory_order_release);
+        heldSoundSteps_[numHeldSoundSteps_++] = {id, value};  // countSteppedSoundRoutes() static_assert
+        return;
     }
-    const bool spectrumOn = queueState_.load(std::memory_order_relaxed) == SpectrumQueueState::Open || spectrumForced_;
+    routeParamChange(endpoints_[morphParams_.editTarget.load(std::memory_order_relaxed) == 1 ? 1u : 0u], id, value);
+}
 
-    std::size_t cursor = 0;
-    lastSliceCount_ = 0;
-    std::size_t pedalNext = 0;  // FR-052: the second cursor, over pedalPoints_ (Vorago processor.cpp:419-447)
-    while (cursor < total) {
-        // 1. Every event due at this slice start (a WHILE: same-offset events all
-        //    fire, so equal offsets never make a zero-length slice).
-        loadPending();
-        while (havePending && std::cmp_less_equal(pendingOffset, cursor)) {
-            dispatchEvent(pending);  // FR-026, latch-aware (FR-052)
-            havePending = false;
-            loadPending();
-        }
-        // 1b. Then every pedal point due here (equal offsets: notes first).
-        while (pedalNext < numPedalPoints_ &&
-               std::cmp_less_equal(clampOffset(pedalPoints_[pedalNext].offset, total), cursor)) {
-            applyPedalPoint(pedalPoints_[pedalNext]);
-            ++pedalNext;
-        }
-        // 2. Slice end = min(next event, next pedal point, total). Every offset <= cursor was consumed above, so
-        //    sliceEnd > cursor. No slice cap: the engine splits on its own 32-sample grid (engine.h:420-440).
-        std::size_t sliceEnd = havePending ? static_cast<std::size_t>(pendingOffset) : total;
-        if (pedalNext < numPedalPoints_) {
-            sliceEnd = std::min(sliceEnd,
-                                static_cast<std::size_t>(clampOffset(pedalPoints_[pedalNext].offset, total)));
-        }
-        const std::size_t n = sliceEnd - cursor;
-        if (spectrumOn) {
-            // Phase 12 FR-072 (plan 4.4, 5.1): sub-slice at the engine's own grid points only, where processBlock
-            // already splits, so the gridStep / renderChunk sequence (and every float operation) is unchanged.
-            // After each completed interval the producer reads the focus voice through const accessors.
-            std::size_t done = 0;
-            while (done < n) {
-                const std::size_t toGrid =
-                    Krate::DSP::ProfundumEngine::kControlInterval - engine_->controlGridPhase();
-                const std::size_t m = std::min(n - done, toGrid);
-                engine_->processBlock(outL + cursor + done, outR + cursor + done, m);
-                if (engine_->controlGridPhase() == 0) {
-                    spectrum_.onInterval(*engine_);
-                }
-                done += m;
+// Block-rate T3.2 (design 2.4, section 3 Profundum (4)): once per position with deliveries, and once after a request
+// (setState, a copy, a compare change), also in a call with no samples. The setters are pending stores the engine
+// latches at its next grid point, so a value flushed in a zero-length call takes effect at the same engine position
+// as when the next rendered call pushed it. T3.3: it runs at a cell tick when a Continuous value moved, at the engine's
+// tick when a controller value arrived, at each Discrete step's offset, and once after a request.
+void Processor::onParamsDelivered(std::size_t /*offset*/) noexcept {
+    // FR-010 pass 2, prepared or not (FR-024.2): the stepped E-parameter values of this position to the slot the
+    // position's final Edit Target selects.
+    EndpointParams& slot = endpoints_[morphParams_.editTarget.load(std::memory_order_relaxed) == 1 ? 1u : 0u];
+    for (std::size_t k = 0; k < numHeldSoundSteps_; ++k) {
+        routeParamChange(slot, heldSoundSteps_[k].first, heldSoundSteps_[k].second);
+    }
+    numHeldSoundSteps_ = 0;
+    if (!prepared_ || engine_ == nullptr) {
+        return;
+    }
+    applyEndpoints();          // plan 4.5.1 step 7 (FR-013, FR-055)
+    pushParamsToEngine(cmp_);  // step 8, FR-024.4 (change-only no-ops in the engine)
+    outputGain_.setTarget(globalParams_.outputGain.load(std::memory_order_relaxed));  // smoother.h:170
+    lastPushedCmp_ = cmp_;
+}
+
+// Block-rate T3.2 (design 2.4): the first slice after slicer_->reset() (setActive(true), setupProcessing). The output
+// gain starts at its target, with no glide from the previous activation's value.
+void Processor::snapToParameters() noexcept {
+    outputGain_.setTarget(globalParams_.outputGain.load(std::memory_order_relaxed));  // smoother.h:170
+    outputGain_.snapTo(outputGain_.getTarget());                                     // smoother.h:263
+}
+
+// FR-026 / FR-052, block-rate T3.3 (BR-126, design 2.4 zero-length rule): every event reaches the engine at its offset,
+// also in a call with no samples or no output, where it acts as an event at offset 0 of the next call. The dispatch is
+// latch-aware, so a pedal-held note-off stays latched.
+void Processor::onEvent(const Event& e) noexcept {
+    if (prepared_ && engine_ != nullptr) {
+        dispatchEvent(e);
+    }
+}
+
+// One slice [offset, offset + n) of the call. No slice cap: the engine splits on its own 32-sample grid
+// (engine.h:420-440).
+void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx) noexcept {
+    float* const outL = out_.left + offset;
+    float* const outR = out_.right + offset;
+    if (!prepared_ || engine_ == nullptr) {  // guard 7: the not-ready path
+        std::fill_n(outL, n, 0.0f);
+        std::fill_n(outR, n, 0.0f);
+        return;
+    }
+    // FR-027 (HostTransport): the last valid tempo (kTempoValid, finite, above 0), 120 before any. One tempo per host
+    // block (R15) and every block start is a slice start, so the engine sees it from the same sample in every cut.
+    engine_->setTempoBpm(static_cast<float>(ctx.tempoBPM));
+    if (spectrumOn_) {
+        // Phase 12 FR-072 (plan 4.4, 5.1): sub-slice at the engine's own grid points only, where processBlock
+        // already splits, so the gridStep / renderChunk sequence (and every float operation) is unchanged.
+        // After each completed interval the producer reads the focus voice through const accessors.
+        // Block-rate T3.2 (design section 3 Profundum (6)): the grid is the engine's ControlClock.
+        const Krate::DSP::ControlClock& clk = engine_->controlClock();
+        std::size_t done = 0;
+        while (done < n) {
+            const std::size_t toGrid = clk.interval() - clk.phase();
+            const std::size_t m = std::min(n - done, toGrid);
+            engine_->processBlock(outL + done, outR + done, m);
+            if (clk.atTick()) {
+                spectrum_.onInterval(*engine_);
             }
-        } else {
-            engine_->processBlock(outL + cursor, outR + cursor, n);  // engine.h:422; no scratch (FR-029)
+            done += m;
         }
-        applyOutputGain(outL + cursor, outR + cursor, n);
-        ++lastSliceCount_;
-        cursor = sliceEnd;
+    } else {
+        engine_->processBlock(outL, outR, n);  // engine.h:422; no scratch (FR-029)
     }
-    // Every clamped pedal offset is < total, so the loop consumed them all.
-    numPedalPoints_ = 0;
-
-    // Plan 4.5.1 step 12 (FR-041, FR-032): publish the runtime blob of every rendered block, on the cmp read
-    // once at the top of this call, and freeze the publication while the compare is A or B.
-    // FR-042: the consumed restore sequence is marked applied only AFTER the publication, so getState keeps
-    // writing the loaded blob until the restored engine's own blob has been published (plan 4.5.2 precedence 1).
-    if (cmp == CompareMode::AB) {
-        publishRuntime();
-        restoreAppliedSeq_.store(restoreSeenSeq_, std::memory_order_release);
-    }
-
-    publishSpectrumFrame();  // Phase 12 FR-071 (plan 4.4): at most one frame per call, after the slice loop
-
-    data.outputs[0].silenceFlags = 0;  // FR-024.6: every rendered block
-    return kResultOk;
+    applyOutputGain(outL, outR, n);
+    ++lastSliceCount_;
 }
 
-// FR-032 (plan 2.5.9, Q5): constant regardless of prepared_. Never
-// engine_->latencySamples(), which reads 0 until prepare (true_peak_limiter.h:76).
-// No restartComponent and no IMessage (SC-014).
+// FR-032 (plan 2.5.9, Q5) as amended by R9 (a) (block-rate T5.47): the limiter look-ahead, 1.4512 ms, in samples at
+// the last rate setupProcessing accepted (64 before any, the 44.1 kHz value); constant regardless of prepared_ at
+// one rate. Never engine_->latencySamples(), which reads 0 until prepare. No restartComponent, no IMessage and no
+// kLatencyChanged (SC-014): the rate changes only through setupProcessing, while the plug-in is inactive.
 uint32 PLUGIN_API Processor::getLatencySamples() {
-    return engine_ != nullptr
-               ? static_cast<uint32>(Krate::DSP::ProfundumEngine::kLimiterLookaheadSamples)  // engine.h:107
-               : 0u;
+    if (engine_ == nullptr) {
+        return 0u;
+    }
+    const double fs = tailSampleRate_.load(std::memory_order_acquire);
+    return static_cast<uint32>(Krate::DSP::ProfundumEngine::limiterLookaheadSamplesAt(fs > 0.0 ? fs : 44100.0));
 }
 
-// FR-060 (plan 4.5.7): ceil((R_eff + 1250) * fs / 1000) + 64. R = max of the two endpoint slots' amp release
+// FR-060 (plan 4.5.7): ceil((R_eff + 1250) * fs / 1000) + the look-ahead. R = max of the two endpoint slots' amp release
 // (leaf 21); R_eff applies the Tight <-> Loose contribution with apply()'s law (profundum_macro_matrix.h:245, :260-267):
 // skipped at +-0, else clamp(R * 2^c) in float. The 1250 ms term is Phase 10 ruling D-1's exact-zero reading of the
-// DC blocker after voice silence; the 64 term is the limiter look-ahead (profundum_engine.h:107). Atomics and a
+// DC blocker after voice silence; the last term is the limiter look-ahead at fs (R9 (a): 1.4512 ms, 64 samples at
+// 44.1 kHz; ProfundumEngine::limiterLookaheadSamplesAt). Atomics and a
 // stack-local matrix only: valid on any thread, allocation-free.
 uint32 PLUGIN_API Processor::getTailSamples() {
     const double fs = tailSampleRate_.load(std::memory_order_acquire);
@@ -555,8 +647,9 @@ uint32 PLUGIN_API Processor::getTailSamples() {
             rEff = std::clamp(v, Krate::DSP::kMinEnvelopeTimeMs, Krate::DSP::kMaxEnvelopeTimeMs);
         }
     }
-    return static_cast<uint32>(ceilMsToSamples(static_cast<double>(rEff) + 1250.0, fs)) +
-           static_cast<uint32>(Krate::DSP::ProfundumEngine::kLimiterLookaheadSamples);
+    // Block-rate T3.1 / T3.35: the exact millisecond ceiling of process_bus.h (fast-math safe).
+    return Krate::Plugins::tailSamplesFromMilliseconds(static_cast<double>(rEff) + 1250.0, fs, false) +
+           static_cast<uint32>(Krate::DSP::ProfundumEngine::limiterLookaheadSamplesAt(fs));
 }
 
 // FR-040 / FR-042 / FR-044 / FR-046 (plan 4.5.3). Touches the atomics only: NO engine call. The next
@@ -594,6 +687,9 @@ tresult PLUGIN_API Processor::setState(IBStream* state) {
     for (EndpointParams& slot : endpoints_) {
         slot.syncPending.store(true, std::memory_order_relaxed);
     }
+    // Block-rate T3.2 (design 2.4): the loaded values reach the engine through one push at the next call (an atomic;
+    // no engine member is written here). Pending curve values of the old state are dropped there.
+    slicer_->requestStateLoaded();
     flushControllerSync();
     return kResultOk;
 }
@@ -616,12 +712,18 @@ tresult PLUGIN_API Processor::getState(IBStream* state) {
     for (std::size_t e = 0; e < endpoints_.size(); ++e) {
         snapshot.endpoints[e] = morphStateFromLeafBits(endpoints_[e].load());
     }
+    // Block-rate T3.3 (design 2.3, THREADING): the values the slicer holds for their tick (a host that flushed a
+    // parameter while no audio ran) are laid onto the image, never through a handler and never into an atomic.
+    const std::size_t editTarget = morphParams_.editTarget.load(std::memory_order_relaxed) == 1 ? 1u : 0u;
+    slicer_->readPending([&snapshot, editTarget](ParamID id, double v) noexcept {
+        applyPendingToSnapshot(snapshot, editTarget, id, v);
+    });
     // Plan 4.5.2 precedence 1 -> 2 -> 3: a loaded blob the audio thread has not yet applied and published
     // (so load-then-save is byte-stable), else the last blob published while the compare was A.B, else the
     // synthesized blob of the registered morph-control values.
     RuntimeBlob blob{};
     if (!readPendingRestore(blob) && !readPublishedRuntime(blob)) {
-        blob = synthesizedRuntimeBlob();
+        blob = synthesizedRuntimeBlob(snapshot.morph);
     }
     snapshot.runtime = blob;
     {
@@ -760,54 +862,13 @@ void Processor::applyPendingCopy() noexcept {
     dst.store(src.load());
     dst.dirty.store(true, std::memory_order_release);
     dst.syncPending.store(true, std::memory_order_release);
-}
-
-// FR-010 / FR-011 (plan 4.5.1 step 3): two passes over the queues, O(Q).
-//   pass 1: the LAST point of queue 1001 (Edit Target), whatever the queue order;
-//   pass 2: every other queue; the last point wins, a non-finite value changes
-//           nothing, anything else is clamped to [0, 1] and routed by kParamRoutes.
-// The Edit Target is read once, after pass 1, and addresses every sound row of
-// pass 2. An Edit Target change alone writes nothing else (SC-009 #2).
-void Processor::processParameterChanges(IParameterChanges* changes) noexcept {
-    numPedalPoints_ = 0;  // FR-052: this block's points only
-    if (changes == nullptr) {
-        return;
-    }
-    const int32 numQueues = changes->getParameterCount();
-    for (int32 i = 0; i < numQueues; ++i) {  // pass 1
-        IParamValueQueue* queue = changes->getParameterData(i);
-        if (queue == nullptr || queue->getParameterId() != kMorphEditTargetId) {
-            continue;
-        }
-        ParamValue value = 0.0;
-        if (lastPointOf(queue, value)) {
-            static_cast<void>(handleMorphControlParamChange(morphParams_, kMorphEditTargetId, value));
-        }
-    }
-    const int target = morphParams_.editTarget.load(std::memory_order_relaxed);
-    EndpointParams& slot = endpoints_[target == 1 ? 1u : 0u];
-    for (int32 i = 0; i < numQueues; ++i) {  // pass 2
-        IParamValueQueue* queue = changes->getParameterData(i);
-        if (queue == nullptr) {
-            continue;
-        }
-        const ParamID id = queue->getParameterId();
-        if (id == kMorphEditTargetId) {
-            continue;  // applied in pass 1
-        }
-        if (id == kSustainPedalId) {
-            collectPedalPoints(queue);  // FR-052: EVERY point, for the slice loop
-            continue;
-        }
-        ParamValue value = 0.0;
-        if (lastPointOf(queue, value)) {
-            routeParamChange(slot, id, value);
-        }
-    }
+    // Block-rate T3.2: the copied endpoint reaches the engine through one push in this call. Requested here, after the
+    // copy, never in notify: a push taken before the copy is applied would miss it.
+    slicer_->requestParamPush();
 }
 
 // FR-010 (plan 4.3 route table). id >= kNumRoutedIds or a None route: ignored.
-// ID 5 (Sustain Pedal) never arrives here: pass 2 hands its queue to collectPedalPoints (FR-052).
+// ID 5 (Sustain Pedal) never arrives here: onParam hands its transitions to applyPedalPoint (FR-052).
 void Processor::routeParamChange(EndpointParams& slot, ParamID id, double value) noexcept {
     if (id >= static_cast<ParamID>(kNumRoutedIds)) {
         return;
@@ -908,40 +969,6 @@ void Processor::pushParamsToEngine(CompareMode cmp) noexcept {
     engine_->setMorphModBypass(cmp != CompareMode::AB);
 }
 
-// Plan 3.2 (V-proc:1097-1124): the first kMaxEventsPerBlock events, offsets
-// clamped, placed by STABLE insertion sort on offset (strict `>` shift, so equal
-// offsets keep list order: a same-offset NoteOff -> NoteOn pair keeps its
-// meaning). O(n) for an already-sorted (VST3-conformant) list, O(n^2) worst
-// case, n <= 1024. Events past kMaxEventsPerBlock are the overflow queue, read
-// by process().
-std::size_t Processor::buildEventOrder(IEventList* events, std::size_t total) noexcept {
-    if (events == nullptr) {
-        return 0;
-    }
-    const int32 count = events->getEventCount();
-    if (count <= 0) {
-        return 0;
-    }
-    const std::size_t n = std::min(static_cast<std::size_t>(count), kMaxEventsPerBlock);
-    std::size_t stored = 0;
-    for (std::size_t i = 0; i < n; ++i) {
-        Event e{};
-        if (events->getEvent(static_cast<int32>(i), e) != kResultOk) {
-            continue;
-        }
-        const EventSlot slot{.offset = clampOffset(e.sampleOffset, total),
-                             .listIndex = static_cast<std::int32_t>(i)};
-        std::size_t j = stored;
-        while (j > 0 && eventOrder_[j - 1u].offset > slot.offset) {
-            eventOrder_[j] = eventOrder_[j - 1u];
-            --j;
-        }
-        eventOrder_[j] = slot;
-        ++stored;
-    }
-    return stored;
-}
-
 // FR-026 / FR-052 (plan 3.2, 4.5.1; Vorago processor.cpp:1131-1153). A pitch
 // outside [0, 127] is dropped before the uint8_t cast; every other event type is
 // ignored. Latch-aware: a note-on marks the key held (a re-strike clears its latch
@@ -978,57 +1005,9 @@ void Processor::dispatchEvent(const Event& e) noexcept {
     }
 }
 
-// FR-052 (Vorago processor.cpp:803-829): copy EVERY Sustain Pedal point, in queue
-// order, with the input hygiene of any other parameter (a failed read or a
-// non-finite value is skipped, the rest clamped to [0, 1]); down = value >= 0.5.
-// Past kMaxPedalPoints each surplus point overwrites the last slot (coalesced),
-// so the block's final pedal state is never lost. The last valid value is
-// mirrored into perfParams_.sustainNorm (display only).
-void Processor::collectPedalPoints(IParamValueQueue* queue) noexcept {
-    const int32 count = queue->getPointCount();
-    bool haveValue = false;
-    ParamValue lastValue = 0.0;
-    for (int32 k = 0; k < count; ++k) {
-        int32 offset = 0;
-        ParamValue value = 0.0;
-        if (queue->getPoint(k, offset, value) != kResultTrue) {
-            continue;
-        }
-        if (!Krate::DSP::detail::isFinite(value)) {  // db_utils.h:125 (double)
-            continue;
-        }
-        value = std::clamp(value, 0.0, 1.0);
-        const PedalPoint p{.offset = static_cast<std::int32_t>(offset), .down = value >= 0.5};
-        if (numPedalPoints_ < kMaxPedalPoints) {
-            pedalPoints_[numPedalPoints_] = p;
-            ++numPedalPoints_;
-        } else {
-            pedalPoints_[kMaxPedalPoints - 1u] = p;
-        }
-        lastValue = value;
-        haveValue = true;
-    }
-    if (haveValue) {
-        static_cast<void>(handlePerformanceParamChange(perfParams_, kSustainPedalId, lastValue));
-    }
-}
-
 // FR-052: one pedal transition; a down -> up releases every latched note whose key is not held, ascending.
-void Processor::applyPedalPoint(const PedalPoint& p) noexcept {
-    latch_.setPedal(p.down, [this](std::uint8_t n) noexcept { engine_->noteOff(n); });
-}
-
-// FR-052 (Vorago processor.cpp:839-846): an early-return process() still owes the
-// latch this block's pedal points - state only, and only on a prepared engine (a
-// pedal-up then releases through engine_->noteOff, valid with no audio rendered).
-// Unprepared: dropped.
-void Processor::applyPendingPedalPointsImmediately() noexcept {
-    if (prepared_ && engine_ != nullptr) {
-        for (std::size_t k = 0; k < numPedalPoints_; ++k) {
-            applyPedalPoint(pedalPoints_[k]);
-        }
-    }
-    numPedalPoints_ = 0;
+void Processor::applyPedalPoint(bool down) noexcept {
+    latch_.setPedal(down, [this](std::uint8_t n) noexcept { engine_->noteOff(n); });
 }
 
 // FR-028 (plan 2.5.6, 3.1): one smoother step per output sample, in place, after
@@ -1112,11 +1091,13 @@ bool Processor::readPublishedRuntime(RuntimeBlob& out) const noexcept {
 // FR-041 (ruling 2026-10-22): the blob of the registered morph-control values before any publication:
 // target = p = position, p_a = BassMorphEngine::curve(mode, position) (bass_morph_engine.h:188), every selection
 // A. The offsets are the plugin's re-statement of the engine's private layout (plugin_ids.h kRt*Offset).
-Processor::RuntimeBlob Processor::synthesizedRuntimeBlob() const noexcept {
+// Block-rate T3.3: @p morph is getState's image of those values, pending ones laid on, so the blob agrees with the
+// Morph Position the same state stores.
+Processor::RuntimeBlob Processor::synthesizedRuntimeBlob(const MorphControlState& morph) noexcept {
     using Krate::DSP::BassMorphEngine;
-    const float position = morphParams_.position.load(std::memory_order_relaxed);
-    const float rampMs = morphParams_.rampMs.load(std::memory_order_relaxed);
-    int modeIndex = morphParams_.anchorMorphMode.load(std::memory_order_relaxed);
+    const float position = morph.position;
+    const float rampMs = morph.rampMs;
+    int modeIndex = morph.anchorMorphMode;
     if (modeIndex < 0 || modeIndex >= kNumAnchorMorphModes) {
         modeIndex = kDefaultAnchorMorphModeIndex;  // unreachable: every store is range-checked
     }
@@ -1153,6 +1134,13 @@ void Processor::publishRestore(const RuntimeBlob& blob) noexcept {
     }
     restoreSeq_.store(seq + 2u, std::memory_order_release);
     restoreWriterBusy_.clear(std::memory_order_release);
+}
+
+// Block-rate T3.2: true while a stable restore sequence waits that applyPendingRestore has not consumed (the test at
+// its top, read without consuming). Audio thread.
+bool Processor::restorePending() const noexcept {
+    const std::uint32_t s = restoreSeq_.load(std::memory_order_acquire);
+    return (s & 1u) == 0u && s != restoreSeenSeq_;
 }
 
 // FR-042 (plan 4.5.1 step 9) reader, audio thread: ONE seqlock read try per block, never a spin. Nothing is

@@ -17,6 +17,8 @@
 #include "processor/processor.h"
 #include "plugin_ids.h"
 #include "dsp/sample_analysis.h"
+#include "state/component_state.h"
+#include "vst_param_changes.h"
 
 #include <krate/dsp/processors/harmonic_types.h>
 #include <krate/dsp/core/midi_utils.h>
@@ -844,4 +846,86 @@ TEST_CASE("Innexus: SC-004 full plugin CPU benchmark 48 partials",
         fix.processAndGetMaxAmplitude();
         return fix.outL[0]; // prevent optimization
     };
+}
+
+// =============================================================================
+// BR-130 (T6.16, ruling R19 (a)): the first note after activation plays the loaded levels
+// =============================================================================
+// setActive(true) used to snap the harmonic level, residual level, brightness and transient emphasis smoothers to
+// hard-coded defaults, and the silent early return kept them there, so the first note glided from the defaults and
+// loaded its first residual frame with brightness 0 and transient emphasis 0 whatever the state held.
+TEST_CASE("Innexus_FirstNoteAfterActivationPlaysLoadedLevels", "[innexus][processor][state]")
+{
+    constexpr int32 kBlock = 512;
+    // normalized -> plain: harmonic 0.25 -> 0.5, residual 0.0 -> 0.0, brightness 1.0 -> +1.0, transient 1.0 -> 2.0
+    constexpr std::array<float, 4> kExpected{0.5f, 0.0f, 1.0f, 2.0f};
+
+    ProcessorTestFixture fix(kBlock, kTestSampleRate);
+    fix.injectAnalysis(makeFullTestAnalysis());
+
+    const auto runBlock = [&fix](int32 numSamples) {
+        fix.data.numSamples = numSamples;
+        fix.processAndGetMaxAmplitude();
+        fix.events.clear();
+        fix.data.inputParameterChanges = nullptr;
+    };
+    const auto requireLoadedLevels = [&fix, &kExpected]() {
+        const auto values = fix.processor.levelSmootherValuesForTest();
+        for (size_t i = 0; i < values.size(); ++i)
+        {
+            INFO("smoother " << i << " (harmonic, residual, brightness, transient)");
+            REQUIRE(values[i] == Approx(kExpected[i]).margin(1e-6));
+        }
+    };
+
+    SECTION("state loaded before activation")
+    {
+        fix.processor.setActive(false);
+        Innexus::ComponentState state;
+        state.harmonicLevel = 0.25f;
+        state.residualLevel = 0.0f;
+        state.residualBrightness = 1.0f;
+        state.transientEmphasis = 1.0f;
+        TestStream stream;
+        REQUIRE(Innexus::writeComponentState(state, 0, &stream) == kResultOk);
+        stream.resetReadPos();
+        REQUIRE(fix.processor.setState(&stream) == kResultOk);
+        fix.processor.setActive(true);
+
+        runBlock(kBlock); // silence: no voice sounds
+        fix.events.addNoteOn(60, 1.0f, 0);
+        runBlock(1);
+        requireLoadedLevels();
+    }
+
+    SECTION("edit made while silent")
+    {
+        runBlock(kBlock);
+        // At 44.1 kHz every 512 block from activation starts on a reference-cell tick: delivered at its start
+        Krate::Test::ParameterChanges params;
+        params.addChange(Innexus::kHarmonicLevelId, 0.25);
+        params.addChange(Innexus::kResidualLevelId, 0.0);
+        params.addChange(Innexus::kResidualBrightnessId, 1.0);
+        params.addChange(Innexus::kTransientEmphasisId, 1.0);
+        fix.data.inputParameterChanges = &params;
+        runBlock(kBlock);
+        fix.events.addNoteOn(60, 1.0f, 0);
+        runBlock(1);
+        requireLoadedLevels();
+    }
+
+    SECTION("a note under a sounding voice still glides")
+    {
+        runBlock(kBlock);
+        fix.events.addNoteOn(60, 1.0f, 0);
+        runBlock(kBlock); // the voice sounds
+        Krate::Test::ParameterChanges params;
+        params.addChange(Innexus::kHarmonicLevelId, 0.75); // plain 1.5
+        fix.data.inputParameterChanges = &params;
+        fix.events.addNoteOn(64, 1.0f, 0);
+        runBlock(1); // absolute sample 1024: a reference-cell tick
+        const float harmonic = fix.processor.levelSmootherValuesForTest()[0];
+        CHECK(harmonic > 1.0f);
+        CHECK(harmonic < 1.5f);
+    }
 }

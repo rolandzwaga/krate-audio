@@ -371,6 +371,7 @@ TEST_CASE("Sample-rate change keeps nodes, crossovers, morph mode and smoothing"
         {makeBandParamId(0, BandParamType::kBandMorphSmoothing), 0.4},  // 200 ms
         {makeCrossoverParamId(0), 0.5},
     });
+    rig.deliverPending();  // the crossover in the network, which spaces its neighbours (T3.29)
     const auto a = getStateBytes(*rig.p);
     const PatchView before = decodePatch(a);
     REQUIRE(before.bands[0].types[0] == static_cast<int8_t>(DistortionType::Tube));
@@ -1055,17 +1056,17 @@ TEST_CASE("Bias, Folds and Bit Depth: the type's shape slot wins over the node p
         };
         // The slot, then the node parameter, in one batch
         Rig oneBatch(44100.0);
-        oneBatch.apply({{makeNodeParamId(0, 0, NodeParamType::kNodeType), typeNorm(c.type)}});
-        oneBatch.apply({{slot0, c.slotNorm}, {nodeId, c.nodeNorm}});
+        oneBatch.applyNow({{makeNodeParamId(0, 0, NodeParamType::kNodeType), typeNorm(c.type)}});
+        oneBatch.applyNow({{slot0, c.slotNorm}, {nodeId, c.nodeNorm}});
         // The slot, then the node parameter in a later block
         Rig twoBlocks(44100.0);
-        twoBlocks.apply({{makeNodeParamId(0, 0, NodeParamType::kNodeType), typeNorm(c.type)}});
-        twoBlocks.apply({{slot0, c.slotNorm}});
-        twoBlocks.apply({{nodeId, c.nodeNorm}});
+        twoBlocks.applyNow({{makeNodeParamId(0, 0, NodeParamType::kNodeType), typeNorm(c.type)}});
+        twoBlocks.applyNow({{slot0, c.slotNorm}});
+        twoBlocks.applyNow({{nodeId, c.nodeNorm}});
         // The node parameter, then the slot
         Rig slotLast(44100.0);
-        slotLast.apply({{makeNodeParamId(0, 0, NodeParamType::kNodeType), typeNorm(c.type)}});
-        slotLast.apply({{nodeId, c.nodeNorm}, {slot0, c.slotNorm}});
+        slotLast.applyNow({{makeNodeParamId(0, 0, NodeParamType::kNodeType), typeNorm(c.type)}});
+        slotLast.applyNow({{nodeId, c.nodeNorm}, {slot0, c.slotNorm}});
         const float a = valueOf(oneBatch);
         const float b = valueOf(twoBlocks);
         const float s = valueOf(slotLast);
@@ -1413,7 +1414,7 @@ TEST_CASE("Registered plain value matches the processor's applied value", "[disr
             Rig rig(kSampleRate);
             PList l{{kBandCountId, 0.0}};
             for (const auto& [id, r] : reads) l.emplace_back(id, n);
-            rig.apply(l);
+            rig.applyNow(l);  // the live reads need the Continuous values delivered (T3.29)
             const auto state = getStateBytes(*rig.p);
             REQUIRE(readAt<int32_t>(state, 0) == kPresetVersion);
             for (const auto& [id, r] : reads) compare(id, r.first, n, r.second(rig, state));
@@ -1423,7 +1424,7 @@ TEST_CASE("Registered plain value matches the processor's applied value", "[disr
             Rig rig(kSampleRate);
             PList l;
             for (const auto& [id, r] : slotReads) l.emplace_back(id, n);
-            rig.apply(l);
+            rig.applyNow(l);
             const auto state = getStateBytes(*rig.p);
             for (const auto& [id, r] : slotReads) compare(id, r.first, n, r.second(rig, state));
         }
@@ -2108,7 +2109,12 @@ constexpr MinimaxRow kMinimax[] = {
     {.sr = 192000.0, .o2Alone = -0.029, .o2With4x = -0.029, .o4 = -0.056, .o8 = -0.068},
 };
 
+/// The offset of a band at @p factor. Block-rate audit T9.43 (in-run ruling 1, 2026-12-11): a band's shapers run at
+/// 44.1 / 48 kHz x factor, so at 88.2 / 96 kHz a band at 4x runs a 2x oversampler and a band at 2x none, at
+/// 176.4 / 192 kHz a band at 8x a 2x oversampler and one at 4x or below none: the offset of the oversampler it runs.
 double minimaxOffset(double sr, int factor, bool fourXPresent) {
+    const int baseDivisor = sr > 176000.0 ? 4 : sr > 88000.0 ? 2 : 1;
+    factor /= baseDivisor;
     if (factor <= 1) return 0.0;
     const MinimaxRow* row = nullptr;
     for (const auto& r : kMinimax) {
@@ -2187,11 +2193,14 @@ TEST_CASE("Audio-driven modulation follows the latency-compensated audio",
     const auto latency = static_cast<size_t>(rig.p->getLatencySamples());
     REQUIRE(latency >= 4000u);
 
-    // The engine reads a whole block before its offsets apply from that block's first sample, so a
-    // burst arriving mid-block is ducked from the block's start: up to one block (10.7 ms here) of
-    // lead, by design of the block-rate engine; the bug added the 85 ms latency on top. A burst on a
-    // block's first or last sample has no block-rate lead and shows the alignment alone.
-    constexpr size_t kBlock = 512;
+    // The engine evaluates each modulation cell (64 samples at 44.1 kHz, block-rate design 2.14) from
+    // the analysis signal of the samples that cell plays (read max(latency - cell, 0) late, then one
+    // cell late in the engine, T3.28), and its offsets apply from the cell's first sample, so a burst
+    // arriving mid-cell is ducked from the cell's start: up to one cell (1.45 ms) of lead, by design of
+    // the cell engine; the bug added the 85 ms latency on top. A burst on a cell's first or last sample
+    // has no cell lead and shows the alignment alone.
+    const size_t kBlock = Krate::DSP::ControlClock::referenceTime(  // the processor's cell
+        Disrumpo::Processor::kModCellSamplesAtReference, kLatSr);
     for (const size_t offsetInBlock : {kBlock - 1, size_t{0}}) {
         const size_t arrival = ((static_cast<size_t>(kLatSr) + latency) / kBlock + 1) * kBlock + offsetInBlock;
         const size_t at = arrival - latency;
@@ -2380,14 +2389,15 @@ TEST_CASE("Bands at different oversampling factors arrive at their minimax offse
             const std::array<int, 2> factors{f0, f1};
             std::array<double, 2> arrival{};
             long reported = 0;
+            long reportedRef = 0;  // 0 up to 48 kHz; above, Oversample Max 1x runs a divisor lane (T9.43)
             for (int b = 0; b < 2; ++b) {
                 const auto h = latResponse(factorPair(f0, f1, 300.0, osMax), sr, b, &reported);
-                const auto ref = latResponse(factorPair(f0, f1, 300.0, 1), sr, b);
+                const auto ref = latResponse(factorPair(f0, f1, 300.0, 1), sr, b, &reportedRef);
                 arrival[static_cast<size_t>(b)] = groupDelaySamples(h, kAt[b], sr) - groupDelaySamples(ref, kAt[b], sr);
             }
             std::array<double, 2> expected{};
             for (size_t b = 0; b < 2; ++b) {
-                expected[b] = static_cast<double>(reported) + minimaxOffset(sr, factors[b], fourX);
+                expected[b] = static_cast<double>(reported - reportedRef) + minimaxOffset(sr, factors[b], fourX);
             }
             std::printf("T6.05 arrival %.0f Hz, band 0 at %dx + band 1 at %dx: %.3f / %.3f samples (minimax %.3f / "
                         "%.3f), getLatencySamples %ld\n", sr, f0, f1, arrival[0], arrival[1], expected[0], expected[1],
@@ -2592,11 +2602,15 @@ TEST_CASE("Minimax alignment of Mix 50 % and the crossover sums with arrival per
         const double a2a = pathArrival1k(bandPath(sr, {DT::Tube}, at1k), sr);
         const double a2w = pathArrival1k(bandPath(sr, {DT::Tube, DT::HardClip}, at1k), sr);
         const double a4 = pathArrival1k(bandPath(sr, {DT::HardClip}, at1k), sr);
+        // The offsets of the oversamplers the bands run at this rate (minimaxOffset, T9.43)
+        const double o2a = minimaxOffset(sr, 2, false);
+        const double o2w = minimaxOffset(sr, 2, true);
+        const double o4 = minimaxOffset(sr, 4, true);
         std::printf("T6.05 minimax %.0f Hz: Mix 50 %% 2x alone %+.3f @%.0f, 2x with 4x %+.3f @%.0f, 4x %+.3f @%.0f | "
                     "crossover 1x+2x alone %+.3f @%.0f, 1x+2x with 4x %+.3f @%.0f, 1x+4x %+.3f @%.0f, 2x+4x %+.3f "
                     "@%.0f | arrival 2x alone %+.3f (%+.3f), 2x with 4x %+.3f (%+.3f), 4x %+.3f (%+.3f)\n",
                     sr, m2a.db, m2a.hz, m2w.db, m2w.hz, m4.db, m4.hz, x12a.db, x12a.hz, x12w.db, x12w.hz, x14.db,
-                    x14.hz, x24.db, x24.hz, a2a, row.o2Alone, a2w, row.o2With4x, a4, row.o4);
+                    x14.hz, x24.db, x24.hz, a2a, o2a, a2w, o2w, a4, o4);
         INFO(sr << " Hz");
         CHECK(std::fabs(m2a.db) <= bar.mix2Alone);
         CHECK(std::fabs(m2w.db) <= bar.mix2With);
@@ -2605,9 +2619,9 @@ TEST_CASE("Minimax alignment of Mix 50 % and the crossover sums with arrival per
         CHECK(std::fabs(x12w.db) <= bar.x12With);
         CHECK(std::fabs(x14.db) <= bar.x14);
         CHECK(std::fabs(x24.db) <= bar.x24);
-        CHECK(std::fabs(a2a - row.o2Alone) <= 0.1);
-        CHECK(std::fabs(a2w - row.o2With4x) <= 0.1);
-        CHECK(std::fabs(a4 - row.o4) <= 0.1);
+        CHECK(std::fabs(a2a - o2a) <= 0.1);
+        CHECK(std::fabs(a2w - o2w) <= 0.1);
+        CHECK(std::fabs(a4 - o4) <= 0.1);
     }
 }
 
@@ -3136,10 +3150,20 @@ TEST_CASE("Processor output stays finite after one NaN sample with env->mix rout
 // it touched once, after the queue loop.
 TEST_CASE("A batch of node parameter changes pushes each band's nodes once", "[disrumpo][rt-safety][D-006]") {
     Rig rig(48000.0);
+    // Each batch in a call of one cell, its points at offset 0 on the cell tick: the Discrete and the Continuous
+    // values arrive at one position, and one push follows them (T3.29; a zero-length call delivers the Continuous
+    // ones at the next tick)
+    const auto applyAtTick = [&rig](const PList& l) {
+        PChanges pc;
+        for (const auto& c : l) pc.addChange(c.first, c.second);
+        const auto n = static_cast<size_t>(rig.cellSamples());
+        std::vector<float> z(4 * n, 0.0f);
+        rig.processBlock(z.data(), z.data() + n, z.data() + 2 * n, z.data() + 3 * n, rig.cellSamples(), &pc);
+    };
 
     // The engines one push reaches (setNodes per BandProcessor::setMorphNodes).
     auto before = MorphEngine::debugSetNodesCalls.load();
-    rig.apply({{makeNodeParamId(0, 0, NodeParamType::kNodeDrive), 0.3}});
+    applyAtTick({{makeNodeParamId(0, 0, NodeParamType::kNodeDrive), 0.3}});
     const auto perPush = MorphEngine::debugSetNodesCalls.load() - before;
     REQUIRE(perPush > 0u);
 
@@ -3162,14 +3186,14 @@ TEST_CASE("A batch of node parameter changes pushes each band's nodes once", "[d
     REQUIRE(band0.size() == size_t{17});
 
     before = MorphEngine::debugSetNodesCalls.load();
-    rig.apply(band0);
+    applyAtTick(band0);
     const auto oneBand = MorphEngine::debugSetNodesCalls.load() - before;
 
     PList twoBands = band0;
     const PList band1 = nodeParams(1);
     twoBands.insert(twoBands.end(), band1.begin(), band1.end());
     before = MorphEngine::debugSetNodesCalls.load();
-    rig.apply(twoBands);
+    applyAtTick(twoBands);
     const auto bothBands = MorphEngine::debugSetNodesCalls.load() - before;
 
     std::printf("D-006 setNodes calls: one node param %llu, 17 node params of one band %llu, 34 of two bands %llu\n",

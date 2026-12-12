@@ -9,6 +9,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <vector>
@@ -1108,5 +1109,77 @@ TEST_CASE("FlexibleFeedbackNetwork filter is first-order and acts on every pass"
         CHECK(repeatDb(FilterType::Bandpass, 1000.0f, 1000.0f, 1) == Approx(0.0).margin(0.5));
         CHECK(repeatDb(FilterType::Bandpass, 1000.0f, 1000.0f, 2) == Approx(0.0).margin(1.0));
         CHECK(repeatDb(FilterType::Bandpass, 1000.0f, 250.0f, 1) < -5.0);
+    }
+}
+
+// ==============================================================================
+// The loop lowpass keeps its 44.1 kHz response at every rate (block-rate audit
+// T5.51, shared-design 2.24 policy 2): above 44.1 kHz the one-pole is followed by
+// a fitted section so that one pass has the 44.1 kHz one-pole's magnitude up to
+// 22.05 kHz, within 0.05 dB.
+// ==============================================================================
+
+TEST_CASE("FlexibleFeedbackNetwork loop lowpass keeps its 44.1 kHz response at every rate",
+          "[systems][flexible-feedback][filter][sample_rate]") {
+    // One pass (feedback 0, 10 ms delay: a whole number of samples at every rate)
+    // of a steady sine; the amplitude is a least-squares sine fit over 60-140 ms.
+    const auto passAmplitude = [](double fs, bool filterOn, float cutoff, double toneHz) {
+        FlexibleFeedbackNetwork network;
+        network.prepare(fs, 512);
+        network.setDelayTimeMs(10.0f);
+        network.setFeedbackAmount(0.0f);
+        network.setFilterEnabled(filterOn);
+        network.setFilterType(FilterType::Lowpass);
+        network.setFilterCutoff(cutoff);
+        network.snapParameters();
+        BlockContext ctx;
+        ctx.sampleRate = fs;
+        ctx.blockSize = 512;
+        const auto total = static_cast<std::size_t>(std::llround(0.15 * fs));
+        const double w = 2.0 * 3.14159265358979323846 * toneHz / fs;
+        std::vector<float> left(total);
+        for (std::size_t n = 0; n < total; ++n) {
+            left[n] = static_cast<float>(0.25 * std::sin(w * static_cast<double>(n)));
+        }
+        std::vector<float> right = left;
+        for (std::size_t s = 0; s < total; s += 512) {
+            network.process(&left[s], &right[s], std::min<std::size_t>(512, total - s), ctx);
+        }
+        double ss = 0.0, cc = 0.0, sc = 0.0, xs = 0.0, xc = 0.0;
+        const auto fitFrom = static_cast<std::size_t>(std::llround(0.06 * fs));
+        const auto fitTo = static_cast<std::size_t>(std::llround(0.14 * fs));
+        for (std::size_t n = fitFrom; n < fitTo; ++n) {
+            const double sn = std::sin(w * static_cast<double>(n));
+            const double cn = std::cos(w * static_cast<double>(n));
+            ss += sn * sn;
+            cc += cn * cn;
+            sc += sn * cn;
+            xs += left[n] * sn;
+            xc += left[n] * cn;
+        }
+        const double det = ss * cc - sc * sc;
+        const double a = (xs * cc - xc * sc) / det;
+        const double b = (xc * ss - xs * sc) / det;
+        return std::sqrt(a * a + b * b);
+    };
+    // The 44.1 kHz OnePoleLP: p = exp(-2 pi fc / 44100), fc clamped at 0.99 x 22.05 kHz
+    const auto referenceDb = [](float cutoff, double toneHz) {
+        const double fc = std::min(static_cast<double>(cutoff), 0.99 * 22050.0);
+        const double p = std::exp(-2.0 * 3.14159265358979323846 * fc / 44100.0);
+        const double w = 2.0 * 3.14159265358979323846 * toneHz / 44100.0;
+        return 20.0 * std::log10((1.0 - p) / std::sqrt(1.0 + p * p - 2.0 * p * std::cos(w)));
+    };
+
+    for (const double fs : {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        for (const float cutoff : {300.0f, 2000.0f, 8000.0f, 16000.0f}) {
+            for (const double toneHz : {100.0, 1000.0, 4000.0, 8000.0, 12000.0, 16000.0, 21000.0}) {
+                const double measuredDb = 20.0 * std::log10(passAmplitude(fs, true, cutoff, toneHz) /
+                                                            passAmplitude(fs, false, cutoff, toneHz));
+                const double expectedDb = referenceDb(cutoff, toneHz);
+                INFO("rate " << fs << " Hz, cutoff " << cutoff << " Hz, tone " << toneHz << " Hz: "
+                             << measuredDb << " dB vs 44.1 kHz " << expectedDb << " dB");
+                CHECK(std::abs(measuredDb - expectedDb) <= 0.05);
+            }
+        }
     }
 }

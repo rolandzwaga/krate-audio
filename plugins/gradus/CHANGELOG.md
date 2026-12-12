@@ -5,6 +5,22 @@ All notable changes to Gradus will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Strum and humanize keep their spread in milliseconds** and fall on exact sample positions instead of being clamped into the buffer; negative humanize is clamped at the step. The Strum presets (Guitar Strum Groove, Full Kitchen Sink, Cascading Harp) sound slightly different.
+- **The audition voice plays notes at their sample offsets** — a note on and off within one buffer is no longer silent, and the audition volume changes smoothly instead of stepping per buffer.
+
+### Fixed
+
+- **Arp output events and echoes land on the same samples at every buffer size** — keys and arpeggiator parameters take effect at the sample the host placed them, free-rate steps follow an exact grid, Retrigger Beat finds the bar line at every tempo and sample rate, and dense ratchets no longer lose notes. After a transport restart the host sync is re-applied in the same buffer.
+- **Echoes land on their exact musical time at every sample rate**; a delayed echo is no longer a sample early.
+- **Echoes and input notes are handled in time order** so a due echo no longer lands before the note that triggered it.
+- **No crash when the host deactivates the main output**, and a host with no valid tempo no longer produces wrong arp timing.
+- **Deactivating and reactivating stops a held arpeggio** and the arp starts like a freshly loaded one.
+- **The plugin reports its tail to the host**, so offline bounces no longer cut the echoes.
+
 ## [1.11.1] - 2026-12-01
 
 ### Fixed

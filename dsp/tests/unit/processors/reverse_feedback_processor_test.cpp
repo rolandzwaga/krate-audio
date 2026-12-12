@@ -10,8 +10,12 @@
 
 #include <krate/dsp/processors/reverse_feedback_processor.h>
 
+#include "dsp_partition_check.h"
+
+#include <algorithm>
 #include <cmath>
 #include <array>
+#include <span>
 #include <vector>
 #include <random>
 
@@ -157,6 +161,96 @@ TEST_CASE("ReverseFeedbackProcessor Alternating mode", "[reverse-processor][mode
 
         // Verify chunk 3 output (reversed chunk 2)
         REQUIRE(outputChunks[3][0] == Approx(static_cast<float>(3 * chunkSamples - 1)));
+    }
+}
+
+// BR-157 (block-rate audit T2.26): Iterum calls setPlaybackMode before every
+// Reverse block. The direction of a chunk is decided only at a chunk boundary in
+// process(), so setting the same mode before every call must not change the
+// output: the render does not depend on how the input is cut into calls.
+TEST_CASE("ReverseFeedbackProcessor direction is partition-invariant when the mode is set every call",
+          "[reverse-processor][modes][partition]") {
+    constexpr double kSampleRate = 44100.0;
+    constexpr std::size_t kMaxBlock = 8192;
+
+    // 2 s of a 220 Hz sine under a 0.5 Hz rising ramp: forward and reversed
+    // playback of a chunk differ, and nothing here is random.
+    std::vector<float> input(static_cast<std::size_t>(2.0 * kSampleRate));
+    for (std::size_t i = 0; i < input.size(); ++i) {
+        const double t = static_cast<double>(i) / kSampleRate;
+        input[i] = static_cast<float>(std::sin(2.0 * 3.14159265358979323846 * 220.0 * t) * (0.5 * t));
+    }
+
+    // Scratch buffers prepared outside the render: the render allocates nothing.
+    std::vector<float> left(kMaxBlock, 0.0f);
+    std::vector<float> right(kMaxBlock, 0.0f);
+
+    const auto runFor = [&](PlaybackMode mode) {
+        const auto factory = [mode] {
+            ReverseFeedbackProcessor p;
+            p.prepare(kSampleRate, kMaxBlock);
+            p.setChunkSizeMs(50.0f);  // 2205 samples: ~40 chunk boundaries inside blocks of every plan
+            p.setPlaybackMode(mode);
+            p.reset();
+            return p;
+        };
+        const auto render = [&, mode](ReverseFeedbackProcessor& obj, std::span<const float> in,
+                                      std::span<float> out, std::size_t offset, std::size_t n) {
+            obj.setPlaybackMode(mode);  // what Iterum does before every Reverse block
+            std::copy(in.begin() + static_cast<std::ptrdiff_t>(offset),
+                      in.begin() + static_cast<std::ptrdiff_t>(offset + n), left.begin());
+            std::copy(in.begin() + static_cast<std::ptrdiff_t>(offset),
+                      in.begin() + static_cast<std::ptrdiff_t>(offset + n), right.begin());
+            obj.process(left.data(), right.data(), n);
+            std::copy(left.begin(), left.begin() + static_cast<std::ptrdiff_t>(n),
+                      out.begin() + static_cast<std::ptrdiff_t>(offset));
+        };
+        Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input));
+    };
+
+    SECTION("Alternating") { runFor(PlaybackMode::Alternating); }
+    SECTION("Random") { runFor(PlaybackMode::Random); }
+    SECTION("FullReverse (control)") { runFor(PlaybackMode::FullReverse); }
+
+    SECTION("alternates with 1-sample calls") {
+        ReverseFeedbackProcessor processor;
+        processor.prepare(kSampleRate, 512);
+        processor.setChunkSizeMs(10.0f);  // 441 samples
+        processor.setPlaybackMode(PlaybackMode::Alternating);
+
+        const std::size_t chunkSamples = processor.getLatencySamples();
+        std::vector<float> output(4 * chunkSamples, 0.0f);
+        for (std::size_t i = 0; i < output.size(); ++i) {
+            processor.setPlaybackMode(PlaybackMode::Alternating);
+            float l = static_cast<float>(i);
+            float r = 0.0f;
+            processor.process(&l, &r, 1);
+            output[i] = l;
+        }
+
+        // Chunk 1: reversed chunk 0. Chunk 2: forward chunk 1. Chunk 3: reversed chunk 2.
+        REQUIRE(output[chunkSamples] == Approx(static_cast<float>(chunkSamples - 1)));
+        REQUIRE(output[2 * chunkSamples] == Approx(static_cast<float>(chunkSamples)));
+        REQUIRE(output[3 * chunkSamples] == Approx(static_cast<float>(3 * chunkSamples - 1)));
+
+        // The first sample of a chunk is decided at the boundary itself; the
+        // direction must also hold for every later sample of the chunk.
+        std::size_t mismatches = 0;
+        std::size_t firstMismatch = 0;
+        for (std::size_t k = 0; k < chunkSamples; ++k) {
+            const float expected[3] = {static_cast<float>(chunkSamples - 1 - k),
+                                       static_cast<float>(chunkSamples + k),
+                                       static_cast<float>(3 * chunkSamples - 1 - k)};
+            for (std::size_t c = 0; c < 3; ++c) {
+                const std::size_t index = (c + 1) * chunkSamples + k;
+                if (output[index] != Approx(expected[c])) {
+                    if (mismatches == 0) firstMismatch = index;
+                    ++mismatches;
+                }
+            }
+        }
+        INFO("first mismatch at sample " << firstMismatch);
+        REQUIRE(mismatches == 0);
     }
 }
 

@@ -22,6 +22,7 @@
 
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/random.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/processors/spectral_smear.h>
 
@@ -50,6 +51,13 @@ constexpr std::size_t kRefHop = 512;      ///< kRefFft / kOverlapFactor
     SpectralSmear smear;
     smear.prepare(kFs48, SpectralSmear::PrepareConfig{.fftSize = fftSize, .enabled = enabled});
     return smear;
+}
+
+/// The reported latency at kFs48 for a size at 44.1 kHz (block-rate audit
+/// T5.6, ruling R14 (a)): referenceScaledSamples(fftSize, 48000), the 44.1 kHz
+/// latency in ms. The frame itself stays fftSize at 48 kHz.
+[[nodiscard]] std::size_t latencyAt48k(std::size_t fftSize) {
+    return static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(static_cast<double>(fftSize), kFs48));
 }
 
 /// Copies the inputs into the output buffers and renders them IN PLACE, calling
@@ -85,8 +93,11 @@ void fillNoise(std::vector<float>& buffer, std::uint32_t seed) {
     const std::size_t fftSize = smear.getFftSize();
     const std::size_t hop     = smear.getHopSize();
     const std::size_t numBins = smear.getNumBins();
+    // The warm-up beyond the frame (0 at 44.1 kHz) is held in the FIFO too.
+    const std::size_t latency = smear.getLatencySamples();
+    const std::size_t pad     = latency > fftSize ? latency - fftSize : 0u;
     const std::size_t fifoCapacity =
-        std::bit_ceil(fftSize + SpectralSmear::kProcessChunkSamples + hop);
+        std::bit_ceil(fftSize + SpectralSmear::kProcessChunkSamples + hop + pad);
     return (4u * numBins + 2u * numBins + 2u * fifoCapacity + 2u * hop) * sizeof(float);
 }
 
@@ -247,11 +258,13 @@ TEST_CASE("SpectralSmear_Geometry", "[spectral_smear]") {
         REQUIRE(smear.getHopSize() == 512u);
         REQUIRE(smear.getNumBins() == 1025u);
 
+        // The request is the size at 44.1 kHz; 96 kHz runs it one octave up
+        // (block-rate audit T5.6, ruling R14 (a)).
         smear.prepare(96000.0, SpectralSmear::PrepareConfig{.fftSize = 512u, .enabled = true});
         REQUIRE(smear.getSampleRate() == 96000.0);
-        REQUIRE(smear.getFftSize() == 512u);
-        REQUIRE(smear.getHopSize() == 128u);
-        REQUIRE(smear.getNumBins() == 257u);
+        REQUIRE(smear.getFftSize() == 1024u);
+        REQUIRE(smear.getHopSize() == 256u);
+        REQUIRE(smear.getNumBins() == 513u);
 
         smear.prepare(44100.0, SpectralSmear::PrepareConfig{.fftSize = 4096u, .enabled = true});
         REQUIRE(smear.getSampleRate() == 44100.0);
@@ -267,14 +280,14 @@ TEST_CASE("SpectralSmear_Geometry", "[spectral_smear]") {
 // ---------------------------------------------------------------------------
 
 TEST_CASE("SpectralSmear_Latency", "[spectral_smear]") {
-    SECTION("(a) reported latency is exactly fftSize when prepared enabled") {
+    SECTION("(a) reported latency is fftSize at 44.1 kHz, in ms, when prepared enabled") {
         SpectralSmear unprepared;
         REQUIRE(unprepared.getLatencySamples() == 0u);
 
         for (const std::size_t fftSize : {512u, 1024u, 2048u, 4096u}) {
             SpectralSmear smear = makePrepared(fftSize);
             INFO("fftSize = " << fftSize);
-            REQUIRE(smear.getLatencySamples() == fftSize);
+            REQUIRE(smear.getLatencySamples() == latencyAt48k(fftSize));
         }
     }
 
@@ -329,7 +342,7 @@ TEST_CASE("SpectralSmear_Latency", "[spectral_smear]") {
 
         REQUIRE(disabled.getLatencySamples() == 0u);
         REQUIRE(disabled.getAllocatedBytes() == 0u);
-        REQUIRE(enabled.getLatencySamples() == 2048u);
+        REQUIRE(enabled.getLatencySamples() == latencyAt48k(2048u));
         REQUIRE(enabled.getAllocatedBytes() == 61464u);
     }
 
@@ -349,7 +362,7 @@ TEST_CASE("SpectralSmear_Latency", "[spectral_smear]") {
             SpectralSmear     smear   = makePrepared(fftSize);
             const std::size_t latency = smear.getLatencySamples();
             INFO("fftSize = " << fftSize << " latency = " << latency);
-            REQUIRE(latency == fftSize);
+            REQUIRE(latency == latencyAt48k(fftSize));
 
             const std::size_t impulseIndex = 2u * fftSize;
             const std::size_t numSamples   = 6u * fftSize;
@@ -389,7 +402,7 @@ TEST_CASE("SpectralSmear_Latency", "[spectral_smear]") {
 
                 const std::size_t latency = smear.getLatencySamples();
                 INFO("fftSize = " << fftSize << " tilt = " << tilt);
-                REQUIRE(latency == fftSize);
+                REQUIRE(latency == latencyAt48k(fftSize));
 
                 const std::size_t numSamples = 6u * fftSize;
                 std::vector<float> inL(numSamples, 0.0f);
@@ -401,7 +414,7 @@ TEST_CASE("SpectralSmear_Latency", "[spectral_smear]") {
                 std::vector<float> outR;
                 renderStereo(smear, inL, inR, outL, outR, {512u});
 
-                REQUIRE(smear.getLatencySamples() == fftSize);
+                REQUIRE(smear.getLatencySamples() == latencyAt48k(fftSize));
                 bool leadingZeros = true;
                 for (std::size_t i = 0; i < latency; ++i) {
                     leadingZeros = leadingZeros && (outL[i] == 0.0f) && (outR[i] == 0.0f);
@@ -767,7 +780,7 @@ TEST_CASE("SpectralSmear_NullAtZero", "[spectral_smear]") {
         smear.setSmearTilt(tilt);
 
         const std::size_t latency = smear.getLatencySamples();
-        REQUIRE(latency == kRefFft);
+        REQUIRE(latency == latencyAt48k(kRefFft));
 
         std::vector<float> outL;
         std::vector<float> outR;
@@ -1057,7 +1070,7 @@ TEST_CASE("SpectralSmear_RenderPathBoundaries", "[spectral_smear]") {
         REQUIRE(smear.getAllocatedBytes() == 0u);
 
         smear.prepare(kFs48, SpectralSmear::PrepareConfig{.fftSize = kRefFft, .enabled = true});
-        REQUIRE(smear.getLatencySamples() == kRefFft);  // SC-002 (a)
+        REQUIRE(smear.getLatencySamples() == latencyAt48k(kRefFft));  // SC-002 (a)
         REQUIRE(smear.getAllocatedBytes() == 61464u);   // SC-008's reference figure
         REQUIRE(smear.getAllocatedBytes() == expectedAllocatedBytes(smear));
 
@@ -1071,8 +1084,8 @@ TEST_CASE("SpectralSmear_RenderPathBoundaries", "[spectral_smear]") {
         std::vector<float> outR;
         renderStereo(smear, inL, inR, outL, outR, {512u});
 
-        REQUIRE(argmaxAbs(outL) == 3u * kRefFft);
-        REQUIRE(argmaxAbs(outR) == 3u * kRefFft);
+        REQUIRE(argmaxAbs(outL) == (2u * kRefFft) + latencyAt48k(kRefFft));
+        REQUIRE(argmaxAbs(outR) == (2u * kRefFft) + latencyAt48k(kRefFft));
     }
 }
 
@@ -1172,7 +1185,7 @@ TEST_CASE("SpectralSmear_MagnitudePriming", "[spectral_smear]") {
         smear.setSmearTimeHigh(0.25f);
         smear.prepare(kFs48, SpectralSmear::PrepareConfig{.fftSize = kRefFft, .enabled = true});
         smear.reset();
-        REQUIRE(smear.getLatencySamples() == kRefFft);
+        REQUIRE(smear.getLatencySamples() == latencyAt48k(kRefFft));
         renderStereo(smear, inL, inR, outL, outR, {512u});
     };
 

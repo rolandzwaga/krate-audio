@@ -45,6 +45,8 @@ add_executable(dsp_core_tests
     unit/core/chebyshev_test.cpp
     unit/core/test_wavefold_math.cpp
     unit/core/pattern_freeze_types_test.cpp
+    unit/core/rate_reference_test.cpp
+    unit/core/control_clock_test.cpp
     unit/core/noise_color_test.cpp
     unit/core/test_euclidean_pattern.cpp
     unit/core/filter_design_test.cpp
@@ -58,6 +60,7 @@ add_executable(dsp_core_tests
     unit/core/spectral_simd_test.cpp
     unit/core/curve_table_test.cpp
     unit/core/transport_sync_test.cpp
+    unit/core/musical_step_clock_test.cpp
     unit/core/chord_generator_test.cpp
     unit/core/hungarian_algorithm_test.cpp
     unit/core/xorshift32_test.cpp
@@ -76,6 +79,7 @@ add_executable(dsp_core_tests
     unit/test_helpers/golden_reference_tests.cpp
     unit/test_helpers/artifact_detection_integration_tests.cpp
     unit/test_helpers/uidesc_reachability_tests.cpp
+    unit/test_helpers/dsp_partition_check_tests.cpp
 )
 
 target_link_libraries(dsp_core_tests
@@ -95,10 +99,14 @@ add_executable(dsp_primitives_tests
     unit/primitives/envelope_utils_test.cpp
     unit/primitives/adsr_envelope_test.cpp
     unit/primitives/delay_line_test.cpp
+    unit/primitives/reference_latency_pad_test.cpp   # block-rate T5.1: 44.1 kHz latency in ms
+    unit/primitives/streaming_resampler_test.cpp   # block-rate T5.60: arbitrary-ratio streaming resampler
     unit/primitives/crossfading_delay_line_test.cpp
     unit/primitives/lfo_test.cpp
     unit/primitives/biquad_test.cpp
+    unit/primitives/biquad_section_d_test.cpp   # block-rate T5.24: double section, low corners at 768 kHz
     unit/primitives/smoother_test.cpp
+    unit/primitives/grid_delivered_value_test.cpp
     unit/primitives/dc_blocker_test.cpp
     unit/primitives/oversampler_test.cpp
     # Profundum Phase 2 (specs/profundum-phase2-edge-fold): PolyphaseHalfbandOversampler (L1) - plan S3
@@ -139,6 +147,7 @@ add_executable(dsp_primitives_tests
     unit/primitives/sweep_position_buffer_test.cpp
     unit/primitives/spectrum_fifo_test.cpp
     unit/primitives/polyblep_oscillator_test.cpp
+    unit/primitives/polyblep_reference_rate_test.cpp
     unit/primitives/wavetable_generator_test.cpp
     unit/primitives/wavetable_oscillator_test.cpp
     unit/primitives/minblep_table_test.cpp
@@ -172,11 +181,15 @@ add_executable(dsp_processors_tests
     unit/processors/envelope_follower_test.cpp
     unit/processors/dynamics_processor_test.cpp
     unit/processors/true_peak_limiter_test.cpp
+    unit/processors/true_peak_limiter_partition_test.cpp   # block-rate T3.13: Membrum's bus limiter, cut per slice
     unit/processors/ducking_processor_test.cpp
     unit/processors/noise_generator_test.cpp
+    unit/processors/noise_generator_reset_test.cpp   # block-rate T6.3: reset() restores one fixed state (BR-159)
     unit/processors/midside_processor_test.cpp
     unit/processors/diffusion_network_test.cpp
     unit/processors/pitch_shift_processor_test.cpp
+    unit/processors/pitch_shift_processor_partition_test.cpp
+    unit/processors/pitch_sync_rate_test.cpp
     unit/processors/phase_locking_test.cpp
     unit/processors/phase_reset_test.cpp
     unit/processors/reverse_feedback_processor_test.cpp
@@ -193,6 +206,7 @@ add_executable(dsp_processors_tests
     unit/processors/formant_filter_test.cpp
     unit/processors/envelope_filter_test.cpp
     unit/processors/phaser_test.cpp
+    unit/processors/fx_type_rate_drift_test.cpp
     unit/processors/chorus_test.cpp
     unit/processors/flanger_test.cpp
     unit/processors/spectral_morph_filter_test.cpp
@@ -237,6 +251,8 @@ add_executable(dsp_processors_tests
     unit/processors/spectral_freeze_oscillator_test.cpp
     unit/processors/multi_stage_envelope_test.cpp
     unit/processors/mono_handler_test.cpp
+    # Block-rate audit T5.28 (BR-247): ConstantTime glides last llround(T x fs) samples at every rate
+    unit/processors/mono_handler_glide_time_test.cpp
     unit/processors/note_processor_test.cpp
     unit/processors/trance_gate_test.cpp
     # arpeggiator_core_test.cpp split into spec-area siblings (D1) sharing
@@ -252,6 +268,12 @@ add_executable(dsp_processors_tests
     unit/processors/arpeggiator_core_dawloop_test.cpp
     unit/processors/arpeggiator_core_scalechord_test.cpp
     unit/processors/arpeggiator_core_curve_race_test.cpp
+    # Block-rate audit T2.17: the step clock on MusicalStepClock, bar lines in musical time
+    unit/processors/arpeggiator_core_step_clock_test.cpp
+    # Block-rate audit T2.18: time kept at the event cap, late strum / humanize NoteOns deferred, under partitions
+    unit/processors/arpeggiator_core_partition_test.cpp
+    # Block-rate audit T6.5 (BR-199, BR-128): prepare / the activation reset start the PRNGs from their seeds
+    unit/processors/arpeggiator_core_reconfigure_test.cpp
     # Ruinae audit T3.5 (R-106, R-015): tempo-derived step lengths round; built here under the executable's
     # fast-math flags (deliberately not in the per-file IEEE list) and again in dsp_ieee_tests
     unit/processors/step_duration_rounding_test.cpp
@@ -376,8 +398,10 @@ add_executable(dsp_systems_tests
     unit/systems/feedback_network_dc_blocking_test.cpp
     unit/systems/modulation_matrix_test.cpp
     unit/systems/character_processor_test.cpp
+    unit/systems/character_processor_partition_test.cpp
     unit/systems/character_processor_digital_ramping_test.cpp
     unit/systems/character_processor_bbd_stereo_test.cpp
+    unit/systems/character_processor_reset_test.cpp   # block-rate T6.3: noise after reset() (BR-159)
     # Vorago lever bounds sentinels, shard-balance slot 1 of 5: the part TUs sit at spread
     # positions on purpose (see unit/systems/vorago_lever_bounded_arms.h); keep them apart.
     unit/systems/vorago_lever_bounded_part1_test.cpp
@@ -385,6 +409,7 @@ add_executable(dsp_systems_tests
     unit/systems/tap_manager_test.cpp
     unit/systems/flexible_feedback_network_test.cpp
     unit/systems/granular_engine_test.cpp
+    unit/systems/granular_reset_equals_fresh_test.cpp
     unit/systems/amp_channel_test.cpp
     unit/systems/tape_machine_test.cpp
     unit/systems/fuzz_pedal_test.cpp
@@ -396,6 +421,7 @@ add_executable(dsp_systems_tests
     unit/systems/granular_filter_test.cpp
     unit/systems/timevar_comb_bank_tests.cpp
     unit/systems/modulation_engine_test.cpp
+    unit/systems/modulation_engine_cells_test.cpp
     unit/systems/modulation_engine_perf_test.cpp
     unit/systems/unison_engine_test.cpp
     unit/systems/fm_voice_test.cpp
@@ -409,9 +435,11 @@ add_executable(dsp_systems_tests
     unit/systems/ext_modulation_test.cpp
     unit/systems/vorago_lever_bounded_part4_test.cpp   # shard-balance slot (vorago_lever_bounded_arms.h)
     unit/systems/harmonizer_engine_test.cpp
+    unit/systems/harmonizer_engine_partition_test.cpp
     unit/systems/harmonic_model_builder_tests.cpp
     unit/systems/sympathetic_resonance_test.cpp
     unit/systems/harmonic_cloud_test.cpp
+    unit/systems/pitch_reset_equals_fresh_test.cpp
     unit/systems/harmonic_cloud_spectral_test.cpp
     unit/systems/harmonic_cloud_perf_test.cpp
     unit/systems/spectral_morph_engine_test.cpp
@@ -605,6 +633,8 @@ add_executable(dsp_systems_tests
     #                                            at spread positions above (shard balance)
     unit/systems/vorago_ecosystem_lever_test.cpp
     unit/systems/vorago_ecosystem_lever_longrun_test.cpp
+    # Block-rate audit T5.42 (BR-223): the dry-pitched rate attribution, per depth.
+    unit/systems/vorago_rate_attribution_test.cpp
     # Profundum Phase 1 (specs/profundum-phase1-harmonic-core): ProfundumCore.
     # ENUMERATED, not globbed - an unregistered TU silently drops out of the build.
     #   profundum_core_test.cpp           SC-003 (render), SC-010 (a)(d), SC-012,
@@ -833,14 +863,20 @@ add_executable(dsp_effects_tests
     # Layer 4: Effects
     unit/effects/tape_delay_test.cpp
     unit/effects/tape_delay_params_diagnostic_test.cpp
+    unit/effects/tape_delay_reset_test.cpp   # block-rate T6.21: prepare / reset equal fresh (RULE-1210)
     unit/effects/bbd_delay_test.cpp
+    unit/effects/iterum_engine_partition_test.cpp
     unit/effects/digital_delay_test.cpp
+    unit/effects/digital_delay_reset_test.cpp   # block-rate T6.4: reset equals fresh (BR-161)
     unit/effects/digital_width_processing_test.cpp
     unit/effects/digital_delay_age0_ramping_test.cpp
     unit/effects/ping_pong_delay_test.cpp
     unit/effects/multi_tap_delay_test.cpp
     unit/effects/multi_tap_morph_test.cpp
+    unit/effects/multi_tap_morph_partition_test.cpp
     unit/effects/shimmer_delay_test.cpp
+    unit/effects/shimmer_delay_partition_test.cpp
+    unit/effects/shimmer_delay_rate_test.cpp
     unit/effects/reverse_delay_test.cpp
     unit/effects/freeze_mode_test.cpp
     unit/effects/ducking_delay_test.cpp
@@ -850,6 +886,7 @@ add_executable(dsp_effects_tests
     unit/effects/granular_delay_dry_signal_test.cpp
     unit/effects/test_pattern_freeze_mode.cpp
     unit/effects/reverb_test.cpp
+    unit/effects/reverb_partition_test.cpp
     unit/effects/fdn_reverb_test.cpp
     unit/effects/aether_reverb_test.cpp
     unit/effects/aether_reverb_matrix_test.cpp
@@ -1002,6 +1039,7 @@ target_compile_features(dsp_ieee_tests PRIVATE cxx_std_20)
 if(MSVC)
     set(_ieee_fp_precise
         unit/core/ring_splice_search_test.cpp
+        unit/processors/allpass_saturator_tests.cpp
         unit/processors/harmonic_oscillator_bank_pan_cache_test.cpp
         unit/primitives/crossfading_delay_line_tap_cache_test.cpp)
     add_library(dsp_ieee_tests_fp_precise OBJECT ${_ieee_fp_precise})
@@ -1142,6 +1180,9 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
         unit/processors/noise_generator_test.cpp
         unit/processors/midside_processor_test.cpp
         unit/processors/diffusion_network_test.cpp
+        # T5.72: the same FP mode as diffusion_network_test.cpp, whose DiffusionNetwork::process the linker
+        # may keep; clause 2 compares it with this TU's transcription through an allpass-interpolated delay.
+        unit/processors/diffusion_network_zeromod_test.cpp
         unit/processors/pitch_shift_processor_test.cpp
         unit/processors/phase_locking_test.cpp
         unit/processors/phase_reset_test.cpp
@@ -1462,6 +1503,8 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     # auto-vectorization bug. Cap these files at -O2 on GCC/Clang.
     set_source_files_properties(
         unit/effects/reverb_test.cpp
+        # Block-rate audit T2.14: renders the same reverb loop.
+        unit/effects/reverb_partition_test.cpp
         unit/effects/fdn_reverb_test.cpp
         PROPERTIES COMPILE_FLAGS "-fno-fast-math -fno-finite-math-only -ffp-contract=off -O2"
     )

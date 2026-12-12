@@ -1315,3 +1315,167 @@ TEST_CASE("Chaos oscillator produces audio-rate output at 440Hz", "[processors][
         }
     }
 }
+
+// =============================================================================
+// Block-rate audit T5.38 (BR-182): the Duffing dynamics run in time
+// =============================================================================
+// The Duffing drive phase advances 2*pi*f/fs per sample, so the integration step
+// must cover the same model time per second at every rate: 0.01 per sample at the
+// 44.1 kHz voicing reference. Compared as statistics, not samples (a chaotic
+// trajectory diverges): the RMS of the X output and the probe's 24 log-spaced bands
+// (40 Hz - 16 kHz, a band more than 60 dB under the strongest reads as that floor),
+// from a Welch power spectral density in physical units (0.5 s Hann window).
+
+namespace {
+
+constexpr int kDuffBands = 24;
+constexpr double kDuffBandLoHz = 40.0;
+constexpr double kDuffBandHiHz = 16000.0;
+
+void duffFft(std::vector<double>& re, std::vector<double>& im) {
+    const std::size_t n = re.size();
+    for (std::size_t i = 1, j = 0; i < n; ++i) {
+        std::size_t bit = n >> 1;
+        for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) {
+            std::swap(re[i], re[j]);
+            std::swap(im[i], im[j]);
+        }
+    }
+    for (std::size_t len = 2; len <= n; len <<= 1) {
+        const double ang = -2.0 * 3.14159265358979323846 / static_cast<double>(len);
+        const double wr = std::cos(ang);
+        const double wi = std::sin(ang);
+        for (std::size_t i = 0; i < n; i += len) {
+            double cr = 1.0;
+            double ci = 0.0;
+            for (std::size_t k = 0; k < len / 2; ++k) {
+                const std::size_t a = i + k;
+                const std::size_t b = a + len / 2;
+                const double tr = re[b] * cr - im[b] * ci;
+                const double ti = re[b] * ci + im[b] * cr;
+                re[b] = re[a] - tr;
+                im[b] = im[a] - ti;
+                re[a] += tr;
+                im[a] += ti;
+                const double ncr = cr * wr - ci * wi;
+                ci = cr * wi + ci * wr;
+                cr = ncr;
+            }
+        }
+    }
+}
+
+struct DuffingRateStats {
+    double rmsDb = 0.0;
+    std::array<double, kDuffBands> bandDb{};
+};
+
+/// Duffing, chaos 0.65, coupling 0, 261.63 Hz, 4 s at fs; statistics after a 0.5 s settle.
+DuffingRateStats duffingStatsAt(double fs) {
+    ChaosOscillator osc;
+    osc.prepare(fs);
+    osc.setAttractor(ChaosAttractor::Duffing);
+    osc.setChaos(0.65f);
+    osc.setCoupling(0.0f);
+    osc.setOutput(0);
+    osc.setFrequency(261.63f);
+
+    const auto total = static_cast<std::size_t>(std::llround(4.0 * fs));
+    const auto settle = static_cast<std::size_t>(std::llround(0.5 * fs));
+    std::vector<double> x(total);
+    for (std::size_t i = 0; i < total; ++i) x[i] = static_cast<double>(osc.process());
+
+    DuffingRateStats s;
+    double sq = 0.0;
+    for (std::size_t i = settle; i < total; ++i) sq += x[i] * x[i];
+    s.rmsDb = 10.0 * std::log10(sq / static_cast<double>(total - settle) + 1e-30);
+
+    const auto win = static_cast<std::size_t>(std::llround(0.5 * fs));
+    std::size_t nfft = 1;
+    while (nfft < win) nfft <<= 1;
+    std::vector<double> w(win);
+    double wsq = 0.0;
+    for (std::size_t i = 0; i < win; ++i) {
+        w[i] = 0.5 - 0.5 * std::cos(2.0 * 3.14159265358979323846 * static_cast<double>(i) / static_cast<double>(win));
+        wsq += w[i] * w[i];
+    }
+    std::vector<double> psd(nfft / 2 + 1, 0.0);
+    std::vector<double> re(nfft);
+    std::vector<double> im(nfft);
+    int frames = 0;
+    for (std::size_t start = settle; start + win <= total; start += win / 2) {
+        std::fill(re.begin(), re.end(), 0.0);
+        std::fill(im.begin(), im.end(), 0.0);
+        for (std::size_t i = 0; i < win; ++i) re[i] = x[start + i] * w[i];
+        duffFft(re, im);
+        for (std::size_t k = 1; k < nfft / 2; ++k) psd[k] += 2.0 * (re[k] * re[k] + im[k] * im[k]) / (fs * wsq);
+        ++frames;
+    }
+    const double df = fs / static_cast<double>(nfft);
+    std::array<double, kDuffBands> e{};
+    const double ratio = std::pow(kDuffBandHiHz / kDuffBandLoHz, 1.0 / kDuffBands);
+    for (std::size_t k = 1; k < nfft / 2; ++k) {
+        const double f = static_cast<double>(k) * df;
+        if (f < kDuffBandLoHz || f >= kDuffBandHiHz) continue;
+        const int b = std::min(kDuffBands - 1, static_cast<int>(std::floor(std::log(f / kDuffBandLoHz) / std::log(ratio))));
+        e[static_cast<std::size_t>(b)] += psd[k] * df / static_cast<double>(frames);
+    }
+    double mx = 0.0;
+    for (double v : e) mx = std::max(mx, v);
+    for (std::size_t b = 0; b < e.size(); ++b) s.bandDb[b] = 10.0 * std::log10(std::max(e[b], mx * 1e-6 + 1e-300));
+    return s;
+}
+
+}  // namespace
+
+TEST_CASE("ChaosOscillator_DuffingDynamicsRunInTime", "[processors][chaos][duffing][sample_rate]") {
+    const DuffingRateStats ref = duffingStatsAt(44100.0);
+    for (const double fs : {48000.0, 96000.0, 192000.0}) {
+        const DuffingRateStats got = duffingStatsAt(fs);
+        double s2 = 0.0;
+        int worst = 0;
+        double worstD = 0.0;
+        for (int b = 0; b < kDuffBands; ++b) {
+            const double d = got.bandDb[static_cast<std::size_t>(b)] - ref.bandDb[static_cast<std::size_t>(b)];
+            s2 += d * d;
+            if (std::fabs(d) > std::fabs(worstD)) {
+                worstD = d;
+                worst = b;
+            }
+        }
+        const double dist = std::sqrt(s2 / kDuffBands);
+        const double rmsDiff = got.rmsDb - ref.rmsDb;
+        INFO("fs " << fs << ": rms " << got.rmsDb << " dB vs " << ref.rmsDb << " dB at 44.1k (diff " << rmsDiff
+                   << " dB), band distance " << dist << " dB (worst band " << worst << ": " << worstD << " dB)");
+        CHECK(std::fabs(rmsDiff) <= 0.5);
+        CHECK(dist <= 1.5);
+    }
+}
+
+// =============================================================================
+// Block-rate audit T5.72 (shared-design 2.13): the Duffing drive phase
+// accumulates in double. In float a 0.1 Hz drive drifted 1.09 % at 192 kHz
+// (0.34 % at 44.1 kHz). Bar: phase drift under 0.1 % of the frequency, 20 s.
+// =============================================================================
+TEST_CASE("ChaosOscillator_DuffingPhaseHoldsFrequencyAt192k", "[processors][chaos][duffing][sample_rate]") {
+    constexpr double kTwoPiD = 6.283185307179586;
+    for (const double fs : {44100.0, 192000.0}) {
+        for (const float hz : {0.1f, 261.63f}) {
+            ChaosOscillator osc;
+            osc.prepare(fs);
+            osc.setAttractor(ChaosAttractor::Duffing);
+            osc.setChaos(0.65f);
+            osc.setCoupling(0.0f);
+            osc.setFrequency(hz);
+            const auto total = static_cast<long long>(std::llround(20.0 * fs));
+            for (long long i = 0; i < total; ++i) static_cast<void>(osc.process());
+            const double expected = kTwoPiD * static_cast<double>(hz) * static_cast<double>(total) / fs;
+            const double diff = std::remainder(osc.duffingPhaseForTest() - expected, kTwoPiD);
+            const double driftPct = std::abs(diff) / expected * 100.0;
+            CAPTURE(fs, hz, driftPct);
+            REQUIRE(driftPct < 0.1);
+        }
+    }
+}

@@ -46,6 +46,7 @@
 #include <krate/dsp/primitives/adsr_envelope.h>
 #include <krate/dsp/primitives/allpass_1pole.h>
 #include <krate/dsp/primitives/biquad.h>
+#include <krate/dsp/primitives/biquad_section_d.h>
 #include <krate/dsp/primitives/bit_crusher.h>
 #include <krate/dsp/primitives/bitwise_mangler.h>
 #include <krate/dsp/primitives/chaos_waveshaper.h>

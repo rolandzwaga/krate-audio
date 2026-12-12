@@ -90,6 +90,7 @@
 #include <krate/dsp/core/grain_envelope.h>       // L0 GrainEnvelope::generate / ::lookup
 #include <krate/dsp/core/noise_color.h> // L0 NoiseColor
 #include <krate/dsp/core/random.h>               // L0 Xorshift32, deriveStreamSeed
+#include <krate/dsp/core/rate_reference.h>       // L0 kVoicingReferenceRateHz
 // L1 - nextPowerOf2 (delay_line.h:26), the one piece of the S12 memory formula
 // getAllocatedBytes() must reproduce exactly: TimeVaryingCombBank sizes every
 // one of its kMaxCombs lines through DelayLine::prepare (delay_line.h:267-278).
@@ -249,6 +250,7 @@ public:
             // (noise_generator.h:135); every other sub-component takes a double.
             slot.generator.prepare(sampleRateF, config_.maxBlockSamples);
             slot.carrier.prepare(sampleRate_);
+            slot.carrier.setReferenceRate(kVoicingReferenceRateHz);  // BR-043, BR-180
             slot.resonators.prepare(sampleRate_);
             slot.combs.prepare(sampleRate_, config_.maxCombDelayMs);
             slot.filter.prepare(sampleRate_, config_.maxBlockSamples);
@@ -1437,6 +1439,14 @@ private:
     /// artefact of audio_features.h's -160 dBFS silence sentinel. FR-012 makes it
     /// unreachable through the public API (it snaps to TapeHiss), so the entry is
     /// pinned at 0.0f and sourceGeneratorDb() can never be called with it.
+    ///
+    /// RATE NOTE (T5.12, BR-104): the table was measured at 48 kHz before
+    /// NoiseGenerator compensated Velvet, VinylCrackle and VinylRumble for the
+    /// rate. They now follow their 44.1 kHz level at every rate, so re-running
+    /// NoiseOrganism_MeasureSourceDrive at 48 kHz reads about 0.7 dB less drive
+    /// for Velvet and VinylCrackle than this table (their 48 kHz level moved up
+    /// to the 44.1 kHz one). The values are kept: 44.1 kHz is bit-identical and
+    /// is the voicing Vorago's presets use.
     static constexpr std::array<float, kNumNoiseTypes> kSourceDriveDb{
         0.0000f,   // White           -24.7727 dBFS   (the reference)
         4.3427f,   // Pink            -29.1155 dBFS

@@ -5,6 +5,20 @@ All notable changes to Profundum will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Portamento in constant-time mode takes its displayed time at every sample rate** — long glides at 44.1 kHz change by up to 7 %.
+- **The limiter look-ahead is 1.45 ms at every sample rate**, so the reported latency is the same in milliseconds.
+
+### Fixed
+
+- **Automation, pedal and controller edits no longer depend on the host's buffer size** — stepped values take effect at their exact sample and continuous values on the engine grid; Edit Target changes keep every edit.
+- **The reported tail is an exact number of samples** at every rate.
+- **At 96 kHz and above the harmonic cap, the residual notches, the base-band alignment and the compressor sidechain behave as at 44.1 kHz**; the sidechain runs oversampled at 88.2 and 96 kHz.
+- **Envelope times (Resonant / Poly Swell and similar) hold at 192 kHz.**
+
 ## [1.1.1] - 2026-12-01
 
 ### Fixed

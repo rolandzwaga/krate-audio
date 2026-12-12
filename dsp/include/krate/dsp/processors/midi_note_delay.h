@@ -135,6 +135,24 @@ public:
     /// @brief Process a block: pass through input events, schedule new echoes,
     ///        emit due echoes, advance time.
     ///
+    /// The call is walked in time order, so what it emits does not depend on
+    /// how the host cuts its blocks (block-rate audit BR-196). At each sample
+    /// that holds an event, in this fixed order: (1) the echo NoteOffs due there
+    /// are emitted and their echoes leave the pool at once; (2) the input events
+    /// at that sample pass through in input order, a NoteOn scheduling its echoes
+    /// (a full pool steals its oldest echo, whose NoteOff goes out at that same
+    /// sample, ahead of the NoteOn that stole it); (3) the echo NoteOns due there
+    /// are emitted in pool order. The pool occupancy at every scheduling instant
+    /// is therefore a function of absolute time only.
+    ///
+    /// Last resorts, used only when the output span is full: input events keep
+    /// their slots (pool events never take a slot a later input needs); a due
+    /// echo event that does not fit stays pending and goes out at offset 0 of the
+    /// next call; a stolen echo's NoteOff goes to the emergency queue, emitted at
+    /// offset 0 of the next call. A zero-length call passes its inputs through
+    /// and schedules their echoes at offset 0, but emits nothing from the pool and
+    /// advances nothing.
+    ///
     /// @param ctx              Block context (tempo, sample rate, block size)
     /// @param inputEvents      ArpEvent span from ArpeggiatorCore output
     /// @param inputCount       Number of valid events in inputEvents
@@ -149,31 +167,65 @@ public:
         std::span<ArpEvent> outputEvents) noexcept
     {
         const size_t maxOutput = outputEvents.size();
+        const size_t numInputs = std::min(inputCount, inputEvents.size());
         size_t outCount = 0;
 
-        // --- 1. Pass through all input events and schedule echoes for NoteOns ---
-        for (size_t i = 0; i < inputCount && outCount < maxOutput; ++i) {
-            outputEvents[outCount++] = inputEvents[i];
-
-            if (inputEvents[i].type == ArpEvent::Type::NoteOn) {
-                scheduleEchoes(ctx, inputEvents[i], inputEvents[i].delayStep);
+        // --- Zero-length call: inputs only, the pool neither emits nor advances ---
+        if (ctx.blockSize == 0) {
+            for (size_t i = 0; i < numInputs; ++i) {
+                passInput(ctx, inputEvents[i], 0, 0, numInputs - 1 - i, outputEvents, outCount);
             }
+            sortBySampleOffset(outputEvents, outCount);
+            return outCount;
         }
 
-        // --- 2. Emit emergency NoteOffs from overflow stealing ---
-        emitEmergencyNoteOffs(outputEvents, outCount, maxOutput);
+        const auto blockSize = static_cast<int64_t>(ctx.blockSize);
+        const auto inputTime = [&](size_t i) {
+            return std::clamp(static_cast<int64_t>(inputEvents[i].sampleOffset), int64_t{0}, blockSize - 1);
+        };
+        size_t inputsLeft = numInputs;
+        // Output slots pool events may use: every input not yet walked keeps one.
+        const auto poolLimit = [&]() { return maxOutput - std::min(maxOutput, inputsLeft); };
 
-        // --- 3. Emit due pending echoes (NoteOns and NoteOffs) ---
-        emitDueEchoes(ctx, outputEvents, outCount, maxOutput);
+        // --- 1. Stolen echoes' NoteOffs the previous call had no room for ---
+        emitEmergencyNoteOffs(outputEvents, outCount, poolLimit());
 
-        // --- 4. Restore non-decreasing sampleOffset order ---
-        // The three emission passes above append in emission order, not time
-        // order: a due echo (early in the block) lands after a pass-through arp
-        // event that occurs late in it. Hosts are entitled to a monotonic event
-        // stream, so re-order before returning.
+        // --- 2. Walk the call in time order ---
+        int64_t from = 0;
+        while (from < blockSize) {
+            const bool poolRoom = outCount < poolLimit();
+            int64_t t = blockSize;
+            for (size_t i = 0; i < numInputs; ++i) {
+                const int64_t ti = inputTime(i);
+                if (ti >= from) t = std::min(t, ti);
+            }
+            if (poolRoom) {
+                t = nextDueTime(from, t);
+            }
+            if (t >= blockSize) break;
+
+            if (poolRoom) {
+                emitDueNoteOffs(t, outputEvents, outCount, poolLimit());
+            }
+            for (size_t i = 0; i < numInputs; ++i) {
+                if (inputTime(i) != t) continue;
+                --inputsLeft;
+                passInput(ctx, inputEvents[i], static_cast<int64_t>(inputEvents[i].sampleOffset),
+                          static_cast<int32_t>(t), inputsLeft, outputEvents, outCount);
+            }
+            if (outCount < poolLimit()) {
+                emitDueNoteOns(t, outputEvents, outCount, poolLimit());
+            }
+            from = t + 1;
+        }
+
+        // --- 3. Restore non-decreasing sampleOffset order ---
+        // The walk emits in time order; only the last-resort events (emergency
+        // NoteOffs and inputs whose sampleOffset lies outside [0, blockSize))
+        // can be out of place. Hosts are entitled to a monotonic event stream.
         sortBySampleOffset(outputEvents, outCount);
 
-        // --- 5. Advance time and compact ---
+        // --- 4. Advance time (and apply the starvation safety) ---
         advanceAndCompact(ctx.blockSize);
 
         return outCount;
@@ -197,23 +249,50 @@ private:
     // Echo Scheduling
     // =========================================================================
 
+    /// @brief Pass one input event through at sample `now` of the call; a NoteOn
+    ///        schedules its echoes from `echoOrigin` (samples from the call start).
+    ///
+    /// An input with no output slot left is dropped and echoes nothing. A
+    /// stolen echo's NoteOff goes out ahead of the NoteOn that stole it, in the
+    /// slots this input and the `inputsAfter` later inputs do not need.
+    void passInput(
+        const BlockContext& ctx,
+        const ArpEvent& event,
+        int64_t echoOrigin,
+        int32_t now,
+        size_t inputsAfter,
+        std::span<ArpEvent> outputEvents,
+        size_t& outCount) noexcept
+    {
+        const size_t maxOutput = outputEvents.size();
+        if (outCount >= maxOutput) return;
+        if (event.type == ArpEvent::Type::NoteOn) {
+            const size_t stealLimit = maxOutput - std::min(maxOutput, inputsAfter + 1);
+            scheduleEchoes(ctx, event, event.delayStep, echoOrigin, now, outputEvents, outCount, stealLimit);
+        }
+        outputEvents[outCount++] = event;
+    }
+
     void scheduleEchoes(
         const BlockContext& ctx,
         const ArpEvent& sourceEvent,
-        size_t delayStep) noexcept
+        size_t delayStep,
+        int64_t echoOrigin,
+        int32_t now,
+        std::span<ArpEvent> outputEvents,
+        size_t& outCount,
+        size_t outputLimit) noexcept
     {
         const auto& config = stepConfigs_[std::min(delayStep, kMaxSteps - 1)];
         if (!config.active || config.feedbackCount <= 0) return;
 
         const float delayMs = calculateDelayMs(config, ctx.tempoBPM);
-        const int64_t delaySamples = static_cast<int64_t>(
-            static_cast<double>(delayMs) * ctx.sampleRate / 1000.0);
-        if (delaySamples <= 0) return;
+        // Exact delay stays in double: every echo's time is rounded from k x exact, never k x a rounded delay.
+        const double delayExact = static_cast<double>(delayMs) * ctx.sampleRate / 1000.0;
+        if (std::llround(delayExact) <= 0) return;
 
         // Base gate: 80% of delay time (so echoes don't overlap by default)
-        const int64_t baseGateSamples = std::max(
-            int64_t{1},
-            static_cast<int64_t>(static_cast<double>(delaySamples) * 0.8));
+        const double baseGateExact = delayExact * 0.8;
 
         const int feedbackCount = std::clamp(config.feedbackCount, 0, kMaxFeedback);
         const float velocityRetain = 1.0f - std::clamp(config.velocityDecay, 0.0f, 1.0f);
@@ -237,19 +316,19 @@ private:
             // Gate duration with geometric scaling (iterative)
             const int64_t echoGate = std::max(
                 int64_t{1},
-                static_cast<int64_t>(static_cast<double>(baseGateSamples) *
-                                     static_cast<double>(gateScaleAccum)));
+                static_cast<int64_t>(std::llround(baseGateExact * static_cast<double>(gateScaleAccum))));
 
             // Timing: offset from current block start
-            const int64_t noteOnTime = static_cast<int64_t>(sourceEvent.sampleOffset)
-                                     + static_cast<int64_t>(echo) * delaySamples;
+            const int64_t noteOnTime = echoOrigin
+                                     + static_cast<int64_t>(std::llround(static_cast<double>(echo) * delayExact));
             const int64_t noteOffTime = noteOnTime + echoGate;
 
             addPendingEcho(
                 static_cast<uint8_t>(echoPitch),
                 static_cast<uint8_t>(echoVelocity),
                 noteOnTime,
-                noteOffTime);
+                noteOffTime,
+                now, outputEvents, outCount, outputLimit);
 
             // Advance accumulators for next echo
             decayAccum *= velocityRetain;
@@ -271,45 +350,95 @@ private:
     // Echo Emission
     // =========================================================================
 
-    void emitDueEchoes(
-        const BlockContext& ctx,
+    /// @brief The earliest sample in [from, bound) at which a pending echo has an
+    ///        event due, or `bound` when none. An overdue event (left by a full
+    ///        output span) is due at `from`.
+    [[nodiscard]] int64_t nextDueTime(int64_t from, int64_t bound) const noexcept
+    {
+        int64_t t = bound;
+        for (size_t i = 0; i < pendingCount_; ++i) {
+            const auto& echo = pendingEchoes_[i];
+            if (!echo.noteOnEmitted) {
+                t = std::min(t, std::max(echo.noteOnRemaining, from));
+            } else if (!echo.noteOffEmitted) {
+                t = std::min(t, std::max(echo.noteOffRemaining, from));
+            }
+        }
+        return t;
+    }
+
+    /// @brief Emit, at sample `t`, the NoteOff of every sounded echo due by then,
+    ///        and free its slot at once (pool order kept).
+    void emitDueNoteOffs(
+        int64_t t,
         std::span<ArpEvent> outputEvents,
         size_t& outCount,
-        size_t maxOutput) noexcept
+        size_t outputLimit) noexcept
     {
-        const auto blockSize = static_cast<int64_t>(ctx.blockSize);
-
+        size_t writeIdx = 0;
         for (size_t i = 0; i < pendingCount_; ++i) {
-            auto& echo = pendingEchoes_[i];
-
-            // Emit NoteOn if due in this block
-            if (!echo.noteOnEmitted && echo.noteOnRemaining < blockSize && outCount < maxOutput) {
-                const int32_t offset = static_cast<int32_t>(
-                    std::clamp(echo.noteOnRemaining, int64_t{0}, blockSize - 1));
-
-                outputEvents[outCount++] = ArpEvent{
-                    .type = ArpEvent::Type::NoteOn,
-                    .note = echo.note,
-                    .velocity = echo.velocity,
-                    .sampleOffset = offset,
-                    .legato = false};
-                echo.noteOnEmitted = true;
-            }
-
-            // Emit NoteOff if due in this block (and NoteOn already emitted)
-            if (echo.noteOnEmitted && !echo.noteOffEmitted
-                && echo.noteOffRemaining < blockSize && outCount < maxOutput) {
-                const int32_t offset = static_cast<int32_t>(
-                    std::clamp(echo.noteOffRemaining, int64_t{0}, blockSize - 1));
-
+            const auto& echo = pendingEchoes_[i];
+            if (echo.noteOnEmitted && !echo.noteOffEmitted && echo.noteOffRemaining <= t
+                && outCount < outputLimit) {
                 outputEvents[outCount++] = ArpEvent{
                     .type = ArpEvent::Type::NoteOff,
                     .note = echo.note,
                     .velocity = 0,
-                    .sampleOffset = offset,
+                    .sampleOffset = static_cast<int32_t>(t),
+                    .legato = false};
+                continue;
+            }
+            if (writeIdx != i) {
+                pendingEchoes_[writeIdx] = pendingEchoes_[i];
+            }
+            ++writeIdx;
+        }
+        pendingCount_ = writeIdx;
+    }
+
+    /// @brief Emit, at sample `t`, the NoteOn of every echo due by then, in pool
+    ///        order. An echo whose NoteOff is overdue as well (both were starved
+    ///        by a full output span) closes right behind its NoteOn.
+    void emitDueNoteOns(
+        int64_t t,
+        std::span<ArpEvent> outputEvents,
+        size_t& outCount,
+        size_t outputLimit) noexcept
+    {
+        bool closedAny = false;
+        for (size_t i = 0; i < pendingCount_ && outCount < outputLimit; ++i) {
+            auto& echo = pendingEchoes_[i];
+            if (echo.noteOnEmitted || echo.noteOnRemaining > t) continue;
+
+            outputEvents[outCount++] = ArpEvent{
+                .type = ArpEvent::Type::NoteOn,
+                .note = echo.note,
+                .velocity = echo.velocity,
+                .sampleOffset = static_cast<int32_t>(t),
+                .legato = false};
+            echo.noteOnEmitted = true;
+
+            if (echo.noteOffRemaining <= t && outCount < outputLimit) {
+                outputEvents[outCount++] = ArpEvent{
+                    .type = ArpEvent::Type::NoteOff,
+                    .note = echo.note,
+                    .velocity = 0,
+                    .sampleOffset = static_cast<int32_t>(t),
                     .legato = false};
                 echo.noteOffEmitted = true;
+                closedAny = true;
             }
+        }
+        if (closedAny) {
+            size_t writeIdx = 0;
+            for (size_t i = 0; i < pendingCount_; ++i) {
+                if (pendingEchoes_[i].noteOffEmitted) continue;
+                if (writeIdx != i) {
+                    pendingEchoes_[writeIdx] = pendingEchoes_[i];
+                }
+                ++writeIdx;
+            }
+            pendingCount_ = writeIdx;
         }
     }
 
@@ -383,25 +512,38 @@ private:
 
     void addPendingEcho(
         uint8_t note, uint8_t velocity,
-        int64_t noteOnRemaining, int64_t noteOffRemaining) noexcept
+        int64_t noteOnRemaining, int64_t noteOffRemaining,
+        int32_t now,
+        std::span<ArpEvent> outputEvents,
+        size_t& outCount,
+        size_t outputLimit) noexcept
     {
         if (pendingCount_ >= kMaxPendingEchoes) {
-            // Steal oldest (first slot). If its NoteOn was already emitted,
-            // queue an emergency NoteOff to prevent stuck notes.
+            // Steal oldest (first slot). If its NoteOn was already emitted, its
+            // NoteOff goes out now, at the steal's sample; only when the output
+            // span has no room is it queued for offset 0 of the next call.
             const auto& evicted = pendingEchoes_[0];
             if (evicted.noteOnEmitted && !evicted.noteOffEmitted) {
-                if (emergencyNoteOffCount_ >= kMaxEmergencyNoteOffs) {
-                    // Back-pressure. All evictions happen in pass 1 of
-                    // process() while the emergency queue only drains in pass
-                    // 2, so within one block the queue saturates and any
-                    // further eviction of a sounded echo would discard its
-                    // NoteOff outright and hang the note. Refuse the incoming
-                    // echo instead and leave the sounded one in place for a
-                    // later block: dropping a NoteOn that never sounded is
-                    // strictly better than dropping a NoteOff for one that did.
+                if (outCount < outputLimit) {
+                    outputEvents[outCount++] = ArpEvent{
+                        .type = ArpEvent::Type::NoteOff,
+                        .note = evicted.note,
+                        .velocity = 0,
+                        .sampleOffset = now,
+                        .legato = false};
+                } else if (emergencyNoteOffCount_ >= kMaxEmergencyNoteOffs) {
+                    // Back-pressure. With the output span full the queue only
+                    // drains at the next call, so within one call it can
+                    // saturate, and any further eviction of a sounded echo
+                    // would discard its NoteOff outright and hang the note.
+                    // Refuse the incoming echo instead and leave the sounded
+                    // one in place for a later call: dropping a NoteOn that
+                    // never sounded is strictly better than dropping a NoteOff
+                    // for one that did.
                     return;
+                } else {
+                    emergencyNoteOffs_[emergencyNoteOffCount_++] = evicted.note;
                 }
-                emergencyNoteOffs_[emergencyNoteOffCount_++] = evicted.note;
             }
             for (size_t i = 1; i < pendingCount_; ++i) {
                 pendingEchoes_[i - 1] = pendingEchoes_[i];
@@ -414,14 +556,15 @@ private:
         ++pendingCount_;
     }
 
-    /// @brief Emit emergency NoteOffs at sampleOffset 0 for stolen echoes.
+    /// @brief Emit emergency NoteOffs at sampleOffset 0 for stolen echoes (the
+    ///        ones an earlier call had no output room for).
     void emitEmergencyNoteOffs(
         std::span<ArpEvent> outputEvents,
         size_t& outCount,
-        size_t maxOutput) noexcept
+        size_t outputLimit) noexcept
     {
         size_t emitted = 0;
-        for (; emitted < emergencyNoteOffCount_ && outCount < maxOutput; ++emitted) {
+        for (; emitted < emergencyNoteOffCount_ && outCount < outputLimit; ++emitted) {
             outputEvents[outCount++] = ArpEvent{
                 .type = ArpEvent::Type::NoteOff,
                 .note = emergencyNoteOffs_[emitted],

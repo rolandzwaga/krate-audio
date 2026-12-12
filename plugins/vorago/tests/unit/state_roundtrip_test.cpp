@@ -86,7 +86,11 @@ void setAllNonDefaultThroughProcess(VoragoTest::ProcessorFixture& fx, double gai
     for (int i = 0; i < 12; ++i) {
         pc.addChange(macroId(i), macroBase + 0.07 * i);
     }
+    // Block-rate T3.6 (design 5.1): the Continuous values reach the pack atomics at
+    // the next reference-cell tick, so the fixture is prepared and renders on to it.
+    fx.prepare();
     REQUIRE(fx.processNoOutputs(&pc) == Steinberg::kResultOk);
+    fx.renderToDeliveryTick();
 }
 
 struct ParamSnapshot {
@@ -306,7 +310,9 @@ TEST_CASE("Vorago_StateRoundTrip", "[vorago][state]") {
             for (int i = 0; i < 12; ++i) {
                 pc.addChange(macroId(i), 0.9 - 0.03 * i);
             }
+            dst.prepare();  // block-rate T3.6: render on to the delivery tick
             REQUIRE(dst.processNoOutputs(&pc) == Steinberg::kResultOk);
+            dst.renderToDeliveryTick();
         }
         const ParamSnapshot before = snapshot(*dst.proc);
         REQUIRE(bitsOf(dst.proc->globalParamsForTest().masterGain.load()) == bitsOf(1.0f));

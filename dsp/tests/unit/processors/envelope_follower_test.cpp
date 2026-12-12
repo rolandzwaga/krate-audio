@@ -859,3 +859,49 @@ TEST_CASE("Output stability (FR-012): no oscillation after step response", "[env
         REQUIRE(releaseSamples[i] <= releaseSamples[i - 1] + 0.0001f);  // Small tolerance for floating point
     }
 }
+
+// =============================================================================
+// Block-rate audit T5.72 (shared-design 2.13): the envelope and its coefficients
+// are double at every rate (user ruling 2026-12-09). In float a 2 to 5 s release at
+// 192 kHz stalled up to 0.08 dB short of a held level (the step under half an ulp)
+// and its float coefficient put a release to silence 0.1 dB off at -60 dB.
+// Bar: level within 0.05 dB of a double reference while it is above -60 dB.
+// =============================================================================
+TEST_CASE("EnvelopeFollower_LongReleaseHoldsLevelAt192k", "[envelope_follower][sample_rate]") {
+    constexpr double kTwoPiD = 6.283185307179586;
+    for (const double fs : {44100.0, 192000.0}) {
+        for (const DetectionMode mode : {DetectionMode::Amplitude, DetectionMode::RMS}) {
+            for (const float releaseMs : {2000.0f, 5000.0f}) {
+                EnvelopeFollower ef;
+                ef.prepare(fs, 512);
+                ef.setMode(mode);
+                ef.setAttackTime(0.1f);
+                ef.setReleaseTime(releaseMs);
+                const double cAtt = std::exp(-kTwoPiD / (0.1 * 0.001 * fs));
+                const double cRel = std::exp(-kTwoPiD / (static_cast<double>(releaseMs) * 0.001 * fs));
+                const bool rms = mode == DetectionMode::RMS;
+                double ref = 0.0;  // in the detector's domain (squared for RMS)
+                double worst = 0.0;
+                const auto hold = [&](float level, double seconds) {
+                    const auto n = static_cast<long long>(seconds * fs);
+                    const double in = rms ? static_cast<double>(level) * level : level;
+                    for (long long i = 0; i < n; ++i) {
+                        const float got = ef.processSample(level);
+                        ref = in + (in > ref ? cAtt : cRel) * (ref - in);
+                        const double expect = rms ? std::sqrt(ref) : ref;
+                        if (expect > 1e-3)
+                            worst = std::max(worst, std::abs(std::log(static_cast<double>(got) / expect)));
+                    }
+                };
+                const double settle = 2.0 * releaseMs * 0.001;
+                hold(1.0f, 0.05);
+                for (int k = 0; k < 6; ++k)
+                    hold(0.05f + 0.95f * std::fmod(static_cast<float>(k + 1) * 0.618034f, 1.0f), settle);
+                hold(0.0f, settle);
+                const double worstDb = 20.0 * worst / std::log(10.0);
+                CAPTURE(fs, static_cast<int>(mode), releaseMs, worstDb);
+                REQUIRE(worstDb < 0.05);
+            }
+        }
+    }
+}

@@ -393,8 +393,10 @@ TEST_CASE("PatternScheduler process is noexcept", "[processors][pattern_schedule
 
 TEST_CASE("PatternScheduler processFromPosition fires hits at their sample offset once",
           "[processors][pattern_scheduler][layer2]") {
-    // 3 of 8 at 1/8 (hits at steps 0, 3 and 6), 120 BPM, 44.1 kHz: one beat is 22050 samples.
-    constexpr double kBps = 1.0 / 22050.0;
+    // 3 of 8 at 1/8 (hits at steps 0, 3 and 6), 120 BPM, 44.1 kHz: one beat is 22050 samples. Block starts are
+    // absolute samples on the song's clock from beat 0; boundary k sits at llround(k x 11025).
+    const PatternScheduler::SampleClock clock{.anchorBeats = 0.0, .anchorSample = 0, .tempoBPM = 120.0,
+                                              .sampleRate = 44100.0};
     PatternScheduler scheduler;
     scheduler.prepare(44100.0, 4096);
     scheduler.setEuclidean(3, 8, 0);
@@ -404,44 +406,44 @@ TEST_CASE("PatternScheduler processFromPosition fires hits at their sample offse
     scheduler.setTriggerCallback([&fired](int step, size_t sampleOffset) { fired.emplace_back(step, sampleOffset); });
 
     SECTION("(a) a 4096-sample block from beat 7.9 fires step 0 (k = 16) once, at offset 2205") {
-        scheduler.rebase(7.9, kBps);
-        scheduler.processFromPosition(7.9, kBps, 4096);
+        scheduler.rebase(clock, 174195);
+        scheduler.processFromPosition(clock, 174195, 4096);
         REQUIRE(fired.size() == 1);
         CHECK(fired[0].first == 0);
         CHECK(fired[0].second == 2205);
         CHECK(scheduler.getLastFiredIndex() == 16);
 
-        // (b) The next block spans [8.0858, 8.2715) beats: 8.5 lies past it, nothing fires.
+        // (b) The next block spans samples [178291, 182387): beat 8.5 (187425) lies past it, nothing fires.
         fired.clear();
-        scheduler.processFromPosition(7.9 + 4096.0 * kBps, kBps, 4096);
+        scheduler.processFromPosition(clock, 174195 + 4096, 4096);
         CHECK(fired.empty());
         CHECK(scheduler.getLastFiredIndex() == 16);
     }
 
     SECTION("(c) a re-base onto beat 100 fires step 0 (k = 200) at offset 0") {
-        scheduler.rebase(100.0, kBps);
-        scheduler.processFromPosition(100.0, kBps, 512);
+        scheduler.rebase(clock, 2205000);
+        scheduler.processFromPosition(clock, 2205000, 512);
         REQUIRE(fired.size() == 1);
         CHECK(fired[0].first == 0);
         CHECK(fired[0].second == 0);
         CHECK(scheduler.getLastFiredIndex() == 200);
     }
 
-    SECTION("(d) 0.22 sample after the boundary it fires at offset 0; 2.2 samples after it does not") {
-        scheduler.rebase(8.00001, kBps);
-        scheduler.processFromPosition(8.00001, kBps, 512);
+    SECTION("(d) a block on the boundary fires it at offset 0; one sample after it, it never fires") {
+        scheduler.rebase(clock, 176400);
+        scheduler.processFromPosition(clock, 176400, 512);
         REQUIRE(fired.size() == 1);
         CHECK(fired[0].first == 0);
         CHECK(fired[0].second == 0);
 
         fired.clear();
-        scheduler.rebase(8.0001, kBps);
+        scheduler.rebase(clock, 176401);
         CHECK(scheduler.getLastFiredIndex() == 16);
-        double pos = 8.0001;
+        int64_t pos = 176401;
         bool reached17 = false;
-        while (pos < 8.6) {
-            scheduler.processFromPosition(pos, kBps, 512);
-            pos += 512.0 * kBps;
+        while (pos < 189630) {  // beat 8.6
+            scheduler.processFromPosition(clock, pos, 512);
+            pos += 512;
             if (scheduler.getLastFiredIndex() != 16) {
                 CHECK(scheduler.getLastFiredIndex() == 17);  // the next boundary is k = 17, not k = 16
                 reached17 = true;
@@ -453,17 +455,17 @@ TEST_CASE("PatternScheduler processFromPosition fires hits at their sample offse
     }
 
     SECTION("(e) a backward loop to beat 0 fires step 0 at offset 0") {
-        scheduler.rebase(0.0, kBps);
+        scheduler.rebase(clock, 0);
         size_t done = 0;
         const size_t loopEnd = 16 * 22050;  // continuous blocks ending exactly at beat 16
         while (done < loopEnd) {
             const size_t n = std::min<size_t>(512, loopEnd - done);
-            scheduler.processFromPosition(static_cast<double>(done) * kBps, kBps, n);
+            scheduler.processFromPosition(clock, static_cast<int64_t>(done), n);
             done += n;
         }
         fired.clear();
-        scheduler.rebase(0.0, kBps);
-        scheduler.processFromPosition(0.0, kBps, 512);
+        scheduler.rebase(clock, 0);
+        scheduler.processFromPosition(clock, 0, 512);
         REQUIRE(fired.size() == 1);
         CHECK(fired[0].first == 0);
         CHECK(fired[0].second == 0);
@@ -471,12 +473,12 @@ TEST_CASE("PatternScheduler processFromPosition fires hits at their sample offse
     }
 
     SECTION("(f) pre-roll from beat -2 fires k = -2 (step 6) at 22050 and k = 0 at 44100") {
-        scheduler.rebase(-2.0, kBps);
+        scheduler.rebase(clock, -44100);
         std::vector<std::pair<int, size_t>> absolute;
         size_t done = 0;
         while (done < 44100 + 512) {
             fired.clear();
-            scheduler.processFromPosition(-2.0 + static_cast<double>(done) * kBps, kBps, 512);
+            scheduler.processFromPosition(clock, -44100 + static_cast<int64_t>(done), 512);
             for (const auto& [step, offset] : fired) {
                 absolute.emplace_back(step, done + offset);
             }
@@ -488,13 +490,32 @@ TEST_CASE("PatternScheduler processFromPosition fires hits at their sample offse
         CHECK(absolute[1].first == 0);
         CHECK(absolute[1].second == 44100);
     }
+
+    SECTION("(g) at 1/16 step 3 sits on the half sample 16537.5 and fires at llround = 16538 in every cut") {
+        scheduler.setTempoSync(true, NoteValue::Sixteenth, NoteModifier::None);
+        scheduler.rebase(clock, 16000);
+        scheduler.processFromPosition(clock, 16000, 538);  // [16000, 16538): the boundary lies after it
+        CHECK(fired.empty());
+        scheduler.processFromPosition(clock, 16538, 512);
+        REQUIRE(fired.size() == 1);
+        CHECK(fired[0].first == 3);
+        CHECK(fired[0].second == 0);
+
+        fired.clear();
+        scheduler.rebase(clock, 16000);
+        scheduler.processFromPosition(clock, 16000, 4096);
+        REQUIRE(fired.size() == 1);
+        CHECK(fired[0].first == 3);
+        CHECK(fired[0].second == 538);
+    }
 }
 
 TEST_CASE("PatternScheduler processFromPosition fires only its own block's boundaries after a jump without rebase",
           "[processors][pattern_scheduler][layer2]") {
     // Code review of the Freeze build: after reset() the last fired index is -1, so a first call at beat 1000
     // without a rebase walked every boundary from k = 0 (about 750 hits at offset 0 in one callback).
-    constexpr double kBps = 1.0 / 22050.0;
+    const PatternScheduler::SampleClock clock{.anchorBeats = 0.0, .anchorSample = 0, .tempoBPM = 120.0,
+                                              .sampleRate = 44100.0};
     PatternScheduler scheduler;
     scheduler.prepare(44100.0, 4096);
     scheduler.setEuclidean(3, 8, 0);
@@ -502,12 +523,13 @@ TEST_CASE("PatternScheduler processFromPosition fires only its own block's bound
     std::vector<std::pair<int, size_t>> fired;
     scheduler.setTriggerCallback([&fired](int step, size_t sampleOffset) { fired.emplace_back(step, sampleOffset); });
 
-    // [1000.25, 1000.273) beats holds no eighth boundary: nothing fires.
-    scheduler.processFromPosition(1000.25, kBps, 512);
+    // Samples [22055513, 22056025), beats [1000.25, 1000.273), hold no eighth boundary: nothing fires.
+    scheduler.processFromPosition(clock, 22055513, 512);
     CHECK(fired.empty());
-    // A block that holds k = 2000 (beat 1000.0, step 0) fires exactly that one, at its offset.
+    // A block from beat 999.9 (sample 22047795) holds k = 2000 (beat 1000.0, sample 22050000, step 0): it fires
+    // exactly that one, at its offset.
     fired.clear();
-    scheduler.processFromPosition(999.9, kBps, 4096);
+    scheduler.processFromPosition(clock, 22047795, 4096);
     REQUIRE(fired.size() == 1);
     CHECK(fired[0].first == 0);
     CHECK(fired[0].second == 2205);

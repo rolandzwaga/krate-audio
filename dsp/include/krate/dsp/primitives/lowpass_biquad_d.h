@@ -13,6 +13,9 @@
 // voice sum. The same design in double returns the floor to -124 .. -132 dBFS (probe
 // VoiceEngine_AliasingCoreProbe4, profundum_engine_aliasing_test.cpp).
 //
+// Since the block-rate audit (shared-design 2.13) it is one BiquadSectionD set by lowpassSectionD; its
+// state is flushed below 1e-15 like the crossovers' sections.
+//
 // Real-time safe: no allocation, noexcept, no I/O. A non-finite input resets the state and returns
 // 0.0f (the Biquad rule).
 // ==============================================================================
@@ -20,62 +23,36 @@
 #pragma once
 
 #include <krate/dsp/core/db_utils.h>
-
-#include <algorithm>
-#include <cmath>
-#include <numbers>
+#include <krate/dsp/primitives/biquad_section_d.h>
 
 namespace Krate::DSP {
 
 class LowpassBiquadD {
 public:
-    /// RBJ low-pass at cutoffHz / q (Biquad's FilterType::Lowpass formulas, in double). The state is
-    /// kept. cutoffHz is clamped to (0, 0.49 fs]; a non-positive sample rate leaves the filter as an
-    /// identity (b0 = 1).
+    /// RBJ low-pass at cutoffHz / q (lowpassSectionD, biquad_section_d.h). The state is kept. cutoffHz is
+    /// clamped to (0, 0.49 fs]; a non-positive sample rate leaves the filter as an identity (b0 = 1).
     void configure(float cutoffHz, float q, double sampleRate) noexcept {
-        if (!(sampleRate > 0.0)) {
-            b0_ = 1.0; b1_ = 0.0; b2_ = 0.0; a1_ = 0.0; a2_ = 0.0;
-            return;
-        }
-        const double fc = std::clamp(static_cast<double>(cutoffHz), 1.0e-3, 0.49 * sampleRate);
-        const double qq = std::max(static_cast<double>(q), 1.0e-3);
-        const double omega = 2.0 * std::numbers::pi * fc / sampleRate;
-        const double cosOmega = std::cos(omega);
-        const double alpha = std::sin(omega) / (2.0 * qq);
-        const double a0 = 1.0 + alpha;
-        b0_ = ((1.0 - cosOmega) / 2.0) / a0;
-        b1_ = (1.0 - cosOmega) / a0;
-        b2_ = b0_;
-        a1_ = (-2.0 * cosOmega) / a0;
-        a2_ = (1.0 - alpha) / a0;
+        section_.setCoefficients(lowpassSectionD(static_cast<double>(cutoffHz), static_cast<double>(q), sampleRate));
     }
 
-    void reset() noexcept {
-        z1_ = 0.0;
-        z2_ = 0.0;
-    }
+    void reset() noexcept { section_.reset(); }
 
     [[nodiscard]] float process(float input) noexcept {
         if (!detail::isFinite(input)) {
             reset();
             return 0.0f;
         }
-        const double x = static_cast<double>(input);
-        const double y = b0_ * x + z1_;
-        z1_ = b1_ * x - a1_ * y + z2_;
-        z2_ = b2_ * x - a2_ * y;
-        return static_cast<float>(y);
+        return static_cast<float>(section_.process(static_cast<double>(input)));
     }
 
     /// The state read through the float bit test (std::isfinite is unreliable under fast-math): a
     /// finite double beyond float range reads as non-finite here, which is the conservative verdict.
     [[nodiscard]] bool stateFinite() const noexcept {
-        return detail::isFinite(static_cast<float>(z1_)) && detail::isFinite(static_cast<float>(z2_));
+        return detail::isFinite(static_cast<float>(section_.z1)) && detail::isFinite(static_cast<float>(section_.z2));
     }
 
 private:
-    double b0_ = 1.0, b1_ = 0.0, b2_ = 0.0, a1_ = 0.0, a2_ = 0.0;
-    double z1_ = 0.0, z2_ = 0.0;
+    BiquadSectionD section_;
 };
 
 } // namespace Krate::DSP

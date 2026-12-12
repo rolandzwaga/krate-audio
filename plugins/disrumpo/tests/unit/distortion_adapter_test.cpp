@@ -3704,16 +3704,258 @@ TEST_CASE("Shape slot ends equal the spec's parameter ranges", "[disrumpo][adapt
 // DistortionAdapter::latencyFor (the latency a prepared adapter reports, from the type and
 // the FFT size alone; MorphEngine aligns its nodes with it) against getProcessingLatency.
 TEST_CASE("DistortionAdapter::latencyFor equals the latency a prepared adapter reports", "[disrumpo][adapter][latency]") {
+    for (const double hostRate : {44100.0, 48000.0, 96000.0, 192000.0}) {
+        DistortionAdapter adapter;
+        adapter.prepare(hostRate, 512, 4);
+        for (const DistortionType type : {DistortionType::Spectral, DistortionType::SoftClip, DistortionType::Granular}) {
+            adapter.setType(type);
+            for (const int fft : {0, 100, 256, 300, 512, 1000, 1024, 2048, 3000, 4096, 8192}) {
+                DistortionParams p;
+                p.fftSize = fft;
+                adapter.setParams(p);
+                INFO("rate " << hostRate << " type " << static_cast<int>(type) << " fft " << fft);
+                CHECK(DistortionAdapter::latencyFor(type, fft, hostRate) == adapter.getProcessingLatency());
+            }
+        }
+    }
+}
+
+// =============================================================================
+// Block-rate audit T5.9 (BR-027, BR-028): Spectral's latency in ms and its Hz mappings
+// =============================================================================
+
+namespace {
+
+constexpr std::array<double, 6> kT59Rates{44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+
+/// A Spectral adapter at host rate @p fs: PerBinSaturate, Linear magnitudes, neutral tilt,
+/// FFT slot @p slot, drive 1 (an impulse or a -40 dBFS partial stays in tanh's linear region).
+void configureSpectral(DistortionAdapter& a, int slot, float mix, int magMode = 0) {
+    a.setType(DistortionType::Spectral);
+    DistortionParams p;
+    p.spectralMode = 0;
+    p.fftSize = slot;
+    p.spectralMagMode = magMode;
+    p.spectralTilt = 0.5f;
+    a.setParams(p);
+    a.setCommonParams({.drive = 1.0f, .mix = mix, .toneHz = 8000.0f});
+}
+
+/// Amplitude of the component at @p hz in x[start, start + len) (Hann-windowed DFT).
+double t59ToneAmplitude(const std::vector<float>& x, std::size_t start, std::size_t len, double hz, double fs) {
+    const double w = 2.0 * std::numbers::pi * hz / fs;
+    double re = 0.0;
+    double im = 0.0;
+    double wsum = 0.0;
+    for (std::size_t i = 0; i < len; ++i) {
+        const double win = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(i) / static_cast<double>(len));
+        const double v = win * static_cast<double>(x[start + i]);
+        re += v * std::cos(w * static_cast<double>(i));
+        im -= v * std::sin(w * static_cast<double>(i));
+        wsum += win;
+    }
+    return 2.0 * std::sqrt(re * re + im * im) / wsum;
+}
+
+/// Gain (dB) of each partial of a comb (1/12 octave from 200 Hz to 8 kHz, -40 dBFS each)
+/// rendered at @p fs through @p a, sample by sample, measured over [0.25 s, 0.75 s).
+std::vector<double> t59CombGainsDb(DistortionAdapter& a, double fs, std::vector<double>& hzOut) {
+    hzOut.clear();
+    for (double f = 200.0; f <= 8000.0; f *= std::exp2(1.0 / 12.0)) hzOut.push_back(f);
+    const auto n = static_cast<std::size_t>(0.8 * fs);
+    std::vector<float> in(n, 0.0f);
+    for (std::size_t k = 0; k < hzOut.size(); ++k) {
+        const double w = 2.0 * std::numbers::pi * hzOut[k] / fs;
+        for (std::size_t i = 0; i < n; ++i)
+            in[i] += static_cast<float>(0.01 * std::sin(w * static_cast<double>(i) + 2.39996 * static_cast<double>(k)));
+    }
+    std::vector<float> out(n, 0.0f);
+    for (std::size_t i = 0; i < n; ++i) out[i] = a.process(in[i]);
+    const auto start = static_cast<std::size_t>(0.25 * fs);
+    const auto len = static_cast<std::size_t>(0.5 * fs);
+    std::vector<double> gains;
+    for (const double hz : hzOut) {
+        gains.push_back(20.0 * std::log10(std::max(t59ToneAmplitude(out, start, len, hz, fs), 1e-12) /
+                                          std::max(t59ToneAmplitude(in, start, len, hz, fs), 1e-12)));
+    }
+    return gains;
+}
+
+}  // namespace
+
+TEST_CASE("DistortionAdapter Spectral latency equal in ms at every host rate", "[disrumpo][adapter][latency][rate]") {
+    // BR-028 / ruling R14 (a): the slot is a sample count at 44.1 kHz and the latency is the
+    // same number of ms at every rate. The STFT's own latency (k x slot - 1 at a size scale k)
+    // exceeds the exact ms at 88.2 / 176.4 kHz by k - 1 samples, so the bar is one 44.1 kHz
+    // sample (22.7 us). An impulse comes out exactly getProcessingLatency() samples later, and
+    // the dry image of a 50 % mix arrives with it (no comb).
+    for (const double fs : kT59Rates) {
+        for (const int slot : {512, 2048, 4096}) {
+            DistortionAdapter wetOnly;
+            wetOnly.prepare(fs, 512, 1);
+            configureSpectral(wetOnly, slot, 1.0f);
+            DistortionAdapter blended;
+            blended.prepare(fs, 512, 1);
+            configureSpectral(blended, slot, 0.5f);
+
+            const int latency = wetOnly.getProcessingLatency();
+            const double exactSamples = static_cast<double>(slot - 1) * fs / 44100.0;
+            INFO("rate " << fs << " slot " << slot << ": latency " << latency << " samples, "
+                         << 1000.0 * latency / fs << " ms; 44.1 kHz: " << 1000.0 * (slot - 1) / 44100.0 << " ms");
+            CHECK(std::abs(static_cast<double>(latency) - exactSamples) <= fs / 44100.0);
+            CHECK(blended.getProcessingLatency() == latency);
+
+            constexpr std::size_t kImpulseAt = 4096;
+            const std::size_t n = kImpulseAt + static_cast<std::size_t>(latency) + 2048;
+            std::vector<float> wet(n);
+            std::vector<float> mixed(n);
+            for (std::size_t i = 0; i < n; ++i) {
+                const float x = i == kImpulseAt ? 1.0f : 0.0f;
+                wet[i] = wetOnly.process(x);
+                mixed[i] = blended.process(x);
+            }
+            const auto peakAt = [](const std::vector<float>& v) {
+                return static_cast<std::size_t>(std::distance(
+                    v.begin(), std::max_element(v.begin(), v.end(),
+                                                [](float a, float b) { return std::abs(a) < std::abs(b); })));
+            };
+            const std::size_t arrival = kImpulseAt + static_cast<std::size_t>(latency);
+            CHECK(peakAt(wet) == arrival);
+            CHECK(peakAt(mixed) == arrival);
+            // Dry and wet both at the arrival: half of each there
+            CHECK(std::abs(mixed[arrival] - (0.5f + 0.5f * wet[arrival])) <= 1e-3f);
+            float early = 0.0f;
+            for (std::size_t i = 0; i < arrival; ++i) early = std::max(early, std::abs(mixed[i]));
+            CHECK(early <= 1e-3f);
+        }
+    }
+}
+
+TEST_CASE("DistortionAdapter Spectral in a clocked lane uses the clocked rate for its Hz mappings",
+          "[disrumpo][adapter][rate]") {
+    // BR-027: a band clocked at 4x the host rate fed Spectral 4x the samples while its bins
+    // stayed labelled for the host rate, so Bark's emphasis peak (about 2 kHz) landed two
+    // octaves high. At 4x it lands where it does at 1x (within half an octave), and the gains
+    // up to 4 kHz agree within 1 dB.
+    constexpr double kHost = 44100.0;
+    constexpr int kBark = 2;
+
+    DistortionAdapter atHost;
+    atHost.prepare(kHost, 512 * 4, 4);
+    configureSpectral(atHost, 2048, 1.0f, kBark);
+    std::vector<double> hz;
+    const auto gains1x = t59CombGainsDb(atHost, kHost, hz);
+
+    DistortionAdapter clocked;
+    clocked.prepare(kHost, 512 * 4, 4);
+    configureSpectral(clocked, 2048, 1.0f, kBark);
+    clocked.setProcessingRate(4.0 * kHost);
+    REQUIRE(clocked.getProcessingRate() == 4.0 * kHost);
+    const auto gains4x = t59CombGainsDb(clocked, 4.0 * kHost, hz);
+
+    const auto argmax = [](const std::vector<double>& g) {
+        return static_cast<std::size_t>(std::distance(g.begin(), std::max_element(g.begin(), g.end())));
+    };
+    const double peak1x = hz[argmax(gains1x)];
+    const double peak4x = hz[argmax(gains4x)];
+    double worst = 0.0;
+    double worstHz = 0.0;
+    for (std::size_t k = 0; k < hz.size(); ++k) {
+        if (hz[k] > 4000.0) break;
+        const double d = std::abs(gains4x[k] - gains1x[k]);
+        if (d > worst) {
+            worst = d;
+            worstHz = hz[k];
+        }
+    }
+    std::printf("T5.9 Bark peak: %.0f Hz at 1x, %.0f Hz at 4x; worst gain difference to 4 kHz %.2f dB at %.0f Hz\n",
+                peak1x, peak4x, worst, worstHz);
+    INFO("Bark peak " << peak1x << " Hz at 1x, " << peak4x << " Hz at 4x; worst " << worst << " dB at " << worstHz);
+    CHECK(std::abs(std::log2(peak4x / peak1x)) <= 0.5);
+    CHECK(worst <= 1.0);
+}
+
+// BR-023, BR-024: Disrumpo passes AllpassSaturator and GranularDistortion the reference of a
+// 44.1 kHz host at the band's clock factor. At a 44.1 kHz host the cutoffs are today's at every
+// factor (damping: voiced at 4x, so its reference stops there; Karplus-Strong follows the clock);
+// at other hosts they, and Granular's history in seconds, equal the 44.1 kHz host's.
+namespace {
+
+struct AllpassCutoffs {
+    double damping = 0.0;
+    double karplus = 0.0;
+};
+
+AllpassCutoffs allpassCutoffsAt(double hostRate, double factor) {
+    AllpassCutoffs result;
+    for (const int topology : {0, 2}) {  // SingleAllpass (damping law), KarplusStrong
+        DistortionAdapter adapter;
+        adapter.prepare(hostRate, 512, 8);
+        adapter.setType(DistortionType::AllpassResonant);
+        DistortionParams params;
+        params.allpassTopo = topology;
+        params.resonantFreq = 220.0f;
+        params.decayTimeS = 1.0f;
+        params.allpassDamp = 0.5f;
+        adapter.setParams(params);
+        adapter.setProcessingRate(hostRate * factor);
+        REQUIRE(adapter.getProcessingRate() == hostRate * factor);
+        if (topology == 0) {
+            result.damping = adapter.allpassSaturator().getDampingCutoffHz();
+        } else {
+            result.karplus = adapter.allpassSaturator().getKarplusCutoffHz();
+        }
+    }
+    return result;
+}
+
+double granularSpanSecondsAt(double hostRate, double factor) {
     DistortionAdapter adapter;
-    adapter.prepare(48000.0, 512, 4);
-    for (const DistortionType type : {DistortionType::Spectral, DistortionType::SoftClip, DistortionType::Granular}) {
-        adapter.setType(type);
-        for (const int fft : {0, 100, 256, 300, 512, 1000, 1024, 2048, 3000, 4096, 8192}) {
-            DistortionParams p;
-            p.fftSize = fft;
-            adapter.setParams(p);
-            INFO("type " << static_cast<int>(type) << " fft " << fft);
-            CHECK(DistortionAdapter::latencyFor(type, fft) == adapter.getProcessingLatency());
+    adapter.prepare(hostRate, 512, 8);
+    adapter.setType(DistortionType::Granular);
+    adapter.setProcessingRate(hostRate * factor);
+    return static_cast<double>(adapter.granular().getHistorySpanSamples()) / (hostRate * factor);
+}
+
+}  // namespace
+
+TEST_CASE("DistortionAdapter: AllpassResonant and Granular match the 44.1 kHz host at every host rate and clock factor (BR-023, BR-024)",
+          "[disrumpo][rate]") {
+    constexpr double kHost = 44100.0;
+
+    SECTION("a 44.1 kHz host keeps today's cutoffs at every clock factor") {
+        for (const double factor : {1.0, 2.0, 4.0, 8.0}) {
+            const auto cutoffs = allpassCutoffsAt(kHost, factor);
+            const double voiced = 0.45 * kHost * std::min(factor, 4.0);
+            const double damping = voiced * std::pow(100.0 / voiced, 0.5);
+            const double karplus = 440.0 + 0.1 * (0.4 * kHost * factor - 440.0);
+            INFO("factor " << factor << ": damping cutoff " << cutoffs.damping << " Hz (expected " << damping
+                           << "), Karplus cutoff " << cutoffs.karplus << " Hz (expected " << karplus << ")");
+            CHECK(std::abs(cutoffs.damping - damping) <= 1.0e-3 * damping);
+            CHECK(std::abs(cutoffs.karplus - karplus) <= 1.0e-3 * karplus);
+        }
+    }
+
+    SECTION("96 and 192 kHz hosts at 8x give the 44.1 kHz host's cutoffs") {
+        const auto reference = allpassCutoffsAt(kHost, 8.0);
+        for (const double host : {96000.0, 192000.0}) {
+            const auto cutoffs = allpassCutoffsAt(host, 8.0);
+            INFO("host " << host << " Hz: damping cutoff " << cutoffs.damping << " Hz (44.1 kHz host "
+                         << reference.damping << "), Karplus " << cutoffs.karplus << " Hz (" << reference.karplus
+                         << ")");
+            CHECK(std::abs(cutoffs.damping - reference.damping) <= 0.02 * reference.damping);
+            CHECK(std::abs(cutoffs.karplus - reference.karplus) <= 0.02 * reference.karplus);
+        }
+    }
+
+    SECTION("Granular at 2x looks back as far on 96 and 192 kHz hosts as on a 44.1 kHz host") {
+        const double reference = granularSpanSecondsAt(kHost, 2.0);
+        CHECK(reference == Approx(32767.0 / 88200.0).epsilon(1.0e-6));
+        for (const double host : {96000.0, 192000.0}) {
+            const double span = granularSpanSecondsAt(host, 2.0);
+            INFO("host " << host << " Hz: history " << span * 1000.0 << " ms, 44.1 kHz host " << reference * 1000.0
+                         << " ms");
+            CHECK(std::abs(span - reference) <= 0.02 * reference);
         }
     }
 }

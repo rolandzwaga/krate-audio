@@ -27,6 +27,7 @@
 #include "mass_dynamics_test_helpers.h"
 
 #include <allocation_detector.h>
+#include <dsp_partition_check.h>
 
 #include <krate/dsp/processors/spectral_shape_recipe.h>
 #include <krate/dsp/processors/transient_shaper.h>
@@ -49,6 +50,7 @@
 #include <memory>
 #include <numbers>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -276,9 +278,10 @@ TEST_CASE("MassDynamics_OversamplingOffUnchanged",
 }
 
 // FR-082 / C-3: active for 2 * fs <= BassCompressor::kMaxSampleRate; a recorded no-op at 192 kHz; a
-// request after prepare takes effect at the next prepare only.
+// request after prepare takes effect at the next prepare only. Block-rate T5.24 (design 2.13) restores the
+// C-3 ceiling that T029 had lifted: the sidechain runs at 176.4 to 192 kHz at every base rate.
 TEST_CASE("MassDynamics_OversamplingActiveRange", "[systems][profundum][mass-dynamics][voice-engine][fr-082]") {
-    for (const double fs : {22050.0, 44100.0, 48000.0, 96000.0}) {
+    for (const double fs : {22050.0, 44100.0, 48000.0, 88200.0, 96000.0}) {
         INFO("fs " << fs);
         MassDynamics md;
         md.setOversampling(true);
@@ -291,7 +294,7 @@ TEST_CASE("MassDynamics_OversamplingActiveRange", "[systems][profundum][mass-dyn
         md.setOversampling(true);
         md.prepare(192000.0, kMdoHostBlock);
         CHECK(md.oversamplingRequested());
-        CHECK(md.oversamplingActive());   // T029: the gain application oversamples at every rate
+        CHECK_FALSE(md.oversamplingActive());   // T5.24: 2 x 192 kHz is beyond the 192 kHz sidechain ceiling
     }
     {
         MassDynamics md;
@@ -316,9 +319,12 @@ TEST_CASE("MassDynamics_OversamplingActiveRange", "[systems][profundum][mass-dyn
 TEST_CASE("MassDynamics_OversamplingFactorFallback", "[systems][profundum][mass-dynamics][voice-engine][fr-082]") {
     STATIC_REQUIRE(MassDynamics::kMaxOversamplingFactor == 4);
     struct Cell { double fs; std::size_t requested; std::size_t expected; };
-    // T029 (2026-10-20): only the gain application is oversampled, so the requested factor runs at every rate.
-    for (const Cell c : {Cell{44100.0, 4, 4}, Cell{48000.0, 4, 4}, Cell{96000.0, 4, 4}, Cell{192000.0, 4, 4},
-                         Cell{48000.0, 2, 2}, Cell{96000.0, 2, 2}, Cell{192000.0, 2, 2}}) {
+    // Block-rate T5.65 (RULE-1208-MASSDYN-4X, user ruling 2026-12-07): the requested factor up to fs = 96 kHz, off
+    // above (176.4 / 192 kHz), so a request of 4 runs the sidechain at 176.4 to 384 kHz (BassCompressor::
+    // kMaxSidechainRate) and 176.4 / 192 kHz never gain 2x. T5.24 had capped 88.2 / 96 kHz at 2x (factor x fs <= 192 kHz).
+    for (const Cell c : {Cell{44100.0, 4, 4}, Cell{48000.0, 4, 4}, Cell{88200.0, 4, 4}, Cell{96000.0, 4, 4},
+                         Cell{176400.0, 4, 0}, Cell{192000.0, 4, 0}, Cell{48000.0, 2, 2}, Cell{96000.0, 2, 2},
+                         Cell{192000.0, 2, 0}}) {
         INFO("fs " << c.fs << " requested " << c.requested);
         MassDynamics md;
         md.setOversampling(true);
@@ -486,4 +492,123 @@ TEST_CASE("MassDynamics_OversamplingStateFinite", "[systems][profundum][mass-dyn
     CHECK(osStateBad == 0);
     CHECK(stateBad == 0);
     CHECK(outputBad == 0);
+}
+
+// =============================================================================
+// Block-rate audit T5.24 (BR-241, BR-249; shared-design 2.13): the sidechain at every host rate
+// =============================================================================
+
+namespace {
+
+constexpr std::array<double, 6> kMdoRates{44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+
+/// A MassDynamics as ProfundumEngine prepares it (dynamicsOversampling on, factor 4).
+std::unique_ptr<MassDynamics> mdoMakeEngineLike(double fs, float keyHz, float amount) {
+    auto md = std::make_unique<MassDynamics>();
+    md->setCompressionAmount(amount);
+    md->setDetectorKeyHz(keyHz);
+    md->setOversampling(true);
+    md->setOversamplingFactor(4);
+    md->prepare(fs, 512);
+    return md;
+}
+
+/// One analog second-order high-pass section at f / fc, in dB.
+double mdoAnalogHpDb(double ratio, double q) {
+    const double w2 = ratio * ratio;
+    const double den = (1.0 - w2) * (1.0 - w2) + w2 / (q * q);
+    return 10.0 * std::log10(w2 * w2 / den);
+}
+
+/// E0 (41.2 Hz) plus 12 harmonics at 1/k, the fundamental at -12 dBFS, at fs.
+std::vector<float> mdoE0Tone(double fs, double seconds) {
+    constexpr double kE0 = 41.2;
+    const double a1 = std::pow(10.0, -12.0 / 20.0);
+    const auto n = static_cast<std::size_t>(std::llround(seconds * fs));
+    std::vector<float> x(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        double s = 0.0;
+        for (int k = 1; k <= 13; ++k)
+            s += a1 / k * std::sin(2.0 * std::numbers::pi * kE0 * k * static_cast<double>(i) / fs);
+        x[i] = static_cast<float>(s);
+    }
+    return x;
+}
+
+}  // namespace
+
+// BR-241: the detector high-pass at the 20, 41.2 and 110 Hz corners keeps its analog response at fc / 2 and fc
+// (within 0.3 dB) and stays bounded over 10 s at all six rates (unfixed: a float RBJ pair at 4 x fs, unstable or
+// about -6 dB off at 176.4 / 192 kHz at the 20 Hz corner).
+TEST_CASE("MassDynamics_SidechainHighpassStableAtEveryRate", "[systems][profundum][mass-dynamics][sample_rate]") {
+    constexpr double kBarDb = 0.3;
+    for (const double fs : kMdoRates) {
+        for (const double corner : {20.0, 41.2, 110.0}) {
+            auto md = mdoMakeEngineLike(fs, static_cast<float>(corner * 0.5), 1.0f);
+            const BassCompressor& c = detail::MassDynamicsProbe::compressor(*md);
+            const auto fc = static_cast<double>(c.detectorCornerHz());
+            REQUIRE(std::abs(fc - corner) <= 1e-3 * corner);
+            for (const double ratio : {0.5, 1.0}) {
+                const auto r = detail::MassDynamicsProbe::hpSine(c, ratio * fc, 10.0);
+                const double analog = mdoAnalogHpDb(ratio, static_cast<double>(kButterworthQ));
+                INFO("fs " << fs << " corner " << fc << " Hz at " << ratio << " fc, sidechain " << r.sidechainRate
+                           << " Hz: " << r.responseDb << " dB (analog " << analog << "), peak first s "
+                           << r.firstSecondPeak << " last s " << r.lastSecondPeak);
+                CHECK(r.sidechainRate <= BassCompressor::kMaxSidechainRate);   // T5.65: the sidechain's own ceiling
+                REQUIRE(r.finite);
+                CHECK(std::abs(r.responseDb - analog) <= kBarDb);
+                CHECK(r.lastSecondPeak <= 1.01 * r.firstSecondPeak);
+            }
+        }
+    }
+}
+
+// BR-249 (VERIFY-FIRST): amount 1, key E0, an E0 tone with 12 harmonics, 512-sample blocks: the output RMS from 2 s
+// to 4 s at each rate within 0.5 dB (B2 level bar) of the 44.1 kHz value.
+TEST_CASE("MassDynamics_E0LevelEqualAtEveryRate", "[systems][profundum][mass-dynamics][sample_rate]") {
+    constexpr double kBarDb = 0.5;
+    double refDb = 0.0;
+    for (const double fs : kMdoRates) {
+        auto md = mdoMakeEngineLike(fs, 41.2f, 1.0f);
+        std::vector<float> l = mdoE0Tone(fs, 4.0);
+        std::vector<float> r = l;
+        for (std::size_t b = 0; b < l.size(); b += 512) {
+            const std::size_t n = std::min<std::size_t>(512, l.size() - b);
+            md->processBlock(l.data() + b, r.data() + b, n);
+        }
+        const auto from = static_cast<std::size_t>(std::llround(2.0 * fs));
+        const double db = 20.0 * std::log10(mdoRms(l, from, l.size()));
+        const double grDb = static_cast<double>(md->compressor().currentGainReductionDb());
+        if (fs == kMdoRates[0]) {
+            refDb = db;
+            INFO("44.1 kHz gain reduction " << grDb << " dB");
+            CHECK(grDb < -1.0);   // the compressor works on this input: the comparison is not of a bypass
+        }
+        INFO("fs " << fs << ": output RMS " << db << " dBFS (44.1 kHz " << refDb << "), GR " << grDb << " dB");
+        CHECK(std::abs(db - refDb) <= kBarDb);
+    }
+}
+
+// Shared-design 2.13: a reset MassDynamics (engine-like, factor 4 requested) renders what a fresh one renders at the
+// six rates (its prepare() and the compressor's reset() changed).
+TEST_CASE("MassDynamics_ResetEqualsFreshAtEveryRate", "[systems][profundum][mass-dynamics][sample_rate]") {
+    for (const double fs : kMdoRates) {
+        INFO("fs " << fs);
+        const std::vector<float> input = mdoE0Tone(fs, 1.0);
+        auto factory = [fs] { return mdoMakeEngineLike(fs, 41.2f, 1.0f); };
+        auto render = [](std::unique_ptr<MassDynamics>& md, std::span<const float> in, std::span<float> out,
+                         std::size_t offset, std::size_t n) {
+            std::copy_n(in.begin() + static_cast<std::ptrdiff_t>(offset), n,
+                        out.begin() + static_cast<std::ptrdiff_t>(offset));
+            md->processBlock(out.data() + offset, out.data() + offset, n);
+        };
+        auto useThenReset = [&input](std::unique_ptr<MassDynamics>& md) {
+            std::vector<float> scratch(input.begin(), input.begin() + 3001);
+            for (float& s : scratch)
+                s *= 3.0f;
+            md->processBlock(scratch.data(), scratch.data(), scratch.size());
+            (*md).reset();
+        };
+        Krate::TestSupport::checkResetEqualsFresh(factory, useThenReset, render, std::span<const float>(input));
+    }
 }

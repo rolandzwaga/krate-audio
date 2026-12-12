@@ -7600,3 +7600,10 @@ inline void recallSnapshotToFrame(
 - **Geometric mean interpolation for time parameters** (Spec 124): When morphing or evolving between slots, ADSR time parameters (Attack, Decay, Release) use `exp((1-t)*log(a) + t*log(b))` for perceptually correct log-domain interpolation. Linear parameters (Sustain, Amount, TimeScale, curves) use standard `a*(1-t) + b*t`.
 
 **Dependencies:** Layer 2 (harmonic_types.h, residual_types.h)
+
+## Block size and sample rate (block-rate audit)
+
+- **ArpeggiatorCore** (`arpeggiator_core.h`): reports the samples of the call it walked (`consumedSamples`) and defers note-ons that do not fit, so a host block cut anywhere renders the same notes; steps come from `MusicalStepClock`.
+- **TruePeakLimiter::setLookaheadMs** (`true_peak_limiter.h`): look-ahead set in milliseconds, so the latency in samples follows the rate.
+- Spectral stages (`spectral_delay.h`, `pitch_shift_processor.h`, `spectral_distortion.h`): FFT sizes and band edges derived through `rateScaledPow2` / `hzAtReferenceNyquist`; latency padded by `ReferenceLatencyPad`.
+- `NoiseGenerator`, `pink_noise_filter.h`: one-pole poles through `onePolePoleAtRate`.

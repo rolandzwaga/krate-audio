@@ -163,6 +163,11 @@ public:
         prepared_ = true;
     }
 
+    /// @brief Run the downsample factor against a reference rate (block-rate audit BR-117, design 2.18):
+    /// the effective rate is refFs / factor at every processing rate. refFs <= 0 (the default) keeps the
+    /// factor in processing-rate samples. Forwarded to the reducer; works before or after prepare().
+    void setReferenceRate(double refFs) noexcept { reducer_.setReferenceRate(refFs); }
+
     /// @brief Clear all internal state without reallocation (FR-002)
     ///
     /// Resets all filters, shifter, reducer, and smoothers.

@@ -122,32 +122,48 @@ Auto-loads when working under `plugins/vorago/`. Root `CLAUDE.md` still applies.
   "C:/Program Files/CMake/bin/cmake.exe" --build build/windows-x64-release --config Release --target vorago_tests
   node tools/run-gate.js --filter '~[performance]~[perf]~[benchmark]~[!benchmark]' vorago_tests   # sharded, see root CLAUDE.md; CPU lane alone: node tools/run-cpu-tests.js vorago_tests
   ```
+- **Allocation and block-rate tests:** `tests/unit/process_allocation_test.cpp` (`Vorago_ProcessAllocatesNothing`,
+  `[rt][process-alloc]`) and `tests/unit/block_rate_test.cpp` (cases `Vorago_BlockRate_<group>_<k>`, tag `[block-rate]`,
+  `[long]` on the preset sweeps and the extra rates 88.2 / 96 / 176.4 kHz; the hidden `Vorago_BlockRate_ReferenceFingerprint`
+  writes the 44.1 kHz / 512 render that `tools/compare-block-rate-fingerprints.js` compares before and after a change). The rows
+  that still fail are `tests/block_rate_baseline.txt`: it only shrinks (never add a row, loosen a bar, drop a block size, rate
+  or scenario). Run `node tools/run-gate.js --filter '[block-rate]~[long]' vorago_tests`.
+  **Process path:** the shared `Krate::Plugins::HostBlockSlicer` (`plugins/shared/src/processor/block_slicer.h`) reads every
+  parameter point and event and calls this Processor's handler members; no private `getPoint` / `getEvent` loop.
+  Slice cap `kMaxBlockSamples` = `VoragoEngine::kMaxBlockSamples`; `SliceClocks::cell` = `cell_` (slicer advances). The first slice after `reset()` snaps through `snapToParameters` (see P-10).
 - **pluginval:** `tools/pluginval.exe --strictness-level 5 --validate "build/windows-x64-release/VST3/Release/Vorago.vst3"`
 - **Editor zoom** (`specs/ui-zoom/`): the `ZoomMenu` dropdown in the header after PRESETS (a tag-less shared view:
   `VoragoPanelSubController` never sees it, and `Vorago_UidescLayout` whitelists it); `createView` calls
   `enableZoom`, the preset browser is sized with `frameDesignRect`. Test `Vorago_EditorZoom`; review images
   `vorago_tests.exe "Vorago_ZoomShots"` (hidden).
 
-## The live-macro push rule (P-10) — once per `process()`, never per slice
+## The live-macro push rule (P-10) — where a value is delivered, never per block, never per event slice
 
-`Processor::process()` slices the block at every event offset. The macro push
+The shared `HostBlockSlicer` (`plugins/shared/src/processor/block_slicer.h`) cuts each host block at event
+offsets, parameter step points, clock ticks and the absolute 2048-sample cap. The macro push
 (`macros_.apply(*engine_)`) and the cavern-target push
-(`applyCavernTargets(*cavern_, macros_.computeCavernTargets())`) run **once per `process()` call**, after
-`pushGlobalParams()` and **before the first slice** — never inside the slice loop. Both read only
-`macros_`, which does not change inside a call, and both write stored bases that survive a mid-block
-note-on / steal / retrigger, so a per-slice repeat buys nothing and costs a full matrix fan-out per event.
-Phase 12 wired the live macros and kept this: the pre-slice order in `process()` is
-`pushGlobalParams → ENG → CV → VP → MB bases → setMacros → apply → applyCavernTargets`, all **per block,
-never per slice.** A smoothing remedy steps its smoother once per `process()` in that same pre-slice
-step — never inside the slice loop.
+(`applyCavernTargets(*cavern_, macros_.computeCavernTargets())`) run in the push step,
+`Processor::onParamsDelivered`, **where a parameter value is delivered**: at a step point's offset, at a
+reference-cell tick for continuous values (from block-rate task T3.6 on) and at the engine's 64-sample tick for
+channel pressure (from T3.6 on); and **once after a request** (a state load: `setState` raises
+`requestStateLoaded`; a re-prepare: `setupProcessing` raises `requestParamPush`). They **never** run at a bare block
+start (a host block with no delivery pushes nothing) and **never** per event slice. Both write
+stored bases that survive a mid-block note-on / steal / retrigger, and a repeated `apply` between control steps
+changes nothing (BR-221), so a push that would only repeat unchanged values buys nothing. The push order stays
+`pushGlobalParams → ENG → CV → VP → MB bases → setMacros → apply → applyCavernTargets`. A smoothing remedy steps
+its smoother on the same delivery positions. The first-block master-gain snap is `snapToParameters`, run by the
+slicer on the first rendered slice after `reset()` (user ruling R13 (a), 2026-12-02; block-rate audit T3.5;
+`Vorago_MacroPushOncePerProcess` pins it).
 
 ## `pushAllSurfaces()` — what it re-sends, and the two deliberate exclusions (D-P2)
 
 `pushAllSurfaces(Scope)` invalidates the route trackers so the next push re-sends every value. It is
-reached **directly** from `setupProcessing()` (`Scope::Reprepared` — `VoragoVoice::prepare()` resets every
-VP field and envelope time, so without it a re-prepare silently reverts the user's values) and, by a
-release-store request, from `setState()` (`Scope::PresetLoad`, consumed at the top of the next `process()`
-after the not-ready guard). It invalidates MB, VP (generation bump + sentinel), ENG and CV.
+reached **directly** from `setupProcessing()` (`VoragoVoice::prepare()` resets every VP field and envelope
+time, so without it a re-prepare silently reverts the user's values; since block-rate T6.10 it only
+invalidates there, `Scope::PresetLoad`, and the slicer's `requestParamPush()` runs the push in the first
+call, after any `setState()` that lands before `setActive()`) and, by a release-store request, from
+`setState()` (`Scope::PresetLoad`, consumed at the top of the next `process()` after the not-ready guard).
+It invalidates MB, VP (generation bump + sentinel), ENG and CV.
 
 **Two trackers are deliberately NOT invalidated** (plan decision D-P2, a documented narrowing of spec
 C-3's "every tracker"):
@@ -156,6 +172,9 @@ C-3's "every tracker"):
   the drone on every preset load.
 - **Polyphony** — its edge detector compares against `engine_->getPolyphony()`, which survives prepare;
   forcing it would falsify Phase 11's polyphony edge-trigger counter.
+  A live `setupProcessing()` re-creates the engine, the cavern and the macro matrix in place before preparing
+  them (B4, BR-224), so "survives prepare" holds for the engine's own `prepare()`, and the edge detector still
+  compares after step 4's `setPolyphony`.
 
 Do not "fix" either exclusion. Every other re-push of an unchanged value is inert by construction.
 

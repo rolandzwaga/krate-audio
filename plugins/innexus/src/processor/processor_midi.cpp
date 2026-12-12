@@ -18,11 +18,14 @@
 namespace Innexus {
 
 // ==============================================================================
-// Process Events (MIDI -- FR-048, FR-049, FR-051, FR-054)
+// One MIDI event (FR-048, FR-049, FR-051, FR-054)
 // ==============================================================================
-void Processor::processEvents(Steinberg::Vst::IEventList* events)
+// The event list is walked by the shared HostBlockSlicer (block_slicer.h), which hands each event over here; in
+// since block-rate adoption landing 3a (T3.32) each event arrives at the slice start equal to its sample offset, after
+// the ADSR setters of a tick at that position (onCell).
+void Processor::onEvent(const Steinberg::Vst::Event& e)
 {
-    Krate::Plugins::dispatchMidiEvents(events, *this);
+    Krate::Plugins::dispatchMidiEvent(e, *this);
 }
 
 // ==============================================================================
@@ -168,7 +171,6 @@ static void initVoiceForNoteOn(
     voice.releaseGain = 1.0f;
     voice.isFrozen = false;
     voice.freezeRecoverySamplesRemaining = 0;
-    voice.freezeRecoveryOldLevel = 0.0f;
 
     // Reset expression values for new note
     voice.expressionTuning = 0.0f;
@@ -350,6 +352,10 @@ void Processor::handleNoteOn(int noteNumber, float velocity, int32_t noteId)
 
     const float modeNorm = voiceMode_.load(std::memory_order_relaxed);
     const int maxVoices = voiceModeToCount(modeNorm);
+    // BR-130 (R19 (a)): a note that starts from silence plays the current levels from its first sample (an edit made
+    // while silent included); a note under a sounding voice keeps the glide
+    if (std::none_of(voices_.begin(), voices_.end(), [](const InnexusVoice& v) { return v.active; }))
+        syncLevelSmoothers(true);
     const float brightness = brightnessSmoother_.getCurrentValue();
     const float transientEmp = transientEmphasisSmoother_.getCurrentValue();
 
@@ -389,13 +395,11 @@ void Processor::handleNoteOn(int noteNumber, float velocity, int32_t noteId)
         // === MONO MODE: last-note-priority (original behavior) ===
         auto& voice = voices_[0];
 
-        // FR-054: if note already active, capture current output for anti-click crossfade
+        // FR-054: if note already active, keep its bank as the outgoing signal of
+        // the anti-click crossfade (BR-191), copied before the voice is re-initialised
         if (voice.active && !voice.inRelease)
         {
-            float captL = 0.0f;
-            float captR = 0.0f;
-            voice.oscillatorBank.processStereo(captL, captR);
-            voice.antiClickOldLevel = (captL + captR) * 0.5f;
+            voice.beginHarmonicTransition(voice.antiClickLengthSamples);
             voice.antiClickSamplesRemaining = voice.antiClickLengthSamples;
         }
 
@@ -410,12 +414,13 @@ void Processor::handleNoteOn(int noteNumber, float velocity, int32_t noteId)
             exciterType, impHardness, impMass, impBrightness, impPosition,
             resType, wgStiffness, wgPickPos,
             bPressure, bSpeed, bPosition);
+        globalClocksStopped_ = false;  // a voice sounds: the global clocks resume here (BR-057)
 
         // Apply modulators (mono mode uses processor-level modulators)
         const bool m1On = mod1Enable_.load(std::memory_order_relaxed) > 0.5f;
         const bool m2On = mod2Enable_.load(std::memory_order_relaxed) > 0.5f;
         applyModulatorAmplitude(m1On, m2On);
-        applyHarmonicPhysics();
+        applyHarmonicPhysics(isSidechainMode ? livePhysicsPeriodSeconds() : kSamplePhysicsPeriodSeconds);
 
         // Reload frame after modulation
         float basePitch = Krate::DSP::midiNoteToFrequency(noteNumber);
@@ -452,6 +457,7 @@ void Processor::handleNoteOn(int noteNumber, float velocity, int32_t noteId)
                     exciterType, impHardness, impMass, impBrightness, impPosition,
                     resType, wgStiffness, wgPickPos,
                     bPressure, bSpeed, bPosition);
+                globalClocksStopped_ = false;  // a voice sounds: the global clocks resume here (BR-057)
                 break;
             }
             case Krate::DSP::VoiceEvent::Type::NoteOff:
@@ -475,10 +481,9 @@ void Processor::handleNoteOn(int noteNumber, float velocity, int32_t noteId)
                 // Hard steal: anti-click crossfade then restart
                 if (voice.active)
                 {
-                    float captL = 0.0f;
-                    float captR = 0.0f;
-                    voice.oscillatorBank.processStereo(captL, captR);
-                    voice.antiClickOldLevel = (captL + captR) * 0.5f;
+                    // BR-191: the stolen note's bank is the outgoing signal,
+                    // copied before the NoteOn event re-initialises the voice
+                    voice.beginHarmonicTransition(voice.antiClickLengthSamples);
                     voice.antiClickSamplesRemaining = voice.antiClickLengthSamples;
                 }
                 break;

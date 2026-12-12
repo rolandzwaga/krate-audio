@@ -11,6 +11,9 @@
 // ==============================================================================
 
 #include <krate/dsp/processors/spectral_distortion.h>
+#include <krate/dsp/core/rate_reference.h>
+
+#include "dsp_partition_check.h"
 
 // allocation_detector.h ONLY: the operator new/delete replacements have one owner
 // per binary (brownian_drift_test.cpp / dsp_ieee_alloc_overrides.cpp).
@@ -22,7 +25,12 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <complex>
+#include <cstdio>
+#include <memory>
+#include <numbers>
 #include <numeric>
+#include <span>
 #include <vector>
 
 using namespace Krate::DSP;
@@ -1748,5 +1756,331 @@ TEST_CASE("SpectralDistortion::setActiveFftSize does not allocate and produces o
         REQUIRE(resizable.getFftSize() == 4096);
         resizable.setActiveFftSize(16);
         REQUIRE(resizable.getFftSize() == SpectralDistortion::kMinFFTSize);
+    }
+}
+
+// =============================================================================
+// Block-rate audit T5.9 (BR-021, BR-027, BR-028): the Hz mappings and the FFT
+// size follow the rate; 44.1 kHz is the reference (bars B2 / B3)
+// =============================================================================
+
+namespace {
+
+constexpr std::array<double, 6> kAuditRates{44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+
+/// Partials log-spaced from loHz up to hiHz, stepOct apart, amplitude ampAtLo x sqrt(loHz / f)
+/// (pink-ish). The same comb in Hz at every rate.
+struct PartialComb {
+    std::vector<double> hz;
+    std::vector<double> amp;
+};
+
+PartialComb makeComb(double loHz, double hiHz, double stepOct, double ampAtLo) {
+    PartialComb comb;
+    for (double f = loHz; f <= hiHz; f *= std::exp2(stepOct)) {
+        comb.hz.push_back(f);
+        comb.amp.push_back(ampAtLo * std::sqrt(loHz / f));
+    }
+    return comb;
+}
+
+std::vector<float> renderComb(const PartialComb& comb, double fs, std::size_t n) {
+    std::vector<double> acc(n, 0.0);
+    for (std::size_t k = 0; k < comb.hz.size(); ++k) {
+        const double w = 2.0 * std::numbers::pi * comb.hz[k] / fs;
+        const double phase = 2.39996 * static_cast<double>(k);  // golden angle: a moderate crest
+        for (std::size_t i = 0; i < n; ++i) acc[i] += comb.amp[k] * std::sin(w * static_cast<double>(i) + phase);
+    }
+    std::vector<float> out(n);
+    for (std::size_t i = 0; i < n; ++i) out[i] = static_cast<float>(acc[i]);
+    return out;
+}
+
+/// Amplitude of the component at @p hz in x[start, start + len) (Hann-windowed DFT).
+double toneAmplitude(const std::vector<float>& x, std::size_t start, std::size_t len, double hz, double fs) {
+    const double w = 2.0 * std::numbers::pi * hz / fs;
+    const std::complex<double> step = std::polar(1.0, -w);
+    std::complex<double> rot{1.0, 0.0};
+    std::complex<double> sum{0.0, 0.0};
+    double wsum = 0.0;
+    for (std::size_t i = 0; i < len; ++i) {
+        const double win = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(i) / static_cast<double>(len));
+        sum += win * static_cast<double>(x[start + i]) * rot;
+        wsum += win;
+        rot *= step;
+    }
+    return 2.0 * std::abs(sum) / wsum;
+}
+
+/// processBlock in 512-sample calls.
+std::vector<float> renderThrough(SpectralDistortion& d, const std::vector<float>& in) {
+    std::vector<float> out(in.size(), 0.0f);
+    for (std::size_t pos = 0; pos < in.size(); pos += 512) {
+        const std::size_t n = std::min<std::size_t>(512, in.size() - pos);
+        d.processBlock(in.data() + pos, out.data() + pos, n);
+    }
+    return out;
+}
+
+/// Gain of each partial (output amplitude over input amplitude, dB), measured over
+/// [0.25 s, 0.75 s) of the render, after any latency at any rate.
+std::vector<double> partialGainsDb(const PartialComb& comb, const std::vector<float>& in,
+                                   const std::vector<float>& out, double fs) {
+    const auto start = static_cast<std::size_t>(0.25 * fs);
+    const auto len = static_cast<std::size_t>(0.5 * fs);
+    std::vector<double> gains;
+    for (const double hz : comb.hz) {
+        const double a = toneAmplitude(out, start, len, hz, fs);
+        const double b = toneAmplitude(in, start, len, hz, fs);
+        gains.push_back(20.0 * std::log10(std::max(a, 1e-12) / std::max(b, 1e-12)));
+    }
+    return gains;
+}
+
+/// Samples rendered per case: 0.8 s at the rate.
+std::size_t auditSamples(double fs) { return static_cast<std::size_t>(0.8 * fs); }
+
+}  // namespace
+
+TEST_CASE("SpectralDistortion_TiltPivotInHzAtEveryRate", "[spectral_distortion][rate]") {
+    // BR-021: the pivot was laid over [100 Hz, Nyquist], so Freq 0.5 sat at 1485 Hz at
+    // 44.1 kHz and 2191 / 3098 Hz at 96 / 192 kHz (Tilt 1: the band 6.7 / 12.7 dB quieter).
+    // Drive 0 copies the spectrum (FR-019), so the tilt is the only gain. Partials 1/6 octave
+    // apart from 100 Hz to 15.5 kHz; each partial's gain at every rate within 0.5 dB of
+    // 44.1 kHz, over the partials within 60 dB of the loudest (below that the frame
+    // artefacts of the loud partials, not the tilt, set the level).
+    const PartialComb comb = makeComb(100.0, 15500.0, 1.0 / 6.0, 0.05);
+
+    struct TiltCase {
+        float tilt;
+        float freq;
+    };
+    for (const TiltCase c : {TiltCase{1.0f, 0.5f}, TiltCase{0.75f, 0.5f}, TiltCase{1.0f, 1.0f}}) {
+        std::vector<double> reference;
+        for (const double fs : kAuditRates) {
+            const auto in = renderComb(comb, fs, auditSamples(fs));
+            SpectralDistortion d;
+            d.prepare(fs, 2048);
+            d.setMode(SpectralDistortionMode::PerBinSaturate);
+            d.setDrive(0.0f);
+            d.setTilt(c.tilt);
+            d.setFrequency(c.freq);
+            const auto out = renderThrough(d, in);
+            const auto gains = partialGainsDb(comb, in, out, fs);
+            if (fs == 44100.0) {
+                reference = gains;
+                continue;
+            }
+            const double loudest = *std::max_element(reference.begin(), reference.end());
+            double worst = 0.0;
+            std::size_t worstAt = 0;
+            for (std::size_t k = 0; k < gains.size(); ++k) {
+                if (reference[k] < loudest - 60.0) continue;
+                const double diff = std::abs(gains[k] - reference[k]);
+                if (diff > worst) {
+                    worst = diff;
+                    worstAt = k;
+                }
+            }
+            std::printf("T5.9 tilt %.2f freq %.2f at %.0f Hz: worst partial %.0f Hz, %.2f dB vs 44.1k\n", c.tilt,
+                        c.freq, fs, comb.hz[worstAt], gains[worstAt] - reference[worstAt]);
+            INFO("tilt " << c.tilt << " freq " << c.freq << " rate " << fs << ": partial " << comb.hz[worstAt]
+                         << " Hz " << gains[worstAt] << " dB vs " << reference[worstAt] << " dB at 44.1 kHz");
+            CHECK(worst <= 0.5);
+        }
+    }
+}
+
+namespace {
+
+constexpr std::size_t kAuditBands = 24;
+
+/// 24 band levels (dB), log-spaced from 40 Hz to 16 kHz as the block-rate fingerprint lays
+/// them, of x[start, start + N) with N = rateScaledPow2(16384, fs) (the same 0.37 s at every
+/// rate): Hann-windowed power, normalised so a partial of amplitude a reads a^2 / 4.
+std::array<double, kAuditBands> bandLevelsDb(const std::vector<float>& x, std::size_t start, double fs) {
+    const std::size_t n = rateScaledPow2(16384, fs);
+    std::vector<float> frame(n);
+    double w2 = 0.0;
+    for (std::size_t i = 0; i < n; ++i) {
+        const double win = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(i) / static_cast<double>(n));
+        frame[i] = static_cast<float>(win * static_cast<double>(x[start + i]));
+        w2 += win * win;
+    }
+    FFT fft;
+    fft.prepare(n);
+    std::vector<Complex> spectrum(n / 2 + 1);
+    fft.forward(frame.data(), spectrum.data());
+    std::array<double, kAuditBands> power{};
+    for (std::size_t k = 1; k < spectrum.size(); ++k) {
+        const double hz = static_cast<double>(k) * fs / static_cast<double>(n);
+        if (hz < 40.0 || hz >= 16000.0) continue;
+        const auto band = static_cast<std::size_t>(std::log(hz / 40.0) / std::log(16000.0 / 40.0) * kAuditBands);
+        const double re = spectrum[k].real;
+        const double im = spectrum[k].imag;
+        power[std::min(band, kAuditBands - 1)] += 2.0 * (re * re + im * im) / (static_cast<double>(n) * w2);
+    }
+    std::array<double, kAuditBands> db{};
+    for (std::size_t b = 0; b < kAuditBands; ++b) db[b] = 10.0 * std::log10(power[b] + 1e-30);
+    return db;
+}
+
+/// The fingerprint's band distance: RMS over the 24 bands of the level difference.
+double bandDistanceDb(const std::array<double, kAuditBands>& a, const std::array<double, kAuditBands>& b) {
+    double s2 = 0.0;
+    for (std::size_t k = 0; k < kAuditBands; ++k) s2 += (a[k] - b[k]) * (a[k] - b[k]);
+    return std::sqrt(s2 / static_cast<double>(kAuditBands));
+}
+
+double rmsDb(const std::vector<float>& x, std::size_t start, std::size_t len) {
+    double s2 = 0.0;
+    for (std::size_t i = start; i < start + len; ++i) s2 += static_cast<double>(x[i]) * static_cast<double>(x[i]);
+    return 10.0 * std::log10(s2 / static_cast<double>(len) + 1e-30);
+}
+
+}  // namespace
+
+TEST_CASE("SpectralDistortion_FftSizeFollowsTheRate", "[spectral_distortion][rate]") {
+    // BR-028 / ruling R14 (a): the requested size is the size at 44.1 kHz; the frame keeps its
+    // length in ms and its bins their width in Hz at every rate.
+    SECTION("the active size is the request scaled to the rate's octave") {
+        for (const double fs : kAuditRates) {
+            for (const std::size_t request : {std::size_t{512}, std::size_t{2048}, std::size_t{4096}}) {
+                SpectralDistortion d;
+                d.prepare(fs, request);
+                INFO("rate " << fs << " request " << request);
+                CHECK(d.getFftSize() == rateScaledPow2(request, fs));
+                CHECK(d.getReferenceFftSize() == request);
+                CHECK(d.latency() == d.getFftSize());
+            }
+            SpectralDistortion resizable;
+            resizable.prepare(fs, 4096);
+            for (const std::size_t request : {std::size_t{512}, std::size_t{2048}, std::size_t{1024}, std::size_t{4096}}) {
+                std::size_t allocations = 0;
+                {
+                    TestHelpers::AllocationScope scope;
+                    resizable.setActiveFftSize(request);
+                    allocations = TestHelpers::AllocationDetector::instance().getAllocationCount();
+                }
+                INFO("rate " << fs << " switch to " << request);
+                CHECK(allocations == 0);
+                CHECK(resizable.getFftSize() == rateScaledPow2(request, fs));
+                CHECK(resizable.getReferenceFftSize() == request);
+            }
+        }
+    }
+
+    SECTION("PerBin saturation compresses broadband material the same at every rate") {
+        // Partials 1/8 octave apart from 50 Hz to 15.5 kHz; drive 4 saturates (the level stays
+        // more than 1 dB under the drive's small-signal gain). Level within 0.5 dB and the
+        // 24-band spectrum within 1.5 dB (the fingerprint's band distance) of 44.1 kHz.
+        const PartialComb comb = makeComb(50.0, 15500.0, 1.0 / 8.0, 0.5);
+        double referenceLevel = 0.0;
+        std::array<double, kAuditBands> referenceBands{};
+        for (const double fs : kAuditRates) {
+            const auto in = renderComb(comb, fs, auditSamples(fs));
+            SpectralDistortion d;
+            d.prepare(fs, 2048);
+            d.setMode(SpectralDistortionMode::PerBinSaturate);
+            d.setSaturationCurve(WaveshapeType::Tanh);
+            d.setDrive(4.0f);
+            const auto out = renderThrough(d, in);
+            const auto start = static_cast<std::size_t>(0.25 * fs);
+            const auto len = static_cast<std::size_t>(0.5 * fs);
+            const double level = rmsDb(out, start, len);
+            const auto bands = bandLevelsDb(out, start, fs);
+            if (fs == 44100.0) {
+                const double gainDb = level - rmsDb(in, start, len);
+                std::printf("T5.9 PerBin drive 4 at 44.1 kHz: %.2f dB gain (small-signal %.2f dB)\n", gainDb,
+                            20.0 * std::log10(4.0));
+                REQUIRE(gainDb < 20.0 * std::log10(4.0) - 1.0);  // not vacuous: it compresses
+                referenceLevel = level;
+                referenceBands = bands;
+                continue;
+            }
+            const double distance = bandDistanceDb(referenceBands, bands);
+            std::printf("T5.9 PerBin drive 4 at %.0f Hz: level %+.2f dB, band distance %.2f dB vs 44.1k\n", fs,
+                        level - referenceLevel, distance);
+            INFO("rate " << fs << ": level " << level - referenceLevel << " dB, band distance " << distance << " dB");
+            CHECK(std::abs(level - referenceLevel) <= 0.5);
+            CHECK(distance <= 1.5);
+        }
+    }
+
+    SECTION("the output does not depend on the block size at 96 kHz") {
+        constexpr double kFs = 96000.0;
+        const PartialComb comb = makeComb(50.0, 15500.0, 1.0 / 8.0, 0.5);
+        const auto in = renderComb(comb, kFs, static_cast<std::size_t>(0.4 * kFs));
+        const auto factory = [] {
+            auto d = std::make_unique<SpectralDistortion>();
+            d->prepare(kFs, 2048);
+            d->setMode(SpectralDistortionMode::PerBinSaturate);
+            d->setDrive(4.0f);
+            return d;
+        };
+        const auto render = [](std::unique_ptr<SpectralDistortion>& d, std::span<const float> input,
+                               std::span<float> output, std::size_t offset, std::size_t n) {
+            d->processBlock(input.data() + offset, output.data() + offset, n);
+        };
+        Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(in));
+    }
+}
+
+TEST_CASE("SpectralDistortion_SetSampleRateRemapsHzWithoutAllocating", "[spectral_distortion][rate]") {
+    // BR-027: an owner that clocks the processor above the rate it was prepared at (Disrumpo's
+    // oversampled band) re-labels the bins with setSampleRate: no allocation, the FFT size
+    // stays, and Bark's emphasis and the tilt land at their Hz. Measured against the same
+    // configuration prepared at 44.1 kHz and fed the comb at 44.1 kHz.
+    constexpr double kClocked = 176400.0;
+    const PartialComb comb = makeComb(200.0, 15500.0, 1.0 / 6.0, 0.01);
+
+    const auto configure = [](SpectralDistortion& d, float tilt) {
+        d.setMode(SpectralDistortionMode::PerBinSaturate);
+        d.setDrive(0.0f);
+        d.setMagnitudeScaleMode(MagnitudeScaleMode::Bark);
+        d.setTilt(tilt);
+        d.setFrequency(0.5f);
+    };
+
+    for (const float tilt : {0.5f, 0.75f}) {
+        SpectralDistortion clocked;
+        clocked.prepare(44100.0, 2048);
+        configure(clocked, tilt);
+        std::size_t allocations = 0;
+        {
+            TestHelpers::AllocationScope scope;
+            clocked.setSampleRate(kClocked);
+            allocations = TestHelpers::AllocationDetector::instance().getAllocationCount();
+        }
+        CHECK(allocations == 0);
+        CHECK(clocked.getFftSize() == 2048);
+
+        SpectralDistortion reference;
+        reference.prepare(44100.0, 2048);
+        configure(reference, tilt);
+
+        const auto inClocked = renderComb(comb, kClocked, auditSamples(kClocked));
+        const auto inReference = renderComb(comb, 44100.0, auditSamples(44100.0));
+        const auto gainsClocked = partialGainsDb(comb, inClocked, renderThrough(clocked, inClocked), kClocked);
+        const auto gainsReference =
+            partialGainsDb(comb, inReference, renderThrough(reference, inReference), 44100.0);
+
+        double s2 = 0.0;
+        for (std::size_t k = 0; k < comb.hz.size(); ++k) {
+            s2 += (gainsClocked[k] - gainsReference[k]) * (gainsClocked[k] - gainsReference[k]);
+        }
+        const double distance = std::sqrt(s2 / static_cast<double>(comb.hz.size()));
+        const auto peakOf = [&comb](const std::vector<double>& g) {
+            return comb.hz[static_cast<std::size_t>(std::distance(g.begin(), std::max_element(g.begin(), g.end())))];
+        };
+        std::printf("T5.9 setSampleRate(176400) tilt %.2f: gain distance %.2f dB; peak %.0f Hz vs %.0f Hz at 44.1k\n",
+                    tilt, distance, peakOf(gainsClocked), peakOf(gainsReference));
+        INFO("tilt " << tilt << ": distance " << distance << " dB, peak " << peakOf(gainsClocked) << " Hz vs "
+                     << peakOf(gainsReference) << " Hz");
+        CHECK(distance <= 1.5);
+        if (tilt == 0.5f) {
+            // Bark alone: the emphasis peak (about 2 kHz) in the same 1/6-octave band
+            CHECK(std::abs(std::log2(peakOf(gainsClocked) / peakOf(gainsReference))) <= 1.0 / 6.0 + 1e-9);
+        }
     }
 }

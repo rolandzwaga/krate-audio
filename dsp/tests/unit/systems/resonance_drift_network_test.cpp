@@ -1275,6 +1275,9 @@ TEST_CASE("ResonanceDriftNetwork_SlewLimit", "[resonance_drift_network]") {
         settleKeyed(net);
         const float ceiling = net.getFreqSlewCeiling();
         REQUIRE(ceiling == Catch::Approx(0.02f));
+        // BR-105: the stored ceiling is per 64-sample step AT 44.1 kHz; the step
+        // in effect at kFs is that ceiling x 44100 / kFs.
+        const float stepCeiling = ceiling * static_cast<float>(44100.0 / kFs);
 
         std::array<float, kMaxPeaks> previous{};
         for (std::size_t i = 0; i < kMaxPeaks; ++i) {
@@ -1288,7 +1291,7 @@ TEST_CASE("ResonanceDriftNetwork_SlewLimit", "[resonance_drift_network]") {
                 const float now = std::log2(net.getPeakCurrentFrequency(i));
                 const float stepped = std::abs(now - previous[i]);
                 CAPTURE(step, i, stepped);
-                REQUIRE(stepped <= ceiling + 1.0e-4f);
+                REQUIRE(stepped <= stepCeiling + 1.0e-4f);
                 previous[i] = now;
             }
         }
@@ -1301,7 +1304,7 @@ TEST_CASE("ResonanceDriftNetwork_SlewLimit", "[resonance_drift_network]") {
         }
     }
 
-    SECTION("(b) a one-octave move takes 1.0 / ceiling = 50 +/- 2 control steps") {
+    SECTION("(b) a one-octave move takes 1.0 / (ceiling x 44100 / fs) = 54.4 +/- 2 control steps") {
         ResonanceDriftNetwork net;
         settleKeyed(net);
 
@@ -1324,17 +1327,18 @@ TEST_CASE("ResonanceDriftNetwork_SlewLimit", "[resonance_drift_network]") {
             }
         }
 
-        // 50 is 1.0 octave / 0.02 octaves per step. A build with NO limiter
-        // arrives in 1 step; one applying the ceiling in the linear domain, or
-        // per sample, or per block, lands nowhere near 50 either.
+        // 54.4 is 1.0 octave / (0.02 x 44100 / 48000) octaves per step: 50
+        // steps at 44.1 kHz, the same 72.56 ms at kFs (BR-105). A build with NO
+        // limiter arrives in 1 step; one applying the ceiling in the linear
+        // domain, or per sample, or per block, lands nowhere near it either.
+        const double expectedSteps = 1.0 / (0.02 * 44100.0 / kFs);
         for (std::size_t i = 0; i < kMaxPeaks; ++i) {
-            CAPTURE(i, arrivedAt[i]);
-            REQUIRE(arrivedAt[i] >= 48);
-            REQUIRE(arrivedAt[i] <= 52);
+            CAPTURE(i, arrivedAt[i], expectedSteps);
+            REQUIRE(std::abs(static_cast<double>(arrivedAt[i]) - expectedSteps) <= 2.0);
         }
     }
 
-    SECTION("(d) setSlewCeilings is a real control surface: 0.005 makes it 200 +/- 5 steps") {
+    SECTION("(d) setSlewCeilings is a real control surface: 0.005 makes it 217.7 +/- 5 steps") {
         ResonanceDriftNetwork net;
         settleKeyed(net);
         net.setSlewCeilings(0.005f, 0.005f);
@@ -1360,11 +1364,92 @@ TEST_CASE("ResonanceDriftNetwork_SlewLimit", "[resonance_drift_network]") {
             }
         }
 
+        // 217.7 = 1.0 / (0.005 x 44100 / 48000): 200 steps at 44.1 kHz (BR-105).
+        const double expectedSteps = 1.0 / (0.005 * 44100.0 / kFs);
         for (std::size_t i = 0; i < kMaxPeaks; ++i) {
-            CAPTURE(i, arrivedAt[i]);
-            REQUIRE(arrivedAt[i] >= 195);
-            REQUIRE(arrivedAt[i] <= 205);
+            CAPTURE(i, arrivedAt[i], expectedSteps);
+            REQUIRE(std::abs(static_cast<double>(arrivedAt[i]) - expectedSteps) <= 5.0);
         }
+    }
+}
+
+// Block-rate audit BR-105: the FR-035 ceiling is a TIME. Its stored value is
+// octaves per 64-sample step at 44.1 kHz (per 64 / 44100 s), so a one-octave
+// Keyed transposition takes 50 x 64 / 44100 = 72.56 ms and a one-octave Q move
+// 20 x 64 / 44100 = 29.02 ms at EVERY rate (B2 / B3), within 2 %.
+TEST_CASE("ResonanceDriftNetwork_SlewCeilingIsATime", "[resonance_drift_network][block-rate]") {
+    using AnchorMode = ResonanceDriftNetwork::AnchorMode;
+    constexpr std::size_t kMaxPeaks = ResonanceDriftNetwork::kMaxPeaks;
+    constexpr float kArrivedOctaves = 1.0e-3f;
+    constexpr double kFreqMs = 50.0 * 64.0 / 44100.0 * 1000.0;  // 72.56 ms
+    constexpr double kQMs = 20.0 * 64.0 / 44100.0 * 1000.0;     // 29.02 ms
+
+    for (const double fs : {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        const auto settle = [fs](ResonanceDriftNetwork& net) {
+            net.setSeed(0xA0C0DE01u);
+            net.prepare(fs, ResonanceDriftNetwork::PrepareConfig{});
+            net.setWanderEnabled(false);
+            net.setAnchorMode(AnchorMode::Keyed);
+            net.setNoteFrequency(55.0f);
+            // One second of control steps: any ceiling in this test settles.
+            advanceControlSteps(net, static_cast<std::size_t>(fs / 64.0) + 1);
+        };
+        // Steps until every peak is within kArrivedOctaves of its target, in ms.
+        const auto arriveMs = [fs](ResonanceDriftNetwork& net, const auto& readLog2,
+                                   const std::array<float, kMaxPeaks>& target) {
+            int worst = -1;
+            const int limit = static_cast<int>(fs / 64.0);  // 1 s
+            std::array<int, kMaxPeaks> arrivedAt{};
+            arrivedAt.fill(-1);
+            for (int step = 1; step <= limit; ++step) {
+                advanceControlSteps(net, 1);
+                for (std::size_t i = 0; i < kMaxPeaks; ++i) {
+                    if (arrivedAt[i] < 0 && std::abs(readLog2(net, i) - target[i]) <= kArrivedOctaves) {
+                        arrivedAt[i] = step;
+                    }
+                }
+            }
+            for (std::size_t i = 0; i < kMaxPeaks; ++i) {
+                CAPTURE(i, arrivedAt[i]);
+                REQUIRE(arrivedAt[i] > 0);
+                worst = std::max(worst, arrivedAt[i]);
+            }
+            return static_cast<double>(worst) * 64.0 / fs * 1000.0;
+        };
+
+        ResonanceDriftNetwork freqNet;
+        settle(freqNet);
+        std::array<float, kMaxPeaks> freqTarget{};
+        for (std::size_t i = 0; i < kMaxPeaks; ++i) {
+            freqTarget[i] = std::log2(110.0f * freqNet.getPeakRatio(i));
+        }
+        freqNet.setNoteFrequency(110.0f);
+        const double freqMs = arriveMs(
+            freqNet,
+            [](const ResonanceDriftNetwork& n, std::size_t i) {
+                return std::log2(n.getPeakCurrentFrequency(i));
+            },
+            freqTarget);
+
+        ResonanceDriftNetwork qNet;
+        settle(qNet);
+        std::array<float, kMaxPeaks> qTarget{};
+        for (std::size_t i = 0; i < kMaxPeaks; ++i) {
+            const float q = qNet.getPeakCurrentQ(i);
+            REQUIRE(2.0f * q <= 100.0f);
+            qTarget[i] = std::log2(2.0f * q);
+            qNet.setPeakQ(i, 2.0f * q);
+        }
+        const double qMs = arriveMs(
+            qNet,
+            [](const ResonanceDriftNetwork& n, std::size_t i) {
+                return std::log2(n.getPeakCurrentQ(i));
+            },
+            qTarget);
+
+        CAPTURE(fs, freqMs, kFreqMs, qMs, kQMs);
+        REQUIRE(std::abs(freqMs / kFreqMs - 1.0) <= 0.02);
+        REQUIRE(std::abs(qMs / kQMs - 1.0) <= 0.02);
     }
 }
 

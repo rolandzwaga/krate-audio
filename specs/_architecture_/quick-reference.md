@@ -75,3 +75,23 @@ target_link_libraries(MyPlugin PRIVATE KratePluginsShared)
 // 3. Initialize in Controller::initialize()
 presetManager_ = std::make_unique<Krate::Plugins::PresetManager>(config, ...);
 ```
+
+## Block Size and Sample Rate Components
+
+| Need | Use | Header |
+|------|-----|--------|
+| Control-rate work independent of block size | `ControlClock` | `krate/dsp/core/control_clock.h` |
+| A value voiced at 44.1 kHz at any rate | `rateScaledPow2`, `onePolePoleAtRate`, `hzAtReferenceNyquist` | `krate/dsp/core/rate_reference.h` |
+| Tempo-synced step edges | `MusicalStepClock` | `krate/dsp/core/musical_step_clock.h` |
+| Sample-counted glide | `PreciseLinearRamp` | `krate/dsp/primitives/smoother.h` |
+| One-pole read on the control grid | `GridDeliveredValue` | `krate/dsp/primitives/grid_delivered_value.h` |
+| Double-precision biquad section | `BiquadSectionD` | `krate/dsp/primitives/biquad_section_d.h` |
+| Latency fixed at the 44.1 kHz value | `ReferenceLatencyPad` | `krate/dsp/primitives/reference_latency_pad.h` |
+| Host block cut at events and ticks | `HostBlockSlicer`, `renderSliced`, `renderAtItems` | `plugins/shared/src/processor/block_slicer.h` |
+| Last point / pending curve values | `BlockAutomation`, `lastPointOf` | `plugins/shared/src/processor/block_automation.h` |
+| Ordered event walk | `BlockEventCursor` | `plugins/shared/src/processor/block_event_cursor.h` |
+| Host transport to `BlockContext` | `HostTransport` | `plugins/shared/src/processor/host_transport.h` |
+| Main output bus, tail length | `resolveMainOut`, `StereoOut`, `tailSamplesFromSeconds` | `plugins/shared/src/processor/process_bus.h` |
+| MIDI event dispatch | `dispatchMidiEvent` | `plugins/shared/src/midi/midi_event_dispatcher.h` |
+| Block-size / rate probe | `checkBlockRateInvariance` | `tests/test_helpers/block_rate_probe.h` |
+| Partition / reset-equals-fresh check | `checkPartitionInvariant`, `checkResetEqualsFresh` | `tests/test_helpers/dsp_partition_check.h` |

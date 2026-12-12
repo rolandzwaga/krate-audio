@@ -10,6 +10,7 @@ add_executable(seraphis_tests
     unit/component_state_paths_test.cpp   # state-path Phase 5 T9.5: one state through both load paths
     unit/midi_event_test.cpp
     unit/lifecycle_test.cpp
+    unit/class_b_grid_delivery_test.cpp   # block-rate T3.8: class-(b) values on the engine's grid (BR-090, BR-131)
     unit/controller/editor_lifecycle_test.cpp
     unit/controller/editor_screenshot_test.cpp
     integration/processor_audio_test.cpp
@@ -34,6 +35,8 @@ add_executable(seraphis_tests
     # run (Catch2 reports "No tests ran" rather than a failure).
     unit/state_v3_test.cpp
     integration/effects_chain_test.cpp
+    integration/effects_send_grid_test.cpp   # block-rate T3.9: the send on the cell and the absolute chunk grid
+    integration/bloom_wander_grid_test.cpp   # block-rate T3.10: bloom hand-off at cell ticks / events, walks on the engine clock
     integration/effects_perf_test.cpp
 
     # Seraphis Phase 11 (specs/seraphis-phase11-ui): the organism-first editor.
@@ -67,6 +70,9 @@ add_executable(seraphis_tests
     # state-path-audit: one state writer, one apply path (the shared probe), T7.1
     integration/preset_state_paths_test.cpp
     unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
+    unit/block_rate_test.cpp           # block-size / sample-rate probe (block_rate_probe.h)
+    unit/tail_samples_test.cpp         # block-rate T6.12: getTailSamples (BR-136)
+    integration/automation_reconfigure_attribution_test.cpp  # block-rate T9.18: the reconfigure leftover (BR-213)
 
     # SECOND compilation of every plugin .cpp (needed by the plugin-shell tests)
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor.cpp
@@ -128,6 +134,7 @@ target_compile_definitions(seraphis_tests
     PRIVATE
         SERAPHIS_RESOURCES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../resources"
         SERAPHIS_SRC_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../src"
+        SERAPHIS_BLOCK_RATE_BASELINE="${CMAKE_CURRENT_SOURCE_DIR}/block_rate_baseline.txt"
         KRATE_DSP_INCLUDE_DIR="${CMAKE_SOURCE_DIR}/dsp/include"
 )
 

@@ -28,11 +28,14 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <test_signals.h>
+#include "dsp_partition_check.h"
 
 #include <array>
 #include <chrono>
 #include <cmath>
 #include <numeric>
+#include <span>
+#include <vector>
 
 using namespace Krate::DSP;
 
@@ -945,4 +948,272 @@ TEST_CASE("BodyResonance - performance benchmark", "[body_resonance][.perf]") {
     INFO("BodyResonance: " << usPerSample << " microseconds/sample (budget: "
          << kBudgetUsPerSample << " us/sample)");
     REQUIRE(usPerSample < kBudgetUsPerSample);
+}
+
+// =============================================================================
+// Block-rate audit T5.72 (shared-design 2.13, "Recursive per-sample state is
+// double"): the per-block pole-radius smoother reaches its target. In float the
+// step (1 - c) * (target - R) dropped under half an ulp of R ~ 1 before R arrived,
+// leaving R up to 5.7 % of (1 - R) short at 192 kHz (0.55 % at 44.1 kHz): the
+// mode's decay rate, read as level at the -60 dB point of its decay, 3.4 dB off.
+// Bar: 60 dB * |R - target| / (1 - target) < 0.05 dB for every mode.
+// =============================================================================
+TEST_CASE("BodyResonance_ModeRadiusReachesTargetAt192k",
+          "[body_resonance][sample_rate]") {
+    for (const double fs : {44100.0, 192000.0}) {
+        BodyResonance br;
+        br.prepare(fs);
+        br.setParams(0.5f, 0.5f, 1.0f);
+        std::array<float, 64> in{};
+        std::array<float, 64> out{};
+        in[0] = 1.0f;
+        const auto blocks = [&](double seconds) {
+            const auto n = static_cast<int>(seconds * fs / 64.0);
+            for (int b = 0; b < n; ++b) {
+                br.processBlock(in.data(), out.data(), in.size());
+                in[0] = 0.0f;
+            }
+        };
+        blocks(0.1);
+        br.setParams(0.9f, 0.2f, 1.0f);
+        blocks(3.0);
+
+        double worstDb = 0.0;
+        for (size_t i = 0; i < kBodyModeCount; ++i) {
+            const double target = br.modeTargetRadiusForTest(i);
+            const double r = br.modeRadiusForTest(i);
+            worstDb = std::max(worstDb, 60.0 * std::abs(r - target) / (1.0 - target));
+        }
+        CAPTURE(fs, worstDb);
+        REQUIRE(worstDb < 0.05);
+    }
+}
+
+// =============================================================================
+// Block-rate audit T6.17 (BR-059, design 2.19 and 2.20): process() advances the
+// size and material smoothers and re-interpolates the modes on a ControlClock
+// tick, so Body Size and Body Material reach the resonator through the
+// per-sample path Innexus uses; process() and processBlock() agree and the
+// output does not depend on how the input is cut into calls.
+// =============================================================================
+
+namespace {
+
+constexpr double kT617Fs = 44100.0;
+
+/// Energy of x after two cascaded 2nd-order low-passes at 150 Hz (24 dB/oct).
+double energyBelow150Hz(const std::vector<float>& x, double fs) {
+    Biquad lp1;
+    Biquad lp2;
+    lp1.configure(FilterType::Lowpass, 150.0f, kButterworthQ, 0.0f, static_cast<float>(fs));
+    lp2.configure(FilterType::Lowpass, 150.0f, kButterworthQ, 0.0f, static_cast<float>(fs));
+    double e = 0.0;
+    for (float v : x) {
+        const double y = lp2.process(lp1.process(v));
+        e += y * y;
+    }
+    return e;
+}
+
+/// Renders `input` through a fresh body prepared at fs with setParams(size, material, 1), sample by sample.
+std::vector<float> renderPerSample(const std::vector<float>& input, double fs, float size, float material) {
+    BodyResonance br;
+    br.prepare(fs);
+    br.setParams(size, material, 1.0f);
+    std::vector<float> out(input.size());
+    for (size_t i = 0; i < input.size(); ++i) out[i] = br.process(input[i]);
+    return out;
+}
+
+/// The time from the peak windowed energy of a band to its last window above -60 dB (T015's estimate).
+float bandT60(const std::vector<float>& x, float centreHz, double fs) {
+    Biquad bp;
+    bp.configure(FilterType::Bandpass, centreHz, 0.7f, 0.0f, static_cast<float>(fs));
+    std::vector<float> band(x.size());
+    for (size_t i = 0; i < x.size(); ++i) band[i] = bp.process(x[i]);
+    constexpr size_t kWindow = 256;
+    float peakEnergy = 0.0f;
+    for (size_t i = 0; i + kWindow <= band.size(); i += kWindow / 2) {
+        float e = 0.0f;
+        for (size_t j = 0; j < kWindow; ++j) e += band[i + j] * band[i + j];
+        peakEnergy = std::max(peakEnergy, e);
+    }
+    if (peakEnergy < 1e-20f) return 0.0f;
+    size_t lastAbove = 0;
+    for (size_t i = 0; i + kWindow <= band.size(); i += kWindow / 2) {
+        float e = 0.0f;
+        for (size_t j = 0; j < kWindow; ++j) e += band[i + j] * band[i + j];
+        if (e > peakEnergy * 1e-6f) lastAbove = i;
+    }
+    return static_cast<float>(lastAbove) / static_cast<float>(fs);
+}
+
+std::vector<float> t617Noise(size_t n, uint32_t seed) {
+    std::vector<float> x(n);
+    TestHelpers::generateWhiteNoise(x.data(), n, seed);
+    return x;
+}
+
+}  // namespace
+
+TEST_CASE("BodyResonance - process() follows size and material", "[body_resonance][processors]") {
+    const auto noise = t617Noise(static_cast<size_t>(kT617Fs), 1234);
+
+    SECTION("size 0 and size 1 differ below 150 Hz") {
+        const double small = energyBelow150Hz(renderPerSample(noise, kT617Fs, 0.0f, 0.5f), kT617Fs);
+        const double large = energyBelow150Hz(renderPerSample(noise, kT617Fs, 1.0f, 0.5f), kT617Fs);
+        const double diffDb = 10.0 * std::log10((large + 1e-30) / (small + 1e-30));
+        CAPTURE(small, large, diffDb);
+        REQUIRE(std::abs(diffDb) > 6.0);
+    }
+
+    SECTION("material 0 and material 1 differ in the high band's decay") {
+        std::vector<float> impulse(static_cast<size_t>(kT617Fs), 0.0f);
+        impulse[0] = 1.0f;
+        const float woodT60 = bandT60(renderPerSample(impulse, kT617Fs, 0.5f, 0.0f), 4000.0f, kT617Fs);
+        const float metalT60 = bandT60(renderPerSample(impulse, kT617Fs, 0.5f, 1.0f), 4000.0f, kT617Fs);
+        CAPTURE(woodT60, metalT60);
+        REQUIRE(metalT60 > 2.0f * woodT60);
+    }
+}
+
+TEST_CASE("BodyResonance - process and processBlock agree", "[body_resonance][processors]") {
+    constexpr size_t kN = 88200;
+    constexpr size_t kStep = 20000;  // absolute sample of the size / material step (inside a 512 call)
+    const auto input = t617Noise(kN, 77);
+
+    BodyResonance perSample;
+    perSample.prepare(kT617Fs);
+    perSample.setParams(0.5f, 0.5f, 1.0f);
+    std::vector<float> a(kN);
+    for (size_t i = 0; i < kN; ++i) {
+        if (i == kStep) perSample.setParams(0.1f, 0.9f, 1.0f);
+        a[i] = perSample.process(input[i]);
+    }
+
+    BodyResonance block;
+    block.prepare(kT617Fs);
+    block.setParams(0.5f, 0.5f, 1.0f);
+    std::vector<float> b(kN);
+    size_t pos = 0;
+    while (pos < kN) {
+        if (pos == kStep) block.setParams(0.1f, 0.9f, 1.0f);
+        size_t end = std::min(kN, pos + 512);
+        if (pos < kStep && kStep < end) end = kStep;
+        block.processBlock(input.data() + pos, b.data() + pos, end - pos);
+        pos = end;
+    }
+
+    float worst = 0.0f;
+    size_t worstAt = 0;
+    for (size_t i = 0; i < kN; ++i) {
+        const float d = std::abs(a[i] - b[i]);
+        if (d > worst) {
+            worst = d;
+            worstAt = i;
+        }
+    }
+    CAPTURE(worst, worstAt);
+    REQUIRE(worst <= 1e-6f);
+}
+
+TEST_CASE("BodyResonance - partition invariant", "[body_resonance][processors]") {
+    const auto input = t617Noise(60000, 4242);
+    auto factory = [] {
+        BodyResonance br;
+        br.prepare(kT617Fs);
+        br.setParams(0.5f, 0.5f, 1.0f);
+        return br;
+    };
+    auto render = [](BodyResonance& br, std::span<const float> in, std::span<float> out, size_t offset, size_t n) {
+        constexpr size_t kFirst = 9001;
+        constexpr size_t kSecond = 30011;
+        size_t pos = offset;
+        const size_t end = offset + n;
+        while (pos < end) {
+            if (pos == kFirst) br.setParams(0.2f, 0.8f, 1.0f);
+            if (pos == kSecond) br.setParams(0.9f, 0.1f, 1.0f);
+            size_t next = end;
+            if (pos < kFirst && kFirst < next) next = kFirst;
+            if (pos < kSecond && kSecond < next) next = kSecond;
+            br.processBlock(in.data() + pos, out.data() + pos, next - pos);
+            pos = next;
+        }
+    };
+    Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input));
+}
+
+TEST_CASE("BodyResonance - size glide time is the same in ms at every rate", "[body_resonance][processors]") {
+    // The lowest mode's frequency (its pole angle times fs / 2 pi, read through the test accessor) is read every
+    // sample while the size steps from 0 to 1 after the first setParams snapped it to 0. Its 10-90 % glide time,
+    // interpolated between the control ticks at which it moves, must be the same in milliseconds at every rate.
+    const auto glideMs = [](double fs) -> double {
+        BodyResonance br;
+        br.prepare(fs);
+        br.setParams(0.0f, 0.5f, 1.0f);
+        const auto lead = static_cast<size_t>(0.01 * fs);
+        for (size_t i = 0; i < lead; ++i) static_cast<void>(br.process(0.0f));
+        const auto freqHz = [&] { return br.modeThetaForTest(0) * fs / (2.0 * 3.14159265358979323846); };
+        const double r0 = freqHz();
+        br.setParams(1.0f, 0.5f, 1.0f);
+        const auto n = static_cast<size_t>(0.5 * fs);
+        std::vector<double> t;
+        std::vector<double> r;
+        t.push_back(0.0);
+        r.push_back(r0);
+        for (size_t i = 0; i < n; ++i) {
+            static_cast<void>(br.process(0.0f));
+            const double ri = freqHz();
+            if (ri != r.back()) {
+                t.push_back(static_cast<double>(i + 1) / fs);
+                r.push_back(ri);
+            }
+        }
+        const double r1 = r.back();  // 0.5 s is about 15 time constants: the glide has settled
+        if (std::abs(r1 - r0) < 1.0) return -1.0;
+        const auto crossing = [&](double fraction) -> double {
+            for (size_t k = 1; k < r.size(); ++k) {
+                const double p0 = (r[k - 1] - r0) / (r1 - r0);
+                const double p1 = (r[k] - r0) / (r1 - r0);
+                if (p0 < fraction && p1 >= fraction)
+                    return t[k - 1] + (fraction - p0) / (p1 - p0) * (t[k] - t[k - 1]);
+            }
+            return -1.0;
+        };
+        const double t10 = crossing(0.1);
+        const double t90 = crossing(0.9);
+        if (t10 < 0.0 || t90 < 0.0) return -1.0;
+        return 1000.0 * (t90 - t10);
+    };
+
+    const double ref = glideMs(44100.0);
+    CAPTURE(ref);
+    REQUIRE(ref > 0.0);
+    for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        const double ms = glideMs(fs);
+        CAPTURE(fs, ms);
+        REQUIRE(ms > 0.0);
+        REQUIRE(std::abs(ms - ref) <= 0.02 * ref);
+    }
+}
+
+TEST_CASE("BodyResonance - reset equals fresh", "[body_resonance][processors]") {
+    const auto input = t617Noise(20000, 99);
+    auto factory = [] {
+        BodyResonance br;
+        br.prepare(kT617Fs);
+        return br;
+    };
+    auto useThenReset = [](BodyResonance& br) {
+        br.setParams(0.9f, 0.1f, 1.0f);
+        const auto scratch = t617Noise(5000, 5);
+        std::vector<float> out(scratch.size());
+        br.processBlock(scratch.data(), out.data(), scratch.size());
+        br.reset();
+    };
+    auto render = [](BodyResonance& br, std::span<const float> in, std::span<float> out, size_t offset, size_t n) {
+        if (offset == 0) br.setParams(0.3f, 0.7f, 1.0f);
+        br.processBlock(in.data() + offset, out.data() + offset, n);
+    };
+    Krate::TestSupport::checkResetEqualsFresh(factory, useThenReset, render, std::span<const float>(input));
 }

@@ -26,11 +26,22 @@
 #include <krate/dsp/primitives/noise_oscillator.h>
 #include <krate/dsp/primitives/fft.h>
 #include <krate/dsp/core/math_constants.h>
+#include <krate/dsp/core/random.h>
+#include <krate/dsp/core/db_utils.h>
+
+#include <allocation_detector.h>
+#include <dsp_partition_check.h>
 
 #include <array>
 #include <cmath>
 #include <vector>
 #include <numeric>
+#include <algorithm>
+#include <complex>
+#include <cstdint>
+#include <numbers>
+#include <span>
+#include <utility>
 
 using namespace Krate::DSP;
 using Catch::Approx;
@@ -792,5 +803,325 @@ TEST_CASE("NoiseOscillator_VelvetRadioStaticFixed", "[noise_oscillator][vorago-p
 
         // Band-limited: measurably less sample-to-sample motion than White.
         REQUIRE(meanAbsFirstDiff(radio) <= 0.7 * meanAbsFirstDiff(white));
+    }
+}
+
+// ==============================================================================
+// Block-rate audit T5.11 (BR-043, BR-180): the colours against a reference rate
+// ==============================================================================
+// With setReferenceRate(44100) every colour has, at any rate, the level per Hz
+// and the spectrum below 16 kHz it has at 44.1 kHz (bars B2 / B3). Without it,
+// the per-sample law of today stays (Membrum's level calibration relies on it).
+
+namespace {
+
+constexpr std::array<double, 6> kAuditRates = {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+constexpr std::array<NoiseColor, 8> kAllColours = {
+    NoiseColor::White, NoiseColor::Pink,   NoiseColor::Brown,  NoiseColor::Blue,
+    NoiseColor::Violet, NoiseColor::Grey, NoiseColor::Velvet, NoiseColor::RadioStatic};
+constexpr int kRateBandCount = 24;
+constexpr double kRateBandLoHz = 40.0;
+constexpr double kRateBandHiHz = 16000.0;
+constexpr uint32_t kRateSeed = 20261202u;
+
+[[nodiscard]] bool isClampedColour(NoiseColor c) {
+    return c != NoiseColor::White && c != NoiseColor::Velvet;
+}
+
+struct ColourStats {
+    std::array<double, kRateBandCount> bandDb{};  // level per band (continuous-time power), dB
+    double belowHiDb = 0.0;                       // level below 16 kHz (continuous-time power), dB
+    double clampedFraction = 0.0;                 // share of samples at or beyond the clamp, |y| >= 1
+};
+
+// In-place radix-2 transform. Krate::DSP::FFT stops at 8192 points (43 ms at
+// 192 kHz, too coarse for the 40-51 Hz band), the block-rate probe's transform
+// (block_rate_probe.h) needs the VST SDK, which this executable does not link,
+// and octave_band_energy.h keeps its transform private to octave bands.
+void radix2Transform(std::vector<std::complex<double>>& a) {
+    const std::size_t n = a.size();
+    for (std::size_t i = 1, j = 0; i < n; ++i) {
+        std::size_t bit = n >> 1;
+        for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) std::swap(a[i], a[j]);
+    }
+    for (std::size_t len = 2; len <= n; len <<= 1) {
+        const double ang = -2.0 * std::numbers::pi / static_cast<double>(len);
+        const std::complex<double> wl(std::cos(ang), std::sin(ang));
+        for (std::size_t i = 0; i < n; i += len) {
+            std::complex<double> w(1.0, 0.0);
+            for (std::size_t k = 0; k < len / 2; ++k) {
+                const std::complex<double> u = a[i + k];
+                const std::complex<double> v = a[i + k + len / 2] * w;
+                a[i + k] = u + v;
+                a[i + k + len / 2] = u - v;
+                w *= wl;
+            }
+        }
+    }
+}
+
+// Level per Hz by Welch: 2 s Hann segments (equal in seconds at every rate, so
+// the resolution in Hz is the same), 50 % overlap, each zero-padded to a power
+// of two, summed into 24 log-spaced bands from 40 Hz to 16 kHz.
+[[nodiscard]] ColourStats measureColour(const std::vector<float>& x, double fs) {
+    constexpr double kSegmentSeconds = 2.0;
+    const auto segLen = static_cast<std::size_t>(std::llround(kSegmentSeconds * fs));
+    const std::size_t hop = segLen / 2;
+    std::size_t n = 1;
+    while (n < segLen) n <<= 1;
+    std::vector<double> window(segLen);
+    double windowPower = 0.0;
+    for (std::size_t i = 0; i < segLen; ++i) {
+        window[i] = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(i) / static_cast<double>(segLen));
+        windowPower += window[i] * window[i];
+    }
+    std::vector<double> power(n / 2, 0.0);
+    std::vector<std::complex<double>> a(n);
+    std::size_t segments = 0;
+    for (std::size_t start = 0; start + segLen <= x.size(); start += hop) {
+        std::fill(a.begin(), a.end(), std::complex<double>{});
+        for (std::size_t i = 0; i < segLen; ++i) a[i] = static_cast<double>(x[start + i]) * window[i];
+        radix2Transform(a);
+        for (std::size_t k = 1; k < n / 2; ++k) power[k] += std::norm(a[k]);
+        ++segments;
+    }
+    // Power (mean square) per bin by Parseval, the window's power removed: the
+    // sum over the bins of one segment is the mean of x^2 over it.
+    const double scale = 2.0 / (static_cast<double>(segments) * windowPower * static_cast<double>(n));
+    std::array<double, kRateBandCount> bands{};
+    double belowHi = 0.0;
+    const double df = fs / static_cast<double>(n);
+    const double logRatio = std::log(kRateBandHiHz / kRateBandLoHz) / kRateBandCount;
+    for (std::size_t k = 1; k < n / 2; ++k) {
+        const double f = static_cast<double>(k) * df;
+        if (f >= kRateBandHiHz) break;
+        const double e = power[k] * scale;
+        belowHi += e;
+        if (f < kRateBandLoHz) continue;
+        const int b = std::min(kRateBandCount - 1, static_cast<int>(std::floor(std::log(f / kRateBandLoHz) / logRatio)));
+        bands[static_cast<std::size_t>(b)] += e;
+    }
+    ColourStats s;
+    for (int b = 0; b < kRateBandCount; ++b)
+        s.bandDb[static_cast<std::size_t>(b)] = 10.0 * std::log10(std::max(bands[static_cast<std::size_t>(b)], 1e-300));
+    s.belowHiDb = 10.0 * std::log10(std::max(belowHi, 1e-300));
+    std::size_t clamped = 0;
+    for (float v : x)
+        if (std::abs(v) >= 1.0f) ++clamped;
+    s.clampedFraction = static_cast<double>(clamped) / static_cast<double>(x.size());
+    return s;
+}
+
+/// Renders `seconds` of `colour` at fs, with the reference rate set after prepare() when refFs > 0.
+[[nodiscard]] std::vector<float> renderColour(NoiseColor colour, double fs, double refFs, double seconds) {
+    NoiseOscillator osc;
+    osc.prepare(fs);
+    if (refFs > 0.0) osc.setReferenceRate(refFs);
+    osc.setSeed(kRateSeed);
+    osc.setColor(colour);
+    std::vector<float> y(static_cast<std::size_t>(std::llround(seconds * fs)));
+    osc.processBlock(y.data(), y.size());
+    return y;
+}
+
+/// A copy of the per-sample recurrences NoiseOscillator codes today: white from
+/// Xorshift32, Kellet's pink with its published coefficients (no prepare), brown
+/// with the leak 0.99, and the two one-sample differentiators.
+struct TodaysLaw {
+    Xorshift32 rng{1};
+    float b0 = 0.0f, b1 = 0.0f, b2 = 0.0f, b3 = 0.0f, b4 = 0.0f, b5 = 0.0f, b6 = 0.0f;
+    float brown = 0.0f, prevPink = 0.0f, prevWhite = 0.0f;
+
+    explicit TodaysLaw(uint32_t seed) { rng.seed(seed); }
+
+    float pink(float w) {
+        b0 = 0.99886f * b0 + w * 0.0555179f;
+        b1 = 0.99332f * b1 + w * 0.0750759f;
+        b2 = 0.96900f * b2 + w * 0.1538520f;
+        b3 = 0.86650f * b3 + w * 0.3104856f;
+        b4 = 0.55000f * b4 + w * 0.5329522f;
+        b5 = -0.7616f * b5 + w * -0.0168980f;
+        const float p = b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362f;
+        b6 = w * 0.115926f;
+        return std::clamp(p * 0.2f, -1.0f, 1.0f);
+    }
+
+    float next(NoiseColor c) {
+        const float w = rng.nextFloat();
+        switch (c) {
+            case NoiseColor::Pink: return pink(w);
+            case NoiseColor::Brown:
+                brown = 0.99f * brown + (1.0f - 0.99f) * w;
+                return std::clamp(brown * 5.0f, -1.0f, 1.0f);
+            case NoiseColor::Blue: {
+                const float p = pink(w);
+                const float y = (p - prevPink) * 0.7f;
+                prevPink = p;
+                return std::clamp(y, -1.0f, 1.0f);
+            }
+            case NoiseColor::Violet: {
+                const float y = (w - prevWhite) * 0.5f;
+                prevWhite = w;
+                return std::clamp(y, -1.0f, 1.0f);
+            }
+            default: return w;
+        }
+    }
+};
+
+}  // namespace
+
+TEST_CASE("NoiseOscillator_ReferenceRate_EveryColourMatches44k1InBand", "[noise_oscillator][rate]") {
+    constexpr double kSeconds = 10.0;
+    constexpr double kBandBarDb = 1.5;
+    constexpr double kLevelBarDb = 0.5;
+    constexpr double kClampBar = 0.001;  // 0.1 %
+    // Violet's clamp-share bar is replaced (user ruling 2026-12-06, fix-plan row
+    // T5.11): a band-limited violet with the 44.1 kHz power is near-Gaussian and
+    // cannot stay inside +-1 (at 44.1 kHz it never reaches 1). Its bar: at most
+    // 1.5 % of samples at or beyond +-1 (the Gaussian tail of the reference's
+    // in-band power, sigma^2 ~ 0.15: about 1.0 %).
+    constexpr double kVioletBeyondClampBar = 0.015;
+
+    for (NoiseColor colour : kAllColours) {
+        const ColourStats ref = measureColour(renderColour(colour, 44100.0, 44100.0, kSeconds), 44100.0);
+        for (std::size_t r = 1; r < kAuditRates.size(); ++r) {
+            const double fs = kAuditRates[r];
+            const ColourStats s = measureColour(renderColour(colour, fs, 44100.0, kSeconds), fs);
+
+            double worstBandDb = 0.0;
+            int worstBand = 0;
+            for (int b = 0; b < kRateBandCount; ++b) {
+                const double d = s.bandDb[static_cast<std::size_t>(b)] - ref.bandDb[static_cast<std::size_t>(b)];
+                if (std::abs(d) > std::abs(worstBandDb)) {
+                    worstBandDb = d;
+                    worstBand = b;
+                }
+            }
+            const double worstBandLoHz =
+                kRateBandLoHz * std::pow(kRateBandHiHz / kRateBandLoHz, static_cast<double>(worstBand) / kRateBandCount);
+
+            INFO("colour " << getNoiseColorName(colour) << " at " << fs << " Hz");
+            INFO("worst band from " << worstBandLoHz << " Hz: " << worstBandDb << " dB");
+            INFO("level below 16 kHz: " << (s.belowHiDb - ref.belowHiDb) << " dB");
+            INFO("clamped: " << s.clampedFraction * 100.0 << " % (44.1 kHz: " << ref.clampedFraction * 100.0 << " %)");
+            CHECK(std::abs(worstBandDb) <= kBandBarDb);
+            CHECK(std::abs(s.belowHiDb - ref.belowHiDb) <= kLevelBarDb);
+            if (colour == NoiseColor::Violet) {
+                CHECK(s.clampedFraction <= kVioletBeyondClampBar);
+            } else if (isClampedColour(colour)) {
+                CHECK(s.clampedFraction <= ref.clampedFraction + kClampBar);
+            }
+        }
+    }
+}
+
+TEST_CASE("NoiseOscillator_DefaultKeepsTodaysLaw", "[noise_oscillator][rate]") {
+    constexpr std::size_t kSamples = 200000;
+    constexpr float kTol = 1e-6f;
+
+    SECTION("without setReferenceRate the per-sample law of today stays at 48 and 96 kHz") {
+        for (double fs : {48000.0, 96000.0}) {
+            for (NoiseColor colour : {NoiseColor::White, NoiseColor::Pink, NoiseColor::Brown, NoiseColor::Blue,
+                                      NoiseColor::Violet}) {
+                NoiseOscillator osc;
+                osc.prepare(fs);
+                osc.setSeed(kRateSeed);
+                osc.setColor(colour);
+                TodaysLaw law(kRateSeed);
+                float worst = 0.0f;
+                for (std::size_t i = 0; i < kSamples; ++i)
+                    worst = std::max(worst, std::abs(osc.process() - law.next(colour)));
+                INFO("colour " << getNoiseColorName(colour) << " at " << fs << " Hz: worst " << worst);
+                CHECK(worst <= kTol);
+            }
+        }
+    }
+
+    SECTION("setReferenceRate(44100) at 44.1 kHz renders as a default instance, every colour") {
+        for (NoiseColor colour : kAllColours) {
+            const auto a = renderColour(colour, 44100.0, 0.0, 2.0);
+            const auto b = renderColour(colour, 44100.0, 44100.0, 2.0);
+            float worst = 0.0f;
+            for (std::size_t i = 0; i < a.size(); ++i) worst = std::max(worst, std::abs(a[i] - b[i]));
+            INFO("colour " << getNoiseColorName(colour) << ": worst " << worst);
+            CHECK(worst <= kTol);
+        }
+    }
+
+    SECTION("clearing the reference (0) restores the default law at 96 kHz, every colour") {
+        for (NoiseColor colour : kAllColours) {
+            const auto a = renderColour(colour, 96000.0, 0.0, 1.0);
+            NoiseOscillator osc;
+            osc.setReferenceRate(44100.0);
+            osc.prepare(96000.0);
+            osc.setReferenceRate(0.0);
+            osc.setSeed(kRateSeed);
+            osc.setColor(colour);
+            float worst = 0.0f;
+            for (float v : a) worst = std::max(worst, std::abs(osc.process() - v));
+            INFO("colour " << getNoiseColorName(colour) << ": worst " << worst);
+            CHECK(worst <= kTol);
+        }
+    }
+}
+
+TEST_CASE("NoiseOscillator_ReferenceRate_NoAllocationAfterPrepare", "[noise_oscillator][rate]") {
+    for (NoiseColor colour : kAllColours) {
+        NoiseOscillator osc;
+        osc.prepare(192000.0);
+
+        INFO("colour " << getNoiseColorName(colour));
+        TestHelpers::ThreadScopedAllocationScope scope;
+        TestHelpers::allocateObservably();
+        INFO("the detector must count in this image");
+        REQUIRE(scope.getAllocationCount() > 0u);
+
+        TestHelpers::ThreadScopedAllocationScope inner;  // restarts the counter at 0
+        osc.setReferenceRate(44100.0);
+        osc.setSeed(kRateSeed);
+        osc.setColor(colour);
+        float sink = 0.0f;
+        for (int i = 0; i < 10000; ++i) sink += osc.process();
+        CHECK(inner.getAllocationCount() == 0u);
+        CHECK(detail::isFinite(sink));
+    }
+}
+
+TEST_CASE("NoiseOscillator_ReferenceRate_PartitionAndResetEqualsFresh", "[noise_oscillator][rate]") {
+    const std::vector<float> input(20000, 0.0f);
+    const auto render = [](NoiseOscillator& o, std::span<const float>, std::span<float> out, std::size_t off,
+                           std::size_t n) { o.processBlock(out.data() + off, n); };
+    for (NoiseColor colour : kAllColours) {
+        INFO("colour " << getNoiseColorName(colour));
+        const auto factory = [colour] {
+            NoiseOscillator o;
+            o.prepare(96000.0);
+            o.setReferenceRate(44100.0);
+            o.setSeed(kRateSeed);
+            o.setColor(colour);
+            return o;
+        };
+        Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input));
+        Krate::TestSupport::checkResetEqualsFresh(
+            factory,
+            [](NoiseOscillator& o) {
+                for (int i = 0; i < 5000; ++i) (void)o.process();
+                o.reset();
+            },
+            render, std::span<const float>(input));
+
+        // The reference set before prepare() gives the same render as after it.
+        NoiseOscillator before;
+        before.setReferenceRate(44100.0);
+        before.prepare(96000.0);
+        before.setSeed(kRateSeed);
+        before.setColor(colour);
+        NoiseOscillator after = factory();
+        float worst = 0.0f;
+        for (int i = 0; i < 20000; ++i) worst = std::max(worst, std::abs(before.process() - after.process()));
+        CHECK(worst <= 1e-6f);
     }
 }

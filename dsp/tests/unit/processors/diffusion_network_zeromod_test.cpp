@@ -126,7 +126,7 @@ public:
             stagesR_[i].prepare(sampleRate, maxDelaySeconds);
         }
 
-        lfoPhase_ = 0.0f;
+        lfoPhase_ = 0.0;
         lfoPhaseIncrement_ = kTwoPi * DiffusionNetwork::kDefaultModRate / sampleRate;
 
         sizeSmoother_ = OnePoleSmoother(DiffusionNetwork::kDefaultSize / 100.0f);
@@ -159,7 +159,7 @@ public:
             stagesL_[i].reset();
             stagesR_[i].reset();
         }
-        lfoPhase_ = 0.0f;
+        lfoPhase_ = 0.0;
 
         sizeSmoother_.snapToTarget();
         widthSmoother_.snapToTarget();
@@ -226,7 +226,7 @@ public:
                 const float stagePhaseOffset = static_cast<float>(i) * (kPi / 4.0f);
                 // THE LINE UNDER TEST - unguarded, exactly as diffusion_network.h:362
                 // read before the RA-4 amendment.
-                const float lfoValue = std::sin(lfoPhase_ + stagePhaseOffset);
+                const float lfoValue = std::sin(static_cast<float>(lfoPhase_) + stagePhaseOffset);
                 const float modMs = modDepth * kMaxModDepthMs * lfoValue;
 
                 const float baseDelayMs = kBaseDelayMs * size;
@@ -252,9 +252,9 @@ public:
             leftOut[n] = sampleL;
             rightOut[n] = sampleR;
 
-            lfoPhase_ += lfoPhaseIncrement_;
-            if (lfoPhase_ >= kTwoPi) {
-                lfoPhase_ -= kTwoPi;
+            lfoPhase_ += static_cast<double>(lfoPhaseIncrement_);
+            if (lfoPhase_ >= 2.0 * std::numbers::pi) {
+                lfoPhase_ -= 2.0 * std::numbers::pi;
             }
         }
     }
@@ -282,7 +282,7 @@ private:
     std::array<AllpassStage, kNumDiffusionStages> stagesL_;
     std::array<AllpassStage, kNumDiffusionStages> stagesR_;
 
-    float lfoPhase_ = 0.0f;
+    double lfoPhase_ = 0.0;  // double, as DiffusionNetwork since T5.72
     float lfoPhaseIncrement_ = 0.0f;
 
     OnePoleSmoother sizeSmoother_;

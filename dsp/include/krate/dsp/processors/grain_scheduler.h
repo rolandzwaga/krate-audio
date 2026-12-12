@@ -35,10 +35,12 @@ public:
         reset();
     }
 
-    /// Reset scheduler state
+    /// Reset scheduler state. The jitter stream restarts at the configured seed
+    /// (seed(), else kDefaultSeed), so a reset scheduler triggers as a fresh one.
     void reset() noexcept {
         samplesUntilNextGrain_ = 0.0f;
         calculateInteronset();
+        rng_ = Xorshift32(seed_);
     }
 
     /// Set grain density (grains per second)
@@ -73,7 +75,10 @@ public:
     [[nodiscard]] bool process() noexcept {
         samplesUntilNextGrain_ -= 1.0f;
 
-        if (samplesUntilNextGrain_ <= 0.0f) {
+        // The next interval is added to what is left of this one, so the
+        // fractional remainder carries and the density is exact at every rate;
+        // '<' keeps an integer interval at exactly that many samples.
+        if (samplesUntilNextGrain_ < 0.0f) {
             // Time for a new grain
             if (mode_ == SchedulingMode::Asynchronous && jitter_ > 0.0f) {
                 // Add user-controllable jitter for stochastic timing
@@ -81,10 +86,10 @@ public:
                 // jitter_ = 1: ±50% variation (maximum randomness)
                 const float randomOffset = rng_.nextFloat();  // -1 to +1
                 const float jitterRange = jitter_ * 0.5f;     // Max ±50%
-                samplesUntilNextGrain_ = interonsetSamples_ * (1.0f + randomOffset * jitterRange);
+                samplesUntilNextGrain_ += interonsetSamples_ * (1.0f + randomOffset * jitterRange);
             } else {
                 // Regular intervals (sync mode or jitter = 0)
-                samplesUntilNextGrain_ = interonsetSamples_;
+                samplesUntilNextGrain_ += interonsetSamples_;
             }
             return true;
         }
@@ -92,9 +97,16 @@ public:
         return false;
     }
 
-    /// Seed RNG for reproducible behavior (useful for testing)
+    /// Seed RNG for reproducible behavior (useful for testing); reset() restarts
+    /// the stream at this seed.
     /// @param seedValue Seed for random number generator
-    void seed(uint32_t seedValue) noexcept { rng_ = Xorshift32(seedValue); }
+    void seed(uint32_t seedValue) noexcept {
+        seed_ = seedValue;
+        rng_ = Xorshift32(seedValue);
+    }
+
+    /// Seed of a scheduler that seed() was never called on
+    static constexpr std::uint32_t kDefaultSeed = 12345;
 
 private:
     void calculateInteronset() noexcept {
@@ -107,7 +119,8 @@ private:
     float density_ = 10.0f;              // grains per second
     float jitter_ = 0.5f;                // Default jitter amount (0-1), 0.5 = ±25%
     SchedulingMode mode_ = SchedulingMode::Asynchronous;
-    Xorshift32 rng_{12345};
+    std::uint32_t seed_ = kDefaultSeed;
+    Xorshift32 rng_{kDefaultSeed};
     double sampleRate_ = 44100.0;
 };
 

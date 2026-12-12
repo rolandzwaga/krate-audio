@@ -133,6 +133,44 @@ TEST_CASE("Gradus shared arp IDs denormalize like Ruinae (R-098)", "[arp][params
     CHECK(fnv == Krate::Test::kSharedArpHandleGoldenFnv);
 }
 
+// Block-rate audit BR-127: a Dice pulse {1.0 @ 10, 0.0 @ 20} inside one host block
+// fires when the shared arp IDs are delivered through arpAutomationPolicy (Dice is
+// Trigger: every point reaches the handler). The same check runs in Ruinae's
+// arpeggiator_params_test.cpp.
+TEST_CASE("Gradus arp Dice pulse inside one block fires through the shared policy (BR-127)",
+          "[arp][params][shared]") {
+    using namespace Gradus;
+    const auto handle = [](ArpeggiatorParams& p, Steinberg::Vst::ParamID id, double v) {
+        handleArpParamChange(p, id, v);
+    };
+
+    CHECK(Krate::Test::sharedArpDicePulseFires<ArpeggiatorParams>(
+        handle,
+        [](Steinberg::Vst::ParamID id) {
+            return Krate::Shared::arpAutomationPolicy<ArpSharedScope>(id, kArpSharedConfig)
+                .value_or(Krate::Plugins::AutomationPolicy::Continuous);
+        },
+        kArpDiceTriggerId));
+
+    // Non-vacuity: a last-point reader (every ID Continuous, its held value delivered at once) loses the pulse.
+    CHECK_FALSE(Krate::Test::sharedArpDicePulseFires<ArpeggiatorParams>(
+        handle, [](Steinberg::Vst::ParamID) { return Krate::Plugins::AutomationPolicy::Continuous; },
+        kArpDiceTriggerId));
+}
+
+// Block-rate audit design 2.7 / 5.1: the automation class of every shared arp ID
+// follows Gradus's registered stepCount (Ratchet Swing is the 3-position Ratchet
+// Shuffle here, so Discrete).
+TEST_CASE("Gradus arp automation policy matches the registered step counts", "[arp][params][shared]") {
+    using namespace Gradus;
+    Steinberg::Vst::ParameterContainer container;
+    registerArpParams(container);
+    Krate::Test::checkArpPolicyMatchesRegistration<ArpSharedScope, ArpeggiatorParams>(kArpSharedConfig,
+                                                                                     container);
+    CHECK(Krate::Shared::arpAutomationPolicy<ArpSharedScope>(kArpRatchetSwingId, kArpSharedConfig) ==
+          Krate::Plugins::AutomationPolicy::Discrete);
+}
+
 // R-098: the lane-speed set lives once, in plugins/shared, for Gradus and Ruinae.
 TEST_CASE("Gradus lane speeds come from the shared table (R-098)", "[arp][params][shared]") {
     CHECK(&Gradus::kLaneSpeedValues[0] == &Krate::Shared::kLaneSpeedValues[0]);

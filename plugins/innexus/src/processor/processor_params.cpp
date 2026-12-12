@@ -5,52 +5,67 @@
 #include "processor.h"
 #include "parameters/state_ranges.h"
 
-#include "pluginterfaces/vst/ivstparameterchanges.h"
-
 #include <algorithm>
 #include <cmath>
 
 namespace Innexus {
 
 // ==============================================================================
-// Process Parameter Changes
+// Parameter delivery (the shared slicer's handler, block_slicer.h)
 // ==============================================================================
-// NOLINTNEXTLINE(readability-convert-member-functions-to-static) -- accesses atomic members via includes clang-tidy can't resolve
-void Processor::processParameterChanges(
-    Steinberg::Vst::IParameterChanges* changes)
+// The parameter queues are read by the shared HostBlockSlicer (block_slicer.h, block_automation.h), never here. Block-
+// rate adoption landing 3a (T3.32): every point reaches onParam at its own sample. The class follows the controller's
+// stepCount (design 5.1): the two momentary memory buttons are Trigger, every ID registered with stepCount > 0 is
+// Discrete (a step at its offset), every other ID is Continuous (the host's curve, delivered at reference-cell ticks).
+Krate::Plugins::AutomationPolicy Processor::policyOf(Steinberg::Vst::ParamID id) noexcept
 {
-    if (!changes)
-        return;
-
-    // Parameter automation is applied at BLOCK rate, not sample-accurately
-    // (QS-10). Each queue may carry several points with sample offsets into the
-    // block; only the last is read, and sampleOffset is deliberately ignored.
-    //
-    // This is a considered trade-off rather than an oversight. Every parameter
-    // that is consumed per sample -- stereo spread, detune spread, the two
-    // modulator rates and depths, evolution speed and depth, harmonic and
-    // residual levels, brightness, the physics controls, morph position -- runs
-    // through an OnePoleSmoother with a 5-10 ms time constant (see the smoother
-    // members in processor.h). The smoother ramp is far longer than one block,
-    // so honouring sampleOffset would move the start of a ramp by at most one
-    // block and would not be audible.
-    //
-    // If a parameter is ever consumed per sample WITHOUT a smoother, that
-    // reasoning no longer holds and it would need real sample-accurate handling.
-    auto numParams = changes->getParameterCount();
-    for (Steinberg::int32 i = 0; i < numParams; ++i)
+    using Krate::Plugins::AutomationPolicy;
+    switch (id)
     {
-        auto* paramQueue = changes->getParameterData(i);
-        if (!paramQueue)
-            continue;
+    case kMemoryCaptureId:
+    case kMemoryRecallId:
+        return AutomationPolicy::Trigger;
 
-        Steinberg::Vst::ParamValue value;
-        Steinberg::int32 sampleOffset;
-        auto numPoints = paramQueue->getPointCount();
-        if (paramQueue->getPoint(numPoints - 1, sampleOffset, value) ==
-            Steinberg::kResultTrue)
-        {
-            switch (paramQueue->getParameterId())
+    case kInputSourceId:      // T3.33: the source switch runs in onParamsDelivered, at the step's offset
+    case kBypassId:
+    case kPartialCountId:
+    case kFreezeId:
+    case kHarmonicFilterTypeId:
+    case kMemorySlotId:
+    case kLatencyModeId:
+    case kAnalysisModeId:
+    case kEvolutionEnableId:
+    case kEvolutionModeId:
+    case kMod1EnableId:
+    case kMod1WaveformId:
+    case kMod1RangeStartId:   // RangeParameter 1..96, stepCount 95
+    case kMod1RangeEndId:     // RangeParameter 1..96, stepCount 95
+    case kMod1TargetId:
+    case kMod1RateSyncId:
+    case kMod1NoteValueId:
+    case kMod2EnableId:
+    case kMod2WaveformId:
+    case kMod2RangeStartId:   // RangeParameter 1..96, stepCount 95
+    case kMod2RangeEndId:     // RangeParameter 1..96, stepCount 95
+    case kMod2TargetId:
+    case kMod2RateSyncId:
+    case kMod2NoteValueId:
+    case kBlendEnableId:
+    case kVoiceModeId:
+    case kExciterTypeId:
+    case kResonanceTypeId:
+    case kBowOversamplingId:
+        return AutomationPolicy::Discrete;
+
+    default:
+        return AutomationPolicy::Continuous;
+    }
+}
+
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static) -- accesses atomic members via includes clang-tidy can't resolve
+void Processor::onParam(Steinberg::Vst::ParamID id, double value, Krate::Plugins::AutomationPolicy /*policy*/)
+{
+            switch (id)
             {
             case kBypassId:
                 bypass_.store(static_cast<float>(value));
@@ -237,7 +252,7 @@ void Processor::processParameterChanges(
             case kBlendSlotWeight7Id:
             case kBlendSlotWeight8Id:
             {
-                auto idx = paramQueue->getParameterId() - kBlendSlotWeight1Id;
+                auto idx = id - kBlendSlotWeight1Id;
                 blendSlotWeights_[idx].store(
                     std::clamp(static_cast<float>(value), 0.0f, 1.0f));
                 break;
@@ -466,8 +481,6 @@ void Processor::processParameterChanges(
             default:
                 break;
             }
-        }
-    }
 }
 
 } // namespace Innexus

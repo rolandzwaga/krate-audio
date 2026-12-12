@@ -10,8 +10,13 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
 
+#include "dsp_partition_check.h"
+
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
+#include <string>
 #include <vector>
 
 using namespace Krate::DSP;
@@ -1057,4 +1062,255 @@ TEST_CASE("GMF-003: overflow eviction of >16 sounded echoes never drops a NoteOf
                       << " off=" << offs[static_cast<size_t>(p)]);
         CHECK(offs[static_cast<size_t>(p)] >= ons[static_cast<size_t>(p)]);
     }
+}
+
+// =============================================================================
+// Block invariance (block-rate audit BR-196, BR-072 MidiNoteDelay half)
+// =============================================================================
+// Bar B1 for event output: the same events at the same absolute positions,
+// whatever the host's call lengths. Scheduling every NoteOn of a call before any
+// echo of the call was emitted or freed made the pool occupancy at each steal --
+// and so which echoes were stolen -- depend on the call length (Gradus `ev-cap`:
+// 2064 events at block 1, 1936 at 2, 1872 at 16, 1878 at 512).
+
+namespace {
+
+/// Renders `absInput` (sampleOffset = absolute sample, sorted) through a fresh
+/// MidiNoteDelay in calls of `sizes` (cycled, last call shortened) with a
+/// `outputSpan`-entry output span; returns the output with absolute offsets.
+std::vector<ArpEvent> renderMidiDelayStream(const MidiDelayStepConfig& config,
+                                            const std::vector<ArpEvent>& absInput,
+                                            int64_t totalSamples,
+                                            const std::vector<size_t>& sizes,
+                                            size_t outputSpan = 512)
+{
+    MidiNoteDelay delay;
+    delay.setStepConfig(0, config);
+
+    std::vector<ArpEvent> stream;
+    std::vector<ArpEvent> callInput;
+    std::vector<ArpEvent> output(outputSpan);
+    int64_t start = 0;
+    size_t call = 0;
+    size_t next = 0;
+    while (start < totalSamples) {
+        const auto n = std::min(static_cast<int64_t>(sizes[call % sizes.size()]), totalSamples - start);
+        callInput.clear();
+        while (next < absInput.size() && absInput[next].sampleOffset < start + n) {
+            ArpEvent e = absInput[next++];
+            e.sampleOffset -= static_cast<int32_t>(start);
+            callInput.push_back(e);
+        }
+        const auto ctx = makeCtx(44100.0, static_cast<size_t>(n), 120.0);
+        const size_t count = delay.process(ctx, std::span<const ArpEvent>(callInput.data(), callInput.size()),
+                                           callInput.size(), std::span<ArpEvent>(output.data(), output.size()));
+        for (size_t i = 0; i < count; ++i) {
+            ArpEvent e = output[i];
+            e.sampleOffset += static_cast<int32_t>(start);
+            stream.push_back(e);
+        }
+        start += n;
+        ++call;
+    }
+    return stream;
+}
+
+/// Index of the first event that differs (type, note, velocity, absolute
+/// position), or -1 when the streams are identical.
+std::ptrdiff_t firstStreamDifference(const std::vector<ArpEvent>& a, const std::vector<ArpEvent>& b)
+{
+    const size_t n = std::min(a.size(), b.size());
+    for (size_t i = 0; i < n; ++i) {
+        if (a[i].type != b[i].type || a[i].note != b[i].note || a[i].velocity != b[i].velocity
+            || a[i].sampleOffset != b[i].sampleOffset) {
+            return static_cast<std::ptrdiff_t>(i);
+        }
+    }
+    return a.size() == b.size() ? -1 : static_cast<std::ptrdiff_t>(n);
+}
+
+std::string describeEvent(const std::vector<ArpEvent>& s, std::ptrdiff_t i)
+{
+    if (i < 0 || static_cast<size_t>(i) >= s.size()) return "<none>";
+    const auto& e = s[static_cast<size_t>(i)];
+    return std::string(e.type == ArpEvent::Type::NoteOn ? "on" : "off") + " pitch " + std::to_string(e.note)
+         + " vel " + std::to_string(e.velocity) + " at " + std::to_string(e.sampleOffset);
+}
+
+} // namespace
+
+TEST_CASE("MidiNoteDelay_PoolStealingIsBlockInvariant", "[MidiNoteDelay][block-rate]")
+{
+    // Synced 1/64 at 120 BPM = 1378 samples, 16 repeats, no decay: a 32-note
+    // chord schedules 512 echoes against the 256-slot pool, so it steals.
+    MidiDelayStepConfig config;
+    config.active = true;
+    config.timeMode = TimeMode::Synced;
+    config.noteValueIndex = 1;  // 1/64
+    config.feedbackCount = 16;
+    config.velocityDecay = 0.0f;
+    config.gateScaling = 1.0f;
+
+    constexpr int64_t kTotal = 4 * 44100;
+    constexpr int32_t kChordPeriod = 2756;  // a 1/16 at 120 BPM, rounded
+    constexpr int32_t kChordLength = 1378;
+    std::vector<ArpEvent> input;
+    for (int32_t t = 0; t < kTotal; t += kChordPeriod) {
+        for (int p = 40; p <= 71; ++p) {
+            input.push_back(ArpEvent{ArpEvent::Type::NoteOn, static_cast<uint8_t>(p), 100, t, false});
+        }
+        if (t + kChordLength < kTotal) {
+            for (int p = 40; p <= 71; ++p) {
+                input.push_back(
+                    ArpEvent{ArpEvent::Type::NoteOff, static_cast<uint8_t>(p), 0, t + kChordLength, false});
+            }
+        }
+    }
+
+    const auto reference = renderMidiDelayStream(config, input, kTotal, {Krate::TestSupport::kPartitionReferenceBlock});
+    REQUIRE(reference.size() > input.size());  // echoes are emitted
+
+    auto plans = Krate::TestSupport::standardPartitions();  // "1" is one of them
+    plans.push_back({"2", {2}});
+    plans.push_back({"16", {16}});
+    for (const auto& plan : plans) {
+        const auto stream = renderMidiDelayStream(config, input, kTotal, plan.sizes);
+        const auto diff = firstStreamDifference(reference, stream);
+        INFO("plan " << plan.name << ": " << stream.size() << " events vs " << reference.size()
+                     << " at 512; first difference at event " << diff << ": reference "
+                     << describeEvent(reference, diff) << ", plan " << describeEvent(stream, diff));
+        CHECK(diff == -1);
+    }
+}
+
+TEST_CASE("MidiNoteDelay_EmergencyNoteOffAtStealOffset", "[MidiNoteDelay][block-rate]")
+{
+    // As GMF-003: 10 ms delay, 16 repeats and max gate scaling leave the pool
+    // full of echoes that sounded and do not close for minutes.
+    MidiNoteDelay delay;
+    MidiDelayStepConfig config;
+    config.active = true;
+    config.timeMode = TimeMode::Free;
+    config.delayTimeMs = 10.0f;
+    config.feedbackCount = 16;
+    config.velocityDecay = 0.0f;
+    config.gateScaling = 2.0f;
+    delay.setStepConfig(0, config);
+
+    const auto ctx = makeCtx(44100.0, 512);
+    std::array<ArpEvent, 512> output{};
+    auto run = [&](std::span<const ArpEvent> in) {
+        return delay.process(ctx, in, in.size(), std::span<ArpEvent>(output.data(), output.size()));
+    };
+
+    for (int n = 0; n < 64; ++n) {
+        const std::array<ArpEvent, 2> pair{
+            ArpEvent{ArpEvent::Type::NoteOn, static_cast<uint8_t>(40 + n % 32), 100, 0, false},
+            ArpEvent{ArpEvent::Type::NoteOff, static_cast<uint8_t>(40 + n % 32), 0, 1, false}};
+        (void)run(std::span<const ArpEvent>(pair.data(), pair.size()));
+    }
+    REQUIRE(delay.pendingCount() >= 240);
+
+    // One NoteOn at offset 300: its 16 echoes steal sounded echoes, whose
+    // NoteOffs belong at offset 300 of this call.
+    const std::array<ArpEvent, 1> strike{ArpEvent{ArpEvent::Type::NoteOn, 100, 100, 300, false}};
+    const size_t count = run(std::span<const ArpEvent>(strike.data(), strike.size()));
+    int stealOffsAt300 = 0;
+    for (size_t i = 0; i < count; ++i) {
+        if (output[i].type == ArpEvent::Type::NoteOff && output[i].sampleOffset == 300) ++stealOffsAt300;
+    }
+    CHECK(stealOffsAt300 > 0);
+
+    // Nothing was deferred to the emergency queue: the next call emits no
+    // NoteOff at offset 0 (no echo of this scenario closes there).
+    const size_t nextCount = run({});
+    int offsAt0 = 0;
+    for (size_t i = 0; i < nextCount; ++i) {
+        if (output[i].type == ArpEvent::Type::NoteOff && output[i].sampleOffset == 0) ++offsAt0;
+    }
+    CHECK(offsAt0 == 0);
+}
+
+TEST_CASE("MidiNoteDelay_ZeroLengthCallIsInert", "[MidiNoteDelay][block-rate]")
+{
+    // The overdue echoes of "output-span saturation never strands an echo
+    // NoteOff": 16 sources x 8 echoes, then six calls with a 4-entry span.
+    MidiDelayStepConfig config;
+    config.active = true;
+    config.timeMode = TimeMode::Free;
+    config.delayTimeMs = 10.0f;
+    config.feedbackCount = 8;
+    config.velocityDecay = 0.0f;
+
+    auto build = [&](MidiNoteDelay& delay) {
+        delay.setStepConfig(0, config);
+        const auto ctx = makeCtx(44100.0, 512);
+        std::array<ArpEvent, 512> out{};
+        std::array<ArpEvent, 32> sources{};
+        for (size_t i = 0; i < 16; ++i) {
+            const auto pitch = static_cast<uint8_t>(60 + i);
+            sources[i * 2] = makeNoteOn(pitch, 100, 0);
+            sources[i * 2 + 1] = ArpEvent{ArpEvent::Type::NoteOff, pitch, 0, 0, false};
+        }
+        (void)delay.process(ctx, std::span<const ArpEvent>(sources.data(), sources.size()), sources.size(),
+                            std::span<ArpEvent>(out.data(), out.size()));
+        for (int b = 0; b < 6; ++b) {
+            (void)delay.process(ctx, std::span<const ArpEvent>(), 0, std::span<ArpEvent>(out.data(), 4));
+        }
+    };
+
+    MidiNoteDelay tested;
+    MidiNoteDelay reference;
+    build(tested);
+    build(reference);
+    REQUIRE(tested.pendingCount() > 0);
+
+    const size_t pendingBefore = tested.pendingCount();
+    std::array<ArpEvent, 512> out{};
+    const size_t zeroCount = tested.process(makeCtx(44100.0, 0), std::span<const ArpEvent>(), 0,
+                                            std::span<ArpEvent>(out.data(), out.size()));
+    CHECK(zeroCount == 0);
+    CHECK(tested.pendingCount() == pendingBefore);
+
+    // The following calls emit exactly what the reference emits.
+    std::array<ArpEvent, 512> refOut{};
+    const auto ctx = makeCtx(44100.0, 512);
+    for (int b = 0; b < 20; ++b) {
+        const size_t a = tested.process(ctx, std::span<const ArpEvent>(), 0, std::span<ArpEvent>(out.data(), out.size()));
+        const size_t r =
+            reference.process(ctx, std::span<const ArpEvent>(), 0, std::span<ArpEvent>(refOut.data(), refOut.size()));
+        INFO("call " << b);
+        REQUIRE(a == r);
+        for (size_t i = 0; i < a; ++i) {
+            INFO("event " << i);
+            CHECK(out[i].type == refOut[i].type);
+            CHECK(out[i].note == refOut[i].note);
+            CHECK(out[i].sampleOffset == refOut[i].sampleOffset);
+        }
+    }
+}
+
+// RULE-1210-OPEN-MIDI-NOTE-DELAY-ROUNDING: each echo is placed at the rounded exact time, never k x a truncated delay.
+TEST_CASE("MidiNoteDelay_EchoesAtRoundedExactTime", "[MidiNoteDelay][block-rate]")
+{
+    MidiNoteDelay delay;
+    auto ctx = makeCtx(44100.0, 512, 120.0);
+
+    MidiDelayStepConfig config;
+    config.active = true;
+    config.timeMode = TimeMode::Synced;
+    config.noteValueIndex = 7;  // 1/16 at 120 BPM = 125 ms = 5512.5 samples
+    config.feedbackCount = 4;
+    config.velocityDecay = 0.0f;
+    delay.setStepConfig(0, config);
+
+    auto noteOn = makeNoteOn(60, 100, 0);
+    auto events = collectEchoes(delay, ctx, 60, &noteOn, 0);
+    auto noteOns = filterByType(events, ArpEvent::Type::NoteOn);
+
+    REQUIRE(noteOns.size() == 5);
+    CHECK(noteOns[1].sampleOffset == 5513);   // llround(5512.5)
+    CHECK(noteOns[2].sampleOffset == 11025);  // 2 x 5512.5, not 2 x 5512
+    CHECK(noteOns[3].sampleOffset == 16538);  // llround(16537.5)
+    CHECK(noteOns[4].sampleOffset == 22050);  // 4 x 5512.5, not 4 x 5512
 }

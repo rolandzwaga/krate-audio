@@ -205,6 +205,15 @@ Auto-loads when working under `plugins/profundum/`. Root `CLAUDE.md` still appli
   "C:/Program Files/CMake/bin/cmake.exe" --build build/windows-x64-release --config Release --target Profundum profundum_tests
   node tools/run-gate.js --filter '~[performance]~[perf]~[benchmark]~[!benchmark]' profundum_tests   # sharded, see root CLAUDE.md; CPU lane alone: node tools/run-cpu-tests.js profundum_tests
   ```
+- **Allocation and block-rate tests:** `tests/unit/process_allocation_test.cpp` (`Profundum_ProcessAllocatesNothing`,
+  `[rt][process-alloc]`) and `tests/unit/block_rate_test.cpp` (cases `Profundum_BlockRate_<group>_<k>`, tag `[block-rate]`,
+  `[long]` on the preset sweeps and the extra rates 88.2 / 96 / 176.4 kHz; the hidden `Profundum_BlockRate_ReferenceFingerprint`
+  writes the 44.1 kHz / 512 render that `tools/compare-block-rate-fingerprints.js` compares before and after a change). The rows
+  that still fail are `tests/block_rate_baseline.txt`: it only shrinks (never add a row, loosen a bar, drop a block size, rate
+  or scenario). Run `node tools/run-gate.js --filter '[block-rate]~[long]' profundum_tests`.
+  **Process path:** the shared `Krate::Plugins::HostBlockSlicer` (`plugins/shared/src/processor/block_slicer.h`) reads every
+  parameter point and event and calls this Processor's handler members; no private `getPoint` / `getEvent` loop.
+  `maxSlice` = 0 (no cap); `SliceClocks::cell` = `cell_` (slicer advances), `controller` = `engine_->controlClock()` (read only, the engine advances it). `HostBlockSlicer` is instantiated with 4096 pending points and `kMaxEventsPerBlock` events.
 - **pluginval:** `tools/pluginval.exe --strictness-level 5 --validate "build/windows-x64-release/VST3/Release/Profundum.vst3"`
 
 ## IMMUTABLE identity — the FUIDs
@@ -228,7 +237,7 @@ investigated, not silently "fixed" by editing the header.
 
 ## Decisions that outlive Phase 10
 
-1. **Latency is 64 samples, constant.** It is `ProfundumEngine::kLimiterLookaheadSamples` (§10.3), reported whenever the engine exists, before and after prepare, at every sample rate. No `kLatencyChanged` message exists.
+1. **Latency is the limiter look-ahead, 1.4512 ms:** 64 samples at 44.1 kHz (70, 128, 139, 256, 279 at 48 / 88.2 / 96 / 176.4 / 192 kHz), `ProfundumEngine::limiterLookaheadSamplesAt(fs)` (§10.3), reported from the accepted sample rate (64 before any) whenever the engine exists, before and after prepare; ruling R9 (a), 2026-12-06. No `kLatencyChanged` message: the rate changes only through `setupProcessing`.
 2. **Output gain sits after the limiter and only attenuates**, as a dB taper of −60 dB .. 0 dB with −∞ at normalized 0 and unity at 1.0. Never widen its range or add a boost.
 3. **Polyphony "1".."8" is registered once** and is permanent. A later raise of `kMaxVoices` needs a new parameter ID.
 4. **Preset categories only grow.** `Sub` is permanent.

@@ -42,6 +42,15 @@ Auto-loads when working under `plugins/seraphis/`. Root `CLAUDE.md` still applie
   ```bash
   node tools/run-gate.js --filter '~[performance]~[perf]~[benchmark]~[!benchmark]' seraphis_tests   # sharded, see root CLAUDE.md; CPU lane alone: node tools/run-cpu-tests.js seraphis_tests
   ```
+- **Allocation and block-rate tests:** `tests/unit/process_allocation_test.cpp` (`Seraphis_ProcessAllocatesNothing`,
+  `[rt][process-alloc]`) and `tests/unit/block_rate_test.cpp` (cases `Seraphis_BlockRate_<group>_<k>`, tag `[block-rate]`,
+  `[long]` on the preset sweeps and the extra rates 88.2 / 96 / 176.4 kHz; the hidden `Seraphis_BlockRate_ReferenceFingerprint`
+  writes the 44.1 kHz / 512 render that `tools/compare-block-rate-fingerprints.js` compares before and after a change). The rows
+  that still fail are `tests/block_rate_baseline.txt`: it only shrinks (never add a row, loosen a bar, drop a block size, rate
+  or scenario). Run `node tools/run-gate.js --filter '[block-rate]~[long]' seraphis_tests`.
+  **Process path:** the shared `Krate::Plugins::HostBlockSlicer` (`plugins/shared/src/processor/block_slicer.h`) reads every
+  parameter point and event and calls this Processor's handler members; no private `getPoint` / `getEvent` loop.
+  Slice cap `kMaxBlockSamples` = `SeraphisEngine::kMaxBlockSamples` = 2048; `SliceClocks::cell` = `cell_` (slicer advances), `controller` = `engine_->controlClock()` (read only, the engine advances it).
 - **pluginval:** `tools/pluginval.exe --strictness-level 5 --validate "build/windows-x64-release/VST3/Release/Seraphis.vst3"`
 - **Editor zoom** (`specs/ui-zoom/`): the `ZoomMenu` dropdown in the header after the wordmark. It is a shared view
   made by `createCustomView` (like the preset button), not a fourth Seraphis view class, and it carries no

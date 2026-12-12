@@ -3522,17 +3522,19 @@ TEST_CASE("HarmonicCloud_ParameterGridStaysFiniteAndBounded") {
             // drift-depth control cannot reach it (Clarifications Q1).
             cloud.setMutation(mutation);
             cloud.setSpectralGravity(gravity);
-            cloud.setFundamentalHz(fundamental);
             cloud.setDriftDepthCents(driftCents);
             cloud.setStereoSpread(spread);
             cloud.setEnvelopeOffsetSpread(offsetSpread);
 
             // reset() AFTER the setters so every cell starts from the identical
             // post-prepare state at its own configuration: the seeded draws are
-            // rewound, the FR-013 crossfade that the fundamental change may have
-            // armed is cleared, and the FR-017 normalizer snaps to THIS cell's
-            // level instead of sliding in from the previous cell's.
+            // rewound and the FR-017 normalizer snaps to THIS cell's level
+            // instead of sliding in from the previous cell's. The fundamental is
+            // run state that reset() returns to 220 Hz (design 2.20), so it is
+            // set AFTER the reset; the FR-013 crossfade it may arm fades from
+            // silence (lastOut is 0 after reset), as on a fresh cloud.
             cloud.reset();
+            cloud.setFundamentalHz(fundamental);
             cloud.noteOn();
 
             const Sc017Scan scan = sc017RenderAndScan(cloud, left, right, kSc017GridSamples);
@@ -5183,4 +5185,101 @@ TEST_CASE("HarmonicCloud_ClearPartialPositionRestoresTheScatter") {
     cloud.clearPartialPosition(HarmonicCloud::kMaxPartials + 17u);
     CHECK(cloud.getPartialPosition(5) == scatter[5]);
     CHECK(cloud.getPartialPosition(6) == -0.9f);
+}
+
+// T5.74 (block-rate audit, RULE-1209-FLOAT-DRIFT-SYSTEMS): the AR envelope is a linear ramp advanced
+// once per 64-sample chunk. At 192 kHz a 60 s release is 180000 steps of 5.6e-6, and a float envelope
+// rounds every step to the ulp grid of its value, so the release runs about 0.15 % off its set time
+// (0.03 % at 44.1 kHz). The release must reach 1 % within 0.1 % of (1 - 0.01) x its time.
+TEST_CASE("HarmonicCloud_LongReleaseHoldsTimeAt192k", "[systems][harmonic_cloud][block-rate]") {
+    constexpr double kRate = 192000.0;
+    constexpr float kDecaySec = 60.0f;
+    HarmonicCloud cloud;
+    cloud.prepare(kRate);
+    cloud.setSeed(0x5E15D0A9u);
+    cloud.setDriftDepthCents(0.0f);
+    cloud.setMutation(0.0f);
+    cloud.setEnvelopeOffsetSpread(0.0f);
+    cloud.setDecayTimeSec(kDecaySec);
+    constexpr std::size_t kBlock = 192;  // 3 chunks, 1 ms
+    std::vector<float> left(kBlock, 0.0f);
+    std::vector<float> right(kBlock, 0.0f);
+    cloud.noteOn();
+    for (int b = 0; b < 1000; ++b)
+        cloud.processStereoBlock(left.data(), right.data(), kBlock);
+    const float a0 = cloud.getPartialUnmutatedTargetAmplitude(0);
+    REQUIRE(a0 > 0.0f);
+    REQUIRE(cloud.getPartialTargetAmplitude(0) == Approx(a0).epsilon(1e-6));
+
+    cloud.noteOff();
+    const double expectedSec =
+        0.99 * (static_cast<double>(kDecaySec) + static_cast<double>(cloud.getPartialDecayOffsetSec(0)));
+    std::size_t blocks = 0;
+    while (blocks < 70000) {
+        cloud.processStereoBlock(left.data(), right.data(), kBlock);
+        ++blocks;
+        if (cloud.getPartialTargetAmplitude(0) <= 0.01f * cloud.getPartialUnmutatedTargetAmplitude(0))
+            break;
+    }
+    const double reachedSec = static_cast<double>(blocks * kBlock) / kRate;
+    const double errPct = 100.0 * std::abs(reachedSec - expectedSec) / expectedSec;
+    INFO("release reached 1 % after " << reachedSec << " s, expected " << expectedSec << " s ("
+                                      << errPct << " %)");
+    REQUIRE(errPct < 0.1);
+}
+
+// T5.74: preserveOrbitEnergy rescales a partial's oscillator state whenever a supplied target moves its
+// epsilon. The float scale sqrt(eOld / eNew) sits within an ulp of 1, where float's grid is twice as fine
+// below 1 as above it, so every rescale is biased the same way and the orbit's energy walks off. A target
+// that moves on every chunk calls it 3000 times a second at 192 kHz (689 at 44.1 kHz). The partial's
+// amplitude must hold within 0.05 dB over 60 s of a slowly moving target.
+TEST_CASE("HarmonicCloud_MovingTargetHoldsOrbitEnergyAt192k", "[systems][harmonic_cloud][block-rate]") {
+    constexpr double kRate = 192000.0;
+    constexpr std::size_t kCount = 8;
+    HarmonicCloud cloud;
+    cloud.prepare(kRate);
+    cloud.setSeed(0x5E15D0A9u);
+    cloud.setDriftDepthCents(0.0f);
+    cloud.setMutation(0.0f);
+    cloud.setFundamentalHz(110.0f);
+    constexpr std::size_t kBlock = 64;  // one chunk per call, so the target moves every chunk
+    std::vector<float> left(kBlock, 0.0f);
+    std::vector<float> right(kBlock, 0.0f);
+    std::array<float, kCount> ratios{};
+    std::array<float, kCount> amps{};
+    const auto supply = [&](std::size_t call) {
+        const double t = static_cast<double>(call * kBlock) / kRate;
+        const double wobble = 1.0 + 1.0e-3 * std::sin(2.0 * 3.141592653589793 * t / 7.0);
+        for (std::size_t i = 0; i < kCount; ++i) {
+            ratios[i] = static_cast<float>(static_cast<double>(i + 1) * wobble);
+            amps[i] = 0.5f;
+        }
+        cloud.setSpectralTarget(ratios.data(), amps.data(), kCount);
+    };
+    const auto orbitEnergy = [&](std::size_t i) {
+        const double s = cloud.getPartialSinState(i);
+        const double c = cloud.getPartialCosState(i);
+        const double eps = 2.0 * std::sin(3.141592653589793 * cloud.getPartialFrequencyHz(i) / kRate);
+        return s * s + c * c + eps * s * c;
+    };
+    cloud.noteOn();
+    std::size_t call = 0;
+    for (; call < 3000; ++call) {  // 1 s
+        supply(call);
+        cloud.processStereoBlock(left.data(), right.data(), kBlock);
+    }
+    std::array<double, kCount> e0{};
+    for (std::size_t i = 0; i < kCount; ++i)
+        e0[i] = orbitEnergy(i);
+    for (; call < 3000 * 61; ++call) {  // 60 s more
+        supply(call);
+        cloud.processStereoBlock(left.data(), right.data(), kBlock);
+    }
+    double worstDb = 0.0;
+    for (std::size_t i = 0; i < kCount; ++i) {
+        REQUIRE(e0[i] > 0.0);
+        worstDb = std::max(worstDb, std::abs(10.0 * std::log10(orbitEnergy(i) / e0[i])));
+    }
+    INFO("worst partial amplitude drift over 60 s: " << worstDb << " dB");
+    REQUIRE(worstDb < 0.05);
 }

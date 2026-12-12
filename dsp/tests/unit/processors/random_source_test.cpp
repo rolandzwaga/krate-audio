@@ -156,3 +156,34 @@ TEST_CASE("RandomSource distribution is approximately uniform", "[processors][ra
     // SC-016: passes at p > 0.01
     REQUIRE(chiSquared < 11.345f);
 }
+
+// Block-rate audit T5.73 (float recursive state): per sample at 192 kHz a slow rate steps the float phase by a few
+// ulps of the phase near 1, rounded the same way every sample: 1 Hz triggered 0.17 % slow, 0.1 Hz 0.78 % fast
+// (float-state/T5.73.md).
+TEST_CASE("RandomSource: per-sample triggers at 192 kHz keep their rate",
+          "[processors][random][block-rate][float-drift]") {
+    constexpr double fs = 192000.0;
+    constexpr float rateHz = 1.0f;
+    RandomSource src;
+    src.prepare(fs);
+    src.setRate(rateHz);
+    src.setSmoothness(0.0f);
+    float previous = src.getCurrentValue();
+    long first = -1, last = -1;
+    int triggers = 0;
+    const auto n = static_cast<long>(60.0 * fs);
+    for (long i = 0; i < n; ++i) {
+        src.process();
+        const float v = src.getCurrentValue();
+        if (v != previous) {
+            if (first < 0) first = i;
+            last = i;
+            ++triggers;
+        }
+        previous = v;
+    }
+    REQUIRE(triggers > 10);
+    const double measuredHz = static_cast<double>(triggers - 1) * fs / static_cast<double>(last - first);
+    INFO(triggers << " triggers, " << measuredHz << " Hz (asked " << rateHz << ")");
+    CHECK(std::abs(measuredHz / static_cast<double>(rateHz) - 1.0) < 1e-3);
+}

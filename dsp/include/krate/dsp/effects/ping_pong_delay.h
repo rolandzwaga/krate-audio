@@ -27,9 +27,11 @@
 #pragma once
 
 #include <krate/dsp/core/block_context.h>
+#include <krate/dsp/core/crossfade_utils.h>
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/note_value.h>
 #include <krate/dsp/core/stereo_utils.h>
+#include <krate/dsp/primitives/crossfading_delay_line.h>  // LinearReadMatch (T9.8)
 #include <krate/dsp/primitives/delay_line.h>
 #include <krate/dsp/primitives/lfo.h>
 #include <krate/dsp/primitives/smoother.h>
@@ -41,6 +43,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 
 
 namespace Krate::DSP {
@@ -117,6 +120,8 @@ public:
     static constexpr float kDefaultCrossFeedback = 1.0f; ///< Default cross-feedback (full ping-pong)
     static constexpr float kDefaultWidth = 100.0f;       ///< Default width (natural stereo)
     static constexpr float kDefaultMix = 0.5f;           ///< Default mix
+    static constexpr float kDefaultModulationDepth = 0.0f; ///< Default modulation depth (off)
+    static constexpr float kDefaultModulationRate = 1.0f;  ///< Default modulation rate (Hz)
     static constexpr float kSmoothingTimeMs = 20.0f;     ///< Parameter smoothing (FR-026)
     static constexpr size_t kMaxDryBufferSize = 8192;    ///< Max samples for dry buffer
 
@@ -148,6 +153,7 @@ public:
     /// @param maxDelayMs Maximum delay time in milliseconds
     /// @post Ready for process() calls
     void prepare(double sampleRate, size_t maxBlockSize, float maxDelayMs) noexcept {
+        restoreConstructionSettings();
         sampleRate_ = sampleRate;
         maxBlockSize_ = maxBlockSize;
         maxDelayMs_ = std::min(maxDelayMs, kMaxDelayMs);
@@ -158,6 +164,12 @@ public:
         // Prepare delay lines (Layer 1)
         delayLineL_.prepare(sampleRate, maxDelaySeconds);
         delayLineR_.prepare(sampleRate, maxDelaySeconds);
+
+        // The 44.1 kHz read response above 44.1 kHz (T9.8): none at and below it.
+        const LinearReadMatchTable* readMatchTable = LinearReadMatchTable::forRate(sampleRate, ownReadMatchTable_);
+        for (auto& match : readMatch_)
+            match.setTable(readMatchTable);
+        readMatchOn_ = readMatchTable != nullptr;
 
         // Prepare modulation LFOs (Layer 1)
         lfoL_.prepare(sampleRate);
@@ -180,6 +192,7 @@ public:
         widthSmoother_.configure(kSmoothingTimeMs, static_cast<float>(sampleRate));
         mixSmoother_.configure(kSmoothingTimeMs, static_cast<float>(sampleRate));
         modulationDepthSmoother_.configure(kSmoothingTimeMs, static_cast<float>(sampleRate));
+        ratioFadeIncrement_ = crossfadeIncrement(kSmoothingTimeMs, sampleRate);
 
         // Initialize to defaults
         timeSmoother_.snapTo(kDefaultDelayMs);
@@ -188,6 +201,8 @@ public:
         widthSmoother_.snapTo(kDefaultWidth);
         mixSmoother_.snapTo(kDefaultMix);
         modulationDepthSmoother_.snapTo(0.0f);
+        snapRatio();
+        primed_ = false;
 
         prepared_ = true;
     }
@@ -206,6 +221,8 @@ public:
     void startIncrementalReset() noexcept {
         delayLineL_.startIncrementalReset();
         delayLineR_.startIncrementalReset();
+        for (auto& match : readMatch_)
+            match.reset();
         lfoL_.reset();
         lfoR_.reset();
         limiter_.reset();
@@ -217,6 +234,8 @@ public:
         widthSmoother_.snapTo(width_);
         mixSmoother_.snapTo(mix_);
         modulationDepthSmoother_.snapTo(modulationDepth_);
+        snapRatio();
+        primed_ = false;
     }
 
     /// @brief Clear up to @p budget more delay-line samples (deducted from it).
@@ -235,6 +254,9 @@ public:
         widthSmoother_.snapTo(width_);
         mixSmoother_.snapTo(mix_);
         modulationDepthSmoother_.snapTo(modulationDepth_);
+        snapRatio();
+        // The synced time needs the next call's tempo: that call snaps to it.
+        primed_ = false;
     }
 
     /// @brief Check if prepared for processing
@@ -414,11 +436,19 @@ public:
         if (timeMode_ == TimeMode::Synced) {
             baseDelayMs = calculateTempoSyncedDelay(ctx);
         }
+        // Both modes read the delay time through timeSmoother_, so a tempo or note-value
+        // change glides instead of jumping the tap at the call start (BR-004).
+        timeSmoother_.setTarget(baseDelayMs);
 
-        // Get ratio multipliers
-        float leftMult;
-        float rightMult;
-        getRatioMultipliers(lrRatio_, leftMult, rightMult);
+        // A fresh or reset instance starts on its synced time and ratio, as before the
+        // smoothing (ruling R20 (a)). Free mode keeps its glide from the reset value.
+        if (!primed_) {
+            if (timeMode_ == TimeMode::Synced) {
+                timeSmoother_.snapToTarget();
+            }
+            snapRatio();
+            primed_ = true;
+        }
 
         // Sample-by-sample processing
         for (size_t i = 0; i < numSamples; ++i) {
@@ -430,30 +460,70 @@ public:
             const float currentMix = mixSmoother_.process();
             const float currentModDepth = modulationDepthSmoother_.process();
 
-            // Calculate L/R delay times with ratio
-            float useDelayMs = (timeMode_ == TimeMode::Synced) ? baseDelayMs : currentDelayMs;
-            float leftDelayMs = useDelayMs * leftMult;
-            float rightDelayMs = useDelayMs * rightMult;
-
-            // Apply modulation if enabled
-            if (currentModDepth > 0.0f) {
-                float modL = lfoL_.process() * currentModDepth * 0.1f * leftDelayMs;
-                float modR = lfoR_.process() * currentModDepth * 0.1f * rightDelayMs;
-                leftDelayMs = std::clamp(leftDelayMs + modL, kMinDelayMs, maxDelayMs_);
-                rightDelayMs = std::clamp(rightDelayMs + modR, kMinDelayMs, maxDelayMs_);
-            } else {
-                // Keep LFOs running even when not applied
-                (void)lfoL_.process();
-                (void)lfoR_.process();
+            // An L/R ratio change crossfades from the old ratio's taps to the new ones
+            // over kSmoothingTimeMs (BR-004): a glide of the tap would sweep the pitch.
+            // Started per sample, so the fade does not depend on how calls are cut.
+            if (ratioFadeGain_ >= 1.0f && activeRatio_ != lrRatio_) {
+                fadeFromLeftMult_ = activeLeftMult_;
+                fadeFromRightMult_ = activeRightMult_;
+                activeRatio_ = lrRatio_;
+                getRatioMultipliers(activeRatio_, activeLeftMult_, activeRightMult_);
+                ratioFadeGain_ = 0.0f;
+                // A tap that fades out keeps its read section; the one fading in
+                // starts from silence, as its gain does (T9.8).
+                if (fadeFromLeftMult_ != activeLeftMult_) {
+                    readMatch_[kMatchFadeL] = readMatch_[kMatchL];
+                    readMatch_[kMatchL].reset();
+                }
+                if (fadeFromRightMult_ != activeRightMult_) {
+                    readMatch_[kMatchFadeR] = readMatch_[kMatchR];
+                    readMatch_[kMatchR].reset();
+                }
             }
 
-            // Convert to samples
-            float leftDelaySamples = msToSamples(leftDelayMs);
-            float rightDelaySamples = msToSamples(rightDelayMs);
+            // Keep LFOs running even when not applied
+            const float lfoValueL = lfoL_.process();
+            const float lfoValueR = lfoR_.process();
+
+            // L/R delay time with ratio and modulation, in samples
+            const auto tapDelaySamples = [&](float mult, float lfoValue) noexcept {
+                float delayMs = currentDelayMs * mult;
+                if (currentModDepth > 0.0f) {
+                    const float mod = lfoValue * currentModDepth * 0.1f * delayMs;
+                    delayMs = std::clamp(delayMs + mod, kMinDelayMs, maxDelayMs_);
+                }
+                return msToSamples(delayMs);
+            };
+
+            // Above 44.1 kHz a read goes through its LinearReadMatch section
+            // (T9.8): the 44.1 kHz read's response at the same delay in ms, or,
+            // while the LFO sweeps the delay, that response averaged over the sweep.
+            const auto read = [&](DelayLine& line, std::size_t match, float delaySamples) noexcept {
+                const float y = line.readLinear(delaySamples);
+                if (!readMatchOn_)
+                    return y;
+                if (currentModDepth > 0.0f)
+                    readMatch_[match].setSweepAverage();
+                else
+                    readMatch_[match].setDelaySamples(delaySamples);
+                return readMatch_[match].process(y);
+            };
 
             // Read delayed samples
-            float delayedL = delayLineL_.readLinear(leftDelaySamples);
-            float delayedR = delayLineR_.readLinear(rightDelaySamples);
+            float delayedL = read(delayLineL_, kMatchL, tapDelaySamples(activeLeftMult_, lfoValueL));
+            float delayedR = read(delayLineR_, kMatchR, tapDelaySamples(activeRightMult_, lfoValueR));
+            if (ratioFadeGain_ < 1.0f) {
+                ratioFadeGain_ = std::min(1.0f, ratioFadeGain_ + ratioFadeIncrement_);
+                const float fadeOut = 1.0f - ratioFadeGain_;
+                if (fadeFromLeftMult_ != activeLeftMult_) {
+                    const float oldL = read(delayLineL_, kMatchFadeL, tapDelaySamples(fadeFromLeftMult_, lfoValueL));
+                    delayedL = oldL * fadeOut + delayedL * ratioFadeGain_;
+                }
+                if (fadeFromRightMult_ != activeRightMult_) {
+                    const float oldR = read(delayLineR_, kMatchFadeR, tapDelaySamples(fadeFromRightMult_, lfoValueR));
+                    delayedR = oldR * fadeOut + delayedR * ratioFadeGain_;
+                }
+            }
 
             // Apply feedback
             float feedbackL = delayedL * currentFeedback;
@@ -524,6 +594,37 @@ private:
         }
     }
 
+    /// @brief Return every member a setter writes to its construction value, and the
+    /// LFOs setModulationRate() configures to never-used ones (block-rate design 2.20,
+    /// BR-162): a re-prepared delay then glides to its owner's parameters as a fresh
+    /// one does. prepare() only; reset() keeps the held values (a mode switch).
+    void restoreConstructionSettings() noexcept {
+        std::destroy_at(&lfoL_);
+        std::construct_at(&lfoL_);
+        std::destroy_at(&lfoR_);
+        std::construct_at(&lfoR_);
+        delayTimeMs_ = kDefaultDelayMs;
+        feedback_ = kDefaultFeedback;
+        crossFeedback_ = kDefaultCrossFeedback;
+        width_ = kDefaultWidth;
+        mix_ = kDefaultMix;
+        modulationDepth_ = kDefaultModulationDepth;
+        modulationRate_ = kDefaultModulationRate;
+        timeMode_ = TimeMode::Free;
+        noteValue_ = NoteValue::Quarter;
+        noteModifier_ = NoteModifier::None;
+        lrRatio_ = LRRatio::OneToOne;
+    }
+
+    /// @brief Read at the multipliers of lrRatio_ at once, ending any ratio crossfade
+    void snapRatio() noexcept {
+        activeRatio_ = lrRatio_;
+        getRatioMultipliers(activeRatio_, activeLeftMult_, activeRightMult_);
+        fadeFromLeftMult_ = activeLeftMult_;
+        fadeFromRightMult_ = activeRightMult_;
+        ratioFadeGain_ = 1.0f;
+    }
+
     /// @brief Calculate tempo-synced delay time
     [[nodiscard]] float calculateTempoSyncedDelay(const BlockContext& ctx) const noexcept {
         size_t delaySamples = ctx.tempoToSamples(noteValue_, noteModifier_);
@@ -554,6 +655,17 @@ private:
     // Layer 1 primitives
     DelayLine delayLineL_;
     DelayLine delayLineR_;
+
+    // The 44.1 kHz read response above 44.1 kHz (T9.8): one section per read
+    // tap (the live and the fading-out tap of each channel), the table they
+    // share (owned only at a non-standard rate), and whether there is one.
+    static constexpr std::size_t kMatchL = 0;
+    static constexpr std::size_t kMatchFadeL = 1;
+    static constexpr std::size_t kMatchR = 2;
+    static constexpr std::size_t kMatchFadeR = 3;
+    std::unique_ptr<LinearReadMatchTable> ownReadMatchTable_;
+    std::array<LinearReadMatch, 4> readMatch_{};
+    bool readMatchOn_ = false;
     LFO lfoL_;
     LFO lfoR_;
 
@@ -567,6 +679,19 @@ private:
     OnePoleSmoother widthSmoother_;
     OnePoleSmoother mixSmoother_;
     OnePoleSmoother modulationDepthSmoother_;
+    /// False after prepare() / reset / snapParameters(): the next process() snaps the synced
+    /// time and the L/R ratio to their targets instead of gliding or crossfading to them.
+    bool primed_ = false;
+
+    // L/R ratio crossfade (BR-004): the taps read at activeRatio_'s multipliers; while
+    // ratioFadeGain_ < 1 the taps of the previous ratio fade out against them.
+    LRRatio activeRatio_ = LRRatio::OneToOne;
+    float activeLeftMult_ = 1.0f;
+    float activeRightMult_ = 1.0f;
+    float fadeFromLeftMult_ = 1.0f;
+    float fadeFromRightMult_ = 1.0f;
+    float ratioFadeGain_ = 1.0f;       ///< 1 = no crossfade running
+    float ratioFadeIncrement_ = 1.0f;  ///< per sample, kSmoothingTimeMs from 0 to 1
 
     // Parameters
     float delayTimeMs_ = kDefaultDelayMs;
@@ -574,8 +699,8 @@ private:
     float crossFeedback_ = kDefaultCrossFeedback;
     float width_ = kDefaultWidth;
     float mix_ = kDefaultMix;
-    float modulationDepth_ = 0.0f;
-    float modulationRate_ = 1.0f;
+    float modulationDepth_ = kDefaultModulationDepth;
+    float modulationRate_ = kDefaultModulationRate;
 
     // Mode selections
     TimeMode timeMode_ = TimeMode::Free;

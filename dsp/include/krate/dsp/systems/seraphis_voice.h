@@ -196,17 +196,23 @@ public:
     /// VoiceModRouter, ModulationEngine, PolySynthEngine, SynthVoice,
     /// AetherReverb - would blow this bound.
     ///
-    /// MEASURED, not guessed: `sizeof(SeraphisVoice)` is **50 368 B** (g++ 13,
-    /// -std=c++20, -O1, repo headers, this class as shipped; clang 20 for
-    /// x86_64-pc-windows-msvc measures the same). Re-recorded 2026-11-25 when
+    /// MEASURED, not guessed: `sizeof(SeraphisVoice)` is **56 384 B** (clang 21
+    /// for x86_64-pc-windows-msvc, -std=c++20, -O1, repo headers, this class as
+    /// shipped). Re-recorded 2026-12-09 when ModalResonatorBank gained double
+    /// sections for its low bowed-mode taps (block-rate audit T5.73: 8 sections,
+    /// +448 B per bank, two banks in ContinuousBody); measured 55 488 B before that.
+    /// Re-recorded 2026-12-08 when OnePoleSmoother and the drift / OU
+    /// lane transcriptions of it (HarmonicCloud, EntropyProcessor) moved their
+    /// value and coefficient to double (block-rate audit T5.27, BR-250); recorded
+    /// 50 368 B before that (g++ 13), re-recorded 2026-11-25 when
     /// ModalResonatorBank gained its per-mode extra decay-rate array (Membrum
     /// audit fix plan T4.7: 96 floats, +384 B per bank, two banks in
     /// ContinuousBody); the class measured 49 600 B just before that change
     /// (first recorded at 47 616 B; plan §3.2's per-member arithmetic predicted
-    /// 47 380 B). The bound is ceil(50 368 x 1.05) = 52 887 rounded up to the
+    /// 47 380 B). The bound is ceil(56 384 x 1.05) = 59 204 rounded up to the
     /// next 64 B, so a padding difference between toolchains does not turn a
     /// size guard into a build break while any forbidden member still blows it.
-    static constexpr std::size_t kVoiceSizeBound = 52928;
+    static constexpr std::size_t kVoiceSizeBound = 59264;
 
     // =========================================================================
     // Construction
@@ -393,9 +399,10 @@ public:
     /// @brief FR-005. Full reset; CLEARS the silence fade tail (plan D3).
     ///
     /// Restores RUN state only. Parameters are NOT restored - that is the owned
-    /// sub-components' own reset() contract ("Clear all internal state; leave
-    /// every parameter unchanged", continuous_body.h:757), so the voice inherits
-    /// it rather than inventing a different one.
+    /// sub-components' own reset() contract ("Clear all internal state and the
+    /// note frequency; leave every other parameter unchanged",
+    /// continuous_body.h reset), so the voice inherits it rather than inventing
+    /// a different one. The played pitch is run state (design 2.20).
     void reset() noexcept {
         resetRunState();
         fadeTailL_ = 0.0f;

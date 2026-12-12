@@ -19,6 +19,7 @@
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/math_constants.h>
 #include <krate/dsp/core/noise_color.h>
+#include <krate/dsp/core/rate_reference.h>
 
 // Layer 1
 #include <krate/dsp/primitives/noise_oscillator.h>
@@ -290,11 +291,13 @@ inline void RingModulator::prepare(double sampleRate,
     // Re-apply carrier waveform (PolyBLEP prepare resets waveform to Sine)
     setCarrierWaveform(carrierWaveform_);
 
-    // Prepare noise oscillators
+    // Prepare noise oscillators, voiced at 44.1 kHz at every rate (BR-043, BR-180)
     noiseOsc_.prepare(sampleRate);
+    noiseOsc_.setReferenceRate(kVoicingReferenceRateHz);
     noiseOsc_.setColor(NoiseColor::White);
     noiseOsc_.reset();
     noiseOscR_.prepare(sampleRate);
+    noiseOscR_.setReferenceRate(kVoicingReferenceRateHz);
     noiseOscR_.setColor(NoiseColor::White);
     noiseOscR_.setSeed(54321); // Different seed for R channel decorrelation
     noiseOscR_.reset();

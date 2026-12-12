@@ -61,6 +61,7 @@
 // ==============================================================================
 
 #include <krate/dsp/core/db_utils.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/processors/spectral_smear.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -72,6 +73,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <utility>
 
 using namespace Krate::DSP;
 
@@ -538,8 +540,10 @@ void requireConfigurationTookEffect(const Measurement& m, const ConfigSpec& cfg)
 
     // getLatencySamples() is fftSize only when prepared AND enabled
     // (spectral_smear.h:472-478), so this is a second, independent witness that
-    // the bypass path was not taken.
-    REQUIRE(m.latencySamples == cfg.fftSize);
+    // the bypass path was not taken. fftSize is the size at 44.1 kHz; the latency
+    // is that size in ms (block-rate audit T5.6, ruling R14 (a)).
+    REQUIRE(std::cmp_equal(m.latencySamples,
+                           Krate::DSP::referenceScaledSamples(static_cast<double>(cfg.fftSize), kSr48)));
 
     // The geometry is the one the row is named for. FR-011 clamps to
     // [512, 4096] then bit_floors, so a mis-stated fftSize would silently turn

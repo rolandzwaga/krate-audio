@@ -17,6 +17,7 @@
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/note_value.h>
 #include <krate/dsp/core/phase_utils.h>
+#include <krate/dsp/primitives/smoother.h>
 
 #include <algorithm>
 #include <array>
@@ -102,6 +103,7 @@ public:
         hasProcessed_ = false;      // Allow immediate waveform changes after reset
         // Reset fade-in (start at full gain, retrigger will reset to 0)
         fadeInGain_ = 1.0f;
+        preciseFadeInGain_ = 1.0;
     }
 
     // =========================================================================
@@ -150,7 +152,14 @@ public:
         // Apply fade-in envelope
         if (fadeInGain_ < 1.0f) {
             output *= fadeInGain_;
-            fadeInGain_ = std::min(1.0f, fadeInGain_ + fadeInIncrement_);
+            if (fadeInPrecise_) {
+                // A step under 500 ulps of full gain (detail::floatStepNeedsDouble): accumulate in double
+                preciseFadeInGain_ = std::min(1.0, preciseFadeInGain_ + preciseFadeInIncrement_);
+                fadeInGain_ = static_cast<float>(preciseFadeInGain_);
+            } else {
+                // float-state-ok: the float path runs only where detail::floatStepNeedsDouble is false (T5.61)
+                fadeInGain_ = std::min(1.0f, fadeInGain_ + fadeInIncrement_);
+            }
         }
 
         // Advance phase
@@ -289,6 +298,7 @@ public:
             // Reset fade-in envelope
             if (fadeInTimeMs_ > 0.0f) {
                 fadeInGain_ = 0.0f;
+                preciseFadeInGain_ = 0.0;
             }
         }
     }
@@ -544,12 +554,23 @@ private:
 
     /// @brief Update the fade-in increment based on current sample rate and time.
     void updateFadeInIncrement() noexcept {
+        bool precise = false;
         if (fadeInTimeMs_ <= 0.0f || sampleRate_ <= 0.0) {
             fadeInIncrement_ = 1.0f;  // instant (no fade)
         } else {
             float fadeInSamples = static_cast<float>(sampleRate_) * fadeInTimeMs_ / 1000.0f;
             fadeInIncrement_ = 1.0f / fadeInSamples;
+            // A long fade-in accumulates in double (block-rate audit T5.61: 5 s at 192 kHz ended 1.34 % late).
+            // Inside this branch so the divisor is provably non-zero (MSVC C4723 otherwise).
+            precise = detail::floatStepNeedsDouble(fadeInIncrement_, 1.0f);
+            if (precise) {
+                preciseFadeInIncrement_ = 1000.0 / (sampleRate_ * static_cast<double>(fadeInTimeMs_));
+                if (!fadeInPrecise_) {
+                    preciseFadeInGain_ = static_cast<double>(fadeInGain_);
+                }
+            }
         }
+        fadeInPrecise_ = precise;
     }
 
     /// @brief Apply symmetry/skew warping to phase.
@@ -618,6 +639,9 @@ private:
     float fadeInTimeMs_ = 0.0f;       ///< Fade-in time in ms (0 = disabled)
     float fadeInGain_ = 1.0f;         ///< Current fade-in multiplier (0→1 ramp)
     float fadeInIncrement_ = 1.0f;    ///< Per-sample increment for fade-in ramp
+    double preciseFadeInGain_ = 1.0;       ///< The double fade-in gain (fadeInPrecise_ only)
+    double preciseFadeInIncrement_ = 1.0;  ///< The double fade-in step
+    bool fadeInPrecise_ = false;           ///< A step under 500 ulps of full gain: accumulate in double
 
     // Symmetry/skew
     float symmetry_ = 0.5f;          ///< Waveform symmetry (0.001-0.999, 0.5 = centered)

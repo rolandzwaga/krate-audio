@@ -60,6 +60,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <krate/dsp/core/db_utils.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/processors/spectral_smear.h>
 
 #include <algorithm>
@@ -322,7 +323,10 @@ TEST_CASE("SpectralSmear_NonFinite", "[spectral_smear]") {
         smear.setDecoherence(0.0f);
         smear.setSmearTilt(0.0f);
         smear.prepare(kFs48, SpectralSmear::PrepareConfig{.fftSize = kRefFft, .enabled = true});
-        REQUIRE(smear.getLatencySamples() == kRefFft);
+        // kRefFft is the size at 44.1 kHz; the latency is that size in ms
+        // (block-rate audit T5.6, ruling R14 (a)).
+        REQUIRE(smear.getLatencySamples()
+                == static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(static_cast<double>(kRefFft), kFs48)));
         REQUIRE(smear.getHopSize() == kRefHop);
         renderStereo(smear, inL, inR, outL, outR, 512u);
         poisonCount = smear.getPoisonEngagements();

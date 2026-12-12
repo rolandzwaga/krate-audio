@@ -14,8 +14,16 @@
 #include "dsp/band_processor.h"
 #include "dsp/distortion_types.h"
 #include "dsp/morph_node.h"
+#include "test_helpers/block_rate_probe.h"
 
+#include <krate/dsp/primitives/oversampler.h>
+
+#include <algorithm>
 #include <array>
+#include <cmath>
+#include <cstdio>
+#include <numbers>
+#include <vector>
 
 using namespace Disrumpo;
 
@@ -232,5 +240,160 @@ TEST_CASE("BandProcessor: rapid limit parameter changes",
             bp.processBlock(left.data(), right.data(), 64);
         }
         CHECK(bp.getOversampleFactor() == 4);
+    }
+}
+
+// =============================================================================
+// Block-rate audit T9.43 (RULE-1210-OPEN-DISRUMPO-OS-CLOCK-HOST-RELATIVE): a capped or 1x band
+// folds back the same at every host rate
+// =============================================================================
+// The block-rate probe's os-1x / os-2x / os-4x stimulus (plugins/disrumpo/tests/unit/block_rate_test.cpp,
+// oversampleScenario: a 100 Hz - 12 kHz sweep, then a 1 kHz tone burst) through one band, drive 5, at the
+// probe's B2 bars against 44.1 kHz (band distance <= 1.5 dB, centroid <= 5 %, RMS within 0.5 dB), read with
+// the probe's own spectrum (BlockRateProbeDetail::energySpectrum / bandEnergiesDb / centroidHz).
+
+namespace {
+
+namespace BRD = Krate::TestSupport::BlockRateProbeDetail;
+
+constexpr double kT943Seconds = 1.7;
+constexpr size_t kT943Block = 512;
+
+/// The os-1x stimulus at @p sr (the probe's sweep, and the 1 kHz burst written out here: the probe's
+/// toneBurst() registers its frequency for the probe's own pitch reads).
+std::vector<float> t943Input(double sr) {
+    const auto sweep = Krate::TestSupport::ProbeSignals::sweep(100.0, 12000.0, 0.05, 1.25, 0.4);
+    const auto n = static_cast<size_t>(std::llround(kT943Seconds * sr));
+    std::vector<float> x(n);
+    for (size_t i = 0; i < n; ++i) {
+        const double t = static_cast<double>(i) / sr;
+        double burst = 0.0;
+        if (t >= 1.4 && t < 1.7) {
+            const double w = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * (t - 1.4) / 0.3);
+            burst = 0.5 * w * std::sin(2.0 * std::numbers::pi * 1000.0 * (t - 1.4));
+        }
+        x[i] = sweep(0, 0, t) + static_cast<float>(burst);
+    }
+    return x;
+}
+
+/// A band prepared at @p sr, capped at @p cap, running @p type at drive 5, mix 1.
+void t943Configure(BandProcessor& bp, double sr, int cap, DistortionType type) {
+    bp.prepare(sr, kT943Block);
+    bp.setMaxOversampleFactor(cap);
+    bp.setDistortionType(type);
+    DistortionCommonParams common;
+    common.drive = 5.0f;
+    common.mix = 1.0f;
+    bp.setDistortionCommonParams(common);
+}
+
+struct T943Features {
+    std::vector<double> bandsDb;
+    double centroidHz = 0.0;
+    double rmsDb = 0.0;
+};
+
+T943Features t943Features(const std::vector<float>& l, const std::vector<float>& r, double sr) {
+    const std::vector<std::vector<float>> chans{l, r};
+    const auto sp = BRD::energySpectrum(chans, 2, sr, 0, l.size());
+    double s2 = 0.0;
+    for (size_t i = 0; i < l.size(); ++i) {
+        s2 += static_cast<double>(l[i]) * l[i] + static_cast<double>(r[i]) * r[i];
+    }
+    return {.bandsDb = BRD::bandEnergiesDb(sp),
+            .centroidHz = BRD::centroidHz(sp),
+            .rmsDb = BRD::toDb(std::sqrt(s2 / (2.0 * static_cast<double>(l.size()))))};
+}
+
+/// The band at @p sr as the plugin runs it.
+T943Features t943Render(double sr, int cap, DistortionType type) {
+    BandProcessor bp;
+    t943Configure(bp, sr, cap, type);
+    std::vector<float> l = t943Input(sr);
+    std::vector<float> r = l;
+    for (size_t at = 0; at < l.size(); at += kT943Block) {
+        bp.processBlock(l.data() + at, r.data() + at, std::min(kT943Block, l.size() - at));
+    }
+    return t943Features(l, r, sr);
+}
+
+/// VERIFY-FIRST prototype (test-only): the band at 44.1 kHz inside a 2x divisor at @p sr = 88.2 kHz, the
+/// host-rate input decimated to 44.1 kHz by an Oversampler<2, 2>'s downsample stage and the band output
+/// interpolated back by its upsample stage.
+T943Features t943DivisorPrototype(double sr, int cap, DistortionType type) {
+    const double base = sr / 2.0;
+    BandProcessor bp;
+    t943Configure(bp, base, cap, type);
+    Krate::DSP::Oversampler<2, 2> divisor;
+    divisor.prepare(base, kT943Block / 2, Krate::DSP::OversamplingQuality::Economy,
+                    Krate::DSP::OversamplingMode::ZeroLatency);
+    std::vector<float> l = t943Input(sr);
+    l.resize(l.size() - l.size() % kT943Block);
+    std::vector<float> r = l;
+    std::array<float, kT943Block / 2> lowL{};
+    std::array<float, kT943Block / 2> lowR{};
+    for (size_t at = 0; at < l.size(); at += kT943Block) {
+        divisor.downsample(l.data() + at, lowL.data(), kT943Block / 2, 0);
+        divisor.downsample(r.data() + at, lowR.data(), kT943Block / 2, 1);
+        bp.processBlock(lowL.data(), lowR.data(), kT943Block / 2);
+        divisor.upsample(lowL.data(), l.data() + at, kT943Block / 2, 0);
+        divisor.upsample(lowR.data(), r.data() + at, kT943Block / 2, 1);
+    }
+    return t943Features(l, r, sr);
+}
+
+struct T943Rows {
+    double bandDistanceDb = 0.0;
+    double centroidPct = 0.0;
+    double rmsDb = 0.0;
+};
+
+T943Rows t943Compare(const T943Features& here, const T943Features& ref) {
+    double s2 = 0.0;
+    for (size_t b = 0; b < here.bandsDb.size(); ++b) {
+        const double d = here.bandsDb[b] - ref.bandsDb[b];
+        s2 += d * d;
+    }
+    return {.bandDistanceDb = std::sqrt(s2 / static_cast<double>(here.bandsDb.size())),
+            .centroidPct = ref.centroidHz > 0.0 ? 100.0 * (here.centroidHz - ref.centroidHz) / ref.centroidHz : 0.0,
+            .rmsDb = here.rmsDb - ref.rmsDb};
+}
+
+}  // namespace
+
+TEST_CASE("BandProcessor T9.43: a 2x divisor around a 44.1 kHz band at 88.2 kHz folds back like 44.1 kHz "
+          "(VERIFY-FIRST prototype)",
+          "[disrumpo][oversampling][limit][block-rate-T9.43]") {
+    const auto ref = t943Render(44100.0, 1, DistortionType::SineFold);
+    const auto proto = t943Compare(t943DivisorPrototype(88200.0, 1, DistortionType::SineFold), ref);
+    const auto band = t943Compare(t943Render(88200.0, 1, DistortionType::SineFold), ref);
+    std::printf("T9.43 SineFold cap 1x at 88.2k vs 44.1k: prototype band %.2f dB centroid %.1f %% rms %.2f dB; "
+                "the band %.2f dB centroid %.1f %% rms %.2f dB\n",
+                proto.bandDistanceDb, proto.centroidPct, proto.rmsDb, band.bandDistanceDb, band.centroidPct,
+                band.rmsDb);
+    CHECK(proto.bandDistanceDb <= 1.5);
+    CHECK(std::fabs(proto.centroidPct) <= 5.0);
+    CHECK(std::fabs(proto.rmsDb) <= 0.5);
+}
+
+TEST_CASE("BandProcessor T9.43: a capped or 1x band folds back at 88.2 - 192 kHz as at 44.1 kHz",
+          "[disrumpo][oversampling][limit][block-rate-T9.43]") {
+    struct Setting {
+        int cap;
+        DistortionType type;
+    };
+    for (const Setting s : {Setting{1, DistortionType::SineFold}, Setting{2, DistortionType::SineFold},
+                            Setting{4, DistortionType::SineFold}, Setting{8, DistortionType::Bitcrush}}) {
+        const auto ref = t943Render(44100.0, s.cap, s.type);
+        for (const double sr : {88200.0, 96000.0, 176400.0, 192000.0}) {
+            const auto rows = t943Compare(t943Render(sr, s.cap, s.type), ref);
+            INFO(getTypeName(s.type) << " cap " << s.cap << "x at " << sr << " Hz vs 44.1 kHz: band "
+                                     << rows.bandDistanceDb << " dB, centroid " << rows.centroidPct << " %, rms "
+                                     << rows.rmsDb << " dB");
+            CHECK(rows.bandDistanceDb <= 1.5);
+            CHECK(std::fabs(rows.centroidPct) <= 5.0);
+            CHECK(std::fabs(rows.rmsDb) <= 0.5);
+        }
     }
 }

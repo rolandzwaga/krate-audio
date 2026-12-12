@@ -30,6 +30,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <allocation_detector.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <render_fingerprint.h>
 #include <vst_event_list.h>
 
@@ -48,6 +49,13 @@ namespace {
 /// `makeSeraphisReverbConfig`'s pinned `diffusionFftSize = 1024` buys, and it is
 /// what this matrix defends.
 constexpr Steinberg::uint32 kExpectedLatencySamples = 1024u;
+
+/// The latency at a prepared rate: kExpectedLatencySamples at 44.1 kHz, the same
+/// milliseconds (23.22 ms) at every rate (block-rate audit T5.5, ruling R14 (a)).
+[[nodiscard]] Steinberg::uint32 expectedLatencyAt(double rate) {
+    return static_cast<Steinberg::uint32>(
+        Krate::DSP::referenceScaledSamples(static_cast<double>(kExpectedLatencySamples), rate));
+}
 
 /// The eight parameters Phase 8 registers (plugin_ids.h:57-69).
 constexpr Steinberg::Vst::ParamID kAllPhase8Params[] = {
@@ -115,6 +123,7 @@ void writeNonDefaultState(Steinberg::MemoryStream& stream) {
 struct ShapeProbe {
     Steinberg::tresult result = Steinberg::kResultFalse;
     bool canariesIntact = false;
+    std::size_t voicesBefore = 0;
     std::size_t activeVoices = 0;
     bool buffersUntouched = false;
     bool silenceFlagsUntouched = false;
@@ -242,7 +251,7 @@ struct GlobalMsAccess {
 };
 
 struct FxReturnGainAccess {
-    using MemberPtr = Krate::DSP::OnePoleSmoother Seraphis::Processor::*;
+    using MemberPtr = Krate::DSP::GridDeliveredValue Seraphis::Processor::*;
     friend MemberPtr seraphisPrivateMember(FxReturnGainAccess);
 };
 
@@ -261,7 +270,7 @@ template struct PrivateMemberBinder<FxReturnGainAccess, &Seraphis::Processor::fx
     return processor.*seraphisPrivateMember(GlobalMsAccess{});
 }
 
-[[nodiscard]] const Krate::DSP::OnePoleSmoother& fxReturnGainOf(
+[[nodiscard]] const Krate::DSP::GridDeliveredValue& fxReturnGainOf(
     const Seraphis::Processor& processor) noexcept {
     return processor.*seraphisPrivateMember(FxReturnGainAccess{});
 }
@@ -364,10 +373,10 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
     // -------------------------------------------------------------------------
     // SC-013 clause 4, restated per plan §1.3 C-1/C-2 as an INVARIANCE matrix.
     //
-    // Phase 8 has no code path that can change the reported latency: the reverb
-    // reports `spectralEnabled_ ? diffusionFftSize_ : 0` (aether_reverb.h:2607-
-    // 2613) and both are pinned by makeSeraphisReverbConfig, so the value is
-    // 1024 from construction onwards. There is therefore nothing to announce --
+    // No parameter can change the reported latency: the reverb reports
+    // `spectralEnabled_ ? diffusionLatency_ : 0`, pinned by makeSeraphisReverbConfig,
+    // so the value is 1024 before the first prepare and 1024 samples in 44.1 kHz
+    // milliseconds at each prepared rate (block-rate audit T5.5, ruling R14 (a)). There is therefore nothing to announce --
     // and no route to announce it on, since a Steinberg::Vst::AudioEffect never
     // receives an IComponentHandler (that goes to the edit controller,
     // vsteditcontroller.h:59, 97, 108). What IS observable, and is asserted
@@ -378,27 +387,28 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
         REQUIRE(fixture.proc->initialize(nullptr) == Steinberg::kResultOk);
         REQUIRE(fixture.proc->getLatencySamples() == kExpectedLatencySamples);
 
-        // (2) Four consecutive prepares, in ascending-rate order. A sample
-        //     COUNT does not scale with the rate; running them in one sequence
-        //     (rather than four fresh processors) is what catches an
-        //     implementation that latched the first rate it saw.
+        // (2) Four consecutive prepares, in ascending-rate order. The latency
+        //     is equal in ms, so its sample count follows each rate; running them
+        //     in one sequence (rather than four fresh processors) is what catches
+        //     an implementation that latched the first rate it saw.
         for (const double rate : {44100.0, 48000.0, 96000.0, 192000.0}) {
             Steinberg::Vst::ProcessSetup setup = makeSetup(rate, 512);
             REQUIRE(fixture.proc->setupProcessing(setup) == Steinberg::kResultOk);
-            REQUIRE(fixture.proc->getLatencySamples() == kExpectedLatencySamples);
+            REQUIRE(fixture.proc->getLatencySamples() == expectedLatencyAt(rate));
         }
+        const Steinberg::uint32 prepared = expectedLatencyAt(192000.0);
 
         // (3) Activation toggles.
         REQUIRE(fixture.proc->setActive(true) == Steinberg::kResultOk);
-        REQUIRE(fixture.proc->getLatencySamples() == kExpectedLatencySamples);
+        REQUIRE(fixture.proc->getLatencySamples() == prepared);
         REQUIRE(fixture.proc->setActive(false) == Steinberg::kResultOk);
-        REQUIRE(fixture.proc->getLatencySamples() == kExpectedLatencySamples);
+        REQUIRE(fixture.proc->getLatencySamples() == prepared);
 
         // (4) A setState carrying non-default values in all eight fields.
         Steinberg::MemoryStream stateStream;
         writeNonDefaultState(stateStream);
         REQUIRE(fixture.proc->setState(&stateStream) == Steinberg::kResultOk);
-        REQUIRE(fixture.proc->getLatencySamples() == kExpectedLatencySamples);
+        REQUIRE(fixture.proc->getLatencySamples() == prepared);
 
         // (5) Every registered parameter, at both ends of its range. The pushes
         //     are delivered through process(), so re-activate first.
@@ -407,7 +417,7 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
             for (const double normalized : {0.0, 1.0}) {
                 fixture.setParam(id, normalized);
                 REQUIRE(fixture.processBlock(64) == Steinberg::kResultOk);
-                REQUIRE(fixture.proc->getLatencySamples() == kExpectedLatencySamples);
+                REQUIRE(fixture.proc->getLatencySamples() == prepared);
             }
         }
 
@@ -415,7 +425,7 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
         for (int block = 0; block < 100; ++block) {
             REQUIRE(fixture.processBlock(512) == Steinberg::kResultOk);
         }
-        REQUIRE(fixture.proc->getLatencySamples() == kExpectedLatencySamples);
+        REQUIRE(fixture.proc->getLatencySamples() == prepared);
 
         // A processor that has JUST been initialized, with no call in between,
         // must survive setupProcessing() -- the adjacent case to the null guard
@@ -424,17 +434,18 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
         REQUIRE_NOTHROW(fresh->initialize(nullptr));
         Steinberg::Vst::ProcessSetup freshSetup = makeSetup(48000.0, 512);
         REQUIRE_NOTHROW(fresh->setupProcessing(freshSetup));
-        REQUIRE(fresh->getLatencySamples() == kExpectedLatencySamples);
+        REQUIRE(fresh->getLatencySamples() == expectedLatencyAt(48000.0));
     }
 
     // -------------------------------------------------------------------------
     // SC-021 -- degenerate process() shapes are safe (FR-030).
     //
-    // Every probe below runs with a NOTE-ON QUEUED on the event list. That is
-    // what gives the getActiveVoiceCount() assertion teeth: an implementation
-    // that dispatched host events before its shape guards would allocate a voice
-    // and the count would move. Without the queued event the assertion compares
-    // 0 against 0 and cannot fail.
+    // Every probe below runs with a NOTE-ON QUEUED on the event list, each on
+    // its own pitch. Block-rate T3.11 (design 2.4, BR-126): a call with no
+    // samples or no usable output renders nothing but APPLIES its events, as
+    // the other plugins do, so each probe's note allocates exactly one voice
+    // (before T3.11 the early-out dropped it). The per-probe count before the
+    // call is what gives the assertion teeth: a dropped note leaves it unmoved.
     //
     // The buffers are pre-seeded to kBufferSeed for the same reason the silence
     // clauses are: an early-out must leave the host's buffer ALONE, and a
@@ -450,15 +461,15 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
 
         Krate::DSP::SeraphisEngine* engine = fixture.proc->engineForTest();
         REQUIRE(engine != nullptr);
-        const std::size_t baselineVoices = engine->getActiveVoiceCount();
         const auto sampleCount = static_cast<std::size_t>(kTestBlockSamples);
 
-        auto probeShape = [&](int outputChannels, auto&& mutate) {
+        auto probeShape = [&](int outputChannels, Steinberg::int16 pitch, auto&& mutate) {
             fixture.events.clear();
             fixture.params.clear();
             fixture.pushEvent(
-                static_cast<Steinberg::uint16>(Steinberg::Vst::Event::kNoteOnEvent), 60, 0.8f);
+                static_cast<Steinberg::uint16>(Steinberg::Vst::Event::kNoteOnEvent), pitch, 0.8f);
             fixture.seedOutputBuffers(kBufferSeed);
+            const std::size_t voicesBefore = engine->getActiveVoiceCount();
 
             Steinberg::Vst::ProcessData& data = fixture.withOutputChannels(outputChannels);
             data.numSamples = kTestBlockSamples;
@@ -466,6 +477,7 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
             mutate(data);
 
             ShapeProbe probe;
+            probe.voicesBefore = voicesBefore;
             probe.result = fixture.proc->process(data);
             probe.canariesIntact = fixture.checkCanaries();
             probe.activeVoices = engine->getActiveVoiceCount();
@@ -490,38 +502,38 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
 
         // (a) numOutputs == 0, with a valid outputs pointer.
         {
-            const ShapeProbe p = probeShape(2, [](Steinberg::Vst::ProcessData& d) {
+            const ShapeProbe p = probeShape(2, 60, [](Steinberg::Vst::ProcessData& d) {
                 d.numInputs = 0;
                 d.inputs = nullptr;
                 d.numOutputs = 0;
             });
             REQUIRE(p.result == Steinberg::kResultOk);
             REQUIRE(p.canariesIntact);
-            REQUIRE(p.activeVoices == baselineVoices);
+            REQUIRE(p.activeVoices == p.voicesBefore + 1);  // BR-126: applied
             REQUIRE(p.buffersUntouched);
         }
 
         // (b) outputs == nullptr with numOutputs still claiming a bus -- the
         //     other half of the same guard.
         {
-            const ShapeProbe p = probeShape(2, [](Steinberg::Vst::ProcessData& d) {
+            const ShapeProbe p = probeShape(2, 61, [](Steinberg::Vst::ProcessData& d) {
                 d.numOutputs = 1;
                 d.outputs = nullptr;
             });
             REQUIRE(p.result == Steinberg::kResultOk);
             REQUIRE(p.canariesIntact);
-            REQUIRE(p.activeVoices == baselineVoices);
+            REQUIRE(p.activeVoices == p.voicesBefore + 1);  // BR-126: applied
             REQUIRE(p.buffersUntouched);
         }
 
         // (c) channelBuffers32 == nullptr.
         {
-            const ShapeProbe p = probeShape(2, [](Steinberg::Vst::ProcessData& d) {
+            const ShapeProbe p = probeShape(2, 62, [](Steinberg::Vst::ProcessData& d) {
                 d.outputs[0].channelBuffers32 = nullptr;
             });
             REQUIRE(p.result == Steinberg::kResultOk);
             REQUIRE(p.canariesIntact);
-            REQUIRE(p.activeVoices == baselineVoices);
+            REQUIRE(p.activeVoices == p.voicesBefore + 1);  // BR-126: applied
             REQUIRE(p.buffersUntouched);
             REQUIRE(p.silenceFlagsUntouched);
         }
@@ -530,10 +542,10 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
         //     "buffers untouched" is a real assertion, not a tautology.
         {
             const ShapeProbe p =
-                probeShape(2, [](Steinberg::Vst::ProcessData& d) { d.numSamples = 0; });
+                probeShape(2, 63, [](Steinberg::Vst::ProcessData& d) { d.numSamples = 0; });
             REQUIRE(p.result == Steinberg::kResultOk);
             REQUIRE(p.canariesIntact);
-            REQUIRE(p.activeVoices == baselineVoices);
+            REQUIRE(p.activeVoices == p.voicesBefore + 1);  // BR-126: applied
             REQUIRE(p.buffersUntouched);
             REQUIRE(p.silenceFlagsUntouched);
         }
@@ -548,10 +560,10 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
         //     plugins/ruinae/src/processor/processor.cpp:430 -- Membrum has NO
         //     numChannels check anywhere, so copying Membrum copies the gap.
         {
-            const ShapeProbe p = probeShape(1, [](Steinberg::Vst::ProcessData&) {});
+            const ShapeProbe p = probeShape(1, 64, [](Steinberg::Vst::ProcessData&) {});
             REQUIRE(p.result == Steinberg::kResultOk);
             REQUIRE(p.canariesIntact);
-            REQUIRE(p.activeVoices == baselineVoices);
+            REQUIRE(p.activeVoices == p.voicesBefore + 1);  // BR-126: applied
             REQUIRE(p.buffersUntouched);
             REQUIRE(p.silenceFlagsUntouched);
         }
@@ -562,13 +574,14 @@ TEST_CASE("Seraphis_ProcessorLifecycle", "[seraphis][processor][lifecycle-proc]"
         {
             fixture.events.clear();
             fixture.params.clear();
+            const std::size_t voicesBefore = engine->getActiveVoiceCount();
             Steinberg::Vst::ProcessData& data = fixture.withOutputChannels(2);
             data.numSamples = kTestBlockSamples;
             data.numInputs = 0;
             data.inputs = nullptr;
             REQUIRE(fixture.proc->process(data) == Steinberg::kResultOk);
             REQUIRE(fixture.checkCanaries());
-            REQUIRE(engine->getActiveVoiceCount() == baselineVoices);
+            REQUIRE(engine->getActiveVoiceCount() == voicesBefore);
         }
     }
 
@@ -906,7 +919,7 @@ TEST_CASE("Seraphis_SetActiveEffectsLifecycle", "[seraphis][processor][lifecycle
             REQUIRE(cycled.proc->sendChunkCountForTest() > 0u);
             REQUIRE(globalMsOf(*cycled.proc).getWidth()
                     != Krate::DSP::MidSideProcessor::kDefaultWidth);
-            REQUIRE(fxReturnGainOf(*cycled.proc).getCurrentValue() > 0.0f);
+            REQUIRE(fxReturnGainOf(*cycled.proc).cellEnd() > 0.0f);
 
             cycled.capturedL.clear();  // clear() keeps capacity
             cycled.capturedR.clear();
@@ -925,7 +938,7 @@ TEST_CASE("Seraphis_SetActiveEffectsLifecycle", "[seraphis][processor][lifecycle
             // setParamSmootherTargets() re-targets this smoother on every
             // process() call (processor.cpp:2951), so the snapped value is only
             // visible now.
-            REQUIRE(fxReturnGainOf(*cycled.proc).getCurrentValue() == 0.0f);
+            REQUIRE(fxReturnGainOf(*cycled.proc).cellEnd() == 0.0f);
 
             REQUIRE(cycled.proc->setActive(true) == Steinberg::kResultOk);
 

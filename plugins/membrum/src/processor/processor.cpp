@@ -5,7 +5,7 @@
 // [kPadBaseId, kPadBaseId + kNumPads * kPadParamStride) are dispatched to
 // VoicePool::setPadConfigField / setPadConfigSelector. The selected-pad proxy
 // IDs (100-252, except kSelectedPadId) are controller-only binding targets
-// that processParameterChanges does not handle (the controller sends a
+// that onParam does not handle (the controller sends a
 // gesture on the selected pad's per-pad ID instead). kSelectedPadId sets
 // selectedPadIndex_.
 // ==============================================================================
@@ -17,6 +17,7 @@
 #include "dsp/body_model_type.h"
 #include "dsp/macro_offsets.h"
 #include "dsp/pad_category.h"
+#include "dsp/pad_field_table.h"
 #include "dsp/tone_shaper.h"
 #include "voice_pool/choke_group_table.h"
 #include "voice_pool/voice_stealing_policy.h"
@@ -26,7 +27,6 @@
 
 #include "pluginterfaces/base/ibstream.h"
 #include "pluginterfaces/vst/ivstevents.h"
-#include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "pluginterfaces/vst/ivstmessage.h"
 #include "public.sdk/source/common/memorystream.h"
 #include "public.sdk/source/vst/utility/dataexchange.h"
@@ -45,6 +45,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <mutex>
 #include <thread>
 #include <utility>
@@ -67,12 +68,81 @@ float masterGainFromNorm(float norm) noexcept
 /// T2.10 (MB-059): length of the master gain ramp.
 constexpr double kMasterGainRampSeconds = 0.010;
 
+// T3.14: the parameters the controller registers with stepCount > 0
+// (controller.cpp, pad_param_specs.h, proxy_mappings.h), which policyOf
+// delivers as Discrete steps. Kept here so the processor needs no controller
+// header; Membrum_PolicyFollowsStepCount checks it against the controller.
+/// Per-pad offsets: the two selectors, the lists and toggles, choke and bus.
+constexpr std::array<int, 11> kSteppedPadOffsets{
+    kPadExciterType, kPadBodyModel, kPadTSFilterType, kPadMorphEnabled, kPadMorphCurve,
+    kPadChokeGroup, kPadOutputBus, kPadSecondaryEnabled, kPadEnabled,
+    kPadTSPitchEnvKneeEnabled, kPadNoiseCloud};
+/// Globals: polyphony, stealing, selected pad, UI mode and the stepped
+/// selected-pad proxies.
+constexpr std::array<ParamID, 15> kSteppedGlobalIds{
+    kExciterTypeId, kBodyModelId, kToneShaperFilterTypeId, kMorphEnabledId, kMorphCurveId,
+    kMaxPolyphonyId, kVoiceStealingId, kChokeGroupId, kSelectedPadId, kUiModeId,
+    kOutputBusId, kSecondaryEnabledId, kPadEnabledId, kPitchEnvKneeEnabledId, kNoiseCloudId};
+
+/// Coupling Delay: norm 0..1 -> 0.5..2 ms.
+float couplingDelayMsFromNorm(float norm) noexcept
+{
+    return 0.5f + std::clamp(norm, 0.0f, 1.0f) * 1.5f;
+}
+
+/// T3.14: one value the slicer still holds (a Continuous point waiting for its
+/// tick) laid onto a saved kit with the parameter's own mapping: what onParam
+/// and VoicePool::setPadConfigField would store once it is delivered. Writes
+/// only `kit`. Only Continuous IDs are ever pending (policyOf), so the stepped
+/// fields and the selectors are not mapped here.
+void layPendingValue(State::KitSnapshot& kit, ParamID id, double normalized) noexcept
+{
+    const float v = static_cast<float>(normalized);
+    const int padIdx = padIndexFromParamId(static_cast<int>(id));
+    const int padOff = padOffsetFromParamId(static_cast<int>(id));
+    if (padIdx >= 0 && padOff >= 0)
+    {
+        const PadFieldDesc* field = padFieldForOffset(padOff);
+        if (field == nullptr)
+            return;
+        auto& pad = kit.pads[static_cast<std::size_t>(padIdx)];
+        const auto stored = static_cast<double>(clampPadField(*field, v));
+        switch (field->storage)
+        {
+        case PadFieldStorage::Sound:
+            pad.sound[static_cast<std::size_t>(field->soundSlot)] = stored;
+            break;
+        case PadFieldStorage::CouplingAmount:
+            pad.couplingAmount = stored;
+            break;
+        case PadFieldStorage::Macro:
+            pad.macros[static_cast<std::size_t>(field->macroIndex)] = stored;
+            break;
+        case PadFieldStorage::ChokeMirror:
+        case PadFieldStorage::BusMirror:
+            break;
+        }
+        return;
+    }
+    const auto clamped = static_cast<double>(std::clamp(v, 0.0f, 1.0f));
+    switch (id)
+    {
+    case kGlobalCouplingId: kit.globalCoupling = clamped; break;
+    case kSnareBuzzId:      kit.snareBuzz = clamped; break;
+    case kTomResonanceId:   kit.tomResonance = clamped; break;
+    case kCouplingDelayId:  kit.couplingDelayMs = static_cast<double>(couplingDelayMsFromNorm(v)); break;
+    case kMasterGainId:     kit.masterGainNorm = clamped; break;
+    default: break;
+    }
+}
+
 } // namespace
 
 Processor::Processor()
     : pendingLoad_(std::make_unique<PendingLoad>())
     , padCopies_(std::make_unique<std::array<std::array<PadConfig, kNumPads>, 3>>())
     , trimMigration_(std::make_unique<BodyTrimMigrationPending>())
+    , slicer_(std::make_unique<Slicer>())
 {
     setControllerClass(kControllerUID);
 }
@@ -119,7 +189,7 @@ tresult PLUGIN_API Processor::initialize(FUnknown* context)
 }
 
 // ==============================================================================
-// processParameterChanges -- Phase 4 per-pad dispatch
+// onParam (the slicer handler) -- Phase 4 per-pad dispatch
 // ==============================================================================
 
 // Phase 6 (US4 / FR-014, FR-023): rebuild effectiveGain using the current
@@ -180,194 +250,541 @@ void Processor::configureDirtyReceivers() noexcept
     receiverDirtyMask_ = 0u;
 }
 
-void Processor::processParameterChanges(IParameterChanges* paramChanges)
+// T3.14 (block-rate step 3, design section 3): the class follows the step
+// count the controller registers. stepCount > 0 (lists, toggles, steps) is
+// Discrete: every point a step at its own offset, before the events of that
+// sample. stepCount 0 is Continuous: the host's curve, delivered at the
+// reference-cell ticks; a strike-latched field gives each note the curve's
+// value at the last tick before it, in every partition of the host stream.
+// Membrum has no MIDI-mapped controller, trigger or pedal.
+Krate::Plugins::AutomationPolicy Processor::policyOf(ParamID id) noexcept
 {
-    if (!paramChanges)
-        return;
+    const int padOff = padOffsetFromParamId(static_cast<int>(id));
+    const bool stepped =
+        padIndexFromParamId(static_cast<int>(id)) >= 0 && padOff >= 0
+            ? std::ranges::find(kSteppedPadOffsets, padOff) != kSteppedPadOffsets.end()
+            : std::ranges::find(kSteppedGlobalIds, id) != kSteppedGlobalIds.end();
+    return stepped ? Krate::Plugins::AutomationPolicy::Discrete
+                   : Krate::Plugins::AutomationPolicy::Continuous;
+}
 
-    int32 numParams = paramChanges->getParameterCount();
-
+void Processor::onParam(ParamID paramId, double value, Krate::Plugins::AutomationPolicy /*policy*/) noexcept
+{
     // Per-pad IDs (the macros among them) write pad configs: republish them
     // for getState at the end of this block.
-    if (numParams > 0)
-        padsDirty_ = true;
+    padsDirty_ = true;
 
-    // The coupling matrix is rebuilt once, after the loop, when any change of
-    // this block touched one of its inputs (MB-075).
-    bool couplingMatrixDirty = false;
+    const float fValue = static_cast<float>(value);
 
-    for (int32 i = 0; i < numParams; ++i)
+    // ------------------------------------------------------------------
+    // 1. Check if paramId is in per-pad range [kPadBaseId, kPadBaseId + 32*128)
+    // ------------------------------------------------------------------
+    const int padIdx = padIndexFromParamId(static_cast<int>(paramId));
+    const int padOff = padOffsetFromParamId(static_cast<int>(paramId));
+    if (padIdx >= 0 && padOff >= 0)
     {
-        auto* queue = paramChanges->getParameterData(i);
-        if (!queue)
-            continue;
-
-        ParamID paramId = queue->getParameterId();
-        int32 numPoints = queue->getPointCount();
-        if (numPoints <= 0)
-            continue;
-
-        // Use the last point value (most recent)
-        ParamValue value = 0.0;
-        int32 sampleOffset = 0;
-        if (queue->getPoint(numPoints - 1, sampleOffset, value) != kResultOk)
-            continue;
-
-        const float fValue = static_cast<float>(value);
-
-        // ------------------------------------------------------------------
-        // 1. Check if paramId is in per-pad range [kPadBaseId, kPadBaseId + 32*128)
-        // ------------------------------------------------------------------
-        const int padIdx = padIndexFromParamId(static_cast<int>(paramId));
-        const int padOff = padOffsetFromParamId(static_cast<int>(paramId));
-        if (padIdx >= 0 && padOff >= 0)
+        // T4.1: the pad's coupling receiver follows its config (modes,
+        // damping, pan, wire band): re-tune it once this position's values
+        // are delivered (onParamsDelivered).
+        receiverDirtyMask_ |= 1u << static_cast<unsigned>(padIdx);
+        // Dispatch to per-pad config in VoicePool
+        if (padOff == kPadExciterType)
         {
-            // T4.1: the pad's coupling receiver follows its config (modes,
-            // damping, pan, wire band): re-tune it at the next block.
-            receiverDirtyMask_ |= 1u << static_cast<unsigned>(padIdx);
-            // Dispatch to per-pad config in VoicePool
-            if (padOff == kPadExciterType)
-            {
-                const int idx = std::clamp(
-                    static_cast<int>(value * static_cast<double>(ExciterType::kCount)),
-                    0, static_cast<int>(ExciterType::kCount) - 1);
-                voicePool_.setPadConfigSelector(padIdx, padOff, idx);
-                // Phase 5: exciter type change can affect pad category
-                padCategories_[static_cast<size_t>(padIdx)] =
-                    effectivePadCategory(padIdx);
-                couplingMatrixDirty = true;
-            }
-            else if (padOff == kPadBodyModel)
-            {
-                const int idx = std::clamp(
-                    static_cast<int>(value * static_cast<double>(BodyModelType::kCount)),
-                    0, static_cast<int>(BodyModelType::kCount) - 1);
-                voicePool_.setPadConfigSelector(padIdx, padOff, idx);
-                // Phase 5: body model change can affect pad category
-                padCategories_[static_cast<size_t>(padIdx)] =
-                    effectivePadCategory(padIdx);
-                couplingMatrixDirty = true;
-            }
-            else if (padOff == kPadTSPitchEnvTime || padOff == kPadTSPitchEnvEnd ||
-                     padOff == kPadWireCoupling)
-            {
-                voicePool_.setPadConfigField(padIdx, padOff, fValue);
-                // Phase 5 / T3.3 (MB-183): classifyPad reads the pitch-env time
-                // and end (Kick) and the wire coupling (Snare).
-                padCategories_[static_cast<size_t>(padIdx)] =
-                    effectivePadCategory(padIdx);
-                couplingMatrixDirty = true;
-            }
-            else if (padOff == kPadCouplingAmount)
-            {
-                // Phase 6 (US4 / FR-014, FR-023, FR-034): per-pad coupling
-                // amount feeds the effectiveGain formula. Bake amounts into
-                // the matrix so a pad with amount = 0 is fully excluded as
-                // both source and receiver.
-                voicePool_.setPadConfigField(padIdx, padOff, fValue);
-                couplingMatrixDirty = true;
-            }
-            else if (padOff >= kPadMacroTightness && padOff <= kPadMacroComplexity)
-            {
-                // T1.22 (MB-073, MB-173): a macro is an offset on the stored
-                // base fields, applied where the engine reads the pad
-                // (dsp/macro_offsets.h). Only the macro value is stored.
-                const bool changed =
-                    padOff == kPadMacroComplexity &&
-                    voicePool_.padConfig(padIdx).macroComplexity != fValue;
-                voicePool_.setPadConfigField(padIdx, padOff, fValue);
-                // Complexity drives the effective couplingAmount.
-                if (changed)
-                    couplingMatrixDirty = true;
-            }
-            else
-            {
-                voicePool_.setPadConfigField(padIdx, padOff, fValue);
-            }
-            continue;
+            const int idx = std::clamp(
+                static_cast<int>(value * static_cast<double>(ExciterType::kCount)),
+                0, static_cast<int>(ExciterType::kCount) - 1);
+            voicePool_.setPadConfigSelector(padIdx, padOff, idx);
+            // Phase 5: exciter type change can affect pad category
+            padCategories_[static_cast<size_t>(padIdx)] =
+                effectivePadCategory(padIdx);
+            couplingMatrixDirty_ = true;
         }
+        else if (padOff == kPadBodyModel)
+        {
+            const int idx = std::clamp(
+                static_cast<int>(value * static_cast<double>(BodyModelType::kCount)),
+                0, static_cast<int>(BodyModelType::kCount) - 1);
+            voicePool_.setPadConfigSelector(padIdx, padOff, idx);
+            // Phase 5: body model change can affect pad category
+            padCategories_[static_cast<size_t>(padIdx)] =
+                effectivePadCategory(padIdx);
+            couplingMatrixDirty_ = true;
+        }
+        else if (padOff == kPadTSPitchEnvTime || padOff == kPadTSPitchEnvEnd ||
+                 padOff == kPadWireCoupling)
+        {
+            voicePool_.setPadConfigField(padIdx, padOff, fValue);
+            // Phase 5 / T3.3 (MB-183): classifyPad reads the pitch-env time
+            // and end (Kick) and the wire coupling (Snare).
+            padCategories_[static_cast<size_t>(padIdx)] =
+                effectivePadCategory(padIdx);
+            couplingMatrixDirty_ = true;
+        }
+        else if (padOff == kPadCouplingAmount)
+        {
+            // Phase 6 (US4 / FR-014, FR-023, FR-034): per-pad coupling
+            // amount feeds the effectiveGain formula. Bake amounts into
+            // the matrix so a pad with amount = 0 is fully excluded as
+            // both source and receiver.
+            voicePool_.setPadConfigField(padIdx, padOff, fValue);
+            couplingMatrixDirty_ = true;
+        }
+        else if (padOff >= kPadMacroTightness && padOff <= kPadMacroComplexity)
+        {
+            // T1.22 (MB-073, MB-173): a macro is an offset on the stored
+            // base fields, applied where the engine reads the pad
+            // (dsp/macro_offsets.h). Only the macro value is stored.
+            const bool changed =
+                padOff == kPadMacroComplexity &&
+                voicePool_.padConfig(padIdx).macroComplexity != fValue;
+            voicePool_.setPadConfigField(padIdx, padOff, fValue);
+            // Complexity drives the effective couplingAmount.
+            if (changed)
+                couplingMatrixDirty_ = true;
+        }
+        else
+        {
+            voicePool_.setPadConfigField(padIdx, padOff, fValue);
+        }
+        return;
+    }
 
-        // ------------------------------------------------------------------
-        // 2. Global-only params
-        // ------------------------------------------------------------------
-        switch (paramId)
-        {
-        case kMaxPolyphonyId:
-        {
-            const int nClamped = 4 + stepFromNormalized(static_cast<double>(fValue), 12);
-            maxPolyphony_.store(nClamped);
-            voicePool_.setMaxPolyphony(nClamped);
-            break;
-        }
-        case kVoiceStealingId:
-        {
-            const float clamped = std::clamp(fValue, 0.0f, 1.0f);
-            const int idx = std::clamp(static_cast<int>(clamped * 3.0f), 0, 2);
-            voiceStealingPolicy_.store(idx);
-            voicePool_.setVoiceStealingPolicy(
-                static_cast<VoiceStealingPolicy>(idx));
-            break;
-        }
+    // ------------------------------------------------------------------
+    // 2. Global-only params
+    // ------------------------------------------------------------------
+    switch (paramId)
+    {
+    case kMaxPolyphonyId:
+    {
+        const int nClamped = 4 + stepFromNormalized(static_cast<double>(fValue), 12);
+        maxPolyphony_.store(nClamped);
+        voicePool_.setMaxPolyphony(nClamped);
+        break;
+    }
+    case kVoiceStealingId:
+    {
+        const float clamped = std::clamp(fValue, 0.0f, 1.0f);
+        const int idx = std::clamp(static_cast<int>(clamped * 3.0f), 0, 2);
+        voiceStealingPolicy_.store(idx);
+        voicePool_.setVoiceStealingPolicy(
+            static_cast<VoiceStealingPolicy>(idx));
+        break;
+    }
 
-        // ------------------------------------------------------------------
-        // 3. The selected-pad proxy IDs (Material, Body, the tone shaper,
-        //    ...) are UI-only binding targets (MB-072, MB-163): the controller
-        //    sends a proxy gesture on the selected pad's per-pad ID, so they
-        //    are not handled here and fall to default. The per-pad route above
-        //    is the only way a pad field changes (MB-131, MB-117).
-        // ------------------------------------------------------------------
-        case kSelectedPadId:
-        {
-            selectedPadIndex_ = stepFromNormalized(static_cast<double>(fValue), 31);
-            break;
-        }
+    // ------------------------------------------------------------------
+    // 3. The selected-pad proxy IDs (Material, Body, the tone shaper,
+    //    ...) are UI-only binding targets (MB-072, MB-163): the controller
+    //    sends a proxy gesture on the selected pad's per-pad ID, so they
+    //    are not handled here and fall to default. The per-pad route above
+    //    is the only way a pad field changes (MB-131, MB-117).
+    // ------------------------------------------------------------------
+    case kSelectedPadId:
+    {
+        selectedPadIndex_ = stepFromNormalized(static_cast<double>(fValue), 31);
+        break;
+    }
 
-        // ---- Phase 5: Coupling parameters ----
-        case kGlobalCouplingId:
-        {
-            const float clamped = std::clamp(fValue, 0.0f, 1.0f);
-            globalCoupling_.store(clamped, std::memory_order_relaxed);
-            receivers_.setGlobalAmount(clamped);
-            break;
-        }
-        case kSnareBuzzId:
-        {
-            const float clamped = std::clamp(fValue, 0.0f, 1.0f);
-            snareBuzz_.store(clamped, std::memory_order_relaxed);
-            couplingMatrixDirty = true;
-            break;
-        }
-        case kTomResonanceId:
-        {
-            const float clamped = std::clamp(fValue, 0.0f, 1.0f);
-            tomResonance_.store(clamped, std::memory_order_relaxed);
-            couplingMatrixDirty = true;
-            break;
-        }
-        case kCouplingDelayId:
-        {
-            // Denormalize from [0, 1] to [0.5, 2.0] ms
-            const float clamped = std::clamp(fValue, 0.0f, 1.0f);
-            const float delayMs = 0.5f + clamped * 1.5f;
-            couplingDelayMs_.store(delayMs, std::memory_order_relaxed);
-            break;
-        }
+    // ---- Phase 5: Coupling parameters ----
+    case kGlobalCouplingId:
+    {
+        const float clamped = std::clamp(fValue, 0.0f, 1.0f);
+        globalCoupling_.store(clamped, std::memory_order_relaxed);
+        receivers_.setGlobalAmount(clamped);
+        break;
+    }
+    case kSnareBuzzId:
+    {
+        const float clamped = std::clamp(fValue, 0.0f, 1.0f);
+        snareBuzz_.store(clamped, std::memory_order_relaxed);
+        couplingMatrixDirty_ = true;
+        break;
+    }
+    case kTomResonanceId:
+    {
+        const float clamped = std::clamp(fValue, 0.0f, 1.0f);
+        tomResonance_.store(clamped, std::memory_order_relaxed);
+        couplingMatrixDirty_ = true;
+        break;
+    }
+    case kCouplingDelayId:
+    {
+        // Denormalize from [0, 1] to [0.5, 2.0] ms
+        couplingDelayMs_.store(couplingDelayMsFromNorm(fValue), std::memory_order_relaxed);
+        break;
+    }
 
-        // ---- Phase 9: global master output gain ----
-        case kMasterGainId:
-        {
-            const float clamped = std::clamp(fValue, 0.0f, 1.0f);
-            masterGainNorm_.store(clamped, std::memory_order_relaxed);
-            break;
-        }
+    // ---- Phase 9: global master output gain ----
+    case kMasterGainId:
+    {
+        const float clamped = std::clamp(fValue, 0.0f, 1.0f);
+        masterGainNorm_.store(clamped, std::memory_order_relaxed);
+        break;
+    }
 
-        default:
-            break;
+    default:
+        break;
+    }
+}
+
+// T3.14: once per position where values were delivered (a Discrete point's
+// offset, a cell tick), after all of them and before the events of that
+// sample: the coupling matrix is rebuilt once when any of them touched one of
+// its inputs (MB-075), then the receivers whose pad, matrix or kit changed are
+// re-tuned once (T4.1).
+void Processor::onParamsDelivered(std::size_t /*offset*/) noexcept
+{
+    applyCouplingChanges();
+}
+
+// T3.14: a kit load, setupProcessing and a kit-switch fade leave receivers to
+// re-tune without a delivered value; they are re-tuned at the next cell tick
+// (an absolute position, the call start at 44.1 kHz / 512), and retried at
+// each tick while a fade defers them.
+void Processor::onCell(std::size_t /*offset*/) noexcept
+{
+    applyCouplingChanges();
+}
+
+bool Processor::wantsCell() const noexcept
+{
+    return couplingMatrixDirty_ || receiverDirtyMask_ != 0u;
+}
+
+void Processor::applyCouplingChanges() noexcept
+{
+    if (couplingMatrixDirty_)
+    {
+        couplingMatrixDirty_ = false;
+        recomputeCouplingMatrix();
+    }
+    configureDirtyReceivers();
+}
+
+void Processor::onEvent(const Event& event) noexcept
+{
+    applyNoteEvent(event);
+}
+
+// Render samples [offset, offset + n) of this block: the voices, then the
+// post-voice stage (aux delay, coupling, NaN rail, bus limiter, master gain,
+// kit-fade countdowns) for the same samples. The slicer calls it only with a
+// usable main bus and 0 < n <= kVoicePoolMaxBlock (T3.12). T3.13 (design
+// section 4, step 2): the post-voice stage runs per slice, so the output of a
+// slice is complete when render returns, and a cut never separates the voices
+// of a slice from their bus processing.
+void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& /*ctx*/) noexcept
+{
+    const auto start = static_cast<int32>(offset);
+    const auto len = static_cast<int32>(n);
+    float* const outL = callOutL_ + start;
+    float* const outR = callOutR_ + start;
+
+    // The voices, feed offset 0: the pool's source buffers then describe
+    // this slice, with a new active-source mask from its first sample.
+    if (callNumOutputBuses_ <= 1)
+    {
+        // No aux buses available -- fall back to Phase 3 behavior
+        voicePool_.processBlock(outL, outR, len);
+    }
+    else
+    {
+        std::array<float*, kMaxOutputBuses> segL{};
+        std::array<float*, kMaxOutputBuses> segR{};
+        for (int b = 1; b < callNumOutputBuses_; ++b)
+        {
+            const auto i = static_cast<std::size_t>(b);
+            segL[i] = callAuxL_[i] != nullptr ? callAuxL_[i] + start : nullptr;
+            segR[i] = callAuxR_[i] != nullptr ? callAuxR_[i] + start : nullptr;
+        }
+        voicePool_.processBlock(outL, outR,
+                                segL.data(), segR.data(),
+                                busActive_.data(), callNumOutputBuses_, len);
+
+        // T4.26 (MB-241): the aux buses take the main-bus limiter's
+        // look-ahead delay, so every output bus stays sample-aligned.
+        for (int b = 1; b < callNumOutputBuses_; ++b)
+        {
+            const auto i = static_cast<std::size_t>(b);
+            if (callAuxL_[i] != nullptr && callAuxR_[i] != nullptr)
+                delayAuxBus(b, callAuxL_[i] + start, callAuxR_[i] + start, len);
         }
     }
 
-    if (couplingMatrixDirty)
-        recomputeCouplingMatrix();
+    // ============================================================
+    // Cross-pad coupling (FR-072; receiver model, fix plan T4.1)
+    // per-pad pre-pan voice outputs -> CouplingMatrix -> receivers (each
+    // pad's own modes, a snare's wires) -> delay -> energy limiter ->
+    // add to L/R at each receiving pad's pan.
+    // T2.27 (MB-066): the sources are pre-pan, so a panned pad drives
+    // coupling as hard as a centred one.
+    // Skip the loop when coupling is bypassed (Global Coupling = 0).
+    // T2.26 (MB-064): also skip it once no voice and no receiver has
+    // been active for the idle hold (2 ms maximum delay + 100 ms), which
+    // drains the delay lines; they are cleared when the skip starts, so
+    // the next hit starts from empty lines. A kit-switch fade always
+    // runs to its end.
+    // ============================================================
+    // Block-rate T4.6 (BR-082, BR-205): the hold is counted in rendered samples and
+    // the skip starts at the sample where it is reached AND the limiter
+    // envelope is under its cap; there the delay lines and the limiter are
+    // reset and the rest of the slice is skipped. The lines then hold only
+    // zeros (the idle receivers render exact zeros) and a sub-cap envelope,
+    // kept or reset, never changes an output sample (instant attack), so the
+    // skip is an exact no-op on the output whatever the slice lengths.
+    const bool voicesIdle = !voicePool_.isAnyVoiceActive();
+    const bool couplingIdle = !receivers_.isRinging();
+    // The main silence check after slicer_.run() reads it from the last slice.
+    lastSliceIdle_ = voicesIdle && couplingIdle;
+    if (!(voicesIdle && couplingIdle))
+    {
+        couplingIdleSamples_ = 0;
+    }
+    bool receiversRan = false;
+    if (!receivers_.isBypassed()
+        && (couplingIdleSamples_ < couplingIdleHoldSamples_ || couplingFadeRemaining_ > 0
+            || couplingLimiter_.envelope() > CouplingEnergyLimiter::kThreshold))
+    {
+        const bool countIdle = voicesIdle && couplingIdle;
+        receiversRan = true;
+        const float delayMs = couplingDelayMs_.load(std::memory_order_relaxed);
+        const float delaySamples = delayMs * static_cast<float>(sampleRate_) * 0.001f;
+        float* cl = couplingScratchL_.get();
+        float* cr = couplingScratchR_.get();
+        // A slice is at most kVoicePoolMaxBlock, the size of the scratch.
+        std::fill(cl, cl + len, 0.0f);
+        std::fill(cr, cr + len, 0.0f);
+        receivers_.process(voicePool_.sourceBuffers(), voicePool_.activeSourceMask(),
+                           couplingMatrix_.effectiveGainArray(), cl, cr, len);
+
+        for (int32 s = 0; s < len; ++s)
+        {
+            float l = couplingDelay_.readLinear(delaySamples);
+            float r = couplingDelayR_.readLinear(delaySamples);
+            couplingDelay_.write(cl[s]);
+            couplingDelayR_.write(cr[s]);
+            couplingLimiter_.processStereo(l, r);
+            // T2.3 (MB-054): after a kit load the old kit's coupling
+            // tail fades linearly over 5 ms; then the receivers are
+            // flushed and take the new kit's amount (finishCouplingFade).
+            if (couplingFadeRemaining_ > 0)
+            {
+                const float fade = static_cast<float>(couplingFadeRemaining_)
+                                 / static_cast<float>(kitFadeSamples_);
+                l *= fade;
+                r *= fade;
+                if (--couplingFadeRemaining_ == 0)
+                    finishCouplingFade();
+            }
+            couplingReturnPeak_ = std::max({couplingReturnPeak_, std::abs(l), std::abs(r)});
+            outL[s] += l;
+            outR[s] += r;
+            // T4.6: the idle hold, per rendered sample. A kit-switch fade
+            // always runs to its end (and its flush restarts the hold).
+            if (countIdle && couplingFadeRemaining_ == 0)
+            {
+                if (couplingIdleSamples_ < couplingIdleHoldSamples_)
+                    ++couplingIdleSamples_;
+                if (couplingIdleSamples_ >= couplingIdleHoldSamples_
+                    && couplingLimiter_.envelope() <= CouplingEnergyLimiter::kThreshold)
+                {
+                    couplingDelay_.reset();
+                    couplingDelayR_.reset();
+                    couplingLimiter_.reset();
+                    break;
+                }
+            }
+        }
+    }
+    else if (receivers_.isBypassed() && couplingFadeRemaining_ == 0
+             && (receivers_.isRinging() || couplingLimiter_.envelope() > 0.0f))
+    {
+        // T4.1: Global Coupling reached 0 while receivers still rang.
+        // Bypassed receivers are not processed, so their state would
+        // wait and replay when coupling is turned back on: flush it once
+        // (receivers, air-path delays, energy envelope).
+        resetCouplingState();
+    }
+    // T4.6: the receivers' wire-noise clock counts every sample of the call.
+    if (!receiversRan)
+        receivers_.advanceClock(len);
+
+    // ============================================================
+    // T2.2 (MB-010, MB-154): the main bus NaN rail, one check per slice,
+    // before the limiter. The voice rail (DrumVoice::processBlock) cleans
+    // each voice; this catches what reaches the bus another way (the
+    // coupling return). A NaN or Inf anywhere makes the sum non-finite:
+    // silence the slice and flush the limiter and the coupling state
+    // (engine, delay, energy envelope), so neither the -20 dBFS coupling
+    // cap nor the bus stays latched. Every reset is allocation-free.
+    // ============================================================
+    {
+        float busSum = 0.0f;
+        for (int32 s = 0; s < len; ++s)
+            busSum += outL[s] + outR[s];
+        if (!Krate::DSP::detail::isFinite(busSum))
+        {
+            std::fill(outL, outL + len, 0.0f);
+            std::fill(outR, outR + len, 0.0f);
+            busLimiter_.reset();
+            ++busLimiterResets_;
+            resetCouplingState();
+        }
+    }
+
+    // ============================================================
+    // Gain-staging Step 1: main-bus true-peak brickwall limiter.
+    // Runs AFTER the voice sum + coupling return and BEFORE the master
+    // gain, so it bounds the mix to -1 dBTP. This is what lets the
+    // per-voice path drop its softClip gain stage (Step 2): the bus,
+    // not each voice, guarantees the ceiling.
+    // ============================================================
+    busLimiter_.processBlock(outL, outR, len);
+    ++busLimiterCalls_;
+
+    // ============================================================
+    // Phase 9: master output gain on the main bus only.
+    // norm 0..1 -> dB -24..+12 -> linear gain. The peak meter in
+    // process() observes the post-master signal so the UI level reflects
+    // what the host actually receives.
+    // ============================================================
+    // T2.10 (MB-059): a new target (host automation, a kit load) starts a
+    // 10 ms geometric ramp (equal dB per sample) from the gain applied to
+    // the last sample; the ramp runs across slice and block boundaries, so
+    // the curve does not depend on the host block size, and a new target
+    // mid-ramp restarts from the current value. The ramp ends on the target
+    // exactly. The target is read at the slice's start.
+    // T2.3 (MB-091): while the old kit's voices fade out after a kit load
+    // no new target is taken, so the fading tail is not raised; the ramp
+    // follows the fade.
+    {
+        if (kitFadeRemaining_ == 0)
+        {
+            const float target =
+                masterGainFromNorm(masterGainNorm_.load(std::memory_order_relaxed));
+            if (target != masterGainTarget_)
+            {
+                masterGainTarget_ = target;
+                if (masterGainRampSamples_ > 1 && target != masterGainApplied_)
+                {
+                    masterGainRatio_ = std::pow(
+                        target / masterGainApplied_,
+                        1.0f / static_cast<float>(masterGainRampSamples_));
+                    masterGainRampRemaining_ = masterGainRampSamples_;
+                }
+                else
+                {
+                    masterGainApplied_ = target;
+                    masterGainRampRemaining_ = 0;
+                }
+            }
+        }
+
+        int32 s = 0;
+        for (; s < len && masterGainRampRemaining_ > 0; ++s)
+        {
+            if (--masterGainRampRemaining_ == 0)
+                masterGainApplied_ = masterGainTarget_;
+            else
+                masterGainApplied_ *= masterGainRatio_;
+            outL[s] *= masterGainApplied_;
+            outR[s] *= masterGainApplied_;
+        }
+        if (s < len && masterGainApplied_ != 1.0f)
+        {
+            const float gain = masterGainApplied_;
+            for (; s < len; ++s)
+            {
+                outL[s] *= gain;
+                outR[s] *= gain;
+            }
+        }
+    }
+
+    // T2.3 (MB-054, MB-091): a coupling fade the loop above did not render
+    // (the engine went bypassed under automation) has nothing audible left:
+    // end it now.
+    if (couplingFadeRemaining_ > 0 && receivers_.isBypassed())
+        finishCouplingFade();
+    advanceKitFade(len);
+    kitCutBase_ = offset + n;  // T4.8: the countdowns now count from the next slice
+}
+
+// T2.3 (MB-054, MB-091), region process:kit-fade: the kit-fade and
+// limiter-reset countdowns over n more samples (a slice, or a call that
+// rendered none).
+// Once the old kit's voices and coupling tail have faded, clear the bus
+// limiter's gain reduction so the new kit's first hit is not ducked by
+// the old kit's last one. Only when nothing sounds: resetting the gain
+// under a sounding voice (one struck during the fade) would step it, and
+// that voice keeps the limiter's normal release instead.
+// T4.26: the limiter's look-ahead delay still holds the last
+// reportedLatency_ samples of the fade, so the reset waits until they have
+// left it; resetting at once would cut them (a step at the fade's end).
+// Block-rate T4.8 (BR-084): the countdowns are cut positions of the slicer
+// (nextCut), so in render a countdown reaches exactly 0 at a slice end; the
+// action belongs to the next sample and runs in onCut, after that sample's
+// events. A call that renders no slice may overshoot: the counter stops at 0
+// and the action runs at the next rendered slice start.
+void Processor::advanceKitFade(int32 n) noexcept
+{
+    if (kitFadeRemaining_ > 0)
+    {
+        kitFadeRemaining_ = std::max(0, kitFadeRemaining_ - n);
+        if (kitFadeRemaining_ == 0)
+            kitFadeEndDue_ = true;
+    }
+    else if (limiterResetRemaining_ > 0)
+    {
+        limiterResetRemaining_ = std::max(0, limiterResetRemaining_ - n);
+    }
+}
+
+// T4.8: the next kit-fade cut, as a call offset. A due action is at the slice
+// start the counters count from; a running countdown ends that many samples on.
+std::size_t Processor::nextCut(std::size_t from) const noexcept
+{
+    std::size_t cut = std::numeric_limits<std::size_t>::max();
+    if (kitFadeEndDue_ || limiterResetRemaining_ == 0)
+        cut = kitCutBase_;
+    else if (kitFadeRemaining_ > 0)
+        cut = kitCutBase_ + static_cast<std::size_t>(kitFadeRemaining_);
+    else if (limiterResetRemaining_ > 0)
+        cut = kitCutBase_ + static_cast<std::size_t>(limiterResetRemaining_);
+    return std::max(from, cut);
+}
+
+// T4.8: at the sample where a countdown reached 0. "Nothing sounds" is read
+// after the events of this sample, so a note at exactly this sample counts as
+// sounding at every block size. The fade ended exactly here, so the reset
+// waits the whole look-ahead; the master-gain stage of the slice starting here
+// takes the new target at its first sample.
+void Processor::onCut(std::size_t /*offset*/) noexcept
+{
+    const bool silent = couplingFadeRemaining_ == 0 && !voicePool_.isAnyVoiceActive();
+    if (limiterResetRemaining_ == 0)
+    {
+        limiterResetRemaining_ = -1;
+        if (silent)
+        {
+            busLimiter_.reset();
+            ++busLimiterResets_;
+        }
+    }
+    if (kitFadeEndDue_)
+    {
+        kitFadeEndDue_ = false;
+        if (silent)
+        {
+            const int flush = static_cast<int>(busLimiter_.lookaheadSamples());
+            if (flush <= 0)
+            {
+                busLimiter_.reset();
+                ++busLimiterResets_;
+            }
+            else
+                limiterResetRemaining_ = flush;
+        }
+    }
 }
 
 // Apply the queued editor audition events ("AuditionPad" / "AuditionPadOff",
@@ -411,24 +828,6 @@ void Processor::consumePendingAudition()
             padsStarted |= padBit;
         }
         auditionQueue_.pop();
-    }
-}
-
-// Apply every MIDI event of the list at once, ignoring sampleOffset. Only the
-// zero-sample flush call uses it (T1.14 / MB-089); a rendering block applies
-// each event at its own sample inside the render loop of process().
-void Processor::processEvents(IEventList* events)
-{
-    if (!events)
-        return;
-
-    int32 numEvents = events->getEventCount();
-    for (int32 i = 0; i < numEvents; ++i)
-    {
-        Event event{};
-        if (events->getEvent(i, event) != kResultOk)
-            continue;
-        applyNoteEvent(event);
     }
 }
 
@@ -485,36 +884,22 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
     // this block's parameter changes, so they apply on top of the new kit.
     consumePendingLoad();
 
-    processParameterChanges(data.inputParameterChanges);
-    // T4.1: receivers whose pad, matrix or kit changed are re-tuned once.
-    configureDirtyReceivers();
-
-    // T1.14 (MB-089): a zero-sample call is the host's parameter flush
-    // (ivstaudioprocessor.h, ProcessData::numSamples). Its parameter changes
-    // were applied above; its events apply at once. No render, meters or CPU
-    // timing.
-    if (data.numSamples <= 0)
-    {
-        processEvents(data.inputEvents);
-        consumePendingAudition();
-        if (padsDirty_)
-            publishPadConfigs();
-        return kResultOk;
-    }
-
-    const bool hasMainOut = data.numOutputs > 0 && data.outputs != nullptr;
-    float* outL = nullptr;
-    float* outR = nullptr;
+    // T3.12 (BR-134): the main bus through the shared guard (process_bus.h):
+    // outputs, channel buffers, two channels and both pointers present. With
+    // no usable main bus the slicer still delivers the call's parameters and
+    // events and renders nothing.
+    const Krate::Plugins::StereoOut mainOut = Krate::Plugins::resolveMainOut(data);
+    const bool hasMainOut = mainOut.valid;
+    float* const outL = mainOut.left;
+    float* const outR = mainOut.right;
 
     // FR-044 / FR-048: auxiliary bus buffer pointers from data.outputs[1..N]
     int numOutputBuses = 0;
     std::array<float*, kMaxOutputBuses> auxLPtrs{};
     std::array<float*, kMaxOutputBuses> auxRPtrs{};
 
-    if (hasMainOut)
+    if (hasMainOut && data.numSamples > 0)
     {
-        outL = data.outputs[0].channelBuffers32[0];
-        outR = data.outputs[0].channelBuffers32[1];
         numOutputBuses = std::min(static_cast<int>(data.numOutputs), kMaxOutputBuses);
 
         for (int b = 1; b < numOutputBuses; ++b)
@@ -538,74 +923,46 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
         }
     }
 
-    // Render the voices over [start, start + len) of this block. Each segment
-    // is a normal VoicePool::processBlock call on buffers advanced by `start`.
-    const auto renderVoices = [&](int32 start, int32 len) {
-        if (!hasMainOut || len <= 0)
-            return;
-        if (numOutputBuses <= 1)
-        {
-            // No aux buses available -- fall back to Phase 3 behavior
-            voicePool_.processBlock(outL + start, outR + start, len, start);
-            return;
-        }
-        std::array<float*, kMaxOutputBuses> segL{};
-        std::array<float*, kMaxOutputBuses> segR{};
-        for (int b = 1; b < numOutputBuses; ++b)
-        {
-            const auto i = static_cast<std::size_t>(b);
-            segL[i] = auxLPtrs[i] != nullptr ? auxLPtrs[i] + start : nullptr;
-            segR[i] = auxRPtrs[i] != nullptr ? auxRPtrs[i] + start : nullptr;
-        }
-        voicePool_.processBlock(outL + start, outR + start,
-                                segL.data(), segR.data(),
-                                busActive_.data(), numOutputBuses, len, start);
-    };
-
     // An audition request (IMessage "AuditionPad") starts at sample 0.
-    consumePendingAudition();
+    if (data.numSamples > 0)
+        consumePendingAudition();
 
-    // T1.14 (MB-051): every note event starts at its Event::sampleOffset. The
-    // block is rendered in segments split at the event offsets, the event
-    // applied between them. An out-of-order or out-of-range offset applies at
-    // the current position; nothing is rendered backwards. Iterates the host
-    // list in place: no allocation.
+    // T3.12 / T3.14: the shared slicer (block_slicer.h) delivers the call's
+    // parameters (Discrete steps at their offsets, Continuous values at the
+    // reference-cell ticks, policyOf) and renders the voices (render) in
+    // slices cut there and at the event offsets, each event applied (onEvent)
+    // at its own sample after the values of that sample: T1.14 (MB-051). The
+    // cursor sorts the list by offset (BR-037); offsets are clamped into the
+    // block. T1.14 (MB-089): a zero-sample call is the host's parameter flush
+    // (ivstaudioprocessor.h, ProcessData::numSamples): its steps and its
+    // events apply at once, in list order, its Continuous values wait for the
+    // next tick (getState saves them), and nothing renders.
+    callOutL_ = outL;
+    callOutR_ = outR;
+    callNumOutputBuses_ = numOutputBuses;
+    callAuxL_ = auxLPtrs;
+    callAuxR_ = auxRPtrs;
+    kitCutBase_ = 0;  // T4.8: the kit-fade countdowns count from this call's first slice
+    slicer_->run(data, *this);
+
+    // The zero-sample call: the audition queue after the events, as before;
+    // no render, meters or CPU timing.
+    if (data.numSamples <= 0)
     {
-        const int32 numSamples = data.numSamples;
-        int32 pos = 0;
-        if (data.inputEvents != nullptr)
-        {
-            const int32 numEvents = data.inputEvents->getEventCount();
-            for (int32 i = 0; i < numEvents; ++i)
-            {
-                Event event{};
-                if (data.inputEvents->getEvent(i, event) != kResultOk)
-                    continue;
-                const int32 off = std::clamp(event.sampleOffset, pos, numSamples - 1);
-                if (off > pos)
-                {
-                    renderVoices(pos, off - pos);
-                    pos = off;
-                }
-                applyNoteEvent(event);
-            }
-        }
-        renderVoices(pos, numSamples - pos);
+        consumePendingAudition();
+        if (padsDirty_)
+            publishPadConfigs();
+        return kResultOk;
     }
 
+    // T3.13: render() ran the post-voice stage for every slice (aux delay,
+    // coupling, NaN rail, bus limiter, master gain, kit-fade countdowns).
+    // What is published once per call stays here: the silence flags from
+    // the whole block, the pad glow, the meters and the pad configs.
     if (hasMainOut)
     {
         if (numOutputBuses > 1)
         {
-            // T4.26 (MB-241): the aux buses take the main-bus limiter's
-            // look-ahead delay, so every output bus stays sample-aligned.
-            for (int b = 1; b < numOutputBuses; ++b)
-            {
-                const auto i = static_cast<std::size_t>(b);
-                if (auxLPtrs[i] != nullptr && auxRPtrs[i] != nullptr)
-                    delayAuxBus(b, auxLPtrs[i], auxRPtrs[i], data.numSamples);
-            }
-
             // Set silence flags for aux buses
             for (int b = 1; b < numOutputBuses; ++b)
             {
@@ -626,177 +983,14 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
             }
         }
 
-        // ============================================================
-        // Cross-pad coupling (FR-072; receiver model, fix plan T4.1)
-        // per-pad pre-pan voice outputs -> CouplingMatrix -> receivers (each
-        // pad's own modes, a snare's wires) -> delay -> energy limiter ->
-        // add to L/R at each receiving pad's pan.
-        // T2.27 (MB-066): the sources are pre-pan, so a panned pad drives
-        // coupling as hard as a centred one.
-        // Skip the loop when coupling is bypassed (Global Coupling = 0).
-        // T2.26 (MB-064): also skip it once no voice and no receiver has
-        // been active for the idle hold (2 ms maximum delay + 100 ms), which
-        // drains the delay lines; they are cleared when the skip starts, so
-        // the next hit starts from empty lines. A kit-switch fade always
-        // runs to its end.
-        // ============================================================
-        const bool voicesIdle = !voicePool_.isAnyVoiceActive();
-        const bool couplingIdle = !receivers_.isRinging();
-        if (!(voicesIdle && couplingIdle))
-        {
-            couplingIdleSamples_ = 0;
-        }
-        else if (couplingIdleSamples_ < couplingIdleHoldSamples_)
-        {
-            couplingIdleSamples_ += data.numSamples;
-            if (couplingIdleSamples_ >= couplingIdleHoldSamples_)
-            {
-                couplingDelay_.reset();
-                couplingDelayR_.reset();
-            }
-        }
-        if (!receivers_.isBypassed()
-            && (couplingIdleSamples_ < couplingIdleHoldSamples_ || couplingFadeRemaining_ > 0))
-        {
-            const float delayMs = couplingDelayMs_.load(std::memory_order_relaxed);
-            const float delaySamples = delayMs * static_cast<float>(sampleRate_) * 0.001f;
-            const int32 n = std::min(data.numSamples, couplingBlockSize_);
-            float* cl = couplingScratchL_.get();
-            float* cr = couplingScratchR_.get();
-            std::fill(cl, cl + n, 0.0f);
-            std::fill(cr, cr + n, 0.0f);
-            receivers_.process(voicePool_.sourceBuffers(), voicePool_.activeSourceMask(),
-                               couplingMatrix_.effectiveGainArray(), cl, cr, n);
-
-            for (int32 s = 0; s < data.numSamples; ++s)
-            {
-                float l = couplingDelay_.readLinear(delaySamples);
-                float r = couplingDelayR_.readLinear(delaySamples);
-                couplingDelay_.write(s < n ? cl[s] : 0.0f);
-                couplingDelayR_.write(s < n ? cr[s] : 0.0f);
-                couplingLimiter_.processStereo(l, r);
-                // T2.3 (MB-054): after a kit load the old kit's coupling
-                // tail fades linearly over 5 ms; then the receivers are
-                // flushed and take the new kit's amount (finishCouplingFade).
-                if (couplingFadeRemaining_ > 0)
-                {
-                    const float fade = static_cast<float>(couplingFadeRemaining_)
-                                     / static_cast<float>(kitFadeSamples_);
-                    l *= fade;
-                    r *= fade;
-                    if (--couplingFadeRemaining_ == 0)
-                        finishCouplingFade();
-                }
-                couplingReturnPeak_ = std::max({couplingReturnPeak_, std::abs(l), std::abs(r)});
-                outL[s] += l;
-                outR[s] += r;
-            }
-        }
-        else if (receivers_.isBypassed() && couplingFadeRemaining_ == 0
-                 && (receivers_.isRinging() || couplingLimiter_.envelope() > 0.0f))
-        {
-            // T4.1: Global Coupling reached 0 while receivers still rang.
-            // Bypassed receivers are not processed, so their state would
-            // wait and replay when coupling is turned back on: flush it once
-            // (receivers, air-path delays, energy envelope).
-            resetCouplingState();
-        }
-
-        // ============================================================
-        // T2.2 (MB-010, MB-154): the main bus NaN rail, one check per block,
-        // before the limiter. The voice rail (DrumVoice::processBlock) cleans
-        // each voice; this catches what reaches the bus another way (the
-        // coupling return). A NaN or Inf anywhere makes the sum non-finite:
-        // silence the block and flush the limiter and the coupling state
-        // (engine, delay, energy envelope), so neither the -20 dBFS coupling
-        // cap nor the bus stays latched. Every reset is allocation-free.
-        // ============================================================
-        {
-            float busSum = 0.0f;
-            for (int32 s = 0; s < data.numSamples; ++s)
-                busSum += outL[s] + outR[s];
-            if (!Krate::DSP::detail::isFinite(busSum))
-            {
-                std::fill(outL, outL + data.numSamples, 0.0f);
-                std::fill(outR, outR + data.numSamples, 0.0f);
-                busLimiter_.reset();
-                resetCouplingState();
-            }
-        }
-
-        // ============================================================
-        // Gain-staging Step 1: main-bus true-peak brickwall limiter.
-        // Runs AFTER the voice sum + coupling return and BEFORE the master
-        // gain, so it bounds the mix to -1 dBTP. This is what lets the
-        // per-voice path drop its softClip gain stage (Step 2): the bus,
-        // not each voice, guarantees the ceiling.
-        // ============================================================
-        busLimiter_.processBlock(outL, outR, data.numSamples);
-
-        // ============================================================
-        // Phase 9: master output gain on the main bus only.
-        // norm 0..1 -> dB -24..+12 -> linear gain. The peak meter below
-        // observes the post-master signal so the UI level reflects what
-        // the host actually receives.
-        // ============================================================
-        // T2.10 (MB-059): a new target (host automation, a kit load) starts a
-        // 10 ms geometric ramp (equal dB per sample) from the gain applied to
-        // the last sample; the ramp runs across block boundaries, so the curve
-        // does not depend on the host block size, and a new target mid-ramp
-        // restarts from the current value. The ramp ends on the target exactly.
-        // T2.3 (MB-091): while the old kit's voices fade out after a kit load
-        // no new target is taken, so the fading tail is not raised; the ramp
-        // follows the fade.
-        {
-            if (kitFadeRemaining_ == 0)
-            {
-                const float target =
-                    masterGainFromNorm(masterGainNorm_.load(std::memory_order_relaxed));
-                if (target != masterGainTarget_)
-                {
-                    masterGainTarget_ = target;
-                    if (masterGainRampSamples_ > 1 && target != masterGainApplied_)
-                    {
-                        masterGainRatio_ = std::pow(
-                            target / masterGainApplied_,
-                            1.0f / static_cast<float>(masterGainRampSamples_));
-                        masterGainRampRemaining_ = masterGainRampSamples_;
-                    }
-                    else
-                    {
-                        masterGainApplied_ = target;
-                        masterGainRampRemaining_ = 0;
-                    }
-                }
-            }
-
-            int32 s = 0;
-            for (; s < data.numSamples && masterGainRampRemaining_ > 0; ++s)
-            {
-                if (--masterGainRampRemaining_ == 0)
-                    masterGainApplied_ = masterGainTarget_;
-                else
-                    masterGainApplied_ *= masterGainRatio_;
-                outL[s] *= masterGainApplied_;
-                outR[s] *= masterGainApplied_;
-            }
-            if (s < data.numSamples && masterGainApplied_ != 1.0f)
-            {
-                const float gain = masterGainApplied_;
-                for (; s < data.numSamples; ++s)
-                {
-                    outL[s] *= gain;
-                    outR[s] *= gain;
-                }
-            }
-        }
-
         // T2.26 (MB-064, MB-182): the main bus is flagged silent from what it
         // holds, not from whether coupling is enabled. With no voice and no
         // coupling resonator active, a block whose every sample is below
         // -140 dBFS is zeroed and flagged; otherwise the flag is cleared.
+        // T3.13: "no voice and no resonator active" as the last slice found it
+        // after its voices (lastSliceIdle_, set in render).
         bool mainSilent = false;
-        if (voicesIdle && couplingIdle)
+        if (lastSliceIdle_)
         {
             constexpr float kSilenceThreshold = 1e-7f;  // -140 dBFS
             mainSilent = true;
@@ -818,47 +1012,15 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
         data.outputs[0].silenceFlags = mainSilent ? 3ULL : 0ULL;
     }
 
-    // T2.3 (MB-054, MB-091): a coupling fade the loop above did not render
-    // (the engine went bypassed under automation, or there is no main bus)
-    // has nothing audible left: end it now.
-    if (couplingFadeRemaining_ > 0 && (!hasMainOut || receivers_.isBypassed()))
-        finishCouplingFade();
-
-    // Once the old kit's voices and coupling tail have faded, clear the bus
-    // limiter's gain reduction so the new kit's first hit is not ducked by
-    // the old kit's last one. Only when nothing sounds: resetting the gain
-    // under a sounding voice (one struck during the fade) would step it, and
-    // that voice keeps the limiter's normal release instead.
-    // T4.26: the limiter's look-ahead delay still holds the last
-    // reportedLatency_ samples of the fade, so the reset waits until they have
-    // left it; resetting at once would cut them (a step at the fade's end).
-    if (kitFadeRemaining_ > 0)
+    // A call that rendered no slice (no usable main bus): a coupling fade has
+    // nothing audible left and ends now (T2.3, MB-054, MB-091), and the
+    // kit-fade countdowns still run, so a fade ends while the host feeds no
+    // output.
+    if (!hasMainOut)
     {
-        kitFadeRemaining_ -= data.numSamples;
-        if (kitFadeRemaining_ <= 0)
-        {
-            // The fade ended -kitFadeRemaining_ samples before this block's
-            // end; its tail leaves the delay that many samples sooner.
-            const int flush = static_cast<int>(busLimiter_.lookaheadSamples()) + kitFadeRemaining_;
-            kitFadeRemaining_ = 0;
-            if (couplingFadeRemaining_ == 0 && !voicePool_.isAnyVoiceActive())
-            {
-                if (flush <= 0)
-                    busLimiter_.reset();
-                else
-                    limiterResetRemaining_ = flush;
-            }
-        }
-    }
-    else if (limiterResetRemaining_ >= 0)
-    {
-        limiterResetRemaining_ -= data.numSamples;
-        if (limiterResetRemaining_ <= 0)
-        {
-            limiterResetRemaining_ = -1;
-            if (couplingFadeRemaining_ == 0 && !voicePool_.isAnyVoiceActive())
-                busLimiter_.reset();
-        }
+        if (couplingFadeRemaining_ > 0)
+            finishCouplingFade();
+        advanceKitFade(data.numSamples);
     }
 
     // ============================================================
@@ -1053,6 +1215,11 @@ void Processor::publishLoad(const Fill& fill)
     const std::scoped_lock lifecycle(lifecycleMutex_);
     (void)acquireLoadSlot();
     fill(*pendingLoad_);
+    // T3.14 (design 2.3): a host value still waiting for its cell tick never
+    // overwrites the state loaded after it; the slicer drops the pending
+    // values at its next call. Raised before the slot reads Ready, so the call
+    // that applies this load has the request too.
+    slicer_->requestStateLoaded();
     pendingSlot_.store(kSlotReady, std::memory_order_release);
 
     // Processing is stopped: no audio thread can exist, apply it now.
@@ -1197,6 +1364,16 @@ State::KitSnapshot Processor::snapshotForSave()
         if (pending->hasPadPreset[p])
             State::applyPadPresetSnapshot(pending->padPresets[p], cfg);
         kit.pads[p] = State::toPadSnapshot(cfg);
+    }
+
+    // T3.14 (design 2.3): a host value the slicer holds for its cell tick is
+    // the newest value of its parameter: saved as it will be stored. A load
+    // still pending wins over it (the slicer drops it, publishLoad).
+    if (!holdsPending)
+    {
+        slicer_->readPending([&kit](ParamID id, double normalized) {
+            layPendingValue(kit, id, normalized);
+        });
     }
 
     if (holdsPending)
@@ -1569,19 +1746,20 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup)
     voicePool_.strikeNorm().stopWorker();
 
     sampleRate_ = setup.sampleRate;
-    maxBlockSize_ = setup.maxSamplesPerBlock;
-    voicePool_.prepare(sampleRate_, maxBlockSize_);
+    // T3.13 (BR-135): every buffer holds one slice of the constant cap
+    // kVoicePoolMaxBlock, never the host's declared maximum.
+    voicePool_.prepare(sampleRate_, kVoicePoolMaxBlock);
     voicePool_.setMaxPolyphony(maxPolyphony_.load());
     voicePool_.setVoiceStealingPolicy(
         static_cast<VoiceStealingPolicy>(voiceStealingPolicy_.load()));
 
-    // T4.1: prepare the coupling receivers, their block scratch (at least
-    // the pool's block floor, kVoicePoolMaxBlock, as the pool renders) and
-    // the 2 ms air-path delays; every receiver is re-tuned at this rate.
-    couplingBlockSize_ = std::max(maxBlockSize_, kVoicePoolMaxBlock);
-    receivers_.prepare(sampleRate_, couplingBlockSize_);
-    couplingScratchL_ = std::make_unique<float[]>(static_cast<std::size_t>(couplingBlockSize_));
-    couplingScratchR_ = std::make_unique<float[]>(static_cast<std::size_t>(couplingBlockSize_));
+    // T4.1: prepare the coupling receivers, their block scratch and the 2 ms
+    // air-path delays; every receiver is re-tuned at this rate. T3.12
+    // (BR-135): the scratch holds kVoicePoolMaxBlock, a constant, whatever
+    // maximum the host declared; render() runs the receivers per slice.
+    receivers_.prepare(sampleRate_, kVoicePoolMaxBlock);
+    couplingScratchL_ = std::make_unique<float[]>(static_cast<std::size_t>(kVoicePoolMaxBlock));
+    couplingScratchR_ = std::make_unique<float[]>(static_cast<std::size_t>(kVoicePoolMaxBlock));
     couplingDelay_.prepare(sampleRate_, 0.002f);  // 2 ms max delay
     couplingDelayR_.prepare(sampleRate_, 0.002f);
     receiverDirtyMask_ = 0xFFFFFFFFu;
@@ -1608,15 +1786,14 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup)
     // needs it (a zero-look-ahead limiter pins each new rising-edge maximum to
     // the ceiling: Hamalainen, DAFx-02, 2002). The look-ahead is reported as
     // latency and the aux buses are delayed by the same amount.
-    const int lookahead = static_cast<int>(std::lround(1.0e-3 * sampleRate_));
-    busLimiter_.setLookaheadSamples(static_cast<std::size_t>(lookahead));
+    busLimiter_.setLookaheadMs(1.0);
     // T2.23 (MB-241, user ruling 2026-11-26): the true peak is read by the
     // limiter's linear-phase interpolating detector, inside the same 1 ms
     // (latency unchanged). The IIR detector under-read the inter-sample peak
     // of a dense downbeat: the gain was set by the raw sample, which then left
     // at exactly the ceiling, and the output's true peak read up to -0.88 dBTP.
     busLimiter_.setInterpolatingDetector(true);
-    busLimiter_.prepare(sampleRate_, static_cast<std::size_t>(maxBlockSize_));
+    busLimiter_.prepare(sampleRate_, static_cast<std::size_t>(kVoicePoolMaxBlock));
     busLimiter_.setCeilingDb(-1.0f);
     reportedLatency_.store(static_cast<int>(busLimiter_.lookaheadSamples()),
                            std::memory_order_relaxed);
@@ -1626,6 +1803,16 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup)
                          * static_cast<std::size_t>(auxDelayLength_),
                      0.0f);
     resetAuxDelays();
+
+    // T3.12: the shared slicer, with the reference cell (design 2.9) and the
+    // pool's constant cap kVoicePoolMaxBlock (cut on absolute multiples; the
+    // 512 reference render is never cut by it). No host maximum.
+    cellClock_.prepare(Krate::DSP::ControlClock::referenceTime(512, sampleRate_));
+    slicer_->prepare(sampleRate_,
+                    Krate::Plugins::SliceClocks{
+                        .cell = Krate::Plugins::SliceClock{.clock = &cellClock_, .slicerAdvances = true},
+                        .controller = Krate::Plugins::SliceClock{},
+                        .maxSlice = kVoicePoolMaxBlock});
 
     // T4.36 (MB-284): the host rate is known; a state loaded before it gets
     // its Body Trims now (once: a later rate change does not re-migrate), and
@@ -1683,7 +1870,7 @@ tresult PLUGIN_API Processor::setActive(TBool state)
 
     if (state)
     {
-        voicePool_.prepare(sampleRate_, maxBlockSize_);
+        voicePool_.prepare(sampleRate_, kVoicePoolMaxBlock);
         // MB-094: the coupling resonators, delay and energy envelope go with
         // the voices, and the stored Global Coupling stays live.
         resetCouplingState();
@@ -1699,6 +1886,9 @@ tresult PLUGIN_API Processor::setActive(TBool state)
         busLimiter_.reset();
         // T4.26: the aux delay lines start empty, like the limiter's.
         resetAuxDelays();
+        // T3.12: the slicer rewinds its absolute position and the cell clock
+        // and holds no pending value.
+        (*slicer_).reset();
 
         // T2.3: nothing sounds after the re-prepare above, so no fade is in
         // flight and the master gain starts at its target (no ramp).
@@ -1716,7 +1906,7 @@ tresult PLUGIN_API Processor::setActive(TBool state)
         {
             Steinberg::Vst::ProcessSetup setup{};
             setup.sampleRate          = sampleRate_;
-            setup.maxSamplesPerBlock  = maxBlockSize_;
+            setup.maxSamplesPerBlock  = kVoicePoolMaxBlock;
             setup.processMode         = Steinberg::Vst::kRealtime;
             setup.symbolicSampleSize  = Steinberg::Vst::kSample32;
             dataExchangeHandler_->onActivate(setup);
@@ -1726,6 +1916,12 @@ tresult PLUGIN_API Processor::setActive(TBool state)
     }
     else
     {
+        // T3.12: no process() runs; a value the slicer still holds applies now.
+        slicer_->flushPending(*this);
+        // T3.14: a flushed pad value is in the next getState.
+        if (padsDirty_)
+            publishPadConfigs();
+
         // T2.4: an audition request posted from here on is stale by the
         // time processing resumes; the next process() drops it.
         discardAudition_.store(true, std::memory_order_release);

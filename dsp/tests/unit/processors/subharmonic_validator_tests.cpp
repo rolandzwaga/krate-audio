@@ -11,6 +11,7 @@
 #include <krate/dsp/processors/subharmonic_validator.h>
 #include <krate/dsp/primitives/spectral_buffer.h>
 #include <krate/dsp/primitives/fft.h>
+#include <krate/dsp/core/window_functions.h>
 
 #include <cmath>
 #include <vector>
@@ -228,4 +229,51 @@ TEST_CASE("SubharmonicValidator: low F0 preserved when correct",
 
     // Should keep 82.4 Hz — it's the real fundamental, not a subharmonic
     REQUIRE(result.frequency == Approx(82.4f).margin(2.0f));
+}
+
+// =============================================================================
+// Block-rate T5.50 (RULE-1207-PITCH-OCTAVE): a bin that is not a spectral peak scores its own magnitude
+// =============================================================================
+// The live analysis validates against a Blackman-Harris 1024-point spectrum, whose main lobe (+-4 bins) smears the
+// harmonics of a 100 Hz tone into one another. The parabolic peak estimate extrapolated without bound on a bin that
+// was not a local maximum (a flat shoulder), so the f0 / 2 candidate scored up to 9x the true F0 and the analysis
+// read 100 Hz as 50 Hz at 48 kHz in every frame (isolated frames at 44.1 kHz).
+TEST_CASE("SubharmonicValidator: keeps a 100 Hz tone in a windowed short spectrum at 44.1 and 48 kHz",
+          "[processors][subharmonic_validator]")
+{
+    for (const double fs : {44100.0, 48000.0}) {
+        SubharmonicValidator validator;
+        validator.prepare(kFFTSize, fs);
+        std::vector<float> window(kFFTSize);
+        Window::generateBlackmanHarris(window.data(), kFFTSize);
+        FFT fft;
+        fft.prepare(kFFTSize);
+        SpectralBuffer spectrum;
+        spectrum.prepare(kFFTSize);
+        std::vector<float> frame(kFFTSize);
+
+        int octaveErrors = 0;
+        constexpr int kFrames = 64;
+        for (int k = 0; k < kFrames; ++k) {
+            const double start = 512.0 * k; // the live analysis's hop
+            for (size_t n = 0; n < kFFTSize; ++n) {
+                const double t = (start + static_cast<double>(n)) / fs;
+                double v = 0.0;
+                for (int h = 1; h <= 10; ++h)
+                    v += std::sin(2.0 * 3.14159265358979323846 * 100.0 * h * t) / h;
+                frame[n] = static_cast<float>(0.3 * v) * window[n];
+            }
+            fft.forward(frame.data(), spectrum.data());
+
+            F0Estimate yin;
+            yin.frequency = 100.0f;
+            yin.confidence = 1.0f;
+            yin.voiced = true;
+            const auto result = validator.validate(yin, spectrum);
+            if (std::abs(result.frequency - 100.0f) > 0.01f)
+                ++octaveErrors;
+        }
+        INFO(fs << " Hz: " << octaveErrors << " of " << kFrames << " frames moved off 100 Hz");
+        CHECK(octaveErrors == 0);
+    }
 }

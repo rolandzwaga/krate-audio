@@ -1,0 +1,346 @@
+// ==============================================================================
+// Block-rate probe: Profundum hook file (the pilot of tests/test_helpers/block_rate_probe.h)
+// ==============================================================================
+// Profundum (mass bass instrument): 1 event input, 1 stereo output, latency 64 samples
+// (ProfundumEngine::kLimiterLookaheadSamples), the engine renders on its own 32-sample
+// control grid (ProfundumEngine::kControlInterval) with fixed 32-sample arrays, so no
+// buffer is sized from maxSamplesPerBlock (processor.cpp:479, profundum_engine.h:433-450).
+// Scenarios: the default state, parameter automation (morph position, macros, Mass,
+// output gain), dense events, a tempo-synced Motion cycle with tempo change and stop /
+// play, low notes 31-78 Hz, Drop, a legato glide, Mass dynamics, Morph Modulation,
+// the stereo field, the Anchor; every factory preset as a BROAD scenario.
+// Hidden ([.][block-rate-probe]); the rows go to f:/tmp/block-rate-audit/rows/.
+// TEMPORARY (specs/block-rate-audit/): removed after the audit.
+// ==============================================================================
+
+#include "controller/controller.h"
+#include "parameters/morph_mod_params.h"
+#include "parameters/note_params.h"
+#include "parameters/sound_param_table.h"
+#include "plugin_ids.h"
+#include "processor/processor.h"
+#include "test_helpers/block_rate_probe.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <string>
+#include <vector>
+
+namespace {
+
+namespace P = Profundum;
+namespace T = Krate::TestSupport;
+using Hooks = T::BlockRateHooks<P::Controller, P::Processor>;
+using Steinberg::Vst::ParamID;
+
+constexpr int kB0 = 23;   // 30.87 Hz
+constexpr int kE1 = 28;   // 41.20 Hz
+constexpr int kA1 = 33;   // 55.00 Hz
+constexpr int kDs2 = 39;  // 77.78 Hz
+constexpr int kE2 = 40;   // 82.41 Hz
+
+double hz(int midi) { return 440.0 * std::pow(2.0, (midi - 69) / 12.0); }
+
+/// A continuous E-parameter: plain value -> normalized, through the plugin's own law.
+double plainNorm(ParamID id, double plain) {
+    const P::SoundParamRow* row = P::soundRowOf(id);
+    REQUIRE(row != nullptr);
+    return P::normalizedFromPlain(P::lawOf(row->leaf), plain);
+}
+
+/// A list parameter: index -> normalized, through the registered step count.
+double listNorm(ParamID id, int index) {
+    static const std::vector<std::pair<ParamID, int>> steps = [] {
+        std::vector<std::pair<ParamID, int>> out;
+        Steinberg::Vst::HostApplication host;
+        auto controller = Steinberg::owned(new P::Controller());
+        REQUIRE(controller->initialize(&host) == Steinberg::kResultOk);
+        for (Steinberg::int32 i = 0; i < controller->getParameterCount(); ++i) {
+            Steinberg::Vst::ParameterInfo info{};
+            controller->getParameterInfo(i, info);
+            out.emplace_back(info.id, info.stepCount);
+        }
+        controller->terminate();
+        return out;
+    }();
+    int stepCount = 0;
+    for (const auto& [pid, count] : steps) {
+        if (pid == id) stepCount = count;
+    }
+    INFO("parameter " << id << " is a registered list parameter");
+    REQUIRE(stepCount > 0);
+    return static_cast<double>(index) / static_cast<double>(stepCount);
+}
+
+Hooks makeHooks() {
+    Hooks hooks;
+    hooks.plugin = "profundum";
+    hooks.presetDir = PROFUNDUM_RESOURCES_DIR "/presets";
+    hooks.hasFlushParam = true;
+    hooks.flushParam = P::kOutputGainId;  // output gain to -inf: audible from the flush on
+    hooks.flushValue = 0.0;
+    hooks.presetScenario = [](const std::filesystem::path&) {
+        T::ProbeScenario s;
+        s.lasting(2.0).note(0.05, kA1, 0.8f, 0.8);
+        return s;
+    };
+    return hooks;
+}
+
+/// Endpoint B made different from A (Edit Target stays on B for the rest of the scenario).
+void distinctEndpointB(T::ProbeScenario& s) {
+    s.param(0.0, P::kMorphEditTargetId, 1.0)
+        .param(0.0, P::kCharacterAmountId, 0.8)
+        .param(0.0, P::kFoldAmountId, 0.6)
+        .param(0.0, P::kCoreEdgeId, 0.85)
+        .param(0.0, P::kCoreBodyId, 0.2);
+}
+
+T::ProbeScenario scenario(const std::string& key) {
+    T::ProbeScenario s;
+    s.named(key);
+    if (key == "default") {
+        s.lasting(2.5).note(0.1, kA1, 0.8f, 1.2).pitchedAt(hz(kA1));
+    } else if (key == "automation") {
+        s.lasting(3.0).note(0.1, kE1, 0.8f, 2.4).pitchedAt(hz(kE1));
+        distinctEndpointB(s);
+        s.ramp(0.3, 1.3, P::kMorphPositionId, 0.0, 1.0)
+            .param(0.7731, P::kMacroWeightId, 0.8)
+            .param(1.0123, P::kMassId, 0.85)
+            .ramp(1.4, 2.0, P::kMacroDarkBrightId, 0.5, 0.9)
+            .ramp(2.05, 2.3, P::kMacroTightLooseId, 0.5, 0.2)
+            .param(2.2007, P::kOutputGainId, 0.7);
+    } else if (key == "dense-events") {
+        // Poly, 8 voices. Odd offsets; on 44.1 kHz / 512 block boundaries (k * 512 / 44100 s); note-on and note-off
+        // inside one block (2 ms notes); notes overlapping and retriggered.
+        s.lasting(1.5).param(0.0, P::kVoiceModeId, 1.0).param(0.0, P::kPolyphonyId, 1.0);
+        const double blk = 512.0 / 44100.0;
+        s.note(0.0123457, kE1, 0.9f, 0.4)
+            .note(20 * blk, kA1, 0.7f, 0.3)
+            .note(0.1013, kDs2, 0.6f, 0.002)
+            .note(0.2229, 45, 0.5f, 0.25)
+            .note(40 * blk, kE1, 1.0f, 0.2)
+            .note(40 * blk + 7.0 / 44100.0, kB0, 0.4f, 0.0015)
+            .note(0.6, 36, 0.8f, 0.002)
+            .note(0.6031, 43, 0.8f, 0.5)
+            .note(60 * blk, kA1, 0.3f, 60 * blk)
+            .note(0.8899, kE2, 0.9f, 0.003)
+            .note(0.9411, 31, 0.75f, 0.4)
+            .note(1.2345, kE1, 0.85f, 0.15);
+    } else if (key == "transport") {
+        // Motion: Cycle, target Depth, amount and depth full, synced at 1/8 (120 BPM: 4 Hz), tempo 120 -> 90 at 2.0 s,
+        // stop at 3.0 s, play at 3.25 s.
+        s.lasting(4.0)
+            .note(0.05, kA1, 0.8f, 3.6)
+            .param(0.0, P::kMotionSourceId, listNorm(P::kMotionSourceId, 2))
+            .param(0.0, P::kMotionTargetId, listNorm(P::kMotionTargetId, 1))
+            .param(0.0, P::kMotionAmountId, 1.0)
+            .param(0.0, P::kMotionDepthId, 1.0)
+            .param(0.0, P::kMotionCycleSyncId, 1.0)
+            .param(0.0, P::kMotionCycleSyncRateId, listNorm(P::kMotionCycleSyncRateId, 10))
+            .startTempo(120.0)
+            .tempo(2.0003, 90.0)
+            .stop(3.0001)
+            .play(3.2507)
+            .isModulated(4.0, 0.3, 1.95);
+    } else if (key == "low-B0") {
+        s.lasting(2.0).note(0.05, kB0, 0.8f, 1.4).pitchedAt(hz(kB0));
+    } else if (key == "low-E1") {
+        s.broad().lasting(2.0).note(0.05, kE1, 0.8f, 1.4).pitchedAt(hz(kE1));
+    } else if (key == "low-A1") {
+        s.broad().lasting(2.0).note(0.05, kA1, 0.8f, 1.4).pitchedAt(hz(kA1));
+    } else if (key == "low-Ds2") {
+        s.lasting(2.0).note(0.05, kDs2, 0.8f, 1.4).pitchedAt(hz(kDs2));
+    } else if (key == "drop") {
+        // Drop 12 st over 80 ms: the pitch after the drop and the onset envelope.
+        s.lasting(2.0)
+            .param(0.0, P::kDropAmountId, plainNorm(P::kDropAmountId, 12.0))
+            .param(0.0, P::kDropTimeId, plainNorm(P::kDropTimeId, 80.0))
+            .note(0.1, kA1, 0.9f, 1.0)
+            .note(1.3, kE1, 0.6f, 0.4)
+            .pitchWindow(0.4, 1.05, hz(kA1));
+    } else if (key == "glide") {
+        // Mono, legato, portamento 200 ms (Always, Constant Time): E1 -> E2 overlapping at 0.6 s.
+        s.lasting(2.2)
+            .param(0.0, P::kNoteLegatoId, 1.0)
+            .param(0.0, P::kNotePortamentoId, P::normalizedFromPlain(P::kPortamentoLaw, 200.0))
+            .note(0.1, kE1, 0.8f, 1.0)
+            .note(0.6, kE2, 0.8f, 1.0)
+            .pitchWindow(0.3, 0.58, hz(kE1))
+            .pitchWindow(1.0, 1.58, hz(kE2));
+    } else if (key == "mass") {
+        // Mass ramp under a held note, Clean/Violent up, transient shaping, then a soft note (velocity -> Mass dynamics).
+        s.lasting(3.0)
+            .param(0.0, P::kMacroCleanViolentId, 0.8)
+            .param(0.0, P::kDynamicsTransientAttackId, 0.9)
+            .param(0.0, P::kDynamicsTransientSustainId, 0.2)
+            .note(0.05, kE1, 1.0f, 1.6)
+            .ramp(0.3, 1.3, P::kMassId, 0.2, 1.0)
+            .note(1.9, kE1, 0.3f, 0.6);
+    } else if (key == "morph-mod") {
+        // Morph Modulation: Cycle (sine) at 2 Hz, amount full, between distinct endpoints.
+        s.lasting(3.5).note(0.05, kA1, 0.8f, 3.0);
+        distinctEndpointB(s);
+        s.param(0.0, P::kMorphModSourceId, listNorm(P::kMorphModSourceId, 2))
+            .param(0.0, P::kMorphModAmountId, 1.0)
+            .param(0.0, P::kMorphModCycleShapeId, 0.0)
+            .param(0.0, P::kMorphModCycleRateId, P::normalizedFromPlain(P::kMorphModRateLaw, 2.0))
+            .isModulated(2.0, 0.5, 3.0);
+    } else if (key == "stereo-field") {
+        // Wide image, full spread, field motion by the Cycle.
+        s.lasting(3.0)
+            .note(0.05, kA1, 0.8f, 2.5)
+            .param(0.0, P::kFieldImageModeId, listNorm(P::kFieldImageModeId, 2))
+            .param(0.0, P::kFieldSpreadId, 1.0)
+            .param(0.0, P::kFieldMotionDepthId, 1.0)
+            .param(0.0, P::kFieldMotionSourceId, listNorm(P::kFieldMotionSourceId, 1))
+            .param(0.0, P::kFieldMotionRateId, 0.5)
+            .isModulated(0.0, 0.4, 2.5);
+    } else if (key == "anchor") {
+        // Anchor at full level with full punch, two staccato low notes.
+        s.lasting(1.8)
+            .param(0.0, P::kAnchorLevelId, 1.0)
+            .param(0.0, P::kAnchorPunchBoostId, 1.0)
+            .note(0.05, kB0, 1.0f, 0.4)
+            .note(0.8, kB0, 0.7f, 0.4)
+            .pitchedAt(hz(kB0));
+    } else {
+        FAIL("unknown scenario " << key);
+    }
+    return s;
+}
+
+void nullCase(const std::string& key, std::size_t part, std::size_t parts) {
+    const Hooks hooks = makeHooks();
+    T::runBlockNullChecks(hooks, {scenario(key)}, "null-" + key + "-" + std::to_string(part), {part, parts});
+}
+void rateCase(const std::string& key) {
+    const Hooks hooks = makeHooks();
+    T::runRateChecks(hooks, {scenario(key)}, "rate-" + key);
+}
+void contractCase(const std::string& key, std::size_t part, std::size_t parts) {
+    const Hooks hooks = makeHooks();
+    T::runContractChecks(hooks, {scenario(key)}, "contract-" + key + "-" + std::to_string(part), {part, parts});
+}
+void reconfigureCase(const std::string& key) {
+    const Hooks hooks = makeHooks();
+    T::runReconfigureStateChecks(hooks, {scenario(key)}, "reconfigure-" + key);
+}
+void broadStateCase() {
+    const Hooks hooks = makeHooks();
+    T::runReconfigureStateChecks(hooks, {scenario("low-E1"), scenario("low-A1")}, "reconfigure-low-E1-A1");
+}
+void presetNullCase(std::size_t batch, std::size_t batches) {
+    const Hooks hooks = makeHooks();
+    T::runBlockNullChecks(hooks, T::factoryPresetScenarios(hooks, batch, batches), "presets-null-" + std::to_string(batch));
+}
+void presetRateCase(std::size_t batch, std::size_t batches) {
+    const Hooks hooks = makeHooks();
+    T::runRateChecks(hooks, T::factoryPresetScenarios(hooks, batch, batches), "presets-rate-" + std::to_string(batch));
+}
+void presetStateCase() {
+    const Hooks hooks = makeHooks();
+    T::runReconfigureStateChecks(hooks, T::factoryPresetScenarios(hooks, 0, 1), "presets-state");
+}
+
+}  // namespace
+
+// One TEST_CASE per line (Catch2 names its functions by line).
+#define BRP_CASE(name, call) \
+    TEST_CASE("BlockRateProbe_Profundum_" name, "[.][block-rate-probe][profundum]") { call; }
+
+BRP_CASE("Null_default_0", nullCase("default", 0, 2))
+BRP_CASE("Null_default_1", nullCase("default", 1, 2))
+BRP_CASE("Null_automation_0", nullCase("automation", 0, 2))
+BRP_CASE("Null_automation_1", nullCase("automation", 1, 2))
+BRP_CASE("Null_dense-events_0", nullCase("dense-events", 0, 2))
+BRP_CASE("Null_dense-events_1", nullCase("dense-events", 1, 2))
+BRP_CASE("Null_transport_0", nullCase("transport", 0, 3))
+BRP_CASE("Null_transport_1", nullCase("transport", 1, 3))
+BRP_CASE("Null_transport_2", nullCase("transport", 2, 3))
+BRP_CASE("Null_low-B0_0", nullCase("low-B0", 0, 2))
+BRP_CASE("Null_low-B0_1", nullCase("low-B0", 1, 2))
+BRP_CASE("Null_low-E1", nullCase("low-E1", 0, 1))
+BRP_CASE("Null_low-A1", nullCase("low-A1", 0, 1))
+BRP_CASE("Null_low-Ds2_0", nullCase("low-Ds2", 0, 2))
+BRP_CASE("Null_low-Ds2_1", nullCase("low-Ds2", 1, 2))
+BRP_CASE("Null_drop_0", nullCase("drop", 0, 2))
+BRP_CASE("Null_drop_1", nullCase("drop", 1, 2))
+BRP_CASE("Null_glide_0", nullCase("glide", 0, 2))
+BRP_CASE("Null_glide_1", nullCase("glide", 1, 2))
+BRP_CASE("Null_mass_0", nullCase("mass", 0, 2))
+BRP_CASE("Null_mass_1", nullCase("mass", 1, 2))
+BRP_CASE("Null_morph-mod_0", nullCase("morph-mod", 0, 2))
+BRP_CASE("Null_morph-mod_1", nullCase("morph-mod", 1, 2))
+BRP_CASE("Null_stereo-field_0", nullCase("stereo-field", 0, 2))
+BRP_CASE("Null_stereo-field_1", nullCase("stereo-field", 1, 2))
+BRP_CASE("Null_anchor_0", nullCase("anchor", 0, 2))
+BRP_CASE("Null_anchor_1", nullCase("anchor", 1, 2))
+
+BRP_CASE("Rate_default", rateCase("default"))
+BRP_CASE("Rate_automation", rateCase("automation"))
+BRP_CASE("Rate_dense-events", rateCase("dense-events"))
+BRP_CASE("Rate_transport", rateCase("transport"))
+BRP_CASE("Rate_low-B0", rateCase("low-B0"))
+BRP_CASE("Rate_low-E1", rateCase("low-E1"))
+BRP_CASE("Rate_low-A1", rateCase("low-A1"))
+BRP_CASE("Rate_low-Ds2", rateCase("low-Ds2"))
+BRP_CASE("Rate_drop", rateCase("drop"))
+BRP_CASE("Rate_glide", rateCase("glide"))
+BRP_CASE("Rate_mass", rateCase("mass"))
+BRP_CASE("Rate_morph-mod", rateCase("morph-mod"))
+BRP_CASE("Rate_stereo-field", rateCase("stereo-field"))
+BRP_CASE("Rate_anchor", rateCase("anchor"))
+
+BRP_CASE("Contract_default_0", contractCase("default", 0, 3))
+BRP_CASE("Contract_default_1", contractCase("default", 1, 3))
+BRP_CASE("Contract_default_2", contractCase("default", 2, 3))
+BRP_CASE("Contract_automation_0", contractCase("automation", 0, 3))
+BRP_CASE("Contract_automation_1", contractCase("automation", 1, 3))
+BRP_CASE("Contract_automation_2", contractCase("automation", 2, 3))
+BRP_CASE("Contract_dense-events_0", contractCase("dense-events", 0, 3))
+BRP_CASE("Contract_dense-events_1", contractCase("dense-events", 1, 3))
+BRP_CASE("Contract_dense-events_2", contractCase("dense-events", 2, 3))
+BRP_CASE("Contract_transport_0", contractCase("transport", 0, 3))
+BRP_CASE("Contract_transport_1", contractCase("transport", 1, 3))
+BRP_CASE("Contract_transport_2", contractCase("transport", 2, 3))
+BRP_CASE("Contract_low-B0", contractCase("low-B0", 0, 1))
+BRP_CASE("Contract_low-Ds2", contractCase("low-Ds2", 0, 1))
+BRP_CASE("Contract_drop", contractCase("drop", 0, 1))
+BRP_CASE("Contract_glide", contractCase("glide", 0, 1))
+BRP_CASE("Contract_mass", contractCase("mass", 0, 1))
+BRP_CASE("Contract_morph-mod", contractCase("morph-mod", 0, 1))
+BRP_CASE("Contract_stereo-field", contractCase("stereo-field", 0, 1))
+BRP_CASE("Contract_anchor", contractCase("anchor", 0, 1))
+
+BRP_CASE("Reconfigure_default", reconfigureCase("default"))
+BRP_CASE("Reconfigure_automation", reconfigureCase("automation"))
+BRP_CASE("Reconfigure_dense-events", reconfigureCase("dense-events"))
+BRP_CASE("Reconfigure_transport", reconfigureCase("transport"))
+BRP_CASE("Reconfigure_low-B0", reconfigureCase("low-B0"))
+BRP_CASE("Reconfigure_low-Ds2", reconfigureCase("low-Ds2"))
+BRP_CASE("Reconfigure_drop", reconfigureCase("drop"))
+BRP_CASE("Reconfigure_glide", reconfigureCase("glide"))
+BRP_CASE("Reconfigure_mass", reconfigureCase("mass"))
+BRP_CASE("Reconfigure_morph-mod", reconfigureCase("morph-mod"))
+BRP_CASE("Reconfigure_stereo-field", reconfigureCase("stereo-field"))
+BRP_CASE("Reconfigure_anchor", reconfigureCase("anchor"))
+BRP_CASE("Reconfigure_low-E1-A1-state", broadStateCase())
+
+BRP_CASE("Presets_Null_0", presetNullCase(0, 8))
+BRP_CASE("Presets_Null_1", presetNullCase(1, 8))
+BRP_CASE("Presets_Null_2", presetNullCase(2, 8))
+BRP_CASE("Presets_Null_3", presetNullCase(3, 8))
+BRP_CASE("Presets_Null_4", presetNullCase(4, 8))
+BRP_CASE("Presets_Null_5", presetNullCase(5, 8))
+BRP_CASE("Presets_Null_6", presetNullCase(6, 8))
+BRP_CASE("Presets_Null_7", presetNullCase(7, 8))
+BRP_CASE("Presets_Rate_0", presetRateCase(0, 8))
+BRP_CASE("Presets_Rate_1", presetRateCase(1, 8))
+BRP_CASE("Presets_Rate_2", presetRateCase(2, 8))
+BRP_CASE("Presets_Rate_3", presetRateCase(3, 8))
+BRP_CASE("Presets_Rate_4", presetRateCase(4, 8))
+BRP_CASE("Presets_Rate_5", presetRateCase(5, 8))
+BRP_CASE("Presets_Rate_6", presetRateCase(6, 8))
+BRP_CASE("Presets_Rate_7", presetRateCase(7, 8))
+BRP_CASE("Presets_State", presetStateCase())

@@ -11,7 +11,7 @@
 
 #include "pluginterfaces/vst/ivstmessage.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
-#include "pluginterfaces/vst/ivstprocesscontext.h"
+#include "processor/process_bus.h"
 
 #include <algorithm>
 #include <cmath>
@@ -27,6 +27,28 @@ Processor::Processor() {
     // Set the controller class ID for host to create the correct controller
     // Constitution Principle I: Processor/Controller separation
     setControllerClass(kControllerUID);
+
+    // The automation policies follow the controller's registration (block-rate design 2.3): the mode packs register
+    // through the same functions the controller calls; Gain (continuous) and Mode (a ten-entry list) are registered in
+    // controller.cpp itself.
+    Steinberg::Vst::ParameterContainer registered;
+    registerGranularParams(registered);
+    registerSpectralParams(registered);
+    registerFreezeParams(registered);
+    registerReverseParams(registered);
+    registerShimmerParams(registered);
+    registerTapeParams(registered);
+    registerBBDParams(registered);
+    registerDigitalParams(registered);
+    registerPingPongParams(registered);
+    registerMultiTapParams(registered);
+    for (Steinberg::int32 i = 0; i < registered.getParameterCount(); ++i) {
+        const Steinberg::Vst::ParameterInfo& info = registered.getParameterByIndex(i)->getInfo();
+        if (info.stepCount > 0 && info.id < kParamIdLimit) {
+            steppedIds_.set(info.id);
+        }
+    }
+    steppedIds_.set(kModeId);
 }
 
 // ==============================================================================
@@ -63,11 +85,18 @@ Steinberg::tresult PLUGIN_API Processor::setupProcessing(
 
     // Store processing parameters
     sampleRate_ = setup.sampleRate;
-    maxBlockSize_ = setup.maxSamplesPerBlock;
 
     // ==========================================================================
     // Constitution Principle II & VI: Pre-allocate ALL buffers HERE
     // ==========================================================================
+    // Every engine and work buffer is prepared to the slice cap kMaxSlice, never to the host's declared maximum: the
+    // slicer cuts every call on absolute multiples of kMaxSlice, so no render() sees more samples (BR-135, BR-008).
+
+    // The shared slicer with the reference cell and the slice cap (block-rate design 2.4, 2.9, 3 "Iterum")
+    cell_.prepare(Krate::DSP::ControlClock::referenceTime(512, sampleRate_));
+    slicer_->prepare(sampleRate_, Krate::Plugins::SliceClocks{.cell = {.clock = &cell_}, .maxSlice = kMaxSlice});
+    // The input of a call whose input bus is missing or inactive (process_bus.h, resolveInputOrSilence)
+    silence_.assign(kMaxSlice, 0.0f);
 
     // Prepare GranularDelay (spec 034)
     granularDelay_.prepare(sampleRate_);
@@ -75,38 +104,40 @@ Steinberg::tresult PLUGIN_API Processor::setupProcessing(
     // Prepare SpectralDelay (spec 033): one engine per FFT Size, so the FFT Size parameter switches between prepared
     // engines while running
     for (size_t i = 0; i < kSpectralFftSizes.size(); ++i) {
+        // Each engine runs one configured size: reserve storage for that size alone (at this rate's active size)
+        spectralDelays_[i].setReservedFFTSizeRange(kSpectralFftSizes[i], kSpectralFftSizes[i]);
         spectralDelays_[i].setFFTSize(kSpectralFftSizes[i]);
-        spectralDelays_[i].prepare(sampleRate_, static_cast<size_t>(maxBlockSize_));
+        spectralDelays_[i].prepare(sampleRate_, kMaxSlice);
     }
     spectralActive_ = spectralIndexOf(spectralParams_.fftSize.load(std::memory_order_relaxed));
     spectralFadingOut_ = spectralActive_;
     spectralFadePos_ = 1.0f;
-    spectralFadeL_.assign(static_cast<size_t>(maxBlockSize_), 0.0f);
-    spectralFadeR_.assign(static_cast<size_t>(maxBlockSize_), 0.0f);
+    spectralFadeL_.assign(kMaxSlice, 0.0f);
+    spectralFadeR_.assign(kMaxSlice, 0.0f);
 
     // Prepare ShimmerDelay (spec 029)
-    shimmerDelay_.prepare(sampleRate_, static_cast<size_t>(maxBlockSize_), 5000.0f);
+    shimmerDelay_.prepare(sampleRate_, kMaxSlice, 5000.0f);
 
     // Prepare PatternFreezeMode (spec 069)
-    patternFreezeMode_.prepare(sampleRate_, static_cast<size_t>(maxBlockSize_), 5000.0f);
+    patternFreezeMode_.prepare(sampleRate_, kMaxSlice, 5000.0f);
 
     // Prepare ReverseDelay (spec 030)
-    reverseDelay_.prepare(sampleRate_, static_cast<size_t>(maxBlockSize_), 2000.0f);
+    reverseDelay_.prepare(sampleRate_, kMaxSlice, 2000.0f);
 
     // Prepare TapeDelay (spec 024)
-    tapeDelay_.prepare(sampleRate_, static_cast<size_t>(maxBlockSize_), 2000.0f);
+    tapeDelay_.prepare(sampleRate_, kMaxSlice, 2000.0f);
 
     // Prepare BBDDelay (spec 025)
-    bbdDelay_.prepare(sampleRate_, static_cast<size_t>(maxBlockSize_), 1000.0f);
+    bbdDelay_.prepare(sampleRate_, kMaxSlice, 1000.0f);
 
     // Prepare DigitalDelay (spec 026)
-    digitalDelay_.prepare(sampleRate_, static_cast<size_t>(maxBlockSize_), 10000.0f);
+    digitalDelay_.prepare(sampleRate_, kMaxSlice, 10000.0f);
 
     // Prepare PingPongDelay (spec 027)
-    pingPongDelay_.prepare(sampleRate_, static_cast<size_t>(maxBlockSize_), 10000.0f);
+    pingPongDelay_.prepare(sampleRate_, kMaxSlice, 10000.0f);
 
     // Prepare MultiTapDelay (spec 028)
-    multiTapDelay_.prepare(sampleRate_, static_cast<size_t>(maxBlockSize_), 5000.0f);
+    multiTapDelay_.prepare(sampleRate_, kMaxSlice, 5000.0f);
 
     // ==========================================================================
     // Allocate Mode Crossfade Buffers (spec 041-mode-switch-clicks)
@@ -114,13 +145,13 @@ Steinberg::tresult PLUGIN_API Processor::setupProcessing(
     // ==========================================================================
 
     // Allocate work buffers for crossfade (holds previous mode output)
-    crossfadeBufferL_.resize(static_cast<size_t>(maxBlockSize_));
-    crossfadeBufferR_.resize(static_cast<size_t>(maxBlockSize_));
+    crossfadeBufferL_.resize(kMaxSlice);
+    crossfadeBufferR_.resize(kMaxSlice);
     std::fill(crossfadeBufferL_.begin(), crossfadeBufferL_.end(), 0.0f);
     std::fill(crossfadeBufferR_.begin(), crossfadeBufferR_.end(), 0.0f);
     // A copy of the input for both modes of a crossfade (a host may process in place: input == output)
-    crossfadeInputL_.assign(static_cast<size_t>(maxBlockSize_), 0.0f);
-    crossfadeInputR_.assign(static_cast<size_t>(maxBlockSize_), 0.0f);
+    crossfadeInputL_.assign(kMaxSlice, 0.0f);
+    crossfadeInputR_.assign(kMaxSlice, 0.0f);
 
     // Calculate crossfade increment for 50ms transition
     crossfadeIncrement_ = Krate::DSP::crossfadeIncrement(kCrossfadeTimeMs, sampleRate_);
@@ -130,6 +161,9 @@ Steinberg::tresult PLUGIN_API Processor::setupProcessing(
     crossfadeActive_ = false;
     currentProcessingMode_ = mode_.load(std::memory_order_relaxed);
     previousMode_ = currentProcessingMode_;
+
+    // The output-gain smoother in ms at this rate (ruling R3); snapToParameters stands it on the gain at activation
+    gainSmoother_.configure(kOutputGainSmoothMs, static_cast<float>(sampleRate_));
 
     return AudioEffect::setupProcessing(setup);
 }
@@ -156,6 +190,18 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state) {
         // The first block after activation reports the tempo
         lastSentTempo_ = -1.0;
         samplesSinceTempoSend_ = 0;
+        (*slicer_).reset();
+        // The mode and the Spectral engine selection follow what is loaded, as setupProcessing does: an activation
+        // never starts or resumes a mode or FFT-size crossfade after a setState while inactive (BR-132, B4)
+        spectralActive_ = spectralIndexOf(spectralParams_.fftSize.load(std::memory_order_relaxed));
+        spectralFadingOut_ = spectralActive_;
+        crossfadePosition_ = 1.0f;
+        crossfadeActive_ = false;
+        currentProcessingMode_ = mode_.load(std::memory_order_relaxed);
+        previousMode_ = currentProcessingMode_;
+    } else {
+        // No process() runs now: a value still pending for its cell tick reaches the parameters
+        slicer_->flushPending(*this);
     }
 
     return AudioEffect::setActive(state);
@@ -176,81 +222,57 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
     // the CPU computes slowly when the host leaves FTZ / DAZ off
     const Krate::DSP::ScopedDenormalMode denormalGuard;
 
-    // Process parameter changes first
-    if (data.inputParameterChanges) {
-        processParameterChanges(data.inputParameterChanges);
+    // Block-rate adoption step 1 (T3.25): the shared slicer (block_slicer.h) reads the parameter queues and the host
+    // transport and calls the handler members below; a call is cut only on absolute multiples of kMaxSlice. The bus
+    // view (process_bus.h): no usable stereo output = nothing rendered; a missing or inactive input renders from
+    // silence, so the delay tails continue (BR-137).
+    callOut_ = Krate::Plugins::resolveMainOut(data);
+    callInL_ = Krate::Plugins::resolveInputOrSilence(data, 0, 0, silence_.data());
+    callInR_ = Krate::Plugins::resolveInputOrSilence(data, 0, 1, silence_.data());
+    const Steinberg::tresult result = slicer_->run(data, *this, Krate::Plugins::SliceOptions{});
+
+    // Per-call publishing, when the call rendered
+    if (data.numSamples > 0 && callOut_.valid) {
+        const auto numSamples = static_cast<std::size_t>(data.numSamples);
+        // The tempo reaches the controller as the hidden read-only output parameter 915, in every mode
+        sendTempoOutput(data.outputParameterChanges, slicer_->transport().at(0, numSamples).tempoBPM,
+                        data.numSamples);
+        Krate::Plugins::writeSilenceFlags(data.outputs[0], callOut_.left, callOut_.right, numSamples);
     }
+    callOut_ = {};
+    callInL_ = nullptr;
+    callInR_ = nullptr;
+    return result;
+}
 
-    // Check if we have audio to process
-    if (data.numSamples == 0) {
-        return Steinberg::kResultTrue;
+Krate::Plugins::AutomationPolicy Processor::policyOf(Steinberg::Vst::ParamID id) const noexcept {
+    // Step 3 (T3.26): lists, toggles, modes, patterns and tap counts step at their offset; gain, times, feedback, mix,
+    // depths, rates and widths follow the host's curve on the reference cell
+    return id < kParamIdLimit && steppedIds_.test(id) ? Krate::Plugins::AutomationPolicy::Discrete
+                                                      : Krate::Plugins::AutomationPolicy::Continuous;
+}
+
+void Processor::onParamsDelivered(std::size_t /*offset*/) noexcept {
+    // The gain smoother follows the gain store; a state load (setState) snaps it, so a loaded state never glides from
+    // the previous gain
+    const bool stateLoaded = stateLoaded_.exchange(false, std::memory_order_acq_rel);
+    if (stateLoaded) {
+        gainSmoother_.snapTo(gain_.load(std::memory_order_relaxed));
+    } else {
+        gainSmoother_.setTarget(gain_.load(std::memory_order_relaxed));
     }
-
-    // Get current parameter values (atomic reads are lock-free)
-    const float currentGain = gain_.load(std::memory_order_relaxed);
-    // Note: bypass handling removed - DAWs provide their own bypass functionality
-
-    // ==========================================================================
-    // Main Audio Processing
-    // ==========================================================================
-
-    // Verify we have valid stereo I/O
-    if (data.numInputs == 0 || data.numOutputs == 0) {
-        return Steinberg::kResultTrue;
-    }
-
-    if (data.inputs[0].numChannels < 2 || data.outputs[0].numChannels < 2) {
-        return Steinberg::kResultTrue;
-    }
-
-    float* inputL = data.inputs[0].channelBuffers32[0];
-    float* inputR = data.inputs[0].channelBuffers32[1];
-    float* outputL = data.outputs[0].channelBuffers32[0];
-    float* outputR = data.outputs[0].channelBuffers32[1];
-
-    if (!inputL || !inputR || !outputL || !outputR) {
-        return Steinberg::kResultTrue;
-    }
-
-    // ==========================================================================
-    // Read Host Transport (tempo, playback state)
-    // ==========================================================================
-
-    double tempoBPM = 120.0;  // fallback
-    bool isPlaying = false;
-    const Steinberg::Vst::ProcessContext* pc = data.processContext;
-
-    if (pc) {
-        if (pc->state & Steinberg::Vst::ProcessContext::kTempoValid) {
-            tempoBPM = pc->tempo;
-        }
-        isPlaying = (pc->state & Steinberg::Vst::ProcessContext::kPlaying) != 0;
-    }
-
-    // The song position reaches every mode; only Freeze reads it (specs/iterum-freeze/design.md 4.1)
-    Krate::DSP::BlockContext ctx{
-        .sampleRate = sampleRate_,
-        .blockSize = static_cast<size_t>(data.numSamples),
-        .tempoBPM = tempoBPM,
-        .isPlaying = isPlaying,
-        .transportPositionSamples = pc ? pc->projectTimeSamples : 0,
-        .projectTimeMusic = pc ? pc->projectTimeMusic : 0.0,
-        .projectTimeMusicValid = pc != nullptr && (pc->state & Steinberg::Vst::ProcessContext::kProjectTimeMusicValid) != 0
-    };
-
-    // The tempo reaches the controller as the hidden read-only output parameter 915, in every mode
-    sendTempoOutput(data.outputParameterChanges, tempoBPM, data.numSamples);
 
     // ==========================================================================
     // Mode Crossfade Processing (spec 041-mode-switch-clicks)
     // Constitution Principle II: Real-Time Safety - no allocations, no locks
     // ==========================================================================
+    // A Mode point is Discrete: the 50 ms crossfade starts at its own offset (BR-003)
 
     const int requestedMode = mode_.load(std::memory_order_relaxed);
-    const size_t numSamples = static_cast<size_t>(data.numSamples);
 
     // Check for mode change and initiate crossfade if needed
-    if (requestedMode != currentProcessingMode_) {
+    const bool modeChanged = requestedMode != currentProcessingMode_;
+    if (modeChanged) {
         previousMode_ = currentProcessingMode_;
         currentProcessingMode_ = requestedMode;
         crossfadePosition_ = 0.0f;
@@ -260,6 +282,41 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
         // from a previous session doesn't play back as "ghost" echoes.
         resetMode(currentProcessingMode_);
     }
+
+    // The setters ran at this position already when it is a cell tick (onCell, after every delivery of the position);
+    // only a new mode still needs its own. Off a tick (a Discrete point) the playing modes take the new values here.
+    if (!cellApplied_) {
+        applyModeParams(currentProcessingMode_);
+        if (crossfadeActive_) {
+            applyModeParams(previousMode_);
+        }
+    } else if (modeChanged) {
+        applyModeParams(currentProcessingMode_);
+    }
+}
+
+void Processor::onCell(std::size_t /*offset*/) noexcept {
+    // The engine setters run once per reference cell, as they ran once per 512-sample block at 44.1 kHz (design 2.9):
+    // setters with side effects keep that cadence at absolute positions, whatever the host block
+    applyModeParams(currentProcessingMode_);
+    if (crossfadeActive_) {
+        applyModeParams(previousMode_);
+    }
+    cellApplied_ = true;
+}
+
+void Processor::snapToParameters() noexcept {
+    gainSmoother_.snapTo(gain_.load(std::memory_order_relaxed));
+}
+
+void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx) noexcept {
+    // n <= kMaxSlice for every slice: every copy below stays inside its buffer. The silent input is one slice long
+    // and all zeros, so it is never offset.
+    const float* inputL = callInL_ == silence_.data() ? callInL_ : callInL_ + offset;
+    const float* inputR = callInR_ == silence_.data() ? callInR_ : callInR_ + offset;
+    float* outputL = callOut_.left + offset;
+    float* outputR = callOut_.right + offset;
+    const size_t numSamples = n;
 
     if (crossfadeActive_) {
         // =======================================================================
@@ -305,13 +362,13 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
         processMode(currentProcessingMode_, inputL, inputR, outputL, outputR, numSamples, ctx);
     }
 
-    // Apply output gain
-    for (Steinberg::int32 i = 0; i < data.numSamples; ++i) {
-        outputL[i] *= currentGain;
-        outputR[i] *= currentGain;
+    // Apply output gain through its per-sample smoother (BR-002)
+    for (size_t i = 0; i < numSamples; ++i) {
+        const float g = gainSmoother_.process();
+        outputL[i] *= g;
+        outputR[i] *= g;
     }
-
-    return Steinberg::kResultTrue;
+    cellApplied_ = false;
 }
 
 void Processor::sendTempoOutput(Steinberg::Vst::IParameterChanges* outputChanges, double tempoBPM,
@@ -357,6 +414,57 @@ Steinberg::tresult PLUGIN_API Processor::setBusArrangements(
 // IComponent - State Management
 // ==============================================================================
 
+namespace {
+
+/// One pending value onto one mode's saved fields: a local pack filled from them, the pack's own handler (its taper),
+/// read back. Nothing outside the arguments is written.
+template <class Pack, class State, class Apply, class Handle, class To>
+void layOnPack(State& saved, Steinberg::Vst::ParamID id, double normalized, Apply apply, Handle handle, To to) {
+    Pack pack;
+    apply(saved, pack);
+    handle(pack, id, normalized);
+    saved = to(pack);
+}
+
+/// A pending host value (normalized) onto a ComponentState, with the routing and the tapers of Processor::onParam.
+void layPendingValue(ComponentState& s, Steinberg::Vst::ParamID id, double normalized) {
+    if (id == kGainId) {
+        s.gain = static_cast<float>(normalized * 2.0);
+    } else if (id == kModeId) {
+        s.mode = static_cast<Steinberg::int32>(normalized * 9.0 + 0.5);
+    } else if (id >= kGranularBaseId && id <= kGranularEndId) {
+        layOnPack<GranularParams>(s.granular, id, normalized, applyGranularState, handleGranularParamChange,
+                                  toGranularState);
+    } else if (id >= kSpectralBaseId && id <= kSpectralEndId) {
+        layOnPack<SpectralParams>(s.spectral, id, normalized, applySpectralState, handleSpectralParamChange,
+                                  toSpectralState);
+    } else if (id >= kShimmerBaseId && id <= kShimmerEndId) {
+        layOnPack<ShimmerParams>(s.shimmer, id, normalized, applyShimmerState, handleShimmerParamChange,
+                                 toShimmerState);
+    } else if (id >= kTapeBaseId && id <= kTapeEndId) {
+        layOnPack<TapeParams>(s.tape, id, normalized, applyTapeState, handleTapeParamChange, toTapeState);
+    } else if (id >= kBBDBaseId && id <= kBBDEndId) {
+        layOnPack<BBDParams>(s.bbd, id, normalized, applyBBDState, handleBBDParamChange, toBBDState);
+    } else if (id >= kDigitalBaseId && id <= kDigitalEndId) {
+        layOnPack<DigitalParams>(s.digital, id, normalized, applyDigitalState, handleDigitalParamChange,
+                                 toDigitalState);
+    } else if (id >= kPingPongBaseId && id <= kPingPongEndId) {
+        layOnPack<PingPongParams>(s.pingPong, id, normalized, applyPingPongState, handlePingPongParamChange,
+                                  toPingPongState);
+    } else if (id >= kReverseBaseId && id <= kReverseEndId) {
+        layOnPack<ReverseParams>(s.reverse, id, normalized, applyReverseState, handleReverseParamChange,
+                                 toReverseState);
+    } else if (id >= kMultiTapBaseId && id <= kMultiTapEndId) {
+        layOnPack<MultiTapParams>(s.multiTap, id, normalized, applyMultiTapState, handleMultiTapParamChange,
+                                  toMultiTapState);
+    } else if (id >= kFreezeBaseId && id <= kFreezeEndId) {
+        layOnPack<FreezeParams>(s.freeze, id, normalized, applyFreezeState, handleFreezeParamChange,
+                                toFreezeState);
+    }
+}
+
+}  // namespace
+
 Steinberg::tresult PLUGIN_API Processor::getState(Steinberg::IBStream* state) {
     // Save processor state for project save
     // Constitution Principle I: This state will be sent to Controller
@@ -374,6 +482,15 @@ Steinberg::tresult PLUGIN_API Processor::getState(Steinberg::IBStream* state) {
     snapshot.digital = toDigitalState(digitalParams_);
     snapshot.pingPong = toPingPongState(pingPongParams_);
     snapshot.multiTap = toMultiTapState(multiTapParams_);
+
+    // A host value the slicer holds for its cell tick is the newest value of its parameter: saved as it will be stored
+    // (block-rate design 2.3). Laid onto this local snapshot with the parameter's own taper (a local pack, its own
+    // handler); no processor member is written. A state loaded after it wins (the slicer drops it at its next call).
+    if (!stateLoaded_.load(std::memory_order_acquire)) {
+        slicer_->readPending([&snapshot](Steinberg::Vst::ParamID id, double normalized) {
+            layPendingValue(snapshot, id, normalized);
+        });
+    }
     return writeComponentState(snapshot, state);
 }
 
@@ -397,6 +514,12 @@ Steinberg::tresult PLUGIN_API Processor::setState(Steinberg::IBStream* state) {
     applyPingPongState(loaded.pingPong, pingPongParams_);
     applyMultiTapState(loaded.multiTap, multiTapParams_);
 
+    // A host value still waiting for its cell tick never overwrites this load (block-rate design 2.3): the slicer drops
+    // it at its next call and pushes once, where onParamsDelivered snaps the gain smoother to the loaded gain. The
+    // flag is raised first, so the call that takes the request sees it.
+    stateLoaded_.store(true, std::memory_order_release);
+    slicer_->requestStateLoaded();
+
     return Steinberg::kResultTrue;
 }
 
@@ -419,97 +542,74 @@ Steinberg::tresult PLUGIN_API Processor::notify(Steinberg::Vst::IMessage* messag
 // Parameter Handling
 // ==============================================================================
 
-void Processor::processParameterChanges(Steinberg::Vst::IParameterChanges* changes) {
-    if (!changes) {
-        return;
+void Processor::onParam(Steinberg::Vst::ParamID paramId, double value,
+                        Krate::Plugins::AutomationPolicy /*policy*/) noexcept {
+    // =======================================================================
+    // Route parameter changes by ID range
+    // Constitution Principle V: Values are normalized 0.0 to 1.0
+    // =======================================================================
+
+    if (paramId < kGranularBaseId) {
+        // Global parameters (0-99)
+        switch (paramId) {
+            case kGainId:
+                // Convert normalized to linear gain (0.0 to 2.0 range)
+                gain_.store(static_cast<float>(value * 2.0),
+                           std::memory_order_relaxed);
+                gainSmoother_.setTarget(static_cast<float>(value * 2.0));
+                break;
+
+            // Note: kBypassId removed - DAWs provide their own bypass functionality
+
+            case kModeId:
+                // Convert normalized (0-1) to mode index (0-9)
+                mode_.store(static_cast<int>(value * 9.0 + 0.5),
+                           std::memory_order_relaxed);
+                break;
+
+            default:
+                break;
+        }
     }
-
-    const Steinberg::int32 numParamsChanged = changes->getParameterCount();
-
-    for (Steinberg::int32 i = 0; i < numParamsChanged; ++i) {
-        Steinberg::Vst::IParamValueQueue* paramQueue = changes->getParameterData(i);
-        if (!paramQueue) {
-            continue;
-        }
-
-        const Steinberg::Vst::ParamID paramId = paramQueue->getParameterId();
-        const Steinberg::int32 numPoints = paramQueue->getPointCount();
-
-        // Get the last value (most recent)
-        Steinberg::int32 sampleOffset = 0;
-        Steinberg::Vst::ParamValue value = 0.0;
-
-        if (paramQueue->getPoint(numPoints - 1, sampleOffset, value)
-            != Steinberg::kResultTrue) {
-            continue;
-        }
-
-        // =======================================================================
-        // Route parameter changes by ID range
-        // Constitution Principle V: Values are normalized 0.0 to 1.0
-        // =======================================================================
-
-        if (paramId < kGranularBaseId) {
-            // Global parameters (0-99)
-            switch (paramId) {
-                case kGainId:
-                    // Convert normalized to linear gain (0.0 to 2.0 range)
-                    gain_.store(static_cast<float>(value * 2.0),
-                               std::memory_order_relaxed);
-                    break;
-
-                // Note: kBypassId removed - DAWs provide their own bypass functionality
-
-                case kModeId:
-                    // Convert normalized (0-1) to mode index (0-9)
-                    mode_.store(static_cast<int>(value * 9.0 + 0.5),
-                               std::memory_order_relaxed);
-                    break;
-
-                default:
-                    break;
-            }
-        }
-        else if (paramId >= kGranularBaseId && paramId <= kGranularEndId) {
-            // Granular Delay parameters (100-199) - spec 034
-            handleGranularParamChange(granularParams_, paramId, value);
-        }
-        else if (paramId >= kSpectralBaseId && paramId <= kSpectralEndId) {
-            // Spectral Delay parameters (200-299) - spec 033
-            handleSpectralParamChange(spectralParams_, paramId, value);
-        }
-        else if (paramId >= kShimmerBaseId && paramId <= kShimmerEndId) {
-            // Shimmer Delay parameters (300-399) - spec 029
-            handleShimmerParamChange(shimmerParams_, paramId, value);
-        }
-        else if (paramId >= kTapeBaseId && paramId <= kTapeEndId) {
-            // Tape Delay parameters (400-499) - spec 024
-            handleTapeParamChange(tapeParams_, paramId, value);
-        }
-        else if (paramId >= kBBDBaseId && paramId <= kBBDEndId) {
-            // BBD Delay parameters (500-599) - spec 025
-            handleBBDParamChange(bbdParams_, paramId, value);
-        }
-        else if (paramId >= kDigitalBaseId && paramId <= kDigitalEndId) {
-            // Digital Delay parameters (600-699) - spec 026
-            handleDigitalParamChange(digitalParams_, paramId, value);
-        }
-        else if (paramId >= kPingPongBaseId && paramId <= kPingPongEndId) {
-            // PingPong Delay parameters (700-799) - spec 027
-            handlePingPongParamChange(pingPongParams_, paramId, value);
-        }
-        else if (paramId >= kReverseBaseId && paramId <= kReverseEndId) {
-            // Reverse Delay parameters (800-899) - spec 030
-            handleReverseParamChange(reverseParams_, paramId, value);
-        }
-        else if (paramId >= kMultiTapBaseId && paramId <= kMultiTapEndId) {
-            // MultiTap Delay parameters (900-999) - spec 028
-            handleMultiTapParamChange(multiTapParams_, paramId, value);
-        }
-        else if (paramId >= kFreezeBaseId && paramId <= kFreezeEndId) {
-            // Freeze Mode parameters (1000-1099) - spec 031
-            handleFreezeParamChange(freezeParams_, paramId, value);
-        }
+    else if (paramId >= kGranularBaseId && paramId <= kGranularEndId) {
+        // Granular Delay parameters (100-199) - spec 034
+        handleGranularParamChange(granularParams_, paramId, value);
+    }
+    else if (paramId >= kSpectralBaseId && paramId <= kSpectralEndId) {
+        // Spectral Delay parameters (200-299) - spec 033
+        handleSpectralParamChange(spectralParams_, paramId, value);
+    }
+    else if (paramId >= kShimmerBaseId && paramId <= kShimmerEndId) {
+        // Shimmer Delay parameters (300-399) - spec 029
+        handleShimmerParamChange(shimmerParams_, paramId, value);
+    }
+    else if (paramId >= kTapeBaseId && paramId <= kTapeEndId) {
+        // Tape Delay parameters (400-499) - spec 024
+        handleTapeParamChange(tapeParams_, paramId, value);
+    }
+    else if (paramId >= kBBDBaseId && paramId <= kBBDEndId) {
+        // BBD Delay parameters (500-599) - spec 025
+        handleBBDParamChange(bbdParams_, paramId, value);
+    }
+    else if (paramId >= kDigitalBaseId && paramId <= kDigitalEndId) {
+        // Digital Delay parameters (600-699) - spec 026
+        handleDigitalParamChange(digitalParams_, paramId, value);
+    }
+    else if (paramId >= kPingPongBaseId && paramId <= kPingPongEndId) {
+        // PingPong Delay parameters (700-799) - spec 027
+        handlePingPongParamChange(pingPongParams_, paramId, value);
+    }
+    else if (paramId >= kReverseBaseId && paramId <= kReverseEndId) {
+        // Reverse Delay parameters (800-899) - spec 030
+        handleReverseParamChange(reverseParams_, paramId, value);
+    }
+    else if (paramId >= kMultiTapBaseId && paramId <= kMultiTapEndId) {
+        // MultiTap Delay parameters (900-999) - spec 028
+        handleMultiTapParamChange(multiTapParams_, paramId, value);
+    }
+    else if (paramId >= kFreezeBaseId && paramId <= kFreezeEndId) {
+        // Freeze Mode parameters (1000-1099) - spec 031
+        handleFreezeParamChange(freezeParams_, paramId, value);
     }
 }
 
@@ -517,12 +617,9 @@ void Processor::processParameterChanges(Steinberg::Vst::IParameterChanges* chang
 // Mode Processing Helper (spec 041-mode-switch-clicks)
 // ==============================================================================
 
-void Processor::processMode(int mode, const float* inputL, const float* inputR,
-                           float* outputL, float* outputR, size_t numSamples,
-                           const Krate::DSP::BlockContext& ctx) {
-    // Copy input to output first (most modes process in-place)
-    std::copy_n(inputL, numSamples, outputL);
-    std::copy_n(inputR, numSamples, outputR);
+void Processor::applyModeParams(int mode) noexcept {
+    // The host tempo of the call (Tape's synced motor speed); every other setter reads only the parameter atomics
+    const double tempoBPM = slicer_->transport().at(0, 0).tempoBPM;
 
     switch (static_cast<DelayMode>(mode)) {
         case DelayMode::Granular:
@@ -549,8 +646,6 @@ void Processor::processMode(int mode, const float* inputL, const float* inputR,
                 granularParams_.pitchQuantMode.load(std::memory_order_relaxed)));
             granularDelay_.setTexture(granularParams_.texture.load(std::memory_order_relaxed));
             granularDelay_.setStereoWidth(granularParams_.stereoWidth.load(std::memory_order_relaxed));
-            // GranularDelay takes separate input/output buffers
-            granularDelay_.process(inputL, inputR, outputL, outputR, numSamples, ctx);
             break;
 
         case DelayMode::Spectral: {
@@ -562,28 +657,9 @@ void Processor::processMode(int mode, const float* inputL, const float* inputR,
                 spectralDelays_[spectralActive_].reset();
                 spectralFadePos_ = 0.0f;
             }
-            const bool fading = spectralFadePos_ < 1.0f;
-            if (fading) {
-                // outputL/R hold the input here (processMode copied it); the fading engine gets its own copy
-                std::copy_n(outputL, numSamples, spectralFadeL_.data());
-                std::copy_n(outputR, numSamples, spectralFadeR_.data());
-            }
             applySpectralParams(spectralDelays_[spectralActive_]);
-            spectralDelays_[spectralActive_].process(outputL, outputR, numSamples, ctx);
-            if (fading) {
+            if (spectralFadePos_ < 1.0f) {
                 applySpectralParams(spectralDelays_[spectralFadingOut_]);
-                spectralDelays_[spectralFadingOut_].process(spectralFadeL_.data(), spectralFadeR_.data(), numSamples,
-                                                            ctx);
-                for (size_t i = 0; i < numSamples; ++i) {
-                    float fadeOut = 0.0f;
-                    float fadeIn = 1.0f;
-                    if (spectralFadePos_ < 1.0f) {
-                        Krate::DSP::equalPowerGains(spectralFadePos_, fadeOut, fadeIn);
-                        spectralFadePos_ = std::min(1.0f, spectralFadePos_ + crossfadeIncrement_);
-                    }
-                    outputL[i] = spectralFadeL_[i] * fadeOut + outputL[i] * fadeIn;
-                    outputR[i] = spectralFadeR_[i] * fadeOut + outputR[i] * fadeIn;
-                }
             }
             break;
         }
@@ -607,12 +683,11 @@ void Processor::processMode(int mode, const float* inputL, const float* inputR,
             shimmerDelay_.setFilterEnabled(shimmerParams_.filterEnabled.load(std::memory_order_relaxed));
             shimmerDelay_.setFilterCutoff(shimmerParams_.filterCutoff.load(std::memory_order_relaxed));
             shimmerDelay_.setDryWetMix(shimmerParams_.dryWet.load(std::memory_order_relaxed) * 100.0f);
-            shimmerDelay_.process(outputL, outputR, numSamples, ctx);
             break;
 
         case DelayMode::Tape:
             // Update Tape parameters
-            tapeDelay_.setMotorSpeed(tapeDelayTimeMs(tapeParams_, ctx.tempoBPM));
+            tapeDelay_.setMotorSpeed(tapeDelayTimeMs(tapeParams_, tempoBPM));
             tapeDelay_.setMotorInertia(tapeParams_.motorInertia.load(std::memory_order_relaxed));
             tapeDelay_.setWear(tapeParams_.wear.load(std::memory_order_relaxed));
             tapeDelay_.setSaturation(tapeParams_.saturation.load(std::memory_order_relaxed));
@@ -642,7 +717,6 @@ void Processor::processMode(int mode, const float* inputL, const float* inputR,
             tapeDelay_.setHeadPan(0, tapeParams_.head1Pan.load(std::memory_order_relaxed) * 100.0f);
             tapeDelay_.setHeadPan(1, tapeParams_.head2Pan.load(std::memory_order_relaxed) * 100.0f);
             tapeDelay_.setHeadPan(2, tapeParams_.head3Pan.load(std::memory_order_relaxed) * 100.0f);
-            tapeDelay_.process(outputL, outputR, numSamples);
             break;
 
         case DelayMode::BBD:
@@ -662,7 +736,6 @@ void Processor::processMode(int mode, const float* inputL, const float* inputR,
             bbdDelay_.setEra(Parameters::getBBDEraFromDropdown(
                 bbdParams_.era.load(std::memory_order_relaxed)));
             bbdDelay_.setMix(bbdParams_.mix.load(std::memory_order_relaxed));
-            bbdDelay_.process(outputL, outputR, numSamples, ctx);
             break;
 
         case DelayMode::Digital:
@@ -691,7 +764,6 @@ void Processor::processMode(int mode, const float* inputL, const float* inputR,
             digitalDelay_.setWavefoldModel(static_cast<Krate::DSP::WavefolderModel>(
                 digitalParams_.wavefoldType.load(std::memory_order_relaxed)));
             digitalDelay_.setWavefoldSymmetry(digitalParams_.wavefoldSymmetry.load(std::memory_order_relaxed));
-            digitalDelay_.process(outputL, outputR, numSamples, ctx);
             break;
 
         case DelayMode::PingPong:
@@ -712,7 +784,6 @@ void Processor::processMode(int mode, const float* inputL, const float* inputR,
             pingPongDelay_.setModulationDepth(pingPongParams_.modulationDepth.load(std::memory_order_relaxed));
             pingPongDelay_.setModulationRate(pingPongParams_.modulationRate.load(std::memory_order_relaxed));
             pingPongDelay_.setMix(pingPongParams_.mix.load(std::memory_order_relaxed));
-            pingPongDelay_.process(outputL, outputR, numSamples, ctx);
             break;
 
         case DelayMode::Reverse:
@@ -734,7 +805,6 @@ void Processor::processMode(int mode, const float* inputL, const float* inputR,
             reverseDelay_.setFilterType(static_cast<Krate::DSP::FilterType>(
                 reverseParams_.filterType.load(std::memory_order_relaxed)));
             reverseDelay_.setDryWetMix(reverseParams_.dryWet.load(std::memory_order_relaxed) * 100.0f);
-            reverseDelay_.process(outputL, outputR, numSamples, ctx);
             break;
 
         case DelayMode::MultiTap:
@@ -798,7 +868,6 @@ void Processor::processMode(int mode, const float* inputL, const float* inputR,
             multiTapDelay_.setFeedbackLPCutoff(multiTapParams_.feedbackLPCutoff.load(std::memory_order_relaxed));
             multiTapDelay_.setFeedbackHPCutoff(multiTapParams_.feedbackHPCutoff.load(std::memory_order_relaxed));
             multiTapDelay_.setDryWetMix(multiTapParams_.dryWet.load(std::memory_order_relaxed) * 100.0f);
-            multiTapDelay_.process(outputL, outputR, numSamples, ctx);
             break;
 
         case DelayMode::Freeze:
@@ -862,7 +931,82 @@ void Processor::processMode(int mode, const float* inputL, const float* inputR,
 
             // Mix parameter
             patternFreezeMode_.setDryWetMix(freezeParams_.dryWet.load(std::memory_order_relaxed) * 100.0f);
+            break;
 
+        default:
+            // Unknown mode - nothing to set
+            break;
+    }
+}
+
+void Processor::processMode(int mode, const float* inputL, const float* inputR,
+                           float* outputL, float* outputR, size_t numSamples,
+                           const Krate::DSP::BlockContext& ctx) {
+    // Copy input to output first (most modes process in-place)
+    std::copy_n(inputL, numSamples, outputL);
+    std::copy_n(inputR, numSamples, outputR);
+
+    // The setters ran in applyModeParams (at the cell tick or the Discrete delivery before this slice)
+    switch (static_cast<DelayMode>(mode)) {
+        case DelayMode::Granular:
+            // GranularDelay takes separate input/output buffers
+            granularDelay_.process(inputL, inputR, outputL, outputR, numSamples, ctx);
+            break;
+
+        case DelayMode::Spectral: {
+            const bool fading = spectralFadePos_ < 1.0f;
+            if (fading) {
+                // outputL/R hold the input here (processMode copied it); the fading engine gets its own copy
+                std::copy_n(outputL, numSamples, spectralFadeL_.data());
+                std::copy_n(outputR, numSamples, spectralFadeR_.data());
+            }
+            spectralDelays_[spectralActive_].process(outputL, outputR, numSamples, ctx);
+            if (fading) {
+                spectralDelays_[spectralFadingOut_].process(spectralFadeL_.data(), spectralFadeR_.data(), numSamples,
+                                                            ctx);
+                for (size_t i = 0; i < numSamples; ++i) {
+                    float fadeOut = 0.0f;
+                    float fadeIn = 1.0f;
+                    if (spectralFadePos_ < 1.0f) {
+                        Krate::DSP::equalPowerGains(spectralFadePos_, fadeOut, fadeIn);
+                        spectralFadePos_ = std::min(1.0f, spectralFadePos_ + crossfadeIncrement_);
+                    }
+                    outputL[i] = spectralFadeL_[i] * fadeOut + outputL[i] * fadeIn;
+                    outputR[i] = spectralFadeR_[i] * fadeOut + outputR[i] * fadeIn;
+                }
+            }
+            break;
+        }
+
+        case DelayMode::Shimmer:
+            shimmerDelay_.process(outputL, outputR, numSamples, ctx);
+            break;
+
+        case DelayMode::Tape:
+            tapeDelay_.process(outputL, outputR, numSamples);
+            break;
+
+        case DelayMode::BBD:
+            bbdDelay_.process(outputL, outputR, numSamples, ctx);
+            break;
+
+        case DelayMode::Digital:
+            digitalDelay_.process(outputL, outputR, numSamples, ctx);
+            break;
+
+        case DelayMode::PingPong:
+            pingPongDelay_.process(outputL, outputR, numSamples, ctx);
+            break;
+
+        case DelayMode::Reverse:
+            reverseDelay_.process(outputL, outputR, numSamples, ctx);
+            break;
+
+        case DelayMode::MultiTap:
+            multiTapDelay_.process(outputL, outputR, numSamples, ctx);
+            break;
+
+        case DelayMode::Freeze:
             patternFreezeMode_.process(outputL, outputR, numSamples, ctx);
             break;
 

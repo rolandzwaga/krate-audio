@@ -23,5 +23,7 @@ TEST_CASE("Ruinae_PresetStatePaths", "[ruinae][presets][state][state-paths]") {
         c.replacePresetManagerForTest(user, factory);
         return c.getPresetManager();
     };
+    // The processor delivers through BlockAutomation with real policies (T3.20).
+    hooks.blockAutomationMoves = true;
     Krate::TestSupport::checkPresetStatePaths(hooks);
 }

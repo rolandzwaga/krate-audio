@@ -27,6 +27,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <random>
@@ -587,5 +588,203 @@ TEST_CASE("Vorago_SustainLatch", "[vorago][midi]")
             INFO("slot " << i);
             REQUIRE(engine->getVoiceState(i) != VoiceState::Active);
         }
+    }
+}
+
+// ==============================================================================
+// Block-rate T3.6 (BR-126, design section 3 Vorago (4)): the notes of a call
+// that renders nothing (numSamples = 0, or no output bus) go through the sustain
+// latch at once, exactly as if they arrived at offset 0 of the next block.
+// ==============================================================================
+
+namespace {
+
+constexpr std::size_t kZlOneSecondBlocks = 94;  // >= 1 s at 48 kHz / 512
+constexpr double kZlReleaseMs = 200.0;          // a short release: the released tail differs early from a held note
+constexpr std::size_t kZlCapture = kRigBlock * (kRigMaxHoldBlocks + kZlOneSecondBlocks + 8);
+constexpr double kZlNullBarDb = -80.0;          // B1's bar
+
+/// How a note-off reaches the processor.
+enum class OffCall : std::uint8_t {
+    ZeroLength,      // its own process() call with numSamples = 0
+    NoOutputs,       // its own process() call of kRigBlock samples with numOutputs = 0
+    NextBlockStart,  // offset 0 of the next rendered block (the reference)
+};
+
+/// A prepared processor (48 kHz / 512, short stage 1 and release) that keeps every rendered sample.
+class ZeroLengthRig {
+public:
+    ZeroLengthRig() {
+        fx_.prepare(kRigSampleRate, static_cast<Steinberg::int32>(kRigBlock));
+        fx_.shortenStage0();
+        fx_.reserveCapture(kZlCapture);
+        pc_.reserve(4);
+        pc_.addQueue(::Vorago::kEnvelopeReleaseId)
+            .addTestPoint(0, ::Vorago::detail::envelopeTimeToNormalized(kZlReleaseMs));
+    }
+
+    void noteOff(Steinberg::int16 pitch) { ev_.addNoteOff(pitch, 0); }
+    void pedal(bool down) { pc_.addQueue(::Vorago::kSustainPedalId).addTestPoint(0, down ? 1.0 : 0.0); }
+
+    void block() {
+        REQUIRE(fx_.processBlock(kRigBlock, &ev_, &pc_) == Steinberg::kResultOk);
+        ev_.clear();
+        pc_.clear();
+    }
+
+    /// A call that renders nothing (ZeroLength or NoOutputs), carrying whatever was queued.
+    void emptyCall(OffCall how) {
+        REQUIRE(how != OffCall::NextBlockStart);
+        std::array<float*, 2> channels{fx_.audioL(), fx_.audioR()};
+        Steinberg::Vst::AudioBusBuffers outBus{};
+        outBus.numChannels = 2;
+        outBus.channelBuffers32 = channels.data();
+        const bool noOutputs = how == OffCall::NoOutputs;
+        Steinberg::Vst::ProcessData data{};
+        data.processMode = Steinberg::Vst::kRealtime;
+        data.symbolicSampleSize = Steinberg::Vst::kSample32;
+        data.numSamples = noOutputs ? static_cast<Steinberg::int32>(kRigBlock) : 0;
+        data.numOutputs = noOutputs ? 0 : 1;
+        data.outputs = noOutputs ? nullptr : &outBus;
+        data.inputParameterChanges = &pc_;
+        data.inputEvents = &ev_;
+        REQUIRE(fx_.proc->process(data) == Steinberg::kResultOk);
+        ev_.clear();
+        pc_.clear();
+    }
+
+    /// Note-on at offset 0 in its own block, held until audible; returns the slot that left Idle.
+    [[nodiscard]] std::size_t strikeAudible(Steinberg::int16 pitch) {
+        ev_.addNoteOn(pitch, kRigVelocity, 0);
+        block();
+        std::size_t slot = VoragoEngine::kMaxVoices;
+        for (std::size_t i = 0; i < VoragoEngine::kMaxVoices; ++i) {
+            if (state(i) != VoiceState::Idle) {
+                REQUIRE(slot == VoragoEngine::kMaxVoices);
+                slot = i;
+            }
+        }
+        REQUIRE(slot < VoragoEngine::kMaxVoices);
+        std::size_t held = 0;
+        while (engine().getVoiceLevel(slot) < Krate::DSP::VoragoVoice::kTailSilenceThreshold &&
+               held < kRigMaxHoldBlocks) {
+            block();
+            ++held;
+        }
+        REQUIRE(engine().getVoiceLevel(slot) >= Krate::DSP::VoragoVoice::kTailSilenceThreshold);
+        REQUIRE(state(slot) == VoiceState::Active);
+        return slot;
+    }
+
+    [[nodiscard]] const VoragoEngine& engine() const {
+        const VoragoEngine* e = fx_.proc->engineForTest();
+        REQUIRE(e != nullptr);
+        return *e;
+    }
+    [[nodiscard]] VoiceState state(std::size_t slot) const { return engine().getVoiceState(slot); }
+    [[nodiscard]] ::Vorago::Processor& proc() const { return *fx_.proc; }
+    [[nodiscard]] const std::vector<float>& left() const { return fx_.capturedL; }
+    [[nodiscard]] const std::vector<float>& right() const { return fx_.capturedR; }
+
+private:
+    VoragoTest::ProcessorFixture fx_;
+    Krate::Test::EventList ev_;
+    VoragoTest::MultiParamChanges pc_;
+};
+
+struct ZlRender {
+    std::vector<float> left, right;
+    VoiceState afterOffCall = VoiceState::Idle;  // right after the call that carried the note-off
+    VoiceState afterOneSecond = VoiceState::Idle;
+    float levelAfterOneSecond = 0.0f;
+};
+
+/// A held note, then its note-off delivered `how`, then one second of 512-sample blocks.
+ZlRender renderNoteOff(OffCall how, Steinberg::int16 pitch) {
+    ZeroLengthRig rig;
+    const std::size_t slot = rig.strikeAudible(pitch);
+    rig.noteOff(pitch);
+    ZlRender r;
+    if (how == OffCall::NextBlockStart) {
+        rig.block();
+    } else {
+        rig.emptyCall(how);
+    }
+    r.afterOffCall = rig.state(slot);
+    for (std::size_t b = (how == OffCall::NextBlockStart ? 1u : 0u); b < kZlOneSecondBlocks; ++b) {
+        rig.block();
+    }
+    r.afterOneSecond = rig.state(slot);
+    r.levelAfterOneSecond = rig.engine().getVoiceLevel(slot);
+    r.left = rig.left();
+    r.right = rig.right();
+    return r;
+}
+
+/// The larger channel residual of `got` against `ref`, in dB re the reference's peak.
+[[nodiscard]] double nullDb(const ZlRender& got, const ZlRender& ref) {
+    REQUIRE(got.left.size() == ref.left.size());
+    REQUIRE(got.right.size() == ref.right.size());
+    const float peak = std::max(VoragoTest::peakOf(ref.left), VoragoTest::peakOf(ref.right));
+    REQUIRE(peak > 0.0f);
+    const float diff = std::max(VoragoTest::maxAbsDiff(got.left, ref.left), VoragoTest::maxAbsDiff(got.right, ref.right));
+    return diff > 0.0f ? 20.0 * std::log10(static_cast<double>(diff) / static_cast<double>(peak)) : -300.0;
+}
+
+/// The note-off released the voice: Releasing (or retired) right after the call that carried it, and still not
+/// Active one second later (the voice-state reading Vorago_SustainLatch uses).
+void requireReleased(const ZlRender& r) {
+    INFO("level one second after the note-off: " << r.levelAfterOneSecond);
+    REQUIRE(releasingOrIdle(r.afterOffCall));
+    REQUIRE(releasingOrIdle(r.afterOneSecond));
+}
+
+}  // namespace
+
+TEST_CASE("Vorago_ZeroLengthCallNotesThroughLatch", "[vorago][midi]")
+{
+    constexpr Steinberg::int16 kPitch = 60;
+
+    SECTION("note-off in a zero-length call releases")
+    {
+        const ZlRender ref = renderNoteOff(OffCall::NextBlockStart, kPitch);
+        requireReleased(ref);
+        const ZlRender got = renderNoteOff(OffCall::ZeroLength, kPitch);
+        requireReleased(got);
+        const double db = nullDb(got, ref);
+        INFO("zero-length note-off vs offset 0 of the next block: " << db << " dB");
+        REQUIRE(db <= kZlNullBarDb);
+    }
+
+    SECTION("note-off in a zero-length call with the pedal down is latched")
+    {
+        ZeroLengthRig rig;
+        rig.pedal(true);
+        rig.block();
+        REQUIRE(rig.proc().latchForTest().isDown());
+        const std::size_t slot = rig.strikeAudible(kPitch);
+
+        rig.noteOff(kPitch);
+        rig.emptyCall(OffCall::ZeroLength);
+        REQUIRE(rig.state(slot) == VoiceState::Active);  // latched, not released
+        for (std::size_t b = 0; b < kZlOneSecondBlocks; ++b) {
+            rig.block();
+        }
+        REQUIRE(rig.state(slot) == VoiceState::Active);  // still latched a second later
+
+        rig.pedal(false);  // offset 0 of this block
+        rig.block();
+        REQUIRE_FALSE(rig.proc().latchForTest().isDown());
+        REQUIRE(rig.state(slot) == VoiceState::Releasing);
+    }
+
+    SECTION("no output bus")
+    {
+        const ZlRender ref = renderNoteOff(OffCall::NextBlockStart, kPitch);
+        const ZlRender got = renderNoteOff(OffCall::NoOutputs, kPitch);
+        requireReleased(got);
+        const double db = nullDb(got, ref);
+        INFO("no-output note-off vs offset 0 of the next block: " << db << " dB");
+        REQUIRE(db <= kZlNullBarDb);
     }
 }

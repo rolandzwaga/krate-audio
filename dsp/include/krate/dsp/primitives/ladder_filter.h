@@ -569,44 +569,47 @@ private:
     ///
     /// Self-oscillation occurs at k ≈ 4.0 (same as linear model for small
     /// signals). The tanh inside each stage naturally limits oscillation
-    /// amplitude. Uses half-sample delay averaging for improved frequency
-    /// accuracy at higher cutoff settings.
+    /// amplitude. Each stage is a TPT (topology-preserving) trapezoidal
+    /// one-pole and the feedback is solved without a unit delay, so the
+    /// response is the same at every sample rate.
     ///
     /// Reference: Huovilainen, A. (2004). "Non-Linear Digital Implementation
     /// of the Moog Ladder Filter", Proc. DAFx-04
     [[nodiscard]] float processNonlinear(float input, float g, float k) noexcept {
-        // Calculate normalized coefficient for trapezoidal integration.
-        // Divide by kThermal to compensate for tanh(x*T) gain: small-signal
-        // behavior matches linear model (tanh(x*T) ≈ x*T, coefficient/T cancels).
-        float a = 2.0f * g / ((1.0f + g) * kThermal);
+        // Topology-preserving trapezoidal one-pole per stage (Zavalishin):
+        // v = G (x - s), y = s + v, s' = y + v, with G = g / (1 + g). The tanh
+        // pair replaces x - s by (tanh(T x) - tanh(T s)) / T, so small signals
+        // keep the linear stage. Each stage passes y on, whose gain at Nyquist
+        // is 0 (the bilinear one-pole), so the response does not depend on
+        // fc / fs (block-rate audit T9.11).
+        const float G = g / (1.0f + g);
+        const float b = G / kThermal;
 
-        // Linear feedback from 4th stage output.
-        // The tanh nonlinearity belongs INSIDE the stages only (not on feedback).
-        // With bilinear transform discretization, the tan() pre-warping handles
-        // frequency mapping correctly without needing half-sample delay averaging.
-        float fb = k * state_[3];
-        float u = input - fb;
-
-        // Cascade through 4 stages with per-stage saturation.
-        // KEY: Accumulate in voltage domain (state_[i]), apply tanh only for
-        // the difference computation. This gives correct DC gain of 1.0 per stage.
+        // Linear feedback from the 4th stage output, solved without the
+        // one-sample delay (zero-delay feedback, linearised): with
+        // y4 = G^4 u + S, u = x - k y4 gives u = (x - k S) / (1 + k G^4).
+        // The tanh nonlinearity belongs INSIDE the stages only.
+        const float oneMinusG = 1.0f - G;
+        float S = 0.0f;
         for (int i = 0; i < 4; ++i) {
-            float stageInput = (i == 0) ? u : state_[i - 1];
+            S = G * S + oneMinusG * state_[i];
+        }
+        const float G2 = G * G;
+        const float u = (input - k * S) / (1.0f + k * G2 * G2);
 
-            // Apply thermal scaling to compress input
-            float tanhInput = FastMath::fastTanh(stageInput * kThermal);
+        std::array<float, 4> y{};
+        float stageInput = u;
+        for (int i = 0; i < 4; ++i) {
+            const float v = b * (FastMath::fastTanh(stageInput * kThermal) - tanhState_[i]);
+            y[i] = state_[i] + v;
+            state_[i] = detail::flushDenormal(y[i] + v);
 
-            // Trapezoidal one-pole with saturation:
-            // state += (a/T) * (tanh(input * T) - tanh(state * T))
-            // For small signals: state += a * (input - state) [T cancels out]
-            float newState = state_[i] + a * (tanhInput - tanhState_[i]);
-            state_[i] = detail::flushDenormal(newState);
-
-            // Cache the tanh of updated state for next stage and next sample
+            // Cache the tanh of the updated state for the next sample
             tanhState_[i] = FastMath::fastTanh(state_[i] * kThermal);
+            stageInput = y[i];
         }
 
-        return selectOutput();
+        return y[static_cast<std::size_t>(std::clamp(slope_, 1, 4) - 1)];
     }
 
     /// Select output based on slope setting

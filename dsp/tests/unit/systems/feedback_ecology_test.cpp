@@ -36,7 +36,7 @@
 #include <krate/dsp/core/db_utils.h>         // detail::constexprLn, detail::kLn2, detail::isFinite
 #include <krate/dsp/core/math_constants.h>   // kPi
 #include <krate/dsp/core/random.h>           // Xorshift32, for the reference drive
-#include <krate/dsp/primitives/crossfading_delay_line.h>  // kCrossfadeThresholdSamples - SC-014 (b2)
+#include <krate/dsp/primitives/crossfading_delay_line.h>  // thresholdSamplesFor - SC-014 (b2)
 #include <krate/dsp/primitives/svf.h>
 #include <krate/dsp/processors/resonator_bank.h>  // kLn1000, kMaxResonatorQ, the clamp pair
 
@@ -1165,10 +1165,10 @@ TEST_CASE("FeedbackEcology_SampleRate", "[feedback_ecology]") {
         //
         // THE BOUND IS STAIRCASE-AWARE AND THAT IS NOT A LICENCE TO DRIFT.
         // CrossfadingDelayLine moves only the inactive tap until the target has
-        // drifted kCrossfadeThresholdSamples = 100 from the active one
-        // (crossfading_delay_line.h:161-191, :306), so the realised value may
-        // legitimately lag by up to one threshold - 2.268 ms at 44.1 kHz down to
-        // 0.521 ms at 192 kHz. With wander off and the FR-005 snap the measured
+        // drifted one threshold from the active one (thresholdSamplesFor(fs):
+        // 100 samples at 44.1 kHz), so the realised value may legitimately lag
+        // by up to one threshold - 2.268 ms at every rate since T5.14 (BR-116).
+        // With wander off and the FR-005 snap the measured
         // error is expected to be EXACTLY ZERO, and it is reported at every rate
         // and every loop so a build that starts using the tolerance is visible.
         constexpr double kSeconds = 5.0;
@@ -1198,7 +1198,7 @@ TEST_CASE("FeedbackEcology_SampleRate", "[feedback_ecology]") {
 
             const double staircaseMs =
                 static_cast<double>(
-                    Krate::DSP::CrossfadingDelayLine::kCrossfadeThresholdSamples)
+                    Krate::DSP::CrossfadingDelayLine::thresholdSamplesFor(fs))
                 * 1000.0 / fs;
 
             double worstError = 0.0;
@@ -2423,8 +2423,8 @@ TEST_CASE("FeedbackEcology_WanderRateMapping", "[feedback_ecology]") {
 // WHEN SETTLED, exactly one tap gain is 1.0f and the other 0.0f
 // (crossfading_delay_line.h:257-259, :273-275), so the reported position IS the
 // active tap and changes only when a crossfade completes. Two settled values
-// therefore differ by at least kCrossfadeThresholdSamples = 100 samples
-// (2.268 ms at 44.1 kHz, 0.521 ms at 192 kHz), which is why kDistinctToleranceMs
+// therefore differ by at least one crossfade threshold
+// (2.268 ms at every rate since T5.14, BR-116), which is why kDistinctToleranceMs
 // below can be an order of magnitude smaller than the smallest real step and
 // still only reject floating-point noise.
 // ==============================================================================
@@ -2550,7 +2550,7 @@ TEST_CASE("FeedbackEcology_DelayMotion", "[feedback_ecology]") {
 
     SECTION("(b) an excursion below the crossfade threshold does not move the position") {
         // baseDelayMs = 10, delayWanderFraction = 0.05 - peak excursion 0.5 ms =
-        // 22 samples at 44.1 kHz, below kCrossfadeThresholdSamples = 100. This is
+        // 22 samples at 44.1 kHz, below the 100-sample crossfade threshold. This is
         // the DOCUMENTED CONSEQUENCE of the shipped delay line, asserted so it is
         // a known property rather than a bug someone rediscovers.
         constexpr double kFs = 44100.0;
@@ -3938,11 +3938,11 @@ TEST_CASE("FeedbackEcology_Dormancy", "[feedback_ecology]") {
         const float wokeDelayMs = fe.getLoopCurrentDelayMs(kTest);
         const float wokeCutoffHz = fe.getLoopCurrentCutoffHz(kTest);
 
-        // One FR-023 step is kCrossfadeThresholdSamples
-        // (crossfading_delay_line.h:78) expressed in ms at the render rate -
-        // 2.0833 ms at 48 kHz.
+        // One FR-023 step is the crossfade threshold
+        // (CrossfadingDelayLine::thresholdSamplesFor) expressed in ms at the
+        // render rate - 2.2708 ms at 48 kHz (109 samples) since T5.14 (BR-116).
         const float oneStepMs =
-            Krate::DSP::CrossfadingDelayLine::kCrossfadeThresholdSamples * 1000.0f
+            Krate::DSP::CrossfadingDelayLine::thresholdSamplesFor(kFs) * 1000.0f
             / static_cast<float>(kFs);
         const float delayMoveMs = std::abs(wokeDelayMs - sleptDelayMs);
         const float cutoffMoveRel = std::abs(wokeCutoffHz - sleptCutoffHz) / sleptCutoffHz;

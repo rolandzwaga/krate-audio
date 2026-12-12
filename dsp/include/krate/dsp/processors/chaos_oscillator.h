@@ -26,6 +26,7 @@
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/fast_math.h>
 #include <krate/dsp/core/math_constants.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/primitives/dc_blocker.h>
 #include <krate/dsp/core/audio_constants.h>
 
@@ -374,6 +375,9 @@ public:
         return outputAxis_;
     }
 
+    /// @brief The Duffing drive phase in radians, [0, 2 pi) (tests only).
+    [[nodiscard]] double duffingPhaseForTest() const noexcept { return duffingPhase_; }
+
     /// @brief Check if the oscillator is prepared.
     [[nodiscard]] bool isPrepared() const noexcept {
         return prepared_;
@@ -468,9 +472,13 @@ private:
             // Duffing: Use fixed dt for dynamics, control frequency via phase
             // Phase increment per sample = 2π * targetFreq / sampleRate
             duffingPhaseIncrement_ = kTwoPi * frequency_ / static_cast<float>(sampleRate_);
-            // Fixed dt for dynamics evolution (not too small to stall, not too big to diverge)
-            // The dynamics have a natural timescale ~1, so dt=0.01 is reasonable
-            dt_ = 0.01f;
+            // dt for dynamics evolution (not too small to stall, not too big to diverge)
+            // The dynamics have a natural timescale ~1, so dt=0.01 per sample at the
+            // 44.1 kHz voicing reference; other rates run the same model time per
+            // second (BR-182). The reference value is exact by the branch.
+            dt_ = (sampleRate_ == kVoicingReferenceRateHz)
+                      ? 0.01f
+                      : static_cast<float>(0.01 * kVoicingReferenceRateHz / sampleRate_);
         } else if (attractor_ == ChaosAttractor::VanDerPol) {
             // VanDerPol has natural angular frequency ω₀ ≈ 1, but the actual
             // period depends on μ. For μ=1.0 (default), empirical calibration:
@@ -499,7 +507,7 @@ private:
     void resetState() noexcept {
         const auto& constants = detail::kAttractorConstants[static_cast<size_t>(attractor_)];
         state_ = constants.initialState;
-        duffingPhase_ = 0.0f;
+        duffingPhase_ = 0.0;
         resetCooldown_ = 0;
     }
 
@@ -522,10 +530,16 @@ private:
 
         // Advance Duffing phase once per sample (frequency-controlled)
         if (attractor_ == ChaosAttractor::Duffing) {
-            duffingPhase_ += duffingPhaseIncrement_;
-            // Wrap phase to prevent overflow
-            if (duffingPhase_ > kTwoPi * 1000.0f) {
-                duffingPhase_ = std::fmod(duffingPhase_, kTwoPi);
+            constexpr double kTwoPiD = 2.0 * std::numbers::pi;
+            duffingPhase_ += static_cast<double>(duffingPhaseIncrement_);
+            // Wrap every cycle: a float phase grown to many cycles loses the
+            // increment's precision, a drift that grows with the rate (BR-182)
+            if (duffingPhase_ >= kTwoPiD) {
+                duffingPhase_ -= kTwoPiD;
+                // An increment above one cycle (a note above fs / 2) still stays bounded
+                if (duffingPhase_ >= kTwoPiD) {
+                    duffingPhase_ = std::fmod(duffingPhase_, kTwoPiD);
+                }
             }
         }
     }
@@ -661,7 +675,7 @@ private:
         float v = s.y;  // y stores velocity
         float x3 = s.x * s.x * s.x;
         // Phase is directly controlled for target frequency tracking
-        float driving = A * std::cos(duffingPhase_);
+        float driving = A * std::cos(static_cast<float>(duffingPhase_));
 
         detail::AttractorState d;
         d.x = v + couplingForce;
@@ -764,7 +778,9 @@ private:
 
     // State
     detail::AttractorState state_;
-    float duffingPhase_ = 0.0f;     // Duffing driving term phase
+    // Double (T5.72): a float phase rounds a sub-audio drive step (0.1 Hz at 192 kHz:
+    // 3.3e-6 rad) by up to 7 %, a 1.09 % pitch drift (0.34 % at 44.1 kHz).
+    double duffingPhase_ = 0.0;     // Duffing driving term phase
     float duffingPhaseIncrement_ = 0.0f;  // Phase increment per sample for Duffing
     size_t resetCooldown_ = 0;      // Samples until next reset allowed
     double sampleRate_ = 44100.0;

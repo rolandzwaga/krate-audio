@@ -10,7 +10,7 @@
 // A thin wrapper around Krate::DSP::ProfundumEngine (heap-owned, FR-022): one
 // event input, one stereo output, no audio input (FR-021). The only operation
 // after the engine's TruePeakLimiter is a smoothed output gain in [0, 1]
-// (FR-028). Latency = the limiter look-ahead, 64 samples (FR-032).
+// (FR-028). Latency = the limiter look-ahead, 1.4512 ms (64 samples at 44.1 kHz; FR-032, R9 (a)).
 //
 // The implementation is processor.cpp (plan section 2.5).
 // ==============================================================================
@@ -35,7 +35,10 @@
 #include "processor/spectrum_producer.h"
 
 #include "midi/sustain_latch.h"  // plugins/shared/src/midi/sustain_latch.h (FR-061)
+#include "processor/block_slicer.h"  // plugins/shared/src/processor/block_slicer.h (block-rate design 2.4)
 
+#include <krate/dsp/core/block_context.h>
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/systems/profundum_engine.h>
 
@@ -45,6 +48,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <utility>
 
 // Phase 12 T020 (plan 4.4): forward-declared as Vorago processor.h:53 does, so this header stays cheap;
 // dataexchange.h is included by processor.cpp alone. The unique_ptr member over this incomplete type is legal
@@ -63,7 +67,11 @@ namespace Profundum {
 // kMsgRequestSync is the controller's Edit Target pull.
 class Processor : public Steinberg::Vst::AudioEffect, public Steinberg::ITimerCallback {
 public:
-    static constexpr std::size_t kMaxEventsPerBlock = 1024;  // FR-025; 1024 x 8 B = 8 KiB
+    static constexpr std::size_t kMaxEventsPerBlock = 1024;  // FR-025: the slicer's sorted-event capacity
+    /// Block-rate T3.1: the slicer's queue table; at least the registered parameter count (93), one queue per ID.
+    static constexpr std::size_t kMaxParamQueues = 128;
+    /// Block-rate T3.3: the stepped E-parameter values one position holds (heldSoundSteps_).
+    static constexpr std::size_t kMaxHeldSoundSteps = 32;
     static constexpr Steinberg::uint32 kSyncTimerIntervalMs = 50;  // FR-025 periodic send (Windows / macOS)
     /// FR-041 (plan 4.5.2): the 20-byte morph runtime blob, carried as five 32-bit seqlock words.
     using RuntimeBlob = std::array<std::byte, Krate::DSP::BassMorphEngine::kMorphRuntimeBytes>;
@@ -168,37 +176,36 @@ public:
         return queueState_.load(std::memory_order_acquire) == SpectrumQueueState::Open;
     }
 
+    // ---- Block-rate T3.1: the HostBlockSlicer handler (block_slicer.h). Audio thread, called only from
+    //      slicer_->run() in process() and slicer_->flushPending() in setActive(false). Public, because the slicer
+    //      detects the optional members (snapToParameters) with concepts. ----
+    [[nodiscard]] static Krate::Plugins::AutomationPolicy policyOf(Steinberg::Vst::ParamID id) noexcept;
+    [[nodiscard]] static bool retargets(Steinberg::Vst::ParamID stepId, Steinberg::Vst::ParamID id) noexcept;  // T3.43
+    void onParam(Steinberg::Vst::ParamID id, double value, Krate::Plugins::AutomationPolicy policy) noexcept;
+    void onParamsDelivered(std::size_t offset) noexcept;
+    void snapToParameters() noexcept;  // T3.2: the first slice after slicer_->reset()
+    void onEvent(const Steinberg::Vst::Event& e) noexcept;
+    void render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& ctx) noexcept;
+
 private:
     /// Phase 12 (plan 4.4): Closed until activation; ProbePending (a handler exists) until the first process()
     /// observes whether the queue opened; then Open or Closed for the rest of the activation.
     enum class SpectrumQueueState : std::uint8_t { Closed, ProbePending, Open };
-    struct EventSlot {
-        std::int32_t offset;     // clamped to [0, numSamples - 1]
-        std::int32_t listIndex;  // index into data.inputEvents
-    };
-    /// FR-052: one Sustain Pedal point of the current block. offset is the RAW host offset (clamped by process()).
-    struct PedalPoint {
-        std::int32_t offset;
-        bool down;  // value >= 0.5
-    };
-    static constexpr std::size_t kMaxPedalPoints = 128;  // as Vorago processor.h:206; surplus points coalesce
+    using Slicer = Krate::Plugins::HostBlockSlicer<kMaxParamQueues, 4096, kMaxEventsPerBlock>;
 
     void applyPendingCopy() noexcept;  // FR-030 (plan 4.5.1 step 2), audio thread
-    void processParameterChanges(Steinberg::Vst::IParameterChanges* changes) noexcept;
-    // FR-052 (Vorago processor.cpp:803-846 semantics): every Sustain Pedal point of the block, applied in order.
-    void collectPedalPoints(Steinberg::Vst::IParamValueQueue* queue) noexcept;
-    void applyPedalPoint(const PedalPoint& p) noexcept;
-    void applyPendingPedalPointsImmediately() noexcept;
+    // FR-052: one Sustain Pedal transition (the slicer's Pedal policy delivers transitions only, at their offsets).
+    void applyPedalPoint(bool down) noexcept;
     void routeParamChange(EndpointParams& slot, Steinberg::Vst::ParamID id, double value) noexcept;  // pass 2
     void applyEndpoints() noexcept;                     // FR-013, FR-055
     void pushParamsToEngine(CompareMode cmp) noexcept;  // FR-023.5, FR-024.4, FR-014
-    std::size_t buildEventOrder(Steinberg::Vst::IEventList* events, std::size_t total) noexcept;
     void dispatchEvent(const Steinberg::Vst::Event& e) noexcept;
     void applyOutputGain(float* outL, float* outR, std::size_t n) noexcept;
     void publishRuntime() noexcept;                                         // FR-041 writer (audio thread)
     [[nodiscard]] bool readPublishedRuntime(RuntimeBlob& out) const noexcept;  // FR-041 reader (getState)
-    [[nodiscard]] RuntimeBlob synthesizedRuntimeBlob() const noexcept;      // FR-041 pre-render blob
+    [[nodiscard]] static RuntimeBlob synthesizedRuntimeBlob(const MorphControlState& morph) noexcept;  // FR-041
     void publishRestore(const RuntimeBlob& blob) noexcept;                  // FR-042 writer (setState only)
+    [[nodiscard]] bool restorePending() const noexcept;                     // T3.2: a hand-off waits (audio)
     void applyPendingRestore() noexcept;                                    // FR-042 reader (audio, one try)
     [[nodiscard]] bool readPendingRestore(RuntimeBlob& out) const noexcept;  // FR-041 precedence 1 (getState)
     void publishSpectrumFrame() noexcept;                                   // Phase 12 FR-071 (audio thread)
@@ -207,10 +214,24 @@ private:
     GlobalParams globalParams_{};
     MacroParams macroParams_{};
     Krate::DSP::OnePoleSmoother outputGain_{1.0f};  // smoother.h:148-155 (explicit initial value)
-    bool snapGainPending_ = true;
     bool prepared_ = false;
-    std::uint32_t lastSliceCount_ = 0;
-    std::array<EventSlot, kMaxEventsPerBlock> eventOrder_{};
+    std::uint32_t lastSliceCount_ = 0;  // render() calls of the last rendered process() call
+
+    // ---- Block-rate T3.1: the shared slicer (event cursor, parameter queues, transport) and its call state ----
+    // The slicer holds about 180 KiB of fixed storage, so it lives on the heap (the sizeof static_assert below):
+    // created in the constructor (control thread), never null, never reallocated.
+    std::unique_ptr<Slicer> slicer_;
+    Krate::DSP::ControlClock cell_{};  // the reference cell (design 2.9); delivers nothing in step 1
+    Krate::Plugins::StereoOut out_{};  // this call's main output (resolveMainOut)
+    CompareMode cmp_ = CompareMode::AB;  // read once per call (FR-032)
+    CompareMode lastPushedCmp_ = CompareMode::AB;  // T3.2: the compare mode of the last push (audio thread)
+    bool callRenders_ = false;           // samples, a valid output and a prepared engine
+    bool spectrumOn_ = false;            // this call's spectrum gate
+    // Block-rate T3.3 (FR-010 / FR-011): a stepped E-parameter (a list row, AutomationPolicy::Discrete) arrives in
+    // queue order beside an Edit Target point of the same position, so its value is held until onParamsDelivered at
+    // that position and routed to the slot the position's final Edit Target selects. One entry per ID.
+    std::array<std::pair<Steinberg::Vst::ParamID, double>, kMaxHeldSoundSteps> heldSoundSteps_{};
+    std::size_t numHeldSoundSteps_ = 0;
 
     // ---- Phase 11 (plan 4.5) ----
     std::array<EndpointParams, 2> endpoints_{};  // [A, B]: the authoritative slots (FR-025, FR-040)
@@ -236,11 +257,9 @@ private:
     RuntimeBlob lastRestoreBlob_{};                     // audio-written test seam; read after the thread joins
     std::uint32_t restoreApplyCount_ = 0;               // idem: restoreMorphRuntime calls that returned true
     float lastPerfOffsetC_ = 0.0f;                      // audio only (FR-055 change detection)
-    // FR-052: the sustain latch (audio thread; setupProcessing / setActive(false) with processing stopped) and this
-    // block's Sustain Pedal points. Fixed-size: no allocation.
+    // FR-052: the sustain latch (audio thread; setupProcessing / setActive(false) with processing stopped).
+    // Fixed-size: no allocation.
     Krate::Plugins::SustainLatch latch_{};
-    std::array<PedalPoint, kMaxPedalPoints> pedalPoints_{};
-    std::size_t numPedalPoints_ = 0;
     // FR-025 / FR-030 (plan 4.5, T020)
     std::atomic<std::int32_t> copyRequest_{-1};         // -1 none, 0 A -> B, 1 B -> A (FR-030)
     Steinberg::IPtr<Steinberg::Timer> syncTimer_;       // nullptr on Linux (timer.cpp:346-351)

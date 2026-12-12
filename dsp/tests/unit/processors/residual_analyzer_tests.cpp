@@ -16,6 +16,7 @@
 
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <numeric>
 #include <vector>
 
@@ -491,4 +492,89 @@ TEST_CASE("ResidualAnalyzer SC-004: per-frame analysis overhead benchmark",
     {
         return analyzer.analyzeFrame(buffer.data(), fftSize, frame);
     };
+}
+
+// ============================================================================
+// Block-rate audit T5.19 (BR-064): the band layout is in Hz at every analysis rate
+// ============================================================================
+
+namespace {
+
+/// Continuous-time noise: two cascaded RBJ band-passes (2 kHz, Q 2/3) plus a
+/// white floor 20 dB lower, the same power per Hz at every rate.
+std::vector<float> analyzerShapedNoise(double fs, double seconds, uint32_t seed)
+{
+    const auto n = static_cast<size_t>(seconds * fs);
+    uint32_t stateA = seed;
+    uint32_t stateB = seed ^ 0x9E3779B9u;
+    auto next = [](uint32_t& s) {
+        s ^= s << 13;
+        s ^= s >> 17;
+        s ^= s << 5;
+        return static_cast<double>(s) / 2147483648.0 - 1.0;
+    };
+    const double density = std::sqrt(fs / 44100.0);
+    const double w0 = 2.0 * 3.14159265358979323846 * 2000.0 / fs;
+    const double alpha = std::sin(w0) / (2.0 * (2.0 / 3.0));
+    const double a0 = 1.0 + alpha;
+    const double b0 = alpha / a0;
+    const double b2 = -alpha / a0;
+    const double a1 = -2.0 * std::cos(w0) / a0;
+    const double a2 = (1.0 - alpha) / a0;
+    double s1[4] = {};
+    double s2[4] = {};
+    auto stage = [&](double x, double* s) {
+        const double y = b0 * x + b2 * s[1] - a1 * s[2] - a2 * s[3];
+        s[1] = s[0]; s[0] = x; s[3] = s[2]; s[2] = y;
+        return y;
+    };
+    std::vector<float> out(n);
+    for (size_t i = 0; i < n; ++i)
+    {
+        const double bp = stage(stage(next(stateA), s1), s2);
+        out[i] = static_cast<float>(density * (0.5 * bp + 0.05 * next(stateB)));
+    }
+    return out;
+}
+
+/// Per band, 10 log10(mean bandEnergy^2 / mean totalEnergy^2) over every frame.
+std::array<double, kResidualBands> analyzerBandShapeDb(double fs)
+{
+    const auto x = analyzerShapedNoise(fs, 3.0, 0xBADC0DEu);
+    ResidualAnalyzer analyzer;
+    analyzer.prepare(1024, 512, static_cast<float>(fs));
+    std::array<double, kResidualBands> bandSq{};
+    double totalSq = 0.0;
+    for (size_t pos = 0; pos + 1024 <= x.size(); pos += 512)
+    {
+        const auto r = analyzer.analyzeFrame(x.data() + pos, 1024, HarmonicFrame{});
+        for (size_t b = 0; b < kResidualBands; ++b)
+            bandSq[b] += static_cast<double>(r.bandEnergies[b]) * r.bandEnergies[b];
+        totalSq += static_cast<double>(r.totalEnergy) * r.totalEnergy;
+    }
+    std::array<double, kResidualBands> db{};
+    for (size_t b = 0; b < kResidualBands; ++b)
+        db[b] = 10.0 * std::log10((bandSq[b] + 1e-30) / (totalSq + 1e-30));
+    return db;
+}
+
+} // namespace
+
+TEST_CASE("ResidualAnalyzer: band energies are measured in Hz at every analysis rate (BR-064)",
+          "[processors][residual_analyzer][rate]")
+{
+    const auto& edges = getResidualBandEdges();
+    const auto ref = analyzerBandShapeDb(44100.0);
+    for (const double fs : {48000.0, 96000.0})
+    {
+        const auto shape = analyzerBandShapeDb(fs);
+        for (size_t b = 0; b < kResidualBands; ++b)
+        {
+            if (static_cast<double>(edges[b + 1]) * 22050.0 > 16000.0)
+                continue; // bands below 16 kHz only
+            INFO("analysis at " << fs << " Hz, band " << b << ": " << shape[b] << " dB re total vs " << ref[b]
+                                << " at 44.1 kHz");
+            CHECK(std::abs(shape[b] - ref[b]) <= 1.0);
+        }
+    }
 }

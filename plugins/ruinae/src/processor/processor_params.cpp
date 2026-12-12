@@ -5,6 +5,7 @@
 #include "processor.h"
 #include "plugin_ids.h"
 
+#include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/note_value.h>
 #include <krate/dsp/effects/reverb.h>
 #include <krate/dsp/processors/trance_gate.h>
@@ -17,6 +18,7 @@
 #include <krate/dsp/systems/poly_synth_engine.h>
 #include <krate/dsp/core/modulation_types.h>
 
+#include "parameters/component_state.h"
 #include "parameters/dropdown_mappings.h"
 
 #include <algorithm>
@@ -123,6 +125,9 @@ void applyOscTypeParams(const Pack& p, SetParam setParam) {
 // Parameter Handling
 // ==============================================================================
 
+// Outside process() only (tests, fixture generators): process() hands the
+// queues to the shared slicer (block_slicer.h), which delivers them to onParam.
+// Here the last point of each queue goes through the shared reader.
 void Processor::processParameterChanges(Steinberg::Vst::IParameterChanges* changes) {
     if (!changes) {
         return;
@@ -132,140 +137,349 @@ void Processor::processParameterChanges(Steinberg::Vst::IParameterChanges* chang
 
     for (Steinberg::int32 i = 0; i < numParamsChanged; ++i) {
         Steinberg::Vst::IParamValueQueue* paramQueue = changes->getParameterData(i);
-        if (!paramQueue) {
-            continue;
-        }
-
-        const Steinberg::Vst::ParamID paramId = paramQueue->getParameterId();
-        const Steinberg::int32 numPoints = paramQueue->getPointCount();
-
-        // Get the last value (most recent)
-        Steinberg::int32 sampleOffset = 0;
         Steinberg::Vst::ParamValue value = 0.0;
-
-        if (paramQueue->getPoint(numPoints - 1, sampleOffset, value)
-            != Steinberg::kResultTrue) {
+        if (!paramQueue || !Krate::Plugins::lastPointOf(paramQueue, value)) {
             continue;
         }
+        const Steinberg::Vst::ParamID paramId = paramQueue->getParameterId();
+        onParam(paramId, value, policyOf(paramId));
+    }
+    // No host point carries these values into process(): the next call pushes them (T3.19).
+    slicer_->requestParamPush();
+}
 
-        // Dice is a trigger: a 1.0 anywhere in the block fires it, even when a
-        // later point resets it to 0.0 (R-142).
-        if (paramId == kArpDiceTriggerId) {
-            for (Steinberg::int32 p = 0; p < numPoints - 1 && value < 0.5; ++p) {
-                Steinberg::int32 pointOffset = 0;
-                Steinberg::Vst::ParamValue pointValue = 0.0;
-                if (paramQueue->getPoint(p, pointOffset, pointValue) == Steinberg::kResultTrue
-                    && pointValue >= 0.5) {
-                    value = 1.0;
-                }
-            }
+namespace {
+
+/// The IDs whose controller registration has stepCount > 0 (lists, toggles,
+/// types, modes, note values, sync flags, lane lengths and steps, voice mode,
+/// polyphony, modulation type, delay / reverb type and enables, the UI-only
+/// tags), as inclusive ranges of registered IDs: the processor never includes the
+/// controller. Ruinae_BlockRate_PolicyFollowsStepCount
+/// (tests/integration/controller_cell_timing_test.cpp) compares policyOf with
+/// the controller's parameter list and fails on a mismatch.
+constexpr Steinberg::Vst::ParamID kDiscreteParamRanges[][2] = {
+        {kVoiceModeId, kSoftLimitId},
+        {kOscATypeId, kOscATypeId},
+        {kOscAWaveformId, kOscAWaveformId},
+        {kOscAPDWaveformId, kOscAPDWaveformId},
+        {kOscASyncWaveformId, kOscASyncModeId},
+        {kOscAChaosAttractorId, kOscAChaosAttractorId},
+        {kOscAChaosOutputId, kOscAChaosOutputId},
+        {kOscAParticleSpawnModeId, kOscAParticleEnvTypeId},
+        {kOscAFormantVowelId, kOscAFormantVowelId},
+        {kOscANoiseColorId, kOscBTypeId},
+        {kOscBWaveformId, kOscBWaveformId},
+        {kOscBPDWaveformId, kOscBPDWaveformId},
+        {kOscBSyncWaveformId, kOscBSyncModeId},
+        {kOscBChaosAttractorId, kOscBChaosAttractorId},
+        {kOscBChaosOutputId, kOscBChaosOutputId},
+        {kOscBParticleSpawnModeId, kOscBParticleEnvTypeId},
+        {kOscBFormantVowelId, kOscBFormantVowelId},
+        {kOscBNoiseColorId, kMixerModeId},
+        {kFilterTypeId, kFilterTypeId},
+        {kFilterLadderSlopeId, kFilterLadderSlopeId},
+        {kFilterSvfSlopeId, kFilterSvfSlopeId},
+        {kFilterEnvFltSubTypeId, kFilterEnvFltSubTypeId},
+        {kFilterEnvFltDirectionId, kFilterEnvFltDirectionId},
+        {kDistortionTypeId, kDistortionTypeId},
+        {kDistortionChaosModelId, kDistortionChaosModelId},
+        {kDistortionSpectralModeId, kDistortionSpectralCurveId},
+        {kDistortionFoldTypeId, kDistortionTapeModelId},
+        {kDistortionRingFreqModeId, kDistortionRingFreqModeId},
+        {kDistortionRingWaveformId, kDistortionRingWaveformId},
+        {kTranceGateEnabledId, kTranceGateNumStepsId},
+        {kTranceGateTempoSyncId, kTranceGateEuclideanRotationId},
+        {kAmpEnvBezierEnabledId, kAmpEnvBezierEnabledId},
+        {kFilterEnvBezierEnabledId, kFilterEnvBezierEnabledId},
+        {kModEnvBezierEnabledId, kModEnvBezierEnabledId},
+        {kLFO1ShapeId, kLFO1ShapeId},
+        {kLFO1SyncId, kLFO1SyncId},
+        {kLFO1RetriggerId, kLFO1UnipolarId},
+        {kLFO1QuantizeId, kLFO1QuantizeId},
+        {kLFO2ShapeId, kLFO2ShapeId},
+        {kLFO2SyncId, kLFO2SyncId},
+        {kLFO2RetriggerId, kLFO2UnipolarId},
+        {kLFO2QuantizeId, kLFO2QuantizeId},
+        {kChaosModTypeId, kChaosModTypeId},
+        {kChaosModSyncId, kModMatrixSlot0DestId},
+        {kModMatrixSlot1SourceId, kModMatrixSlot1DestId},
+        {kModMatrixSlot2SourceId, kModMatrixSlot2DestId},
+        {kModMatrixSlot3SourceId, kModMatrixSlot3DestId},
+        {kModMatrixSlot4SourceId, kModMatrixSlot4DestId},
+        {kModMatrixSlot5SourceId, kModMatrixSlot5DestId},
+        {kModMatrixSlot6SourceId, kModMatrixSlot6DestId},
+        {kModMatrixSlot7SourceId, kModMatrixSlot7DestId},
+        {kModMatrixSlot0CurveId, kModMatrixSlot0CurveId},
+        {kModMatrixSlot0ScaleId, kModMatrixSlot1CurveId},
+        {kModMatrixSlot1ScaleId, kModMatrixSlot2CurveId},
+        {kModMatrixSlot2ScaleId, kModMatrixSlot3CurveId},
+        {kModMatrixSlot3ScaleId, kModMatrixSlot4CurveId},
+        {kModMatrixSlot4ScaleId, kModMatrixSlot5CurveId},
+        {kModMatrixSlot5ScaleId, kModMatrixSlot6CurveId},
+        {kModMatrixSlot6ScaleId, kModMatrixSlot7CurveId},
+        {kModMatrixSlot7ScaleId, kGlobalFilterTypeId},
+        {kDelayEnabledId, kDelayTypeId},
+        {kDelaySyncId, kDelayDigitalEraId},
+        {kDelayDigitalLimiterId, kDelayDigitalLimiterId},
+        {kDelayDigitalModWaveformId, kDelayDigitalModWaveformId},
+        {kDelayDigitalWavefoldModelId, kDelayDigitalWavefoldModelId},
+        {kDelayTapeSpliceEnabledId, kDelayTapeSpliceEnabledId},
+        {kDelayTapeHead1EnabledId, kDelayTapeHead1EnabledId},
+        {kDelayTapeHead2EnabledId, kDelayTapeHead2EnabledId},
+        {kDelayTapeHead3EnabledId, kDelayTapeHead3EnabledId},
+        {kDelayGranularPitchQuantId, kDelayGranularPitchQuantId},
+        {kDelayGranularEnvelopeId, kDelaySpectralFFTSizeId},
+        {kDelaySpectralDirectionId, kDelaySpectralCurveId},
+        {kDelaySpectralFreezeId, kDelayPingPongRatioId},
+        {kReverbFreezeId, kReverbFreezeId},
+        {kReverbTypeId, kMonoLegatoId},
+        {kMonoPortaModeId, kMonoPortaModeId},
+        {kPhaserStagesId, kPhaserStagesId},
+        {kPhaserWaveformId, kPhaserNoteValueId},
+        {kFlangerWaveformId, kModulationTypeId},
+        {kChorusVoicesId, kChorusNoteValueId},
+        {kRunglerBitsId, kSettingsVelocityCurveId},
+        {kSettingsVoiceAllocModeId, kSettingsGainCompensationId},
+        {kSampleHoldSyncId, kSampleHoldNoteValueId},
+        {kRandomSyncId, kRandomNoteValueId},
+        {kHarmonizerHarmonyModeId, kHarmonizerNumVoicesId},
+        {kHarmonizerVoice1IntervalId, kHarmonizerVoice1IntervalId},
+        {kHarmonizerVoice2IntervalId, kHarmonizerVoice2IntervalId},
+        {kHarmonizerVoice3IntervalId, kHarmonizerVoice3IntervalId},
+        {kHarmonizerVoice4IntervalId, kHarmonizerVoice4IntervalId},
+        {kVoiceLfoShapeId, kVoiceLfoShapeId},
+        {kArpOperatingModeId, kArpNoteValueId},
+        {kArpLatchModeId, kArpVelocityLaneLengthId},
+        {kArpGateLaneLengthId, kArpGateLaneLengthId},
+        {kArpPitchLaneLengthId, kArpAccentVelocityId},
+        {kArpRatchetLaneLengthId, kArpFillToggleId},
+        {kArpScaleTypeId, kArpInversionLaneSpeedId},
+        {kFilterViewModeTag, kMainTabTag},
+};
+
+} // namespace
+
+// Block-rate adoption step 3 (T3.20): real policies, no ID is BlockStart.
+Krate::Plugins::AutomationPolicy Processor::policyOf(Steinberg::Vst::ParamID id) noexcept {
+    using Krate::Plugins::AutomationPolicy;
+    if (id == kMidiPitchBendId || id == kMidiAftertouchId || id == kMidiModWheelId) {
+        // Each point a step, delivered at the engine's next modulation cell (R-006).
+        return AutomationPolicy::Controller;
+    }
+    if (id == kFilterCutoffId) {
+        // The fine tick, an exception to R1 (a) (user rulings 2026-12-05, "T3.20 (2)"
+        // and "T3.20 (3)"): the comb filter glides its delay over 2 ms (kCombGlideMs),
+        // so a reference cell (11.6 ms) between cutoff values clicks a resonant sweep.
+        // The host curve, linear, sampled at the engine's next modulation cell (a
+        // step per point would be block-size dependent); routed to its pack as before.
+        return AutomationPolicy::ContinuousFine;
+    }
+    if (id >= kArpBaseId && id <= kArpEndId) {
+        // The shared arp IDs (design 2.7): Dice Trigger (every point in order: any
+        // point at or above 0.5 fires, R-142), lists and steps Discrete, rate /
+        // gate / swing / spice Continuous.
+        if (const auto shared = Krate::Shared::arpAutomationPolicy<ArpSharedScope>(id, kArpSharedConfig)) {
+            return *shared;
         }
-
-        // =======================================================================
-        // Route parameter changes by ID range
-        // =======================================================================
-
-        if (paramId <= kGlobalEndId) {
-            handleGlobalParamChange(globalParams_, paramId, value);
-        } else if (paramId >= kOscABaseId && paramId <= kOscAEndId) {
-            handleOscAParamChange(oscAParams_, paramId, value);
-        } else if (paramId >= kOscBBaseId && paramId <= kOscBEndId) {
-            handleOscBParamChange(oscBParams_, paramId, value);
-        } else if (paramId >= kMixerBaseId && paramId <= kMixerEndId) {
-            handleMixerParamChange(mixerParams_, paramId, value);
-        } else if (paramId >= kFilterBaseId && paramId <= kFilterEndId) {
-            handleFilterParamChange(filterParams_, paramId, value);
-        } else if (paramId >= kDistortionBaseId && paramId <= kDistortionEndId) {
-            handleDistortionParamChange(distortionParams_, paramId, value);
-        } else if (paramId >= kTranceGateBaseId && paramId <= kTranceGateEndId) {
-            handleTranceGateParamChange(tranceGateParams_, paramId, value);
-        } else if (paramId >= kAmpEnvBaseId && paramId <= kAmpEnvEndId) {
-            handleAmpEnvParamChange(ampEnvParams_, paramId, value);
-        } else if (paramId >= kFilterEnvBaseId && paramId <= kFilterEnvEndId) {
-            handleFilterEnvParamChange(filterEnvParams_, paramId, value);
-        } else if (paramId >= kModEnvBaseId && paramId <= kModEnvEndId) {
-            handleModEnvParamChange(modEnvParams_, paramId, value);
-        } else if (paramId >= kLFO1BaseId && paramId <= kLFO1EndId) {
-            handleLFO1ParamChange(lfo1Params_, paramId, value);
-        } else if (paramId >= kLFO2BaseId && paramId <= kLFO2EndId) {
-            handleLFO2ParamChange(lfo2Params_, paramId, value);
-        } else if (paramId >= kChaosModBaseId && paramId <= kChaosModEndId) {
-            handleChaosModParamChange(chaosModParams_, paramId, value);
-        } else if (paramId >= kModMatrixBaseId && paramId <= kModMatrixEndId) {
-            handleModMatrixParamChange(modMatrixParams_, paramId, value);
-        } else if (paramId >= kGlobalFilterBaseId && paramId <= kGlobalFilterEndId) {
-            handleGlobalFilterParamChange(globalFilterParams_, paramId, value);
-        } else if (paramId == kDelayEnabledId || paramId == kReverbEnabledId
-                   || paramId == kHarmonizerEnabledId) {
-            const bool enabled = value >= 0.5;
-            if (paramId == kDelayEnabledId) // NOLINT(bugprone-branch-clone): each branch stores to a different atomic
-                delayEnabled_.store(enabled, std::memory_order_relaxed);
-            else if (paramId == kReverbEnabledId)
-                reverbEnabled_.store(enabled, std::memory_order_relaxed);
-            else
-                harmonizerEnabled_.store(enabled, std::memory_order_relaxed);
-        } else if (paramId == kModulationTypeId) {
-            // ModulationType: 0=None, 1=Phaser, 2=Flanger, 3=Chorus (discrete 4-step param)
-            const int modType = static_cast<int>(std::round(value * 3.0));
-            modulationType_.store(modType, std::memory_order_relaxed);
-            engine_.effectsChain().startModCrossfade(
-                static_cast<Krate::DSP::ModulationType>(modType));
-        } else if (paramId >= kDelayBaseId && paramId <= kDelayEndId) {
-            handleDelayParamChange(delayParams_, paramId, value);
-        } else if (paramId >= kReverbBaseId && paramId <= kReverbEndId) {
-            handleReverbParamChange(reverbParams_, paramId, value);
-        } else if (paramId >= kFlangerRateId && paramId <= kFlangerEndId) {
-            // Store to atomic param struct for state save/load
-            handleFlangerParamChange(flangerParams_, paramId, value);
-        } else if (paramId >= kChorusBaseId && paramId <= kChorusEndId) {
-            // Store to atomic param struct for state save/load
-            handleChorusParamChange(chorusParams_, paramId, value);
-        } else if (paramId >= kPhaserBaseId && paramId <= kPhaserEndId) {
-            handlePhaserParamChange(phaserParams_, paramId, value);
-        } else if (paramId >= kMonoBaseId && paramId <= kMonoEndId) {
-            handleMonoModeParamChange(monoModeParams_, paramId, value);
-        } else if (paramId >= kMacroBaseId && paramId <= kMacroEndId) {
-            if (paramId == kMacro1ValueId) modWheelOwnsMacro1_ = false;  // the knob takes Macro 1 back
-            handleMacroParamChange(macroParams_, paramId, value);
-        } else if (paramId >= kRunglerBaseId && paramId <= kRunglerEndId) {
-            handleRunglerParamChange(runglerParams_, paramId, value);
-        } else if (paramId >= kSettingsBaseId && paramId <= kSettingsEndId) {
-            handleSettingsParamChange(settingsParams_, paramId, value);
-        } else if (paramId >= kEnvFollowerBaseId && paramId <= kEnvFollowerEndId) {
-            handleEnvFollowerParamChange(envFollowerParams_, paramId, value);
-        } else if (paramId >= kSampleHoldBaseId && paramId <= kSampleHoldEndId) {
-            handleSampleHoldParamChange(sampleHoldParams_, paramId, value);
-        } else if (paramId >= kRandomBaseId && paramId <= kRandomEndId) {
-            handleRandomParamChange(randomParams_, paramId, value);
-        } else if (paramId >= kPitchFollowerBaseId && paramId <= kPitchFollowerEndId) {
-            handlePitchFollowerParamChange(pitchFollowerParams_, paramId, value);
-        } else if (paramId >= kTransientBaseId && paramId <= kTransientEndId) {
-            handleTransientParamChange(transientParams_, paramId, value);
-        } else if (paramId >= kHarmonizerBaseId && paramId <= kHarmonizerEndId) {
-            handleHarmonizerParamChange(harmonizerParams_, paramId, value);
-        } else if (paramId >= kVoiceLfoBaseId && paramId <= kVoiceLfoEndId) {
-            handleVoiceLfoParamChange(voiceLfoParams_, paramId, value);
-        } else if (paramId >= kArpBaseId && paramId <= kArpEndId) {
-            handleArpParamChange(arpParams_, paramId, value);
-        } else if (paramId == kMidiPitchBendId || paramId == kMidiAftertouchId
-                   || paramId == kMidiModWheelId) {
-            // MIDI controllers from IMidiMapping (R-030, R-042): every point
-            // reaches the engine at its own sample, like the note events. Not
-            // stored, so not saved.
-            TimedEventKind kind = TimedEventKind::ModWheel;
-            if (paramId == kMidiPitchBendId) kind = TimedEventKind::PitchBend;
-            else if (paramId == kMidiAftertouchId) kind = TimedEventKind::Aftertouch;
-            const uint32_t lastSample = currentBlockSamples_ > 0 ? currentBlockSamples_ - 1 : 0;
-            for (Steinberg::int32 p = 0; p < numPoints; ++p) {
-                Steinberg::int32 pointOffset = 0;
-                Steinberg::Vst::ParamValue pointValue = 0.0;
-                if (paramQueue->getPoint(p, pointOffset, pointValue) != Steinberg::kResultTrue) continue;
-                const auto offset = std::min(static_cast<uint32_t>(std::max<Steinberg::int32>(pointOffset, 0)),
-                                             lastSample);
-                const double v = (kind == TimedEventKind::PitchBend) ? 2.0 * pointValue - 1.0 : pointValue;
-                queueTimedEvent({.offset = offset, .kind = kind, .value = v});
-            }
+    }
+    for (const auto& range : kDiscreteParamRanges) {
+        if (id >= range[0] && id <= range[1]) {
+            return AutomationPolicy::Discrete;
         }
+    }
+    return AutomationPolicy::Continuous;
+}
+
+template <typename Packs>
+void Processor::routeParamToPacks(Packs& packs, ArpeggiatorParams& arp, Steinberg::Vst::ParamID paramId,
+                                  double value) noexcept {
+    // =======================================================================
+    // Route parameter changes by ID range
+    // =======================================================================
+
+    if (paramId <= kGlobalEndId) {
+        handleGlobalParamChange(packs.globalParams_, paramId, value);
+    } else if (paramId >= kOscABaseId && paramId <= kOscAEndId) {
+        handleOscAParamChange(packs.oscAParams_, paramId, value);
+    } else if (paramId >= kOscBBaseId && paramId <= kOscBEndId) {
+        handleOscBParamChange(packs.oscBParams_, paramId, value);
+    } else if (paramId >= kMixerBaseId && paramId <= kMixerEndId) {
+        handleMixerParamChange(packs.mixerParams_, paramId, value);
+    } else if (paramId >= kFilterBaseId && paramId <= kFilterEndId) {
+        handleFilterParamChange(packs.filterParams_, paramId, value);
+    } else if (paramId >= kDistortionBaseId && paramId <= kDistortionEndId) {
+        handleDistortionParamChange(packs.distortionParams_, paramId, value);
+    } else if (paramId >= kTranceGateBaseId && paramId <= kTranceGateEndId) {
+        handleTranceGateParamChange(packs.tranceGateParams_, paramId, value);
+    } else if (paramId >= kAmpEnvBaseId && paramId <= kAmpEnvEndId) {
+        handleAmpEnvParamChange(packs.ampEnvParams_, paramId, value);
+    } else if (paramId >= kFilterEnvBaseId && paramId <= kFilterEnvEndId) {
+        handleFilterEnvParamChange(packs.filterEnvParams_, paramId, value);
+    } else if (paramId >= kModEnvBaseId && paramId <= kModEnvEndId) {
+        handleModEnvParamChange(packs.modEnvParams_, paramId, value);
+    } else if (paramId >= kLFO1BaseId && paramId <= kLFO1EndId) {
+        handleLFO1ParamChange(packs.lfo1Params_, paramId, value);
+    } else if (paramId >= kLFO2BaseId && paramId <= kLFO2EndId) {
+        handleLFO2ParamChange(packs.lfo2Params_, paramId, value);
+    } else if (paramId >= kChaosModBaseId && paramId <= kChaosModEndId) {
+        handleChaosModParamChange(packs.chaosModParams_, paramId, value);
+    } else if (paramId >= kModMatrixBaseId && paramId <= kModMatrixEndId) {
+        handleModMatrixParamChange(packs.modMatrixParams_, paramId, value);
+    } else if (paramId >= kGlobalFilterBaseId && paramId <= kGlobalFilterEndId) {
+        handleGlobalFilterParamChange(packs.globalFilterParams_, paramId, value);
+    } else if (paramId == kDelayEnabledId || paramId == kReverbEnabledId
+               || paramId == kHarmonizerEnabledId) {
+        const bool enabled = value >= 0.5;
+        if (paramId == kDelayEnabledId) // NOLINT(bugprone-branch-clone): each branch stores to a different atomic
+            packs.delayEnabled_.store(enabled, std::memory_order_relaxed);
+        else if (paramId == kReverbEnabledId)
+            packs.reverbEnabled_.store(enabled, std::memory_order_relaxed);
+        else
+            packs.harmonizerEnabled_.store(enabled, std::memory_order_relaxed);
+    } else if (paramId == kModulationTypeId) {
+        // ModulationType: 0=None, 1=Phaser, 2=Flanger, 3=Chorus (discrete 4-step param)
+        packs.modulationType_.store(static_cast<int>(std::round(value * 3.0)), std::memory_order_relaxed);
+    } else if (paramId >= kDelayBaseId && paramId <= kDelayEndId) {
+        handleDelayParamChange(packs.delayParams_, paramId, value);
+    } else if (paramId >= kReverbBaseId && paramId <= kReverbEndId) {
+        handleReverbParamChange(packs.reverbParams_, paramId, value);
+    } else if (paramId >= kFlangerRateId && paramId <= kFlangerEndId) {
+        // Store to atomic param struct for state save/load
+        handleFlangerParamChange(packs.flangerParams_, paramId, value);
+    } else if (paramId >= kChorusBaseId && paramId <= kChorusEndId) {
+        // Store to atomic param struct for state save/load
+        handleChorusParamChange(packs.chorusParams_, paramId, value);
+    } else if (paramId >= kPhaserBaseId && paramId <= kPhaserEndId) {
+        handlePhaserParamChange(packs.phaserParams_, paramId, value);
+    } else if (paramId >= kMonoBaseId && paramId <= kMonoEndId) {
+        handleMonoModeParamChange(packs.monoModeParams_, paramId, value);
+    } else if (paramId >= kMacroBaseId && paramId <= kMacroEndId) {
+        handleMacroParamChange(packs.macroParams_, paramId, value);
+    } else if (paramId >= kRunglerBaseId && paramId <= kRunglerEndId) {
+        handleRunglerParamChange(packs.runglerParams_, paramId, value);
+    } else if (paramId >= kSettingsBaseId && paramId <= kSettingsEndId) {
+        handleSettingsParamChange(packs.settingsParams_, paramId, value);
+    } else if (paramId >= kEnvFollowerBaseId && paramId <= kEnvFollowerEndId) {
+        handleEnvFollowerParamChange(packs.envFollowerParams_, paramId, value);
+    } else if (paramId >= kSampleHoldBaseId && paramId <= kSampleHoldEndId) {
+        handleSampleHoldParamChange(packs.sampleHoldParams_, paramId, value);
+    } else if (paramId >= kRandomBaseId && paramId <= kRandomEndId) {
+        handleRandomParamChange(packs.randomParams_, paramId, value);
+    } else if (paramId >= kPitchFollowerBaseId && paramId <= kPitchFollowerEndId) {
+        handlePitchFollowerParamChange(packs.pitchFollowerParams_, paramId, value);
+    } else if (paramId >= kTransientBaseId && paramId <= kTransientEndId) {
+        handleTransientParamChange(packs.transientParams_, paramId, value);
+    } else if (paramId >= kHarmonizerBaseId && paramId <= kHarmonizerEndId) {
+        handleHarmonizerParamChange(packs.harmonizerParams_, paramId, value);
+    } else if (paramId >= kVoiceLfoBaseId && paramId <= kVoiceLfoEndId) {
+        handleVoiceLfoParamChange(packs.voiceLfoParams_, paramId, value);
+    } else if (paramId >= kArpBaseId && paramId <= kArpEndId) {
+        handleArpParamChange(arp, paramId, value);
+    }
+}
+
+// getState's scratch copy (processor_state.cpp).
+template void Processor::routeParamToPacks<ScratchStatePacks>(ScratchStatePacks&, ArpeggiatorParams&,
+                                                              Steinberg::Vst::ParamID, double) noexcept;
+
+void Processor::onParam(Steinberg::Vst::ParamID paramId, double value,
+                        Krate::Plugins::AutomationPolicy /*policy*/) noexcept {
+    // MIDI controllers from IMidiMapping (R-030, R-042): Controller policy, so
+    // delivered at the engine's modulation cell tick after the point. Not
+    // stored, so not saved.
+    if (paramId == kMidiPitchBendId) {
+        engine_.setPitchBend(static_cast<float>(2.0 * value - 1.0));
+        return;
+    }
+    if (paramId == kMidiAftertouchId) {
+        engine_.setAftertouch(static_cast<float>(value));
+        return;
+    }
+    if (paramId == kMidiModWheelId) {
+        if (!Krate::DSP::detail::isFinite(static_cast<float>(value))) return;
+        modWheelValue_ = std::clamp(static_cast<float>(value), 0.0f, 1.0f);
+        modWheelOwnsMacro1_ = true;
+        engine_.setModWheel(modWheelValue_);
+        return;
+    }
+
+    routeParamToPacks(*this, arpParams_, paramId, value);
+    // The side effects that stay with the delivered value.
+    if (paramId == kModulationTypeId) {
+        engine_.effectsChain().startModCrossfade(
+            static_cast<Krate::DSP::ModulationType>(modulationType_.load(std::memory_order_relaxed)));
+    } else if (paramId == kMacro1ValueId) {
+        modWheelOwnsMacro1_ = false;  // the knob takes Macro 1 back
+    }
+}
+
+// Block-rate adoption step 2 (T3.19): the parameters are applied where they are
+// delivered (and once after a push request: a state load, a voice-route message),
+// no longer at every call start; the arp operating-mode change, which was
+// Processor::process:transport, takes effect at the same position.
+void Processor::onParamsDelivered(std::size_t offset) noexcept {
+    // A Dice point rolls where it is delivered, before the arp's next slice.
+    consumeDiceTrigger();
+
+    // Apply all parameter values to the engine
+    applyParamsToEngine();
+
+    const int arpOpMode = arpParams_.operatingMode.load(std::memory_order_relaxed);
+    const bool isArpRunning = (arpOpMode != kArpOff);
+    const bool isArpDispatchingNotes = (arpOpMode == kArpMIDI || arpOpMode == kArpMIDIMod);
+
+    // Operating-mode change (R-029, R-064). Leaving a mode that dispatched
+    // notes (MIDI, MIDI+Mod) for one that does not (Off, Mod) releases every
+    // arp note the old mode put on the engine and the MIDI output, at this
+    // position. At a call start that is before the call's key events, so a key
+    // pressed now is not cut. Outside a call (flushPending) the MIDI-out notes
+    // stay open for a later flush.
+    if (arpOpMode != prevArpOpMode_) {
+        const bool wasDispatching = (prevArpOpMode_ == kArpMIDI || prevArpOpMode_ == kArpMIDIMod);
+        if (wasDispatching && !isArpDispatchingNotes) {
+            flushArpLedger(callData_ != nullptr ? callData_->outputEvents : nullptr,
+                           static_cast<Steinberg::int32>(offset));
+        }
+        if (!isArpRunning) {
+            // setEnabled(false) only queued the core's cleanup note-offs, and
+            // the Off branch of render() never calls processBlock(): drain them
+            // here so the core starts clean when it is enabled again. The ledger
+            // flush above already released those notes, so the events go.
+            (void)arpCore_.processBlock(slicer_->transport().at(offset, 1), arpEvents_);
+        }
+        if (isArpRunning && prevArpOpMode_ == kArpOff) {
+            // The arp starts running: its free-running clock starts at a bar.
+            arpFreeRunSamples_ = 0;
+        }
+        // Leaving the Mod modes: the Arp Pitch source goes neutral here, so no
+        // route keeps the last arp note's offset (R-052). In the Mod modes it
+        // changes at each arp NoteOn (applyArpEvent).
+        const bool wasModSource = (prevArpOpMode_ == kArpMod || prevArpOpMode_ == kArpMIDIMod);
+        const bool isArpModSource = (arpOpMode == kArpMod || arpOpMode == kArpMIDIMod);
+        if (wasModSource && !isArpModSource) {
+            engine_.setExternalSourceValue(0, 0.0f);
+        }
+        prevArpOpMode_ = arpOpMode;
+    }
+
+    // The arp mode render() runs with from here on.
+    callArpOpMode_ = arpOpMode;
+
+    // A running arp takes its values (with the offsets of the engine's last
+    // modulation cell) where they are delivered; applyArpParams applies them only
+    // while the arp is off. With a route to an arp destination they follow every
+    // controller tick too (onControlTick).
+    if (isArpRunning) {
+        applyArpModOffsets();
+    }
+}
+
+void Processor::consumeDiceTrigger() noexcept {
+    // Dice trigger: consume rising edge via compare_exchange_strong (FR-036)
+    bool expected = true;
+    if (arpParams_.diceTrigger.compare_exchange_strong(
+            expected, false, std::memory_order_relaxed)) {
+        arpCore_.triggerDice();
     }
 }
 
@@ -294,7 +508,48 @@ void Processor::applyParamsToEngine() {
     applyModulationEffectParams();
     applyHarmonizerParams();
     applyAuxModSourceParams();
+    // The tempo-dependent values with the tempo cached last (render() applies a
+    // new transport tempo itself, T3.19).
+    applyTempoDependentParams(tempoBPM_.load(std::memory_order_relaxed));
     applyArpParams();
+}
+
+void Processor::applyTempoDependentParams(double bpm) {
+    lastAppliedTempo_ = bpm;
+
+    // --- Delay time (synced: note value at this tempo) ---
+    engine_.setDelayTime(
+        delayParams_.sync.load(std::memory_order_relaxed)
+            ? Krate::DSP::dropdownToDelayMs(delayParams_.noteValue.load(std::memory_order_relaxed), bpm)
+            : delayParams_.timeMs.load(std::memory_order_relaxed));
+
+    // --- Sample & Hold ---
+    if (sampleHoldParams_.sync.load(std::memory_order_relaxed)) {
+        // When synced, convert NoteValue + tempo to rate in Hz
+        int noteIdx = sampleHoldParams_.noteValue.load(std::memory_order_relaxed);
+        float delayMs = Krate::DSP::dropdownToDelayMs(noteIdx, static_cast<float>(bpm));
+        // Fallback to 4 Hz if tempo invalid or delayMs <= 0
+        float rateHz = (delayMs > 0.0f) ? (1000.0f / delayMs) : 4.0f;
+        engine_.setSampleHoldRate(rateHz);
+    } else {
+        // When not synced, use Rate knob value (already clamped in handleParamChange)
+        engine_.setSampleHoldRate(sampleHoldParams_.rateHz.load(std::memory_order_relaxed));
+    }
+
+    // --- Random ---
+    // Note: RandomSource built-in tempo sync is NOT used. Sync is handled at processor level
+    // via NoteValue-to-Hz conversion (same pattern as S&H) for consistent UX across all sources.
+    if (randomParams_.sync.load(std::memory_order_relaxed)) {
+        // When synced, convert NoteValue + tempo to rate in Hz
+        int noteIdx = randomParams_.noteValue.load(std::memory_order_relaxed);
+        float delayMs = Krate::DSP::dropdownToDelayMs(noteIdx, static_cast<float>(bpm));
+        // Fallback to 4 Hz if tempo invalid or delayMs <= 0
+        float rateHz = (delayMs > 0.0f) ? (1000.0f / delayMs) : 4.0f;
+        engine_.setRandomRate(rateHz);
+    } else {
+        // When not synced, use Rate knob value (already clamped in handleParamChange)
+        engine_.setRandomRate(randomParams_.rateHz.load(std::memory_order_relaxed));
+    }
 }
 
 /// Apply voice-level globals, both oscillators and the mixer.
@@ -524,6 +779,7 @@ void Processor::applyModRoutingParams() {
     using namespace Krate::DSP;
 
     // --- Mod Matrix (8 slots) ---
+    bool arpRouted = false;
     for (int i = 0; i < 8; ++i) {
         const auto& slot = modMatrixParams_.slots[static_cast<size_t>(i)];
         // Clamped again here, at the cast (R-095): the loader and the handler clamp too
@@ -541,8 +797,13 @@ void Processor::applyModRoutingParams() {
         auto curve = static_cast<ModCurve>(curveIdx);
         float scaleMul = modScaleMultiplier(scaleIdx);
         engine_.setGlobalModRoute(i, src, dst, amt, curve, scaleMul, bypass, smoothMs);
+        // A route to an arp destination (bypassed too: its offset may still be
+        // smoothing out) makes the running arp read its offsets at every
+        // controller tick (onControlTick, BR-175).
+        arpRouted = arpRouted || (dst >= RuinaeModDest::ArpRate && dst <= RuinaeModDest::ArpSpice);
 
     }
+    arpModRouted_ = arpRouted;
 
     // --- Voice Mod Routes (per-voice modulation routing) ---
     {
@@ -573,8 +834,11 @@ void Processor::applyModRoutingParams() {
         static_assert(std::size(kUiVoiceDestToDsp)
                       == static_cast<size_t>(Krate::Plugins::kNumVoiceDestinations));
 
-        // One consistent table, or last block's if this read raced a write (R-007)
-        voiceRoutes_.tryLoadAll(appliedVoiceRoutes_);
+        // One consistent table, or last block's if this read raced a write (R-007);
+        // a raced read asks the next call to push again, which retries it (T3.19).
+        if (!voiceRoutes_.tryLoadAll(appliedVoiceRoutes_)) {
+            slicer_->requestParamPush();
+        }
         for (int i = 0; i < Krate::Plugins::kMaxVoiceRoutes; ++i) {
             const auto& r = appliedVoiceRoutes_[static_cast<size_t>(i)];
 
@@ -631,11 +895,7 @@ void Processor::applyDelayParams() {
     // --- Delay ---
     engine_.setDelayType(static_cast<RuinaeDelayType>(
         delayParams_.type.load(std::memory_order_relaxed)));
-    engine_.setDelayTime(
-        delayParams_.sync.load(std::memory_order_relaxed)
-            ? dropdownToDelayMs(
-                  delayParams_.noteValue.load(std::memory_order_relaxed), tempoBPM_.load(std::memory_order_relaxed))
-            : delayParams_.timeMs.load(std::memory_order_relaxed));
+    // The delay time depends on the tempo: applyTempoDependentParams (T3.19).
     engine_.setDelayFeedback(delayParams_.feedback.load(std::memory_order_relaxed));
     engine_.setDelayMix(delayParams_.mix.load(std::memory_order_relaxed));
 
@@ -851,34 +1111,10 @@ void Processor::applyAuxModSourceParams() {
     engine_.setEnvFollowerAttack(envFollowerParams_.attackMs.load(std::memory_order_relaxed));
     engine_.setEnvFollowerRelease(envFollowerParams_.releaseMs.load(std::memory_order_relaxed));
 
-    // --- Sample & Hold ---
-    if (sampleHoldParams_.sync.load(std::memory_order_relaxed)) {
-        // When synced, convert NoteValue + tempo to rate in Hz
-        int noteIdx = sampleHoldParams_.noteValue.load(std::memory_order_relaxed);
-        float delayMs = Krate::DSP::dropdownToDelayMs(noteIdx, static_cast<float>(tempoBPM_.load(std::memory_order_relaxed)));
-        // Fallback to 4 Hz if tempo invalid or delayMs <= 0
-        float rateHz = (delayMs > 0.0f) ? (1000.0f / delayMs) : 4.0f;
-        engine_.setSampleHoldRate(rateHz);
-    } else {
-        // When not synced, use Rate knob value (already clamped in handleParamChange)
-        engine_.setSampleHoldRate(sampleHoldParams_.rateHz.load(std::memory_order_relaxed));
-    }
+    // --- Sample & Hold --- (the rate depends on the tempo: applyTempoDependentParams, T3.19)
     engine_.setSampleHoldSlew(sampleHoldParams_.slewMs.load(std::memory_order_relaxed));
 
-    // --- Random ---
-    // Note: RandomSource built-in tempo sync is NOT used. Sync is handled at processor level
-    // via NoteValue-to-Hz conversion (same pattern as S&H) for consistent UX across all sources.
-    if (randomParams_.sync.load(std::memory_order_relaxed)) {
-        // When synced, convert NoteValue + tempo to rate in Hz
-        int noteIdx = randomParams_.noteValue.load(std::memory_order_relaxed);
-        float delayMs = Krate::DSP::dropdownToDelayMs(noteIdx, static_cast<float>(tempoBPM_.load(std::memory_order_relaxed)));
-        // Fallback to 4 Hz if tempo invalid or delayMs <= 0
-        float rateHz = (delayMs > 0.0f) ? (1000.0f / delayMs) : 4.0f;
-        engine_.setRandomRate(rateHz);
-    } else {
-        // When not synced, use Rate knob value (already clamped in handleParamChange)
-        engine_.setRandomRate(randomParams_.rateHz.load(std::memory_order_relaxed));
-    }
+    // --- Random --- (the rate depends on the tempo: applyTempoDependentParams, T3.19)
     engine_.setRandomSmoothness(randomParams_.smoothness.load(std::memory_order_relaxed));
 
     // --- Pitch Follower ---
@@ -927,80 +1163,11 @@ void Processor::applyArpParams() {
         }
     }
 
-    // --- Arp Modulation (078-modulation-integration) ---
-    // Read mod offsets and apply to arp parameters when arp is running (FR-015).
-    // When off, skip mod reads for performance optimization.
+    // While the arp runs, its modulated values (rate, gate, octave, swing,
+    // spice) are applied by applyArpModOffsets (onParamsDelivered, onControlTick,
+    // T3.21); when it is off the raw parameters apply here.
     const int arpOpModeParam = arpParams_.operatingMode.load(std::memory_order_relaxed);
-    if (arpOpModeParam != kArpOff) {
-        const float rateOffset = engine_.getGlobalModOffset(
-            RuinaeModDest::ArpRate);
-        const float gateOffset = engine_.getGlobalModOffset(
-            RuinaeModDest::ArpGateLength);
-        const float octaveOffset = engine_.getGlobalModOffset(
-            RuinaeModDest::ArpOctaveRange);
-        const float swingOffset = engine_.getGlobalModOffset(
-            RuinaeModDest::ArpSwing);
-        const float spiceOffset = engine_.getGlobalModOffset(
-            RuinaeModDest::ArpSpice);
-
-        // --- Rate modulation (FR-008, FR-014) ---
-        const bool tempoSync = arpParams_.tempoSync.load(std::memory_order_relaxed);
-        const float baseRate = arpParams_.freeRate.load(std::memory_order_relaxed);
-
-        arpCore_.setTempoSync(tempoSync);
-        if (tempoSync) {
-            // Tempo sync: the offset scales the synced step and the arp stays
-            // on the host grid (R-049).
-            arpCore_.setFreeRate(baseRate);
-            arpCore_.setRateScale(1.0f + 0.5f * rateOffset);
-        } else {
-            arpCore_.setRateScale(1.0f);
-            const float effectiveRate = std::clamp(
-                baseRate * (1.0f + 0.5f * rateOffset), 0.5f, 50.0f);
-            arpCore_.setFreeRate(effectiveRate);
-        }
-
-        // --- Gate length modulation (FR-009) ---
-        {
-            const float baseGate = arpParams_.gateLength.load(std::memory_order_relaxed);
-            const float effectiveGate = std::clamp(
-                baseGate + 100.0f * gateOffset, 1.0f, 200.0f);
-            arpCore_.setGateLength(effectiveGate);
-        }
-
-        // --- Octave range modulation (FR-010, 078-modulation-integration) ---
-        // Integer destination: rounded to nearest integer, +/-3 octaves, clamped [1, 4].
-        // prevArpOctaveRange_ tracks the EFFECTIVE (modulated) value, not the raw base.
-        {
-            const int baseOctave = arpParams_.octaveRange.load(std::memory_order_relaxed);
-            const int effectiveOctave = std::clamp(
-                baseOctave + static_cast<int>(std::round(3.0f * octaveOffset)),
-                1, 4);
-            if (effectiveOctave != prevArpOctaveRange_) {
-                arpCore_.setOctaveRange(effectiveOctave);
-                prevArpOctaveRange_ = effectiveOctave;
-            }
-        }
-
-        // --- Swing modulation (FR-011, 078-modulation-integration) ---
-        // Additive +/-50 points, clamped [0, 75]%.
-        // setSwing() takes 0-75 percent as-is, NOT normalized 0-1
-        {
-            const float baseSwing = arpParams_.swing.load(std::memory_order_relaxed);
-            const float effectiveSwing = std::clamp(
-                baseSwing + 50.0f * swingOffset, 0.0f, 75.0f);
-            arpCore_.setSwing(effectiveSwing);
-        }
-
-        // --- Spice modulation (FR-012, 078-modulation-integration) ---
-        // Bipolar additive: effectiveSpice = baseSpice + offset, clamped [0, 1]
-        {
-            const float baseSpice = arpParams_.spice.load(std::memory_order_relaxed);
-            const float effectiveSpice = std::clamp(
-                baseSpice + spiceOffset, 0.0f, 1.0f);
-            arpCore_.setSpice(effectiveSpice);
-        }
-    } else {
+    if (arpOpModeParam == kArpOff) {
         // Arp disabled: use raw params, no mod reads (FR-015)
         arpCore_.setTempoSync(arpParams_.tempoSync.load(std::memory_order_relaxed));
         arpCore_.setFreeRate(arpParams_.freeRate.load(std::memory_order_relaxed));
@@ -1124,14 +1291,9 @@ void Processor::applyArpParams() {
 
     // --- Dice & Humanize (077-spice-dice-humanize) ---
     // NOTE: setSpice() moved into arp-enabled mod block above (078-modulation-integration)
-    // Dice trigger: consume rising edge via compare_exchange_strong (FR-036)
-    {
-        bool expected = true;
-        if (arpParams_.diceTrigger.compare_exchange_strong(
-                expected, false, std::memory_order_relaxed)) {
-            arpCore_.triggerDice();
-        }
-    }
+    // Dice trigger: consume rising edge (FR-036); onParamsDelivered rolls a host
+    // point where it is delivered, this catches a trigger set outside process().
+    consumeDiceTrigger();
     arpCore_.setHumanize(arpParams_.humanize.load(std::memory_order_relaxed));
 
     // --- Ratchet Swing (078-ratchet-swing) ---
@@ -1191,6 +1353,86 @@ void Processor::applyArpParams() {
 
     // FR-017: setEnabled() LAST -- cleanup note-offs depend on all other params
     arpCore_.setEnabled(arpOpModeParam != kArpOff);
+}
+
+/// The arp's modulation offsets (078-modulation-integration), applied to the
+/// running arp where parameters are delivered and, while a global route targets
+/// an arp destination, at every controller tick (onControlTick, T3.21).
+void Processor::applyArpModOffsets() {
+    using namespace Krate::DSP;
+
+    // --- Arp Modulation (078-modulation-integration) ---
+    // Read mod offsets and apply to arp parameters when arp is running (FR-015).
+    {
+        const float rateOffset = engine_.getGlobalModOffset(
+            RuinaeModDest::ArpRate);
+        const float gateOffset = engine_.getGlobalModOffset(
+            RuinaeModDest::ArpGateLength);
+        const float octaveOffset = engine_.getGlobalModOffset(
+            RuinaeModDest::ArpOctaveRange);
+        const float swingOffset = engine_.getGlobalModOffset(
+            RuinaeModDest::ArpSwing);
+        const float spiceOffset = engine_.getGlobalModOffset(
+            RuinaeModDest::ArpSpice);
+
+        // --- Rate modulation (FR-008, FR-014) ---
+        const bool tempoSync = arpParams_.tempoSync.load(std::memory_order_relaxed);
+        const float baseRate = arpParams_.freeRate.load(std::memory_order_relaxed);
+
+        arpCore_.setTempoSync(tempoSync);
+        if (tempoSync) {
+            // Tempo sync: the offset scales the synced step and the arp stays
+            // on the host grid (R-049).
+            arpCore_.setFreeRate(baseRate);
+            arpCore_.setRateScale(1.0f + 0.5f * rateOffset);
+        } else {
+            arpCore_.setRateScale(1.0f);
+            const float effectiveRate = std::clamp(
+                baseRate * (1.0f + 0.5f * rateOffset), 0.5f, 50.0f);
+            arpCore_.setFreeRate(effectiveRate);
+        }
+
+        // --- Gate length modulation (FR-009) ---
+        {
+            const float baseGate = arpParams_.gateLength.load(std::memory_order_relaxed);
+            const float effectiveGate = std::clamp(
+                baseGate + 100.0f * gateOffset, 1.0f, 200.0f);
+            arpCore_.setGateLength(effectiveGate);
+        }
+
+        // --- Octave range modulation (FR-010, 078-modulation-integration) ---
+        // Integer destination: rounded to nearest integer, +/-3 octaves, clamped [1, 4].
+        // prevArpOctaveRange_ tracks the EFFECTIVE (modulated) value, not the raw base.
+        {
+            const int baseOctave = arpParams_.octaveRange.load(std::memory_order_relaxed);
+            const int effectiveOctave = std::clamp(
+                baseOctave + static_cast<int>(std::round(3.0f * octaveOffset)),
+                1, 4);
+            if (effectiveOctave != prevArpOctaveRange_) {
+                arpCore_.setOctaveRange(effectiveOctave);
+                prevArpOctaveRange_ = effectiveOctave;
+            }
+        }
+
+        // --- Swing modulation (FR-011, 078-modulation-integration) ---
+        // Additive +/-50 points, clamped [0, 75]%.
+        // setSwing() takes 0-75 percent as-is, NOT normalized 0-1
+        {
+            const float baseSwing = arpParams_.swing.load(std::memory_order_relaxed);
+            const float effectiveSwing = std::clamp(
+                baseSwing + 50.0f * swingOffset, 0.0f, 75.0f);
+            arpCore_.setSwing(effectiveSwing);
+        }
+
+        // --- Spice modulation (FR-012, 078-modulation-integration) ---
+        // Bipolar additive: effectiveSpice = baseSpice + offset, clamped [0, 1]
+        {
+            const float baseSpice = arpParams_.spice.load(std::memory_order_relaxed);
+            const float effectiveSpice = std::clamp(
+                baseSpice + spiceOffset, 0.0f, 1.0f);
+            arpCore_.setSpice(effectiveSpice);
+        }
+    }
 }
 
 } // namespace Ruinae

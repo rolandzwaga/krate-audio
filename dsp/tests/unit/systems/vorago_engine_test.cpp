@@ -49,6 +49,7 @@
 #include <catch2/catch_all.hpp>
 
 #include <krate/dsp/core/random.h>  // deriveStreamSeed - FR-045's derivation, verified directly
+#include <krate/dsp/core/rate_reference.h>  // referenceScaledSamples (block-rate T5.6)
 #include <krate/dsp/processors/tidal_modulator.h>  // the FR-026 lane, read through VoragoVoice::tide()
 #include <krate/dsp/systems/vorago_engine.h>
 #include <krate/dsp/systems/vorago_macro_matrix.h>  // SC-014's "every macro extreme"
@@ -56,6 +57,9 @@
 // The shared Phase 10 fixtures (T016). Owns makeEngine(), applyFastAttack(),
 // renderEngine() and the analysis helpers, so no case re-implements them.
 #include <vorago_fixtures.h>
+
+// Block-rate audit T3.5: checkPartitionInvariant / standardPartitions().
+#include <dsp_partition_check.h>
 
 // T023. <allocation_detector.h> ONLY - see the ALLOCATION DETECTION note above.
 #include <allocation_detector.h>
@@ -405,7 +409,9 @@ TEST_CASE("VoragoEngine_UnpreparedAndDegenerate", "[systems][vorago]") {
         REQUIRE(shippedCapacity >= 20u * 48000u);
         REQUIRE(shippedCapacity > degenerateCapacity);  // the field really is forwarded
         REQUIRE(engine->atmosphere().getFreezeFftSize() == 0u);
-        REQUIRE(engine->atmosphere().getLatencySamples() == 1024u);
+        // 1024 at 44.1 kHz, in ms (block-rate audit T5.6, ruling R14 (a)).
+        REQUIRE(engine->atmosphere().getLatencySamples()
+                == static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(1024.0, kSampleRate48)));
     }
 
     SECTION("FR-014: the envelope fan-out reaches EVERY slot, not just the pool") {
@@ -824,6 +830,86 @@ TEST_CASE("VoragoEngine_PartitionInvariance", "[systems][vorago]") {
 }
 
 // =============================================================================
+// Block-rate audit T3.5 - the FR-007 grid is a ControlClock (design 2.8)
+// =============================================================================
+//
+// The engine's absolute 64-sample grid is the ControlClock a host slicer reads
+// as its controller clock (Vorago's processor, slicerAdvances = false). This
+// pins the refactor: the clock's phase is the elapsed samples modulo 64 after
+// calls of any length, a tick is exactly a multiple of 64, and the engine with a
+// held note renders the same under every standard partition (Vorago's adoption
+// step 3 needs it proven partition-invariant, design section 4).
+
+TEST_CASE("VoragoEngine control clock is the absolute grid", "[vorago][systems][partition]") {
+    VoragoEngineConfig cfg{};
+    cfg.atmosCaptureSeconds = 1.0f;  // three short renders; the ring is not under test
+
+    SECTION("phase and tick") {
+        auto engine = makeEngine(kSampleRate48, cfg);
+        applyFastAttack(*engine);
+        engine->noteOn(45u, 100u);
+        REQUIRE(engine->controlClock().interval() == VoragoEngine::kControlChunkSamples);
+        REQUIRE(engine->controlClock().phase() == 0u);
+        REQUIRE(engine->controlClock().atTick());
+
+        std::vector<float> l(VoragoEngine::kControlChunkSamples + 1u, 0.0f);
+        std::vector<float> r(VoragoEngine::kControlChunkSamples + 1u, 0.0f);
+        std::size_t elapsed = 0;
+        for (const std::size_t n : {std::size_t{1}, std::size_t{7}, std::size_t{63}, std::size_t{64},
+                                    std::size_t{65}}) {
+            engine->processStereoBlock(l.data(), r.data(), n);
+            elapsed += n;
+            INFO("after a call of " << n << " samples, " << elapsed << " elapsed");
+            REQUIRE(engine->controlClock().phase() == elapsed % VoragoEngine::kControlChunkSamples);
+            REQUIRE(engine->controlClock().atTick() == (elapsed % VoragoEngine::kControlChunkSamples == 0u));
+            REQUIRE(engine->controlClock().position() == static_cast<std::int64_t>(elapsed));
+        }
+        // A zero-length call does not move the grid.
+        engine->processStereoBlock(l.data(), r.data(), 0u);
+        REQUIRE(engine->controlClock().position() == static_cast<std::int64_t>(elapsed));
+        // reset() rewinds it (the engine's, not the unique_ptr's).
+        (*engine).reset();
+        REQUIRE(engine->controlClock().phase() == 0u);
+        REQUIRE(engine->controlClock().position() == 0);
+    }
+
+    SECTION("partition invariant with a held note") {
+        constexpr std::size_t kTotal = 16384u;  // past the smear's 2048-sample latency
+        const std::vector<float> input(kTotal, 0.0f);  // a generator: the input only sets the length
+        const auto factory = [&cfg]() {
+            auto engine = std::make_unique<VoragoEngine>();
+            engine->setSeed(0x5C0071u);
+            engine->prepare(kSampleRate48, cfg);
+            applyFastAttack(*engine);
+            engine->setPolyphony(2u);
+            engine->noteOn(45u, 100u);
+            engine->noteOn(52u, 90u);
+            return engine;
+        };
+        const auto render = [](std::unique_ptr<VoragoEngine>& engine, std::span<const float> /*in*/,
+                               std::span<float> out, std::size_t offset, std::size_t n) {
+            std::vector<float> l(n, 0.0f);
+            std::vector<float> r(n, 0.0f);
+            engine->processStereoBlock(l.data(), r.data(), n);
+            for (std::size_t i = 0; i < n; ++i) {
+                out[offset + i] = l[i] + r[i];
+            }
+        };
+
+        // Non-vacuity: the reference render is audible.
+        auto probe = factory();
+        std::vector<float> out(kTotal, 0.0f);
+        for (std::size_t done = 0; done < kTotal; done += 512u) {
+            render(probe, std::span<const float>(input), std::span<float>(out), done, 512u);
+        }
+        INFO("reference peak = " << peakOf(std::span<const float>(out)));
+        REQUIRE(peakOf(std::span<const float>(out)) > 1.0e-4f);
+
+        Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input), 1e-4);
+    }
+}
+
+// =============================================================================
 // SC-022 - latency is reported correctly (FR-052)
 // =============================================================================
 
@@ -836,8 +922,12 @@ TEST_CASE("VoragoEngine_ReportedLatency", "[systems][vorago]") {
             std::size_t expected;
         };
         const std::array<Arm, 3> arms{{
-            {"enabled, fftSize 2048", true, 2048u, 2048u},
-            {"enabled, fftSize 1024", true, 1024u, 1024u},
+            // The sizes are the sizes at 44.1 kHz; the latency is that size in
+            // ms at 48 kHz (block-rate audit T5.6, ruling R14 (a)).
+            {"enabled, fftSize 2048", true, 2048u,
+             static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(2048.0, kSampleRate48))},
+            {"enabled, fftSize 1024", true, 1024u,
+             static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(1024.0, kSampleRate48))},
             // THE CLAUSE THAT MAKES THE FORWARDING MEAN SOMETHING: disabled, and
             // BOTH are 0. A getter returning a hard-coded fftSize would pass the
             // two rows above and fail here.
@@ -988,7 +1078,10 @@ TEST_CASE("VoragoEngine_ReportedLatency", "[systems][vorago]") {
             renderPartitioned(*without, kTotal, std::span<const std::size_t>(kOneShot));
 
         const std::size_t latency = withSmear->getLatencySamples();
-        REQUIRE(latency == kFftSize);
+        // kFftSize is the size at 44.1 kHz; the latency is that size in ms
+        // (block-rate audit T5.6, ruling R14 (a)).
+        REQUIRE(std::cmp_equal(latency,
+                               Krate::DSP::referenceScaledSamples(static_cast<double>(kFftSize), kSampleRate48)));
         REQUIRE(without->getLatencySamples() == 0u);
         // The fold really did leave the identity alone.
         REQUIRE(withSmear->smear().getSmearAmount() == 0.0f);
@@ -1200,6 +1293,101 @@ TEST_CASE("VoragoEngine_TidalFogFold", "[systems][vorago]") {
             REQUIRE(engine->smear().getSmearAmount() == std::clamp(base + fogBefore, 0.0f, 1.0f));
         }
     }
+}
+
+// =============================================================================
+// Block-rate audit BR-221 (task T2.22): a repeated setSmearAmount() between two
+// control steps changes nothing
+// =============================================================================
+//
+// The Vorago processor re-applies its macro matrix (and with it setSmearAmount)
+// at the top of EVERY process() call. When the host block starts mid control
+// chunk, a setter that wrote only the base would replace the fold's
+// `base + fog` for the rest of that chunk, so the smear depth would depend on
+// where the host cuts its blocks (bar B1). Engine A re-sends the same base
+// before every 32-sample call, as the processor does; engine B sends it once.
+// The two must stay identical, component and audio.
+
+TEST_CASE("VoragoEngine_SmearSetterIdempotentBetweenControlSteps",
+          "[systems][vorago][block-rate]") {
+    constexpr double kSampleRate = 44100.0;
+    constexpr std::size_t kTotal = 4096;
+    constexpr std::size_t kCall = 32;  // half a control chunk: every other call starts mid-chunk
+    constexpr float kBase = 0.30f;
+    static_assert(kCall < VoragoEngine::kControlChunkSamples);
+
+    VoragoEngineConfig cfg{};
+    cfg.atmosCaptureSeconds = 1.0f;
+
+    // A draw whose slot-0 tidal lane is clearly POSITIVE, so the fold adds a
+    // non-zero fog to the base. Without it both engines would read the base and
+    // the case would pass vacuously.
+    long long seed = -1;
+    {
+        auto probe = makeEngine(kSampleRate, cfg);
+        seed = findSeedForTide(*probe, &tideIsClearlyPositive, 0xF0607Du, 48);
+    }
+    INFO("tidal seed search result: " << seed);
+    REQUIRE(seed >= 0);
+
+    const auto build = [&]() {
+        auto engine = makeEngine(kSampleRate, cfg);
+        engine->setSeed(static_cast<std::uint32_t>(seed));
+        (*engine).reset();
+        applyFastAttack(*engine);
+        // Polyphony 1: slot 0 is the only rendering voice, so the fold's fog is
+        // exactly getVoice(0).getTidalFogDepth().
+        engine->setPolyphony(1u);
+        engine->setSmearAmount(kBase);
+        engine->noteOn(45u, 100u);
+        return engine;
+    };
+    auto engineA = build();
+    auto engineB = build();
+
+    StereoRender outA{std::vector<float>(kTotal, 0.0f), std::vector<float>(kTotal, 0.0f)};
+    StereoRender outB{std::vector<float>(kTotal, 0.0f), std::vector<float>(kTotal, 0.0f)};
+
+    float bestFog = 0.0f;
+    std::size_t componentMismatches = 0;
+    std::size_t firstMismatchAt = kTotal;
+    for (std::size_t done = 0; done < kTotal; done += kCall) {
+        engineA->setSmearAmount(kBase);  // what the processor's macros_.apply does per call
+        engineA->processStereoBlock(outA.l.data() + done, outA.r.data() + done, kCall);
+        engineB->processStereoBlock(outB.l.data() + done, outB.r.data() + done, kCall);
+        bestFog = std::max(bestFog, engineB->getVoice(0).getTidalFogDepth());
+        if (engineA->smear().getSmearAmount() != engineB->smear().getSmearAmount()) {
+            if (componentMismatches == 0u) {
+                firstMismatchAt = done + kCall;
+                UNSCOPED_INFO("first component mismatch after sample " << firstMismatchAt << ": A "
+                              << engineA->smear().getSmearAmount() << ", B "
+                              << engineB->smear().getSmearAmount());
+            }
+            ++componentMismatches;
+        }
+    }
+
+    // Non-vacuity: the fold really added fog during the render.
+    INFO("best tidal fog observed = " << bestFog);
+    REQUIRE(bestFog > 0.0f);
+
+    CHECK(componentMismatches == 0u);
+
+    const float peak = std::max(peakOf(outB.l), peakOf(outB.r));
+    INFO("render peak = " << peak);
+    REQUIRE(peak > 0.0f);
+    REQUIRE(allFinite(outA));
+    float worst = 0.0f;
+    std::size_t worstAt = 0;
+    for (std::size_t i = 0; i < kTotal; ++i) {
+        const float d = std::max(std::fabs(outA.l[i] - outB.l[i]), std::fabs(outA.r[i] - outB.r[i]));
+        if (d > worst) {
+            worst = d;
+            worstAt = i;
+        }
+    }
+    INFO("worst |A - B| = " << worst << " at sample " << worstAt << ", bar " << (1e-4f * peak));
+    CHECK(worst <= 1e-4f * peak);
 }
 
 // =============================================================================
@@ -3564,4 +3752,77 @@ TEST_CASE("VoragoEngine_SeamReadbackProbe", "[.probe][systems][vorago]") {
     REQUIRE(engine->getGhostDensity() == Catch::Approx(0.6f));
     engine->setGhostDensity(std::numeric_limits<float>::quiet_NaN());
     REQUIRE(engine->getGhostDensity() == Catch::Approx(0.6f));
+}
+
+// =============================================================================
+// Block-rate audit T9.6 (RULE-1210-OPEN-ENGINE-ALLOCATOR-REACTIVATE): silence()
+// brings the engine back to what prepare() left, the voice allocator included
+// =============================================================================
+//
+// The plugin's setActive(false) calls silence(); a host that deactivates and
+// re-activates without setupProcessing never re-prepares. Every slot has its own
+// seed (FR-045), so a note that lands on another slot than a fresh engine's is
+// another waveform: the re-activated render must take the slot a fresh one takes
+// and render it sample for sample.
+
+TEST_CASE("VoragoEngine_SilenceRendersAsFresh", "[systems][vorago]") {
+    constexpr std::size_t kHalfSecond = 24000u;  // 0.5 s at 48 kHz
+    constexpr std::array<std::size_t, 1> kBlocks{512u};
+
+    VoragoEngineConfig cfg{};
+    cfg.atmosCaptureSeconds = 1.0f;  // the atmosphere is not what this case measures
+    const auto build = [&cfg]() {
+        auto engine = std::make_unique<VoragoEngine>();
+        engine->setSeed(0x5C0071u);
+        engine->prepare(kSampleRate48, cfg);
+        applyFastAttack(*engine);
+        engine->setPolyphony(4u);
+        return engine;
+    };
+    // One bit per slot the allocator holds (not Idle).
+    const auto busySlots = [](const VoragoEngine& engine) {
+        std::uint32_t mask = 0u;
+        for (std::size_t v = 0; v < VoragoEngine::kMaxVoices; ++v) {
+            if (engine.getVoiceState(v) != VoiceState::Idle) {
+                mask |= (1u << v);
+            }
+        }
+        return mask;
+    };
+
+    auto fresh = build();
+    fresh->noteOn(57u, 100u);
+    const std::uint32_t freshSlots = busySlots(*fresh);
+    const StereoRender ref = renderPartitioned(*fresh, kHalfSecond, std::span<const std::size_t>(kBlocks));
+
+    auto live = build();
+    live->noteOn(45u, 100u);
+    live->noteOn(52u, 90u);
+    static_cast<void>(renderPartitioned(*live, kHalfSecond, std::span<const std::size_t>(kBlocks)));
+    live->silence();
+    live->noteOn(57u, 100u);
+    const std::uint32_t liveSlots = busySlots(*live);
+    const StereoRender got = renderPartitioned(*live, kHalfSecond, std::span<const std::size_t>(kBlocks));
+
+    // Non-vacuity: the reference sounds.
+    REQUIRE(peakOf(std::span<const float>(ref.l)) > 0.0f);
+    REQUIRE(freshSlots == 1u);  // the first note-on takes slot 0, and nothing else is held
+
+    std::size_t firstDiff = kHalfSecond;
+    float worst = 0.0f;
+    for (std::size_t i = 0; i < kHalfSecond; ++i) {
+        const float d = std::max(std::fabs(ref.l[i] - got.l[i]), std::fabs(ref.r[i] - got.r[i]));
+        if (d > 0.0f && firstDiff == kHalfSecond) {
+            firstDiff = i;
+        }
+        worst = std::max(worst, d);
+    }
+    INFO("held slots after silence() 0x" << std::hex << liveSlots << " (fresh 0x" << freshSlots << ")" << std::dec
+                                         << ", first differing sample " << firstDiff << ", max |diff| "
+                                         << 20.0 * std::log10(std::max(static_cast<double>(worst), 1e-30)) << " dB");
+    REQUIRE(liveSlots == freshSlots);
+    // The allocation serials restart with the pool, as prepare() leaves them.
+    REQUIRE(live->getVoiceAllocationSerial(0) == fresh->getVoiceAllocationSerial(0));
+    REQUIRE(bitIdentical(ref.l, got.l));
+    REQUIRE(bitIdentical(ref.r, got.r));
 }

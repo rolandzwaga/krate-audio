@@ -22,8 +22,11 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <complex>
+#include <numbers>
 #include <vector>
 
 using Catch::Approx;
@@ -1106,4 +1109,107 @@ TEST_CASE("TapManager: All public methods are noexcept", "[tap-manager][real-tim
     static_assert(noexcept(std::declval<const TapManager>().getTapPan(0)));
 
     REQUIRE(true);  // If we get here, all static_asserts passed
+}
+
+// =============================================================================
+// Block-rate audit T9.8 (RULE-1210-OPEN-LINEAR-READ-RESPONSE): the fractional
+// read keeps the 44.1 kHz linear-read response in Hz at every rate
+// =============================================================================
+// The block-rate probe's 24 bands (40 Hz - 16 kHz, energy per band, a band more
+// than 60 dB under the strongest reads as that floor), test-local because the
+// probe header needs the VST3 SDK, which the dsp test targets do not link.
+
+namespace {
+
+constexpr int kTmlBands = 24;
+
+void tmlFft(std::vector<std::complex<double>>& a) {
+    const std::size_t n = a.size();
+    for (std::size_t i = 1, j = 0; i < n; ++i) {
+        std::size_t bit = n >> 1;
+        for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) std::swap(a[i], a[j]);
+    }
+    for (std::size_t len = 2; len <= n; len <<= 1) {
+        const double ang = -2.0 * std::numbers::pi / static_cast<double>(len);
+        const std::complex<double> w(std::cos(ang), std::sin(ang));
+        for (std::size_t i = 0; i < n; i += len) {
+            std::complex<double> c(1.0, 0.0);
+            for (std::size_t k = 0; k < len / 2; ++k) {
+                const std::complex<double> t = a[i + k + len / 2] * c;
+                a[i + k + len / 2] = a[i + k] - t;
+                a[i + k] += t;
+                c *= w;
+            }
+        }
+    }
+}
+
+/// The 24 band levels (dB) of the energy of the channels, summed.
+std::array<double, kTmlBands> tmlBandsDb(const std::vector<std::vector<float>>& chans, double sr) {
+    constexpr double kLo = 40.0;
+    constexpr double kHi = 16000.0;
+    std::size_t len = 0;
+    for (const auto& c : chans) len = std::max(len, c.size());
+    std::size_t n = 1;
+    while (n < std::max<std::size_t>(len, static_cast<std::size_t>(sr))) n <<= 1;
+    const double df = sr / static_cast<double>(n);
+    std::array<double, kTmlBands> e{};
+    const double ratio = std::pow(kHi / kLo, 1.0 / kTmlBands);
+    std::vector<std::complex<double>> a(n);
+    for (const auto& c : chans) {
+        std::fill(a.begin(), a.end(), std::complex<double>{});
+        for (std::size_t i = 0; i < c.size(); ++i) a[i] = c[i];
+        tmlFft(a);
+        for (std::size_t k = 1; k < n / 2; ++k) {
+            const double f = static_cast<double>(k) * df;
+            if (f < kLo || f >= kHi) continue;
+            const int b = std::min(kTmlBands - 1, static_cast<int>(std::floor(std::log(f / kLo) / std::log(ratio))));
+            e[static_cast<std::size_t>(b)] += 2.0 * std::norm(a[k]) / static_cast<double>(n) / sr;
+        }
+    }
+    double mx = 0.0;
+    for (double v : e) mx = std::max(mx, v);
+    std::array<double, kTmlBands> db{};
+    for (std::size_t b = 0; b < db.size(); ++b) db[b] = 10.0 * std::log10(std::max(e[b], mx * 1e-6 + 1e-300));
+    return db;
+}
+
+/// One tap at 375 ms (16537.5 samples at 44.1 kHz, a whole number at the other rates),
+/// 0 dB, centre, feedback 45 %, fully wet, fed an impulse whose energy per Hz does not
+/// depend on the rate, 5 s in 512-sample calls.
+std::vector<std::vector<float>> tmlRender(double fs) {
+    TapManager taps;
+    taps.prepare(static_cast<float>(fs), 512, 1000.0f);
+    taps.setTapEnabled(0, true);
+    taps.setTapTimeMs(0, 375.0f);
+    taps.setTapLevelDb(0, 0.0f);
+    taps.setTapPan(0, 0.0f);
+    taps.setTapFeedback(0, 45.0f);
+    taps.setDryWetMix(100.0f);
+    taps.snapSmoothers();
+    const auto n = static_cast<std::size_t>(5.0 * fs);
+    std::vector<float> in(n, 0.0f);
+    in[0] = static_cast<float>(0.01 * fs / 44100.0);
+    std::vector<std::vector<float>> out(2, std::vector<float>(n, 0.0f));
+    for (std::size_t pos = 0; pos < n; pos += 512) {
+        const std::size_t len = std::min<std::size_t>(512, n - pos);
+        taps.process(in.data() + pos, in.data() + pos, out[0].data() + pos, out[1].data() + pos, len);
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("TapManager: a fractional tap keeps the 44.1 kHz read response at every rate (T9.8)",
+          "[tap-manager][rate][block-rate]") {
+    const auto ref = tmlBandsDb(tmlRender(44100.0), 44100.0);
+    for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        INFO("sample rate " << fs);
+        const auto bands = tmlBandsDb(tmlRender(fs), fs);
+        double worst = 0.0;
+        for (std::size_t b = 0; b < bands.size(); ++b) worst = std::max(worst, std::fabs(bands[b] - ref[b]));
+        CHECK(worst <= 0.5);
+    }
 }

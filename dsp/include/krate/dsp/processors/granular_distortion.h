@@ -40,6 +40,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <vector>
 
 // The block path's Tanh grains in SSE2 (runGrains). Not where FMA may fuse the scalar curve's
 // products and sums, which the SSE2 lanes would then not match.
@@ -135,8 +136,10 @@ public:
     // Constants (FR-005, FR-008, FR-014, FR-021, FR-026)
     // =========================================================================
 
-    static constexpr size_t kBufferSize = 32768;        ///< Circular buffer size (power of 2)
-    static constexpr size_t kBufferMask = kBufferSize - 1;  ///< Bit mask for wraparound
+    /// Circular buffer size (power of 2) of the history at scale 1: no reference rate, or the
+    /// prepared rate equal to it (setReferenceRate); the history then spans kBufferSize - 1 samples
+    static constexpr size_t kBufferSize = 32768;
+    static constexpr size_t kBufferMask = kBufferSize - 1;  ///< Bit mask for wraparound at scale 1
     static constexpr size_t kEnvelopeTableSize = 2048;  ///< Envelope lookup table size
 
     static constexpr float kMinGrainSizeMs = 5.0f;
@@ -155,12 +158,21 @@ public:
 
     /// @brief Default constructor.
     /// @post Object in unprepared state. Must call prepare() before processing.
-    GranularDistortion() noexcept
-        : rng_(kDefaultSeed) {
+    GranularDistortion() noexcept : GranularDistortion(WithoutHistory{}) {
+        buffer_.assign(kBufferSize, 0.0f);
+    }
+
+private:
+    struct WithoutHistory {};
+    /// @brief Every member at its construction value except the history buffer, left empty
+    /// (restoreConstructionState keeps the buffer it has).
+    explicit GranularDistortion(WithoutHistory) noexcept : rng_(kDefaultSeed) {
         // Initialize envelope table
         GrainEnvelope::generate(envelopeTable_.data(), kEnvelopeTableSize,
                                 GrainEnvelopeType::Hann);
     }
+
+public:
 
     /// @brief Destructor.
     ~GranularDistortion() = default;
@@ -204,8 +216,24 @@ public:
         // Update scheduler density
         updateSchedulerDensity();
 
+        // History span: kBufferSize - 1 samples at the reference rate (BR-023), so the same
+        // time at every rate; exactly kBufferSize - 1 without a reference or at the reference
+        spanSamples_ = (referenceRate_ <= 0.0 || sampleRate == referenceRate_)
+            ? kBufferSize - 1
+            : static_cast<size_t>(std::llround(static_cast<double>(kBufferSize - 1) * sampleRate / referenceRate_));
+        const size_t ringSize = std::bit_ceil(spanSamples_ + 1);
+        if (buffer_.size() < ringSize) {
+            // rt-alloc-ok: grows only past the largest history prepared so far; an owner that re-prepares on the
+            // audio thread prepares its maximum rate first (DistortionAdapter::prepare)
+            buffer_.assign(ringSize, 0.0f);
+        }
+        // The mask, not buffer_.size(), defines the active ring (the vector keeps a larger size after a rate drop)
+        bufferMask_ = ringSize - 1;
+
         // Clear buffer
-        buffer_.fill(0.0f);
+        std::fill_n(buffer_.begin(), ringSize, 0.0f);
+        writePos_ &= bufferMask_;
+        samplesWritten_ = std::min(samplesWritten_, ringSize);
 
         prepared_ = true;
     }
@@ -220,7 +248,7 @@ public:
         scheduler_.seed(seedValue_);
 
         // Clear buffer
-        buffer_.fill(0.0f);
+        std::fill_n(buffer_.begin(), bufferMask_ + 1, 0.0f);
         writePos_ = 0;
         samplesWritten_ = 0;
         currentSample_ = 0;
@@ -247,6 +275,23 @@ public:
         grainsTriggeredCount_ = 0;
         debugLastProcessedGrainCount_ = 0;
         debugLastActiveGrainCount_ = 0;
+    }
+
+    /// @brief Return every setting and state to a default-constructed instance's, prepared at the
+    /// current sample rate: a re-used instance then runs as a fresh one does (its smoothers glide
+    /// from the defaults, not from the last use). reset() keeps the settings and smoothers. The
+    /// reference rate returns to none: an owner that sets one sets it again and re-prepares.
+    ///
+    /// @note Real-time safe once prepared: the history buffer prepare() sized is kept
+    void restoreConstructionState() noexcept {
+        const bool wasPrepared = prepared_;
+        const double rate = sampleRate_;
+        std::vector<float> history = std::move(buffer_);  // rt-alloc-ok: a move, the buffer prepare() sized
+        *this = GranularDistortion{WithoutHistory{}};
+        buffer_ = std::move(history);
+        if (wasPrepared) {
+            prepare(rate, 0);  // rt-alloc-ok: the history buffer kept above holds the ring prepare() sized
+        }
     }
 
     // =========================================================================
@@ -364,6 +409,15 @@ public:
     /// @brief Get current grain position.
     [[nodiscard]] float getPosition() const noexcept { return position_; }
 
+    /// @brief Define the grain history against @p refFs (BR-023): it spans kBufferSize - 1 samples
+    /// at @p refFs, so (kBufferSize - 1) / refFs seconds at every prepared rate, and Position 1
+    /// reaches back that far. 0 (the default): kBufferSize - 1 samples at every rate. Applied by
+    /// the next prepare(); allocates nothing itself.
+    void setReferenceRate(double refFs) noexcept { referenceRate_ = refFs; }
+
+    /// @brief The history Position 1 reaches back, in samples at the prepared rate.
+    [[nodiscard]] size_t getHistorySpanSamples() const noexcept { return spanSamples_; }
+
     // =========================================================================
     // Curve Control
     // =========================================================================
@@ -428,8 +482,8 @@ public:
         if (mix_ == 0.0f) {
             // Still need to maintain internal state for when mix changes
             buffer_[writePos_] = input;
-            writePos_ = (writePos_ + 1) & kBufferMask;
-            samplesWritten_ = std::min(samplesWritten_ + 1, kBufferSize);
+            writePos_ = (writePos_ + 1) & bufferMask_;
+            samplesWritten_ = std::min(samplesWritten_ + 1, bufferMask_ + 1);
             if (scheduler_.process()) {
                 triggerGrain();
             }
@@ -452,8 +506,8 @@ public:
 
         // Write to circular buffer
         buffer_[writePos_] = input;
-        writePos_ = (writePos_ + 1) & kBufferMask;
-        samplesWritten_ = std::min(samplesWritten_ + 1, kBufferSize);
+        writePos_ = (writePos_ + 1) & bufferMask_;
+        samplesWritten_ = std::min(samplesWritten_ + 1, bufferMask_ + 1);
 
         // Check for grain trigger
         if (scheduler_.process()) {
@@ -630,7 +684,7 @@ private:
 
     /// Calculate effective jitter clamped to available buffer history (FR-024-NEW)
     [[nodiscard]] size_t calculateEffectiveJitter() const noexcept {
-        const size_t availableHistory = std::min(samplesWritten_, kBufferSize - 1);
+        const size_t availableHistory = std::min(samplesWritten_, spanSamples_);
         const size_t requestedJitter = msToSamples(positionJitterMs_);
         return std::min(requestedJitter, availableHistory);
     }
@@ -682,10 +736,10 @@ private:
         state.drive = grainDrive;
         // Start position: current write position minus lookback, minus jitter
         // position_ [0,1] maps to lookback into available buffer history
-        const size_t availableHistory = std::min(samplesWritten_, kBufferSize - 1);
+        const size_t availableHistory = std::min(samplesWritten_, spanSamples_);
         const size_t positionLookback = static_cast<size_t>(position_ * static_cast<float>(availableHistory));
-        const size_t basePos = (writePos_ + kBufferSize - 1 - positionLookback) & kBufferMask;
-        state.startBufferPos = (basePos + kBufferSize - jitterOffset) & kBufferMask;
+        const size_t basePos = (writePos_ + bufferMask_ - positionLookback) & bufferMask_;
+        state.startBufferPos = (basePos + bufferMask_ + 1 - jitterOffset) & bufferMask_;
         state.grainSizeSamples = msToSamples(grainSizeMs_);
         state.progressSamples = 0;
 
@@ -725,21 +779,22 @@ private:
         const size_t writePos0 = writePos_;
         const size_t written0 = samplesWritten_;
         const size_t sample0 = currentSample_;
+        const size_t mask = bufferMask_;
         size_t segmentStart = 0;
         for (size_t k = 0; k <= n; ++k) {
             if (k < n && !trigger[k]) continue;
             runGrains(x, wet.data(), writePos0, segmentStart, k);
             if (k == n) break;
             // Sample k's state at its trigger: its input written, the sample counter not yet advanced
-            writePos_ = (writePos0 + k + 1) & kBufferMask;
-            samplesWritten_ = std::min(written0 + k + 1, kBufferSize);
+            writePos_ = (writePos0 + k + 1) & mask;
+            samplesWritten_ = std::min(written0 + k + 1, mask + 1);
             currentSample_ = sample0 + k;
             triggerGrain();
             segmentStart = k;
         }
-        for (size_t k = 0; k < n; ++k) buffer_[(writePos0 + k) & kBufferMask] = x[k];
-        writePos_ = (writePos0 + n) & kBufferMask;
-        samplesWritten_ = std::min(written0 + n, kBufferSize);
+        for (size_t k = 0; k < n; ++k) buffer_[(writePos0 + k) & mask] = x[k];
+        writePos_ = (writePos0 + n) & mask;
+        samplesWritten_ = std::min(written0 + n, mask + 1);
         currentSample_ = sample0 + n;
         OnePoleSmoother mixSmoother = mixSmoother_;
         for (size_t k = 0; k < n; ++k) {
@@ -758,6 +813,8 @@ private:
         // copies in locals, written back when the grain stops: a store to wet[] then forces no reload
         // of them, and the phase recursion stays in a register (round 6 CPU)
         const float* table = envelopeTable_.data();
+        const float* ring = buffer_.data();
+        const size_t mask = bufferMask_;
         const bool reshape = curve_ != 0.5f;
         for (uint64_t pending = activeSlots_; pending != 0; pending &= pending - 1) {
             const auto grainIndex = static_cast<size_t>(std::countr_zero(pending));
@@ -786,10 +843,10 @@ private:
                     size_t m = 0;
                     while (m < limit) {
                         envelope[m] = GrainEnvelope::lookup(table, kEnvelopeTableSize, phase);
-                        const size_t readPos = (startPos + progress) & kBufferMask;
+                        const size_t readPos = (startPos + progress) & mask;
                         ++progress;
-                        const size_t writer = (readPos - writePos0) & kBufferMask;
-                        const float bufferSample = writer <= k + m ? in[writer] : buffer_[readPos];
+                        const size_t writer = (readPos - writePos0) & mask;
+                        const float bufferSample = writer <= k + m ? in[writer] : ring[readPos];
                         shaped[m] = drive * bufferSample + asymmetry;
                         ++m;
                         phase += increment;
@@ -809,12 +866,12 @@ private:
             {
                 for (size_t k = begin; k < end; ++k) {
                     const float envelope = GrainEnvelope::lookup(table, kEnvelopeTableSize, phase);
-                    const size_t readPos = (startPos + progress) & kBufferMask;
+                    const size_t readPos = (startPos + progress) & mask;
                     ++progress;
                     // The chunk sample that writes readPos; it holds this sample's buffer value
                     // when written at or before sample k
-                    const size_t writer = (readPos - writePos0) & kBufferMask;
-                    const float bufferSample = writer <= k ? in[writer] : buffer_[readPos];
+                    const size_t writer = (readPos - writePos0) & mask;
+                    const float bufferSample = writer <= k ? in[writer] : ring[readPos];
                     float distorted = ws.process(bufferSample);
                     if (reshape) {
                         const float exponent = std::pow(10.0f, (curve_ - 0.5f) * 2.0f);
@@ -850,7 +907,7 @@ private:
 
         // Calculate read position (frozen start + progress). An integer count, not
         // envelopePhase * size: the float product floors to k-1 on some samples.
-        const size_t readPos = (state.startBufferPos + state.progressSamples) & kBufferMask;
+        const size_t readPos = (state.startBufferPos + state.progressSamples) & bufferMask_;
         ++state.progressSamples;
 
         if (debugLastProcessedGrainCount_ < GrainPool::kMaxGrains) {
@@ -907,8 +964,10 @@ private:
     uint64_t activeSlots_ = 0;
     static_assert(GrainPool::kMaxGrains == 64, "activeSlots_ holds one bit per pool slot");
 
-    // Circular buffer
-    std::array<float, kBufferSize> buffer_{};
+    // Circular buffer: the active ring is [0, bufferMask_ + 1), sized in prepare() for the history span
+    std::vector<float> buffer_;
+    size_t bufferMask_ = kBufferMask;
+    size_t spanSamples_ = kBufferSize - 1;  ///< history Position 1 reaches back (BR-023)
 
     // Envelope table
     std::array<float, kEnvelopeTableSize> envelopeTable_{};
@@ -927,6 +986,7 @@ private:
     size_t samplesWritten_ = 0;
     size_t currentSample_ = 0;
     double sampleRate_ = 44100.0;
+    double referenceRate_ = 0.0;
     bool prepared_ = false;
 
     // Instrumentation (for testing SC-002, SC-003)

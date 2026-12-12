@@ -22,6 +22,7 @@
 #include <krate/dsp/processors/feedback_distortion.h>
 #include <krate/dsp/processors/aliasing_effect.h>
 #include <krate/dsp/processors/spectral_distortion.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/processors/fractal_distortion.h>
 #include <krate/dsp/processors/formant_distortion.h>
 #include <krate/dsp/processors/granular_distortion.h>
@@ -40,6 +41,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <algorithm>
 
 namespace Disrumpo {
@@ -263,8 +265,8 @@ public:
     /// Every member's buffers are sized for sampleRate * maxOversampleFactor, so
     /// setProcessingRate() can later move the adapter to any rate up to that
     /// without allocating. Processing starts at sampleRate. SpectralDistortion
-    /// allocates in its prepare(), so it is prepared once, at sampleRate, and is
-    /// not re-rated (Spectral recommends 1x, distortion_types.h).
+    /// allocates in its prepare(), so it is prepared once, at sampleRate (its FFT
+    /// size follows that rate); a clocked rate re-labels only its bins (setSampleRate).
     /// @param sampleRate Processing sample rate (the host rate for an oversampling owner)
     /// @param maxBlockSize Maximum block size for block-based processors
     /// @param maxOversampleFactor Highest factor setProcessingRate() may be given
@@ -278,6 +280,11 @@ public:
 
     /// @brief Reset all internal state.
     void reset() noexcept;
+
+    /// @brief reset(), with every type processor back to a fresh adapter's (block-rate audit T9.14): its
+    /// settings and smoothers as constructed, prepared at the current rate, the active type's settings routed
+    /// again. For a host re-activation (BandProcessor::reset); a lane switch keeps reset(). Allocation-free.
+    void restoreConstructionState() noexcept;
 
     // =========================================================================
     // Type Selection
@@ -353,15 +360,21 @@ public:
     [[nodiscard]] int getProcessingLatency() const noexcept;
 
     /// @brief The latency a prepared adapter of @p type with FFT size @p fftSize reports
-    /// (getProcessingLatency), without an adapter: Spectral's active FFT size (the next power
-    /// of two from SpectralDistortion's 256, at most kSpectralMaxFftSize) - 1, else 0.
-    [[nodiscard]] static int latencyFor(DistortionType type, int fftSize) noexcept {
+    /// (getProcessingLatency) at host rate @p hostRate, without an adapter. Spectral: the slot's
+    /// size at 44.1 kHz (the next power of two from SpectralDistortion's 256, at most
+    /// kSpectralMaxFftSize) - 1, as the same ms at @p hostRate (referenceScaledSamples, ruling
+    /// R14 (a)), and never below the STFT's own latency there (its size scale x size - 1, which
+    /// exceeds the exact ms by 1 / 3 samples at 88.2 / 176.4 kHz); else 0.
+    [[nodiscard]] static int latencyFor(DistortionType type, int fftSize, double hostRate) noexcept {
         if (type != DistortionType::Spectral) return 0;
         constexpr std::size_t kSpectralMinFftSize = Krate::DSP::SpectralDistortion::kMinFFTSize;
         std::size_t pow2 = kSpectralMinFftSize;
         const auto requested = static_cast<std::size_t>(fftSize);  // as updateBlockLatency passes it
         while (pow2 < requested && pow2 < kSpectralMaxFftSize) pow2 <<= 1;
-        return std::clamp(static_cast<int>(pow2) - 1, 0, kMaxLatencySamples);
+        const auto own =
+            static_cast<std::int64_t>(pow2 * Krate::DSP::SpectralDistortion::fftSizeScaleFor(hostRate)) - 1;
+        const std::int64_t target = Krate::DSP::referenceScaledSamples(static_cast<double>(pow2 - 1), hostRate);
+        return static_cast<int>(std::clamp<std::int64_t>(std::max(own, target), 0, kMaxLatencySamples));
     }
 
     /// @brief Pad the output to a total latency of @p samples (clocked samples, clamped
@@ -375,6 +388,10 @@ public:
     /// @brief Rate process() is clocked at (the host rate x the owner's factor).
     [[nodiscard]] double getProcessingRate() const noexcept { return sampleRate_; }
 
+    /// @brief AllpassResonant's and Granular's processors as routed, for the rate tests (BR-023, BR-024).
+    [[nodiscard]] const Krate::DSP::AllpassSaturator& allpassSaturator() const noexcept { return allpassSaturator_; }
+    [[nodiscard]] const Krate::DSP::GranularDistortion& granular() const noexcept { return granular_; }
+
     /// @brief Take over @p other's Ring Saturation carrier state (phase, tracked frequency),
     /// rescaled to this adapter's rate: an oversampling crossfade's incoming lane continues the
     /// running lane's carrier instead of restarting it (follow-up 84, user ruling 2026-11-10).
@@ -382,12 +399,22 @@ public:
     void copyCarrierStateFrom(const DistortionAdapter& other, double inputLagSeconds) noexcept {
         ringSaturation_.setCarrierState(other.ringSaturation_.getCarrierState(), other.ringSaturation_.getSampleRate(),
                                         inputLagSeconds);
+        carrierLeadPending_ = false;  // a continued carrier, not a fresh start
     }
+
+    /// @brief How much later (seconds) the owner's path delivers its input to this adapter's shaper
+    /// at 44.1 kHz than at its own rate (0 at 44.1 kHz). Every fresh start of the Ring Saturation
+    /// carrier (prepare, re-rate, reset) moves its phase on by its frequency times this, so the
+    /// carrier meets the signal at the phase it has at 44.1 kHz (block-rate audit T5.57). The move
+    /// is made when the ring next processes, with the frequency its parameters then give (an
+    /// owner's parameters reach the adapter after the fresh start); the running carrier is left alone.
+    void setCarrierLead(double seconds) noexcept { carrierLeadSeconds_ = seconds; }
 
     /// @brief Start the 10 Hz DC blockers settled on the means @p other's remove, and Allpass
     /// Resonant's loop in @p other's state (at this adapter's rate): an oversampling crossfade's
     /// incoming lane, cleared, otherwise passed each blocker's DC as a step that decayed over ~150 ms
-    /// (-24 dBFS from a -58 dBFS input, user ruling 2026-11-11, round 4). Call after this adapter
+    /// (-24 dBFS from a -58 dBFS input, user ruling 2026-11-11, round 4). Before its first sample, Fuzz also
+    /// starts on its routed transistor and settings (no type crossfade, no glide; T9.43). Call after this adapter
     /// is clocked at its rate and configured, before its first sample; @p other runs the same type.
     void warmStartFrom(const DistortionAdapter& other) noexcept;
 
@@ -420,8 +447,11 @@ public:
     /// slot 1: 512..4096). SpectralDistortion is allocated for it once in prepare().
     static constexpr std::size_t kSpectralMaxFftSize = 4096;
 
-    /// Largest latency an adapter can have or be aligned to: Spectral at the largest FFT size.
-    static constexpr int kMaxLatencySamples = static_cast<int>(kSpectralMaxFftSize) - 1;
+    /// Largest latency an adapter can have or be aligned to: Spectral at the largest FFT size,
+    /// in the same ms at 192 kHz: referenceScaledSamples(4095, 192000) = 17829 (rounded, R14 (a)).
+    static constexpr int kMaxLatencySamples =
+        static_cast<int>(((static_cast<std::int64_t>(kSpectralMaxFftSize) - 1) * 192000 + 22050) / 44100);
+    static_assert(kMaxLatencySamples == 17829);
 
     /// Drive below which the wet path is blended in by drive / kDriveBlendFull
     /// (D-014); at and above it the drive gate is fully open.
@@ -432,7 +462,8 @@ private:
     // Internal Processing
     // =========================================================================
 
-    /// @brief Prepare every member except SpectralDistortion for @p rate (sets sampleRate_).
+    /// @brief Prepare every member for @p rate (sets sampleRate_); SpectralDistortion only
+    /// re-labels its bins (setSampleRate), its buffers stay those prepare() allocated.
     void prepareRateDependent(double rate) noexcept;
 
     /// @brief Raw processing for the current type (no mix/tone/DC).
@@ -478,6 +509,15 @@ private:
 
     /// @brief Clear the state of the processor(s) @p type runs (allocation-free).
     void resetProcessorFor(DistortionType type) noexcept;
+
+    /// @brief The Ring Saturation carrier's fresh start lead (setCarrierLead), made once before the
+    /// ring's first sample after a fresh start, with the frequency its parameters now give.
+    void applyPendingCarrierLead() noexcept {
+        if (carrierLeadPending_) {
+            ringSaturation_.advanceCarrierPhase(carrierLeadSeconds_);
+            carrierLeadPending_ = false;
+        }
+    }
 
     /// @brief Route type-specific parameters to the active processor.
     void routeParamsToProcessor() noexcept;
@@ -532,6 +572,8 @@ private:
     Krate::DSP::SampleRateReducer srReducer_;
     Krate::DSP::TemporalDistortion temporal_;
     Krate::DSP::RingSaturation ringSaturation_;
+    double carrierLeadSeconds_ = 0.0;  ///< setCarrierLead: the ring carrier's start lead (0 at 44.1 kHz)
+    bool carrierLeadPending_ = false;  ///< the ring carrier started fresh and has not processed yet
     Krate::DSP::FeedbackDistortion feedbackDist_;
     Krate::DSP::AliasingEffect aliasing_;
     Krate::DSP::BitwiseMangler bitwiseMangler_;
@@ -561,8 +603,9 @@ private:
     /// Bitcrush dither mode: 0=Truncate (no dither), 1=Dither (use dither amount)
     int bitcrushDitherMode_ = 0;
 
-    /// PRNG state for bitcrush jitter (xorshift32)
-    uint32_t jitterRng_ = 0x5A3E7B91u;
+    /// PRNG state for bitcrush jitter (xorshift32), from its seed at construction and reset()
+    static constexpr uint32_t kJitterRngSeed = 0x5A3E7B91u;
+    uint32_t jitterRng_ = kJitterRngSeed;
 
     // =========================================================================
     // Tape-Specific Processing State
@@ -609,6 +652,10 @@ private:
 
     /// Fixed latency of the active type in clocked samples (Spectral; 0 otherwise)
     int blockLatency_ = 0;
+
+    /// Spectral: blockLatency_ minus the STFT's own latency (0 at 44.1 kHz). The Spectral shaper
+    /// reads its input this much late from dryDelay_, so its output arrives at blockLatency_ (R14 (a))
+    int specPad_ = 0;
 
     /// Total latency the owner aligns the output to (setLatencyAlignment)
     int alignLatency_ = 0;
@@ -667,6 +714,32 @@ private:
     static constexpr int kShaperChunk = 64;
     Krate::DSP::OnePoleSmoother mixSmoother_;
     float currentMix_ = 1.0f;
+
+    /// Drive and Tone smoothed over 5 ms each (block-rate audit T3.29, BR-018, ruling R3): a host step or a ramp
+    /// delivered once per modulation cell stepped the shaper's drive and the tone cutoff within a sample. Configured at
+    /// the clocked rate with mixSmoother_, snapped where it is (before the first output, reset()). They run on
+    /// normalized values (drive / 10, (tone Hz - 200) / 7800): in Hz or at drive near 10 one float ulp is above the
+    /// smoother's completion threshold and it would never settle. Once a smoother completes, the value is the
+    /// parameter exactly (commonParams_), so a steady drive and tone are bit-identical to the unsmoothed ones.
+    static constexpr float kDriveSmoothingMs = 5.0f;
+    static constexpr float kToneSmoothingMs = 5.0f;
+    Krate::DSP::OnePoleSmoother driveSmoother_;  ///< drive / 10
+    Krate::DSP::OnePoleSmoother toneSmoother_;   ///< (tone Hz - 200) / 7800, the tone clamped to [200, 8000] Hz
+    float currentDrive_ = 1.0f;                  ///< this sample's drive (process()); commonParams_.drive once settled
+
+    /// Drive gate fade (block-rate audit T5.48, user ruling 2026-12-07): when the drive target leaves 0 or returns
+    /// to 0, the wet weight ramps linearly between 0 and 1 over kDriveSmoothingMs at the clocked rate, so opening or
+    /// closing the gate is a timed fade and not the D-014 blend over drive 0..kDriveBlendFull, which the drive
+    /// smoother crosses in about one sample. At rest it is exactly 1 (target above 0) or 0 (target 0): drive held at
+    /// 0 or above 0 is bit-identical to the unfaded gate.
+    float gateWeight_ = 1.0f;
+    float gateStep_ = 1.0f;  ///< 1 / (kDriveSmoothingMs at the clocked rate)
+    [[nodiscard]] float gateTarget() const noexcept { return commonParams_.drive > 0.0f ? 1.0f : 0.0f; }
+    /// Drive and tone on their targets at once: currentDrive_, fuzzMakeup_ and the tone cutoff from commonParams_.
+    void snapDriveAndTone() noexcept;
+
+    /// One sample of the drive and tone smoothers while either moves (process()).
+    void stepDriveAndTone() noexcept;
 
     /// Counts this instance in debugLiveInstances
     struct LiveCount {

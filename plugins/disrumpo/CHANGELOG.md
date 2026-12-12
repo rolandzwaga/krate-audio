@@ -5,6 +5,23 @@ All notable changes to Disrumpo will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Modulation and the sweep update on a fixed 11.6 ms grid** — routes and sweep lanes used to update once per host buffer, so they changed with the buffer size; they now run on a 64-sample grid at 44.1 kHz. Audio-driven routes (Envelope Follower, Transient, Pitch Follower, the sweep envelope) react up to 11.6 ms later than before, and a handful of presets move slightly (Chua Circuit and Step Scanner are re-trimmed, about 3 dB quieter in RMS).
+- **Ring Saturation Track and Harmonic modes track pitch more accurately** — the tracker finds zero crossings between samples and ignores the residue after a silence (Track / Harmonic pitch moves from 441.94 Hz to 439.16 Hz on the reference tone); the Square and Saw carriers are band-limited.
+- **Modulated drive that crosses zero sounds the same at every sample rate** — six presets move slightly at 44.1 kHz.
+
+### Fixed
+
+- **Automation and drive and tone changes no longer step per buffer** — drive and tone are smoothed over 5 ms, and switches take effect at the sample the host places them.
+- **A host that reports no valid tempo no longer runs tempo-synced LFOs at 1 BPM** — modulation and sweep LFOs keep 120 BPM until a valid tempo arrives.
+- **Spectral, Fractal, Granular, Allpass Resonant, Aliasing and Sample Reduce behave as at 44.1 kHz at high sample rates**, as do the DC blockers, the frequency shifter and the Chaos, Pitch Follower, Rungler, Random and S&H modulation sources. Experimental / All Types Morph and Morph / Spectral Morph change slightly at 44.1 kHz too.
+- **No heap corruption when the sample rate or buffer size changes** in modes that use the phase-vocoder pitch shifter.
+- **Oversample Max and the lo-fi types alias the same way at 88.2 to 192 kHz as at 44.1 kHz** — a band capped below 8x oversampling (and Bitcrush, Sample Reduce, Quantize, Aliasing, Bitwise Mangler and Spectral) now runs its shaper at the 44.1 / 48 kHz base clock at those rates, so it folds back as at 44.1 kHz; the reported latency at those caps rises to at most 0.25 ms (Spectral and Granular: their 44.1 kHz latency plus at most 0.17 ms).
+- **No burst when Oversample Max changes on a Silicon Fuzz band** — the incoming oversampling path started on the Germanium transistor and crossfaded to Silicon, a burst of up to +11 dB at every sample rate, 44.1 kHz included (there a latency change masked part of it; the switch now peaks about 3 dB lower).
+
 ## [1.2.1] - 2026-12-01
 
 ### Fixed

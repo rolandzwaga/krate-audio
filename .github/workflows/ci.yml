@@ -173,6 +173,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: false
+          fetch-depth: 0  # lint-block-rate-probe.js compares each baseline with the merge base with origin/main
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -249,6 +250,17 @@ jobs:
           node tools/lint-process-allocation-probe.js
           node tools/lint-audio-thread-allocations.js --self-test
           node tools/lint-audio-thread-allocations.js
+      # Recursive per-sample state (smoothers, phases, envelopes, filter state) is double: its per-sample step
+      # shrinks ~4x from 44.1 to 192 kHz and drops below float's resolution (dsp/CLAUDE.md; user ruling 2026-12-08).
+      # Its ratchet baseline only shrinks.
+      - name: Float recursive-state lint (recursive per-sample DSP state is double)
+        run: |
+          node tools/lint-float-recursive-state.js --self-test
+          node tools/lint-float-recursive-state.js
+      - name: Block-size and sample-rate probe lint (probe present, baselines only shrink)
+        run: |
+          node tools/lint-block-rate-probe.js --self-test
+          node tools/lint-block-rate-probe.js
       # A COptionMenu popped up from code takes its pick in the completion
       # callback: on Linux popup() returns before the user picks, so a pick read
       # right after it is lost (Gradus sequencer dropdowns, 2026-11-29).

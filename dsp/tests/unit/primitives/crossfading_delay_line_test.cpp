@@ -9,15 +9,184 @@
 
 #include <krate/dsp/primitives/crossfading_delay_line.h>
 #include <artifact_detection.h>
+#include <dsp_partition_check.h>
 
 #include <cmath>
+#include <algorithm>
 #include <array>
+#include <complex>
+#include <cstddef>
+#include <memory>
+#include <numbers>
+#include <span>
 #include <vector>
 #include <numeric>
 
 using namespace Krate::DSP;
 using namespace Krate::DSP::TestUtils;
 using Catch::Approx;
+
+// =============================================================================
+// Block-rate audit T9.8 (RULE-1210-OPEN-LINEAR-READ-RESPONSE): measurement
+// =============================================================================
+// The block-rate probe's 24 bands (40 Hz - 16 kHz, energy per band, a band more
+// than 60 dB under the strongest reads as that floor), test-local because the
+// probe header needs the VST3 SDK, which the dsp test targets do not link.
+
+namespace {
+
+constexpr int kLrmBands = 24;
+constexpr double kLrmBandLoHz = 40.0;
+constexpr double kLrmBandHiHz = 16000.0;
+
+void lrmFft(std::vector<std::complex<double>>& a) {
+    const std::size_t n = a.size();
+    for (std::size_t i = 1, j = 0; i < n; ++i) {
+        std::size_t bit = n >> 1;
+        for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) std::swap(a[i], a[j]);
+    }
+    for (std::size_t len = 2; len <= n; len <<= 1) {
+        const double ang = -2.0 * std::numbers::pi / static_cast<double>(len);
+        const std::complex<double> w(std::cos(ang), std::sin(ang));
+        for (std::size_t i = 0; i < n; i += len) {
+            std::complex<double> c(1.0, 0.0);
+            for (std::size_t k = 0; k < len / 2; ++k) {
+                const std::complex<double> t = a[i + k + len / 2] * c;
+                a[i + k + len / 2] = a[i + k] - t;
+                a[i + k] += t;
+                c *= w;
+            }
+        }
+    }
+}
+
+/// The 24 band levels (dB) of the energy of the channels, summed.
+std::array<double, kLrmBands> lrmBandsDb(const std::vector<std::vector<float>>& chans, double sr) {
+    std::size_t len = 0;
+    for (const auto& c : chans) len = std::max(len, c.size());
+    std::size_t n = 1;
+    while (n < std::max<std::size_t>(len, static_cast<std::size_t>(sr))) n <<= 1;
+    const double df = sr / static_cast<double>(n);
+    std::array<double, kLrmBands> e{};
+    const double ratio = std::pow(kLrmBandHiHz / kLrmBandLoHz, 1.0 / kLrmBands);
+    std::vector<std::complex<double>> a(n);
+    for (const auto& c : chans) {
+        std::fill(a.begin(), a.end(), std::complex<double>{});
+        for (std::size_t i = 0; i < c.size(); ++i) a[i] = c[i];
+        lrmFft(a);
+        for (std::size_t k = 1; k < n / 2; ++k) {
+            const double f = static_cast<double>(k) * df;
+            if (f < kLrmBandLoHz || f >= kLrmBandHiHz) continue;
+            const int b = std::min(kLrmBands - 1, static_cast<int>(std::floor(std::log(f / kLrmBandLoHz) / std::log(ratio))));
+            e[static_cast<std::size_t>(b)] += 2.0 * std::norm(a[k]) / static_cast<double>(n) / sr;
+        }
+    }
+    double mx = 0.0;
+    for (double v : e) mx = std::max(mx, v);
+    std::array<double, kLrmBands> db{};
+    for (std::size_t b = 0; b < db.size(); ++b) db[b] = 10.0 * std::log10(std::max(e[b], mx * 1e-6 + 1e-300));
+    return db;
+}
+
+/// The largest band difference (dB) of `a` from `ref`.
+double lrmWorstBandDiffDb(const std::array<double, kLrmBands>& a, const std::array<double, kLrmBands>& ref) {
+    double w = 0.0;
+    for (std::size_t b = 0; b < a.size(); ++b) w = std::max(w, std::fabs(a[b] - ref[b]));
+    return w;
+}
+
+/// The wet output of a 375 ms line with feedback 0.45, fed an impulse whose energy
+/// per Hz is the same at every rate (amplitude 0.01 fs / 44.1 kHz), for 5 s.
+std::vector<float> lrmCrossfadingLoop(double fs) {
+    CrossfadingDelayLine line;
+    line.prepare(fs, 1.0f);
+    line.snapToDelaySamples(static_cast<float>(375.0 * fs / 1000.0));  // 16537.5 samples at 44.1 kHz
+    const auto n = static_cast<std::size_t>(5.0 * fs);
+    std::vector<float> out(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        const float x = (i == 0) ? static_cast<float>(0.01 * fs / 44100.0) : 0.0f;
+        const float y = line.read();
+        line.write(x + 0.45f * y);
+        out[i] = y;
+    }
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("CrossfadingDelayLine: a fractional delay keeps the 44.1 kHz read response at every rate (T9.8)",
+          "[delay][crossfade][rate][block-rate]") {
+    // 375 ms is 16537.5 samples at 44.1 kHz and a whole number at 48, 88.2, 96,
+    // 176.4 and 192 kHz: the 44.1 kHz linear read is a two-tap average there, so
+    // the 44.1 kHz echoes lose their highs and the others did not.
+    const auto ref = lrmBandsDb({lrmCrossfadingLoop(44100.0)}, 44100.0);
+    for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        INFO("sample rate " << fs);
+        const auto bands = lrmBandsDb({lrmCrossfadingLoop(fs)}, fs);
+        CHECK(lrmWorstBandDiffDb(bands, ref) <= 0.5);
+    }
+}
+
+TEST_CASE("LinearReadMatch: the read and its section match the 44.1 kHz read up to 16 kHz, never above unity (T9.8)",
+          "[delay][crossfade][rate][block-rate]") {
+    std::unique_ptr<LinearReadMatchTable> own;
+    CHECK(LinearReadMatchTable::forRate(44100.0, own) == nullptr);
+    CHECK(LinearReadMatchTable::forRate(32000.0, own) == nullptr);
+    for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0, 50000.0}) {
+        INFO("sample rate " << fs);
+        const LinearReadMatchTable* table = LinearReadMatchTable::forRate(fs, own);
+        REQUIRE(table != nullptr);
+        CHECK((own != nullptr) == (fs == 50000.0));
+        // Off the grid as well as on it: d from 0 to 0.5 at both rates, 1/40 apart.
+        double worstDb = 0.0;
+        double peak = 0.0;
+        for (int i = 0; i <= 20; ++i) {
+            for (int j = 0; j <= 20; ++j) {
+                const double d44 = 0.025 * i;
+                const double dFs = 0.025 * j;
+                const double q44 = d44 * (1.0 - d44);
+                const double qFs = dFs * (1.0 - dFs);
+                const LinearReadMatchTable::Section s = table->at(d44);
+                const double p = LinearReadMatchTable::inversePole(dFs);
+                const auto total = [&](double f) {
+                    return LinearReadMatchTable::sectionMagnitude(s, fs, f) *
+                           LinearReadMatchTable::inverseMagnitude(p, fs, f) *
+                           LinearReadMatchTable::readMagnitude(qFs, fs, f);
+                };
+                for (int k = 0; k <= 96; ++k) {
+                    const double f = 20.0 * std::pow(16000.0 / 20.0, k / 96.0);
+                    const double want = LinearReadMatchTable::readMagnitude(q44, 44100.0, f);
+                    worstDb = std::max(worstDb, std::fabs(20.0 * std::log10(total(f) / want)));
+                }
+                for (int k = 0; k <= 512; ++k) peak = std::max(peak, total(0.5 * fs * k / 512.0));
+            }
+        }
+        INFO("worst " << worstDb << " dB, peak " << peak);
+        CHECK(worstDb <= 0.1);
+        CHECK(peak <= 1.0 + 1e-6);
+    }
+}
+
+TEST_CASE("CrossfadingDelayLine: the 44.1 kHz render is the plain linear read's, bit for bit (T9.8)",
+          "[delay][crossfade][rate][block-rate]") {
+    // The same loop through a DelayLine read with readLinear: what the line
+    // rendered before T9.8, and still renders at 44.1 kHz.
+    constexpr double fs = 44100.0;
+    const std::vector<float> got = lrmCrossfadingLoop(fs);
+    DelayLine plain;
+    plain.prepare(fs, 1.0f);
+    const auto delay = static_cast<float>(375.0 * fs / 1000.0);
+    bool identical = true;
+    for (std::size_t i = 0; i < got.size(); ++i) {
+        const float x = (i == 0) ? static_cast<float>(0.01 * fs / 44100.0) : 0.0f;
+        const float y = plain.readLinear(delay);
+        plain.write(x + 0.45f * y);
+        identical = identical && (y == got[i]);
+    }
+    CHECK(identical);
+}
 
 // =============================================================================
 // Basic Functionality Tests
@@ -124,7 +293,7 @@ TEST_CASE("CrossfadingDelayLine small changes don't trigger crossfade", "[delay]
         (void)delay.read();
     }
 
-    // Changes less than kCrossfadeThresholdSamples (100) should not trigger
+    // Changes less than the crossfade threshold (100 samples at 44.1 kHz) should not trigger
     for (float d = 1000.0f; d <= 1050.0f; d += 10.0f) {
         delay.setDelaySamples(d);
         REQUIRE_FALSE(delay.isCrossfading());
@@ -818,4 +987,86 @@ TEST_CASE("CrossfadingDelayLine equal-power vs linear at midpoint",
     // So we expect output > 1.2 for equal-power (allowing some tolerance)
     REQUIRE(outputAtMidpoint > 1.2f);  // Proves it's equal-power, not linear
     REQUIRE(outputAtMidpoint < 1.5f);  // But not unreasonably high
+}
+
+// =============================================================================
+// BR-116: the crossfade threshold is a time, the same at every rate
+// =============================================================================
+// The threshold is 100 samples at the 44.1 kHz voicing reference (2.2676 ms) and
+// that same time at every other rate. A 1.5 ms change stays below it everywhere
+// (66 samples at 44.1 kHz, 288 at 192 kHz against a 435-sample threshold); a
+// 2.5 ms change crosses it everywhere.
+
+TEST_CASE("CrossfadingDelayLine: the crossfade threshold is the same time at every rate (BR-116)",
+          "[delay][crossfade][rate]") {
+    constexpr std::array<double, 6> kRates{44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+
+    for (const double fs : kRates) {
+        INFO("sample rate " << fs);
+        CrossfadingDelayLine delay;
+        delay.prepare(fs, 1.0f);
+
+        // 100, 109, 200, 218, 400, 435 samples at the six rates.
+        const float expected = fs == 44100.0 ? 100.0f : static_cast<float>(std::llround(100.0 * fs / 44100.0));
+        CHECK(CrossfadingDelayLine::thresholdSamplesFor(fs) == expected);
+        CHECK(delay.getCrossfadeThresholdSamples() == expected);
+
+        for (int i = 0; i < 2000; ++i) {
+            (void)delay.process(0.25f);
+        }
+
+        // Land on 300 ms and let any crossfade finish (20 ms default; run 50 ms).
+        const auto settle = [&delay, fs]() {
+            const int n = static_cast<int>(fs * 0.05);
+            for (int i = 0; i < n; ++i) {
+                (void)delay.process(0.25f);
+            }
+        };
+        delay.setDelayMs(300.0f);
+        settle();
+        REQUIRE_FALSE(delay.isCrossfading());
+
+        // 1.5 ms is below the 2.2676 ms threshold at every rate.
+        delay.setDelayMs(301.5f);
+        CHECK_FALSE(delay.isCrossfading());
+
+        // Back to the live tap's 300 ms, then 2.5 ms away: above it at every rate.
+        delay.setDelayMs(300.0f);
+        settle();
+        REQUIRE_FALSE(delay.isCrossfading());
+        delay.setDelayMs(302.5f);
+        CHECK(delay.isCrossfading());
+    }
+}
+
+TEST_CASE("CrossfadingDelayLine: a per-sample modulated delay is partition invariant (BR-116)",
+          "[delay][crossfade][rate]") {
+    for (const double fs : {44100.0, 192000.0}) {
+        INFO("sample rate " << fs);
+        const std::size_t length = static_cast<std::size_t>(fs * 1.5);
+        std::vector<float> input(length);
+        for (std::size_t i = 0; i < length; ++i) {
+            const double t = static_cast<double>(i) / fs;
+            input[i] = static_cast<float>(0.5 * std::sin(2.0 * std::numbers::pi * 220.0 * t)
+                                          + 0.25 * std::sin(2.0 * std::numbers::pi * 1370.0 * t));
+        }
+
+        const auto factory = [fs]() {
+            CrossfadingDelayLine delay;
+            delay.prepare(fs, 0.2f);
+            delay.snapToDelayMs(50.0f);
+            return delay;
+        };
+        // +/- 3 ms around 50 ms at 0.7 Hz, set every sample from the absolute
+        // sample index, so the call partition cannot change what the line sees.
+        const auto render = [fs](CrossfadingDelayLine& delay, std::span<const float> in, std::span<float> out,
+                                 std::size_t offset, std::size_t n) {
+            for (std::size_t i = offset; i < offset + n; ++i) {
+                const double t = static_cast<double>(i) / fs;
+                delay.setDelayMs(static_cast<float>(50.0 + 3.0 * std::sin(2.0 * std::numbers::pi * 0.7 * t)));
+                out[i] = delay.process(in[i]);
+            }
+        };
+        Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input));
+    }
 }

@@ -370,10 +370,11 @@ public:
     // BrownianDrift's stationary standard deviation is kInternalStd = 0.5f
     // (brownian_drift.h:100), so the difference between two decorrelated lane
     // readings has sigma_delta = 0.5 * sqrt(2) = 0.707. A crossfade costs a lane
-    // displacement of 100 / (fraction * baseMs * 0.001 * fs) - the 100 is
-    // CrossfadingDelayLine's kCrossfadeThresholdSamples (:78). 44.1 kHz is the
-    // BINDING rate: 100 samples is 2.268 ms there against 2.083 ms at 48 kHz and
-    // 0.521 ms at 192 kHz.
+    // displacement of 100 / (fraction * baseMs * 0.001 * 44100) - the 100 is
+    // CrossfadingDelayLine::kCrossfadeThresholdSamplesAt44k1, 2.268 ms at every
+    // rate since T5.14 (BR-116). Every rate now binds equally: the threshold is
+    // the same time everywhere, so the 44.1 kHz derivation below holds at all of
+    // them.
     //
     //   loop  base ms  base smp @44.1k  frac  smp/unit lane  d(lane)  in sigma_d  peak swing
     //     0      41        1808.1       0.16      289.3       0.346      0.49       +/-6.6 ms
@@ -500,8 +501,8 @@ public:
     //   * WHILE A CROSSFADE RUNS the delay contributes two taps at equal-power
     //     gains cos(t) + sin(t) <= sqrt(2), so for two FULLY CORRELATED taps the
     //     transient factor is 1.4142 on top of the product above
-    //     (0.950622 * 1.4142 = 1.3444 > 1). The taps are >= 100 samples apart
-    //     (CrossfadingDelayLine::kCrossfadeThresholdSamples) in a decorrelating
+    //     (0.950622 * 1.4142 = 1.3444 > 1). The taps are at least one threshold
+    //     (2.268 ms, CrossfadingDelayLine::thresholdSamplesFor) apart in a decorrelating
     //     network, so this is a BOUND and not a measurement - and FR-042 tanh is
     //     sized against it rather than assuming it away. kDelayCrossfadeMaxGain
     //     carries the figure and the static_assert below states the consequence.

@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/primitives/delay_line.h>
 #include <krate/dsp/primitives/one_pole_allpass.h>
 #include <krate/dsp/primitives/smoother.h>
@@ -68,8 +69,10 @@ public:
     /// (armCompensationFadeIn), in milliseconds.
     static constexpr float kCompensationFadeMs = 5.0f;
     /// @brief Largest latency a band can have or be compensated to, in host samples: a
-    /// Spectral node at the largest FFT size clocked at 1x (D-026, T2.10).
-    static constexpr int kMaxLatencySamples = DistortionAdapter::kMaxLatencySamples;
+    /// Spectral node at the largest FFT size clocked at 1x (D-026, T2.10), behind the /4 divisor
+    /// lane at 176.4 / 192 kHz (T9.43, in-run ruling 2 (B), 2026-12-11).
+    static constexpr int kMaxDivisorLaneLatency = 32;  ///< the /4 lane's impulse-peak delay, host samples
+    static constexpr int kMaxLatencySamples = DistortionAdapter::kMaxLatencySamples + kMaxDivisorLaneLatency;
 
     // =========================================================================
     // Lifecycle
@@ -96,6 +99,9 @@ public:
     void prepare(double sampleRate, size_t maxBlockSize = 512) noexcept {
         sampleRate_ = sampleRate;
         maxBlockSize_ = std::min(maxBlockSize, kMaxBlockSize);
+        // Block-rate audit T9.43: the shapers are prepared at the 44.1 / 48 kHz base, so they derive every
+        // rate reference as at a base-rate host, and are clocked at base x factor
+        baseDivisor_ = baseDivisorFor(sampleRate);
 
         // Configure smoothers with default 10ms smoothing time
         const float sr = static_cast<float>(sampleRate);
@@ -149,7 +155,7 @@ public:
             home_[c][kLegacySlot]->setParams(legacyParams_);
         }
         for (DistortionAdapter& adapter : *shaperStore_) {
-            adapter.prepare(sampleRate, static_cast<int>(maxBlockSize_ * kMaxOversampleFactor), kMaxOversampleFactor);
+            adapter.prepare(baseRate(), static_cast<int>(maxBlockSize_ * kMaxOversampleFactor), kMaxOversampleFactor);
         }
         legacyCommon_ = defaultParams;
         for (size_t c = 0; c < 2; ++c) {
@@ -164,6 +170,19 @@ public:
                               Krate::DSP::OversamplingMode::ZeroLatency);
             lane.os8x.prepare(sampleRate, maxBlockSize_, Krate::DSP::OversamplingQuality::Economy,
                               Krate::DSP::OversamplingMode::ZeroLatency);
+            // The divisor lanes the base divisor can reach (T9.43), one low-rate sample per call
+            if (baseDivisor_ >= 2) {
+                lane.div2.prepare(sampleRate / 2.0, 1, Krate::DSP::OversamplingQuality::Economy,
+                                  Krate::DSP::OversamplingMode::ZeroLatency);
+            }
+            if (baseDivisor_ >= 4) {
+                lane.div4.prepare(sampleRate / 4.0, 1, Krate::DSP::OversamplingQuality::Economy,
+                                  Krate::DSP::OversamplingMode::ZeroLatency);
+            }
+            resetDivisor(lane);
+            // The lanes start at the base rate the shapers are prepared at (factor 1), as at a base-rate
+            // host: a re-rate there and back does not leave an adapter as it was
+            lane.clockDivisor = baseDivisor_;
 
             // Sub-sample remainder of the compensation at the clocked rate (below one host sample)
             lane.fracDelayL.prepare(1.0, static_cast<float>(kMaxOversampleFactor + 1));
@@ -183,7 +202,7 @@ public:
             lane.heldNodes = false;
         });
         forEachMorphEngine([this](MorphEngine& engine) {
-            engine.prepare(sampleRate_, static_cast<int>(maxBlockSize_ * kMaxOversampleFactor),
+            engine.prepare(baseRate(), static_cast<int>(maxBlockSize_ * kMaxOversampleFactor),
                            kMaxOversampleFactor);
             // The new engine starts at Linear1D / 10 ms: re-apply the configured
             // mode and smoothing (D-132)
@@ -206,6 +225,15 @@ public:
                                   measureGroupDelay(lane0_.os8x)};
         alignmentOffset_ = {minimaxAlignmentOffset(2, sampleRate, false), minimaxAlignmentOffset(2, sampleRate, true),
                             minimaxAlignmentOffset(4, sampleRate, true), minimaxAlignmentOffset(8, sampleRate, true)};
+        // The divisor lanes' delays (T9.43): the impulse peak and the first moment of their response,
+        // the group wait included
+        divisorLatency_ = {};
+        divisorGroupDelay_ = {};
+        for (const int divisor : {2, 4}) {
+            if (divisor <= baseDivisor_) {
+                measureDivisorDelay(lane0_, divisor);
+            }
+        }
 
         // Latency compensation delay of the band input (D-026), one for both lanes: sized for
         // the largest latency; DelayLine sizes in seconds x rate, so a rate of 1 makes them samples
@@ -239,10 +267,50 @@ public:
         muteSmoother_.snapTo(targetMute_);
         sweepSmoother_.snapTo(targetSweep_);
 
+        // The shapers as prepare() leaves a fresh band's (block-rate audit T9.14): lane 0 runs the home set at the host
+        // rate, lane 1 holds none, and every adapter has the default type and settings until its slot configures it. A
+        // re-activated band kept its lane roles, clock factor and the old settings of its last play (an identical-type
+        // or spare adapter took its old type into the next one). Allocation-free
+        if (shaperStore_ && lane1_) {
+            forEachLane([this](Lane& lane) {
+                setClockFactor(lane, 1, baseDivisor_);  // the base rate, as prepare() leaves it (T9.43)
+                for (size_t c = 0; c < 2; ++c) {
+                    for (size_t k = 0; k < kHomeSlots; ++k) {
+                        setSlot(lane, c, k, nullptr);
+                    }
+                }
+            });
+            activeLane_ = 0;
+            crossfading_ = false;
+            xfadePos_ = 0;
+            xfadeHold_ = 0;
+            for (size_t c = 0; c < 2; ++c) {
+                for (size_t k = 0; k < kHomeSlots; ++k) {
+                    home_[c][k] = &(*shaperStore_)[c * kHomeSlots + k];
+                }
+                for (size_t j = 0; j < kSpareAdapters; ++j) {
+                    spare_[c][j] = &(*shaperStore_)[2 * kHomeSlots + c * kSpareAdapters + j];
+                }
+            }
+            for (DistortionAdapter& adapter : *shaperStore_) {
+                adapter.setProcessingRate(baseRate());
+                adapter.setType(DistortionType::SoftClip);
+                adapter.setParams(DistortionParams{});
+                adapter.setCommonParams(DistortionCommonParams{});
+                adapter.restoreConstructionState();
+            }
+            for (size_t c = 0; c < 2; ++c) {
+                for (size_t k = 0; k < kHomeSlots; ++k) {
+                    setSlot(lane0_, c, k, home_[c][k], true);
+                }
+            }
+        }
+
         forEachLane([](Lane& lane) {
             lane.os2x.reset();
             lane.os4x.reset();
             lane.os8x.reset();
+            resetDivisor(lane);
             if (lane.distortionL) lane.distortionL->reset();
             if (lane.distortionR) lane.distortionR->reset();
             resetFractionalDelay(lane);
@@ -551,7 +619,10 @@ public:
     // (settleTransitionAtSilence), where the running lane takes them at once.
 
     /// @brief Latency the band adds at its running factor, before compensation (host samples).
-    [[nodiscard]] int getLatency() const noexcept { return latencyAtClock(runningLane().clockFactor); }
+    [[nodiscard]] int getLatency() const noexcept {
+        const Lane& lane = runningLane();
+        return latencyAtClock(lane.clockFactor * baseDivisor_ / lane.clockDivisor);  // its factor against the base
+    }
 
     /// @brief Largest latency the band can reach at its current discrete settings: every factor
     /// up to the Oversample Max cap and the latent types' own latency (Spectral FFT sizes,
@@ -578,15 +649,21 @@ public:
     /// @brief The target set by setLatencyTarget().
     [[nodiscard]] int getLatencyTarget() const noexcept { return latencyTarget_; }
 
-    /// @brief Impulse-peak delay of the oversampler at @p factor (1, 2, 4, 8), measured in prepare().
+    /// @brief Impulse-peak delay of the resampling at @p factor (1, 2, 4, 8), measured in prepare():
+    /// the oversampler that clocks the shapers at base x factor, none at the host rate, or the
+    /// divisor lane (T9.43).
     [[nodiscard]] int getOversamplerLatency(int factor) const noexcept {
-        return oversamplerLatency_[factorIndex(factor)];
+        const HostClock c = hostClockOf(factor);
+        return c.divisor > 1 ? divisorLatency_[static_cast<size_t>(c.divisor)]
+                             : oversamplerLatency_[factorIndex(c.clocked)];
     }
 
-    /// @brief Low-frequency group delay of the oversampler at @p factor (1, 2, 4, 8) in host
+    /// @brief Low-frequency group delay of the resampling at @p factor (1, 2, 4, 8) in host
     /// samples, measured in prepare() (the impulse response's first moment).
     [[nodiscard]] double getOversamplerGroupDelay(int factor) const noexcept {
-        return oversamplerGroupDelay_[factorIndex(factor)];
+        const HostClock c = hostClockOf(factor);
+        return c.divisor > 1 ? divisorGroupDelay_[static_cast<size_t>(c.divisor)]
+                             : oversamplerGroupDelay_[factorIndex(c.clocked)];
     }
 
     /// @brief Minimax arrival offset of a band at @p factor (2, 4) re the target, in host
@@ -654,8 +731,9 @@ public:
         const int reach = maxReachableFactor();
         for (const int f : {2, 4, 8}) {
             if (f > reach) continue;
-            const double wait = static_cast<double>(target) - groupDelayAtClock(f) +
-                                minimaxAlignmentOffset(f, sampleRate_, fourXPresent);
+            const HostClock c = hostClockOf(f);  // T9.43: only an oversampled path takes a minimax offset
+            const double offset = c.clocked > 1 ? minimaxAlignmentOffset(c.clocked, sampleRate_, fourXPresent) : 0.0;
+            const double wait = static_cast<double>(target) - groupDelayAtClock(f) + offset;
             need = std::max(need, -wait);
         }
         return need;
@@ -741,7 +819,9 @@ public:
     /// adapter. Must be paired with endBlockModulation() after the loop.
     void beginBlockModulation() noexcept {
         blockModActive_ = false;
-        const float sweepIntensity = sweepSmoother_.getCurrentValue();
+        // The sweep intensity latched at the last cell tick (latchCellModulation), not the smoother at
+        // this call's start: a call that starts inside a cell reads the same value (BR-017)
+        const float sweepIntensity = cellSweepIntensity_;
         if (!morphEnabled_ && (driveModOffset_ != 0.0f || mixModOffset_ != 0.0f
                              || toneModOffset_ != 0.0f || biasModOffset_ != 0.0f
                              || sweepIntensity > 0.0f)) {
@@ -759,6 +839,11 @@ public:
             blockModActive_ = true;
         }
     }
+
+    /// @brief Latch the cell's modulation for the non-morph path: the sweep smoother's value at the
+    /// modulation cell tick, which beginBlockModulation() applies to every call of that cell (block-rate
+    /// audit T3.28, BR-017). The owner calls it at each cell tick, after setSweepIntensity().
+    void latchCellModulation() noexcept { cellSweepIntensity_ = sweepSmoother_.getCurrentValue(); }
 
     /// @brief Restore base distortion params after per-sample processing.
     /// Must be called after the per-sample loop if beginBlockModulation() was called.
@@ -894,8 +979,20 @@ private:
         Krate::DSP::Oversampler<2, 2> os2x;
         Krate::DSP::Oversampler<4, 2> os4x;
         Krate::DSP::Oversampler<8, 2> os8x;
+        // Divisor lane (block-rate audit T9.43): a factor below the host's base divisor runs the
+        // shapers at base x factor, the host rate decimated by clockDivisor through these
+        // Oversamplers' own downsample stage and interpolated back by their upsample stage, one
+        // group of clockDivisor host samples at a time (prepared at the host rate / 2 and / 4)
+        Krate::DSP::Oversampler<2, 2> div2;
+        Krate::DSP::Oversampler<4, 2> div4;
+        std::array<float, 4> divInL{};   // the group being filled
+        std::array<float, 4> divInR{};
+        std::array<float, 4> divOutL{};  // the last group's interpolated output
+        std::array<float, 4> divOutR{};
+        size_t divPos = 0;               // host samples into the group
         int factor = kDefaultOversampleFactor;  // selected factor the lane runs (1, 2, 4, 8)
         int clockFactor = 1;                    // factor the shapers are clocked at, and prepared for
+        int clockDivisor = 1;                   // T9.43: host rate / the shapers' rate on a divisor lane (2, 4)
         int mode = 1;                           // this span: 0 bypassed, else the clocked factor
         // The morph engines keep the node set they had when a node type change started this lane's
         // outgoing crossfade (setMorphNodes skips them); released when the lane stops running out
@@ -905,6 +1002,9 @@ private:
         bool contextSet = false;
         bool fourX = false;
         double shift = 0.0;
+        // Drive gate the lane is planned at (isDistortionDriven): a gate change crossfades like a
+        // factor change (block-rate audit T5.48)
+        bool driven = false;
         // Sub-sample compensation at the clocked rate (follow-up 81): whole clocked samples from
         // the delay lines, the remainder from first-order allpasses (setFractionalDelay)
         Krate::DSP::DelayLine fracDelayL;
@@ -922,9 +1022,19 @@ private:
     };
 
     /// @brief Arrival plan of a path: clocked factor (0 = bypassed) and its wait in host samples.
+    /// A divisor lane (T9.43) is clocked 1 with divisor 2 or 4.
     struct PathPlan {
         int clocked = 1;
         double wait = 0.0;
+        int divisor = 1;
+    };
+
+    /// @brief Where the shapers of factor F run against the host rate (block-rate audit T9.43):
+    /// at base x F, so oversampled by F / D above the base divisor D, at the host rate at F = D,
+    /// and on a divisor lane (host rate / (D / F)) below it.
+    struct HostClock {
+        int clocked = 1;
+        int divisor = 1;
     };
 
     [[nodiscard]] Lane& activeLaneRef() noexcept { return activeLane_ == 0 ? lane0_ : *lane1_; }
@@ -1026,7 +1136,7 @@ private:
     /// @brief Give the lane that is not running the spares its path processes (and only those).
     void attachSpare(Lane& lane) const noexcept {
         if (!lane.morphL || !shaperStore_) return;
-        const double rate = sampleRate_ * static_cast<double>(lane.clockFactor);
+        const double rate = clockRateOf(lane);
         for (size_t c = 0; c < 2; ++c) {
             for (size_t k = 0; k < kHomeSlots; ++k) {
                 if (slotOf(lane, c, k) != nullptr && !slotProcessed(lane, c, k)) setSlot(lane, c, k, nullptr);
@@ -1049,7 +1159,7 @@ private:
         activeLane_ = 1 - activeLane_;
         Lane& newHome = activeLaneRef();
         if (!newHome.morphL || !shaperStore_) return;
-        const double rate = sampleRate_ * static_cast<double>(newHome.clockFactor);
+        const double rate = clockRateOf(newHome);
         for (size_t c = 0; c < 2; ++c) {
             for (size_t k = 0; k < kHomeSlots; ++k) {
                 DistortionAdapter* held = slotOf(newHome, c, k);
@@ -1111,30 +1221,87 @@ private:
     /// oversampled, the upsampler's half of the oversampler's group delay (the up and down
     /// filters are the same IIR, so each carries half).
     [[nodiscard]] double shaperInputDelay(const Lane& lane) const noexcept {
-        const PathPlan plan = planFor(lane.factor, lane.latencyTarget, lane.contextSet, lane.fourX, lane.shift);
-        const double up = plan.clocked > 1 ? 0.5 * oversamplerGroupDelay_[factorIndex(plan.clocked)] : 0.0;
+        return shaperInputDelay(
+            planFor(lane.factor, lane.latencyTarget, lane.contextSet, lane.fourX, lane.shift, lane.driven));
+    }
+
+    /// @brief Host samples from the band input to the shapers of a lane on @p plan.
+    [[nodiscard]] double shaperInputDelay(const PathPlan& plan) const noexcept {
+        double up = plan.clocked > 1 ? 0.5 * oversamplerGroupDelay_[factorIndex(plan.clocked)] : 0.0;
+        if (plan.divisor > 1) {
+            up = 0.5 * divisorGroupDelay_[static_cast<size_t>(plan.divisor)];  // T9.43: the decimator's half
+        }
         return plan.wait + up;
+    }
+
+    /// @brief How much later (seconds) the shapers of a lane on @p plan would see the band input
+    /// at 44.1 kHz than at this rate (block-rate audit T5.57): the same host samples of delay,
+    /// with the 44.1 kHz minimax alignment offset in place of this rate's, at 44.1 kHz. A carrier
+    /// that starts with the band input and free-runs until the signal arrives (Ring Saturation)
+    /// is moved on by its frequency times this, so it meets the signal at the 44.1 kHz phase.
+    /// 0 at 44.1 kHz and for a bypassed band.
+    [[nodiscard]] double carrierLeadSeconds(const PathPlan& plan, const Lane& lane) const noexcept {
+        if (sampleRate_ == Krate::DSP::kVoicingReferenceRateHz || plan.clocked < 1) {
+            return 0.0;
+        }
+        const double delay = shaperInputDelay(plan);
+        double referenceDelay = delay;
+        if (baseDivisor_ > 1) {
+            // T9.43: the path the same factor runs at 44.1 kHz (factor x the host rate there), at the target the
+            // band's own worst case moves it to there and the same shift
+            const int factor = plan.clocked * baseDivisor_ / plan.divisor;
+            const int typeClocked = (morphEnabled_ && lane0_.morphL) ? morphTypeLatencyClocked() : legacyAlignedLatency();
+            int worstAtReference = typeClocked;  // as getWorstCaseLatency() at a 44.1 kHz host
+            for (const int f : {2, 4, 8}) {
+                if (f <= maxOversampleFactor_) {
+                    worstAtReference =
+                        std::max(worstAtReference, oversamplerLatency_[factorIndex(f)] + (typeClocked + f / 2) / f);
+                }
+            }
+            const auto target = static_cast<double>(
+                std::max(0, lane.latencyTarget - getWorstCaseLatency() + std::min(worstAtReference, kMaxLatencySamples)));
+            if (factor > 1) {
+                const double gd = oversamplerGroupDelay_[factorIndex(factor)];
+                const bool fourXPresent = lane.contextSet ? lane.fourX : canReach4x();
+                const double wait = target - gd - (static_cast<double>(typeClocked) + adaaDelayInPath()) / factor +
+                                    minimaxAlignmentOffset(factor, Krate::DSP::kVoicingReferenceRateHz, fourXPresent) +
+                                    lane.shift;
+                referenceDelay = std::max(0.0, wait) + 0.5 * gd;
+            } else {
+                referenceDelay = std::max(0.0, target - static_cast<double>(typeClocked)) + lane.shift;
+            }
+        } else if (plan.clocked > 1) {
+            const bool fourXPresent = lane.contextSet ? lane.fourX : canReach4x();
+            referenceDelay += minimaxAlignmentOffset(plan.clocked, Krate::DSP::kVoicingReferenceRateHz, fourXPresent) -
+                              alignmentOffsetFor(plan.clocked, lane.contextSet, lane.fourX);
+        }
+        return referenceDelay / Krate::DSP::kVoicingReferenceRateHz - delay / sampleRate_;
     }
 
     /// @brief Aligned latency of the single-type adapter, in clocked samples.
     [[nodiscard]] int legacyAlignedLatency() const noexcept {
         return home_[0][kLegacySlot] != nullptr ? home_[0][kLegacySlot]->getAlignedLatency()
-                                                : DistortionAdapter::latencyFor(legacyType_, legacyParams_.fftSize);
+                                                : DistortionAdapter::latencyFor(legacyType_, legacyParams_.fftSize,
+                                                                                baseRate());
     }
 
-    /// @brief The lane runs the requested factor and alignment.
+    /// @brief The lane runs the requested factor and alignment at the current drive gate. Before
+    /// any audio since prepare()/reset() the gate is no pending change: the first block settles it
+    /// in place (processBlockInner).
     [[nodiscard]] bool matchesRequest(const Lane& lane) const noexcept {
         return lane.factor == targetOversampleFactor_ && lane.latencyTarget == latencyTarget_ &&
-               lane.contextSet == contextSet_ && lane.fourX == fourXPresent_ && lane.shift == referenceShift_;
+               lane.contextSet == contextSet_ && lane.fourX == fourXPresent_ && lane.shift == referenceShift_ &&
+               (lane.driven == isDistortionDriven() || !processedSinceReset_);
     }
 
-    /// @brief Give @p lane the requested factor and alignment.
+    /// @brief Give @p lane the requested factor and alignment and the current drive gate.
     void assignRequest(Lane& lane) const noexcept {
         lane.factor = targetOversampleFactor_;
         lane.latencyTarget = latencyTarget_;
         lane.contextSet = contextSet_;
         lane.fourX = fourXPresent_;
         lane.shift = referenceShift_;
+        lane.driven = isDistortionDriven();
     }
 
     /// @brief End a crossfade on its incoming lane and give the running lane the request at
@@ -1197,18 +1364,26 @@ private:
         xfadePos_ = 0;
         // A latent type in the cleared lane (Spectral, Granular) outputs nothing until its latency
         // has passed: the incoming gain holds at 0 until then, so the fade starts on its signal
-        xfadeHold_ = laneTypeLatencyHost(
-            planFor(targetOversampleFactor_, latencyTarget_, contextSet_, fourXPresent_, referenceShift_).clocked);
+        const PathPlan incoming = planFor(targetOversampleFactor_, latencyTarget_, contextSet_, fourXPresent_,
+                                          referenceShift_, isDistortionDriven());
+        xfadeHold_ = laneTypeLatencyHost(incoming.clocked, incoming.divisor);
     }
 
     /// @brief True when @p lane no longer runs the request and the change moves something
-    /// audible (clocked factor or wait): the change crossfades to the other lane.
+    /// audible (clocked factor or wait): the change crossfades to the other lane. The lane's plan
+    /// is the one it runs (at the drive gate it was planned at); the wanted plan is at the current
+    /// gate, so a gate open or close crossfades like a factor change (T5.48).
     [[nodiscard]] bool crossfadeNeeded(const Lane& lane) const noexcept {
         if (matchesRequest(lane)) return false;
-        const PathPlan now = planFor(lane.factor, lane.latencyTarget, lane.contextSet, lane.fourX, lane.shift);
-        const PathPlan wanted =
-            planFor(targetOversampleFactor_, latencyTarget_, contextSet_, fourXPresent_, referenceShift_);
-        return now.clocked != wanted.clocked || now.wait != wanted.wait;
+        const PathPlan now =
+            planFor(lane.factor, lane.latencyTarget, lane.contextSet, lane.fourX, lane.shift, lane.driven);
+        const PathPlan wanted = planFor(targetOversampleFactor_, latencyTarget_, contextSet_, fourXPresent_,
+                                        referenceShift_, isDistortionDriven());
+        // Above the base rate a band the drive gate holds passes its input (runLaneSpan, T9.43): a gate change
+        // crossfades even where the clock and the wait stay
+        const bool passthroughMoves = baseDivisor_ > 1 && lane.driven != isDistortionDriven();
+        return now.clocked != wanted.clocked || now.wait != wanted.wait || now.divisor != wanted.divisor ||
+               passthroughMoves;
     }
 
     /// @brief True when @p engine's active node count or any active node type differs from the
@@ -1242,36 +1417,51 @@ private:
         const int count = std::clamp(morphActiveNodeCount_, kMinActiveNodes, kMaxMorphNodes);
         for (int i = 0; i < count; ++i) {
             const MorphNode& node = morphNodes_[static_cast<size_t>(i)];
-            latency = std::max(latency, DistortionAdapter::latencyFor(node.type, node.params.fftSize));
+            latency = std::max(latency, DistortionAdapter::latencyFor(node.type, node.params.fftSize, baseRate()));
         }
         return latency;
     }
 
     /// @brief Host samples a cleared lane clocked at @p clocked (0: bypassed) takes until its
-    /// shapers' type latency has passed (rounded up).
-    [[nodiscard]] size_t laneTypeLatencyHost(int clocked) const noexcept {
+    /// shapers' type latency has passed (rounded up); on a divisor lane (T9.43) each clocked
+    /// sample is @p divisor host samples.
+    [[nodiscard]] size_t laneTypeLatencyHost(int clocked, int divisor = 1) const noexcept {
         if (clocked <= 0) return 0;
         const int typeClocked = (morphEnabled_ && lane0_.morphL) ? morphTypeLatencyClocked()
                                                                  : legacyAlignedLatency();
-        const int hold = (std::max(typeClocked, 0) + clocked - 1) / clocked;
+        const int hold = (std::max(typeClocked, 0) * divisor + clocked - 1) / clocked;
         return static_cast<size_t>(std::min(hold, kMaxLatencySamples));
     }
 
     /// @brief Where a path with these settings arrives: bypassed (clocked 0) at target + shift;
     /// at 1x after waiting target - its latency + shift; oversampled at target - its group delay
-    /// + its minimax offset + shift (user ruling 2026-11-09). Never below 0.
-    [[nodiscard]] PathPlan planFor(int factor, int target, bool contextSet, bool fourX, double shift) const noexcept {
+    /// + its minimax offset + shift (user ruling 2026-11-09). Never below 0. @p driven is the drive
+    /// gate the plan is for (a lane's own, or isDistortionDriven() for the request).
+    [[nodiscard]] PathPlan planFor(int factor, int target, bool contextSet, bool fourX, double shift,
+                                   bool driven) const noexcept {
         if (bypassed_) {
             return {.clocked = 0, .wait = static_cast<double>(target) + shift};
         }
-        // Drive gate: a band whose shaper is an exact passthrough runs at 1x
-        const int clocked = (isDistortionDriven() && (factor == 2 || factor == 4 || factor == 8)) ? factor : 1;
-        if (clocked == 1) {
-            return {.clocked = 1, .wait = static_cast<double>(std::max(0, target - latencyAtClock(1))) + shift};
+        // Drive gate: a band whose shaper is an exact passthrough runs at the host rate (1x)
+        if (!driven) {
+            return {.clocked = 1,
+                    .wait = static_cast<double>(std::max(0, target - latencyAtClock(baseDivisor_))) + shift};
         }
-        const double offset = alignmentOffsetFor(clocked, contextSet, fourX);
-        return {.clocked = clocked,
-                .wait = std::max(0.0, static_cast<double>(target) - groupDelayAtClock(clocked) + offset + shift)};
+        // The shapers run at base x factor (T9.43): oversampled above the base divisor, at the host
+        // rate at it, on a divisor lane below it
+        const int base = (factor == 2 || factor == 4 || factor == 8) ? factor : 1;
+        const HostClock c = hostClockOf(base);
+        if (c.clocked == 1) {
+            if (base == 1 && c.divisor == 1) {
+                return {.clocked = 1, .wait = static_cast<double>(std::max(0, target - latencyAtClock(1))) + shift};
+            }
+            return {.clocked = 1,
+                    .wait = std::max(0.0, static_cast<double>(target) - groupDelayAtClock(base)) + shift,
+                    .divisor = c.divisor};
+        }
+        const double offset = alignmentOffsetFor(c.clocked, contextSet, fourX);
+        return {.clocked = c.clocked,
+                .wait = std::max(0.0, static_cast<double>(target) - groupDelayAtClock(base) + offset + shift)};
     }
 
     /// @brief Clear a lane's processing state: shapers, oversamplers, fractional delays.
@@ -1288,6 +1478,7 @@ private:
         lane.os2x.reset();
         lane.os4x.reset();
         lane.os8x.reset();
+        resetDivisor(lane);
         resetFractionalDelay(lane);
     }
 
@@ -1295,11 +1486,21 @@ private:
     /// host-rate fraction of its compensation (D-026, follow-up 81). Returns the whole host
     /// samples the input waits in the shared compensation delay.
     [[nodiscard]] int beginLaneSpan(Lane& lane) noexcept {
-        const PathPlan plan = planFor(lane.factor, lane.latencyTarget, lane.contextSet, lane.fourX, lane.shift);
+        const PathPlan plan =
+            planFor(lane.factor, lane.latencyTarget, lane.contextSet, lane.fourX, lane.shift, lane.driven);
         lane.mode = plan.clocked;
+        if (plan.clocked >= 1) {
+            // Before setClockFactor: a re-rate restarts the shapers' Ring Saturation carriers
+            const double lead = carrierLeadSeconds(plan, lane);
+            for (size_t c = 0; c < 2; ++c) {
+                for (size_t k = 0; k < kHomeSlots; ++k) {
+                    if (DistortionAdapter* adapter = slotOf(lane, c, k)) adapter->setCarrierLead(lead);
+                }
+            }
+        }
         if (plan.clocked <= 1) {
             if (plan.clocked == 1) {
-                setClockFactor(lane, 1);
+                setClockFactor(lane, 1, plan.divisor);
             }
             return setHostFraction(lane, plan.wait);
         }
@@ -1318,6 +1519,26 @@ private:
             lane.hostAllpassR.processBlock(right, numSamples);
         }
         if (lane.mode == 0) {
+            return;
+        }
+        if (lane.mode == 1 && lane.clockDivisor > 1) {
+            // A divisor lane (T9.43): the shapers at host rate / clockDivisor, one group at a time
+            for (size_t i = 0; i < numSamples; ++i) {
+                const float sweepScale = sweepScaleAt(hostOffset + i);
+                divisorStep(lane, lane.clockDivisor, left[i], right[i],
+                            [&](float& l, float& r) { shapeFrame(lane, l, r, sweepScale); });
+            }
+            return;
+        }
+        if (lane.mode == 1 && !lane.driven && baseDivisor_ > 1) {
+            // The drive gate holds the band (T9.43): its shapers, prepared at the base rate, run ADAA at
+            // the host rate, so their drive-0 output is not the exact passthrough it is at a base-rate
+            // host. They run for their state; the band passes its input
+            for (size_t i = 0; i < numSamples; ++i) {
+                float l = left[i];
+                float r = right[i];
+                shapeFrame(lane, l, r, sweepScaleAt(hostOffset + i));
+            }
             return;
         }
         if (lane.mode == 1) {
@@ -1415,12 +1636,18 @@ private:
     /// sampleRate_ * factor. Allocation-free; resets the shapers' filter state, which a lane
     /// starting a crossfade has cleared anyway. A drive-gate change reaches it while the
     /// shaper is a passthrough on one side of the change.
-    void setClockFactor(Lane& lane, int factor) const noexcept {
-        if (factor == lane.clockFactor) {
+    /// On a divisor lane (T9.43) the shapers run at the host rate / @p divisor; a divisor change
+    /// clears the divisor stages.
+    void setClockFactor(Lane& lane, int factor, int divisor = 1) const noexcept {
+        if (factor == lane.clockFactor && divisor == lane.clockDivisor) {
             return;
         }
+        if (divisor != lane.clockDivisor) {
+            resetDivisor(lane);
+        }
         lane.clockFactor = factor;
-        const double rate = sampleRate_ * static_cast<double>(factor);
+        lane.clockDivisor = divisor;
+        const double rate = clockRateOf(lane);
         if (lane.distortionL) lane.distortionL->setProcessingRate(rate);
         if (lane.distortionR) lane.distortionR->setProcessingRate(rate);
         if (lane.morphL) {
@@ -1442,25 +1669,131 @@ private:
         return factor == 2 ? 1 : 0;
     }
 
-    /// @brief Band latency when clocked at @p factor, in host samples: the oversampler's
-    /// impulse-peak delay plus the shaper's type latency (clocked samples / factor, rounded).
+    /// @brief Band latency when clocked at @p factor (base x factor, T9.43), in host samples: the
+    /// oversampler's impulse-peak delay plus the shaper's type latency (clocked samples / the
+    /// host-relative factor, rounded), or on a divisor lane its delay plus the type latency x the
+    /// divisor.
     [[nodiscard]] int latencyAtClock(int factor) const noexcept {
-        const int f = std::max(factor, 1);
+        const HostClock c = hostClockOf(factor);
         const int typeClocked = (morphEnabled_ && lane0_.morphL) ? morphTypeLatencyClocked()
                                                                  : legacyAlignedLatency();
+        if (c.divisor > 1) {
+            return divisorLatency_[static_cast<size_t>(c.divisor)] + typeClocked * c.divisor;
+        }
+        const int f = c.clocked;
         return oversamplerLatency_[factorIndex(f)] + (typeClocked + f / 2) / f;
     }
 
-    /// @brief Band group delay when clocked at @p factor, in host samples: the oversampler's
-    /// low-frequency group delay plus the type latency and, when an active node uses ADAA
-    /// (oversampled only), its delay: half a clocked sample for ADAA1, one for ADAA2
-    /// (adaaDelayInPath). In a morph that mixes them the nodes with less arrive that much early.
+    /// @brief Band group delay when clocked at @p factor (base x factor, T9.43), in host samples:
+    /// the resampling's low-frequency group delay plus the type latency and, when an active node
+    /// uses ADAA (clocked above the base rate only), its delay: half a clocked sample for ADAA1, one
+    /// for ADAA2 (adaaDelayInPath). In a morph that mixes them the nodes with less arrive that much early.
     [[nodiscard]] double groupDelayAtClock(int factor) const noexcept {
-        const int f = std::max(factor, 1);
+        const HostClock c = hostClockOf(factor);
         const int typeClocked = (morphEnabled_ && lane0_.morphL) ? morphTypeLatencyClocked()
                                                                  : legacyAlignedLatency();
-        const double adaa = f > 1 ? adaaDelayInPath() : 0.0;
+        const double adaa = factor > 1 ? adaaDelayInPath() : 0.0;
+        if (c.divisor > 1) {
+            return divisorGroupDelay_[static_cast<size_t>(c.divisor)] +
+                   (static_cast<double>(typeClocked) + adaa) * static_cast<double>(c.divisor);
+        }
+        const int f = c.clocked;
         return oversamplerGroupDelay_[factorIndex(f)] + (static_cast<double>(typeClocked) + adaa) / f;
+    }
+
+    /// @brief Host rate / base rate (T9.43): 1 at 44.1 / 48 kHz, 2 at 88.2 / 96 kHz, 4 at 176.4 /
+    /// 192 kHz (the rate's octave, rateScaledPow2), never a base below 44.1 kHz.
+    [[nodiscard]] static int baseDivisorFor(double sampleRate) noexcept {
+        auto divisor = static_cast<int>(std::min<std::size_t>(Krate::DSP::rateScaledPow2(1, sampleRate), 4));
+        while (divisor > 1 && sampleRate / static_cast<double>(divisor) < Krate::DSP::kVoicingReferenceRateHz - 1.0) {
+            divisor /= 2;
+        }
+        return divisor;
+    }
+
+    /// @brief The rate the shapers are prepared at: the host rate / the base divisor.
+    [[nodiscard]] double baseRate() const noexcept { return sampleRate_ / static_cast<double>(baseDivisor_); }
+
+    /// @brief Where the shapers of @p factor (1, 2, 4, 8) run against the host rate (T9.43).
+    [[nodiscard]] HostClock hostClockOf(int factor) const noexcept {
+        const int f = std::max(factor, 1);
+        if (f >= baseDivisor_) return {.clocked = f / baseDivisor_, .divisor = 1};
+        return {.clocked = 1, .divisor = baseDivisor_ / f};
+    }
+
+    /// @brief The rate @p lane's shapers are clocked at.
+    [[nodiscard]] double clockRateOf(const Lane& lane) const noexcept {
+        return sampleRate_ * static_cast<double>(lane.clockFactor) / static_cast<double>(lane.clockDivisor);
+    }
+
+    /// @brief One host sample through a divisor lane of @p divisor (2, 4) (T9.43): written into the
+    /// group; a full group is decimated to one sample by the Oversampler's downsample stage, run
+    /// through @p shape at the low rate and interpolated back by its upsample stage. The output is
+    /// the last group's, divisor - 1 host samples later. Allocation-free.
+    template <typename Shape>
+    static void divisorStep(Lane& lane, int divisor, float& left, float& right, const Shape& shape) noexcept {
+        const auto r = static_cast<size_t>(divisor);
+        lane.divInL[lane.divPos] = left;
+        lane.divInR[lane.divPos] = right;
+        if (lane.divPos + 1 == r) {
+            float lowL = 0.0f;
+            float lowR = 0.0f;
+            if (r == 2) {
+                lane.div2.downsample(lane.divInL.data(), &lowL, 1, 0);
+                lane.div2.downsample(lane.divInR.data(), &lowR, 1, 1);
+            } else {
+                lane.div4.downsample(lane.divInL.data(), &lowL, 1, 0);
+                lane.div4.downsample(lane.divInR.data(), &lowR, 1, 1);
+            }
+            shape(lowL, lowR);
+            if (r == 2) {
+                lane.div2.upsample(&lowL, lane.divOutL.data(), 1, 0);
+                lane.div2.upsample(&lowR, lane.divOutR.data(), 1, 1);
+            } else {
+                lane.div4.upsample(&lowL, lane.divOutL.data(), 1, 0);
+                lane.div4.upsample(&lowR, lane.divOutR.data(), 1, 1);
+            }
+        }
+        lane.divPos = (lane.divPos + 1) % r;
+        left = lane.divOutL[lane.divPos];
+        right = lane.divOutR[lane.divPos];
+    }
+
+    /// @brief Clear a lane's divisor stages and group (allocation-free).
+    static void resetDivisor(Lane& lane) noexcept {
+        lane.div2.reset();
+        lane.div4.reset();
+        lane.divInL.fill(0.0f);
+        lane.divInR.fill(0.0f);
+        lane.divOutL.fill(0.0f);
+        lane.divOutR.fill(0.0f);
+        lane.divPos = 0;
+    }
+
+    /// @brief Impulse-peak delay and first moment of a divisor lane of @p divisor at this rate, in
+    /// host samples, into divisorLatency_ / divisorGroupDelay_ (prepare()). A unit impulse through
+    /// @p lane's stages with a passthrough at the low rate; the stages are cleared after.
+    void measureDivisorDelay(Lane& lane, int divisor) noexcept {
+        constexpr size_t kLength = 1024;  // impulse response samples summed
+        resetDivisor(lane);
+        size_t peak = 0;
+        float peakValue = 0.0f;
+        double moment = 0.0;
+        double sum = 0.0;
+        for (size_t i = 0; i < kLength; ++i) {
+            float left = i == 0 ? 1.0f : 0.0f;
+            float right = left;
+            divisorStep(lane, divisor, left, right, [](float& /*l*/, float& /*r*/) {});
+            if (std::fabs(left) > peakValue) {
+                peakValue = std::fabs(left);
+                peak = i;
+            }
+            moment += static_cast<double>(i) * static_cast<double>(left);
+            sum += static_cast<double>(left);
+        }
+        resetDivisor(lane);
+        divisorLatency_[static_cast<size_t>(divisor)] = static_cast<int>(peak);
+        divisorGroupDelay_[static_cast<size_t>(divisor)] = sum != 0.0 ? moment / sum : 0.0;
     }
 
     /// @brief The largest anti-aliasing delay among the shapers (legacy type, or the active morph
@@ -1776,6 +2109,7 @@ private:
     float targetPan_ = 0.0f;
     float targetMute_ = 0.0f;
     float targetSweep_ = 0.0f;  // per-band sweep intensity [0, 2]; 0 = drive as set
+    float cellSweepIntensity_ = 0.0f;  // sweepSmoother_ at the last cell tick (latchCellModulation)
 
     // Sweep drive scale of the current span (fillSweepScale): constant when steady, else per host sample
     static constexpr double kFracDelayEpsilon = 1.0e-6;  // below this a fraction allpass is skipped
@@ -1839,6 +2173,11 @@ private:
     std::array<int, 4> oversamplerLatency_{};  // impulse-peak delay at 1x / 2x / 4x / 8x (prepare)
     std::array<double, 4> oversamplerGroupDelay_{};  // low-frequency group delay at 1x / 2x / 4x / 8x (prepare)
     std::array<double, 4> alignmentOffset_{};  // minimax offsets: 2x alone, 2x with 4x, 4x, 8x (prepare)
+    // T9.43: host rate / base rate (1 at 44.1 / 48 kHz, 2 at 88.2 / 96 kHz, 4 at 176.4 / 192 kHz), and the
+    // impulse-peak delay and low-frequency group delay of the divisor lanes /2 and /4 (indexed by the divisor)
+    int baseDivisor_ = 1;
+    std::array<int, 5> divisorLatency_{};
+    std::array<double, 5> divisorGroupDelay_{};
     bool contextSet_ = false;                  // setAlignmentContext() called (else: own reach)
     bool fourXPresent_ = false;                // a band of the processor can run at 4x or 8x
     double referenceShift_ = 0.0;              // every path's extra delay (ADAA1 clamp), host samples

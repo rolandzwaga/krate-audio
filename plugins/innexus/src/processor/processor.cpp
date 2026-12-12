@@ -2,8 +2,8 @@
 // Audio Processor Implementation
 // ==============================================================================
 // Split into multiple .cpp files for maintainability:
-//   processor.cpp          - Lifecycle, setup, process(), small helpers
-//   processor_params.cpp   - processParameterChanges()
+//   processor.cpp          - Lifecycle, setup, process(), render(), small helpers
+//   processor_params.cpp   - policyOf(), onParam()
 //   processor_state.cpp    - getState() / setState()
 //   processor_midi.cpp     - MIDI event handling, note on/off, pitch bend
 //   processor_messages.cpp - IMessage notify(), sendDisplayData()
@@ -29,6 +29,7 @@
 #include "display/display_bridge_log.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -156,48 +157,46 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state)
         // SC-010: Clean up any pending deletions from previous activation cycle
         cleanupPendingDeletion();
 
-        // Prepare all voices (oscillator banks + residual synths)
+        // The shared slicer: its clocks rewound, no pending value, the transport's last valid tempo back to 120
+        (*slicer_).reset();
+
+        // No voice has played since activation: the global clocks wait for the first note (BR-057)
+        globalClocksStopped_ = true;
+
+        // Prepare all voices: InnexusVoice::prepare covers every member that
+        // needs only the rate and the voice index (BR-062: the modal resonator
+        // included); the residual synth is sized for the host rate (T5.19: its
+        // frame keeps its duration in ms) and takes the analysis geometry (rate,
+        // FFT size, hop time) from syncResidualGeometry().
         {
             const SampleAnalysis* analysis =
                 currentAnalysis_.load(std::memory_order_acquire);
-            const size_t fftSize =
+            const double hopSeconds =
                 (analysis && !analysis->residualFrames.empty() &&
-                 analysis->analysisFFTSize > 0)
-                    ? analysis->analysisFFTSize
-                    : kShortWindowConfig.fftSize;
-            const size_t hopSize =
-                (analysis && !analysis->residualFrames.empty() &&
-                 analysis->analysisHopSize > 0)
-                    ? analysis->analysisHopSize
-                    : kShortWindowConfig.hopSize;
+                 analysis->hopTimeSec > 0.0f)
+                    ? static_cast<double>(analysis->hopTimeSec)
+                    : liveHopSeconds();  // the live hop (T5.33, T9.47)
 
             for (size_t vi = 0; vi < voices_.size(); ++vi)
             {
                 auto& voice = voices_[vi];
-                voice.oscillatorBank.prepare(sampleRate_);
-                voice.residualSynth.prepare(
-                    fftSize, hopSize, static_cast<float>(sampleRate_));
-                // Spec 128: Prepare impact exciter per voice
-                voice.impactExciter.prepare(sampleRate_, static_cast<uint32_t>(vi));
-                // Spec 130: Prepare bow exciter per voice
-                voice.bowExciter.prepare(sampleRate_);
-                // Spec 129: Prepare waveguide string per voice
-                voice.waveguideString.prepare(sampleRate_);
-                voice.waveguideString.prepareVoice(static_cast<uint32_t>(vi));
-                // Spec 131: Prepare body resonance per voice
-                voice.bodyResonance.prepare(sampleRate_);
+                voice.prepare(sampleRate_, static_cast<uint32_t>(vi));
+                voice.residualSynth.prepare(sampleRate_, hopSeconds);
             }
+            residualGeometryValid_ = false;
+            syncResidualGeometry();
+            modalDriveScale_ = (sampleRate_ == Krate::DSP::kVoicingReferenceRateHz)
+                ? 1.0f
+                : static_cast<float>(Krate::DSP::kVoicingReferenceRateHz / sampleRate_);
         }
 
         // Configure parameter smoothers (FR-025: 5ms time constant)
         harmonicLevelSmoother_.configure(5.0f, static_cast<float>(sampleRate_));
-        harmonicLevelSmoother_.snapTo(1.0f); // default plain value
         residualLevelSmoother_.configure(5.0f, static_cast<float>(sampleRate_));
-        residualLevelSmoother_.snapTo(0.3f); // default plain value
         brightnessSmoother_.configure(5.0f, static_cast<float>(sampleRate_));
-        brightnessSmoother_.snapTo(0.0f); // default plain value (neutral)
         transientEmphasisSmoother_.configure(5.0f, static_cast<float>(sampleRate_));
-        transientEmphasisSmoother_.snapTo(0.0f); // default plain value (no boost)
+        // BR-130 (R19 (a)): start at the stored parameters, not at the defaults
+        syncLevelSmoothers(true);
 
         // Compute per-voice timing constants and reset all voices
         {
@@ -215,10 +214,41 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state)
             }
         }
 
+        // B4 / design 2.20 (BR-192): run state a fresh instance has at its construction values
+        evolutionEngine_.reset();
+        // The modulators as a fresh instance holds them (constructed, then prepared): phase, S&H generator and the
+        // values their setters hold, which the first slice's frame load reads before the setters run (mod-free)
+        mod1_ = HarmonicModulator{};
+        mod1_.prepare(sampleRate_);
+        mod2_ = HarmonicModulator{};
+        mod2_.prepare(sampleRate_);
+        evoBlendRebuildCounter_ = 0;
+        currentLiveFrame_ = {};
+        currentLiveResidualFrame_ = {};
+        currentLivePolyFrame_ = {};
+        voiceAllocator_.reset();
+        liveAnalysis_.reset();
+        liveResampler_.reset();  // its history and read position, with the pipeline's hop grid (T9.47)
+        // The smoothers setupProcessing snaps, snapped here again as it snaps them: a re-activation without
+        // setupProcessing, or a state loaded after it, starts them where a fresh instance does, not where the previous
+        // session or the setup-time values left them
+        morphPositionSmoother_.snapTo(morphPosition_.load(std::memory_order_relaxed));
+        filterMask_.fill(1.0f);
+        currentFilterType_ = 0;
+        stereoSpreadSmoother_.snapTo(stereoSpread_.load(std::memory_order_relaxed));
+        evolutionSpeedSmoother_.snapTo(evolutionSpeed_.load(std::memory_order_relaxed));
+        evolutionDepthSmoother_.snapTo(evolutionDepth_.load(std::memory_order_relaxed));
+        mod1RateSmoother_.snapTo(mod1Rate_.load(std::memory_order_relaxed));
+        mod1DepthSmoother_.snapTo(mod1Depth_.load(std::memory_order_relaxed));
+        mod2RateSmoother_.snapTo(mod2Rate_.load(std::memory_order_relaxed));
+        mod2DepthSmoother_.snapTo(mod2Depth_.load(std::memory_order_relaxed));
+        detuneSpreadSmoother_.snapTo(detuneSpread_.load(std::memory_order_relaxed));
+        for (auto& smoother : blendWeightSmootherArray_)
+            smoother.snapTo(0.0f);
+
         // Reset manual freeze state (M4)
         manualFreezeActive_ = false;
         manualFreezeRecoverySamplesRemaining_ = 0;
-        manualFreezeRecoveryOldLevel_ = 0.0f;
         previousFreezeState_ = freeze_.load(std::memory_order_relaxed) > 0.5f;
 
         // Spec 124: Prepare ADSR envelope and amount smoother for all voices
@@ -240,12 +270,11 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state)
 
         // Reset sidechain crossfade state
         sourceCrossfadeSamplesRemaining_ = 0;
-        sourceCrossfadeOldLevel_ = 0.0f;
         previousInputSource_ =
             inputSource_.load(std::memory_order_relaxed) > 0.5f ? 1 : 0;
 
-        // Spec B FR-005, FR-018: Reset feedback buffer on activation
-        feedbackBuffer_.fill(0.0f);
+        // Spec B FR-005, FR-018: Reset the feedback ring on activation
+        feedbackRing_.reset();
         previousFreezeForFeedback_ = freeze_.load(std::memory_order_relaxed) > 0.5f;
 
         // DataExchange: open queue for display data transfer
@@ -257,6 +286,9 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state)
         // DataExchange: close queue before deactivation
         if (dataExchange_)
             dataExchange_->onDeactivate();
+
+        // No process() runs now: every value the slicer still holds reaches the parameters
+        slicer_->flushPending(*this);
 
         for (auto& voice : voices_)
         {
@@ -294,8 +326,11 @@ Steinberg::tresult PLUGIN_API Processor::setupProcessing(
         std::round(kManualFreezeRecoveryTimeSec * static_cast<float>(sampleRate_)));
     manualFreezeRecoveryLengthSamples_ = std::max(manualFreezeRecoveryLengthSamples_, 1);
 
-    // M4 FR-017: Configure morph position smoother (7ms time constant)
-    morphPositionSmoother_.configure(7.0f, static_cast<float>(sampleRate_));
+    // The reference cell (design 2.9): the slicer's cell clock and the grid of the cell-read smoothers below
+    cell_.prepare(Krate::DSP::ControlClock::referenceTime(512, sampleRate_));
+
+    // M4 FR-017: Configure morph position smoother (7ms time constant), read on the reference cell
+    morphPositionSmoother_.configure(7.0f, static_cast<float>(sampleRate_), cell_.interval());
     morphPositionSmoother_.snapTo(
         morphPosition_.load(std::memory_order_relaxed));
 
@@ -327,15 +362,14 @@ Steinberg::tresult PLUGIN_API Processor::setupProcessing(
     }
 
     // Spec A: Configure harmonic physics smoothers and prepare physics processor
-    warmthSmoother_.configure(5.0f, sr);
+    warmthSmoother_.configure(5.0f, sr, cell_.interval());
     warmthSmoother_.snapTo(warmth_.load(std::memory_order_relaxed));
-    couplingSmoother_.configure(5.0f, sr);
+    couplingSmoother_.configure(5.0f, sr, cell_.interval());
     couplingSmoother_.snapTo(coupling_.load(std::memory_order_relaxed));
-    stabilitySmoother_.configure(5.0f, sr);
+    stabilitySmoother_.configure(5.0f, sr, cell_.interval());
     stabilitySmoother_.snapTo(stability_.load(std::memory_order_relaxed));
-    entropySmoother_.configure(5.0f, sr);
+    entropySmoother_.configure(5.0f, sr, cell_.interval());
     entropySmoother_.snapTo(entropy_.load(std::memory_order_relaxed));
-    harmonicPhysics_.prepare(sampleRate_, 512); // default hop size
 
     // M6 FR-014: Prepare evolution engine
     evolutionEngine_.prepare(sampleRate_);
@@ -349,16 +383,84 @@ Steinberg::tresult PLUGIN_API Processor::setupProcessing(
     auto currentMode = latencyMode_.load(std::memory_order_relaxed) > 0.5f
         ? LatencyMode::HighPrecision
         : LatencyMode::LowLatency;
-    liveAnalysis_.prepare(sampleRate_, currentMode);
+    // Block-rate T9.47 (BR-063, BR-066): every host rate analyses at 44.1 kHz. The 44.1 kHz family keeps the
+    // pipeline's decimator (D = 1, 2, 4); any rate it does not bring to 44.1 kHz (the 48 kHz family) is resampled to
+    // 44.1 kHz in front of a pipeline prepared at 44.1 kHz (D = 1). Allocates: setupProcessing only.
+    {
+        const auto decimation = std::min(Krate::DSP::rateScaledPow2(1, sampleRate_), AnalysisDecimator::kMaxFactor);
+        liveResampled_ = sampleRate_ / static_cast<double>(decimation) != Krate::DSP::kVoicingReferenceRateHz;
+        if (liveResampled_)
+        {
+            liveResampler_.prepare(sampleRate_, Krate::DSP::kVoicingReferenceRateHz, kMaxSliceSamples);
+            liveResampledBuffer_.assign(liveResampler_.maxOutputSamples(kMaxSliceSamples), 0.0f);
+        }
+        liveAnalysis_.prepare(liveResampled_ ? Krate::DSP::kVoicingReferenceRateHz : sampleRate_, currentMode);
+    }
 
-    // Prepare spectral decay envelope for frozen frame fade-out
-    voice_.spectralDecay.prepare(sampleRate_, static_cast<size_t>(
-        newSetup.maxSamplesPerBlock > 0 ? newSetup.maxSamplesPerBlock : 512));
+    // Spec A / FR-018: the physics period defaults to the live hop (512 samples at the 44.1 kHz analysis rate,
+    // T5.33, T9.47); every call path gives its own period (applyHarmonicPhysics)
+    harmonicPhysics_.prepare(liveAnalysis_.analysisSampleRate(), static_cast<int>(kShortWindowConfig.hopSize));
+
+    // Spec B / BR-054 (T3.33): the analysis feedback ring, one reference cell long (512 samples at 44.1 kHz: the
+    // previous 512-sample block, as before). Allocates: setupProcessing only. One sample of margin, since prepare()
+    // takes seconds and truncates.
+    feedbackDelaySamples_ = Krate::DSP::ControlClock::referenceTime(512, sampleRate_);
+    feedbackRing_.prepare(sampleRate_,
+        static_cast<float>(static_cast<double>(feedbackDelaySamples_ + 1) / sampleRate_));
+
+    // Prepare spectral decay envelope for frozen frame fade-out: one step per reference cell (BR-052), never keyed to
+    // the host's declared maximum block
+    voice_.spectralDecay.prepare(sampleRate_, cell_.interval());
 
     // Spec 132: Prepare sympathetic resonance (global, non-per-voice)
     sympatheticResonance_.prepare(sampleRate_);
 
+    // Master gain, smoothed per sample (BR-056, ruling R3); snapToParameters snaps it on the first slice
+    masterGainSmoother_.configure(kMasterGainSmoothMs, sr);
+    masterGainSmoother_.snapTo(masterGain_.load(std::memory_order_relaxed));
+
+    // The shared host-block slicer (block-rate design 2.4) with the reference cell (design 2.9). Landing 2 (T3.31)
+    // wants every cell tick (wantsCell), so a call is cut there; the cap (T3.33) keeps every slice within the
+    // sidechain downmix buffer; nextCut cuts at the live analysis hop.
+    slicer_->prepare(sampleRate_,
+        Krate::Plugins::SliceClocks{.cell = {.clock = &cell_}, .maxSlice = kMaxSliceSamples});
+
     return AudioEffect::setupProcessing(newSetup);
+}
+
+// BR-136 (block-rate design 2.6): kInfiniteTail while Sympathetic Amount > 0 (its
+// resonators ring at the played partials with Q up to 1000 and are reclaimed only at
+// -96 dB: tens of seconds at low notes). Otherwise release + resonance, in seconds:
+// - release: with ADSR Amount > 0 the voice releases on the ADSR, whose release time is
+//   clamp(ADSR Release x Time Scale, 1, 5000) ms (onCell, the ADSR's times); else the
+//   exponential release A(t) = exp(-t / tau), tau = max(Release, kMinAntiClickMs)
+//   (updateReleaseDecayCoeff), which is at -60 dB after ln(1000) time constants.
+// - resonance, with Physical Model Mix > 0: Resonance Decay is the modal bank's 1/e time
+//   constant (ModalResonatorBank::dampingLawFromLegacy, b1 = 1 / decayTime), so its -60 dB
+//   time is ln(1000) x decay; the waveguide takes the same value as its T60, shorter, so
+//   the modal law bounds both resonators.
+// Relaxed atomics and processSetup.sampleRate only: no allocation, no lock, any host thread.
+Steinberg::uint32 PLUGIN_API Processor::getTailSamples()
+{
+    constexpr auto kRelaxed = std::memory_order_relaxed;
+    constexpr double kLn1000 = 6.907755278982137;  // -60 dB in time constants
+    if (sympatheticAmount_.load(kRelaxed) > 0.0f) {
+        return Krate::Plugins::tailSamplesFromSeconds(0.0, processSetup.sampleRate, true);
+    }
+
+    double seconds = 0.0;
+    if (adsrAmount_.load(kRelaxed) > 0.0f) {
+        seconds = std::clamp(static_cast<double>(adsrReleaseMs_.load(kRelaxed))
+                                 * static_cast<double>(adsrTimeScale_.load(kRelaxed)),
+                             1.0, 5000.0) / 1000.0;
+    } else {
+        seconds = kLn1000
+            * static_cast<double>(std::max(releaseTimeMs_.load(kRelaxed), kMinAntiClickMs)) / 1000.0;
+    }
+    if (physModelMix_.load(kRelaxed) > 0.0f) {
+        seconds += kLn1000 * static_cast<double>(resonanceDecay_.load(kRelaxed));
+    }
+    return Krate::Plugins::tailSamplesFromSeconds(seconds, processSetup.sampleRate, false);
 }
 
 // ==============================================================================
@@ -376,39 +478,73 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
     // The guard restores the host's FP environment on scope exit.
     const Krate::DSP::ScopedDenormalMode denormalGuard;
 
-    // --- Handle parameter changes ---
-    processParameterChanges(data.inputParameterChanges);
+    // The shared slicer (block_slicer.h) reads the parameter queues, the transport and the event list, and cuts the
+    // call (landing 3a, T3.32): every parameter point reaches onParam at its own sample (steps and triggers at their
+    // offsets, curve values at reference-cell ticks), every event reaches onEvent at the slice start equal to its
+    // offset, and render(offset, n) runs each slice. A call with no samples or no usable main output (mono or stereo,
+    // FR-013) applies the steps and the events, and renders nothing.
 
-    // Cache host tempo for modulator sync
-    if (data.processContext &&
-        (data.processContext->state & Steinberg::Vst::ProcessContext::kTempoValid)) {
-        tempoBPM_ = data.processContext->tempo;
-    }
-
-    // --- Check for new analysis from background thread (FR-058) ---
+    // --- The thread hand-offs, before the slicer (T3.33) ---
+    // BR-129: a state load stores the latency mode only; the audio thread applies it (no-op when unchanged).
+    liveAnalysis_.setLatencyMode(latencyMode_.load(std::memory_order_relaxed) > 0.5f
+                                     ? LatencyMode::HighPrecision : LatencyMode::LowLatency);
+    // A new analysis from the background thread (FR-058), then the analysis render() reads (acquire semantics)
     checkForNewAnalysis();
+    // The residual synths take the geometry of the analysis their frames come from (T5.19, BR-065)
+    syncResidualGeometry();
+    callAnalysis_ = currentAnalysis_.load(std::memory_order_acquire);
 
+    callData_ = &data;
+    callRenderedTo_ = 0;
+    callRendered_ = false;
+    callHasSoundOutput_ = false;
+    const Steinberg::tresult result = slicer_->run(data, *this, {.needsAudioOut = true, .acceptsMonoOut = true});
+    callData_ = nullptr;
 
-    // --- Forward responsiveness to live analysis pipeline (FR-030, FR-031) ---
+    // The publishing, after a call that rendered to its end (render() returns early on the silent path).
+    if (callRendered_)
     {
-        float resp = responsiveness_.load(std::memory_order_relaxed);
-        liveAnalysis_.setResponsiveness(resp);
+        const bool hasSoundOutput = callHasSoundOutput_;
+        const int numOutputChannels = data.outputs[0].numChannels;
+        const auto numSamples = data.numSamples;
+
+        if (hasSoundOutput) {
+            data.outputs[0].silenceFlags = 0;
+        } else {
+            data.outputs[0].silenceFlags = (numOutputChannels >= 2) ? 0x3 : 0x1;
+        }
+
+        // Spec 124 T048: Update ADSR playback state atomics for ADSRDisplay visualization
+        adsrEnvelopeOutput_.store(voice_.adsr.getOutput(), std::memory_order_relaxed);
+        adsrStage_.store(static_cast<int>(voice_.adsr.getStage()), std::memory_order_relaxed);
+        adsrActive_.store(voice_.adsr.isActive(), std::memory_order_relaxed);
+
+        // M7: Send display data to controller (FR-048)
+        // Only when producing output and processing samples (SC-008)
+        if (data.numOutputs > 0 && numSamples > 0)
+            sendDisplayData(data);
     }
+
+    return result;
+}
+
+// ==============================================================================
+// Deliveries (the shared slicer's handler): the work at the position of a delivered value
+// ==============================================================================
+// Runs at the slice start where a value was delivered (block-rate T3.33: the source switch and the responsiveness,
+// once per call before, happen where their value lands, Discrete / Continuous).
+void Processor::onParamsDelivered(std::size_t /*offset*/) noexcept
+{
+    // --- Forward responsiveness to live analysis pipeline (FR-030, FR-031) ---
+    liveAnalysis_.setResponsiveness(responsiveness_.load(std::memory_order_relaxed));
 
     // --- Detect input source switch and trigger crossfade (FR-011) ---
     {
         int currentSource = inputSource_.load(std::memory_order_relaxed) > 0.5f ? 1 : 0;
         if (currentSource != previousInputSource_)
         {
-            // Source changed -- initiate crossfade
-            if (voice_.active) {
-                float captL = 0.0f;
-                float captR = 0.0f;
-                voice_.oscillatorBank.processStereo(captL, captR);
-                sourceCrossfadeOldLevel_ = (captL + captR) * 0.5f;
-            } else {
-                sourceCrossfadeOldLevel_ = 0.0f;
-            }
+            // Source changed -- initiate crossfade (two signals per voice, BR-191)
+            beginHarmonicTransitionOnActiveVoices(sourceCrossfadeLengthSamples_);
             sourceCrossfadeSamplesRemaining_ = sourceCrossfadeLengthSamples_;
             previousInputSource_ = currentSource;
             // Note: residualSynth_ is always prepared in setActive() for sidechain mode.
@@ -416,102 +552,114 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
         }
     }
 
+    // --- M6: the modulator rate targets ---
+    updateModRateTargets();
+}
+
+// ==============================================================================
+// The live-analysis cut (the shared slicer's handler, T3.33)
+// ==============================================================================
+// The live analysis stands at callRenderedTo_ (every rendered slice pushed its samples): its next frame is emitted
+// samplesToNextFrame() later, so the slice ends there and the frame is loaded at that sample by the next render. The
+// hop grid counts the samples pushed since the pipeline was prepared, never the host block. Sample mode, or no
+// sidechain bus: nothing is pushed, no cut.
+std::size_t Processor::nextCut(std::size_t from) const noexcept
+{
+    const auto total = static_cast<std::size_t>(callData_->numSamples);
+    const bool isSidechainMode = inputSource_.load(std::memory_order_relaxed) > 0.5f;
+    if (!isSidechainMode || !liveAnalysis_.isPrepared() ||
+        Krate::Plugins::resolveInputOrSilence(*callData_, 0, 0, nullptr) == nullptr)
+        return total;
+    return std::min(total, std::max(from, callRenderedTo_ + liveHostSamplesToNextFrame()));
+}
+
+// ==============================================================================
+// The sidechain path of one slice (render, T3.33; Spec B, FR-001, FR-003, FR-009, R-002)
+// ==============================================================================
+// After the slice's synthesis (also after the silent return, with a silent output: the analysis keeps running): each
+// output sample into the feedback ring, then the sidechain sample of the same position with the ring's sample of one
+// reference cell earlier mixed in, then the slice into the live analysis. At 44.1 kHz with 512-sample blocks the ring
+// reads the previous block's output at the same index, decayed once over 512 samples: the feedback signal of before.
+void Processor::processSidechainSlice(std::size_t offset, std::size_t n, const float* outL,
+                                      const float* outR) noexcept
+{
+    if (inputSource_.load(std::memory_order_relaxed) <= 0.5f || feedbackDelaySamples_ == 0)
+        return;
+
+    // --- Spec B FR-002, FR-006, FR-014: the mono output into the feedback ring (0 for a silent slice) ---
     // --- Sidechain downmix to mono (FR-001, R-002) ---
-    const float* sidechainMono = nullptr;
-    bool newLiveFrameThisBlock = false;
+    const Steinberg::Vst::ProcessData& data = *callData_;
+    const float* scL = Krate::Plugins::resolveInputOrSilence(data, 0, 0, nullptr);
+    const float* scR = Krate::Plugins::resolveInputOrSilence(data, 0, 1, nullptr);
+    const int scChannels = scL != nullptr ? data.inputs[0].numChannels : 0;
+    const bool stereoIn = scChannels >= 2 && scR != nullptr;
+    const bool monoIn = scChannels == 1;
+
+    const float fbAmount = feedbackAmount_.load(std::memory_order_relaxed);
+    const bool manualFrozen = freeze_.load(std::memory_order_relaxed) > 0.5f;
+    const bool mixFeedback = (stereoIn || monoIn) && fbAmount > 0.0f && !manualFrozen;
+    // FR-013: the decay over one pass of the loop, D samples
+    const float decayAmount = feedbackDecay_.load(std::memory_order_relaxed);
+    const float onePassGain = decayAmount > 0.0f
+        ? std::exp(-decayAmount * static_cast<float>(feedbackDelaySamples_) / static_cast<float>(sampleRate_))
+        : 1.0f;
+    assert(n <= sidechainBuffer_.size());
+
+    for (std::size_t k = 0; k < n; ++k)
     {
-        int currentSource = inputSource_.load(std::memory_order_relaxed) > 0.5f ? 1 : 0;
-        if (currentSource == 1 && data.numInputs > 0 && data.inputs)
+        const std::size_t s = offset + k;
+        float mono = 0.0f;
+        if (outL != nullptr)
+            mono = outR != nullptr ? (outL[s] + outR[s]) * 0.5f : outL[s];
+        feedbackRing_.write(mono);
+
+        if (stereoIn)
+            sidechainBuffer_[k] = (scL[s] + scR[s]) * 0.5f;
+        else if (mixFeedback)
+            sidechainBuffer_[k] = scL[s];  // the mono channel, copied so the feedback mixes in place
+
+        // FR-001, FR-009: per-sample soft-limited feedback mixing
+        if (mixFeedback)
         {
-            const auto& scBus = data.inputs[0];
-            if (scBus.numChannels >= 2 &&
-                scBus.channelBuffers32 &&
-                scBus.channelBuffers32[0] && scBus.channelBuffers32[1])
-            {
-                // Stereo downmix
-                auto count = std::min(data.numSamples,
-                    static_cast<Steinberg::int32>(sidechainBuffer_.size()));
-                for (Steinberg::int32 s = 0; s < count; ++s)
-                {
-                    sidechainBuffer_[static_cast<size_t>(s)] =
-                        (scBus.channelBuffers32[0][s] +
-                         scBus.channelBuffers32[1][s]) * 0.5f;
-                }
-                sidechainMono = sidechainBuffer_.data();
-            }
-            else if (scBus.numChannels == 1 &&
-                     scBus.channelBuffers32 && scBus.channelBuffers32[0])
-            {
-                sidechainMono = scBus.channelBuffers32[0];
-            }
+            const float fbSample =
+                std::tanh(feedbackRing_.read(feedbackDelaySamples_) * onePassGain * fbAmount * 2.0f) * 0.5f;
+            sidechainBuffer_[k] = sidechainBuffer_[k] * (1.0f - fbAmount) + fbSample;
         }
     }
+
     // Feed sidechain audio to live analysis pipeline (FR-003, FR-009)
+    if (stereoIn || monoIn)
     {
-        int currentSource = inputSource_.load(std::memory_order_relaxed) > 0.5f ? 1 : 0;
-        if (currentSource == 1 && sidechainMono != nullptr)
+        // T091: Skip spectral coring when residual level is zero (~10% CPU reduction)
+        liveAnalysis_.setResidualEnabled(residualLevel_.load(std::memory_order_relaxed) > 0.0f);
+        const float* analysisIn = stereoIn || mixFeedback ? sidechainBuffer_.data() : scL + offset;
+        if (liveResampled_)
         {
-            // Spec B FR-001, FR-003, FR-009, FR-014, FR-015: Mix feedback into
-            // sidechain input before pushing to analysis pipeline.
-            const float fbAmount = feedbackAmount_.load(std::memory_order_relaxed);
-            const bool manualFrozen = freeze_.load(std::memory_order_relaxed) > 0.5f;
-
-            if (fbAmount > 0.0f && !manualFrozen)
-            {
-                // If sidechainMono points to raw bus data (mono case), copy to
-                // sidechainBuffer_ first so we can modify in-place.
-                if (sidechainMono != sidechainBuffer_.data())
-                {
-                    auto count = std::min(data.numSamples,
-                        static_cast<Steinberg::int32>(sidechainBuffer_.size()));
-                    std::memcpy(sidechainBuffer_.data(), sidechainMono,
-                        static_cast<size_t>(count) * sizeof(float));
-                    sidechainMono = sidechainBuffer_.data();
-                }
-
-                // FR-001, FR-009: Per-sample soft-limited feedback mixing
-                auto count = std::min(data.numSamples,
-                    static_cast<Steinberg::int32>(sidechainBuffer_.size()));
-                for (Steinberg::int32 s = 0; s < count; ++s)
-                {
-                    const float fbSample = std::tanh(
-                        feedbackBuffer_[static_cast<size_t>(s)]
-                        * fbAmount * 2.0f) * 0.5f;
-                    sidechainBuffer_[static_cast<size_t>(s)] =
-                        sidechainBuffer_[static_cast<size_t>(s)]
-                        * (1.0f - fbAmount) + fbSample;
-                }
-            }
-
-            // T091: Skip spectral coring when residual level is zero (~10% CPU reduction)
-            const bool residualActive =
-                residualLevel_.load(std::memory_order_relaxed) > 0.0f;
-            liveAnalysis_.setResidualEnabled(residualActive);
-
-            liveAnalysis_.pushSamples(
-                sidechainMono,
-                static_cast<size_t>(data.numSamples));
-
-            // Consume new frames if available
-            newLiveFrameThisBlock = liveAnalysis_.hasNewFrame();
-            if (newLiveFrameThisBlock)
-            {
-                currentLiveFrame_ = liveAnalysis_.consumeFrame();
-                currentLiveResidualFrame_ = liveAnalysis_.consumeResidualFrame();
-                currentLivePolyFrame_ = liveAnalysis_.consumePolyphonicFrame();
-            }
+            // T9.47: the 48 kHz family to 44.1 kHz first; the resampler emits each output on the host sample that
+            // completes it, so a frame still falls on the sample nextCut cut at
+            const std::size_t m =
+                liveResampler_.process(analysisIn, n, liveResampledBuffer_.data(), liveResampledBuffer_.size());
+            liveAnalysis_.pushSamples(liveResampledBuffer_.data(), m);
+        }
+        else
+        {
+            liveAnalysis_.pushSamples(analysisIn, n);
         }
     }
+}
 
-    // --- Read current analysis with acquire semantics (FR-058) ---
-    const SampleAnalysis* analysis =
-        currentAnalysis_.load(std::memory_order_acquire);
-
-    // WI-9: ADSR playback state is published as copied scalars on the per-block
-    // DisplayData bridge (see sendDisplayData). It used to be sent here as raw
-    // pointers to processor-owned atomics via IMessage, which the controller
-    // dereferenced on the UI thread -- a latent use-after-free on teardown, and
-    // invalid whenever the host runs the controller in a separate process.
+// ==============================================================================
+// Reference-cell tick (the shared slicer's handler, block-rate landings 2 and 3a, T3.31 and T3.32)
+// ==============================================================================
+// The work that ran once per call now runs once per cell. The ADSR setters and the modulator rate targets run here:
+// the slicer calls onCell(p) after the tick's parameter deliveries and before the events at p, so a note-on at a tick
+// sees the tick's ADSR values (the setters run whether or not a voice sounds, as they ran in every call). The rest of
+// the cell's work is done by the slice that starts here (render), after the slice's control regions, so a freeze,
+// recall or filter change delivered at this position still reaches the frame loaded at this tick, as it did when the
+// work ran in the call: at 44.1 kHz / 512 the order is the call's.
+void Processor::onCell(std::size_t /*offset*/) noexcept
+{
+    cellWorkDue_ = true;
 
     // --- Spec 124: ADSR envelope setup (MUST happen before MIDI events) ---
     // Curve setters enable table processing mode. If called AFTER gate(true),
@@ -554,23 +702,85 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
         }
     }
 
-    // --- Process MIDI events ---
-    processEvents(data.inputEvents);
+    // The ADSR gate render() reads until the next tick
+    callAdsrActive_ = adsrActive;
+
+    // The modulator rate targets on the tick's tempo
+    updateModRateTargets();
+}
+
+// --- M6: modulator rate targets (FR-024, FR-033) ---
+// At every tick (the sync rate reads the call's host tempo from the shared HostTransport: kTempoValid, finite and above
+// 0, else the last valid tempo, 120 before any; one tempo per call, R15; a free rate is a Continuous value, which
+// changes only at ticks) and after every delivery (onParamsDelivered: an enable, sync or note-value step lands at its
+// own offset). The rest of the modulator parameters are read per slice (render, evolution-mod).
+void Processor::updateModRateTargets() noexcept
+{
+    const double tempoBPM = slicer_->transport().at(0, 0).tempoBPM;
+    const auto modRateTarget = [tempoBPM](const std::atomic<float>& rateSync, const std::atomic<float>& noteValue,
+                                          const std::atomic<float>& rate) noexcept {
+        if (rateSync.load(std::memory_order_relaxed) > 0.5f)
+        {
+            const float noteNorm = noteValue.load(std::memory_order_relaxed);
+            const int noteIdx = std::clamp(static_cast<int>(std::round(noteNorm * 20.0f)), 0, 20);
+            const auto mapping = Krate::DSP::getNoteValueFromDropdown(noteIdx);
+            const float beats = Krate::DSP::getBeatsForNote(mapping.note, mapping.modifier);
+            const auto ratePlain = static_cast<float>(tempoBPM / (60.0 * static_cast<double>(beats)));
+            return std::clamp(ratePlain, 0.01f, 100.0f);
+        }
+        return kModRateHzRange.toPlain(rate.load(std::memory_order_relaxed));
+    };
+    if (mod1Enable_.load(std::memory_order_relaxed) > 0.5f)
+        mod1RateSmoother_.setTarget(modRateTarget(mod1RateSync_, mod1NoteValue_, mod1Rate_));
+    if (mod2Enable_.load(std::memory_order_relaxed) > 0.5f)
+        mod2RateSmoother_.setTarget(modRateTarget(mod2RateSync_, mod2NoteValue_, mod2Rate_));
+}
+
+// ==============================================================================
+// Activation snap (the shared slicer's handler: the first slice after setActive(true))
+// ==============================================================================
+void Processor::snapToParameters() noexcept
+{
+    masterGainSmoother_.snapTo(masterGain_.load(std::memory_order_relaxed));
+}
+
+// ==============================================================================
+// Render (the shared slicer's handler)
+// ==============================================================================
+// The slicer cuts the call at every reference-cell tick (wantsCell, T3.31), at every parameter step or trigger and at
+// every event (T3.32); the steps and events at this slice's start were delivered before this. The control regions
+// (triggers, block-params, freeze-filter, evolution-mod, voice-setup) run at the start of every slice, since a step
+// or an event can change what they read at any slice start; the cell's work runs at the start of the slice that
+// begins on a tick; the per-sample regions run over [offset, offset + n). The sidechain path runs per slice (T3.33):
+// a live frame emitted at this sample is loaded first, and after the synthesis the slice's output goes into the
+// feedback ring and its sidechain samples into the live analysis (nextCut ends the slice where the next frame is due).
+void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::BlockContext& /*ctx*/)
+{
+    Steinberg::Vst::ProcessData& data = *callData_;
+    const SampleAnalysis* analysis = callAnalysis_;
+    const bool adsrActive = callAdsrActive_;
+
+    // --- Load a live frame emitted at this sample (T3.33) ---
+    // The previous slice ended where the live analysis emitted it (nextCut), so it is loaded here, at its sample.
+    const bool newLiveFrameThisSlice = liveAnalysis_.hasNewFrame();
+    if (newLiveFrameThisSlice)
+    {
+        currentLiveFrame_ = liveAnalysis_.consumeFrame();
+        currentLiveResidualFrame_ = liveAnalysis_.consumeResidualFrame();
+        currentLivePolyFrame_ = liveAnalysis_.consumePolyphonicFrame();
+    }
+    // The rendered slices reach offset + n: the live analysis stands there for nextCut (set before any return)
+    callRenderedTo_ = offset + n;
 
     // --- Output ---
-    if (data.numOutputs < 1 || !data.outputs)
-        return Steinberg::kResultOk;
-    const int numOutputChannels = data.outputs[0].numChannels;
-    if (numOutputChannels < 1)
-        return Steinberg::kResultOk;
-
-    auto numSamples = data.numSamples;
-    if (numSamples <= 0)
-        return Steinberg::kResultOk;
-
-    auto** out = data.outputs[0].channelBuffers32;
-    if (!out || !out[0] || (numOutputChannels >= 2 && !out[1]))
-        return Steinberg::kResultOk;
+    // The slicer renders only into a usable main output, mono (FR-013) or stereo (process_bus.h
+    // resolveMainOutAnyWidth, SliceOptions::acceptsMonoOut); a wider bus gets its first two channels, as before.
+    const Krate::Plugins::MainOut mainOut = Krate::Plugins::resolveMainOutAnyWidth(data);
+    assert(mainOut.valid);
+    const int numOutputChannels = mainOut.channels;
+    const auto sliceBegin = static_cast<Steinberg::int32>(offset);
+    const auto sliceEnd = static_cast<Steinberg::int32>(offset + n);
+    float* const out[2] = {mainOut.left, mainOut.right};
 
 
     // Determine current input source
@@ -585,19 +795,24 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
     // A live frame is "available" if we have a valid pitch, OR we received
     // a noise-gated frame (signal was present but now silent — need to enter
     // confidence gate to trigger freeze + spectral decay), OR we're in an
-    // active spectral decay.
+    // active spectral decay. The gated frame counts until the next frame replaces it, not only in the slice that
+    // loaded it: one gated frame per analysis hop (block-rate T4.2), whatever the slices.
     const bool hasLiveFrame = isSidechainMode &&
         (currentLiveFrame_.f0 > 0.0f ||
-         (newLiveFrameThisBlock && currentLiveFrame_.f0Confidence == 0.0f &&
+         (currentLiveFrame_.f0Confidence == 0.0f &&
           voice_.lastGoodFrame.f0 > 0.0f) ||
          (voice_.isFrozen && voice_.spectralDecay.isActive()));
 
 
     // =========================================================================
     // M5: Recall Trigger Detection (FR-011, FR-012, FR-013, FR-015)
-    // Fires at block start, BEFORE capture detection (T057).
+    // Fires at the start of the slice that begins at the trigger point (Trigger policy, T3.32), BEFORE capture
+    // detection (T057).
     // Must run before the early-return so recall works even with no note/analysis.
     // =========================================================================
+    // Set when this slice's recall, freeze engagement or filter-type change gave the frozen morph a new frame: it is
+    // loaded in this slice, not only at the next cell tick (T3.31).
+    bool frozenFrameChanged = false;
     {
         const float currentRecallTrigger =
             memoryRecall_.load(std::memory_order_relaxed);
@@ -623,14 +838,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
                 // FR-015: If already frozen (slot-to-slot recall), initiate crossfade
                 if (manualFreezeActive_)
                 {
-                    if (voice_.active) {
-                        float captL = 0.0f;
-                        float captR = 0.0f;
-                        voice_.oscillatorBank.processStereo(captL, captR);
-                        manualFreezeRecoveryOldLevel_ = (captL + captR) * 0.5f;
-                    } else {
-                        manualFreezeRecoveryOldLevel_ = 0.0f;
-                    }
+                    beginHarmonicTransitionOnActiveVoices(manualFreezeRecoveryLengthSamples_);
                     manualFreezeRecoverySamplesRemaining_ =
                         manualFreezeRecoveryLengthSamples_;
                 }
@@ -639,6 +847,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
                 manualFrozenFrame_ = tempHarmonicFrame;
                 manualFrozenResidualFrame_ = tempResidualFrame;
                 manualFreezeActive_ = true;
+                frozenFrameChanged = true;
 
                 // Sync freeze state so the M4 freeze detection block
                 // correctly handles disengage when the user toggles
@@ -675,7 +884,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
                 auto* queue = data.outputParameterChanges->addParameterData(
                     kMemoryRecallId, index);
                 if (queue)
-                    queue->addPoint(0, 0.0, index);
+                    queue->addPoint(sliceBegin, 0.0, index);
             }
         }
 
@@ -685,7 +894,8 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
 
     // =========================================================================
     // M5: Capture Trigger Detection (FR-006, FR-007, FR-008, FR-009)
-    // Fires at block start, BEFORE any filter application (pre-filter capture).
+    // Fires at the start of the slice that begins at the trigger point (T3.32), BEFORE any filter application
+    // (pre-filter capture).
     // Must run before the early-return so capture works even with no note/analysis.
     // =========================================================================
     {
@@ -699,7 +909,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
             Krate::DSP::ResidualFrame captureResidual{};
 
             const float smoothedMorph =
-                morphPositionSmoother_.getCurrentValue();
+                morphPositionSmoother_.cellEnd();
 
             if (manualFreezeActive_ && smoothedMorph > 1e-6f)
             { // NOLINT(bugprone-branch-clone) branches assign from different sources
@@ -767,7 +977,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
                 auto* queue = data.outputParameterChanges->addParameterData(
                     kMemoryCaptureId, index);
                 if (queue)
-                    queue->addPoint(0, 0.0, index);
+                    queue->addPoint(sliceBegin, 0.0, index);
             }
         }
 
@@ -795,11 +1005,12 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
 
         if (!currentFreezeState && previousFreezeState_)
         {
+            beginHarmonicTransitionOnActiveVoices(manualFreezeRecoveryLengthSamples_);
             manualFreezeRecoverySamplesRemaining_ = manualFreezeRecoveryLengthSamples_;
             manualFreezeActive_ = false;
 
             // Spec B FR-016: Clear feedback buffer on freeze disengage
-            feedbackBuffer_.fill(0.0f);
+            feedbackRing_.reset();
         }
 
         previousFreezeState_ = currentFreezeState;
@@ -814,92 +1025,107 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
             if (v.active) { anyVoiceActive = true; break; }
         }
 
-        if (!anyVoiceActive || (!hasSampleAnalysis && !hasLiveFrame))
+        // BR-057, ruling R24 (b): after the last voice ends, the global clocks run on through the normal render
+        // (silent output) up to the first reference-cell tick, and stop there until a note-on activates a voice.
+        // The slicer cuts at every tick, so a tick is always a slice start (cellWorkDue_); stopping before the cell's
+        // work keeps 44.1 kHz / 512 as it was, where every block starts on a tick.
+        if (!anyVoiceActive && cellWorkDue_)
+            globalClocksStopped_ = true;
+
+        if ((!anyVoiceActive && globalClocksStopped_) || (!hasSampleAnalysis && !hasLiveFrame))
         {
-            for (Steinberg::int32 s = 0; s < numSamples; ++s)
+            for (Steinberg::int32 s = sliceBegin; s < sliceEnd; ++s)
             {
                 out[0][s] = 0.0f;
                 if (numOutputChannels >= 2) out[1][s] = 0.0f;
             }
             data.outputs[0].silenceFlags = (numOutputChannels >= 2) ? 0x3 : 0x1;
-            return Steinberg::kResultOk;
+            // Nothing sounds: the cell's work is skipped, as the silent call skipped it, and master gain has nothing
+            // to glide from.
+            cellWorkDue_ = false;
+            masterGainSmoother_.snapTo(masterGain_.load(std::memory_order_relaxed));
+            // The live analysis keeps running in silence; the ring takes the slice's silent output (T3.33)
+            processSidechainSlice(offset, n, out[0], numOutputChannels >= 2 ? out[1] : nullptr);
+            return;
         }
     }
 
-    // Hoist voice mode early (needed for all-voice operations below)
-    const float voiceModeNormEarly = voiceMode_.load(std::memory_order_relaxed);
-    const int voiceModeIdxEarly = std::clamp(
-        static_cast<int>(std::round(voiceModeNormEarly * 2.0f)), 0, 2);
-    constexpr int kVoiceCountsEarly[] = {1, 4, 8};
-    const int maxVoicesEarly = kVoiceCountsEarly[voiceModeIdxEarly];
-
-    // --- Update inharmonicity from parameter (all voices) ---
+    // The parameter reads run at the start of every slice (T3.32) into the call*_ members the slice reads.
+    // Read here, used by voice-setup
+    int targetResonanceType = 0;
+    float bodySize = 0.0f;
+    float bodyMaterial = 0.0f;
+    float bodyMix = 0.0f;
     {
-        float inharm = inharmonicityAmount_.load(std::memory_order_relaxed);
-        for (int vi = 0; vi < maxVoicesEarly; ++vi)
-            voices_[static_cast<size_t>(vi)].oscillatorBank.setInharmonicityAmount(inharm);
+        // Hoist voice mode early (needed for all-voice operations below)
+        const float voiceModeNormEarly = voiceMode_.load(std::memory_order_relaxed);
+        const int voiceModeIdxEarly = std::clamp(
+            static_cast<int>(std::round(voiceModeNormEarly * 2.0f)), 0, 2);
+        constexpr int kVoiceCountsEarly[] = {1, 4, 8};
+        const int maxVoicesEarly = kVoiceCountsEarly[voiceModeIdxEarly];
+
+        // --- Update inharmonicity from parameter (all voices), on the cell's slice only ---
+        // A Continuous value, changed only at ticks; the bank's setter recomputes the anti-aliasing gains from the
+        // modulated detune, so running it at every slice start would make the render depend on the slicing (T3.32).
+        if (cellWorkDue_)
+        {
+            float inharm = inharmonicityAmount_.load(std::memory_order_relaxed);
+            for (int vi = 0; vi < maxVoicesEarly; ++vi)
+                voices_[static_cast<size_t>(vi)].oscillatorBank.setInharmonicityAmount(inharm);
+        }
+
+        // --- Active partial count from user parameter ---
+        callActivePartialCount_ = getActivePartialCount();
+
+        // --- Compute hop size in samples for frame advancement ---
+        // Guard: analysis may be nullptr in sidechain mode (no sample loaded)
+        // llround in double: the expression the residual synth's grant uses, so the two clocks agree (T5.19, BR-188)
+        callHopSizeInSamples_ = analysis
+            ? static_cast<size_t>(std::llround(
+                static_cast<double>(analysis->hopTimeSec) * sampleRate_))
+            : 0;
+        callTotalFrames_ = analysis ? analysis->totalFrames : 0;
+
+        // --- M2: Get residual parameters and set smoother targets (FR-025) ---
+        syncLevelSmoothers(false);
+
+        // --- Spec 127: Physical model mix parameter (read once per block) ---
+        // Material params (decay, brightness, stretch, scatter) are read in
+        // broadcastFrameToVoices() and handleNoteOn() where they're applied.
+        callPhysModelMix_ = physModelMix_.load(std::memory_order_relaxed);
+
+        // Spec 128: Load exciter type once per block
+        const float exciterTypeNorm = exciterType_.load(std::memory_order_relaxed);
+        callExciterType_ = static_cast<ExciterType>(
+            std::clamp(static_cast<int>(std::round(exciterTypeNorm * 2.0f)), 0, 2));
+
+        // Spec 129 FR-029: Read resonance type once per block for crossfade detection
+        const float resTypeNorm = resonanceType_.load(std::memory_order_relaxed);
+        targetResonanceType = std::clamp(
+            static_cast<int>(std::round(resTypeNorm)), 0, 1);
+
+        // Spec 131: Read body resonance params once per block
+        bodySize = bodySize_.load(std::memory_order_relaxed);
+        bodyMaterial = bodyMaterial_.load(std::memory_order_relaxed);
+        bodyMix = bodyMix_.load(std::memory_order_relaxed);
+
+        // Spec 132: Apply sympathetic resonance params once per block
+        sympatheticResonance_.setAmount(
+            sympatheticAmount_.load(std::memory_order_relaxed));
+        sympatheticResonance_.setDecay(
+            sympatheticDecay_.load(std::memory_order_relaxed));
+
+        // Check if residual synthesis is available
+        callHasSampleResidual_ = hasSampleAnalysis &&
+                                 !analysis->residualFrames.empty() &&
+                                 voice_.residualSynth.isPrepared();
     }
-
-    // --- Active partial count from user parameter ---
-    const int activePartialCount = getActivePartialCount();
-
-    // --- Compute hop size in samples for frame advancement ---
-    // Guard: analysis may be nullptr in sidechain mode (no sample loaded)
-    const size_t hopSizeInSamples = analysis
-        ? static_cast<size_t>(
-            analysis->hopTimeSec * static_cast<float>(sampleRate_) + 0.5f)
-        : 0;
-    const size_t totalFrames = analysis ? analysis->totalFrames : 0;
-
-    // --- Get master gain ---
-    const float gain = masterGain_.load(std::memory_order_relaxed);
-
-    // --- M2: Get residual parameters and set smoother targets (FR-025) ---
-    const float harmLevelNorm = harmonicLevel_.load(std::memory_order_relaxed);
-    const float resLevelNorm = residualLevel_.load(std::memory_order_relaxed);
-    const float harmLevelPlain = harmLevelNorm * 2.0f;  // plain range 0-2
-    const float resLevelPlain = resLevelNorm * 2.0f;    // plain range 0-2
-    harmonicLevelSmoother_.setTarget(harmLevelPlain);
-    residualLevelSmoother_.setTarget(resLevelPlain);
-
-    // Brightness and transient emphasis: set smoother targets from atomics (FR-025)
-    const float brightnessNorm = residualBrightness_.load(std::memory_order_relaxed);
-    const float brightnessPlainTarget = brightnessNorm * 2.0f - 1.0f; // plain range -1 to +1
-    const float transientEmpNorm = transientEmphasis_.load(std::memory_order_relaxed);
-    const float transientEmpPlainTarget = transientEmpNorm * 2.0f;    // plain range 0 to 2
-    brightnessSmoother_.setTarget(brightnessPlainTarget);
-    transientEmphasisSmoother_.setTarget(transientEmpPlainTarget);
-
-    // --- Spec 127: Physical model mix parameter (read once per block) ---
-    // Material params (decay, brightness, stretch, scatter) are read in
-    // broadcastFrameToVoices() and handleNoteOn() where they're applied.
-    const float physModelMix = physModelMix_.load(std::memory_order_relaxed);
-
-    // Spec 128: Load exciter type once per block
-    const float exciterTypeNorm = exciterType_.load(std::memory_order_relaxed);
-    const auto exciterType = static_cast<ExciterType>(
-        std::clamp(static_cast<int>(std::round(exciterTypeNorm * 2.0f)), 0, 2));
-
-    // Spec 129 FR-029: Read resonance type once per block for crossfade detection
-    const float resTypeNorm = resonanceType_.load(std::memory_order_relaxed);
-    const int targetResonanceType = std::clamp(
-        static_cast<int>(std::round(resTypeNorm)), 0, 1);
-
-    // Spec 131: Read body resonance params once per block
-    const float bodySize = bodySize_.load(std::memory_order_relaxed);
-    const float bodyMaterial = bodyMaterial_.load(std::memory_order_relaxed);
-    const float bodyMix = bodyMix_.load(std::memory_order_relaxed);
-
-    // Spec 132: Apply sympathetic resonance params once per block
-    sympatheticResonance_.setAmount(
-        sympatheticAmount_.load(std::memory_order_relaxed));
-    sympatheticResonance_.setDecay(
-        sympatheticDecay_.load(std::memory_order_relaxed));
-
-    // Check if residual synthesis is available
-    const bool hasSampleResidual = hasSampleAnalysis &&
-                                    !analysis->residualFrames.empty() &&
-                                    voice_.residualSynth.isPrepared();
+    const int activePartialCount = callActivePartialCount_;
+    const size_t hopSizeInSamples = callHopSizeInSamples_;
+    const size_t totalFrames = callTotalFrames_;
+    const float physModelMix = callPhysModelMix_;
+    const ExciterType exciterType = callExciterType_;
+    const bool hasSampleResidual = callHasSampleResidual_;
 
     // In sidechain mode, live residual is always available if the pipeline produces it
     const bool hasLiveResidual = isSidechainMode && voice_.residualSynth.isPrepared();
@@ -938,26 +1164,20 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
                 manualFrozenResidualFrame_ = {};
             }
             manualFreezeActive_ = true;
+            frozenFrameChanged = true;
         }
 
         // Detect freeze disengage transition (on -> off)
         if (!currentFreezeState && previousFreezeState_)
         {
             // FR-006: Initiate 10ms crossfade from frozen to live
-            // Capture current oscillator output level for smooth crossfade
-            if (voice_.active) {
-                float captL = 0.0f;
-                float captR = 0.0f;
-                voice_.oscillatorBank.processStereo(captL, captR);
-                manualFreezeRecoveryOldLevel_ = (captL + captR) * 0.5f;
-            } else {
-                manualFreezeRecoveryOldLevel_ = 0.0f;
-            }
+            // Each active voice keeps its frozen bank as the outgoing signal (BR-191)
+            beginHarmonicTransitionOnActiveVoices(manualFreezeRecoveryLengthSamples_);
             manualFreezeRecoverySamplesRemaining_ = manualFreezeRecoveryLengthSamples_;
             manualFreezeActive_ = false;
 
             // Spec B FR-016: Clear feedback buffer on freeze disengage
-            feedbackBuffer_.fill(0.0f);
+            feedbackRing_.reset();
         }
 
         previousFreezeState_ = currentFreezeState;
@@ -986,39 +1206,50 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
                 newFilterType, stdPartials,
                 static_cast<int>(Krate::DSP::kMaxPartials), filterMask_);
             currentFilterType_ = newFilterType;
+            frozenFrameChanged = true;
         }
     }
 
 
     // --- Spec A: Update harmonic physics smoothers ---
-    warmthSmoother_.setTarget(warmth_.load(std::memory_order_relaxed));
-    warmthSmoother_.advanceSamples(
-        static_cast<size_t>(numSamples > 0 ? numSamples : 1));
-    couplingSmoother_.setTarget(coupling_.load(std::memory_order_relaxed));
-    couplingSmoother_.advanceSamples(
-        static_cast<size_t>(numSamples > 0 ? numSamples : 1));
-    stabilitySmoother_.setTarget(stability_.load(std::memory_order_relaxed));
-    stabilitySmoother_.advanceSamples(
-        static_cast<size_t>(numSamples > 0 ? numSamples : 1));
-    entropySmoother_.setTarget(entropy_.load(std::memory_order_relaxed));
-    entropySmoother_.advanceSamples(
-        static_cast<size_t>(numSamples > 0 ? numSamples : 1));
+    // Once per reference cell (T3.31, BR-186): one onTick per cell, read as cellEnd() at every frame load of the cell.
+    // The cell's work (here and the decay step below) runs in the slice that starts on the tick.
+    const bool cellWork = cellWorkDue_;
+    cellWorkDue_ = false;
+    if (cellWork)
+    {
+        warmthSmoother_.setTarget(warmth_.load(std::memory_order_relaxed));
+        warmthSmoother_.onTick();
+        couplingSmoother_.setTarget(coupling_.load(std::memory_order_relaxed));
+        couplingSmoother_.onTick();
+        stabilitySmoother_.setTarget(stability_.load(std::memory_order_relaxed));
+        stabilitySmoother_.onTick();
+        entropySmoother_.setTarget(entropy_.load(std::memory_order_relaxed));
+        entropySmoother_.onTick();
+    }
 
     // M6: Read modulator enable flags (used in frame loading and per-sample loop)
-    const bool mod1Enabled = mod1Enable_.load(std::memory_order_relaxed) > 0.5f;
-    const bool mod2Enabled = mod2Enable_.load(std::memory_order_relaxed) > 0.5f;
+    {
+        callMod1Enabled_ = mod1Enable_.load(std::memory_order_relaxed) > 0.5f;
+        callMod2Enabled_ = mod2Enable_.load(std::memory_order_relaxed) > 0.5f;
+    }
+    const bool mod1Enabled = callMod1Enabled_;
+    const bool mod2Enabled = callMod2Enabled_;
 
     // =========================================================================
     // M4: Morph interpolation + load frames into osc bank
     // When freeze active: morph between frozen (A) and live (B) frames
     // When freeze inactive: pass-through live frame (FR-016)
     // (FR-004, FR-005, FR-007, FR-010 to FR-018)
+    // Once per reference cell (T3.31, BR-186), as it ran once per call; and in the slice where a recall, a freeze
+    // engagement or a filter-type change gave it a new frame (the smoother then keeps the cell's value).
     // =========================================================================
-    if (manualFreezeActive_ && voice_.active)
+    if ((cellWork || frozenFrameChanged) && manualFreezeActive_ && voice_.active)
     {
         // Update morph position smoother (FR-017)
-        morphPositionSmoother_.setTarget(
-            morphPosition_.load(std::memory_order_relaxed));
+        if (cellWork)
+            morphPositionSmoother_.setTarget(
+                morphPosition_.load(std::memory_order_relaxed));
 
         // Determine which live frame to use as State B
         Krate::DSP::HarmonicFrame liveFrame{};
@@ -1035,11 +1266,10 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
                 liveResidualFrame = analysis->getResidualFrame(voice_.currentFrameIndex);
         }
 
-        // Advance smoother by block size to get smoothed value (FR-017)
-        // Use advanceSamples for correct convergence at block-rate processing
-        morphPositionSmoother_.advanceSamples(
-            static_cast<size_t>(numSamples > 0 ? numSamples : 1));
-        const float smoothedMorph = morphPositionSmoother_.getCurrentValue();
+        // Advance the smoother by one reference cell to get the smoothed value (FR-017)
+        if (cellWork)
+            morphPositionSmoother_.onTick();
+        const float smoothedMorph = morphPositionSmoother_.cellEnd();
 
         // Morph with early-out optimization (T061)
         if (smoothedMorph < 1e-6f)
@@ -1072,19 +1302,20 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
         // Load morphed+filtered frame into oscillator bank
         // M6 FR-025: Apply modulator amplitude modulation before loading
         applyModulatorAmplitude(mod1Enabled, mod2Enabled);
-        applyHarmonicPhysics();
+        applyHarmonicPhysics(static_cast<double>(cell_.interval()) / sampleRate_);  // once per reference cell
         broadcastFrameToVoices(activePartialCount, true);
     }
 
-    // For sidechain mode: if a new live frame arrived this block, load it into
-    // the oscillator bank and residual synth. This happens once per process() call
-    // (not per-sample) since the live pipeline produces frames at STFT hop rate.
+    // For sidechain mode: when a new live frame was loaded at the start of this slice (the sample the live analysis
+    // emitted it, T3.33), load it into the oscillator bank and residual synth: once per emitted frame, at the
+    // analysis hop rate, never per call or per slice (BR-050, BR-051).
     // FR-007: Skip when manual freeze is active (manual takes priority)
     // A gated frame (f0=0, confidence=0) from the noise gate still enters this
     // block so the confidence gate can trigger freeze + spectral decay.
     const bool hasLiveF0 = currentLiveFrame_.f0 > 0.0f;
-    const bool gotGatedFrame = newLiveFrameThisBlock && !hasLiveF0;
-    if (!manualFreezeActive_ && isSidechainMode && (hasLiveF0 || gotGatedFrame))
+    const bool gotGatedFrame = newLiveFrameThisSlice && !hasLiveF0;
+    bool decayActivatedHere = false;
+    if (!manualFreezeActive_ && isSidechainMode && newLiveFrameThisSlice && (hasLiveF0 || gotGatedFrame))
     {
         // Apply confidence-gated freeze (FR-010, FR-052) to live frames
         float recoveryThreshold = voice_.isFrozen
@@ -1104,10 +1335,8 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
             {
                 voice_.isFrozen = false;
                 voice_.spectralDecay.deactivate();
-                float captL = 0.0f;
-                float captR = 0.0f;
-                voice_.oscillatorBank.processStereo(captL, captR);
-                voice_.freezeRecoveryOldLevel = (captL + captR) * 0.5f;
+                if (voice_.active)
+                    voice_.beginHarmonicTransition(voice_.freezeRecoveryLengthSamples);
                 voice_.freezeRecoverySamplesRemaining = voice_.freezeRecoveryLengthSamples;
             }
             voice_.lastGoodFrame = currentLiveFrame_;
@@ -1122,7 +1351,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
 
             // M6 FR-025: Apply modulator amplitude modulation
             applyModulatorAmplitude(mod1Enabled, mod2Enabled);
-            applyHarmonicPhysics();
+            applyHarmonicPhysics(livePhysicsPeriodSeconds());  // once per live frame
             broadcastFrameToVoices(activePartialCount, true);
         }
         else
@@ -1138,18 +1367,32 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
             {
                 voice_.morphedFrame = voice_.lastGoodFrame;
                 voice_.spectralDecay.activate(voice_.morphedFrame);
-            }
+                decayActivatedHere = true;
 
-            // Apply per-partial spectral decay to the held frame each block.
-            // This produces a natural fade-out where higher partials die first.
-            if (voice_.spectralDecay.isActive() && !voice_.spectralDecay.isFullyDecayed())
-            {
-                voice_.spectralDecay.processBlock(voice_.morphedFrame);
+                // The activating call decays the held frame once, as before; every later step is the cell's
+                // (below).
+                if (voice_.spectralDecay.isActive() && !voice_.spectralDecay.isFullyDecayed())
+                {
+                    voice_.spectralDecay.processBlock(voice_.morphedFrame);
 
-                // Re-load decayed frame into all active voices
-                broadcastFrameToVoices(activePartialCount, true);
+                    // Re-load decayed frame into all active voices
+                    broadcastFrameToVoices(activePartialCount, true);
+                }
             }
         }
+    }
+
+    // Apply per-partial spectral decay to the held frame once per reference cell (T3.31, BR-052): the coefficient is
+    // the cell's (prepared with cell_.interval()), so the fade runs in time whatever the host block. Not at the tick
+    // the decay was activated on, which stepped it already.
+    // This produces a natural fade-out where higher partials die first.
+    if (cellWork && !decayActivatedHere && isSidechainMode && !manualFreezeActive_ && voice_.isFrozen &&
+        voice_.spectralDecay.isActive() && !voice_.spectralDecay.isFullyDecayed())
+    {
+        voice_.spectralDecay.processBlock(voice_.morphedFrame);
+
+        // Re-load decayed frame into all active voices
+        broadcastFrameToVoices(activePartialCount, true);
     }
 
 
@@ -1158,10 +1401,13 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
     // When evolution is enabled AND blend is NOT enabled, the evolution engine
     // overrides the normal morph/freeze frame selection path (FR-022).
     // =========================================================================
-    const bool evolutionEnabled =
-        evolutionEnable_.load(std::memory_order_relaxed) > 0.5f;
-    const bool blendEnabled =
-        blendEnable_.load(std::memory_order_relaxed) > 0.5f;
+    // At the start of every slice (T3.32).
+    {
+        callEvolutionEnabled_ = evolutionEnable_.load(std::memory_order_relaxed) > 0.5f;
+        callBlendEnabled_ = blendEnable_.load(std::memory_order_relaxed) > 0.5f;
+    }
+    const bool evolutionEnabled = callEvolutionEnabled_;
+    const bool blendEnabled = callBlendEnabled_;
 
     // Update evolution engine parameters from smoothers (FR-023)
     if (evolutionEnabled)
@@ -1184,32 +1430,17 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
     }
 
     // --- M6: Update stereo spread and detune spread from smoothers ---
-    stereoSpreadSmoother_.setTarget(stereoSpread_.load(std::memory_order_relaxed));
-    detuneSpreadSmoother_.setTarget(detuneSpread_.load(std::memory_order_relaxed));
+    {
+        stereoSpreadSmoother_.setTarget(stereoSpread_.load(std::memory_order_relaxed));
+        detuneSpreadSmoother_.setTarget(detuneSpread_.load(std::memory_order_relaxed));
+    }
 
-    // --- M6: Update modulator parameters (FR-024, FR-033) ---
+    // --- M6: Update modulator parameters (FR-024, FR-033); the rate targets are set on the cell (onCell) ---
     if (mod1Enabled)
     {
         const float waveNorm = mod1Waveform_.load(std::memory_order_relaxed);
         mod1_.setWaveform(static_cast<ModulatorWaveform>(
             std::clamp(static_cast<int>(std::round(waveNorm * 4.0f)), 0, 4)));
-
-        float mod1RatePlain;
-        if (mod1RateSync_.load(std::memory_order_relaxed) > 0.5f)
-        {
-            const float noteNorm = mod1NoteValue_.load(std::memory_order_relaxed);
-            const int noteIdx = std::clamp(static_cast<int>(std::round(noteNorm * 20.0f)), 0, 20);
-            const auto mapping = Krate::DSP::getNoteValueFromDropdown(noteIdx);
-            const float beats = Krate::DSP::getBeatsForNote(mapping.note, mapping.modifier);
-            mod1RatePlain = static_cast<float>(tempoBPM_ / (60.0 * static_cast<double>(beats)));
-            mod1RatePlain = std::clamp(mod1RatePlain, 0.01f, 100.0f);
-        }
-        else
-        {
-            const float rateNorm = mod1Rate_.load(std::memory_order_relaxed);
-            mod1RatePlain = kModRateHzRange.toPlain(rateNorm);
-        }
-        mod1RateSmoother_.setTarget(mod1RatePlain);
 
         const float depthVal = mod1Depth_.load(std::memory_order_relaxed);
         mod1DepthSmoother_.setTarget(depthVal);
@@ -1231,23 +1462,6 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
         mod2_.setWaveform(static_cast<ModulatorWaveform>(
             std::clamp(static_cast<int>(std::round(waveNorm * 4.0f)), 0, 4)));
 
-        float mod2RatePlain;
-        if (mod2RateSync_.load(std::memory_order_relaxed) > 0.5f)
-        {
-            const float noteNorm = mod2NoteValue_.load(std::memory_order_relaxed);
-            const int noteIdx = std::clamp(static_cast<int>(std::round(noteNorm * 20.0f)), 0, 20);
-            const auto mapping = Krate::DSP::getNoteValueFromDropdown(noteIdx);
-            const float beats = Krate::DSP::getBeatsForNote(mapping.note, mapping.modifier);
-            mod2RatePlain = static_cast<float>(tempoBPM_ / (60.0 * static_cast<double>(beats)));
-            mod2RatePlain = std::clamp(mod2RatePlain, 0.01f, 100.0f);
-        }
-        else
-        {
-            const float rateNorm = mod2Rate_.load(std::memory_order_relaxed);
-            mod2RatePlain = kModRateHzRange.toPlain(rateNorm);
-        }
-        mod2RateSmoother_.setTarget(mod2RatePlain);
-
         const float depthVal = mod2Depth_.load(std::memory_order_relaxed);
         mod2DepthSmoother_.setTarget(depthVal);
 
@@ -1263,59 +1477,70 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
     }
 
     // --- Process each sample ---
-    bool hasSoundOutput = false;
-    const bool hasResidual = isSidechainMode ? hasLiveResidual : hasSampleResidual;
+    // The call's sound flag accumulates over its slices (cleared in process() before the slicer runs).
+    bool hasSoundOutput = callHasSoundOutput_;
 
-    // Hoist voice mode outside per-sample loop (avoid atomic load per sample)
-    const float voiceModeNorm = voiceMode_.load(std::memory_order_relaxed);
-    const int voiceModeIdx = std::clamp(
-        static_cast<int>(std::round(voiceModeNorm * 2.0f)), 0, 2);
-    constexpr int kVoiceCounts[] = {1, 4, 8};
-    const int maxVoicesThisBlock = kVoiceCounts[voiceModeIdx];
-
-    // Spec 129 FR-029: Detect resonance type change and initiate crossfade
-    // for all active voices whose active type differs from the target.
-    for (int vi = 0; vi < maxVoicesThisBlock; ++vi)
+    // At the start of every slice (T3.32).
     {
-        auto& v = voices_[static_cast<size_t>(vi)];
-        if (!v.active) continue;
-        if (!v.crossfadeActive && v.activeResonanceType_ != targetResonanceType)
-        {
-            v.crossfadeActive = true;
-            v.crossfadeFromType = v.activeResonanceType_;
-            v.crossfadeToType = targetResonanceType;
-            // ~23ms at current sample rate
-            v.crossfadeTotalSamples = std::max(
-                static_cast<int>(0.023 * sampleRate_), 1);
-            v.crossfadeSamplesRemaining = v.crossfadeTotalSamples;
-        }
-    }
+        callHasResidual_ = isSidechainMode ? hasLiveResidual : hasSampleResidual;
 
-    // Spec 130 FR-020: Enable/disable bowed-mode coupling on modal resonator
-    {
-        const bool isBowExciter = (exciterType == ExciterType::Bow);
-        const float bPos = bowPosition_.load(std::memory_order_relaxed);
+        // Hoist voice mode outside per-sample loop (avoid atomic load per sample)
+        const float voiceModeNorm = voiceMode_.load(std::memory_order_relaxed);
+        const int voiceModeIdx = std::clamp(
+            static_cast<int>(std::round(voiceModeNorm * 2.0f)), 0, 2);
+        constexpr int kVoiceCounts[] = {1, 4, 8};
+        callMaxVoices_ = kVoiceCounts[voiceModeIdx];
+        const int maxVoicesThisBlock = callMaxVoices_;
+
+        // Spec 129 FR-029: Detect resonance type change and initiate crossfade
+        // for all active voices whose active type differs from the target.
         for (int vi = 0; vi < maxVoicesThisBlock; ++vi)
         {
             auto& v = voices_[static_cast<size_t>(vi)];
             if (!v.active) continue;
-            // Bowed-mode coupling active when exciter is Bow and resonator is modal (type 0)
-            bool bowModalActive = isBowExciter && (v.activeResonanceType_ == 0);
-            v.modalResonator.setBowModeActive(bowModalActive);
-            if (bowModalActive)
-                v.modalResonator.setBowPosition(bPos);
+            if (!v.crossfadeActive && v.activeResonanceType_ != targetResonanceType)
+            {
+                v.crossfadeActive = true;
+                v.crossfadeFromType = v.activeResonanceType_;
+                v.crossfadeToType = targetResonanceType;
+                // ~23ms at current sample rate
+                v.crossfadeTotalSamples = std::max(
+                    static_cast<int>(0.023 * sampleRate_), 1);
+                v.crossfadeSamplesRemaining = v.crossfadeTotalSamples;
+            }
+        }
+
+        // Spec 130 FR-020: Enable/disable bowed-mode coupling on modal resonator
+        {
+            const bool isBowExciter = (exciterType == ExciterType::Bow);
+            const float bPos = bowPosition_.load(std::memory_order_relaxed);
+            for (int vi = 0; vi < maxVoicesThisBlock; ++vi)
+            {
+                auto& v = voices_[static_cast<size_t>(vi)];
+                if (!v.active) continue;
+                // Bowed-mode coupling active when exciter is Bow and resonator is modal (type 0)
+                bool bowModalActive = isBowExciter && (v.activeResonanceType_ == 0);
+                v.modalResonator.setBowModeActive(bowModalActive);
+                if (bowModalActive)
+                    v.modalResonator.setBowPosition(bPos);
+            }
+        }
+
+        // Spec 131: Set body resonance params per voice, once per block
+        for (int vi = 0; vi < maxVoicesThisBlock; ++vi)
+        {
+            auto& v = voices_[static_cast<size_t>(vi)];
+            if (!v.active) continue;
+            v.bodyResonance.setParams(bodySize, bodyMaterial, bodyMix);
         }
     }
+    const bool hasResidual = callHasResidual_;
+    const int maxVoicesThisBlock = callMaxVoices_;
 
-    // Spec 131: Set body resonance params per voice, once per block
-    for (int vi = 0; vi < maxVoicesThisBlock; ++vi)
-    {
-        auto& v = voices_[static_cast<size_t>(vi)];
-        if (!v.active) continue;
-        v.bodyResonance.setParams(bodySize, bodyMaterial, bodyMix);
-    }
+    // --- Master gain (BR-056): smoothed per sample toward the value of this slice ---
+    masterGainSmoother_.setTarget(masterGain_.load(std::memory_order_relaxed));
 
-    for (Steinberg::int32 s = 0; s < numSamples; ++s)
+    for (Steinberg::int32 s = sliceBegin; s < sliceEnd; ++s)
     {
         // --- Frame advancement (FR-047) -- only in sample mode ---
         // FR-007: Skip frame advancement when manual freeze is active
@@ -1352,10 +1577,8 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
                         if (voice_.isFrozen)
                         {
                             voice_.isFrozen = false;
-                            float captL = 0.0f;
-                            float captR = 0.0f;
-                            voice_.oscillatorBank.processStereo(captL, captR);
-                            voice_.freezeRecoveryOldLevel = (captL + captR) * 0.5f;
+                            if (voice_.active)
+                                voice_.beginHarmonicTransition(voice_.freezeRecoveryLengthSamples);
                             voice_.freezeRecoverySamplesRemaining = voice_.freezeRecoveryLengthSamples;
                         }
                         voice_.lastGoodFrame = frame;
@@ -1369,7 +1592,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
 
                         // M6 FR-025: Apply modulator amplitude modulation
                         applyModulatorAmplitude(mod1Enabled, mod2Enabled);
-                        applyHarmonicPhysics();
+                        applyHarmonicPhysics(kSamplePhysicsPeriodSeconds);
 
                         if (hasSampleResidual)
                         {
@@ -1459,7 +1682,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
 
                     // M6 FR-025: Apply modulator amplitude modulation
                     applyModulatorAmplitude(mod1Enabled, mod2Enabled);
-                    applyHarmonicPhysics();
+                    applyHarmonicPhysics(kSamplePhysicsPeriodSeconds);
                     broadcastFrameToVoices(activePartialCount, true);
                 }
             }
@@ -1529,7 +1752,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
 
                 // Apply modulator amplitude modulation
                 applyModulatorAmplitude(mod1Enabled, mod2Enabled);
-                applyHarmonicPhysics();
+                applyHarmonicPhysics(kSamplePhysicsPeriodSeconds);
                 broadcastFrameToVoices(activePartialCount, true);
             }
         }
@@ -1646,6 +1869,14 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
             float vL = 0.0f;
             float vR = 0.0f;
             v.oscillatorBank.processStereo(vL, vR);
+            // BR-191 (R19 (a), T4.11 (2)): freeze / source / recovery / steal transitions
+            // crossfade the outgoing bank into the live one, linear gains.
+            v.applyHarmonicTransition(vL, vR);
+            // BR-060 (R19): the ADSR advances once per voice per sample; the bow and the
+            // gain stage below read that one value.
+            const bool advanceAdsr =
+                adsrActive || v.inAdsrRelease || exciterType == ExciterType::Bow;
+            const float envVal = advanceAdsr ? v.adsr.process() : 0.0f;
             // Spec 128/130 FR-030: Select excitation source based on exciter type
             // FR-015/FR-016/FR-017: Unified exciter interface — pass resonator feedback velocity
             float feedbackVelocity = (v.activeResonanceType_ == 1)
@@ -1660,8 +1891,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
             case ExciterType::Bow:
             {
                 // Bow-specific pre-processing: feed ADSR and resonator energy
-                float adsrValue = v.adsr.process();
-                v.bowExciter.setEnvelopeValue(adsrValue);
+                v.bowExciter.setEnvelopeValue(envVal);
                 if (v.activeResonanceType_ == 1)
                     v.bowExciter.setResonatorEnergy(
                         v.waveguideString.getControlEnergy());
@@ -1676,6 +1906,9 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
                 break;
             }
             float residualSample = excitation;
+            // Every exciter into the modal bank as a force integrated per sample (T5.19 the residual, T9.27 Impact and
+            // Bow; 1 at 44.1 kHz)
+            const float modalExcitation = (modalDriveScale_ != 1.0f) ? excitation * modalDriveScale_ : excitation;
 
             // M2: Mix harmonic and residual per voice
             // Phase 3: expressionBrightness modulates the harmonic/residual balance.
@@ -1705,7 +1938,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
             {
                 // During crossfade: run both resonators with same excitation
                 float modalOut = v.modalResonator.processSample(
-                    excitation, v.chokeDecayScale_);
+                    modalExcitation, v.chokeDecayScale_);
                 float wgOut = v.waveguideString.process(excitation);
 
                 // Determine which is old/new
@@ -1749,7 +1982,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
             } else {
                 // Modal mode (default)
                 physicalSample = v.modalResonator.processSample(
-                    excitation, v.chokeDecayScale_);
+                    modalExcitation, v.chokeDecayScale_);
             }
 
             // Spec 131: Apply body resonance post-processing to all resonator paths
@@ -1766,25 +1999,12 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
             vL = vL * perVoiceHarmLevel + monoMix;
             vR = vR * perVoiceHarmLevel + monoMix;
 
-            // --- Per-voice freeze recovery crossfade (FR-053) ---
+            // --- Per-voice freeze recovery / anti-click clocks (FR-053, FR-054) ---
+            // The fades themselves are the harmonic transition above (BR-191).
             if (v.freezeRecoverySamplesRemaining > 0)
-            {
-                float fadeProgress = static_cast<float>(v.freezeRecoverySamplesRemaining) /
-                                     static_cast<float>(v.freezeRecoveryLengthSamples);
-                vL = v.freezeRecoveryOldLevel * fadeProgress + vL * (1.0f - fadeProgress);
-                vR = v.freezeRecoveryOldLevel * fadeProgress + vR * (1.0f - fadeProgress);
                 v.freezeRecoverySamplesRemaining--;
-            }
-
-            // --- Per-voice anti-click crossfade (FR-054) ---
             if (v.antiClickSamplesRemaining > 0)
-            {
-                float fadeProgress = static_cast<float>(v.antiClickSamplesRemaining) /
-                                     static_cast<float>(v.antiClickLengthSamples);
-                vL = v.antiClickOldLevel * fadeProgress + vL * (1.0f - fadeProgress);
-                vR = v.antiClickOldLevel * fadeProgress + vR * (1.0f - fadeProgress);
                 v.antiClickSamplesRemaining--;
-            }
 
             // --- Per-voice velocity scaling (FR-050) ---
             vL *= v.velocityGain;
@@ -1810,7 +2030,6 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
             // --- Per-voice ADSR envelope gain ---
             if (adsrActive)
             {
-                float envVal = v.adsr.process();
                 float smoothedAmount = v.adsrAmountSmoother.process();
                 float adsrGain = 1.0f - smoothedAmount + smoothedAmount * envVal;
                 vL *= adsrGain;
@@ -1820,8 +2039,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
             {
                 // QS-14: adsrAmount was automated to 0 while this voice was still
                 // in its ADSR release, so the global gate above went false. Keep
-                // advancing the envelope so the release can finish.
-                (void)v.adsr.process();
+                // advancing the envelope so the release can finish (advanced above).
                 (void)v.adsrAmountSmoother.process();
             }
 
@@ -1834,6 +2052,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
                 v.active = false;
                 v.inAdsrRelease = false;
                 v.oscillatorBank.reset();
+                v.transitionSamplesRemaining = 0; // no outgoing tail into the next note
                 v.residualSynth.reset();
                 // Signal finished to allocator (poly mode)
                 if (maxVoicesThisBlock > 1)
@@ -1855,6 +2074,7 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
                     v.inRelease = false;
                     v.releaseGain = 1.0f;
                     v.oscillatorBank.reset();
+                    v.transitionSamplesRemaining = 0; // no outgoing tail into the next note
                     v.residualSynth.reset();
                     if (maxVoicesThisBlock > 1)
                         voiceAllocator_.voiceFinished(static_cast<size_t>(vi));
@@ -1876,29 +2096,12 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
             sampleR *= comp;
         }
 
-        // --- Source switch crossfade (FR-011) ---
+        // --- Source switch (FR-011) and M4 manual freeze recovery (FR-006) clocks ---
+        // The fades themselves are the per-voice harmonic transitions (BR-191).
         if (sourceCrossfadeSamplesRemaining_ > 0)
-        {
-            float fadeProgress = static_cast<float>(sourceCrossfadeSamplesRemaining_) /
-                                 static_cast<float>(sourceCrossfadeLengthSamples_);
-            sampleL = sourceCrossfadeOldLevel_ * fadeProgress +
-                      sampleL * (1.0f - fadeProgress);
-            sampleR = sourceCrossfadeOldLevel_ * fadeProgress +
-                      sampleR * (1.0f - fadeProgress);
             sourceCrossfadeSamplesRemaining_--;
-        }
-
-        // --- M4: Manual freeze recovery crossfade (FR-006) ---
         if (manualFreezeRecoverySamplesRemaining_ > 0)
-        {
-            float fadeProgress = static_cast<float>(manualFreezeRecoverySamplesRemaining_) /
-                                 static_cast<float>(manualFreezeRecoveryLengthSamples_);
-            sampleL = manualFreezeRecoveryOldLevel_ * fadeProgress +
-                      sampleL * (1.0f - fadeProgress);
-            sampleR = manualFreezeRecoveryOldLevel_ * fadeProgress +
-                      sampleR * (1.0f - fadeProgress);
             manualFreezeRecoverySamplesRemaining_--;
-        }
 
         // --- Spec 132: Sympathetic resonance (post-voice-sum, pre-master-gain) ---
         {
@@ -1908,7 +2111,8 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
             sampleR += sympatheticOut;
         }
 
-        // --- Master gain ---
+        // --- Master gain --- (smoothed per sample, kMasterGainSmoothMs: a step glides, BR-056)
+        const float gain = masterGainSmoother_.process();
         sampleL *= gain;
         sampleR *= gain;
 
@@ -1961,61 +2165,12 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
             hasSoundOutput = true;
     }
 
-    // Spec B FR-002, FR-006, FR-014: Capture mono output into feedback buffer
-    // Only active in sidechain mode (InputSource::Sidechain)
-    {
-        const int currentSource =
-            inputSource_.load(std::memory_order_relaxed) > 0.5f ? 1 : 0;
-        if (currentSource == 1)
-        {
-            const auto count = std::min(numSamples,
-                static_cast<Steinberg::int32>(feedbackBuffer_.size()));
+    // The sidechain path of this slice (T3.33): the output into the feedback ring, the sidechain into the live analysis
+    processSidechainSlice(offset, n, out[0], numOutputChannels >= 2 ? out[1] : nullptr);
 
-            if (numOutputChannels >= 2)
-            {
-                for (Steinberg::int32 s = 0; s < count; ++s)
-                {
-                    feedbackBuffer_[static_cast<size_t>(s)] =
-                        (out[0][s] + out[1][s]) * 0.5f;
-                }
-            }
-            else
-            {
-                for (Steinberg::int32 s = 0; s < count; ++s)
-                    feedbackBuffer_[static_cast<size_t>(s)] = out[0][s];
-            }
-
-            // FR-013: Apply per-block exponential decay
-            const float decayAmount =
-                feedbackDecay_.load(std::memory_order_relaxed);
-            if (decayAmount > 0.0f)
-            {
-                const float decayCoeff = std::exp(
-                    -decayAmount * static_cast<float>(count)
-                    / static_cast<float>(sampleRate_));
-                for (Steinberg::int32 s = 0; s < count; ++s)
-                    feedbackBuffer_[static_cast<size_t>(s)] *= decayCoeff;
-            }
-        }
-    }
-
-    if (hasSoundOutput) {
-        data.outputs[0].silenceFlags = 0;
-    } else {
-        data.outputs[0].silenceFlags = (numOutputChannels >= 2) ? 0x3 : 0x1;
-    }
-
-    // Spec 124 T048: Update ADSR playback state atomics for ADSRDisplay visualization
-    adsrEnvelopeOutput_.store(voice_.adsr.getOutput(), std::memory_order_relaxed);
-    adsrStage_.store(static_cast<int>(voice_.adsr.getStage()), std::memory_order_relaxed);
-    adsrActive_.store(voice_.adsr.isActive(), std::memory_order_relaxed);
-
-    // M7: Send display data to controller (FR-048)
-    // Only when producing output and processing samples (SC-008)
-    if (data.numOutputs > 0 && numSamples > 0)
-        sendDisplayData(data);
-
-    return Steinberg::kResultOk;
+    // What the publishing after run() reads
+    callHasSoundOutput_ = hasSoundOutput;
+    callRendered_ = true;
 }
 
 // ==============================================================================
@@ -2049,6 +2204,61 @@ Steinberg::tresult PLUGIN_API Processor::canProcessSampleSize(
     if (symbolicSampleSize == Steinberg::Vst::kSample32)
         return Steinberg::kResultTrue;
     return Steinberg::kResultFalse;
+}
+
+// ==============================================================================
+// Level smoothers from their parameters (block-rate T6.16, BR-130)
+// ==============================================================================
+void Processor::syncLevelSmoothers(bool snap) noexcept
+{
+    const float harmLevelPlain = harmonicLevel_.load(std::memory_order_relaxed) * 2.0f;                // 0 to 2
+    const float resLevelPlain = residualLevel_.load(std::memory_order_relaxed) * 2.0f;                 // 0 to 2
+    const float brightnessPlain = residualBrightness_.load(std::memory_order_relaxed) * 2.0f - 1.0f;   // -1 to +1
+    const float transientEmpPlain = transientEmphasis_.load(std::memory_order_relaxed) * 2.0f;         // 0 to 2
+    harmonicLevelSmoother_.setTarget(harmLevelPlain);
+    residualLevelSmoother_.setTarget(resLevelPlain);
+    brightnessSmoother_.setTarget(brightnessPlain);
+    transientEmphasisSmoother_.setTarget(transientEmpPlain);
+    if (snap)
+    {
+        harmonicLevelSmoother_.snapTo(harmLevelPlain);
+        residualLevelSmoother_.snapTo(resLevelPlain);
+        brightnessSmoother_.snapTo(brightnessPlain);
+        transientEmphasisSmoother_.snapTo(transientEmpPlain);
+    }
+}
+
+// ==============================================================================
+// Residual analysis geometry (block-rate T5.19, BR-065, BR-188)
+// ==============================================================================
+void Processor::syncResidualGeometry() noexcept
+{
+    const SampleAnalysis* analysis = currentAnalysis_.load(std::memory_order_acquire);
+    const bool isSidechainMode = inputSource_.load(std::memory_order_relaxed) > 0.5f;
+
+    // The live pipeline analyses at its analysis rate (44.1 kHz at every host rate, T5.33, T9.47) with the short
+    // window; its frames come every 512 analysis samples.
+    double rate = liveAnalysis_.isPrepared() ? liveAnalysis_.analysisSampleRate() : sampleRate_;
+    std::size_t fftSize = kShortWindowConfig.fftSize;
+    double hopSeconds = sampleRate_ > 0.0 ? liveHopSeconds() : 0.0;
+    if (!isSidechainMode && analysis != nullptr && !analysis->residualFrames.empty() &&
+        analysis->sampleRate > 0.0f && analysis->analysisFFTSize > 0 && analysis->hopTimeSec > 0.0f)
+    {
+        rate = static_cast<double>(analysis->sampleRate);
+        fftSize = analysis->analysisFFTSize;
+        hopSeconds = static_cast<double>(analysis->hopTimeSec);
+    }
+
+    if (residualGeometryValid_ && rate == residualGeometryRate_ && fftSize == residualGeometryFftSize_ &&
+        hopSeconds == residualGeometryHopSeconds_)
+        return;
+
+    for (auto& voice : voices_)
+        voice.residualSynth.setAnalysisGeometry(rate, fftSize, hopSeconds);
+    residualGeometryRate_ = rate;
+    residualGeometryFftSize_ = fftSize;
+    residualGeometryHopSeconds_ = hopSeconds;
+    residualGeometryValid_ = true;
 }
 
 // ==============================================================================
@@ -2124,12 +2334,14 @@ void Processor::loadSample(const std::string& filePath)
 // ==============================================================================
 // Apply Harmonic Physics (Spec A: FR-020, FR-021)
 // ==============================================================================
-void Processor::applyHarmonicPhysics() noexcept
+void Processor::applyHarmonicPhysics(double periodSeconds) noexcept
 {
-    harmonicPhysics_.setWarmth(warmthSmoother_.getCurrentValue());
-    harmonicPhysics_.setCoupling(couplingSmoother_.getCurrentValue());
-    harmonicPhysics_.setStability(stabilitySmoother_.getCurrentValue());
-    harmonicPhysics_.setEntropy(entropySmoother_.getCurrentValue());
+    harmonicPhysics_.setFramePeriodSeconds(periodSeconds);  // no allocation; recomputes only on a change
+    // The current reference cell's values (T3.31): every frame built in a cell reads the same, whatever the block
+    harmonicPhysics_.setWarmth(warmthSmoother_.cellEnd());
+    harmonicPhysics_.setCoupling(couplingSmoother_.cellEnd());
+    harmonicPhysics_.setStability(stabilitySmoother_.cellEnd());
+    harmonicPhysics_.setEntropy(entropySmoother_.cellEnd());
     harmonicPhysics_.processFrame(voice_.morphedFrame);
 }
 

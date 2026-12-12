@@ -352,13 +352,15 @@ Paths are relative to `dsp/include/krate/dsp/` unless stated. Every row was open
   - No existing declaration, signature, default or behaviour changes. No existing code may come to depend on member
     order.
   - The default is `GlideMode::ConstantTime`.
-- **FR-021 Constant-time (existing).** The behaviour is exactly today's: the glide reaches its target in the portamento
-  time T regardless of distance (`smoother.h:100–108`).
-  - With `GlideMode::ConstantTime`, the `processPortamento()` sequence is **bit-identical** to the pre-change
-    `MonoHandler`.
-  - This holds for every call sequence in the existing `mono_handler_test.cpp`, plus a seeded random event script.
-  - The reference is a frozen copy of today's class in a test-only header under a test namespace (the
-    `profundum_phase1_core_ref.h` pattern). It is never a stored float golden.
+- **FR-021 Constant-time (existing).** The glide reaches its target in the portamento time T regardless of distance.
+  - Amended 2026-12-02 (ruling R10 (a), block-rate audit BR-247, task T5.28): ConstantTime is no longer
+    bit-identical to the pre-change float ramp. It runs on the double-precision `PreciseLinearRamp` and lasts exactly
+    the displayed time, `llround(T · fs / 1000)` samples within 1, at every sample rate (the float ramp missed it by
+    up to 19 % at 44.1 kHz and stalled at 176.4 / 192 kHz).
+  - Against the frozen copy of the pre-change class (a test-only header under a test namespace, the
+    `profundum_phase1_core_ref.h` pattern, never a stored float golden), every event field, `hasActiveNote()` and
+    every settled pitch stay bit-identical, for every call sequence in the existing `mono_handler_test.cpp` plus a
+    seeded random event script; the per-sample glide values are checked against the exact law instead.
 - **FR-022 Constant-rate (D-6).** The portamento time T is read as **milliseconds per octave**.
   - A glide over Δ semitones lasts T·|Δ|/12.
   - A retarget mid-glide keeps the rate: the new glide lasts T·|Δ_remaining|/12 from the current pitch.

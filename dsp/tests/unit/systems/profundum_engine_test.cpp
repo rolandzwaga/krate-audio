@@ -35,6 +35,7 @@
 #include <krate/dsp/systems/vorago_engine.h>
 
 #include "bass_morph_state_helpers.h"
+#include "dsp_partition_check.h"   // block-rate T3.2: checkPartitionInvariant
 #include "profundum_voice_engine_test_helpers.h"
 
 #include <krate/dsp/core/midi_utils.h>
@@ -201,12 +202,12 @@ void peRender(ProfundumEngine& e, PeStereo& out, std::size_t n, std::size_t bloc
 
 TEST_CASE("VoiceEngine_StaticContract", "[systems][profundum][voice-engine][fr-020][fr-025][sc-022]") {
     using E = ProfundumEngine;
-    STATIC_REQUIRE(E::kLimiterLookaheadSamples == 64);   // FR-025 as amended by G14-1: the limiter look-ahead is the chain's only latency
-    {
+    STATIC_REQUIRE(E::kLimiterLookaheadMs == 64.0 * 1000.0 / 44100.0);   // R9 (a): 64 samples at 44.1 kHz, in ms
+    {   // FR-025 as amended by G14-1 and R9 (a): the limiter look-ahead (1.4512 ms) is the chain's only latency
         E e;
         CHECK(e.latencySamples() == 0u);   // before prepare
         e.prepare(48000.0, ProfundumEngineConfig{});
-        CHECK(e.latencySamples() == E::kLimiterLookaheadSamples);
+        CHECK(e.latencySamples() == E::limiterLookaheadSamplesAt(48000.0));   // 70
     }
     STATIC_REQUIRE(E::kMaxVoices == 8);
     STATIC_REQUIRE(E::kDefaultPolyphony == 4);
@@ -264,6 +265,26 @@ TEST_CASE("VoiceEngine_StaticContract", "[systems][profundum][voice-engine][fr-0
     CHECK(eng->noteMemoryMode() == NoteMemory::Mode::AlwaysRetrigger);
     CHECK(eng->noteRetrigger() == NoteMemory::Retrigger::Reset);
     CHECK(eng->droppedEvents() == 0u);
+}
+
+// Block-rate T5.47 (BR-114, ruling R9 (a)): the limiter look-ahead, and so the engine's latency, is 1.4512 ms at every
+// rate: 64 samples at 44.1 kHz (exact, the reference) and the same milliseconds elsewhere.
+TEST_CASE("ProfundumEngine_LimiterLookaheadIsDefinedInTime", "[profundum][engine][latency][block-rate]") {
+    struct Row {
+        double fs;
+        std::size_t samples;
+    };
+    constexpr std::array<Row, 6> kTable{{
+        {44100.0, 64u}, {48000.0, 70u}, {88200.0, 128u}, {96000.0, 139u}, {176400.0, 256u}, {192000.0, 279u},
+    }};
+    for (const Row& row : kTable) {
+        INFO("fs = " << row.fs);
+        ProfundumEngine e;
+        e.prepare(row.fs, ProfundumEngineConfig{});
+        CHECK(e.latencySamples() == row.samples);
+        CHECK(ProfundumEngine::limiterLookaheadSamplesAt(row.fs) == row.samples);   // the reported value is the engaged one
+        CHECK(std::fabs(static_cast<double>(e.latencySamples()) * 1000.0 / row.fs - 64.0 * 1000.0 / 44100.0) < 0.01);
+    }
 }
 
 TEST_CASE("VoiceEngine_GetterReadBack", "[systems][profundum][voice-engine][fr-066][fr-031][fr-030]") {
@@ -2251,65 +2272,65 @@ constexpr std::array<const char*, kPeFingerprintCount> kPeFingerprintNames{"MONO
 // by VoiceEngine_FingerprintHarvest). Unharvested, kPeFingerprintHarvested is false and
 // VoiceEngine_DeterminismFingerprint FAILs "not harvested" (deviation 6; the guard stays against a lost paste).
 // HARVEST-BEGIN fingerprint
-// harvested 2026-10-21 from evidence/fingerprint.inc (plan S10.5, T014)
+// harvested 2026-12-08 from evidence/fingerprint.inc (plan S10.5, T014)
 constexpr bool kPeFingerprintHarvested = true;
 constexpr std::array<PeFingerprint, kPeFingerprintCount> kPeFingerprints{{
     // MONO L
-    {.rms = 2.85468489429255901e-01,
+    {.rms = 2.85373701026330362e-01,
      .peak = 8.91250610351562500e-01,
-     .meanAbs = 2.01079971607361963e-01,
-     .totalVariation = 1.30776739340463973e+03,
+     .meanAbs = 2.01022959583588734e-01,
+     .totalVariation = 1.30736905566749283e+03,
      .checkpoints = {{
-         0.00000000e+00f, -6.53453529e-01f, -6.39397383e-01f, -9.15564522e-02f,
-         -5.53802431e-01f, 2.20889986e-01f, -4.16891396e-01f, -7.98447132e-02f,
-         3.99964899e-01f, -9.65944082e-02f, -3.20031255e-01f, 1.09784730e-01f,
-         3.70580226e-01f, -3.77560034e-02f, -3.17762256e-01f, 9.84504893e-02f,
-         1.37064010e-01f, -1.54584825e-01f, 4.44102734e-02f, 3.10494214e-01f,
-         -9.17841494e-02f, -2.97399938e-01f, 1.13288045e-01f, -2.01111481e-01f,
-         -2.95580234e-02f, -7.38661474e-05f, -3.89227580e-06f, -2.04818065e-07f,
-         -1.07733085e-08f, -5.66570457e-10f, -2.97960476e-11f, -1.56698059e-12f}}},
+         0.00000000e+00f, -6.60684645e-01f, -6.30119681e-01f, -1.74868312e-02f,
+         -5.68264425e-01f, 1.46585986e-01f, -4.30312753e-01f, -1.50633100e-02f,
+         4.18785691e-01f, -1.09121434e-01f, -3.50784272e-01f, 1.15825318e-01f,
+         -7.20932484e-02f, -7.31436461e-02f, 1.46013513e-01f, 9.00519416e-02f,
+         9.04379189e-02f, -1.59671217e-01f, 5.49070686e-02f, 3.23722810e-01f,
+         -1.01159215e-01f, -4.04780835e-01f, 1.11776017e-01f, -4.64139394e-02f,
+         -4.10878249e-02f, -7.41520198e-05f, -3.90738660e-06f, -2.05614725e-07f,
+         -1.08152012e-08f, -5.68774638e-10f, -2.99119549e-11f, -1.57307761e-12f}}},
     // MONO R
-    {.rms = 2.90295217840609632e-01,
+    {.rms = 2.90202366719300053e-01,
      .peak = 8.91250908374786377e-01,
-     .meanAbs = 2.04403158965032000e-01,
-     .totalVariation = 1.13988555390119291e+03,
+     .meanAbs = 2.04346425366610129e-01,
+     .totalVariation = 1.13956054889680581e+03,
      .checkpoints = {{
-         0.00000000e+00f, -6.53453529e-01f, -6.39397383e-01f, -9.24425274e-02f,
-         -5.62449157e-01f, 2.18041465e-01f, -4.09261495e-01f, -8.65796432e-02f,
-         3.76679838e-01f, -8.56955275e-02f, -4.20920044e-01f, 9.83461291e-02f,
-         6.31757021e-01f, -1.36915386e-01f, -3.15269202e-01f, 1.15952484e-01f,
-         2.55150080e-01f, -1.89305797e-01f, 2.82217301e-02f, 2.83152819e-01f,
-         -8.43949690e-02f, -2.74676859e-01f, 9.98964235e-02f, 3.17364931e-02f,
-         -5.15497513e-02f, -7.10203676e-05f, -3.74231399e-06f, -1.96927175e-07f,
-         -1.03582494e-08f, -5.44742251e-10f, -2.86481498e-11f, -1.50661439e-12f}}},
+         0.00000000e+00f, -6.60684645e-01f, -6.30119681e-01f, -1.84461828e-02f,
+         -5.77990651e-01f, 1.47301301e-01f, -4.20832187e-01f, -2.70134546e-02f,
+         3.89878064e-01f, -9.97703895e-02f, -4.07383084e-01f, 1.06411256e-01f,
+         2.93159574e-01f, -1.57377571e-01f, -5.85246980e-01f, 1.06474981e-01f,
+         5.38508534e-01f, -1.97233498e-01f, 4.23661508e-02f, 2.94674098e-01f,
+         -9.46574509e-02f, -1.26659974e-01f, 1.06630132e-01f, -5.29013313e-02f,
+         -5.82279898e-02f, -7.12964393e-05f, -3.75691593e-06f, -1.97696522e-07f,
+         -1.03987174e-08f, -5.46871437e-10f, -2.87600777e-11f, -1.51250019e-12f}}},
     // POLY L
-    {.rms = 3.05361001970383239e-01,
+    {.rms = 3.05008920513904547e-01,
      .peak = 8.91250908374786377e-01,
-     .meanAbs = 2.07363823635370564e-01,
-     .totalVariation = 1.74701121041401871e+03,
+     .meanAbs = 2.07096818194379279e-01,
+     .totalVariation = 1.71953352363453678e+03,
      .checkpoints = {{
-         0.00000000e+00f, -6.53452456e-01f, -6.39400005e-01f, -4.78940219e-01f,
-         6.54527187e-01f, 5.43578923e-01f, 3.23280513e-01f, -3.43544602e-01f,
-         1.63396835e-01f, 1.58261850e-01f, -3.90734375e-01f, -1.84057027e-01f,
-         2.67539114e-01f, 1.08349249e-01f, -4.40798216e-02f, 1.18326470e-01f,
-         5.73304109e-02f, -4.36611176e-01f, -3.59008133e-01f, 2.99581856e-01f,
-         4.29208606e-01f, -3.42164636e-01f, -5.17999113e-01f, 6.38283566e-02f,
-         4.48689759e-02f, -7.78315516e-05f, -4.10029224e-06f, -2.15747562e-07f,
-         -1.13478507e-08f, -5.96786121e-10f, -3.13851861e-11f, -1.65055545e-12f}}},
+         0.00000000e+00f, -6.60683453e-01f, -6.30124390e-01f, -4.99877870e-01f,
+         6.51295066e-01f, 5.82243204e-01f, 1.46044746e-01f, -3.78247797e-01f,
+         1.78418502e-01f, 1.73979998e-01f, -3.82585287e-01f, -3.07470441e-01f,
+         2.51182824e-01f, 1.68369040e-01f, -3.42613697e-01f, -1.11239381e-01f,
+         5.29252999e-02f, -4.10041034e-01f, -3.77633572e-01f, 2.78852016e-01f,
+         4.49341506e-01f, -1.47007167e-01f, -9.23924148e-02f, 5.25219887e-02f,
+         -1.55339846e-02f, -7.81385897e-05f, -4.11653400e-06f, -2.16603084e-07f,
+         -1.13928911e-08f, -5.99154948e-10f, -3.15097150e-11f, -1.65710609e-12f}}},
     // POLY R
-    {.rms = 3.09519169261240346e-01,
+    {.rms = 3.09169973650535279e-01,
      .peak = 8.91250908374786377e-01,
-     .meanAbs = 2.10550151039631595e-01,
-     .totalVariation = 1.55749716671699844e+03,
+     .meanAbs = 2.10288540412901986e-01,
+     .totalVariation = 1.53892318266203893e+03,
      .checkpoints = {{
-         0.00000000e+00f, -6.53452456e-01f, -6.39400005e-01f, -4.78760421e-01f,
-         6.60947382e-01f, 5.30979753e-01f, 2.87147820e-01f, -3.14599872e-01f,
-         1.66383669e-01f, 1.25256062e-01f, -4.56814468e-01f, 1.04265876e-01f,
-         2.26046398e-01f, 1.26466408e-01f, 1.11926734e-01f, 2.71306604e-01f,
-         1.09178267e-01f, -4.93149042e-01f, -3.33140939e-01f, 3.05949271e-01f,
-         4.12038475e-01f, -1.98950440e-01f, -7.16761574e-02f, 7.86855295e-02f,
-         -1.08304791e-01f, -7.52892956e-05f, -3.96637824e-06f, -2.08701607e-07f,
-         -1.09772493e-08f, -5.77295767e-10f, -3.03601658e-11f, -1.59664881e-12f}}},
+         0.00000000e+00f, -6.60683453e-01f, -6.30124390e-01f, -4.99939948e-01f,
+         6.56275690e-01f, 5.70578933e-01f, 1.33328035e-01f, -3.49374205e-01f,
+         1.93661362e-01f, 1.50917470e-01f, -5.48594713e-01f, 6.19663447e-02f,
+         2.32471898e-01f, -2.00802028e-01f, 1.84914097e-01f, 3.23129594e-01f,
+         9.44789127e-02f, -3.45792115e-01f, -3.47248048e-01f, 2.74495244e-01f,
+         4.42658156e-01f, -2.50507742e-01f, -1.48321852e-01f, 6.27797619e-02f,
+         -1.62482783e-01f, -7.55878209e-05f, -3.98214934e-06f, -2.09532161e-07f,
+         -1.10209690e-08f, -5.79596426e-10f, -3.04811280e-11f, -1.60301015e-12f}}},
 }};
 // HARVEST-END fingerprint
 
@@ -2632,4 +2653,64 @@ TEST_CASE("VoiceEngine_RestoreBeforeFirstBlockLandsSettled", "[systems][profundu
     const double dstDb = noteDb(*dst);
     CAPTURE(srcDb, dstDb);
     CHECK(std::abs(srcDb - dstDb) <= 0.1);
+}
+
+// ------------------------------------------------------------------------------
+// Block-rate audit T3.2 (design 2.8, BR-145): the engine grid is a Krate::DSP::ControlClock the plugin's slicer reads
+// as its controller clock. The clock IS the grid (interval 32, phase = controlGridPhase(), a tick exactly at the
+// multiples of 32 samples), and the engine renders the same whatever lengths its samples arrive in (bar 1e-4 re
+// peak), so it is partition-invariant before Profundum takes step 3 (design section 4).
+// ------------------------------------------------------------------------------
+
+TEST_CASE("ProfundumEngine control clock is the engine grid", "[profundum][systems][partition]") {
+    SECTION("the clock reads the grid") {
+        auto e = peMakeEngine();
+        const ProfundumEngine& ce = *e;
+        CHECK(e->controlClock().interval() == ProfundumEngine::kControlInterval);
+        CHECK(&ce.controlClock() == &e->controlClock());
+        CHECK(e->controlClock().phase() == 0u);
+        CHECK(e->controlClock().atTick());
+        e->noteOn(kPeNoteE1, kPeVelocity);
+        std::array<float, 64> l{};
+        std::array<float, 64> r{};
+        std::size_t rendered = 0;
+        for (const std::size_t n : {std::size_t{1}, std::size_t{7}, std::size_t{31}, std::size_t{32}, std::size_t{33},
+                                    std::size_t{1}, std::size_t{31}}) {
+            e->processBlock(l.data(), r.data(), n);
+            rendered += n;
+            CAPTURE(n, rendered);
+            CHECK(e->controlClock().phase() == e->controlGridPhase());
+            CHECK(e->controlClock().phase() == rendered % ProfundumEngine::kControlInterval);
+            CHECK(e->controlClock().atTick() == (rendered % ProfundumEngine::kControlInterval == 0u));
+        }
+        (*e).reset();   // the engine's reset, not the unique_ptr's
+        CHECK(e->controlClock().phase() == 0u);
+        CHECK(e->controlClock().atTick());
+    }
+
+    SECTION("partition-invariant render of a held note") {
+        constexpr double kFs = 44100.0;
+        constexpr std::size_t kLen = 22050;   // 0.5 s
+        const std::vector<float> input(kLen, 0.0f);   // the length only: the engine has no audio input
+        struct Held {
+            std::unique_ptr<ProfundumEngine> e;
+            std::vector<float> l;
+            std::vector<float> r;
+        };
+        const auto factory = [] {
+            Held h{peMakeEngine(ProfundumEngineConfig{}, kFs), std::vector<float>(8192), std::vector<float>(8192)};
+            h.e->noteOn(kPeNoteE1, kPeVelocity);
+            return h;
+        };
+        for (const int channel : {0, 1}) {
+            CAPTURE(channel);
+            const auto render = [channel](Held& h, std::span<const float> /*in*/, std::span<float> out,
+                                          std::size_t offset, std::size_t n) {
+                h.e->processBlock(h.l.data(), h.r.data(), n);
+                const std::vector<float>& src = channel == 0 ? h.l : h.r;
+                std::copy_n(src.begin(), n, out.begin() + static_cast<std::ptrdiff_t>(offset));
+            };
+            Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input), 1e-4);
+        }
+    }
 }

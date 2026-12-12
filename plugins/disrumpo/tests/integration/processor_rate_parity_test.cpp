@@ -26,13 +26,16 @@
 #include "dsp/distortion_types.h"
 #include "plugin_ids.h"
 
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/core/window_functions.h>
 #include <krate/dsp/primitives/fft.h>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <memory>
 #include <numbers>
@@ -139,7 +142,10 @@ Parity measureParity(DistortionType type) {
     REQUIRE(engine != nullptr);
     const double rate = kSr * static_cast<double>(factor);
     auto adapter = std::make_unique<DistortionAdapter>();
-    adapter->prepare(rate, 512 * factor);
+    // Prepared at the host rate and clocked at the band's factor, as BandProcessor does: what an adapter derives
+    // against the host rate (AllpassResonant's damping and Granular's history references, BR-023 / BR-024) is the band's
+    adapter->prepare(kSr, 512 * factor, factor);
+    adapter->setProcessingRate(rate);
     adapter->setType(type);
     adapter->setParams(engine->getNodeParams(0));
     adapter->setCommonParams(engine->getNodeCommonParams(0));
@@ -175,5 +181,131 @@ TEST_CASE("Processor renders every type like a DistortionAdapter at the band's c
         CHECK(std::fabs(p.rmsDiffDb) <= 1.0);
         CHECK(p.centroidRatio >= 0.85);
         CHECK(p.centroidRatio <= 1.15);
+    }
+}
+
+// Block-rate audit T9.43: at 88.2 - 192 kHz an Oversample Max switch keeps the reported latency, so nothing dips and
+// the band crossfades its lanes in the open. A cleared Silicon Fuzz lane set its transistor at its first sample and
+// crossfaded from Germanium, unbounded at drive: a burst of up to 0 dBFS from a -16 dBFS band (the os-switch scenario's
+// peak_db +6.2 dB at 88.2 - 192 kHz). The crossfade stays within the band's own steady peaks.
+TEST_CASE("Processor T9.43: an Oversample Max switch of a Silicon Fuzz band crossfades without a burst",
+          "[disrumpo][oversampling][block-rate-T9.43]") {
+    for (const double sr : {44100.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        Rig r(sr);
+        r.apply({{kBandCountId, 0.0},
+                 {makeNodeParamId(0, 0, NodeParamType::kNodeType), typeNorm(DistortionType::Fuzz)},
+                 {makeNodeParamId(0, 0, NodeParamType::kNodeDrive), 0.6},
+                 {makeNodeParamId(0, 0, NodeParamType::kNodeShape1), 1.0},  // Silicon
+                 {kOversampleMaxId, 1.0}});
+        r.reactivate();
+        const auto n = static_cast<size_t>(0.8 * sr);
+        std::vector<float> in(n);
+        for (size_t i = 0; i < n; ++i) {
+            const double t = static_cast<double>(i) / sr;
+            const double fade = std::min(1.0, t / 0.005);
+            in[i] = static_cast<float>(fade * (0.3 * std::sin(2.0 * std::numbers::pi * 150.0 * t) +
+                                               0.1 * std::sin(2.0 * std::numbers::pi * 2100.0 * t) +
+                                               0.05 * std::sin(2.0 * std::numbers::pi * 7300.0 * t)));
+        }
+        std::vector<float> outL;
+        std::vector<float> outR;
+        const auto switchAt = static_cast<size_t>(0.3037 * sr);
+        r.render(in, in, outL, outR, 512, [&](size_t, size_t start, PChanges& pc) {
+            if (switchAt >= start && switchAt < start + 512) pc.addChange(kOversampleMaxId, 0.0);  // 8x -> 1x
+        });
+        const auto peakOf = [&](double t0, double t1) {
+            float peak = 0.0f;
+            for (auto i = static_cast<size_t>(t0 * sr); i < static_cast<size_t>(t1 * sr); ++i) {
+                peak = std::max(peak, std::fabs(outL[i]));
+            }
+            return peak;
+        };
+        const float steady = std::max(peakOf(0.2, 0.3), peakOf(0.45, 0.75));
+        const float crossfade = peakOf(0.3, 0.34);
+        INFO(sr << " Hz: steady peak " << steady << ", switch peak " << crossfade);
+        CHECK(crossfade <= 1.12f * steady);  // +1 dB
+    }
+}
+
+// Block-rate audit T9.43 (RULE-1210-OPEN-DISRUMPO-OS-CLOCK-HOST-RELATIVE; in-run ruling 1, 2026-12-11): a band's
+// shapers run at base x factor (base 44.1 / 48 kHz), so at 88.2 - 192 kHz a factor below the base divisor runs on a
+// divisor lane, which delays the band. The default patch's reported latency at every rate and Oversample Max stays
+// within referenceScaledSamples(its latency at 44.1 kHz and 8x, fs) (0.25 ms), and at 44.1 and 48 kHz, where
+// nothing is resampled differently, it is the base's: the 1x / 2x / 4x / 8x oversamplers' impulse-peak delays.
+TEST_CASE("Processor T9.43: the reported latency at every rate and Oversample Max stays within the 44.1 kHz 8x "
+          "latency",
+          "[disrumpo][latency][block-rate-T9.43]") {
+    constexpr std::array<int, 4> kCaps{1, 2, 4, 8};
+    constexpr std::array<Steinberg::uint32, 4> kBaseLatency{0u, 4u, 7u, 11u};  // at 44.1 and 48 kHz
+    const auto latencyAt = [](double sr, size_t capIndex) {
+        Rig r(sr);
+        r.applyNow({{kOversampleMaxId, static_cast<double>(capIndex) / 3.0}});
+        r.reactivate();
+        return r.p->getLatencySamples();
+    };
+    const Steinberg::uint32 at44k8x = latencyAt(44100.0, 3);
+    for (const double sr : {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        const std::int64_t bar = Krate::DSP::referenceScaledSamples(static_cast<double>(at44k8x), sr);
+        for (size_t i = 0; i < kCaps.size(); ++i) {
+            const Steinberg::uint32 latency = latencyAt(sr, i);
+            std::printf("T9.43 %.1f kHz Oversample Max %dx: reported latency %u samples (%.4f ms), bar %lld\n",
+                        sr / 1000.0, kCaps[i], static_cast<unsigned>(latency),
+                        1000.0 * static_cast<double>(latency) / sr, static_cast<long long>(bar));
+            INFO(sr << " Hz, Oversample Max " << kCaps[i] << "x: latency " << latency << ", bar " << bar);
+            CHECK(static_cast<std::int64_t>(latency) <= bar);
+            if (sr == 44100.0 || sr == 48000.0) {
+                CHECK(latency == kBaseLatency[i]);
+            }
+        }
+    }
+}
+
+// Block-rate audit T9.43 (in-run ruling 2 (B), 2026-12-11): a latent 1x type (Spectral at every FFT size, Granular)
+// runs on the divisor lane at 88.2 - 192 kHz. Its reported latency is its 44.1 kHz latency in the same ms plus the
+// divisor lane's delay (8 host samples at 88.2 / 96 kHz, 0.09 ms; 32 at 176.4 / 192 kHz, 0.18 / 0.17 ms), at most. That
+// delay is within the 0.25 ms of ruling 1 (the 44.1 kHz 8x latency, 11 samples, in the same ms). Spectral reports more
+// than its scaled latency on a lane: FFT 4096 at 192 kHz is aligned, not clamped to the largest reportable latency.
+// Granular has no latency of its own: its 44.1 kHz latency is the 8x oversampler's, so it only gets the upper bar.
+TEST_CASE("Processor T9.43: a latent 1x type reports its 44.1 kHz latency plus at most the divisor lane's delay",
+          "[disrumpo][latency][block-rate-T9.43]") {
+    struct Patch {
+        const char* name;
+        DistortionType type;
+        double fftNorm;  ///< Spectral FFT size (shape slot 1): 0 = 512 ... 1 = 4096
+    };
+    constexpr std::array<Patch, 5> kPatches{{{"Spectral 512", DistortionType::Spectral, 0.0},
+                                             {"Spectral 1024", DistortionType::Spectral, 1.0 / 3.0},
+                                             {"Spectral 2048", DistortionType::Spectral, 2.0 / 3.0},
+                                             {"Spectral 4096", DistortionType::Spectral, 1.0},
+                                             {"Granular", DistortionType::Granular, 0.0}}};
+    const auto latencyAt = [](double sr, const Patch& patch) {
+        Rig r(sr);
+        r.applyNow({{kBandCountId, 0.0},
+                    {makeNodeParamId(0, 0, NodeParamType::kNodeType), typeNorm(patch.type)},
+                    {makeNodeParamId(0, 0, NodeParamType::kNodeShape1), patch.fftNorm}});
+        r.reactivate();
+        return r.p->getLatencySamples();
+    };
+    for (const Patch& patch : kPatches) {
+        const Steinberg::uint32 at44k = latencyAt(44100.0, patch);
+        for (const double sr : {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+            const std::int64_t laneDelay = sr > 150000.0 ? 32 : (sr > 60000.0 ? 8 : 0);
+            const std::int64_t scaled = Krate::DSP::referenceScaledSamples(static_cast<double>(at44k), sr);
+            const Steinberg::uint32 latency = latencyAt(sr, patch);
+            std::printf("T9.43 %s at %.1f kHz: reported latency %u samples (%.4f ms), 44.1 kHz-scaled %lld + lane %lld\n",
+                        patch.name, sr / 1000.0, static_cast<unsigned>(latency),
+                        1000.0 * static_cast<double>(latency) / sr, static_cast<long long>(scaled),
+                        static_cast<long long>(laneDelay));
+            INFO(patch.name << " at " << sr << " Hz: latency " << latency << ", 44.1 kHz-scaled " << scaled
+                            << ", lane " << laneDelay);
+            CHECK(laneDelay <= Krate::DSP::referenceScaledSamples(11.0, sr));
+            CHECK(static_cast<std::int64_t>(latency) <= scaled + laneDelay);
+            if (patch.type == DistortionType::Spectral) {
+                CHECK(static_cast<std::int64_t>(latency) >= scaled);
+            }
+            if (patch.type == DistortionType::Spectral && laneDelay > 0) {
+                CHECK(static_cast<std::int64_t>(latency) > scaled);  // the lane's delay is reported, never clamped away
+            }
+        }
     }
 }

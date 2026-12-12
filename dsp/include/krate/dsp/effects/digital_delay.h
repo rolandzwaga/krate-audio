@@ -208,15 +208,7 @@ public:
         noiseEnvelope_.setReleaseTime(2.0f);   // 2ms - ultra-fast decay for tight tracking
 
         // Prepare WavefolderProcessors for feedback harmonic distortion
-        wavefolderL_.prepare(sampleRate, maxBlockSize);
-        wavefolderR_.prepare(sampleRate, maxBlockSize);
-        wavefolderL_.setMix(0.0f);  // Default off
-        wavefolderR_.setMix(0.0f);
-        // Secondary wavefolders for crossfading during model changes
-        wavefolderL2_.prepare(sampleRate, maxBlockSize);
-        wavefolderR2_.prepare(sampleRate, maxBlockSize);
-        wavefolderL2_.setMix(0.0f);
-        wavefolderR2_.setMix(0.0f);
+        restorePreparedWavefoldState();
         // Calculate crossfade increment based on sample rate
         wavefoldCrossfadeInc_ = crossfadeIncrement(kWavefoldCrossfadeMs, static_cast<float>(sampleRate));
 
@@ -236,10 +228,7 @@ public:
         // Initialize to defaults
         timeSmoother_.snapTo(kDefaultDelayMs);
         feedbackSmoother_.snapTo(kDefaultFeedback);
-        mixSmoother_.snapTo(kDefaultMix);
-        modulationDepthSmoother_.snapTo(0.0f);
-        ageSmoother_.snapTo(0.0f);
-        widthSmoother_.snapTo(100.0f);
+        snapGlidingSmoothersToPrepared();
 
         // Configure 80s era anti-aliasing filters (FR-009)
         // Lowpass at 14kHz to simulate ~32kHz ADC Nyquist
@@ -283,27 +272,31 @@ public:
     void startIncrementalReset() noexcept {
         feedbackNetwork_.startIncrementalReset();
         networkPrimed_ = false;
+        // The era's character mode returns to construction too (design 2.20, BR-161), so the owner's
+        // next setEra() starts the same Clean -> era mode crossfade a fresh instance starts
+        character_.restoreConstructionSettings();
         character_.reset();
         for (auto& limiter : limiter_) {
             limiter.reset();
         }
         noiseEnvelope_.reset();
+        // The folders and the model return to construction (design 2.20, BR-161), then reset as a
+        // fresh instance's are by its activation: the owner's next parameter push starts the same
+        // model crossfade and folder glides a fresh instance starts
+        restorePreparedWavefoldState();
         wavefolderL_.reset();
         wavefolderR_.reset();
         wavefolderL2_.reset();
         wavefolderR2_.reset();
-        wavefoldCrossfadePos_ = 0.0f;
-        wavefoldCrossfading_ = false;
         modulationLfo_.reset();
         antiAliasFilterL_.reset();
         antiAliasFilterR_.reset();
 
         timeSmoother_.snapTo(delayTimeMs_);
         feedbackSmoother_.snapTo(feedback_);
-        mixSmoother_.snapTo(mix_);
-        modulationDepthSmoother_.snapTo(modulationDepth_);
-        ageSmoother_.snapTo(age_);
-        widthSmoother_.snapTo(width_);
+        // These glide from where prepare() puts them, as on a fresh instance (design 2.20, BR-161);
+        // time and feedback are snapped at the first sample
+        snapGlidingSmoothersToPrepared();
     }
 
     /// @brief Clear up to @p budget more delay-line samples (deducted from it).
@@ -679,11 +672,9 @@ public:
                 (void)modulationLfo_.process(); // Keep LFO running
             }
 
-            // Update feedback network with modulated delay, then run it for
-            // this sample (it has the delay + feedback built in)
-            feedbackNetwork_.setDelayTimeMs(modulatedDelay);
-            feedbackNetwork_.setFeedbackAmount(currentFeedback);
-            feedbackNetwork_.process(left + i, right + i, 1, ctx);
+            // Run the feedback network for this sample with its modulated delay
+            // and feedback (it has the delay + feedback built in)
+            feedbackNetwork_.processSample(left[i], right[i], modulatedDelay, currentFeedback, ctx);
         }
 
         // Apply wavefold distortion to feedback output (before era character)
@@ -878,6 +869,35 @@ private:
                 antiAliasEnabled_ = false;
                 break;
         }
+    }
+
+    /// @brief Leave the four folders and the model state exactly as prepare() leaves them on a
+    /// new object (design 2.20): each folder a freshly constructed, prepared one with its mix off,
+    /// the Simple model, no model crossfade. wavefoldAmount_ / wavefoldSymmetry_ keep their values
+    /// (the owner re-pushes them). No allocation: WavefolderProcessor holds no heap member.
+    void restorePreparedWavefoldState() noexcept {
+        for (WavefolderProcessor* folder : {&wavefolderL_, &wavefolderR_, &wavefolderL2_, &wavefolderR2_}) {
+            *folder = WavefolderProcessor{};
+            folder->prepare(sampleRate_, maxBlockSize_);
+            folder->setMix(0.0f);  // Default off
+        }
+        wavefoldModel_ = WavefolderModel::Simple;
+        wavefoldCrossfadePos_ = 0.0f;
+        wavefoldCrossfading_ = false;
+    }
+
+    /// @brief Snap the smoothers the first sample does not snap (mix, modulation depth, age,
+    /// width) to the values prepare() starts them at, aimed at the values the setters hold: they
+    /// glide from there to the owner's parameters, as on a fresh instance (where the two agree).
+    void snapGlidingSmoothersToPrepared() noexcept {
+        mixSmoother_.snapTo(kDefaultMix);
+        mixSmoother_.setTarget(mix_);
+        modulationDepthSmoother_.snapTo(0.0f);
+        modulationDepthSmoother_.setTarget(modulationDepth_);
+        ageSmoother_.snapTo(0.0f);
+        ageSmoother_.setTarget(age_);
+        widthSmoother_.snapTo(100.0f);
+        widthSmoother_.setTarget(width_);
     }
 
     // =========================================================================

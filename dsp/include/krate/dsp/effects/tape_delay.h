@@ -23,6 +23,7 @@
 #pragma once
 
 #include <krate/dsp/core/db_utils.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/systems/character_processor.h>
 #include <krate/dsp/systems/tap_manager.h>
@@ -32,6 +33,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 
 
 namespace Krate::DSP {
@@ -182,6 +184,8 @@ public:
     static constexpr float kHeadRatio2 = 1.5f;       ///< Head 2 timing ratio
     static constexpr float kHeadRatio3 = 2.0f;       ///< Head 3 timing ratio
     static constexpr float kSmoothingTimeMs = 20.0f; ///< Parameter smoothing
+    static constexpr float kDefaultFeedback = 0.5f;  ///< Feedback at construction
+    static constexpr float kDefaultMix = 0.5f;       ///< Mix at construction
 
     // FR-007: Wow rate scaling constants
     // Wow rate scales inversely with delay time (tape speed)
@@ -195,6 +199,10 @@ public:
     // FR-023: Splice artifact constants
     static constexpr float kSpliceClickDurationMs = 2.0f;  ///< Duration of splice click
     static constexpr float kSpliceMaxLevel = 0.15f;  ///< Maximum splice artifact level (-16dB)
+    /// Click length at 44.1 kHz: 2 ms truncated to samples, as voiced (0.002 x 44100 = 88.2)
+    static constexpr size_t kSpliceClickSamplesAt44k1 = 88;
+    /// Capacity of the resampled click (2 ms up to 512 kHz)
+    static constexpr size_t kMaxSpliceClickSamples = 1024;
 
     // =========================================================================
     // Construction / Destruction
@@ -229,41 +237,69 @@ public:
         maxBlockSize_ = maxBlockSize;
         maxDelayMs_ = std::min(maxDelayMs, kMaxDelayMs);
 
-        // Prepare motor controller
-        motor_.prepare(static_cast<float>(sampleRate), maxBlockSize);
-
         // Prepare TapManager with 3 heads at fixed ratios
         tapManager_.prepare(static_cast<float>(sampleRate), maxBlockSize, maxDelayMs_);
 
-        // Configure the 3 tape heads in TapManager
-        for (size_t i = 0; i < kNumHeads; ++i) {
-            tapManager_.setTapEnabled(i, heads_[i].enabled);
-            tapManager_.setTapLevelDb(i, heads_[i].levelDb);
-            tapManager_.setTapPan(i, heads_[i].pan);
-        }
-
-        // Prepare character processor in Tape mode
+        // Prepare character processor (restoreConstructionSettings() puts it in Tape mode)
         character_.prepare(sampleRate, maxBlockSize);
-        character_.setMode(CharacterMode::Tape);
-        // character_.prepare() restores its own defaults (hiss on at -60 dB): re-apply Wear, Saturation and Age
-        updateCharacter();
 
         // Prepare smoothers
         feedbackSmoother_.configure(kSmoothingTimeMs, static_cast<float>(sampleRate));
         mixSmoother_.configure(kSmoothingTimeMs, static_cast<float>(sampleRate));
 
+        // The motor, the heads, the character and every value a setter writes, from construction values
+        restoreConstructionSettings();
+
         feedbackSmoother_.snapTo(feedback_);
         mixSmoother_.snapTo(mix_);
+
+        // Splice click (BR-166): the 44.1 kHz click waveform in time at every rate.
+        // At 44.1 kHz generateSpliceClick() keeps today's expression (a branch);
+        // elsewhere it reads the 44.1 kHz click band-limited (sinc) resampled to
+        // this rate, so its in-band level and spectrum match.
+        spliceAtReference_ = (sampleRate == kVoicingReferenceRateHz);
+        const std::int64_t clickSamples = referenceScaledSamples(
+            static_cast<double>(kSpliceClickDurationMs) * 0.001 * kVoicingReferenceRateHz, sampleRate);
+        spliceClickSamples_ = std::min(static_cast<size_t>(std::max<std::int64_t>(clickSamples, 0)),
+                                       kMaxSpliceClickSamples);
+        spliceClickTable_.fill(0.0f);
+        if (!spliceAtReference_) {
+            for (size_t i = 0; i < spliceClickSamples_; ++i) {
+                const double t44 = static_cast<double>(i) * kVoicingReferenceRateHz / sampleRate;
+                double sum = 0.0;
+                for (size_t k = 0; k < kSpliceClickSamplesAt44k1; ++k) {
+                    const double d = std::numbers::pi * (t44 - static_cast<double>(k));
+                    const double sinc = (std::abs(d) < 1e-9) ? 1.0 : std::sin(d) / d;
+                    sum += static_cast<double>(spliceClickWaveform44k1(k, kSpliceClickSamplesAt44k1)) * sinc;
+                }
+                spliceClickTable_[i] = static_cast<float>(sum);
+            }
+        }
 
         prepared_ = true;
     }
 
     /// @brief Reset all internal state
-    /// @post Delay lines cleared, smoothers snapped to current values
+    /// @post Delay lines cleared; every value a setter writes back at its construction value, so the owner's
+    /// next parameter set glides from there as on a fresh delay (block-rate T6.21, design 2.20)
     void reset() noexcept {
+        if (prepared_) {
+            restoreConstructionSettings();
+        }
         startIncrementalReset();
         std::size_t unlimited = SIZE_MAX;
         (void)continueIncrementalReset(unlimited);
+    }
+
+    /// @brief Jump to the values the setters last wrote, without a glide: the motor, the mix and feedback
+    /// smoothers and the heads' smoothers. reset() returns to the construction state; snapParameters() after
+    /// the setters starts the render on them. Nothing else changes (the delay line, filters and character keep
+    /// their state). No allocation.
+    void snapParameters() noexcept {
+        motor_.snapToTarget();
+        tapManager_.snapSmoothers();
+        feedbackSmoother_.snapTo(feedback_);
+        mixSmoother_.snapTo(mix_);
     }
 
     /// @brief Start a reset() whose delay-line clear is left to
@@ -424,6 +460,51 @@ public:
         return spliceIntensity_;
     }
 
+    /// @brief The splice click as voiced at 44.1 kHz, before intensity and level
+    /// (envelope x click pattern)
+    /// @param index Sample within the click at 44.1 kHz
+    /// @param clickSamplesAt44k1 Length of the click at 44.1 kHz
+    /// @return The waveform sample; 0 outside [0, clickSamplesAt44k1)
+    [[nodiscard]] static float spliceClickWaveform44k1(std::size_t index,
+                                                       std::size_t clickSamplesAt44k1) noexcept {
+        if (index >= clickSamplesAt44k1) return 0.0f;
+
+        // Generate a short transient/click
+        // Using a simple decaying impulse with some randomness
+        const float position = static_cast<float>(index) / static_cast<float>(clickSamplesAt44k1);
+
+        // Quick attack, exponential decay envelope
+        float envelope = 0.0f;
+        if (position < 0.1f) {
+            // Attack phase
+            envelope = position / 0.1f;
+        } else {
+            // Decay phase
+            envelope = std::exp(-5.0f * (position - 0.1f));
+        }
+
+        // Add some "click" character with a mix of impulse and noise
+        float click = 0.0f;
+        if (index == 0) {
+            click = 1.0f;  // Initial impulse
+        } else {
+            // Decaying noise-like component
+            // Simple pseudo-random using sample position
+            const uint32_t seed = static_cast<uint32_t>(index * 1103515245 + 12345);
+            const float noise = (static_cast<float>(seed % 1000) / 500.0f) - 1.0f;
+            click = noise * 0.5f;
+        }
+
+        return click * envelope;
+    }
+
+    /// @brief One sample of the splice click at the prepared rate, at the current
+    /// intensity (the value process() adds); 0 past the click's end
+    [[nodiscard]] float spliceClickSample(std::size_t sampleInClick) const noexcept {
+        if (sampleInClick >= spliceClickSamples_) return 0.0f;
+        return generateSpliceClick(sampleInClick, spliceClickSamples_);
+    }
+
     // =========================================================================
     // Echo Heads (FR-015 to FR-020)
     // =========================================================================
@@ -527,8 +608,7 @@ public:
         }
 
         // Calculate splice click duration in samples
-        const size_t spliceClickSamples = static_cast<size_t>(
-            kSpliceClickDurationMs * 0.001 * sampleRate_);
+        const size_t spliceClickSamples = spliceClickSamples_;
 
         // Save dry signal BEFORE processing (required for dry/wet mix)
         // Use stack-allocated temp buffers for real-time safety
@@ -607,8 +687,7 @@ public:
         if (!prepared_ || numSamples == 0) return;
 
         // Calculate splice click duration in samples
-        const size_t spliceClickSamples = static_cast<size_t>(
-            kSpliceClickDurationMs * 0.001 * sampleRate_);
+        const size_t spliceClickSamples = spliceClickSamples_;
 
         // Save dry signal BEFORE processing (required for dry/wet mix)
         constexpr size_t kMaxBlockSize = 4096;
@@ -692,6 +771,42 @@ private:
     // Internal Helpers
     // =========================================================================
 
+    /// @brief Return every member a setter writes to its construction value and apply it to the prepared
+    /// motor, heads and CharacterProcessor (Tape mode), so a re-prepared or re-activated delay glides to its
+    /// owner's parameters as a fresh one does (block-rate design 2.20, T6.21; RULE-1210). prepare() and
+    /// reset() only: startIncrementalReset() keeps the values (Ruinae sets this delay's mix once, in its
+    /// prepare(), and clears the line through it on a delay-type switch). No allocation.
+    void restoreConstructionSettings() noexcept {
+        motor_ = MotorController{};
+        motor_.prepare(static_cast<float>(sampleRate_), maxBlockSize_);
+
+        heads_ = {TapeHead{.ratio = kHeadRatio1}, TapeHead{.ratio = kHeadRatio2}, TapeHead{.ratio = kHeadRatio3}};
+        for (size_t i = 0; i < kNumHeads; ++i) {
+            tapManager_.setTapEnabled(i, heads_[i].enabled);
+            tapManager_.setTapLevelDb(i, heads_[i].levelDb);
+            tapManager_.setTapPan(i, heads_[i].pan);
+            // The head times and feedback TapManager::prepare() starts from (the motor writes them per sample)
+            tapManager_.setTapTimeMs(i, 0.0f);
+            tapManager_.setTapFeedback(i, 0.0f);
+        }
+
+        wear_ = 0.0f;
+        saturation_ = 0.0f;
+        age_ = 0.0f;
+        feedback_ = kDefaultFeedback;
+        mix_ = kDefaultMix;
+        currentWowRate_ = kBaseWowRate;
+        spliceEnabled_ = false;
+        spliceIntensity_ = 0.0f;
+        spliceIntensityManual_ = false;
+        spliceIntervalSamples_ = 0;
+
+        // The character's own defaults (hiss on at -60 dB), then Wear, Saturation and Age over them
+        character_.restoreConstructionSettings();
+        character_.setMode(CharacterMode::Tape);
+        updateCharacter();
+    }
+
     /// @brief Update head delay times based on motor speed
     void updateHeadDelayTimes() noexcept {
         const float baseDelay = motor_.getTargetDelayMs();
@@ -774,34 +889,12 @@ private:
     /// @return Artifact sample value
     [[nodiscard]] float generateSpliceClick(size_t sampleInClick, size_t clickDurationSamples) const noexcept {
         if (clickDurationSamples == 0) return 0.0f;
-
-        // Generate a short transient/click
-        // Using a simple decaying impulse with some randomness
-        const float position = static_cast<float>(sampleInClick) / static_cast<float>(clickDurationSamples);
-
-        // Quick attack, exponential decay envelope
-        float envelope = 0.0f;
-        if (position < 0.1f) {
-            // Attack phase
-            envelope = position / 0.1f;
-        } else {
-            // Decay phase
-            envelope = std::exp(-5.0f * (position - 0.1f));
+        if (spliceAtReference_) {
+            return spliceClickWaveform44k1(sampleInClick, clickDurationSamples) * spliceIntensity_ *
+                   kSpliceMaxLevel;
         }
-
-        // Add some "click" character with a mix of impulse and noise
-        float click = 0.0f;
-        if (sampleInClick == 0) {
-            click = 1.0f;  // Initial impulse
-        } else {
-            // Decaying noise-like component
-            // Simple pseudo-random using sample position
-            const uint32_t seed = static_cast<uint32_t>(sampleInClick * 1103515245 + 12345);
-            const float noise = (static_cast<float>(seed % 1000) / 500.0f) - 1.0f;
-            click = noise * 0.5f;
-        }
-
-        return click * envelope * spliceIntensity_ * kSpliceMaxLevel;
+        if (sampleInClick >= std::min(clickDurationSamples, spliceClickSamples_)) return 0.0f;
+        return spliceClickTable_[sampleInClick] * spliceIntensity_ * kSpliceMaxLevel;
     }
 
     // =========================================================================
@@ -828,8 +921,8 @@ private:
     float wear_ = 0.0f;           // Wow/flutter depth (0-1)
     float saturation_ = 0.0f;     // Tape drive (0-1)
     float age_ = 0.0f;            // Degradation (0-1)
-    float feedback_ = 0.5f;       // Feedback amount (0-1.2)
-    float mix_ = 0.5f;            // Dry/wet (0-1)
+    float feedback_ = kDefaultFeedback; // Feedback amount (0-1.2)
+    float mix_ = kDefaultMix;           // Dry/wet (0-1)
 
     // FR-007: Wow rate state (scales with motor speed)
     float currentWowRate_ = kBaseWowRate;
@@ -840,6 +933,9 @@ private:
     bool spliceIntensityManual_ = false; // True if intensity was set manually via setSpliceIntensity
     size_t spliceSampleCounter_ = 0;  // Counter for splice timing
     size_t spliceIntervalSamples_ = 0; // Samples between splice points
+    size_t spliceClickSamples_ = kSpliceClickSamplesAt44k1; // Click length at the prepared rate
+    bool spliceAtReference_ = true;   // Prepared at 44.1 kHz: today's click expression
+    std::array<float, kMaxSpliceClickSamples> spliceClickTable_{}; // 44.1 kHz click at the prepared rate
 
     // Smoothers
     OnePoleSmoother feedbackSmoother_;

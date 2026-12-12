@@ -11,6 +11,7 @@ add_executable(innexus_tests
     unit/vst/innexus_vst_tests.cpp
     unit/vst/preset_state_paths_test.cpp   # specs/state-path-audit: the shared probe and T7.2
     unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
+    unit/block_rate_test.cpp           # block size and sample rate (B1..B4, block_rate_probe.h, block_rate_baseline.txt)
     unit/vst/musical_control_vst_tests.cpp
     unit/vst/harmonic_memory_vst_tests.cpp
     unit/vst/test_state_v6.cpp
@@ -19,6 +20,7 @@ add_executable(innexus_tests
     unit/processor/pre_processing_pipeline_tests.cpp
     unit/processor/sample_analyzer_tests.cpp
     unit/processor/live_analysis_pipeline_tests.cpp
+    unit/processor/live_analysis_rate_tests.cpp
     unit/processor/test_harmonic_modulator.cpp
     unit/processor/test_harmonic_blender.cpp
 
@@ -51,6 +53,7 @@ add_executable(innexus_tests
     unit/vst/bow_parameters_test.cpp
     unit/vst/bow_oversampling_test.cpp
     unit/processor/innexus_voice_bow_test.cpp
+    unit/processor/bow_adsr_time_test.cpp
     unit/processor/bow_exciter_switch_test.cpp
 
     # Body resonance integration tests (Spec 131)
@@ -58,6 +61,9 @@ add_executable(innexus_tests
 
     # Sympathetic resonance integration tests (Spec 132)
     unit/processor/sympathetic_resonance_integration_test.cpp
+
+    # block-rate T6.12: getTailSamples (BR-136)
+    unit/processor/tail_samples_test.cpp
 
     # State v10 tests (Modulator Tempo Sync)
     unit/vst/test_state_v10.cpp
@@ -87,6 +93,9 @@ add_executable(innexus_tests
 
     # Musical control integration (M4)
     integration/musical_control_tests.cpp
+
+    # Freeze / source / anti-click two-signal crossfades (block-rate audit BR-191)
+    integration/transition_crossfade_tests.cpp
 
     # Harmonic memory integration (M5)
     integration/harmonic_memory_tests.cpp
@@ -130,6 +139,18 @@ add_executable(innexus_tests
 
     # End-to-end: WAV file → SampleAnalyzer → Processor → pitched audio
     integration/sample_load_e2e_tests.cpp
+
+    # Block-rate landing 2 (T3.31): per-cell control work, master gain smoothing
+    integration/control_cell_test.cpp
+
+    # Block-rate landing 3b (T3.33): the live sidechain path per slice, frame at its emitting sample, feedback ring
+    integration/sidechain_slice_test.cpp
+
+    # Block-rate T5.39 (BR-190): physical-model pitch and envelope times across rates, attributed to a stage
+    integration/physical_model_rate_attribution_test.cpp
+
+    # Block-rate T6.11 (BR-129): a state load hands the analysis-dependent work to the audio thread
+    integration/state_load_threading_tests.cpp
 
     # Processor/Controller implementation (needed by plugin shell tests)
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor.cpp
@@ -227,6 +248,7 @@ target_compile_definitions(innexus_tests
     PRIVATE
         INNEXUS_RESOURCES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../resources"
         INNEXUS_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"  # state-path T9.8: the version-2 factory presets, frozen
+        INNEXUS_BLOCK_RATE_BASELINE="${CMAKE_CURRENT_SOURCE_DIR}/block_rate_baseline.txt"
 )
 
 target_compile_features(innexus_tests PRIVATE cxx_std_20)

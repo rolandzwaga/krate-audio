@@ -434,12 +434,16 @@ any OQ-10 pair (roadmap lines 1067–1070); Phase 11 resolves those pairs.
   On the not-ready path the processor zero-fills both channels and sets `silenceFlags = 3`.
 - **FR-031** `setActive(false)` MUST call `engine_->reset()`, which runs on the control thread, does not allocate and keeps the
   pending setter values (engine.h:199–201). `setActive(true)` MUST NOT allocate, and it re-arms the gain snap.
-- **FR-032** `getLatencySamples()` MUST return the constant `Krate::DSP::ProfundumEngine::kLimiterLookaheadSamples` (64) whenever
-  the engine exists, regardless of whether `setupProcessing()` has run, and 0 only when the engine is null (before
-  `initialize()` or after `terminate()`). It never depends on `prepared_` or the sample rate. The value equals
-  `engine_->latencySamples()` after every successful prepare, at every supported rate. No `restartComponent(kLatencyChanged)` is
-  issued in Phase 10. If a later phase makes it variable, that phase MUST announce the change
-  through processor → `IMessage` → controller.
+- **FR-032** (amended by R9 (a), block-rate audit T5.47, user ruling 2026-12-06) `getLatencySamples()` MUST return the
+  limiter look-ahead, 1.4512 ms, in samples at the last sample rate `setupProcessing()` accepted:
+  `Krate::DSP::ProfundumEngine::limiterLookaheadSamplesAt(fs)` (64 at 44.1 kHz; 70, 128, 139, 256, 279 at 48, 88.2, 96,
+  176.4, 192 kHz), and the 44.1 kHz value 64 whenever the engine exists but no rate was accepted yet; 0 only when the
+  engine is null (before `initialize()` or after `terminate()`). It never depends on `prepared_` (a refused setup keeps
+  the last accepted rate's value). The value equals `engine_->latencySamples()` after every successful prepare, at every
+  supported rate. No `restartComponent(kLatencyChanged)` and no `IMessage` is issued: the rate changes only through
+  `setupProcessing()`, which the host calls while the plug-in is inactive and after which it reads the latency again.
+  ~~It never depends on the sample rate. If a later phase makes it variable, that phase MUST announce the change
+  through processor → `IMessage` → controller.~~
 - **FR-033** Test access, all `const` and allocation-free:
   - `const Krate::DSP::ProfundumEngine* engineForTest() const noexcept`, for the read-backs `voiceMode()`, `polyphony()`,
     `outputCeilingDb()`, `macros()`, `tempoBpm()`, `latencySamples()`, `droppedEvents()` and `stateFinite()`;

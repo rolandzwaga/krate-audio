@@ -16,6 +16,7 @@
 #include <array>
 #include <cmath>
 #include <chrono>
+#include <complex>
 #include <limits>
 #include <utility>
 #include <vector>
@@ -781,7 +782,7 @@ TEST_CASE("HilbertTransform noexcept guarantees", "[hilbert][US2][noexcept]") {
                   "processBlock() must be noexcept");
     static_assert(noexcept(std::declval<const HilbertTransform>().getSampleRate()),
                   "getSampleRate() must be noexcept");
-    static_assert(noexcept(HilbertTransform::getLatencySamples()),
+    static_assert(noexcept(std::declval<const HilbertTransform>().getLatencySamples()),
                   "getLatencySamples() must be noexcept");
 
     REQUIRE(true);  // Test passes if compilation succeeds
@@ -873,13 +874,13 @@ TEST_CASE("HilbertTransform sample rate clamping low", "[hilbert][US3][clamping]
     REQUIRE(hilbert.getSampleRate() == 22050.0);
 }
 
-// T045: Sample rate clamping - 250000Hz -> 192000Hz (FR-003, SC-010)
+// T045: No upper clamp - 250000Hz is kept (BR-235, ruling R26 (a); was clamped to 192000Hz)
 TEST_CASE("HilbertTransform sample rate clamping high", "[hilbert][US3][clamping]") {
     HilbertTransform hilbert;
-    hilbert.prepare(250000.0);  // Above maximum
+    hilbert.prepare(250000.0);  // Above the former maximum
 
-    // Should be clamped to maximum (192000 Hz)
-    REQUIRE(hilbert.getSampleRate() == 192000.0);
+    // Kept: the sections run on a stride instead (BR-235)
+    REQUIRE(hilbert.getSampleRate() == 250000.0);
 }
 
 // T046: getSampleRate() returns configured rate (FR-015)
@@ -903,12 +904,12 @@ TEST_CASE("HilbertTransform getSampleRate", "[hilbert][US3][getSampleRate]") {
         hilbert.prepare(10000.0);  // Below min
         REQUIRE(hilbert.getSampleRate() == 22050.0);
 
-        hilbert.prepare(300000.0);  // Above max
-        REQUIRE(hilbert.getSampleRate() == 192000.0);
+        hilbert.prepare(300000.0);  // Above the former max: kept (BR-235)
+        REQUIRE(hilbert.getSampleRate() == 300000.0);
     }
 }
 
-// T047: getLatencySamples() returns 5 at all sample rates (FR-016, SC-009)
+// T047: getLatencySamples() returns 5 x stride: the same 0.11 ms at every rate (FR-016, SC-009, BR-235)
 TEST_CASE("HilbertTransform getLatencySamples", "[hilbert][US3][latency]") {
     HilbertTransform hilbert;
 
@@ -928,12 +929,12 @@ TEST_CASE("HilbertTransform getLatencySamples", "[hilbert][US3][latency]") {
 
     SECTION("Latency at 96kHz") {
         hilbert.prepare(96000.0);
-        REQUIRE(hilbert.getLatencySamples() == 5);
+        REQUIRE(hilbert.getLatencySamples() == 10);
     }
 
     SECTION("Latency at 192kHz") {
         hilbert.prepare(192000.0);
-        REQUIRE(hilbert.getLatencySamples() == 5);
+        REQUIRE(hilbert.getLatencySamples() == 20);
     }
 }
 
@@ -1055,4 +1056,66 @@ TEST_CASE("HilbertTransform near-Nyquist behavior", "[hilbert][verification][edg
 
     REQUIRE(maxI < 2.0f);
     REQUIRE(maxQ < 2.0f);
+}
+
+// ==============================================================================
+// Block-rate audit BR-235: the 90-degree band is defined in Hz
+// ==============================================================================
+
+namespace {
+
+/// Image rejection (dB) of the analytic signal I + jQ for a sine at `frequency`: the I and Q complex amplitudes a and
+/// b are read by a DFT over exactly one second after `settleSeconds`; with z = b / a the two sidebands are
+/// |1 + jz| and |1 - jz| (i.e. 1 +/- g e^(j eps) with g the Q / I gain and eps the deviation from 90 degrees), and the
+/// rejection is the weaker over the stronger.
+double hilbertImageRejectionDb(double sampleRate, double frequency, double settleSeconds = 0.25) {
+    HilbertTransform hilbert;
+    hilbert.prepare(sampleRate);
+    const auto settle = static_cast<std::size_t>(std::llround(settleSeconds * sampleRate));
+    const auto window = static_cast<std::size_t>(std::llround(sampleRate));  // one second: whole cycles at any Hz
+    std::complex<double> a{};
+    std::complex<double> b{};
+    for (std::size_t n = 0; n < settle + window; ++n) {
+        // Exact phase from the sample index, no accumulated drift at 768 kHz
+        const double cycles = std::fmod(frequency * static_cast<double>(n), sampleRate) / sampleRate;
+        const double phase = 2.0 * kTestPi * cycles;
+        const HilbertOutput out = hilbert.process(static_cast<float>(std::sin(phase)));
+        if (n < settle) continue;
+        const std::complex<double> rot(std::cos(phase), -std::sin(phase));
+        a += static_cast<double>(out.i) * rot;
+        b += static_cast<double>(out.q) * rot;
+    }
+    const std::complex<double> jz = std::complex<double>(0.0, 1.0) * (b / a);
+    const double s1 = std::abs(1.0 + jz);
+    const double s2 = std::abs(1.0 - jz);
+    return 20.0 * std::log10(std::min(s1, s2) / std::max(s1, s2));
+}
+
+} // anonymous namespace
+
+TEST_CASE("HilbertTransform: image rejection in Hz is no worse than at 44.1 kHz at every rate (BR-235)",
+          "[hilbert][rate]") {
+    constexpr std::array<double, 3> kFrequencies = {60.0, 1000.0, 15000.0};
+    constexpr std::array<double, 8> kRates = {44100.0, 48000.0, 88200.0, 96000.0,
+                                              176400.0, 192000.0, 352800.0, 768000.0};
+    // Bar per rate family (user ruling 2026-12-06): each rate against its family base + 1 dB, 44.1 kHz for
+    // 88.2 / 176.4 / 352.8 kHz and 48 kHz for 96 / 192 / 768 kHz
+    std::array<double, 3> reference441{};
+    std::array<double, 3> reference48{};
+    for (std::size_t f = 0; f < kFrequencies.size(); ++f) {
+        reference441[f] = hilbertImageRejectionDb(44100.0, kFrequencies[f]);
+        reference48[f] = hilbertImageRejectionDb(48000.0, kFrequencies[f]);
+    }
+
+    for (double rate : kRates) {
+        const bool family441 = std::fmod(rate, 44100.0) == 0.0;
+        const auto& reference = family441 ? reference441 : reference48;
+        for (std::size_t f = 0; f < kFrequencies.size(); ++f) {
+            const double rejection = hilbertImageRejectionDb(rate, kFrequencies[f]);
+            INFO(rate << " Hz, " << kFrequencies[f] << " Hz: image " << rejection << " dB, family base "
+                      << (family441 ? "44.1" : "48") << " kHz " << reference[f] << " dB");
+            CHECK(rejection <= reference[f] + 1.0);
+            if (kFrequencies[f] <= 1000.0) CHECK(rejection <= -40.0);
+        }
+    }
 }

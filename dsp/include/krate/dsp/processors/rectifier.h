@@ -40,6 +40,7 @@
 #include <krate/dsp/primitives/dc_blocker.h>
 #include <krate/dsp/primitives/polyphase_halfband_oversampler.h>
 #include <krate/dsp/primitives/smoother.h>
+#include <krate/dsp/processors/oversampled_residual_path.h>  // residual notches, shared
 
 #include <algorithm>
 #include <array>
@@ -74,9 +75,9 @@ public:
 
     static constexpr float kBlendSmoothMs = 10.0f;
     static constexpr float kOutputCeiling = 6.0f;  // FR-069
-    // C-1: equal to OversampledResidualPath's (tested by Rectifier_Constants).
-    static constexpr std::array<float, 3> kNotchRatios{0.50f, 0.52f, 0.55f};  // re fs, at 2fs
-    static constexpr std::array<float, 3> kNotchQs{1.5f, 2.0f, 1.5f};
+    // C-1: OversampledResidualPath's, which owns them (read by Rectifier_Constants).
+    static constexpr std::array<float, 3> kNotchRatios = OversampledResidualPath::kNotchRatios;
+    static constexpr std::array<float, 3> kNotchQs = OversampledResidualPath::kNotchQs;
     static constexpr float kResidualDcHz = 2.0f;
     static constexpr double kFourTimesLimitHz = 100000.0;  // 4x up to 100 kHz, 2x above
 
@@ -88,13 +89,11 @@ public:
     void prepare(double sampleRate, [[maybe_unused]] std::size_t maxBlockSize) noexcept {
         const std::size_t factor = (sampleRate <= kFourTimesLimitHz) ? std::size_t{4} : std::size_t{2};
         const auto fs = static_cast<float>(sampleRate);
-        const auto twoXRate = static_cast<float>(sampleRate * 2.0);
         for (auto& ch : ch_) {
             ch.up.setFactor(factor);
             ch.downLin.setFactor(factor);
             ch.downRes.setFactor(factor);
-            for (std::size_t k = 0; k < ch.notch.size(); ++k)
-                ch.notch[k].configure(FilterType::Notch, kNotchRatios[k] * fs, kNotchQs[k], 0.0f, twoXRate);
+            OversampledResidualPath::configureResidualNotches(ch.notch, sampleRate);
             ch.dc.prepare(sampleRate, kResidualDcHz);
         }
         blend_.configure(kBlendSmoothMs, fs);
@@ -220,7 +219,7 @@ private:
         PolyphaseHalfbandOversampler up;       // upsamples only
         PolyphaseHalfbandOversampler downLin;  // decimates the linear part (flat)
         PolyphaseHalfbandOversampler downRes;  // decimates the residual (notches at 2fs)
-        std::array<Biquad, 3> notch{};
+        OversampledResidualPath::ResidualNotches notch{};   // three notches + the fitted fourth (T5.23)
         DCBlocker dc;
         ClosedFormAdaa2<RampLaw> ramp;
         ClosedFormAdaa2<AbsLaw> abs;

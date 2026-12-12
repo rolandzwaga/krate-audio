@@ -288,6 +288,9 @@ Decay padDecayAt(const char* category, const char* kit, int pad, double decay, d
                    {padId(pad, Membrum::kPadTSDriveAmount), 0.0},
                    {padId(pad, Membrum::kPadTSFoldAmount), 0.0},
                    {Membrum::kGlobalCouplingId, 0.0}});
+    // Block-rate T3.14: these are Continuous; after a kit load the points sit at
+    // sample 256 and are delivered at the next reference-cell tick (557 at 48 kHz).
+    rig.block();
     // T6.11: a 40 ms note, released as the Friction strike ends (41 ms). A
     // Friction pad bows and a modeInject > 0 pad holds its plateau until the
     // note-off, and a longer note adds its own length to every decay60

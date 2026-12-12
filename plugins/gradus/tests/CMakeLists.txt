@@ -30,6 +30,7 @@ add_executable(gradus_tests
     unit/vst/factory_preset_load_test.cpp
     unit/vst/preset_state_paths_test.cpp   # specs/state-path-audit: the shared one-writer / one-apply probe
     unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
+    unit/block_rate_test.cpp           # block size and sample rate (B1..B4, block_rate_probe.h, block_rate_baseline.txt)
     # Factory presets come back from Processor::getState unchanged (state-path audit T4.1)
     unit/vst/factory_preset_round_trip_test.cpp
     unit/vst/state_one_reader_test.cpp   # specs/state-path-audit Phase 5: one reader (T9.2)
@@ -67,6 +68,9 @@ add_executable(gradus_tests
     # Deactivation must not strand sounding notes (audit F4)
     unit/processor/set_active_flush_test.cpp
 
+    # block-rate T6.12: getTailSamples (BR-136)
+    unit/processor/tail_samples_test.cpp
+
     # Audition silence reporting + tempo validity (audit F18, F19)
     unit/processor/audition_and_tempo_test.cpp
     unit/processor/retrigger_beat_and_echo_step_test.cpp
@@ -83,8 +87,17 @@ add_executable(gradus_tests
     # MIDI boundary representation guards (MIDI-flow audit GMF-013/015/017)
     unit/processor/boundary_metadata_test.cpp
 
+    # No usable audio bus: the arp, the echoes and the MIDI output still run (block-rate T3.22, BR-134)
+    unit/processor/no_audio_bus_test.cpp
+
     # Audition monitor must be polyphonic
     unit/processor/audition_polyphony_test.cpp
+
+    # Audition voices render between events with a smoothed gain (block-rate T3.24: BR-073, BR-195, BR-197)
+    unit/processor/audition_segmented_render_test.cpp
+
+    # The audition voice keeps its level and spectrum at every rate (block-rate T5.40: BR-200)
+    unit/processor/audition_rate_level_test.cpp
 
     # process() runs with FTZ / DAZ whatever the caller's floating-point mode ([gradus][numerics][denormal])
     unit/processor/denormal_mode_test.cpp
@@ -161,6 +174,7 @@ target_compile_definitions(gradus_tests
         # Absolute path to the plugin's UI resources so the editor-lifecycle
         # harness can locate editor.uidesc without a plugin bundle.
         GRADUS_RESOURCES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../resources"
+        GRADUS_BLOCK_RATE_BASELINE="${CMAKE_CURRENT_SOURCE_DIR}/block_rate_baseline.txt"
 )
 
 # Compiler warnings matching the plugin target

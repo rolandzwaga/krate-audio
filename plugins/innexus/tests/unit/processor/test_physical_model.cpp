@@ -26,6 +26,7 @@
 #include <memory>
 #include <vector>
 #include "vst_param_changes.h"
+#include "test_helpers/block_rate_probe.h"
 
 using Catch::Approx;
 using namespace Steinberg;
@@ -1120,4 +1121,176 @@ TEST_CASE("Mallet choke does NOT reset resonator state (FR-032)",
     procA->terminate();
     procB->setActive(false);
     procB->terminate();
+}
+
+// =============================================================================
+// BR-062: the per-voice ModalResonatorBank is tuned for the host rate
+// =============================================================================
+// The modes are set from partial frequencies in Hz, so they must ring at those Hz
+// and decay at their T60 at every host rate. Before the fix the bank was never
+// prepared and ran at its default 44100: at 48 kHz every mode rang +147 cents
+// sharp (1200 log2(48000 / 44100)) and decayed 48000 / 44100 times faster.
+
+namespace {
+
+/// createImpactExciterProcessor at a given host rate (the injected analysis
+/// keeps its own 44.1 kHz sample rate).
+std::unique_ptr<Innexus::Processor> createImpactExciterProcessorAtRate(double rate)
+{
+    auto proc = std::make_unique<Innexus::Processor>();
+    proc->initialize(nullptr);
+    ProcessSetup setup{};
+    setup.processMode = kRealtime;
+    setup.symbolicSampleSize = kSample32;
+    setup.maxSamplesPerBlock = 128;
+    setup.sampleRate = rate;
+    proc->setupProcessing(setup);
+    proc->setActive(true);
+
+    auto* analysis = new Innexus::SampleAnalysis();
+    analysis->sampleRate = 44100.0f;
+    analysis->hopTimeSec = 512.0f / 44100.0f;
+    analysis->analysisFFTSize = 1024;
+    analysis->analysisHopSize = 512;
+
+    for (int f = 0; f < 20; ++f)
+    {
+        Krate::DSP::HarmonicFrame hFrame{};
+        hFrame.f0 = 220.0f;
+        hFrame.f0Confidence = 0.9f;
+        hFrame.numPartials = 8;
+        hFrame.globalAmplitude = 0.5f;
+        for (int p = 0; p < 8; ++p)
+        {
+            auto& partial = hFrame.partials[static_cast<size_t>(p)];
+            partial.harmonicIndex = p + 1;
+            partial.frequency = 220.0f * static_cast<float>(p + 1);
+            partial.amplitude = 0.5f / static_cast<float>(p + 1);
+            partial.relativeFrequency = static_cast<float>(p + 1);
+            partial.stability = 1.0f;
+            partial.age = 10;
+            partial.phase = 0.0f;
+        }
+        analysis->frames.push_back(hFrame);
+
+        Krate::DSP::ResidualFrame rFrame;
+        rFrame.totalEnergy = 0.1f;
+        rFrame.transientFlag = false;
+        for (size_t b = 0; b < Krate::DSP::kResidualBands; ++b)
+            rFrame.bandEnergies[b] = 0.05f;
+        analysis->residualFrames.push_back(rFrame);
+    }
+    analysis->totalFrames = analysis->frames.size();
+    analysis->filePath = "test_impact_rate.wav";
+    proc->testInjectAnalysis(analysis);
+
+    return proc;
+}
+
+struct ModalRateMeasurement
+{
+    double peakHz = 0.0;
+    bool peakAtEdge = false;
+    double fall6to26dBSec = -1.0;  ///< -1: the envelope never fell 26 dB
+};
+
+/// Impact exciter into the Modal resonator, physical model alone (harmonic level
+/// 0, Physical Model Mix 1), note 60 at velocity 0.9, 2 s in blocks of 128 (at
+/// velocity 0.9 the bank output sits at its soft clip for about 0.5 s and falls
+/// 26 dB from its maximum only after about 1.3 s).
+ModalRateMeasurement measureModalAtRate(double rate)
+{
+    auto proc = createImpactExciterProcessorAtRate(rate);
+    setProcessorParam(*proc, Innexus::kExciterTypeId, 0.5);   // Impact
+    setProcessorParam(*proc, Innexus::kResonanceTypeId, 0.0); // Modal
+    setProcessorParam(*proc, Innexus::kPhysModelMixId, 1.0);
+    setProcessorParam(*proc, Innexus::kHarmonicLevelId, 0.0); // plain 0: oscillator bank silent
+    // Let the 5 ms harmonic-level smoother settle on 0 before the note.
+    (void)processBlocksAndCollect(*proc, static_cast<int>(std::ceil(0.05 * rate / 128.0)));
+
+    proc->onNoteOn(60, 0.9f);
+    const int numBlocks = static_cast<int>(std::ceil(2.0 * rate / 128.0));
+    const std::vector<float> out = processBlocksAndCollect(*proc, numBlocks);
+    proc->setActive(false);
+    proc->terminate();
+
+    ModalRateMeasurement m;
+
+    // Strongest spectral peak between 100 Hz and 2 kHz over 50-550 ms.
+    const auto from = static_cast<size_t>(std::llround(0.050 * rate));
+    const auto to = static_cast<size_t>(std::llround(0.550 * rate));
+    std::vector<double> window(out.begin() + static_cast<std::ptrdiff_t>(from),
+                               out.begin() + static_cast<std::ptrdiff_t>(to));
+    m.peakHz = Krate::TestSupport::BlockRateProbeDetail::peakFrequency(
+        window, rate, 100.0, 2000.0, m.peakAtEdge);
+
+    // RMS envelope over 10 ms windows on a 1 ms grid (the same time grid at every
+    // rate); the -20 dB crossing after the maximum is interpolated in dB.
+    const auto win = static_cast<size_t>(std::llround(0.010 * rate));
+    std::vector<double> env;
+    std::vector<double> envT;
+    for (int k = 0;; ++k)
+    {
+        const auto start = static_cast<size_t>(std::llround(0.001 * k * rate));
+        if (start + win > out.size()) break;
+        double sum = 0.0;
+        for (size_t i = start; i < start + win; ++i)
+            sum += static_cast<double>(out[i]) * static_cast<double>(out[i]);
+        env.push_back(std::sqrt(sum / static_cast<double>(win)));
+        envT.push_back(0.001 * k + 0.005);
+    }
+    size_t maxIdx = 0;
+    for (size_t i = 1; i < env.size(); ++i)
+        if (env[i] > env[maxIdx]) maxIdx = i;
+    // First time after the maximum the envelope falls `belowDb` under it,
+    // interpolated in dB; -1 when it never does.
+    const auto crossing = [&](double belowDb) {
+        const double target = env[maxIdx] * std::pow(10.0, -belowDb / 20.0);
+        for (size_t i = maxIdx + 1; i < env.size(); ++i)
+        {
+            if (env[i] <= target)
+            {
+                const double d0 = 20.0 * std::log10(env[i - 1]);
+                const double d1 = 20.0 * std::log10(std::max(env[i], 1e-30));
+                const double dt = 20.0 * std::log10(target);
+                const double frac = (d0 - d1) > 0.0 ? (d0 - dt) / (d0 - d1) : 0.0;
+                return envT[i - 1] + frac * (envT[i] - envT[i - 1]);
+            }
+        }
+        return -1.0;
+    };
+    // The mode decay after the soft-clip plateau: the fall from -6 dB to -26 dB
+    // below the maximum. The plateau's length depends on the excitation, which
+    // is not yet rate-referenced (BR-189, a later task), so it is left out.
+    const double t6 = crossing(6.0);
+    const double t26 = crossing(26.0);
+    if (t6 > 0.0 && t26 > t6)
+        m.fall6to26dBSec = t26 - t6;
+    return m;
+}
+
+} // anonymous namespace
+
+TEST_CASE("PhysicalModel modal resonator rings at the same Hz at every host rate (BR-062)",
+          "[physical_model][rate][BR-062]")
+{
+    const ModalRateMeasurement ref = measureModalAtRate(44100.0);
+    INFO("44.1 kHz: peak " << ref.peakHz << " Hz, -6 to -26 dB fall " << ref.fall6to26dBSec * 1000.0
+                           << " ms");
+    REQUIRE_FALSE(ref.peakAtEdge);
+    REQUIRE(ref.peakHz > 100.0);
+    REQUIRE(ref.fall6to26dBSec > 0.0);
+
+    for (const double rate : {48000.0, 96000.0, 192000.0})
+    {
+        const ModalRateMeasurement m = measureModalAtRate(rate);
+        const double cents = 1200.0 * std::log2(m.peakHz / ref.peakHz);
+        const double decayDiff = m.fall6to26dBSec - ref.fall6to26dBSec;
+        INFO(rate << " Hz: peak " << m.peakHz << " Hz (" << cents << " cents vs 44.1 kHz), -6 to -26 dB fall "
+                  << m.fall6to26dBSec * 1000.0 << " ms (" << decayDiff * 1000.0 << " ms vs 44.1 kHz)");
+        CHECK_FALSE(m.peakAtEdge);
+        CHECK(std::abs(cents) <= 3.0);
+        CHECK(m.fall6to26dBSec > 0.0);
+        CHECK(std::abs(decayDiff) <= std::max(0.02 * ref.fall6to26dBSec, 0.001));
+    }
 }

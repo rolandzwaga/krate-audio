@@ -117,6 +117,7 @@ set(KRATE_DSP_PRIMITIVES_HEADERS
     include/krate/dsp/primitives/grain_pool.h
     include/krate/dsp/primitives/i_feedback_processor.h
     include/krate/dsp/primitives/lfo.h
+    include/krate/dsp/primitives/biquad_section_d.h
     include/krate/dsp/primitives/lowpass_biquad_d.h
     include/krate/dsp/primitives/oversampler.h
     include/krate/dsp/primitives/reverse_buffer.h

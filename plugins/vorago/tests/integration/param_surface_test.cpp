@@ -4,7 +4,7 @@
 // Filled by T035 (SC-002 guard), T037-T042, T045.
 //
 // Shared conventions (plan section 6): 48 kHz, 512-sample blocks, note C2 (36)
-// velocity 100, output-domain latency 3072 samples; both arms rendered in this
+// velocity 100, output-domain latency 3344 samples (kLatencySamples); both arms rendered in this
 // process; references come from renderPhase11ReferenceChain - no checked-in golden.
 // ==============================================================================
 
@@ -24,6 +24,7 @@
 #include <vst_event_list.h>
 #include <vst_param_changes.h>
 
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/effects/cavern_verb.h>
 #include <krate/dsp/systems/voice_allocator.h>
 #include <krate/dsp/systems/vorago_engine.h>
@@ -41,6 +42,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <random>
 #include <span>
@@ -51,7 +53,15 @@ namespace {
 
 constexpr double kSampleRate = 48000.0;
 constexpr std::size_t kBlock = 512;
-constexpr std::size_t kLatencySamples = 3072;  // FR-033: smear 2048 + cavern 1024
+/// FR-033 at kSampleRate: smear 2048 + cavern 1024 samples in 44.1 kHz milliseconds
+/// (block-rate audit T5.5 / T5.6, ruling R14 (a)): 2229 + 1115 = 3344.
+constexpr std::size_t kLatencySamples = static_cast<std::size_t>((2048.0 * kSampleRate / 44100.0) + 0.5) +
+                                        static_cast<std::size_t>((1024.0 * kSampleRate / 44100.0) + 0.5);
+
+/// The cavern half at rate sr: 1024 samples in 44.1 kHz milliseconds.
+[[nodiscard]] std::size_t cavernLatencyAt(double sr) {
+    return static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(1024.0, sr));
+}
 constexpr std::size_t kEightSeconds = std::size_t{8} * 48000u;  // 750 blocks of 512
 constexpr float kVelocity100 = 100.0f / 127.0f;     // quantises to 100 (processor.cpp:48-50)
 
@@ -340,7 +350,7 @@ TEST_CASE("Vorago_MacrosDriveTheMatrix", "[vorago][integration]") {
 
             const double rmsL = VoragoTest::rmsOf(refL.subspan(kLatencySamples));
             const double rmsR = VoragoTest::rmsOf(refR.subspan(kLatencySamples));
-            INFO("reference RMS [3072, end) L=" << rmsL << " R=" << rmsR);
+            INFO("reference RMS [" << kLatencySamples << ", end) L=" << rmsL << " R=" << rmsR);
             REQUIRE(rmsL >= 1.0e-4);
             REQUIRE(rmsR >= 1.0e-4);
 
@@ -413,7 +423,7 @@ constexpr std::array<InvariancePedal, 2> kInvariancePedal{{
 constexpr std::size_t kLatchedCheckAt = 115001;   // note-off 48 latched, pedal down
 constexpr std::size_t kReleasedCheckAt = 140001;  // pedal up released 48, before note 60
 
-constexpr std::array<std::size_t, 6> kPartitionsOtherThanOne{7, 64, 65, 512, 2048, 4096};
+constexpr std::array<std::size_t, 7> kPartitionsOtherThanOne{7, 64, 65, 512, 2048, 4096, 8192};
 
 [[nodiscard]] constexpr bool isNonMultipleOfEveryPartition(std::size_t at) noexcept {
     return std::ranges::all_of(kPartitionsOtherThanOne,
@@ -431,6 +441,58 @@ static_assert(90001u < 100003u && 100003u < kLatchedCheckAt && kLatchedCheckAt <
 static_assert(65u % 64u != 0u,
               "SC-007: a 65-sample partition boundary falls inside a 64-sample control chunk");
 
+// BR-102 automation script (absolute positions): three ramps, a stream of lone
+// channel-pressure points and one zero-length call carrying a macro step.
+struct InvarianceRamp {
+    Steinberg::Vst::ParamID id;
+    std::size_t p0;
+    std::size_t p1;
+    double v0;
+    double v1;
+};
+constexpr std::array<InvarianceRamp, 3> kInvarianceRamps{{
+    InvarianceRamp{.id = ::Vorago::kMasterGainId, .p0 = 120011, .p1 = 170021, .v0 = 0.6, .v1 = 0.35},
+    InvarianceRamp{.id = ::Vorago::kMacroDarknessId, .p0 = 40009, .p1 = 100019, .v0 = 0.7, .v1 = 0.2},
+    InvarianceRamp{.id = ::Vorago::kSpaceDensityId, .p0 = 60013, .p1 = 150001, .v0 = 0.75, .v1 = 0.2},
+}};
+constexpr std::size_t kPressureFirst = 80021;
+constexpr std::size_t kPressureLast = 140021;
+constexpr std::size_t kPressureStride = 1201;
+constexpr std::size_t kFlushAt = 175003;  // zero-length call: Age 0.7 -> 0.3
+constexpr double kFlushAgeValue = 0.3;
+
+static_assert(isNonMultipleOfEveryPartition(120011) && isNonMultipleOfEveryPartition(170021) &&
+                  isNonMultipleOfEveryPartition(40009) && isNonMultipleOfEveryPartition(100019) &&
+                  isNonMultipleOfEveryPartition(60013) && isNonMultipleOfEveryPartition(150001),
+              "BR-102: ramp ends are non-multiples of every partition");
+static_assert(isNonMultipleOfEveryPartition(kPressureFirst) &&
+                  isNonMultipleOfEveryPartition(kFlushAt),
+              "BR-102: the first pressure point and the zero-length call are non-multiples of "
+              "every partition");
+static_assert(kFlushAt < kFourSeconds && kFlushAt > 170021u,
+              "BR-102: the zero-length call is after every ramp");
+
+/// What renderInvariance adds on top of the note-and-pedal script.
+struct InvarianceScript {
+    bool automation = false;  // ramps, pressure stream, sample-0 master gain / density
+    bool flush = false;       // zero-length call at kFlushAt (needs automation) ...
+    bool flushCarriesAge = false;  // ... carrying the Age point
+};
+
+/// The 64 block sizes of the "varying" plan: the raw mt19937 output only
+/// (std::*_distribution differ between MSVC and libc++).
+[[nodiscard]] std::vector<std::size_t> makeVaryingPlan() {
+    std::mt19937 rng(0x5EEDu);
+    std::vector<std::size_t> plan;
+    plan.reserve(64);
+    for (int i = 0; i < 64; ++i) {
+        const double u = static_cast<double>(rng() >> 8) * 0x1.0p-24;
+        const double n = std::floor(std::exp(u * std::log(8193.0)));
+        plan.push_back(static_cast<std::size_t>(std::clamp(n, 1.0, 8192.0)));
+    }
+    return plan;
+}
+
 struct InvarianceRun {
     std::vector<float> l;
     std::vector<float> r;
@@ -439,6 +501,7 @@ struct InvarianceRun {
     std::size_t activeAfterPedalUp = 0;
     bool pedalDownAfterPedalUp = true;
     std::uint32_t eventFreeSliceCount = 0;  // only for probeSlices
+    std::size_t eventFreeAbsStart = 0;      // absolute start of that block (probeSlices)
 };
 
 [[nodiscard]] std::size_t countActiveSlots(const VoragoEngine& e) noexcept {
@@ -463,25 +526,48 @@ struct InvarianceRun {
 /// 0.7 (Gravity 0.8), MB 201 -> -6 dB/oct and VP 206 -> 0.5; notes and pedal
 /// points at their absolute positions. `probeSlices` appends one event-free
 /// block after the render and records FR-026's slice count.
-[[nodiscard]] InvarianceRun renderInvariance(std::size_t block, bool probeSlices) {
+/// The host cuts its blocks by `plan` (repeated to the end, each cut at kFlushAt
+/// when `script.flush`), prepared with `maxDeclared`; `script.automation` adds
+/// the BR-102 ramps / pressure stream with the host model of block-rate design 7
+/// (a ramp covering a block: one point at max(blockStart, p0), one at
+/// min(blockEnd - 1, p1), both on the ramp's straight line).
+[[nodiscard]] InvarianceRun renderInvariance(std::span<const std::size_t> plan,
+                                             std::size_t maxDeclared, const InvarianceScript& script,
+                                             bool probeSlices) {
+    REQUIRE_FALSE(plan.empty());
     const double tiltN = linearNormalizedFor(::Vorago::kCloudTiltId, -6.0);
     const double gravityN = linearNormalizedFor(::Vorago::kCloudSpectralGravityId, 0.5);
 
     VoragoTest::ProcessorFixture fx;
-    fx.prepare(kSampleRate, static_cast<Steinberg::int32>(block));
+    fx.prepare(kSampleRate, static_cast<Steinberg::int32>(maxDeclared));
     fx.shortenStage0();  // FR-034 A7: a 4 s script inside the ruled 20 s attack
-    fx.reserveCapture(kFourSeconds + block);
+    fx.reserveCapture(kFourSeconds + maxDeclared);
 
     VoragoTest::MultiParamChanges pc;
-    pc.reserve(16);  // 12 macros + 201 + 206 + pedal; addQueue never grows past this
+    pc.reserve(32);  // 12 macros + 201 + 206 + pedal + 4 automation; addQueue never grows past this
     Krate::Test::EventList ev;
     InvarianceRun out{};
 
     std::size_t start = 0;
+    std::size_t planIndex = 0;
+    bool flushed = false;
     while (start < kFourSeconds) {
-        const std::size_t n = std::min(block, kFourSeconds - start);
         pc.clear();
         ev.clear();
+
+        if (script.flush && !flushed && start == kFlushAt) {
+            flushed = true;
+            if (script.flushCarriesAge) {
+                pc.addQueue(::Vorago::kMacroAgeId).addTestPoint(0, kFlushAgeValue);
+            }
+            REQUIRE(fx.processBlock(0, nullptr, (pc.getParameterCount() > 0) ? &pc : nullptr) ==
+                    Steinberg::kResultOk);
+            continue;
+        }
+        const std::size_t limit =
+            (script.flush && !flushed) ? std::min(kFourSeconds, kFlushAt) : kFourSeconds;
+        const std::size_t n = std::min(plan[planIndex], limit - start);
+        planIndex = (planIndex + 1) % plan.size();
 
         if (start == 0) {
             for (Steinberg::Vst::ParamID id = ::Vorago::kMacroDarknessId;
@@ -490,6 +576,41 @@ struct InvarianceRun {
             }
             pc.addQueue(::Vorago::kCloudTiltId).addTestPoint(0, tiltN);
             pc.addQueue(::Vorago::kCloudSpectralGravityId).addTestPoint(0, gravityN);
+            if (script.automation) {
+                pc.addQueue(::Vorago::kMasterGainId).addTestPoint(0, 0.6);
+                pc.addQueue(::Vorago::kSpaceDensityId).addTestPoint(0, 0.75);
+            }
+        }
+
+        if (script.automation) {
+            const std::size_t end = start + n;
+            for (const InvarianceRamp& r : kInvarianceRamps) {
+                if (r.p0 < end && r.p1 >= start) {
+                    const auto at = [&r](std::size_t t) {
+                        return r.v0 + (r.v1 - r.v0) * static_cast<double>(t - r.p0) /
+                                          static_cast<double>(r.p1 - r.p0);
+                    };
+                    const std::size_t a = std::max(start, r.p0);
+                    const std::size_t b = std::min(end - 1u, r.p1);
+                    VoragoTest::MultiPointParamValueQueue& q = pc.addQueue(r.id);
+                    q.addTestPoint(static_cast<Steinberg::int32>(a - start), at(a));
+                    if (b != a) {
+                        q.addTestPoint(static_cast<Steinberg::int32>(b - start), at(b));
+                    }
+                }
+            }
+            VoragoTest::MultiPointParamValueQueue* pressureQueue = nullptr;
+            std::size_t k = 0;
+            for (std::size_t t = kPressureFirst; t <= kPressureLast; t += kPressureStride, ++k) {
+                if (t >= start && t < end) {
+                    if (pressureQueue == nullptr) {
+                        pressureQueue = &pc.addQueue(::Vorago::kChannelPressureId);
+                    }
+                    pressureQueue->addTestPoint(
+                        static_cast<Steinberg::int32>(t - start),
+                        0.5 + 0.4 * std::sin(2.0 * std::numbers::pi * static_cast<double>(k) / 40.0));
+                }
+            }
         }
 
         VoragoTest::MultiPointParamValueQueue* pedalQueue = nullptr;
@@ -537,7 +658,8 @@ struct InvarianceRun {
 
     if (probeSlices) {
         // FR-026's seam: one event-free block of `block` samples.
-        REQUIRE(fx.processBlock(block) == Steinberg::kResultOk);
+        out.eventFreeAbsStart = fx.capturedL.size();  // samples since setActive(true)
+        REQUIRE(fx.processBlock(plan[0]) == Steinberg::kResultOk);
         out.eventFreeSliceCount = fx.proc->lastSliceCountForTest();
     }
 
@@ -546,6 +668,12 @@ struct InvarianceRun {
     out.r.assign(fx.capturedR.begin(),
                  fx.capturedR.begin() + static_cast<std::ptrdiff_t>(kFourSeconds));
     return out;
+}
+
+/// The note-and-pedal script at one host block size, no automation (SC-007).
+[[nodiscard]] InvarianceRun renderInvariance(std::size_t block, bool probeSlices) {
+    const std::array<std::size_t, 1> plan{block};
+    return renderInvariance(plan, block, InvarianceScript{}, probeSlices);
 }
 
 /// The pedal script did what it claims: note 48's note-off latched (still
@@ -559,15 +687,23 @@ void requirePedalScriptLatched(const InvarianceRun& run) {
 
 }  // namespace
 
-// SC-007 counter: exactly one setMacros / apply / applyCavernTargets per
-// process(), however many events the block carries (never per slice).
+// SC-007 counter, rewritten to P-10 as ruled in R13 (a) (block-rate audit T3.5):
+// one setMacros / apply / applyCavernTargets per position where a parameter
+// value is delivered, and once after a state load; never at a bare block
+// start and never per event slice, however many events the block carries.
 TEST_CASE("Vorago_MacroPushOncePerProcess", "[vorago][integration]") {
     SECTION("Counter") {
         VoragoTest::ProcessorFixture fx;
         fx.prepare(kSampleRate, 2048);
 
         constexpr std::array<std::size_t, 4> kEventCounts = {0u, 1u, 64u, 1024u};
-        fx.reserveCapture(kEventCounts.size() * kBlock);
+        fx.reserveCapture((2u * kEventCounts.size() + 3u) * kBlock);
+
+        // setupProcessing re-prepared the engine and requested one push; the
+        // first block takes it. The bullets below start after it.
+        REQUIRE(fx.processBlock(kBlock) == Steinberg::kResultOk);
+
+        double macroValue = 0.3;
         for (const std::size_t count : kEventCounts) {
             INFO("events in block: " << count);
             Krate::Test::EventList ev;
@@ -582,10 +718,32 @@ TEST_CASE("Vorago_MacroPushOncePerProcess", "[vorago][integration]") {
             }
             REQUIRE(ev.getEventCount() == static_cast<Steinberg::int32>(count));
 
-            const std::uint64_t before = fx.proc->macroPushCountForTest();
+            // No parameter point: no push at a bare block start.
+            const std::uint64_t beforeBare = fx.proc->macroPushCountForTest();
             REQUIRE(fx.processBlock(kBlock, &ev) == Steinberg::kResultOk);
-            REQUIRE(fx.proc->macroPushCountForTest() == before + 1u);
+            REQUIRE(fx.proc->macroPushCountForTest() == beforeBare);
+
+            // The same events and one macro point at offset 0: exactly one push
+            // (one per delivery position, never one per event slice).
+            Krate::Test::ParameterChanges pc;
+            pc.addChange(::Vorago::kMacroDarknessId, macroValue);
+            macroValue += 0.1;
+            const std::uint64_t beforePoint = fx.proc->macroPushCountForTest();
+            REQUIRE(fx.processBlock(kBlock, &ev, &pc) == Steinberg::kResultOk);
+            REQUIRE(fx.proc->macroPushCountForTest() == beforePoint + 1u);
         }
+
+        // After setState: the next block with no point pushes exactly once (the
+        // request), the block after it zero times.
+        auto stream = Steinberg::owned(new Steinberg::MemoryStream());
+        REQUIRE(fx.proc->getState(stream) == Steinberg::kResultOk);
+        REQUIRE(stream->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr) == Steinberg::kResultOk);
+        REQUIRE(fx.proc->setState(stream) == Steinberg::kResultOk);
+        const std::uint64_t beforeLoad = fx.proc->macroPushCountForTest();
+        REQUIRE(fx.processBlock(kBlock) == Steinberg::kResultOk);
+        REQUIRE(fx.proc->macroPushCountForTest() == beforeLoad + 1u);
+        REQUIRE(fx.processBlock(kBlock) == Steinberg::kResultOk);
+        REQUIRE(fx.proc->macroPushCountForTest() == beforeLoad + 1u);
     }
 
     SECTION("BlockSizeInvariance") {  // SC-007 full (T045), carries Phase 11 SC-008 (1)
@@ -598,20 +756,40 @@ TEST_CASE("Vorago_MacroPushOncePerProcess", "[vorago][integration]") {
         const std::span<const float> refR(reference.r);
         const float refPeak = std::max(VoragoTest::peakOf(refL.subspan(kLatencySamples)),
                                        VoragoTest::peakOf(refR.subspan(kLatencySamples)));
-        WARN("SC-007 reference (512) peak over [3072, end) = " << refPeak);
+        WARN("SC-007 reference (512) peak over [" << kLatencySamples << ", end) = " << refPeak);
         REQUIRE(refPeak >= 1.0e-4f);  // P-6 precondition: lengthen the script, never the bound
 
         const auto refFpL = Krate::DSP::TestUtils::fingerprintRender(refL);
         const auto refFpR = Krate::DSP::TestUtils::fingerprintRender(refR);
 
-        constexpr std::array<std::size_t, 6> kPartitions{1, 7, 64, 65, 2048, 4096};
-        for (const std::size_t block : kPartitions) {
-            INFO("host block " << block);
-            const InvarianceRun run = renderInvariance(block, block == 4096u);
+        // Partitions, then `varying` (block size changes call to call, max 8192) and
+        // `max>actual` (prepared for 8192, 512-sample blocks): 0 and kPartitions.size()+1.
+        constexpr std::array<std::size_t, 7> kPartitions{1, 7, 64, 65, 2048, 4096, 8192};
+        const std::vector<std::size_t> varyingPlan = makeVaryingPlan();
+        constexpr std::size_t kVaryingCase = kPartitions.size();
+        constexpr std::size_t kMaxAboveCase = kPartitions.size() + 1u;
+        for (std::size_t caseIndex = 0; caseIndex <= kMaxAboveCase; ++caseIndex) {
+            const std::size_t block = (caseIndex < kPartitions.size()) ? kPartitions[caseIndex] : 0u;
+            INFO("host block " << block << " (case " << caseIndex << ")");
+            InvarianceRun run;
+            if (caseIndex == kVaryingCase) {
+                run = renderInvariance(varyingPlan, 8192, InvarianceScript{}, false);
+            } else if (caseIndex == kMaxAboveCase) {
+                const std::array<std::size_t, 1> plan{kBlock};
+                run = renderInvariance(plan, 8192, InvarianceScript{}, false);
+            } else {
+                run = renderInvariance(block, block == 4096u);
+            }
             requirePedalScriptLatched(run);
             if (block == 4096u) {
-                // FR-026 sub-division: an event-free 4096 block renders as 2 slices.
-                REQUIRE(run.eventFreeSliceCount == 2u);
+                // FR-026 sub-division: an event-free 4096 block renders as 1 slice
+                // plus one per absolute multiple of the 2048 cap strictly inside it
+                // (block-rate design 2.4; user ruling T3.4, 2026-12-03).
+                constexpr std::size_t kSliceCap = 2048;
+                const std::size_t absStart = run.eventFreeAbsStart;
+                const std::size_t expectedSlices =
+                    1u + (absStart + block - 1u) / kSliceCap - absStart / kSliceCap;
+                REQUIRE(run.eventFreeSliceCount == expectedSlices);
             }
 
             const std::span<const float> runL(run.l);
@@ -636,6 +814,70 @@ TEST_CASE("Vorago_MacroPushOncePerProcess", "[vorago][integration]") {
         const double wall =
             std::chrono::duration<double>(std::chrono::steady_clock::now() - wallStart).count();
         WARN("SC-007 BlockSizeInvariance wall time = " << wall << " s");
+    }
+}
+
+// BR-102 / B1: the SC-007 script with parameter automation in absolute sample time
+// (three ramps, a channel-pressure stream, a zero-length call carrying a macro
+// step) nulls against the 512-sample render of the same script at every
+// partition, a plan whose block size changes call to call, and a processor
+// prepared above the block size it is fed. Bar: 1e-4 of the reference peak.
+TEST_CASE("Vorago_SC007_AutomationBlockSizeInvariance", "[vorago][integration][block-rate]") {
+    const InvarianceScript script{.automation = true, .flush = true, .flushCarriesAge = true};
+    const std::array<std::size_t, 1> refPlan{kBlock};
+
+    const InvarianceRun reference = renderInvariance(refPlan, kBlock, script, false);
+    requirePedalScriptLatched(reference);
+    const std::span<const float> refL(reference.l);
+    const std::span<const float> refR(reference.r);
+    const float refPeak = std::max(VoragoTest::peakOf(refL.subspan(kLatencySamples)),
+                                   VoragoTest::peakOf(refR.subspan(kLatencySamples)));
+    WARN("BR-102 reference (512) peak over [" << kLatencySamples << ", end) = " << refPeak);
+    REQUIRE(refPeak >= 1.0e-4f);
+
+    SECTION("the automation and the zero-length flush are audible") {
+        const InvarianceRun plain = renderInvariance(kBlock, false);  // no automation
+        const float automationDiff =
+            std::max(VoragoTest::maxAbsDiff(std::span<const float>(plain.l), refL),
+                     VoragoTest::maxAbsDiff(std::span<const float>(plain.r), refR));
+        WARN("BR-102 automation vs none: maxAbsDiff = " << automationDiff);
+        REQUIRE(automationDiff > 1.0e-2f * refPeak);
+
+        const InvarianceScript noAge{.automation = true, .flush = true, .flushCarriesAge = false};
+        const InvarianceRun withoutAge = renderInvariance(refPlan, kBlock, noAge, false);
+        const float flushDiff =
+            std::max(VoragoTest::maxAbsDiff(std::span<const float>(withoutAge.l), refL),
+                     VoragoTest::maxAbsDiff(std::span<const float>(withoutAge.r), refR));
+        WARN("BR-102 zero-length Age flush vs no Age: maxAbsDiff = " << flushDiff);
+        REQUIRE(flushDiff > 1.0e-4f * refPeak);
+    }
+
+    SECTION("partitions, varying blocks and max above actual null against 512") {
+        constexpr std::array<std::size_t, 7> kPartitions{1, 7, 64, 65, 2048, 4096, 8192};
+        const std::vector<std::size_t> varyingPlan = makeVaryingPlan();
+        constexpr std::size_t kVaryingCase = kPartitions.size();
+        constexpr std::size_t kMaxAboveCase = kPartitions.size() + 1u;
+        for (std::size_t caseIndex = 0; caseIndex <= kMaxAboveCase; ++caseIndex) {
+            InvarianceRun run;
+            if (caseIndex == kVaryingCase) {
+                INFO("plan varying (max 8192)");
+                run = renderInvariance(varyingPlan, 8192, script, false);
+            } else if (caseIndex == kMaxAboveCase) {
+                INFO("plan max>actual (prepared 8192, blocks of 512)");
+                run = renderInvariance(refPlan, 8192, script, false);
+            } else {
+                INFO("host block " << kPartitions[caseIndex]);
+                const std::array<std::size_t, 1> plan{kPartitions[caseIndex]};
+                run = renderInvariance(plan, kPartitions[caseIndex], script, false);
+            }
+            requirePedalScriptLatched(run);
+            const float dl = VoragoTest::maxAbsDiff(std::span<const float>(run.l), refL);
+            const float dr = VoragoTest::maxAbsDiff(std::span<const float>(run.r), refR);
+            WARN("BR-102 case " << caseIndex << " maxAbsDiff vs 512: L=" << dl << " R=" << dr
+                                << " (bar " << 1.0e-4f * refPeak << ")");
+            REQUIRE(dl <= 1.0e-4f * refPeak);
+            REQUIRE(dr <= 1.0e-4f * refPeak);
+        }
     }
 }
 
@@ -1670,7 +1912,7 @@ TEST_CASE("Vorago_EveryRouteReachesTheChain", "[vorago][integration]") {
             // Precondition: the reference is audible past the latency.
             const double rmsL = VoragoTest::rmsOf(refL.subspan(kLatencySamples));
             const double rmsR = VoragoTest::rmsOf(refR.subspan(kLatencySamples));
-            INFO("reference RMS [3072, end) L=" << rmsL << " R=" << rmsR);
+            INFO("reference RMS [" << kLatencySamples << ", end) L=" << rmsL << " R=" << rmsR);
             REQUIRE(rmsL >= 1.0e-4);
             REQUIRE(rmsR >= 1.0e-4);
 
@@ -2123,8 +2365,9 @@ TEST_CASE("Vorago_HostResendsEveryParameter", "[vorago][integration]") {
     REQUIRE(diffR <= 1.0e-5f);
 }
 
-// SC-017 / FR-033: the reported latency is 3072 at every rate whatever any
-// parameter holds - every discrete ID at each of its values, every continuous
+// SC-017 / FR-033: the reported latency (3072 at 44.1 kHz; the smear half is 2048 and the
+// cavern half 1024 samples in 44.1 kHz ms at every rate, block-rate T5.5 / T5.6) holds at
+// every rate whatever any parameter holds - every discrete ID at each of its values, every continuous
 // ID at 0 and at 1, each change rendered through one block, then re-prepared.
 TEST_CASE("Vorago_LatencyIndependentOfParameters", "[vorago][integration]") {
     constexpr std::array<double, 3> kRates = {44100.0, 48000.0, 96000.0};
@@ -2140,7 +2383,9 @@ TEST_CASE("Vorago_LatencyIndependentOfParameters", "[vorago][integration]") {
         VoragoTest::ProcessorFixture fx;
         fx.prepare(sr, 2048);
         fx.reserveCapture(steps * kLatencyBlock);
-        REQUIRE(fx.proc->getLatencySamples() == kLatencySamples);
+        const std::size_t expected =
+            static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(2048.0, sr)) + cavernLatencyAt(sr);
+        REQUIRE(fx.proc->getLatencySamples() == expected);
 
         Krate::Test::ParameterChanges pc;
         std::size_t checked = 0;
@@ -2152,7 +2397,7 @@ TEST_CASE("Vorago_LatencyIndependentOfParameters", "[vorago][integration]") {
                 INFO("ID " << row.id << " normalized " << n);
                 pc.setChange(row.id, n);
                 REQUIRE(fx.processBlock(kLatencyBlock, nullptr, &pc) == Steinberg::kResultOk);
-                REQUIRE(fx.proc->getLatencySamples() == kLatencySamples);
+                REQUIRE(fx.proc->getLatencySamples() == expected);
                 ++checked;
             }
         }
@@ -2161,7 +2406,7 @@ TEST_CASE("Vorago_LatencyIndependentOfParameters", "[vorago][integration]") {
         // Every parameter at its last value across a re-prepare.
         REQUIRE(fx.proc->setActive(false) == Steinberg::kResultOk);
         fx.prepare(sr, 2048);
-        REQUIRE(fx.proc->getLatencySamples() == kLatencySamples);
+        REQUIRE(fx.proc->getLatencySamples() == expected);
     }
 }
 

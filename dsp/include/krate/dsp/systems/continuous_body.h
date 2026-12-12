@@ -1241,7 +1241,14 @@ public:
         prepared_ = true;
     }
 
-    /// @brief Clear all internal state; leave every parameter unchanged.
+    /// @brief Clear all internal state, the note frequency and the resonator
+    ///        bypass flag; leave every other parameter unchanged.
+    ///
+    /// The note frequency is run state (the pitch a noteOn owner set, design
+    /// 2.20): it returns to kDefaultNoteHz, as on a never-used body. The
+    /// resonator-bypass flag returns to kDefaultResonatorBypass (design 2.20,
+    /// FR-063): its ramp snaps to the default end, so an owner that needs the
+    /// flag across reset() re-applies it with setResonatorBypass().
     ///
     /// Real-time safe. Abandons any crossfade the same way prepare() does, snaps
     /// every smoother to its target, and clears every applied-value shadow so the
@@ -1270,9 +1277,13 @@ public:
         recoveryPhase_ = RecoveryPhase::Idle;
         recoverySamples_ = 0;
 
-        // FR-063: the bypass ramp is STATE, the bypass flag is a PARAMETER.
-        // reset() clears the former and leaves the latter alone (FR-009), so the
-        // ramp snaps to whichever end its parameter already selects.
+        // FR-063 / design 2.20: the bypass flag is a setter-written member, and
+        // reset() returns it to its construction value before the ramp snaps,
+        // so a reset body is a fresh one (never bypassed). The owner re-pushes
+        // the flag after reset(), as it does on a fresh body; an owner that
+        // resets mid-performance re-applies it (SeraphisEngine's steal and
+        // non-finite recovery).
+        resonatorBypass_ = kDefaultResonatorBypass;
         bypassPos_ = resonatorBypass_ ? 1.0f : 0.0f;
         bypassBasePos_ = bypassPos_;
         bypassSamples_ = 0;
@@ -1320,6 +1331,11 @@ public:
             slot.appliedCombFb.fill(0.0f);
             slot.appliedCombDamp = 0.0f;
         }
+
+        // The note frequency is run state (design 2.20): back to the
+        // construction pitch, so the next setNoteFrequencyHz glides from it
+        // exactly as on a fresh body.
+        noteHz_ = kDefaultNoteHz;
 
         // Snap every smoother to the target implied by the (unchanged) parameters.
         refreshSmootherTargets();
@@ -3963,8 +3979,8 @@ private:
                 break;
             }
             case Engine::Waveguide: {
-                // `process(float)` (`waveguide_string.h:154`) is the string's ONLY
-                // processing entry point - there is no block form.
+                // `processBlock` is the string's per-sample `process(float)` over
+                // the run (see the note below).
                 //
                 // The `- driveScratch_[s]` is the FR-060 dry-leak subtraction; see
                 // the banner on `kCombDirectGain` for the measurement and the
@@ -3981,14 +3997,13 @@ private:
                 // window would emit `-x*drive`, i.e. a phase-INVERTED copy of the
                 // dry input from a body that is supposed to be silent, for up to
                 // one control chunk after every reset().
+                //
+                // `processBlock` is `process` sample by sample, bit for bit,
+                // with the loop reads of the run taken first (T6.20).
+                waveguide_.processBlock(driveScratch_.data(), engineScratch_.data(), n);
                 if (waveguideTuned_) {
                     for (std::size_t s = 0; s < n; ++s) {
-                        engineScratch_[s] =
-                            waveguide_.process(driveScratch_[s]) - driveScratch_[s];
-                    }
-                } else {
-                    for (std::size_t s = 0; s < n; ++s) {
-                        engineScratch_[s] = waveguide_.process(driveScratch_[s]);
+                        engineScratch_[s] -= driveScratch_[s];
                     }
                 }
                 break;

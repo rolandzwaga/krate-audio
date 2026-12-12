@@ -9,19 +9,26 @@
 #include <krate/dsp/primitives/fft.h>
 #include <krate/dsp/core/math_constants.h>
 #include <krate/dsp/core/db_utils.h>
+#include <krate/dsp/core/rate_reference.h>
 
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <catch2/catch_approx.hpp>
 #include <catch2/benchmark/catch_benchmark.hpp>
 
+#include <allocation_detector.h>
+#include "dsp_partition_check.h"
+
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
 #include <cstdio>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <numeric>
+#include <span>
 #include <vector>
 
 using Catch::Approx;
@@ -1396,4 +1403,155 @@ TEST_CASE("HarmonicOscillatorBank_ContinuousFrequencyUpdates", "[processors][pro
     CHECK(std::abs(sineOn[0] - sineOff[0]) <= 1e-4f * std::abs(sineOff[0]) + 1e-7f);
     std::printf("HarmonicOscillatorBank continuous updates: worst partial %+.4f dB (bar 0.05); default path worst %+.2f dB (control > 1)\n",
                 worstOnDb, worstOffDb);
+}
+
+// =============================================================================
+// Block-rate audit BR-191 (ruling R19 (a)): copyStateFrom is the outgoing
+// signal of Innexus's two-signal crossfades. The copy renders exactly what the
+// original renders from the copy point on, and copying allocates nothing.
+// =============================================================================
+TEST_CASE("HarmonicOscillatorBank copyStateFrom renders the same samples as the original",
+          "[processors][harmonic-oscillator-bank]") {
+    constexpr double kSr = 44100.0;
+    HarmonicOscillatorBank original;
+    HarmonicOscillatorBank copy;
+    original.prepare(kSr);
+    copy.prepare(kSr);
+    original.loadFrame(makeHarmonicFrame(220.0f, 12, 0.5f), 220.0f);
+    original.setStereoSpread(0.4f);
+    original.setDetuneSpread(0.2f);
+
+    for (int i = 0; i < 1000; ++i) {
+        float l = 0.0f;
+        float r = 0.0f;
+        original.processStereo(l, r);
+    }
+
+    auto& detector = TestHelpers::AllocationDetector::instance();
+    detector.startTracking();
+    copy.copyStateFrom(original);
+    const size_t allocations = detector.stopTracking();
+    REQUIRE(allocations == 0);
+
+    float maxDiff = 0.0f;
+    float peak = 0.0f;
+    for (int i = 0; i < 2000; ++i) {
+        float oL = 0.0f;
+        float oR = 0.0f;
+        float cL = 0.0f;
+        float cR = 0.0f;
+        original.processStereo(oL, oR);
+        copy.processStereo(cL, cR);
+        maxDiff = std::max({maxDiff, std::abs(oL - cL), std::abs(oR - cR)});
+        peak = std::max(peak, std::abs(oL));
+    }
+    INFO("max |original - copy| over 2000 samples: " << maxDiff << " (peak " << peak << ")");
+    REQUIRE(peak > 0.01f);
+    REQUIRE(maxDiff <= 1e-7f);
+}
+
+// =============================================================================
+// Block-rate audit T5.56 (RULE-1207-INNEXUS-HARMONIC-PEAK): Innexus's harmonic
+// path on Frozen_Cathedral peaked -0.42 dB at 48 kHz, -0.16 at 96, -0.44 at 192
+// against 44.1 kHz with the RMS equal. The fixture is that preset's harmonic
+// voice: the block-rate probe's injected analysis (24 harmonics, 0.5 / k,
+// analysis phase 0) at note 60, stereo spread 0.85, detune spread 0.2.
+// =============================================================================
+namespace {
+
+struct RateLevels {
+    double peakDb = 0.0;
+    double rmsDb = 0.0;
+};
+
+struct VoiceRender {
+    RateLevels levels;
+    std::vector<float> samples;   // interleaved L, R
+};
+
+VoiceRender renderFrozenCathedralVoice(double sampleRate, float detuneSpread, double detuneReferenceRate) {
+    HarmonicFrame frame = makeHarmonicFrame(261.6256f, 24, 0.5f);
+    for (int i = 0; i < frame.numPartials; ++i)
+        frame.partials[static_cast<size_t>(i)].phase = 0.0f;
+    HarmonicOscillatorBank bank;
+    bank.prepare(sampleRate);
+    bank.setDetuneReferenceRate(detuneReferenceRate);
+    bank.loadFrame(frame, 261.6256f);
+    bank.setStereoSpread(0.85f);
+    bank.setDetuneSpread(detuneSpread);
+
+    const auto n = static_cast<size_t>(2.5 * sampleRate);
+    VoiceRender out;
+    out.samples.reserve(2 * n);
+    double sumSq = 0.0;
+    float peak = 0.0f;
+    for (size_t s = 0; s < n; ++s) {
+        float l = 0.0f;
+        float r = 0.0f;
+        bank.setDetuneSpread(detuneSpread);   // Innexus drives the spreads per sample (the cached restore)
+        bank.processStereo(l, r);
+        out.samples.push_back(l);
+        out.samples.push_back(r);
+        peak = std::max({peak, std::abs(l), std::abs(r)});
+        sumSq += static_cast<double>(l) * l + static_cast<double>(r) * r;
+    }
+    const double rms = std::sqrt(sumSq / (2.0 * static_cast<double>(n)));
+    out.levels = {20.0 * std::log10(static_cast<double>(peak)), 20.0 * std::log10(rms)};
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("HarmonicOscillatorBank keeps the 44.1 kHz peak and RMS of a detuned voice at every rate",
+          "[processors][harmonic-oscillator-bank][sample-rate]") {
+    REQUIRE(HarmonicOscillatorBank{}.detuneReferenceRate() == 0.0);   // default off: other consumers unchanged
+
+    // At the reference rate the opt-in renders bit for bit what the default path renders.
+    const VoiceRender ref = renderFrozenCathedralVoice(44100.0, 0.2f, kVoicingReferenceRateHz);
+    const VoiceRender refDefault = renderFrozenCathedralVoice(44100.0, 0.2f, 0.0);
+    REQUIRE(ref.samples.size() == refDefault.samples.size());
+    CHECK(std::memcmp(ref.samples.data(), refDefault.samples.data(), ref.samples.size() * sizeof(float)) == 0);
+
+    for (double sr : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        const RateLevels at = renderFrozenCathedralVoice(sr, 0.2f, kVoicingReferenceRateHz).levels;
+        const RateLevels plain = renderFrozenCathedralVoice(sr, 0.2f, 0.0).levels;
+        std::printf("T5.56 bank at %.0f Hz: peak %+.4f dB, RMS %+.4f dB against 44.1 kHz (opt-in off: peak %+.4f dB)\n",
+                    sr, at.peakDb - ref.levels.peakDb, at.rmsDb - ref.levels.rmsDb,
+                    plain.peakDb - ref.levels.peakDb);
+        INFO(sr << " Hz: peak " << at.peakDb << " dBFS (44.1k " << ref.levels.peakDb << "), RMS " << at.rmsDb
+                << " dBFS (44.1k " << ref.levels.rmsDb << ")");
+        CHECK(std::abs(at.peakDb - ref.levels.peakDb) <= 0.1);
+        CHECK(std::abs(at.rmsDb - ref.levels.rmsDb) <= 0.05);
+    }
+}
+
+// =============================================================================
+// BR-192: prepare() after use renders like a fresh bank. The bandwidth noise LCG
+// (noiseState_) kept running across prepare(), so a re-activated Innexus voice
+// rendered different noise than a fresh instance. reset() keeps the sequence on
+// purpose (Membrum, Profundum and Innexus call it per note or strike).
+// =============================================================================
+TEST_CASE("HarmonicOscillatorBank: prepare after use renders like a fresh bank (BR-192)",
+          "[dsp][processors][harmonic_osc_bank][block-rate][BR-192]") {
+    constexpr double kFs = 44100.0;
+    auto frame = makeHarmonicFrame(220.0f, 12, 0.5f);
+    for (int i = 0; i < frame.numPartials; ++i)
+        frame.partials[static_cast<size_t>(i)].bandwidth = 0.5f;
+
+    auto factory = [&] {
+        auto bank = std::make_unique<HarmonicOscillatorBank>();
+        bank->prepare(kFs);
+        bank->loadFrame(frame, 220.0f);
+        return bank;
+    };
+    auto useThenReset = [&](std::unique_ptr<HarmonicOscillatorBank>& bank) {
+        std::vector<float> scratch(3001, 0.0f);
+        bank->processBlock(scratch.data(), scratch.size());
+        bank->prepare(kFs);
+        bank->loadFrame(frame, 220.0f);
+    };
+    auto render = [](std::unique_ptr<HarmonicOscillatorBank>& bank, std::span<const float>, std::span<float> out,
+                     size_t offset, size_t n) { bank->processBlock(out.data() + offset, n); };
+    const std::vector<float> input(8192, 0.0f);
+    Krate::TestSupport::checkResetEqualsFresh(factory, useThenReset, render, std::span<const float>(input));
 }

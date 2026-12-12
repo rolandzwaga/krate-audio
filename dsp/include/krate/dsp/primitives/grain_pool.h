@@ -22,7 +22,7 @@ namespace Krate::DSP {
 
 /// State of a single grain
 struct Grain {
-    float readPosition = 0.0f;       ///< Current position in delay buffer (samples)
+    double readPosition = 0.0;       ///< Current position in delay buffer (samples); double so the per-sample advance does not round at long delays
     float playbackRate = 1.0f;       ///< Samples to advance per output sample
     float envelopePhase = 0.0f;      ///< Progress through envelope [0, 1]
     float envelopeIncrement = 0.0f;  ///< Phase advance per sample

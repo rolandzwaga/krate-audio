@@ -39,6 +39,7 @@
 #include <vst_event_list.h>
 #include <vst_param_changes.h>
 
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/systems/bass_morph_engine.h>
@@ -575,7 +576,26 @@ struct ProcessorFixture {
         setup.sampleRate = sr;
         const Steinberg::tresult r = proc->setupProcessing(setup);
         proc->setActive(1u);
+        preparedRate_ = sr;
         return r;
+    }
+
+    // Block-rate T3.3 (design 5.1, ruling R1): a Continuous value carried by a block that starts at @p blockStart
+    // (samples since activation) reaches the engine at the first reference-cell tick at or after that start (one
+    // tick every ControlClock::referenceTime(512, fs) samples from activation), and the engine applies the setter at
+    // its first kControlInterval grid point at or after the tick. Renders event-free blocks on past that grid point;
+    // nothing when the blocks already rendered cover it. capturedL counts the samples since activation (every
+    // processBlock appends to it).
+    void renderOnToDelivery(std::size_t blockStart) {
+        constexpr std::size_t kGrid = Krate::DSP::ProfundumEngine::kControlInterval;
+        const std::size_t cell = Krate::DSP::ControlClock::referenceTime(512, preparedRate_);
+        const std::size_t tick = blockStart + (cell - blockStart % cell) % cell;
+        const std::size_t applied = (tick + kGrid - 1u) / kGrid * kGrid;
+        while (capturedL.size() <= applied) {
+            const std::size_t n = std::min(applied + 1u - capturedL.size(), bufferSamples_);
+            ensureCapture(n);
+            REQUIRE(processBlock(n) == Steinberg::kResultOk);
+        }
     }
 
     // One stereo process() call of n samples. ProcessData / AudioBusBuffers live
@@ -761,6 +781,7 @@ struct ProcessorFixture {
 private:
     std::vector<float> storageL_, storageR_;  // guard | audio | guard
     std::size_t bufferSamples_ = 0;
+    double preparedRate_ = 48000.0;  // block-rate T3.3: the rate of the last prepare() (renderOnToDelivery)
     Krate::Test::EventList scriptEvents_;     // renderScript's per-block list, reused
     MultiParamChanges scriptParams_;          // renderScript's per-block changes, reused
     MultiParamChanges paramChanges_;          // setParam / setParamsInBlock, reused

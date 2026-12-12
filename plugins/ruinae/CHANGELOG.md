@@ -5,6 +5,25 @@ All notable changes to Ruinae will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Master gain, stereo width, spread, oscillator levels and mix position are smoothed per sample** — automating them no longer clicks or steps once per buffer. Continuous parameters take effect on a fixed 11.6 ms grid, switches and triggers at their exact sample; static presets sound the same. Arp_Self_Modulator is about 1 dB louder because Arp Pitch modulation now updates at every arp note.
+- **Portamento in constant-time mode and the self-oscillating filter glide take their displayed time at every sample rate** — long glides at 44.1 kHz change by up to 7 %.
+- **Spectral distortion voices keep the 44.1 kHz latency in milliseconds at every rate**, so they sound as at 44.1 kHz (the Spectral distortion tail is about 11 % longer).
+- **The Ladder and Self-Oscillating filters are cleaner at 44.1 kHz and sound the same at every sample rate.** At 44.1 and 48 kHz the ladder added a parasitic tone near 22 kHz when its cutoff opened high; it is gone, so presets that sweep the Ladder filter open are up to 3.7 dB quieter in the audible band (Fill_Cascade, Arp_Self_Modulator, Supersaw, Modulation_Maze). The Self-Oscillating filter rings louder (Self_Osc_Ping, Ping_Garden up to +3 dB), stays in tune up to 7 kHz, and keeps oscillating through fast filter-envelope sweeps at 44.1 kHz as it already did at 96 and 192 kHz.
+
+### Fixed
+
+- **Notes, pitch bend, aftertouch and note expression start at the exact sample the host places them** instead of at the start of the audio buffer.
+- **Arpeggiator steps, strum, humanize, Retrigger Beat bar lines and the Arp Pitch modulation source land on the same samples at every buffer size** — no lost steps in dense patterns, and free-running arp steps follow an exact grid. A strum or humanize offset that falls past the end of a buffer now crosses into the next one.
+- **Voice modulation, the harmonizer pitch, the plate reverb, the trance gate and delay-type switching no longer depend on the buffer size.** A voice reused after it finished starts the same way at any buffer size.
+- **Filter cutoff sweeps no longer click** at high resonance with the comb filter under automation.
+- **Noise colours, the additive and spectral-freeze oscillators, reverb damping, Chaos and pitch-follower modulation and the Rungler behave as at 44.1 kHz at high sample rates** — the spectral-freeze oscillator played +827 cents sharp at 192 kHz.
+- **No heap corruption when the sample rate or buffer size changes** in modes that use the phase-vocoder pitch shifter.
+- **After the host deactivates and reactivates, the arpeggiator and random generators start like a freshly loaded plugin.**
+
 ## [1.2.1] - 2026-12-01
 
 ### Fixed

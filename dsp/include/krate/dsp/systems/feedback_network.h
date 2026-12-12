@@ -254,71 +254,27 @@ public:
         delaySmoother_.setTarget(targetDelayMs_);
 
         for (size_t i = 0; i < numSamples; ++i) {
-            // Get smoothed values
-            const float feedback = feedbackSmoother_.process();
-            const float delayMs = delaySmoother_.process();
-            const float crossFeedback = crossFeedbackSmoother_.process();
-            const float inputGain = inputMuteSmoother_.process();
-
-            // Set delay time on crossfading delay lines (handles large changes smoothly)
-            delayLineL_.setDelayMs(delayMs);
-            delayLineR_.setDelayMs(delayMs);
-
-            // Read delayed samples first (read-before-write pattern)
-            // CrossfadingDelayLine handles the crossfading internally
-            const float delayedL = delayLineL_.read();
-            const float delayedR = delayLineR_.read();
-
-            // Calculate feedback signal
-            float feedbackL = delayedL;
-            float feedbackR = delayedR;
-
-            // Apply filter if enabled
-            if (filterEnabled_) {
-                feedbackL = filterL_.processSample(feedbackL);
-                feedbackR = filterR_.processSample(feedbackR);
-            }
-            if (highpassEnabled_) {
-                feedbackL = highpassL_.processSample(feedbackL);
-                feedbackR = highpassR_.processSample(feedbackR);
-            }
-
-            // Apply saturation if enabled
-            if (saturationEnabled_) {
-                feedbackL = saturatorL_.processSample(feedbackL);
-                feedbackR = saturatorR_.processSample(feedbackR);
-            }
-
-            // Apply DC blocking (prevents accumulation in feedback loop)
-            feedbackL = dcBlockerL_.process(feedbackL);
-            feedbackR = dcBlockerR_.process(feedbackR);
-            const float processedL = feedbackL;
-            const float processedR = feedbackR;
-
-            // Apply cross-feedback (stereo routing)
-            float crossedL;
-            float crossedR;
-            stereoCrossBlend(feedbackL, feedbackR, crossFeedback, crossedL, crossedR);
-
-            // Scale by feedback amount
-            crossedL *= feedback;
-            crossedR *= feedback;
-
-            // Combine input with feedback
-            const float inputL = left[i] * inputGain;
-            const float inputR = right[i] * inputGain;
-            const float toDelayL = inputL + crossedL;
-            const float toDelayR = inputR + crossedR;
-
-            // Write mixed signal to delay lines
-            delayLineL_.write(toDelayL);
-            delayLineR_.write(toDelayR);
-
-            // Output is the delayed signal, or with setOutputProcessed(true) that signal after the loop's filters,
-            // saturation and DC blocker (before the cross-feedback)
-            left[i] = outputProcessed_ ? processedL : delayedL;
-            right[i] = outputProcessed_ ? processedR : delayedR;
+            processStereoFrame(left[i], right[i]);
         }
+    }
+
+    /// @brief Process ONE stereo sample with this sample's delay time and feedback: the per-sample entry
+    ///        BBDDelay and DigitalDelay drive (block-rate audit T2.24, design 2.19).
+    ///
+    /// Equal to setDelayTimeMs(delayMs); setFeedbackAmount(feedback); process(&left, &right, 1, ctx), the snap
+    /// before the first processed sample included, without the per-call overhead. The output does not depend on
+    /// how a caller cuts its buffer into calls. @p left and @p right may alias (dual mono): both are read before
+    /// either is written, and @p right is written last.
+    /// @param delayMs Delay time in milliseconds (the unit the network stores and smooths)
+    void processSample(float& left, float& right, float delayMs, float feedback,
+                       const BlockContext& /*ctx*/) noexcept {
+        setDelayTimeMs(delayMs);
+        setFeedbackAmount(feedback);
+        if (!prepared_) return;
+
+        hasProcessed_ = true;
+        delaySmoother_.setTarget(targetDelayMs_);
+        processStereoFrame(left, right);
     }
 
     // =========================================================================
@@ -538,6 +494,75 @@ private:
     // Helper
     [[nodiscard]] float msToSamples(float ms) const noexcept {
         return static_cast<float>(ms * sampleRate_ / 1000.0);
+    }
+
+    /// @brief One stereo frame of the loop (the stereo process() body, shared with processSample()).
+    ///        Reads both inputs before it writes either output, and writes @p right last.
+    void processStereoFrame(float& left, float& right) noexcept {
+        // Get smoothed values
+        const float feedback = feedbackSmoother_.process();
+        const float delayMs = delaySmoother_.process();
+        const float crossFeedback = crossFeedbackSmoother_.process();
+        const float inputGain = inputMuteSmoother_.process();
+
+        // Set delay time on crossfading delay lines (handles large changes smoothly)
+        delayLineL_.setDelayMs(delayMs);
+        delayLineR_.setDelayMs(delayMs);
+
+        // Read delayed samples first (read-before-write pattern)
+        // CrossfadingDelayLine handles the crossfading internally
+        const float delayedL = delayLineL_.read();
+        const float delayedR = delayLineR_.read();
+
+        // Calculate feedback signal
+        float feedbackL = delayedL;
+        float feedbackR = delayedR;
+
+        // Apply filter if enabled
+        if (filterEnabled_) {
+            feedbackL = filterL_.processSample(feedbackL);
+            feedbackR = filterR_.processSample(feedbackR);
+        }
+        if (highpassEnabled_) {
+            feedbackL = highpassL_.processSample(feedbackL);
+            feedbackR = highpassR_.processSample(feedbackR);
+        }
+
+        // Apply saturation if enabled
+        if (saturationEnabled_) {
+            feedbackL = saturatorL_.processSample(feedbackL);
+            feedbackR = saturatorR_.processSample(feedbackR);
+        }
+
+        // Apply DC blocking (prevents accumulation in feedback loop)
+        feedbackL = dcBlockerL_.process(feedbackL);
+        feedbackR = dcBlockerR_.process(feedbackR);
+        const float processedL = feedbackL;
+        const float processedR = feedbackR;
+
+        // Apply cross-feedback (stereo routing)
+        float crossedL;
+        float crossedR;
+        stereoCrossBlend(feedbackL, feedbackR, crossFeedback, crossedL, crossedR);
+
+        // Scale by feedback amount
+        crossedL *= feedback;
+        crossedR *= feedback;
+
+        // Combine input with feedback
+        const float inputL = left * inputGain;
+        const float inputR = right * inputGain;
+        const float toDelayL = inputL + crossedL;
+        const float toDelayR = inputR + crossedR;
+
+        // Write mixed signal to delay lines
+        delayLineL_.write(toDelayL);
+        delayLineR_.write(toDelayR);
+
+        // Output is the delayed signal, or with setOutputProcessed(true) that signal after the loop's filters,
+        // saturation and DC blocker (before the cross-feedback)
+        left = outputProcessed_ ? processedL : delayedL;
+        right = outputProcessed_ ? processedR : delayedR;
     }
 };
 

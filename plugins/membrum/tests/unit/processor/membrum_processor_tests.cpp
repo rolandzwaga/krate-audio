@@ -1635,9 +1635,9 @@ TEST_CASE("Membrum: A zero-sample process call applies flushed parameters and ev
     fix.outputBus.attach(fix.data);
     fix.events.clear();
 
-    CHECK(fix.processor.voicePoolForTest().padConfig(3).material
-          == Approx(0.83f).margin(1e-6f));
-
+    // Block-rate T3.14: Material is Continuous, so the zero-length call leaves it
+    // pending (shared-design 2.3: the point arrives at offset 0 of the next call);
+    // getState already holds it, the engine takes it at the next block's tick.
     // The flushed change survives a state round trip.
     MemoryStream stream;
     REQUIRE(fix.processor.getState(&stream) == kResultOk);
@@ -1650,8 +1650,10 @@ TEST_CASE("Membrum: A zero-sample process call applies flushed parameters and ev
               == Approx(0.83f).margin(1e-6f));
     }
 
-    // The flushed note sounds in the next normal block.
+    // The flushed note sounds in the next normal block, which applies the flushed Material.
     fix.processBlock();
+    CHECK(fix.processor.voicePoolForTest().padConfig(3).material
+          == Approx(0.83f).margin(1e-6f));
     INFO("first block after the flush: peak " << fix.peakAmplitude());
     REQUIRE(fix.peakAmplitude() > 1e-3f);
 }

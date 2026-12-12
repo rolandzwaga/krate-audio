@@ -42,6 +42,7 @@
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/core/sigmoid.h>
 #include <krate/dsp/core/db_utils.h>
+#include <krate/dsp/core/polyblep.h>
 
 #include <algorithm>
 #include <array>
@@ -94,6 +95,11 @@ public:
     static constexpr float kMaxTrackedFreqHz = 5000.0f;
     /// After setCarrierState the zero-crossing tracker ignores its input for this long
     static constexpr double kCarrierResyncHoldSeconds = 0.002;
+    /// The zero-crossing tracker treats an input below this magnitude (-120 dBFS) as silence: it
+    /// reads no crossing there and the tracked frequency holds. Far under any audible signal and far
+    /// over the numerical residue an owner's filters leave in silence (about 1e-14, which crossed
+    /// zero at random and pulled the tracker towards kMaxTrackedFreqHz; block-rate audit T5.63).
+    static constexpr float kTrackerSilenceThreshold = 1.0e-6f;
 
     // =========================================================================
     // Construction / Destruction
@@ -131,6 +137,8 @@ public:
         phase_ = 0.0;
         lastSample_ = 0.0f;
         samplesSinceCrossing_ = 0;
+        crossingOffset_ = 0.0;
+        samplesSinceLoud_ = 0;
         trackerSynced_ = true;
         trackerHold_ = 0;
         trackedFreq_ = 220.0f;
@@ -154,6 +162,8 @@ public:
         phase_ = 0.0;
         lastSample_ = 0.0f;
         samplesSinceCrossing_ = 0;
+        crossingOffset_ = 0.0;
+        samplesSinceLoud_ = 0;
         trackerSynced_ = true;
         trackerHold_ = 0;
         trackedFreq_ = 220.0f;
@@ -317,6 +327,24 @@ public:
         randomCounter_ = static_cast<int>(std::lround(static_cast<double>(state.randomCounter) * scale));
     }
 
+    /// @brief Move the carrier phase by its current frequency times @p seconds (negative: back) and
+    /// change nothing else: unlike setCarrierState the zero-crossing tracker runs on, with no
+    /// resync hold. An owner whose input reaches this instance a different time after the carrier
+    /// starts than it does at the voicing reference rate calls it after prepare() / reset() with
+    /// that difference, so the carrier meets the signal at the same phase at every rate
+    /// (block-rate audit T5.57).
+    void advanceCarrierPhase(double seconds) noexcept {
+        double freq = 0.0;
+        switch (freqMode_) {
+            case RSFreqMode::Fixed: freq = carrierFreqHz_; break;
+            case RSFreqMode::Harmonic: freq = static_cast<double>(trackedFreq_) * harmonicRatio_; break;
+            case RSFreqMode::Track: freq = trackedFreq_; break;
+            case RSFreqMode::Random: freq = randomCurrent_; break;
+        }
+        const double moved = phase_ + freq * seconds;
+        phase_ = moved - std::floor(moved);
+    }
+
     /// @brief Rate prepare() was given (at least 1000 Hz).
     [[nodiscard]] double getSampleRate() const noexcept {
         return sampleRate_;
@@ -436,8 +464,9 @@ private:
         if (effectiveFreq < kMinCarrierFreqHz) {
             return 1.0f;
         }
-        const float carrier = getCarrierSample();
-        phase_ += static_cast<double>(effectiveFreq) / sampleRate_;
+        const double increment = static_cast<double>(effectiveFreq) / sampleRate_;
+        const float carrier = getCarrierSample(static_cast<float>(increment));
+        phase_ += increment;
         if (phase_ >= 1.0) phase_ -= 1.0;
         return carrier;
     }
@@ -466,18 +495,24 @@ private:
         return output;
     }
 
-    /// @brief Generate one carrier sample from the current phase
-    [[nodiscard]] float getCarrierSample() const noexcept {
+    /// @brief Generate one carrier sample from the current phase. Square and Saw are band-limited:
+    /// a PolyBLEP residual at each step, over this sample's phase increment @p dt (block-rate audit
+    /// T5.66: the naive steps folded their harmonics back into the band by a rate-dependent amount).
+    [[nodiscard]] float getCarrierSample(float dt) const noexcept {
         float p = static_cast<float>(phase_);
+        // An increment at or above Nyquist (Harmonic mode can ask for one) caps the residual's width
+        const float blepDt = std::min(dt, 0.5f);
         switch (carrierWaveform_) {
             case RSCarrierWaveform::Sine:
                 return std::sin(p * 6.283185307f);
             case RSCarrierWaveform::Triangle:
                 return 4.0f * std::abs(p - 0.5f) - 1.0f;
-            case RSCarrierWaveform::Square:
-                return p < 0.5f ? 1.0f : -1.0f;
+            case RSCarrierWaveform::Square: {
+                const float fallPhase = p < 0.5f ? p + 0.5f : p - 0.5f;
+                return (p < 0.5f ? 1.0f : -1.0f) + 2.0f * polyBlep4(p, blepDt) - 2.0f * polyBlep4(fallPhase, blepDt);
+            }
             case RSCarrierWaveform::Saw:
-                return 2.0f * p - 1.0f;
+                return 2.0f * p - 1.0f - 2.0f * polyBlep4(p, blepDt);
             default:
                 return 1.0f;
         }
@@ -500,31 +535,67 @@ private:
         }
     }
 
-    /// @brief Update zero-crossing frequency tracker
+    /// @brief Update zero-crossing frequency tracker. A crossing's time is interpolated to a
+    /// fraction of a sample (linearly between the two samples that straddle zero), so the
+    /// half-period is measured in time and reads the same frequency at every rate. An input below
+    /// kTrackerSilenceThreshold is silence: it is skipped and the tracked frequency holds; a
+    /// silence longer than the longest tracked half-period re-syncs the tracker, so the period
+    /// that spans it is not read as a frequency (block-rate audit T5.63), and the first loud
+    /// sample after it only sets the sign (T5.57).
     void updateFrequencyTracker(float input) noexcept {
         if (freqMode_ != RSFreqMode::Track && freqMode_ != RSFreqMode::Harmonic) return;
 
         samplesSinceCrossing_++;
-        bool currentPositive = input >= 0.0f;
-        bool lastPositive = lastSample_ >= 0.0f;
+        samplesSinceLoud_++;
 
         if (trackerHold_ > 0) {
             --trackerHold_;  // setCarrierState: the input path is still settling
             lastSample_ = input;
+            samplesSinceLoud_ = 0;
             return;
         }
-        if (currentPositive != lastPositive && !trackerSynced_) {
-            trackerSynced_ = true;  // setCarrierState: count from this crossing
-            samplesSinceCrossing_ = 0;
-        } else if (currentPositive != lastPositive && samplesSinceCrossing_ > 1) {
-            float halfPeriod = static_cast<float>(samplesSinceCrossing_);
-            float freq = static_cast<float>(sampleRate_) / (halfPeriod * 2.0f);
-            freq = std::clamp(freq, kMinTrackedFreqHz, kMaxTrackedFreqHz);
-            // Heavy smoothing to reduce jitter
-            trackedFreq_ = trackedFreq_ * 0.95f + freq * 0.05f;
-            samplesSinceCrossing_ = 0;
+        if (std::abs(input) < kTrackerSilenceThreshold) return;  // silence: no crossing, the frequency holds
+        if (static_cast<double>(samplesSinceLoud_) > sampleRate_ / (2.0 * static_cast<double>(kMinTrackedFreqHz))) {
+            // After a long silence the next crossing starts a new count. This first loud sample
+            // only sets the sign: against the last loud sample before the silence it would read a
+            // crossing spread across the silence (block-rate audit T5.57)
+            trackerSynced_ = false;
+            lastSample_ = input;
+            samplesSinceLoud_ = 0;
+            return;
+        }
+
+        const bool currentPositive = input >= 0.0f;
+        const bool lastPositive = lastSample_ >= 0.0f;
+        if (currentPositive != lastPositive) {
+            // How long before this sample the input crossed zero, in samples: the linear
+            // interpolation between the last loud sample (samplesSinceLoud_ samples ago) and this one
+            const double absNow = std::abs(static_cast<double>(input));
+            const double back =
+                static_cast<double>(samplesSinceLoud_) * absNow / (absNow + std::abs(static_cast<double>(lastSample_)));
+            if (!trackerSynced_) {
+                trackerSynced_ = true;  // setCarrierState or a long silence: count from this crossing
+                samplesSinceCrossing_ = 0;
+                crossingOffset_ = back;
+            } else if (samplesSinceCrossing_ > 1) {
+                const double halfPeriod = static_cast<double>(samplesSinceCrossing_) + crossingOffset_ - back;
+                float freq = static_cast<float>(sampleRate_ / (halfPeriod * 2.0));
+                freq = std::clamp(freq, kMinTrackedFreqHz, kMaxTrackedFreqHz);
+                // Heavy smoothing to reduce jitter
+                const float previousFreq = trackedFreq_;
+                trackedFreq_ = trackedFreq_ * 0.95f + freq * 0.05f;
+                // The new frequency holds from the crossing on, `back` samples ago: the carrier
+                // takes the phase it gained since, so its phase against the input is the same at
+                // every rate
+                const double ratio = freqMode_ == RSFreqMode::Harmonic ? static_cast<double>(harmonicRatio_) : 1.0;
+                phase_ += static_cast<double>(trackedFreq_ - previousFreq) * ratio * back / sampleRate_;
+                phase_ -= std::floor(phase_);
+                samplesSinceCrossing_ = 0;
+                crossingOffset_ = back;
+            }
         }
         lastSample_ = input;
+        samplesSinceLoud_ = 0;
     }
 
     /// @brief Update random frequency wandering
@@ -576,6 +647,8 @@ private:
     // Zero-crossing frequency tracker (for Track/Harmonic modes)
     float lastSample_ = 0.0f;
     int samplesSinceCrossing_ = 0;
+    double crossingOffset_ = 0.0;  ///< the last crossing lay this many samples before its sample
+    int samplesSinceLoud_ = 0;     ///< samples since lastSample_ (the last input above the silence threshold)
     float trackedFreq_ = 220.0f;
     bool trackerSynced_ = true;  ///< false after setCarrierState until the first crossing
     int trackerHold_ = 0;        ///< samples the tracker still ignores after setCarrierState

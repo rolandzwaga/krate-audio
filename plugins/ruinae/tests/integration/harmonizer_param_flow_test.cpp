@@ -55,10 +55,12 @@ public:
     }
     Steinberg::uint32 PLUGIN_API addRef() override { return 1; }
     Steinberg::uint32 PLUGIN_API release() override { return 1; }
-    Steinberg::int32 PLUGIN_API getEventCount() override { return sent_ ? 0 : 1; }
+    // A pure read: the shared event cursor reads each event more than once
+    // (block_event_cursor.h). The fixture swaps the list out after one call.
+    Steinberg::int32 PLUGIN_API getEventCount() override { return 1; }
     Steinberg::tresult PLUGIN_API getEvent(Steinberg::int32 index,
                                             Steinberg::Vst::Event& e) override {
-        if (index != 0 || sent_) return Steinberg::kResultFalse;
+        if (index != 0) return Steinberg::kResultFalse;
         e = {};
         e.type = Steinberg::Vst::Event::kNoteOnEvent;
         e.sampleOffset = 0;
@@ -66,13 +68,11 @@ public:
         e.noteOn.pitch = 60;
         e.noteOn.velocity = 0.8f;
         e.noteOn.noteId = -1;
-        sent_ = true;
         return Steinberg::kResultTrue;
     }
     Steinberg::tresult PLUGIN_API addEvent(Steinberg::Vst::Event&) override {
         return Steinberg::kResultTrue;
     }
-    bool sent_ = false;
 };
 
 // =============================================================================

@@ -11,19 +11,24 @@
 // Structure (plan S2): the owner upsamples its input once, runs its branches at F·fs and
 // splits their sum into a linear part `lin` and a nonlinear residual `res`. `lin` decimates
 // through a flat halfband round trip; `res` decimates through a second halfband whose 2fs
-// stage runs HarmonicFold's three residual notches (harmonic_fold.h:300-301), then a 2 Hz DC
-// blocker at the base rate. With res == 0 the output is exactly the halfband round trip.
+// stage runs the three residual notches (configureResidualNotches, shared with HarmonicFold,
+// ProfundumCore's excitation and Rectifier; above 44.1 kHz, 88.2 / 96 kHz excepted, their response
+// below 16 kHz is the 44.1 kHz one, block-rate audit T5.23), then a 2 Hz DC blocker at the base rate. With
+// res == 0 the output is exactly the halfband round trip.
 // ==============================================================================
 
 #pragma once
 
 #include <krate/dsp/core/db_utils.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/primitives/biquad.h>
 #include <krate/dsp/primitives/dc_blocker.h>
 #include <krate/dsp/primitives/polyphase_halfband_oversampler.h>
 
 #include <array>
+#include <cmath>
 #include <cstddef>
+#include <numbers>
 
 namespace Krate::DSP {
 
@@ -32,10 +37,72 @@ namespace Krate::DSP {
 class OversampledResidualPath {
 public:
     static constexpr std::size_t kMaxFactor = PolyphaseHalfbandOversampler::kMaxFactor;   // 4
-    static constexpr std::array<float, 3> kNotchRatios{0.50f, 0.52f, 0.55f};             // re fs, at 2fs (origin harmonic_fold.h:300, private there; C-1)
-    static constexpr std::array<float, 3> kNotchQs{1.5f, 2.0f, 1.5f};                    // (origin harmonic_fold.h:301, private there)
+    static constexpr std::array<float, 3> kNotchRatios{0.50f, 0.52f, 0.55f};             // re fs at every rate, at 2fs (C-1; the one owner)
+    static constexpr std::array<float, 3> kNotchQs{1.5f, 2.0f, 1.5f};
     static constexpr float kResidualDcHz = 2.0f;                                         // (== HarmonicFold::kDcCornerHz, public, harmonic_fold.h:91)
     static constexpr double kFourTimesLimitHz = 100000.0;                                // 4x up to 100 kHz, 2x above (FR-068)
+    /// The residual notch sections at the 2fs stage: the three notches, then the fourth (fitted) section.
+    static constexpr std::size_t kResidualNotchSections = kNotchRatios.size() + 1;
+    using ResidualNotches = std::array<Biquad, kResidualNotchSections>;
+    /// The band over which the fourth section makes the set's response the 44.1 kHz set's.
+    static constexpr double kNotchMatchLowHz = 20.0;
+    static constexpr double kNotchMatchHighHz = 16000.0;
+
+    /// |H| (linear) at f Hz of the three RBJ notches at kNotchRatios[k] x fs, Q kNotchQs[k], run at 2fs:
+    /// |H_k|^2 = (cos w - cos w0)^2 / ((cos w - cos w0)^2 + alpha^2 sin^2 w), w0 = pi x ratio at every rate.
+    [[nodiscard]] static double residualNotchTripleMagnitude(double sampleRate, double f) noexcept {
+        const double w = std::numbers::pi * f / sampleRate;   // 2 pi f / (2 fs)
+        const double cw = std::cos(w);
+        const double sw = std::sin(w);
+        double mag2 = 1.0;
+        for (std::size_t k = 0; k < kNotchRatios.size(); ++k) {
+            const double w0 = std::numbers::pi * static_cast<double>(kNotchRatios[k]);
+            const double alpha = std::sin(w0) / (2.0 * static_cast<double>(kNotchQs[k]));
+            const double d = cw - std::cos(w0);
+            mag2 *= (d * d) / (d * d + alpha * alpha * sw * sw);
+        }
+        return std::sqrt(mag2);
+    }
+
+    /// Whether residualNotchFit is a fitted section (true) or the identity (false). Ruling "T5.23 (run 7)" (user,
+    /// 2026-12-08): not at 88.2 / 96 kHz, where the fitted section lifted MassDynamics' off-lattice aliasing to
+    /// -73 dBFS (VoiceEngine_DynamicsAliasingGrid, bar -80). Ruling "R-T5.23 run 9" (a) (2026-12-09): not at
+    /// 48 kHz either, where it lowered Fault Line's steady 12-24 kHz residual and so raised its preset-load step
+    /// ratio to 2.37 (Profundum_PresetLoadUnderHeldNote, bar 2). Fitted at 176.4 / 192 kHz only (the 2x rates
+    /// above kFourTimesLimitHz); BR-239 stays open at 48, 88.2 and 96 kHz.
+    [[nodiscard]] static constexpr bool residualNotchFitActive(double sampleRate) noexcept {
+        return sampleRate > kFourTimesLimitHz;
+    }
+
+    /// Block-rate audit T5.23 (BR-239, design 2.18, ruling "T5.23 (alias, run 3)" (b) of 2026-12-07): the fourth
+    /// section. Where residualNotchFitActive is false the identity (bypassed: the set is exactly the three
+    /// notches). Elsewhere the section fitSectionToReference (rate_reference.h, T5.60) solves at 2fs so that the
+    /// three notches at ratio x fs (kept for their alias role) times it match the 44.1 kHz set from
+    /// kNotchMatchLowHz to kNotchMatchHighHz. Control thread only (prepare); allocation-free.
+    [[nodiscard]] static BiquadCoefficients residualNotchFit(double sampleRate) noexcept {
+        if (!residualNotchFitActive(sampleRate))
+            return BiquadCoefficients{};
+        const ReferenceSectionFit s = fitSectionToReference(
+            [](double f) noexcept { return residualNotchTripleMagnitude(kVoicingReferenceRateHz, f); },
+            [sampleRate](double f) noexcept { return residualNotchTripleMagnitude(sampleRate, f); }, 2.0 * sampleRate,
+            kNotchMatchLowHz, kNotchMatchHighHz, 2);
+        return BiquadCoefficients{.b0 = static_cast<float>(s.b0),
+                                  .b1 = static_cast<float>(s.b1),
+                                  .b2 = static_cast<float>(s.b2),
+                                  .a1 = static_cast<float>(s.a1),
+                                  .a2 = static_cast<float>(s.a2)};
+    }
+
+    /// Configures the residual notch sections run at the 2fs stage (the one owner of the notch constants:
+    /// OversampledResidualPath, HarmonicFold, ProfundumCore's excitation, Rectifier): the three notches at
+    /// kNotchRatios[k] x fs with kNotchQs[k] at every rate, then residualNotchFit(sampleRate).
+    static void configureResidualNotches(ResidualNotches& notches, double sampleRate) noexcept {
+        const auto fs = static_cast<float>(sampleRate);
+        const auto twoXRate = static_cast<float>(sampleRate * 2.0);
+        for (std::size_t k = 0; k < kNotchRatios.size(); ++k)
+            notches[k].configure(FilterType::Notch, kNotchRatios[k] * fs, kNotchQs[k], 0.0f, twoXRate);
+        notches[kNotchRatios.size()].setCoefficients(residualNotchFit(sampleRate));
+    }
 
     /// Factor (4x up to kFourTimesLimitHz, 2x above), notches at 2fs, DC blocker at fs; resets.
     void prepare(double sampleRate) noexcept {
@@ -43,12 +110,8 @@ public:
         up_.setFactor(factor);
         downLin_.setFactor(factor);
         downRes_.setFactor(factor);
-        const auto fs = static_cast<float>(sampleRate);
-        const auto twoXRate = static_cast<float>(sampleRate * 2.0);
-        for (std::size_t k = 0; k < notch_.size(); ++k)
-            notch_[k].configure(FilterType::Notch, kNotchRatios[k] * fs, kNotchQs[k], 0.0f, twoXRate);
-        // Exact corner up to 96 kHz; at 192 kHz DCBlocker clamps R to 0.9999 (dc_blocker.h:236),
-        // an effective corner of about 3.06 Hz (plan S3, recorded by the test).
+        configureResidualNotches(notch_, sampleRate);
+        // DC blocker at its defined kResidualDcHz at every rate.
         dc_.prepare(sampleRate, kResidualDcHz);
         reset();
     }
@@ -114,7 +177,7 @@ public:
 
 private:
     PolyphaseHalfbandOversampler up_, downLin_, downRes_;  // up_ upsamples only; down* decimate only
-    std::array<Biquad, 3> notch_{};
+    ResidualNotches notch_{};
     DCBlocker dc_;
     float dcIn_ = 0.0f, dcOut_ = 0.0f;                     // mirrors for stateFinite (harmonic_fold.h:312-313 pattern)
     float linBase_ = 0.0f;                                 // D(lin) of the last call (lastLinearBase)

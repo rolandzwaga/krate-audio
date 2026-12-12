@@ -69,8 +69,12 @@ constexpr std::size_t kWarmupBlocks = 94;                          // 48128 samp
 constexpr std::size_t kStepBlocks = 27;                            // 13824 samples = 288 ms (B-6)
 constexpr std::size_t kFirstStep = kWarmupBlocks * kBlock;         // 48128
 constexpr std::size_t kStepSpacing = kStepBlocks * kBlock;         // 6144
-constexpr std::size_t kLatency = 3072;                             // FR-033: smear 2048 + cavern 1024
-constexpr std::size_t kCavernLatency = 1024;                       // cavern diffusion alone
+// FR-033: the cavern diffusion alone is 1024 samples in 44.1 kHz milliseconds (block-rate
+// audit T5.5, ruling R14 (a)): 1115 at 48 kHz; the total adds the smear's 2048 samples in
+// 44.1 kHz milliseconds (T5.6): 2229 at 48 kHz. The window
+// layout needs them at compile time; renderSweep REQUIREs both against the processor.
+constexpr std::size_t kCavernLatency = static_cast<std::size_t>((1024.0 * kSampleRate / 44100.0) + 0.5);
+constexpr std::size_t kLatency = static_cast<std::size_t>((2048.0 * kSampleRate / 44100.0) + 0.5) + kCavernLatency;
 // B-6: the three output-domain offsets a parameter step can land at.
 constexpr std::array<std::size_t, 3> kOffsets{{0u, kCavernLatency, kLatency}};
 constexpr std::size_t kHalfWindow = 480;                           // 10 ms at 48 kHz
@@ -86,7 +90,7 @@ constexpr float kVelocity = 100.0f / 127.0f;
 static_assert(kFirstStep + (kSteps - 1) * kStepSpacing + kStepSpacing / 2 + kLatency +
                   kHalfWindow <=
               kTotalSamples);
-// Every reference window (midpoint + {0, 1024, 3072}, +-480) lies >= 50 ms (2400
+// Every reference window (midpoint + {0, 1115, 3163}, +-480) lies >= 50 ms (2400
 // samples) clear of the preceding step's last test window and of the next step.
 static_assert(kStepSpacing / 2 - kHalfWindow - (kLatency + kHalfWindow) >= 2400);
 static_assert(kStepSpacing - (kStepSpacing / 2 + kLatency + kHalfWindow) >= 2400);
@@ -216,6 +220,8 @@ struct SweepResult {
                                       bool control = false) {
     VoragoTest::ProcessorFixture fx;
     fx.prepare(kSampleRate, 2048);
+    REQUIRE(fx.proc->getLatencySamples() == kLatency);
+    REQUIRE(fx.proc->cavernForTest()->getLatencySamples() == kCavernLatency);
     if (probe) {
         ::Vorago::detail::VoragoMasterGainSmootherBypassProbe::engage(*fx.proc);
     }

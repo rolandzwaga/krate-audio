@@ -1819,3 +1819,37 @@ TEST_CASE("LFO symmetry lookup stays inside the table at the phase-1 edge",
     INFO("max |Triangle| around phase 1 = " << worst);
     REQUIRE(worst < 1e-3f);
 }
+
+// ==============================================================================
+// T5.61 (block-rate audit, RULE-1207-FLOAT-DRIFT-SWEEP): the fade-in at 192 kHz
+// ==============================================================================
+// The float fade-in gain grew by a step of a few ulps: a 5 s fade-in at 192 kHz
+// reached full gain 1.34 % late and sat 0.11 dB low near its end (0.32 % late for
+// 4973 ms at 44.1 kHz; specs/block-rate-audit/float-state/T5.61.md).
+
+TEST_CASE("LFO: a long fade-in at 192 kHz keeps its time and level", "[lfo][block-rate][float-drift]") {
+    constexpr double fs = 192000.0;
+    constexpr float fadeMs = 5000.0f;
+    LFO lfo;
+    lfo.prepare(fs);
+    lfo.setFadeInTime(fadeMs);
+    lfo.setRetriggerEnabled(true);
+    lfo.retrigger();
+    REQUIRE(lfo.getFadeInGain() == 0.0f);
+    const double samples = static_cast<double>(fadeMs) * 1e-3 * fs;
+    size_t n = 0;
+    double worstDb = 0.0;
+    float v = 0.0f;
+    while (v != 1.0f && n < static_cast<size_t>(2.0 * samples)) {
+        (void)lfo.process();
+        v = lfo.getFadeInGain();
+        ++n;
+        const double exact = std::min(1.0, static_cast<double>(n) / samples);
+        if (exact > 0.01) {
+            worstDb = std::max(worstDb, std::abs(20.0 * std::log10(static_cast<double>(v) / exact)));
+        }
+    }
+    INFO(n << " samples to full gain (exact " << samples << "), worst level " << worstDb << " dB");
+    CHECK(std::abs(static_cast<double>(n) - samples) <= 1e-3 * samples);
+    CHECK(worstDb < 0.05);
+}

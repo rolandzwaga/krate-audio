@@ -30,6 +30,7 @@
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/note_value.h>
 #include <krate/dsp/core/fast_math.h>
+#include <krate/dsp/core/rate_reference.h>
 
 #include <algorithm>
 #include <array>
@@ -180,6 +181,22 @@ public:
     void prepare(double sampleRate) noexcept {
         sampleRate_ = sampleRate > 0.0 ? sampleRate : 44100.0;
 
+        // The feedback reaches the cascade 1 / 44100 s after it leaves it at
+        // every rate (BR-183): one sample at 44.1 kHz (by this branch, so the
+        // 44.1 kHz render is unchanged), fs / 44100 samples above it, read
+        // linearly from the history. One sample is the floor (the cascade has
+        // a delay-free path); the history caps it at kFeedbackHistory - 2.
+        if (sampleRate_ <= kVoicingReferenceRateHz) {
+            feedbackDelayWhole_ = 1;
+            feedbackDelayFrac_ = 0.0f;
+        } else {
+            const double delay = std::min(sampleRate_ / kVoicingReferenceRateHz,
+                                          static_cast<double>(kFeedbackHistory - 2));
+            const double whole = std::floor(delay);
+            feedbackDelayWhole_ = static_cast<int>(whole);
+            feedbackDelayFrac_ = static_cast<float>(delay - whole);
+        }
+
         // Prepare all allpass filters
         for (auto& stage : stagesL_) {
             stage.prepare(sampleRate_);
@@ -241,8 +258,9 @@ public:
         lfoR_.reset();
 
         // Reset feedback state
-        feedbackStateL_ = 0.0f;
-        feedbackStateR_ = 0.0f;
+        feedbackHistoryL_.fill(0.0f);
+        feedbackHistoryR_.fill(0.0f);
+        feedbackWrite_ = 0;
 
         // Invalidate the sweep cache so the next block re-derives its bounds.
         cachedCenterFreq_ = -1.0f;
@@ -488,7 +506,7 @@ public:
         }
 
         // Add feedback to input (tanh soft-clipped) (FR-012)
-        const float feedbackSignal = FastMath::fastTanh(feedbackStateL_ * smoothedFeedback);
+        const float feedbackSignal = FastMath::fastTanh(readFeedback(feedbackHistoryL_) * smoothedFeedback);
         float signal = input + feedbackSignal;
 
         // Process through allpass cascade
@@ -505,7 +523,8 @@ public:
         const float output = dry + smoothedMix * wet;
 
         // Store feedback state from allpass output (not mixed output)
-        feedbackStateL_ = detail::flushDenormal(wet);
+        feedbackHistoryL_[static_cast<size_t>(feedbackWrite_)] = detail::flushDenormal(wet);
+        feedbackWrite_ = (feedbackWrite_ + 1) & kFeedbackHistoryMask;
 
         return output;
     }
@@ -563,7 +582,7 @@ public:
             float inputL = left[i];
             if (detail::isNaN(inputL) || detail::isInf(inputL)) {
                 inputL = 0.0f;
-                feedbackStateL_ = 0.0f;
+                feedbackHistoryL_.fill(0.0f);
             }
 
             const float coeffL = OnePoleAllpass::coeffFromFrequency(sweepFreqL, sampleRate_);
@@ -571,7 +590,7 @@ public:
                 stagesL_[static_cast<size_t>(s)].setCoefficient(coeffL);
             }
 
-            const float feedbackSignalL = FastMath::fastTanh(feedbackStateL_ * smoothedFeedback);
+            const float feedbackSignalL = FastMath::fastTanh(readFeedback(feedbackHistoryL_) * smoothedFeedback);
             float signalL = inputL + feedbackSignalL;
 
             for (int s = 0; s < numStages_; ++s) {
@@ -580,14 +599,14 @@ public:
             signalL = detail::flushDenormal(signalL);
 
             const float outputL = inputL + smoothedMix * signalL;
-            feedbackStateL_ = detail::flushDenormal(signalL);
+            feedbackHistoryL_[static_cast<size_t>(feedbackWrite_)] = detail::flushDenormal(signalL);
             left[i] = outputL;
 
             // Process right channel
             float inputR = right[i];
             if (detail::isNaN(inputR) || detail::isInf(inputR)) {
                 inputR = 0.0f;
-                feedbackStateR_ = 0.0f;
+                feedbackHistoryR_.fill(0.0f);
             }
 
             const float coeffR = OnePoleAllpass::coeffFromFrequency(sweepFreqR, sampleRate_);
@@ -595,7 +614,7 @@ public:
                 stagesR_[static_cast<size_t>(s)].setCoefficient(coeffR);
             }
 
-            const float feedbackSignalR = FastMath::fastTanh(feedbackStateR_ * smoothedFeedback);
+            const float feedbackSignalR = FastMath::fastTanh(readFeedback(feedbackHistoryR_) * smoothedFeedback);
             float signalR = inputR + feedbackSignalR;
 
             for (int s = 0; s < numStages_; ++s) {
@@ -604,7 +623,8 @@ public:
             signalR = detail::flushDenormal(signalR);
 
             const float outputR = inputR + smoothedMix * signalR;
-            feedbackStateR_ = detail::flushDenormal(signalR);
+            feedbackHistoryR_[static_cast<size_t>(feedbackWrite_)] = detail::flushDenormal(signalR);
+            feedbackWrite_ = (feedbackWrite_ + 1) & kFeedbackHistoryMask;
             right[i] = outputR;
         }
     }
@@ -613,6 +633,22 @@ private:
     // =========================================================================
     // Internal Helpers
     // =========================================================================
+
+    /// Feedback history length per channel (a power of two): holds the
+    /// 1 / 44100 s feedback delay up to 14 x 44.1 kHz.
+    static constexpr int kFeedbackHistory = 16;
+    static constexpr int kFeedbackHistoryMask = kFeedbackHistory - 1;
+
+    /// @brief The cascade output 1 / 44100 s ago (BR-183): feedbackDelayWhole_
+    /// samples back, plus feedbackDelayFrac_ of the step to the sample before.
+    [[nodiscard]] float readFeedback(const std::array<float, kFeedbackHistory>& history) const noexcept {
+        const float a = history[static_cast<size_t>((feedbackWrite_ - feedbackDelayWhole_) & kFeedbackHistoryMask)];
+        if (feedbackDelayFrac_ == 0.0f) {
+            return a;
+        }
+        const float b = history[static_cast<size_t>((feedbackWrite_ - feedbackDelayWhole_ - 1) & kFeedbackHistoryMask)];
+        return a + feedbackDelayFrac_ * (b - a);
+    }
 
     /// @brief Calculate sweep frequency from LFO value using exponential mapping.
     /// @param lfoValue LFO output in range [-1, +1]
@@ -684,9 +720,14 @@ private:
     OnePoleSmoother mixSmoother_;
     OnePoleSmoother centerFreqSmoother_;
 
-    // Feedback state
-    float feedbackStateL_ = 0.0f;
-    float feedbackStateR_ = 0.0f;
+    // Feedback state: the cascade outputs of the last kFeedbackHistory samples
+    // per channel (ring, next write at feedbackWrite_), read feedbackDelayWhole_
+    // + feedbackDelayFrac_ samples back: 1 / 44100 s at every rate (BR-183).
+    std::array<float, kFeedbackHistory> feedbackHistoryL_{};
+    std::array<float, kFeedbackHistory> feedbackHistoryR_{};
+    int feedbackWrite_ = 0;
+    int feedbackDelayWhole_ = 1;
+    float feedbackDelayFrac_ = 0.0f;
 
     // Sweep bounds cache, keyed on the smoothed depth and centre frequency.
     // The sentinels are chosen so the first call always misses.

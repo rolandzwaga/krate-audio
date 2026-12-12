@@ -15,17 +15,23 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "parameters/body_params.h"
+#include "parameters/envelope_params.h"
+#include "parameters/param_mapping.h"
 #include "plugin_ids.h"
 #include "vorago_test_fixture.h"
 
 #include <allocation_detector.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <vst_event_list.h>
 #include <vst_param_changes.h>
 
 #include <pluginterfaces/vst/ivstaudioprocessor.h>
+#include "public.sdk/source/common/memorystream.h"
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <span>
 #include <vector>
@@ -105,10 +111,22 @@ TEST_CASE("Vorago_ProcessorLifecycle", "[vorago][processor]") {
                 first = false;
             }
 
-            REQUIRE(p.getLatencySamples() == 3072u);
+            // The cavern half is 1024 samples in 44.1 kHz milliseconds at every rate
+            // (block-rate audit T5.5, ruling R14 (a)); 3072 is the 44.1 kHz total.
+            REQUIRE(p.cavernForTest()->getLatencySamples() ==
+                    static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(1024.0, sr)));
+            // So is the smear half, 2048 samples in 44.1 kHz milliseconds (T5.6).
+            REQUIRE(p.engineForTest()->getLatencySamples() ==
+                    static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(2048.0, sr)));
+            if (sr == 44100.0) {
+                REQUIRE(p.getLatencySamples() == 3072u);
+            }
             REQUIRE(p.getLatencySamples() ==
                     p.engineForTest()->getLatencySamples() +
                         p.cavernForTest()->getLatencySamples());
+            const double latencyMs = 1000.0 * static_cast<double>(p.getLatencySamples()) / sr;
+            CAPTURE(latencyMs);
+            REQUIRE(std::abs(latencyMs - (1000.0 * 3072.0 / 44100.0)) <= 0.1);
         }
 
         // Re-prepare at a different rate, bounce activation, render one block
@@ -117,6 +135,7 @@ TEST_CASE("Vorago_ProcessorLifecycle", "[vorago][processor]") {
         fx.prepare(48000.0, 2048);
         REQUIRE(p.setActive(false) == Steinberg::kResultOk);
         REQUIRE(p.setActive(true) == Steinberg::kResultOk);
+        const Steinberg::uint32 latencyAt48k = p.getLatencySamples();
 
         Krate::Test::ParameterChanges pc;
         for (const Steinberg::Vst::ParamID id : kAllParamIds) {
@@ -124,7 +143,11 @@ TEST_CASE("Vorago_ProcessorLifecycle", "[vorago][processor]") {
         }
         fx.reserveCapture(512);
         REQUIRE(fx.processBlock(512, nullptr, &pc) == Steinberg::kResultOk);
-        REQUIRE(p.getLatencySamples() == 3072u);
+        REQUIRE(p.cavernForTest()->getLatencySamples() ==
+                static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(1024.0, 48000.0)));
+        REQUIRE(p.getLatencySamples() == latencyAt48k);
+        REQUIRE(p.getLatencySamples() ==
+                p.engineForTest()->getLatencySamples() + p.cavernForTest()->getLatencySamples());
     }
 
     SECTION("DegenerateShapes") {  // SC-021
@@ -186,6 +209,9 @@ TEST_CASE("Vorago_ProcessorLifecycle", "[vorago][processor]") {
             bus.channelBuffers32 = channels.data();
             Steinberg::Vst::ProcessData data = makeData(&bus, 1, 0, &pc);
             REQUIRE(p.process(data) == Steinberg::kResultOk);
+            // Block-rate T3.6 (design 5.1): the Continuous gain waits for the next
+            // reference-cell tick; render on to it, then read the atomic.
+            fx.renderToDeliveryTick();
             REQUIRE(p.globalParamsForTest().masterGain.load() == Catch::Approx(0.5f));
         }
     }
@@ -344,4 +370,126 @@ TEST_CASE("Vorago_ProcessorLifecycle", "[vorago][processor]") {
         REQUIRE(tailPeak(fx, kBlock * kBlocks) > 0.0f);
         REQUIRE(fx.proc->setPolyphonyCallCountForTest() >= 3u);
     }
+}
+
+// Block-rate audit T6.10 (BR-224, B4, design 2.20, ruling R20 (a)): setupProcessing
+// on a live instance that played automation renders what a fresh instance renders
+// after the same state and setup. The first playback ramps Fog (smear, atmosphere
+// blur) and Pressure (output saturation and drive) and steps polyphony 4 -> 2 at
+// 1.5 s; both causes act within the first 100 ms after the re-setup, so 3 s is enough.
+// Section c loads the state between setupProcessing and setActive (the probe's
+// "44.1k/512 setState after setup" row): the re-setup then prepares at the automated values
+// and must not push them before the loaded state reaches the engine.
+namespace {
+
+struct ReprepareMove {
+    double sr;
+    Steinberg::int32 block;
+    bool stateAfterSetup;  // setState between setupProcessing and setActive (the host order of the probe's row)
+};
+
+// Renders `seconds` at fx's prepared rate in blocks of `block`: a held note at 0,
+// and, with `automate`, a Fog and Pressure ramp (one point per block) and, at half
+// time, a polyphony step to 2 with one step on every other push route.
+void renderHeldNote(VoragoTest::ProcessorFixture& fx, double sr, std::size_t block, double seconds,
+                    bool automate) {
+    const auto total = static_cast<std::size_t>(seconds * sr);
+    const std::size_t polyAt = total / 2u;
+    fx.capturedL.clear();
+    fx.capturedR.clear();
+    fx.reserveCapture(total);
+    Krate::Test::EventList ev;
+    VoragoTest::MultiParamChanges pc;
+    pc.reserve(10);
+    for (std::size_t start = 0; start < total; start += block) {
+        const std::size_t n = std::min(block, total - start);
+        ev.clear();
+        pc.clear();
+        if (start == 0) {
+            ev.addNoteOn(48, 1.0f, 0);
+        }
+        if (automate) {
+            const double t = static_cast<double>(start) / static_cast<double>(total);
+            pc.addQueue(::Vorago::kMacroFogId).addTestPoint(0, 0.1 + 0.9 * t);
+            pc.addQueue(::Vorago::kMacroPressureId).addTestPoint(0, 0.1 + 0.9 * t);
+            if (polyAt >= start && polyAt < start + n) {
+                const auto at = static_cast<Steinberg::int32>(polyAt - start);
+                pc.addQueue(::Vorago::kPolyphonyId).addTestPoint(at, 0.2);  // 2 voices
+                // One step on each other push route (the probe's automation scenario): ENG and VP
+                // type selectors, ENG continuous, CV continuous, MB.
+                pc.addQueue(::Vorago::kEnvelopeModeId)
+                    .addTestPoint(at, ::Vorago::indexToNormalized(1, ::Vorago::kNumEnvelopeModes));
+                pc.addQueue(::Vorago::kBodyMaterialAId)
+                    .addTestPoint(at, ::Vorago::indexToNormalized(2, ::Vorago::kNumBodyMaterialChoices));
+                pc.addQueue(::Vorago::kSubDiv2LevelId).addTestPoint(at, 0.95);
+                pc.addQueue(::Vorago::kSpaceDensityId).addTestPoint(at, 0.2);
+                pc.addQueue(::Vorago::kSpaceMixId).addTestPoint(at, 0.4);
+                pc.addQueue(::Vorago::kCloudTiltId).addTestPoint(at, 0.2);
+            }
+        }
+        REQUIRE(fx.processBlock(n, &ev, &pc) == Steinberg::kResultOk);
+    }
+}
+
+}  // namespace
+
+TEST_CASE("Vorago_ReprepareAfterAutomationMatchesFresh", "[vorago][processor][reconfigure][BR-224]") {
+    constexpr double kSeconds = 3.0;
+    ReprepareMove move{};
+    SECTION("a: 44.1 kHz / 512 -> 96 kHz / 64") { move = {.sr = 96000.0, .block = 64, .stateAfterSetup = false}; }
+    SECTION("b: 44.1 kHz / 512 -> 44.1 kHz / 8192") {
+        move = {.sr = 44100.0, .block = 8192, .stateAfterSetup = false};
+    }
+    SECTION("c: 44.1 kHz / 512 -> 44.1 kHz / 512, state loaded after setupProcessing") {
+        move = {.sr = 44100.0, .block = 512, .stateAfterSetup = true};
+    }
+    CAPTURE(move.sr, move.block, move.stateAfterSetup);
+
+    // S0: the defaults with a short envelope stage 0, so the held note sounds within 3 s.
+    auto s0 = Steinberg::owned(new Steinberg::MemoryStream());
+    {
+        VoragoTest::ProcessorFixture init;
+        init.prepare(44100.0, 512);
+        init.shortenStage0();
+        init.renderToDeliveryTick();
+        REQUIRE(init.proc->getState(s0) == Steinberg::kResultOk);
+    }
+
+    // A: live. Automated playback at 44.1 kHz / 512, then deactivate, S0, re-setup.
+    VoragoTest::ProcessorFixture live;
+    REQUIRE(s0->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr) == Steinberg::kResultOk);
+    REQUIRE(live.proc->setState(s0) == Steinberg::kResultOk);
+    live.prepare(44100.0, 512);
+    renderHeldNote(live, 44100.0, 512, kSeconds, true);
+    REQUIRE(live.proc->engineForTest()->getPolyphony() == 2u);  // the step reached the engine
+    REQUIRE(live.proc->setActive(false) == Steinberg::kResultOk);
+    if (move.stateAfterSetup) {
+        Steinberg::Vst::ProcessSetup setup = makeSetup(move.sr);
+        setup.maxSamplesPerBlock = move.block;
+        REQUIRE(live.proc->setupProcessing(setup) == Steinberg::kResultOk);
+        REQUIRE(s0->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr) == Steinberg::kResultOk);
+        REQUIRE(live.proc->setState(s0) == Steinberg::kResultOk);
+        REQUIRE(live.proc->setActive(true) == Steinberg::kResultOk);
+    } else {
+        REQUIRE(s0->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr) == Steinberg::kResultOk);
+        REQUIRE(live.proc->setState(s0) == Steinberg::kResultOk);
+        live.prepare(move.sr, move.block);
+    }
+    renderHeldNote(live, move.sr, static_cast<std::size_t>(move.block), kSeconds, false);
+
+    // B: fresh. S0, the same setup, the same render.
+    VoragoTest::ProcessorFixture fresh;
+    REQUIRE(s0->seek(0, Steinberg::IBStream::kIBSeekSet, nullptr) == Steinberg::kResultOk);
+    REQUIRE(fresh.proc->setState(s0) == Steinberg::kResultOk);
+    fresh.prepare(move.sr, move.block);
+    renderHeldNote(fresh, move.sr, static_cast<std::size_t>(move.block), kSeconds, false);
+
+    const float peak = std::max(VoragoTest::peakOf(fresh.capturedL), VoragoTest::peakOf(fresh.capturedR));
+    REQUIRE(peak > 1.0e-3f);  // non-vacuity: the held note sounds
+    const float diff = std::max(VoragoTest::maxAbsDiff(live.capturedL, fresh.capturedL),
+                                VoragoTest::maxAbsDiff(live.capturedR, fresh.capturedR));
+    const double residualDb = 20.0 * std::log10(std::max(static_cast<double>(diff), 1.0e-30) /
+                                                static_cast<double>(peak));
+    WARN("live vs fresh residual " << residualDb << " dB re peak (bar -80 dB)");
+    REQUIRE(diff <= 1.0e-4f * peak);
 }

@@ -13,8 +13,10 @@
 #include <krate/dsp/processors/aliasing_effect.h>
 #include <spectral_analysis.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <vector>
 
 using Catch::Approx;
@@ -1177,5 +1179,170 @@ TEST_CASE("AliasingEffect block processing matches single sample",
         for (size_t i = 0; i < blockSize; ++i) {
             REQUIRE(blockOutput[i] == Approx(singleOutput[i]).margin(1e-6f));
         }
+    }
+}
+
+// =============================================================================
+// Block-rate audit T5.13 (BR-117): the downsample factor against a reference rate
+// =============================================================================
+// The 24 bands are those of the block-rate probe (tests/test_helpers/block_rate_probe.h:
+// 24 log-spaced bands from 40 Hz to 16 kHz, a band more than 60 dB under the strongest
+// reads as that floor). That header pulls in the VST3 SDK and cannot be included in a dsp
+// test target, so the bands are computed here, from a Welch power spectral density in
+// physical units (power per Hz, a 0.5 s Hann window at every rate).
+
+namespace {
+
+constexpr int kAleBands = 24;
+constexpr double kAleBandLoHz = 40.0;
+constexpr double kAleBandHiHz = 16000.0;
+
+/// In-place iterative radix-2 FFT of re / im (size a power of two).
+void aleFft(std::vector<double>& re, std::vector<double>& im) {
+    const std::size_t n = re.size();
+    for (std::size_t i = 1, j = 0; i < n; ++i) {
+        std::size_t bit = n >> 1;
+        for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) {
+            std::swap(re[i], re[j]);
+            std::swap(im[i], im[j]);
+        }
+    }
+    for (std::size_t len = 2; len <= n; len <<= 1) {
+        const double ang = -2.0 * 3.14159265358979323846 / static_cast<double>(len);
+        const double wr = std::cos(ang);
+        const double wi = std::sin(ang);
+        for (std::size_t i = 0; i < n; i += len) {
+            double cr = 1.0;
+            double ci = 0.0;
+            for (std::size_t k = 0; k < len / 2; ++k) {
+                const std::size_t a = i + k;
+                const std::size_t b = a + len / 2;
+                const double tr = re[b] * cr - im[b] * ci;
+                const double ti = re[b] * ci + im[b] * cr;
+                re[b] = re[a] - tr;
+                im[b] = im[a] - ti;
+                re[a] += tr;
+                im[a] += ti;
+                const double ncr = cr * wr - ci * wi;
+                ci = cr * wi + ci * wr;
+                cr = ncr;
+            }
+        }
+    }
+}
+
+/// The same continuous-time signal at every rate: a seeded multisine "white noise"
+/// (240 partials log-spaced over 40 Hz - 15.9 kHz, amplitudes flat per Hz, RMS 0.15)
+/// plus sines at 3 kHz and 6 kHz, amplitude 0.2.
+std::vector<float> aleSignal(double fs, double seconds) {
+    const auto n = static_cast<std::size_t>(std::llround(seconds * fs));
+    std::vector<double> acc(n, 0.0);
+    constexpr int kPartials = 240;
+    constexpr double kTwoPi = 6.28318530717958647692;
+    std::uint32_t rng = 0x1234567u;
+    std::vector<double> hz(kPartials);
+    std::vector<double> amp(kPartials);
+    std::vector<double> phase(kPartials);
+    double power = 0.0;
+    for (std::size_t p = 0; p < static_cast<std::size_t>(kPartials); ++p) {
+        hz[p] = 40.0 * std::pow(15900.0 / 40.0, (static_cast<double>(p) + 0.5) / kPartials);
+        amp[p] = std::sqrt(hz[p]);
+        rng ^= rng << 13;
+        rng ^= rng >> 17;
+        rng ^= rng << 5;
+        phase[p] = kTwoPi * static_cast<double>(rng) / 4294967296.0;
+        power += 0.5 * amp[p] * amp[p];
+    }
+    const double scale = 0.15 / std::sqrt(power);
+    auto addSine = [&](double f, double a, double ph) {
+        double re = std::cos(ph);
+        double im = std::sin(ph);
+        const double cw = std::cos(kTwoPi * f / fs);
+        const double sw = std::sin(kTwoPi * f / fs);
+        for (std::size_t i = 0; i < n; ++i) {
+            acc[i] += a * im;
+            const double nre = re * cw - im * sw;
+            im = re * sw + im * cw;
+            re = nre;
+        }
+    };
+    for (std::size_t p = 0; p < static_cast<std::size_t>(kPartials); ++p) {
+        addSine(hz[p], scale * amp[p], phase[p]);
+    }
+    addSine(3000.0, 0.2, 0.0);
+    addSine(6000.0, 0.2, 0.0);
+    std::vector<float> x(n);
+    for (std::size_t i = 0; i < n; ++i) x[i] = static_cast<float>(acc[i]);
+    return x;
+}
+
+/// Welch band levels (dB) of x from `start` on: 0.5 s Hann segments, hop 0.25 s, zero-padded at least 2x.
+std::array<double, kAleBands> aleBandsDb(const std::vector<float>& x, std::size_t start, double fs) {
+    const auto len = static_cast<std::size_t>(std::llround(0.5 * fs));
+    std::size_t n = 1;
+    while (n < 2 * len) n <<= 1;
+    std::vector<double> win(len);
+    double w2 = 0.0;
+    for (std::size_t i = 0; i < len; ++i) {
+        win[i] = 0.5 - 0.5 * std::cos(6.28318530717958647692 * static_cast<double>(i) / static_cast<double>(len));
+        w2 += win[i] * win[i];
+    }
+    const double ratio = std::pow(kAleBandHiHz / kAleBandLoHz, 1.0 / kAleBands);
+    std::array<double, kAleBands> power{};
+    int segments = 0;
+    std::vector<double> re(n);
+    std::vector<double> im(n);
+    for (std::size_t at = start; at + len <= x.size(); at += len / 2) {
+        std::fill(re.begin(), re.end(), 0.0);
+        std::fill(im.begin(), im.end(), 0.0);
+        for (std::size_t i = 0; i < len; ++i) re[i] = win[i] * static_cast<double>(x[at + i]);
+        aleFft(re, im);
+        for (std::size_t k = 1; k < n / 2; ++k) {
+            const double f = static_cast<double>(k) * fs / static_cast<double>(n);
+            if (f < kAleBandLoHz || f >= kAleBandHiHz) continue;
+            const int b = std::min(kAleBands - 1, static_cast<int>(std::floor(std::log(f / kAleBandLoHz) / std::log(ratio))));
+            power[static_cast<std::size_t>(b)] += 2.0 * (re[k] * re[k] + im[k] * im[k]) / (w2 * static_cast<double>(n));
+        }
+        ++segments;
+    }
+    double mx = 0.0;
+    for (auto& p : power) {
+        p /= static_cast<double>(segments);
+        mx = std::max(mx, p);
+    }
+    std::array<double, kAleBands> db{};
+    for (std::size_t b = 0; b < power.size(); ++b) db[b] = 10.0 * std::log10(std::max(power[b], mx * 1e-6 + 1e-300));
+    return db;
+}
+
+} // namespace
+
+TEST_CASE("AliasingEffect: a reference rate keeps the aliasing pattern in Hz at every rate (BR-117)",
+          "[aliasing][rate]") {
+    auto renderBands = [](double fs) {
+        auto x = aleSignal(fs, 2.0);
+        AliasingEffect effect;
+        effect.setReferenceRate(44100.0);
+        effect.setDownsampleFactor(8.0f);
+        effect.setFrequencyShift(0.0f);
+        effect.setMix(1.0f);
+        effect.prepare(fs, 512);
+        effect.process(x.data(), x.size());
+        return aleBandsDb(x, static_cast<std::size_t>(std::llround(0.25 * fs)), fs);
+    };
+    const auto reference = renderBands(44100.0);
+    for (const double fs : {96000.0, 192000.0}) {
+        INFO("fs " << fs);
+        const auto bands = renderBands(fs);
+        double s2 = 0.0;
+        for (std::size_t b = 0; b < bands.size(); ++b) {
+            const double d = bands[b] - reference[b];
+            s2 += d * d;
+        }
+        const double distance = std::sqrt(s2 / static_cast<double>(kAleBands));
+        INFO("band distance " << distance << " dB vs 44.1 kHz");
+        CHECK(distance <= 1.5);
     }
 }

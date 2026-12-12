@@ -1889,3 +1889,39 @@ TEST_CASE("BowExciter setNoiseSeed gives distinct jitter streams and the default
     const auto outPlain2 = runFeedbackLoop(plain2, 4096);
     CHECK(outPlain2 == outPlain);
 }
+
+// BR-068 (block-rate audit T5.20): setRateReferencedNoise takes its reference
+// rate (Innexus passes 44.1 kHz, Membrum keeps the 48 kHz default). At the
+// reference the noise is untouched by a branch, so the render is the one with
+// the opt-in off.
+TEST_CASE("BR-068 bow: setRateReferencedNoise takes its reference and is exact there",
+          "[processors][bow_exciter]")
+{
+    const auto render = [](double fs, int optIn, double refFs) {
+        BowExciter bow;
+        bow.prepare(fs);
+        bow.setPressure(0.3f);
+        bow.setSpeed(0.5f);
+        bow.setPosition(0.13f);
+        bow.setNoiseSeed(0x1234u);
+        if (optIn == 1)
+            bow.setRateReferencedNoise(true, refFs);
+        else if (optIn == 2)
+            bow.setRateReferencedNoise(true);  // the default reference
+        bow.trigger(0.8f);
+        return runFeedbackLoop(bow, 4096);
+    };
+
+    SECTION("44.1 kHz with a 44.1 kHz reference renders as off")
+    {
+        CHECK(render(44100.0, 1, 44100.0) == render(44100.0, 0, 0.0));
+    }
+    SECTION("48 kHz with the default reference renders as off")
+    {
+        CHECK(render(48000.0, 2, 0.0) == render(48000.0, 0, 0.0));
+    }
+    SECTION("48 kHz with a 44.1 kHz reference scales the noise")
+    {
+        CHECK(render(48000.0, 1, 44100.0) != render(48000.0, 0, 0.0));
+    }
+}

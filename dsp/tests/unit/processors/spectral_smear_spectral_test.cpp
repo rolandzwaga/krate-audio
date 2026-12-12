@@ -8,9 +8,13 @@
 // dsp/tests/unit/systems/resonance_drift_network_test.cpp:38-42 house rule).
 #include <catch2/catch_test_macros.hpp>
 
+#include <allocation_detector.h>
+#include <dsp_partition_check.h>
+
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/math_constants.h>
 #include <krate/dsp/core/random.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/core/window_functions.h>
 #include <krate/dsp/primitives/biquad.h>
 #include <krate/dsp/primitives/fft.h>
@@ -22,9 +26,11 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace {
@@ -247,6 +253,12 @@ using Krate::DSP::SpectralSmear;
 
 constexpr std::size_t kRefFft = 2048;  ///< the reference geometry (kDefaultFftSize)
 constexpr std::size_t kRefHop = 512;   ///< kRefFft / kOverlapFactor
+
+/// The reported latency at fs for kRefFft at 44.1 kHz (block-rate audit
+/// T5.6, ruling R14 (a)): the 44.1 kHz latency in ms.
+[[nodiscard]] std::size_t grExpectedLatencyAt(double fs) {
+    return static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(static_cast<double>(kRefFft), fs));
+}
 
 /// The shipped endpoints, RESTATED here rather than read back from the
 /// component: SC-004 (c), SC-010 and SpectralSmear_DcNyquistSmear all assert a
@@ -783,8 +795,8 @@ TEST_CASE("SpectralSmear_MagnitudeMemory", "[spectral_smear][long]") {
 // =============================================================================
 // SC-010. `tau` is in SECONDS (FR-065), so the same 7.742 s decay must come out
 // at every rate even though the pole, the frame rate and the bin spacing all
-// change; and the latency is a SAMPLE COUNT, so it does not move with the rate
-// either. The controls are restated here for the same reason as SC-004 (c).
+// change; and the latency is kRefFft samples at 44.1 kHz and the same TIME at
+// every rate (block-rate audit T5.6, ruling R14 (a)). The controls are restated here for the same reason as SC-004 (c).
 TEST_CASE("SpectralSmear_SampleRateIndependence", "[spectral_smear][long]") {
     constexpr std::array<double, 3> kRates = {44100.0, 48000.0, 96000.0};
     std::array<double, 3>           decays{};
@@ -803,7 +815,9 @@ TEST_CASE("SpectralSmear_SampleRateIndependence", "[spectral_smear][long]") {
                                                 .tilt        = 0.0f,
                                                 .tauLow      = kTauLow,
                                                 .tauHigh     = kTauHigh});
-        decays[i] = measureDecaySeconds(decayed, gateSample + kRefFft, rate, 0.01);
+        SpectralSmear geometry;
+        geometry.prepare(rate, SpectralSmear::PrepareConfig{.fftSize = kRefFft, .enabled = true});
+        decays[i] = measureDecaySeconds(decayed, gateSample + geometry.getLatencySamples(), rate, 0.01);
     }
 
     INFO("-40 dB decay at 44100 / 48000 / 96000 Hz: " << decays[0] << " s, " << decays[1] << " s, "
@@ -820,12 +834,13 @@ TEST_CASE("SpectralSmear_SampleRateIndependence", "[spectral_smear][long]") {
     const double fastest = *std::min_element(decays.begin(), decays.end());
     REQUIRE(slowest <= 1.1 * fastest);
 
-    // Second arm: the latency is a sample count, not a time.
+    // Second arm: the latency is kRefFft samples at 44.1 kHz and the same time
+    // at every rate (block-rate audit T5.6, ruling R14 (a)).
     for (const double rate : kRates) {
         SpectralSmear smear;
         smear.prepare(rate, SpectralSmear::PrepareConfig{.fftSize = kRefFft, .enabled = true});
         INFO("rate " << rate);
-        REQUIRE(smear.getLatencySamples() == kRefFft);
+        REQUIRE(smear.getLatencySamples() == grExpectedLatencyAt(rate));
     }
 }
 
@@ -1903,7 +1918,7 @@ TEST_CASE("SpectralSmear_BoundednessSoak", "[spectral_smear][long]") {
     REQUIRE(smear.isEnabled());
     REQUIRE(smear.getFftSize() == kRefFft);
     REQUIRE(smear.getHopSize() == kRefHop);
-    REQUIRE(smear.getLatencySamples() == kRefFft);
+    REQUIRE(smear.getLatencySamples() == grExpectedLatencyAt(kFs48));
     REQUIRE(smear.getClampEngagements() == 0u);
 
     SoakRmsTimeline    timeline;
@@ -2063,5 +2078,326 @@ TEST_CASE("SpectralSmear_BoundednessSoak", "[spectral_smear][long]") {
         INFO("pass " << pass << ": " << aggregates
                      << " one-second aggregates checked after the crossing");
         REQUIRE(aggregates >= 2u);
+    }
+}
+
+// =============================================================================
+// Block-rate audit T5.6 (BR-103, BR-222; design 2.16 / 2.10, ruling R14 (a)):
+// PrepareConfig::fftSize is the size at 44.1 kHz. The frame, hop and bin width
+// follow the rate (rateScaledPow2) and the reported latency is equal in
+// milliseconds at every rate (referenceScaledSamples(2048, fs) = 46.44 ms).
+// =============================================================================
+
+namespace {
+
+constexpr std::array<double, 6> kGrRates{44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+constexpr std::size_t kGrFftAt44k1 = 2048;  ///< Vorago's smearFftSize
+/// Vorago's base Fog settings (the audit's probe, BR-103).
+constexpr float kGrAmount = 0.20f;
+constexpr float kGrDecoherence = 0.20f;
+constexpr std::size_t kGrBlock = 512;
+constexpr double kGrRenderSeconds = 20.0;
+/// The smear's slowest pole (3 s at 20 Hz, scaled by the amount) has settled by
+/// then; 15 s of 0.5 s windows hold the decoherence's own variation well under
+/// the bar.
+constexpr double kGrAnalyseFromSeconds = 5.0;
+constexpr int kGrBands = 24;  ///< the block-rate probe's 24 bands, 40 Hz .. 16 kHz
+constexpr double kGrBandLoHz = 40.0;
+constexpr double kGrBandHiHz = 16000.0;
+constexpr double kGrMaskDb = 60.0;  ///< bands more than 60 dB below the loudest are not compared
+constexpr double kGrPartitionRate = 192000.0;
+constexpr double kGrPi = 3.14159265358979323846;
+
+constexpr std::size_t kGrPartials = 10;
+
+/// Partial p of the audit's probe signal: 10 partials, 55 Hz .. 2.64 kHz
+/// (geometric), each at -29 dBFS.
+[[nodiscard]] double grPartialHz(std::size_t p) {
+    return 55.0 * std::pow(48.0, static_cast<double>(p) / 9.0);
+}
+
+/// The comb as a function of time, so it is the same signal at every rate.
+[[nodiscard]] std::vector<float> grComb(double fs, std::size_t numSamples) {
+    const double amplitude = std::pow(10.0, -29.0 / 20.0);
+    std::vector<float> x(numSamples, 0.0f);
+    for (std::size_t p = 0; p < kGrPartials; ++p) {
+        const double f = grPartialHz(p);
+        const double phase = 0.7 * static_cast<double>(p);
+        for (std::size_t i = 0; i < numSamples; ++i) {
+            x[i] += static_cast<float>(amplitude *
+                                       std::sin((2.0 * kGrPi * f * static_cast<double>(i) / fs) + phase));
+        }
+    }
+    return x;
+}
+
+struct GrStereo {
+    std::vector<float> l;
+    std::vector<float> r;
+};
+
+[[nodiscard]] SpectralSmear grPrepared(double fs, bool enabled) {
+    SpectralSmear smear;
+    smear.setSmearAmount(kGrAmount);
+    smear.setDecoherence(kGrDecoherence);
+    smear.prepare(fs, SpectralSmear::PrepareConfig{.fftSize = kGrFftAt44k1, .enabled = enabled});
+    return smear;
+}
+
+[[nodiscard]] GrStereo grRender(SpectralSmear& smear, const std::vector<float>& input) {
+    GrStereo out{input, input};
+    for (std::size_t base = 0; base < input.size(); base += kGrBlock) {
+        const std::size_t nb = std::min(kGrBlock, input.size() - base);
+        smear.processBlock(out.l.data() + base, out.r.data() + base, nb);
+    }
+    return out;
+}
+
+/// Welch power spectrum (both channels summed), normalised to mean square per
+/// bin. The analysis window is 0.5 s at every rate (zero-padded 4x to a power of
+/// two), so a band reads the same window leakage in Hz at every rate.
+struct GrSpectrum {
+    double binHz = 1.0;
+    std::vector<double> power;
+};
+
+[[nodiscard]] GrSpectrum grSpectrum(const GrStereo& s, double fs, std::size_t from) {
+    const auto len = static_cast<std::size_t>(std::llround(0.5 * fs));
+    const std::size_t n = std::bit_ceil(4u * len);
+    Krate::DSP::FFT fft;
+    fft.prepare(n);
+    const std::size_t numBins = fft.numBins();
+    std::vector<double> win(len);
+    double winPower = 0.0;
+    for (std::size_t i = 0; i < len; ++i) {
+        // 4-term Blackman-Harris (-92 dB sidelobes): a band holding no partial
+        // reads its content, not the window's leakage.
+        const double t = 2.0 * kGrPi * static_cast<double>(i) / static_cast<double>(len);
+        win[i] = 0.35875 - (0.48829 * std::cos(t)) + (0.14128 * std::cos(2.0 * t)) - (0.01168 * std::cos(3.0 * t));
+        winPower += win[i] * win[i];
+    }
+    std::vector<float> frame(n, 0.0f);
+    std::vector<Krate::DSP::Complex> spectrum(numBins);
+    GrSpectrum out;
+    out.binHz = fs / static_cast<double>(n);
+    out.power.assign(numBins, 0.0);
+    std::size_t frames = 0;
+    for (const std::vector<float>* ch : {&s.l, &s.r}) {
+        for (std::size_t off = from; (off + len) <= ch->size(); off += len / 2u) {
+            for (std::size_t i = 0; i < len; ++i) {
+                frame[i] = static_cast<float>(static_cast<double>((*ch)[off + i]) * win[i]);
+            }
+            fft.forward(frame.data(), spectrum.data());
+            for (std::size_t b = 0; b < numBins; ++b) {
+                const double re = static_cast<double>(spectrum[b].real);
+                const double im = static_cast<double>(spectrum[b].imag);
+                out.power[b] += (re * re) + (im * im);
+            }
+            ++frames;
+        }
+    }
+    REQUIRE(frames >= 2u);
+    const double norm = 2.0 / (static_cast<double>(frames / 2u) * static_cast<double>(n) * winPower);
+    for (double& v : out.power) {
+        v *= norm;
+    }
+    return out;
+}
+
+/// The block-rate probe's 24 log bands, 40 Hz .. 16 kHz, in dB. Each bin covers
+/// [f - df/2, f + df/2] and adds to a band in proportion to its overlap.
+[[nodiscard]] std::vector<double> grBandLevelsDb(const GrSpectrum& sp) {
+    const double ratio = std::pow(kGrBandHiHz / kGrBandLoHz, 1.0 / kGrBands);
+    std::vector<double> bands(kGrBands, 0.0);
+    for (int k = 0; k < kGrBands; ++k) {
+        const double lo = kGrBandLoHz * std::pow(ratio, static_cast<double>(k));
+        const double hi = lo * ratio;
+        for (std::size_t b = 1; b < sp.power.size(); ++b) {
+            const double f = static_cast<double>(b) * sp.binHz;
+            const double overlap = std::min(hi, f + (0.5 * sp.binHz)) - std::max(lo, f - (0.5 * sp.binHz));
+            if (overlap > 0.0) {
+                bands[static_cast<std::size_t>(k)] += sp.power[b] * (overlap / sp.binHz);
+            }
+        }
+    }
+    for (double& v : bands) {
+        v = 10.0 * std::log10(std::max(v, 1e-30));
+    }
+    return bands;
+}
+
+/// The block-rate probe's band distance (the RMS of the per-band dB
+/// differences), over the bands of @p ref within kGrMaskDb of its loudest band.
+[[nodiscard]] double grBandDistanceDb(const std::vector<double>& ref, const std::vector<double>& other,
+                                      std::size_t& worstBand, double& worstDb) {
+    const double loudest = *std::max_element(ref.begin(), ref.end());
+    double sumSq = 0.0;
+    std::size_t count = 0;
+    worstDb = 0.0;
+    worstBand = 0;
+    for (std::size_t b = 0; b < ref.size(); ++b) {
+        if (ref[b] < (loudest - kGrMaskDb)) {
+            continue;
+        }
+        const double d = std::abs(ref[b] - other[b]);
+        sumSq += d * d;
+        ++count;
+        if (d > worstDb) {
+            worstDb = d;
+            worstBand = b;
+        }
+    }
+    REQUIRE(count > 0u);
+    return std::sqrt(sumSq / static_cast<double>(count));
+}
+
+[[nodiscard]] double grRmsDb(const GrStereo& s, std::size_t from) {
+    double sum = 0.0;
+    for (std::size_t i = from; i < s.l.size(); ++i) {
+        sum += (static_cast<double>(s.l[i]) * s.l[i]) + (static_cast<double>(s.r[i]) * s.r[i]);
+    }
+    return 10.0 * std::log10(std::max(sum / static_cast<double>(2u * (s.l.size() - from)), 1e-30));
+}
+
+[[nodiscard]] std::size_t grExpectedLatency(double fs) {
+    return static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(static_cast<double>(kGrFftAt44k1), fs));
+}
+
+}  // namespace
+
+TEST_CASE("SpectralSmear_GeometryFollowsTheRate", "[processors][spectral_smear][rate]") {
+    SECTION("the latency is 2048 samples at 44.1 kHz and the same milliseconds at every rate") {
+        for (const double fs : kGrRates) {
+            const SpectralSmear smear = grPrepared(fs, true);
+            const double ms = 1000.0 * static_cast<double>(smear.getLatencySamples()) / fs;
+            INFO(fs << " Hz: latency " << smear.getLatencySamples() << " samples = " << ms << " ms, expected "
+                    << grExpectedLatency(fs));
+            CHECK(smear.getLatencySamples() == grExpectedLatency(fs));
+            CHECK(std::abs(ms - (1000.0 * 2048.0 / 44100.0)) <= 0.1);
+        }
+    }
+
+    SECTION("the hop is 11.61 ms within the 48 / 44.1 ratio at every rate") {
+        const double referenceHopMs = 1000.0 * 512.0 / 44100.0;
+        for (const double fs : kGrRates) {
+            const SpectralSmear smear = grPrepared(fs, true);
+            const double hopMs = 1000.0 * static_cast<double>(smear.getHopSize()) / fs;
+            INFO(fs << " Hz: fft " << smear.getFftSize() << ", hop " << smear.getHopSize() << " = " << hopMs
+                    << " ms");
+            CHECK(smear.getHopSize() * SpectralSmear::kOverlapFactor == smear.getFftSize());
+            CHECK(hopMs >= (referenceHopMs * (44100.0 / 48000.0)) - 1e-9);
+            CHECK(hopMs <= (referenceHopMs * (48000.0 / 44100.0)) + 1e-9);
+        }
+    }
+
+    SECTION("the first non-zero output sample is getLatencySamples() after the comb starts") {
+        for (const double fs : kGrRates) {
+            SpectralSmear smear = grPrepared(fs, true);
+            const std::size_t latency = smear.getLatencySamples();
+            const GrStereo out = grRender(smear, grComb(fs, latency + (4u * smear.getFftSize())));
+            std::size_t first = out.l.size();
+            for (std::size_t i = 0; i < out.l.size(); ++i) {
+                if ((out.l[i] != 0.0f) || (out.r[i] != 0.0f)) {
+                    first = i;
+                    break;
+                }
+            }
+            INFO(fs << " Hz: latency " << latency << ", first non-zero " << first);
+            CHECK(first >= latency);
+            CHECK(first < latency + smear.getHopSize());
+        }
+    }
+
+    SECTION("the fog's spectrum and level at 96 and 192 kHz match 44.1 kHz") {
+        struct RateRead {
+            double fs = 0.0;
+            std::vector<double> plain;
+            std::vector<double> smeared;
+            double smearedRmsDb = 0.0;
+        };
+        std::vector<RateRead> reads;
+        for (const double fs : {44100.0, 96000.0, 192000.0}) {
+            const auto total = static_cast<std::size_t>(kGrRenderSeconds * fs);
+            const auto from = static_cast<std::size_t>(kGrAnalyseFromSeconds * fs);
+            const std::vector<float> comb = grComb(fs, total);
+            RateRead read;
+            read.fs = fs;
+            for (const bool enabled : {false, true}) {
+                SpectralSmear smear = grPrepared(fs, enabled);
+                const GrStereo out = grRender(smear, comb);
+                const std::size_t start = from + smear.getLatencySamples();
+                if (enabled) {
+                    read.smeared = grBandLevelsDb(grSpectrum(out, fs, start));
+                    read.smearedRmsDb = grRmsDb(out, start);
+                } else {
+                    read.plain = grBandLevelsDb(grSpectrum(out, fs, start));
+                }
+            }
+            reads.push_back(std::move(read));
+        }
+        const RateRead& ref = reads.front();
+        for (std::size_t i = 1; i < reads.size(); ++i) {
+            const RateRead& r = reads[i];
+            std::size_t plainBand = 0;
+            std::size_t smearedBand = 0;
+            double plainWorst = 0.0;
+            double smearedWorst = 0.0;
+            const double plainDistance = grBandDistanceDb(ref.plain, r.plain, plainBand, plainWorst);
+            const double smearedDistance = grBandDistanceDb(ref.smeared, r.smeared, smearedBand, smearedWorst);
+            const double levelDelta = r.smearedRmsDb - ref.smearedRmsDb;
+            WARN("T5.6 smear " << r.fs << " Hz vs 44.1 kHz: band distance identity control " << plainDistance
+                               << " dB (worst band " << plainBand << " " << plainWorst << " dB), fog "
+                               << smearedDistance << " dB (worst band " << smearedBand << ": "
+                               << ref.smeared[smearedBand] << " vs " << r.smeared[smearedBand] << " dB), level "
+                               << levelDelta << " dB");
+            // The analyser first: the disabled stage is a bypass, so this reads the comb.
+            CHECK(plainDistance <= 0.5);
+            CHECK(smearedDistance <= 1.5);
+            CHECK(std::abs(levelDelta) <= 0.5);
+        }
+    }
+
+    SECTION("partition invariance and reset == fresh at 192 kHz") {
+        const std::vector<float> comb = grComb(kGrPartitionRate, static_cast<std::size_t>(0.4 * kGrPartitionRate));
+        auto factory = [] { return grPrepared(kGrPartitionRate, true); };
+        auto render = [](SpectralSmear& smear, std::span<const float> in, std::span<float> out, std::size_t offset,
+                         std::size_t n) {
+            std::vector<float> l(in.begin() + static_cast<std::ptrdiff_t>(offset),
+                                 in.begin() + static_cast<std::ptrdiff_t>(offset + n));
+            std::vector<float> r = l;
+            smear.processBlock(l.data(), r.data(), n);
+            for (std::size_t k = 0; k < n; ++k) {
+                out[offset + k] = l[k] + r[k];
+            }
+        };
+        Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(comb));
+        auto useThenReset = [&comb](SpectralSmear& smear) {
+            (void)grRender(smear, comb);
+            smear.reset();
+        };
+        Krate::TestSupport::checkResetEqualsFresh(factory, useThenReset, render, std::span<const float>(comb));
+    }
+
+    SECTION("no allocation in processBlock after prepare, at every rate") {
+        {
+            [[maybe_unused]] const TestHelpers::AllocationScope control;
+            TestHelpers::allocateObservably();
+            REQUIRE(TestHelpers::AllocationDetector::instance().getAllocationCount() > 0u);
+        }
+        for (const double fs : kGrRates) {
+            SpectralSmear smear = grPrepared(fs, true);
+            std::vector<float> l = grComb(fs, static_cast<std::size_t>(0.25 * fs));
+            std::vector<float> r = l;
+            std::size_t allocs = 0;
+            {
+                [[maybe_unused]] const TestHelpers::AllocationScope scope;
+                for (std::size_t base = 0; base + kGrBlock <= l.size(); base += kGrBlock) {
+                    smear.processBlock(l.data() + base, r.data() + base, kGrBlock);
+                }
+                allocs = TestHelpers::AllocationDetector::instance().getAllocationCount();
+            }
+            INFO(fs << " Hz: " << allocs << " allocations");
+            CHECK(allocs == 0u);
+        }
     }
 }

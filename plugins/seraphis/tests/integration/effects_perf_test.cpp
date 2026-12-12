@@ -205,6 +205,7 @@
 #include "parameters/effects_params.h"
 #include "plugin_ids.h"
 
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/systems/seraphis_engine.h>
 
 #include <allocation_detector.h>
@@ -845,6 +846,14 @@ struct PerBlockBest {
     return medianOf(std::move(present));
 }
 
+/// Block-rate T3.9 / T3.45: the bypass predicate runs once per REFERENCE-CELL tick
+/// (ControlClock::referenceTime(512, fs)) at absolute multiples of the cell from
+/// prepare(). The ticks inside the absolute sample span [from, to).
+[[nodiscard]] std::size_t cellTicksIn(std::size_t from, std::size_t to) {
+    const std::size_t cell = Krate::DSP::ControlClock::referenceTime(512, kSr48);
+    return (to + cell - 1u) / cell - (from + cell - 1u) / cell;
+}
+
 /// ONE 60 s trial. The AllocationScope covers the WHOLE render - not a sampled
 /// window - because SC-011's allocation clause is protocol-independent and is a
 /// hard failure on any machine.
@@ -1052,10 +1061,13 @@ TEST_CASE("Effects stage is RT-safe", "[.perf]") {
         REQUIRE(t.fr008Count >= 16u);
         REQUIRE(t.seedCount >= 16u);
         // FR-012 / FR-041 clause 5: the predicate is evaluated EXACTLY once per
-        // process() call, so a per-slice regression is visible here rather than
-        // only in the wall time.
+        // reference-cell tick, so a per-slice regression is visible here rather
+        // than only in the wall time.
         REQUIRE(t.processCalls == kRtBlocks);
-        REQUIRE(t.predicateEvals == kRtBlocks);
+        constexpr std::size_t kPreTrialBlocks = 8u + static_cast<std::size_t>(kStageWarmupBlocks);
+        const std::size_t trialStart =
+            (kPreTrialBlocks + static_cast<std::size_t>(trial) * kRtBlocks) * kBlockSize;
+        REQUIRE(t.predicateEvals == cellTicksIn(trialStart, trialStart + kRtBlocks * kBlockSize));
 
         sink += t.audioSink;
     }

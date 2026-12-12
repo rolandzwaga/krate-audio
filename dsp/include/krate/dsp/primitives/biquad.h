@@ -19,6 +19,7 @@
 
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/math_constants.h>
+#include <krate/dsp/primitives/biquad_section_d.h>
 
 #include <algorithm>
 #include <array>
@@ -26,6 +27,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 
 // BiquadCascade<4>::processBlock runs its four stages in the four lanes of one SSE2
 // vector on x86; elsewhere it uses the scalar sample-major loop (same arithmetic).
@@ -313,6 +315,89 @@ struct BiquadCoefficients {
 };
 
 // =============================================================================
+// Double-precision path for low corners (block-rate audit T5.61, shared-design 2.13)
+// =============================================================================
+
+namespace detail {
+
+/// True when a float RBJ section at this corner drifts from its response by more than
+/// 0.05 dB: fc/fs below 1.5e-3, scaled up by Q above 5 (a narrow band resolves its poles
+/// worse). Measured against a double reference at 44.1 to 192 kHz, Q 0.1 to 30
+/// (specs/block-rate-audit/float-state/T5.61.md): at and above the threshold the float
+/// section stays within 0.025 dB; below it a 20 Hz low-pass at 192 kHz is +0.82 dB off.
+[[nodiscard]] inline bool biquadNeedsDouble(float frequency, float Q, float sampleRate) noexcept {
+    if (!(sampleRate > 0.0f)) {
+        return false;
+    }
+    const double ratio = static_cast<double>(frequency) / static_cast<double>(sampleRate);
+    return ratio < 1.5e-3 * std::max(1.0, static_cast<double>(Q) / 5.0);
+}
+
+/// BiquadCoefficients::calculate's design in double: the same clamps, the same formulas.
+[[nodiscard]] inline BiquadSectionD biquadSectionD(FilterType type, float frequency, float Q, float gainDb,
+                                                   float sampleRate) noexcept {
+    if (sampleRate <= 0.0f) {
+        return BiquadSectionD{};
+    }
+    const double fc = static_cast<double>(clampFrequency(frequency, sampleRate));
+    const double q = static_cast<double>(clampQ(Q));
+    const double omega = 2.0 * std::numbers::pi * fc / static_cast<double>(sampleRate);
+    const double sinOmega = std::sin(omega);
+    const double cosOmega = std::cos(omega);
+    const double alpha = sinOmega / (2.0 * q);
+    const double gainA = std::sqrt(std::pow(10.0, static_cast<double>(gainDb) / 20.0));
+    const double beta = std::sqrt(gainA) / q;
+
+    double b0 = 1.0, b1 = 0.0, b2 = 0.0, a0 = 1.0, a1 = 0.0, a2 = 0.0;
+    switch (type) {
+        case FilterType::Lowpass:
+            b0 = (1.0 - cosOmega) / 2.0; b1 = 1.0 - cosOmega; b2 = b0;
+            a0 = 1.0 + alpha; a1 = -2.0 * cosOmega; a2 = 1.0 - alpha;
+            break;
+        case FilterType::Highpass:
+            b0 = (1.0 + cosOmega) / 2.0; b1 = -(1.0 + cosOmega); b2 = b0;
+            a0 = 1.0 + alpha; a1 = -2.0 * cosOmega; a2 = 1.0 - alpha;
+            break;
+        case FilterType::Bandpass:
+            b0 = alpha; b1 = 0.0; b2 = -alpha;
+            a0 = 1.0 + alpha; a1 = -2.0 * cosOmega; a2 = 1.0 - alpha;
+            break;
+        case FilterType::Notch:
+            b0 = 1.0; b1 = -2.0 * cosOmega; b2 = 1.0;
+            a0 = 1.0 + alpha; a1 = -2.0 * cosOmega; a2 = 1.0 - alpha;
+            break;
+        case FilterType::Allpass:
+            b0 = 1.0 - alpha; b1 = -2.0 * cosOmega; b2 = 1.0 + alpha;
+            a0 = 1.0 + alpha; a1 = -2.0 * cosOmega; a2 = 1.0 - alpha;
+            break;
+        case FilterType::LowShelf:
+            b0 = gainA * ((gainA + 1.0) - (gainA - 1.0) * cosOmega + beta * sinOmega);
+            b1 = 2.0 * gainA * ((gainA - 1.0) - (gainA + 1.0) * cosOmega);
+            b2 = gainA * ((gainA + 1.0) - (gainA - 1.0) * cosOmega - beta * sinOmega);
+            a0 = (gainA + 1.0) + (gainA - 1.0) * cosOmega + beta * sinOmega;
+            a1 = -2.0 * ((gainA - 1.0) + (gainA + 1.0) * cosOmega);
+            a2 = (gainA + 1.0) + (gainA - 1.0) * cosOmega - beta * sinOmega;
+            break;
+        case FilterType::HighShelf:
+            b0 = gainA * ((gainA + 1.0) + (gainA - 1.0) * cosOmega + beta * sinOmega);
+            b1 = -2.0 * gainA * ((gainA - 1.0) + (gainA + 1.0) * cosOmega);
+            b2 = gainA * ((gainA + 1.0) + (gainA - 1.0) * cosOmega - beta * sinOmega);
+            a0 = (gainA + 1.0) - (gainA - 1.0) * cosOmega + beta * sinOmega;
+            a1 = 2.0 * ((gainA - 1.0) - (gainA + 1.0) * cosOmega);
+            a2 = (gainA + 1.0) - (gainA - 1.0) * cosOmega - beta * sinOmega;
+            break;
+        case FilterType::Peak:
+            b0 = 1.0 + alpha * gainA; b1 = -2.0 * cosOmega; b2 = 1.0 - alpha * gainA;
+            a0 = 1.0 + alpha / gainA; a1 = -2.0 * cosOmega; a2 = 1.0 - alpha / gainA;
+            break;
+    }
+    const double invA0 = 1.0 / a0;
+    return BiquadSectionD{.b0 = b0 * invA0, .b1 = b1 * invA0, .b2 = b2 * invA0, .a1 = a1 * invA0, .a2 = a2 * invA0};
+}
+
+} // namespace detail
+
+// =============================================================================
 // Biquad Filter Class
 // =============================================================================
 
@@ -340,12 +425,18 @@ public:
     // Configuration
     // =========================================================================
 
-    /// Set coefficients directly
+    /// Set coefficients directly (the float path; the state carries over)
     void setCoefficients(const BiquadCoefficients& coeffs) noexcept {
         coeffs_ = coeffs;
+        if (precise_) {
+            leavePrecise();
+        }
     }
 
-    /// Configure for specific filter type (calculates coefficients)
+    /// Configure for specific filter type (calculates coefficients).
+    /// A corner where a float section drifts (detail::biquadNeedsDouble) runs in double:
+    /// coefficients and state (block-rate audit T5.61); every other corner keeps the
+    /// float path bit for bit. The state carries over when the path changes.
     void configure(
         FilterType type,
         float frequency,
@@ -354,6 +445,21 @@ public:
         float sampleRate
     ) noexcept {
         coeffs_ = BiquadCoefficients::calculate(type, frequency, Q, gainDb, sampleRate);
+        if (detail::biquadNeedsDouble(detail::clampFrequency(frequency, sampleRate), detail::clampQ(Q), sampleRate)) {
+            if (!precise_) {
+                section_.z1 = static_cast<double>(z1_);
+                section_.z2 = static_cast<double>(z2_);
+                precise_ = true;
+            }
+            section_.setCoefficients(detail::biquadSectionD(type, frequency, Q, gainDb, sampleRate));
+            coeffs_ = BiquadCoefficients{.b0 = static_cast<float>(section_.b0),
+                                         .b1 = static_cast<float>(section_.b1),
+                                         .b2 = static_cast<float>(section_.b2),
+                                         .a1 = static_cast<float>(section_.a1),
+                                         .a2 = static_cast<float>(section_.a2)};
+        } else if (precise_) {
+            leavePrecise();
+        }
     }
 
     /// Get current coefficients
@@ -375,8 +481,14 @@ public:
             return 0.0f;
         }
 
+        if (precise_) {
+            return static_cast<float>(section_.process(static_cast<double>(input)));
+        }
+
         // TDF2 difference equations
         const float output = coeffs_.b0 * input + z1_;
+        // configure() sends every corner where detail::biquadNeedsDouble holds to the double path (T5.61).
+        // float-state-ok: within 0.025 dB outside biquadNeedsDouble; setCoefficients() brings float coefficients.
         z1_ = coeffs_.b1 * input - coeffs_.a1 * output + z2_;
         z2_ = coeffs_.b2 * input - coeffs_.a2 * output;
 
@@ -404,18 +516,29 @@ public:
     void reset() noexcept {
         z1_ = 0.0f;
         z2_ = 0.0f;
+        section_.reset();
     }
 
     /// Get first state variable (for debugging/analysis)
-    [[nodiscard]] float getZ1() const noexcept { return z1_; }
+    [[nodiscard]] float getZ1() const noexcept { return precise_ ? static_cast<float>(section_.z1) : z1_; }
 
     /// Get second state variable (for debugging/analysis)
-    [[nodiscard]] float getZ2() const noexcept { return z2_; }
+    [[nodiscard]] float getZ2() const noexcept { return precise_ ? static_cast<float>(section_.z2) : z2_; }
 
 private:
     // The cascade's block loop keeps every stage's state in locals (BiquadCascade::processBlock)
     template<size_t> friend class BiquadCascade;
 
+    /// Back to the float path; the double state carries over.
+    void leavePrecise() noexcept {
+        z1_ = static_cast<float>(section_.z1);
+        z2_ = static_cast<float>(section_.z2);
+        section_.reset();
+        precise_ = false;
+    }
+
+    BiquadSectionD section_;  ///< The double path's coefficients and state (precise_ only)
+    bool precise_ = false;    ///< configure() picked the double path
     BiquadCoefficients coeffs_;
     float z1_ = 0.0f;
     float z2_ = 0.0f;
@@ -498,6 +621,13 @@ public:
     /// With four stages on x86 the stages run skewed in the four lanes of one SSE2 vector
     /// (lane s holds stage s at sample t - s), the same per-stage arithmetic lane-wise.
     void processBlock(float* buffer, size_t numSamples) noexcept {
+        if (anyStageDouble()) {
+            // A low corner runs its stage in double (Biquad::configure): per sample, as process().
+            for (size_t i = 0; i < numSamples; ++i) {
+                buffer[i] = process(buffer[i]);
+            }
+            return;
+        }
 #if KRATE_BIQUAD_CASCADE_SSE2
         if constexpr (NumStages == 4) {
             if (numSamples >= NumStages) {
@@ -537,7 +667,7 @@ public:
                                  size_t numSamples) noexcept {
 #if KRATE_BIQUAD_CASCADE_SSE2
         if constexpr (NumStages == 4) {
-            if (numSamples >= NumStages) {
+            if (numSamples >= NumStages && !a.anyStageDouble() && !b.anyStageDouble()) {
                 Skewed4 pa(a);
                 Skewed4 pb(b);
                 pa.fill(bufferA);
@@ -591,6 +721,16 @@ public:
     }
 
 private:
+    /// True when a stage runs its double path (configure() at a low corner)
+    [[nodiscard]] bool anyStageDouble() const noexcept {
+        for (const auto& stage : stages_) {
+            if (stage.precise_) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /// One stage, one sample: Biquad::process with the state in the caller's locals
     /// (a non-finite input resets the stage and yields 0).
     static float stageStep(const BiquadCoefficients& c, float& z1, float& z2, float x) noexcept {
@@ -812,29 +952,33 @@ private:
     BiquadCoefficients target_;  // Default: b0=1, others=0 (bypass)
 
     // One-pole smoothers for each coefficient (inline implementation)
+    // Double coefficient and state (block-rate audit T5.61): a float state stalled where
+    // coeff * (state - target) rounded back onto the same float, short of the target by
+    // ulp / (2 (1 - coeff)), which left the filter -11.9 dB off a 100 Hz target at 192 kHz.
     struct Smoother {
-        float coeff_ = 0.0f;
-        float state_ = 0.0f;
+        double coeff_ = 0.0;
+        double state_ = 0.0;
 
         void setTime(float timeSeconds, float sampleRate) noexcept {
             if (timeSeconds <= 0.0f) {
-                coeff_ = 0.0f;
+                coeff_ = 0.0;
             } else {
-                coeff_ = std::exp(-1.0f / (timeSeconds * sampleRate));
+                coeff_ = std::exp(-1.0 / (static_cast<double>(timeSeconds) * static_cast<double>(sampleRate)));
             }
         }
 
         [[nodiscard]] float process(float target) noexcept {
-            state_ = target + coeff_ * (state_ - target);
-            return state_;
+            const double t = static_cast<double>(target);
+            state_ = t + coeff_ * (state_ - t);
+            return static_cast<float>(state_);
         }
 
         void reset(float value) noexcept {
-            state_ = value;
+            state_ = static_cast<double>(value);
         }
 
         [[nodiscard]] float getValue() const noexcept {
-            return state_;
+            return static_cast<float>(state_);
         }
     };
 

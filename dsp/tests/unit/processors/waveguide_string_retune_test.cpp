@@ -332,20 +332,41 @@ constexpr float kInertSampleTolerance = 1.0e-3f;
 
 TEST_CASE("WaveguideString_RetuneIsInert")
 {
+    // Re-captured 2026-12-09 (block-rate audit T5.59, user ruling 2026-12-08):
+    // at this 48 kHz rate the default Linear read is now the allpass tap plus
+    // the section matched to the 44.1 kHz read, so the render moved (worst
+    // metric rel err 0.080, checkpoint[0] 0.126778 -> 0.200870). Captured from
+    // the MSVC Release build; the purpose (retune() inert unless called) and
+    // the tolerances are unchanged. Previous reference: rms 0.1436508833, peak
+    // 0.9972609282, meanAbs 0.09595044019, totalVariation 1191.300687.
+    // Re-captured 2026-12-09 (block-rate audit T5.67): above 44.1 kHz noteOn's
+    // noise burst is now the 44.1 kHz burst resampled linearly onto the loop,
+    // so this 48 kHz render moved again (worst metric rel err 0.120,
+    // checkpoint[1] -0.001179 -> 0.874918). Captured from the MSVC Release
+    // build; purpose and tolerances unchanged. Previous reference: rms
+    // 0.1418473466, peak 0.9949074984, meanAbs 0.09531708182, totalVariation
+    // 1286.976343.
+    // Re-captured 2026-12-10 (block-rate audit T6.19, user ruling 2026-12-10):
+    // noteOn()'s loop budget and the dispersion design are now evaluated in
+    // double, so the fast-math build reads the budget the IEEE build reads;
+    // MSVC's own render moved (worst metric rel err 1.63e-4, totalVariation
+    // 1441.458813 -> 1441.223581). Captured from the MSVC Release build;
+    // purpose and tolerances unchanged. Previous reference: rms 0.1552411833,
+    // peak 0.9994250536, meanAbs 0.1025008298, totalVariation 1441.458813.
     TestUtils::RenderFingerprint reference;
-    reference.rms = 0.1436508833;
-    reference.peak = 0.9972609282;
-    reference.meanAbs = 0.09595044019;
-    reference.totalVariation = 1191.300687;
+    reference.rms = 0.1552385758;
+    reference.peak = 0.9995148182;
+    reference.meanAbs = 0.1024983174;
+    reference.totalVariation = 1441.223581;
     reference.checkpoints = {
-        0.126778394f,    0.00764224678f, -0.254685491f,  0.365551293f,
-        -0.165372536f,   0.202980816f,   -0.279971242f,  0.00767450687f,
-        0.0933671817f,   -0.0985474661f, -0.019424323f,  -0.141530901f,
-        0.326102227f,    -0.0404677428f, -0.0145856328f, -0.103211559f,
-        0.0161293782f,   0.0557430461f,  -0.109924428f,  0.0721576139f,
-        -0.00428781332f, 0.0573766157f,  -0.0928087085f, 0.0536922701f,
-        0.0338792987f,   -0.0143022379f, -0.0381714962f, -0.0388597995f,
-        0.0769120529f,   -0.0462584309f, 0.0173085276f,  -0.00710133882f};
+        -0.0770623311f,  0.874903738f,    -0.205566615f,  0.44829011f,
+        -0.260360926f,   0.0230035223f,   -0.338585049f,  -0.164799079f,
+        0.337820649f,    -0.169490993f,   0.0896006003f,  -0.166086525f,
+        0.146702141f,    0.0389237739f,   -0.103002332f,  -0.0172156282f,
+        0.00256915041f,  0.00608538743f,  -0.110547595f,  0.0732462183f,
+        0.0110813035f,   0.066049315f,    -0.0689151585f, 0.0134623311f,
+        0.0223263651f,   -0.0389631689f,  -0.0224825796f, -0.0137065733f,
+        0.0838421509f,   -0.0557352602f,  0.0178708453f,  -0.0167597551f};
 
     WaveguideString string;
     configureTestString(string);

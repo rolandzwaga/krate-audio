@@ -1432,3 +1432,38 @@ TEST_CASE("NoteSelector - Markov resets degree state on setMode",
     auto r = selector.advance(held);
     REQUIRE(r.count == 1);
 }
+
+// Block-rate audit T6.5 (BR-199): ArpeggiatorCore::prepare() puts the selector's PRNG back at its construction seed.
+TEST_CASE("NoteSelector: reseed restarts the random sequence", "[primitives][held_note_buffer][BR-199]") {
+    HeldNoteBuffer held;
+    for (int i = 0; i < 8; ++i) held.noteOn(static_cast<uint8_t>(60 + 2 * i), 100);
+
+    auto picks = [&held](NoteSelector& selector) {
+        std::vector<uint8_t> out;
+        for (int i = 0; i < 64; ++i) {
+            const auto r = selector.advance(held);
+            REQUIRE(r.count == 1);
+            out.push_back(r.notes[0]);
+        }
+        return out;
+    };
+
+    NoteSelector selector(42);
+    selector.setMode(ArpMode::Random);
+    selector.setOctaveRange(1);
+    const auto first = picks(selector);
+
+    selector.reset();
+    const auto continued = picks(selector);
+    CHECK(continued != first);  // reset() alone keeps the sequence running
+
+    selector.reset();
+    selector.reseed(42);
+    const auto reseeded = picks(selector);
+    CHECK(reseeded == first);
+
+    NoteSelector fresh(42);
+    fresh.setMode(ArpMode::Random);
+    fresh.setOctaveRange(1);
+    CHECK(picks(fresh) == first);
+}

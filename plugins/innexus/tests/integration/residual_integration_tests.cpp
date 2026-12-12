@@ -21,12 +21,14 @@
 #include <krate/dsp/processors/residual_types.h>
 #include <krate/dsp/processors/residual_synthesizer.h>
 #include <krate/dsp/primitives/smoother.h>
+#include <krate/dsp/primitives/fft.h>
 
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "pluginterfaces/vst/ivstevents.h"
 #include "pluginterfaces/base/ibstream.h"
 #include "base/source/fstreamer.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <memory>
@@ -1572,4 +1574,182 @@ TEST_CASE("ResidualIntegration: SC-002 combined CPU benchmark",
 
     proc.setActive(false);
     proc.terminate();
+}
+
+// ============================================================================
+// Block-rate audit T5.19 (BR-065): a residual analysed at 44.1 kHz plays as a
+// continuous noise, at the same level and in the same Hz, at every host rate.
+// ============================================================================
+
+namespace {
+
+/// Residual-only analysis at 44.1 kHz: harmonic frames with no partial (a voiced
+/// frame, so the frame clock loads every hop), residual frames with a band-pass shape.
+Innexus::SampleAnalysis* makeResidualOnlyAnalysis44k(int numFrames)
+{
+    auto* analysis = new Innexus::SampleAnalysis();
+    analysis->sampleRate = 44100.0f;
+    analysis->hopTimeSec = 512.0f / 44100.0f;
+    analysis->analysisFFTSize = 1024;
+    analysis->analysisHopSize = 512;
+    for (int f = 0; f < numFrames; ++f)
+    {
+        Krate::DSP::HarmonicFrame hFrame{};
+        hFrame.f0 = 440.0f;
+        hFrame.f0Confidence = 0.9f;
+        hFrame.numPartials = 0;
+        hFrame.globalAmplitude = 0.5f;
+        analysis->frames.push_back(hFrame);
+
+        Krate::DSP::ResidualFrame rFrame;
+        rFrame.totalEnergy = 0.2f;
+        for (size_t b = 0; b < Krate::DSP::kResidualBands; ++b)
+        {
+            const float d = static_cast<float>(b) - 8.0f; // peak at band 8 (about 2.3 kHz)
+            rFrame.bandEnergies[b] = 0.02f + 0.2f * std::exp(-0.5f * d * d / 4.0f);
+        }
+        analysis->residualFrames.push_back(rFrame);
+    }
+    analysis->totalFrames = analysis->frames.size();
+    analysis->filePath = "test_residual_only_44k.wav";
+    return analysis;
+}
+
+/// 24 log bands 40 Hz - 16 kHz (the block-rate probe's grid), power per band in
+/// physical units (Welch, Hann, 50 %). Test-local: block_rate_probe.h is owned by
+/// unit/block_rate_test.cpp in this executable.
+std::vector<double> residualBandPowers(const std::vector<float>& x, double fs)
+{
+    constexpr int kBands = 24;
+    size_t nfft = 8192;
+    while (static_cast<double>(nfft) < 8192.0 * fs / 44100.0 * 0.75)
+        nfft *= 2;
+    std::vector<float> win(nfft);
+    double winSq = 0.0;
+    for (size_t i = 0; i < nfft; ++i)
+    {
+        win[i] = static_cast<float>(0.5 - 0.5 * std::cos(2.0 * 3.14159265358979323846 * static_cast<double>(i)
+                                                          / static_cast<double>(nfft)));
+        winSq += static_cast<double>(win[i]) * win[i];
+    }
+    Krate::DSP::FFT fft;
+    fft.prepare(nfft);
+    std::vector<float> seg(nfft);
+    std::vector<Krate::DSP::Complex> spec(nfft / 2 + 1);
+    std::vector<double> bins(nfft / 2 + 1, 0.0);
+    double segments = 0.0;
+    for (size_t pos = 0; pos + nfft <= x.size(); pos += nfft / 2)
+    {
+        for (size_t i = 0; i < nfft; ++i)
+            seg[i] = x[pos + i] * win[i];
+        fft.forward(seg.data(), spec.data());
+        for (size_t k = 1; k < nfft / 2; ++k)
+        {
+            const double re = spec[k].real;
+            const double im = spec[k].imag;
+            bins[k] += 2.0 * (re * re + im * im) / (static_cast<double>(nfft) * winSq);
+        }
+        segments += 1.0;
+    }
+    std::vector<double> bands(kBands, 0.0);
+    const double ratio = std::pow(16000.0 / 40.0, 1.0 / kBands);
+    for (size_t k = 1; k < nfft / 2; ++k)
+    {
+        const double f = static_cast<double>(k) * fs / static_cast<double>(nfft);
+        if (f < 40.0 || f >= 16000.0)
+            continue;
+        const int b = std::min(kBands - 1, static_cast<int>(std::floor(std::log(f / 40.0) / std::log(ratio))));
+        bands[static_cast<size_t>(b)] += bins[k] / std::max(segments, 1.0);
+    }
+    return bands;
+}
+
+struct ResidualRender {
+    std::vector<double> bands;
+    double levelDb = 0.0;
+    size_t longestZeroRun = 0;
+};
+
+ResidualRender renderResidualOnlyNote(double fs)
+{
+    constexpr int32 kBlock = 512;
+    Innexus::Processor proc;
+    proc.initialize(nullptr);
+    ProcessSetup setup{};
+    setup.processMode = kRealtime;
+    setup.symbolicSampleSize = kSample32;
+    setup.maxSamplesPerBlock = kBlock;
+    setup.sampleRate = fs;
+    proc.setupProcessing(setup);
+    proc.setActive(true);
+    proc.testInjectAnalysis(makeResidualOnlyAnalysis44k(220));
+
+    std::vector<float> outL(kBlock, 0.0f);
+    std::vector<float> outR(kBlock, 0.0f);
+    TestParameterChanges changes;
+    changes.addChange(Innexus::kHarmonicLevelId, 0.0);  // plain 0
+    changes.addChange(Innexus::kResidualLevelId, 0.5);  // plain 1
+    for (int i = 0; i < 8; ++i)
+        processBlockWithParams(proc, outL.data(), outR.data(), kBlock, i == 0 ? &changes : nullptr);
+
+    proc.onNoteOn(60, 1.0f);
+    const auto total = static_cast<size_t>(std::llround(1.6 * fs));
+    std::vector<float> rendered;
+    rendered.reserve(total + kBlock);
+    while (rendered.size() < total)
+    {
+        processBlockWithParams(proc, outL.data(), outR.data(), kBlock, nullptr);
+        rendered.insert(rendered.end(), outL.begin(), outL.end());
+    }
+    proc.setActive(false);
+    proc.terminate();
+
+    // The sustain: from 0.1 s after the note-on.
+    const std::vector<float> sustain(rendered.begin() + static_cast<std::ptrdiff_t>(std::llround(0.1 * fs)),
+                                     rendered.end());
+    ResidualRender r;
+    r.bands = residualBandPowers(sustain, fs);
+    double sum = 0.0;
+    for (double e : r.bands)
+        sum += e;
+    r.levelDb = 10.0 * std::log10(sum + 1e-300);
+    size_t run = 0;
+    for (float s : sustain)
+    {
+        run = (s == 0.0f) ? run + 1 : 0;
+        r.longestZeroRun = std::max(r.longestZeroRun, run);
+    }
+    return r;
+}
+
+} // namespace
+
+TEST_CASE("Innexus: sample-mode residual is continuous and in Hz at every host rate (BR-065)",
+          "[innexus][residual][rate]")
+{
+    const auto ref = renderResidualOnlyNote(44100.0);
+    REQUIRE(ref.longestZeroRun <= static_cast<size_t>(0.001 * 44100.0));
+
+    auto toDb = [](const std::vector<double>& e) {
+        const double mx = *std::max_element(e.begin(), e.end());
+        std::vector<double> db(e.size());
+        for (size_t i = 0; i < e.size(); ++i)
+            db[i] = 10.0 * std::log10(std::max(e[i], mx * 1e-6 + 1e-300));
+        return db;
+    };
+    const auto refDb = toDb(ref.bands);
+    for (const double fs : {48000.0, 96000.0, 192000.0})
+    {
+        const auto r = renderResidualOnlyNote(fs);
+        const auto db = toDb(r.bands);
+        double s2 = 0.0;
+        for (size_t b = 0; b < db.size(); ++b)
+            s2 += (db[b] - refDb[b]) * (db[b] - refDb[b]);
+        const double distance = std::sqrt(s2 / static_cast<double>(db.size()));
+        INFO("host " << fs << " Hz: longest zero run " << r.longestZeroRun << " samples, level "
+                     << (r.levelDb - ref.levelDb) << " dB, band distance " << distance << " dB vs 44.1 kHz");
+        CHECK(r.longestZeroRun <= static_cast<size_t>(0.001 * fs));
+        CHECK(std::abs(r.levelDb - ref.levelDb) <= 0.5);
+        CHECK(distance <= 1.5);
+    }
 }

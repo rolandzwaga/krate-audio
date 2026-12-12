@@ -707,7 +707,7 @@ function selfTest() {
     return failed;
 }
 
-module.exports = { changedFiles, reach, listCases, isAffected, dataTokens, cxxScopes };
+module.exports = { changedFiles, reach, listCases, isAffected, dataTokens, cxxScopes, graph, ROOT };
 
 if (require.main === module) {
     const argv = process.argv.slice(2);

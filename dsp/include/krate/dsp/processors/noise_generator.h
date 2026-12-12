@@ -22,6 +22,7 @@
 
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/random.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/primitives/biquad.h>
 #include <krate/dsp/primitives/pink_noise_filter.h>
 #include <krate/dsp/primitives/smoother.h>
@@ -32,6 +33,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 
 
 namespace Krate::DSP {
@@ -137,11 +139,26 @@ public:
         maxBlockSize_ = maxBlockSize;
         // See the note at the white source in process(): keeps spectral density,
         // not sample variance, invariant across sample rates. Exactly 1.0 at the
-        // 44.1 kHz reference so behaviour there is bit-identical to before.
-        densityCompensation_ = std::sqrt(sampleRate / kDensityReferenceRate);
+        // 44.1 kHz reference (by the helper's branch) so behaviour there is
+        // bit-identical to before. Anchored at 44.1 kHz because that is where this
+        // generator was historically calibrated (sampleRate_ defaults to it, and
+        // noise_generator_test.cpp runs at it), so every existing consumer and test
+        // keeps its exact historical level and any movement in the suite is a real
+        // regression rather than a re-anchoring.
+        densityCompensation_ = static_cast<float>(whiteNoiseDensityGain(sampleRate));
         // Pin the brown integrator's time constant so its corner stays fixed in Hz.
         // exp(-1/(fs * kBrownTau)) is exactly 0.98 at the 44.1 kHz reference.
         brownLeak_ = std::exp(-1.0f / (sampleRate * kBrownTauSeconds));
+        // The rumble integrator's leak is the same 44.1 kHz pole mapped to the
+        // rate (same time constant, so its corner stays at ~140 Hz); exactly
+        // 0.98f at 44.1 kHz by the helper's branch (BR-104).
+        rumbleLeak_ = static_cast<float>(onePolePoleAtRate(static_cast<double>(0.98f), sampleRate));
+        // A velvet impulse stays one sample (NoiseOrganism's GranularDust detects
+        // it exactly); its height scales with fs / 44100 so its AREA, and so the
+        // in-band power per Hz, is the 44.1 kHz one. Exactly 1 at 44.1 kHz.
+        velvetImpulseGain_ = (static_cast<double>(sampleRate) == kVoicingReferenceRateHz)
+                                 ? 1.0f
+                                 : static_cast<float>(static_cast<double>(sampleRate) / kVoicingReferenceRateHz);
         // Kellet's pink coefficients are 44.1 kHz values whose corners are fixed
         // in NORMALISED frequency; without this they migrate upward in Hz and
         // pink measured +2.14 dB at 96 kHz / +4.00 dB at 192 kHz through
@@ -172,14 +189,17 @@ public:
         // conflict.
 
         // Initialize smoothers for all noise levels
+        // From their construction values (current 0), so a re-prepared instance fades its
+        // noise in as a fresh one does (block-rate audit BR-159, design 2.20)
         const float smoothTimeMs = 5.0f; // 5ms smoothing for click-free level changes
         for (size_t i = 0; i < kNumNoiseTypes; ++i) {
             levelSmoothers_[i].configure(smoothTimeMs, sampleRate);
-            levelSmoothers_[i].setTarget(0.0f); // All disabled by default
+            levelSmoothers_[i].snapTo(0.0f); // All disabled by default
         }
 
         // Master level smoother
         masterSmoother_.configure(smoothTimeMs, sampleRate);
+        masterSmoother_.snapTo(0.0f);
         masterSmoother_.setTarget(1.0f); // 0 dB default
 
         // Configure tape hiss high-shelf filter (+3dB at 5kHz for tape character)
@@ -211,21 +231,55 @@ public:
         modulationEnvelope_.setReleaseTime(30.0f); // Fast release
 
         // Configure radio static low-pass filter (~5kHz cutoff for AM radio bandwidth)
-        radioLowPass_.configure(FilterType::Lowpass, 5000.0f, 0.707f, 0.0f, sampleRate);
+        // Above 44.1 kHz the section is refitted to the 44.1 kHz filter's magnitude up to
+        // 16 kHz (design 2.24 policy 2, block-rate T9.7): the RBJ section's bilinear zero
+        // sits at Nyquist, so at a higher rate its 12.5-16 kHz stopband was 5-6 dB shallower
+        // (Iterum's BBD clock noise fills that band). The fit is cached per rate, because
+        // prepare() also runs from real-time resets (CharacterProcessor's
+        // restoreConstructionSettings). 44.1 kHz and below keep today's coefficients.
+        if (static_cast<double>(sampleRate) > kVoicingReferenceRateHz) {
+            if (sampleRate != radioFitRate_) {
+                const BiquadCoefficients ref = BiquadCoefficients::calculate(
+                    FilterType::Lowpass, 5000.0f, 0.707f, 0.0f, static_cast<float>(kVoicingReferenceRateHz));
+                const auto refMagnitude = [ref](double f) noexcept {
+                    const double w = 2.0 * std::numbers::pi * f / kVoicingReferenceRateHz;
+                    const double nr = ref.b0 + ref.b1 * std::cos(w) + ref.b2 * std::cos(2.0 * w);
+                    const double ni = ref.b1 * std::sin(w) + ref.b2 * std::sin(2.0 * w);
+                    const double dr = 1.0 + ref.a1 * std::cos(w) + ref.a2 * std::cos(2.0 * w);
+                    const double di = ref.a1 * std::sin(w) + ref.a2 * std::sin(2.0 * w);
+                    return std::sqrt((nr * nr + ni * ni) / std::max(dr * dr + di * di, 1e-300));
+                };
+                const ReferenceSectionFit fit = fitSectionToReference(
+                    refMagnitude, [](double) noexcept { return 1.0; }, static_cast<double>(sampleRate), 20.0,
+                    16000.0, 2);
+                radioFitCoeffs_ = BiquadCoefficients{.b0 = static_cast<float>(fit.b0),
+                                                     .b1 = static_cast<float>(fit.b1),
+                                                     .b2 = static_cast<float>(fit.b2),
+                                                     .a1 = static_cast<float>(fit.a1),
+                                                     .a2 = static_cast<float>(fit.a2)};
+                radioFitRate_ = sampleRate;
+            }
+            radioLowPass_.setCoefficients(radioFitCoeffs_);
+        } else {
+            radioLowPass_.configure(FilterType::Lowpass, 5000.0f, 0.707f, 0.0f, sampleRate);
+        }
 
         reset();
     }
 
     /// @brief Clear all internal state and reseed random generator
-    /// @post All noise channels produce fresh sequences
+    /// @post The random generator is in one fixed state per configuration, whatever was rendered before
     void reset() noexcept {
-        // Vorago Phase 2 (FR-081): callers that opted in via setSeed() get a
-        // reproducible reseed; every other instance keeps the historical
-        // scramble unchanged, so all existing consumers stay byte-identical.
+        // reset() restores a fixed state in both cases, so a re-prepared or re-activated
+        // instance renders what a fresh one renders (block-rate audit BR-159, design 2.20):
+        // the seed setSeed() latched, else the state a never-used generator's first reset
+        // gives (the construction seed advanced once and scrambled), computed from a
+        // temporary generator, never from rng_'s current state.
         if (seedLatched_) {
-            rng_.seed(configuredSeed_);        // reproducible for opt-in callers
+            rng_.seed(configuredSeed_);
         } else {
-            rng_.seed(rng_.next() ^ 0xDEADBEEF); // UNCHANGED historical scramble
+            Xorshift32 base{kConstructionSeed};
+            rng_.seed(base.next() ^ 0xDEADBEEFu);
         }
 
         // Reset pink noise filter
@@ -270,8 +324,8 @@ public:
     // =========================================================================
 
     /// @brief Seed the PRNG for deterministic, decorrelated instances (Vorago Phase 2, FR-080).
-    /// Opt-in: an instance that never calls this keeps the historical reset() scramble, so every
-    /// existing consumer is byte-identical (FR-081).
+    /// Opt-in: it chooses WHICH fixed state reset() restores; an instance that never calls this
+    /// restores the construction seed's (FR-081, block-rate audit BR-159).
     /// @param seed Seed value (0 is replaced by the Xorshift32 default seed)
     /// @note Real-time safe
     void setSeed(std::uint32_t seed) noexcept {
@@ -525,13 +579,17 @@ private:
                 randAmp = std::max(randAmp, 0.001f);
                 crackleAmplitude_ = -std::log(randAmp) * 0.3f;
                 crackleAmplitude_ = std::min(crackleAmplitude_, 1.0f);
-                // Set decay rate (click lasts about 0.5-2ms)
-                crackleDecay_ = 0.995f - (rng_.nextUnipolar() * 0.005f);
+                // Set decay rate: a 44.1 kHz pole mapped to the rate, so a click
+                // decays to 0.001 in about 2.3 to 4.5 ms at every rate (BR-104)
+                crackleDecay_ = static_cast<float>(onePolePoleAtRate(
+                    static_cast<double>(0.995f - (rng_.nextUnipolar() * 0.005f)), sampleRate_));
             }
 
-            // Add click with decay
+            // Add click with decay. The click is a random-sign (white) burst, so
+            // it takes the white source's density law; the cap and the threshold
+            // stay on the uncompensated amplitude.
             if (crackleAmplitude_ > 0.001f) {
-                crackleSample += crackleAmplitude_ * (rng_.nextFloat() > 0.0f ? 1.0f : -1.0f);
+                crackleSample += crackleAmplitude_ * densityCompensation_ * (rng_.nextFloat() > 0.0f ? 1.0f : -1.0f);
                 crackleAmplitude_ *= crackleDecay_;
             }
 
@@ -638,7 +696,7 @@ private:
             if (randVal < impulseProb) {
                 // Generate impulse with random polarity (+1 or -1)
                 float impulse = (rng_.nextUnipolar() < 0.5f) ? 1.0f : -1.0f;
-                sample += impulse * velvetGain;
+                sample += impulse * velvetImpulseGain_ * velvetGain;
             }
             // Otherwise output is 0 (sparse)
         }
@@ -648,8 +706,7 @@ private:
         float rumbleGain = levelSmoothers_[static_cast<size_t>(NoiseType::VinylRumble)].process();
         if (noiseEnabled_[static_cast<size_t>(NoiseType::VinylRumble)]) {
             // Independent leaky integrator (same algorithm as brown noise)
-            constexpr float kRumbleLeak = 0.98f;
-            rumblePrevious_ = kRumbleLeak * rumblePrevious_ + (1.0f - kRumbleLeak) * whiteNoise;
+            rumblePrevious_ = rumbleLeak_ * rumblePrevious_ + (1.0f - rumbleLeak_) * whiteNoise;
 
             // Low-pass filter to concentrate energy below 100Hz
             float rumbleSample = rumbleLowPass_.process(rumblePrevious_ * 5.0f);
@@ -701,14 +758,8 @@ private:
     // Core state
     float sampleRate_ = 44100.0f;
 
-    /// Reference rate at which densityCompensation_ is exactly 1.0. Anchored at
-    /// 44.1 kHz because that is where this generator was historically calibrated
-    /// (sampleRate_ defaults to it, and noise_generator_test.cpp runs at it), so
-    /// every existing consumer and test keeps its exact historical level and any
-    /// movement in the suite is a real regression rather than a re-anchoring.
-    static constexpr float kDensityReferenceRate = 44100.0f;
-
-    /// sqrt(sampleRate_ / kDensityReferenceRate). See the white source in
+    /// whiteNoiseDensityGain(sampleRate_) = sqrt(sampleRate_ / 44100)
+    /// (core/rate_reference.h). See the white source in
     /// process(). Defaulted for the pre-prepare state; prepare() recomputes it.
     float densityCompensation_ = 1.0f;  // 44.1 kHz default == reference
 
@@ -718,14 +769,22 @@ private:
 
     /// exp(-1/(fs * kBrownTauSeconds)); recomputed in prepare().
     float brownLeak_ = 0.98f;  // 44.1 kHz default == reference
+
+    /// onePolePoleAtRate(0.98, sampleRate_): the rumble integrator's leak; recomputed in prepare().
+    float rumbleLeak_ = 0.98f;  // 44.1 kHz default == reference
+
+    /// sampleRate_ / 44100 (exactly 1 at 44.1 kHz): velvet impulse height, so its area is rate-invariant.
+    float velvetImpulseGain_ = 1.0f;  // 44.1 kHz default == reference
     size_t maxBlockSize_ = 512;
-    Xorshift32 rng_{12345};
+    /// The seed every instance is constructed with; reset() of an un-seeded instance derives its fixed state from it.
+    static constexpr std::uint32_t kConstructionSeed = 12345;
+    Xorshift32 rng_{kConstructionSeed};
 
     // Vorago Phase 2 (FR-080/FR-081): opt-in deterministic seeding. seedLatched_
-    // stays false unless setSeed() is called, which is what keeps reset() on the
-    // historical scramble path for every pre-existing consumer.
+    // stays false unless setSeed() is called; while it is false, reset() restores
+    // the construction seed's fixed state.
     bool seedLatched_ = false;
-    std::uint32_t configuredSeed_ = 12345;
+    std::uint32_t configuredSeed_ = kConstructionSeed;
 
     // Per-noise-type configuration
     std::array<float, kNumNoiseTypes> noiseLevels_ = {
@@ -791,6 +850,10 @@ private:
 
     // Radio static low-pass filter (~5kHz bandwidth for AM radio character)
     Biquad radioLowPass_;
+    /// The rate radioFitCoeffs_ was fitted for (0 = none yet) and the section fitted there
+    /// above 44.1 kHz (block-rate T9.7); prepare() refits only when the rate changes.
+    float radioFitRate_ = 0.0f;
+    BiquadCoefficients radioFitCoeffs_{};
 };
 
 } // namespace Krate::DSP

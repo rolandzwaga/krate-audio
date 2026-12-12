@@ -19,6 +19,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <krate/dsp/primitives/fft.h>
+#include <krate/dsp/processors/bow_exciter.h>
 #include <krate/dsp/processors/modal_resonator_bank.h>
 
 #include <octave_band_energy.h>
@@ -52,6 +54,27 @@ double modeEnergy(double fs, float f, float decayRate, bool optIn)
     Bank bank;
     bank.prepare(fs);
     bank.setRateInvariantExcitation(optIn);
+    const float freqs[1] = {f};
+    const float amps[1] = {1.0f};
+    bank.setModes(freqs, amps, 1, Bank::DampingLaw{.b1 = decayRate, .b3 = 0.0f}, 0.0f, 0.0f);
+    bank.setOutputGain(1.0f);
+    bank.setOutputSoftClipThreshold(0.0f);
+    const int total = static_cast<int>(fs * std::min(4.0, 12.0 / static_cast<double>(decayRate)));
+    double e = 0.0;
+    for (int i = 0; i < total; ++i)
+    {
+        const double y = static_cast<double>(bank.processSample(i == 0 ? kUnitSample : 0.0f)) / kUnitSample;
+        e += y * y;
+    }
+    return e / fs;
+}
+
+// As above, with the opt-in's reference rate passed (BR-189: Innexus references 44.1 kHz).
+double modeEnergy(double fs, float f, float decayRate, bool optIn, double refFs)
+{
+    Bank bank;
+    bank.prepare(fs);
+    bank.setRateInvariantExcitation(optIn, refFs);
     const float freqs[1] = {f};
     const float amps[1] = {1.0f};
     bank.setModes(freqs, amps, 1, Bank::DampingLaw{.b1 = decayRate, .b3 = 0.0f}, 0.0f, 0.0f);
@@ -508,4 +531,191 @@ TEST_CASE("MB-276 bank: rate-invariant excitation is opt-in and exact at 48 kHz"
             }
         }
     }
+}
+
+// BR-189 (block-rate audit T5.20): the opt-in takes its reference rate. Innexus voices at 44.1 kHz
+// (ruling B3), Membrum keeps 48 kHz (ruling R12, the default).
+TEST_CASE("BR-189 bank: a 44.1 kHz reference keeps 44.1 kHz exact and matches it at every other rate",
+          "[modal_bank][sample_rate]")
+{
+    constexpr double kRef44k = 44100.0;
+
+    SECTION("one mode's energy per unit excitation matches 44.1 kHz at 48 / 88.2 / 96 / 176.4 / 192 kHz")
+    {
+        // The grid of "MB-276 bank: one mode's energy per unit excitation is the same at 44.1 / 48 / 96 kHz".
+        constexpr std::array<float, 8> kFreqs = {125.0f,  500.0f,   2000.0f,  4000.0f,
+                                                 8000.0f, 12000.0f, 16000.0f, 20000.0f};
+        constexpr std::array<float, 3> kRates = {5.0f, 3000.0f, 8000.0f};
+        for (float rate : kRates)
+            for (float f : kFreqs)
+            {
+                const double ref = modeEnergy(kRef44k, f, rate, true, kRef44k);
+                for (double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0})
+                {
+                    const double on = db10(modeEnergy(fs, f, rate, true, kRef44k) / ref);
+                    const double off = db10(modeEnergy(fs, f, rate, false, kRef44k) / ref);
+                    std::printf("BR-189 bank | rate %.0f/s | f %.0f Hz | sr %.0f | opt-in %+.3f dB | off %+.3f dB\n",
+                                static_cast<double>(rate), static_cast<double>(f), fs, on, off);
+                    INFO("damping " << rate << "/s f=" << f << " sr=" << fs << ": " << on
+                                    << " dB vs 44.1 kHz (off: " << off << " dB)");
+                    CHECK(std::fabs(on) <= kBarDb);
+                }
+            }
+    }
+
+    SECTION("exact at the reference: a 44.1 kHz bank with a 44.1 kHz reference renders as one with it off")
+    {
+        Bank a;
+        Bank b;
+        a.prepare(kRef44k);
+        b.prepare(kRef44k);
+        b.setRateInvariantExcitation(true, kRef44k);
+        a.setModes(kHeavyFreqs.data(), kHeavyAmps.data(), kNumHeavyModes, kHeavyLaw, 0.0f, 0.0f);
+        b.setModes(kHeavyFreqs.data(), kHeavyAmps.data(), kNumHeavyModes, kHeavyLaw, 0.0f, 0.0f);
+        std::vector<float> ya(4096);
+        std::vector<float> yb(4096);
+        for (std::size_t i = 0; i < ya.size(); ++i)
+        {
+            const float x = i < 32 ? 0.5f * std::sin(0.1f * static_cast<float>(i)) : 0.0f;
+            ya[i] = a.processSample(x);
+            yb[i] = b.processSample(x);
+        }
+        CHECK(std::memcmp(ya.data(), yb.data(), ya.size() * sizeof(float)) == 0);
+        CHECK(b.getDirectGain() == 0.0f);
+    }
+
+    SECTION("the default keeps 48 kHz: a 48 kHz bank with the one-argument opt-in renders as one with it off")
+    {
+        Bank a;
+        Bank b;
+        a.prepare(kRefRate);
+        b.prepare(kRefRate);
+        b.setRateInvariantExcitation(true);
+        a.setModes(kHeavyFreqs.data(), kHeavyAmps.data(), kNumHeavyModes, kHeavyLaw, 0.0f, 0.0f);
+        b.setModes(kHeavyFreqs.data(), kHeavyAmps.data(), kNumHeavyModes, kHeavyLaw, 0.0f, 0.0f);
+        std::vector<float> ya(4096);
+        std::vector<float> yb(4096);
+        for (std::size_t i = 0; i < ya.size(); ++i)
+        {
+            const float x = i < 32 ? 0.5f * std::sin(0.1f * static_cast<float>(i)) : 0.0f;
+            ya[i] = a.processSample(x);
+            yb[i] = b.processSample(x);
+        }
+        CHECK(std::memcmp(ya.data(), yb.data(), ya.size() * sizeof(float)) == 0);
+        CHECK(b.getDirectGain() == 0.0f);
+    }
+}
+
+// RULE-1207-BOW-VOICING (block-rate audit T5.54): Innexus's bowed modal voice, as the plugin wires it (BowExciter
+// driving the bank in bow mode, the bow fed the bank's bowed-mode velocity taps), at 44.1 kHz with Innexus's opt-in.
+// The batch verifier read pm-bow-modal at 213.74 Hz / centroid 476.1 Hz before T5.20 and 217.49 Hz / 503.8 Hz after
+// it, with the opt-in off as well: the bowed loop's pitch follows the rounding of the velocity-tap filters, which
+// followed where T5.20's new member put them in the bank. The constants are this render on the bank before T5.20
+// (harvested in this binary, 2026-12-07; the bank after T5.20 read 219.5686 Hz / 544.203 Hz here, -8.9 cents /
+// +12.3 %); the bars are B2's (3 cents, 5 %).
+namespace {
+
+constexpr double kBowFs = 44100.0;
+constexpr double kPreT520BowPitchHz = 220.7046;
+constexpr double kPreT520BowCentroidHz = 484.680;
+
+std::vector<float> renderInnexusBowedModal()
+{
+    constexpr int kModes = 16;
+    std::array<float, kModes> freqs{};
+    std::array<float, kModes> amps{};
+    for (int k = 0; k < kModes; ++k)
+    {
+        freqs[static_cast<std::size_t>(k)] = 220.0f * static_cast<float>(k + 1);
+        amps[static_cast<std::size_t>(k)] = 1.0f / static_cast<float>(k + 1);
+    }
+    Bank bank;
+    bank.prepare(kBowFs);
+    bank.setDynamicsEnabled(false);                  // InnexusVoice::kPhysicalModelDynamics
+    bank.setRateInvariantExcitation(true, kBowFs);  // InnexusVoice::prepare
+    bank.setModes(freqs.data(), amps.data(), kModes, 0.5f, 0.5f, 0.0f, 0.0f);
+    bank.setBowModeActive(true);
+    bank.setBowPosition(0.13f);
+    Krate::DSP::BowExciter bow;
+    bow.prepare(kBowFs);
+    bow.setPressure(0.3f);
+    bow.setSpeed(0.5f);
+    bow.setPosition(0.13f);
+    bow.trigger(0.9f);
+    std::vector<float> y(static_cast<std::size_t>(2.0 * kBowFs));
+    for (float& s : y)
+    {
+        bow.setEnvelopeValue(1.0f);
+        bow.setResonatorEnergy(bank.getControlEnergy());
+        const float ex = bow.process(bank.getFeedbackVelocity());
+        s = bank.processSample(ex, 1.0f);
+    }
+    return y;
+}
+
+// Fundamental of the last 16384 samples: the normalized autocorrelation's peak between 150 and 400 Hz, refined by
+// a parabola through its neighbours.
+double bowedPitchHz(const std::vector<float>& y)
+{
+    constexpr std::size_t kWin = 16384;
+    const float* x = y.data() + (y.size() - kWin);
+    const auto lagMin = static_cast<std::size_t>(kBowFs / 400.0);
+    const auto lagMax = static_cast<std::size_t>(kBowFs / 150.0);
+    std::vector<double> r(lagMax + 2, 0.0);
+    for (std::size_t lag = lagMin - 1; lag <= lagMax + 1; ++lag)
+    {
+        double acc = 0.0;
+        for (std::size_t i = 0; i + lag < kWin; ++i)
+            acc += static_cast<double>(x[i]) * static_cast<double>(x[i + lag]);
+        r[lag] = acc / static_cast<double>(kWin - lag);
+    }
+    std::size_t best = lagMin;
+    for (std::size_t lag = lagMin; lag <= lagMax; ++lag)
+        if (r[lag] > r[best]) best = lag;
+    const double a = r[best - 1];
+    const double b = r[best];
+    const double c = r[best + 1];
+    const double den = a - 2.0 * b + c;
+    const double shift = den != 0.0 ? 0.5 * (a - c) / den : 0.0;
+    return kBowFs / (static_cast<double>(best) + shift);
+}
+
+// Power-weighted spectral centroid of the last 32768 samples (Hann window).
+double bowedCentroidHz(const std::vector<float>& y)
+{
+    constexpr std::size_t kN = 32768;
+    std::vector<float> w(kN);
+    for (std::size_t i = 0; i < kN; ++i)
+        w[i] = y[y.size() - kN + i]
+               * static_cast<float>(0.5 - 0.5 * std::cos(2.0 * kPi * static_cast<double>(i) / kN));
+    Krate::DSP::FFT fft;
+    fft.prepare(kN);
+    std::vector<Krate::DSP::Complex> spec(fft.numBins());
+    fft.forward(w.data(), spec.data());
+    double num = 0.0;
+    double den = 0.0;
+    for (std::size_t k = 1; k < spec.size(); ++k)
+    {
+        const double p = static_cast<double>(spec[k].real) * spec[k].real
+                         + static_cast<double>(spec[k].imag) * spec[k].imag;
+        num += p * (static_cast<double>(k) * kBowFs / kN);
+        den += p;
+    }
+    return den > 0.0 ? num / den : 0.0;
+}
+
+} // namespace
+
+TEST_CASE("RULE-1207-BOW-VOICING bank: Innexus's bowed modes at 44.1 kHz ring as the bank before T5.20 did",
+          "[modal_bank][sample_rate]")
+{
+    const auto y = renderInnexusBowedModal();
+    const double pitch = bowedPitchHz(y);
+    const double centroid = bowedCentroidHz(y);
+    const double cents = 1200.0 * std::log2(pitch / kPreT520BowPitchHz);
+    const double centroidPct = 100.0 * (centroid / kPreT520BowCentroidHz - 1.0);
+    std::printf("RULE-1207-BOW-VOICING | pitch %.4f Hz (%+.2f cents) | centroid %.3f Hz (%+.3f %%)\n", pitch, cents,
+                centroid, centroidPct);
+    CHECK(std::fabs(cents) <= 3.0);
+    CHECK(std::fabs(centroidPct) <= 5.0);
 }

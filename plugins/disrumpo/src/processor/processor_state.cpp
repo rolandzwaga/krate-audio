@@ -101,6 +101,11 @@ Steinberg::tresult PLUGIN_API Processor::getState(Steinberg::IBStream* state) {
 
     auto live = std::make_unique<ComponentState>();
     captureState(*live);
+    // A Continuous point the host has delivered and the slicer holds for the next cell tick is the
+    // parameter's value already (T3.29): it is saved, in the unit the state stores it in
+    slicer_->readPending([&live](Steinberg::Vst::ParamID id, double value) noexcept {
+        applyNormalizedParam(*live, id, value);
+    });
     return writeComponentState(*live, instanceId_, streamer);
 }
 

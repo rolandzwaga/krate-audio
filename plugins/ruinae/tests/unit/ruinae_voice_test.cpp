@@ -3347,3 +3347,341 @@ TEST_CASE("RuinaeVoice: release 0 does not click", "[ruinae-voice][click]") {
     INFO("worst: " << worst);
     CHECK(worst <= 1.5);
 }
+
+// =============================================================================
+// BR-046: the voice's FFT stages keep their 44.1 kHz latency in ms at every
+// rate (design 2.16 / 2.17, ruling R14 (a)), and the VCA follows the spectral
+// distortion's latency as it follows the morph's.
+// =============================================================================
+
+#include <allocation_detector.h>
+#include "test_helpers/block_rate_probe.h"
+
+namespace voice_rate_latency {
+
+constexpr std::array<double, 6> kRates = {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+constexpr size_t kBlock = 512;
+
+double msOf(double samples, double fs) { return samples * 1000.0 / fs; }
+size_t samplesOf(double ms, double fs) { return static_cast<size_t>(std::llround(ms * fs / 1000.0)); }
+
+/// Renders [from, to) of @p out in kBlock pieces; returns the allocations counted meanwhile.
+size_t renderCounted(RuinaeVoice& voice, std::vector<float>& out, size_t from, size_t to) {
+    TestHelpers::ThreadScopedAllocationScope scope;
+    for (size_t pos = from; pos < to;) {
+        const size_t n = std::min(kBlock, to - pos);
+        voice.processBlock(out.data() + pos, n);
+        pos += n;
+    }
+    return scope.getAllocationCount();
+}
+
+/// First sample above -60 dB of the peak over [steadyFrom, steadyTo); -1 when none.
+long onsetSample(const std::vector<float>& x, size_t steadyFrom, size_t steadyTo) {
+    float peak = 0.0f;
+    for (size_t i = steadyFrom; i < steadyTo; ++i) peak = std::max(peak, std::abs(x[i]));
+    for (size_t i = 0; i < x.size(); ++i) {
+        if (std::abs(x[i]) > 1e-3f * peak) return static_cast<long>(i);
+    }
+    return -1;
+}
+
+/// The mean gain @p out applies over @p ref in [from, from + len), in dB. Both
+/// renders carry the same pre-VCA signal, so out / ref is the VCA gain ratio at
+/// each sample, unweighted by the signal (a spectral stage's first hop ramps in).
+double gainDb(const std::vector<float>& out, const std::vector<float>& ref, size_t from, size_t len) {
+    double sum = 0.0;
+    size_t count = 0;
+    for (size_t n = from; n < from + len; ++n) {
+        if (std::abs(ref[n]) < 1e-6f) continue;
+        sum += static_cast<double>(out[n]) / static_cast<double>(ref[n]);
+        ++count;
+    }
+    const double mean = count > 0 ? sum / static_cast<double>(count) : 0.0;
+    return 20.0 * std::log10(std::max(mean, 1e-12));
+}
+
+/// The block-rate probe's 24 band levels (40 Hz to 16 kHz) of x[from, to).
+std::vector<double> bandsDb(const std::vector<float>& x, double fs, size_t from, size_t to) {
+    namespace D = Krate::TestSupport::BlockRateProbeDetail;
+    const std::vector<std::vector<float>> chans{x};
+    return D::bandEnergiesDb(D::energySpectrum(chans, 1, fs, from, to));
+}
+
+/// RMS distance between two band vectors, the probe's band_distance_db.
+double bandDistanceDb(const std::vector<double>& a, const std::vector<double>& b) {
+    double s2 = 0.0;
+    for (size_t i = 0; i < a.size(); ++i) s2 += (a[i] - b[i]) * (a[i] - b[i]);
+    return std::sqrt(s2 / static_cast<double>(a.size()));
+}
+
+/// Hann-windowed magnitude of @p hz over x[from, from + len).
+double toneMagnitude(const std::vector<float>& x, double fs, size_t from, size_t len, double hz) {
+    double re = 0.0;
+    double im = 0.0;
+    const double w = 2.0 * 3.14159265358979 * hz / fs;
+    for (size_t i = 0; i < len; ++i) {
+        const double win = 0.5 - 0.5 * std::cos(2.0 * 3.14159265358979 * static_cast<double>(i)
+                                                / static_cast<double>(len - 1));
+        const double v = static_cast<double>(x[from + i]) * win;
+        re += v * std::cos(w * static_cast<double>(i));
+        im -= v * std::sin(w * static_cast<double>(i));
+    }
+    return std::sqrt(re * re + im * im);
+}
+
+struct VoiceRender {
+    std::vector<float> out;
+    size_t allocations = 0;
+};
+
+/// A saw (A) and a square (B) at 110 Hz, held, mixed at 0.5 in @p mode.
+VoiceRender renderMorph(double fs, float attackMs, size_t total, MixMode mode = MixMode::SpectralMorph) {
+    auto voice = createPreparedVoice(fs, kBlock);
+    voice.setFilterCutoff(20000.0f);
+    voice.setMixMode(mode);
+    voice.setOscAType(OscType::PolyBLEP);
+    voice.setOscAParam(OscParam::Waveform, 1.0f);  // Sawtooth
+    voice.setOscBType(OscType::PolyBLEP);
+    voice.setOscBParam(OscParam::Waveform, 2.0f);  // Square
+    voice.setMixPosition(0.5f);
+    setLifecycleEnvelope(voice, attackMs);
+    voice.noteOn(110.0f, 1.0f);
+    VoiceRender r;
+    r.out.assign(total, 0.0f);
+    r.allocations = renderCounted(voice, r.out, 0, total);
+    return r;
+}
+
+/// A 110 Hz saw through one distortion type at @p mix, released at @p noteOffAt (total = held).
+VoiceRender renderDistortion(double fs, RuinaeDistortionType type, float mix, float attackMs,
+                             size_t noteOffAt, size_t total) {
+    auto voice = createPreparedVoice(fs, kBlock);
+    voice.setFilterCutoff(20000.0f);
+    voice.setOscAType(OscType::PolyBLEP);
+    voice.setOscAParam(OscParam::Waveform, 1.0f);  // Sawtooth
+    voice.setMixPosition(0.0f);
+    setLifecycleEnvelope(voice, attackMs);
+    voice.getAmpEnvelope().setRelease(20.0f);
+    voice.setDistortionType(type);
+    voice.setDistortionDrive(0.3f);  // above kDistortionFadeInDrive: the wet weight is the mix
+    voice.setDistortionMix(mix);
+    voice.noteOn(110.0f, 1.0f);
+    VoiceRender r;
+    r.out.assign(total, 0.0f);
+    r.allocations = renderCounted(voice, r.out, 0, std::min(noteOffAt, total));
+    if (noteOffAt < total) {
+        voice.noteOff();
+        r.allocations += renderCounted(voice, r.out, noteOffAt, total);
+    }
+    return r;
+}
+
+/// OSC A of an FFT type at 220 Hz (one partial), stepped to 1760 Hz at @p stepAt.
+VoiceRender renderFftOscillator(double fs, OscType type, size_t stepAt, size_t total) {
+    auto voice = createPreparedVoice(fs, kBlock);
+    voice.setFilterCutoff(20000.0f);
+    voice.setOscAType(type);
+    if (type == OscType::Additive) voice.setOscAParam(OscParam::AdditiveNumPartials, 1.0f);
+    voice.setMixPosition(0.0f);
+    setLifecycleEnvelope(voice, 0.0f);
+    voice.noteOn(220.0f, 1.0f);
+    VoiceRender r;
+    r.out.assign(total, 0.0f);
+    r.allocations = renderCounted(voice, r.out, 0, stepAt);
+    voice.setFrequency(1760.0f);
+    r.allocations += renderCounted(voice, r.out, stepAt, total);
+    return r;
+}
+
+/// Time (ms after @p from) at which the magnitude of @p hz over a 4 ms window
+/// (window centre) first reaches half of its value 150 ms later.
+double toneArrivalMs(const std::vector<float>& x, double fs, size_t from, double hz) {
+    const size_t win = samplesOf(4.0, fs);
+    const size_t hop = std::max<size_t>(1, samplesOf(0.05, fs));
+    const double steady = toneMagnitude(x, fs, from + samplesOf(150.0, fs), win, hz);
+    for (size_t t = from - win / 2; t + win < from + samplesOf(150.0, fs); t += hop) {
+        if (toneMagnitude(x, fs, t, win, hz) >= 0.5 * steady) {
+            return msOf(static_cast<double>(t + win / 2) - static_cast<double>(from), fs);
+        }
+    }
+    return -1.0;
+}
+
+} // namespace voice_rate_latency
+
+TEST_CASE("RuinaeVoice: SpectralMorph onset equal in ms at every rate",
+          "[ruinae_voice][spectral-morph][rate]") {
+    using namespace voice_rate_latency;
+    {
+        TestHelpers::ThreadScopedAllocationScope probe;
+        TestHelpers::allocateObservably();
+        REQUIRE(probe.getAllocationCount() > 0);  // the detector counts in this binary
+    }
+    constexpr double kLatencyMs = 1024.0 * 1000.0 / 44100.0;  // 23.22 ms
+    std::vector<double> refGains;
+    std::vector<double> refBands;
+    for (const double fs : kRates) {
+        CAPTURE(fs);
+        const size_t total = samplesOf(1400.0, fs);
+        const auto instant = renderMorph(fs, 0.0f, total);
+        const auto attack = renderMorph(fs, 5.0f, total);
+        CHECK(instant.allocations == 0);
+        CHECK(attack.allocations == 0);
+
+        const long onset = onsetSample(instant.out, samplesOf(300.0, fs), total);
+        REQUIRE(onset >= 0);
+        const double onsetMs = msOf(static_cast<double>(onset), fs);
+        INFO("onset " << onsetMs << " ms after note-on, expected " << kLatencyMs);
+        CHECK(std::abs(onsetMs - kLatencyMs) <= 1.0);
+
+        // The amp envelope's first 5 ms on the output timeline, as the gain the
+        // 5 ms attack applies over the instant one, 1 ms per window.
+        std::vector<double> gains;
+        for (int k = 0; k < 5; ++k) {
+            gains.push_back(gainDb(attack.out, instant.out,
+                                   samplesOf(kLatencyMs + static_cast<double>(k), fs), samplesOf(1.0, fs)));
+        }
+        // What the morph does to the spectrum: its band levels over those of the
+        // same oscillators crossfaded, so the oscillators' and the filter's own
+        // response near 44.1 kHz Nyquist (PolyBLEP's 2-sample correction rolls
+        // off the top bands there) cancels.
+        const auto crossfade = renderMorph(fs, 0.0f, total, MixMode::CrossfadeMix);
+        auto bands = bandsDb(instant.out, fs, samplesOf(300.0, fs), samplesOf(1300.0, fs));
+        const auto plain = bandsDb(crossfade.out, fs, samplesOf(300.0, fs), samplesOf(1300.0, fs));
+        for (size_t b = 0; b < bands.size(); ++b) bands[b] -= plain[b];
+        if (refGains.empty()) {
+            refGains = gains;
+            refBands = bands;
+            continue;
+        }
+        for (size_t k = 0; k < gains.size(); ++k) {
+            INFO("attack window " << k << " ms: " << gains[k] << " dB here, " << refGains[k] << " dB at 44.1k");
+            CHECK(std::abs(gains[k] - refGains[k]) <= 0.5);
+        }
+        const double dist = bandDistanceDb(bands, refBands);
+        std::string perBand;
+        for (size_t b = 0; b < bands.size(); ++b) {
+            perBand += " " + std::to_string(bands[b] - refBands[b]);
+        }
+        INFO("24-band distance to 44.1k: " << dist << " dB; per band (40 Hz up):" << perBand);
+        CHECK(dist <= 1.5);
+    }
+}
+
+TEST_CASE("RuinaeVoice: SpectralDistortion onset equal in ms and VCA aligned",
+          "[ruinae_voice][distortion][rate]") {
+    using namespace voice_rate_latency;
+    constexpr double kLatencyMs = 512.0 * 1000.0 / 44100.0;  // 11.61 ms
+    constexpr double kNoteOffMs = 300.0;
+    constexpr double kTotalMs = 450.0;
+
+    // The envelope a non-spectral distortion hears at 44.1 kHz: attack and release
+    // gains, 1 ms per window from the note-on and from the note-off.
+    std::vector<double> cleanAttack;
+    std::vector<double> cleanRelease;
+    {
+        constexpr double fs = 44100.0;
+        const size_t off = samplesOf(kNoteOffMs, fs);
+        const size_t total = samplesOf(kTotalMs, fs);
+        const auto held = renderDistortion(fs, RuinaeDistortionType::Clean, 1.0f, 0.0f, total, total);
+        const auto shaped = renderDistortion(fs, RuinaeDistortionType::Clean, 1.0f, 5.0f, off, total);
+        for (int k = 0; k < 5; ++k) {
+            cleanAttack.push_back(gainDb(shaped.out, held.out, samplesOf(static_cast<double>(k), fs),
+                                         samplesOf(1.0, fs)));
+            cleanRelease.push_back(gainDb(shaped.out, held.out, off + samplesOf(static_cast<double>(k), fs),
+                                          samplesOf(1.0, fs)));
+        }
+    }
+
+    for (const double fs : kRates) {
+        const size_t off = samplesOf(kNoteOffMs, fs);
+        const size_t total = samplesOf(kTotalMs, fs);
+        const auto clean = renderDistortion(fs, RuinaeDistortionType::Clean, 1.0f, 0.0f, total, total);
+        std::vector<float> wetOnly;
+        for (const float mix : {1.0f, 0.5f}) {
+            CAPTURE(fs, mix);
+            const auto held = renderDistortion(fs, RuinaeDistortionType::SpectralDistortion, mix, 0.0f,
+                                               total, total);
+            const auto shaped = renderDistortion(fs, RuinaeDistortionType::SpectralDistortion, mix, 5.0f,
+                                                 off, total);
+            CHECK(held.allocations == 0);
+            CHECK(shaped.allocations == 0);
+
+            const long onset = onsetSample(held.out, samplesOf(200.0, fs), total);
+            REQUIRE(onset >= 0);
+            const double onsetMs = msOf(static_cast<double>(onset), fs);
+            INFO("onset " << onsetMs << " ms after note-on, expected " << kLatencyMs);
+            CHECK(std::abs(onsetMs - kLatencyMs) <= 1.0);
+
+            // The VCA follows the distortion's latency: the attack and the release are
+            // those of a non-spectral distortion, shifted by the latency.
+            for (int k = 0; k < 5; ++k) {
+                const size_t len = samplesOf(1.0, fs);
+                const double a = gainDb(shaped.out, held.out,
+                                        samplesOf(kLatencyMs + static_cast<double>(k), fs), len);
+                const double r = gainDb(shaped.out, held.out,
+                                        off + samplesOf(kLatencyMs + static_cast<double>(k), fs), len);
+                INFO("window " << k << " ms: attack " << a << " dB (non-spectral " << cleanAttack[k]
+                     << "), release " << r << " dB (non-spectral " << cleanRelease[k] << ")");
+                CHECK(std::abs(a - cleanAttack[k]) <= 0.5);
+                CHECK(std::abs(r - cleanRelease[k]) <= 0.5);
+            }
+
+            if (mix == 1.0f) {
+                wetOnly = held.out;
+                continue;
+            }
+            // No comb at mix 0.5: the dry half (2 x blend - wet) is the dry voice
+            // delayed by exactly the wet path's latency.
+            const auto lag = static_cast<size_t>(referenceScaledSamples(512.0, fs));
+            float peak = 0.0f;
+            float worst = 0.0f;
+            for (size_t n = samplesOf(100.0, fs); n < off; ++n) {
+                const float dry = 2.0f * held.out[n] - wetOnly[n];
+                peak = std::max(peak, std::abs(clean.out[n - lag]));
+                worst = std::max(worst, std::abs(dry - clean.out[n - lag]));
+            }
+            INFO("dry half vs the dry voice delayed " << lag << " samples: worst " << worst
+                 << ", peak " << peak);
+            REQUIRE(peak > 0.05f);
+            CHECK(worst <= 1e-3f * peak);
+        }
+    }
+}
+
+TEST_CASE("RuinaeVoice: FFT oscillator latency equal in ms at every rate",
+          "[ruinae_voice][oscillator][rate]") {
+    using namespace voice_rate_latency;
+    // An FFT oscillator synthesises its frames: its onset sits early in the first
+    // frame's window and a pitch step crosses over one frame (2.29 ms and 14.56 ms
+    // at 44.1 kHz, Additive), not at its nominal 1024-sample latency. Both are held
+    // to their 44.1 kHz values in ms.
+    for (const OscType type : {OscType::Additive, OscType::SpectralFreeze}) {
+        double refOnsetMs = -1.0;
+        double refArrivalMs = -1.0;
+        for (const double fs : kRates) {
+            CAPTURE(static_cast<int>(type), fs);
+            // The step lands on a frame boundary of every rate's FFT (256 / 300 s is
+            // 147 hops of 256 at 44.1 kHz, 160 at 48 kHz, likewise for their octaves).
+            const auto stepAt = static_cast<size_t>(std::llround(fs * 256.0 / 300.0));
+            const size_t total = stepAt + samplesOf(300.0, fs);
+            const auto r = renderFftOscillator(fs, type, stepAt, total);
+            CHECK(r.allocations == 0);
+
+            const long onset = onsetSample(r.out, samplesOf(200.0, fs), stepAt);
+            REQUIRE(onset >= 0);
+            const double onsetMs = msOf(static_cast<double>(onset), fs);
+            if (refOnsetMs < 0.0) refOnsetMs = onsetMs;
+            INFO("onset " << onsetMs << " ms after note-on, " << refOnsetMs << " ms at 44.1k");
+            CHECK(std::abs(onsetMs - refOnsetMs) <= 1.0);
+
+            const double arrivalMs = toneArrivalMs(r.out, fs, stepAt, 1760.0);
+            REQUIRE(arrivalMs >= 0.0);
+            if (refArrivalMs < 0.0) refArrivalMs = arrivalMs;
+            INFO("new pitch at half level " << arrivalMs << " ms after the step, "
+                 << refArrivalMs << " ms at 44.1k");
+            CHECK(std::abs(arrivalMs - refArrivalMs) <= 1.0);
+        }
+    }
+}

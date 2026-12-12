@@ -49,6 +49,50 @@ No allocations, locks, exceptions, or I/O on the audio path. Enable FTZ/DAZ for 
 `isNaN` / `isInf` (`core/db_utils.h`). See "The macOS leg builds with -ffast-math" below.
 See the `dsp-architecture` skill for interpolation choice, oversampling, DC blocking, perf budgets.
 
+## Block size and sample rate (specs/block-rate-audit/)
+
+Bars (user rulings, 2026-12-02): the render at any host block size nulls against the 512-sample render to -80 dB
+(B1); 44.1 to 192 kHz all work and do the same thing in physical units (B2); 44.1 kHz is the voicing reference and its
+sound stays (B3); no crash, NaN, allocation or silence at any rate x block (B4). The shared components that carry it:
+`core/control_clock.h` (`ControlClock`, `referenceTime`), `core/rate_reference.h` (`kVoicingReferenceRateHz`,
+`rateScaledPow2`, `onePolePoleAtRate`, `hzAtReferenceNyquist`), `core/musical_step_clock.h` (`MusicalStepClock`) with
+`core/transport_sync.h`, `primitives/smoother.h` (`PreciseLinearRamp`), `primitives/grid_delivered_value.h`
+(`GridDeliveredValue`), `primitives/biquad_section_d.h` (`BiquadSectionD`), `primitives/reference_latency_pad.h`
+(`ReferenceLatencyPad`), `ModulationEngine::processCells` / `cellClock` and `TruePeakLimiter::setLookaheadMs`.
+
+- **Control-rate work runs on a `ControlClock`** whose phase survives the call (ticks at the same absolute sample whatever
+  the host's block lengths). A per-call sub-block loop (`for (i = 0; i < n; i += 32)` restarting at each call) is not allowed.
+- **A constant voiced in samples or per sample is derived in `prepare()`** through `core/rate_reference.h`. 44.1 kHz is the
+  reference and keeps its value by a branch, never by arithmetic that happens to cancel.
+- **Every changed block path gets a `checkPartitionInvariant` case, and every changed `prepare()` / `reset()` a
+  `checkResetEqualsFresh` case**, in its own layer's tests (`tests/test_helpers/dsp_partition_check.h`, with
+  `standardPartitions`). This is the tolerance-based alternative to a bit-exact digest (see the next-but-one section).
+  Plugin renders are checked by `checkBlockRateInvariance` (`tests/test_helpers/block_rate_probe.h`) against each
+  plugin's `tests/block_rate_baseline.txt`, which only shrinks.
+- **The construction-state reset rule** (shared-design 2.20): `prepare()` and `reset()` leave an object as a never-used one
+  is. Run state (generator seeds, the last note's pitch, a model crossfade) is restored, and members a setter writes are
+  returned to their construction values before an owner snaps them. The live object is brought to the fresh one, never the
+  other way round (a test that makes the fresh object match a reset one hides the bug). Examples in the tree:
+  `HarmonicCloud::reset`, `ContinuousBody::reset`, `GranularEngine`, `NoiseGenerator::reset`,
+  `ArpeggiatorCore::prepare`, `DigitalDelay::reset`.
+
+## Recursive per-sample state is double (gated by `tools/lint-float-recursive-state.js`)
+
+State updated from its own previous value every sample is `double`: `x_ += step`, `x_ = x_ * c + ...`,
+`x_ = a * x_ + b * in`, a phase `p_ += inc`, a smoother, a slow envelope, a one-pole / biquad / allpass state, a
+quadrature oscillator. Samples, buffers, delay lines and SIMD lanes stay `float`. The step such state takes shrinks
+about 4x from 44.1 to 192 kHz and drops below float's resolution, so the same setting does something else at a higher
+rate (OnePoleSmoother's state was float until block-rate task T5.27; user ruling 2026-12-08). Keep the state
+double and convert once at the output (`static_cast<float>(current_)`).
+
+- `node tools/lint-float-recursive-state.js` (with `--self-test`) finds a `float` member (or a float local carried
+  across a per-sample loop) assigned from its own value in a function reachable per sample, across
+  `dsp/include/krate/dsp/`. `--report` lists each site with the lines and the call chain that makes it per sample.
+- A line that is fine carries `float-state-ok: <reason>` on itself or the line above, the reason saying why the error
+  stays bounded (e.g. "SIMD lane, reset every block"); a bare marker does not count.
+- `tools/lint-float-recursive-state-baseline.json` lists the sites the tree had when the lint landed. It only shrinks:
+  an unlisted site fails, and so does a listed one that no longer hits (delete it). Gated in CI and the commit gate.
+
 ## Cross-platform: never arch-guard a krate include
 
 macOS CI builds **universal (x86_64 + arm64)**. A Windows-only local build passes the x86

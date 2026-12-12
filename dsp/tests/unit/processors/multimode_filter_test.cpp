@@ -12,8 +12,14 @@
 
 #include <krate/dsp/processors/multimode_filter.h>
 
+#include "dsp_partition_check.h"
+
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
+#include <memory>
+#include <span>
 #include <vector>
 #include <random>
 #include <numeric>
@@ -697,5 +703,119 @@ TEST_CASE("MultimodeFilter output is valid", "[multimode][safety]") {
         for (float sample : buffer) {
             REQUIRE(std::isfinite(sample));
         }
+    }
+}
+
+// ==============================================================================
+// Block-rate audit T2.24 (BR-005, BR-155): process() takes its coefficients from the
+// smoothed values on a grid of its own, not from the raw target once per call
+// ==============================================================================
+
+TEST_CASE("MultimodeFilter_ProcessUsesSmoothedCutoff", "[processors][multimode_filter][block-rate]") {
+    constexpr float kFs = 44100.0f;
+    constexpr size_t kBlock = 512;
+    MultimodeFilter filter;
+    filter.prepare(kFs, kBlock);
+    filter.setType(FilterType::Lowpass);
+    filter.setSlope(FilterSlope::Slope24dB);
+    filter.setCutoff(200.0f);
+
+    // A 3 kHz sine, continuous across the calls
+    size_t pos = 0;
+    std::array<float, kBlock> buffer{};
+    auto nextBlock = [&] {
+        for (size_t i = 0; i < kBlock; ++i, ++pos) {
+            buffer[i] = std::sin(kTwoPi * 3000.0f * static_cast<float>(pos) / kFs);
+        }
+        filter.process(buffer.data(), kBlock);
+    };
+
+    // Settle at 200 Hz: 20 calls of 512 samples, a multiple of the 32-sample coefficient grid, so the
+    // change below falls on a grid tick
+    for (int b = 0; b < 20; ++b) nextBlock();
+    REQUIRE(filter.coefficientTickInterval() == 32);
+    REQUIRE(filter.samplesToNextCoefficientTick() == 0);
+
+    filter.setCutoff(5000.0f);
+    nextBlock();
+    const float firstCellRms = calculateRMS(buffer.data(), 32);
+
+    // Settled at 5000 Hz
+    for (int b = 0; b < 20; ++b) nextBlock();
+    const float settledRms = calculateRMS(buffer.data(), kBlock);
+
+    const float firstCellDb = linearToDb(firstCellRms);
+    const float settledDb = linearToDb(settledRms);
+    INFO("first 32 samples after the change " << firstCellDb << " dB, settled at 5 kHz " << settledDb << " dB");
+    // The first cell is configured from the smoothed cutoff at its start (200 Hz), not from the new target
+    REQUIRE(firstCellDb <= settledDb - 20.0f);
+}
+
+TEST_CASE("MultimodeFilter_ProcessPartitionInvariant", "[processors][multimode_filter][block-rate]") {
+    constexpr double kFs = 44100.0;
+    constexpr size_t kTotal = 88200;     // 2 s
+    constexpr size_t kEventEvery = 100;  // a new cutoff target every 100 samples (absolute)
+    constexpr size_t kEvents = kTotal / kEventEvery;
+
+    std::vector<float> input(kTotal);
+    generateWhiteNoise(input.data(), input.size(), 7);
+    for (auto& x : input) x *= 0.5f;
+
+    // 300 Hz to 8 kHz, exponentially, one target per event
+    auto cutoffAt = [](size_t event) {
+        const double t = static_cast<double>(event) / static_cast<double>(kEvents - 1);
+        return static_cast<float>(300.0 * std::pow(8000.0 / 300.0, t));
+    };
+
+    auto factory = [] {
+        auto f = std::make_unique<MultimodeFilter>();
+        f->prepare(kFs, 8192);
+        f->setType(FilterType::Lowpass);
+        f->setSlope(FilterSlope::Slope24dB);
+        f->setResonance(2.0f);
+        f->setCutoff(300.0f);
+        return f;
+    };
+    auto render = [&](std::unique_ptr<MultimodeFilter>& f, std::span<const float> in, std::span<float> out,
+                      size_t offset, size_t n) {
+        size_t pos = offset;
+        const size_t end = offset + n;
+        while (pos < end) {
+            if (pos % kEventEvery == 0) f->setCutoff(cutoffAt(pos / kEventEvery));
+            const size_t len = std::min(end - pos, kEventEvery - pos % kEventEvery);
+            std::copy(in.begin() + static_cast<std::ptrdiff_t>(pos),
+                      in.begin() + static_cast<std::ptrdiff_t>(pos + len),
+                      out.begin() + static_cast<std::ptrdiff_t>(pos));
+            f->process(out.data() + pos, len);
+            pos += len;
+        }
+    };
+    Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input));
+
+    SECTION("a reset filter renders what a fresh one renders") {
+        auto useThenReset = [&](std::unique_ptr<MultimodeFilter>& f) {
+            std::vector<float> scratch(input.begin(), input.begin() + 1000);
+            f->setCutoff(5000.0f);
+            f->process(scratch.data(), 37);  // leaves the grid mid-cell and a glide under way
+            f->setCutoff(300.0f);
+            (*f).reset();
+        };
+        Krate::TestSupport::checkResetEqualsFresh(factory, useThenReset, render, std::span<const float>(input));
+    }
+}
+
+TEST_CASE("MultimodeFilter_CoefficientGridIsDefinedInTime", "[processors][multimode_filter][block-rate]") {
+    // 32 samples at 44.1 kHz at every rate (ControlClock::referenceTime)
+    const std::array<std::pair<double, size_t>, 6> expected{{
+        {44100.0, 32}, {48000.0, 35}, {88200.0, 64}, {96000.0, 70}, {176400.0, 128}, {192000.0, 139}}};
+    for (const auto& [fs, interval] : expected) {
+        CAPTURE(fs);
+        MultimodeFilter filter;
+        filter.prepare(fs, 512);
+        REQUIRE(filter.coefficientTickInterval() == interval);
+        REQUIRE(filter.samplesToNextCoefficientTick() == 0);
+        std::array<float, 10> buffer{};
+        filter.process(buffer.data(), buffer.size());
+        REQUIRE(filter.samplesToNextCoefficientTick() == interval - 10);
     }
 }

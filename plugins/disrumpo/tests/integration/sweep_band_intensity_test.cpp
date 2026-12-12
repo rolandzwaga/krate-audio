@@ -235,6 +235,9 @@ TEST_CASE("BandProcessor receives sweep intensity", "[sweep][integration]") {
                     r[i] = l[i];
                 }
                 for (size_t off = 0; off < kN; off += static_cast<size_t>(kTestBlockSize)) {
+                    // The processor latches the sweep intensity at each modulation cell tick (T3.28);
+                    // here each block is a cell
+                    band.latchCellModulation();
                     band.processBlock(l.data() + off, r.data() + off, static_cast<size_t>(kTestBlockSize));
                 }
             }

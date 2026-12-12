@@ -125,3 +125,46 @@ TEST_CASE("Every factory preset carries an audible Mix on its own mode", "[prese
     }
     REQUIRE(presets > 0);
 }
+
+// Every stored field in its parameter's unit (RULE-1211-ITERUM-TAPE-PRESET-UNITS): the generator once wrote Tape Motor
+// Speed / Inertia as 0-1 multipliers into the millisecond fields (every Tape preset a 20 ms comb at the clamp floor) and
+// Granular Pitch Spray in semitones into the 0-1 field (x 24 semitones).
+TEST_CASE("Every factory preset stores Tape times in ms and Granular Pitch Spray in 0-1", "[preset][units]") {
+    const std::filesystem::path root = std::filesystem::path(ITERUM_RESOURCES_DIR) / "presets";
+    REQUIRE(std::filesystem::is_directory(root));
+
+    int tapePresets = 0;
+    int granularPresets = 0;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(root)) {
+        if (entry.path().extension() != ".vstpreset") {
+            continue;
+        }
+        const std::string name = std::filesystem::relative(entry.path(), root).generic_string();
+        CAPTURE(name);
+        std::vector<char> chunk = componentChunk(entry.path());
+        REQUIRE(!chunk.empty());
+
+        auto* stream = new MemoryStream(chunk.data(), static_cast<TSize>(chunk.size()));
+        Iterum::ComponentState state;
+        REQUIRE(Iterum::readComponentState(stream, state) == kResultTrue);
+        stream->release();
+
+        // Every preset stores a Tape section (what Tape plays when the user switches to it), not only the Tape presets.
+        std::printf("%-40s motor speed %7.1f ms  inertia %6.1f ms\n", name.c_str(), state.tape.motorSpeed,
+                    state.tape.motorInertia);
+        CHECK(state.tape.motorSpeed > 20.0f);  // above the 20 ms clamp floor
+        CHECK(state.tape.motorSpeed <= 2000.0f);
+        CHECK(state.tape.motorInertia >= 100.0f);
+        CHECK(state.tape.motorInertia <= 1000.0f);
+        if (state.mode == 3) {  // Tape
+            ++tapePresets;
+        } else if (state.mode == 0) {  // Granular
+            ++granularPresets;
+            std::printf("%-40s pitch spray %.4f\n", name.c_str(), state.granular.pitchSpray);
+            CHECK(state.granular.pitchSpray >= 0.0f);
+            CHECK(state.granular.pitchSpray <= 1.0f);
+        }
+    }
+    CHECK(tapePresets == 10);
+    CHECK(granularPresets == 10);
+}

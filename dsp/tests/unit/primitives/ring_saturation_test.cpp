@@ -15,6 +15,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <spectral_analysis.h>
+#include <dsp_partition_check.h>
 #include <krate/dsp/primitives/fft.h>
 #include <krate/dsp/core/window_functions.h>
 #include <krate/dsp/core/math_constants.h>
@@ -1854,6 +1855,333 @@ TEST_CASE("RingSaturation processBlock equals per-sample processing", "[ring_sat
             INFO("stages " << stages << ", mode " << static_cast<int>(mode) << ": " << mismatched
                            << " samples differ, max |diff| " << maxDiff);
             CHECK(maxDiff <= 1.0e-6f);
+        }
+    }
+}
+
+// =============================================================================
+// Block-rate audit T5.63 (RULE-1207-RING-TRACKER): the Track / Harmonic zero-crossing tracker
+// reads a tone at the same frequency at every rate (bar B2) and is not moved by the numerical
+// residue an owner's filters leave in silence.
+// =============================================================================
+
+namespace {
+
+constexpr double kRingTrackerPi = 3.141592653589793;
+constexpr std::array<double, 6> kRingTrackerRates{44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+
+/// A RingSaturation as Disrumpo's Ring Saturation plays it in Track mode: 3 stages, depth 0.5.
+RingSaturation makeTrackingRing(double sampleRate, RSFreqMode mode) {
+    RingSaturation rs;
+    rs.prepare(sampleRate);
+    rs.setFreqMode(mode);
+    rs.setCarrierWaveform(RSCarrierWaveform::Sine);
+    rs.setHarmonicRatio(2.0f);
+    rs.setStages(3);
+    rs.setModulationDepth(0.5f);
+    return rs;
+}
+
+float ringTrackerTone(double hz, size_t i, double sampleRate) {
+    return 0.5f * static_cast<float>(std::sin(2.0 * kRingTrackerPi * hz * static_cast<double>(i) / sampleRate));
+}
+
+/// Level in dBFS of the @p hz line of @p x (Hann window, amplitude-normalised).
+double ringTrackerLineDb(const std::vector<float>& x, double sampleRate, double hz) {
+    double re = 0.0;
+    double im = 0.0;
+    double wsum = 0.0;
+    const double n = static_cast<double>(x.size());
+    for (size_t i = 0; i < x.size(); ++i) {
+        const double w = 0.5 - 0.5 * std::cos(2.0 * kRingTrackerPi * static_cast<double>(i) / n);
+        const double ph = 2.0 * kRingTrackerPi * hz * static_cast<double>(i) / sampleRate;
+        re += static_cast<double>(x[i]) * w * std::cos(ph);
+        im -= static_cast<double>(x[i]) * w * std::sin(ph);
+        wsum += w;
+    }
+    return 20.0 * std::log10(std::max(2.0 * std::sqrt(re * re + im * im) / wsum, 1e-12));
+}
+
+double ringTrackerRmsDb(const std::vector<float>& x) {
+    double sum = 0.0;
+    for (const float v : x) sum += static_cast<double>(v) * static_cast<double>(v);
+    return 10.0 * std::log10(std::max(sum / static_cast<double>(x.size()), 1e-24));
+}
+
+}  // namespace
+
+TEST_CASE("RingSaturation_TrackModeReadsTheSameFrequencyAtEveryRate", "[ring_saturation][carrier][block-rate]") {
+    constexpr int kLines = 5;  // the tone's harmonics 1..5
+    for (const double toneHz : {100.0, 440.0, 2000.0}) {
+        double refRms = 0.0;
+        std::array<double, kLines> refLines{};
+        for (const double sr : kRingTrackerRates) {
+            RingSaturation rs = makeTrackingRing(sr, RSFreqMode::Track);
+            const auto total = static_cast<size_t>(1.5 * sr);
+            const auto from = static_cast<size_t>(1.0 * sr);
+            std::vector<float> out;
+            out.reserve(total - from);
+            double worstDeviation = 0.0;
+            for (size_t i = 0; i < total; ++i) {
+                const float y = rs.process(ringTrackerTone(toneHz, i, sr));
+                if (i >= from) {
+                    out.push_back(y);
+                    worstDeviation = std::max(
+                        worstDeviation, std::abs(static_cast<double>(rs.getCarrierState().trackedFreq) - toneHz));
+                }
+            }
+            const double rmsDb = ringTrackerRmsDb(out);
+            std::array<double, kLines> lines{};
+            for (int k = 0; k < kLines; ++k) {
+                lines[static_cast<size_t>(k)] = ringTrackerLineDb(out, sr, toneHz * (k + 1));
+            }
+            INFO(toneHz << " Hz tone at " << sr << " Hz: tracked frequency off by up to " << worstDeviation
+                        << " Hz over 1.0-1.5 s; burst RMS " << rmsDb << " dBFS (44.1 kHz " << refRms << "); lines "
+                        << lines[0] << " " << lines[1] << " " << lines[2] << " " << lines[3] << " " << lines[4]
+                        << " dBFS (44.1 kHz " << refLines[0] << " " << refLines[1] << " " << refLines[2] << " "
+                        << refLines[3] << " " << refLines[4] << ")");
+            CHECK(worstDeviation <= toneHz * 0.001);
+            if (sr == 44100.0) {
+                refRms = rmsDb;
+                refLines = lines;
+                continue;
+            }
+            CHECK(std::abs(rmsDb - refRms) <= 0.5);
+            for (int k = 0; k < kLines; ++k) {
+                const auto ki = static_cast<size_t>(k);
+                if (refLines[ki] < -60.0) continue;  // a line under -60 dBFS at 44.1 kHz is not compared
+                INFO("harmonic " << (k + 1));
+                CHECK(std::abs(lines[ki] - refLines[ki]) <= 0.5);
+            }
+        }
+    }
+}
+
+TEST_CASE("RingSaturation_TrackerIgnoresSilenceResidue", "[ring_saturation][carrier][block-rate]") {
+    struct Render {
+        float beforeSilence = 0.0f;
+        float afterSilence = 0.0f;
+        std::vector<float> secondBurst;  // the tracked frequency, sample by sample
+    };
+    for (const double sr : {44100.0, 96000.0, 192000.0}) {
+        // A 440 Hz burst, 0.3 s of silence (exact zeros, or residue of about 1e-14), the burst again
+        const auto render = [sr](bool residue) {
+            RingSaturation rs = makeTrackingRing(sr, RSFreqMode::Track);
+            const auto burst = static_cast<size_t>(0.5 * sr);
+            const auto silence = static_cast<size_t>(0.3 * sr);
+            uint32_t rng = 0x12345678u;
+            Render r;
+            r.secondBurst.reserve(burst);
+            for (size_t i = 0; i < 2 * burst + silence; ++i) {
+                float x = 0.0f;
+                if (i < burst) {
+                    x = ringTrackerTone(440.0, i, sr);
+                } else if (i >= burst + silence) {
+                    x = ringTrackerTone(440.0, i - burst - silence, sr);
+                } else if (residue) {
+                    rng = rng * 1664525u + 1013904223u;
+                    x = 1.0e-14f * (static_cast<float>(rng >> 8) / 8388608.0f - 1.0f);
+                }
+                (void)rs.process(x);
+                const float tracked = rs.getCarrierState().trackedFreq;
+                if (i + 1 == burst) r.beforeSilence = tracked;
+                if (i + 1 == burst + silence) r.afterSilence = tracked;
+                if (i >= burst + silence) r.secondBurst.push_back(tracked);
+            }
+            return r;
+        };
+        const Render zeros = render(false);
+        const Render noisy = render(true);
+        double worst = 0.0;
+        for (size_t i = 0; i < zeros.secondBurst.size(); ++i) {
+            worst = std::max(worst, std::abs(static_cast<double>(noisy.secondBurst[i]) - zeros.secondBurst[i]) /
+                                        static_cast<double>(zeros.secondBurst[i]));
+        }
+        INFO(sr << " Hz: tracked " << zeros.beforeSilence << " Hz before the silence, " << zeros.afterSilence
+                << " Hz after exact zeros, " << noisy.afterSilence << " Hz after residue; second burst differs by up to "
+                << worst * 100.0 << " %");
+        CHECK(worst <= 0.001);
+        // The tracked frequency holds through the silence
+        CHECK(std::abs(noisy.afterSilence - noisy.beforeSilence) <= noisy.beforeSilence * 0.001f);
+        CHECK(std::abs(zeros.afterSilence - zeros.beforeSilence) <= zeros.beforeSilence * 0.001f);
+    }
+}
+
+TEST_CASE("RingSaturation Track and Harmonic mode are block-partition invariant and reset like fresh",
+          "[ring_saturation][carrier][block-rate]") {
+    for (const auto mode : {RSFreqMode::Track, RSFreqMode::Harmonic}) {
+        for (const double sr : {44100.0, 192000.0}) {
+            // A 440 Hz burst, silence carrying residue, a 1 kHz burst
+            const auto part = static_cast<size_t>(0.2 * sr);
+            std::vector<float> input(3 * part, 0.0f);
+            uint32_t rng = 0x2468ACE1u;
+            for (size_t i = 0; i < part; ++i) {
+                input[i] = ringTrackerTone(440.0, i, sr);
+                rng = rng * 1664525u + 1013904223u;
+                input[part + i] = 1.0e-14f * (static_cast<float>(rng >> 8) / 8388608.0f - 1.0f);
+                input[2 * part + i] = ringTrackerTone(1000.0, i, sr);
+            }
+            const auto factory = [sr, mode] { return makeTrackingRing(sr, mode); };
+            const auto render = [](RingSaturation& rs, std::span<const float> in, std::span<float> out, size_t offset,
+                                   size_t n) {
+                std::copy_n(in.begin() + static_cast<std::ptrdiff_t>(offset), n,
+                            out.begin() + static_cast<std::ptrdiff_t>(offset));
+                rs.processBlock(out.data() + offset, n);
+            };
+            const auto useThenReset = [sr](RingSaturation& rs) {
+                std::vector<float> other(4096);
+                for (size_t i = 0; i < other.size(); ++i) other[i] = ringTrackerTone(3000.0, i, sr);
+                rs.processBlock(other.data(), other.size());
+                rs.reset();
+            };
+            INFO("mode " << static_cast<int>(mode) << " at " << sr << " Hz");
+            Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input));
+            Krate::TestSupport::checkResetEqualsFresh(factory, useThenReset, render, std::span<const float>(input));
+        }
+    }
+}
+
+// Block-rate audit T5.57 (run-6 ruling 1): after a silence longer than the longest tracked
+// half-period, the first loud sample only sets the sign. The tracker used to compare it with the
+// last loud sample before the silence and read a crossing spread across the silence, so the
+// next half-period read as the 20 Hz floor and the tracked frequency dropped by about 5 %.
+TEST_CASE("RingSaturation_TrackerAfterSilenceReadsOnlyTheNewTone", "[ring_saturation][carrier][block-rate]") {
+    for (const auto mode : {RSFreqMode::Track, RSFreqMode::Harmonic}) {
+        for (const double sr : kRingTrackerRates) {
+            // A 440 Hz burst of a whole number of cycles (its last sample is negative), 0.3 s of
+            // exact zeros, the burst again (its first loud sample is positive)
+            RingSaturation rs = makeTrackingRing(sr, mode);
+            const auto burst = static_cast<size_t>(0.5 * sr);
+            const auto silence = static_cast<size_t>(0.3 * sr);
+            double worst = 0.0;
+            float beforeSilence = 0.0f;
+            for (size_t i = 0; i < 2 * burst + silence; ++i) {
+                float x = 0.0f;
+                if (i < burst) {
+                    x = ringTrackerTone(440.0, i, sr);
+                } else if (i >= burst + silence) {
+                    x = ringTrackerTone(440.0, i - burst - silence, sr);
+                }
+                (void)rs.process(x);
+                const float tracked = rs.getCarrierState().trackedFreq;
+                if (i + 1 == burst) beforeSilence = tracked;
+                if (i >= burst + silence) worst = std::max(worst, std::abs(static_cast<double>(tracked) - 440.0));
+            }
+            INFO("mode " << static_cast<int>(mode) << " at " << sr << " Hz: tracked " << beforeSilence
+                         << " Hz before the silence, off 440 Hz by up to " << worst << " Hz in the second burst");
+            CHECK(std::abs(static_cast<double>(beforeSilence) - 440.0) <= 0.44);
+            CHECK(worst <= 0.44);
+        }
+    }
+}
+
+// Block-rate audit T5.57 (run-6 ruling 2): advanceCarrierPhase moves the carrier phase by its
+// frequency times the given time and touches nothing else: the tracker keeps running (no resync
+// hold, unlike setCarrierState), so the moved carrier stays the same phase ahead of an unmoved one.
+TEST_CASE("RingSaturation_AdvanceCarrierPhaseMovesOnlyThePhase", "[ring_saturation][carrier][block-rate]") {
+    constexpr double kSeconds = 0.25e-3;
+    for (const double sr : {44100.0, 96000.0, 192000.0}) {
+        INFO(sr << " Hz");
+        {  // Fixed: the phase moves by carrier frequency x time, wrapped into [0, 1), either way
+            RingSaturation rs = makeTrackingRing(sr, RSFreqMode::Fixed);
+            rs.setCarrierFrequency(316.2f);
+            rs.advanceCarrierPhase(kSeconds);
+            const double ahead = static_cast<double>(316.2f) * kSeconds;
+            CHECK(rs.getCarrierState().phase == Approx(ahead).margin(1e-12));
+            rs.advanceCarrierPhase(-2.0 * kSeconds);
+            CHECK(rs.getCarrierState().phase == Approx(1.0 - ahead).margin(1e-12));
+        }
+        {  // Track: the tracked frequency (220 Hz after prepare) times the time; the tracker runs on
+            RingSaturation moved = makeTrackingRing(sr, RSFreqMode::Track);
+            RingSaturation still = makeTrackingRing(sr, RSFreqMode::Track);
+            moved.advanceCarrierPhase(kSeconds);
+            const double ahead = 220.0 * kSeconds;
+            CHECK(moved.getCarrierState().phase == Approx(ahead).margin(1e-12));
+            for (size_t i = 0; i < static_cast<size_t>(0.1 * sr); ++i) {
+                const float x = ringTrackerTone(440.0, i, sr);
+                (void)moved.process(x);
+                (void)still.process(x);
+                REQUIRE(moved.getCarrierState().trackedFreq == still.getCarrierState().trackedFreq);
+            }
+            double lead = moved.getCarrierState().phase - still.getCarrierState().phase;
+            lead -= std::floor(lead);
+            CHECK(lead == Approx(ahead).margin(1e-9));
+        }
+    }
+}
+
+// =============================================================================
+// Block-rate audit T5.66 (RULE-1208-RING-CARRIER-ALIAS): the Square and Saw carriers are
+// band-limited. A naive carrier folds its harmonics above Nyquist back into the band, off the
+// carrier's harmonic lattice, by an amount that depends on the rate (bar B2).
+// =============================================================================
+
+namespace {
+
+/// Energy below 20 kHz off the harmonic lattice of @p f0, in dB relative to the energy of the
+/// fundamental (Blackman-Harris, 8192 points; the lattice and the fundamental are the bins within
+/// kHalfWidth of each harmonic, the band starts at 50 Hz, under the DC blocker's corner).
+double offLatticeDb(const std::vector<float>& x, double sampleRate, double f0) {
+    constexpr size_t kN = 8192;
+    constexpr double kHalfWidthBins = 6.0;
+    std::vector<float> window(kN);
+    Window::generateBlackmanHarris(window.data(), kN);
+    std::vector<float> frame(kN);
+    const size_t start = x.size() - kN;
+    for (size_t i = 0; i < kN; ++i) frame[i] = x[start + i] * window[i];
+    FFT fft;
+    fft.prepare(kN);
+    std::vector<Complex> spectrum(fft.numBins());
+    fft.forward(frame.data(), spectrum.data());
+    const double binHz = sampleRate / static_cast<double>(kN);
+    double fundamental = 0.0;
+    double off = 0.0;
+    for (size_t k = 1; k < spectrum.size(); ++k) {
+        const double hz = static_cast<double>(k) * binHz;
+        if (hz < 50.0 || hz > 20000.0) continue;
+        const double e = static_cast<double>(spectrum[k].real) * spectrum[k].real +
+                         static_cast<double>(spectrum[k].imag) * spectrum[k].imag;
+        const double harmonic = std::round(hz / f0);
+        const bool onLattice = harmonic >= 1.0 && std::abs(hz - harmonic * f0) <= kHalfWidthBins * binHz;
+        if (!onLattice) {
+            off += e;
+        } else if (harmonic == 1.0) {
+            fundamental += e;
+        }
+    }
+    return 10.0 * std::log10(std::max(off, 1e-30) / std::max(fundamental, 1e-30));
+}
+
+}  // namespace
+
+// Run-8 ruling (user, 2026-12-08): no short BLEP kernel meets -60 dB off-lattice at 44.1 kHz (the 9th
+// harmonic of a 3.1 kHz carrier folds to 16.2 kHz). Disrumpo runs RingSaturation at 4x, so the bar is
+// judged at 176.4 and 192 kHz; the 44.1 kHz figures are printed, not judged.
+TEST_CASE("RingSaturation_SquareAndSawCarriersAreBandLimited", "[ring_saturation][carrier][block-rate]") {
+    constexpr float kCarrierHz = 3100.0f;
+    for (const auto wave : {RSCarrierWaveform::Square, RSCarrierWaveform::Saw}) {
+        for (const double sr : {44100.0, 176400.0, 192000.0}) {
+            RingSaturation rs;
+            rs.prepare(sr);
+            rs.setFreqMode(RSFreqMode::Fixed);
+            rs.setCarrierWaveform(wave);
+            rs.setCarrierFrequency(kCarrierHz);
+            rs.setModulationDepth(1.0f);
+            rs.setDrive(1.0f);
+            // A small constant input: the output is the carrier scaled by 0.1 * tanh(0.1), where the
+            // soft limiter is linear to -100 dB
+            std::vector<float> out(static_cast<size_t>(sr));
+            for (auto& v : out) v = rs.process(0.1f);
+            const double db = offLatticeDb(out, sr, kCarrierHz);
+            const char* name = wave == RSCarrierWaveform::Square ? "Square" : "Saw";
+            if (sr > 100000.0) {
+                INFO(name << " carrier " << kCarrierHz << " Hz at " << sr << " Hz: off-lattice energy below 20 kHz "
+                          << db << " dB re the fundamental");
+                CHECK(db <= -60.0);
+            } else {
+                WARN(name << " carrier " << kCarrierHz << " Hz at " << sr << " Hz: off-lattice energy below 20 kHz "
+                          << db << " dB re the fundamental (printed, not judged)");
+            }
         }
     }
 }

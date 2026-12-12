@@ -41,6 +41,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstring>
+#include <memory>
 #include <utility>
 #include <vector>
 #include <cstdint>
@@ -119,6 +120,7 @@ public:
     /// @param sampleRate Sample rate in Hz
     /// @param maxBlockSize Maximum samples per processBlock() call
     void prepare(double sampleRate, size_t maxBlockSize) noexcept {
+        restoreConstructionState();
         sampleRate_ = sampleRate;
         maxBlockSize_ = maxBlockSize;
 
@@ -928,141 +930,8 @@ private:
 
         // ---------------------------------------------------------------
         // Slot 1: Delay (FR-005) with crossfade (FR-010)
-        //
-        // The delay processors run at 100% wet. We save the dry input here
-        // and mix it back with the wet output below. Neither path carries
-        // any added latency, so the echoes land at the set delay time.
-        //
-        // Pending delay-line clears advance first, a bounded slice per chunk
-        // (R-004), the types this chunk runs before the others. A type whose
-        // clear is still running is not run: its wet output is silence, as a
-        // cleared line's is. The active type's input is kept meanwhile and fed
-        // to it once it is clean, so no echo is lost to the clear.
         // ---------------------------------------------------------------
-        const bool delayTransition = preWarming_ || crossfading_;
-        std::size_t clearBudget = numSamples * kDelayClearSamplesPerSample;
-        const bool activeClean = advanceDelayClear(activeDelayType_, clearBudget);
-        const bool incomingClean = !delayTransition
-            || advanceDelayClear(incomingDelayType_, clearBudget);
-        for (std::size_t i = 0; i < kNumDelayTypes && clearBudget > 0; ++i) {
-            (void)advanceDelayClear(static_cast<RuinaeDelayType>(i), clearBudget);
-        }
-        bool activeRuns = activeClean;
-        if (delayFadeState_ != SlotFadeState::Off) {
-            if (activeClean && activeDelayBacklog_ <= numSamples) {
-                // The rest of the kept input, then this chunk live: at most
-                // two chunks' worth of delay processing.
-                catchUpActiveDelay(activeDelayBacklog_, ctx);
-            } else {
-                // Still clearing, or more kept input than one chunk: keep this
-                // chunk as well, and once clean work two chunks' worth off.
-                keepActiveDelayInput(left, right, numSamples);
-                if (activeClean) catchUpActiveDelay(2 * numSamples, ctx);
-                activeRuns = false;
-            }
-        }
-
-        if (delayFadeState_ == SlotFadeState::Off) {
-            // Skip delay processing entirely
-        } else if (preWarming_) {
-            // Save dry input before any delay processing for external mix.
-            std::memcpy(delayDryL_.data(), left, numSamples * sizeof(float));
-            std::memcpy(delayDryR_.data(), right, numSamples * sizeof(float));
-            // Pre-warm phase: feed audio to incoming delay so its buffer
-            // fills before the crossfade begins (eliminates delay-line-fill
-            // artifact). Active delay produces output normally; incoming
-            // delay processes the same input but its output is discarded.
-
-            // Save input for the incoming delay (reuse crossfade buffers)
-            std::memcpy(crossfadeOutL_.data(), left, numSamples * sizeof(float));
-            std::memcpy(crossfadeOutR_.data(), right, numSamples * sizeof(float));
-
-            // Active delay produces output normally
-            processDelayTypeOrSilence(activeDelayType_, activeRuns, left, right, numSamples, ctx);
-
-            // Incoming delay processes same input (output discarded, fills buffer).
-            // The pre-warm lasts the delay time, so nothing the incoming delay was
-            // fed has reached its output yet: no echo is dropped here. It starts
-            // once the incoming type's clear is done.
-            processDelayTypeOrSilence(incomingDelayType_, incomingClean, crossfadeOutL_.data(),
-                                      crossfadeOutR_.data(), numSamples, ctx);
-
-            // Check if pre-warm is complete
-            if (!incomingClean) {
-                // Waiting for the clear: the pre-warm has not started
-            } else if (numSamples >= preWarmRemaining_) {
-                preWarming_ = false;
-                preWarmRemaining_ = 0;
-                // Start the actual crossfade
-                startCrossfade();
-            } else {
-                preWarmRemaining_ -= numSamples;
-                preWarmElapsed_ += numSamples;
-            }
-        } else if (crossfading_) {
-            // Save dry input before any delay processing for external mix.
-            std::memcpy(delayDryL_.data(), left, numSamples * sizeof(float));
-            std::memcpy(delayDryR_.data(), right, numSamples * sizeof(float));
-
-            // Process OUTGOING delay into crossfade buffers
-            std::memcpy(crossfadeOutL_.data(), left, numSamples * sizeof(float));
-            std::memcpy(crossfadeOutR_.data(), right, numSamples * sizeof(float));
-            processDelayTypeOrSilence(activeDelayType_, activeRuns, crossfadeOutL_.data(),
-                                      crossfadeOutR_.data(), numSamples, ctx);
-
-            // Process INCOMING delay into left/right in-place
-            processDelayTypeOrSilence(incomingDelayType_, incomingClean, left, right,
-                                      numSamples, ctx);
-
-            // Linear crossfade blend (per-sample)
-            for (size_t i = 0; i < numSamples; ++i) {
-                float alpha = crossfadeAlpha_;
-                left[i] = crossfadeOutL_[i] * (1.0f - alpha) + left[i] * alpha;
-                right[i] = crossfadeOutR_[i] * (1.0f - alpha) + right[i] * alpha;
-
-                crossfadeAlpha_ += crossfadeIncrement_;
-
-                if (crossfadeAlpha_ >= 1.0f) {
-                    // Crossfade complete (FR-013)
-                    crossfadeAlpha_ = 1.0f;
-                    completeCrossfade();
-                    // Remaining samples are 100% incoming (already in left/right)
-                    break;
-                }
-            }
-        } else {
-            // Save dry input before any delay processing for external mix.
-            std::memcpy(delayDryL_.data(), left, numSamples * sizeof(float));
-            std::memcpy(delayDryR_.data(), right, numSamples * sizeof(float));
-
-            // Normal processing: active delay only
-            processDelayTypeOrSilence(activeDelayType_, activeRuns, left, right, numSamples, ctx);
-        }
-
-        // External dry/wet mix for the delay slot. left/right currently hold
-        // the 100%-wet delay output; delayDryL_/R_
-        // hold the dry input captured before delay processing. Smoothed
-        // per-sample to avoid zipper noise on mix changes.
-        if (delayFadeState_ != SlotFadeState::Off) {
-            for (size_t i = 0; i < numSamples; ++i) {
-                // The enable/disable fade scales the wet contribution only, so
-                // the dry path is untouched and the tail decays instead of
-                // being cut off.
-                const float fade = tickSlotFade(delayFadeState_, delayFadeAlpha_);
-                const float wetGain = userDelayMixSmoother_.process() * fade;
-                const float dryGain = 1.0f - wetGain;
-                left[i]  = dryGain * delayDryL_[i] + wetGain * left[i];
-                right[i] = dryGain * delayDryR_[i] + wetGain * right[i];
-            }
-
-            // Clear the lines only once the fade-out has finished, so the next
-            // enable does not replay stale buffer content. The clear runs a
-            // slice per chunk while the slot is off (R-004).
-            if (delayFadeState_ == SlotFadeState::Off) {
-                scheduleDirtyDelayClears();
-                activeDelayBacklog_ = 0;  // nothing is recorded while the slot is off
-            }
-        }
+        processDelaySlot(left, right, numSamples, ctx);
 
         // ---------------------------------------------------------------
         // Slot 2: Harmonizer (spec 067, between delay and reverb)
@@ -1154,6 +1023,223 @@ private:
                 reverb_.reset();
                 fdnReverb_.reset();
             }
+        }
+    }
+
+    /// @brief Slot 1: Delay (FR-005) with crossfade (FR-010), for one chunk.
+    ///
+    /// The delay processors run at 100% wet. We save the dry input here
+    /// and mix it back with the wet output below. Neither path carries
+    /// any added latency, so the echoes land at the set delay time.
+    ///
+    /// Pending delay-line clears advance first, a bounded slice per sample
+    /// (R-004), the types this segment runs before the others. A type whose
+    /// clear is still running is not run: its wet output is silence, as a
+    /// cleared line's is. The active type's input is kept meanwhile and fed
+    /// to it once it is clean, so no echo is lost to the clear.
+    ///
+    /// The chunk is rendered in segments that end where the slot's state
+    /// changes: the sample from which the active or incoming type is clean,
+    /// the pre-warm end and the crossfade end. So a switch happens at its own
+    /// sample whatever the call partition; it used to wait for the chunk end
+    /// (BR-039, as R-217 did for the modulation slot).
+    void processDelaySlot(float* left, float* right, size_t numSamples,
+                          const BlockContext& ctx) noexcept {
+        // One sample's clear budget, spent in priority order: the active type,
+        // the incoming type while a transition runs, then every other type.
+        const auto spendClearSample = [this](bool transition, bool& activeClean,
+                                             bool& incomingClean) noexcept {
+            std::size_t budget = kDelayClearSamplesPerSample;
+            activeClean = advanceDelayClear(activeDelayType_, budget);
+            incomingClean = !transition || advanceDelayClear(incomingDelayType_, budget);
+            for (std::size_t t = 0; t < kNumDelayTypes && budget > 0; ++t) {
+                (void)advanceDelayClear(static_cast<RuinaeDelayType>(t), budget);
+            }
+        };
+        const auto clearPending = [this](RuinaeDelayType type) noexcept {
+            const size_t index = delayIndex(type);
+            return index < kNumDelayTypes && delayClearPending_[index];
+        };
+
+        bool firstSampleSpent = false;  // the clean-point scan spent this segment's first sample
+        size_t done = 0;
+        while (done < numSamples) {
+            float* l = left + done;
+            float* r = right + done;
+            const size_t n = numSamples - done;
+
+            const bool delayTransition = preWarming_ || crossfading_;
+            bool activeClean = false;
+            bool incomingClean = false;
+            if (firstSampleSpent) {
+                activeClean = !clearPending(activeDelayType_);
+                incomingClean = !delayTransition || !clearPending(incomingDelayType_);
+                firstSampleSpent = false;
+            } else {
+                spendClearSample(delayTransition, activeClean, incomingClean);
+            }
+
+            // The segment ends at the pre-warm end and on the sample the
+            // crossfade completes on. A pre-warm count already at 0 (a shorter
+            // delay time, setDelayTime) starts the crossfade here.
+            const bool slotOn = delayFadeState_ != SlotFadeState::Off;
+            if (slotOn && preWarming_ && incomingClean && preWarmRemaining_ == 0) {
+                preWarming_ = false;
+                startCrossfade();
+            }
+            size_t seg = n;
+            if (slotOn && preWarming_ && incomingClean) seg = std::min(seg, preWarmRemaining_);
+            if (slotOn && crossfading_) {
+                float a = crossfadeAlpha_;
+                for (size_t i = 0; i < seg; ++i) {
+                    a += crossfadeIncrement_;
+                    if (a >= 1.0f) {
+                        seg = i + 1;
+                        break;
+                    }
+                }
+            }
+
+            // ...and at the sample from which the active or incoming type is
+            // clean: spend one sample's budget at a time until one completes.
+            if (!activeClean || !incomingClean) {
+                size_t spent = 1;
+                for (; spent < seg; ++spent) {
+                    bool activeNow = false;
+                    bool incomingNow = false;
+                    spendClearSample(delayTransition, activeNow, incomingNow);
+                    if (activeNow != activeClean || incomingNow != incomingClean) {
+                        firstSampleSpent = true;
+                        break;
+                    }
+                }
+                seg = spent;
+            } else if (seg > 1) {
+                std::size_t clearBudget = (seg - 1) * kDelayClearSamplesPerSample;
+                for (std::size_t t = 0; t < kNumDelayTypes && clearBudget > 0; ++t) {
+                    (void)advanceDelayClear(static_cast<RuinaeDelayType>(t), clearBudget);
+                }
+            }
+
+            BlockContext segCtx = ctx;
+            segCtx.blockSize = seg;
+
+            bool activeRuns = activeClean;
+            if (delayFadeState_ != SlotFadeState::Off) {
+                if (activeClean && activeDelayBacklog_ <= seg) {
+                    // The rest of the kept input, then this segment live: at most
+                    // two segments' worth of delay processing.
+                    catchUpActiveDelay(activeDelayBacklog_, segCtx);
+                } else {
+                    // Still clearing, or more kept input than one segment: keep
+                    // this segment as well, and once clean work two segments' worth off.
+                    keepActiveDelayInput(l, r, seg);
+                    if (activeClean) catchUpActiveDelay(2 * seg, segCtx);
+                    activeRuns = false;
+                }
+            }
+
+            if (delayFadeState_ == SlotFadeState::Off) {
+                // Skip delay processing entirely
+            } else if (preWarming_) {
+                // Save dry input before any delay processing for external mix.
+                std::memcpy(delayDryL_.data(), l, seg * sizeof(float));
+                std::memcpy(delayDryR_.data(), r, seg * sizeof(float));
+                // Pre-warm phase: feed audio to incoming delay so its buffer
+                // fills before the crossfade begins (eliminates delay-line-fill
+                // artifact). Active delay produces output normally; incoming
+                // delay processes the same input but its output is discarded.
+
+                // Save input for the incoming delay (reuse crossfade buffers)
+                std::memcpy(crossfadeOutL_.data(), l, seg * sizeof(float));
+                std::memcpy(crossfadeOutR_.data(), r, seg * sizeof(float));
+
+                // Active delay produces output normally
+                processDelayTypeOrSilence(activeDelayType_, activeRuns, l, r, seg, segCtx);
+
+                // Incoming delay processes same input (output discarded, fills buffer).
+                // The pre-warm lasts the delay time, so nothing the incoming delay was
+                // fed has reached its output yet: no echo is dropped here. It starts
+                // once the incoming type's clear is done.
+                processDelayTypeOrSilence(incomingDelayType_, incomingClean, crossfadeOutL_.data(),
+                                          crossfadeOutR_.data(), seg, segCtx);
+
+                // Check if pre-warm is complete (the segment was cut at its end)
+                if (!incomingClean) {
+                    // Waiting for the clear: the pre-warm has not started
+                } else if (seg >= preWarmRemaining_) {
+                    preWarming_ = false;
+                    preWarmRemaining_ = 0;
+                    // Start the actual crossfade
+                    startCrossfade();
+                } else {
+                    preWarmRemaining_ -= seg;
+                    preWarmElapsed_ += seg;
+                }
+            } else if (crossfading_) {
+                // Save dry input before any delay processing for external mix.
+                std::memcpy(delayDryL_.data(), l, seg * sizeof(float));
+                std::memcpy(delayDryR_.data(), r, seg * sizeof(float));
+
+                // Process OUTGOING delay into crossfade buffers
+                std::memcpy(crossfadeOutL_.data(), l, seg * sizeof(float));
+                std::memcpy(crossfadeOutR_.data(), r, seg * sizeof(float));
+                processDelayTypeOrSilence(activeDelayType_, activeRuns, crossfadeOutL_.data(),
+                                          crossfadeOutR_.data(), seg, segCtx);
+
+                // Process INCOMING delay into left/right in-place
+                processDelayTypeOrSilence(incomingDelayType_, incomingClean, l, r, seg, segCtx);
+
+                // Linear crossfade blend (per-sample)
+                for (size_t i = 0; i < seg; ++i) {
+                    float alpha = crossfadeAlpha_;
+                    l[i] = crossfadeOutL_[i] * (1.0f - alpha) + l[i] * alpha;
+                    r[i] = crossfadeOutR_[i] * (1.0f - alpha) + r[i] * alpha;
+
+                    crossfadeAlpha_ += crossfadeIncrement_;
+
+                    if (crossfadeAlpha_ >= 1.0f) {
+                        // Crossfade complete (FR-013), on the segment's last sample
+                        crossfadeAlpha_ = 1.0f;
+                        completeCrossfade();
+                        break;
+                    }
+                }
+            } else {
+                // Save dry input before any delay processing for external mix.
+                std::memcpy(delayDryL_.data(), l, seg * sizeof(float));
+                std::memcpy(delayDryR_.data(), r, seg * sizeof(float));
+
+                // Normal processing: active delay only
+                processDelayTypeOrSilence(activeDelayType_, activeRuns, l, r, seg, segCtx);
+            }
+
+            // External dry/wet mix for the delay slot. l/r currently hold
+            // the 100%-wet delay output; delayDryL_/R_
+            // hold the dry input captured before delay processing. Smoothed
+            // per-sample to avoid zipper noise on mix changes.
+            if (delayFadeState_ != SlotFadeState::Off) {
+                for (size_t i = 0; i < seg; ++i) {
+                    // The enable/disable fade scales the wet contribution only, so
+                    // the dry path is untouched and the tail decays instead of
+                    // being cut off.
+                    const float fade = tickSlotFade(delayFadeState_, delayFadeAlpha_);
+                    const float wetGain = userDelayMixSmoother_.process() * fade;
+                    const float dryGain = 1.0f - wetGain;
+                    l[i] = dryGain * delayDryL_[i] + wetGain * l[i];
+                    r[i] = dryGain * delayDryR_[i] + wetGain * r[i];
+                }
+
+                // Clear the lines only once the fade-out has finished, so the next
+                // enable does not replay stale buffer content. The clear runs a
+                // slice per sample while the slot is off (R-004).
+                if (delayFadeState_ == SlotFadeState::Off) {
+                    scheduleDirtyDelayClears();
+                    activeDelayBacklog_ = 0;  // nothing is recorded while the slot is off
+                }
+            }
+
+            done += seg;
         }
     }
 
@@ -1526,6 +1612,85 @@ private:
             modTypePending_ = false;
             startModCrossfade(pendingModType_);
         }
+    }
+
+    /// @brief Return everything a setter (or processChunk) writes to its
+    /// construction value. prepare() calls it first (BR-179, design 2.20,
+    /// ruling R20 (a)): a chain re-prepared after use then snaps its smoothers to
+    /// the values a never-used chain holds and glides from them on the first
+    /// block, exactly as a fresh chain does. The fresh render is the reference;
+    /// on a fresh chain this is a no-op.
+    ///
+    /// The sub-processors are re-created in place: their parameters AND their
+    /// run flags (FeedbackNetwork::hasProcessed_, DigitalDelay::networkPrimed_)
+    /// return to a never-used object's, and prepare() re-allocates their buffers
+    /// right after. NOT real-time safe: this must never move into reset(), which
+    /// also runs on the audio thread (preset snapshot) and keeps the held values.
+    void restoreConstructionState() noexcept {
+        std::destroy_at(&phaser_);
+        std::construct_at(&phaser_);
+        std::destroy_at(&flanger_);
+        std::construct_at(&flanger_);
+        std::destroy_at(&chorus_);
+        std::construct_at(&chorus_);
+        std::destroy_at(&digitalDelay_);
+        std::construct_at(&digitalDelay_);
+        std::destroy_at(&tapeDelay_);
+        std::construct_at(&tapeDelay_);
+        std::destroy_at(&pingPongDelay_);
+        std::construct_at(&pingPongDelay_);
+        std::destroy_at(&granularDelay_);
+        std::construct_at(&granularDelay_);
+        std::destroy_at(&spectralDelay_);
+        std::construct_at(&spectralDelay_);
+        std::destroy_at(&harmonizer_);
+        std::construct_at(&harmonizer_);
+        std::destroy_at(&reverb_);
+        std::construct_at(&reverb_);
+        std::destroy_at(&fdnReverb_);
+        std::construct_at(&fdnReverb_);
+
+        // The scalars, in declaration order (prepare() assigns the rest itself).
+        tempoBPM_ = 120.0;
+        delayEnabled_ = false;
+        reverbEnabled_ = false;
+        harmonizerEnabled_ = false;
+        harmonizerNeedsPrime_ = false;
+        activeModType_ = ModulationType::None;
+        incomingModType_ = ModulationType::None;
+        modCrossfading_ = false;
+        modCrossfadeAlpha_ = 0.0f;
+        modCrossfadeIncrement_ = 0.0f;
+        pendingModType_ = ModulationType::None;
+        modTypePending_ = false;
+        modPreWarming_ = false;
+        modPreWarmRemaining_ = 0;
+        activeDelayType_ = RuinaeDelayType::Digital;
+        incomingDelayType_ = RuinaeDelayType::Digital;
+        crossfading_ = false;
+        crossfadeAlpha_ = 0.0f;
+        crossfadeIncrement_ = 0.0f;
+        preWarming_ = false;
+        preWarmRemaining_ = 0;
+        preWarmElapsed_ = 0;
+        currentDelayTimeMs_ = 50.0f;
+        delayFadeState_ = SlotFadeState::Off;
+        reverbFadeState_ = SlotFadeState::Off;
+        delayFadeAlpha_ = 0.0f;
+        reverbFadeAlpha_ = 0.0f;
+        slotFadeIncrement_ = 0.0f;
+        harmonizerFadeState_ = HarmonizerFadeState::Off;
+        harmonizerFadeAlpha_ = 0.0f;
+        harmonizerFadeIncrement_ = 0.0f;
+        lastReverbParams_ = ReverbParams{};
+        activeReverbType_ = 0;
+        incomingReverbType_ = 0;
+        pendingReverbType_ = -1;
+        reverbCrossfading_ = false;
+        reverbCrossfadeAlpha_ = 0.0f;
+        reverbCrossfadeIncrement_ = 0.0f;
+        userReverbMix_ = 0.3f;
+        userDelayMix_ = 1.0f;
     }
 
     // =========================================================================

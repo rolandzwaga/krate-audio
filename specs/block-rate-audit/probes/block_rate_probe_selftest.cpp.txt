@@ -1,0 +1,280 @@
+// ==============================================================================
+// Block-rate probe self-test (non-vacuity of tests/test_helpers/block_rate_probe.h)
+// ==============================================================================
+// Three toy instruments, one gain parameter, stereo out, an event input and an
+// event output that echoes the notes:
+//   CLEAN  a sine per held note, gain applied per sample from sample-accurate
+//          points, phase increment and envelope times from the sample rate;
+//   BLOCKY the same, but the gain is read once per process() call, a note starts
+//          at the start of its block and the echo is sent at offset 0;
+//   RATEY  the same as CLEAN, but the phase increment assumes 44100 Hz and the
+//          release is a fixed number of samples.
+// The probe must find nothing in CLEAN, block-size defects (and no rate defect)
+// in BLOCKY, and rate defects (pitch, release) and no block-size defect in RATEY.
+// TEMPORARY (specs/block-rate-audit/): removed after the audit.
+// ==============================================================================
+
+#include "test_helpers/block_rate_probe.h"
+
+#include "pluginterfaces/base/ibstream.h"
+#include "pluginterfaces/vst/ivstevents.h"
+#include "pluginterfaces/vst/ivstparameterchanges.h"
+#include "public.sdk/source/vst/vstaudioeffect.h"
+#include "public.sdk/source/vst/vsteditcontroller.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <array>
+#include <cmath>
+#include <numbers>
+#include <string>
+#include <vector>
+
+namespace {
+
+using namespace Steinberg;
+using namespace Steinberg::Vst;
+
+constexpr ParamID kToyGainId = 0;
+
+enum class ToyKind { Clean, Blocky, Ratey };
+
+template <ToyKind K>
+class BlockRateToyProcessor final : public AudioEffect {
+public:
+    tresult PLUGIN_API initialize(FUnknown* context) override {
+        const tresult r = AudioEffect::initialize(context);
+        if (r != kResultOk) return r;
+        addAudioOutput(STR16("Out"), SpeakerArr::kStereo);
+        addEventInput(STR16("Events"), 1);
+        addEventOutput(STR16("Echo"), 1);
+        return kResultOk;
+    }
+    tresult PLUGIN_API setupProcessing(ProcessSetup& setup) override {
+        sampleRate_ = setup.sampleRate;
+        return AudioEffect::setupProcessing(setup);
+    }
+    tresult PLUGIN_API setActive(TBool state) override {
+        voices_ = {};
+        return AudioEffect::setActive(state);
+    }
+    tresult PLUGIN_API canProcessSampleSize(int32 size) override {
+        return size == kSample32 ? kResultTrue : kResultFalse;
+    }
+    tresult PLUGIN_API setState(IBStream* state) override {
+        double g = 0.0;
+        int32 got = 0;
+        if (state == nullptr || state->read(&g, sizeof(g), &got) != kResultOk || got != sizeof(g)) return kResultFalse;
+        gain_ = g;
+        return kResultOk;
+    }
+    tresult PLUGIN_API getState(IBStream* state) override {
+        double g = gain_;
+        int32 put = 0;
+        return state != nullptr && state->write(&g, sizeof(g), &put) == kResultOk ? kResultOk : kResultFalse;
+    }
+
+    tresult PLUGIN_API process(ProcessData& data) override {
+        // Gain points of this call.
+        np_ = 0;
+        if (data.inputParameterChanges != nullptr) {
+            for (int32 q = 0; q < data.inputParameterChanges->getParameterCount(); ++q) {
+                IParamValueQueue* queue = data.inputParameterChanges->getParameterData(q);
+                if (queue == nullptr || queue->getParameterId() != kToyGainId) continue;
+                for (int32 p = 0; p < queue->getPointCount() && np_ < pts_.size(); ++p) {
+                    int32 off = 0;
+                    ParamValue v = 0.0;
+                    if (queue->getPoint(p, off, v) == kResultTrue) pts_[np_++] = {off, v};
+                }
+            }
+        }
+        if (K == ToyKind::Blocky && np_ > 0) gain_ = pts_[np_ - 1].second;  // once per call
+        if (data.numSamples <= 0 || data.numOutputs < 1 || data.outputs[0].numChannels < 2) {
+            if (np_ > 0) gain_ = pts_[np_ - 1].second;
+            return kResultOk;
+        }
+        const int32 n = data.numSamples;
+        float* outL = data.outputs[0].channelBuffers32[0];
+        float* outR = data.outputs[0].channelBuffers32[1];
+        const int32 numEvents = data.inputEvents != nullptr ? data.inputEvents->getEventCount() : 0;
+        int32 nextEvent = 0;
+        std::size_t pi = 0;
+        int32 prevOff = -1;
+        double prevVal = gain_;
+        for (int32 i = 0; i < n; ++i) {
+            // Events due here (BLOCKY: every note-on at the block start).
+            if (K == ToyKind::Blocky && i == 0) {
+                for (int32 e = 0; e < numEvents; ++e) {
+                    Event ev{};
+                    if (data.inputEvents->getEvent(e, ev) == kResultOk && ev.type == Event::kNoteOnEvent) handle(ev, data, 0);
+                }
+            }
+            while (nextEvent < numEvents) {
+                Event ev{};
+                data.inputEvents->getEvent(nextEvent, ev);
+                if (ev.sampleOffset > i) break;
+                ++nextEvent;
+                if (K == ToyKind::Blocky && ev.type == Event::kNoteOnEvent) continue;
+                handle(ev, data, ev.sampleOffset);
+            }
+            // Gain at sample i.
+            double g = gain_;
+            if (K != ToyKind::Blocky) {
+                while (pi < np_ && pts_[pi].first <= i) {
+                    prevOff = pts_[pi].first;
+                    prevVal = pts_[pi].second;
+                    ++pi;
+                }
+                if (prevOff >= 0 && pi < np_ && prevOff != i) {
+                    const auto& nx = pts_[pi];
+                    g = prevVal + (nx.second - prevVal) * static_cast<double>(i - prevOff) / static_cast<double>(nx.first - prevOff);
+                } else {
+                    g = prevVal;
+                }
+            }
+            double sum = 0.0;
+            for (auto& v : voices_) {
+                if (!v.active) continue;
+                sum += 0.25 * v.velocity * v.env * std::sin(v.phase);
+                const double f = 440.0 * std::pow(2.0, (v.pitch - 69) / 12.0);
+                const double rate = K == ToyKind::Ratey ? 44100.0 : sampleRate_;
+                v.phase += 2.0 * std::numbers::pi * f / rate;
+                if (v.phase > 2.0 * std::numbers::pi) v.phase -= 2.0 * std::numbers::pi;
+                if (v.stage == 0) {
+                    v.env += 1.0 / (0.005 * sampleRate_);
+                    if (v.env >= 1.0) {
+                        v.env = 1.0;
+                        v.stage = 1;
+                    }
+                } else if (v.stage == 2) {
+                    v.env -= K == ToyKind::Ratey ? 1.0 / 2205.0 : 1.0 / (0.05 * sampleRate_);
+                    if (v.env <= 0.0) v.active = false;
+                }
+            }
+            outL[i] = outR[i] = static_cast<float>(g * sum);
+        }
+        if (K != ToyKind::Blocky && np_ > 0) gain_ = pts_[np_ - 1].second;
+        data.outputs[0].silenceFlags = 0;
+        return kResultOk;
+    }
+
+private:
+    struct Voice {
+        bool active = false;
+        int pitch = 0;
+        double velocity = 0.0;
+        double phase = 0.0;
+        double env = 0.0;
+        int stage = 0;  // 0 attack, 1 sustain, 2 release
+    };
+
+    void handle(Event ev, ProcessData& data, int32 echoOffset) {
+        if (ev.type == Event::kNoteOnEvent) {
+            Voice* slot = nullptr;
+            for (auto& v : voices_)
+                if (!v.active && slot == nullptr) slot = &v;
+            if (slot == nullptr) slot = &voices_[0];
+            *slot = Voice{true, ev.noteOn.pitch, ev.noteOn.velocity, 0.0, 0.0, 0};
+        } else if (ev.type == Event::kNoteOffEvent) {
+            for (auto& v : voices_)
+                if (v.active && v.pitch == ev.noteOff.pitch && v.stage != 2) v.stage = 2;
+        } else {
+            return;
+        }
+        if (data.outputEvents != nullptr) {
+            ev.sampleOffset = K == ToyKind::Blocky ? 0 : echoOffset;
+            data.outputEvents->addEvent(ev);
+        }
+    }
+
+    double sampleRate_ = 44100.0;
+    double gain_ = 1.0;
+    std::array<Voice, 8> voices_{};
+    std::array<std::pair<int32, double>, 64> pts_{};
+    std::size_t np_ = 0;
+};
+
+class BlockRateToyController final : public EditController {
+public:
+    tresult PLUGIN_API initialize(FUnknown* context) override {
+        const tresult r = EditController::initialize(context);
+        if (r != kResultOk) return r;
+        parameters.addParameter(STR16("Gain"), nullptr, 0, 1.0, ParameterInfo::kCanAutomate, kToyGainId);
+        return kResultOk;
+    }
+};
+
+Krate::TestSupport::ProbeScenario toyScenario() {
+    Krate::TestSupport::ProbeScenario s;
+    s.named("toy")
+        .lasting(1.0)
+        .note(0.0, 57, 0.8f, 0.6)
+        .param(0.0, kToyGainId, 0.5)
+        .ramp(0.1, 0.4, kToyGainId, 0.5, 1.0)
+        .param(0.8, kToyGainId, 0.7)
+        .pitchedAt(220.0);
+    return s;
+}
+
+template <ToyKind K>
+std::vector<Krate::TestSupport::ProbeRow> runEveryCheck(const char* name) {
+    using Hooks = Krate::TestSupport::BlockRateHooks<BlockRateToyController, BlockRateToyProcessor<K>>;
+    Hooks hooks;
+    hooks.plugin = name;
+    hooks.eventOutput = true;
+    hooks.hasFlushParam = true;
+    hooks.flushParam = kToyGainId;
+    hooks.flushValue = 0.0;
+    const std::vector<Krate::TestSupport::ProbeScenario> scenarios{toyScenario()};
+    std::vector<Krate::TestSupport::ProbeRow> rows;
+    const auto append = [&rows](std::vector<Krate::TestSupport::ProbeRow> r) { rows.insert(rows.end(), r.begin(), r.end()); };
+    append(Krate::TestSupport::runBlockNullChecks(hooks, scenarios, "selftest"));
+    append(Krate::TestSupport::runEventOutChecks(hooks, scenarios, "selftest"));
+    append(Krate::TestSupport::runContractChecks(hooks, scenarios, "selftest"));
+    append(Krate::TestSupport::runRateChecks(hooks, scenarios, "selftest"));
+    append(Krate::TestSupport::runReconfigureStateChecks(hooks, scenarios, "selftest"));
+    return rows;
+}
+
+bool hasBadMetric(const std::vector<Krate::TestSupport::ProbeRow>& rows, const std::string& check, const std::string& prefix) {
+    for (const auto& r : rows)
+        if (r.check == check && r.verdict == "bad" && r.metric.rfind(prefix, 0) == 0) return true;
+    return false;
+}
+
+}  // namespace
+
+TEST_CASE("BlockRateProbe_SelfTest_Clean", "[.][block-rate-probe][selftest][profundum]") {
+    const auto rows = runEveryCheck<ToyKind::Clean>("selftest-clean");
+    const std::size_t nonOk = Krate::TestSupport::countProbeRows(rows, "", "");
+    std::printf("SELFTEST clean toy: %zu rows, %zu non-ok\n", rows.size(), nonOk);
+    REQUIRE(rows.size() > 50u);
+    REQUIRE(Krate::TestSupport::countProbeRows(rows, "block-null", "ok") > 0u);
+    REQUIRE(Krate::TestSupport::countProbeRows(rows, "rate", "ok") > 0u);
+    REQUIRE(nonOk == 0u);
+}
+
+TEST_CASE("BlockRateProbe_SelfTest_Blocky", "[.][block-rate-probe][selftest][profundum]") {
+    const auto rows = runEveryCheck<ToyKind::Blocky>("selftest-blocky");
+    const std::size_t badNull = Krate::TestSupport::countProbeRows(rows, "block-null", "bad");
+    const std::size_t badEvents = Krate::TestSupport::countProbeRows(rows, "event-out", "bad");
+    const std::size_t badRate = Krate::TestSupport::countProbeRows(rows, "rate", "bad");
+    std::printf("SELFTEST planted block defect: %zu bad block-null rows, %zu bad event-out rows, %zu bad rate rows\n",
+                badNull, badEvents, badRate);
+    REQUIRE(badNull > 0u);
+    REQUIRE(badEvents > 0u);
+    REQUIRE(badRate == 0u);
+}
+
+TEST_CASE("BlockRateProbe_SelfTest_Ratey", "[.][block-rate-probe][selftest][profundum]") {
+    const auto rows = runEveryCheck<ToyKind::Ratey>("selftest-ratey");
+    const std::size_t badRate = Krate::TestSupport::countProbeRows(rows, "rate", "bad");
+    const std::size_t badNull = Krate::TestSupport::countProbeRows(rows, "block-null", "bad");
+    const bool pitch = hasBadMetric(rows, "rate", "pitch_cents");
+    const bool release = hasBadMetric(rows, "rate", "release_ms");
+    std::printf("SELFTEST planted rate defect: %zu bad rate rows (pitch %s, release %s), %zu bad block-null rows\n", badRate,
+                pitch ? "seen" : "MISSED", release ? "seen" : "MISSED", badNull);
+    REQUIRE(pitch);
+    REQUIRE(release);
+    REQUIRE(badNull == 0u);
+}

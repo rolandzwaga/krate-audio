@@ -84,6 +84,7 @@
 
 #include <catch2/catch_all.hpp>
 
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/effects/cavern_verb.h>
 
 #include <algorithm>
@@ -107,6 +108,9 @@ namespace {
 // =============================================================================
 
 constexpr double kSr48 = 48000.0;
+/// The cavern's diffusion latency at kSr48: 1024 samples in 44.1 kHz milliseconds
+/// (block-rate audit T5.5, ruling R14 (a)): 1115.
+const std::size_t kLatency48k = static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(1024.0, kSr48));
 constexpr std::size_t kBlockSize = 512;
 
 /// Wall-clock budget of one 512-sample block at 48 kHz, in nanoseconds.
@@ -690,7 +694,7 @@ TEST_CASE("CavernVerb_CpuBudget", "[.perf][cavern]")
     // Preconditions, not perf assertions: a figure for a configuration that is
     // not the one named would be the wrong number wearing the right label.
     REQUIRE_FALSE(dflt.shimmerActive);  // FR-010: shimmer is never constructed
-    REQUIRE(dflt.latencySamples == 1024u);
+    REQUIRE(dflt.latencySamples == kLatency48k);
     REQUIRE(dflt.earlyTapCount == 12u);
     REQUIRE(dflt.lastTapDelaySamples > 0.0f);
     // The dampers really are moving, so the engine's exp2 + pow branch is the
@@ -705,7 +709,7 @@ TEST_CASE("CavernVerb_CpuBudget", "[.perf][cavern]")
     REQUIRE(frozen.finite);
     REQUIRE(frozen.recoveries == 0u);
     REQUIRE_FALSE(frozen.shimmerActive);
-    REQUIRE(frozen.latencySamples == 1024u);
+    REQUIRE(frozen.latencySamples == kLatency48k);
     // isFrozen() is true only once the 50 ms latch has COMPLETED. If it is false
     // the measurement caught a mid-latch engine, which is a different (and
     // partly lossy) configuration.
@@ -723,7 +727,7 @@ TEST_CASE("CavernVerb_CpuBudget", "[.perf][cavern]")
     REQUIRE(damperOff.finite);
     REQUIRE(damperOff.recoveries == 0u);
     REQUIRE_FALSE(damperOff.shimmerActive);
-    REQUIRE(damperOff.latencySamples == 1024u);
+    REQUIRE(damperOff.latencySamples == kLatency48k);
     // EXACTLY zero, by value and not by tolerance: at depth 0 every drift's
     // outputTarget() is exactly 0.0f, so every published offset is exactly 0.0f
     // (cavern_verb.h:1057-1061). This is what makes the difference below a
@@ -739,7 +743,9 @@ TEST_CASE("CavernVerb_CpuBudget", "[.perf][cavern]")
     REQUIRE(worst.finite);
     REQUIRE(worst.recoveries == 0u);
     REQUIRE_FALSE(worst.shimmerActive);
-    REQUIRE(worst.latencySamples == 4096u);
+    // 4096 samples in 44.1 kHz milliseconds, like kLatency48k (user ruling 2026-12-09, run-10 CPU lane): 4458.
+    REQUIRE(worst.latencySamples ==
+            static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(4096.0, kSr48)));
     REQUIRE(worst.earlyTapCount == 12u);
     REQUIRE(worst.movingDampers > 0u);
     // setEarlySizeMs(600) really landed: the last tap sits materially further

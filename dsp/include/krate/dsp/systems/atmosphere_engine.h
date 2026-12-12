@@ -97,9 +97,12 @@
 //
 // BLUR LATENCY (plan RA-3). With blurEnabled the whole layer - both crossfade
 //   legs, because the freeze leg is delay-matched to the same figure - is
-//   latent by exactly blurFftSize (the SNAPPED value), reported by
-//   getLatencySamples(). It is constant between prepare() calls and does not
-//   move with the blur knob. With blurEnabled = false the latency is 0.
+//   latent by referenceScaledSamples(blurFftSize, fs) (blurFftSize is the
+//   SNAPPED size at 44.1 kHz; the frame in force follows the rate, block-rate
+//   audit T5.6, ruling R14 (a)), reported by getLatencySamples(): equal in ms
+//   at every rate, exactly blurFftSize at 44.1 kHz. It is constant between
+//   prepare() calls and does not move with the blur knob. With blurEnabled =
+//   false the latency is 0.
 //
 // ENVELOPE ENDPOINTS AND THEIR CONDITIONING (FR-027). The forced
 //   table entry 0 and the FR-026 phase denominator L'-1 make the FIRST and
@@ -154,6 +157,7 @@
 #include <krate/dsp/core/math_constants.h>    // L0  kHalfPi, kPi
 #include <krate/dsp/core/pitch_utils.h>       // L0  semitonesToRatio
 #include <krate/dsp/core/random.h>            // L0  Xorshift32, deriveStreamSeed
+#include <krate/dsp/core/rate_reference.h>    // L0  rateScaledPow2, referenceScaledSamples
 #include <krate/dsp/primitives/rolling_capture_buffer.h>  // L1  capture ring + readStereoLinear
 #include <krate/dsp/primitives/smoother.h>    // L1  OnePoleSmoother, LinearRamp,
                                               //     calculateOnePolCoefficient, ITERUM_NOINLINE
@@ -430,8 +434,20 @@ public:
                                      kMinCaptureSeconds, kMaxCaptureSeconds);
         maxBlockSamples_ =
             std::clamp(config.maxBlockSamples, kMinMaxBlockSamples, kMaxMaxBlockSamples);
-        blurFftSize_ = snapFftSize(config.blurFftSize, kMinBlurFftSize, kMaxBlurFftSize);
-        freezeFftSize_ = snapFftSize(config.freezeFftSize, kMinFreezeFftSize, kMaxFreezeFftSize);
+        // The two requests are the sizes at 44.1 kHz (block-rate audit T5.6,
+        // ruling R14 (a)): the frames in force are scaled to the rate's octave,
+        // so the blur frame, hop and bin width keep their 44.1 kHz values in ms
+        // and Hz within the 48 / 44.1 ratio, and the layer latency is the
+        // 44.1 kHz figure in ms (blurLatency_, carried by the FIFO pre-fill in
+        // reset()). At 44.1 kHz every size and the latency equal the snapped
+        // request exactly. The latency never falls below the frame.
+        const std::size_t blurAt44k1 = snapFftSize(config.blurFftSize, kMinBlurFftSize, kMaxBlurFftSize);
+        const std::size_t freezeAt44k1 =
+            snapFftSize(config.freezeFftSize, kMinFreezeFftSize, kMaxFreezeFftSize);
+        blurFftSize_ = std::clamp(rateScaledPow2(blurAt44k1, sampleRate_), kMinBlurFftSize, 4 * kMaxBlurFftSize);
+        freezeFftSize_ = std::clamp(rateScaledPow2(freezeAt44k1, sampleRate_), kMinFreezeFftSize, kMaxFreezeFftSize);
+        blurLatency_ = std::max(blurFftSize_, static_cast<std::size_t>(referenceScaledSamples(
+                                                  static_cast<double>(blurAt44k1), sampleRate_)));
         blurHopSize_ = blurFftSize_ / 4;
         blurEnabled_ = config.blurEnabled;
         freezeEnabled_ = config.freezeEnabled;
@@ -472,7 +488,12 @@ public:
 
         // 6. Drift lanes.
         driftSmoothCoeff_ =
-            calculateOnePolCoefficient(kDriftOutputSmoothMs, static_cast<float>(sampleRate_));
+            OnePoleSmoother::coefficientFor(kDriftOutputSmoothMs, static_cast<float>(sampleRate_));  // as OnePoleSmoother::configure
+        // The OU step interval is kDriftControlInterval at 44.1 kHz and the
+        // same time in seconds at every other rate, so every rate walks the
+        // same path in seconds (user ruling 2026-12-09, T5.6).
+        driftControlInterval_ = std::max(
+            1, static_cast<int>(referenceScaledSamples(static_cast<double>(kDriftControlInterval), sampleRate_)));
         updateDriftCoefficients();
 
         // 7. Blur. When disabled, every blur object is returned to its
@@ -488,9 +509,11 @@ public:
             assert(blurHopSize_ * 4 == blurFftSize_ &&
                    "blur geometry must be 75 % overlap: hop == fftSize / 4");
 
+            // The pre-fill beyond the frame (blurLatency_ - blurFftSize_, 0 at
+            // 44.1 kHz) is held in the FIFO, so the capacity carries it as well.
             const std::size_t fifoCapacity =
                 std::bit_ceil(blurFftSize_ + std::max(maxBlockSamples_, kControlChunkSamples) +
-                              blurHopSize_);
+                              blurHopSize_ + (blurLatency_ - blurFftSize_));
             blurFifoMask_ = fifoCapacity - 1;
             for (std::size_t ch = 0; ch < 2; ++ch) {
                 blurStft_[ch].prepare(blurFftSize_, blurHopSize_, WindowType::Hann);
@@ -522,19 +545,21 @@ public:
                 freezeCapture_[ch].assign(freezeOsc_[ch].getFftSize(), 0.0f);
             }
             if (blurEnabled_) {
-                // The freeze leg is delay-matched to the blur latency (FR-052).
-                freezeDelayMask_ = blurFftSize_ - 1;  // power of two after snapping
+                // The freeze leg is delay-matched to the blur latency (FR-052):
+                // a ring of exactly blurLatency_ samples (not a power of two
+                // away from 44.1 kHz, so its index wraps by compare).
+                freezeDelayLength_ = blurLatency_;
                 for (std::size_t ch = 0; ch < 2; ++ch) {
-                    freezeDelay_[ch].assign(blurFftSize_, 0.0f);
+                    freezeDelay_[ch].assign(blurLatency_, 0.0f);
                 }
             } else {
-                freezeDelayMask_ = 0;
+                freezeDelayLength_ = 0;
                 for (std::size_t ch = 0; ch < 2; ++ch) {
                     freezeDelay_[ch] = std::vector<float>{};
                 }
             }
         } else {
-            freezeDelayMask_ = 0;
+            freezeDelayLength_ = 0;
             for (std::size_t ch = 0; ch < 2; ++ch) {
                 freezeOsc_[ch] = SpectralFreezeOscillator{};
                 freezeCapture_[ch] = std::vector<float>{};
@@ -599,10 +624,13 @@ public:
         //    invariant is
         //        blurFifoWrite_ == (blurFifoRead_ + blurFifoCount_) & blurFifoMask_
         //    Setting both cursors to 0 with a non-zero count leaves the reader
-        //    permanently blurFftSize_ indices AHEAD of the writer: the real
+        //    permanently blurLatency_ indices AHEAD of the writer: the real
         //    latency silently becomes the FIFO capacity rather than the
-        //    blurFftSize_ that getLatencySamples() reports, and the failure
+        //    blurLatency_ that getLatencySamples() reports, and the failure
         //    presents as a COLA/windowing bug rather than a FIFO-init bug.
+        //    The pre-fill is blurLatency_ (>= blurFftSize_, equal at 44.1 kHz):
+        //    the part beyond the frame is the pad that keeps the latency equal
+        //    in ms at every rate.
         if (blurEnabled_) {
             for (std::size_t ch = 0; ch < 2; ++ch) {
                 blurStft_[ch].reset();
@@ -612,8 +640,8 @@ public:
                 std::fill(fifoScratch_[ch].begin(), fifoScratch_[ch].end(), 0.0f);
             }
             blurFifoRead_ = 0;
-            blurFifoWrite_ = blurFftSize_ & blurFifoMask_;
-            blurFifoCount_ = blurFftSize_;
+            blurFifoWrite_ = blurLatency_ & blurFifoMask_;
+            blurFifoCount_ = blurLatency_;
         } else {
             blurFifoRead_ = 0;
             blurFifoWrite_ = 0;
@@ -797,7 +825,7 @@ public:
             //     freezeL_ / freezeR_. The drone is NEVER routed through the
             //     STFT stage - the spectral hold stays pure - but when blur is
             //     enabled it passes through a prepare-allocated
-            //     blurFftSize_-sample delay, so both crossfade legs share one
+            //     blurLatency_-sample delay, so both crossfade legs share one
             //     layer latency and FR-046 reports a single honest number.
             renderFreezeChunk(n);
             if (inst) {
@@ -1251,8 +1279,11 @@ public:
     /// oscillator's own getLatencySamples() (spectral_freeze_oscillator.h:421-423)
     /// is deliberately not added: the drone is synthesised, not a delayed copy
     /// of the input, so it has no dry counterpart to align against.
+    ///
+    /// The snapped blur size at 44.1 kHz in samples at the rate,
+    /// referenceScaledSamples(blurFftSize, fs): equal in ms at every rate.
     [[nodiscard]] std::size_t getLatencySamples() const noexcept {
-        return blurEnabled_ ? blurFftSize_ : 0;
+        return blurEnabled_ ? blurLatency_ : 0;
     }
 
     /// Capacity of the rolling capture ring, in samples. Rounded UP to a power
@@ -1271,7 +1302,7 @@ public:
 
     /// Current smoothed value of drift lane `slot`. Out-of-range returns 0.
     [[nodiscard]] float getDriftLaneValue(std::size_t slot) const noexcept {
-        return (slot < kMaxGrains) ? driftLanes_.smoothCur[slot] : 0.0f;
+        return (slot < kMaxGrains) ? static_cast<float>(driftLanes_.smoothCur[slot]) : 0.0f;
     }
 
     /// @brief The blur amount the stage is CURRENTLY applying, i.e. the smoothed
@@ -1349,7 +1380,7 @@ private:
     /// SIMD op and there is no Highway code in this component at all.
     struct GrainDriftLanes {
         alignas(32) std::array<float, kMaxGrains> walk{};       ///< x_i
-        alignas(32) std::array<float, kMaxGrains> smoothCur{};  ///< 150 ms one-pole current
+        alignas(32) std::array<double, kMaxGrains> smoothCur{};  ///< 150 ms one-pole current (double, as OnePoleSmoother)
         alignas(32) std::array<float, kMaxGrains> smoothTgt{};  ///< 150 ms one-pole target
         std::array<DriftLaneRng, kMaxGrains> rng{};
         float a = 0.0f;               ///< AR(1) retention coefficient
@@ -1357,7 +1388,7 @@ private:
         float depth = 1.0f;           ///< BrownianDrift::setDepth semantics
         int samplesUntilControl = 0;  ///< SHARED across the whole bank
         int cachedPowN = 0;           ///< memo of std::pow(coeff, (float)N)
-        float cachedPowValue = 0.0f;
+        double cachedPowValue = 0.0;
     };
 
     enum class RunState : std::uint8_t { Running, Silencing, Latched };
@@ -1496,7 +1527,7 @@ private:
     /// moves the coefficients in the last bits, and the walk is an AR(1)
     /// recursion, so a coefficient difference is re-applied at every step.
     void updateDriftCoefficients() noexcept {
-        const double controlDt = static_cast<double>(kDriftControlInterval) / sampleRate_;
+        const double controlDt = static_cast<double>(driftControlInterval_) / sampleRate_;
         const double tau = static_cast<double>(kDriftTauMin) +
                            static_cast<double>(driftSmoothness_) *
                                (static_cast<double>(kDriftTauMax) -
@@ -1515,11 +1546,11 @@ private:
     /// grain on a slot one identical walk.
     void resetDriftLanes() noexcept {
         driftLanes_.walk.fill(0.0f);
-        driftLanes_.smoothCur.fill(0.0f);
+        driftLanes_.smoothCur.fill(0.0);
         driftLanes_.smoothTgt.fill(0.0f);
         driftLanes_.samplesUntilControl = 0;
         driftLanes_.cachedPowN = 0;
-        driftLanes_.cachedPowValue = 0.0f;
+        driftLanes_.cachedPowValue = 0.0;
         driftLanes_.depth = driftDepth_;
         for (std::size_t i = 0; i < kMaxGrains; ++i) {
             driftLanes_.rng[i].rng.seed(deriveStreamSeed(seed_, kDriftSaltBase + i));
@@ -1567,19 +1598,17 @@ private:
     /// @brief Advance every lane's 150 ms output one-pole by `numSamples`.
     ///
     /// THIS IS A TRANSCRIPTION OF OnePoleSmoother::advanceSamples
-    /// (primitives/smoother.h:243-254), NOT the exponential identity. The naive
-    /// `cur = tgt + (cur - tgt) * coeff^k` omits three operations the real
-    /// smoother performs, all three observable:
+    /// (primitives/smoother.h), whose state and coefficient are double, NOT the
+    /// bare exponential identity. It keeps the two operations the real
+    /// smoother performs around it, both observable:
     ///   1. the isComplete() early RETURN, which leaves current_ UNCHANGED - it
-    ///      does not snap (:244, :232-234);
-    ///   2. detail::flushDenormal (:250);
-    ///   3. a post-advance HARD SNAP to target below kCompletionThreshold
-    ///      (:251-253).
+    ///      does not snap;
+    ///   2. a post-advance HARD SNAP to target below kCompletionThreshold.
     /// On HarmonicCloud's equivalent gate the naive form measured up to 1.64e-4
     /// of divergence and this one measured 0.000e+00 (harmonic_cloud.h:1919-1924).
     ///
     /// coeff^N is formed by the SAME expression advanceSamples uses -
-    /// std::pow(coefficient_, static_cast<float>(numSamples)) (:248) - and NEVER
+    /// std::pow(coefficient_, static_cast<double>(numSamples)) - and NEVER
     /// from a precomputed coeff^k table. A `for (k) table[k] = pow(coeff,
     /// float(k))` loop is unrolled by /O2, which makes every exponent a
     /// compile-time constant, and under /fp:fast (this repo's MSVC setting, and
@@ -1589,35 +1618,39 @@ private:
     /// accumulation and the snap turn into 1.02e-4 of divergence
     /// (harmonic_cloud.h:1929-1938). The memo below is NOT that table - it is
     /// filled by this same call site with the same RUNTIME operand, so no
-    /// exponent ever becomes a compile-time constant and the float served is
-    /// bit-for-bit the float the uncached form computed. resetDriftLanes()
+    /// exponent ever becomes a compile-time constant and the value served is
+    /// bit-for-bit the value the uncached form computed. resetDriftLanes()
     /// clears it because driftSmoothCoeff_ only moves in prepare(), which calls
-    /// reset(). The call is hoisted OUT of the lane loop: 1 powf per bank per
+    /// reset(). The call is hoisted OUT of the lane loop: 1 pow per bank per
     /// chunk-step.
     ///
     /// @param numSamples Samples to advance; the caller only ever advances to
-    ///        the next control boundary, so this is kDriftControlInterval on
-    ///        every call and the memo serves one value.
+    ///        the next control boundary, so at 44.1 kHz this is
+    ///        kDriftControlInterval on every call and the memo serves one value
+    ///        (at other rates the 64-sample chunk splits the rate-scaled
+    ///        interval, and the memo recomputes when the span changes).
     void advanceSmootherAllLanes(int numSamples) noexcept {
         if (numSamples <= 0) {  // advanceSamples(0) is a no-op (smoother.h:244)
             return;
         }
         if (driftLanes_.cachedPowN != numSamples) {
-            driftLanes_.cachedPowValue =
-                std::pow(driftSmoothCoeff_, static_cast<float>(numSamples));  // smoother.h:248
+            // Through size_t, as advanceSamples converts its size_t numSamples
+            // (harmonic_cloud.h advanceSmootherAllLanes: under -ffast-math clang
+            // turns pow(x, (fp)int) into llvm.powi, 1 ULP off pow).
+            driftLanes_.cachedPowValue = std::pow(
+                driftSmoothCoeff_, static_cast<double>(static_cast<std::size_t>(numSamples)));
             driftLanes_.cachedPowN = numSamples;
         }
-        const float coeffN = driftLanes_.cachedPowValue;
+        const double coeffN = driftLanes_.cachedPowValue;
+        const auto threshold = static_cast<double>(kCompletionThreshold);
         for (std::size_t i = 0; i < kMaxGrains; ++i) {
-            const float diff0 = driftLanes_.smoothCur[i] - driftLanes_.smoothTgt[i];
-            if (std::abs(diff0) < kCompletionThreshold) {
-                continue;  // smoother.h:244 - SKIP this lane, do NOT snap it
+            const auto target = static_cast<double>(driftLanes_.smoothTgt[i]);
+            if (std::abs(driftLanes_.smoothCur[i] - target) < threshold) {
+                continue;  // isComplete() early return - SKIP this lane, do NOT snap it
             }
-            driftLanes_.smoothCur[i] = driftLanes_.smoothTgt[i] + (diff0 * coeffN);  // :247-249
-            driftLanes_.smoothCur[i] = detail::flushDenormal(driftLanes_.smoothCur[i]);  // :250
-            if (std::abs(driftLanes_.smoothCur[i] - driftLanes_.smoothTgt[i]) <
-                kCompletionThreshold) {
-                driftLanes_.smoothCur[i] = driftLanes_.smoothTgt[i];  // :251-253
+            driftLanes_.smoothCur[i] = target + (driftLanes_.smoothCur[i] - target) * coeffN;
+            if (std::abs(driftLanes_.smoothCur[i] - target) < threshold) {
+                driftLanes_.smoothCur[i] = target;  // post-advance snap
             }
         }
     }
@@ -1637,13 +1670,14 @@ private:
     /// under 64-sample partitions; since that value scales a grain's pitch, the
     /// two renders would diverge by orders of magnitude above SC-011's bound.
     ///
-    /// A 64-sample control chunk therefore performs TWO internal OU steps,
-    /// because kDriftControlInterval = 32.
+    /// At 44.1 kHz a 64-sample control chunk therefore performs TWO internal OU
+    /// steps, because kDriftControlInterval = 32; at other rates the interval is
+    /// driftControlInterval_ (the same time in seconds).
     void advanceDriftLanes(std::size_t numSamples) noexcept {
         auto remaining = static_cast<int>(numSamples);
         while (remaining > 0) {
             if (driftLanes_.samplesUntilControl <= 0) {
-                driftLanes_.samplesUntilControl = kDriftControlInterval;
+                driftLanes_.samplesUntilControl = driftControlInterval_;
                 advanceControlStepAllLanes();
             }
             const int advance = std::min(remaining, driftLanes_.samplesUntilControl);
@@ -1696,7 +1730,7 @@ private:
     /// in the truncation rule leaves no slack.
     void refreshGrainRatio(AtmosphereGrain& grain, std::size_t slot) noexcept {
         const float pitch =
-            std::clamp(grain.staticSemis + (driftLanes_.smoothCur[slot] * grain.driftSemis),
+            std::clamp(grain.staticSemis + (static_cast<float>(driftLanes_.smoothCur[slot]) * grain.driftSemis),
                        grain.semisLo, grain.semisHi);
         grain.ratio = ratioAtPitch(pitch);
     }
@@ -1922,7 +1956,7 @@ private:
         //     every grain on a slot one identical walk. Only prepare(), reset()
         //     and setSeed() re-seed a lane.
         driftLanes_.walk[slot] = 0.0f;
-        driftLanes_.smoothCur[slot] = 0.0f;
+        driftLanes_.smoothCur[slot] = 0.0;
         driftLanes_.smoothTgt[slot] = 0.0f;
 
         // --- (g) Commit. The ceil() form (not floor) is required so readFrac
@@ -2479,8 +2513,8 @@ private:
         scheduler_.setDensity(density_);
         scheduler_.setJitter(jitter_);
 
-        // 2. Advance the OU bank by exactly one control chunk - TWO OU steps,
-        //    because kDriftControlInterval = 32. This runs BEFORE any per-grain
+        // 2. Advance the OU bank by exactly one control chunk - TWO OU steps
+        //    at 44.1 kHz, because kDriftControlInterval = 32. This runs BEFORE any per-grain
         //    ratio refresh, so a grain born mid-chunk sees the lane value as of
         //    the most recent COMPLETED control step and birth timing inside a
         //    chunk cannot change the value it sees (FR-030).
@@ -2633,9 +2667,9 @@ private:
             blurFifoCount_ += blurHopSize_;
         }
 
-        // Pop exactly numSamples. Post-reset the ring holds blurFftSize_ zeros
+        // Pop exactly numSamples. Post-reset the ring holds blurLatency_ zeros
         // with write leading read by that occupancy, which is what makes
-        // getLatencySamples() == blurFftSize_ the honest number and what keeps
+        // getLatencySamples() == blurLatency_ the honest number and what keeps
         // the first block's pop from underflowing. The shortfall branch below
         // cannot be reached at any legal geometry (plan S11.4's occupancy
         // trace); it is defensive, not a designed path, and zero-fills rather
@@ -2717,7 +2751,9 @@ private:
             const float delayedR = freezeDelay_[1][freezeDelayIdx_];
             freezeDelay_[0][freezeDelayIdx_] = freezeL_[i];
             freezeDelay_[1][freezeDelayIdx_] = freezeR_[i];
-            freezeDelayIdx_ = (freezeDelayIdx_ + 1) & freezeDelayMask_;
+            if (++freezeDelayIdx_ == freezeDelayLength_) {
+                freezeDelayIdx_ = 0;
+            }
             freezeL_[i] = delayedL;
             freezeR_[i] = delayedR;
         }
@@ -2864,7 +2900,8 @@ private:
     std::size_t nextSlot_ = 0;  ///< FR-020 round-robin cursor
     GrainScheduler scheduler_;
     GrainDriftLanes driftLanes_;
-    float driftSmoothCoeff_ = 0.0f;  ///< calculateOnePolCoefficient(150 ms, sr)
+    double driftSmoothCoeff_ = 0.0;  ///< OnePoleSmoother::coefficientFor(150 ms, sr)
+    int driftControlInterval_ = kDriftControlInterval;  ///< referenceScaledSamples(32, sr)
 
     // --- envelope ------------------------------------------------------------
     /// kEnvelopeTypeCount conditioned windows of kEnvelopeTableSize entries,
@@ -2890,8 +2927,8 @@ private:
     // the mask while decrementing the count - so both preserve it by
     // construction. The ONLY way to break it is to initialise the three fields
     // inconsistently, which is why reset() sets
-    // blurFifoWrite_ = blurFftSize_ & blurFifoMask_ rather than 0 alongside the
-    // blurFftSize_ pre-fill occupancy. The three cursors are SHARED by the two
+    // blurFifoWrite_ = blurLatency_ & blurFifoMask_ rather than 0 alongside the
+    // blurLatency_ pre-fill occupancy. The three cursors are SHARED by the two
     // channels: one ring geometry, two data arrays, always written and read at
     // the same offsets.
     std::array<std::vector<float>, 2> blurFifo_;      ///< power-of-two re-timing ring
@@ -2904,13 +2941,14 @@ private:
     OnePoleSmoother blurSmoother_;
     std::size_t blurFftSize_ = 0;
     std::size_t blurHopSize_ = 0;
+    std::size_t blurLatency_ = 0;  ///< referenceScaledSamples(snapped size at 44.1 kHz, fs) >= blurFftSize_
     bool blurEnabled_ = false;
 
     // --- freeze --------------------------------------------------------------
     std::array<SpectralFreezeOscillator, 2> freezeOsc_;
     std::array<std::vector<float>, 2> freezeCapture_;  ///< getFftSize() scratch
-    std::array<std::vector<float>, 2> freezeDelay_;    ///< blurFftSize-sample ring
-    std::size_t freezeDelayMask_ = 0;
+    std::array<std::vector<float>, 2> freezeDelay_;    ///< blurLatency_-sample ring
+    std::size_t freezeDelayLength_ = 0;
     std::size_t freezeDelayIdx_ = 0;
     std::size_t freezeFftSize_ = 0;
     LinearRamp freezeMixRamp_;

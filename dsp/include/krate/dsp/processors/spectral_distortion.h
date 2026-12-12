@@ -24,6 +24,7 @@
 
 // Layer 0: Core
 #include <krate/dsp/core/math_constants.h>
+#include <krate/dsp/core/rate_reference.h>
 
 // Layer 1: Primitives
 #include <krate/dsp/primitives/stft.h>
@@ -116,6 +117,8 @@ public:
 
     static constexpr std::size_t kMinFFTSize = 256;
     static constexpr std::size_t kMaxFFTSize = 8192;
+    /// Largest allocated size: kMaxFFTSize requested, scaled 4x at 176.4 / 192 kHz (BR-028)
+    static constexpr std::size_t kMaxScaledFFTSize = 4 * kMaxFFTSize;
     static constexpr std::size_t kDefaultFFTSize = 2048;
     static constexpr float kMinDrive = 0.0f;
     static constexpr float kMaxDrive = 10.0f;
@@ -137,9 +140,17 @@ public:
     SpectralDistortion(SpectralDistortion&&) noexcept = default;
     SpectralDistortion& operator=(SpectralDistortion&&) noexcept = default;
 
+    /// @brief FFT size scale at @p sampleRate: rateScaledPow2(1, fs) (1 at 44.1 / 48 kHz, 2 at
+    /// 88.2 / 96 kHz, 4 at 176.4 / 192 kHz), at most kMaxScaledFFTSize / kMaxFFTSize.
+    [[nodiscard]] static std::size_t fftSizeScaleFor(double sampleRate) noexcept {
+        return std::min(rateScaledPow2(1, sampleRate), kMaxScaledFFTSize / kMaxFFTSize);
+    }
+
     /// @brief Prepare for processing (FR-001)
     /// @param sampleRate Sample rate in Hz
-    /// @param fftSize FFT size (power of 2, 256-8192)
+    /// @param fftSize FFT size at 44.1 kHz (power of 2, 256-8192); the allocated and
+    ///        active size is fftSize x fftSizeScaleFor(sampleRate), so the frame keeps its
+    ///        44.1 kHz length in ms and its bin width in Hz (BR-028)
     /// @pre fftSize is power of 2 within [kMinFFTSize, kMaxFFTSize]
     /// @note NOT real-time safe (allocates memory)
     void prepare(double sampleRate, std::size_t fftSize = kDefaultFFTSize) noexcept {
@@ -151,7 +162,9 @@ public:
         std::size_t pow2 = 1;
         while (pow2 < fftSize) pow2 <<= 1;
         pow2 = std::min(pow2, kMaxFFTSize);
-        fftSize = pow2;
+        // The size scale is fixed here and only here (setSampleRate keeps it)
+        sizeScale_ = fftSizeScaleFor(sampleRate);
+        fftSize = pow2 * sizeScale_;
 
         sampleRate_ = sampleRate;
         allocatedFftSize_ = fftSize;
@@ -201,15 +214,18 @@ public:
     }
 
     /// @brief Change the FFT size within the buffers prepare() allocated
-    /// @param fftSize Requested size: rounded up to a power of two and clamped
-    ///        to [kMinFFTSize, the size passed to prepare()]
+    /// @param fftSize Requested size at 44.1 kHz: rounded up to a power of two and
+    ///        clamped to [kMinFFTSize, the size passed to prepare()]; the active size
+    ///        is that request x the size scale prepare() fixed
     /// @note Real-time safe (no allocation). A size change resets the frame
     ///       state, like reset(); an unchanged size is a no-op.
     void setActiveFftSize(std::size_t fftSize) noexcept {
         if (!prepared_) return;
 
-        std::size_t pow2 = kMinFFTSize;
-        while (pow2 < fftSize && pow2 < allocatedFftSize_) pow2 <<= 1;
+        const std::size_t referenceAllocated = allocatedFftSize_ / sizeScale_;
+        std::size_t request = kMinFFTSize;
+        while (request < fftSize && request < referenceAllocated) request <<= 1;
+        const std::size_t pow2 = request * sizeScale_;
         if (pow2 == fftSize_) return;
 
         // Every power of two in [kMinFFTSize, allocatedFftSize_] was reserved
@@ -547,6 +563,31 @@ public:
     /// @brief Get configured FFT size
     [[nodiscard]] std::size_t getFftSize() const noexcept {
         return fftSize_;
+    }
+
+    /// @brief The active FFT size as requested at 44.1 kHz (getFftSize() / the size scale)
+    [[nodiscard]] std::size_t getReferenceFftSize() const noexcept {
+        return fftSize_ / sizeScale_;
+    }
+
+    /// @brief Re-label the bins for samples clocked at @p sampleRate (BR-027): the bin
+    /// frequencies, the high band's Nyquist and the band bins follow it. The FFT size
+    /// keeps the scale prepare() fixed, and the frame state is kept.
+    /// @note Real-time safe (no allocation); a no-op when the rate is unchanged.
+    void setSampleRate(double sampleRate) noexcept {
+        if (sampleRate == sampleRate_) return;
+        sampleRate_ = sampleRate;
+        if (!prepared_) return;
+
+        const float binWidth = static_cast<float>(sampleRate_) / static_cast<float>(fftSize_);
+        for (std::size_t i = 0; i < numBins_; ++i) {
+            binFrequencies_[i] = static_cast<float>(i) * binWidth;
+        }
+        // setHighBand() lays the high band up to Nyquist; an unconfigured band stays empty
+        if (highBand_.highHz > 0.0f) {
+            highBand_.highHz = static_cast<float>(sampleRate_) / 2.0f;
+        }
+        updateBandBins();
     }
 
     /// @brief Get number of frequency bins
@@ -920,8 +961,10 @@ private:
         if (std::abs(slopeDb) < 0.01f) return;
 
         // Pivot frequency from frequency_ parameter (mapped to Hz)
-        // frequency_ 0..1 maps logarithmically: 100Hz to Nyquist
-        const float nyquist = static_cast<float>(sampleRate_) * 0.5f;
+        // frequency_ 0..1 maps logarithmically: 100 Hz to the 44.1 kHz Nyquist (22050 Hz,
+        // the same float as 44100.0f * 0.5f), so the pivot is one frequency at every rate
+        // (BR-021); 22050 Hz is below every supported rate's Nyquist
+        const auto nyquist = static_cast<float>(hzAtReferenceNyquist(1.0));
         const float pivotHz = 100.0f * std::pow(nyquist / 100.0f, frequency_);
 
         // Convert slope to per-octave linear multiplier
@@ -1159,6 +1202,7 @@ private:
     // Cached values
     double sampleRate_ = 44100.0;
     std::size_t allocatedFftSize_ = kDefaultFFTSize;  ///< prepare()'s size: the buffers' capacity
+    std::size_t sizeScale_ = 1;  ///< fftSizeScaleFor(prepare()'s rate): active size / requested size
     std::size_t fftSize_ = kDefaultFFTSize;
     std::size_t hopSize_ = kDefaultFFTSize / 2;
     std::size_t numBins_ = kDefaultFFTSize / 2 + 1;

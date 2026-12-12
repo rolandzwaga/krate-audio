@@ -72,6 +72,8 @@ add_executable(disrumpo_tests
 
     # Per-type render matrix through the Processor (audit T6.01)
     dsp/type_render_matrix_test.cpp
+    # Type rate rows: Tape_Warmth, Ring Saturation and Feedback residuals localised (block-rate audit T5.44)
+    dsp/type_rate_localisation_test.cpp
     dsp/phase6_ruling_probes_test.cpp
 
     # Output safety clipper (drive re-stage ruling 2026-11-10)
@@ -101,6 +103,8 @@ add_executable(disrumpo_tests
     unit/controller/preset_browser_load_test.cpp
     unit/controller/preset_state_paths_test.cpp   # specs/state-path-audit: the shared one-writer / one-apply probe
     unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
+    unit/block_rate_test.cpp           # block size and sample rate (B1..B4, block_rate_probe.h, block_rate_baseline.txt)
+    unit/processor_reactivate_fresh_test.cpp   # a re-activated instance renders what a fresh one renders (block-rate T9.14)
 
     # Editor open/close lifecycle regression (willClose UAF guard)
     unit/controller/editor_lifecycle_test.cpp
@@ -179,6 +183,9 @@ add_executable(disrumpo_tests
     integration/node_editor_test.cpp
     integration/sweep_band_intensity_test.cpp
     integration/modulation_audio_path_test.cpp
+    integration/host_transport_adoption_test.cpp
+    integration/modulation_cell_test.cpp       # BR-014, BR-017, BR-019: modulation on the reference cell (T3.28)
+    integration/automation_delivery_test.cpp   # BR-018: real automation policies, drive / tone smoothers (T3.29)
     integration/processor_audio_output_test.cpp
     integration/processor_lifecycle_state_test.cpp
     integration/processor_stereo_test.cpp
@@ -236,6 +243,7 @@ target_compile_definitions(disrumpo_tests
     PRIVATE
         DISRUMPO_RESOURCES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../resources"
         DISRUMPO_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+        DISRUMPO_BLOCK_RATE_BASELINE="${CMAKE_CURRENT_SOURCE_DIR}/block_rate_baseline.txt"
 )
 
 target_compile_features(disrumpo_tests PRIVATE cxx_std_20)

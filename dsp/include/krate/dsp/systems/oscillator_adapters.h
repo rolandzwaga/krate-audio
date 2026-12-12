@@ -34,6 +34,7 @@
 // Layer 0
 #include <krate/dsp/core/math_constants.h>
 #include <krate/dsp/core/pitch_utils.h>
+#include <krate/dsp/core/rate_reference.h>
 
 // Layer 1 oscillators
 #include <krate/dsp/primitives/polyblep_oscillator.h>
@@ -57,6 +58,7 @@
 #include <limits>
 #include <numbers>
 #include <type_traits>
+#include <vector>
 
 namespace Krate::DSP {
 
@@ -129,16 +131,29 @@ public:
     void prepare(double sampleRate, size_t /*maxBlockSize*/) noexcept override {
         sampleRate_ = sampleRate;
 
-        // Types with FFT-based processing use reduced 1024-point FFT per voice
+        // Types with FFT-based processing use a reduced FFT per voice: 1024 points at
+        // 44.1 / 48 kHz, scaled to the rate's octave (2048 at 88.2 / 96 kHz, 4096 at
+        // 176.4 / 192 kHz), so frame length and bin width keep their 44.1 kHz values
+        // in ms and Hz (BR-042, BR-046).
         if constexpr (std::is_same_v<OscT, AdditiveOscillator>) {
-            osc_.prepare(sampleRate, 1024);
+            osc_.prepare(sampleRate, rateScaledPow2(1024, sampleRate));
             prepareAdditiveLevel();
         } else if constexpr (std::is_same_v<OscT, SpectralFreezeOscillator>) {
-            osc_.prepare(sampleRate, kSpectralFreezeFftSize);
+            spectralFreeze_.fftSize = rateScaledPow2(kSpectralFreezeFftSize, sampleRate);
+            spectralFreeze_.sine.assign(spectralFreeze_.fftSize, 0.0f);  // reset() builds the sine here
+            osc_.prepare(sampleRate, spectralFreeze_.fftSize);
             osc_.setPartialResynthesis(true);  // in tune at any note (R-148)
             initSpectralFreeze();
         } else {
+            // PolyBLEP edges band-limited as at 44.1 kHz at every rate (BR-181).
+            if constexpr (std::is_same_v<OscT, PolyBlepOscillator>) {
+                osc_.setReferenceRate(kVoicingReferenceRateHz);
+            }
             osc_.prepare(sampleRate);
+            // Noise colours voiced at 44.1 kHz at every rate (BR-043, BR-180).
+            if constexpr (std::is_same_v<OscT, NoiseOscillator>) {
+                osc_.setReferenceRate(kVoicingReferenceRateHz);
+            }
         }
 
         // Post-prepare setup for types with external resources
@@ -453,7 +468,8 @@ private:
     // SpectralFreeze Initialization Helper
     // =========================================================================
 
-    /// @brief Per-voice FFT size of the SpectralFreeze slot.
+    /// @brief Per-voice FFT size of the SpectralFreeze slot at 44.1 / 48 kHz; the
+    ///        active size (spectralFreeze_.fftSize) is rateScaledPow2 of it.
     static constexpr size_t kSpectralFreezeFftSize = 1024;
 
     /// @brief FFT bin of the synthetic sine frozen at prepare time.
@@ -463,26 +479,31 @@ private:
     /// a reference between bins (the old 440 Hz) played on the nearest bin.
     static constexpr size_t kSpectralFreezeReferenceBin = 9;
 
-    /// @brief Pitch of the frozen reference: bin 9 of 1024 (387.6 Hz at
-    ///        44.1 kHz, 421.9 Hz at 48 kHz). Note tracking is relative to it.
+    /// @brief Pitch of the frozen reference: bin 9 of the active FFT size, which
+    ///        follows the rate's octave, so 387.6 Hz at 44.1 / 88.2 / 176.4 kHz and
+    ///        421.9 Hz at 48 / 96 / 192 kHz. Note tracking is relative to it, and
+    ///        the +-48-semitone shift clamp reaches the same notes at every rate.
     [[nodiscard]] float spectralFreezeReferenceHz() const noexcept {
         return static_cast<float>(static_cast<double>(kSpectralFreezeReferenceBin)
                                   * sampleRate_
-                                  / static_cast<double>(kSpectralFreezeFftSize));
+                                  / static_cast<double>(spectralFreeze_.fftSize));
     }
 
     /// @brief Feed a synthetic bin-centred sine and freeze it for immediate output.
+    ///
+    /// The sine is built in the scratch prepare() sized (up to 4096 points; a stack
+    /// array of that size would put 16 KiB on the audio thread, where reset() runs).
     void initSpectralFreeze() noexcept {
         if constexpr (std::is_same_v<OscT, SpectralFreezeOscillator>) {
-            float sineBuffer[kSpectralFreezeFftSize];
-            for (size_t i = 0; i < kSpectralFreezeFftSize; ++i) {
+            const size_t fftSize = spectralFreeze_.sine.size();
+            for (size_t i = 0; i < fftSize; ++i) {
                 // Exactly kSpectralFreezeReferenceBin cycles in the FFT frame.
-                const size_t cyclePos = (i * kSpectralFreezeReferenceBin) % kSpectralFreezeFftSize;
-                sineBuffer[i] = static_cast<float>(std::sin(
+                const size_t cyclePos = (i * kSpectralFreezeReferenceBin) % fftSize;
+                spectralFreeze_.sine[i] = static_cast<float>(std::sin(
                     2.0 * std::numbers::pi * static_cast<double>(cyclePos)
-                    / static_cast<double>(kSpectralFreezeFftSize)));
+                    / static_cast<double>(fftSize)));
             }
-            osc_.freeze(sineBuffer, kSpectralFreezeFftSize);
+            osc_.freeze(spectralFreeze_.sine.data(), fftSize);
             applySpectralFreezePitch();
         }
     }
@@ -559,6 +580,7 @@ private:
             osc_.reset();  // initial phases take effect at reset()
             additive_.tiltForSums = std::numeric_limits<float>::lowest();  // force a rebuild
             additive_.appliedGain = -1.0f;
+            additive_.countedF0 = -1.0f;  // the limit follows the rate: recount
             updateAdditiveLevel();
         }
     }
@@ -580,15 +602,18 @@ private:
             }
 
             // Partials that sound: the first numPartials whose (stretched)
-            // frequency is below Nyquist; frequency rises with n, so stop at the first one above.
+            // frequency is below min(Nyquist, 22050 Hz), the set the 44.1 kHz voicing
+            // plays (BR-041); frequency rises with n, so stop at the first one above.
+            // At 44.1 kHz both bounds are exactly 22050.0f.
             const float f0 = osc_.fundamental();
             const size_t count = std::min(osc_.numPartials(), kMax);
             if (f0 != a.countedF0 || count != a.countedLimit || a.inharm != a.countedInharm) {
-                const float nyquist = static_cast<float>(sampleRate_ * 0.5);
+                const float limit = std::min(static_cast<float>(sampleRate_ * 0.5),
+                                             static_cast<float>(kVoicingReferenceNyquistHz));
                 size_t sounding = 0;
                 while (sounding < count) {
                     const auto n = static_cast<float>(sounding + 1);
-                    if (n * f0 * std::sqrt(1.0f + a.inharm * n * n) >= nyquist) break;
+                    if (n * f0 * std::sqrt(1.0f + a.inharm * n * n) >= limit) break;
                     ++sounding;
                 }
                 a.sounding = sounding;
@@ -600,9 +625,15 @@ private:
 
             const float gain = (sounding > 0) ? kAdditiveLevel / std::sqrt(a.tiltSqPrefix[sounding])
                                               : kAdditiveLevel;
-            if (gain != a.appliedGain) {
-                for (size_t n = 1; n <= kMax; ++n) osc_.setPartialAmplitude(n, gain);
+            // The partials above the limit are not rendered (amplitude 0), so the
+            // higher rates play exactly the 44.1 kHz set and nothing ultrasonic. At
+            // 44.1 kHz they lie at or above Nyquist, which the oscillator skips anyway.
+            if (gain != a.appliedGain || sounding != a.appliedSounding) {
+                for (size_t n = 1; n <= kMax; ++n) {
+                    osc_.setPartialAmplitude(n, n <= sounding ? gain : 0.0f);
+                }
                 a.appliedGain = gain;
+                a.appliedSounding = sounding;
             }
         }
     }
@@ -642,11 +673,22 @@ private:
         float countedF0{-1.0f};    ///< inputs of the cached sounding count
         size_t countedLimit{0};
         float countedInharm{-1.0f};
-        size_t sounding{0};        ///< partials below Nyquist
-        float appliedGain{-1.0f};  ///< amplitude last written to every partial
+        size_t sounding{0};        ///< partials below min(Nyquist, 22050 Hz)
+        float appliedGain{-1.0f};  ///< amplitude last written to the sounding partials
+        size_t appliedSounding{0}; ///< sounding count the amplitudes were last written for
     };
     struct NoAdditiveLevel {};
     std::conditional_t<std::is_same_v<OscT, AdditiveOscillator>, AdditiveLevel, NoAdditiveLevel> additive_{};
+
+    // SpectralFreeze active FFT size and the scratch the reference sine is built in
+    // (initSpectralFreeze), both set in prepare(); an empty struct for other types.
+    struct SpectralFreezeFrame {
+        size_t fftSize{kSpectralFreezeFftSize};
+        std::vector<float> sine;
+    };
+    struct NoSpectralFreezeFrame {};
+    std::conditional_t<std::is_same_v<OscT, SpectralFreezeOscillator>, SpectralFreezeFrame, NoSpectralFreezeFrame>
+        spectralFreeze_{};
 
     // Formant vowel and morph offset (applyFormantPosition); an empty struct for other types.
     struct FormantPosition {

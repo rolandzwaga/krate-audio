@@ -38,8 +38,10 @@
 #include <allocation_operator_overrides.h>
 #include <artifact_detection.h>
 #include <render_fingerprint.h>
+#include <reverb_metrics.h>  // TestUtils::makeOctaveBand / schroederT60 (BR-044 case)
 
 #include <krate/dsp/core/random.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/effects/aether_reverb.h>
 #include <krate/dsp/processors/breathing_modulator.h>
 
@@ -66,9 +68,11 @@ TEST_CASE("AetherReverb_Construction", "[effects][aether]") {
     REQUIRE(r.isPrepared());
 
     // Default PrepareConfig has spectralDiffusionEnabled = true and
-    // diffusionFftSize = 1024, so the reported latency is exactly the FFT size
-    // (FR-084, RA-2).
-    REQUIRE(r.getLatencySamples() == 1024u);
+    // diffusionFftSize = 1024 (the size at 44.1 kHz), so the reported latency is
+    // 1024 samples in 44.1 kHz milliseconds (FR-084, RA-2; block-rate T5.5):
+    // 1115 samples at 48 kHz.
+    REQUIRE(r.getLatencySamples() ==
+            static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(1024.0, 48000.0)));
 }
 
 // ==============================================================================
@@ -2347,6 +2351,13 @@ constexpr std::size_t kSc18CorrLen = 16384;
 constexpr std::size_t kSc18FftSizes[3] = {256u, 1024u, 4096u};
 constexpr std::size_t kSc18DefaultFft = 1024;
 
+/// The latency a diffusionFftSize (the size at 44.1 kHz) reports at the test rate:
+/// the same milliseconds as at 44.1 kHz (block-rate audit T5.5, ruling R14 (a)).
+[[nodiscard]] std::size_t sc18Latency(std::size_t fftSize) {
+    return static_cast<std::size_t>(
+        Krate::DSP::referenceScaledSamples(static_cast<double>(fftSize), kTestSampleRate));
+}
+
 /// Clause 3's search half-width: +/- 2 * fftSize around the primary.
 constexpr std::size_t kSc18SecondaryHalfWidth = 2u * kSc18DefaultFft;
 /// A secondary peak is only "separate" if it is more than this far from the
@@ -2547,18 +2558,19 @@ TEST_CASE("AetherReverb_LatencyAndDryAlignment", "[effects][aether]") {
         makeBandLimitedNoise(kSc18RenderSamples, kTestSampleRate, 0x5EC71801u);  // G-2
 
     // --------------------------------------------------------------------------
-    // Clause 1 - getLatencySamples() == diffusionFftSize at every admissible FFT
-    // size, exactly 0 when the stage is disabled at prepare, and CONSTANT across
-    // the whole control table plus a reset() and a render.
+    // Clause 1 - getLatencySamples() == diffusionFftSize in 44.1 kHz milliseconds
+    // (sc18Latency) at every admissible FFT size, exactly 0 when the stage is
+    // disabled at prepare, and CONSTANT across the whole control table plus a
+    // reset() and a render.
     // --------------------------------------------------------------------------
     for (const std::size_t fftSize : kSc18FftSizes) {
         AetherReverb engine;
         engine.prepare(kTestSampleRate, makeSc18Config(fftSize, /*spectralEnabled=*/true));
         INFO("clause 1: diffusionFftSize = " << fftSize);
-        REQUIRE(engine.getLatencySamples() == fftSize);
+        REQUIRE(engine.getLatencySamples() == sc18Latency(fftSize));
 
         driveEverySc18Setter(engine);
-        REQUIRE(engine.getLatencySamples() == fftSize);
+        REQUIRE(engine.getLatencySamples() == sc18Latency(fftSize));
 
         std::vector<float> inL(kSc18Block, 0.0f);
         std::vector<float> inR(kSc18Block, 0.0f);
@@ -2569,10 +2581,10 @@ TEST_CASE("AetherReverb_LatencyAndDryAlignment", "[effects][aether]") {
             inR[k] = drive[k];
         }
         engine.processStereoBlock(inL.data(), inR.data(), outL.data(), outR.data(), kSc18Block);
-        REQUIRE(engine.getLatencySamples() == fftSize);
+        REQUIRE(engine.getLatencySamples() == sc18Latency(fftSize));
 
         engine.reset();
-        REQUIRE(engine.getLatencySamples() == fftSize);
+        REQUIRE(engine.getLatencySamples() == sc18Latency(fftSize));
 
         AetherReverb off;
         off.prepare(kTestSampleRate, makeSc18Config(fftSize, /*spectralEnabled=*/false));
@@ -2592,7 +2604,7 @@ TEST_CASE("AetherReverb_LatencyAndDryAlignment", "[effects][aether]") {
         quietSc18Modulators(engine);
         engine.setMix(0.0f);
         const std::size_t latency = engine.getLatencySamples();
-        REQUIRE(latency == kSc18DefaultFft);
+        REQUIRE(latency == sc18Latency(kSc18DefaultFft));
 
         const StereoRender dry = renderSc18(engine, drive);
         const Sc18Peak peak = crossCorrelate(drive, dry.l, latency + kSc18SecondaryHalfWidth);
@@ -2699,7 +2711,7 @@ TEST_CASE("AetherReverb_LatencyAndDryAlignment", "[effects][aether]") {
         quietSc18Modulators(engine);
         engine.setMix(1.0f);
         const std::size_t latency = engine.getLatencySamples();
-        REQUIRE(latency == kSc18DefaultFft);
+        REQUIRE(latency == sc18Latency(kSc18DefaultFft));
 
         const StereoRender wet = renderSc18(engine, drive);
         // One assertion, not `latency` of them: the index of the FIRST sample that
@@ -3058,13 +3070,25 @@ constexpr float kClickThresholdStep = 0.25f;
 constexpr float kClickThresholdCap = 8.0f;
 
 /// @brief Detections over BOTH channels at @p threshold sigma.
+///
+/// The detector reads the LATENCY-COMPENSATED output, as a host delivers it: the
+/// first getLatencySamples() samples (the warm-up zero-fill of prepareClickEngine's
+/// engine, 1115 at 48 kHz since block-rate T5.5) are dropped, so the render-start
+/// onset from exact silence sits on the detector's frame grid (sample 0) as it did
+/// when the latency was 1024 = 4 hops. Measured: left in place, that onset at
+/// sample 1116 is the only detection in each of the four no-transition renders
+/// at 8 sigma (derivative 0.065, the loop's own slope); no transition is near it.
 [[nodiscard]] std::size_t countClickDetections(const StereoRender& render, float threshold) {
     Krate::DSP::TestUtils::ClickDetectorConfig cfg = kPinnedClickConfig;
     cfg.detectionThreshold = threshold;
     Krate::DSP::TestUtils::ClickDetector detector(cfg);
     detector.prepare();
-    const std::size_t left = detector.detect(render.l.data(), render.l.size()).size();
-    const std::size_t right = detector.detect(render.r.data(), render.r.size()).size();
+    const auto latency =
+        static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(1024.0, kTestSampleRate));
+    REQUIRE(render.l.size() > latency);
+    REQUIRE(render.r.size() > latency);
+    const std::size_t left = detector.detect(render.l.data() + latency, render.l.size() - latency).size();
+    const std::size_t right = detector.detect(render.r.data() + latency, render.r.size() - latency).size();
     return left + right;
 }
 
@@ -4440,4 +4464,65 @@ TEST_CASE("AetherReverb_SilenceDuringFadeInIsContinuous", "[effects][aether]") {
     INFO("gain at the interrupt = " << gainAtInterrupt << ", largest per-sample step = " << maxStep
                                     << " at sample " << maxStepAt);
     REQUIRE(maxStep < 1.0e-3f);
+}
+
+// ------------------------------------------------------------------------------
+// BR-044 (block-rate audit T5.18): the loop damping one-pole was derived from the
+// Jot gains at the RUNNING rate's Nyquist, so its corner sat at a fixed fraction
+// of the rate and the HF decay in Hz grew with the rate. B2: the tail length is
+// the same within 10 % at every rate, band by band; B3: 44.1 kHz is the
+// reference. Setup as AetherReverb_SampleRateIndependence (P-1 .. P-4, size 0.5,
+// decay 4 s), shimmer off, damping 0.5, damper offsets 0; a G-3 impulse, 12 s
+// rendered; per octave band a Schroeder T20 fit of 10 ms hops.
+// ------------------------------------------------------------------------------
+namespace {
+
+constexpr std::array<double, 4> kBr044BandsHz = {250.0, 1000.0, 4000.0, 8000.0};
+
+[[nodiscard]] std::array<double, 4> measureAetherBandT60s(double sampleRate) {
+    AetherReverb engine;
+    prepareRateEngine(engine, sampleRate, /*shimmerEnabled=*/false);
+    engine.setDamping(0.5f);
+    engine.reset();  // snaps every smoother onto its target; damper offsets stay 0
+    settleGeometry(engine);
+
+    const auto total = static_cast<std::size_t>(std::llround(12.0 * sampleRate));
+    const std::vector<float> mono = renderMonoImpulse(engine, total);
+
+    const auto hop = static_cast<std::size_t>(std::llround(0.01 * sampleRate));
+    const double hopSeconds = static_cast<double>(hop) / sampleRate;
+    std::array<double, 4> t60{};
+    for (std::size_t b = 0; b < kBr044BandsHz.size(); ++b) {
+        auto octave = Krate::DSP::TestUtils::makeOctaveBand(sampleRate, kBr044BandsHz[b]);
+        std::vector<double> energy;
+        for (std::size_t start = 0; (start + hop) <= total; start += hop) {
+            double e = 0.0;
+            for (std::size_t i = start; i < (start + hop); ++i) {
+                const float y = octave.process(mono[i]);
+                e += static_cast<double>(y) * y;
+            }
+            energy.push_back(e);
+        }
+        t60[b] = Krate::DSP::TestUtils::schroederT60(energy, hopSeconds);
+    }
+    return t60;
+}
+
+}  // namespace
+
+TEST_CASE("AetherReverb: per-band decay time is the same in Hz at every rate (BR-044)",
+          "[effects][aether][rate]") {
+    const std::array<double, 4> ref = measureAetherBandT60s(44100.0);
+    for (std::size_t b = 0; b < kBr044BandsHz.size(); ++b) {
+        INFO("44.1 kHz, " << kBr044BandsHz[b] << " Hz octave: T60 " << ref[b] << " s");
+        REQUIRE(ref[b] > 0.0);
+    }
+    for (double sr : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        const std::array<double, 4> t60 = measureAetherBandT60s(sr);
+        for (std::size_t b = 0; b < kBr044BandsHz.size(); ++b) {
+            INFO("rate " << sr << " Hz, " << kBr044BandsHz[b] << " Hz octave: T60 " << t60[b]
+                         << " s vs " << ref[b] << " s at 44.1 kHz");
+            CHECK(std::abs(t60[b] - ref[b]) <= 0.10 * ref[b]);
+        }
+    }
 }

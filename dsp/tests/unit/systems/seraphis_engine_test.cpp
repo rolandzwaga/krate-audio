@@ -46,6 +46,7 @@
 #include <krate/dsp/systems/voice_allocator.h>
 
 #include <allocation_detector.h>
+#include <dsp_partition_check.h>
 #include <render_fingerprint.h>
 #include <seraphis_chain.h>
 #include <signal_metrics.h>
@@ -2561,7 +2562,8 @@ constexpr double kRatePeakToleranceDb = 2.0;
     return out;
 }
 
-/// SC-013's pitch detector, pinned: 65 536-point FFT with
+/// SC-013's pitch detector, pinned: an FFT of at least 65 536 points that holds
+/// the whole segment (131 072 at 96 kHz; ruling 2026-12-09), with
 /// Window::generateBlackmanHarris - the exact pair harmonic_cloud_spectral_test.
 /// cpp:51, :157 uses - and parabolic interpolation on the LOG magnitude of the
 /// largest bin inside a narrow band around `centerHz`.
@@ -2578,29 +2580,34 @@ constexpr double kRatePeakToleranceDb = 2.0;
 /// bins wide.
 [[nodiscard]] double estimateFundamentalHz(const std::vector<float>& mono, double sampleRate,
                                            double centerHz, double bandFraction) {
-    constexpr std::size_t kFftSize = 65536;
-    const std::size_t segment = std::min(mono.size(), kFftSize);
+    // The whole segment, never truncated: a 96 kHz second read as its first
+    // 0.683 s moved the estimate by cents with the window start.
+    const std::size_t segment = mono.size();
     if (segment == std::size_t{0}) {
         return 0.0;
+    }
+    std::size_t fftSize = 65536;
+    while (fftSize < segment) {
+        fftSize *= 2;
     }
 
     std::vector<float> window(segment, 0.0f);
     Krate::DSP::Window::generateBlackmanHarris(window.data(), segment);
-    std::vector<float> frame(kFftSize, 0.0f);
+    std::vector<float> frame(fftSize, 0.0f);
     for (std::size_t i = 0; i < segment; ++i) {
         frame[i] = mono[i] * window[i];
     }
 
     FFT fft;
-    fft.prepare(kFftSize);
+    fft.prepare(fftSize);
     // Fail loudly rather than analyse a zero-size spectrum if kMaxFFTSize is
-    // ever tightened below 65536 (fft.h:47 is documentary; pffft handles 2^16).
+    // ever tightened below fftSize (fft.h:47 is documentary; pffft handles 2^17).
     REQUIRE(fft.isPrepared());
 
     std::vector<Complex> spectrum(fft.numBins());
     fft.forward(frame.data(), spectrum.data());
 
-    const double binHz = sampleRate / static_cast<double>(kFftSize);
+    const double binHz = sampleRate / static_cast<double>(fftSize);
     const double lo = centerHz * (1.0 - bandFraction);
     const double hi = centerHz * (1.0 + bandFraction);
     const std::size_t lastBin = fft.numBins() - 1;
@@ -4958,4 +4965,109 @@ TEST_CASE("SeraphisEngine_LifeModulatorsRunAtIdle") {
 
 TEST_CASE("SeraphisEngine_LifeModulatorsRunAtIdle_Full", "[.slow]") {
     runIdleLivenessCase(60.0, 5602u);
+}
+
+// Block-rate audit T3.8 (BR-131, design 2.8). The engine's 64-sample grid is a
+// Krate::DSP::ControlClock: silence() (the processor's setActive(false)) rewinds
+// it to position 0 / phase 0, and its control steps land on the same absolute
+// samples however the caller cuts the render into calls.
+TEST_CASE("SeraphisEngine_ControlClockRewindsOnSilence", "[seraphis][engine][control-clock]") {
+    SECTION("silence() rewinds the clock") {
+        auto engine = makeEngine(8);
+        engine->noteOn(midi(60), kVel);
+        std::vector<float> l(1000, 0.0f);
+        std::vector<float> r(1000, 0.0f);
+        renderInto(*engine, l.data(), r.data(), l.size(), 1000);
+        REQUIRE(engine->controlClock().position() == 1000);  // non-vacuous: it advanced
+        REQUIRE(engine->controlClock().phase() == 1000 % SeraphisEngine::kControlChunkSamples);
+
+        engine->silence();
+
+        REQUIRE(engine->controlClock().position() == 0);
+        REQUIRE(engine->controlClock().phase() == 0);
+        REQUIRE(engine->controlClock().interval() == SeraphisEngine::kControlChunkSamples);
+    }
+
+    SECTION("the control steps land on the same absolute samples in every partition") {
+        const auto factory = [] {
+            auto engine = makeEngine(8);
+            engine->noteOn(midi(60), kVel);  // held for the whole render
+            return engine;
+        };
+        std::vector<float> scratchR(16384, 0.0f);
+        const auto render = [&scratchR](std::unique_ptr<SeraphisEngine>& engine, std::span<const float> /*input*/,
+                                        std::span<float> output, std::size_t offset, std::size_t n) {
+            engine->processStereoBlock(output.data() + offset, scratchR.data() + offset, n);
+        };
+        const std::vector<float> input(16384, 0.0f);
+        {
+            // Non-vacuous: the held note sounds (a silent reference would pass any plan).
+            auto probe = factory();
+            std::vector<float> l(input.size(), 0.0f);
+            renderInto(*probe, l.data(), scratchR.data(), l.size(), 512);
+            REQUIRE(peakOf(l, scratchR) > 0.0f);
+        }
+        Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input));
+    }
+}
+
+// Block-rate audit T9.6 (RULE-1210-OPEN-ENGINE-ALLOCATOR-REACTIVATE): silence()
+// brings the engine back to what prepare() left, the voice allocator included.
+// The plugin's setActive(false) calls silence(); a host that deactivates and
+// re-activates without setupProcessing never re-prepares. Every slot has its own
+// seed (FR-050), so a note that lands on another slot than a fresh engine's is
+// another waveform: the re-activated render must take the slot a fresh one takes
+// and render it sample for sample.
+TEST_CASE("SeraphisEngine_SilenceRendersAsFresh", "[seraphis][engine]") {
+    constexpr std::size_t kHalfSecond = 24000u;  // 0.5 s at 48 kHz
+    constexpr std::size_t kBlock = 512u;
+    // One bit per slot the allocator holds (not Idle).
+    const auto busySlots = [](const SeraphisEngine& engine) {
+        std::uint32_t mask = 0u;
+        for (std::size_t v = 0; v < SeraphisEngine::kMaxVoices; ++v) {
+            if (engine.getVoiceState(v) != VoiceState::Idle) {
+                mask |= slotBit(v);
+            }
+        }
+        return mask;
+    };
+
+    auto fresh = makeEngine(4);
+    fresh->noteOn(midi(67), kVel);
+    const std::uint32_t freshSlots = busySlots(*fresh);
+    std::vector<float> refL(kHalfSecond, 0.0f);
+    std::vector<float> refR(kHalfSecond, 0.0f);
+    renderInto(*fresh, refL.data(), refR.data(), kHalfSecond, kBlock);
+
+    auto live = makeEngine(4);
+    live->noteOn(midi(55), kVel);
+    live->noteOn(midi(62), kVel);
+    std::vector<float> gotL(kHalfSecond, 0.0f);
+    std::vector<float> gotR(kHalfSecond, 0.0f);
+    renderInto(*live, gotL.data(), gotR.data(), kHalfSecond, kBlock);
+    live->silence();
+    live->noteOn(midi(67), kVel);
+    const std::uint32_t liveSlots = busySlots(*live);
+    renderInto(*live, gotL.data(), gotR.data(), kHalfSecond, kBlock);
+
+    // Non-vacuity: the reference sounds.
+    REQUIRE(peakOf(refL, refR) > 0.0f);
+    REQUIRE(freshSlots == slotBit(0));  // the first note-on takes slot 0, and nothing else is held
+
+    std::size_t firstDiff = kHalfSecond;
+    float worst = 0.0f;
+    for (std::size_t i = 0; i < kHalfSecond; ++i) {
+        const float d = std::max(std::fabs(refL[i] - gotL[i]), std::fabs(refR[i] - gotR[i]));
+        if (d > 0.0f && firstDiff == kHalfSecond) {
+            firstDiff = i;
+        }
+        worst = std::max(worst, d);
+    }
+    INFO("held slots after silence() 0x" << std::hex << liveSlots << " (fresh 0x" << freshSlots << ")" << std::dec
+                                         << ", first differing sample " << firstDiff << ", max |diff| "
+                                         << 20.0 * std::log10(std::max(static_cast<double>(worst), 1e-30)) << " dB");
+    REQUIRE(liveSlots == freshSlots);
+    // The allocation serials restart with the pool, as prepare() leaves them.
+    REQUIRE(live->getVoiceAllocationSerial(0) == fresh->getVoiceAllocationSerial(0));
+    REQUIRE(firstDiff == kHalfSecond);
 }

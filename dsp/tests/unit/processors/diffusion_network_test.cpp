@@ -1981,3 +1981,33 @@ TEST_CASE("DiffusionNetwork processes correctly with extreme settings", "[diffus
         REQUIRE_FALSE(std::isinf(leftOut[512]));
     }
 }
+
+// =============================================================================
+// Block-rate audit T5.72 (shared-design 2.13): the LFO phase accumulates in
+// double. In float each 3.3e-6 rad step at 0.1 Hz / 192 kHz rounds against a
+// phase of a few radians: the LFO ran 1.09 % off its rate (0.34 % at 44.1 kHz).
+// Bar: phase drift under 0.1 % of the frequency after 20 s.
+// =============================================================================
+TEST_CASE("DiffusionNetwork_LfoPhaseHoldsRateAt192k", "[diffusion][sample_rate]") {
+    constexpr double kTwoPiD = 6.283185307179586;
+    for (const double fs : {44100.0, 192000.0}) {
+        for (const float rate : {0.1f, 1.0f}) {
+            DiffusionNetwork net;
+            net.prepare(static_cast<float>(fs), 512);
+            net.setModDepth(50.0f);
+            net.setModRate(rate);
+            std::vector<float> inL(512, 0.0f), inR(512, 0.0f), outL(512), outR(512);
+            const auto total = static_cast<size_t>(std::llround(20.0 * fs));
+            for (size_t done = 0; done < total;) {
+                const size_t n = std::min<size_t>(512, total - done);
+                net.process(inL.data(), inR.data(), outL.data(), outR.data(), n);
+                done += n;
+            }
+            const double expected = kTwoPiD * static_cast<double>(rate) * static_cast<double>(total) / fs;
+            const double diff = std::remainder(net.lfoPhaseForTest() - expected, kTwoPiD);
+            const double driftPct = std::abs(diff) / expected * 100.0;
+            CAPTURE(fs, rate, driftPct);
+            REQUIRE(driftPct < 0.1);
+        }
+    }
+}

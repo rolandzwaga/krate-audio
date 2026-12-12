@@ -5927,3 +5927,210 @@ TEST_CASE("VoiceDelay_Sweep_NoZipper", "[systems][harmonizer][click]") {
         }
     }
 }
+
+// ==============================================================================
+// Block-rate audit T5.7 (BR-045): the PhaseVocoder harmony's lag behind the dry
+// signal is the same in ms at every rate (bar B2).
+// ==============================================================================
+
+namespace {
+
+/// The shared-analysis path's lag at 44.1 kHz, measured (2026-12-06, MSVC:
+/// 92.381 ms): the mean energy centroid of eight band-limited clicks' harmony a
+/// fifth up, minus the click's own centroid, voice delay 0. About one frame
+/// (4096 samples; the frame lands on the sample that completes it), not the
+/// 5120 the shifter reports. The centroid, not a threshold: the phase vocoder
+/// smears a click over the frames that hold it, and the smear scales with the
+/// frame (85.3 ms at 48 kHz against 92.9 ms at 44.1).
+constexpr double kPvSharedLagAt44k1Samples = 4074.0;
+
+/// Arrival (energy centroid, ms after the click) of a click's harmony through
+/// processWetOnly: one voice a fifth up, PhaseVocoder, the given voice delay.
+double pvHarmonyArrivalMs(double fs, float voiceDelayMs) {
+    Krate::DSP::HarmonizerEngine engine;
+    engine.setPitchShiftMode(Krate::DSP::PitchMode::PhaseVocoder);
+    engine.prepare(fs, 512);
+    engine.setHarmonyMode(Krate::DSP::HarmonyMode::Chromatic);
+    engine.setWetLevel(0.0f);
+    engine.setNumVoices(1);
+    engine.setVoiceInterval(0, 7);
+    engine.setVoiceLevel(0, 0.0f);
+    engine.setVoicePan(0, 0.0f);
+    engine.setVoiceDelay(0, voiceDelayMs);
+    engine.snapParameters();
+
+    // Eight band-limited clicks (a 1 kHz tone under a 4 ms Hann window, the
+    // same sound at every rate) 250 ms apart from 50 ms on: one click's centroid
+    // moves with where it falls on the hop grid; the mean of the eight does not.
+    constexpr int kClicks = 8;
+    const auto spacing = static_cast<std::size_t>(std::llround(0.25 * fs));
+    const auto first = static_cast<std::size_t>(std::llround(0.05 * fs));
+    const std::size_t n = first + spacing * kClicks;
+    std::vector<float> in(n, 0.0f);
+    const auto burstLen = static_cast<std::size_t>(std::llround(0.004 * fs));
+    double burstNum = 0.0;
+    double burstDen = 0.0;
+    for (std::size_t i = 0; i < burstLen; ++i) {
+        const double w = 0.5 - 0.5 * std::cos(2.0 * Krate::DSP::kPi * static_cast<double>(i) /
+                                              static_cast<double>(burstLen - 1));
+        const auto v = static_cast<float>(w * std::sin(2.0 * Krate::DSP::kPi * 1000.0 * static_cast<double>(i) / fs));
+        for (int c = 0; c < kClicks; ++c) in[first + spacing * static_cast<std::size_t>(c) + i] = v;
+        burstNum += static_cast<double>(v) * v * static_cast<double>(i);
+        burstDen += static_cast<double>(v) * v;
+    }
+    const double burstCentroid = burstNum / burstDen;
+    std::vector<float> outL(n, 0.0f);
+    std::vector<float> outR(n, 0.0f);
+    std::vector<float> dryGain(n, 0.0f);
+    for (std::size_t at = 0; at < n; at += 512) {
+        const std::size_t len = std::min<std::size_t>(512, n - at);
+        engine.processWetOnly(in.data() + at, outL.data() + at, outR.data() + at, dryGain.data() + at, len);
+    }
+    double sum = 0.0;
+    for (int c = 0; c < kClicks; ++c) {
+        const std::size_t clickAt = first + spacing * static_cast<std::size_t>(c);
+        double num = 0.0;
+        double den = 0.0;
+        for (std::size_t i = clickAt; i < clickAt + spacing; ++i) {
+            const double e = static_cast<double>(outL[i]) * outL[i] + static_cast<double>(outR[i]) * outR[i];
+            num += e * static_cast<double>(i - clickAt);
+            den += e;
+        }
+        REQUIRE(den > 0.0);
+        sum += num / den - burstCentroid;
+    }
+    return 1000.0 * (sum / kClicks) / fs;
+}
+
+}  // namespace
+
+TEST_CASE("HarmonizerEngine_PhaseVocoderWetLagEqualInMs", "[systems][harmonizer][rate]") {
+    const double lag44Ms = 1000.0 * kPvSharedLagAt44k1Samples / 44100.0;  // 92.38 ms
+    const double measured44Ms = pvHarmonyArrivalMs(44100.0, 0.0f);
+    INFO("44.1 kHz harmony arrival " << measured44Ms << " ms");
+    REQUIRE(std::abs(measured44Ms - lag44Ms) <= 1.0);
+
+    for (const double fs : {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        INFO("fs " << fs);
+        const double arrival = pvHarmonyArrivalMs(fs, 0.0f);
+        INFO("harmony arrival " << arrival << " ms, reference " << lag44Ms << " ms");
+        CHECK(std::abs(arrival - lag44Ms) <= 1.0);
+
+        const double delayed = pvHarmonyArrivalMs(fs, 20.0f);
+        INFO("with 20 ms voice delay: " << delayed << " ms, reference " << (lag44Ms + 20.0) << " ms");
+        CHECK(std::abs(delayed - (lag44Ms + 20.0)) <= 1.0);
+    }
+}
+
+// Block-rate (BR-118): the Scalic note tracker's default window derives from the
+// rate, so a 220 Hz root tracks above 44.1 kHz as it does at 44.1 kHz.
+TEST_CASE("HarmonizerEngine Scalic tracks a 220 Hz root at 96 and 192 kHz as at 44.1 kHz",
+          "[systems][harmonizer][block-rate]") {
+    constexpr std::size_t blockSize = 256;
+    int noteAt44k1 = -2;
+    for (const double sampleRate : {44100.0, 96000.0, 192000.0}) {
+        CAPTURE(sampleRate);
+        Krate::DSP::HarmonizerEngine engine;
+        setupScalicEngine(engine, sampleRate, blockSize);
+        engine.setNumVoices(1);
+        engine.setVoiceInterval(0, 2);
+
+        const auto totalSamples = static_cast<std::size_t>(sampleRate);  // 1 s
+        std::vector<float> input(totalSamples);
+        std::vector<float> outL(blockSize, 0.0f);
+        std::vector<float> outR(blockSize, 0.0f);
+        fillSine(input.data(), totalSamples, 220.0f, static_cast<float>(sampleRate));
+
+        for (std::size_t offset = 0; offset < totalSamples; offset += blockSize) {
+            const std::size_t n = std::min(blockSize, totalSamples - offset);
+            engine.process(input.data() + offset, outL.data(), outR.data(), n);
+        }
+
+        if (sampleRate == 44100.0) {
+            noteAt44k1 = engine.getDetectedNote();
+            CHECK(noteAt44k1 >= 0);
+        }
+        CHECK(engine.getDetectedNote() == noteAt44k1);
+    }
+}
+
+// Accuracy near the detector's floor (RULE-1207-PITCHDETECTOR-BIAS): the Scalic
+// note tracker reads a 220 Hz root as A3, MIDI 57, at every rate.
+TEST_CASE("HarmonizerEngine Scalic tracks a 220 Hz root as MIDI 57 at every rate",
+          "[systems][harmonizer][block-rate]") {
+    constexpr std::size_t blockSize = 256;
+    for (const double sampleRate : {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        CAPTURE(sampleRate);
+        Krate::DSP::HarmonizerEngine engine;
+        setupScalicEngine(engine, sampleRate, blockSize);
+        engine.setNumVoices(1);
+        engine.setVoiceInterval(0, 2);
+
+        const auto totalSamples = static_cast<std::size_t>(sampleRate);  // 1 s
+        std::vector<float> input(totalSamples);
+        std::vector<float> outL(blockSize, 0.0f);
+        std::vector<float> outR(blockSize, 0.0f);
+        fillSine(input.data(), totalSamples, 220.0f, static_cast<float>(sampleRate));
+
+        for (std::size_t offset = 0; offset < totalSamples; offset += blockSize) {
+            const std::size_t n = std::min(blockSize, totalSamples - offset);
+            engine.process(input.data() + offset, outL.data(), outR.data(), n);
+        }
+
+        CHECK(engine.getDetectedNote() == 57);
+    }
+}
+
+// T5.74 (block-rate audit, RULE-1209-FLOAT-DRIFT-SYSTEMS): the onset-delay glide is a one-pole on the
+// read position in samples. In float its step diff * (1 - c) falls under half an ulp of the position before
+// the 1e-3-sample snap is reached, so the glide stalls short of its target for good: 0.94 samples at
+// 50 ms / 192 kHz (0.054 at 44.1 kHz). A stalled fractional tap is a linear-interpolation low-pass the
+// target does not have. Measured through the output: after the glide an impulse comes out of ONE tap
+// (the target is an integer), not split across two.
+TEST_CASE("HarmonizerEngine_OnsetDelayGlideLandsAt192k", "[systems][harmonizer][delay][block-rate]") {
+    constexpr double kRate = 192000.0;
+    constexpr std::size_t kBlock = 512;
+    Krate::DSP::HarmonizerEngine engine;
+    engine.prepare(kRate, kBlock);
+    engine.setHarmonyMode(Krate::DSP::HarmonyMode::Chromatic);
+    engine.setPitchShiftMode(Krate::DSP::PitchMode::Simple);
+    engine.setDryLevel(-120.0f);
+    engine.setWetLevel(0.0f);
+    engine.setNumVoices(1);
+    engine.setVoiceInterval(0, 0);
+    engine.setVoiceLevel(0, 0.0f);
+    engine.setVoicePan(0, -1.0f);
+    engine.setVoiceDelay(0, 0.0f);
+
+    std::vector<float> in(kBlock, 0.0f);
+    std::vector<float> outL(kBlock, 0.0f);
+    std::vector<float> outR(kBlock, 0.0f);
+    // Sounding first, so the delay change below glides instead of snapping.
+    for (int b = 0; b < 400; ++b)
+        engine.process(in.data(), outL.data(), outR.data(), kBlock);
+    engine.setVoiceDelay(0, 50.0f);  // 9600 samples, an integer target
+    for (int b = 0; b < 1500; ++b)   // 4 s: the double glide lands in about 0.2 s
+        engine.process(in.data(), outL.data(), outR.data(), kBlock);
+
+    // An impulse, then about twice the delay of response.
+    constexpr std::size_t kSpan = 20480;
+    std::vector<float> response;
+    response.reserve(kSpan);
+    for (std::size_t done = 0; done < kSpan; done += kBlock) {
+        std::fill(in.begin(), in.end(), 0.0f);
+        if (done == 0)
+            in[0] = 1.0f;
+        engine.process(in.data(), outL.data(), outR.data(), kBlock);
+        response.insert(response.end(), outL.begin(), outL.end());
+    }
+    const auto peakIt = std::max_element(response.begin(), response.end(),
+                                         [](float a, float b) { return std::abs(a) < std::abs(b); });
+    const auto peak = static_cast<std::size_t>(std::distance(response.begin(), peakIt));
+    REQUIRE(peak > 0);
+    REQUIRE(peak + 1 < response.size());
+    const float mainTap = std::abs(response[peak]);
+    const float sideTap = std::max(std::abs(response[peak - 1]), std::abs(response[peak + 1]));
+    INFO("peak tap " << peak << " = " << mainTap << ", largest neighbour " << sideTap);
+    REQUIRE(mainTap > 0.5f);
+    REQUIRE(sideTap <= 1.0e-3f * mainTap);
+}
