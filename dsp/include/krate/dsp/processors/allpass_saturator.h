@@ -342,6 +342,16 @@ public:
     /// the prepared rate. Taken by the next sample; allocates nothing.
     void setKarplusReferenceRate(double refFs) noexcept;
 
+    /// @brief Keep the AllpassChain loop gain below 1 at every drive (block-rate audit T9.71, opt-in):
+    /// the chain's feedback is held to at most kChainLoopGainCeiling / (drive x the curve's largest
+    /// |f(x) / x|), so a resonance decays once the input stops. Without it a loop gain above 1 (feedback
+    /// 0.5 at drive 4.06) latches, by chance, on a lasting tone or on DC. Off (the default) leaves the
+    /// chain as it was; restoreConstructionState() turns it off. The other topologies are unaffected.
+    void setChainLoopGainLimit(bool enabled) noexcept;
+
+    /// The small-signal loop gain setChainLoopGainLimit() keeps the AllpassChain loop at or below
+    static constexpr float kChainLoopGainCeiling = 0.98f;
+
     /// @brief The loop lowpass cutoff in Hz the damping maps to (SingleAllpass, AllpassChain,
     /// FeedbackMatrix).
     [[nodiscard]] float getDampingCutoffHz() const noexcept;
@@ -535,6 +545,33 @@ private:
     Waveshaper chainWaveshaper_;
     OnePoleLP chainDampingLP_;
     float chainLastOutput_ = 0.0f;
+    bool chainLoopGainLimit_ = false;  ///< setChainLoopGainLimit
+    float chainSectorGain_ = 1.0f;     ///< largest |f(x) / x| of the saturation curve at drive 1
+
+    /// The largest |f(x) / x| of @p type at drive 1, over |x| from 1e-4 to 100 (the curve's sector gain:
+    /// its small-signal gain bound, the damping lowpass, allpasses and soft clip adding at most 1)
+    [[nodiscard]] static float curveSectorGain(WaveshapeType type) noexcept {
+        Waveshaper shaper;
+        shaper.setType(type);
+        shaper.setDrive(1.0f);
+        float gain = 0.0f;
+        float x = 1e-4f;
+        for (int k = 0; k <= 60; ++k) {
+            gain = std::max({gain, std::abs(shaper.process(x) / x), std::abs(shaper.process(-x) / x)});
+            x *= 1.2589254f;  // 10^0.1
+        }
+        return gain;
+    }
+
+    /// The AllpassChain feedback this sample: the smoothed feedback, limited by setChainLoopGainLimit
+    [[nodiscard]] float chainFeedback() const noexcept {
+        const float feedback = feedbackSmoother_.getCurrentValue();
+        if (!chainLoopGainLimit_) {
+            return feedback;
+        }
+        const float gainPerFeedback = chainWaveshaper_.getDrive() * chainSectorGain_;
+        return feedback * gainPerFeedback > kChainLoopGainCeiling ? kChainLoopGainCeiling / gainPerFeedback : feedback;
+    }
 
     // =========================================================================
     // KarplusStrong Components
@@ -787,7 +824,7 @@ inline void AllpassSaturator::warmStartFrom(const AllpassSaturator& other) noexc
             chainDampingLP_.setCutoff(cutoff);
             chainLastOutput_ = other.chainLastOutput_;
             for (auto& ap : chainAllpasses_) {
-                primeAtDc(ap, loopDc * feedback);
+                primeAtDc(ap, loopDc * chainFeedback());
             }
             break;
         }
@@ -857,7 +894,15 @@ inline float AllpassSaturator::getFeedback() const noexcept {
 // Saturation Control
 // -----------------------------------------------------------------------------
 
+inline void AllpassSaturator::setChainLoopGainLimit(bool enabled) noexcept {
+    chainLoopGainLimit_ = enabled;
+    chainSectorGain_ = curveSectorGain(saturationCurve_);
+}
+
 inline void AllpassSaturator::setSaturationCurve(WaveshapeType type) noexcept {
+    if (chainLoopGainLimit_ && type != saturationCurve_) {
+        chainSectorGain_ = curveSectorGain(type);
+    }
     saturationCurve_ = type;
     singleStage_.setSaturationCurve(type);
     chainWaveshaper_.setType(type);
@@ -1076,7 +1121,7 @@ inline float AllpassSaturator::processSingleAllpass(float input) noexcept {
 }
 
 inline float AllpassSaturator::processAllpassChain(float input) noexcept {
-    const float feedback = feedbackSmoother_.getCurrentValue();
+    const float feedback = chainFeedback();
 
     // Apply damping LP to feedback signal
     const float dampedFeedback = chainDampingLP_.process(chainLastOutput_);

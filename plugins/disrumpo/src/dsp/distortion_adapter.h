@@ -249,7 +249,9 @@ struct DistortionParams {
 /// @par Latency
 /// Spectral (D23) delays its output by its FFT size - 1; its dry image is delayed
 /// by the same amount, so mix < 1 gives one image (D-081). Query via
-/// getProcessingLatency(). Every other type returns 0 latency.
+/// getProcessingLatency(). SampleReduce and Aliasing above a 44.1 kHz base rate
+/// run on the 44.1 kHz grid and are latent the same way by its latency (T9.71,
+/// usesReferenceGrid). Every other type returns 0 latency.
 class DistortionAdapter {
 public:
     /// @brief Test probe: DistortionAdapter instances alive (each holds every type's
@@ -352,6 +354,7 @@ public:
     ///
     /// Spectral: FFT size - 1 (SpectralDistortion returns a frame's first output on the
     /// call that completes the frame; measured 511 / 2047 / 4095 at 512 / 2048 / 4096).
+    /// SampleReduce and Aliasing: their reference grid's latency (latencyFor, T9.71).
     /// Every other type: 0. Granular grains read the newest input (measured 0 with grain
     /// position and position variance at 0); its position and jitter are effect delays,
     /// like FeedbackDist's delay time, not a latency.
@@ -364,8 +367,13 @@ public:
     /// size at 44.1 kHz (the next power of two from SpectralDistortion's 256, at most
     /// kSpectralMaxFftSize) - 1, as the same ms at @p hostRate (referenceScaledSamples, ruling
     /// R14 (a)), and never below the STFT's own latency there (its size scale x size - 1, which
-    /// exceeds the exact ms by 1 / 3 samples at 88.2 / 176.4 kHz); else 0.
+    /// exceeds the exact ms by 1 / 3 samples at 88.2 / 176.4 kHz). SampleReduce and Aliasing: their reference
+    /// grid's latency, the same clocked samples at every clock factor (SampleRateReducer::gridLatencyFor; 0 at a
+    /// 44.1 kHz base rate, T9.71); else 0.
     [[nodiscard]] static int latencyFor(DistortionType type, int fftSize, double hostRate) noexcept {
+        if (usesReferenceGrid(type)) {
+            return Krate::DSP::SampleRateReducer::gridLatencyFor(hostRate, Krate::DSP::kVoicingReferenceRateHz);
+        }
         if (type != DistortionType::Spectral) return 0;
         constexpr std::size_t kSpectralMinFftSize = Krate::DSP::SpectralDistortion::kMinFFTSize;
         std::size_t pow2 = kSpectralMinFftSize;
@@ -425,6 +433,13 @@ public:
     [[nodiscard]] static bool usesAdaa(DistortionType type) noexcept {
         return type == DistortionType::HalfRectify || type == DistortionType::TriangleFold ||
                type == DistortionType::SoftClip;
+    }
+
+    /// True for the types whose downsampling runs on the 44.1 kHz grid (SampleRateReducer::setReferenceGrid,
+    /// block-rate audit T9.71): above it they are latent by the grid's latency (latencyFor), their dry image
+    /// delayed with it and their owners aligned to it.
+    [[nodiscard]] static bool usesReferenceGrid(DistortionType type) noexcept {
+        return type == DistortionType::SampleReduce || type == DistortionType::Aliasing;
     }
 
     /// ADAA1 delays the shaper by half a clocked sample (its linear segments read the mean of

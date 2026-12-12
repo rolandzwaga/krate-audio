@@ -1684,3 +1684,46 @@ TEST_CASE("AllpassSaturator_SingleAllpassIdleStateMatchesTheReferenceClock", "[a
         CHECK(std::fabs(r.endDb - ref.endDb) <= 0.5);
     }
 }
+
+// Block-rate audit T9.71 (user listening 2026-12-12): Disrumpo's Spectral Pad band 1 (AllpassChain, 350 Hz, feedback
+// 0.5, drive 4.06, Tanh, damping 0.35) has a loop gain of about 2: when the input stops, each channel latched by
+// chance on a lasting ~1.2 kHz tone at -27 dBFS or on silence, so the ear that kept the tone depended on the rate.
+// With the loop gain held below 1 (setChainLoopGainLimit, Disrumpo's opt-in) both channels decay at every rate.
+TEST_CASE("AllpassSaturator_ChainLoopDecaysAfterTheInputStopsAtEveryRate", "[allpass_saturator][rate][block-rate]") {
+    constexpr double kTwoPi = 6.283185307179586;
+    for (const double fs : {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        for (int channel = 0; channel < 2; ++channel) {
+            AllpassSaturator sat;
+            sat.setDampingReferenceRate(44100.0);
+            sat.prepare(fs, 512);
+            sat.setTopology(NetworkTopology::AllpassChain);
+            sat.setFrequency(350.0f);
+            sat.setFeedback(0.5f);
+            sat.setDecay(2.5f);
+            sat.setDrive(0.1f + 0.4f * 9.9f);
+            sat.setSaturationCurve(WaveshapeType::Tanh);
+            sat.setDamping(0.35f);
+            sat.setChainLoopGainLimit(true);
+            // 0.5 s of a pad band (12 partials, 200 Hz - 1.5 kHz, phases per channel), then 1.5 s of silence
+            const auto inputEnd = static_cast<std::size_t>(0.5 * fs);
+            const auto total = static_cast<std::size_t>(2.0 * fs);
+            const auto checkFrom = static_cast<std::size_t>(1.5 * fs);
+            double peak = 0.0;
+            for (std::size_t i = 0; i < total; ++i) {
+                double x = 0.0;
+                if (i < inputEnd) {
+                    const double t = static_cast<double>(i) / fs;
+                    for (int k = 0; k < 12; ++k) {
+                        const double hz = 200.0 * std::pow(7.5, k / 11.0);
+                        x += 0.05 * std::sin(kTwoPi * hz * t + 0.7 * k + 2.1 * channel);
+                    }
+                }
+                const float y = sat.process(static_cast<float>(x));
+                if (i >= checkFrom) peak = std::max(peak, static_cast<double>(std::fabs(y)));
+            }
+            const double peakDb = 20.0 * std::log10(peak + 1e-30);
+            INFO(fs << " Hz, channel " << channel << ": peak 1.0-1.5 s after the input stops " << peakDb << " dBFS");
+            CHECK(peakDb <= -90.0);
+        }
+    }
+}

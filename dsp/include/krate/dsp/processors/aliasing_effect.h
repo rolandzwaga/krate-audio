@@ -25,6 +25,7 @@
 #include <krate/dsp/core/audio_constants.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 
@@ -168,12 +169,24 @@ public:
     /// factor in processing-rate samples. Forwarded to the reducer; works before or after prepare().
     void setReferenceRate(double refFs) noexcept { reducer_.setReferenceRate(refFs); }
 
+    /// @brief Run the downsampling on the reference rate's grid (block-rate audit T9.71, opt-in; see
+    /// SampleRateReducer::setReferenceGrid): the band sounds as at the reference rate, and the dry and
+    /// non-band paths are delayed by latencySamples() to meet it. Off (the default) is today's processing.
+    void setReferenceGrid(bool enabled) noexcept {
+        reducer_.setReferenceGrid(enabled);
+        gridDelay_.fill(0.0f);
+    }
+
+    /// @brief The whole effect's delay in samples: the reference grid's, 0 without it
+    [[nodiscard]] int latencySamples() const noexcept { return reducer_.latencySamples(); }
+
     /// @brief Clear all internal state without reallocation (FR-002)
     ///
     /// Resets all filters, shifter, reducer, and smoothers.
     /// Does not change parameter values or sample rate.
     void reset() noexcept {
         reducer_.reset();
+        gridDelay_.fill(0.0f);
         shifter_.reset();
         bandHighpassCascade_.reset();
         bandLowpassCascade_.reset();
@@ -320,8 +333,13 @@ public:
             return 0.0f;
         }
 
-        // Store dry signal for mixing
-        const float dry = input;
+        // Store dry signal for mixing (on the reference grid, delayed to meet the aliased band)
+        float dry = input;
+        if (const int latency = reducer_.latencySamples(); latency > 0) {
+            gridDelayHead_ = (gridDelayHead_ + 1U) & kGridDelayMask;
+            gridDelay_[gridDelayHead_] = input;
+            dry = gridDelay_[(gridDelayHead_ - static_cast<unsigned>(latency)) & kGridDelayMask];
+        }
 
         // Update smoothed parameters
         const float smoothedDownsample = downsampleSmoother_.process();
@@ -359,9 +377,10 @@ public:
         // We use complementary filtering: non-band = input - band
         // But for cleaner isolation, use explicit filters:
         // Low non-band: LP at lowFreq
-        float lowNonBand = nonBandLowpassCascade_.process(input);
+        // (the dry: on the reference grid the input delayed to meet the aliased band, else the input)
+        float lowNonBand = nonBandLowpassCascade_.process(dry);
         // High non-band: HP at highFreq
-        float highNonBand = nonBandHighpassCascade_.process(input);
+        float highNonBand = nonBandHighpassCascade_.process(dry);
 
         // Step 2: Frequency shift the band signal (FR-029)
         float shiftedBand = shifter_.process(bandSignal);
@@ -470,6 +489,13 @@ private:
     double sampleRate_ = 44100.0;
     float maxBandFrequencyHz_ = kMaxAudioFreqHz;
     bool prepared_ = false;
+
+    // The input delayed by the reducer's reference-grid latency (setReferenceGrid): the dry and the
+    // non-band paths, so they meet the aliased band in time
+    static constexpr unsigned kGridDelayMask = 127U;
+    static_assert(SampleRateReducer::kMaxGridLatencySamples <= static_cast<int>(kGridDelayMask));
+    std::array<float, kGridDelayMask + 1> gridDelay_{};
+    unsigned gridDelayHead_ = 0;
 };
 
 } // namespace Krate::DSP

@@ -288,6 +288,10 @@ void DistortionAdapter::prepareRateDependent(double rate) noexcept {
     // The ratio is against 44.1 kHz times the band's clock factor (BR-117, design 2.18): a 44.1 kHz host is
     // unchanged at every clock factor (the reference equals the rate) and every other host matches it
     srReducer_.setReferenceRate(Krate::DSP::kVoicingReferenceRateHz * (rate / hostRate_));
+    // On the reference grid (T9.71): the hold, jitter and smoothing run at 44.1 kHz instants and are resampled to
+    // the clock, so a 48 kHz-based host hears the 44.1 kHz staircase (a 44.1 kHz host: the reference is the rate).
+    // Its latency is the type's (latencyFor, updateBlockLatency)
+    srReducer_.setReferenceGrid(true);
     srReducer_.prepare(rate);
 
     // Dynamic/temporal
@@ -308,6 +312,7 @@ void DistortionAdapter::prepareRateDependent(double rate) noexcept {
 
     // Digital continued
     aliasing_.setReferenceRate(Krate::DSP::kVoicingReferenceRateHz * (rate / hostRate_));
+    aliasing_.setReferenceGrid(true);  // T9.71, as srReducer_ above
     aliasing_.prepare(rate, blockSize);
     bitwiseMangler_.prepare(rate);
 
@@ -595,9 +600,11 @@ void DistortionAdapter::resetProcessorFor(DistortionType type) noexcept {
 
 void DistortionAdapter::updateBlockLatency() noexcept {
     if (currentType_ != DistortionType::Spectral) {
+        // 0, or SampleReduce and Aliasing on the reference grid: its latency, their dry image delayed with it (T9.71)
+        const int latency = latencyFor(currentType_, typeParams_.fftSize, hostRate_);
         // setParams runs per sample on the morph path: nothing to do in the common case
-        if (blockLatency_ != 0) {
-            blockLatency_ = 0;
+        if (blockLatency_ != latency) {
+            blockLatency_ = latency;
             specPad_ = 0;
             refreshLatencyMode();
         }

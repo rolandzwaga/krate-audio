@@ -1346,3 +1346,85 @@ TEST_CASE("AliasingEffect: a reference rate keeps the aliasing pattern in Hz at 
         CHECK(distance <= 1.5);
     }
 }
+
+// Block-rate audit T9.71 (user listening 2026-12-12, Disrumpo's Sharp Focus): on the reference grid the effect sounds
+// as at 44.1 kHz at 48 kHz too, the dry and non-band paths meet the delayed band, and 44.1 kHz is unchanged
+TEST_CASE("AliasingEffect_ReferenceGridSoundsAs44k1AndStaysAligned", "[aliasing][rate][block-rate]") {
+    auto render = [](double fs, float factor, bool grid, std::vector<float> x) {
+        AliasingEffect effect;
+        effect.setReferenceRate(44100.0);
+        effect.setReferenceGrid(grid);
+        effect.setDownsampleFactor(factor);
+        effect.setFrequencyShift(200.0f);
+        effect.setMix(1.0f);
+        effect.prepare(fs, 512);
+        effect.process(x.data(), x.size());
+        return x;
+    };
+
+    SECTION("band distance against 44.1 kHz at 48, 96 and 192 kHz") {
+        for (const float factor : {4.0f, 8.0f}) {
+            const auto reference = aleBandsDb(render(44100.0, factor, true, aleSignal(44100.0, 2.0)),
+                                              static_cast<std::size_t>(std::llround(0.25 * 44100.0)), 44100.0);
+            for (const double fs : {48000.0, 96000.0, 192000.0}) {
+                const auto bands = aleBandsDb(render(fs, factor, true, aleSignal(fs, 2.0)),
+                                              static_cast<std::size_t>(std::llround(0.25 * fs)), fs);
+                double s2 = 0.0;
+                for (std::size_t b = 0; b < bands.size(); ++b) {
+                    const double d = bands[b] - reference[b];
+                    s2 += d * d;
+                }
+                const double distance = std::sqrt(s2 / static_cast<double>(kAleBands));
+                INFO("factor " << factor << " at " << fs << " Hz: band distance " << distance << " dB vs 44.1 kHz");
+                CHECK(distance <= 1.5);
+            }
+        }
+    }
+
+    SECTION("44.1 kHz: the grid changes nothing, sample for sample") {
+        const auto x = aleSignal(44100.0, 0.5);
+        const auto plain = render(44100.0, 4.0f, false, x);
+        const auto grid = render(44100.0, 4.0f, true, x);
+        std::size_t differing = 0;
+        for (std::size_t i = 0; i < x.size(); ++i) {
+            if (plain[i] != grid[i]) ++differing;
+        }
+        CHECK(differing == 0u);
+    }
+
+    SECTION("the non-band path is the processing without the grid, delayed by latencySamples()") {
+        constexpr double fs = 96000.0;
+        std::vector<float> x(static_cast<std::size_t>(0.2 * fs));
+        for (std::size_t i = 0; i < x.size(); ++i) {
+            x[i] = 0.5f * static_cast<float>(std::sin(6.28318530717958647692 * 150.0 * static_cast<double>(i) / fs));
+        }
+        AliasingEffect probe;
+        probe.setReferenceRate(44100.0);
+        probe.setReferenceGrid(true);
+        probe.prepare(fs, 512);
+        const int latency = probe.latencySamples();
+        INFO("latency " << latency << " samples = " << 1000.0 * latency / fs << " ms");
+        REQUIRE(latency > 0);
+        CHECK(1000.0 * latency / fs <= 0.25);
+        auto renderBand = [&](bool grid) {
+            AliasingEffect effect;
+            effect.setReferenceRate(44100.0);
+            effect.setReferenceGrid(grid);
+            effect.setAliasingBand(4000.0f, 8000.0f);
+            effect.setDownsampleFactor(4.0f);
+            effect.setMix(0.6f);
+            effect.prepare(fs, 512);
+            std::vector<float> y = x;
+            effect.process(y.data(), y.size());
+            return y;
+        };
+        const auto plain = renderBand(false);
+        const auto grid = renderBand(true);
+        double worst = 0.0;
+        for (std::size_t i = static_cast<std::size_t>(0.05 * fs); i < x.size(); ++i) {
+            worst = std::max(worst, std::abs(static_cast<double>(grid[i] - plain[i - static_cast<std::size_t>(latency)])));
+        }
+        INFO("worst difference " << worst);
+        CHECK(worst <= 1e-4);
+    }
+}
