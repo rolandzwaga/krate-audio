@@ -424,7 +424,7 @@ Steinberg::tresult PLUGIN_API Processor::setupProcessing(
     // wants every cell tick (wantsCell), so a call is cut there; the cap (T3.33) keeps every slice within the
     // sidechain downmix buffer; nextCut cuts at the live analysis hop.
     slicer_->prepare(sampleRate_,
-        Krate::Plugins::SliceClocks{.cell = {.clock = &cell_}, .maxSlice = kMaxSliceSamples});
+        Krate::Plugins::SliceClocks{.cell = {.clock = &cell_}, .controller = {}, .maxSlice = kMaxSliceSamples});
 
     return AudioEffect::setupProcessing(newSetup);
 }

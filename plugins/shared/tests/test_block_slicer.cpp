@@ -1463,7 +1463,7 @@ TEST_CASE("BlockSlicer_StateLoadDropsPendingBeforeClearingRequest", "[shared][bl
     // order; it holds a BlockAutomation of its own, so this case drives renderSliced, whose automation is a parameter.
     ControlClock cell;
     cell.prepare(ControlClock::referenceTime(512, 44100.0));
-    const SliceClocks clocks{.cell = SliceClock{.clock = &cell, .slicerAdvances = true}};
+    const SliceClocks clocks{.cell = SliceClock{.clock = &cell, .slicerAdvances = true}, .controller = {}, .maxSlice = 0};
     Krate::Plugins::BlockEventCursor<> cursor;
     Krate::Plugins::HostTransport transport;
     auto automation = std::make_unique<DropObservingAutomation>();

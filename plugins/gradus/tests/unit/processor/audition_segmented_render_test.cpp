@@ -146,7 +146,7 @@ std::vector<float> render(const Timeline& tl, const std::vector<int32>& cycle) {
         const std::int64_t e = s + n - 1;
 
         ctx.state = ProcessContext::kPlaying | ProcessContext::kTempoValid | ProcessContext::kTimeSigValid |
-                    (tl.musicalTime ? ProcessContext::kProjectTimeMusicValid : 0u);
+                    (tl.musicalTime ? static_cast<Steinberg::uint32>(ProcessContext::kProjectTimeMusicValid) : 0u);
         ctx.projectTimeSamples = s;
         ctx.projectTimeMusic = static_cast<double>(s) / kRate * (ctx.tempo / 60.0);
 

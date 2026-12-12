@@ -94,7 +94,7 @@ Steinberg::tresult PLUGIN_API Processor::setupProcessing(
 
     // The shared slicer with the reference cell and the slice cap (block-rate design 2.4, 2.9, 3 "Iterum")
     cell_.prepare(Krate::DSP::ControlClock::referenceTime(512, sampleRate_));
-    slicer_->prepare(sampleRate_, Krate::Plugins::SliceClocks{.cell = {.clock = &cell_}, .maxSlice = kMaxSlice});
+    slicer_->prepare(sampleRate_, Krate::Plugins::SliceClocks{.cell = {.clock = &cell_}, .controller = {}, .maxSlice = kMaxSlice});
     // The input of a call whose input bus is missing or inactive (process_bus.h, resolveInputOrSilence)
     silence_.assign(kMaxSlice, 0.0f);
 

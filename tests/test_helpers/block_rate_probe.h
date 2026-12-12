@@ -956,7 +956,7 @@ public:
             }
             ctx.state = ProcessContext::kTempoValid | ProcessContext::kTimeSigValid | ProcessContext::kProjectTimeMusicValid |
                         ProcessContext::kBarPositionValid | ProcessContext::kContTimeValid |
-                        (playing ? ProcessContext::kPlaying : 0u);
+                        (playing ? static_cast<Steinberg::uint32>(ProcessContext::kPlaying) : 0u);
             ctx.projectTimeMusic = musicPos;
             ctx.barPositionMusic = std::floor(musicPos / 4.0) * 4.0;
             ctx.projectTimeSamples = songSamples;

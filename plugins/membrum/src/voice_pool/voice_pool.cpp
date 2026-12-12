@@ -858,6 +858,8 @@ void VoicePool::finishRetiredSlot(int slot) noexcept
     // note-off then finds no Active slot for it. A same-note
     // retrigger reuses the note's own slot, so at most one slot
     // holds this note.
+    if (slot < 0 || slot >= kMaxVoices)
+        return;
     const auto allocSlot = static_cast<std::size_t>(slot);
     if (allocator_.getVoiceState(allocSlot) == Krate::DSP::VoiceState::Active)
     {

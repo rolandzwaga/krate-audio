@@ -1379,13 +1379,14 @@ private:
         const __m128 uu = _mm_set1_ps(u);
         // Each lane sums its four products as a tree, (p0 + p1) + (p2 + p3),
         // not a running sum: half the dependent adds (T5.83).
-        std::array<__m128, 4> prod{};
-        for (int k = 0; k < 4; ++k) {
-            const __m128 r0 = _mm_loadu_ps(row0 + static_cast<std::ptrdiff_t>(4) * k);
-            const __m128 h = _mm_add_ps(r0, _mm_mul_ps(uu, _mm_sub_ps(_mm_loadu_ps(row1 + static_cast<std::ptrdiff_t>(4) * k), r0)));
-            prod[static_cast<size_t>(k)] = _mm_mul_ps(h, _mm_loadu_ps(x.data() + static_cast<std::ptrdiff_t>(4) * k));
-        }
-        _mm_storeu_ps(acc.data(), _mm_add_ps(_mm_add_ps(prod[0], prod[1]), _mm_add_ps(prod[2], prod[3])));
+        // One product per group of four taps; a lambda, not std::array<__m128, 4>, whose template argument drops
+        // __m128's alignment attribute (GCC -Wignored-attributes).
+        const auto product = [&](std::ptrdiff_t k) noexcept {
+            const __m128 r0 = _mm_loadu_ps(row0 + 4 * k);
+            const __m128 h = _mm_add_ps(r0, _mm_mul_ps(uu, _mm_sub_ps(_mm_loadu_ps(row1 + 4 * k), r0)));
+            return _mm_mul_ps(h, _mm_loadu_ps(x.data() + 4 * k));
+        };
+        _mm_storeu_ps(acc.data(), _mm_add_ps(_mm_add_ps(product(0), product(1)), _mm_add_ps(product(2), product(3))));
 #else
         std::array<float, kGlideSincTaps> prod{};
         for (size_t t = 0; t < static_cast<size_t>(kGlideSincTaps); ++t)
