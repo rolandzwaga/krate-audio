@@ -4,7 +4,6 @@ Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Acoustic/Acoustic Studio Kit
 Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Acoustic/Acoustic Studio Kit|rate|96k vs 44.1k|release_ms  # BR-210
 Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Electronic/Modular West Coast|rate|192k vs 44.1k|centroid_pct  # BR-087 ruled 2026-12-02
 Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Electronic/Modular West Coast|rate|192k vs 44.1k|peak_db  # unassigned
-Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Unnatural/Drone and Sustain|rate|192k vs 44.1k|peak_db  # T7.5 regression under investigation, held 2026-12-10 (not accepted)
 Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Unnatural/Drone and Sustain|rate|96k vs 44.1k|peak_db  # T7.5 regression under investigation, held 2026-12-10 (not accepted)
 Membrum_BlockRate_Presets_Rate_1|preset:Kit Presets/Unnatural/Experimental FX Kit|rate|192k vs 44.1k|release_ms  # BR-210
 Membrum_BlockRate_Presets_Rate_1|preset:Kit Presets/Unnatural/Experimental FX Kit|rate|96k vs 44.1k|release_ms  # BR-210
