@@ -196,12 +196,12 @@ inline constexpr int kLmTries = 12;
 inline constexpr double kMaxRootRadius = 0.9999;
 inline constexpr double kDbPerLogPower = 4.342944819032518;   // 10 / ln 10
 inline constexpr double kTwoPi = 6.283185307179586;
-inline constexpr double kPi = 3.141592653589793;
+inline constexpr double kPi = std::numbers::pi;
 
 /// A monic polynomial {1, c1, c2} in z^-1.
 using Poly = std::array<double, 3>;
 using Params = std::array<double, kMaxParams>;
-using Matrix = std::array<double, kPoints * kMaxParams>;
+using Matrix = std::array<double, static_cast<std::size_t>(kPoints) * kMaxParams>;
 using Column = std::array<double, kPoints>;
 
 /// A magnitude the caller returned, kept finite and positive.
@@ -425,7 +425,7 @@ inline void residuals(const Section& s, const Grid& g, Column& r) noexcept {
         const Section s = unpack(q, order);
         residuals(s, g, r);
         const double base = weightedCost(r, weights, g.count);
-        std::array<double, kMaxParams * kMaxParams> h{};
+        std::array<double, static_cast<std::size_t>(kMaxParams) * kMaxParams> h{};
         Params grad{};
         for (int i = 0; i < g.count; ++i) {
             if (!g.band[i] && !(r[i] > 0.0))

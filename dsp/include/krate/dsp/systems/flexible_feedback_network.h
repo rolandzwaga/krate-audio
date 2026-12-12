@@ -526,7 +526,7 @@ private:
             const double num = fit.b0 + fit.b1 + fit.b2;
             const double den = 1.0 + fit.a1 + fit.a2;
             double scale = (std::fabs(num) > 1e-12) ? den / num : 1.0;
-            MatchSection s{fit.b0 * scale, fit.b1 * scale, fit.b2 * scale, fit.a1, fit.a2};
+            MatchSection s{.b0 = fit.b0 * scale, .b1 = fit.b1 * scale, .b2 = fit.b2 * scale, .a1 = fit.a1, .a2 = fit.a2};
             // Nor above unity anywhere up to fs / 2 (the fit's band ends at
             // 22.05 kHz; above it the section is free): the one-pole never is.
             double peak = 1.0;

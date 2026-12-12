@@ -52,6 +52,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 #include <numeric>
 #include <utility>
 #include <vector>
@@ -112,7 +113,7 @@ public:
         const double beta = 0.1102 * (stopbandDb - 8.7);
         const double i0Beta = static_cast<double>(Window::besselI0(static_cast<float>(beta)));
         const double radius = static_cast<double>(half_);
-        constexpr double kPiD = 3.141592653589793;
+        constexpr double kPiD = std::numbers::pi;
         std::vector<double> row(taps_);
         for (std::size_t p = 0; p < rows; ++p) {
             const double frac = static_cast<double>(p) / static_cast<double>(phases_);

@@ -69,7 +69,13 @@ bool sameEvent(const ArpEvent& a, const ArpEvent& b) {
 
 std::string describe(const ArpEvent& e) {
     std::ostringstream s;
-    s << (e.type == ArpEvent::Type::NoteOn ? "on" : (e.type == ArpEvent::Type::NoteOff ? "off" : "skip"))
+    const char* kind = "skip";
+    if (e.type == ArpEvent::Type::NoteOn) {
+        kind = "on";
+    } else if (e.type == ArpEvent::Type::NoteOff) {
+        kind = "off";
+    }
+    s << kind
       << " note " << static_cast<int>(e.note) << " vel " << static_cast<int>(e.velocity) << " at "
       << e.sampleOffset;
     return s.str();

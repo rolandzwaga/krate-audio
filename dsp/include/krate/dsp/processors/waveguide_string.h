@@ -244,7 +244,7 @@ public:
             std::fill_n(out, numSamples, 0.0f);
             return;
         }
-        std::array<float, kReadAheadMax> feedback;
+        std::array<float, kReadAheadMax> feedback{};
         size_t done = 0;
         while (done < numSamples) {
             const size_t run = std::min(numSamples - done, readAheadLimit());
@@ -1372,22 +1372,22 @@ private:
         // SSE2 as one vector (T5.80: a read() per tap and one running sum made
         // this read most of a gliding sample's cost at 48 kHz, about 8 ns).
         const auto first = static_cast<size_t>(i0 - (kGlideSincHalf - 1)) - ahead;
-        std::array<float, kGlideSincTaps> x;
+        std::array<float, kGlideSincTaps> x{};
         bridgeSideDelay_.readRun(first, x);
         std::array<float, 4> acc{};
 #if KRATE_WAVEGUIDE_SSE2
         const __m128 uu = _mm_set1_ps(u);
         // Each lane sums its four products as a tree, (p0 + p1) + (p2 + p3),
         // not a running sum: half the dependent adds (T5.83).
-        std::array<__m128, 4> prod;
+        std::array<__m128, 4> prod{};
         for (int k = 0; k < 4; ++k) {
-            const __m128 r0 = _mm_loadu_ps(row0 + 4 * k);
-            const __m128 h = _mm_add_ps(r0, _mm_mul_ps(uu, _mm_sub_ps(_mm_loadu_ps(row1 + 4 * k), r0)));
-            prod[static_cast<size_t>(k)] = _mm_mul_ps(h, _mm_loadu_ps(x.data() + 4 * k));
+            const __m128 r0 = _mm_loadu_ps(row0 + static_cast<std::ptrdiff_t>(4) * k);
+            const __m128 h = _mm_add_ps(r0, _mm_mul_ps(uu, _mm_sub_ps(_mm_loadu_ps(row1 + static_cast<std::ptrdiff_t>(4) * k), r0)));
+            prod[static_cast<size_t>(k)] = _mm_mul_ps(h, _mm_loadu_ps(x.data() + static_cast<std::ptrdiff_t>(4) * k));
         }
         _mm_storeu_ps(acc.data(), _mm_add_ps(_mm_add_ps(prod[0], prod[1]), _mm_add_ps(prod[2], prod[3])));
 #else
-        std::array<float, kGlideSincTaps> prod;
+        std::array<float, kGlideSincTaps> prod{};
         for (size_t t = 0; t < static_cast<size_t>(kGlideSincTaps); ++t)
             prod[t] = (row0[t] + u * (row1[t] - row0[t])) * x[t];
         for (size_t l = 0; l < 4; ++l)
@@ -1477,9 +1477,9 @@ private:
             };
             const auto current = [](double) { return 1.0; };
             const ReferenceSectionFit s = fitSectionToReference(target, current, fs, 20.0, 16000.0, 2);
-            table[static_cast<size_t>(i)] = {static_cast<float>(s.b0), static_cast<float>(s.b1),
-                                             static_cast<float>(s.b2), static_cast<float>(s.a1),
-                                             static_cast<float>(s.a2)};
+            table[static_cast<size_t>(i)] = {.b0 = static_cast<float>(s.b0), .b1 = static_cast<float>(s.b1),
+                                             .b2 = static_cast<float>(s.b2), .a1 = static_cast<float>(s.a1),
+                                             .a2 = static_cast<float>(s.a2)};
         }
         return table;
     }
@@ -1585,8 +1585,8 @@ private:
         const float u = pos - static_cast<float>(i);
         const ReadMatchSection& lo = readMatchTable_[static_cast<size_t>(i)];
         const ReadMatchSection& hi = readMatchTable_[static_cast<size_t>(i) + 1];
-        readSection_ = {lo.b0 + u * (hi.b0 - lo.b0), lo.b1 + u * (hi.b1 - lo.b1), lo.b2 + u * (hi.b2 - lo.b2),
-                        lo.a1 + u * (hi.a1 - lo.a1), lo.a2 + u * (hi.a2 - lo.a2)};
+        readSection_ = {.b0 = lo.b0 + u * (hi.b0 - lo.b0), .b1 = lo.b1 + u * (hi.b1 - lo.b1), .b2 = lo.b2 + u * (hi.b2 - lo.b2),
+                        .a1 = lo.a1 + u * (hi.a1 - lo.a1), .a2 = lo.a2 + u * (hi.a2 - lo.a2)};
 
         const double w = 2.0 * std::numbers::pi * static_cast<double>(f0) / static_cast<double>(sr);
         const double whole = std::floor(static_cast<double>(bridgeDelayFloat_));

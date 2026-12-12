@@ -273,7 +273,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/biquad.h",
-      "line": 412
+      "line": 417
     },
     {
       "name": "BiquadCascade",
@@ -281,7 +281,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/biquad.h",
-      "line": 559
+      "line": 564
     },
     {
       "name": "BiquadCoefficients",
@@ -3825,7 +3825,7 @@
       "scope": "Krate::DSP",
       "layer": "primitives",
       "header": "dsp/include/krate/dsp/primitives/streaming_resampler.h",
-      "line": 61
+      "line": 62
     },
     {
       "name": "SubharmonicEngine",

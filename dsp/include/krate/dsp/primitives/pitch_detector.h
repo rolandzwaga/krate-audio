@@ -122,7 +122,7 @@ public:
             maxLag_ = std::min(maxLag_, static_cast<std::size_t>(referenceScaledSamples(
                 static_cast<double>(kDefaultWindowSize - 1), sampleRate)));
             hop_ = static_cast<std::size_t>(referenceScaledSamples(
-                static_cast<double>(kDefaultWindowSize / 4), sampleRate));
+                static_cast<double>(kDefaultWindowSize) / 4.0, sampleRate));
         } else {
             hop_ = windowSize_ / 4;
         }

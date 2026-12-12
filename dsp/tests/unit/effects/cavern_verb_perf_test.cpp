@@ -97,6 +97,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <utility>
 
 using Krate::DSP::CavernVerb;
 
@@ -744,8 +745,8 @@ TEST_CASE("CavernVerb_CpuBudget", "[.perf][cavern]")
     REQUIRE(worst.recoveries == 0u);
     REQUIRE_FALSE(worst.shimmerActive);
     // 4096 samples in 44.1 kHz milliseconds, like kLatency48k (user ruling 2026-12-09, run-10 CPU lane): 4458.
-    REQUIRE(worst.latencySamples ==
-            static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(4096.0, kSr48)));
+    REQUIRE(std::cmp_equal(worst.latencySamples,
+                           Krate::DSP::referenceScaledSamples(4096.0, kSr48)));
     REQUIRE(worst.earlyTapCount == 12u);
     REQUIRE(worst.movingDampers > 0u);
     // setEarlySizeMs(600) really landed: the last tap sits materially further

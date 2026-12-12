@@ -348,7 +348,12 @@ namespace detail {
     const double gainA = std::sqrt(std::pow(10.0, static_cast<double>(gainDb) / 20.0));
     const double beta = std::sqrt(gainA) / q;
 
-    double b0 = 1.0, b1 = 0.0, b2 = 0.0, a0 = 1.0, a1 = 0.0, a2 = 0.0;
+    double b0 = 1.0;
+    double b1 = 0.0;
+    double b2 = 0.0;
+    double a0 = 1.0;
+    double a1 = 0.0;
+    double a2 = 0.0;
     switch (type) {
         case FilterType::Lowpass:
             b0 = (1.0 - cosOmega) / 2.0; b1 = 1.0 - cosOmega; b2 = b0;
@@ -723,12 +728,7 @@ public:
 private:
     /// True when a stage runs its double path (configure() at a low corner)
     [[nodiscard]] bool anyStageDouble() const noexcept {
-        for (const auto& stage : stages_) {
-            if (stage.precise_) {
-                return true;
-            }
-        }
-        return false;
+        return std::ranges::any_of(stages_, [](const auto& stage) { return stage.precise_; });
     }
 
     /// One stage, one sample: Biquad::process with the state in the caller's locals

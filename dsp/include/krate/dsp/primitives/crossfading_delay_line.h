@@ -196,7 +196,7 @@ private:
         const double num = fit.b0 + fit.b1 + fit.b2;
         const double den = 1.0 + fit.a1 + fit.a2;
         double scale = (std::fabs(num) > 1e-12) ? den / num : 1.0;
-        Section s{fit.b0 * scale, fit.b1 * scale, fit.b2 * scale, fit.a1, fit.a2};
+        Section s{.b0 = fit.b0 * scale, .b1 = fit.b1 * scale, .b2 = fit.b2 * scale, .a1 = fit.a1, .a2 = fit.a2};
         double peak = 1.0;
         constexpr int kPeakPoints = 1024;
         for (int k = 0; k <= kPeakPoints; ++k) {

@@ -146,7 +146,7 @@ TEST_CASE("BiquadSectionD_PartitionInvariantAndAllocationFree", "[primitives][bi
         {
             const TestHelpers::AllocationScope scope;
             s->setCoefficients(highpassSectionD(20.0, 0.7071, fs));
-            s->reset();
+            (*s).reset();
             for (const float v : input)
                 (void)s->process(static_cast<double>(v));
             allocations = TestHelpers::AllocationDetector::instance().getAllocationCount();

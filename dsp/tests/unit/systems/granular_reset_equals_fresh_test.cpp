@@ -161,7 +161,7 @@ TEST_CASE("GranularEngine_ResetEqualsFresh", "[granular_engine][reset][block-rat
                 float r = 0.0f;
                 e->process(input[i], input[i], l, r);
             }
-            e->reset();
+            (*e).reset();
         };
         Krate::TestSupport::checkResetEqualsFresh(grfMakeEngine, useThenReset, render, std::span<const float>(input));
     }

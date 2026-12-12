@@ -250,7 +250,7 @@ public:
 
     /// @brief The compander's coefficients at the prepared rate (BR-164)
     [[nodiscard]] CompanderCoefficients companderCoefficients() const noexcept {
-        return {compAttackCoeff_, compReleaseCoeff_, expAttackCoeff_, expReleaseCoeff_};
+        return {.compAttack = compAttackCoeff_, .compRelease = compReleaseCoeff_, .expAttack = expAttackCoeff_, .expRelease = expReleaseCoeff_};
     }
 
     // =========================================================================

@@ -1276,7 +1276,7 @@ private:
         if (numBins <= 1) return globalFeedback;
 
         const float refBin = static_cast<float>(bin) * refBinScale_;
-        const float normalizedBin = std::min(refBin / static_cast<float>(configuredFFTSize_ / 2), 1.0f);
+        const float normalizedBin = std::min(refBin / (static_cast<float>(configuredFFTSize_) * 0.5f), 1.0f);
         // tilt: -1.0 = full low bias, 0.0 = uniform, +1.0 = full high bias
         const float tiltFactor = 1.0f + tilt * (normalizedBin - 0.5f) * 2.0f;
         return std::clamp(globalFeedback * tiltFactor, 0.0f, kMaxFeedback);
@@ -1515,7 +1515,7 @@ private:
                 if (freezePhaseDrift_ > 0.0f) {
                     const float refBin = static_cast<float>(bin) * refBinScale_;
                     const float binFactor =
-                        1.0f + std::min(0.5f * refBin / static_cast<float>(configuredFFTSize_ / 2 + 1), 0.5f);
+                        1.0f + std::min(0.5f * refBin / (static_cast<float>(configuredFFTSize_) * 0.5f + 1.0f), 0.5f);
                     frozenPhaseL += freezePhaseDrift_ * binFactor;
                     frozenPhaseR += freezePhaseDrift_ * binFactor;
                 }
