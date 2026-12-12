@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The click layer sounds the same at every sample rate** — each hit plays the same click at 44.1 and 88.2 to 192 kHz as at 48 kHz, so the Friction, Noise Burst and coupled kick and tom pads keep their level and tone at high sample rates.
 - **A Friction pad hits as hard on its ninth note as on its first** — a voice that had just played a held Friction note struck the next one 20 to 26 dB too quietly.
 - **A held Friction note sustains at a steady level from hit to hit** — the held bow's level follows the pad's expected strike instead of one random draw of the click noise: the hit-to-hit spread drops from about 10 dB to about 2.5 dB, and the mean held level over 48 hits moves only +0.27 dB.
+- **Snare-wire noise starts the same after the host deactivates and reactivates** — the wire noise no longer carries its running pattern over, so the first snare hits sound as on a freshly loaded kit.
 
 ## [1.1.1] - 2026-12-01
 

@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **At high sample rates, noise colours, resonance glides, noise-filter wander and the noise bus stereo width behave as at 44.1 kHz.**
 - **Reconfiguring the plugin after automated playback renders like a freshly loaded instance.**
 - **Glass, Metal Plate and Ice bodies settle on the exact note pitch at every sample rate.** Their modes could stop up to half a cent short, by an amount the sample rate decided; on Ice Shelf a mode beside the note's 41st partial rang up to 11 dB louder at 96 kHz than at 44.1 kHz.
+- **The Radio Static noise keeps its brightness above 44.1 kHz** — its low-pass now keeps the response it has at 44.1 kHz at 88.2 to 192 kHz.
+- **The first note after the sound has died away is voiced like a fresh instance** — the engine no longer keeps the previous voice assignment once everything is silent.
 
 ## [1.1.1] - 2026-12-01
 

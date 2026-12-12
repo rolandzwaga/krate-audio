@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Reconfiguring the plugin after automating Resonator Bypass renders like a freshly loaded instance** — the body no longer starts bypassed and fades back in over 10 ms after a sample-rate, buffer-size or state change.
 - **The plugin reports its tail to the host**, so offline bounces no longer cut the reverb and echo ring-out.
 - **Glass, Metal Plate and Ice bodies settle on the exact note pitch at every sample rate.** Their modes could stop up to half a cent short, by an amount the sample rate decided, which moved a mode lying next to a partial of the note by several dB.
+- **The first note after the sound has died away is voiced like a fresh instance** — the engine no longer keeps the previous voice assignment once everything is silent.
 
 ## [1.1.1] - 2026-12-01
 

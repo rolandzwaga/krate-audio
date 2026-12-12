@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Sample Reduce and Aliasing sound as at 44.1 kHz at 48, 96 and 192 kHz** — at those rates they now hold and alias on the 44.1 kHz sample instants and resample the result, where a hold that is not a whole number of samples dulled the top octave and added low-frequency grit (Sweep / Sharp Focus, Lo-Fi / Sample Rate Crush). At those rates the two types add up to 0.23 ms of latency, which the other bands and the reported latency include; 44.1, 88.2 and 176.4 kHz are unchanged.
 - **No burst when Oversample Max changes on a Silicon Fuzz band** — the incoming oversampling path started on the Germanium transistor and crossfaded to Silicon, a burst of up to +11 dB at every sample rate, 44.1 kHz included (there a latency change masked part of it; the switch now peaks about 3 dB lower).
 - **Spectral Pad no longer ends in a stuck one-ear tone** — Allpass Resonant's Allpass Chain loop could latch, by chance, on a lasting ~1.2 kHz whistle in one channel after the input stopped; its loop gain now stays under unity, so the chain rings and decays. Spectral Pad, Allpass Shimmer and a few presets' tails change slightly at 44.1 kHz.
+- **A reactivated Disrumpo, or a project loaded after the host prepared it, sounds like a freshly loaded one** — leftover filter, oversampling and modulation state no longer colours the first notes.
 
 ## [1.2.1] - 2026-12-01
 

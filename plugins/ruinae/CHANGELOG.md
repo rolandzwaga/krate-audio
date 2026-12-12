@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Noise colours, the additive and spectral-freeze oscillators, reverb damping, Chaos and pitch-follower modulation and the Rungler behave as at 44.1 kHz at high sample rates** — the spectral-freeze oscillator played +827 cents sharp at 192 kHz.
 - **No heap corruption when the sample rate or buffer size changes** in modes that use the phase-vocoder pitch shifter.
 - **After the host deactivates and reactivates, the arpeggiator and random generators start like a freshly loaded plugin.**
+- **The Digital delay's echoes land at the 44.1 kHz echo time at every sample rate, and its loop level matches** — at 48 and 96 kHz the Digital loop peaked differently and a modulated delay crossfaded at other moments than at 44.1 kHz; 44.1 kHz is unchanged.
+- **The Hall reverb decays per band and correlates the same at every sample rate as at 44.1 kHz** — each frequency band now decays and decorrelates as at 44.1 kHz instead of drifting with the host rate.
+- **Ping-Pong echoes keep the 44.1 kHz brightness at every sample rate** *(shared DSP)* — the interpolation of a fractional-time echo read now has the same frequency response in Hz at every rate as at 44.1 kHz, so the echoes keep their tone.
 
 ## [1.2.1] - 2026-12-01
 

@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **After the host changes the buffer size or sample rate, or deactivates and reactivates, every mode starts like a freshly loaded one** — Granular, Shimmer, Ping-Pong, Reverse, Tape and the mode crossfade no longer carry leftover random sequences, glides or crossfade positions.
 - **The Tape factory presets load the echo times they were designed with** instead of a 20 ms comb (Slapback Echo 120 ms, Lo-Fi Groove 250 ms, Vintage Dub 375 ms, Studio Reel 500 ms, the others 280-600 ms), and every factory preset now carries a real Tape echo time for when you switch it to Tape. The Granular presets' Pitch Spray is the few semitones they were designed with instead of the maximum spray (Grain Storm keeps its 12 semitones).
 - **Digital mode's echoes land at the 44.1 kHz echo time at every sample rate** *(shared DSP)* — at 88.2 to 192 kHz the echoes came up to 3 samples early or 2 samples late, and a modulated Digital delay crossfaded at other moments than at 44.1 kHz, which raised its peak by about 1 dB at 48 and 96 kHz. 44.1 kHz is unchanged.
+- **Ping-Pong and Multi-Tap echoes keep the 44.1 kHz brightness at every sample rate** *(shared DSP)* — the interpolation of a fractional-time echo read now has the same frequency response in Hz at every rate as at 44.1 kHz, so the echoes keep their tone.
+- **After a reset, BBD, Shimmer and Reverse start like a freshly loaded mode** — leftover delay-line contents, clock phases and chunk positions no longer colour the first echoes after the host deactivates and reactivates.
 
 ## [1.2.1] - 2026-12-01
 

@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Loading a project or preset while audio runs no longer re-builds analysis state under the audio thread.**
 - **The plugin reports its tail to the host**, so offline bounces no longer cut the ring-out.
 - **No heap corruption when the sample rate or buffer size changes.**
+- **Every exciter drives the modal bank at the same strength at every sample rate** — Impact, Bow and the other exciters hit the physical-model resonators harder or softer the further the host rate was from 44.1 kHz; 44.1 kHz is unchanged.
+- **Bow Oversampling from a saved project reaches the bow exciter** — the saved Bow Oversampling setting is now applied to the bow exciters when a project or preset loads.
+- **Partials that change frequency keep their level at every sample rate** — a partial that re-rolled its amplitude when its frequency moved did so at a rate-dependent instant, up to 6.3 dB quieter than at 44.1 kHz; it now follows the 44.1 kHz instant and the sidechain's noisy partials match 44.1 kHz.
 
 ## [1.1.1] - 2026-12-01
 
