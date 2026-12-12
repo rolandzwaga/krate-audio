@@ -437,7 +437,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .param(0.0, modId(MPT::kSampleHoldRate), (5.0 - 0.1) / 49.9)
             .param(0.0, modId(MPT::kChaosSpeed), (2.0 - 0.05) / 19.95)
             .ramp(0.5, 1.5, modId(MPT::kMacro1Value), 0.0, 1.0)
-            .isStochastic();
+            .isStochastic();  // stochastic: ChaosModSource, dsp/include/krate/dsp/processors/chaos_mod_source.h (control-rate)
         route(s, 0, ModSource::Random, MD::bandParam(1, MD::kBandPan), 0.8);
         route(s, 1, ModSource::Chaos, MD::kSweepFrequency, 0.5);
         route(s, 2, ModSource::EnvFollower, MD::kGlobalMix, -0.5);
@@ -484,7 +484,7 @@ T::ProbeScenario scenario(const std::string& key) {
                 .input(mix({Sig::bandNoise(37, 0.15, 0.0, 2.4, 64, 40.0, 15000.0), gatedSine(220.0, 0.4, 0.0, 2.4)}), 2.4)
                 .param(0.0, modId(MPT::kSampleHoldRate), (5.0 - 0.1) / 49.9)
                 .param(0.0, modId(MPT::kRandomRate), (3.0 - 0.1) / 49.9)
-                .isStochastic();
+                .isStochastic();  // stochastic: SampleHoldSource, dsp/include/krate/dsp/processors/sample_hold_source.h (control-rate, with RandomSource)
             route(s, 0, ModSource::SampleHold, MD::bandParam(0, MD::kBandMorphX), 0.9);
             route(s, 1, ModSource::Random, MD::bandParam(0, MD::kBandMorphY), 0.8);
         } else {

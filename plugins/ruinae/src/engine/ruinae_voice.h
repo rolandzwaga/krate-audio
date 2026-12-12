@@ -864,6 +864,12 @@ public:
         oscB_.setParam(param, value);
     }
 
+    /// @brief T9.33 test seam: the seed of both oscillators' Noise slots.
+    void setNoiseSeedForTest(uint32_t seed) noexcept {
+        oscA_.setNoiseSeedForTest(seed);
+        oscB_.setNoiseSeedForTest(seed);
+    }
+
     /// @brief Set OSC A phase mode (Reset or Continuous).
     void setOscAPhaseMode(PhaseMode mode) noexcept {
         oscA_.setPhaseMode(mode);

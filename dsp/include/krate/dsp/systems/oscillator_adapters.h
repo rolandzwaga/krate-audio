@@ -216,6 +216,17 @@ public:
         }
     }
 
+    /// @brief T9.33 test seam (Noise only): another realisation of the noise
+    /// for the block-rate probe's N-seed means (NoiseOscillator::setSeed; a
+    /// reset() restarts from it). Every other type ignores it.
+    void setNoiseSeedForTest(uint32_t seed) noexcept {
+        if constexpr (std::is_same_v<OscT, NoiseOscillator>) {
+            osc_.setSeed(seed);
+        } else {
+            (void)seed;
+        }
+    }
+
     void setParam(OscParam param, float value) noexcept override {
         // PolyBLEP
         if constexpr (std::is_same_v<OscT, PolyBlepOscillator>) {

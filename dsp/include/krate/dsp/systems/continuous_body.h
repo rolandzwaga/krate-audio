@@ -466,8 +466,25 @@ public:
     /// THIS span rather than over one control chunk, so the peak-over-RMS
     /// statistic covers the same number of signal cycles at every sample rate -
     /// see updateExcitationComp for the SC-018 measurement that forces it.
-    /// 10 ms is 8 control chunks at 48 kHz and 15 at 96 kHz.
+    ///
+    /// The window is the 44.1 kHz one at every rate (block-rate audit T9.10,
+    /// RULE-1211, B2/B3): 7 whole control chunks at 44.1 kHz (448 samples,
+    /// 10.159 ms), and that same physical span, on sample-exact boundaries, at any
+    /// other rate - see configureExcitationComp. A window of whole chunks at each
+    /// rate was 10.67 ms at 48 kHz and 10.0 ms at 96 kHz, and clause 5's
+    /// stationarity gate, which compares each window's input RMS against a 0.08
+    /// log2 threshold, holds a different subset of windows for a different window
+    /// length on a low note (the window spans a fraction of its period). MEASURED,
+    /// Vorago Ice Shelf at 65.4 Hz, 3-6 s, engine channel: 48 kHz 1.7 dB and
+    /// 96 kHz 2.3 dB under 44.1 kHz.
     static constexpr float kEstimatorWindowMs = 10.0f;
+    /// The voicing reference rate (B3) whose control-chunk timing the estimator's
+    /// window and the input follower's chunk span reproduce at every rate.
+    static constexpr double kEstimatorReferenceRate = 44100.0;
+    /// The longest follower span, in control chunks, kept for the input RMS
+    /// follower (see controlStep): 64 samples at 44.1 kHz are 4.35 chunks at
+    /// 192 kHz. Rates above 5 x 44.1 kHz read a 5-chunk span.
+    static constexpr std::size_t kFollowerSpanChunks = 5;
     /// Relative `f_body` movement across one estimator window above which the
     /// estimate is HELD. 0.1 % is 1.7 cents per 10 ms - far below any glide
     /// SC-004 renders and far above the residual jitter of a settled pitch
@@ -480,6 +497,28 @@ public:
     /// window of noise, i.e. 0.04 in log2) averages out, short enough that the
     /// gate reopens promptly once a real level move has finished.
     static constexpr float kEstimatorLevelRefMs = 300.0f;
+    /// @brief Time constant of the smoothed window RMS the excitation-stationarity
+    ///        gate compares with that slow reference.
+    ///
+    /// A 10 ms window spans a fraction of a low note's period (15 ms at 65.4 Hz),
+    /// so its RMS jitters by more than kEstimatorLevelEpsilon and the windows the
+    /// gate accepted depended on where the note's onset fell against the window
+    /// grid (block-rate audit T9.56, RULE-1211, fix B, user ruling 2026-12-11).
+    /// MEASURED, Vorago Ice Shelf body at 44.1 kHz, 3-8 s: -2.2 to +0.9 dB over
+    /// onset shifts within one period with the raw window RMS, within 0.25 dB with
+    /// this one, at every rate. It changes the 44.1 kHz onset of such notes (Ice
+    /// Shelf 3-8 s -19.7 -> -24.9 dB, ruled); the settled level does not move.
+    static constexpr float kEstimatorLevelFastMs = 50.0f;
+    /// @brief How long, after the gate snaps its reference at an onset, the
+    ///        reference is the mean of the windows so far rather than the slow
+    ///        follower, and the estimate is held (updateExcitationComp's clause 5).
+    ///
+    /// Three kEstimatorLevelFastMs spans, so the smoothed level has settled from
+    /// the snapped window when the gate starts comparing. MEASURED offline on the
+    /// 65.4 Hz harmonic series at 44.1 kHz over 85 onset phases: largest |log2|
+    /// gate deviation after settling 0.057 (threshold 0.08), no window held;
+    /// 0.297 with the reference left on the snapped window.
+    static constexpr float kEstimatorLevelSettleMs = 150.0f;
     /// @brief log2 deviation of a window's input RMS from that slow reference
     ///        above which the estimate is HELD. 0.25 == 1.5 dB.
     ///
@@ -527,6 +566,19 @@ public:
     /// that is now running at its documented level is itself an audible event -
     /// SC-012's transition, glide and parameter-sweep clauses count it.
     static constexpr float kEstimatorDecreasePlantFactor = 0.25f;
+    /// @brief How far the plant must have charged to the current excitation
+    ///        before a DECREASE starts easing from the plant's own time constant
+    ///        to the fast law (updateExcitationComp's onset law).
+    ///
+    /// `charge` is the input level lagged by the plant time constant over the
+    /// smoothed input level now: 0 at an onset, 0.5 after 0.69 plant time
+    /// constants, 1 when charged. Up to half charged a decrease runs at
+    /// kEstimatorPlantFactor's time constant; from there it eases to the fast
+    /// law in proportion to what is left to charge.
+    static constexpr float kEstimatorChargedFrac = 0.5f;
+    /// Floor on that charge ratio, so the 1 / charge bound on the coupling's
+    /// onset over-read stays finite at the first window of an onset.
+    static constexpr float kMinEstimatorCharge = 1.0e-3f;
     /// Upper clamp on the estimator's per-chunk one-pole coefficient. The
     /// coefficient is formed as `chunkSec / tau` - the first-order form of
     /// `1 - exp(-chunkSec/tau)`, exact to 0.3 % at the 250 ms floor and cheaper
@@ -1297,6 +1349,8 @@ public:
         chunkSumSq_ = 0.0;
         chunkCount_ = 0;
         chunkPoisoned_ = false;
+        followerMsHistory_.fill(0.0);
+        restartEstimatorWindow();  // re-anchored on the cleared counter
         clampCount_ = 0;
         engineSampleCount_.fill(0);
 
@@ -1688,8 +1742,13 @@ public:
             const auto toGrid = kControlChunkSamples
                                 - static_cast<std::size_t>(sampleCounter_
                                                            % kControlChunkSamples);
+            // FR-033a's estimator window ends on its own physical-time boundary,
+            // which is a grid point at 44.1 kHz and its multiples and can fall
+            // inside a chunk elsewhere (configureExcitationComp).
+            const auto toWindow = static_cast<std::size_t>(
+                std::max<std::uint64_t>(estWindowLen_ - std::min(estWindowElapsed_, estWindowLen_), 1u));
             const std::size_t subChunk =
-                std::min({numSamples - done, toGrid, cloudChunkCap_});
+                std::min({numSamples - done, toGrid, cloudChunkCap_, toWindow});
 
             // 1. Mono-sum, finiteness scan and Sigma x^2 - all CARRIED across
             //    calls. The guard is applied AT THE POINT OF ACCUMULATION, never
@@ -1724,12 +1783,33 @@ public:
             sampleCounter_ += subChunk;
             done += subChunk;
 
+            // 2b. An estimator window that ends inside this chunk is closed here,
+            //     with the part of the chunk before the boundary; the control
+            //     step counts the rest into the next window.
+            estWindowElapsed_ += subChunk;
+            const auto chunkPos = static_cast<std::size_t>(sampleCounter_ % kControlChunkSamples);
+            if (chunkPos != 0 && estWindowElapsed_ >= estWindowLen_ && !estWindowPending_) {
+                const float part = static_cast<float>(chunkPos) / static_cast<float>(kControlChunkSamples);
+                // float-state-ok: a per-window sum of at most 31 chunk terms (192 kHz), cleared at every window
+                estSumSq_ += static_cast<float>(chunkSumSq_ / static_cast<double>(kControlChunkSamples));
+                // float-state-ok: a per-window chunk count (at most 31, 192 kHz), cleared at every window
+                estUnits_ += part;
+                closeEstimatorWindow();
+                estCarrySumSq_ = chunkSumSq_;
+                estCarryUnits_ = part;
+            }
+
             // 3. The control step fires ONLY on the absolute 64-grid, never on
             //    a sub-64 tail.
-            if ((sampleCounter_ % kControlChunkSamples) == 0) {
+            if (chunkPos == 0) {
                 const auto chunkRms = static_cast<float>(
                     std::sqrt(chunkSumSq_ / static_cast<double>(chunkCount_)));
-                controlStep(chunkRms);
+                if (estCarryUnits_ > 0.0f) {
+                    estCarryRestMs_ = static_cast<float>(
+                        std::max(chunkSumSq_ - estCarrySumSq_, 0.0)
+                        / static_cast<double>(kControlChunkSamples));
+                }
+                controlStep(takeFollowerRms(), chunkRms);
                 chunkSumSq_ = 0.0;
                 chunkCount_ = 0;
                 chunkPoisoned_ = false;
@@ -2061,15 +2141,77 @@ private:
     /// exactly once per `kControlChunkSamples`, never per sample, so the chunk
     /// period - not the sample period - is what the time constants are built
     /// against. That is also what makes the estimator block-size invariant.
+    ///
+    /// The window length is the 44.1 kHz one in physical time (see
+    /// kEstimatorWindowMs): `refChunks` whole chunks at 44.1 kHz, i.e.
+    /// `refChunks * 64 * fs / 44100` samples at `fs`, a fractional count the
+    /// window walker in processStereoBlock rounds window by window. At 44.1 kHz and
+    /// its multiples every boundary is a control-grid point; at 48 kHz a boundary
+    /// falls inside a chunk and the walker splits the chunk there.
+    /// `estWindowSeconds_` is that nominal span, the time step of every one-pole
+    /// the estimator advances once per window.
     void configureExcitationComp(float sr) noexcept
     {
         const float chunkSec = static_cast<float>(kControlChunkSamples) / std::max(sr, 1.0f);
-        estWindowChunks_ = std::max<std::uint32_t>(
-            1u, static_cast<std::uint32_t>(
-                    std::ceil((kEstimatorWindowMs * 1.0e-3f) / std::max(chunkSec, 1.0e-9f))));
-        estWindowSeconds_ = chunkSec * static_cast<float>(estWindowChunks_);
+        const float refChunkSec =
+            static_cast<float>(kControlChunkSamples) / static_cast<float>(kEstimatorReferenceRate);
+        const float refChunks = std::max(
+            1.0f, std::ceil((kEstimatorWindowMs * 1.0e-3f) / refChunkSec));
+        estWindowSamples_ = std::max(
+            static_cast<double>(refChunks) * static_cast<double>(kControlChunkSamples)
+                * (sampleRate_ / kEstimatorReferenceRate),
+            static_cast<double>(kControlChunkSamples));
+        estWindowSeconds_ = chunkSec
+            * static_cast<float>(estWindowSamples_ / static_cast<double>(kControlChunkSamples));
+        // The modal drive carries 1/G-hat and a modal G-hat grows as fs (a mode's
+        // peak gain is 1/(1 - R), R = exp(-b/fs)); see updateExcitationComp.
+        modalDriveRateScale_ = static_cast<float>(kEstimatorReferenceRate / sampleRate_);
+        restartEstimatorWindow();
+    }
+
+    /// @brief FR-033a: open a new estimator window at the control-grid point at or
+    ///        before the current sample, dropping what the old one accumulated.
+    ///
+    /// Anchoring on the grid point (not on the current sample) keeps the 44.1 kHz
+    /// window on whole chunks when a restart lands inside a chunk: that chunk
+    /// counts into the new window, as it always has.
+    void restartEstimatorWindow() noexcept
+    {
         estSumSq_ = 0.0f;
-        estChunks_ = 0;
+        estUnits_ = 0.0f;
+        estCarryUnits_ = 0.0f;
+        estCarrySumSq_ = 0.0;
+        estCarryRestMs_ = 0.0f;
+        estWindowPending_ = false;
+        estPendingPeak_ = 0.0f;
+        estPendingMs_ = 0.0f;
+        estWindowElapsed_ = sampleCounter_ % kControlChunkSamples;
+        estWindowFrac_ = 0.0;
+        advanceEstimatorWindowLength();
+    }
+
+    /// The next window's length in whole samples: the fractional nominal length,
+    /// with the rounding remainder carried so the boundaries never drift.
+    void advanceEstimatorWindowLength() noexcept
+    {
+        const double next = estWindowFrac_ + estWindowSamples_;
+        const double len = std::max(std::floor(next), 1.0);
+        estWindowLen_ = static_cast<std::uint64_t>(len);
+        estWindowFrac_ = next - len;
+    }
+
+    /// Close the current estimator window: its peak and mean square are handed to
+    /// the next control step's update and the next window opens.
+    void closeEstimatorWindow() noexcept
+    {
+        estPendingPeak_ = enginePeakAccum_;
+        estPendingMs_ = estSumSq_ / std::max(estUnits_, 1.0e-6f);
+        enginePeakAccum_ = 0.0f;
+        estSumSq_ = 0.0f;
+        estUnits_ = 0.0f;
+        estWindowPending_ = true;
+        estWindowElapsed_ -= std::min(estWindowElapsed_, estWindowLen_);
+        advanceEstimatorWindowLength();
     }
 
     /// @brief `dsp_utils.h`'s `softClip` (`:105-113`), restated rather than
@@ -2188,6 +2330,13 @@ private:
         const float noteLog2 = noteLog2Smoother_.getCurrentValue();
         bodyHz_ = std::clamp(std::exp2(refLog2 + (kt * (noteLog2 - refLog2))),
                              kMinNoteHz, kMaxNoteHz);
+    }
+
+    /// True once both pitch smoothers sit on their targets, i.e. f_body has
+    /// stopped moving (see applyEngineRetune's settle retune).
+    [[nodiscard]] bool pitchSettled() const noexcept
+    {
+        return keyTrackSmoother_.isComplete() && noteLog2Smoother_.isComplete();
     }
 
     /// FR-036: one law, three engines. Damping shapes `b3` (modal) / `S`
@@ -2798,10 +2947,18 @@ private:
             const float b1Eff = modalB1Eff(p);
             const float b3Eff = modalB3Eff(p);
 
+            // T9.74: the epsilon gate alone left the settled pitch up to
+            // kRetuneEpsilonCents short of f_body, by an amount the control grid
+            // decides (64 samples, a different span at every rate). A lightly
+            // damped mode near a partial of the input answers that offset by
+            // several dB (the Ice Shelf body's harmonic-41 line, 44.1 kHz against
+            // 96 kHz: 11 dB). Once the pitch smoothers have settled, one more
+            // retune lands the bank on f_body itself.
             const bool pitchDirty =
                 (slot.appliedBodyHz <= 0.0f)
                 || (std::fabs(1200.0f * std::log2(bodyHz_ / slot.appliedBodyHz))
-                    > kRetuneEpsilonCents);
+                    > kRetuneEpsilonCents)
+                || ((bodyHz_ != slot.appliedBodyHz) && pitchSettled());
             const bool dampingDirty =
                 (std::fabs(b1Eff - slot.appliedB1)
                  > kDampingEpsilonRel * std::max(slot.appliedB1, kMinB1))
@@ -3303,10 +3460,14 @@ private:
         enginePeakAccum_ = 0.0f;
         couplingEnv_ = 0.0f;
         engineInEnv_ = 0.0f;
+        estInputLag_ = 0.0f;
         estAppliedBodyHz_ = 0.0f;
         estLevelRef_ = 0.0f;
-        estSumSq_ = 0.0f;
-        estChunks_ = 0;
+        estLevelFast_ = 0.0f;
+        estLevelResnap_ = false;
+        estLevelSettleSum_ = 0.0f;
+        estLevelSettleN_ = 0u;
+        restartEstimatorWindow();
     }
 
     /// @brief FR-033a. RE-SCALE the estimate to a new material's seed, by the
@@ -3412,8 +3573,7 @@ private:
             excitationCompLog2_ = 0.0f;
             excitationComp_ = kMinExcitationComp;
             enginePeakAccum_ = 0.0f;
-            estSumSq_ = 0.0f;
-            estChunks_ = 0;
+            restartEstimatorWindow();
             return;
         }
 
@@ -3429,18 +3589,31 @@ private:
         // SC-018's 96 kHz-against-48 kHz steady-state RMS: 1.14 dB, against that
         // clause's 1.0 dB bound.
         //
-        // The peak accumulator is filled by `renderSub` and consumed HERE and
-        // only here, so it spans exactly the same samples as the RMS.
-        estSumSq_ += chunkRms * chunkRms;
-        ++estChunks_;
-        if (estChunks_ < estWindowChunks_) {
-            return;
+        // The peak accumulator is filled by `renderSub` and handed over by
+        // closeEstimatorWindow and only there, so it spans exactly the same
+        // samples as the RMS. The window's boundaries are the 44.1 kHz ones in
+        // physical time (configureExcitationComp); a boundary inside this chunk
+        // was closed by processStereoBlock, which left only the chunk's remainder
+        // (`estCarryUnits_` of it was the closed window's) to count here.
+        if (estCarryUnits_ > 0.0f) {
+            estSumSq_ += estCarryRestMs_;
+            // float-state-ok: a per-window chunk count (at most 31, 192 kHz), cleared at every window
+            estUnits_ += 1.0f - estCarryUnits_;
+            estCarryUnits_ = 0.0f;
+        } else {
+            estSumSq_ += chunkRms * chunkRms;
+            // float-state-ok: a per-window chunk count (at most 31, 192 kHz), cleared at every window
+            estUnits_ += 1.0f;
         }
-        const float windowPeak = enginePeakAccum_;
-        const float windowRms = std::sqrt(estSumSq_ / static_cast<float>(estChunks_));
-        enginePeakAccum_ = 0.0f;
-        estSumSq_ = 0.0f;
-        estChunks_ = 0;
+        if (!estWindowPending_) {
+            if (estWindowElapsed_ < estWindowLen_) {
+                return;
+            }
+            closeEstimatorWindow();  // the boundary is this grid point
+        }
+        estWindowPending_ = false;
+        const float windowPeak = estPendingPeak_;
+        const float windowRms = std::sqrt(estPendingMs_);
 
         const Slot& slot = slots_[static_cast<std::size_t>(soundingSlot_)];
         const float drive = exp10Fast(slot.driveLog10.getCurrentValue());
@@ -3481,7 +3654,19 @@ private:
         const float plantTauSec = std::max(estWindowSeconds_, slot.engineT60 / kT60OverB1);
         const float inAlpha = std::min(estWindowSeconds_ / plantTauSec, 1.0f);
         engineInEnv_ += inAlpha * ((drive * std::max(windowRms, kRmsFloor)) - engineInEnv_);
-        const float windowCoupling = windowPeak / std::max(engineInEnv_, kRmsFloor);
+        // float-state-ok: a one-pole stepped once per 10 ms window, read only as a 0..1 charge ratio
+        estInputLag_ += inAlpha * (std::max(windowRms, kRmsFloor) - estInputLag_);
+        // The denominator's floor is a DRIVE x RMS, so it scales as the drive does.
+        // A modal drive carries 1/G-hat, about 1/fs, so a fixed floor held the
+        // charging denominator on it 4x longer at 176.4 kHz than at 44.1 kHz: the
+        // coupling read low through the onset and the estimate kept a higher drive
+        // (MEASURED on the isolated body with clause 5 bypassed, Vorago Ice Shelf,
+        // 3-6 s, engine channel: +2.9 dB at 176.4 kHz and +3.4 dB at 192 kHz, both
+        // gone with this floor). The waveguide and comb bounds are per-period loop
+        // gains and do not move with the rate. Exactly kRmsFloor at 44.1 kHz.
+        const float inEnvFloor =
+            (slot.engine == Engine::Modal) ? kRmsFloor * modalDriveRateScale_ : kRmsFloor;
+        const float windowCoupling = windowPeak / std::max(engineInEnv_, inEnvFloor);
 
         // A PEAK follower on the coupling - fast attack, slow release. The slow
         // release is what makes the estimator conservative rather than merely
@@ -3513,22 +3698,61 @@ private:
         // Clause 5: the excitation level is not stationary across this window.
         // See kEstimatorLevelEpsilon for the measurement that forces it. The
         // reference is advanced ALWAYS, so the gate reopens on its own once the
-        // move has finished; only the estimate is held.
+        // move has finished; only the estimate is held. The level compared is the
+        // window RMS smoothed over kEstimatorLevelFastMs, not the window's own,
+        // so a low note's per-window jitter does not decide which windows count.
         const float levelRefAlpha =
             std::min(estWindowSeconds_ / (kEstimatorLevelRefMs * 1.0e-3f), 1.0f);
         const float levelNow = std::max(windowRms, kRmsFloor);
         bool levelMoved = false;
-        if (!(estLevelRef_ > kRmsFloor)) {
+        const bool unreferenced = !(estLevelRef_ > kRmsFloor);
+        if (unreferenced || estLevelResnap_) {
             // FIRST window after a clear: there is no reference yet, so there is
             // nothing to call stationary. SNAP the reference and HOLD - an
             // ungated first window is exactly the one taken at a note onset,
             // where the excitation is least stationary and the estimate has the
             // furthest to fall.
+            //
+            // The window AFTER it snaps again. The onset window holds the input
+            // for only part of its span, so its RMS - anywhere from the floor to
+            // the full level - depended on where the onset fell against the
+            // window grid, and the gate then stayed shut for anything from no
+            // window to 0.9 s while the reference caught up: Vorago Ice Shelf's
+            // 3-8 s level moved by 7 dB over onset shifts within one note period
+            // (block-rate audit T9.56). The second window is the first whole one.
+            estLevelResnap_ = unreferenced;
             estLevelRef_ = levelNow;
+            estLevelFast_ = levelNow;
+            estLevelSettleSum_ = levelNow;
+            estLevelSettleN_ = 1u;
             levelMoved = true;
         } else {
-            levelMoved = std::fabs(std::log2(levelNow / estLevelRef_)) > kEstimatorLevelEpsilon;
-            estLevelRef_ += levelRefAlpha * (levelNow - estLevelRef_);
+            const float levelFastAlpha =
+                std::min(estWindowSeconds_ / (kEstimatorLevelFastMs * 1.0e-3f), 1.0f);
+            // float-state-ok: a one-pole stepped once per 10 ms window, alpha 0.2, compared at 0.08 log2
+            estLevelFast_ += levelFastAlpha * (levelNow - estLevelFast_);
+            const auto settleWindows = static_cast<std::uint32_t>(std::ceil(
+                (kEstimatorLevelSettleMs * 1.0e-3f) / std::max(estWindowSeconds_, 1.0e-6f)));
+            if (estLevelSettleN_ <= settleWindows) {
+                // Settling: the reference is the mean of the windows since the
+                // snap, and the estimate is HELD. One window's RMS is anywhere in
+                // a low note's jitter range (0.64 log2 at 65.4 Hz), so a
+                // reference left on it held the gate shut until the 300 ms
+                // reference had walked off the error, again for as long as the
+                // onset phase decided. The hold is the onset hold above, now one
+                // fixed span: an open gate here let the estimate dive on a voice's
+                // attack ramp, which the comparison below would have caught.
+                // float-state-ok: a sum of at most 16 window levels, cleared at every snap
+                estLevelSettleSum_ += levelNow;
+                ++estLevelSettleN_;
+                estLevelRef_ = estLevelSettleSum_ / static_cast<float>(estLevelSettleN_);
+                levelMoved = true;
+            } else {
+                levelMoved =
+                    std::fabs(std::log2(std::max(estLevelFast_, kRmsFloor) / estLevelRef_))
+                    > kEstimatorLevelEpsilon;
+                estLevelRef_ += levelRefAlpha * (levelNow - estLevelRef_);
+            }
         }
 
         const float pitchRef = std::max(estAppliedBodyHz_, 1.0f);
@@ -3571,13 +3795,51 @@ private:
         // constant. A decrease runs at the fixed, fast
         // kExcitationCompDecreaseMs - see that constant for the sweep
         // measurement that forces the asymmetry.
-        const float errorLog2 = std::log2(compTarget) - excitationCompLog2_;
-        const float tauSec =
-            (errorLog2 < 0.0f)
-                ? std::max(kExcitationCompDecreaseMs * 1.0e-3f,
-                           kEstimatorDecreasePlantFactor * slot.engineT60 / kT60OverB1)
-                : std::max(kExcitationCompSmoothMs * 1.0e-3f,
-                           kEstimatorPlantFactor * slot.engineT60 / kT60OverB1);
+        //
+        // ONSET LAW (block-rate audit T9.56, ruling run24-T9.56-r1). While the
+        // resonator is still charging to the current excitation, the coupling
+        // reads high: the plant-lagged denominator has not caught up with an
+        // output whose faster partials already sound. `charge` is the drive-free
+        // input level lagged by the plant against the smoothed level now, so the
+        // coupling over-reads by at most 1 / charge; a DECREASE aims at the
+        // target corrected by that bound, and runs at the plant's own (increase)
+        // time constant until the plant is kEstimatorChargedFrac charged, then
+        // eases to the fast law. Without it the estimate fell 16 dB inside 1.5 s
+        // of an onset, 6 dB under where it settles, and climbed back for 20 s, so
+        // the seconds-scale level hung on the instant the gate first opened.
+        // MEASURED, Vorago Ice Shelf body at 44.1 kHz: lowest estimate 21.7 dB ->
+        // 25.4 dB against the 27.7 dB it settles at; Glass 18.6 -> 19.6 against
+        // 20.3. A charged plant (a sweep, a held note) keeps the fast decrease
+        // that protects headroom, and so does an engine whose estimated peak
+        // (targetPeak x the estimate over its target) is past the headroom
+        // kMaxUserDrive is designed to reach: the onset law trades a level
+        // overshoot for no undershoot, never the engine's headroom (MEASURED
+        // without this clause: ContinuousBody_SustainedDriveBounded (c), Strings,
+        // recovered peak 0.985 against 0.730).
+        const bool pastHeadroom =
+            (excitationCompLog2_ - std::log2(compTarget))
+            > std::log2(engineSoftClip(kTargetPeak * kMaxUserDrive) / targetPeak);
+        const float charge =
+            pastHeadroom
+                ? 1.0f
+                : std::clamp(estInputLag_ / std::max(estLevelFast_, kRmsFloor),
+                             kMinEstimatorCharge, 1.0f);
+        float errorLog2 = std::log2(compTarget) - excitationCompLog2_;
+        if (errorLog2 < 0.0f) {
+            errorLog2 = std::min(0.0f, std::log2(compTarget / charge) - excitationCompLog2_);
+        }
+        const float increaseTauSec = std::max(kExcitationCompSmoothMs * 1.0e-3f,
+                                              kEstimatorPlantFactor * slot.engineT60 / kT60OverB1);
+        float tauSec = increaseTauSec;
+        if (errorLog2 < 0.0f) {
+            const float decreaseTauSec =
+                std::max(kExcitationCompDecreaseMs * 1.0e-3f,
+                         kEstimatorDecreasePlantFactor * slot.engineT60 / kT60OverB1);
+            const float charging =
+                std::clamp((1.0f - charge) / (1.0f - kEstimatorChargedFrac), 0.0f, 1.0f);
+            tauSec = decreaseTauSec
+                     + (charging * (std::max(increaseTauSec, decreaseTauSec) - decreaseTauSec));
+        }
         const float alpha = std::min(estWindowSeconds_ / std::max(tauSec, 1.0e-6f),
                                      kMaxEstimatorAlpha);
         excitationCompLog2_ += alpha * errorLog2;
@@ -4044,14 +4306,46 @@ private:
         return true;
     }
 
+    /// @brief The input RMS the FR-034 follower reads: the mean square over one
+    ///        44.1 kHz control chunk's span (64 samples at 44.1 kHz, 1.451 ms),
+    ///        formed from this chunk's and the previous chunks' sums.
+    ///
+    /// The follower is asymmetric (50 ms attack, 200 ms release) in the squared
+    /// domain, so it reads above the true RMS by an amount that grows with the
+    /// spread of what it is fed, and a 64-sample chunk is a shorter span, with a
+    /// wider spread, at a higher rate (block-rate audit T9.10, RULE-1211): on a
+    /// low note's harmonic series the AGC gain fell with the rate. Shifts the
+    /// history, so call it exactly once per control step. At 44.1 kHz the span is
+    /// this one chunk and the value is the chunk's own RMS, bit for bit.
+    [[nodiscard]] float takeFollowerRms() noexcept
+    {
+        for (std::size_t k = followerMsHistory_.size() - 1; k > 0; --k) {
+            followerMsHistory_[k] = followerMsHistory_[k - 1];
+        }
+        followerMsHistory_[0] = chunkSumSq_;
+        const double span = std::min(sampleRate_ / kEstimatorReferenceRate,
+                                     static_cast<double>(followerMsHistory_.size()));
+        double remaining = span;
+        double acc = 0.0;
+        for (std::size_t k = 0; k < followerMsHistory_.size() && remaining > 0.0; ++k) {
+            const double take = std::min(remaining, 1.0);
+            acc += take * followerMsHistory_[k];
+            remaining -= take;
+        }
+        return static_cast<float>(
+            std::sqrt(acc / (span * static_cast<double>(kControlChunkSamples))));
+    }
+
     /// FR-005a clause 3: the control step runs in this FIXED order.
-    void controlStep(float chunkRms) noexcept
+    /// @param followerRms the follower's input, takeFollowerRms
+    /// @param chunkRms    this control chunk's own RMS, the estimator's input
+    void controlStep(float followerRms, float chunkRms) noexcept
     {
         // 1. RMS-follower advance (FR-034) -> rmsGain.
         //    The clamp is load-bearing: `processRMS` squares in float
         //    (envelope_follower.h:313) and a non-finite squaredEnvelope_ latches
         //    forever (:316-321).
-        const float followerIn = std::min(chunkRms, kMaxFollowerInput);
+        const float followerIn = std::min(followerRms, kMaxFollowerInput);
         inputRms_ = rmsFollower_.processSample(followerIn);
         rmsGain_ = agcEnabled_
                        ? std::clamp(kTargetInputRms / std::max(inputRms_, kRmsFloor),
@@ -4060,7 +4354,7 @@ private:
 
         // 1b. FR-033a's excitation compensation. BEFORE step 3, so the drive
         //     recomputed below already carries this chunk's estimate.
-        updateExcitationComp(followerIn);
+        updateExcitationComp(std::min(chunkRms, kMaxFollowerInput));
 
         // 2. G-hat recompute (FR-032). It does NOT get its own pass: it is
         //    computed at material assignment (assignSoundingSlotEngine) and
@@ -4220,9 +4514,14 @@ private:
         return isFiniteBits(chunkSumSq_) && isFiniteBits(inputRms_) && isFiniteBits(rmsGain_)
                && isFiniteBits(excitationCompLog2_) && isFiniteBits(excitationComp_)
                && isFiniteBits(couplingEnv_) && isFiniteBits(enginePeakAccum_)
-               && isFiniteBits(engineInEnv_) && isFiniteBits(estSumSq_)
+               && isFiniteBits(engineInEnv_) && isFiniteBits(estInputLag_) && isFiniteBits(estSumSq_)
                && isFiniteBits(estAppliedBodyHz_)
-               && isFiniteBits(estLevelRef_)
+               && isFiniteBits(estLevelRef_) && isFiniteBits(estLevelFast_)
+               && isFiniteBits(estLevelSettleSum_) && isFiniteBits(estUnits_) && isFiniteBits(estCarrySumSq_)
+               && isFiniteBits(estCarryRestMs_) && isFiniteBits(estPendingPeak_)
+               && isFiniteBits(estPendingMs_)
+               && std::all_of(followerMsHistory_.begin(), followerMsHistory_.end(),
+                              [](double v) { return isFiniteBits(v); })
                && isFiniteBits(bodyHz_) && isFiniteBits(crossfadePos_)
                && isFiniteBits(collapsePos_) && isFiniteBits(collapseBasePos_)
                && isFiniteBits(bypassPos_) && isFiniteBits(bypassBasePos_)
@@ -4304,6 +4603,7 @@ private:
         rmsFollower_.reset();
         inputRms_ = 0.0f;
         chunkSumSq_ = 0.0;
+        followerMsHistory_.fill(0.0);
         // FR-033a's estimator is patched, NOT cleared. `excitationComp_` is a
         // property of the excitation's coupling to the engine, not of the
         // poisoned state, and clearing it drops the body ~40 dB and then walks
@@ -4327,15 +4627,20 @@ private:
         if (!isFiniteBits(engineInEnv_)) {
             engineInEnv_ = 0.0f;
         }
+        if (!isFiniteBits(estInputLag_)) {
+            estInputLag_ = 0.0f;
+        }
         if (!isFiniteBits(estAppliedBodyHz_)) {
             estAppliedBodyHz_ = 0.0f;
         }
-        if (!isFiniteBits(estLevelRef_)) {
+        if (!isFiniteBits(estLevelRef_) || !isFiniteBits(estLevelFast_)
+            || !isFiniteBits(estLevelSettleSum_)) {
             estLevelRef_ = 0.0f;
+            estLevelFast_ = 0.0f;
+            estLevelSettleSum_ = 0.0f;
         }
         enginePeakAccum_ = 0.0f;
-        estSumSq_ = 0.0f;
-        estChunks_ = 0;
+        restartEstimatorWindow();
 
         snapSmootherIfNonFinite(keyTrackSmoother_, keyTracking_);
         snapSmootherIfNonFinite(noteLog2Smoother_, std::log2(noteHz_));
@@ -4621,17 +4926,54 @@ private:
     float couplingEnv_ = 0.0f;
     /// Plant-lagged engine input level - the coupling estimate's denominator.
     float engineInEnv_ = 0.0f;
+    /// The excitation's input level lagged by the plant's own time constant,
+    /// without the drive: how far the resonator has charged to the current
+    /// excitation (see updateExcitationComp's onset law).
+    float estInputLag_ = 0.0f;
     /// `bodyHz_` as of the previous estimator window - clause 4's reference.
     float estAppliedBodyHz_ = 0.0f;
     /// Slow reference for clause 5's excitation-stationarity gate.
     float estLevelRef_ = 0.0f;
+    /// The window RMS smoothed over kEstimatorLevelFastMs, which clause 5 compares
+    /// with that reference.
+    float estLevelFast_ = 0.0f;
+    /// Clause 5 snapped its reference on the window just closed, so the next
+    /// window snaps it again (see updateExcitationComp).
+    bool estLevelResnap_ = false;
+    /// The sum and count of the window RMS values since the last snap, whose mean
+    /// is the reference while it settles (kEstimatorLevelSettleMs).
+    float estLevelSettleSum_ = 0.0f;
+    std::uint32_t estLevelSettleN_ = 0u;
     /// Rebuilt in `prepare()`. The estimator's own coefficient is derived per
     /// control chunk from this and the sounding slot's `T60`, so a material
     /// change re-times the loop without a second configure pass.
     float estWindowSeconds_ = 0.0f;
-    std::uint32_t estWindowChunks_ = 1u;
+    /// The window's nominal length in samples, the 44.1 kHz window's span at this
+    /// rate (configureExcitationComp), and the walker that rounds it window by
+    /// window: the current window's length, the samples it has run and the
+    /// carried rounding remainder.
+    double estWindowSamples_ = 448.0;
+    double estWindowFrac_ = 0.0;
+    std::uint64_t estWindowLen_ = 448u;
+    std::uint64_t estWindowElapsed_ = 0u;
+    /// The open window's sum of per-chunk mean squares and how many chunks' worth
+    /// of samples it holds (a fraction at a boundary inside a chunk).
     float estSumSq_ = 0.0f;
-    std::uint32_t estChunks_ = 0u;
+    float estUnits_ = 0.0f;
+    /// A boundary inside a chunk: the fraction of that chunk the closed window
+    /// took, its sum of squares up to the boundary, and the rest's mean square.
+    float estCarryUnits_ = 0.0f;
+    double estCarrySumSq_ = 0.0;
+    float estCarryRestMs_ = 0.0f;
+    /// A closed window waiting for the next control step's update.
+    bool estWindowPending_ = false;
+    float estPendingPeak_ = 0.0f;
+    float estPendingMs_ = 0.0f;
+    /// 44.1 kHz / fs - see the coupling floor in updateExcitationComp.
+    float modalDriveRateScale_ = 1.0f;
+    /// The last kFollowerSpanChunks control chunks' sums of squares, newest
+    /// first - see takeFollowerRms.
+    std::array<double, kFollowerSpanChunks> followerMsHistory_{};
 
     // --- the control-grid walker (FR-005a) ------------------------------------
     /// Absolute sample position. Cleared ONLY by prepare()/reset().

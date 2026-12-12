@@ -190,7 +190,7 @@ T::ProbeScenario presetPhrase(const std::filesystem::path& file) {
                           S::bandNoise(11u, 0.08, 0.05, 3.5)}),
                    3.5)
             .onsetAt(0.0)
-            .isStochastic();
+            .isStochastic();  // stochastic: PatternFreezeMode, dsp/include/krate/dsp/effects/pattern_freeze_mode.h
         return s;
     }
     s.lasting(3.0)
@@ -202,7 +202,7 @@ T::ProbeScenario presetPhrase(const std::filesystem::path& file) {
         .onsetAt(0.85);
     const double delayMs = presetDelayMs(file);
     if (delayMs >= 60.0) s.withEchoes(delayMs / 1000.0);
-    if (category == "Granular" || file.stem().string() == "Random_Chaos") s.isStochastic();
+    if (category == "Granular" || file.stem().string() == "Random_Chaos") s.isStochastic();  // stochastic: GranularDelay, dsp/include/krate/dsp/effects/granular_delay.h
     return s;
 }
 
@@ -432,7 +432,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .lasting(2.5)
             .input(sumOf({S::toneBurst(300.0, 0.05, 1.2, 0.35), S::bandNoise(13u, 0.1, 0.05, 1.25)}), 1.25)
             .onsetAt(0.05)
-            .isStochastic();
+            .isStochastic();  // stochastic: GranularDelay, dsp/include/krate/dsp/effects/granular_delay.h
     } else if (key == "mode-spectral") {
         // FFT Size 2048 -> 4096 at 1.5007 s (the engine crossfade).
         s.state(stateWith(spectralSettings()))
@@ -555,7 +555,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .lasting(4.0)
             .input(freezeMusic(2.5), 2.5)
             .onsetAt(0.05)
-            .isStochastic();
+            .isStochastic();  // stochastic: PatternFreezeMode, dsp/include/krate/dsp/effects/pattern_freeze_mode.h
     } else if (key == "freeze-noise") {
         // Noise Bursts: pink, 1/8, band-pass 2 kHz with sweep.
         s.state(stateWith({{I::kModeId, modeNorm(M::Freeze)},
@@ -568,7 +568,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .lasting(4.0)
             .input(freezeMusic(2.5), 2.5)
             .onsetAt(0.05)
-            .isStochastic()
+            .isStochastic()  // stochastic: PatternFreezeMode, dsp/include/krate/dsp/effects/pattern_freeze_mode.h
             .broad();
     } else if (key == "freeze-scatter") {
         // Granular Scatter: density, position and size jitter, grain size off their defaults.
@@ -581,7 +581,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .lasting(4.0)
             .input(freezeMusic(2.5), 2.5)
             .onsetAt(0.05)
-            .isStochastic()
+            .isStochastic()  // stochastic: PatternFreezeMode, dsp/include/krate/dsp/effects/pattern_freeze_mode.h
             .broad();
     } else {
         FAIL("unknown scenario " << key);

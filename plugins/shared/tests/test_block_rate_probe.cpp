@@ -614,6 +614,172 @@ bool isNumber(const std::string& s) {
     return end == s.c_str() + s.size() && Krate::DSP::detail::isFinite(v);
 }
 
+// ---- T9.33: a stochastic toy (audio-rate noise judged on N-seed means) ----
+
+/// Noise: seeded noise (256 partials, log-uniform 200 Hz..4 kHz, random phases: a function of time, so its spectrum is
+///   the same at every rate) under a 5 ms attack / 50 ms release per note; the realisation depends on the rate (a
+///   different one at each rate, as a per-sample generator draws) and on the salt of hooks.reseedNoise.
+/// Offset: Noise, 0.8 dB louder at 192 kHz. Spread: Noise whose level is drawn per realisation in +-10 dB (no number
+/// of seeds resolves its mean). Deaf: the salt changes nothing. SaltZeroMoves: salt 0 is not the default seed.
+/// Bursts: Noise under three bursts per note (burstEnvelope), the loudest the second (a clap), over a bed at 0.2 x
+///   Noise's envelope, which steadies the spectrum.
+enum class NoiseToy : std::uint8_t { Noise, Offset, Spread, Deaf, SaltZeroMoves, Bursts };
+
+template <NoiseToy V>
+class StochasticToyProcessor final : public AudioEffect {
+public:
+    tresult PLUGIN_API initialize(FUnknown* context) override {
+        const tresult r = AudioEffect::initialize(context);
+        if (r != kResultOk) return r;
+        addAudioOutput(STR16("Out"), SpeakerArr::kStereo);
+        addEventInput(STR16("Events"), 1);
+        return kResultOk;
+    }
+    tresult PLUGIN_API setupProcessing(ProcessSetup& setup) override {
+        sampleRate_ = setup.sampleRate;
+        return AudioEffect::setupProcessing(setup);
+    }
+    tresult PLUGIN_API setActive(TBool state) override {
+        voices_ = {};
+        build();
+        return AudioEffect::setActive(state);
+    }
+    tresult PLUGIN_API canProcessSampleSize(int32 size) override { return size == kSample32 ? kResultTrue : kResultFalse; }
+    tresult PLUGIN_API setState(IBStream*) override { return kResultOk; }
+    tresult PLUGIN_API getState(IBStream* state) override {
+        double g = 1.0;
+        int32 put = 0;
+        return state != nullptr && state->write(&g, sizeof(g), &put) == kResultOk ? kResultOk : kResultFalse;
+    }
+    /// hooks.reseedNoise.
+    void setSaltForTest(std::uint32_t salt) {
+        salt_ = V == NoiseToy::SaltZeroMoves ? salt + 1 : salt;
+        build();
+    }
+
+    tresult PLUGIN_API process(ProcessData& data) override {
+        const int32 numEvents = data.inputEvents != nullptr ? data.inputEvents->getEventCount() : 0;
+        if (data.numSamples <= 0 || data.numOutputs < 1 || data.outputs[0].numChannels < 2) return kResultOk;
+        float* outL = data.outputs[0].channelBuffers32[0];
+        float* outR = data.outputs[0].channelBuffers32[1];
+        int32 nextEvent = 0;
+        for (int32 i = 0; i < data.numSamples; ++i) {
+            while (nextEvent < numEvents) {
+                Event ev{};
+                data.inputEvents->getEvent(nextEvent, ev);
+                if (ev.sampleOffset > i) break;
+                ++nextEvent;
+                if (ev.type == Event::kNoteOnEvent) voices_ = {true, 0, 0.0};
+                if (ev.type == Event::kNoteOffEvent && voices_.active) voices_.stage = 1;
+            }
+            double bursts = 0.0;
+            if (voices_.active) {
+                if constexpr (V == NoiseToy::Bursts) bursts = burstEnvelope(static_cast<double>(voices_.age++) / sampleRate_);
+                if (voices_.stage == 0) voices_.env = std::min(1.0, voices_.env + 1.0 / (0.005 * sampleRate_));
+                else voices_.env -= 1.0 / (0.05 * sampleRate_);
+                if (voices_.env <= 0.0) voices_ = {};
+            }
+            double x = 0.0;
+            for (auto& p : partials_) {
+                x += p.im;
+                const double re = p.re * p.cosW - p.im * p.sinW;
+                p.im = p.re * p.sinW + p.im * p.cosW;
+                p.re = re;
+            }
+            const double gain = V == NoiseToy::Bursts ? 0.2 * voices_.env + bursts : voices_.env;
+            const auto y = static_cast<float>(level_ * gain * x);
+            outL[i] = y;
+            outR[i] = y;
+        }
+        data.outputs[0].silenceFlags = 0;
+        return kResultOk;
+    }
+
+private:
+    struct Partial {
+        double re, im, cosW, sinW;
+    };
+    struct Voice {
+        bool active = false;
+        int stage = 0;  // 0 attack / sustain, 1 release
+        double env = 0.0;
+        std::int64_t age = 0;  // samples since the note-on (Bursts)
+    };
+    /// Bursts: three bursts 12 ms apart at 0.7, 1.0 and 0.85, each a 2 ms linear rise and a 3 ms exponential decay.
+    static double burstEnvelope(double u) {
+        constexpr std::array<double, 3> kAt{0.0, 0.012, 0.024};
+        constexpr std::array<double, 3> kGain{0.7, 1.0, 0.85};
+        double e = 0.0;
+        for (std::size_t b = 0; b < kAt.size(); ++b) {
+            const double d = u - kAt[b];
+            if (d < 0.0) continue;
+            e += kGain[b] * (d < 0.002 ? d / 0.002 : std::exp(-(d - 0.002) / 0.003));
+        }
+        return e;
+    }
+    void build() {
+        const std::uint32_t salt = V == NoiseToy::Deaf ? 0u : salt_;
+        // splitmix64's finalizer over (rate, salt): xorshift is linear over GF(2), so a seed XOR-combined from the rate
+        // and the salt gives every salt of one rate a common component, a bias of that rate's whole seed set.
+        std::uint64_t s = static_cast<std::uint64_t>(sampleRate_) * 0x9E3779B97F4A7C15ull + salt * 0x2545F4914F6CDD1Dull + 1u;
+        s = (s ^ (s >> 30)) * 0xBF58476D1CE4E5B9ull;
+        s = (s ^ (s >> 27)) * 0x94D049BB133111EBull;
+        s ^= s >> 31;
+        const auto next = [&s] {
+            s ^= s << 13;
+            s ^= s >> 7;
+            s ^= s << 17;
+            return static_cast<double>(s >> 11) * (1.0 / 9007199254740992.0);
+        };
+        for (int k = 0; k < 8; ++k) next();
+        constexpr int kPartials = 256;
+        partials_.clear();
+        for (int k = 0; k < kPartials; ++k) {
+            const double f = 200.0 * std::pow(4000.0 / 200.0, next());
+            const double ph = 2.0 * std::numbers::pi * next();
+            const double w = 2.0 * std::numbers::pi * f / sampleRate_;
+            partials_.push_back({std::cos(ph), std::sin(ph), std::cos(w), std::sin(w)});
+        }
+        level_ = 0.3 / std::sqrt(kPartials / 2.0);
+        if constexpr (V == NoiseToy::Offset) {
+            if (sampleRate_ > 191000.0) level_ *= std::pow(10.0, 0.8 / 20.0);
+        }
+        if constexpr (V == NoiseToy::Spread) level_ *= std::pow(10.0, (20.0 * next() - 10.0) / 20.0);
+    }
+
+    double sampleRate_ = 44100.0;
+    std::uint32_t salt_ = 0;
+    Voice voices_{};
+    std::vector<Partial> partials_;
+    double level_ = 0.0;
+};
+
+template <NoiseToy V>
+using NoiseToyHooks = Krate::TestSupport::BlockRateHooks<BlockRateToyController, StochasticToyProcessor<V>>;
+
+template <NoiseToy V>
+NoiseToyHooks<V> noiseToyHooks(const char* name, bool withReseed = true) {
+    NoiseToyHooks<V> hooks;
+    hooks.plugin = name;
+    if (withReseed) hooks.reseedNoise = [](StochasticToyProcessor<V>& p, std::uint32_t salt) { p.setSaltForTest(salt); };
+    return hooks;
+}
+
+/// One noise note, 0.05..0.45 s; FULL (every rate). stochastic: the toy's flag, set by the caller.
+Krate::TestSupport::ProbeScenario noiseScenario(const char* name) {
+    Krate::TestSupport::ProbeScenario s;
+    s.named(name).lasting(0.6).note(0.05, 69, 0.8f, 0.4);
+    return s;
+}
+
+/// The bad rows of the rate check other than the seed rows.
+std::vector<const Krate::TestSupport::ProbeRow*> badRateRows(const Rows& rows) {
+    std::vector<const Krate::TestSupport::ProbeRow*> out;
+    for (const auto& r : rows)
+        if (r.check == "rate" && r.verdict == "bad") out.push_back(&r);
+    return out;
+}
+
 }  // namespace
 
 TEST_CASE("BlockRateProbe_SelfTest_Clean", "[block-rate][selftest]") {
@@ -1609,4 +1775,156 @@ TEST_CASE("BlockRateProbe_Harness_ZeroLengthEvents", "[block-rate][selftest]") {
     CHECK(dropped.front()->verdict == "bad");
     REQUIRE(kept.size() == 1u);
     CHECK(kept.front()->verdict == "ok");
+}
+
+// ---- T9.33: stochastic scenarios judged on N-seed means ----
+
+TEST_CASE("BlockRateProbe_Stochastic_OneRenderFails", "[block-rate][selftest]") {
+    // (a) A different noise realisation at each rate fails the level and spectrum rows on one render (the Membrum rows).
+    namespace TS = Krate::TestSupport;
+    const Rows rows = TS::runRateChecks(noiseToyHooks<NoiseToy::Noise>("stoch-one", false), {noiseScenario("noise")}, "stoch");
+    const auto bad = badRateRows(rows);
+    printRows("one render", bad);
+    CHECK(std::ranges::any_of(bad, [](const TS::ProbeRow* r) {
+        return r->metric == "band_distance_db" || r->metric == "rms_db" || r->metric == "peak_db";
+    }));
+}
+
+TEST_CASE("BlockRateProbe_Stochastic_MeansPass", "[block-rate][selftest]") {
+    // (b) The same noise declared stochastic, with the reseed hook: judged on N-seed means (N >= 16), every row passes,
+    // the time rows (onset, attack, release) included.
+    namespace TS = Krate::TestSupport;
+    auto sc = noiseScenario("noise");
+    sc.isStochastic();  // stochastic: StochasticToyProcessor, plugins/shared/tests/test_block_rate_probe.cpp
+    const Rows rows = TS::runRateChecks(noiseToyHooks<NoiseToy::Noise>("stoch-means"), {sc}, "stoch");
+    const auto seeds = rowsWhere(rows, "rate", "44.1k seeds", "stochastic_");
+    printRows("seeds", seeds);
+    REQUIRE(seeds.size() == 1u);
+    CHECK(seeds.front()->metric == "stochastic_seeds");
+    CHECK(seeds.front()->verdict == "ok");
+    CHECK(seeds.front()->value >= 16.0);
+    const auto bad = badRateRows(rows);
+    printRows("means", bad);
+    CHECK(bad.empty());
+    CHECK_FALSE(rowsWhere(rows, "rate", "192k vs 44.1k", "attack_ms").empty());
+    CHECK_FALSE(rowsWhere(rows, "rate", "192k vs 44.1k", "release_ms").empty());
+    CHECK_FALSE(rowsWhere(rows, "rate", "192k vs 44.1k", "onset_ms").empty());
+}
+
+TEST_CASE("BlockRateProbe_Stochastic_MeansKeepARealShift", "[block-rate][selftest]") {
+    // (c) 0.8 dB louder at 192 kHz: the means do not hide it.
+    namespace TS = Krate::TestSupport;
+    auto sc = noiseScenario("offset");
+    sc.isStochastic();  // stochastic: StochasticToyProcessor, plugins/shared/tests/test_block_rate_probe.cpp
+    const Rows rows = TS::runRateChecks(noiseToyHooks<NoiseToy::Offset>("stoch-offset"), {sc}, "stoch");
+    const auto rms192 = rowsWhere(rows, "rate", "192k vs 44.1k", "rms_db");
+    const auto rms48 = rowsWhere(rows, "rate", "48k vs 44.1k", "rms_db");
+    printRows("offset", rms192);
+    REQUIRE(rms192.size() == 1u);
+    CHECK(rms192.front()->verdict == "bad");
+    CHECK(std::fabs(rms192.front()->value - 0.8) < 0.25);
+    REQUIRE(rms48.size() == 1u);
+    CHECK(rms48.front()->verdict == "ok");
+}
+
+TEST_CASE("BlockRateProbe_Stochastic_FloorGrowsSeeds", "[block-rate][selftest]") {
+    // (d) A seed spread no mean resolves: N doubles to 64, then a bad stochastic_floor row, never a pass.
+    namespace TS = Krate::TestSupport;
+    auto sc = noiseScenario("spread");
+    sc.broad().isStochastic();  // stochastic: StochasticToyProcessor, plugins/shared/tests/test_block_rate_probe.cpp
+    const Rows rows = TS::runRateChecks(noiseToyHooks<NoiseToy::Spread>("stoch-spread"), {sc}, "stoch");
+    const auto floor = rowsWhere(rows, "rate", "44.1k seeds", "stochastic_");
+    printRows("floor", floor);
+    REQUIRE(floor.size() == 1u);
+    CHECK(floor.front()->metric == "stochastic_floor");
+    CHECK(floor.front()->verdict == "bad");
+    CHECK(floor.front()->value == static_cast<double>(TS::kStochasticMaxSeeds));
+    // A scenario that declares more seeds starts there.
+    auto more = noiseScenario("noise-32");
+    more.broad().isStochastic(32);  // stochastic: StochasticToyProcessor, plugins/shared/tests/test_block_rate_probe.cpp
+    CHECK(more.stochasticSeeds == 32u);
+    more.isStochastic(4);  // stochastic: StochasticToyProcessor, plugins/shared/tests/test_block_rate_probe.cpp
+    CHECK(more.stochasticSeeds == TS::kStochasticMinSeeds);
+}
+
+TEST_CASE("BlockRateProbe_Stochastic_ReseedChangesNothing", "[block-rate][selftest]") {
+    // (e) A reseed that changes no sample: an n/a stochastic_seeds row and today's one-render judgement (time rows
+    // skipped). The same row for a plugin without the hook.
+    namespace TS = Krate::TestSupport;
+    auto sc = noiseScenario("deaf");
+    sc.isStochastic();  // stochastic: StochasticToyProcessor, plugins/shared/tests/test_block_rate_probe.cpp
+    for (const bool withHook : {true, false}) {
+        const Rows rows = TS::runRateChecks(noiseToyHooks<NoiseToy::Deaf>("stoch-deaf", withHook), {sc}, "stoch");
+        const auto seeds = rowsWhere(rows, "rate", "44.1k seeds", "stochastic_");
+        printRows(withHook ? "deaf" : "no hook", seeds);
+        REQUIRE(seeds.size() == 1u);
+        CHECK(seeds.front()->metric == "stochastic_seeds");
+        CHECK(allNa(seeds));
+        CHECK(rowsWhere(rows, "rate", "192k vs 44.1k", "attack_ms").empty());
+        CHECK_FALSE(rowsWhere(rows, "rate", "192k vs 44.1k", "rms_db").empty());
+    }
+}
+
+TEST_CASE("BlockRateProbe_Stochastic_SaltZeroIsDefault", "[block-rate][selftest]") {
+    // (f) Salt 0 renders bit-identically to a render without the hook; a hook whose salt 0 moves the seeds gets a bad
+    // stochastic_salt0 row.
+    namespace TS = Krate::TestSupport;
+    namespace D = TS::BlockRateProbeDetail;
+    auto sc = noiseScenario("salt0");
+    sc.isStochastic();  // stochastic: StochasticToyProcessor, plugins/shared/tests/test_block_rate_probe.cpp
+    const auto hooks = noiseToyHooks<NoiseToy::Noise>("stoch-salt0");
+    const D::Timeline tl = D::buildTimeline(sc, D::kRefRate, {}, D::resolveParamInfo<BlockRateToyController>(""));
+    const D::Render plain = D::freshRender(hooks, sc, tl, D::kRefRate, D::cutPlan(512));
+    const D::Render salt0 = D::freshRender(hooks, sc.stateChunk, sc, tl, D::kRefRate, D::cutPlan(512), -1, nullptr, nullptr, 0);
+    const D::Render salt1 = D::freshRender(hooks, sc.stateChunk, sc, tl, D::kRefRate, D::cutPlan(512), -1, nullptr, nullptr, 1);
+    CHECK(salt0.channels == plain.channels);
+    CHECK(salt1.channels != plain.channels);
+    const Rows moves = TS::runRateChecks(noiseToyHooks<NoiseToy::SaltZeroMoves>("stoch-salt0-moves"), {sc}, "stoch");
+    const auto salt0Rows = rowsWhere(moves, "rate", "44.1k seeds", "stochastic_salt0");
+    REQUIRE(salt0Rows.size() == 1u);
+    CHECK(salt0Rows.front()->verdict == "bad");
+}
+
+TEST_CASE("BlockRateProbe_Stochastic_FirstBurstAttack", "[block-rate][selftest]") {
+    // Ruling run24-T9.33-r1: a stochastic scenario measures attack and decay on its first burst's peak, so a multi-burst
+    // envelope whose bursts peak close together (a clap) cannot move the 90 % crossing from one burst to another. The
+    // toy's three bursts sit 12 ms apart at 0.7 / 1.0 / 0.85: the overall maximum is the second burst.
+    namespace TS = Krate::TestSupport;
+    namespace D = TS::BlockRateProbeDetail;
+    auto sc = noiseScenario("bursts");
+    sc.isStochastic();  // stochastic: StochasticToyProcessor, plugins/shared/tests/test_block_rate_probe.cpp
+    const auto hooks = noiseToyHooks<NoiseToy::Bursts>("stoch-bursts");
+    // On the 44.1 kHz 16-seed means: the first burst's rise and peak; the same means read with the overall maximum (the
+    // definition of a deterministic scenario) put the 90 % crossing and the peak on the second burst, 12 ms later.
+    const D::Timeline tl = D::buildTimeline(sc, D::kRefRate, {}, D::resolveParamInfo<BlockRateToyController>(""));
+    D::SeedSet set;
+    for (std::int64_t salt = 0; salt < 16; ++salt)
+        D::addToSeedSet(set, D::freshRender(hooks, sc.stateChunk, sc, tl, D::kRefRate, D::cutPlan(512), -1, nullptr, nullptr, salt),
+                        sc, true);
+    const D::Features burst = D::seedSetFeatures(set, sc, true);
+    auto overallSc = sc;
+    overallSc.stochastic = false;
+    const D::Features overall = D::seedSetFeatures(set, overallSc, true);
+    INFO("attack " << burst.attackMs << " ms (first burst), " << overall.attackMs << " ms (overall maximum); peak at "
+                   << 1000.0 * burst.envPeakAt << " / " << 1000.0 * overall.envPeakAt << " ms; decay " << burst.decayMs
+                   << " / " << overall.decayMs << " ms");
+    CHECK(burst.attackMs > 0.0);
+    CHECK(burst.attackMs < 7.0);
+    CHECK(overall.attackMs > 10.0);
+    CHECK(burst.envPeakAt < 0.058);
+    CHECK(overall.envPeakAt > 0.060);
+    CHECK(burst.decayMs > 0.0);
+    // Judged at every rate on the means: every row passes, attack and decay included.
+    const Rows rows = TS::runRateChecks(hooks, {sc}, "stoch");
+    const auto bad = badRateRows(rows);
+    printRows("bursts", bad);
+    CHECK(bad.empty());
+    for (const char* config : {"48k vs 44.1k", "192k vs 44.1k"}) {
+        const auto attack = rowsWhere(rows, "rate", config, "attack_ms");
+        const auto decay = rowsWhere(rows, "rate", config, "decay_ms");
+        REQUIRE(attack.size() == 1u);
+        REQUIRE(decay.size() == 1u);
+        CHECK(attack.front()->verdict == "ok");
+        CHECK(decay.front()->verdict == "ok");
+    }
 }

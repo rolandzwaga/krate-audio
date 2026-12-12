@@ -116,6 +116,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -127,6 +128,7 @@
 #include <string>
 #include <system_error>
 #include <thread>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -151,6 +153,11 @@ inline std::vector<double>& pendingToneBurstHz() {
     thread_local std::vector<double> hz;
     return hz;
 }
+
+/// A stochastic scenario's rate rows are means over N noise seeds per rate (T9.33): N starts here (T5.45's 16) and
+/// doubles while the two-set floor at the reference rate exceeds half a bar, up to kStochasticMaxSeeds.
+inline constexpr std::size_t kStochasticMinSeeds = 16;
+inline constexpr std::size_t kStochasticMaxSeeds = 64;
 
 struct ProbeScenario {
     struct Note {
@@ -206,6 +213,7 @@ struct ProbeScenario {
     double inputEnd = -1.0;  // end of the input (s), the tail reference of an effect; < 0: none
     bool pitched = false;
     bool stochastic = false;
+    std::size_t stochasticSeeds = kStochasticMinSeeds;  // the N of the N-seed means (isStochastic)
     bool silentAllowed = false;
     bool modulated = false;
     double modFrom = -1.0;  // modulation analysis window (s); < 0: derived from the notes
@@ -270,7 +278,15 @@ struct ProbeScenario {
         pitchWindows.push_back({t0, t1, expectHz});
         return *this;
     }
-    ProbeScenario& isStochastic() { stochastic = true; return *this; }
+    /// The scenario carries an audio-rate noise source that cannot match sample for sample (T9.33): with
+    /// BlockRateHooks::reseedNoise its rate rows are judged on N-seed means (runRateChecks). Every call names its source
+    /// in a comment, "// stochastic: <class>, <file>" (tools/lint-block-rate-probe.js). `seeds` may raise N, never
+    /// lower it below kStochasticMinSeeds.
+    ProbeScenario& isStochastic(std::size_t seeds = kStochasticMinSeeds) {
+        stochastic = true;
+        stochasticSeeds = std::max(seeds, kStochasticMinSeeds);
+        return *this;
+    }
     ProbeScenario& allowSilence() { silentAllowed = true; return *this; }
     ProbeScenario& isModulated(double expectHz = 0.0, double from = -1.0, double to = -1.0) {
         modulated = true;
@@ -324,6 +340,11 @@ struct BlockRateHooks {
     std::function<void(std::string&)> maskVolatileState;
     /// false: note numbers select pads or samples, not pitches (the envelope window ignores them).
     bool notesArePitches = true;
+    /// Optional (T9.33): varies the AUDIO-RATE noise seeds of a fresh processor by `salt`, after its state load and
+    /// configuration, before its first block. Never a control-rate draw, never a Seed parameter. Salt 0 is the plugin's
+    /// default seeds: a salt-0 render is bit-identical to one without the hook (runRateChecks checks it). Set: the
+    /// rate rows of a stochastic scenario are judged on N-seed means.
+    std::function<void(Processor&, std::uint32_t salt)> reseedNoise;
 };
 
 /// One CSV row.
@@ -1533,6 +1554,25 @@ inline double maxIn(const std::vector<double>& tr, double t0, double t1, double*
     }
     return m;
 }
+/// The peak of the first burst in [t0, t1) (T9.33): from the first sample at or above half of `pk` (the trace's maximum
+/// over the interval), the running maximum until the trace falls below half of it (that burst is over) or t1. On a
+/// one-burst envelope it is pk and *at the time maxIn gives. *at: its time (s).
+inline double firstBurstPeak(const std::vector<double>& tr, double t0, double t1, double pk, double* at) {
+    const auto k0 = static_cast<std::size_t>(std::max(0.0, t0 * kTraceRate));
+    const auto k1 = std::min(tr.size(), static_cast<std::size_t>(std::max(0.0, t1 * kTraceRate)));
+    std::size_t k = k0;
+    while (k < k1 && tr[k] < 0.5 * pk) ++k;
+    double m = 0.0;
+    for (; k < k1; ++k) {
+        if (tr[k] > m) {
+            m = tr[k];
+            *at = static_cast<double>(k) / kTraceRate;
+        } else if (tr[k] < 0.5 * m) {
+            break;
+        }
+    }
+    return m;
+}
 
 /// Dominant rate (Hz, 0.2 .. 40) of a control trace sampled at `fs`, linearly detrended.
 inline double modulationRate(std::vector<double> x, double fs, double* strength) {
@@ -1712,7 +1752,17 @@ inline double guardWindowSeconds(const ProbeScenario& sc, bool notesArePitches) 
     return !notesArePitches && !sc.notes.empty() ? 0.004 : 0.02;
 }
 
-inline Features extractFeatures(const Render& r, const ProbeScenario& sc, bool notesArePitches = true) {
+/// The level, spectrum and envelope trace of one render, or their power means over a set of renders (T9.33).
+struct FeatureMeans {
+    double meanSquare = 0.0;    // x^2 over every sample of every main channel
+    Spectrum spectrum;          // energySpectrum
+    std::vector<double> trace;  // envelopeTrace (RMS on the 10 kHz grid)
+};
+
+/// collect: receives this render's level, spectrum and trace. means: level, spectrum and trace are taken from it
+/// instead of the render (a stochastic scenario's power means; the render then only gives its rate and latency).
+inline Features extractFeatures(const Render& r, const ProbeScenario& sc, bool notesArePitches = true,
+                                const FeatureMeans* means = nullptr, FeatureMeans* collect = nullptr) {
     Features f;
     const double sr = r.sampleRate;
     const std::size_t lat = std::min<std::size_t>(r.latency, r.length());
@@ -1730,14 +1780,17 @@ inline Features extractFeatures(const Render& r, const ProbeScenario& sc, bool n
             pk = std::max(pk, truePeak(r.channels[c], lat, lat + n));
         }
         f.peakDb = toDb(pk);
-        f.rmsDb = toDb(std::sqrt(s / static_cast<double>(std::max<std::size_t>(1, n * chans))));
+        const double ms = means != nullptr ? means->meanSquare : s / static_cast<double>(std::max<std::size_t>(1, n * chans));
+        if (collect != nullptr) collect->meanSquare = ms;
+        f.rmsDb = toDb(std::sqrt(ms));
     }
     // Spectrum, bands, centroid.
     {
         std::vector<std::vector<float>> shifted;
         for (std::size_t c = 0; c < chans && c < r.channels.size(); ++c)
             shifted.emplace_back(r.channels[c].begin() + static_cast<std::ptrdiff_t>(lat), r.channels[c].end());
-        const Spectrum sp = energySpectrum(shifted, shifted.size(), sr, 0, n);
+        const Spectrum sp = means != nullptr ? means->spectrum : energySpectrum(shifted, shifted.size(), sr, 0, n);
+        if (collect != nullptr) collect->spectrum = sp;
         f.bandsDb = bandEnergiesDb(sp);
         f.centroid = centroidHz(sp);
         if (shifted.size() >= 2) {
@@ -1753,7 +1806,8 @@ inline Features extractFeatures(const Render& r, const ProbeScenario& sc, bool n
             f.correlation = f.hasCorrelation ? sxy / std::sqrt(sxx * syy) : 1.0;
         }
     }
-    const std::vector<double> tr = envelopeTrace(r, lat, envelopeWindowSeconds(sc, notesArePitches));
+    const std::vector<double> tr = means != nullptr ? means->trace : envelopeTrace(r, lat, envelopeWindowSeconds(sc, notesArePitches));
+    if (collect != nullptr) collect->trace = tr;
     const double dur = static_cast<double>(tr.size()) / kTraceRate;
     const std::vector<double> onsets = onsetTimes(sc);
     // Onsets: the first rise, from the event on, to 10 % of the local peak (the next 200 ms). Gated (kNaGated) when the
@@ -1790,7 +1844,11 @@ inline Features extractFeatures(const Render& r, const ProbeScenario& sc, bool n
         if (!sc.notes.empty()) noteEnd = std::min(dur, sc.notes.front().time + sc.notes.front().length);
         if (onsets.size() > 1) noteEnd = std::min(noteEnd, onsets[1]);
         double pkAt = t;
-        const double pk = maxIn(tr, t, noteEnd, &pkAt);
+        double pk = maxIn(tr, t, noteEnd, &pkAt);
+        // A stochastic scenario (T9.33) measures attack and decay on its first burst's peak: on a multi-burst envelope
+        // (a clap) whose bursts peak close together, the overall maximum, and the 90 % crossing with it, moves between
+        // bursts from one realisation or rate to the next (28.1 ms against 1.7 ms, run 24). One burst: the same peak.
+        if (sc.stochastic && pk > 1e-7) pk = firstBurstPeak(tr, t, noteEnd, pk, &pkAt);
         if (pk > 1e-7) {
             f.envPeakAt = pkAt;
             const double a10 = firstRise(tr, t - 0.005, noteEnd, 0.1 * pk);
@@ -2058,6 +2116,138 @@ inline CrossingJudgement judgeCrossing(const Features& fr, const Features& f, co
     return j;
 }
 
+// ---- Stochastic scenarios: N-seed means (T9.33) ----
+/// Sums over a set of renders of one scenario at one rate (salts of hooks.reseedNoise): the power sums of level,
+/// spectrum and envelope trace, and the per-render peak (dB), correlation, pitch and centroid modulation, whose means
+/// are judged. Two sets of the same rate add up (mergeSeedSets).
+struct SeedSet {
+    std::size_t count = 0;
+    double sampleRate = 0.0;
+    Steinberg::uint32 latency = 0;
+    double meanSquareSum = 0.0;
+    Spectrum spectrumSum;               // energy summed over the renders
+    std::vector<double> traceSquareSum;  // trace^2 summed over the renders
+    double peakDbSum = 0.0;
+    double correlationSum = 0.0;
+    std::size_t correlationCount = 0;
+    std::vector<double> pitchSum;
+    std::vector<std::size_t> pitchCount;
+    std::vector<bool> pitchEdge;
+    double modCentroidHzSum = 0.0, modCentroidStrengthSum = 0.0;
+};
+
+inline void mergeSeedSets(SeedSet& a, const SeedSet& b) {
+    if (b.count == 0) return;
+    if (a.count == 0) {
+        a = b;
+        return;
+    }
+    REQUIRE(a.spectrumSum.energy.size() == b.spectrumSum.energy.size());
+    REQUIRE(a.traceSquareSum.size() == b.traceSquareSum.size());
+    REQUIRE(a.pitchSum.size() == b.pitchSum.size());
+    a.count += b.count;
+    a.meanSquareSum += b.meanSquareSum;
+    for (std::size_t k = 0; k < a.spectrumSum.energy.size(); ++k) a.spectrumSum.energy[k] += b.spectrumSum.energy[k];
+    for (std::size_t k = 0; k < a.traceSquareSum.size(); ++k) a.traceSquareSum[k] += b.traceSquareSum[k];
+    a.peakDbSum += b.peakDbSum;
+    a.correlationSum += b.correlationSum;
+    a.correlationCount += b.correlationCount;
+    for (std::size_t k = 0; k < a.pitchSum.size(); ++k) {
+        a.pitchSum[k] += b.pitchSum[k];
+        a.pitchCount[k] += b.pitchCount[k];
+        a.pitchEdge[k] = a.pitchEdge[k] || b.pitchEdge[k];
+    }
+    a.modCentroidHzSum += b.modCentroidHzSum;
+    a.modCentroidStrengthSum += b.modCentroidStrengthSum;
+}
+
+inline void addToSeedSet(SeedSet& set, const Render& r, const ProbeScenario& sc, bool notesArePitches) {
+    FeatureMeans one;
+    const Features f = extractFeatures(r, sc, notesArePitches, nullptr, &one);
+    SeedSet s;
+    s.count = 1;
+    s.sampleRate = r.sampleRate;
+    s.latency = r.latency;
+    s.meanSquareSum = one.meanSquare;
+    s.spectrumSum = std::move(one.spectrum);
+    s.traceSquareSum.resize(one.trace.size());
+    for (std::size_t k = 0; k < one.trace.size(); ++k) s.traceSquareSum[k] = one.trace[k] * one.trace[k];
+    s.peakDbSum = f.peakDb;
+    if (f.hasCorrelation) {
+        s.correlationSum = f.correlation;
+        s.correlationCount = 1;
+    }
+    for (std::size_t k = 0; k < f.pitchHz.size(); ++k) {
+        const bool found = f.pitchHz[k] > 0.0;
+        s.pitchSum.push_back(found ? f.pitchHz[k] : 0.0);
+        s.pitchCount.push_back(found ? 1 : 0);
+        s.pitchEdge.push_back(found && f.pitchEdge[k]);
+    }
+    s.modCentroidHzSum = f.modCentroidHz;
+    s.modCentroidStrengthSum = f.modCentroidStrength;
+    mergeSeedSets(set, s);
+}
+
+/// The features judged for a seed set: rms and band energies as power means, the centroid from the power-mean
+/// spectrum, onset / attack / decay / release / tail / level modulation from the power-mean envelope trace, peak_db
+/// as the mean of the per-render peaks in dB, correlation, pitch and the centroid modulation as the mean of the
+/// per-render values.
+inline Features seedSetFeatures(const SeedSet& set, const ProbeScenario& sc, bool notesArePitches) {
+    REQUIRE(set.count > 0u);
+    const auto n = static_cast<double>(set.count);
+    FeatureMeans m;
+    m.meanSquare = set.meanSquareSum / n;
+    m.spectrum.df = set.spectrumSum.df;
+    m.spectrum.energy = set.spectrumSum.energy;
+    for (double& e : m.spectrum.energy) e /= n;
+    m.trace.resize(set.traceSquareSum.size());
+    for (std::size_t k = 0; k < m.trace.size(); ++k) m.trace[k] = std::sqrt(set.traceSquareSum[k] / n);
+    Render stub;  // no samples: only the rate and the latency
+    stub.sampleRate = set.sampleRate;
+    stub.latency = set.latency;
+    Features f = extractFeatures(stub, sc, notesArePitches, &m);
+    f.peakDb = set.peakDbSum / n;
+    f.hasCorrelation = set.correlationCount > 0;
+    f.correlation = f.hasCorrelation ? set.correlationSum / static_cast<double>(set.correlationCount) : 1.0;
+    f.pitchHz.assign(set.pitchSum.size(), 0.0);
+    f.pitchEdge = set.pitchEdge;
+    for (std::size_t k = 0; k < set.pitchSum.size(); ++k)
+        if (set.pitchCount[k] > 0) f.pitchHz[k] = set.pitchSum[k] / static_cast<double>(set.pitchCount[k]);
+    f.modCentroidHz = set.modCentroidHzSum / n;
+    f.modCentroidStrength = set.modCentroidStrengthSum / n;
+    return f;
+}
+
+/// A stochastic scenario's 44.1 kHz side (T9.33): whether it is judged on means, the N the two-set floor settled on,
+/// the reference seed set and its features, and the "44.1k seeds" rows every rate case of the scenario repeats.
+struct StochasticReference {
+    bool byMeans = false;
+    std::size_t seeds = 0;
+    SeedSet refSet;
+    Features frMeans;
+    std::vector<ProbeRow> rows;
+};
+
+/// FNV-1a over every sample's bits and the channel lengths: the cache key of a render (StochasticReference).
+inline std::uint64_t renderHash(const Render& r) {
+    std::uint64_t h = 0xCBF29CE484222325ull;
+    const auto mix = [&h](std::uint64_t v) {
+        for (int b = 0; b < 8; ++b) {
+            h ^= (v >> (8 * b)) & 0xFFu;
+            h *= 0x100000001B3ull;
+        }
+    };
+    for (const auto& ch : r.channels) {
+        mix(ch.size());
+        for (const float x : ch) {
+            std::uint32_t bits = 0;
+            std::memcpy(&bits, &x, sizeof(bits));
+            mix(bits);
+        }
+    }
+    return h;
+}
+
 // Cross-OS hysteresis for listed lines (T9.1 ruling (d), run 21, 2026-12-11): a listed key goes stale only when every
 // row reads at most kListedStaleFractionOfBar x its bar, and T9.1 deleted the lines whose rows all read at most
 // kDeleteListedFractionOfBar x bar on Windows. A deleted line fails on another OS only if that OS reads more than 10 %
@@ -2113,11 +2303,12 @@ inline ProbeScenario withState(ProbeScenario sc) {
 }
 
 /// One fresh instance: the state `chunk` (empty: none), configuration, playing. stateAfterSetup: getState after the
-/// configuration, before playing (the reconfigure check's state comparison).
+/// configuration, before playing (the reconfigure check's state comparison). salt >= 0: hooks.reseedNoise(salt) runs
+/// after the configuration, before the first block (T9.33).
 template <typename Controller, typename Processor>
 Render freshRender(const BlockRateHooks<Controller, Processor>& hooks, const std::string& chunk, const ProbeScenario& sc,
                    const Timeline& tl, double sr, const BlockPlan& plan, std::int64_t maxSamples = -1,
-                   const FlushSpec* flush = nullptr, std::string* stateAfterSetup = nullptr) {
+                   const FlushSpec* flush = nullptr, std::string* stateAfterSetup = nullptr, std::int64_t salt = -1) {
     Instance<Controller, Processor> inst(hooks);
     Render r;
     r.sampleRate = sr;
@@ -2130,6 +2321,7 @@ Render freshRender(const BlockRateHooks<Controller, Processor>& hooks, const std
         return r;
     }
     if (stateAfterSetup != nullptr) *stateAfterSetup = inst.saveState();
+    if (salt >= 0 && hooks.reseedNoise) hooks.reseedNoise(inst.processor(), static_cast<std::uint32_t>(salt));
     return inst.play(tl, sc, plan, maxSamples, flush);
 }
 
@@ -2498,66 +2690,55 @@ std::vector<ProbeRow> runRateChecks(const BlockRateHooks<Controller, Processor>&
             defRow("mod_rate_centroid_hz_vs_definition", fr.modCentroidHz, fr.modCentroidStrength,
                    sc.expectCentroidModHz > 0.0 ? sc.expectCentroidModHz : sc.expectModHz);
         }
-        for (std::size_t ri = 0; ri < rates.size(); ++ri) {
-            if (ri % slice.parts != slice.part) continue;
-            const double sr = rates[ri];
-            const D::Timeline tl = D::buildTimeline(sc, sr, mm, info);
-            const D::Render got = D::freshRender(hooks, sc, tl, sr, D::cutPlan(512));
-            const std::string config = D::rateLabel(sr) + " vs 44.1k";
-            if (got.setupRefused || got.stateRefused || got.nonFinite > 0 || got.processErrors > 0) {
-                sink.add({"", sc.name, "rate", config, "render", 1.0, "", 0.0, "bad",
-                          got.setupRefused ? "setupProcessing refused" : got.stateRefused ? "setState refused"
-                          : got.nonFinite > 0 ? std::to_string(got.nonFinite) + " non-finite samples"
-                                              : "process() failed " + std::to_string(got.processErrors) + "x"});
-                continue;
-            }
-            const D::Features f = D::extractFeatures(got, sc, hooks.notesArePitches);
+        // The rows of one rate's features (got) against the reference's (ref44), through `emit`. timeRows: the onset,
+        // attack, decay, release, echo, correlation and pitch rows are judged (one render of a stochastic scenario
+        // skips them: a different realisation at each rate).
+        const auto judge = [&](const D::Features& ref44, const D::Features& got, const std::string& config,
+                               const std::string& latencyDetail, bool timeRows, const std::function<void(ProbeRow)>& emit) {
             const auto add = [&](const std::string& metric, double value, const std::string& unit, double bar,
                                  const std::string& detail, double judged = -1.0) {
                 const double a = judged >= 0.0 ? judged : std::fabs(value);
-                sink.add({"", sc.name, "rate", config, metric, value, unit, bar, D::verdictOf(a, bar), detail});
+                emit({"", sc.name, "rate", config, metric, value, unit, bar, D::verdictOf(a, bar), detail});
             };
             const auto na = [&](const std::string& metric, const std::string& unit, const std::string& why) {
-                sink.add({"", sc.name, "rate", config, metric, 0.0, unit, 0.0, "ok", "n/a: " + why});
+                emit({"", sc.name, "rate", config, metric, 0.0, unit, 0.0, "ok", "n/a: " + why});
             };
-            const auto timeRow = [&](const std::string& metric, double ref44, double here, double pct, bool sorted) {
-                if (ref44 < 0.0 && here < 0.0) return;
-                if (ref44 < 0.0 || here < 0.0) {
-                    sink.add({"", sc.name, "rate", config, metric, here, "ms", 0.0, "suspicious",
-                              "measured at one rate only: " + D::fmt(ref44, 5) + " ms at 44.1k, " + D::fmt(here, 5) + " ms here"});
+            const auto timeRow = [&](const std::string& metric, double atRef, double here, double pct, bool sorted) {
+                if (atRef < 0.0 && here < 0.0) return;
+                if (atRef < 0.0 || here < 0.0) {
+                    emit({"", sc.name, "rate", config, metric, here, "ms", 0.0, "suspicious",
+                          "measured at one rate only: " + D::fmt(atRef, 5) + " ms at 44.1k, " + D::fmt(here, 5) + " ms here"});
                     return;
                 }
-                const double bar = sorted ? std::max(pct * ref44, 1.0) : pct * ref44;
+                const double bar = sorted ? std::max(pct * atRef, 1.0) : pct * atRef;
                 // A crossing-time metric is judged over its level band under the level guard (T9.50).
-                const D::CrossingJudgement j = D::judgeCrossing(fr, f, metric, here - ref44);
+                const D::CrossingJudgement j = D::judgeCrossing(ref44, got, metric, here - atRef);
                 add(metric, j.value, "ms", bar,
-                    D::fmt(here, 5) + " ms here, " + D::fmt(ref44, 5) + " ms at 44.1k" + j.detail);
+                    D::fmt(here, 5) + " ms here, " + D::fmt(atRef, 5) + " ms at 44.1k" + j.detail);
             };
             // Release and tail when the level at note-off is below the audibility floor (T7.6): n/a when it is at both
             // rates; suspicious when at one rate only, since an audible level at note-off at one rate and none at the
             // other is itself a difference between the rates.
-            const bool quiet44 = fr.offLevel >= 0.0 && fr.offLevel < D::kReleaseFloor;
-            const bool quietHere = f.offLevel >= 0.0 && f.offLevel < D::kReleaseFloor;
+            const bool quiet44 = ref44.offLevel >= 0.0 && ref44.offLevel < D::kReleaseFloor;
+            const bool quietHere = got.offLevel >= 0.0 && got.offLevel < D::kReleaseFloor;
             const auto floorRow = [&](const std::string& metric) {
-                const std::string levels = D::fmt(D::toDb(f.offLevel), 4) + " dBFS here, " + D::fmt(D::toDb(fr.offLevel), 4) +
-                                           " dBFS at 44.1k";
+                const std::string levels = D::fmt(D::toDb(got.offLevel), 4) + " dBFS here, " +
+                                           D::fmt(D::toDb(ref44.offLevel), 4) + " dBFS at 44.1k";
                 if (quiet44 && quietHere)
                     na(metric, "ms", "level at note-off below -100 dBFS (" + levels + ")");
                 else
-                    sink.add({"", sc.name, "rate", config, metric, 0.0, "ms", 0.0, "suspicious",
-                              "level at note-off below -100 dBFS at one rate only: " + levels});
+                    emit({"", sc.name, "rate", config, metric, 0.0, "ms", 0.0, "suspicious",
+                          "level at note-off below -100 dBFS at one rate only: " + levels});
             };
-            add("latency_ms", f.latencyMs - fr.latencyMs, "ms", 0.1,
-                std::to_string(got.latency) + " samples = " + D::fmt(f.latencyMs, 4) + " ms here, " +
-                    std::to_string(ref.latency) + " samples = " + D::fmt(fr.latencyMs, 4) + " ms at 44.1k");
-            add("peak_db", f.peakDb - fr.peakDb, "dB", 0.5, D::fmt(f.peakDb, 4) + " dBFS here, " + D::fmt(fr.peakDb, 4) + " at 44.1k");
-            add("rms_db", f.rmsDb - fr.rmsDb, "dB", 0.5, D::fmt(f.rmsDb, 4) + " dBFS here, " + D::fmt(fr.rmsDb, 4) + " at 44.1k");
+            add("latency_ms", got.latencyMs - ref44.latencyMs, "ms", 0.1, latencyDetail);
+            add("peak_db", got.peakDb - ref44.peakDb, "dB", 0.5, D::fmt(got.peakDb, 4) + " dBFS here, " + D::fmt(ref44.peakDb, 4) + " at 44.1k");
+            add("rms_db", got.rmsDb - ref44.rmsDb, "dB", 0.5, D::fmt(got.rmsDb, 4) + " dBFS here, " + D::fmt(ref44.rmsDb, 4) + " at 44.1k");
             {
                 double s2 = 0.0;
                 int worst = 0;
                 double worstD = 0.0;
                 for (int b = 0; b < D::kNumBands; ++b) {
-                    const double d = f.bandsDb[static_cast<std::size_t>(b)] - fr.bandsDb[static_cast<std::size_t>(b)];
+                    const double d = got.bandsDb[static_cast<std::size_t>(b)] - ref44.bandsDb[static_cast<std::size_t>(b)];
                     s2 += d * d;
                     if (std::fabs(d) > std::fabs(worstD)) { worstD = d; worst = b; }
                 }
@@ -2566,92 +2747,223 @@ std::vector<ProbeRow> runRateChecks(const BlockRateHooks<Controller, Processor>&
                 add("band_distance_db", dist, "dB", 1.5,
                     "worst band from " + D::fmt(lo, 4) + " Hz: " + D::fmt(worstD, 4) + " dB");
             }
-            add("centroid_pct", fr.centroid > 0.0 ? 100.0 * (f.centroid - fr.centroid) / fr.centroid : 0.0, "%", 5.0,
-                D::fmt(f.centroid, 5) + " Hz here, " + D::fmt(fr.centroid, 5) + " Hz at 44.1k");
+            add("centroid_pct", ref44.centroid > 0.0 ? 100.0 * (got.centroid - ref44.centroid) / ref44.centroid : 0.0, "%", 5.0,
+                D::fmt(got.centroid, 5) + " Hz here, " + D::fmt(ref44.centroid, 5) + " Hz at 44.1k");
             if (quiet44 || quietHere) {
                 floorRow("tail_minus60_ms");
-            } else if (fr.tailMs >= 0.0 || f.tailMs >= 0.0) {
+            } else if (ref44.tailMs >= 0.0 || got.tailMs >= 0.0) {
                 // A tail that outlasts the render at either rate measures the render length, not the tail (BR-225).
-                if (f.tailBeyond || fr.tailBeyond) {
+                if (got.tailBeyond || ref44.tailBeyond) {
                     na("tail_minus60_ms", "ms",
-                       "the tail outlasts the render (" + D::fmt(f.tailMs, 5) + " ms here, " + D::fmt(fr.tailMs, 5) + " ms at 44.1k)");
-                    sink.add({"", sc.name, "rate", config, "tail_beyond_render", 1.0, "", 0.0, "ok",
-                              "the tail outlasts the render at one rate at least"});
+                       "the tail outlasts the render (" + D::fmt(got.tailMs, 5) + " ms here, " + D::fmt(ref44.tailMs, 5) + " ms at 44.1k)");
+                    emit({"", sc.name, "rate", config, "tail_beyond_render", 1.0, "", 0.0, "ok",
+                          "the tail outlasts the render at one rate at least"});
                 } else {
-                    timeRow("tail_minus60_ms", fr.tailMs, f.tailMs, 0.10, false);
+                    timeRow("tail_minus60_ms", ref44.tailMs, got.tailMs, 0.10, false);
                 }
             }
             if (sc.modulated) {
-                const auto modRow = [&](const std::string& metric, double ref44, double here, double s44, double sHere) {
-                    if (ref44 <= 0.0 || here <= 0.0) return;
-                    std::string why = modRule(here, sHere, f.modWindowSec);
-                    if (why.empty()) why = modRule(ref44, s44, fr.modWindowSec);
+                const auto modRow = [&](const std::string& metric, double atRef, double here, double sRef, double sHere) {
+                    if (atRef <= 0.0 || here <= 0.0) return;
+                    std::string why = modRule(here, sHere, got.modWindowSec);
+                    if (why.empty()) why = modRule(atRef, sRef, ref44.modWindowSec);
                     if (!why.empty()) {
-                        na(metric, "Hz", why + ", strength " + D::fmt(sHere, 3) + " here / " + D::fmt(s44, 3) + " at 44.1k, rate " +
-                                             D::fmt(here, 5) + " / " + D::fmt(ref44, 5) + " Hz");
+                        na(metric, "Hz", why + ", strength " + D::fmt(sHere, 3) + " here / " + D::fmt(sRef, 3) + " at 44.1k, rate " +
+                                             D::fmt(here, 5) + " / " + D::fmt(atRef, 5) + " Hz");
                         return;
                     }
-                    std::string d = D::fmt(here, 5) + " Hz here (strength " + D::fmt(sHere, 3) + "), " + D::fmt(ref44, 5) +
-                                    " Hz at 44.1k (strength " + D::fmt(s44, 3) + ")";
+                    std::string d = D::fmt(here, 5) + " Hz here (strength " + D::fmt(sHere, 3) + "), " + D::fmt(atRef, 5) +
+                                    " Hz at 44.1k (strength " + D::fmt(sRef, 3) + ")";
                     if (sc.expectModHz > 0.0) d += "; definition " + D::fmt(sc.expectModHz, 5) + " Hz";
-                    add(metric, here - ref44, "Hz", 0.02 * ref44, d);
+                    add(metric, here - atRef, "Hz", 0.02 * atRef, d);
                 };
-                modRow("mod_rate_level_hz", fr.modLevelHz, f.modLevelHz, fr.modLevelStrength, f.modLevelStrength);
-                modRow("mod_rate_centroid_hz", fr.modCentroidHz, f.modCentroidHz, fr.modCentroidStrength, f.modCentroidStrength);
+                modRow("mod_rate_level_hz", ref44.modLevelHz, got.modLevelHz, ref44.modLevelStrength, got.modLevelStrength);
+                modRow("mod_rate_centroid_hz", ref44.modCentroidHz, got.modCentroidHz, ref44.modCentroidStrength,
+                       got.modCentroidStrength);
             }
-            if (!sc.stochastic) {
-                for (std::size_t k = 0; k < f.onsetsMs.size() && k < fr.onsetsMs.size(); ++k) {
+            if (timeRows) {
+                for (std::size_t k = 0; k < got.onsetsMs.size() && k < ref44.onsetsMs.size(); ++k) {
                     const std::string metric = "onset_ms[" + std::to_string(k) + "]";
-                    if (f.onsetsMs[k] == D::kNaGated || fr.onsetsMs[k] == D::kNaGated) {
+                    if (got.onsetsMs[k] == D::kNaGated || ref44.onsetsMs[k] == D::kNaGated) {
                         na(metric, "ms", "sound above the onset threshold before the event");
                         continue;
                     }
-                    if (f.onsetsMs[k] <= D::kNa && fr.onsetsMs[k] <= D::kNa) continue;
-                    if (f.onsetsMs[k] <= D::kNa || fr.onsetsMs[k] <= D::kNa) {
-                        sink.add({"", sc.name, "rate", config, metric, 0.0, "ms", 1.0, "suspicious", "onset found at one rate only"});
+                    if (got.onsetsMs[k] <= D::kNa && ref44.onsetsMs[k] <= D::kNa) continue;
+                    if (got.onsetsMs[k] <= D::kNa || ref44.onsetsMs[k] <= D::kNa) {
+                        emit({"", sc.name, "rate", config, metric, 0.0, "ms", 1.0, "suspicious", "onset found at one rate only"});
                         continue;
                     }
-                    const D::CrossingJudgement j = D::judgeCrossing(fr, f, metric, f.onsetsMs[k] - fr.onsetsMs[k]);
+                    const D::CrossingJudgement j =
+                        D::judgeCrossing(ref44, got, metric, got.onsetsMs[k] - ref44.onsetsMs[k]);
                     add(metric, j.value, "ms", 1.0,
-                        D::fmt(f.onsetsMs[k], 4) + " ms after the event here, " + D::fmt(fr.onsetsMs[k], 4) + " ms at 44.1k" +
-                            j.detail);
+                        D::fmt(got.onsetsMs[k], 4) + " ms after the event here, " + D::fmt(ref44.onsetsMs[k], 4) +
+                            " ms at 44.1k" + j.detail);
                 }
                 // Attack and decay are measured from the envelope peak of the first onset; two renders whose peaks lie
                 // more than 10 ms apart measured different events.
-                if (f.envPeakAt >= 0.0 && fr.envPeakAt >= 0.0 && std::fabs(f.envPeakAt - fr.envPeakAt) > 0.010) {
-                    const std::string why = "the envelope peak belongs to different events (" + D::fmt(1000.0 * f.envPeakAt, 5) +
-                                            " ms vs " + D::fmt(1000.0 * fr.envPeakAt, 5) + " ms)";
-                    if (f.attackMs >= 0.0 || fr.attackMs >= 0.0) na("attack_ms", "ms", why);
-                    if (f.decayMs >= 0.0 || fr.decayMs >= 0.0) na("decay_ms", "ms", why);
+                if (got.envPeakAt >= 0.0 && ref44.envPeakAt >= 0.0 && std::fabs(got.envPeakAt - ref44.envPeakAt) > 0.010) {
+                    const std::string why = "the envelope peak belongs to different events (" + D::fmt(1000.0 * got.envPeakAt, 5) +
+                                            " ms vs " + D::fmt(1000.0 * ref44.envPeakAt, 5) + " ms)";
+                    if (got.attackMs >= 0.0 || ref44.attackMs >= 0.0) na("attack_ms", "ms", why);
+                    if (got.decayMs >= 0.0 || ref44.decayMs >= 0.0) na("decay_ms", "ms", why);
                 } else {
-                    timeRow("attack_ms", fr.attackMs, f.attackMs, 0.02, true);
-                    timeRow("decay_ms", fr.decayMs, f.decayMs, 0.02, true);
+                    timeRow("attack_ms", ref44.attackMs, got.attackMs, 0.02, true);
+                    timeRow("decay_ms", ref44.decayMs, got.decayMs, 0.02, true);
                 }
                 if (quiet44 || quietHere)
                     floorRow("release_ms");
                 else
-                    timeRow("release_ms", fr.releaseMs, f.releaseMs, 0.02, true);
+                    timeRow("release_ms", ref44.releaseMs, got.releaseMs, 0.02, true);
                 if (sc.echoes && sc.echoDelay <= 0.0) {
                     na("echo_ms", "ms", "no expected delay declared");
                 } else {
-                    for (std::size_t k = 0; k < f.echoesMs.size() && k < fr.echoesMs.size(); ++k)
-                        timeRow("echo_ms[" + std::to_string(k) + "]", fr.echoesMs[k], f.echoesMs[k], 0.02, true);
+                    for (std::size_t k = 0; k < got.echoesMs.size() && k < ref44.echoesMs.size(); ++k)
+                        timeRow("echo_ms[" + std::to_string(k) + "]", ref44.echoesMs[k], got.echoesMs[k], 0.02, true);
                 }
-                if (f.hasCorrelation || fr.hasCorrelation)
-                    add("correlation", f.correlation - fr.correlation, "", 0.05,
-                        D::fmt(f.correlation, 4) + " here, " + D::fmt(fr.correlation, 4) + " at 44.1k");
-                for (std::size_t k = 0; k < f.pitchHz.size() && k < fr.pitchHz.size(); ++k) {
-                    if (f.pitchHz[k] <= 0.0 || fr.pitchHz[k] <= 0.0) continue;
-                    const double cents = 1200.0 * std::log2(f.pitchHz[k] / fr.pitchHz[k]);
+                if (got.hasCorrelation || ref44.hasCorrelation)
+                    add("correlation", got.correlation - ref44.correlation, "", 0.05,
+                        D::fmt(got.correlation, 4) + " here, " + D::fmt(ref44.correlation, 4) + " at 44.1k");
+                for (std::size_t k = 0; k < got.pitchHz.size() && k < ref44.pitchHz.size(); ++k) {
+                    if (got.pitchHz[k] <= 0.0 || ref44.pitchHz[k] <= 0.0) continue;
+                    const double cents = 1200.0 * std::log2(got.pitchHz[k] / ref44.pitchHz[k]);
                     const double expect = k < windows.size() ? windows[k].expectHz : 0.0;
-                    std::string d = D::fmt(f.pitchHz[k], 7) + " Hz here, " + D::fmt(fr.pitchHz[k], 7) + " Hz at 44.1k";
+                    std::string d = D::fmt(got.pitchHz[k], 7) + " Hz here, " + D::fmt(ref44.pitchHz[k], 7) + " Hz at 44.1k";
                     if (expect > 0.0)
                         d += "; definition " + D::fmt(expect, 6) + " Hz (44.1k is " +
-                             D::fmt(1200.0 * std::log2(fr.pitchHz[k] / expect), 4) + " cents off it)";
-                    if (f.pitchEdge[k] || fr.pitchEdge[k]) d += "; peak on the search edge (+-6 st)";
+                             D::fmt(1200.0 * std::log2(ref44.pitchHz[k] / expect), 4) + " cents off it)";
+                    if (got.pitchEdge[k] || ref44.pitchEdge[k]) d += "; peak on the search edge (+-6 st)";
                     add("pitch_cents[" + std::to_string(k) + "]", cents, "cents", 3.0, d);
                 }
             }
+        };
+        const auto emitToSink = [&sink](ProbeRow row) { sink.add(std::move(row)); };
+        const auto latencyDetail = [](Steinberg::uint32 here, double hereMs, Steinberg::uint32 at44, double at44Ms) {
+            return std::to_string(here) + " samples = " + D::fmt(hereMs, 4) + " ms here, " + std::to_string(at44) +
+                   " samples = " + D::fmt(at44Ms, 4) + " ms at 44.1k";
+        };
+        // A render the rate rows cannot use: one bad "render" row.
+        const auto renderFailed = [&](const D::Render& got, const std::string& config) {
+            if (!(got.setupRefused || got.stateRefused || got.nonFinite > 0 || got.processErrors > 0)) return false;
+            sink.add({"", sc.name, "rate", config, "render", 1.0, "", 0.0, "bad",
+                      got.setupRefused ? "setupProcessing refused" : got.stateRefused ? "setState refused"
+                      : got.nonFinite > 0 ? std::to_string(got.nonFinite) + " non-finite samples"
+                                          : "process() failed " + std::to_string(got.processErrors) + "x"});
+            return true;
+        };
+        const auto seeded = [&](const D::Timeline& tl, double sr, std::uint32_t salt) {
+            return D::freshRender(hooks, sc.stateChunk, sc, tl, sr, D::cutPlan(512), -1, nullptr, nullptr,
+                                  static_cast<std::int64_t>(salt));
+        };
+        // A stochastic scenario (audio-rate noise) on a plugin with reseedNoise is judged on N-seed means (T9.33):
+        // salts 0..N-1 at every rate against the same salts at 44.1 kHz. The resolution of the means is the same metric
+        // between that set and a disjoint one at 44.1 kHz (salts N..2N-1); above half of any bar, N doubles, up to
+        // kStochasticMaxSeeds, beyond which a bad stochastic_floor row says the mean cannot resolve the bar. A
+        // scenario whose salt 1 renders bit-identically to salt 0 has no audio-rate noise: it is judged on one render.
+        // The 44.1 kHz side (the seed sets, the two-set floor and its rows) is rendered once per process and shared by
+        // every rate case of the scenario (ruling run24-T9.33-r1). The key holds the reference render's hash: a
+        // scenario that renders differently never reuses another's sets.
+        static std::map<std::string, D::StochasticReference> stochasticCache;
+        static const D::StochasticReference kNotStochastic;
+        const D::StochasticReference* stoch = &kNotStochastic;
+        if (sc.stochastic) {
+            const std::string key = std::string(typeid(Processor).name()) + "\n" + hooks.plugin + "\n" + sc.name + "\n" +
+                                    (hooks.reseedNoise ? "1" : "0") + (hooks.notesArePitches ? "1" : "0") + "\n" +
+                                    std::to_string(sc.stochasticSeeds) + "\n" + std::to_string(D::renderHash(ref));
+            auto it = stochasticCache.find(key);
+            if (it == stochasticCache.end()) {
+                D::StochasticReference st;
+                const std::string seedConfig = "44.1k seeds";
+                if (!hooks.reseedNoise) {
+                    st.rows.push_back({"", sc.name, "rate", seedConfig, "stochastic_seeds", 0.0, "", 0.0, "ok",
+                                       "n/a: the plugin has no reseedNoise hook: judged on one render"});
+                } else {
+                    const D::Render r0 = seeded(tl44, D::kRefRate, 0);
+                    const D::Render r1 = seeded(tl44, D::kRefRate, 1);
+                    if (r0.channels != ref.channels) {
+                        st.rows.push_back({"", sc.name, "rate", seedConfig, "stochastic_salt0", 1.0, "", 0.0, "bad",
+                                           "reseedNoise(0) changed the render: salt 0 must be the plugin's default seeds"});
+                    }
+                    if (r1.channels == r0.channels) {
+                        st.rows.push_back({"", sc.name, "rate", seedConfig, "stochastic_seeds", 0.0, "", 0.0, "ok",
+                                           "n/a: reseed changes no sample: not audio-rate noise"});
+                    } else {
+                        st.byMeans = true;
+                        st.seeds = sc.stochasticSeeds;
+                        D::addToSeedSet(st.refSet, r0, sc, hooks.notesArePitches);
+                        D::addToSeedSet(st.refSet, r1, sc, hooks.notesArePitches);
+                        for (std::size_t salt = 2; salt < st.seeds; ++salt)
+                            D::addToSeedSet(st.refSet, seeded(tl44, D::kRefRate, static_cast<std::uint32_t>(salt)), sc,
+                                            hooks.notesArePitches);
+                        std::vector<ProbeRow> unresolved;
+                        for (;;) {
+                            D::SeedSet second;
+                            for (std::size_t salt = st.seeds; salt < 2 * st.seeds; ++salt)
+                                D::addToSeedSet(second, seeded(tl44, D::kRefRate, static_cast<std::uint32_t>(salt)), sc,
+                                                hooks.notesArePitches);
+                            unresolved.clear();
+                            const D::Features fa = D::seedSetFeatures(st.refSet, sc, hooks.notesArePitches);
+                            const D::Features fb = D::seedSetFeatures(second, sc, hooks.notesArePitches);
+                            judge(fa, fb, "44.1k two-set floor", {}, true, [&unresolved](ProbeRow row) {
+                                if (row.bar > 0.0 && row.verdict != "ok") unresolved.push_back(std::move(row));
+                            });
+                            if (unresolved.empty() || st.seeds >= kStochasticMaxSeeds) break;
+                            D::mergeSeedSets(st.refSet, second);  // salts 0..2N-1: the next N's first set
+                            st.seeds *= 2;
+                        }
+                        st.frMeans = D::seedSetFeatures(st.refSet, sc, hooks.notesArePitches);
+                        std::string floorDetail;
+                        for (const auto& row : unresolved)
+                            floorDetail += (floorDetail.empty() ? "" : "; ") + row.metric + " " + D::fmt(row.value, 4) +
+                                           " " + row.unit + " (bar " + D::fmt(row.bar, 4) + ")";
+                        if (unresolved.empty()) {
+                            st.rows.push_back({"", sc.name, "rate", seedConfig, "stochastic_seeds",
+                                               static_cast<double>(st.seeds), "", 0.0, "ok",
+                                               "judged on " + std::to_string(st.seeds) +
+                                                   "-seed means; the two-set floor at 44.1k is within half of every bar"});
+                        } else {
+                            st.rows.push_back({"", sc.name, "rate", seedConfig, "stochastic_floor",
+                                               static_cast<double>(st.seeds), "", 0.0, "bad",
+                                               "the seed spread at the reference rate exceeds half the bar; the mean "
+                                               "cannot resolve it (" +
+                                                   std::to_string(st.seeds) + " seeds: " + floorDetail + ")"});
+                        }
+                    }
+                }
+                it = stochasticCache.emplace(key, std::move(st)).first;
+            }
+            stoch = &it->second;
+            for (const auto& row : stoch->rows) sink.add(row);
+        }
+        const bool byMeans = stoch->byMeans;
+        const std::size_t seeds = stoch->seeds;
+        const D::SeedSet& refSet = stoch->refSet;
+        const D::Features& frMeans = stoch->frMeans;
+        for (std::size_t ri = 0; ri < rates.size(); ++ri) {
+            if (ri % slice.parts != slice.part) continue;
+            const double sr = rates[ri];
+            const D::Timeline tl = D::buildTimeline(sc, sr, mm, info);
+            const std::string config = D::rateLabel(sr) + " vs 44.1k";
+            if (byMeans) {
+                D::SeedSet set;
+                bool failed = false;
+                for (std::size_t salt = 0; salt < seeds && !failed; ++salt) {
+                    const D::Render got = seeded(tl, sr, static_cast<std::uint32_t>(salt));
+                    failed = renderFailed(got, config);
+                    if (!failed) D::addToSeedSet(set, got, sc, hooks.notesArePitches);
+                }
+                if (failed) continue;
+                const D::Features f = D::seedSetFeatures(set, sc, hooks.notesArePitches);
+                judge(frMeans, f,
+                      config, latencyDetail(set.latency, f.latencyMs, refSet.latency, frMeans.latencyMs) + "; " +
+                                  std::to_string(seeds) + "-seed means",
+                      true, emitToSink);
+                continue;
+            }
+            const D::Render got = D::freshRender(hooks, sc, tl, sr, D::cutPlan(512));
+            if (renderFailed(got, config)) continue;
+            const D::Features f = D::extractFeatures(got, sc, hooks.notesArePitches);
+            judge(fr, f, config, latencyDetail(got.latency, f.latencyMs, ref.latency, fr.latencyMs), !sc.stochastic,
+                  emitToSink);
         }
     }
     return sink.finish();

@@ -308,6 +308,9 @@ void DistortionAdapter::prepareRateDependent(double rate) noexcept {
     allpassSaturator_.setDampingReferenceRate(Krate::DSP::kVoicingReferenceRateHz *
                                               std::min(clockFactor, kAllpassVoicedFactor));
     allpassSaturator_.setKarplusReferenceRate(Krate::DSP::kVoicingReferenceRateHz * clockFactor);
+    // The AllpassChain loop held under unity gain (T9.76, user ruling 2026-12-12): uncapped, Spectral Pad's chain
+    // latched by chance on a lasting one-ear ~1187 Hz tone or on DC after the input stopped
+    allpassSaturator_.setChainLoopGainLimit(true);
     allpassSaturator_.prepare(rate, blockSize);  // rt-alloc-ok: within the max-rate capacity (above)
 
     // Digital continued

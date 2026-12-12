@@ -171,7 +171,7 @@ Hooks makeHooks() {
         T::ProbeScenario s;
         s.lasting(hold + 2.0).note(0.05, 60, 0.8f, hold);
         if (isStochasticState(cs)) {
-            s.isStochastic();
+            s.isStochastic();  // stochastic: SeraphisEngine, dsp/include/krate/dsp/systems/seraphis_engine.h (isStochasticState sources)
         } else {
             s.pitchedAt(0.0);
         }
@@ -185,10 +185,10 @@ T::ProbeScenario scenario(const std::string& key) {
     s.named(key);
     if (key == "default") {
         // The processor's defaults: 2 s / 4 s envelope, Atmosphere, Aether, mutation, orbit.
-        s.lasting(6.0).note(0.1, 60, 0.8f, 4.0).isStochastic();
+        s.lasting(6.0).note(0.1, 60, 0.8f, 4.0).isStochastic();  // stochastic: SeraphisEngine, dsp/include/krate/dsp/systems/seraphis_engine.h (isStochasticState sources)
     } else if (key == "evolve-default") {
         // The defaults for 10 s: the slow life processes run for the whole render.
-        s.lasting(10.0).note(0.1, 60, 0.8f, 7.5).isStochastic();
+        s.lasting(10.0).note(0.1, 60, 0.8f, 7.5).isStochastic();  // stochastic: SeraphisEngine, dsp/include/krate/dsp/systems/seraphis_engine.h (isStochasticState sources)
     } else if (key == "clean") {
         s.state(chunkOf(cleanState()))
             .lasting(3.5)
@@ -217,7 +217,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .param(3.9503, S::kCloudTiltId, 0.3)                                              // unsmoothed, voice push
             .param(3.9871, S::kEnvModeId, listNorm(1, S::kEnvelopeModeLabels.size()))        // Growth for the next note
             .param(4.4441, S::kAtmosFreezeId, 1.0)                                            // switch
-            .isStochastic();
+            .isStochastic();  // stochastic: SeraphisEngine, dsp/include/krate/dsp/systems/seraphis_engine.h (isStochasticState sources)
     } else if (key == "dense-events") {
         // 4 voices, blip envelope. Odd offsets; on 44.1 kHz / 512 block boundaries; note-on and
         // note-off inside one block (2 ms notes); more overlapping notes than voices; retriggers.
@@ -265,6 +265,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .tempo(2.0003, 90.0)
             .stop(3.5001)
             .play(4.0007)
+            // stochastic: SeraphisEngine, dsp/include/krate/dsp/systems/seraphis_engine.h (isStochasticState sources)
             .isStochastic()  // the spectral-delay send draws its stereo phases per frame (isStochasticState, BR-219)
             .isModulated(0.0, 0.3, 2.0);
     } else if (key == "effects-delay") {
@@ -299,7 +300,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .note(0.1, 60, 0.8f, 3.0)
             .param(2.0013, S::kFxSpectralFreezeId, 1.0)
             .param(3.0011, S::kFxSpectralFreezeId, 0.0)
-            .isStochastic();
+            .isStochastic();  // stochastic: SeraphisEngine, dsp/include/krate/dsp/systems/seraphis_engine.h (isStochasticState sources)
     } else if (key == "effects-cycle") {
         // The send and the wander engage and drain at odd offsets, a second note while the bloom runs, macro-composed
         // send level (Dissolve) and wander depth (Entropy) ramps (BR-096).
@@ -321,7 +322,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .param(2.4007, S::kFxDelayMixId, 0.5)           // the send re-engages
             .ramp(3.0, 3.6, S::kMacroDissolveId, 0.0, 1.0)  // macro-composed send level
             .ramp(3.7, 4.2, S::kMacroEntropyId, 0.0, 1.0)   // macro-composed wander depth
-            .isStochastic();
+            .isStochastic();  // stochastic: SeraphisEngine, dsp/include/krate/dsp/systems/seraphis_engine.h (isStochasticState sources)
     } else if (key == "aether") {
         // Aether with spectral diffusion (the reported latency), shimmer, bloom, pre-delay; freeze on / off.
         S::ComponentState cs = cleanState();
@@ -341,7 +342,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .note(0.1, 64, 0.8f, 0.8)
             .param(1.5011, S::kAetherFreezeId, 1.0)
             .param(2.5007, S::kAetherFreezeId, 0.0)
-            .isStochastic();
+            .isStochastic();  // stochastic: SeraphisEngine, dsp/include/krate/dsp/systems/seraphis_engine.h (isStochasticState sources)
     } else if (key == "atmosphere") {
         // Granular Atmosphere at full level; freeze at 1.7 s; level ramp down.
         S::ComponentState cs = cleanState();
@@ -360,7 +361,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .param(1.7003, S::kAtmosFreezeId, 1.0)
             .ramp(2.2, 3.0, S::kAtmosLevelId, linNorm(1.0, S::kAtmosLevelMin, S::kAtmosLevelMax),
                   linNorm(0.5, S::kAtmosLevelMin, S::kAtmosLevelMax))
-            .isStochastic();
+            .isStochastic();  // stochastic: SeraphisEngine, dsp/include/krate/dsp/systems/seraphis_engine.h (isStochasticState sources)
     } else if (key == "sweep-cloud") {
         // Character sweeps on the clean voice: richness, inharmonicity, tilt, body drive, stereo spread.
         S::ComponentState cs = cleanState();
@@ -384,7 +385,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .ramp(2.5, 3.5, S::kMacroDissolveId, 0.0, 1.0)
             .ramp(3.5, 4.5, S::kMacroGravityId, 0.5, 0.0)
             .ramp(4.5, 5.2, S::kMacroEntropyId, 0.0, 1.0)
-            .isStochastic();
+            .isStochastic();  // stochastic: SeraphisEngine, dsp/include/krate/dsp/systems/seraphis_engine.h (isStochasticState sources)
     } else if (key == "evolve-life") {
         // Long evolving: orbit at its 0.5 Hz maximum with coupling and growth, mutation, drift,
         // a free Spline journey through four states, morph entropy, Growth envelope (6 s).
@@ -409,7 +410,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .note(0.1, 55, 0.8f, 9.0)
             .note(2.0, 62, 0.6f, 7.1)
             .isModulated(0.5, 6.5, 9.0)
-            .isStochastic();
+            .isStochastic();  // stochastic: SeraphisEngine, dsp/include/krate/dsp/systems/seraphis_engine.h (isStochasticState sources)
     } else if (key == "seed-7") {
         // A non-default seed with every random source turned up: the seeded processes must give
         // the same samples at every block size.
@@ -421,7 +422,7 @@ T::ProbeScenario scenario(const std::string& key) {
         cs.atmosphere.jitter = 1.0f;
         cs.effects.wanderDepth = 0.5f;
         cs.life.stage0Ms = 500.0f;
-        s.broad().state(chunkOf(cs)).lasting(6.0).note(0.1, 62, 0.8f, 4.0).isStochastic();
+        s.broad().state(chunkOf(cs)).lasting(6.0).note(0.1, 62, 0.8f, 4.0).isStochastic();  // stochastic: SeraphisEngine, dsp/include/krate/dsp/systems/seraphis_engine.h (isStochasticState sources)
     } else {
         FAIL("unknown scenario " << key);
     }

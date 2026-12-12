@@ -122,7 +122,7 @@ Hooks makeHooks() {
             .param(0.0, V::kEnvelopeGrowthDurationId, 0.0)
             .note(0.05, 36, 0.8f, 2.5)
             .note(0.8, 43, 0.7f, 1.5)
-            .isStochastic();
+            .isStochastic();  // stochastic: NoiseOrganism, dsp/include/krate/dsp/systems/noise_organism.h
         return s;
     };
     return hooks;
@@ -133,7 +133,7 @@ T::ProbeScenario scenario(const std::string& key) {
     s.named(key);
     if (key == "default") {
         // The true default state: 20 s attack (about -32 dB of its sustain at 8 s), 45 s release.
-        s.broad().lasting(8.0).note(0.05, 36, 0.8f, 7.5).isStochastic();
+        s.broad().lasting(8.0).note(0.05, 36, 0.8f, 7.5).isStochastic();  // stochastic: NoiseOrganism, dsp/include/krate/dsp/systems/noise_organism.h
     } else if (key == "automation") {
         // Every route of processParameterChanges (param_routes.h): steps at odd offsets and ramps.
         s.state(stateOf(quick))
@@ -153,7 +153,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .ramp(2.9, 3.5, V::kMasterGainId, 0.35, 0.5)                         // Local, smoothed ramp
             .midiController(3.1001, kPressureCc, 0.7)                            // channel pressure -> Pressure macro
             .param(3.3, V::kSpaceFreezeId, 0.0)                                  // CV switch off
-            .isStochastic();
+            .isStochastic();  // stochastic: NoiseOrganism, dsp/include/krate/dsp/systems/noise_organism.h
     } else if (key == "dense-events") {
         // 4 voices (default). Odd offsets; on 44.1 kHz / 512 block boundaries; note-on and note-off inside one block;
         // more notes than voices (stealing); a pitch released under the pedal and re-struck; sustain (CC64) and channel
@@ -178,7 +178,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .note(1.2345, 36, 0.85f, 0.4)
             .midiController(1.5017, kSustainCc, 0.0)
             .midiController(1.7, kPressureCc, 0.0)
-            .isStochastic();
+            .isStochastic();  // stochastic: NoiseOrganism, dsp/include/krate/dsp/systems/noise_organism.h
     } else if (key == "seed-poly") {
         // Seed 8 in the state; a live reseed to seed 12 while one voice sounds (rewindIdleVoices + cavern matrix
         // rebuild, processor.cpp:866-878); then polyphony 4 -> 2 under four held notes.
@@ -194,7 +194,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .note(1.1, 57, 0.6f, 1.0)
             .param(1.6021, V::kPolyphonyId, polyNorm(2))
             .note(2.0, 62, 0.8f, 0.6)
-            .isStochastic();
+            .isStochastic();  // stochastic: NoiseOrganism, dsp/include/krate/dsp/systems/noise_organism.h
     } else if (key == "space-freeze") {
         // CavernVerb at 4 s decay, smear up (its 2048-sample latency stage), size ramp, Freeze on and off,
         // dimensionality ramp, smear tilt ramp.
@@ -214,7 +214,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .ramp(2.0, 2.6, V::kSpaceDimensionalityId, 0.5, 0.9)
             .param(2.9001, V::kSpaceFreezeId, 0.0)
             .ramp(3.0, 3.6, V::kSmearTiltId, 0.5, 0.1)
-            .isStochastic();
+            .isStochastic();  // stochastic: NoiseOrganism, dsp/include/krate/dsp/systems/noise_organism.h
     } else if (key == "noise-ecology") {
         // The noise organism, resonance drift network and feedback ecology loud; their list selectors switched live.
         s.state(stateOf([](V::OwnedStatePacks& p) {
@@ -233,7 +233,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .param(2.1009, V::kEcologyLoop1FilterModeId, 1.0)
             .ramp(2.2, 3.0, V::kNoiseWanderRateId, 0.3, 0.8)
             .param(2.5005, V::kNoiseSlot2TypeId, 0.5)
-            .isStochastic();
+            .isStochastic();  // stochastic: NoiseOrganism, dsp/include/krate/dsp/systems/noise_organism.h
     } else if (key == "materials") {
         // ContinuousBody at full mix between material 0 and material 10, blend swept, damping and material B switched.
         s.state(stateOf([](V::OwnedStatePacks& p) {
@@ -249,7 +249,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .ramp(0.5, 3.0, V::kBodyBlendId, 0.0, 1.0)
             .param(1.7007, V::kBodyDampingId, 0.8)
             .param(2.3003, V::kBodyMaterialBId, listNorm(4, V::kNumBodyMaterialChoices))
-            .isStochastic();
+            .isStochastic();  // stochastic: NoiseOrganism, dsp/include/krate/dsp/systems/noise_organism.h
     } else if (key == "ghost-bloom") {
         // Ghost grains loud with event triggers on, fast events, bloom and life at full depth.
         s.state(stateOf([](V::OwnedStatePacks& p) {
@@ -270,7 +270,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .param(1.9, V::kGhostEventTriggersId, 0.0)
             .ramp(2.0, 3.0, V::kLifeTidalDepthId, 0.9, 0.2)
             .param(2.5003, V::kGhostReverseProbabilityId, 1.0)
-            .isStochastic();
+            .isStochastic();  // stochastic: NoiseOrganism, dsp/include/krate/dsp/systems/noise_organism.h
     } else if (key == "growth") {
         // The Growth envelope (1.5 s), its duration changed under the held note.
         s.state(stateOf([](V::OwnedStatePacks& p) {
@@ -281,7 +281,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .lasting(4.0)
             .note(0.05, 36, 0.8f, 3.0)
             .param(1.2007, V::kEnvelopeGrowthDurationId, V::detail::growthDurationToNormalized(3.0))
-            .isStochastic();
+            .isStochastic();  // stochastic: NoiseOrganism, dsp/include/krate/dsp/systems/noise_organism.h
     } else if (key == "dry-pitched") {
         // The random processes and every coloured layer switched off, so pitch, onsets and envelope times are defined:
         // the harmonic cloud alone (no mutation, drift or inharmonicity), dry. Two notes, A3 then E4.
@@ -313,13 +313,13 @@ T::ProbeScenario scenario(const std::string& key) {
             .pitchWindow(3.3, 4.3, hz(64));
     } else if (key == "macros-6s") {
         // The slow-evolution state, short enough for the block-null check (BROAD).
-        s.broad().state(stateOf(macrosUp)).lasting(6.0).note(0.05, 36, 0.8f, 5.0).isStochastic();
+        s.broad().state(stateOf(macrosUp)).lasting(6.0).note(0.05, 36, 0.8f, 5.0).isStochastic();  // stochastic: NoiseOrganism, dsp/include/krate/dsp/systems/noise_organism.h
     } else if (key == "evolve-default-15s") {
         // Rate check only: the default voicing with a 1 s attack, one held note, 15 s.
         s.state(stateOf([](V::OwnedStatePacks& p) { p.envelope.stage0TimeMs.store(1000.0f, kR); }))
             .lasting(15.0)
             .note(0.05, 36, 0.8f, 13.0)
-            .isStochastic()
+            .isStochastic()  // stochastic: NoiseOrganism, dsp/include/krate/dsp/systems/noise_organism.h
             .isModulated(0.0, 3.0, 13.0);
     } else if (key == "evolve-macros-15s") {
         // Rate check only: the macros up, two overlapping notes, 2 s of tail.
@@ -327,7 +327,7 @@ T::ProbeScenario scenario(const std::string& key) {
             .lasting(15.0)
             .note(0.05, 36, 0.8f, 11.0)
             .note(2.0, 43, 0.7f, 9.0)
-            .isStochastic()
+            .isStochastic()  // stochastic: NoiseOrganism, dsp/include/krate/dsp/systems/noise_organism.h
             .isModulated(0.0, 3.0, 11.0);
     } else if (key == "growth-20s") {
         // Rate check only: a 10 s Growth envelope under one held low note, 2 s release.
@@ -338,7 +338,7 @@ T::ProbeScenario scenario(const std::string& key) {
          }))
             .lasting(20.0)
             .note(0.05, 31, 0.8f, 16.0)
-            .isStochastic()
+            .isStochastic()  // stochastic: NoiseOrganism, dsp/include/krate/dsp/systems/noise_organism.h
             .isModulated(0.0, 11.0, 16.0);
     } else {
         FAIL("unknown scenario " << key);

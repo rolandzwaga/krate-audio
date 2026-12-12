@@ -399,7 +399,7 @@ Def scenario(const std::string& key) {
                 c.evolutionMode = 1.0f;  // index 2 of 2: Random Walk
             }))
             .note(0.05, 57, 0.8f, 2.7)
-            .isStochastic();
+            .isStochastic();  // stochastic: EvolutionEngine, plugins/innexus/src/dsp/evolution_engine.h (Random Walk)
     } else if (key == "blend") {
         // Multi-source blend of slots and the live analysis; one weight ramped, the live weight stepped.
         s.lasting(2.6)

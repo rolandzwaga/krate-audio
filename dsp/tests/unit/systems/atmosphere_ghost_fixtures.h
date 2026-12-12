@@ -765,20 +765,46 @@ inline constexpr std::size_t kBaseCommitLatencySamples = 1115u;
 //   Re-checked     2026-12-09 (T5.6 run 11) on the tree with T5.69's scheduler
 //                  and the drift on the 44.1 kHz time grid: clause (a) passes
 //                  against this constant (bound 0.005), so it is not re-harvested.
+// PROVENANCE (TENTH harvest - block-rate audit T9.56, rulings 2026-12-11 fix B
+// and run24-T9.56-r1, case (2) of the task's pre-authorised ruling; supersedes
+// the ninth above, kept for the record):
+//   Why            ContinuousBody's excitation estimator moved to the 44.1 kHz
+//                  window grid in physical time, its clause-5 gate reads a
+//                  smoothed level, and a decrease is plant-limited while the
+//                  body charges. A DELIBERATE change to what Fixture B renders:
+//                  against the ninth constant, worst metric relative error
+//                  0.0863 (bound 0.005): rms 0.083986 -> 0.089588 (+6.67 %),
+//                  meanAbs 0.060556 -> 0.065739 (+8.56 %), totalVariation
+//                  1146.86 -> 1245.87 (+8.63 %), peak 0.283254 -> 0.289744.
+//   Whole move     the ruled 44.1 kHz sound change: the same recipe rendered at
+//                  44.1 kHz moves by rms +6.39 %, meanAbs +9.07 %,
+//                  totalVariation +9.05 % against the estimator without the
+//                  change, and this 48 kHz render now matches the 44.1 kHz one
+//                  (rms 0.05 %, meanAbs 0.14 %, totalVariation 0.19 %, peak
+//                  0.46 %, all inside the unchanged 0.005 bound).
+//   Harvested      INSIDE dsp_systems_tests by clause (a)'s own paste-ready
+//                  printer, run twice on the same binary; the two printed
+//                  literals are byte-identical (md5
+//                  eb356878ad9487efb7ab5607d72fa838 over the printed block).
+//   Machine        CodeBox, 13th Gen Intel(R) Core(TM) i9-13900HX, Windows 11 Pro
+//   Toolchain      MSVC, Visual Studio 17 2022 generator, x64, preset
+//                  windows-x64-release; enableFTZDAZ() via dsp_test_main.cpp
+//   Non-vacuous    rms = 0.089588424807581696 and
+//                  peak = 0.28974407911300659 are both NON-ZERO.
 inline constexpr Krate::DSP::TestUtils::RenderFingerprint kBaseCommitVoragoFingerprint{
-    .rms = 0.083985940611135734,
-    .peak = 0.28325420618057251,
-    .meanAbs = 0.060556121086720885,
-    .totalVariation = 1146.8648458534103,
+    .rms = 0.089588424807581696,
+    .peak = 0.28974407911300659,
+    .meanAbs = 0.065739253692480168,
+    .totalVariation = 1245.8695088834156,
     .checkpoints = {
-        0.00000000f, 2.33008632e-06f, 9.87348267e-06f, -0.000244712399f,
-        -0.00179222960f, -0.000386277883f, -0.00659599295f, 0.0149180144f,
-        -0.0160689894f, 0.0701776817f, 0.106526725f, 0.0676812828f,
-        0.00311062858f, -0.160862550f, 0.0156386774f, -0.142085686f,
-        0.0393329412f, -0.0504617505f, 0.128142625f, 0.0741652399f,
-        -0.115981959f, -0.0450530574f, -0.191497922f, 0.0479555875f,
-        -0.132498965f, 0.0118394187f, 0.105909266f, 0.117235318f,
-        0.147663981f, 0.0371552184f, 0.142099604f, -0.105368726f,}};
+        0.00000000f, 2.31438207e-06f, 9.97973530e-06f, -0.000248011289f,
+        -0.00177753414f, -0.000394895906f, -0.00897187740f, 0.0277526751f,
+        -0.0298653841f, 0.109294049f, 0.145873189f, 0.0800015554f,
+        0.000820515270f, -0.177834079f, 0.0158628765f, -0.150784910f,
+        0.0403377824f, -0.0524944998f, 0.129567981f, 0.0737003982f,
+        -0.118257411f, -0.0470192134f, -0.194859415f, 0.0498292558f,
+        -0.136673421f, 0.0130775543f, 0.108772963f, 0.121365286f,
+        0.151952863f, 0.0382159092f, 0.146167979f, -0.109008856f,}};
 
 // -----------------------------------------------------------------------------
 // 6.3 Fixture C - SC-011 (c)'s forward arm at the SHORT (filling-ring) pre-roll

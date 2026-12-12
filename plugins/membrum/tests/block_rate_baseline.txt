@@ -63,9 +63,6 @@ Membrum_BlockRate_Rate_body-shell_48k|body-shell|rate|48k vs 44.1k|band_distance
 Membrum_BlockRate_Rate_body-shell_48k|body-shell|rate|48k vs 44.1k|decay_ms  # unassigned
 Membrum_BlockRate_Rate_body-shell_96k|body-shell|rate|96k vs 44.1k|band_distance_db  # unassigned
 Membrum_BlockRate_Rate_body-shell_96k|body-shell|rate|96k vs 44.1k|decay_ms  # unassigned
-Membrum_BlockRate_Rate_body-string_192k|body-string|rate|192k vs 44.1k|peak_db  # unassigned
-Membrum_BlockRate_Rate_body-string_48k|body-string|rate|48k vs 44.1k|peak_db  # unassigned
-Membrum_BlockRate_Rate_body-string_96k|body-string|rate|96k vs 44.1k|peak_db  # BR-210 ruled 2026-12-02
 Membrum_BlockRate_Rate_choke_176k|choke|rate|176.4k vs 44.1k|decay_ms  # unassigned
 Membrum_BlockRate_Rate_choke_176k|choke|rate|176.4k vs 44.1k|release_ms  # unassigned ruled 2026-12-11
 Membrum_BlockRate_Rate_choke_176k|choke|rate|176.4k vs 44.1k|tail_minus60_ms  # unassigned ruled 2026-12-11
@@ -80,18 +77,8 @@ Membrum_BlockRate_Rate_choke_88k|choke|rate|88.2k vs 44.1k|peak_db  # unassigned
 Membrum_BlockRate_Rate_choke_96k|choke|rate|96k vs 44.1k|decay_ms  # unassigned
 Membrum_BlockRate_Rate_choke_96k|choke|rate|96k vs 44.1k|release_ms  # BR-210
 Membrum_BlockRate_Rate_choke_96k|choke|rate|96k vs 44.1k|tail_minus60_ms  # unassigned
-Membrum_BlockRate_Rate_exciter-clap_192k|exciter-clap|rate|192k vs 44.1k|band_distance_db  # BR-209
 Membrum_BlockRate_Rate_exciter-clap_192k|exciter-clap|rate|192k vs 44.1k|centroid_pct  # BR-209
-Membrum_BlockRate_Rate_exciter-clap_192k|exciter-clap|rate|192k vs 44.1k|peak_db  # BR-209
-Membrum_BlockRate_Rate_exciter-clap_192k|exciter-clap|rate|192k vs 44.1k|rms_db  # BR-209
-Membrum_BlockRate_Rate_exciter-clap_48k|exciter-clap|rate|48k vs 44.1k|band_distance_db  # BR-209
-Membrum_BlockRate_Rate_exciter-clap_48k|exciter-clap|rate|48k vs 44.1k|centroid_pct  # BR-209
 Membrum_BlockRate_Rate_exciter-clap_48k|exciter-clap|rate|48k vs 44.1k|peak_db  # BR-209
-Membrum_BlockRate_Rate_exciter-clap_48k|exciter-clap|rate|48k vs 44.1k|rms_db  # BR-209
-Membrum_BlockRate_Rate_exciter-clap_96k|exciter-clap|rate|96k vs 44.1k|band_distance_db  # BR-209
-Membrum_BlockRate_Rate_exciter-clap_96k|exciter-clap|rate|96k vs 44.1k|centroid_pct  # BR-209
-Membrum_BlockRate_Rate_exciter-clap_96k|exciter-clap|rate|96k vs 44.1k|peak_db  # BR-209
-Membrum_BlockRate_Rate_exciter-clap_96k|exciter-clap|rate|96k vs 44.1k|rms_db  # BR-209
 Membrum_BlockRate_Rate_exciter-feedback_192k|exciter-feedback|rate|192k vs 44.1k|attack_ms  # BR-210
 Membrum_BlockRate_Rate_exciter-feedback_192k|exciter-feedback|rate|192k vs 44.1k|band_distance_db  # unassigned
 Membrum_BlockRate_Rate_exciter-feedback_192k|exciter-feedback|rate|192k vs 44.1k|peak_db  # unassigned ruled 2026-12-11
@@ -107,16 +94,17 @@ Membrum_BlockRate_Rate_exciter-fmimpulse_48k|exciter-fmimpulse|rate|48k vs 44.1k
 Membrum_BlockRate_Rate_exciter-fmimpulse_48k|exciter-fmimpulse|rate|48k vs 44.1k|decay_ms  # unassigned ruled 2026-12-11
 Membrum_BlockRate_Rate_exciter-fmimpulse_96k|exciter-fmimpulse|rate|96k vs 44.1k|attack_ms  # BR-210
 Membrum_BlockRate_Rate_exciter-fmimpulse_96k|exciter-fmimpulse|rate|96k vs 44.1k|decay_ms  # unassigned ruled 2026-12-11
+Membrum_BlockRate_Rate_exciter-friction_192k|exciter-friction|rate|44.1k seeds|stochastic_floor  # unassigned ruled 2026-12-11
+Membrum_BlockRate_Rate_exciter-friction_48k|exciter-friction|rate|44.1k seeds|stochastic_floor  # unassigned ruled 2026-12-11
+Membrum_BlockRate_Rate_exciter-friction_96k|exciter-friction|rate|44.1k seeds|stochastic_floor  # unassigned ruled 2026-12-11
 Membrum_BlockRate_Rate_exciter-impulse_192k|exciter-impulse|rate|192k vs 44.1k|peak_db  # unassigned ruled 2026-12-11
 Membrum_BlockRate_Rate_exciter-impulse_48k|exciter-impulse|rate|48k vs 44.1k|peak_db  # unassigned
 Membrum_BlockRate_Rate_exciter-impulse_96k|exciter-impulse|rate|96k vs 44.1k|peak_db  # unassigned
 Membrum_BlockRate_Rate_exciter-mallet_48k|exciter-mallet|rate|48k vs 44.1k|attack_ms  # BR-210
 Membrum_BlockRate_Rate_exciter-mallet_48k|exciter-mallet|rate|48k vs 44.1k|decay_ms  # unassigned ruled 2026-12-11
-Membrum_BlockRate_Rate_exciter-noiseburst_192k|exciter-noiseburst|rate|192k vs 44.1k|band_distance_db  # unassigned
-Membrum_BlockRate_Rate_exciter-noiseburst_192k|exciter-noiseburst|rate|192k vs 44.1k|peak_db  # unassigned
-Membrum_BlockRate_Rate_exciter-noiseburst_48k|exciter-noiseburst|rate|48k vs 44.1k|peak_db  # unassigned
-Membrum_BlockRate_Rate_exciter-noiseburst_96k|exciter-noiseburst|rate|96k vs 44.1k|band_distance_db  # unassigned
-Membrum_BlockRate_Rate_exciter-noiseburst_96k|exciter-noiseburst|rate|96k vs 44.1k|peak_db  # unassigned ruled 2026-12-11
+Membrum_BlockRate_Rate_exciter-noiseburst_192k|exciter-noiseburst|rate|44.1k seeds|stochastic_floor  # unassigned ruled 2026-12-11
+Membrum_BlockRate_Rate_exciter-noiseburst_48k|exciter-noiseburst|rate|44.1k seeds|stochastic_floor  # unassigned ruled 2026-12-11
+Membrum_BlockRate_Rate_exciter-noiseburst_96k|exciter-noiseburst|rate|44.1k seeds|stochastic_floor  # unassigned ruled 2026-12-11
 Membrum_BlockRate_Rate_fm-switch_192k|fm-switch|rate|192k vs 44.1k|decay_ms  # unassigned
 Membrum_BlockRate_Rate_fm-switch_192k|fm-switch|rate|192k vs 44.1k|peak_db  # unassigned ruled 2026-12-11
 Membrum_BlockRate_Rate_fm-switch_48k|fm-switch|rate|48k vs 44.1k|peak_db  # unassigned

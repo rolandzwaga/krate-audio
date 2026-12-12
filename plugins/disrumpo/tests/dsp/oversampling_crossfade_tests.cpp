@@ -491,6 +491,9 @@ constexpr size_t kLaneSwitchBlock = 47;
 // settles on, lacks the input's AC history, whose transient moves the seeded estimate (chain -62.5,
 // matrix -74.3 dBFS from a -58 dBFS input; open question, round 4). They are held to no more than
 // the input's RMS level (-61.0 dBFS).
+// The chain's loop is held under unity gain since T9.76 (user ruling 2026-12-12): it rings on as a
+// resonator (held renders -29.6 to -30.1 dBFS, the switch's excess over them -0.4 to 0.0 dB) instead
+// of latching on DC, so the chain takes the DC-blocker types' bar, no more than 3 dB over the held renders.
 TEST_CASE("BandProcessor: a lane switch adds no burst over the held renders",
           "[disrumpo][oversampling][crossfade][lane-warm-start]") {
     const std::array<LaneCase, 9> cases{{
@@ -522,7 +525,7 @@ TEST_CASE("BandProcessor: a lane switch adds no burst over the held renders",
                         "dBFS (reference %.1f), excess %.1f dB\n",
                         c.name, from, to, swDb, held0Db, held1Db, refDb, swDb - refDb);
             INFO(c.name << " " << from << "x -> " << to << "x: " << swDb << " dBFS against " << refDb);
-            if (c.type == DistortionType::AllpassResonant) {
+            if (c.type == DistortionType::AllpassResonant && c.topo != 1) {
                 CHECK(swDb <= inputRmsDb);
             } else {
                 CHECK(swDb - refDb <= 3.0);

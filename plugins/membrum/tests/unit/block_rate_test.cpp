@@ -140,6 +140,12 @@ Hooks makeHooks(bool allBuses = false) {
     hooks.hasFlushParam = true;
     hooks.flushParam = M::kMasterGainId;  // master gain -6 dB -> -24 dB: audible from the flush on
     hooks.flushValue = 0.0;
+    // T9.33: every noise source of a hit is seeded from hitNoiseSeed(pad, hit count) (dsp/hit_seed.h); salt s starts
+    // every pad's hit count at s x 2^16, a realisation no other salt's hits reach. Salt 0: the default counts.
+    hooks.reseedNoise = [](M::Processor& proc, std::uint32_t salt) {
+        if (salt == 0) return;
+        for (int pad = 0; pad < M::kNumPads; ++pad) proc.voicePoolForTest().setPadHitCountForTest(pad, salt << 16);
+    };
     hooks.presetScenario = [](const std::filesystem::path&) {
         // Every pad of the kit once, 80 ms apart, velocities 0.55..1.0, with note-offs (Friction and
         // modeInject pads sustain until note-off by design).
@@ -321,7 +327,11 @@ T::ProbeScenario scenario(const std::string& key) {
         }));
         threeHits(s, kHiBongo, 0.3);
         // A noise source draws a different realisation at each rate (BR-210).
-        if (key == "exciter-noiseburst" || key == "exciter-clap" || key == "exciter-friction") s.isStochastic();
+        if (key == "exciter-noiseburst")
+            s.isStochastic();  // stochastic: NoiseBurstExciter, plugins/membrum/src/dsp/exciters/noise_burst_exciter.h
+        if (key == "exciter-clap") s.isStochastic();  // stochastic: ClapExciter, plugins/membrum/src/dsp/exciters/clap_exciter.h
+        if (key == "exciter-friction")
+            s.isStochastic();  // stochastic: FrictionExciter, plugins/membrum/src/dsp/exciters/friction_exciter.h
     } else if (key.rfind("body-", 0) == 0) {
         // BROAD. One body family on the Side Stick, struck by a Mallet.
         static const std::vector<std::pair<std::string, M::BodyModelType>> kBodies = {
@@ -344,7 +354,7 @@ T::ProbeScenario scenario(const std::string& key) {
         }));
         threeHits(s, kSideStick, 0.4);
         // The WaveguideString's excitation is a noise burst: a different realisation at each rate (BR-210).
-        if (key == "body-string") s.isStochastic();
+        if (key == "body-string") s.isStochastic();  // stochastic: StringBody, plugins/membrum/src/dsp/bodies/string_body.h
     } else if (key == "unnatural") {
         // BROAD. Unnatural zone on the Low-Mid Tom: mode inject (sustains to note-off), nonlinear coupling,
         // decay skew, mode stretch, tension modulation.
@@ -404,7 +414,8 @@ T::ProbeScenario scenario(const std::string& key) {
             .note(1.1, kFloorTom, 0.8f, 0.3)
             .note(1.5, kHighFloorTom, 0.8f, 0.3)
             .note(1.9, kHiBongo, 0.9f, 0.2)
-            .isStochastic();  // the noise layer and the noise cloud: a different realisation at each rate (BR-210)
+            // The noise layer and the noise cloud: a different realisation at each rate (BR-210).
+            .isStochastic();  // stochastic: NoiseLayer, plugins/membrum/src/dsp/noise_layer.h
     } else if (key == "aux-pan") {
         // BROAD, every bus active (hooksFor). Kick to Aux 1, snare to Aux 2 panned left, hat panned right.
         s.broad().lasting(1.8).state(kitState([](M::State::KitSnapshot&, Pads& pads) {

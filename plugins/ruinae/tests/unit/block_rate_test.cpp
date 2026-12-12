@@ -133,11 +133,31 @@ Hooks makeHooks(bool sidechain = false) {
     hooks.hasFlushParam = true;
     hooks.flushParam = R::kMasterGainId;  // master gain to 0: silent from the flush on
     hooks.flushValue = 0.0;
-    hooks.presetScenario = [](const std::filesystem::path&) {
+    hooks.presetScenario = [](const std::filesystem::path& file) {
         // Two overlapping notes, so an arp preset has a phrase to play; the transport runs at 120 BPM.
         T::ProbeScenario s;
         s.lasting(2.5).note(0.05, 60, 0.8f, 1.3).note(0.4, 64, 0.7f, 0.9);
+        // T9.33: a preset whose OSC A or OSC B (level > 0) is Noise (type 9), read from its state as the controller
+        // reports it.
+        const D::ParamInfo info = D::resolveParamInfo<R::Controller>(Krate::TestSupport::ProcessAllocationDetail::componentChunkOf(file));
+        const auto noiseOsc = [&info](ParamID typeId, ParamID levelId) {
+            const D::ParamFacts* type = D::findParam(info, typeId);
+            const D::ParamFacts* level = D::findParam(info, levelId);
+            return type != nullptr && level != nullptr && level->initial > 0.0 &&
+                   std::lround(type->initial * (R::kOscTypeCount - 1)) == static_cast<long>(Krate::DSP::OscType::Noise);
+        };
+        if (noiseOsc(R::kOscATypeId, R::kOscALevelId) || noiseOsc(R::kOscBTypeId, R::kOscBLevelId))
+            s.isStochastic();  // stochastic: NoiseOscillator, dsp/include/krate/dsp/primitives/noise_oscillator.h
         return s;
+    };
+    // T9.33: every voice's Noise oscillator (OSC A and B) gets another seed; salt 0 keeps NoiseOscillator's default.
+    hooks.reseedNoise = [](R::Processor& proc, std::uint32_t salt) {
+        if (salt == 0) return;
+        std::uint32_t seed = salt * 0x9E3779B9u;
+        seed ^= seed >> 16;
+        seed *= 0x85EBCA6Bu;
+        seed ^= seed >> 13;
+        proc.setNoiseSeedForTest(seed | 2u);
     };
     return hooks;
 }
@@ -491,6 +511,7 @@ T::ProbeScenario scenario(const std::string& key) {
                                             {R::kModMatrixSlot3SourceId, srcNorm(ModSource::Random)},
                                             {R::kModMatrixSlot3DestId, destNorm(2)},
                                             {R::kModMatrixSlot3AmountId, amountNorm(0.3)}})));
+        // stochastic: ChaosModSource, dsp/include/krate/dsp/processors/chaos_mod_source.h (control-rate: T9.34 / T9.35)
         s.lasting(3.0).note(0.05, kA3, 0.8f, 2.6).isStochastic();
     } else if (key == "pitch-bend") {
         // Bend range 2 st: full bend up at 0.8 s, back to centre at 1.6 s (through the IMidiMapping).
@@ -661,7 +682,11 @@ T::ProbeScenario scenario(const std::string& key) {
         s.state(stateFor(p));
         s.lasting(2.0);
         sustained(s);
-        if (type == 5 || type == 6 || type == 9) s.isStochastic();          // chaos, particle, noise
+        if (type == 9) s.isStochastic();  // stochastic: NoiseOscillator, dsp/include/krate/dsp/primitives/noise_oscillator.h
+        // stochastic: ChaosOscillator, dsp/include/krate/dsp/processors/chaos_oscillator.h (control-rate: T9.34 / T9.35)
+        else if (type == 5) s.isStochastic();
+        // stochastic: ParticleOscillator, dsp/include/krate/dsp/processors/particle_oscillator.h (control-rate: T9.34 / T9.35)
+        else if (type == 6) s.isStochastic();
         else if (type != 8) s.pitchedAt(hz(kA3));                           // spectral freeze: no defined pitch
     } else if (key.rfind("filter-", 0) == 0) {
         s.broad();
@@ -689,7 +714,8 @@ T::ProbeScenario scenario(const std::string& key) {
                                             {R::kDistortionMixId, 1.0}})));
         s.lasting(2.0);
         sustained(s);
-        if (type == 3) s.isStochastic();  // granular
+        // stochastic: GranularDistortion, dsp/include/krate/dsp/processors/granular_distortion.h (control-rate: T9.34 / T9.35)
+        if (type == 3) s.isStochastic();
     } else if (key.rfind("fx-delay-", 0) == 0) {
         s.broad();
         int type = -1;
@@ -702,6 +728,7 @@ T::ProbeScenario scenario(const std::string& key) {
         s.state(stateFor(with(basePatch(), delayPatch(type))));
         s.lasting(2.5);
         staccato(s);
+        // stochastic: GranularDelay, dsp/include/krate/dsp/effects/granular_delay.h (control-rate: T9.34 / T9.35)
         if (type == 3) s.isStochastic();
         else s.withEchoes();
     } else if (key == "fx-reverb-plate" || key == "fx-reverb-hall") {

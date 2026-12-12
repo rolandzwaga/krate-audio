@@ -84,7 +84,7 @@ T::ProbeScenario automationScenario() {
         .param(3.9503, S::kCloudTiltId, 0.3)
         .param(3.9871, S::kEnvModeId, listNorm(1, S::kEnvelopeModeLabels.size()))
         .param(4.4441, S::kAtmosFreezeId, 1.0)
-        .isStochastic();
+        .isStochastic();  // stochastic: SeraphisEngine, dsp/include/krate/dsp/systems/seraphis_engine.h (isStochasticState sources)
     return s;
 }
 

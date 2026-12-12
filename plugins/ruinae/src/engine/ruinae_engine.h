@@ -1671,6 +1671,13 @@ public:
         return bestVoice;
     }
 
+    /// @brief T9.33 test seam: another realisation of every voice's Noise
+    ///        oscillator (OSC A and B, OscillatorAdapter<NoiseOscillator>), for
+    ///        the block-rate probe's N-seed means. No other stream changes.
+    void setNoiseSeedForTest(uint32_t seed) noexcept {
+        for (auto& voice : voices_) voice.setNoiseSeedForTest(seed);
+    }
+
     /// @brief Get the amp envelope of a specific voice (for display state readback).
     /// @brief Read-only access to a voice, for tests and UI introspection.
     [[nodiscard]] const RuinaeVoice& getVoice(size_t voiceIndex) const noexcept {

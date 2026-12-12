@@ -21,6 +21,9 @@
 //      under plugins/<key>/src only while the plugin's baseline still has a |block-null| row.
 //   5. slice cap from a constant: a maxSlice initialiser or assignment in plugins/<key>/src takes an integer
 //      literal or a constexpr identifier, never maxSamplesPerBlock or something assigned from it.
+//   6. stochastic scenarios name their source (T9.33): every isStochastic( call in code under plugins/<key>/tests
+//      carries "// stochastic: <class>, <file>" on its line or the line above: the audio-rate noise source that
+//      cannot match sample for sample, so its rate rows are judged on N-seed means (block_rate_probe.h).
 //
 // Usage: node tools/lint-block-rate-probe.js [--self-test] [--report]
 //   --report prints every rule 3 site with its count (to fill and lower the ratchet file).
@@ -336,6 +339,25 @@ function sliceProblems(root, plugin) {
   return problems;
 }
 
+const STOCHASTIC_CALL = /\bisStochastic\s*\(/g;
+const STOCHASTIC_SOURCE = /\/\/\s*stochastic:\s*[A-Za-z_][\w:<>]*\s*,\s*[\w./-]+\.(?:h|hpp|cpp)\b/;
+
+function stochasticProblems(root, plugin) {
+  const problems = [];
+  for (const f of filesUnder(path.join(root, 'plugins', plugin, 'tests'), ['.cpp', '.h', '.hpp'])) {
+    const text = read(f);
+    const code = codeOnly(text);
+    const lines = text.split('\n');
+    for (const m of code.matchAll(STOCHASTIC_CALL)) {
+      const line = code.slice(0, m.index).split('\n').length - 1;
+      if (STOCHASTIC_SOURCE.test(lines[line]) || (line > 0 && STOCHASTIC_SOURCE.test(lines[line - 1]))) continue;
+      problems.push(`plugins/${plugin}: ${rel(root, f)}:${line + 1}: isStochastic() without "// stochastic: <class>, <file>" ` +
+        'on its line or the line above: name the audio-rate noise source that cannot match sample for sample');
+    }
+  }
+  return problems;
+}
+
 // ---- driver -------------------------------------------------------------------------------------------------
 
 function loadRatchet(root) {
@@ -352,7 +374,7 @@ function lint(root, ctxOverride) {
   const problems = [];
   for (const p of plugins) {
     problems.push(...probeProblems(root, p), ...baselineProblems(root, p, ctx), ...ratchetProblems(root, p, ratchet),
-      ...switchProblems(root, p), ...sliceProblems(root, p));
+      ...switchProblems(root, p), ...sliceProblems(root, p), ...stochasticProblems(root, p));
   }
   return { plugins, problems };
 }
@@ -416,7 +438,7 @@ function selfTest() {
   const noGit = (root) => {
     const problems = [];
     problems.push(...probeProblems(root, 'zp'), ...ratchetProblems(root, 'zp', loadRatchet(root)),
-      ...switchProblems(root, 'zp'), ...sliceProblems(root, 'zp'));
+      ...switchProblems(root, 'zp'), ...sliceProblems(root, 'zp'), ...stochasticProblems(root, 'zp'));
     problems.push(...baselineProblems(root, 'zp', fixed));
     return problems;
   };
@@ -485,6 +507,15 @@ function selfTest() {
     ['maxSlice from an identifier assigned from maxSamplesPerBlock',
       { src: { 'a.h': 'void f(){ block = setup.maxSamplesPerBlock; maxSlice_ = block; }\n' } }, 1, 'takes block'],
     ['maxSlice from a non-constexpr identifier', { src: { 'a.h': 'void f(){ maxSlice_ = n; }\n' } }, 1, 'neither an integer literal'],
+    ['isStochastic() naming its source on the same line passes',
+      { test: probeTest + 's.isStochastic();  // stochastic: NoiseOscillator, dsp/x/noise_oscillator.h\n' }, 0, null],
+    ['isStochastic() naming its source on the line above passes',
+      { test: probeTest + '// stochastic: ClapExciter, plugins/zp/src/clap.h\ns.isStochastic();\n' }, 0, null],
+    ['isStochastic() without a source comment', { test: probeTest + 's.lasting(1.0).isStochastic();\n' }, 1, 'without "// stochastic'],
+    ['isStochastic() with a comment naming no file', { test: probeTest + 's.isStochastic();  // stochastic: noise\n' }, 1, 'without "// stochastic'],
+    ['isStochastic() with the source two lines above', { test: probeTest + '// stochastic: A, a.h\nint x;\ns.isStochastic();\n' }, 1, 'without "// stochastic'],
+    ['isStochastic in a comment does not count', { test: probeTest + '// s.isStochastic();\n' }, 0, null],
+    ['isStochasticState() is not a declaration', { test: probeTest + 'bool b = isStochasticState(cs);\n' }, 0, null],
     ['plugins/shared is not a plugin', { sharedOnly: true, baseline: null, cmake: null, skipPlugin: true }, 0, null],
   ];
   for (const [name, o, wantProblems, wantText] of cases) {

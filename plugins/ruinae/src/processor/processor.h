@@ -332,6 +332,9 @@ public:
     /// Test hook: engine processBlock calls so far (one per render segment).
     [[nodiscard]] uint64_t engineRenderCallsForTest() const noexcept { return engineRenderCalls_; }
 
+    /// Test hook (T9.33): every voice's Noise oscillator seed (RuinaeEngine::setNoiseSeedForTest).
+    void setNoiseSeedForTest(uint32_t seed) noexcept { engine_.setNoiseSeedForTest(seed); }
+
 protected:
     // ==========================================================================
     // Parameter Handling

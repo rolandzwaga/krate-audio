@@ -214,6 +214,15 @@ public:
         }
     }
 
+    /// @brief T9.33 test seam: the Noise slot's seed, active or not
+    /// (OscillatorAdapter::setNoiseSeedForTest). No-op before prepare().
+    void setNoiseSeedForTest(uint32_t seed) noexcept {
+        if (auto* noise = dynamic_cast<OscillatorAdapter<NoiseOscillator>*>(
+                slots_[static_cast<size_t>(OscType::Noise)].get())) {
+            noise->setNoiseSeedForTest(seed);
+        }
+    }
+
     // =========================================================================
     // Processing (FR-004)
     // =========================================================================
