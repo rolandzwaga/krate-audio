@@ -29,7 +29,10 @@
 //     5 minutes; block-rate-fix.js has the same rule);
 //   - build cap -m:2, gate --share 4, tidy -Jobs 4: the standing caps of the single-lane fix workflows
 //     (the roadmap's "-m:8" is the ceiling, not the setting);
-//   - the legacy replay arguments of profundum-phase.js are left out: this workflow has no earlier runs.
+//   - the legacy replay arguments of profundum-phase.js are left out: this workflow has no earlier runs;
+//   - args.build_tree {dir, configure} moves every C++ build and gate of a phase into its own build tree
+//     (Phase 1, CQ8: the spike's probe option must never reach the main tree's cache); args.portability: false
+//     drops tools/check-portability.js from the closing gate and the compliance lints (Phase 1, DS3).
 export const meta = {
   name: 'krate-demo-phase',
   description: 'Speckit-style pipeline for one Krate Demo roadmap phase (the application that replays an LLM-written demonstration file on a real plugin and produces a video): specify (spec→challenge→clarify-scan), plan (encode grill answers→plan→challenge→tasks), build (implement→gate→comply), verify (comply again after the lanes that need the user). Adversarial agents check every artifact; the user is grilled between specify and plan. Nothing commits.',
@@ -588,7 +591,19 @@ log(`${dispatch.groups.length} groups, ${dispatch.groups.reduce((n, g) => n + g.
 // render, or a hidden case that needs a real plugin's bundle, the desktop or a recorder.
 const PERF_FILTER = "'~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.]'"
 const CMAKE = '"C:/Program Files/CMake/bin/cmake.exe"'
-const BUILD_DIR = 'build/windows-x64-release'
+// args.build_tree: {dir: "build/<tree>", configure: "<the full cmake configure command for that tree>"}. Default: the
+// main tree and its preset. A phase whose targets must never be configured into the main tree (Phase 1: the probe
+// option, CQ8) names its own tree here; builds, gates and single-case runs then all use it.
+const BT = (A.build_tree && typeof A.build_tree === 'object') ? A.build_tree : null
+if (BT && !(typeof BT.dir === 'string' && BT.dir && typeof BT.configure === 'string' && BT.configure)) throw new Error('args.build_tree needs {dir, configure}, both non-empty strings')
+const BUILD_DIR = BT ? BT.dir : 'build/windows-x64-release'
+const CONFIGURE_CMD = BT
+  ? `${BT.configure}   (this tree only; NEVER configure build/windows-x64-release in this phase)`
+  : `${CMAKE} --preset windows-x64-release -DGIT_EXECUTABLE="C:/Program Files/Git/cmd/git.exe", plus the
+     option ${PLAN} names for ${APP_DIR}/host`
+const GATE_BIN = BT ? ` --bin ${BUILD_DIR}/bin/Release` : ''
+// args.portability: false = the phase's spec rules out tools/check-portability.js (Phase 1, DS3).
+const PORTABILITY = A.portability !== false
 const gateOut = (name, attempt) => `F:/tmp/gate/${SLUG}-${groupKey(name).replace(/[^A-Za-z0-9]+/g, '_')}-a${attempt}`
 
 // Lane selection from the files a group touches (decided in code, not by the reporter).
@@ -644,12 +659,13 @@ NATIVE LANE (C++: the demo host, the fixture plugin, probes, plugin-side and sha
      A compile or link error, or ANY warning, is a red.${buildList.length ? '' : '\n     This phase lists no C++ target: if step 1 names none either, report "no C++ target in reach" and skip steps 2 and 3.'}
      A target CMake does not know because a LATER group of ${TASKS} adds it: "not yet created (later group)"; leave it off
      the line and build the rest. A target a group that has ALREADY run added, which the build tree does not know yet:
-     configure once (${CMAKE} --preset windows-x64-release -DGIT_EXECUTABLE="C:/Program Files/Git/cmd/git.exe", plus the
-     option ${PLAN} names for ${APP_DIR}/host), then build again.
+     configure once (${CONFIGURE_CMD}), then build again.${BT ? `\n     A tree that does not exist yet (no ${BUILD_DIR}/CMakeCache.txt) is configured the same way, once, before the build.` : ''}
      NEVER put a plugin bundle target on that line (Profundum, Seraphis, Iterum, ...: any target that is not a test
      executable, krate_demo_host, the fixture plugin or a probe). It installs into the system VST3 folder.
   3. Gate, ONE command over every test executable of step 2:
-       node tools/run-gate.js --share 4 --filter ${PERF_FILTER} --out ${out} <test executables> > <gate log under F:/tmp/gate/> 2>&1
+       node tools/run-gate.js --share 4${GATE_BIN} --filter ${PERF_FILTER} --out ${out} <test executables> > <gate log under F:/tmp/gate/> 2>&1
+     If step 2 built no test executable (only targets such as a probe program), skip this step and report "no test
+     executable in this phase".
      Its last line is GATE GREEN ... or GATE RED .... It runs only the cases the uncommitted change reaches (the default
      scope). An executable it reports as having no affected case is skipped: not a failure. If it stops with a usage
      error because nothing the change touches reaches any case, quote that line: the lane reads "no C++ case in reach",
@@ -667,9 +683,10 @@ NATIVE LANE (C++: the demo host, the fixture plugin, probes, plugin-side and sha
        node tools/lint-block-rate-probe.js
        node tools/lint-option-menu-popup.js` : ''}${o.closing ? `
   5. Closing checks, each quoted by its last line:
-       node tools/lint-odr.js
+       node tools/lint-odr.js${PORTABILITY ? `
        node tools/check-portability.js     (GCC syntax check of the changed TUs through WSL; if WSL is unavailable, say
-                                            "WSL unavailable" and count the step red)
+                                            "WSL unavailable" and count the step red)` : `
+     (tools/check-portability.js is NOT run in this phase: its spec rules it out.)`}
      clang-tidy is NOT run here: it is a main-loop lane listed in ${LANES_DOC}.` : ''}`
 }
 
@@ -802,7 +819,7 @@ const oneCase = `one case by name: npx vitest run -t "<test name>" in ${APP_DIR}
 const complyLenses = [
   { key: 'fr', what: `every FR-xxx in ${SPEC}: open the implementation, read the code, confirm the requirement is met. Evidence = file:line + a one-sentence proof from the code you quote. A per-OS FR needs the code of EACH OS implementation; a macOS/Linux branch whose behaviour only CI can prove is "pending-ci" naming the job, never "pass".` },
   { key: 'sc', what: `every SC-xxx in ${SPEC}: RUN the specific test or measurement yourself (${oneCase}) and paste the ACTUAL output and numbers vs the threshold. Never paraphrase output. Never run a whole C++ executable, and never one of the lanes no agent runs (${USER_LANES}): take those readings from the record files under ${EVIDENCE}/ and specs/krate-demo/ (quote file and line). An SC whose lane is listed in ${LANES_DOC} and has no record yet is "pending-lane": name the entry and the record it will write, and give the evidence of the automatable part. A probe SC passes only on its numbered entry in ${PROBE_RESULTS}. A macOS/Linux SC is "pending-ci" with the CI job and assertion named, plus whatever Windows-side evidence exists.` },
-  { key: 'constraints', what: `the cross-cutting constraints, each as its own item, each judged on what THIS phase added or changed: CC-coordinates (search the phase's schemas, metadata, protocol messages, host and orchestrator code for a screen coordinate or an input-injection call; quote what you find), CC-no-ai (the dependencies in ${APP_DIR}/package.json and its lockfile and in the CMake files: no model SDK, speech SDK or MCP library; no outbound network call other than the recorder's local control connection; run the "no AI inside" check if it exists and quote it), CC-validate (every path into the engine takes a validation result bound to the file's hash; quote the call order), CC-param-path (sound changes only through the host parameter mechanism; presentation code holds no parameter state and changes no audio parameter; quote), CC-threads (GUI mutations on the plugin's UI thread; nothing of the Presentation API reachable from process(): node tools/lint-audio-thread-allocations.js verbatim if a plugin changed), CC-generic (no plugin name or plugin-specific constant in host or orchestrator code: the plugin-name check if it exists, a search otherwise), CC-contracts (every schema the phase touched has a version and a version check where it is read; if the demo-file schema changed, FORMAT.md changed with it and every example validates: run that test by name), CC-state (if a plugin changed: no new parameter, no state byte, no parameter type change at an existing ID: node tools/lint-plugin-state-paths.js and node tools/lint-plugin-editor-baseline.js verbatim), CC-real-setup (search the phase's tests for a system VST3 folder, ProgramData, the user's settings directory, or a plugin loaded from anywhere but the build tree by explicit path; quote), CC-warnings (in ${APP_DIR}: the type check and the lint command, quoted; for C++: node tools/check-build-warnings.js on this phase's build logs under F:/tmp/gate/, quoted; an incremental rebuild proves nothing), CC-lints (node tools/lint-serial-test-runs.js, node tools/lint-test-scope.js, node tools/lint-tidy-scope.js, node tools/lint-float-bit-goldens.js, plus node tools/lint-odr.js where C++ changed; quote verbatim), CC-tidy (clang-tidy on the changed files: its record under ${EVIDENCE}/, or "pending-lane"; not applicable if no C++ changed), CC-lanes (${LANES_DOC} lists every lane no agent runs that the spec needs, each with its script, what the user does first, and its record file; a lane the spec needs that has no entry is a fail).` },
+  { key: 'constraints', what: `the cross-cutting constraints, each as its own item, each judged on what THIS phase added or changed: CC-coordinates (search the phase's schemas, metadata, protocol messages, host and orchestrator code for a screen coordinate or an input-injection call; quote what you find), CC-no-ai (the dependencies in ${APP_DIR}/package.json and its lockfile and in the CMake files: no model SDK, speech SDK or MCP library; no outbound network call other than the recorder's local control connection; run the "no AI inside" check if it exists and quote it), CC-validate (every path into the engine takes a validation result bound to the file's hash; quote the call order), CC-param-path (sound changes only through the host parameter mechanism; presentation code holds no parameter state and changes no audio parameter; quote), CC-threads (GUI mutations on the plugin's UI thread; nothing of the Presentation API reachable from process(): node tools/lint-audio-thread-allocations.js verbatim if a plugin changed), CC-generic (no plugin name or plugin-specific constant in host or orchestrator code: the plugin-name check if it exists, a search otherwise), CC-contracts (every schema the phase touched has a version and a version check where it is read; if the demo-file schema changed, FORMAT.md changed with it and every example validates: run that test by name), CC-state (if a plugin changed: no new parameter, no state byte, no parameter type change at an existing ID: node tools/lint-plugin-state-paths.js and node tools/lint-plugin-editor-baseline.js verbatim), CC-real-setup (search the phase's tests for a system VST3 folder, ProgramData, the user's settings directory, or a plugin loaded from anywhere but the build tree by explicit path; quote), CC-warnings (in ${APP_DIR}: the type check and the lint command, quoted; for C++: node tools/check-build-warnings.js on this phase's build logs under F:/tmp/gate/, quoted; an incremental rebuild proves nothing), CC-lints (node tools/lint-serial-test-runs.js, node tools/lint-test-scope.js, node tools/lint-tidy-scope.js, node tools/lint-float-bit-goldens.js, plus node tools/lint-odr.js where C++ changed${PORTABILITY ? ' and node tools/check-portability.js where C++ changed' : '; tools/check-portability.js is ruled out for this phase'}; quote verbatim), CC-tidy (clang-tidy on the changed files: its record under ${EVIDENCE}/, or "pending-lane"; not applicable if no C++ changed), CC-lanes (${LANES_DOC} lists every lane no agent runs that the spec needs, each with its script, what the user does first, and its record file; a lane the spec needs that has no entry is a fail).` },
 ]
 const complyResults = await parallel(
   complyLenses.map(l => () =>
