@@ -592,26 +592,33 @@ Against the plan's illustrative layout: `source/manual.html` and `documentation/
 
 ## Workflow Hand-off
 
-This roadmap is the input of a phase workflow cloned from `.claude/workflows/krate-manager-phase.js`.
+This roadmap is the input of the phase workflow `.claude/workflows/krate-demo-phase.js`, cloned from
+`.claude/workflows/krate-manager-phase.js`.
 
 - `ROADMAP` = `specs/Krate-demo-roadmap.md`; spec slug = `krate-demo-phase<N>`, N an integer from 1 to 26; artifacts in
   `specs/krate-demo-phase<N>/`; `APP_DIR` = `apps/krate-demo` (Q10).
 - The `roadmap` and `roadmap-encode` stages are done: this file exists and carries the rulings, and "Open Questions"
-  is empty. Per phase: `specify` → user grill → `plan` → user review → `build`.
+  is empty. Per phase: `specify` → user grill → `plan` → user review → `build` → the lanes no agent runs → `verify`.
+  `build` ends as `AWAITING_MAIN_LOOP_LANES` while such a lane is owed; `verify` runs compliance and the report
+  again, without implementing anything.
 - Probe results: `specs/krate-demo/probes/results.md`. A phase whose spec depends on a number Phase 1 or Phase 3
   measures reads it there and cites the entry.
-- The build stage's report inserts one `**Status: ...**` line directly under the `### Phase N:` heading and touches
-  nothing else.
+- The report of `build` or `verify` inserts one `**Status: ...**` line directly under the `### Phase N:` heading,
+  once no item fails and no lane is owed, and touches nothing else.
 - Gate lanes the task stage names (see Cross-Cutting Constraints for the rules behind each):
   - *Orchestrator lane:* `eslint`, `tsc --noEmit`, `vitest run` in `apps/krate-demo`; `node --test` for contract
     fixtures; the "no AI inside" check.
-  - *Native lane:* capped build of the phase's targets, `node tools/run-gate.js --filter '<filter>' <exe>`, zero
-    warnings, clang-tidy on the changed files.
-  - *Plugin lane* (a phase that edits a plugin): that plugin's tests through `run-gate.js`, pluginval strictness 5, the
-    editor-baseline, state-path, allocation and block-rate lints, `tools/gen-screenshots.js` when the default look
-    could have changed.
-  - *Lanes that need the user:* a build that installs a plugin, a real-window recording on the desktop, an authoring
-    trial (the user runs an LLM outside the application and returns the file), voice files, and any CI trigger.
+  - *Native lane:* capped build of the phase's targets (`-m:2`), zero warnings (`tools/check-build-warnings.js` on
+    the build log), `node tools/run-gate.js --share 4 --filter '<filter>' <exe>` on the cases the change reaches.
+  - *Plugin lane* (a phase that edits a plugin): that plugin's tests through `run-gate.js`, and the editor-baseline,
+    state-path, allocation, block-rate and option-menu lints. Pluginval and `tools/gen-screenshots.js` need the
+    plugin's bundle, so they are in the next lane.
+  - *Lanes no agent runs* (the main loop runs them, and asks the user first where an entry says so): a build that
+    installs a plugin, pluginval at strictness 5, `tools/gen-screenshots.js` when the default look could have
+    changed, a real-window recording on the desktop, an authoring trial (the user runs an LLM outside the
+    application and returns the file), voice files, clang-tidy on the changed files, the CPU lane, a WSL build, and
+    any CI trigger. Each is a script under `specs/krate-demo-phase<N>/evidence/` with an entry in
+    `evidence/lanes.md`; its compliance row stays `pending-lane` until its record exists.
 
 ## Part A — Prove the Risky Assumptions
 
@@ -2179,7 +2186,8 @@ pack, its exporter and the external-LLM trial (Phase 8); the `references`, `need
 - **A Linux test harness has no run loop**: a check that needs a timer is gated on Linux or run in the real host.
 - **macOS and Linux evidence closes as PENDING-CI.** Only the user triggers CI, commits or pushes; the workflow
   does none of them.
-- **One heavy job at a time** on the dev box, capped (`-m:8`); WSL is never shut down or restarted.
+- **One heavy job at a time** on the dev box, capped (build `-m:2`, gate `--share 4`, clang-tidy `-Jobs 4`); WSL is
+  never shut down or restarted.
 - **Live runs need the user:** a recording on the desktop, an authoring trial with an LLM, voice files. Unit tests
   use fixtures.
 - **Never touch the user's real setup in a test.** Plugins are loaded from the build tree by explicit path; the
