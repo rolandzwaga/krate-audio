@@ -94,29 +94,29 @@
       }
     },
     "Innexus": {
-      "version": "1.1.1",
+      "version": "1.1.2",
       "download_url": "https://krateaudio.com/innexus/",
       "release_notes": "",
-      "tag": "innexus/v1.1.1",
-      "pub_date": "2026-12-01T22:27:17Z",
+      "tag": "innexus/v1.1.2",
+      "pub_date": "2026-12-13T20:35:55Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/innexus/v1.1.1",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/innexus/v1.1.2",
       "description": "Harmonic Analysis & Synthesis Engine",
-      "notes_markdown": "### Fixed\n\n- **Saving a preset from the preset browser left an empty file** *(shared preset browser)* — In hosts that do not let the editor reach the audio side of the plugin (Plugin Buddy, for one), the save wrote a 0-byte preset. The preset is now written by the audio side itself, so it holds exactly what the project would save, in every host.\n- **Loading a preset from the browser sent every parameter to the host as an edit** *(shared preset browser)* — A browser load now goes through the same path as opening a project: the host sees one change instead of a flood of edits.\n- **A failed save could wipe the preset being overwritten, and a failed load was silent** *(shared preset browser)* — A failed save no longer leaves an empty file or destroys the existing preset; the save dialog stays open and shows the error. A failed load now shows \"Load failed: ...\" in the browser.\n- **39 factory presets played with mis-scaled settings** — Their resonance decay, modulation rates and evolution speeds now play as designed; for example, a 0.15 Hz rate played at 7.13 Hz, and a 0.08 s decay rang for 0.33 s. Strings/Bowed_Cello is one of them.\n- **Changing Latency Mode, recalling a memory slot or finishing a sample analysis could cause dropouts** — Each of these allocated memory on the audio thread, which can glitch playback. The analysis for both latency modes is now prepared up front, so switching is instant and sounds exactly as before; the editor's ADSR display after a recall or an analysis updates from the message thread, up to 50 ms later.\n- **A saved project did not always reload exactly** — Residual brightness could come back a tiny amount off after a save and reload. It now comes back exactly.\n\n### Changed\n\n- **New state format** — Projects and presets saved with this version use state version 3. Older projects and presets load as before. Innexus 1.1.0 and earlier refuse version 3, so do not open a project saved with 1.1.1 in an older Innexus.\n- **An older preset or project without newer settings now loads those settings at their defaults** — Before, the missing settings kept whatever the instance had, so the same preset could sound different depending on what was loaded before it. The editor and the audio now read a saved state the same way and always agree.\n- **Presets are limited to 16 MB** *(shared preset browser)* — A preset over the limit is refused on save (no file is written) and on load, with the reason shown in the browser. Projects are not limited. An analysis longer than about 40 minutes of audio can still be saved with the project, but not as a preset.",
+      "notes_markdown": "### Changed\n\n- **Bow exciter with ADSR Amount above 0 runs its envelope at the displayed speed** — it ran twice as fast; presets using Bow with an ADSR now have tails about twice as long (up to 1.1 dB level change).\n- **Freeze, source and anti-click transitions crossfade two signals** instead of fading from one held sample, which removes a 40 Hz DC thump on retrigger and steal (affects about 26 presets, most audible on Noise_Burst and freeze-morph patches).\n- **Body Size and Body Material act on the body resonator.** Presets whose Size or Material is not the default now sound different; projects saved before this version load with the old body shape and the 54 factory presets were regenerated.\n- **Master gain is smoothed per sample and the live sidechain feedback path changes slightly** at 44.1 kHz.\n\n### Fixed\n\n- **Physical-model voices are tuned correctly at every sample rate** — they were +147 cents sharp at 48 kHz, +1347 cents at 96 kHz and +2547 cents at 192 kHz. Bow and modal excitation keep their level, and modal decays hold their time at every rate.\n- **Live sidechain analysis tracks the same pitch range at every rate** — the lowest detectable pitch rose from 86 Hz to 188 Hz at 96 kHz and 375 Hz at 192 kHz; the noise gate decides once per analysis hop instead of once per buffer.\n- **Noisy partials play the same level and release at every sample rate** — the bandwidth noise ran at the host rate, so the sidechain release and the level at the end of a note differed by up to 2 dB and 19 ms from 44.1 kHz.\n- **Analysis feedback plays as loud above 44.1 kHz as at 44.1 kHz** — with the sidechain fed back into the analysis it played 3 to 4 dB quieter at 88.2 kHz and above.\n- **The live sidechain is analysed at 44.1 kHz at every host rate** — at 48, 96 and 192 kHz it was analysed at 48 kHz, so frames, onsets and the harmonic physics ran on a different hop than at 44.1 kHz.\n- **Notes and trigger parameters start at the exact sample the host places them**, and automation no longer depends on the host's buffer size; a live sidechain frame loads at the sample where its analysis completes.\n- **A sample analysed at another rate than the host plays its noise layer at the right frequencies without gaps**, also a 48 kHz file at a 44.1 kHz host (such projects change).\n- **Modulators, the evolution engine and smoothers continue through silence** exactly as at any other buffer size, and the evolution random walk keeps its step size across rates.\n- **The first note after activation plays the loaded levels** and a re-activated instance starts like a fresh one.\n- **Loading a project or preset while audio runs no longer re-builds analysis state under the audio thread.**\n- **The plugin reports its tail to the host**, so offline bounces no longer cut the ring-out.\n- **No heap corruption when the sample rate or buffer size changes.**\n- **Every exciter drives the modal bank at the same strength at every sample rate** — Impact, Bow and the other exciters hit the physical-model resonators harder or softer the further the host rate was from 44.1 kHz; 44.1 kHz is unchanged.\n- **Bow Oversampling from a saved project reaches the bow exciter** — the saved Bow Oversampling setting is now applied to the bow exciters when a project or preset loads.\n- **Partials that change frequency keep their level at every sample rate** — a partial that re-rolled its amplitude when its frequency moved did so at a rate-dependent instant, up to 6.3 dB quieter than at 44.1 kHz; it now follows the 44.1 kHz instant and the sidechain's noisy partials match 44.1 kHz.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.1/Innexus-1.1.1-macOS.pkg",
-          "size": 7284501,
-          "sha256": "d2e9e5d13b6e94a1b7065db907ef4e487f51561f9f45b3d1bb265183c6c6ab82",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn58MAsP7/2a3fr3Drl82LmIvXerPvGS1jlZ9KalVO1Hh6+dL6ePznv2KwIFBRmhtU7SHeQCcdxbxzGihPy0VmAE=\ntrusted comment: krate:1:Innexus:1.1.1:darwin-universal:Innexus-1.1.1-macOS.pkg\nI+TtHYsLrusIIAXhhSu2WksV2zvR0z4C7D0HeZPULZmxARUC0TLfetEHCpd15HHmpnXJBrKRS3IiNYBVldzUCA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.2/Innexus-1.1.2-macOS.pkg",
+          "size": 7594955,
+          "sha256": "a74cdfda6934806c8092ecb00d88b2a6e60686d1928b93bce99f86d2ba5f74a2",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn3B8QG280XBQtpqOoip7XD+GxxRyPYwIw3ilNYypSlkEj+QZzfr0g4KzzNusp/Qh3WIBRPQkKblzkvSE7ncg+w0=\ntrusted comment: krate:1:Innexus:1.1.2:darwin-universal:Innexus-1.1.2-macOS.pkg\nscKQP8LPbjwEvdLFxP9aXpucxiGzQQa5luyKHKFK6uMQulMKNww/cIGwJDrt4Nt+T3nw+ATONj2hQldFGi0MBA==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.1/Innexus-1.1.1-Linux-x64.tar.gz",
-          "size": 1743770,
-          "sha256": "49b5ea6c2cf76bbc80e2c972579098bfacc93627fc7d5d80cebd8c993441c748",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn5VsLsUr6YmXxetR+WRG91xy1hvtAE3xiaa6NBsRF7z3DcsLErqLbjQeyrT/qkBFRIfQyJCKc7bAX08u6H0ImAs=\ntrusted comment: krate:1:Innexus:1.1.1:linux-x86_64:Innexus-1.1.1-Linux-x64.tar.gz\n+mIhlo4Rmi1FsSu3Zfv7LUCXUkq9Ek0b1rOXbTXIhgtqvEU3nNpQVDfEBBVbcJullMWbalJmnPgH1fSM/ILmAw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.2/Innexus-1.1.2-Linux-x64.tar.gz",
+          "size": 1791691,
+          "sha256": "f358e9ec340cf442d74e1d9952134901d739013a935c2b9cb53c0d13df0ff8d4",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnwkR+a6NOsgiNNh/m/giwRr1cgz5Ze/aQ1WJyF1efEYZwk9wrV4Vi5nvpcxALQaQz2LvxXPvlXkwlDT6C38FfAs=\ntrusted comment: krate:1:Innexus:1.1.2:linux-x86_64:Innexus-1.1.2-Linux-x64.tar.gz\ntofnaWJbVQjfLtu6Kg/+LuB+MI8wSTZD5ZbvyKmgZfkYYyYVKZ+4IzjmBaEOm7DWKIQvhge92NNuQesHEv+cDw==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -125,10 +125,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.1/Innexus-1.1.1-Windows-x64.exe",
-          "size": 3784706,
-          "sha256": "845247bcc01ec17fbbde75e7390eaadca1d5cc3d1f0432b35c5ba19c6dcbe39d",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn9iS98qmSHCtUhB/yyuRKD7LMXoAs9CDTrs8/PceDmhUlQUAUj0ZtnnlANVA/GLmZwtvMZ8fOhA9+QLl1UAFMAc=\ntrusted comment: krate:1:Innexus:1.1.1:windows-x86_64:Innexus-1.1.1-Windows-x64.exe\njY/fVs0i+Lgz/rseRFSEfU91mDN2CrSHeDGtQ6ets7hips7u8EU+Zc2wLJfah3gQub+yr072L87gOj8Ga6FvCA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.2/Innexus-1.1.2-Windows-x64.exe",
+          "size": 3827105,
+          "sha256": "c40d8f5f10923e6a138ed905bb3c642972a81b7578e1e58dc9d2fdc0acfa1940",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn7XZ3b7wGtYNB5+Hpcsh9fchAaSRxPiDz/4Pyp0OJRcFATeABeXfk/rRQXDe4YCS1qtfvwRFWiWdFwoy9q7RmQc=\ntrusted comment: krate:1:Innexus:1.1.2:windows-x86_64:Innexus-1.1.2-Windows-x64.exe\nLSABMGifXd51Ho/j4Y1sP9sEVS90JSOoQFOw2JBuR/SFMEunShMotdwGm7jmApSZv1QhZF52Ez7HTA77nJ3ABw==\n",
           "format": "inno-exe"
         }
       },
