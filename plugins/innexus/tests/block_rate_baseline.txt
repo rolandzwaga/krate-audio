@@ -56,19 +56,19 @@ Innexus_BlockRate_Rate_sc-feedback_176k|sc-feedback|rate|176.4k vs 44.1k|release
 Innexus_BlockRate_Rate_sc-feedback_176k|sc-feedback|rate|176.4k vs 44.1k|rms_db  # unassigned ruled 2026-12-11
 Innexus_BlockRate_Rate_sc-feedback_192k|sc-feedback|rate|192k vs 44.1k|band_distance_db  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-12
 Innexus_BlockRate_Rate_sc-feedback_192k|sc-feedback|rate|192k vs 44.1k|centroid_pct @macos  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-12
-Innexus_BlockRate_Rate_sc-feedback_192k|sc-feedback|rate|192k vs 44.1k|centroid_pct @windows  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-12
 Innexus_BlockRate_Rate_sc-feedback_192k|sc-feedback|rate|192k vs 44.1k|peak_db  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-12
 Innexus_BlockRate_Rate_sc-feedback_192k|sc-feedback|rate|192k vs 44.1k|release_ms  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-12
-Innexus_BlockRate_Rate_sc-feedback_192k|sc-feedback|rate|192k vs 44.1k|rms_db @linux  # unassigned ruled 2026-12-11
-Innexus_BlockRate_Rate_sc-feedback_192k|sc-feedback|rate|192k vs 44.1k|rms_db @macos  # unassigned ruled 2026-12-11
+Innexus_BlockRate_Rate_sc-feedback_192k|sc-feedback|rate|192k vs 44.1k|rms_db  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-12
 Innexus_BlockRate_Rate_sc-feedback_48k|sc-feedback|rate|48k vs 44.1k|band_distance_db @windows  # unassigned ruled 2026-12-11
 Innexus_BlockRate_Rate_sc-feedback_48k|sc-feedback|rate|48k vs 44.1k|centroid_pct @macos  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-12
 Innexus_BlockRate_Rate_sc-feedback_48k|sc-feedback|rate|48k vs 44.1k|centroid_pct @windows  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-12
 Innexus_BlockRate_Rate_sc-feedback_48k|sc-feedback|rate|48k vs 44.1k|onset_ms[0] @macos  # unassigned ruled 2026-12-11
-Innexus_BlockRate_Rate_sc-feedback_48k|sc-feedback|rate|48k vs 44.1k|peak_db  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-12
+Innexus_BlockRate_Rate_sc-feedback_48k|sc-feedback|rate|48k vs 44.1k|peak_db @linux  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-12
+Innexus_BlockRate_Rate_sc-feedback_48k|sc-feedback|rate|48k vs 44.1k|peak_db @macos  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-12
 Innexus_BlockRate_Rate_sc-feedback_48k|sc-feedback|rate|48k vs 44.1k|release_ms  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-12
 Innexus_BlockRate_Rate_sc-feedback_48k|sc-feedback|rate|48k vs 44.1k|rms_db @macos  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-12
 Innexus_BlockRate_Rate_sc-feedback_48k|sc-feedback|rate|48k vs 44.1k|rms_db @windows  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-12
+Innexus_BlockRate_Rate_sc-feedback_48k|sc-feedback|rate|48k vs 44.1k|tail_minus60_ms @windows  # unassigned ruled 2026-12-11
 Innexus_BlockRate_Rate_sc-feedback_88k|sc-feedback|rate|88.2k vs 44.1k|band_distance_db @macos  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-12
 Innexus_BlockRate_Rate_sc-feedback_88k|sc-feedback|rate|88.2k vs 44.1k|band_distance_db @windows  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-12
 Innexus_BlockRate_Rate_sc-feedback_88k|sc-feedback|rate|88.2k vs 44.1k|centroid_pct @macos  # unassigned ruled 2026-12-11, inaudible, user listening 2026-12-12
