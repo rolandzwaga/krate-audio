@@ -279,29 +279,29 @@
       }
     },
     "Ruinae": {
-      "version": "1.2.1",
+      "version": "1.2.2",
       "download_url": "https://krateaudio.com/ruinae/",
       "release_notes": "",
-      "tag": "ruinae/v1.2.1",
-      "pub_date": "2026-12-01T22:09:11Z",
+      "tag": "ruinae/v1.2.2",
+      "pub_date": "2026-12-13T20:13:58Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/ruinae/v1.2.1",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/ruinae/v1.2.2",
       "description": "Chaos/Spectral Hybrid Synthesizer",
-      "notes_markdown": "### Fixed\n\n- **Saving a preset from the preset browser left an empty file** *(shared preset browser)* — In hosts that do not let the editor reach the audio side of the plugin (Plugin Buddy, for one), the save wrote a 0-byte preset. The preset is now written by the audio side itself, so it holds exactly what the project would save, in every host.\n- **Loading a preset from the browser sent every parameter to the host as an edit** *(shared preset browser)* — A browser load now goes through the same path as opening a project: the host sees one change instead of a flood of edits.\n- **A failed save could wipe the preset being overwritten, and a failed load was silent** *(shared preset browser)* — A failed save no longer leaves an empty file or destroys the existing preset; the save dialog stays open and shows the error. A failed load now shows \"Load failed: ...\" in the browser.\n- **The editor showed different values from what an old preset played** — For an older state that ends early, the editor now shows what the audio uses: Modulation Type Phaser when the state has no modulation type, and Velocity > Amp 0. Such a preset loaded from the browser is no longer reported as failed.\n- **Arp values shown after a load were off by a hair** — Free Rate, Gate Length, Swing and Slide Time now show exactly the stored values.\n\n### Changed\n\n- **Presets are limited to 16 MB** *(shared preset browser)* — A preset over the limit is refused on save (no file is written) and on load, with the reason shown in the browser. Projects are not limited.",
+      "notes_markdown": "### Changed\n\n- **The Digital delay's 80s and Lo-Fi eras alias the same way at every sample rate as at 44.1 kHz** — above 44.1 kHz the era stage now runs at 44.1 kHz, so its fold-back lands where it does at 44.1 kHz; echo times are unchanged and 44.1 kHz sounds exactly as before.\n- **Master gain, stereo width, spread, oscillator levels and mix position are smoothed per sample** — automating them no longer clicks or steps once per buffer. Continuous parameters take effect on a fixed 11.6 ms grid, switches and triggers at their exact sample; static presets sound the same. Arp_Self_Modulator is about 1 dB louder because Arp Pitch modulation now updates at every arp note.\n- **Portamento in constant-time mode and the self-oscillating filter glide take their displayed time at every sample rate** — long glides at 44.1 kHz change by up to 7 %.\n- **Spectral distortion voices keep the 44.1 kHz latency in milliseconds at every rate**, so they sound as at 44.1 kHz (the Spectral distortion tail is about 11 % longer).\n- **The Ladder and Self-Oscillating filters are cleaner at 44.1 kHz and sound the same at every sample rate.** At 44.1 and 48 kHz the ladder added a parasitic tone near 22 kHz when its cutoff opened high; it is gone, so presets that sweep the Ladder filter open are up to 3.7 dB quieter in the audible band (Fill_Cascade, Arp_Self_Modulator, Supersaw, Modulation_Maze). The Self-Oscillating filter rings louder (Self_Osc_Ping, Ping_Garden up to +3 dB), stays in tune up to 7 kHz, and keeps oscillating through fast filter-envelope sweeps at 44.1 kHz as it already did at 96 and 192 kHz.\n\n### Fixed\n\n- **Notes, pitch bend, aftertouch and note expression start at the exact sample the host places them** instead of at the start of the audio buffer.\n- **Arpeggiator steps, strum, humanize, Retrigger Beat bar lines and the Arp Pitch modulation source land on the same samples at every buffer size** — no lost steps in dense patterns, and free-running arp steps follow an exact grid. A strum or humanize offset that falls past the end of a buffer now crosses into the next one.\n- **Voice modulation, the harmonizer pitch, the plate reverb, the trance gate and delay-type switching no longer depend on the buffer size.** A voice reused after it finished starts the same way at any buffer size.\n- **Filter cutoff sweeps no longer click** at high resonance with the comb filter under automation.\n- **Noise colours, the additive and spectral-freeze oscillators, reverb damping, Chaos and pitch-follower modulation and the Rungler behave as at 44.1 kHz at high sample rates** — the spectral-freeze oscillator played +827 cents sharp at 192 kHz.\n- **No heap corruption when the sample rate or buffer size changes** in modes that use the phase-vocoder pitch shifter.\n- **After the host deactivates and reactivates, the arpeggiator and random generators start like a freshly loaded plugin.**\n- **The Digital delay's echoes land at the 44.1 kHz echo time at every sample rate, and its loop level matches** — at 48 and 96 kHz the Digital loop peaked differently and a modulated delay crossfaded at other moments than at 44.1 kHz; 44.1 kHz is unchanged.\n- **The Hall reverb decays per band and correlates the same at every sample rate as at 44.1 kHz** — each frequency band now decays and decorrelates as at 44.1 kHz instead of drifting with the host rate.\n- **Ping-Pong echoes keep the 44.1 kHz brightness at every sample rate** *(shared DSP)* — the interpolation of a fractional-time echo read now has the same frequency response in Hz at every rate as at 44.1 kHz, so the echoes keep their tone.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/ruinae/v1.2.1/Ruinae-1.2.1-macOS.pkg",
-          "size": 9333852,
-          "sha256": "ea7df77eababcf3c40e5f1df6148e322a656d8a8b992018200e20cb7cc210515",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn11UfZaCFTd3nJfNWrlb2nhBDGnLmBJ3I3QUgqS4yvxZ88StZWlED6NOgkfS2cLUKu46fHgYo5fD17MyS2Tlvww=\ntrusted comment: krate:1:Ruinae:1.2.1:darwin-universal:Ruinae-1.2.1-macOS.pkg\ngTi0wE/LEgMMj8MS56ZgBkIgkmbmmdrCwaue+wFqJcwEh7knqTcLXZ5KpaSCP91R7y4Eh4pB/8EQE9uu+DkACQ==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/ruinae/v1.2.2/Ruinae-1.2.2-macOS.pkg",
+          "size": 9863684,
+          "sha256": "d59952a511886ea7a4fe2506a55260f21c993610df88a17a83953d957692f789",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn9nU5jld6yY/M1Z+2Gub+Ch3D4TNBDIgn5cIfvxk/k0oF61Mvk3SNvWa/MaQe9jJfi0H0d919RKj/gobE/aUNA8=\ntrusted comment: krate:1:Ruinae:1.2.2:darwin-universal:Ruinae-1.2.2-macOS.pkg\nOUrw7Nzt/UbDtjfMA/FkAR7EbsB7lzGzMVkyemQzJFyu9Z1TJiqE61IKAv5n2Y/Dws6Out6vfY5QTvYmwPHbBw==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/ruinae/v1.2.1/Ruinae-1.2.1-Linux-x64.tar.gz",
-          "size": 2274974,
-          "sha256": "6949f0d4203402231cecaab64e8fe536e7c2c8bc3f9e3ccd2ac2143b0f6e124d",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn7zQVX9ARuv2zkl31+2NxKNf5DGudco2Y88KX0Mr5IUn5yvmAKpMRH7VvPPqhlnXNFitln6Jk6jOhxjRNAQ8hQQ=\ntrusted comment: krate:1:Ruinae:1.2.1:linux-x86_64:Ruinae-1.2.1-Linux-x64.tar.gz\n1To4OAgUa3OXHezO6+ylgURtXEdh7dOgSqvJl6gcJHqwizjwA8eLt5NyNKIF2PIluAOvrNB1UXitlGHc9BbaBQ==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/ruinae/v1.2.2/Ruinae-1.2.2-Linux-x64.tar.gz",
+          "size": 2385501,
+          "sha256": "9f41b67f709fc319c21d1d822674a733c66013b6003a2cccac33306859b059eb",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn3pjxre0r8djqX12Rysic4mEhgqJ1IaCp5iqZrIY5yTK2tADCXi9CXrrlyDd4vzC8PMKSEZ6WmBc2lveqAPdhg0=\ntrusted comment: krate:1:Ruinae:1.2.2:linux-x86_64:Ruinae-1.2.2-Linux-x64.tar.gz\nchdHQBj+Ix9Oezyvx/u++pJFVcDhIWadFEOAXW1lwV5BJqURcf6qYRbA6dKmtQ8h404ICr1FbMuNY5axKnd1Dw==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -310,10 +310,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/ruinae/v1.2.1/Ruinae-1.2.1-Windows-x64.exe",
-          "size": 4155903,
-          "sha256": "8e5f0cfeea98f47169fd1531742dc71a91ab4824a0cdcf937ad984e75cb746b7",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn6vUUYH2Jhm4kVC/a0PbhObQ3C9zJ7FQrdwNLTLJd0CKhsYnMGcSwuqxxLKBQqskydyHv2Dh9XwzimawQPB5BQA=\ntrusted comment: krate:1:Ruinae:1.2.1:windows-x86_64:Ruinae-1.2.1-Windows-x64.exe\nlW00Gc/omHjuuH2m11kTAB8jvdaggfpwXnpnV+kaPkOsMRUjnVddZqxmh1qdYPyTOe+HErZqxVxbaF6hmeH/BA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/ruinae/v1.2.2/Ruinae-1.2.2-Windows-x64.exe",
+          "size": 4225736,
+          "sha256": "d70b0ab4a59c1fb101b78082226311a5b2ade1023ed76e591aeac79841a9fb07",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnzgOVCiUgm0oj8nt9aGL9gYk6V3Pk5tYKKlAOwtJ/M2bGPO/Wm0dSh3d/RAjiMeXHHdduVIzdXoHLY7yqulRfAk=\ntrusted comment: krate:1:Ruinae:1.2.2:windows-x86_64:Ruinae-1.2.2-Windows-x64.exe\n6pYbAIVwxOTqcNkP85mX7VEU03l/RmVDH23ThYDNJLpP2srfyeen2g5DBjDt523pOVhHsb0uO7JBSbnL2TCFDQ==\n",
           "format": "inno-exe"
         }
       },
