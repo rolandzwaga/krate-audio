@@ -151,6 +151,10 @@ struct InnexusVoice
     /// the full dynamics, is this constant set to true.
     static constexpr bool kPhysicalModelDynamics = false;
 
+    /// The harmonic banks keep each partial's level and phase across a frame's
+    /// frequency change (HarmonicOscillatorBank::setContinuousFrequencyUpdates).
+    static constexpr bool kContinuousFrequencyUpdates = true;
+
     /// Prepare voice for processing at the given sample rate: every member that
     /// needs only the rate and the voice index (the residual synthesizer also
     /// needs the analysis FFT and hop sizes; its owner prepares it).
@@ -163,12 +167,14 @@ struct InnexusVoice
         // voicing reference (ruling B3); a branch at 44.1 kHz.
         oscillatorBank.setDetuneReferenceRate(Krate::DSP::kVoicingReferenceRateHz);
         transitionBank.setDetuneReferenceRate(Krate::DSP::kVoicingReferenceRateHz);
-        // RULE-1211-T929-HARMONIC-BANK-REROLL-RATE (block-rate audit T9.65): a
-        // frame's frequency change re-rolls each partial's level as it does at
-        // 44.1 kHz, so a chaotic analysis (sc-feedback) plays as loud at every
-        // rate; a branch at 44.1 kHz.
-        oscillatorBank.setReferenceRateRetune(Krate::DSP::kVoicingReferenceRateHz);
-        transitionBank.setReferenceRateRetune(Krate::DSP::kVoicingReferenceRateHz);
+        // A frame's frequency change keeps each partial's level and phase
+        // (user ruling 2026-12-13): without it the change re-rolled the level
+        // by a factor that depends on the phase, the rate and the last bits of
+        // the arithmetic, so a chaotic analysis (sc-feedback) played at another
+        // level per toolchain. It replaces the reference-rate retune (T9.65),
+        // which the bank ignores while this is on.
+        oscillatorBank.setContinuousFrequencyUpdates(kContinuousFrequencyUpdates);
+        transitionBank.setContinuousFrequencyUpdates(kContinuousFrequencyUpdates);
         // RULE-1211-T929-INNEXUS-SIDECHAIN-RELEASE-LEVEL (block-rate audit T9.66):
         // the bandwidth noise plays the 44.1 kHz realisation, so a noisy frame
         // has the 44.1 kHz level at every instant (the sidechain release

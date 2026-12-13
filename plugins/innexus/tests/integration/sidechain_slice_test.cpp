@@ -568,6 +568,9 @@ std::array<double, 6> bandLevels(const std::vector<float>& x, double fs, double 
     return db;
 }
 
+/// Innexus's banks keep each partial's level across a frequency change (InnexusVoice::prepare).
+constexpr bool kInnexusContinuousUpdates = Innexus::InnexusVoice::kContinuousFrequencyUpdates;
+
 /// The oscillator bank alone: the frames a 44.1 kHz render gave its voice, each loaded where its call began, into a
 /// HarmonicOscillatorBank prepared as Innexus prepares it at sr (pitch 196 Hz); its left output over [0, seconds).
 /// offset44 (samples at 44.1 kHz) delays every load after the first: another realisation of the re-roll walk.
@@ -672,18 +675,19 @@ TEST_CASE("Innexus_SidechainFeedbackLevelLocalisation", "[innexus][block-rate][s
                  "16-22 kHz; then with continuous frequency updates\n";
         std::array<double, 7> b0{}, c0{};
         for (std::size_t k = 0; k < kLocalisationRates.size(); ++k) {
-            const std::array<double, 7> b = bankReplay(r44, kLocalisationRates[k], false);
+            const std::array<double, 7> b = bankReplay(r44, kLocalisationRates[k], kInnexusContinuousUpdates);
             const std::array<double, 7> c = bankReplay(r44, kLocalisationRates[k], true);
             if (k == 0) {
                 b0 = b;
                 c0 = c;
                 table << "(44.1 kHz absolute: " << b[0] << " dBFS, continuous " << c[0] << " dBFS)\n";
             }
-            // the re-roll walk is chaotic too (one realisation scatters by about 0.7 dB): its level is the power mean
-            // over 32 realisations (load offsets)
+            // the level is the power mean over 32 realisations (load offsets): without continuous updates the re-roll
+            // walk was chaotic too (one realisation scattered by about 0.7 dB)
             double power = std::pow(10.0, b[0] / 10.0);
             for (int m = 1; m < 32; ++m) {
-                const std::vector<float> o = bankReplayOutput(r44, kLocalisationRates[k], false, 2.3, m);
+                const std::vector<float> o =
+                    bankReplayOutput(r44, kLocalisationRates[k], kInnexusContinuousUpdates, 2.3, m);
                 power += std::pow(rmsOver(o, kLocalisationRates[k], 0.3, 2.2), 2.0);
             }
             bankRmsDb[k] = 10.0 * std::log10(power / 32.0);
@@ -789,7 +793,7 @@ TEST_CASE("Innexus_SidechainReleaseLocalisation", "[innexus][block-rate][sidecha
             for (std::size_t c = 0; c < 2; ++c) {
                 BRD::Render br;
                 br.sampleRate = sr;
-                br.channels = {bankReplayOutput(r44, sr, false, nm.sc.length, 0, c == 1)};
+                br.channels = {bankReplayOutput(r44, sr, kInnexusContinuousUpdates, nm.sc.length, 0, c == 1)};
                 br.mainChannels = 1;
                 const std::vector<double> btr = BRD::envelopeTrace(br, 0);
                 const auto kIn = static_cast<std::size_t>(inputEnd * BRD::kTraceRate);
