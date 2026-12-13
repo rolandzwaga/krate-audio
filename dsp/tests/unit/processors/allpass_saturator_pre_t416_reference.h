@@ -11,6 +11,12 @@
 // shipping AllpassSaturator::karplusLoopDelaySamples(), the loop-tuning fix
 // made after the snapshot. The snapshot still recomputes it on every sample,
 // which is what [D-084] compares the shipping class's cached path against.
+//
+// SECOND EXCEPTION (user ruling 2026-12-12, FeedbackMatrix fs / 2 instability):
+// processFeedbackMatrix runs the cross-feedback through the shipping class's
+// cross lowpass (AllpassSaturator::kMatrixCrossLowpassHz, Butterworth, at most
+// 0.45 fs, zero at fs / 2), configured in prepare() and cleared in reset() as
+// the shipping class does, so the two still render the same loop.
 // ==============================================================================
 
 #pragma once
@@ -19,6 +25,7 @@
 #include <krate/dsp/core/math_constants.h>
 #include <krate/dsp/core/sigmoid.h>
 #include <krate/dsp/primitives/biquad.h>
+#include <krate/dsp/primitives/biquad_section_d.h>   // the cross lowpass (second exception)
 #include <krate/dsp/primitives/dc_blocker.h>
 #include <krate/dsp/primitives/delay_line.h>
 #include <krate/dsp/primitives/one_pole.h>
@@ -433,6 +440,7 @@ private:
     static constexpr std::array<float, 4> kMatrixDetuneRatios = {1.0f, 1.003f, 0.997f, 1.005f};
     std::array<SaturatedAllpassStage, 4> matrixStages_;
     std::array<float, 4> matrixLastOutputs_ = {0.0f, 0.0f, 0.0f, 0.0f};
+    std::array<BiquadSectionD, 4> matrixCrossLowpass_{};   // second exception
 };
 
 // =============================================================================
@@ -545,6 +553,9 @@ inline void AllpassSaturator::prepare(double sampleRate, [[maybe_unused]] size_t
                                        static_cast<float>(sampleRate));
         matrixStages_[i].setDrive(drive_);
         matrixStages_[i].setSaturationCurve(saturationCurve_);
+        matrixCrossLowpass_[i].setCoefficients(lowpassSectionD(
+            std::min(Krate::DSP::AllpassSaturator::kMatrixCrossLowpassHz, 0.45 * sampleRate), 0.7071067811865476,
+            sampleRate));   // second exception
     }
 
     prepared_ = true;
@@ -577,6 +588,9 @@ inline void AllpassSaturator::reset() noexcept {
     // Reset FeedbackMatrix
     for (auto& stage : matrixStages_) {
         stage.reset();
+    }
+    for (auto& lp : matrixCrossLowpass_) {
+        lp.reset();   // second exception
     }
     matrixLastOutputs_.fill(0.0f);
 }
@@ -855,9 +869,10 @@ inline float AllpassSaturator::processFeedbackMatrix(float input) noexcept {
     std::array<float, 4> feedbackSignals{};
     HouseholderMatrix::multiply(matrixLastOutputs_.data(), feedbackSignals.data());
 
-    // Scale by feedback amount
-    for (auto& fb : feedbackSignals) {
-        fb *= feedback;
+    // Scale by feedback amount, through the cross lowpass (second exception)
+    for (size_t i = 0; i < feedbackSignals.size(); ++i) {
+        feedbackSignals[i] =
+            static_cast<float>(matrixCrossLowpass_[i].process(static_cast<double>(feedbackSignals[i]))) * feedback;
     }
 
     // Process each stage: input goes to first channel, cross-feedback to all

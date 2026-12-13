@@ -2794,7 +2794,8 @@ TEST_CASE("ModalResonatorBank: a low bowed-mode tap at 192 kHz keeps its band-pa
             double sumTap = 0.0, sumRef = 0.0;
             for (size_t i = 0; i < n; ++i) {
                 const auto x = static_cast<float>(1.0e-3 * std::sin(2.0 * std::numbers::pi * f * static_cast<double>(i) / fs));
-                const auto y = static_cast<double>(bank.processSample(x));
+                // The taps read the bank's output before the bowed level-match (kBowedOutputLevel) scales it
+                const auto y = static_cast<double>(bank.processSample(x)) / static_cast<double>(Bank::kBowedOutputLevel);
                 const auto v = static_cast<double>(bank.getFeedbackVelocity());
                 const double r = b0 * y + z1;
                 z1 = -a1 * r + z2;

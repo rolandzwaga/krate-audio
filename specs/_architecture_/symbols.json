@@ -721,7 +721,7 @@
       "scope": "Krate::DSP::ModalResonatorBank",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/modal_resonator_bank.h",
-      "line": 124
+      "line": 132
     },
     {
       "name": "DampMatchSection",
@@ -1489,7 +1489,7 @@
       "scope": "Krate::DSP::detail::section_fit",
       "layer": "core",
       "header": "dsp/include/krate/dsp/core/rate_reference.h",
-      "line": 356
+      "line": 357
     },
     {
       "name": "GridDeliveredValue",
@@ -1641,7 +1641,7 @@
       "scope": "Krate::DSP::AllpassSaturator",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/allpass_saturator.h",
-      "line": 404
+      "line": 410
     },
     {
       "name": "HungarianAlgorithm",
@@ -3273,7 +3273,7 @@
       "scope": "Krate::DSP::AllpassSaturator",
       "layer": "processors",
       "header": "dsp/include/krate/dsp/processors/allpass_saturator.h",
-      "line": 427
+      "line": 433
     },
     {
       "name": "SaturationProcessor",
@@ -3329,7 +3329,7 @@
       "scope": "Krate::DSP::detail::section_fit",
       "layer": "core",
       "header": "dsp/include/krate/dsp/core/rate_reference.h",
-      "line": 369
+      "line": 370
     },
     {
       "name": "Section",
@@ -3657,7 +3657,7 @@
       "scope": "Krate::DSP::detail::section_fit",
       "layer": "core",
       "header": "dsp/include/krate/dsp/core/rate_reference.h",
-      "line": 292
+      "line": 293
     },
     {
       "name": "SpectralFreezeFrame",

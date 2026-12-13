@@ -609,15 +609,16 @@ TEST_CASE("BR-189 bank: a 44.1 kHz reference keeps 44.1 kHz exact and matches it
 // RULE-1207-BOW-VOICING (block-rate audit T5.54): Innexus's bowed modal voice, as the plugin wires it (BowExciter
 // driving the bank in bow mode, the bow fed the bank's bowed-mode velocity taps), at 44.1 kHz with Innexus's opt-in.
 // The batch verifier read pm-bow-modal at 213.74 Hz / centroid 476.1 Hz before T5.20 and 217.49 Hz / 503.8 Hz after
-// it, with the opt-in off as well: the bowed loop's pitch follows the rounding of the velocity-tap filters, which
-// followed where T5.20's new member put them in the bank. The constants are this render on the bank before T5.20
-// (harvested in this binary, 2026-12-07; the bank after T5.20 read 219.5686 Hz / 544.203 Hz here, -8.9 cents /
-// +12.3 %); the bars are B2's (3 cents, 5 %).
+// it, with the opt-in off as well. That loop was chaotic: the impulse input gains were added to the bow injection, so
+// its pitch and centroid followed rounding (CI read 7.7 to 11.3 cents and 9.8 to 25.7 % against constants harvested on
+// MSVC). User ruling 2026-12-12 ("fix, level-match, re-pin"): the bow injects through the bow weights only and the
+// output is level-matched (ModalResonatorBank::kBowedOutputLevel). The constants are this render on the fixed bank
+// (harvested in this binary, 2026-12-12); the bars are B2's (3 cents, 5 %), unchanged.
 namespace {
 
 constexpr double kBowFs = 44100.0;
-constexpr double kPreT520BowPitchHz = 220.7046;
-constexpr double kPreT520BowCentroidHz = 484.680;
+constexpr double kPreT520BowPitchHz = 219.9382;
+constexpr double kPreT520BowCentroidHz = 466.701;
 
 std::vector<float> renderInnexusBowedModal()
 {

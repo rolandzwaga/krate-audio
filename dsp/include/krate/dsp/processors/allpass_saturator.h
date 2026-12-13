@@ -352,6 +352,12 @@ public:
     /// The small-signal loop gain setChainLoopGainLimit() keeps the AllpassChain loop at or below
     static constexpr float kChainLoopGainCeiling = 0.98f;
 
+    /// FeedbackMatrix's cross-feedback lowpass (Butterworth at this cutoff, at most 0.45 fs): its zero at fs / 2
+    /// keeps the loop from oscillating there. The Householder matrix's -1 eigenvalue, the one-sample loop and an
+    /// allpass of gain 1 at fs / 2 gave a loop gain of feedback x the shaper's slope at fs / 2, above 1 at high
+    /// drive: rounding noise grew into an fs / 2 oscillation whose phase followed the platform's libm.
+    static constexpr double kMatrixCrossLowpassHz = 20000.0;
+
     /// @brief The loop lowpass cutoff in Hz the damping maps to (SingleAllpass, AllpassChain,
     /// FeedbackMatrix).
     [[nodiscard]] float getDampingCutoffHz() const noexcept;
@@ -595,6 +601,7 @@ private:
     static constexpr std::array<float, 4> kMatrixDetuneRatios = {1.0f, 1.003f, 0.997f, 1.005f};
     std::array<SaturatedAllpassStage, 4> matrixStages_;
     std::array<float, 4> matrixLastOutputs_ = {0.0f, 0.0f, 0.0f, 0.0f};
+    std::array<BiquadSectionD, 4> matrixCrossLowpass_{};   // kMatrixCrossLowpassHz
 };
 
 // =============================================================================
@@ -721,6 +728,8 @@ inline void AllpassSaturator::prepare(double sampleRate, [[maybe_unused]] size_t
                                        static_cast<float>(sampleRate));
         matrixStages_[i].setDrive(drive_);
         matrixStages_[i].setSaturationCurve(saturationCurve_);
+        matrixCrossLowpass_[i].setCoefficients(
+            lowpassSectionD(std::min(kMatrixCrossLowpassHz, 0.45 * sampleRate), 0.7071067811865476, sampleRate));
     }
 
     appliedFrequency_ = kNotApplied;
@@ -756,6 +765,9 @@ inline void AllpassSaturator::reset() noexcept {
     // Reset FeedbackMatrix
     for (auto& stage : matrixStages_) {
         stage.reset();
+    }
+    for (auto& lp : matrixCrossLowpass_) {
+        lp.reset();
     }
     matrixLastOutputs_.fill(0.0f);
 }
@@ -833,6 +845,7 @@ inline void AllpassSaturator::warmStartFrom(const AllpassSaturator& other) noexc
             std::array<float, 4> crossFeedback{};
             HouseholderMatrix::multiply(matrixLastOutputs_.data(), crossFeedback.data());
             for (size_t i = 0; i < matrixStages_.size(); ++i) {
+                primeAtDc(matrixCrossLowpass_[i], static_cast<double>(crossFeedback[i]));   // unity at DC
                 const float allpassInput =
                     crossFeedback[i] * feedback + matrixLastOutputs_[i] * feedback * 0.7f;
                 matrixStages_[i].warmStartFrom(other.matrixStages_[i], sampleRate_, allpassInput);
@@ -1198,9 +1211,10 @@ inline float AllpassSaturator::processFeedbackMatrix(float input) noexcept {
     std::array<float, 4> feedbackSignals{};
     HouseholderMatrix::multiply(matrixLastOutputs_.data(), feedbackSignals.data());
 
-    // Scale by feedback amount
-    for (auto& fb : feedbackSignals) {
-        fb *= feedback;
+    // Through the cross lowpass (no gain at fs / 2), scaled by the feedback amount
+    for (size_t i = 0; i < feedbackSignals.size(); ++i) {
+        feedbackSignals[i] =
+            static_cast<float>(matrixCrossLowpass_[i].process(static_cast<double>(feedbackSignals[i]))) * feedback;
     }
 
     // Process each stage: input goes to first channel, cross-feedback to all

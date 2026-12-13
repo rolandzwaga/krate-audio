@@ -277,7 +277,7 @@ public:
                 float phase = partial.phase; // use analysis phase
                 sinState_[i] = std::sin(phase);
                 cosState_[i] = std::cos(phase);
-                epsilon_[i] = 2.0f * std::sin(kPi * freq * inverseSampleRate_);
+                epsilon_[i] = mcfCoefficient(freq);
                 continuityEps_[i] = kContinuityUnset;   // adopted at the first render
                 continuityDirty_ = true;
                 currentAmplitude_[i] = 0.0f; // will ramp up via smoothing
@@ -464,7 +464,7 @@ public:
                     float phase = partial.phase;
                     sinState_[totalPartials] = std::sin(phase);
                     cosState_[totalPartials] = std::cos(phase);
-                    epsilon_[totalPartials] = 2.0f * std::sin(kPi * freq * inverseSampleRate_);
+                    epsilon_[totalPartials] = mcfCoefficient(freq);
                     continuityEps_[totalPartials] = kContinuityUnset;   // adopted at the first render
                     continuityDirty_ = true;
                     currentAmplitude_[totalPartials] = 0.0f;
@@ -1298,6 +1298,21 @@ private:
         return x * noiseNormGain_; // WI-8: normalize to E[noise^2] = 0.5
     }
 
+    /// @brief MCF coefficient 2 sin(pi f / fs) of a partial at @p freq Hz.
+    ///
+    /// The argument and the sine are evaluated in double and rounded to float once. The MCF
+    /// integrates this coefficient every sample, so its last bit is a frequency: one float ulp at a
+    /// partial near 3.5 kHz is a 1e-7 pitch offset (0.0002 cent, inaudible) that has turned into a
+    /// 2e-3 rad phase difference a second later. In float the coefficient's last bit belonged to the
+    /// toolchain: sinf rounds differently in glibc, the UCRT and Apple's libm, and /fp:fast
+    /// reassociates kPi * freq / fs, so one render differed by up to 1.6e-3 between toolchains
+    /// (VoiceEngine_DeterminismFingerprint). A double-precision sine rounded to float is the same
+    /// float on all of them unless the exact value lies within a double ulp of a float rounding
+    /// boundary (about 1 in 2^28 coefficients).
+    [[nodiscard]] float mcfCoefficient(float freq) const noexcept {
+        return static_cast<float>(2.0 * std::sin(std::numbers::pi * static_cast<double>(freq) / sampleRate_));
+    }
+
     /// @brief Compute per-partial frequency (FR-037).
     ///
     /// freq_n = (harmonicIndex + inharmonicDeviation * inharmonicityAmount) * targetPitch
@@ -1329,7 +1344,7 @@ private:
                 before[i] = effectiveCoefficient(i);
         for (int i = 0; i < activePartials_; ++i) {
             float freq = computeSourcePartialFrequency(i);
-            float eps = 2.0f * std::sin(kPi * freq * inverseSampleRate_);
+            float eps = mcfCoefficient(freq);
             epsilon_[i] = std::clamp(eps, -kMaxEpsilon, kMaxEpsilon);
         }
         continuityDirty_ = true;
@@ -1354,7 +1369,7 @@ private:
 
         for (int i = 0; i < activePartials_; ++i) {
             float freq = computePartialFrequency(i);
-            float eps = 2.0f * std::sin(kPi * freq * inverseSampleRate_);
+            float eps = mcfCoefficient(freq);
             epsilon_[i] = std::clamp(eps, -kMaxEpsilon, kMaxEpsilon);
         }
         continuityDirty_ = true;

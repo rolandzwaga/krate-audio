@@ -194,6 +194,7 @@ inline constexpr int kLmIterations = 150;
 inline constexpr int kLmLawsonStart = 50;
 inline constexpr int kLmTries = 12;
 inline constexpr double kMaxRootRadius = 0.9999;
+inline constexpr double kSeedPreferenceDb = 1e-3;   // a seed start is kept within this of the best
 inline constexpr double kDbPerLogPower = 4.342944819032518;   // 10 / ln 10
 inline constexpr double kTwoPi = 6.283185307179586;
 inline constexpr double kPi = std::numbers::pi;
@@ -513,6 +514,12 @@ inline void residuals(const Section& s, const Grid& g, Column& r) noexcept {
 /// @param currentAtFs  f (Hz) -> the magnitude of the stage as it runs at fs (return 1 to refit it)
 /// @param fs           the rate the fitted section runs at
 /// @param order        1 (one pole, one zero) or 2 (biquad); anything else is clamped
+/// @param seed         optional: a neighbouring fit (a table interpolated between nodes passes the previous
+///                     node's fit). It is refined as a third start and kept unless another start is better by
+///                     more than kSeedPreferenceDb: where the band match is degenerate (at 88.2 kHz, twice the
+///                     reference, a family of sections matches the band exactly and differs only above it) the
+///                     plain choice follows the last bits of the arithmetic, so neighbouring nodes landed in
+///                     different families and the blend between them missed the band by 0.07 dB on one compiler.
 ///
 /// Control-thread code (prepare() or a parameter change, never per sample);
 /// deterministic, no allocation (fixed-size arrays), no infinity / NaN constant.
@@ -529,7 +536,8 @@ inline void residuals(const Section& s, const Grid& g, Column& r) noexcept {
 /// counts as 1.
 template <class TargetFn, class CurrentFn>
 [[nodiscard]] ReferenceSectionFit fitSectionToReference(TargetFn target, CurrentFn currentAtFs, double fs,
-                                                        double fLowHz, double fHighHz, int order = 2) noexcept {
+                                                        double fLowHz, double fHighHz, int order = 2,
+                                                        const ReferenceSectionFit* seed = nullptr) noexcept {
     namespace sf = detail::section_fit;
     const ReferenceSectionFit identity{};
     if (!detail::isFinite(fs))
@@ -590,8 +598,20 @@ template <class TargetFn, class CurrentFn>
     // N(w) = n0 + n1 cos w + n2 cos 2w over D(w) = 1 + d1 cos w + d2 cos 2w.
     const int nN = order + 1;
     const int nU = nN + order;
-    std::array<sf::Params, 2> starts{};
-    std::array<bool, 2> startValid{false, true};   // starts[1]: the identity
+    std::array<sf::Params, 3> starts{};
+    std::array<bool, 3> startValid{false, true, false};   // starts[1]: the identity, starts[2]: the seed
+    if (seed != nullptr && seed->b0 > 0.0 && detail::isFinite(seed->b0)) {
+        sf::Params q{};
+        q[0] = std::log(seed->b0);
+        q[1] = seed->b1 / seed->b0;
+        if (order == 2)
+            q[2] = seed->b2 / seed->b0;
+        q[static_cast<std::size_t>(order) + 1] = seed->a1;
+        if (order == 2)
+            q[4] = seed->a2;
+        starts[2] = q;
+        startValid[2] = sf::feasible(sf::unpack(q, order));
+    }
     {
         sf::Column dPrev{};
         for (int i = 0; i < sf::kBandPoints; ++i)
@@ -643,10 +663,13 @@ template <class TargetFn, class CurrentFn>
         }
     }
 
-    // Refine both starts; keep the better.
+    // Refine the starts; keep the best (the seed unless another is better by more than kSeedPreferenceDb).
     sf::Params best{};
     double bestWorst = 0.0;
     bool haveBest = false;
+    sf::Params seeded{};
+    double seededWorst = 0.0;
+    bool haveSeeded = false;
     for (std::size_t s = 0; s < starts.size(); ++s) {
         if (!startValid[s])
             continue;
@@ -663,7 +686,14 @@ template <class TargetFn, class CurrentFn>
             bestWorst = worst;
             haveBest = true;
         }
+        if (s == 2 && detail::isFinite(worst)) {
+            seeded = q;
+            seededWorst = worst;
+            haveSeeded = true;
+        }
     }
+    if (haveSeeded && seededWorst <= bestWorst + sf::kSeedPreferenceDb)
+        best = seeded;
     sf::Section fitted;
     if (haveBest)
         fitted = sf::unpack(best, order);

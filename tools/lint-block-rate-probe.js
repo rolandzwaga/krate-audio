@@ -219,7 +219,9 @@ function baselineProblems(root, plugin, ctx) {
   }
   if (allowed) {
     for (const l of lines) {
-      if (!allowed.has(l.key) && !l.ruled) {
+      // "<key> @os" for a key the reference lists on every OS narrows that line: a shrink, not a new row
+      const narrowed = allowed.has(l.key.replace(/ @(windows|linux|macos)$/, ''));
+      if (!allowed.has(l.key) && !narrowed && !l.ruled) {
         problems.push(`plugins/${plugin}: ${relFile}: "${l.key}" is a new failing row: fix the code, never list it (a baseline only shrinks; ` +
           'only a row the user ruled may be added, labelled "# BR-nnn ruled YYYY-MM-DD")');
       }
@@ -629,6 +631,15 @@ function selfTest() {
       r('checkout', '-q', '-b', 'feat'); write(baseRel, baseline2); commit('record');
       write(baseRel, baseline2.replace('BR-001', 'BR-002')); commit('reannotate');
     }, 0, null],
+    ['a listed line narrowed to two OSes passes', ({ run: r, write, commit }) => {
+      r('checkout', '-q', '-b', 'feat'); write(baseRel, baseline2); commit('record');
+      const narrow = (os) => row(2).replace('residual_peak_db  #', `residual_peak_db ${os}  #`);
+      write(baseRel, row(1) + narrow('@macos') + narrow('@windows')); commit('narrow');
+    }, 0, null],
+    ['an @os line for a key never listed fails', ({ run: r, write, commit }) => {
+      r('checkout', '-q', '-b', 'feat'); write(baseRel, baseline2); commit('record');
+      write(baseRel, baseline2 + row(3).replace('residual_peak_db  #', 'residual_peak_db @linux  #')); commit('grow');
+    }, 1, 'new failing row'],
   );
   for (const [name, setup, wantProblems, wantText] of gitCases) withRepo(name, setup, wantProblems, wantText);
 

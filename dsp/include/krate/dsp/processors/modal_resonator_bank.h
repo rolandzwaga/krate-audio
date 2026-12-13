@@ -82,6 +82,14 @@ public:
     /// -0.053 dB; 90 Hz at 44.1 kHz -0.15 dB) and stays within 0.035 dB from 0.0034 fs up, so
     /// the taps from 132 Hz up at 44.1 kHz keep the float section and render as before.
     static constexpr double kBowedDoubleBelowFsRatio = 3.0e-3;
+    /// The weighted bowed loop's output level (user ruling 2026-12-12, "Fix, level-match, re-pin"). The bow force
+    /// used to enter as the impulse input gains (6 to 100 times the FR-024 bow weights) plus the bow weights: that
+    /// drove the modes into the 0.707 soft clip and the loop into chaos, its pitch wandering -18 to +3.5 cents and
+    /// its brightness -7 to +31 % within one render and differing per platform ("RULE-1207-BOW-VOICING bank").
+    /// Through the bow weights alone it is stable and 4.43 dB quieter; this restores the level (the test's render,
+    /// mean RMS over 1-4 s: 0.6885 before across four builds, 0.4134 after; peak 0.95 after). It scales the bank's
+    /// output after the bowed-mode taps have read it.
+    static constexpr float kBowedOutputLevel = 1.6655f;
 
     /// Mode-count granularity handed to the Highway kernel.
     ///
@@ -1903,10 +1911,10 @@ private:
                 float R = std::pow(radius_[k], decayScale);
                 float gain = inputGain_[k];
 
-                // FR-024: When bowed, inject force directly with harmonic weight
-                // (bypass inputGain normalization designed for impulsive excitation)
+                // FR-024: When bowed, the bow force enters through the harmonic
+                // bow weights alone (not the impulse input gains: see kBowedOutputLevel)
                 float injection = (bowModeActive_ && !bowInjectViaInputGains_)
-                    ? gain * ex + bowWeights_[k] * excitation * kBowInjectionGain
+                    ? bowWeights_[k] * excitation * kBowInjectionGain
                     : gain * ex;
 
                 float s_new = R * (s + eps * c) + injection;
@@ -1917,22 +1925,18 @@ private:
                 output += s_new;
             }
         } else if (bowModeActive_ && !bowInjectViaInputGains_) {
-            // The bowed loop (Innexus) keeps the float radius: its pitch follows
-            // the rounding of this code, and x - d x moved Innexus's bowed voice
-            // at 44.1 kHz by -15.9 cents ("RULE-1207-BOW-VOICING bank"). Ruled
-            // 2026-12-10 (T5.82, option A): bowed long decays keep the old
-            // quantization (t60 34.5 s: +0.116 % at 44.1 kHz, +2.63 % at 192 kHz).
+            // The bowed loop (Innexus) keeps the float radius. Ruled 2026-12-10
+            // (T5.82, option A): bowed long decays keep the old quantization
+            // (t60 34.5 s: +0.116 % at 44.1 kHz, +2.63 % at 192 kHz).
             for (int k = 0; k < numModes_; ++k) {
                 float s = sinState_[k];
                 float c = cosState_[k];
                 float eps = epsilon_[k];
                 float R = radius_[k];
-                float gain = inputGain_[k];
 
-                // FR-024: When bowed, inject force directly with harmonic weight
-                float injection = (bowModeActive_ && !bowInjectViaInputGains_)
-                    ? gain * ex + bowWeights_[k] * excitation * kBowInjectionGain
-                    : gain * ex;
+                // FR-024: the bow force enters through the harmonic bow weights
+                // alone (see kBowedOutputLevel)
+                const float injection = bowWeights_[k] * excitation * kBowInjectionGain;
 
                 // Gordon-Smith coupled-form resonator (FR-003)
                 float s_new = R * (s + eps * c) + injection;
@@ -1976,6 +1980,10 @@ private:
         // FR-020: Feed output through bowed-mode bandpass velocity taps
         if (bowModeActive_)
             updateBowedModeTaps(output);
+
+        // The weighted bowed loop's level, after the taps read the loop's own output
+        if (bowModeActive_ && !bowInjectViaInputGains_)
+            output *= kBowedOutputLevel;
 
         return output;
     }

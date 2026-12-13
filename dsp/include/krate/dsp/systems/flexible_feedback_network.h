@@ -513,14 +513,36 @@ private:
     /// @brief The fitted sections at fs for the kMatchNodes cutoffs (control thread)
     [[nodiscard]] static MatchTable buildMatchTable(double fs) noexcept {
         MatchTable table{};
+        // The band match is degenerate at some rates (88.2 kHz, twice the reference, has a family of exact
+        // matches that differ only above the band), so the plain fit of a node can land in another family than
+        // its neighbour, and the blend between them (updateMatchSection) then misses the band (0.07 dB at an 8 kHz
+        // cutoff, on one compiler and not another). Each node is fitted plain and seeded with the previous node's
+        // choice, and keeps the one nearer that choice: one family across the table, without the seeded chain
+        // drifting along a flat direction where the plain fits already agree (96 kHz).
+        ReferenceSectionFit previous{};
+        const auto distance = [](const ReferenceSectionFit& a, const ReferenceSectionFit& b) noexcept {
+            const double d0 = a.b0 - b.b0;
+            const double d1 = a.b1 - b.b1;
+            const double d2 = a.b2 - b.b2;
+            const double d3 = a.a1 - b.a1;
+            const double d4 = a.a2 - b.a2;
+            return d0 * d0 + d1 * d1 + d2 * d2 + d3 * d3 + d4 * d4;
+        };
         for (int k = 0; k < kMatchNodes; ++k) {
             const double fc = kMatchMinHz * std::pow(kMatchMaxHz / kMatchMinHz,
                                                      static_cast<double>(k) / static_cast<double>(kMatchNodes - 1));
             const double fcAtFs = std::min(fc, 0.99 * 0.5 * fs);
-            const ReferenceSectionFit fit = fitSectionToReference(
-                [fc](double f) { return onePoleLowpassMagnitude(fc, kVoicingReferenceRateHz, f); },
-                [fcAtFs, fs](double f) { return onePoleLowpassMagnitude(fcAtFs, fs, f); }, fs, kMatchMinHz,
-                kVoicingReferenceNyquistHz, 2);
+            const auto target = [fc](double f) { return onePoleLowpassMagnitude(fc, kVoicingReferenceRateHz, f); };
+            const auto current = [fcAtFs, fs](double f) { return onePoleLowpassMagnitude(fcAtFs, fs, f); };
+            ReferenceSectionFit fit = fitSectionToReference(target, current, fs, kMatchMinHz,
+                                                            kVoicingReferenceNyquistHz, 2);
+            if (k > 0) {
+                const ReferenceSectionFit seeded = fitSectionToReference(target, current, fs, kMatchMinHz,
+                                                                         kVoicingReferenceNyquistHz, 2, &previous);
+                if (distance(seeded, previous) < distance(fit, previous))
+                    fit = seeded;
+            }
+            previous = fit;
             // Unity at DC exactly, as the one-pole: a loop at 100 % feedback
             // (freeze) must not grow by the fit's residual there.
             const double num = fit.b0 + fit.b1 + fit.b2;
