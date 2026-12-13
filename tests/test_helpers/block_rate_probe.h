@@ -3434,7 +3434,12 @@ void checkBlockRateInvariance(const BlockRateHooks<Controller, Processor>& hooks
     std::printf("BLOCK-RATE %s %s: %zu rows, %zu tolerated by the baseline, %zu unlisted failing, %zu stale\n",
                 hooks.plugin.c_str(), c.name.c_str(), j.rows, j.tolerated, j.unlisted.size(), j.stale.size());
     std::fflush(stdout);
-    INFO(j.unlisted.size() << " failing rows the baseline does not list, " << j.stale.size() << " stale baseline lines");
+    // The keys go into the message too: a CI annotation carries the message, not the printed rows.
+    std::string keys;
+    for (const auto& key : j.unlistedKeys) keys += "\nunlisted " + key;
+    for (const auto& key : j.stale) keys += "\nstale " + key;
+    INFO(j.unlisted.size() << " failing rows the baseline does not list, " << j.stale.size() << " stale baseline lines"
+                           << keys);
     REQUIRE((j.unlisted.empty() && j.stale.empty()));
 }
 
