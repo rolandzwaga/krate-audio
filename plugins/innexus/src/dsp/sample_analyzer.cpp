@@ -33,10 +33,12 @@
 #endif
 
 #include "sample_analyzer.h"
+#include "analysis_decimator.h"
 #include "envelope_detector.h"
 #include "dual_stft_config.h"
 #include "pre_processing_pipeline.h"
 
+#include <krate/dsp/core/scoped_denormal_mode.h>
 #include <krate/dsp/primitives/spectral_buffer.h>
 #include <krate/dsp/primitives/stft.h>
 #include <krate/dsp/processors/harmonic_types.h>
@@ -167,6 +169,24 @@ void SampleAnalyzer::analyzeOnThread(
     float sampleRate,
     std::string filePath)
 {
+    // Block-rate T5.33 (BR-063): a file above 48 kHz is analysed at 44.1 / 48 kHz, decimated by D = 2 or 4 like the
+    // live sidechain, so its windows, hop and F0 floor are those of a 44.1 / 48 kHz file; the analysis records the
+    // decimated rate. A 44.1 / 48 kHz file is analysed exactly as before. Background thread: allocation allowed.
+    {
+        AnalysisDecimator decimator;
+        decimator.prepare(static_cast<double>(sampleRate));
+        if (decimator.factor() > 1)
+        {
+            const Krate::DSP::ScopedDenormalMode denormalGuard; // the halfband sections need FTZ / DAZ
+            std::vector<float> decimated(audioData.size() / decimator.factor());
+            const size_t written =
+                decimator.process(audioData.data(), audioData.size(), decimated.data(), decimated.size());
+            decimated.resize(written);
+            audioData = std::move(decimated);
+            sampleRate = static_cast<float>(decimator.analysisRate());
+        }
+    }
+
     const size_t totalSamples = audioData.size();
     if (totalSamples == 0) {
         complete_.store(true, std::memory_order_release);

@@ -1566,3 +1566,137 @@ TEST_CASE("MultiStageEnvelope: per-instance stage-time ceiling is default-inert 
         REQUIRE(out < 0.65f);
     }
 }
+
+// =============================================================================
+// BR-119: long stages keep their curve at every sample rate
+// =============================================================================
+// A float one-pole state stalls when its per-sample increment drops under half
+// an ulp; the stage then ends by count and snaps (0.5 -> 1 at 192 kHz / 120 s).
+
+TEST_CASE("BR-119 MultiStageEnvelope: a 120 s exponential stage keeps its curve at every rate",
+          "[processors][multi_stage_envelope][sample_rate]") {
+    const float rates[] = {44100.0f, 48000.0f, 88200.0f, 96000.0f, 176400.0f, 192000.0f};
+    const float fractions[] = {0.25f, 0.5f, 0.75f};
+
+    const auto makeOneStage = [](float fs, float timeMs, EnvCurve curve) {
+        MultiStageEnvelope env;
+        env.prepare(fs);
+        env.setMaxStageTimeMs(120000.0f);
+        env.setNumStages(4);
+        env.setStage(0, 1.0f, timeMs, curve);
+        env.setSustainPoint(0);
+        return env;
+    };
+
+    SECTION("Exponential stage 0 to 1: no stall, no snap, the same curve in time") {
+        for (const float timeMs : {30000.0f, 60000.0f, 120000.0f}) {
+            float ref44[3] = {};
+            for (const float fs : rates) {
+                INFO("stage " << timeMs << " ms at " << fs << " Hz");
+                MultiStageEnvelope env = makeOneStage(fs, timeMs, EnvCurve::Exponential);
+                const int total = expectedSamples(timeMs, fs);
+                int fracIndex[3] = {};
+                for (int k = 0; k < 3; ++k) {
+                    fracIndex[k] = static_cast<int>(std::lround(fractions[k] * static_cast<float>(total)));
+                }
+
+                env.gate(true);
+                float prev = 0.0f;
+                float largestStep = 0.0f;
+                float beforeSnap = 0.0f;
+                float atFraction[3] = {};
+                for (int n = 1; n <= total; ++n) {
+                    const float y = env.process();
+                    largestStep = std::max(largestStep, std::abs(y - prev));
+                    prev = y;
+                    if (n == total - 1) beforeSnap = y;
+                    for (int k = 0; k < 3; ++k) {
+                        if (n == fracIndex[k]) atFraction[k] = y;
+                    }
+                }
+                REQUIRE(env.getState() == MultiStageEnvState::Sustaining);
+
+                // (a) the ideal one-pole reference, in double, one sample before the snap
+                const double r = static_cast<double>(kDefaultTargetRatioA);
+                const double rate = static_cast<double>(timeMs) * 0.001 * static_cast<double>(fs);
+                const double coef = std::exp(-std::log((1.0 + r) / r) / rate);
+                const double ideal = (1.0 + r) * (1.0 - std::pow(coef, static_cast<double>(total - 1)));
+                INFO("before snap " << beforeSnap << ", ideal " << ideal << ", largest step "
+                                    << largestStep << ", 5/N " << 5.0 / total);
+                CHECK(std::abs(static_cast<double>(beforeSnap) - ideal) <= 0.01 * ideal);
+
+                // (b) no snap step
+                CHECK(static_cast<double>(largestStep) < 5.0 / static_cast<double>(total));
+
+                // (c) the same level at the same time as at 44.1 kHz
+                for (int k = 0; k < 3; ++k) {
+                    if (fs == 44100.0f) {
+                        ref44[k] = atFraction[k];
+                    } else {
+                        INFO("at " << fractions[k] * 100.0f << " %: " << atFraction[k]
+                                   << " vs 44.1 kHz " << ref44[k]);
+                        CHECK(std::abs(atFraction[k] - ref44[k]) <= 0.01f * ref44[k]);
+                    }
+                }
+            }
+        }
+    }
+
+    SECTION("Linear stage at 192 kHz / 120 s: the phase follows the count to the end") {
+        // The phase itself is private; process() returns it as a float (start 0,
+        // target 1), so it is read at float resolution here.
+        MultiStageEnvelope env = makeOneStage(192000.0f, 120000.0f, EnvCurve::Linear);
+        const int total = expectedSamples(120000.0f, 192000.0f);
+        const int probes[] = {total / 4, total / 2, (3 * total) / 4, total - 1};
+        env.gate(true);
+        float prev = 0.0f;
+        float largestStep = 0.0f;
+        for (int n = 1; n <= total; ++n) {
+            const float y = env.process();
+            largestStep = std::max(largestStep, std::abs(y - prev));
+            prev = y;
+            for (const int p : probes) {
+                if (n == p) {
+                    const double expected = static_cast<double>(n) / static_cast<double>(total);
+                    INFO("sample " << n << " of " << total << ": " << y << " vs " << expected);
+                    CHECK(std::abs(static_cast<double>(y) - expected) <= 1e-6);
+                }
+            }
+        }
+        CHECK(static_cast<double>(largestStep) < 5.0 / static_cast<double>(total));
+    }
+}
+
+TEST_CASE("BR-119 MultiStageEnvelope: getStageProgress is the stage's exact elapsed fraction",
+          "[processors][multi_stage_envelope][sample_rate]") {
+    MultiStageEnvelope env;
+    env.prepare(192000.0f);
+    env.setMaxStageTimeMs(120000.0f);
+    env.setNumStages(4);
+    env.setStage(0, 1.0f, 120000.0f, EnvCurve::Exponential);
+    env.setStage(1, 0.5f, 10.0f, EnvCurve::Exponential);
+    env.setSustainPoint(1);
+    REQUIRE(env.getStageProgress() == 0.0);  // Idle
+
+    const int total = expectedSamples(120000.0f, 192000.0f);
+    env.gate(true);
+    REQUIRE(env.getStageProgress() == 0.0);
+    for (int n = 1; n < total; ++n) {
+        (void)env.process();
+        if (n == 1 || n == total / 3 || n == total - 1) {
+            INFO("sample " << n << " of " << total);
+            CHECK(env.getCurrentStage() == 0);
+            CHECK(env.getStageProgress() ==
+                  Approx(static_cast<double>(n) / static_cast<double>(total)).epsilon(1e-12));
+        }
+    }
+    (void)env.process();  // the stage-0 completion sample: stage 1 starts at 0
+    CHECK(env.getCurrentStage() == 1);
+    CHECK(env.getStageProgress() == 0.0);
+
+    for (int n = 0; n < 10000 && env.getState() == MultiStageEnvState::Running; ++n) {
+        (void)env.process();
+    }
+    REQUIRE(env.getState() == MultiStageEnvState::Sustaining);
+    CHECK(env.getStageProgress() == 0.0);  // not Running
+}

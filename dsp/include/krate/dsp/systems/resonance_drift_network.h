@@ -86,6 +86,7 @@
 #include <krate/dsp/core/db_utils.h>          // Layer 0: isFinite, flushDenormal, dbToGain
 #include <krate/dsp/core/math_constants.h>    // Layer 0: kPi
 #include <krate/dsp/core/random.h>            // Layer 0: Xorshift32, deriveStreamSeed
+#include <krate/dsp/core/rate_reference.h>    // Layer 0: kVoicingReferenceRateHz
 #include <krate/dsp/primitives/smoother.h>    // Layer 1: OnePoleSmoother, LinearRamp
 #include <krate/dsp/processors/brownian_drift.h>  // Layer 2
 #include <krate/dsp/processors/resonator_bank.h>  // Layer 2
@@ -323,6 +324,13 @@ public:
         // 1. C-9's floor, not 1 Hz: below 8 kHz the derived clamp pair inverts.
         sampleRate_ = std::max(kMinUsableSampleRate, sanitise(sampleRate, 48000.0));
         const auto fs = static_cast<float>(sampleRate_);
+        // BR-105: the FR-035 ceilings are stored per 64-sample step AT 44.1 kHz;
+        // stepScale_ converts them to the running rate's step (1 at 44.1 kHz by
+        // the branch, so the reference stays bit-identical). applyDefaults
+        // (step 6 below) derives the per-step values from it.
+        stepScale_ = (sampleRate_ == kVoicingReferenceRateHz)
+                         ? 1.0f
+                         : static_cast<float>(kVoicingReferenceRateHz / sampleRate_);
 
         // 2. Clamp the caller's request ONCE, here; applyDefaults never touches
         //    PrepareConfig fields (the noise_organism.h:1895-1900 rule).
@@ -759,7 +767,9 @@ public:
     ///        does not rewind a lane, so re-enabling does not jump.
     void setWanderEnabled(bool enabled) noexcept { wanderEnabled_ = enabled; }
 
-    /// @brief Set the per-control-step slew ceilings, in octaves (FR-035).
+    /// @brief Set the per-control-step slew ceilings, in octaves (FR-035), at
+    ///        44.1 kHz (per 64 / 44100 s); converted to the running rate, so the
+    ///        ceiling is the same in octaves per second at every rate (BR-105).
     /// @param freqOctavesPerStep Clamped [kMinSlewOctaves, kMaxSlewOctaves].
     /// @param qOctavesPerStep Clamped to the same range.
     ///
@@ -772,6 +782,8 @@ public:
         if (detail::isFinite(qOctavesPerStep)) {
             qSlewOct_ = std::clamp(qOctavesPerStep, kMinSlewOctaves, kMaxSlewOctaves);
         }
+        freqSlewStepOct_ = freqSlewOct_ * stepScale_;
+        qSlewStepOct_ = qSlewOct_ * stepScale_;
     }
 
     /// @brief Set peak `peak`'s wake amount (FR-040).
@@ -1109,6 +1121,11 @@ private:
     bool wanderEnabled_ = true;
     float freqSlewOct_ = kDefaultFreqStepOctaves;
     float qSlewOct_ = kDefaultQStepOctaves;
+    /// BR-105: 44100 / fs (1 at 44.1 kHz), set in prepare(); the limiter uses
+    /// the stored 44.1 kHz ceilings times this, per 64-sample step.
+    float stepScale_ = 1.0f;
+    float freqSlewStepOct_ = kDefaultFreqStepOctaves;
+    float qSlewStepOct_ = kDefaultQStepOctaves;
     float mix_ = 1.0f;
     float wetGainDb_ = kDefaultWetGainDb;
 
@@ -1386,6 +1403,8 @@ private:
         wanderEnabled_ = true;
         freqSlewOct_ = kDefaultFreqStepOctaves;
         qSlewOct_ = kDefaultQStepOctaves;
+        freqSlewStepOct_ = freqSlewOct_ * stepScale_;  // BR-105
+        qSlewStepOct_ = qSlewOct_ * stepScale_;
         mix_ = 1.0f;
         wetGainDb_ = kDefaultWetGainDb;
         anchorsDirty_ = true;
@@ -1639,18 +1658,22 @@ private:
             computeTargets(p);
 
             if (p.engineActive) {
-                // FR-035. The ceiling is stated in OCTAVES PER CONTROL STEP,
-                // i.e. a difference in log2 - which is the whole reason this
+                // FR-035. The ceiling is stated in OCTAVES PER CONTROL STEP AT
+                // 44.1 kHz (per 64 / 44100 s); the *StepOct_ values are that
+                // ceiling converted to this rate's 64-sample step (BR-105), so
+                // the limit is the same in octaves per second at every rate.
+                // It is a difference in log2 - which is the whole reason this
                 // component works in log2: the limiter is two std::clamps and
                 // the only transcendental left is composeApplied's exp2. Both
-                // bounds are ordered by construction (freqSlewOct_ and qSlewOct_
-                // are clamped to >= kMinSlewOctaves > 0 by setSlewCeilings).
+                // bounds are ordered by construction (the stored ceilings are
+                // clamped to >= kMinSlewOctaves > 0 by setSlewCeilings and
+                // stepScale_ > 0).
                 p.appliedLog2Hz = std::clamp(p.targetLog2Hz,
-                                             p.appliedLog2Hz - freqSlewOct_,
-                                             p.appliedLog2Hz + freqSlewOct_);
+                                             p.appliedLog2Hz - freqSlewStepOct_,
+                                             p.appliedLog2Hz + freqSlewStepOct_);
                 p.appliedLog2Q = std::clamp(p.targetLog2Q,
-                                            p.appliedLog2Q - qSlewOct_,
-                                            p.appliedLog2Q + qSlewOct_);
+                                            p.appliedLog2Q - qSlewStepOct_,
+                                            p.appliedLog2Q + qSlewStepOct_);
             } else {
                 // Spec correction C-8. A peak whose engine is inactive has a gate
                 // of exactly 0, so there is nothing audible to protect and

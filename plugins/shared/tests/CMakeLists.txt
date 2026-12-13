@@ -28,6 +28,11 @@ add_executable(shared_tests
     test_lfo_shape_selector.cpp
     test_midi_event_dispatcher.cpp
     test_sustain_latch.cpp
+    test_block_event_cursor.cpp      # specs/block-rate-audit T2.2: the shared BlockEventCursor (design 2.2)
+    test_block_automation.cpp        # specs/block-rate-audit T2.3: the shared BlockAutomation (design 2.3)
+    test_host_transport.cpp          # specs/block-rate-audit T2.4: the shared HostTransport (design 2.5)
+    test_process_bus.cpp             # specs/block-rate-audit T2.5: the shared process bus view (design 2.6)
+    test_block_slicer.cpp            # specs/block-rate-audit T2.7: renderSliced, renderAtItems, HostBlockSlicer (design 2.4)
     test_version_compare.cpp
     test_update_checker.cpp
     test_editor_zoom.cpp             # specs/ui-zoom Phase 0: steps, store, KrateVST3Editor zoom, controls, probe
@@ -42,6 +47,7 @@ add_executable(shared_tests
     test_preset_save_failure.cpp  # specs/state-path-audit T0 (F9)
     test_preset_state_transport.cpp  # specs/state-path-audit T1 / T5 shared step
     test_preset_state_paths_probe.cpp  # specs/state-path-audit T8 part A: the probe's own self-test
+    test_block_rate_probe.cpp  # specs/block-rate-audit T1.1: the block-rate probe's own self-test
 
     # Stubs for GetPluginFactory and moduleHandle (needed by vstgui_support on Linux)
     vstgui_test_stubs.cpp

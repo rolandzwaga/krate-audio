@@ -441,11 +441,11 @@ TEST_CASE("Profundum_ReferenceColumns", "[profundum][showcase]") {
             CHECK(arm.fidelityPass);
         }
 
-        // R-SOLID (plan 5.6 "SOLID"): its own short render reads L == R bitwise from s0 = 544 on.
+        // R-SOLID (plan 5.6 "SOLID"): its own short render reads L == R bitwise from s0 = 550 on (R9 (a)).
         if (ref.column == ScCap::RSolid) {
             REQUIRE(presetSolidActive(d));
             const std::size_t s0 = presetSolidSettleSample(48000.0);
-            CHECK(s0 == 544u);
+            CHECK(s0 == 550u);
             const ScShortRender r = scShortRender(comp);
             std::size_t mismatches = 0;
             std::size_t firstMismatch = r.L.size();

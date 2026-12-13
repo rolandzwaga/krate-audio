@@ -1541,3 +1541,30 @@ TEST_CASE("ParticleOscillator density above 64 clamped",
     osc.setDensity(128.0f);
     REQUIRE(osc.getDensity() <= 64.0f);
 }
+
+// Block-rate audit T5.73 (float recursive state): a long particle life at 192 kHz steps the float envelope phase by a
+// few ulps of the phase near 1, rounded the same way every sample: a 5 s particle lived 1.34 % long
+// (float-state/T5.73.md). The phase is double at every rate (one code path, user ruling 2026-12-09), so 44.1 kHz is
+// held to the same bar.
+TEST_CASE("ParticleOscillator: a long particle life at 192 kHz keeps its time",
+          "[ParticleOscillator][block-rate][float-drift]") {
+    for (const double fs : {192000.0, 44100.0}) {
+        for (const float lifetimeMs : {1000.0f, 2000.0f, 5000.0f}) {
+            ParticleOscillator osc;
+            osc.prepare(fs);
+            osc.setSpawnMode(SpawnMode::Burst);
+            osc.setDensity(1.0f);
+            osc.setLifetime(lifetimeMs);
+            osc.triggerBurst();
+            REQUIRE(osc.activeParticleCount() == 1);
+            const double expected = static_cast<double>(lifetimeMs) * 1e-3 * fs;
+            size_t n = 0;
+            while (osc.activeParticleCount() > 0 && n < static_cast<size_t>(2.0 * expected)) {
+                (void)osc.process();
+                ++n;
+            }
+            INFO(fs << " Hz, " << lifetimeMs << " ms: " << n << " samples (exact " << expected << ")");
+            CHECK(std::abs(static_cast<double>(n) - expected) <= 1e-3 * expected);
+        }
+    }
+}

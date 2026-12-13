@@ -48,15 +48,19 @@ struct ResidualFrame {
     bool transientFlag = false;
 };
 
-/// @brief Get the default band center frequencies as normalized ratios (0.0 to 1.0 of Nyquist).
+/// @brief Get the default band center frequencies as fractions of the 44.1 kHz
+/// reference Nyquist (0.0 to 1.0 of 22050 Hz).
 ///
 /// These are pre-computed log-spaced center frequencies for the 16 residual bands.
-/// Sample-rate independent: multiply by Nyquist to get Hz values.
+/// The layout is defined in Hz at EVERY sample rate: multiply by
+/// kVoicingReferenceNyquistHz (22050 Hz, core/rate_reference.h) to get Hz, never by
+/// the running rate's Nyquist (block-rate audit BR-064). Content above 22.05 kHz
+/// belongs to no band.
 ///
 /// @return Reference to a static array of 16 normalized frequency ratios
 [[nodiscard]] inline const std::array<float, kResidualBands>& getResidualBandCenters() noexcept
 {
-    // Log-spaced from ~50 Hz to ~21 kHz, normalized to Nyquist (22050 Hz at 44.1 kHz)
+    // Log-spaced from ~50 Hz to ~21 kHz, as fractions of the reference Nyquist (22050 Hz) at every rate
     // Actual Hz values at 44.1 kHz: 50, 100, 175, 275, 425, 650, 1000, 1500,
     //                                2300, 3400, 5000, 7500, 11000, 16000, 19500, 21000
     static const std::array<float, kResidualBands> kCenters = {
@@ -83,12 +87,13 @@ struct ResidualFrame {
 /// @brief Get the band edge frequencies (boundaries between adjacent bands).
 ///
 /// There are kResidualBands + 1 edges (including 0.0 and 1.0).
-/// Each band spans from edges[i] to edges[i+1].
+/// Each band spans from edges[i] x 22050 Hz to edges[i+1] x 22050 Hz at every
+/// sample rate (fractions of the 44.1 kHz reference Nyquist, BR-064).
 ///
 /// @return Reference to a static array of 17 normalized frequency ratios
 [[nodiscard]] inline const std::array<float, kResidualBands + 1>& getResidualBandEdges() noexcept
 {
-    // Edges are geometric means of adjacent centers, with 0.0 and 1.0 at boundaries
+    // Edges are geometric means of adjacent centers, with 0.0 and 1.0 (22050 Hz) at boundaries
     static const std::array<float, kResidualBands + 1> kEdges = {
         0.0f,       // DC
         0.00340f,   // between band 0 and 1

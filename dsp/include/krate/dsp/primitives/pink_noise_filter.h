@@ -15,8 +15,9 @@
 
 #pragma once
 
+#include <krate/dsp/core/rate_reference.h>
+
 #include <algorithm>
-#include <cmath>
 
 
 namespace Krate::DSP {
@@ -42,6 +43,7 @@ namespace Krate::DSP {
 /// prepare() therefore maps each stage to the running rate, preserving its time
 /// constant in SECONDS and its DC gain: for a pole a at reference rate 44.1 kHz,
 ///     a' = sign(a) * |a| ^ (44100 / fs),      g' = g * (1 - a') / (1 - a)
+/// where a' comes from onePolePoleAtRate (core/rate_reference.h).
 /// At 44.1 kHz the exponent is exactly 1, so a' == a and g' == g and Kellet's
 /// published numbers are reproduced EXACTLY (RF-002). A default-constructed
 /// filter that never sees prepare() also keeps them, so existing consumers are
@@ -89,14 +91,14 @@ public:
         b4_ = pole_[4] * b4_ + white * gain_[4];
         b5_ = pole_[5] * b5_ + white * gain_[5];
 
-        float pink = b0_ + b1_ + b2_ + b3_ + b4_ + b5_ + b6_ + white * 0.5362f;
-        b6_ = white * 0.115926f;
+        float pink = b0_ + b1_ + b2_ + b3_ + b4_ + b5_ + b6_ + white * kDirectGain;
+        b6_ = white * kDelayedGain;
 
         // Normalize output to stay within [-1, 1] range
         // The filter has peak gain of approximately 5.0, so we use a conservative factor
         // and clamp to ensure we never exceed the range
         // (RF-002: exact normalization factor 0.2f preserved)
-        float normalized = pink * 0.2f;
+        float normalized = pink * kOutputScale;
         return std::clamp(normalized, -1.0f, 1.0f);
     }
 
@@ -108,16 +110,15 @@ public:
     ///
     /// @param sampleRate Sample rate in Hz (floored at 1 Hz)
     void prepare(float sampleRate) noexcept {
-        const double fs    = sampleRate > 1.0f ? static_cast<double>(sampleRate) : 1.0;
-        const double ratio = static_cast<double>(kReferenceRate) / fs;
+        const double fs = sampleRate > 1.0f ? static_cast<double>(sampleRate) : 1.0;
         for (int i = 0; i < kNumStages; ++i) {
             const double aRef = static_cast<double>(kReferencePole[i]);
-            // Preserve the stage's time constant in seconds. The sign is carried
-            // separately rather than fed to pow(): stage 5's pole is NEGATIVE (a
-            // Nyquist-region pole), so |a|^ratio with the sign restored keeps it
-            // at angle pi while its radius maps like every other stage's.
-            const double mag = std::pow(std::fabs(aRef), ratio);
-            const double a   = (aRef < 0.0) ? -mag : mag;
+            // Preserve the stage's time constant in seconds. onePolePoleAtRate
+            // carries the sign separately rather than feeding it to pow(): stage
+            // 5's pole is NEGATIVE (a Nyquist-region pole), so |a|^(44100/fs) with
+            // the sign restored keeps it at angle pi while its radius maps like
+            // every other stage's.
+            const double a = onePolePoleAtRate(aRef, fs);
             pole_[i] = static_cast<float>(a);
             // Preserve the stage's DC gain g/(1-a): that is what holds the
             // cascade's low-frequency shape fixed in Hz.
@@ -135,9 +136,9 @@ public:
         b0_ = b1_ = b2_ = b3_ = b4_ = b5_ = b6_ = 0.0f;
     }
 
-private:
+    // Kellet's published recurrence, public so that NoiseOscillator's
+    // reference-rate emulation (noise_oscillator.h) runs the same one.
     static constexpr int   kNumStages     = 6;
-    static constexpr float kReferenceRate = 44100.0f;
     /// Kellet's published poles. Stage 5's is negative by design.
     static constexpr float kReferencePole[kNumStages] = {
         0.99886f, 0.99332f, 0.96900f, 0.86650f, 0.55000f, -0.7616f};
@@ -145,7 +146,12 @@ private:
     /// original line reads `b5_ = -0.7616f * b5_ - white * 0.0168980f`.
     static constexpr float kReferenceGain[kNumStages] = {
         0.0555179f, 0.0750759f, 0.1538520f, 0.3104856f, 0.5329522f, -0.0168980f};
+    /// Kellet's direct path, its one-sample-delayed path and the output scale.
+    static constexpr float kDirectGain  = 0.5362f;
+    static constexpr float kDelayedGain = 0.115926f;
+    static constexpr float kOutputScale = 0.2f;
 
+private:
     /// Defaulted to the published values, so a filter that never sees prepare()
     /// behaves exactly as it did before this class became rate-aware.
     float pole_[kNumStages] = {0.99886f, 0.99332f, 0.96900f, 0.86650f, 0.55000f, -0.7616f};

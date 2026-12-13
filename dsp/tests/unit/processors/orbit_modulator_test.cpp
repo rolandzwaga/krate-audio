@@ -571,3 +571,60 @@ TEST_CASE("OrbitModulator_EdgeCases", "[processors][orbit_modulator][seraphis]")
         REQUIRE(rmsOf(trace.y) > 0.3);
     }
 }
+
+// =============================================================================
+// BR-251 (block-rate audit T5.26) - the radius envelope keeps its physical time
+// at every rate. kRadiusRate is defined per second, so a decay from 1 to
+// kRadiusMin takes 0.95 / (0.1 * |growth|) s. A float radius advanced by a step
+// of a few ulps rounds per binade and drifts (+18.4 % at 192 kHz, growth -0.005).
+// =============================================================================
+
+TEST_CASE("OrbitModulator_RadiusDecayTimeAtEveryRate",
+          "[processors][orbit_modulator][seraphis][sample_rate]") {
+    constexpr std::array<float, 4> kGrowths = {-0.005f, -0.01f, -0.02f, -0.05f};
+    constexpr std::array<double, 6> kRates = {44100.0, 48000.0, 88200.0,
+                                              96000.0, 176400.0, 192000.0};
+    constexpr double kWindowSeconds = 2.0;  // one orbit period at kMaxRate
+    constexpr float kThreshold = OrbitModulator::kRadiusMin + 0.001f;
+
+    for (const float growth : kGrowths) {
+        const double expected = 0.95 / (0.1 * std::abs(static_cast<double>(growth)));
+        for (const double fs : kRates) {
+            OrbitModulator orbit;
+            orbit.setSeed(777u);
+            orbit.setRate(0.5f);
+            orbit.setCoupling(0.0f);
+            orbit.setDepth(1.0f);
+            orbit.setGrowth(growth);
+            orbit.prepare(fs);
+
+            const auto windowSamples =
+                static_cast<std::int64_t>(std::llround(kWindowSeconds * fs));
+            const auto limitSamples =
+                static_cast<std::int64_t>(std::llround(1.5 * expected * fs));
+            std::int64_t elapsed = 0;
+            std::int64_t window = 0;
+            float windowMax = 0.0f;
+            double decayTime = -1.0;
+            while (elapsed < limitSamples) {
+                orbit.processBlock(32);
+                elapsed += 32;
+                const std::int64_t idx = (elapsed - 1) / windowSamples;
+                if (idx != window) {
+                    if (windowMax <= kThreshold) {
+                        decayTime = static_cast<double>(window * windowSamples) / fs;
+                        break;
+                    }
+                    window = idx;
+                    windowMax = 0.0f;
+                }
+                windowMax = std::max(windowMax, std::abs(orbit.getCurrentValue()));
+            }
+
+            INFO("growth " << growth << " fs " << fs << " decay " << decayTime
+                           << " s, expected " << expected << " s");
+            CHECK(decayTime > 0.0);
+            CHECK(std::abs(decayTime - expected) <= 0.02 * expected);
+        }
+    }
+}

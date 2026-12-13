@@ -73,23 +73,24 @@ public:
     void prepare(float sampleRate) noexcept {
         if (sampleRate <= 0.0f) return;
         sampleRate_ = sampleRate;
-        sustainSmoothCoef_ = std::exp(-5000.0f / (kSustainSmoothTimeMs * sampleRate_));
+        sustainSmoothCoef_ = std::exp(
+            -5000.0 / (static_cast<double>(kSustainSmoothTimeMs) * static_cast<double>(sampleRate_)));
     }
 
     void reset() noexcept {
-        output_ = 0.0f;
+        output_ = 0.0;
         state_ = MultiStageEnvState::Idle;
         currentStage_ = 0;
         sampleCounter_ = 0;
         totalStageSamples_ = 0;
-        stageStartLevel_ = 0.0f;
-        stageCoef_ = 0.0f;
-        stageBase_ = 0.0f;
-        refOutput_ = 0.0f;
-        logPhase_ = 0.0f;
-        logPhaseInc_ = 0.0f;
-        releaseCoef_ = 0.0f;
-        releaseBase_ = 0.0f;
+        stageStartLevel_ = 0.0;
+        stageCoef_ = 0.0;
+        stageBase_ = 0.0;
+        refOutput_ = 0.0;
+        logPhase_ = 0.0;
+        logPhaseInc_ = 0.0;
+        releaseCoef_ = 0.0;
+        releaseBase_ = 0.0;
     }
 
     // =========================================================================
@@ -276,8 +277,18 @@ public:
     [[nodiscard]] MultiStageEnvState getState() const noexcept { return state_; }
     [[nodiscard]] bool isActive() const noexcept { return state_ != MultiStageEnvState::Idle; }
     [[nodiscard]] bool isReleasing() const noexcept { return state_ == MultiStageEnvState::Releasing; }
-    [[nodiscard]] float getOutput() const noexcept { return output_; }
+    [[nodiscard]] float getOutput() const noexcept { return static_cast<float>(output_); }
     [[nodiscard]] int getCurrentStage() const noexcept { return currentStage_; }
+
+    /// Elapsed fraction of the running stage: samples rendered in it over its
+    /// total, in [0, 1]; 0 when not Running. Exact (integer count), so it reaches
+    /// 1 on the very sample the stage completes.
+    [[nodiscard]] double getStageProgress() const noexcept {
+        if (state_ != MultiStageEnvState::Running || totalStageSamples_ <= 0) return 0.0;
+        return std::clamp(static_cast<double>(sampleCounter_) /
+                              static_cast<double>(totalStageSamples_),
+                          0.0, 1.0);
+    }
 
     // =========================================================================
     // Configuration Queries
@@ -296,36 +307,37 @@ private:
 
     float processRunning() noexcept {
         const auto& stage = stages_[static_cast<size_t>(currentStage_)];
+        const double targetLevel = static_cast<double>(stage.targetLevel);
 
         // Process current sample based on curve type
         if (stage.curve == EnvCurve::Linear) {
             // Linear: phase-based interpolation for perfect linearity at any
-            // stage length, avoiding floating-point precision issues with
-            // one-pole at very long durations.
+            // stage length. The phase is double (BR-119): a float phase with a
+            // sub-ulp increment drifted off the count over long stages.
             logPhase_ += logPhaseInc_;
-            logPhase_ = std::min(logPhase_, 1.0f);
-            output_ = stageStartLevel_ + (stage.targetLevel - stageStartLevel_) * logPhase_;
+            logPhase_ = std::min(logPhase_, 1.0);
+            output_ = stageStartLevel_ + (targetLevel - stageStartLevel_) * logPhase_;
         } else if (stage.curve == EnvCurve::Logarithmic) {
             logPhase_ += logPhaseInc_;
-            logPhase_ = std::min(logPhase_, 1.0f);
+            logPhase_ = std::min(logPhase_, 1.0);
 
-            bool rising = stage.targetLevel >= stageStartLevel_;
+            bool rising = targetLevel >= stageStartLevel_;
             if (rising) {
                 // Convex: phase^2 (slow start, fast finish)
-                float curvedPhase = logPhase_ * logPhase_;
-                output_ = stageStartLevel_ + (stage.targetLevel - stageStartLevel_) * curvedPhase;
+                double curvedPhase = logPhase_ * logPhase_;
+                output_ = stageStartLevel_ + (targetLevel - stageStartLevel_) * curvedPhase;
             } else {
                 // Concave for falling: 1 - (1-phase)^2
-                float remaining = 1.0f - logPhase_;
-                float curvedPhase = 1.0f - remaining * remaining;
-                output_ = stageStartLevel_ + (stage.targetLevel - stageStartLevel_) * curvedPhase;
+                double remaining = 1.0 - logPhase_;
+                double curvedPhase = 1.0 - remaining * remaining;
+                output_ = stageStartLevel_ + (targetLevel - stageStartLevel_) * curvedPhase;
             }
         } else {
             // Exponential: normalized one-pole mapped to actual range.
             // refOutput_ tracks a 0-to-1 reference curve using the EarLevel
             // one-pole formula. The actual output is mapped to start/end levels.
             refOutput_ = stageBase_ + refOutput_ * stageCoef_;
-            output_ = stageStartLevel_ + (stage.targetLevel - stageStartLevel_) * refOutput_;
+            output_ = stageStartLevel_ + (targetLevel - stageStartLevel_) * refOutput_;
         }
 
         ++sampleCounter_;
@@ -333,20 +345,21 @@ private:
         // FR-021: Time-based stage completion
         if (sampleCounter_ >= totalStageSamples_) {
             // Snap to exact target level
-            output_ = stage.targetLevel;
+            output_ = targetLevel;
             advanceToNextStage();
         }
 
-        output_ = detail::flushDenormal(output_);
-        return output_;
+        output_ = flushTiny(output_);
+        return static_cast<float>(output_);
     }
 
     float processSustaining() noexcept {
         // FR-032: Smooth sustain level changes
-        float sustainTarget = stages_[static_cast<size_t>(sustainPoint_)].targetLevel;
+        const double sustainTarget =
+            static_cast<double>(stages_[static_cast<size_t>(sustainPoint_)].targetLevel);
         output_ = sustainTarget + sustainSmoothCoef_ * (output_ - sustainTarget);
-        output_ = detail::flushDenormal(output_);
-        return output_;
+        output_ = flushTiny(output_);
+        return static_cast<float>(output_);
     }
 
     float processReleasing() noexcept {
@@ -354,13 +367,19 @@ private:
         output_ = releaseBase_ + output_ * releaseCoef_;
 
         // FR-007: Transition to Idle when below threshold
-        if (output_ < kEnvelopeIdleThreshold) {
-            output_ = 0.0f;
+        if (output_ < static_cast<double>(kEnvelopeIdleThreshold)) {
+            output_ = 0.0;
             state_ = MultiStageEnvState::Idle;
         }
 
-        output_ = detail::flushDenormal(output_);
-        return output_;
+        output_ = flushTiny(output_);
+        return static_cast<float>(output_);
+    }
+
+    /// detail::flushDenormal for the double state (same threshold).
+    [[nodiscard]] static constexpr double flushTiny(double x) noexcept {
+        constexpr double threshold = static_cast<double>(kDenormalThreshold);
+        return (x > -threshold && x < threshold) ? 0.0 : x;
     }
 
     // =========================================================================
@@ -381,8 +400,8 @@ private:
         if (stage.curve == EnvCurve::Linear || stage.curve == EnvCurve::Logarithmic) {
             // Phase-based curves: linear uses direct phase, logarithmic uses
             // quadratic mapping. Both use phase increment for precise timing.
-            logPhase_ = 0.0f;
-            logPhaseInc_ = 1.0f / static_cast<float>(totalStageSamples_);
+            logPhase_ = 0.0;
+            logPhaseInc_ = 1.0 / static_cast<double>(totalStageSamples_);
         } else {
             // Exponential: normalized one-pole coefficients for a 0-to-1
             // reference curve using the EarLevel formula, then mapped to actual
@@ -393,7 +412,7 @@ private:
                 stage.timeMs, sampleRate_, 1.0f, targetRatio, true);
             stageCoef_ = coeffs.coef;
             stageBase_ = coeffs.base;
-            refOutput_ = 0.0f;  // Reference starts at 0, approaches 1
+            refOutput_ = 0.0;  // Reference starts at 0, approaches 1
         }
     }
 
@@ -459,9 +478,9 @@ private:
         float remainingTimeMs = static_cast<float>(remaining) / sampleRate_ * 1000.0f;
 
         if (stage.curve == EnvCurve::Linear || stage.curve == EnvCurve::Logarithmic) {
-            float remainingPhase = 1.0f - logPhase_;
+            double remainingPhase = 1.0 - logPhase_;
             if (remaining > 0) {
-                logPhaseInc_ = remainingPhase / static_cast<float>(remaining);
+                logPhaseInc_ = remainingPhase / static_cast<double>(remaining);
             }
         } else {
             // Recalculate normalized reference curve for remaining portion
@@ -490,20 +509,22 @@ private:
     RetriggerMode retriggerMode_ = RetriggerMode::Hard;
 
     // Runtime state
+    // Stage state, coefficients and phase are double (BR-119): long stages at
+    // high rates have per-sample increments below a float ulp of the state.
     MultiStageEnvState state_ = MultiStageEnvState::Idle;
-    float output_ = 0.0f;
+    double output_ = 0.0;
     int currentStage_ = 0;
     int sampleCounter_ = 0;
     int totalStageSamples_ = 0;
-    float stageStartLevel_ = 0.0f;
-    float stageCoef_ = 0.0f;
-    float stageBase_ = 0.0f;
-    float refOutput_ = 0.0f;
-    float logPhase_ = 0.0f;
-    float logPhaseInc_ = 0.0f;
-    float releaseCoef_ = 0.0f;
-    float releaseBase_ = 0.0f;
-    float sustainSmoothCoef_ = 0.0f;
+    double stageStartLevel_ = 0.0;
+    double stageCoef_ = 0.0;
+    double stageBase_ = 0.0;
+    double refOutput_ = 0.0;
+    double logPhase_ = 0.0;
+    double logPhaseInc_ = 0.0;
+    double releaseCoef_ = 0.0;
+    double releaseBase_ = 0.0;
+    double sustainSmoothCoef_ = 0.0;
     float sampleRate_ = 44100.0f;
 };
 

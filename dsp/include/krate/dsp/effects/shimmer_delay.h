@@ -26,9 +26,12 @@
 #pragma once
 
 #include <krate/dsp/core/block_context.h>
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/note_value.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/primitives/smoother.h>
+#include <krate/dsp/primitives/streaming_resampler.h>
 #include <krate/dsp/processors/diffusion_network.h>
 #include <krate/dsp/processors/pitch_shift_processor.h>
 #include <krate/dsp/systems/delay_engine.h>            // For TimeMode enum
@@ -41,6 +44,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <vector>
 
 
 namespace Krate::DSP {
@@ -67,51 +72,94 @@ public:
     // IFeedbackProcessor interface
     void prepare(double sampleRate, std::size_t maxBlockSize) noexcept override {
         sampleRate_ = sampleRate;
-        maxBlockSize_ = maxBlockSize;
+        maxBlockSize_ = std::max<std::size_t>(maxBlockSize, 1);
+
+        // Above 44.1 kHz the shifters and the diffusion run at 44.1 kHz between
+        // two StreamingResamplers (block-rate audit T5.51, shared-design 2.24
+        // policy 3): an octave-up pass folds back and loses to the linear read
+        // as it does at 44.1 kHz, so the loop's energy per pass does not depend
+        // on the rate. At 44.1 kHz and below they run at the host rate, as before.
+        atHostRate_ = !(sampleRate > kVoicingReferenceRateHz);
+        std::size_t shifterBlock = maxBlockSize_;
+        if (!atHostRate_) {
+            downL_.prepare(sampleRate, kVoicingReferenceRateHz, maxBlockSize_);
+            downR_.prepare(sampleRate, kVoicingReferenceRateHz, maxBlockSize_);
+            shifterBlock = downL_.maxOutputSamples(maxBlockSize_);
+            upL_.prepare(kVoicingReferenceRateHz, sampleRate, shifterBlock);
+            upR_.prepare(kVoicingReferenceRateHz, sampleRate, shifterBlock);
+            referenceL_.assign(shifterBlock, 0.0f);
+            referenceR_.assign(shifterBlock, 0.0f);
+            // One call's outputs plus what earlier calls produced ahead (fewer
+            // than fs / 44.1 kHz + 1 samples)
+            const std::size_t fifoSize = upL_.maxOutputSamples(shifterBlock) + maxBlockSize_;
+            fifoL_.assign(fifoSize, 0.0f);
+            fifoR_.assign(fifoSize, 0.0f);
+            fifoCount_ = 0;
+        }
+        const double shifterRate = atHostRate_ ? sampleRate : kVoicingReferenceRateHz;
 
         // Prepare pitch shifters
-        pitchShifterL_.prepare(sampleRate, maxBlockSize);
-        pitchShifterR_.prepare(sampleRate, maxBlockSize);
+        pitchShifterL_.prepare(shifterRate, shifterBlock);
+        pitchShifterR_.prepare(shifterRate, shifterBlock);
+        primePending_ = !atHostRate_;
 
         // Prepare diffusion network
-        diffusion_.prepare(static_cast<float>(sampleRate), maxBlockSize);
+        diffusion_.prepare(static_cast<float>(shifterRate), shifterBlock);
 
         // Allocate buffers
-        diffusionOutL_.resize(maxBlockSize, 0.0f);
-        diffusionOutR_.resize(maxBlockSize, 0.0f);
+        diffusionOutL_.resize(shifterBlock, 0.0f);
+        diffusionOutR_.resize(shifterBlock, 0.0f);
     }
 
     void process(float* left, float* right, std::size_t numSamples) noexcept override {
         if (numSamples == 0) return;
 
-        // Apply pitch shifting (always - routing is handled by FlexibleFeedbackNetwork)
-        pitchShifterL_.process(left, left, numSamples);
-        pitchShifterR_.process(right, right, numSamples);
-
-        // Apply diffusion to pitched signal if enabled
-        if (diffusionAmount_ > 0.001f) {
-            diffusion_.process(left, right, diffusionOutL_.data(), diffusionOutR_.data(), numSamples);
-
-            // Blend pitched with diffused based on diffusion amount
-            for (std::size_t i = 0; i < numSamples; ++i) {
-                left[i] = left[i] * (1.0f - diffusionAmount_) + diffusionOutL_[i] * diffusionAmount_;
-                right[i] = right[i] * (1.0f - diffusionAmount_) + diffusionOutR_[i] * diffusionAmount_;
-            }
+        if (atHostRate_) {
+            processStage(left, right, numSamples);
+            return;
         }
-
-        // NO shimmer mix blending here - that's now handled by
-        // FlexibleFeedbackNetwork using route-based crossfading to avoid
-        // comb filtering from latency mismatch
+        if (primePending_) {
+            primeStage();   // with the mode, pitch and diffusion of the first call
+            primePending_ = false;
+        }
+        for (std::size_t done = 0; done < numSamples;) {
+            const std::size_t piece = std::min(numSamples - done, maxBlockSize_);
+            processAtReferenceRate(left + done, right + done, piece);
+            done += piece;
+        }
     }
 
     void reset() noexcept override {
         pitchShifterL_.reset();
         pitchShifterR_.reset();
         diffusion_.reset();
+        downL_.reset();
+        downR_.reset();
+        upL_.reset();
+        upR_.reset();
+        std::fill(fifoL_.begin(), fifoL_.end(), 0.0f);
+        std::fill(fifoR_.begin(), fifoR_.end(), 0.0f);
+        fifoCount_ = 0;
+        primePending_ = !atHostRate_;
     }
 
     [[nodiscard]] std::size_t getLatencySamples() const noexcept override {
-        return pitchShifterL_.getLatencySamples();
+        if (atHostRate_)
+            return pitchShifterL_.getLatencySamples();
+        // Down, shift (both counted in 44.1 kHz samples), up (in host samples)
+        const double atReference =
+            downL_.latencySamples() + static_cast<double>(pitchShifterL_.getLatencySamples());
+        return static_cast<std::size_t>(
+            std::llround(atReference * sampleRate_ / kVoicingReferenceRateHz + upL_.latencySamples()));
+    }
+
+    /// @brief The latency the two resamplers add above 44.1 kHz, in host
+    /// samples (0 at 44.1 kHz and below): the feedback network compensates it
+    [[nodiscard]] std::size_t getResamplingLatencySamples() const noexcept {
+        if (atHostRate_)
+            return 0;
+        return static_cast<std::size_t>(std::llround(
+            downL_.latencySamples() * sampleRate_ / kVoicingReferenceRateHz + upL_.latencySamples()));
     }
 
     // Configuration methods (called from ShimmerDelay)
@@ -140,12 +188,94 @@ public:
     }
 
 private:
+    /// @brief Pitch shifting, then diffusion blended by its amount, in place
+    /// (at the host rate, or at 44.1 kHz between the resamplers)
+    void processStage(float* left, float* right, std::size_t numSamples) noexcept {
+        // Apply pitch shifting (always - routing is handled by FlexibleFeedbackNetwork)
+        pitchShifterL_.process(left, left, numSamples);
+        pitchShifterR_.process(right, right, numSamples);
+
+        // Apply diffusion to pitched signal if enabled
+        if (diffusionAmount_ > 0.001f) {
+            diffusion_.process(left, right, diffusionOutL_.data(), diffusionOutR_.data(), numSamples);
+
+            // Blend pitched with diffused based on diffusion amount
+            for (std::size_t i = 0; i < numSamples; ++i) {
+                left[i] = left[i] * (1.0f - diffusionAmount_) + diffusionOutL_[i] * diffusionAmount_;
+                right[i] = right[i] * (1.0f - diffusionAmount_) + diffusionOutR_[i] * diffusionAmount_;
+            }
+        }
+
+        // NO shimmer mix blending here - that's now handled by
+        // FlexibleFeedbackNetwork using route-based crossfading to avoid
+        // comb filtering from latency mismatch
+    }
+
+    /// @brief The feedback network reads the delay earlier by the whole
+    /// resampling latency, so the 44.1 kHz stage gets each sample the
+    /// up-resampler's latency (in 44.1 kHz samples) sooner than at 44.1 kHz.
+    /// Running it that many zeros ahead at the first call after a reset
+    /// (outputs dropped) puts every input sample at the same index of the
+    /// shifters' grain and smoothing clocks as at 44.1 kHz.
+    void primeStage() noexcept {
+        if (referenceL_.empty())
+            return;
+        auto lead = static_cast<std::size_t>(
+            std::llround(upL_.latencySamples() * kVoicingReferenceRateHz / sampleRate_));
+        while (lead > 0) {
+            const std::size_t piece = std::min(lead, referenceL_.size());
+            std::fill_n(referenceL_.begin(), piece, 0.0f);
+            std::fill_n(referenceR_.begin(), piece, 0.0f);
+            processStage(referenceL_.data(), referenceR_.data(), piece);
+            lead -= piece;
+        }
+    }
+
+    /// @brief One piece (at most maxBlockSize_) down to 44.1 kHz, through the
+    /// stage and back up; the outputs come from the FIFO, which always holds
+    /// at least as many samples as have gone in (ceil(ceil(n r) / r) >= n)
+    void processAtReferenceRate(float* left, float* right, std::size_t numSamples) noexcept {
+        const std::size_t downCountL = downL_.process(left, numSamples, referenceL_.data(), referenceL_.size());
+        const std::size_t downCountR = downR_.process(right, numSamples, referenceR_.data(), referenceR_.size());
+        const std::size_t atReference = std::min(downCountL, downCountR);
+        if (atReference > 0)
+            processStage(referenceL_.data(), referenceR_.data(), atReference);
+        const std::size_t room = fifoL_.size() - fifoCount_;
+        const std::size_t upCountL = upL_.process(referenceL_.data(), atReference, fifoL_.data() + fifoCount_, room);
+        const std::size_t upCountR = upR_.process(referenceR_.data(), atReference, fifoR_.data() + fifoCount_, room);
+        fifoCount_ += std::min(upCountL, upCountR);
+
+        const std::size_t take = std::min(numSamples, fifoCount_);
+        std::copy_n(fifoL_.begin(), take, left);
+        std::copy_n(fifoR_.begin(), take, right);
+        std::fill(left + take, left + numSamples, 0.0f);
+        std::fill(right + take, right + numSamples, 0.0f);
+        const auto rest = static_cast<std::ptrdiff_t>(fifoCount_ - take);
+        const auto from = static_cast<std::ptrdiff_t>(take);
+        std::copy(fifoL_.begin() + from, fifoL_.begin() + from + rest, fifoL_.begin());
+        std::copy(fifoR_.begin() + from, fifoR_.begin() + from + rest, fifoR_.begin());
+        fifoCount_ -= take;
+    }
+
     double sampleRate_ = 44100.0;
     std::size_t maxBlockSize_ = 512;
 
     // Pitch shifters (stereo)
     PitchShiftProcessor pitchShifterL_;
     PitchShiftProcessor pitchShifterR_;
+
+    // Above 44.1 kHz: host rate -> 44.1 kHz -> shifters, diffusion -> host rate
+    bool atHostRate_ = true;
+    bool primePending_ = false;   // primeStage() at the first call after prepare() / reset()
+    StreamingResampler downL_;
+    StreamingResampler downR_;
+    StreamingResampler upL_;
+    StreamingResampler upR_;
+    std::vector<float> referenceL_;
+    std::vector<float> referenceR_;
+    std::vector<float> fifoL_;
+    std::vector<float> fifoR_;
+    std::size_t fifoCount_ = 0;
 
     // Diffusion network
     DiffusionNetwork diffusion_;
@@ -486,6 +616,17 @@ private:
     /// @brief Calculate pitch ratio from semitones and cents (FR-009)
     [[nodiscard]] float calculatePitchRatio() const noexcept;
 
+    /// @brief Return every member a setter writes to its construction value, and the
+    /// shimmer processor and feedback network the setters and prepare() configure to
+    /// never-used ones (block-rate design 2.20, BR-162): a re-prepared delay then glides
+    /// to its owner's parameters as a fresh one does. prepare() only (it frees what the
+    /// components hold); reset() restores the values alone (restoreSetterValues()).
+    void restoreConstructionSettings() noexcept;
+
+    /// @brief Return every member a setter writes to its construction value (no
+    /// allocation, no component touched): restoreConstructionSettings() and reset()
+    void restoreSetterValues() noexcept;
+
     // =========================================================================
     // Member Variables
     // =========================================================================
@@ -506,6 +647,10 @@ private:
     OnePoleSmoother delaySmoother_;
     OnePoleSmoother dryWetSmoother_;
     OnePoleSmoother pitchRatioSmoother_;  // FR-009: Smooth pitch changes
+    // Reference cell (block-rate audit T2.12, design 2.9): the pitch smoother
+    // advances through a whole cell at each tick and the shifters take the
+    // cell-end pitch, whatever the call lengths.
+    ControlClock pitchCell_;
     // Note: shimmerMix smoothing is now handled by FlexibleFeedbackNetwork's routeMixSmoother_
 
     // Layer 3 - optional modulation matrix
@@ -547,6 +692,7 @@ private:
 // =============================================================================
 
 inline void ShimmerDelay::prepare(double sampleRate, size_t maxBlockSize, float maxDelayMs) noexcept {
+    restoreConstructionSettings();
     sampleRate_ = sampleRate;
     maxBlockSize_ = maxBlockSize;
     maxDelayMs_ = std::min(maxDelayMs, kMaxDelayMs);
@@ -557,6 +703,8 @@ inline void ShimmerDelay::prepare(double sampleRate, size_t maxBlockSize, float 
     // Prepare flexible feedback network (FR-018)
     feedbackNetwork_.prepare(sampleRate, maxBlockSize);
     feedbackNetwork_.setProcessor(&shimmerProcessor_);
+    // The shifters' resampling above 44.1 kHz must not lengthen the loop (T5.51)
+    feedbackNetwork_.setProcessorLatencyCompensation(shimmerProcessor_.getResamplingLatencySamples());
     feedbackNetwork_.setProcessorRouteMix(shimmerMix_);  // Route shimmer mix through FFN
     feedbackNetwork_.setDelayTimeMs(delayTimeMs_);
     feedbackNetwork_.setFeedbackAmount(feedbackAmount_);
@@ -574,6 +722,7 @@ inline void ShimmerDelay::prepare(double sampleRate, size_t maxBlockSize, float 
     delaySmoother_.configure(kSmoothingTimeMs, sr);
     dryWetSmoother_.configure(kSmoothingTimeMs, sr);
     pitchRatioSmoother_.configure(kSmoothingTimeMs, sr);  // FR-009
+    pitchCell_.prepare(ControlClock::referenceTime(512, sampleRate));
 
     // Initialize smoothers to defaults
     delaySmoother_.snapTo(delayTimeMs_);
@@ -592,6 +741,18 @@ inline void ShimmerDelay::prepare(double sampleRate, size_t maxBlockSize, float 
 }
 
 inline void ShimmerDelay::reset() noexcept {
+    // Every value a setter writes back at its construction value, applied to the components as prepare()
+    // applies it, so the owner's next parameter set glides from there as on a fresh delay (block-rate T9.9,
+    // design 2.20). The components keep their memory: no allocation (Iterum resets on a mode switch)
+    restoreSetterValues();
+    shimmerProcessor_.setPitchMode(pitchMode_);
+    feedbackNetwork_.setProcessorRouteMix(shimmerMix_);
+    feedbackNetwork_.setDelayTimeMs(delayTimeMs_);
+    feedbackNetwork_.setFeedbackAmount(feedbackAmount_);
+    feedbackNetwork_.setFilterEnabled(filterEnabled_);
+    feedbackNetwork_.setFilterCutoff(filterCutoffHz_);
+    shimmerProcessor_.setDiffusionSize(diffusionSize_);
+
     // Reset feedback network (includes delay lines, filter, limiter)
     feedbackNetwork_.reset();
 
@@ -602,6 +763,7 @@ inline void ShimmerDelay::reset() noexcept {
     delaySmoother_.snapTo(delayTimeMs_);
     dryWetSmoother_.snapTo(dryWetMix_ / 100.0f);
     pitchRatioSmoother_.snapTo(calculatePitchRatio());  // FR-009
+    pitchCell_.reset();
 
     // Snap feedback network parameters (includes route mix smoother)
     feedbackNetwork_.snapParameters();
@@ -715,6 +877,32 @@ inline float ShimmerDelay::msToSamples(float ms) const noexcept {
     return static_cast<float>(ms * sampleRate_ / 1000.0);
 }
 
+inline void ShimmerDelay::restoreConstructionSettings() noexcept {
+    // In place: both keep their addresses, so the setProcessor(&shimmerProcessor_) that
+    // prepare() installs again points at the new processor
+    std::destroy_at(&feedbackNetwork_);
+    std::construct_at(&feedbackNetwork_);
+    std::destroy_at(&shimmerProcessor_);
+    std::construct_at(&shimmerProcessor_);
+    restoreSetterValues();
+}
+
+inline void ShimmerDelay::restoreSetterValues() noexcept {
+    delayTimeMs_ = kDefaultDelayMs;
+    timeMode_ = TimeMode::Free;
+    noteValue_ = NoteValue::Quarter;
+    noteModifier_ = NoteModifier::None;
+    pitchSemitones_ = kDefaultPitchSemitones;
+    pitchCents_ = kDefaultPitchCents;
+    pitchMode_ = PitchMode::PitchSync;
+    shimmerMix_ = kDefaultShimmerMix;
+    feedbackAmount_ = kDefaultFeedback;
+    diffusionSize_ = kDefaultDiffusionSize;
+    filterEnabled_ = false;
+    filterCutoffHz_ = kDefaultFilterCutoff;
+    dryWetMix_ = kDefaultDryWetMix;
+}
+
 inline float ShimmerDelay::calculatePitchRatio() const noexcept {
     // Convert semitones + cents to ratio: ratio = 2^((semitones + cents/100) / 12)
     const float totalSemitones = pitchSemitones_ + pitchCents_ / 100.0f;
@@ -733,44 +921,50 @@ inline void ShimmerDelay::process(float* left, float* right, size_t numSamples,
     }
     delaySmoother_.setTarget(baseDelayMs);
 
-    // Process in chunks of maxBlockSize_ to handle large buffers
-    size_t samplesProcessed = 0;
-    while (samplesProcessed < numSamples) {
-        const size_t chunkSize = std::min(maxBlockSize_, numSamples - samplesProcessed);
-        float* chunkLeft = left + samplesProcessed;
-        float* chunkRight = right + samplesProcessed;
-
-        // Store dry signal for mixing
-        for (size_t i = 0; i < chunkSize; ++i) {
-            dryBufferL_[i] = chunkLeft[i];
-            dryBufferR_[i] = chunkRight[i];
+    // Pieces of the reference cell (design 2.9), each further cut at
+    // maxBlockSize_ (the feedback network's prepared maximum).
+    pitchCell_.forEachPiece(numSamples, [&](size_t pieceOffset, size_t pieceLength, bool startsOnTick) {
+        if (startsOnTick) {
+            // FR-009: advance the pitch smoother through the whole cell and set
+            // the shifters to the cell-end pitch (held for the cell).
+            float smoothedRatio = pitchRatioSmoother_.getCurrentValue();
+            for (size_t i = 0; i < pitchCell_.interval(); ++i) {
+                smoothedRatio = pitchRatioSmoother_.process();
+            }
+            const float smoothedSemitones = 12.0f * std::log2(smoothedRatio);
+            shimmerProcessor_.setPitchSemitones(smoothedSemitones);
+            shimmerProcessor_.setPitchCents(0.0f);
         }
 
-        // FR-009: Apply smoothed pitch ratio
-        float smoothedRatio = pitchRatioSmoother_.getCurrentValue();
-        for (size_t i = 0; i < chunkSize; ++i) {
-            smoothedRatio = pitchRatioSmoother_.process();
+        size_t samplesProcessed = 0;
+        while (samplesProcessed < pieceLength) {
+            const size_t chunkSize = std::min(maxBlockSize_, pieceLength - samplesProcessed);
+            float* chunkLeft = left + pieceOffset + samplesProcessed;
+            float* chunkRight = right + pieceOffset + samplesProcessed;
+
+            // Store dry signal for mixing
+            for (size_t i = 0; i < chunkSize; ++i) {
+                dryBufferL_[i] = chunkLeft[i];
+                dryBufferR_[i] = chunkRight[i];
+            }
+
+            // Shimmer mix is handled by FlexibleFeedbackNetwork's route-based crossfading
+            // No need to smooth here - FFN's routeMixSmoother_ handles it
+
+            // Process through feedback network
+            feedbackNetwork_.process(chunkLeft, chunkRight, chunkSize, ctx);
+
+            // Mix dry/wet for output with smoothed parameters
+            for (size_t i = 0; i < chunkSize; ++i) {
+                const float currentDryWet = dryWetSmoother_.process();
+
+                chunkLeft[i] = dryBufferL_[i] * (1.0f - currentDryWet) + chunkLeft[i] * currentDryWet;
+                chunkRight[i] = dryBufferR_[i] * (1.0f - currentDryWet) + chunkRight[i] * currentDryWet;
+            }
+
+            samplesProcessed += chunkSize;
         }
-        const float smoothedSemitones = 12.0f * std::log2(smoothedRatio);
-        shimmerProcessor_.setPitchSemitones(smoothedSemitones);
-        shimmerProcessor_.setPitchCents(0.0f);
-
-        // Shimmer mix is handled by FlexibleFeedbackNetwork's route-based crossfading
-        // No need to smooth here - FFN's routeMixSmoother_ handles it
-
-        // Process through feedback network
-        feedbackNetwork_.process(chunkLeft, chunkRight, chunkSize, ctx);
-
-        // Mix dry/wet for output with smoothed parameters
-        for (size_t i = 0; i < chunkSize; ++i) {
-            const float currentDryWet = dryWetSmoother_.process();
-
-            chunkLeft[i] = dryBufferL_[i] * (1.0f - currentDryWet) + chunkLeft[i] * currentDryWet;
-            chunkRight[i] = dryBufferR_[i] * (1.0f - currentDryWet) + chunkRight[i] * currentDryWet;
-        }
-
-        samplesProcessed += chunkSize;
-    }
+    });
 }
 
 } // namespace Krate::DSP

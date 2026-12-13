@@ -12,6 +12,7 @@
 
 #include <krate/dsp/primitives/sample_rate_converter.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <vector>
@@ -831,4 +832,38 @@ TEST_CASE("SampleRateConverter 1 million process calls without NaN or Infinity",
 
     REQUIRE(callsWithNaN == 0);
     REQUIRE(callsWithInf == 0);
+}
+
+// ==============================================================================
+// T5.61 (block-rate audit, RULE-1207-FLOAT-DRIFT-SWEEP): the read position at 192 kHz
+// ==============================================================================
+// The float position grew by rate every sample: after 5 s of a 10 s buffer read at a
+// semitone up it was 0.26 % ahead at 192 kHz, 0.19 % at 44.1 kHz (the pitch error;
+// specs/block-rate-audit/float-state/T5.61.md). The bar: 0.1 % of the frequency.
+
+TEST_CASE("SampleRateConverter: the read position keeps its pitch through a long buffer",
+          "[SampleRateConverter][block-rate][float-drift]") {
+    for (const double fs : {44100.0, 192000.0}) {
+        const auto size = static_cast<size_t>(10.0 * fs);
+        std::vector<float> buffer(size, 0.0f);
+        constexpr float kRate = 1.0594631f;  // a semitone up
+        SampleRateConverter perSample;
+        perSample.prepare(fs);
+        perSample.setRate(kRate);
+        SampleRateConverter perBlock = perSample;
+        const auto outSamples = static_cast<size_t>(5.0 * fs);
+        for (size_t i = 0; i < outSamples; ++i) {
+            (void)perSample.process(buffer.data(), size);
+        }
+        std::vector<float> out(512);
+        for (size_t done = 0; done < outSamples; done += out.size()) {
+            const size_t n = std::min(out.size(), outSamples - done);
+            perBlock.processBlock(buffer.data(), size, out.data(), n);
+        }
+        const double exact = static_cast<double>(outSamples) * static_cast<double>(kRate);
+        INFO("fs " << fs << ": position " << perSample.getPosition() << " / " << perBlock.getPosition()
+                   << ", exact " << exact);
+        CHECK(std::abs(static_cast<double>(perSample.getPosition()) - exact) <= 1e-3 * exact);
+        CHECK(std::abs(static_cast<double>(perBlock.getPosition()) - exact) <= 1e-3 * exact);
+    }
 }

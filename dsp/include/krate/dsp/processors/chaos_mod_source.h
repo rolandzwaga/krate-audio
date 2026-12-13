@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/core/modulation_source.h>
 #include <krate/dsp/core/note_value.h>
 #include <krate/dsp/primitives/chaos_waveshaper.h>  // ChaosModel enum
@@ -55,14 +56,18 @@ public:
 
     void prepare(double sampleRate) noexcept {
         // FR-002: floor the sample rate at 1 Hz so a host handing us 0 or a
-        // negative rate cannot poison derived state. Behaviourally inert today --
-        // sampleRate_ is stored but never read by the attractor math, whose step
-        // is baseDt_ * effectiveSpeed in updateAttractor() -- but the floor is a
-        // shared precondition across every Vorago Phase 1 source.
+        // negative rate cannot poison derived state.
         sampleRate_ = sampleRate > 1.0 ? sampleRate : 1.0;
+        // BR-025: the attractor ticks every kControlRateInterval samples AT
+        // 44.1 kHz, i.e. every 32 / 44100 s at any rate (ControlClock time
+        // policy: 32, 35, 64, 70, 128, 139 samples at 44.1 .. 192 kHz). The
+        // per-tick dt and coupling kick keep their 44.1 kHz values exactly
+        // (ruling T5.29 (a)): the tick moves in time instead, so the Euler
+        // step, and with it the attractor's shape, is the 44.1 kHz one at
+        // every rate (a scaled dt moves Lorenz at speed 5 to another regime).
+        tick_.prepare(ControlClock::referenceTime(kControlRateInterval, sampleRate_));
         updateModelParams();
         resetModelState();
-        samplesUntilUpdate_ = 0;
         divergenceResetCount_ = 0;
     }
 
@@ -70,34 +75,30 @@ public:
         resetModelState();
         normalizedOutput_ = 0.0f;
         inputLevel_ = 0.0f;
-        samplesUntilUpdate_ = 0;
+        tick_.reset();
         divergenceResetCount_ = 0;
     }
 
     /// @brief Process one sample (call at audio rate).
-    /// Updates attractor at control rate (every 32 samples).
+    /// Updates the attractor on each control tick (sample 0 after prepare() /
+    /// reset(), then every referenceTime(32, fs) samples).
     void process() noexcept {
-        --samplesUntilUpdate_;
-        if (samplesUntilUpdate_ <= 0) {
-            samplesUntilUpdate_ = static_cast<int>(kControlRateInterval);
+        if (tick_.atTick()) {
             updateAttractor();
         }
+        tick_.advance(1);
     }
 
     /// @brief Process a block of samples (call once per block).
-    /// Advances the attractor by the correct number of control-rate steps.
+    /// Takes the attractor updates per-sample process() would take at the same
+    /// absolute samples, for every way of cutting the input into calls.
     /// @param numSamples Number of audio samples in this block
     void processBlock(size_t numSamples) noexcept {
-        auto remaining = static_cast<int>(numSamples);
-        while (remaining > 0) {
-            if (samplesUntilUpdate_ <= 0) {
-                samplesUntilUpdate_ = static_cast<int>(kControlRateInterval);
+        tick_.forEachPiece(numSamples, [this](std::size_t, std::size_t, bool startsOnTick) {
+            if (startsOnTick) {
                 updateAttractor();
             }
-            int advance = std::min(remaining, samplesUntilUpdate_);
-            samplesUntilUpdate_ -= advance;
-            remaining -= advance;
-        }
+        });
     }
 
     // ModulationSource interface
@@ -391,7 +392,12 @@ private:
     AttractorState state_{.x = 1.0f, .y = 1.0f, .z = 1.0f};
     float normalizedOutput_ = 0.0f;
     float inputLevel_ = 0.0f;
-    int samplesUntilUpdate_ = 0;
+    // Control tick (BR-025); an unprepared source ticks every 32 samples as before.
+    ControlClock tick_ = [] {
+        ControlClock clock;
+        clock.prepare(kControlRateInterval);
+        return clock;
+    }();
     std::uint32_t divergenceResetCount_ = 0;  ///< FR-036, zeroed by prepare()/reset() only
 
     // Henon interpolation

@@ -1,0 +1,769 @@
+// ==============================================================================
+// Block-rate probe: Ruinae hook file (tests/test_helpers/block_rate_probe.h)
+// ==============================================================================
+// Ruinae (chaos / spectral hybrid synthesizer): 1 event input, 1 event output ("MIDI Output", the arp's MIDI out when
+// kArpMidiOutId is on), 1 stereo aux "Sidechain" input (not default-active; EnvFollower / PitchFollower / Transient read
+// it), 1 stereo output. Each scenario's patch reaches the processor as a STATE CHUNK built by a donor processor (the
+// patch as parameter changes in one block, then getState), as tests/integration/block_size_invariance_test.cpp does, so
+// a type switch at t = 0 is not what is measured; parameter automation is measured by the "automation" scenario.
+//
+// What the existing "Render is block-size invariant" case already covers (48 kHz, blocks 32 / 100 / 441 / 2048 vs 512,
+// max |diff| <= 1e-5, or diff energy <= -60 dB re signal for the granular and spectral delays): the dry engine with
+// legacy MIDI CC pitch bends, LFO1 -> global and all-voice filter cutoff, mono legato portamento, the five delay types,
+// Plate and Hall reverb, EnvFollower -> global filter cutoff with no sidechain. It has no automation, no transport, no
+// arp, no block 1 / 2 / 8192 / varying / zero-length blocks, no other rate and a looser bar for two delays.
+//
+// Scenarios (FULL): default, automation, dense-events (MIDI mapped pitch bend / mod wheel / aftertouch), transport
+// (tempo-synced LFO, trance gate and delay; tempo change, stop, play), arp-sync (event output too), mixer-spectral,
+// modmatrix-lfo, modmatrix-chaos, pitch-bend, mono-legato, fx-delay-digital (echo times), sidechain.
+// BROAD groups: the nine other oscillator types, five filter types, six distortion types, the other delay / reverb /
+// modulation-effect / harmonizer types, free-running arp and arp-as-mod-source, soft voice steal, free trance gate.
+// Every factory preset as a BROAD scenario (16 batches: Ruinae has ~168 presets, twice Profundum's 73).
+// Hidden ([.][block-rate-probe]); the rows go to f:/tmp/block-rate-audit/rows/.
+// TEMPORARY (specs/block-rate-audit/): removed after the audit.
+// ==============================================================================
+
+#include "controller/controller.h"
+#include "parameters/arpeggiator_params.h"
+#include "parameters/dropdown_mappings.h"
+#include "parameters/lfo_params.h"
+#include "plugin_ids.h"
+#include "processor/processor.h"
+#include "test_helpers/block_rate_probe.h"
+
+#include <krate/dsp/core/modulation_types.h>
+#include <krate/dsp/core/note_value.h>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+
+namespace R = Ruinae;
+namespace T = Krate::TestSupport;
+namespace D = Krate::TestSupport::BlockRateProbeDetail;
+using Hooks = T::BlockRateHooks<R::Controller, R::Processor>;
+using Steinberg::Vst::ParamID;
+using Krate::DSP::ModSource;
+using Patch = std::vector<std::pair<ParamID, double>>;
+
+double hz(int midi) { return 440.0 * std::pow(2.0, (midi - 69) / 12.0); }
+
+constexpr auto kBend = static_cast<Steinberg::Vst::CtrlNumber>(Steinberg::Vst::kPitchBend);
+constexpr auto kModWheel = static_cast<Steinberg::Vst::CtrlNumber>(Steinberg::Vst::kCtrlModWheel);
+constexpr auto kPressure = static_cast<Steinberg::Vst::CtrlNumber>(Steinberg::Vst::kAfterTouch);
+
+// ---- The processor's own laws (plugins/ruinae/src/parameters/*_params.h) ----
+/// A list parameter stored as value * (count - 1) + 0.5.
+double idx(int index, int count) { return count > 1 ? static_cast<double>(index) / static_cast<double>(count - 1) : 0.0; }
+/// Envelope times: cbrt(ms / 10000) (as block_size_invariance_test.cpp).
+double envNorm(double ms) { return std::cbrt(std::clamp(ms, 0.0, 10000.0) / 10000.0); }
+/// Filter / global filter cutoff: 20 * 1000^v Hz.
+double cutoffNorm(double cutoffHz) { return std::log(cutoffHz / 20.0) / std::log(1000.0); }
+/// Mod matrix amount: v * 2 - 1.
+double amountNorm(double amount) { return 0.5 * (amount + 1.0); }
+double srcNorm(ModSource s) { return idx(static_cast<int>(s), R::kModSourceCount); }
+/// Global destination index: 0 Global Flt Cutoff, 2 Master Volume, 4 All Voice Flt Cutoff, 5 All Voice Morph,
+/// 7 All Voice Spectral Tilt (plugins/shared/src/ui/mod_matrix_types.h kGlobalDestNames).
+double destNorm(int index) { return idx(index, R::kModDestCount); }
+/// Note value dropdown: 7 = 1/16, 10 = 1/8, 13 = 1/4 (dsp/include/krate/dsp/core/note_value.h).
+double noteValueNorm(int index) { return idx(index, Krate::DSP::kNoteValueDropdownCount); }
+double polyNorm(int voices) { return static_cast<double>(voices - 1) / 15.0; }
+double delayTimeNorm(double ms) { return (ms - 1.0) / 4999.0; }
+double feedbackNorm(double fb) { return fb / 1.2; }
+double portaNorm(double ms) { return std::cbrt(ms / 5000.0); }
+double tuneNorm(double semitones) { return (semitones + 24.0) / 48.0; }
+double arpRateNorm(double rateHz) { return (rateHz - 0.5) / 49.5; }
+double gateRateNorm(double rateHz) { return (rateHz - 0.1) / 99.9; }
+double lfoRateNorm(double rateHz) { return R::lfoRateToNormalized(static_cast<float>(rateHz)); }
+
+constexpr int kNoteSixteenth = 7;
+constexpr int kNoteEighth = 10;
+constexpr int kNoteQuarter = 13;
+
+constexpr int kA3 = 57;  // 220 Hz
+
+Hooks makeHooks(bool sidechain = false) {
+    Hooks hooks;
+    hooks.plugin = "ruinae";
+    hooks.activateAllBuses = sidechain;
+    hooks.presetDir = RUINAE_RESOURCES_DIR "/presets";
+    hooks.hasFlushParam = true;
+    hooks.flushParam = R::kMasterGainId;  // master gain to 0: silent from the flush on
+    hooks.flushValue = 0.0;
+    hooks.presetScenario = [](const std::filesystem::path&) {
+        // Two overlapping notes, so an arp preset has a phrase to play; the transport runs at 120 BPM.
+        T::ProbeScenario s;
+        s.lasting(2.5).note(0.05, 60, 0.8f, 1.3).note(0.4, 64, 0.7f, 0.9);
+        return s;
+    };
+    return hooks;
+}
+
+/// OSC A saw only, filter open-ish, Clean distortion, every effect off, 8 voices (block_size_invariance_test.cpp).
+Patch basePatch() {
+    return {
+        {R::kMasterGainId, 0.5},
+        {R::kVoiceModeId, 0.0},
+        {R::kPolyphonyId, polyNorm(8)},
+        {R::kSoftLimitId, 1.0},
+        {R::kWidthId, 0.5},
+        {R::kSpreadId, 0.0},
+        {R::kOscATypeId, 0.0},
+        {R::kOscAWaveformId, idx(1, R::kOscWaveformCount)},  // Saw
+        {R::kOscALevelId, 1.0},
+        {R::kOscATuneId, 0.5},
+        {R::kOscAFineId, 0.5},
+        {R::kOscBLevelId, 0.0},
+        {R::kMixerModeId, 0.0},
+        {R::kMixerPositionId, 0.0},
+        {R::kFilterTypeId, 0.0},
+        {R::kFilterCutoffId, 0.6},
+        {R::kFilterResonanceId, 0.3},
+        {R::kFilterEnvAmountId, 0.7},
+        {R::kFilterEnvAttackId, envNorm(30)},
+        {R::kFilterEnvDecayId, envNorm(300)},
+        {R::kFilterEnvSustainId, 0.3},
+        {R::kFilterKeyTrackId, 0.0},
+        {R::kDistortionTypeId, 0.0},
+        {R::kDistortionMixId, 1.0},
+        {R::kTranceGateEnabledId, 0.0},
+        {R::kAmpEnvAttackId, envNorm(5)},
+        {R::kAmpEnvDecayId, envNorm(200)},
+        {R::kAmpEnvSustainId, 1.0},
+        {R::kAmpEnvReleaseId, envNorm(100)},
+        {R::kDelayEnabledId, 0.0},
+        {R::kReverbEnabledId, 0.0},
+        {R::kModulationTypeId, 0.0},
+        {R::kHarmonizerEnabledId, 0.0},
+        {R::kGlobalFilterEnabledId, 0.0},
+        {R::kSettingsTuningReferenceId, 0.5},
+        {R::kSettingsPitchBendRangeId, 2.0 / 24.0},
+        {R::kSettingsVelocityCurveId, 0.0},
+        {R::kArpOperatingModeId, 0.0},
+    };
+}
+
+Patch with(Patch p, const Patch& extra) {
+    p.insert(p.end(), extra.begin(), extra.end());
+    return p;
+}
+
+/// The processor state with `patch` applied: a donor processor takes the patch as parameter changes at offset 0 of one
+/// 64-sample block (44.1 kHz) and saves its state. Later points of one ID win, so `with` overrides the base.
+std::string stateFor(const Patch& patch) {
+    const Hooks hooks = makeHooks();
+    D::Instance<R::Controller, R::Processor> donor(hooks);
+    REQUIRE(donor.configure(44100.0, 512));
+    T::ProbeScenario s;
+    s.lasting(64.0 / 44100.0);
+    for (const auto& [id, v] : patch) s.param(0.0, id, v);
+    const D::Timeline tl = D::buildTimeline(s, 44100.0, {});
+    (void)donor.play(tl, s, D::fixedPlan(64));
+    std::string chunk = donor.saveState();
+    REQUIRE_FALSE(chunk.empty());
+    return chunk;
+}
+
+Patch alternatingGateSteps() {
+    Patch p{{R::kTranceGateNumStepsId, 14.0 / 30.0}};  // 16 steps
+    for (int i = 0; i < 16; ++i) p.emplace_back(static_cast<ParamID>(R::kTranceGateStepLevel0Id + i), i % 2 == 0 ? 1.0 : 0.0);
+    return p;
+}
+
+Patch delayPatch(int type) {
+    return {{R::kDelayEnabledId, 1.0},
+            {R::kDelayTypeId, idx(type, R::kDelayTypeCount)},
+            {R::kDelayMixId, 0.4},
+            {R::kDelaySyncId, 0.0},
+            {R::kDelayTimeId, delayTimeNorm(300.0)},
+            {R::kDelayFeedbackId, feedbackNorm(0.45)}};
+}
+
+/// One sustained A3, or (staccato) short notes for the effects' tails and echoes.
+void sustained(T::ProbeScenario& s, double len = 1.2) { s.note(0.1, kA3, 0.8f, len); }
+void staccato(T::ProbeScenario& s) { s.note(0.1, kA3, 0.9f, 0.04).note(0.9, 64, 0.8f, 0.04); }
+
+const char* const kOscNames[] = {"polyblep", "wavetable", "phasedist", "sync", "additive",
+                                 "chaos", "particle", "formant", "spectralfreeze", "noise"};
+const char* const kDistNames[] = {"clean", "chaos", "spectral", "granular", "wavefolder", "tape", "ringmod"};
+
+T::ProbeScenario scenario(const std::string& key) {
+    T::ProbeScenario s;
+    s.named(key);
+    const double blk = 512.0 / 44100.0;
+    if (key == "default") {
+        s.lasting(2.5).note(0.1, kA3, 0.8f, 1.2).pitchedAt(hz(kA3));
+    } else if (key == "automation") {
+        // Steps at odd offsets and ramps covering each way processParameterChanges takes a parameter: a smoothed
+        // continuous one (filter cutoff ramp, master gain, tune), switches (delay on, LFO1 sync), type selectors (OSC A
+        // type, filter type, modulation-effect type with its crossfade), a mixer ramp and a mod-matrix amount ramp.
+        s.state(stateFor(with(basePatch(), {{R::kOscBLevelId, 0.8},
+                                            {R::kOscBWaveformId, idx(2, R::kOscWaveformCount)},
+                                            {R::kGlobalFilterEnabledId, 1.0},
+                                            {R::kGlobalFilterCutoffId, cutoffNorm(2500.0)},
+                                            {R::kLFO1RateId, lfoRateNorm(2.0)},
+                                            {R::kLFO1DepthId, 1.0},
+                                            {R::kLFO1SyncId, 0.0},
+                                            {R::kLFO1NoteValueId, noteValueNorm(kNoteEighth)},
+                                            {R::kModMatrixSlot0SourceId, srcNorm(ModSource::LFO1)},
+                                            {R::kModMatrixSlot0DestId, destNorm(0)},
+                                            {R::kModMatrixSlot0AmountId, amountNorm(0.8)},
+                                            {R::kDelayMixId, 0.3},
+                                            {R::kDelayTimeId, delayTimeNorm(250.0)},
+                                            {R::kDelayFeedbackId, feedbackNorm(0.4)}})));
+        s.lasting(3.2)
+            .note(0.1, kA3, 0.8f, 2.6)
+            .note(1.1, 64, 0.7f, 1.2)
+            .ramp(0.3, 1.3, R::kFilterCutoffId, cutoffNorm(300.0), cutoffNorm(5000.0))
+            .param(0.5003, R::kDelayEnabledId, 1.0)
+            .param(0.7731, R::kMasterGainId, 0.35)
+            .param(1.0123, R::kOscATypeId, idx(2, R::kOscTypeCount))
+            .param(1.2345, R::kLFO1SyncId, 1.0)
+            .ramp(1.4, 1.9, R::kMixerPositionId, 0.0, 0.8)
+            .param(1.6017, R::kFilterTypeId, idx(4, R::kFilterTypeCount))
+            .param(2.0011, R::kModulationTypeId, idx(3, 4))
+            .param(2.2229, R::kOscATuneId, tuneNorm(7.0))
+            .ramp(2.3, 2.7, R::kModMatrixSlot0AmountId, amountNorm(0.8), amountNorm(0.0));
+    } else if (key == "dense-events") {
+        // 8 voices. Odd offsets; on 44.1 kHz / 512 block boundaries; note-on and note-off inside one block; a burst of
+        // ten overlapping notes (more than the voices); a retriggered pitch; pitch bend, mod wheel (Macro 1, routed to
+        // the all-voice cutoff) and channel pressure through the controller's IMidiMapping.
+        s.state(stateFor(with(basePatch(), {{R::kModMatrixSlot0SourceId, srcNorm(ModSource::Macro1)},
+                                            {R::kModMatrixSlot0DestId, destNorm(4)},
+                                            {R::kModMatrixSlot0AmountId, amountNorm(0.8)}})));
+        s.lasting(1.6)
+            .note(0.0123457, 60, 0.9f, 0.4)
+            .note(20 * blk, 64, 0.7f, 0.3)
+            .note(0.1013, 67, 0.6f, 0.002)
+            .note(0.2229, 72, 0.5f, 0.25)
+            .note(40 * blk, 55, 1.0f, 0.2)
+            .note(40 * blk + 7.0 / 44100.0, 48, 0.4f, 0.0015);
+        for (int k = 0; k < 10; ++k) s.note(0.5 + 0.0097 * k, 50 + 2 * k, 0.5f + 0.04f * static_cast<float>(k), 0.5);
+        s.note(60 * blk, 62, 0.3f, 60 * blk)
+            .note(0.95, 60, 0.7f, 0.1)
+            .note(0.9711, 60, 0.6f, 0.1)
+            .note(1.2345, 59, 0.85f, 0.15)
+            .midiController(0.3011, kBend, 0.8)
+            .midiController(0.4507, kBend, 0.5)
+            .midiController(0.6111, kModWheel, 1.0)
+            .midiController(0.7003, kPressure, 0.7)
+            .midiController(0.9001, kBend, 0.2)
+            .midiController(1.0507, kModWheel, 0.0)
+            .midiController(1.1003, kBend, 0.5);
+    } else if (key == "transport") {
+        // LFO1 synced 1/4 -> global filter cutoff; trance gate synced 1/16 with alternating step levels (4 Hz level
+        // modulation at 120 BPM); delay synced 1/8. Tempo 120 -> 90 at 1.5 s, stop at 2.5 s, play at 2.75 s.
+        Patch p = with(basePatch(), {{R::kGlobalFilterEnabledId, 1.0},
+                                     {R::kGlobalFilterCutoffId, cutoffNorm(1500.0)},
+                                     {R::kLFO1SyncId, 1.0},
+                                     {R::kLFO1NoteValueId, noteValueNorm(kNoteQuarter)},
+                                     {R::kLFO1DepthId, 1.0},
+                                     {R::kModMatrixSlot0SourceId, srcNorm(ModSource::LFO1)},
+                                     {R::kModMatrixSlot0DestId, destNorm(0)},
+                                     {R::kModMatrixSlot0AmountId, amountNorm(0.8)},
+                                     {R::kTranceGateEnabledId, 1.0},
+                                     {R::kTranceGateTempoSyncId, 1.0},
+                                     {R::kTranceGateNoteValueId, noteValueNorm(kNoteSixteenth)},
+                                     {R::kTranceGateDepthId, 1.0},
+                                     {R::kDelayEnabledId, 1.0},
+                                     {R::kDelayTypeId, idx(0, R::kDelayTypeCount)},
+                                     {R::kDelaySyncId, 1.0},
+                                     {R::kDelayNoteValueId, noteValueNorm(kNoteEighth)},
+                                     {R::kDelayMixId, 0.25},
+                                     {R::kDelayFeedbackId, feedbackNorm(0.4)}});
+        p = with(p, alternatingGateSteps());
+        s.state(stateFor(p));
+        s.lasting(3.8)
+            .note(0.05, kA3, 0.8f, 3.3)
+            .startTempo(120.0)
+            .tempo(1.5003, 90.0)
+            .stop(2.5001)
+            .play(2.7507)
+            .isModulated(4.0, 0.3, 1.45);
+    } else if (key == "arp-sync") {
+        // Arp MIDI mode, Up, 2 octaves, synced 1/16, MIDI out on (event output), a held C major chord; tempo 120 -> 100
+        // at 1.2 s, stop at 2.2 s, play at 2.4 s.
+        s.state(stateFor(with(basePatch(), {{R::kArpOperatingModeId, idx(R::kArpMIDI, 4)},
+                                            {R::kArpModeId, idx(0, 10)},
+                                            {R::kArpOctaveRangeId, idx(1, 4)},
+                                            {R::kArpTempoSyncId, 1.0},
+                                            {R::kArpNoteValueId, noteValueNorm(kNoteSixteenth)},
+                                            {R::kArpMidiOutId, 1.0}})));
+        s.lasting(3.0)
+            .note(0.05, 60, 0.8f, 2.6)
+            .note(0.05, 64, 0.8f, 2.6)
+            .note(0.05, 67, 0.8f, 2.6)
+            .startTempo(120.0)
+            .tempo(1.2003, 100.0)
+            .stop(2.2001)
+            .play(2.4003);
+    } else if (key == "arp-free") {
+        // Free-running arp at 7.3 Hz, UpDown, swing 25 %, notes arriving at odd offsets.
+        s.broad();
+        s.state(stateFor(with(basePatch(), {{R::kArpOperatingModeId, idx(R::kArpMIDI, 4)},
+                                            {R::kArpModeId, idx(2, 10)},
+                                            {R::kArpTempoSyncId, 0.0},
+                                            {R::kArpFreeRateId, arpRateNorm(7.3)},
+                                            {R::kArpSwingId, 25.0 / 75.0},
+                                            {R::kArpMidiOutId, 1.0}})));
+        s.lasting(2.2).note(0.05, kA3, 0.8f, 1.6).note(0.0731, 60, 0.8f, 1.6).note(0.1013, 64, 0.8f, 1.6);
+    } else if (key == "arp-mod") {
+        // Arp as a modulation source only (Arp Pitch -> global filter cutoff), synced 1/8; MIDI goes to the engine.
+        s.broad();
+        s.state(stateFor(with(basePatch(), {{R::kArpOperatingModeId, idx(R::kArpMod, 4)},
+                                            {R::kArpTempoSyncId, 1.0},
+                                            {R::kArpNoteValueId, noteValueNorm(kNoteEighth)},
+                                            {R::kGlobalFilterEnabledId, 1.0},
+                                            {R::kGlobalFilterCutoffId, cutoffNorm(600.0)},
+                                            {R::kModMatrixSlot0SourceId, srcNorm(ModSource::External0)},
+                                            {R::kModMatrixSlot0DestId, destNorm(0)},
+                                            {R::kModMatrixSlot0AmountId, amountNorm(1.0)}})));
+        s.lasting(2.2).note(0.05, 60, 0.8f, 1.6).note(0.05, 67, 0.8f, 1.6);
+    } else if (key == "mixer-spectral") {
+        // Spectral Morph mixer (FFT) between a saw and a square, position ramp.
+        s.state(stateFor(with(basePatch(), {{R::kOscBLevelId, 1.0},
+                                            {R::kOscBTypeId, 0.0},
+                                            {R::kOscBWaveformId, idx(2, R::kOscWaveformCount)},
+                                            {R::kOscBTuneId, 0.5},
+                                            {R::kOscBFineId, 0.5},
+                                            {R::kMixerModeId, 1.0}})));
+        s.lasting(2.4).note(0.1, kA3, 0.8f, 1.8).ramp(0.4, 1.6, R::kMixerPositionId, 0.1, 0.9).pitchedAt(hz(kA3));
+    } else if (key == "modmatrix-lfo") {
+        // LFO1 3.3 Hz sine -> all-voice cutoff and master volume; LFO2 0.45 Hz triangle -> all-voice spectral tilt.
+        s.state(stateFor(with(basePatch(), {{R::kLFO1RateId, lfoRateNorm(3.3)},
+                                            {R::kLFO1ShapeId, idx(0, R::kWaveformCount)},
+                                            {R::kLFO1DepthId, 1.0},
+                                            {R::kLFO1SyncId, 0.0},
+                                            {R::kLFO2RateId, lfoRateNorm(0.45)},
+                                            {R::kLFO2ShapeId, idx(1, R::kWaveformCount)},
+                                            {R::kLFO2DepthId, 1.0},
+                                            {R::kLFO2SyncId, 0.0},
+                                            {R::kModMatrixSlot0SourceId, srcNorm(ModSource::LFO1)},
+                                            {R::kModMatrixSlot0DestId, destNorm(4)},
+                                            {R::kModMatrixSlot0AmountId, amountNorm(0.8)},
+                                            {R::kModMatrixSlot1SourceId, srcNorm(ModSource::LFO1)},
+                                            {R::kModMatrixSlot1DestId, destNorm(2)},
+                                            {R::kModMatrixSlot1AmountId, amountNorm(0.5)},
+                                            {R::kModMatrixSlot2SourceId, srcNorm(ModSource::LFO2)},
+                                            {R::kModMatrixSlot2DestId, destNorm(7)},
+                                            {R::kModMatrixSlot2AmountId, amountNorm(0.6)}})));
+        s.lasting(3.0).note(0.05, kA3, 0.8f, 2.7).isModulated(3.3, 0.3, 2.6);
+    } else if (key == "modmatrix-chaos") {
+        // Chaos (Lorenz) -> global cutoff, Rungler -> all-voice cutoff, Sample & Hold -> all-voice morph (OSC B on),
+        // Random -> master volume. Stochastic: compared across rates on statistics only.
+        s.state(stateFor(with(basePatch(), {{R::kOscBLevelId, 1.0},
+                                            {R::kOscBWaveformId, idx(2, R::kOscWaveformCount)},
+                                            {R::kGlobalFilterEnabledId, 1.0},
+                                            {R::kGlobalFilterCutoffId, cutoffNorm(1500.0)},
+                                            {R::kRunglerDepthId, 0.5},
+                                            {R::kRandomSmoothnessId, 0.5},
+                                            {R::kModMatrixSlot0SourceId, srcNorm(ModSource::Chaos)},
+                                            {R::kModMatrixSlot0DestId, destNorm(0)},
+                                            {R::kModMatrixSlot0AmountId, amountNorm(0.8)},
+                                            {R::kModMatrixSlot1SourceId, srcNorm(ModSource::Rungler)},
+                                            {R::kModMatrixSlot1DestId, destNorm(4)},
+                                            {R::kModMatrixSlot1AmountId, amountNorm(0.6)},
+                                            {R::kModMatrixSlot2SourceId, srcNorm(ModSource::SampleHold)},
+                                            {R::kModMatrixSlot2DestId, destNorm(5)},
+                                            {R::kModMatrixSlot2AmountId, amountNorm(0.7)},
+                                            {R::kModMatrixSlot3SourceId, srcNorm(ModSource::Random)},
+                                            {R::kModMatrixSlot3DestId, destNorm(2)},
+                                            {R::kModMatrixSlot3AmountId, amountNorm(0.3)}})));
+        s.lasting(3.0).note(0.05, kA3, 0.8f, 2.6).isStochastic();
+    } else if (key == "pitch-bend") {
+        // Bend range 2 st: full bend up at 0.8 s, back to centre at 1.6 s (through the IMidiMapping).
+        s.state(stateFor(basePatch()));
+        s.lasting(2.4)
+            .note(0.1, kA3, 0.8f, 2.0)
+            .midiController(0.8013, kBend, 1.0)
+            .midiController(1.6007, kBend, 0.5)
+            .pitchWindow(0.3, 0.78, hz(kA3))
+            .pitchWindow(1.05, 1.58, hz(kA3 + 2))
+            .pitchWindow(1.85, 2.05, hz(kA3));
+    } else if (key == "mono-legato") {
+        // Mono, legato, portamento 150 ms (Always): A2 -> E3 overlapping at 0.7 s.
+        s.state(stateFor(with(basePatch(), {{R::kVoiceModeId, 1.0},
+                                            {R::kMonoLegatoId, 1.0},
+                                            {R::kMonoPortamentoTimeId, portaNorm(150.0)},
+                                            {R::kMonoPortaModeId, 0.0}})));
+        s.lasting(2.3)
+            .note(0.1, 45, 0.8f, 1.0)
+            .note(0.7, 52, 0.8f, 1.0)
+            .pitchWindow(0.35, 0.68, hz(45))
+            .pitchWindow(1.0, 1.65, hz(52));
+    } else if (key == "fx-delay-digital") {
+        // Digital delay 300 ms, feedback 0.45, staccato notes: the echo times.
+        s.state(stateFor(with(basePatch(), delayPatch(0))));
+        s.lasting(2.5);
+        staccato(s);
+        s.withEchoes();
+    } else if (key == "sidechain") {
+        // Sidechain bus fed with tone bursts: EnvFollower -> global cutoff, Transient -> all-voice cutoff,
+        // PitchFollower -> all-voice spectral tilt, under a held note.
+        s.state(stateFor(with(basePatch(), {{R::kGlobalFilterEnabledId, 1.0},
+                                            {R::kGlobalFilterCutoffId, cutoffNorm(400.0)},
+                                            {R::kModMatrixSlot0SourceId, srcNorm(ModSource::EnvFollower)},
+                                            {R::kModMatrixSlot0DestId, destNorm(0)},
+                                            {R::kModMatrixSlot0AmountId, amountNorm(1.0)},
+                                            {R::kModMatrixSlot1SourceId, srcNorm(ModSource::Transient)},
+                                            {R::kModMatrixSlot1DestId, destNorm(4)},
+                                            {R::kModMatrixSlot1AmountId, amountNorm(0.6)},
+                                            {R::kModMatrixSlot2SourceId, srcNorm(ModSource::PitchFollower)},
+                                            {R::kModMatrixSlot2DestId, destNorm(7)},
+                                            {R::kModMatrixSlot2AmountId, amountNorm(0.5)}})));
+        const auto b1 = T::ProbeSignals::toneBurst(440.0, 0.2, 0.3, 0.5);
+        const auto b2 = T::ProbeSignals::toneBurst(1000.0, 0.9, 0.25, 0.5);
+        const auto b3 = T::ProbeSignals::toneBurst(220.0, 1.5, 0.4, 0.5);
+        s.lasting(2.6)
+            .note(0.05, kA3, 0.8f, 2.2)
+            .input([b1, b2, b3](int bus, int ch, double t) { return b1(bus, ch, t) + b2(bus, ch, t) + b3(bus, ch, t); },
+                   1.9);
+    } else if (key.rfind("osc-", 0) == 0) {
+        // OSC A type families (PolyBLEP is the base patch).
+        s.broad();
+        int type = -1;
+        for (int i = 0; i < R::kOscTypeCount && i < 10; ++i)
+            if (key == std::string("osc-") + kOscNames[i]) type = i;
+        INFO("oscillator scenario " << key);
+        REQUIRE(type >= 0);
+        s.state(stateFor(with(basePatch(), {{R::kOscATypeId, idx(type, R::kOscTypeCount)}})));
+        s.lasting(2.0);
+        sustained(s);
+        if (type == 5 || type == 6 || type == 9) s.isStochastic();          // chaos, particle, noise
+        else if (type != 8) s.pitchedAt(hz(kA3));                           // spectral freeze: no defined pitch
+    } else if (key.rfind("filter-", 0) == 0) {
+        s.broad();
+        int type = -1;
+        if (key == "filter-ladder") type = 4;
+        if (key == "filter-formant") type = 5;
+        if (key == "filter-comb") type = 6;
+        if (key == "filter-envfilter") type = 11;
+        if (key == "filter-selfosc") type = 12;
+        INFO("filter scenario " << key);
+        REQUIRE(type >= 0);
+        s.state(stateFor(with(basePatch(), {{R::kFilterTypeId, idx(type, R::kFilterTypeCount)},
+                                            {R::kFilterResonanceId, 0.4}})));
+        s.lasting(2.0);
+        sustained(s);
+    } else if (key.rfind("dist-", 0) == 0) {
+        s.broad();
+        int type = -1;
+        for (int i = 1; i < 7; ++i)
+            if (key == std::string("dist-") + kDistNames[i]) type = i;
+        INFO("distortion scenario " << key);
+        REQUIRE(type >= 0);
+        s.state(stateFor(with(basePatch(), {{R::kDistortionTypeId, idx(type, R::kDistortionTypeCount)},
+                                            {R::kDistortionDriveId, 0.7},
+                                            {R::kDistortionMixId, 1.0}})));
+        s.lasting(2.0);
+        sustained(s);
+        if (type == 3) s.isStochastic();  // granular
+    } else if (key.rfind("fx-delay-", 0) == 0) {
+        s.broad();
+        int type = -1;
+        if (key == "fx-delay-tape") type = 1;
+        if (key == "fx-delay-pingpong") type = 2;
+        if (key == "fx-delay-granular") type = 3;
+        if (key == "fx-delay-spectral") type = 4;
+        INFO("delay scenario " << key);
+        REQUIRE(type >= 0);
+        s.state(stateFor(with(basePatch(), delayPatch(type))));
+        s.lasting(2.5);
+        staccato(s);
+        if (type == 3) s.isStochastic();
+        else s.withEchoes();
+    } else if (key == "fx-reverb-plate" || key == "fx-reverb-hall") {
+        s.broad();
+        s.state(stateFor(with(basePatch(), {{R::kReverbEnabledId, 1.0},
+                                            {R::kReverbTypeId, key == "fx-reverb-hall" ? 1.0 : 0.0},
+                                            {R::kReverbMixId, 0.4}})));
+        s.lasting(3.0);
+        staccato(s);
+    } else if (key == "fx-phaser" || key == "fx-flanger" || key == "fx-chorus") {
+        s.broad();
+        const int type = key == "fx-phaser" ? 1 : key == "fx-flanger" ? 2 : 3;
+        s.state(stateFor(with(basePatch(), {{R::kModulationTypeId, idx(type, 4)}})));
+        s.lasting(2.0);
+        sustained(s, 1.5);
+    } else if (key.rfind("fx-harmonizer-", 0) == 0) {
+        // Harmonizer, one voice a fifth up (chromatic), each pitch-shift mode.
+        s.broad();
+        int mode = -1;
+        if (key == "fx-harmonizer-simple") mode = 0;
+        if (key == "fx-harmonizer-granular") mode = 1;
+        if (key == "fx-harmonizer-phasevocoder") mode = 2;
+        if (key == "fx-harmonizer-pitchsync") mode = 3;
+        INFO("harmonizer scenario " << key);
+        REQUIRE(mode >= 0);
+        s.state(stateFor(with(basePatch(), {{R::kHarmonizerEnabledId, 1.0},
+                                            {R::kHarmonizerHarmonyModeId, 0.0},
+                                            {R::kHarmonizerPitchShiftModeId, idx(mode, R::kHarmonizerPitchModeCount)},
+                                            {R::kHarmonizerNumVoicesId, 0.0},
+                                            {R::kHarmonizerVoice1IntervalId, idx(24 + 7, R::kHarmonizerIntervalCount)},
+                                            {R::kHarmonizerVoice1LevelId, 60.0 / 66.0}})));
+        s.lasting(2.0);
+        sustained(s);
+    } else if (key == "voice-steal-soft") {
+        // 4 voices, Soft steal, eight overlapping notes.
+        s.broad();
+        s.state(stateFor(with(basePatch(), {{R::kPolyphonyId, polyNorm(4)}, {R::kSettingsVoiceStealModeId, 1.0}})));
+        s.lasting(2.0);
+        for (int k = 0; k < 8; ++k) s.note(0.1 + 0.0731 * k, 48 + 3 * k, 0.7f, 0.9);
+    } else if (key == "trance-gate-free") {
+        // Free-running trance gate at 6 Hz, alternating step levels.
+        s.broad();
+        s.state(stateFor(with(with(basePatch(), {{R::kTranceGateEnabledId, 1.0},
+                                                 {R::kTranceGateTempoSyncId, 0.0},
+                                                 {R::kTranceGateRateId, gateRateNorm(6.0)},
+                                                 {R::kTranceGateDepthId, 1.0}}),
+                              alternatingGateSteps())));
+        s.lasting(2.0);
+        sustained(s, 1.6);
+        s.isModulated(0.0, 0.3, 1.6);
+    } else {
+        FAIL("unknown scenario " << key);
+    }
+    return s;
+}
+
+std::vector<T::ProbeScenario> scenarios(const std::vector<std::string>& keys) {
+    std::vector<T::ProbeScenario> out;
+    for (const auto& k : keys) out.push_back(scenario(k));
+    return out;
+}
+
+bool usesSidechain(const std::string& key) { return key == "sidechain"; }
+
+void nullCase(const std::string& key, std::size_t part, std::size_t parts) {
+    const Hooks hooks = makeHooks(usesSidechain(key));
+    T::runBlockNullChecks(hooks, {scenario(key)}, "null-" + key + "-" + std::to_string(part), {part, parts});
+}
+void eventOutCase(const std::string& key, std::size_t part, std::size_t parts) {
+    const Hooks hooks = makeHooks();
+    T::runEventOutChecks(hooks, {scenario(key)}, "eventout-" + key + "-" + std::to_string(part), {part, parts});
+}
+void rateCase(const std::string& key) {
+    const Hooks hooks = makeHooks(usesSidechain(key));
+    T::runRateChecks(hooks, {scenario(key)}, "rate-" + key);
+}
+void contractCase(const std::string& key, std::size_t part, std::size_t parts) {
+    const Hooks hooks = makeHooks(usesSidechain(key));
+    T::runContractChecks(hooks, {scenario(key)}, "contract-" + key + "-" + std::to_string(part), {part, parts});
+}
+void reconfigureCase(const std::string& key) {
+    const Hooks hooks = makeHooks(usesSidechain(key));
+    T::runReconfigureStateChecks(hooks, {scenario(key)}, "reconfigure-" + key);
+}
+
+// ---- BROAD groups ----
+const std::vector<std::string> kOscGroup0 = {"osc-wavetable", "osc-phasedist", "osc-sync"};
+const std::vector<std::string> kOscGroup1 = {"osc-additive", "osc-chaos", "osc-particle"};
+const std::vector<std::string> kOscGroup2 = {"osc-formant", "osc-spectralfreeze", "osc-noise"};
+const std::vector<std::string> kFilterGroup = {"filter-ladder", "filter-formant", "filter-comb", "filter-envfilter",
+                                               "filter-selfosc"};
+const std::vector<std::string> kDistGroup0 = {"dist-chaos", "dist-spectral", "dist-granular"};
+const std::vector<std::string> kDistGroup1 = {"dist-wavefolder", "dist-tape", "dist-ringmod"};
+const std::vector<std::string> kDelayGroup = {"fx-delay-tape", "fx-delay-pingpong", "fx-delay-granular",
+                                              "fx-delay-spectral"};
+const std::vector<std::string> kReverbModGroup = {"fx-reverb-plate", "fx-reverb-hall", "fx-phaser", "fx-flanger",
+                                                  "fx-chorus"};
+const std::vector<std::string> kHarmonizerGroup = {"fx-harmonizer-simple", "fx-harmonizer-granular",
+                                                   "fx-harmonizer-phasevocoder", "fx-harmonizer-pitchsync"};
+const std::vector<std::string> kMiscGroup = {"arp-free", "arp-mod", "voice-steal-soft", "trance-gate-free"};
+
+void groupNullCase(const std::string& name, const std::vector<std::string>& keys) {
+    const Hooks hooks = makeHooks();
+    T::runBlockNullChecks(hooks, scenarios(keys), "null-" + name);
+}
+void groupRateCase(const std::string& name, const std::vector<std::string>& keys) {
+    const Hooks hooks = makeHooks();
+    T::runRateChecks(hooks, scenarios(keys), "rate-" + name);
+}
+void groupStateCase() {
+    const Hooks hooks = makeHooks();
+    std::vector<std::string> keys;
+    for (const auto* g : {&kOscGroup0, &kOscGroup1, &kOscGroup2, &kFilterGroup, &kDistGroup0, &kDistGroup1, &kDelayGroup,
+                          &kReverbModGroup, &kHarmonizerGroup, &kMiscGroup})
+        keys.insert(keys.end(), g->begin(), g->end());
+    T::runReconfigureStateChecks(hooks, scenarios(keys), "reconfigure-broad-state");
+}
+void miscEventOutCase() {
+    const Hooks hooks = makeHooks();
+    T::runEventOutChecks(hooks, {scenario("arp-free")}, "eventout-arp-free");
+}
+
+constexpr std::size_t kPresetBatches = 16;
+void presetNullCase(std::size_t batch) {
+    const Hooks hooks = makeHooks();
+    T::runBlockNullChecks(hooks, T::factoryPresetScenarios(hooks, batch, kPresetBatches),
+                          "presets-null-" + std::to_string(batch));
+}
+void presetRateCase(std::size_t batch) {
+    const Hooks hooks = makeHooks();
+    T::runRateChecks(hooks, T::factoryPresetScenarios(hooks, batch, kPresetBatches),
+                     "presets-rate-" + std::to_string(batch));
+}
+void presetStateCase() {
+    const Hooks hooks = makeHooks();
+    T::runReconfigureStateChecks(hooks, T::factoryPresetScenarios(hooks, 0, 1), "presets-state");
+}
+
+}  // namespace
+
+// One TEST_CASE per line (Catch2 names its functions by line).
+#define BRP_CASE(name, call) \
+    TEST_CASE("BlockRateProbe_Ruinae_" name, "[.][block-rate-probe][ruinae]") { call; }
+
+BRP_CASE("Null_default_0", nullCase("default", 0, 3))
+BRP_CASE("Null_default_1", nullCase("default", 1, 3))
+BRP_CASE("Null_default_2", nullCase("default", 2, 3))
+BRP_CASE("Null_automation_0", nullCase("automation", 0, 3))
+BRP_CASE("Null_automation_1", nullCase("automation", 1, 3))
+BRP_CASE("Null_automation_2", nullCase("automation", 2, 3))
+BRP_CASE("Null_dense-events_0", nullCase("dense-events", 0, 3))
+BRP_CASE("Null_dense-events_1", nullCase("dense-events", 1, 3))
+BRP_CASE("Null_dense-events_2", nullCase("dense-events", 2, 3))
+BRP_CASE("Null_transport_0", nullCase("transport", 0, 3))
+BRP_CASE("Null_transport_1", nullCase("transport", 1, 3))
+BRP_CASE("Null_transport_2", nullCase("transport", 2, 3))
+BRP_CASE("Null_arp-sync_0", nullCase("arp-sync", 0, 3))
+BRP_CASE("Null_arp-sync_1", nullCase("arp-sync", 1, 3))
+BRP_CASE("Null_arp-sync_2", nullCase("arp-sync", 2, 3))
+BRP_CASE("Null_mixer-spectral_0", nullCase("mixer-spectral", 0, 3))
+BRP_CASE("Null_mixer-spectral_1", nullCase("mixer-spectral", 1, 3))
+BRP_CASE("Null_mixer-spectral_2", nullCase("mixer-spectral", 2, 3))
+BRP_CASE("Null_modmatrix-lfo_0", nullCase("modmatrix-lfo", 0, 3))
+BRP_CASE("Null_modmatrix-lfo_1", nullCase("modmatrix-lfo", 1, 3))
+BRP_CASE("Null_modmatrix-lfo_2", nullCase("modmatrix-lfo", 2, 3))
+BRP_CASE("Null_modmatrix-chaos_0", nullCase("modmatrix-chaos", 0, 3))
+BRP_CASE("Null_modmatrix-chaos_1", nullCase("modmatrix-chaos", 1, 3))
+BRP_CASE("Null_modmatrix-chaos_2", nullCase("modmatrix-chaos", 2, 3))
+BRP_CASE("Null_pitch-bend_0", nullCase("pitch-bend", 0, 3))
+BRP_CASE("Null_pitch-bend_1", nullCase("pitch-bend", 1, 3))
+BRP_CASE("Null_pitch-bend_2", nullCase("pitch-bend", 2, 3))
+BRP_CASE("Null_mono-legato_0", nullCase("mono-legato", 0, 3))
+BRP_CASE("Null_mono-legato_1", nullCase("mono-legato", 1, 3))
+BRP_CASE("Null_mono-legato_2", nullCase("mono-legato", 2, 3))
+BRP_CASE("Null_fx-delay-digital_0", nullCase("fx-delay-digital", 0, 3))
+BRP_CASE("Null_fx-delay-digital_1", nullCase("fx-delay-digital", 1, 3))
+BRP_CASE("Null_fx-delay-digital_2", nullCase("fx-delay-digital", 2, 3))
+BRP_CASE("Null_sidechain_0", nullCase("sidechain", 0, 3))
+BRP_CASE("Null_sidechain_1", nullCase("sidechain", 1, 3))
+BRP_CASE("Null_sidechain_2", nullCase("sidechain", 2, 3))
+
+BRP_CASE("EventOut_arp-sync_0", eventOutCase("arp-sync", 0, 2))
+BRP_CASE("EventOut_arp-sync_1", eventOutCase("arp-sync", 1, 2))
+BRP_CASE("EventOut_arp-free", miscEventOutCase())
+
+BRP_CASE("Rate_default", rateCase("default"))
+BRP_CASE("Rate_automation", rateCase("automation"))
+BRP_CASE("Rate_dense-events", rateCase("dense-events"))
+BRP_CASE("Rate_transport", rateCase("transport"))
+BRP_CASE("Rate_arp-sync", rateCase("arp-sync"))
+BRP_CASE("Rate_mixer-spectral", rateCase("mixer-spectral"))
+BRP_CASE("Rate_modmatrix-lfo", rateCase("modmatrix-lfo"))
+BRP_CASE("Rate_modmatrix-chaos", rateCase("modmatrix-chaos"))
+BRP_CASE("Rate_pitch-bend", rateCase("pitch-bend"))
+BRP_CASE("Rate_mono-legato", rateCase("mono-legato"))
+BRP_CASE("Rate_fx-delay-digital", rateCase("fx-delay-digital"))
+BRP_CASE("Rate_sidechain", rateCase("sidechain"))
+
+BRP_CASE("Contract_default_0", contractCase("default", 0, 3))
+BRP_CASE("Contract_default_1", contractCase("default", 1, 3))
+BRP_CASE("Contract_default_2", contractCase("default", 2, 3))
+BRP_CASE("Contract_automation_0", contractCase("automation", 0, 3))
+BRP_CASE("Contract_automation_1", contractCase("automation", 1, 3))
+BRP_CASE("Contract_automation_2", contractCase("automation", 2, 3))
+BRP_CASE("Contract_dense-events_0", contractCase("dense-events", 0, 3))
+BRP_CASE("Contract_dense-events_1", contractCase("dense-events", 1, 3))
+BRP_CASE("Contract_dense-events_2", contractCase("dense-events", 2, 3))
+BRP_CASE("Contract_transport_0", contractCase("transport", 0, 3))
+BRP_CASE("Contract_transport_1", contractCase("transport", 1, 3))
+BRP_CASE("Contract_transport_2", contractCase("transport", 2, 3))
+BRP_CASE("Contract_arp-sync_0", contractCase("arp-sync", 0, 2))
+BRP_CASE("Contract_arp-sync_1", contractCase("arp-sync", 1, 2))
+BRP_CASE("Contract_mixer-spectral_0", contractCase("mixer-spectral", 0, 2))
+BRP_CASE("Contract_mixer-spectral_1", contractCase("mixer-spectral", 1, 2))
+BRP_CASE("Contract_modmatrix-lfo", contractCase("modmatrix-lfo", 0, 1))
+BRP_CASE("Contract_modmatrix-chaos", contractCase("modmatrix-chaos", 0, 1))
+BRP_CASE("Contract_pitch-bend", contractCase("pitch-bend", 0, 1))
+BRP_CASE("Contract_mono-legato", contractCase("mono-legato", 0, 1))
+BRP_CASE("Contract_fx-delay-digital_0", contractCase("fx-delay-digital", 0, 2))
+BRP_CASE("Contract_fx-delay-digital_1", contractCase("fx-delay-digital", 1, 2))
+BRP_CASE("Contract_sidechain_0", contractCase("sidechain", 0, 2))
+BRP_CASE("Contract_sidechain_1", contractCase("sidechain", 1, 2))
+
+BRP_CASE("Reconfigure_default", reconfigureCase("default"))
+BRP_CASE("Reconfigure_automation", reconfigureCase("automation"))
+BRP_CASE("Reconfigure_dense-events", reconfigureCase("dense-events"))
+BRP_CASE("Reconfigure_transport", reconfigureCase("transport"))
+BRP_CASE("Reconfigure_arp-sync", reconfigureCase("arp-sync"))
+BRP_CASE("Reconfigure_mixer-spectral", reconfigureCase("mixer-spectral"))
+BRP_CASE("Reconfigure_modmatrix-lfo", reconfigureCase("modmatrix-lfo"))
+BRP_CASE("Reconfigure_modmatrix-chaos", reconfigureCase("modmatrix-chaos"))
+BRP_CASE("Reconfigure_pitch-bend", reconfigureCase("pitch-bend"))
+BRP_CASE("Reconfigure_mono-legato", reconfigureCase("mono-legato"))
+BRP_CASE("Reconfigure_fx-delay-digital", reconfigureCase("fx-delay-digital"))
+BRP_CASE("Reconfigure_sidechain", reconfigureCase("sidechain"))
+BRP_CASE("Reconfigure_broad-state", groupStateCase())
+
+BRP_CASE("Null_osc-0", groupNullCase("osc-0", kOscGroup0))
+BRP_CASE("Null_osc-1", groupNullCase("osc-1", kOscGroup1))
+BRP_CASE("Null_osc-2", groupNullCase("osc-2", kOscGroup2))
+BRP_CASE("Null_filter", groupNullCase("filter", kFilterGroup))
+BRP_CASE("Null_dist-0", groupNullCase("dist-0", kDistGroup0))
+BRP_CASE("Null_dist-1", groupNullCase("dist-1", kDistGroup1))
+BRP_CASE("Null_fx-delay", groupNullCase("fx-delay", kDelayGroup))
+BRP_CASE("Null_fx-reverb-mod", groupNullCase("fx-reverb-mod", kReverbModGroup))
+BRP_CASE("Null_fx-harmonizer", groupNullCase("fx-harmonizer", kHarmonizerGroup))
+BRP_CASE("Null_misc", groupNullCase("misc", kMiscGroup))
+BRP_CASE("Rate_osc-0", groupRateCase("osc-0", kOscGroup0))
+BRP_CASE("Rate_osc-1", groupRateCase("osc-1", kOscGroup1))
+BRP_CASE("Rate_osc-2", groupRateCase("osc-2", kOscGroup2))
+BRP_CASE("Rate_filter", groupRateCase("filter", kFilterGroup))
+BRP_CASE("Rate_dist-0", groupRateCase("dist-0", kDistGroup0))
+BRP_CASE("Rate_dist-1", groupRateCase("dist-1", kDistGroup1))
+BRP_CASE("Rate_fx-delay", groupRateCase("fx-delay", kDelayGroup))
+BRP_CASE("Rate_fx-reverb-mod", groupRateCase("fx-reverb-mod", kReverbModGroup))
+BRP_CASE("Rate_fx-harmonizer", groupRateCase("fx-harmonizer", kHarmonizerGroup))
+BRP_CASE("Rate_misc", groupRateCase("misc", kMiscGroup))
+
+BRP_CASE("Presets_Null_0", presetNullCase(0))
+BRP_CASE("Presets_Null_1", presetNullCase(1))
+BRP_CASE("Presets_Null_2", presetNullCase(2))
+BRP_CASE("Presets_Null_3", presetNullCase(3))
+BRP_CASE("Presets_Null_4", presetNullCase(4))
+BRP_CASE("Presets_Null_5", presetNullCase(5))
+BRP_CASE("Presets_Null_6", presetNullCase(6))
+BRP_CASE("Presets_Null_7", presetNullCase(7))
+BRP_CASE("Presets_Null_8", presetNullCase(8))
+BRP_CASE("Presets_Null_9", presetNullCase(9))
+BRP_CASE("Presets_Null_10", presetNullCase(10))
+BRP_CASE("Presets_Null_11", presetNullCase(11))
+BRP_CASE("Presets_Null_12", presetNullCase(12))
+BRP_CASE("Presets_Null_13", presetNullCase(13))
+BRP_CASE("Presets_Null_14", presetNullCase(14))
+BRP_CASE("Presets_Null_15", presetNullCase(15))
+BRP_CASE("Presets_Rate_0", presetRateCase(0))
+BRP_CASE("Presets_Rate_1", presetRateCase(1))
+BRP_CASE("Presets_Rate_2", presetRateCase(2))
+BRP_CASE("Presets_Rate_3", presetRateCase(3))
+BRP_CASE("Presets_Rate_4", presetRateCase(4))
+BRP_CASE("Presets_Rate_5", presetRateCase(5))
+BRP_CASE("Presets_Rate_6", presetRateCase(6))
+BRP_CASE("Presets_Rate_7", presetRateCase(7))
+BRP_CASE("Presets_Rate_8", presetRateCase(8))
+BRP_CASE("Presets_Rate_9", presetRateCase(9))
+BRP_CASE("Presets_Rate_10", presetRateCase(10))
+BRP_CASE("Presets_Rate_11", presetRateCase(11))
+BRP_CASE("Presets_Rate_12", presetRateCase(12))
+BRP_CASE("Presets_Rate_13", presetRateCase(13))
+BRP_CASE("Presets_Rate_14", presetRateCase(14))
+BRP_CASE("Presets_Rate_15", presetRateCase(15))
+BRP_CASE("Presets_State", presetStateCase())

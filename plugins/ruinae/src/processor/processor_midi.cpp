@@ -1,13 +1,11 @@
 // ==============================================================================
-// Processor MIDI Event Handling (processEvents, onNoteOn, onNoteOff)
+// Processor MIDI Event Handling (onEvent, onNoteOn, onNoteOff)
 // ==============================================================================
 
 #include "processor.h"
 #include "plugin_ids.h"
 
 #include "midi/midi_event_dispatcher.h"
-
-#include <krate/dsp/core/db_utils.h>
 
 #include "pluginterfaces/vst/ivstnoteexpression.h"
 
@@ -23,254 +21,164 @@ namespace Ruinae {
 // MIDI Event Handling
 // ==============================================================================
 
-namespace {
-
-/// One event, presented as an event list of one. Lets Ruinae hand the shared
-/// dispatcher one event at a time, so it knows each event's sampleOffset while
-/// the dispatcher's callbacks run (they carry none). It holds a copy, so the
-/// host list is read once per event.
-class SingleEventView final : public Steinberg::Vst::IEventList {
-public:
-    explicit SingleEventView(const Steinberg::Vst::Event& event) noexcept : event_(event) {}
-    Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID /*iid*/, void** obj) override {
-        if (obj) *obj = nullptr;
-        return Steinberg::kNoInterface;
+// Block-rate adoption step 3 (T3.20): the slicer hands each event over at the
+// slice start at or after its offset; a note cuts the render, so that is its own
+// sample. The callbacks act now: a note on the engine or the arp core, controller
+// data into the store (applied at the engine's next modulation cell tick,
+// onControlTick). Today's rule "the next cell start or the next note event,
+// whichever comes first" (R-006): the store applies before a host note event,
+// and at once after a host note event at the same sample (an expression that
+// follows its note-on in the list reaches the new voice). Nothing is applied at
+// a block end, so where controller data lands does not depend on the host block
+// (BR-034).
+void Processor::onEvent(const Steinberg::Vst::Event& event) noexcept {
+    const bool isNote = event.type == Steinberg::Vst::Event::kNoteOnEvent ||
+                        event.type == Steinberg::Vst::Event::kNoteOffEvent;
+    if (isNote) {
+        applyStoredControllerData();
     }
-    Steinberg::uint32 PLUGIN_API addRef() override { return 1; }
-    Steinberg::uint32 PLUGIN_API release() override { return 1; }
-    Steinberg::int32 PLUGIN_API getEventCount() override { return 1; }
-    Steinberg::tresult PLUGIN_API getEvent(Steinberg::int32 index, Steinberg::Vst::Event& e) override {
-        if (index != 0) return Steinberg::kResultFalse;
-        e = event_;
-        return Steinberg::kResultTrue;
+    Krate::Plugins::dispatchMidiEvent(event, *this);
+    if (isNote) {
+        noteEventPos_ = slicePos_;
+    } else if (noteEventPos_ == slicePos_ && !cutsRender(event)) {
+        applyStoredControllerData();
     }
-    Steinberg::tresult PLUGIN_API addEvent(Steinberg::Vst::Event& /*e*/) override {
-        return Steinberg::kResultFalse;
-    }
-
-private:
-    Steinberg::Vst::Event event_;
-};
-
-} // namespace
-
-void Processor::processEvents(Steinberg::Vst::IEventList* events, Steinberg::int32 numSamples) {
-    // The shared dispatcher does not read Event.sampleOffset, so Ruinae hands it
-    // one event at a time and records the offset first: the callbacks below
-    // queue the engine's part of each event at that offset, and process()
-    // renders the engine in segments split there (sample-accurate notes).
-    if (!events) return;
-    const Steinberg::int32 count = events->getEventCount();
-    const auto lastSample = static_cast<uint32_t>(numSamples > 0 ? numSamples - 1 : 0);
-    for (Steinberg::int32 i = 0; i < count; ++i) {
-        Steinberg::Vst::Event e{};
-        if (events->getEvent(i, e) != Steinberg::kResultTrue) continue;
-        currentEventOffset_ = std::min(static_cast<uint32_t>(std::max<Steinberg::int32>(e.sampleOffset, 0)),
-                                       lastSample);
-        SingleEventView view(e);
-        Krate::Plugins::dispatchMidiEvents(&view, *this);
-    }
-    currentEventOffset_ = 0;
 }
 
-void Processor::queueTimedEvent(const TimedEvent& event) noexcept {
-    if (timedEventCount_ >= kMaxTimedEvents) {
-        // Queue full: apply everything queued so far, then this event, now (at
-        // the buffer start). That gives up their timing for this buffer but
-        // keeps their order, so a note-off never runs before its note-on.
-        flushTimedEvents();
-        applyTimedEvent(event);
-        return;
+bool Processor::cutsRender(const Steinberg::Vst::Event& event) noexcept {
+    using Steinberg::Vst::Event;
+    return event.type != Event::kNoteExpressionValueEvent && event.type != Event::kPolyPressureEvent &&
+           event.type != Event::kLegacyMIDICCOutEvent;
+}
+
+bool Processor::ignoresEvent(const Steinberg::Vst::Event& event) noexcept {
+    using Steinberg::Vst::Event;
+    using Steinberg::Vst::NoteExpressionTypeIDs;
+    switch (event.type) {
+        case Event::kNoteExpressionValueEvent: {
+            // Only the types RuinaeEngine::setNoteExpression applies (R-036).
+            const auto typeId = event.noteExpressionValue.typeId;
+            return typeId != NoteExpressionTypeIDs::kVolumeTypeID && typeId != NoteExpressionTypeIDs::kTuningTypeID &&
+                   typeId != NoteExpressionTypeIDs::kBrightnessTypeID;
+        }
+        case Event::kPolyPressureEvent:
+            return true;
+        case Event::kLegacyMIDICCOutEvent:
+            return event.midiCCOut.controlNumber != Steinberg::Vst::ControllerNumbers::kPitchBend;
+        default:
+            return false;
     }
-    // Insertion keeps the queue sorted by offset and stable for equal offsets.
-    size_t i = timedEventCount_;
-    while (i > 0 && timedEvents_[i - 1].offset > event.offset) {
-        timedEvents_[i] = timedEvents_[i - 1];
-        --i;
+}
+
+// At a tick the engine has finished the cell that ends here, so the global mod
+// engine's offsets are that cell's: the arp's rate, gate, octave, swing and
+// spice follow the modulation every 64 samples at every block size (BR-175).
+void Processor::onControlTick(std::size_t /*offset*/) noexcept {
+    applyStoredControllerData();
+    if (callArpOpMode_ != kArpOff && arpModRouted_) {
+        applyArpModOffsets();
     }
-    timedEvents_[i] = event;
-    ++timedEventCount_;
+}
+
+void Processor::storeExpression(int32_t noteId, uint32_t typeId, double value) noexcept {
+    for (size_t i = 0; i < storedExpressionCount_; ++i) {
+        StoredExpression& s = storedExpressions_[i];
+        if (s.noteId == noteId && s.typeId == typeId) {
+            s.value = value;  // the latest value per (noteId, type)
+            return;
+        }
+    }
+    if (storedExpressionCount_ >= kMaxStoredExpressions) {
+        // Table full: what it holds applies now, then this value is stored.
+        applyStoredControllerData();
+    }
+    storedExpressions_[storedExpressionCount_++] = {.noteId = noteId, .typeId = typeId, .value = value};
 }
 
 // NOLINTNEXTLINE(readability-convert-member-functions-to-static) accesses engine_
-void Processor::applyTimedEvent(const TimedEvent& event) noexcept {
-    switch (event.kind) {
-        case TimedEventKind::NoteOn:
-            if (event.noteId >= 0) engine_.noteOn(event.pitch, event.velocity, event.noteId);
-            else engine_.noteOn(event.pitch, event.velocity);
-            break;
-        case TimedEventKind::NoteOff:
-            if (event.noteId >= 0) engine_.noteOff(event.pitch, event.noteId);
-            else engine_.noteOff(event.pitch);
-            break;
-        case TimedEventKind::ArpNoteOn:
-            engine_.noteOn(event.pitch, event.velocity, event.legato, event.legatoContinues);
-            break;
-        case TimedEventKind::ArpNoteOff:
-            engine_.noteOff(event.pitch);
-            break;
-        case TimedEventKind::Expression:
-            engine_.setNoteExpression(event.noteId, event.typeId, event.value);
-            break;
-        case TimedEventKind::PitchBend:
-            engine_.setPitchBend(static_cast<float>(event.value));
-            break;
-        case TimedEventKind::Aftertouch:
-            engine_.setAftertouch(static_cast<float>(event.value));
-            break;
-        case TimedEventKind::ModWheel:
-            if (!Krate::DSP::detail::isFinite(static_cast<float>(event.value))) break;
-            modWheelValue_ = std::clamp(static_cast<float>(event.value), 0.0f, 1.0f);
-            modWheelOwnsMacro1_ = true;
-            engine_.setModWheel(modWheelValue_);
-            break;
+void Processor::applyStoredControllerData() noexcept {
+    for (size_t i = 0; i < storedExpressionCount_; ++i) {
+        const StoredExpression& s = storedExpressions_[i];
+        engine_.setNoteExpression(s.noteId, s.typeId, s.value);
+    }
+    storedExpressionCount_ = 0;
+    if (storedBendPending_) {
+        engine_.setPitchBend(storedBend_);
+        storedBendPending_ = false;
     }
 }
 
-void Processor::flushTimedEvents() noexcept {
-    for (size_t i = 0; i < timedEventCount_; ++i) applyTimedEvent(timedEvents_[i]);
-    timedEventCount_ = 0;
-}
-
-void Processor::renderEngineSegments(float* left, float* right, size_t numSamples,
-                                     const Krate::DSP::BlockContext& blockCtx,
-                                     const float* sidechainL, const float* sidechainR) noexcept {
-    size_t next = 0;
-    size_t pos = 0;
-    while (pos < numSamples) {
-        while (next < timedEventCount_ && timedEvents_[next].offset <= pos) {
-            applyTimedEvent(timedEvents_[next++]);
-        }
-        // Note events split the render at their own sample. Controller data
-        // (bend, expression, aftertouch, mod wheel) does not (R-006): it waits
-        // for the start of the engine's next modulation cell (64 samples,
-        // counted across buffers, where the engine reads it) or the next note
-        // event, whichever comes first. The engine call count then follows
-        // the notes and the block length, not the density of the controller
-        // data, and the result does not depend on the host buffer size.
-        const size_t cell = Krate::DSP::RuinaeEngine::modCellSamples();
-        const size_t toCell = engine_.samplesToNextModCell();  // from pos
-        size_t end = numSamples;
-        for (size_t k = next; k < timedEventCount_; ++k) {
-            const TimedEvent& ev = timedEvents_[k];
-            const auto at = static_cast<size_t>(ev.offset);
-            if (at >= end) break;
-            const bool isNote = ev.kind == TimedEventKind::NoteOn ||
-                                ev.kind == TimedEventKind::NoteOff ||
-                                ev.kind == TimedEventKind::ArpNoteOn ||
-                                ev.kind == TimedEventKind::ArpNoteOff;
-            if (isNote) {
-                end = at;
-                break;
-            }
-            // First cell start at or after `at` (at > pos here)
-            const size_t firstCell = pos + toCell;
-            const size_t cellStart = (at <= firstCell)
-                ? firstCell
-                : firstCell + (at - firstCell + cell - 1) / cell * cell;
-            end = std::min(end, cellStart);
-        }
-        // The engine renders at most the setupProcessing block size per call
-        // (it truncates beyond that): split an oversized buffer into chunks.
-        if (maxBlockSize_ > 0) {
-            end = std::min(end, pos + static_cast<size_t>(maxBlockSize_));
-        }
-        // The engine reads the transport per call (trance gate sync), so each
-        // segment gets the musical time of its first sample.
-        Krate::DSP::BlockContext segment = blockCtx;
-        segment.blockSize = end - pos;
-        if (pos > 0) {
-            segment.transportPositionSamples += static_cast<int64_t>(pos);
-            if (segment.projectTimeMusicValid) {
-                segment.projectTimeMusic += static_cast<double>(pos) / blockCtx.sampleRate
-                                          * (blockCtx.tempoBPM / 60.0);
-            }
-        }
-        engine_.setBlockContext(segment);
-        engine_.setSidechainInput(sidechainL ? sidechainL + pos : nullptr,
-                                  sidechainR ? sidechainR + pos : nullptr);
-        engine_.processBlock(left + pos, right + pos, end - pos);
-        ++engineRenderCalls_;
-        pos = end;
-    }
-    // Events past the buffer (none after clamping) apply now.
-    while (next < timedEventCount_) applyTimedEvent(timedEvents_[next++]);
-    timedEventCount_ = 0;
-}
-
-// ==============================================================================
-// Arp key timing (R-072)
-// ==============================================================================
-
-void Processor::queueArpKey(const ArpKeyEvent& key) noexcept {
-    if (arpKeyEventCount_ >= kMaxArpKeyEvents) {
-        // Queue full: apply what is queued, then this key, at the buffer start
-        // (the order holds, so a key-off never runs before its key-on).
-        flushArpKeys();
-        applyArpKey(key);
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static) accesses engine_
+void Processor::renderEngineRange(size_t start, size_t length) noexcept {
+    if (!callRenders_ || length == 0) {
         return;
     }
-    size_t i = arpKeyEventCount_;
-    while (i > 0 && arpKeyEvents_[i - 1].offset > key.offset) {
-        arpKeyEvents_[i] = arpKeyEvents_[i - 1];
-        --i;
-    }
-    arpKeyEvents_[i] = key;
-    ++arpKeyEventCount_;
+    // No cap here: a slice is at most kMaxSliceSamples, the size the engine
+    // was prepared to (the slicer cuts on its absolute multiples).
+    // The engine reads the transport per call (trance gate sync), so each
+    // range gets the musical time of its first sample: the shared transport's
+    // context at its offset in the call.
+    engine_.setBlockContext(slicer_->transport().at(start, length));
+    engine_.setSidechainInput(sidechainL_ ? sidechainL_ + start : nullptr,
+                              sidechainR_ ? sidechainR_ + start : nullptr);
+    engine_.processBlock(out_.left + start, out_.right + start, length);
+    ++engineRenderCalls_;
 }
 
-void Processor::applyArpKey(const ArpKeyEvent& key) noexcept {
-    if (key.on) arpCore_.noteOn(key.pitch, key.velocity);
-    else arpCore_.noteOff(key.pitch);
-}
+// ==============================================================================
+// Arp timing (R-072): a host key cuts the slice at its sample (onEvent applies
+// it to the core at the slice start), so the arp runs once over each slice; its
+// events cut the engine render at their own sample (renderAtItems, design 2.4).
+// ==============================================================================
 
-void Processor::flushArpKeys() noexcept {
-    for (size_t i = 0; i < arpKeyEventCount_; ++i) applyArpKey(arpKeyEvents_[i]);
-    arpKeyEventCount_ = 0;
-}
-
-size_t Processor::runArpSegments(const Krate::DSP::BlockContext& arpCtx, bool hostSync) noexcept {
+void Processor::renderArpSlice(size_t offset, const Krate::DSP::BlockContext& arpCtx, bool hostSync,
+                               bool dispatchNotes, bool modSource) noexcept {
+    // The slice's samples; done counts from the slice start, the events'
+    // positions from the call start.
     const size_t numSamples = arpCtx.blockSize;
-    size_t total = 0;
-    size_t next = 0;
-    size_t pos = 0;
-    while (pos < numSamples) {
-        while (next < arpKeyEventCount_ && arpKeyEvents_[next].offset <= pos) {
-            applyArpKey(arpKeyEvents_[next++]);
+    // The context of the samples [offset + at, offset + at + len): the shared
+    // transport's, with the arp's own isPlaying and, without a host position,
+    // its free-running position (arpCtx holds both at the slice start).
+    const auto segmentAt = [this, offset, &arpCtx](size_t at, size_t len) noexcept {
+        Krate::DSP::BlockContext s = slicer_->transport().at(offset + at, len);
+        s.isPlaying = arpCtx.isPlaying;
+        if (!s.projectTimeMusicValid) {
+            s.transportPositionSamples = arpCtx.transportPositionSamples + static_cast<int64_t>(at);
         }
-        const size_t end = (next < arpKeyEventCount_)
-            ? std::min(static_cast<size_t>(arpKeyEvents_[next].offset), numSamples)
-            : numSamples;
-        // Each segment carries the position of its first sample, as the
-        // engine's render segments do.
-        Krate::DSP::BlockContext segment = arpCtx;
-        segment.blockSize = end - pos;
-        if (pos > 0) {
-            segment.transportPositionSamples += static_cast<int64_t>(pos);
-            if (segment.projectTimeMusicValid) {
-                segment.projectTimeMusic += static_cast<double>(pos) / arpCtx.sampleRate
-                                          * (arpCtx.tempoBPM / 60.0);
-            }
-        }
-        if (hostSync) arpCore_.syncToMusicalPosition(segment.projectTimeMusic);
-        const size_t count = arpCore_.processBlock(segment, std::span(arpEvents_).subspan(total));
-        for (size_t i = total; i < total + count; ++i) {
-            arpEvents_[i].sampleOffset += static_cast<int32_t>(pos);
-        }
-        total += count;
-        pos = end;
+        return s;
+    };
+    const bool midiOut = arpParams_.midiOut.load(std::memory_order_relaxed);
+    if (hostSync && numSamples > 0) arpCore_.syncToMusicalPosition(segmentAt(0, numSamples).projectTimeMusic);
+    // The slice, in calls: when the core's span fills it stops at an event
+    // position and reports the samples it walked (BR-030); the call continues
+    // from there with a fresh span, without a second sync (the clock is
+    // continuous inside a slice). Each call's events are applied at their own
+    // sample while the engine renders the samples it walked.
+    size_t done = 0;
+    while (done < numSamples) {
+        // Each call carries the position of its first sample, as the
+        // engine's render ranges do.
+        const Krate::DSP::BlockContext segment = segmentAt(done, numSamples - done);
+        size_t consumed = 0;
+        const size_t count = arpCore_.processBlock(segment, arpEvents_, consumed);
+        const size_t base = offset + done;
+        Krate::Plugins::renderAtItems(
+            std::span<const Krate::DSP::ArpEvent>(arpEvents_.data(), count), consumed,
+            [this, count, base, dispatchNotes, modSource, midiOut](const Krate::DSP::ArpEvent& evt) noexcept {
+                const auto index = static_cast<size_t>(&evt - arpEvents_.data());
+                applyArpEvent(index, count, static_cast<Steinberg::int32>(base) + evt.sampleOffset, dispatchNotes,
+                              modSource, midiOut);
+            },
+            [this, base](size_t at, size_t len) noexcept { renderEngineRange(base + at, len); });
+        done += consumed;
     }
-    // Keys of an empty buffer (and any past its end, none after clamping).
-    while (next < arpKeyEventCount_) applyArpKey(arpKeyEvents_[next++]);
-    arpKeyEventCount_ = 0;
-    return total;
 }
 
 // ==============================================================================
 // MIDI Dispatcher Callbacks (FR-006)
 // ==============================================================================
 // The plain overloads are the noteId-aware ones with no id (-1), which the
-// timed-event queue already treats as "route by pitch".
+// note callbacks treat as "route by pitch".
 void Processor::onNoteOn(int16_t pitch, float velocity) {
     onNoteOn(pitch, velocity, -1);
 }
@@ -299,15 +207,17 @@ void Processor::onNoteOn(int16_t pitch, float velocity, int32_t noteId) {
     const bool arpRunning = (opMode != kArpOff);
     const bool arpDispatchesNotes = (opMode == kArpMIDI || opMode == kArpMIDIMod);
 
+    // At the event's own sample (the slice starts there; the arp renders the
+    // slice after it, R-072).
     if (arpRunning) {
-        // Feed note to arp core for pattern building, at its offset (R-072)
-        queueArpKey({.offset = currentEventOffset_, .pitch = midiPitch, .velocity = midiVelocity, .on = true});
+        // Feed note to arp core for pattern building
+        arpCore_.noteOn(midiPitch, midiVelocity);
         if (arpCoreKeysOpen_[midiPitch] < UINT8_MAX) ++arpCoreKeysOpen_[midiPitch];
     }
     if (!arpDispatchesNotes) {
         // Direct to engine: Off mode or Mod-only mode (voices play held notes)
-        queueTimedEvent({.offset = currentEventOffset_, .kind = TimedEventKind::NoteOn,
-                         .pitch = midiPitch, .velocity = midiVelocity, .noteId = noteId});
+        if (noteId >= 0) engine_.noteOn(midiPitch, midiVelocity, noteId);
+        else engine_.noteOn(midiPitch, midiVelocity);
         if (engineDirectOpen_[midiPitch] < UINT8_MAX) ++engineDirectOpen_[midiPitch];
     }
 }
@@ -323,34 +233,32 @@ void Processor::onNoteOff(int16_t pitch, int32_t noteId) {
 
     if (arpCoreKeysOpen_[midiPitch] > 0) {
         --arpCoreKeysOpen_[midiPitch];
-        queueArpKey({.offset = currentEventOffset_, .pitch = midiPitch, .on = false});
+        arpCore_.noteOff(midiPitch);
     }
     if (engineDirectOpen_[midiPitch] > 0) {
         --engineDirectOpen_[midiPitch];
-        queueTimedEvent({.offset = currentEventOffset_, .kind = TimedEventKind::NoteOff,
-                         .pitch = midiPitch, .noteId = noteId});
+        if (noteId >= 0) engine_.noteOff(midiPitch, noteId);
+        else engine_.noteOff(midiPitch);
     }
 }
 
-// NOLINTNEXTLINE(readability-convert-member-functions-to-static)
 void Processor::onNoteExpression(int32_t noteId, uint32_t typeId, double value) {
-    // Only the types RuinaeEngine::setNoteExpression applies are queued: any
-    // other type would split the render for nothing (R-036).
+    // Only the types RuinaeEngine::setNoteExpression applies are stored: any
+    // other type stores nothing and adds no cut (R-036; ignoresEvent keeps
+    // them away from the slicer).
     using Steinberg::Vst::NoteExpressionTypeIDs;
     if (typeId != NoteExpressionTypeIDs::kVolumeTypeID &&
         typeId != NoteExpressionTypeIDs::kTuningTypeID &&
         typeId != NoteExpressionTypeIDs::kBrightnessTypeID) {
         return;
     }
-    // Queued like the notes, so an expression lands after a note-on it follows.
-    queueTimedEvent({.offset = currentEventOffset_, .kind = TimedEventKind::Expression,
-                     .noteId = noteId, .typeId = typeId, .value = value});
+    storeExpression(noteId, typeId, value);
 }
 
-// NOLINTNEXTLINE(readability-convert-member-functions-to-static)
 void Processor::onPitchBend(float bipolar) {
-    queueTimedEvent({.offset = currentEventOffset_, .kind = TimedEventKind::PitchBend,
-                     .value = static_cast<double>(bipolar)});
+    // The latest legacy bend, applied at the next controller tick.
+    storedBend_ = bipolar;
+    storedBendPending_ = true;
 }
 
 } // namespace Ruinae

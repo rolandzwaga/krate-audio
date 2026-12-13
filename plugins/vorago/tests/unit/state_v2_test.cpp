@@ -318,12 +318,20 @@ using NormalizedSet = std::vector<std::pair<ParamID, double>>;
     return static_cast<double>(rng()) / 4294967295.0;
 }
 
+/// Block-rate T3.6 (design 5.1): a Continuous value (and channel pressure, a
+/// Controller value) sent in a call that renders nothing reaches its pack atomic
+/// at its next tick, so the fixture is prepared (once) and renders on to the
+/// delivery tick after the parameter call.
 void applyNormalized(VoragoTest::ProcessorFixture& fx, const NormalizedSet& set) {
     Krate::Test::ParameterChanges pc;
     for (const auto& [id, n] : set) {
         pc.addChange(id, n);
     }
+    if (!fx.isPrepared()) {
+        fx.prepare(48000.0, 2048);
+    }
     REQUIRE(fx.processNoOutputs(&pc) == Steinberg::kResultOk);
+    fx.renderToDeliveryTick();
 }
 
 /// Drives every persisted ID of `fx` to a seeded normalized value whose stored
@@ -410,11 +418,17 @@ void requirePedalAndPressureZero(const ::Vorago::Processor& proc) {
     REQUIRE(std::bit_cast<std::uint32_t>(proc.globalParamsForTest().channelPressure.load()) == 0u);
 }
 
-/// 4 s at 48 kHz, 512-sample blocks, note C2 velocity 100 held from sample 0.
+/// 4 s at 48 kHz, 512-sample blocks, note C2 velocity 100 held from the first
+/// sample of the render. Block-rate T3.6: an instance prepared by applyNormalized
+/// renders on without a re-prepare (its delivery cell is not part of the capture).
 void renderHeldNote(VoragoTest::ProcessorFixture& fx) {
     constexpr std::size_t kBlock = 512;
     constexpr std::size_t kFourSeconds = std::size_t{4} * 48000u;
-    fx.prepare(48000.0, 2048);
+    if (!fx.isPrepared()) {
+        fx.prepare(48000.0, 2048);
+    }
+    fx.capturedL.clear();
+    fx.capturedR.clear();
     fx.reserveCapture(kFourSeconds);
     Krate::Test::EventList ev;
     ev.addNoteOn(36, 100.0f / 127.0f, 0);
@@ -462,8 +476,13 @@ TEST_CASE("Vorago_StateRoundTripV2", "[vorago][state]") {
         applyNormalized(ref, withoutRoster(srcSet));
         const Snapshot refSnap = snapshotAll(*ref.proc);
 
+        // Block-rate T3.6: dst takes the reference's history (prepared, the state
+        // arriving before one rendered cell), so the held-note renders below start
+        // from the same position.
         VoragoTest::ProcessorFixture dst;
+        dst.prepare(48000.0, 2048);
         REQUIRE(dst.proc->setState(streamOf(v2Bytes, v2Bytes.size())) == Steinberg::kResultOk);
+        dst.renderToDeliveryTick();
         const Snapshot dstSnap = snapshotAll(*dst.proc);
         std::size_t rosterChecked = 0;
         for (std::size_t k = 0; k < kNumIds; ++k) {

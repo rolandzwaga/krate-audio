@@ -56,6 +56,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <complex>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -1853,6 +1854,147 @@ TEST_CASE("VoragoVoice_NoiseDecorrelationMonoSum", "[systems][vorago]") {
     // ~84 dB. The one-sample figure stays in the WARN for the record.
     REQUIRE(worstMonoDb <= 4.0);
     REQUIRE(worstMonoDb <= (worstFracPairDb - 6.0));
+}
+
+// -----------------------------------------------------------------------------
+// Block-rate audit BR-106 (VERIFY-FIRST): the FR-015 decorrelator's mono fold
+// across the six rates against 44.1 kHz, on B2's spectrum bar.
+// -----------------------------------------------------------------------------
+
+namespace {
+
+/// In-place iterative radix-2 FFT (size a power of two), double precision.
+void noiseFoldFftInPlace(std::vector<std::complex<double>>& a) {
+    const std::size_t n = a.size();
+    for (std::size_t i = 1, j = 0; i < n; ++i) {
+        std::size_t bit = n >> 1u;
+        for (; (j & bit) != 0u; bit >>= 1u) {
+            j ^= bit;
+        }
+        j ^= bit;
+        if (i < j) {
+            std::swap(a[i], a[j]);
+        }
+    }
+    for (std::size_t len = 2; len <= n; len <<= 1u) {
+        const double ang = -2.0 * kPiLocal / static_cast<double>(len);
+        const std::complex<double> wl(std::cos(ang), std::sin(ang));
+        for (std::size_t i = 0; i < n; i += len) {
+            std::complex<double> w(1.0, 0.0);
+            for (std::size_t k = 0; k < len / 2; ++k) {
+                const std::complex<double> u = a[i + k];
+                const std::complex<double> v = a[i + k + len / 2] * w;
+                a[i + k] = u + v;
+                a[i + k + len / 2] = u - v;
+                w *= wl;
+            }
+        }
+    }
+}
+
+/// Energy of each of the probe's 24 log bands (40 Hz - 16 kHz) of x.
+std::array<double, 24> noiseFoldBandEnergies(const std::vector<float>& x, double fs) {
+    std::size_t n = 1;
+    while (n < x.size()) {
+        n <<= 1u;
+    }
+    std::vector<std::complex<double>> a(n);
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        a[i] = static_cast<double>(x[i]);
+    }
+    noiseFoldFftInPlace(a);
+    std::array<double, 24> e{};
+    const double df = fs / static_cast<double>(n);
+    const double ratio = std::pow(16000.0 / 40.0, 1.0 / 24.0);
+    for (std::size_t k = 1; k < n / 2; ++k) {
+        const double f = static_cast<double>(k) * df;
+        if (f < 40.0 || f >= 16000.0) {
+            continue;
+        }
+        const auto b = std::min<std::size_t>(
+            23u, static_cast<std::size_t>(std::floor(std::log(f / 40.0) / std::log(ratio))));
+        e[b] += std::norm(a[k]);
+    }
+    return e;
+}
+
+}  // namespace
+
+TEST_CASE("VoragoVoice_NoiseDecorrelationFoldMatchesReferenceAcrossRates",
+          "[systems][vorago][block-rate]") {
+    // The pair exactly as VoragoVoice::prepare installs it and renderOneChunk
+    // runs it (step 4): L = AP_L(m), R = AP_R(previous m). Seeded white noise,
+    // 2 s per rate; each band level is the output's band energy over the input's,
+    // so the noise realisation cancels and what is left is the network's gain.
+    struct Levels {
+        std::array<double, 24> fold{};
+        std::array<double, 24> left{};
+        std::array<double, 24> right{};
+    };
+    const auto measure = [](double fs) {
+        const auto total = static_cast<std::size_t>(std::llround(2.0 * fs));
+        Krate::DSP::Xorshift32 rng{0xB10D0106u};
+        Biquad apL;
+        Biquad apR;
+        apL.setCoefficients(BiquadCoefficients{.b0 = VoragoVoice::kNoiseApCoeffL,
+                                               .b1 = 0.0f,
+                                               .b2 = 1.0f,
+                                               .a1 = 0.0f,
+                                               .a2 = VoragoVoice::kNoiseApCoeffL});
+        apR.setCoefficients(BiquadCoefficients{.b0 = VoragoVoice::kNoiseApCoeffR,
+                                               .b1 = 0.0f,
+                                               .b2 = 1.0f,
+                                               .a1 = 0.0f,
+                                               .a2 = VoragoVoice::kNoiseApCoeffR});
+        float delayR = 0.0f;
+        std::vector<float> in(total);
+        std::vector<float> outL(total);
+        std::vector<float> outR(total);
+        std::vector<float> fold(total);
+        for (std::size_t i = 0; i < total; ++i) {
+            const float m = rng.nextFloat();
+            in[i] = m;
+            outL[i] = apL.process(m);
+            outR[i] = apR.process(delayR);
+            delayR = m;
+            fold[i] = 0.5f * (outL[i] + outR[i]);
+        }
+        const auto eIn = noiseFoldBandEnergies(in, fs);
+        const auto eL = noiseFoldBandEnergies(outL, fs);
+        const auto eR = noiseFoldBandEnergies(outR, fs);
+        const auto eF = noiseFoldBandEnergies(fold, fs);
+        Levels lv;
+        for (std::size_t b = 0; b < 24u; ++b) {
+            REQUIRE(eIn[b] > 0.0);
+            lv.fold[b] = 10.0 * std::log10(std::max(eF[b], 1.0e-30) / eIn[b]);
+            lv.left[b] = 10.0 * std::log10(std::max(eL[b], 1.0e-30) / eIn[b]);
+            lv.right[b] = 10.0 * std::log10(std::max(eR[b], 1.0e-30) / eIn[b]);
+        }
+        return lv;
+    };
+
+    const Levels ref = measure(44100.0);
+    std::ostringstream report;
+    report << std::fixed << std::setprecision(3);
+    for (const double fs : {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        const Levels lv = measure(fs);
+        double s2 = 0.0;
+        double worstBandDb = 0.0;
+        double worstChannelDb = 0.0;
+        for (std::size_t b = 0; b < 24u; ++b) {
+            const double d = lv.fold[b] - ref.fold[b];
+            s2 += d * d;
+            worstBandDb = std::max(worstBandDb, std::abs(d));
+            worstChannelDb = std::max({worstChannelDb, std::abs(lv.left[b]), std::abs(lv.right[b])});
+        }
+        const double distanceDb = std::sqrt(s2 / 24.0);
+        report << " " << fs << " Hz: fold distance " << distanceDb << " dB (worst band "
+               << worstBandDb << " dB), per-channel " << worstChannelDb << " dB;";
+        CAPTURE(fs, distanceDb, worstBandDb, worstChannelDb);
+        REQUIRE(distanceDb <= 1.5);
+        REQUIRE(worstChannelDb <= 0.5);
+    }
+    WARN("BR-106 mono-fold RMS band distance against 44.1 kHz:" << report.str());
 }
 
 // -----------------------------------------------------------------------------
@@ -4668,4 +4810,96 @@ TEST_CASE("VoragoVoice_AttackTracksStageTime", "[systems][vorago]") {
     REQUIRE(reachSeconds.has_value());
     REQUIRE(*reachSeconds >= kTrackingFloor * t0Seconds);
     REQUIRE(*reachSeconds <= t0Seconds);
+}
+
+// =============================================================================
+// Block-rate audit T5.62 (BR-243): a reused voice off the default pitch
+// =============================================================================
+// The played pitch is run state (design 2.20). VoragoVoice used to restore the
+// HarmonicCloud / ContinuousBody pitch itself in clearRunState; the components'
+// own reset() now does it. This case passes before and after that move: it is
+// the guard that the component fix replaces the local workaround exactly.
+TEST_CASE("VoragoVoice_ReusedVoiceRendersLikeAFreshOneOffTheDefaultPitch",
+          "[vorago][voice][reset][block-rate]") {
+    using Krate::DSP::VoragoVoice;
+    using Krate::DSP::VoragoVoiceConfig;
+    constexpr std::uint32_t kSeed = 0x7E57u;
+    constexpr float kOffPitchHz = 330.0f;
+    constexpr double kSr = VoragoVoiceTestHelpers::kHelperSampleRate;
+    const auto oneSecond = static_cast<std::size_t>(kSr);
+
+    const auto renderSecond = [&](VoragoVoice& v) {
+        std::vector<float> l(oneSecond, 0.0f);
+        std::vector<float> r(oneSecond, 0.0f);
+        for (std::size_t done = 0; done < oneSecond; done += 512) {
+            const std::size_t take = std::min<std::size_t>(512, oneSecond - done);
+            v.processStereoBlock(l.data() + done, r.data() + done, take);
+        }
+        return std::pair{std::move(l), std::move(r)};
+    };
+
+    auto fresh = makeFastAttackVoice(kSeed);
+    fresh->noteOn(kOffPitchHz, 1.0f);
+    const auto [freshL, freshR] = renderSecond(*fresh);
+    float peakL = 0.0f;
+    float peakR = 0.0f;
+    for (std::size_t i = 0; i < oneSecond; ++i) {
+        peakL = std::max(peakL, std::abs(freshL[i]));
+        peakR = std::max(peakR, std::abs(freshR[i]));
+    }
+    INFO("fresh peak: L = " << peakL << ", R = " << peakR);
+    REQUIRE(peakL > 1.0e-4f);
+    REQUIRE(peakR > 1.0e-4f);
+
+    auto reused = makeFastAttackVoice(kSeed);
+    reused->noteOn(kOffPitchHz, 1.0f);
+    (void)renderSecond(*reused);
+
+    // The steal path is compared over its first 50 ms only, after the kept 1 ms
+    // anti-click tail: that window holds the whole pitch footprint (the 20 ms
+    // body glide and the 3 ms cloud crossfade a fresh voice makes from 220 Hz).
+    // Later on, the steal path's RT-safe clear leaves the voice up to -54 dB off
+    // a fresh one from ~62 ms (sample 2972 at 48 kHz) for a reason that is not
+    // the pitch: measured identical with and without the T5.62 pitch fix, and
+    // against a twin that played the default pitch before its steal. That
+    // residue is reported separately (T5.62 notes); it is not this case's.
+    std::size_t compareFrom = 0;
+    std::size_t compareTo = oneSecond;
+    SECTION("A: reset()") { (*reused).reset(); }
+    SECTION("B: prepare()") {
+        // prepare() re-authors the envelope's shipped stage times, so the
+        // fast-attack walk makeFastAttackVoice applied is applied again.
+        reused->prepare(kSr, VoragoVoiceConfig{});
+        for (int st = 0; st < VoragoVoice::kEnvelopeSustainPoint; ++st) {
+            reused->setEnvelopeStageTimeMs(st, 1.0f);
+        }
+    }
+    SECTION("C: silence() then resetForSteal()") {
+        reused->silence();
+        reused->resetForSteal();
+        compareFrom = static_cast<std::size_t>(
+                          std::ceil(0.001 * static_cast<double>(VoragoVoice::kSilenceRampMs) * kSr)) + 1;
+        compareTo = static_cast<std::size_t>(0.050 * kSr);
+    }
+
+    reused->noteOn(kOffPitchHz, 1.0f);
+    const auto [l, r] = renderSecond(*reused);
+
+    float diffL = 0.0f;
+    float diffR = 0.0f;
+    std::size_t worstAt = compareFrom;
+    for (std::size_t i = compareFrom; i < compareTo; ++i) {
+        const float dl = std::abs(l[i] - freshL[i]);
+        const float dr = std::abs(r[i] - freshR[i]);
+        if (std::max(dl, dr) > std::max(diffL, diffR)) {
+            worstAt = i;
+        }
+        diffL = std::max(diffL, dl);
+        diffR = std::max(diffR, dr);
+    }
+    INFO("max |reused - fresh| over [" << compareFrom << ", " << compareTo << ") (worst at " << worstAt << "): L = " << diffL
+                                             << " (bar " << 1.0e-4f * peakL << "), R = " << diffR << " (bar "
+                                             << 1.0e-4f * peakR << ")");
+    REQUIRE(diffL <= 1.0e-4f * peakL);
+    REQUIRE(diffR <= 1.0e-4f * peakR);
 }

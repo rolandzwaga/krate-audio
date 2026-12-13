@@ -346,20 +346,35 @@ void PitchSyncGranularShifter::beginSplice(float target, float travel) noexcept 
 void PhaseVocoderPitchShifter::prepare(double sampleRate, std::size_t /*maxBlockSize*/) noexcept {
         sampleRate_ = static_cast<float>(sampleRate);
 
+        // The frame follows the rate (T5.7, design 2.16): 4096 at 44.1 / 48 kHz,
+        // 8192 at 88.2 / 96, 16384 at 176.4 / 192; the hop stays a quarter.
+        constexpr std::size_t kMinFrame = 256;
+        constexpr std::size_t kMaxFrame = (kMaxBins - 1) * 2;
+        fftSize_ = std::clamp(rateScaledPow2(kFFTSize, sampleRate), kMinFrame, kMaxFrame);
+        hopSize_ = fftSize_ / 4;
+        maxPeaks_ = std::min(kMaxPeaks * fftSize_ / kFFTSize, kMaxPeaksCapacity);
+        latencySamples_ = static_cast<std::size_t>(
+            referenceScaledSamples(static_cast<double>(kFFTSize + kHopSize), sampleRate));
+
+        // Both output paths lag one frame (the frame lands on the sample that
+        // completes it): pad that to the 44.1 kHz frame lag in ms, 0 at 44.1 kHz.
+        padProcess_.prepare(sampleRate, fftSize_, kFFTSize);
+        padShared_.prepare(sampleRate, fftSize_, kFFTSize);
+
         // Prepare STFT analysis
-        stft_.prepare(kFFTSize, kHopSize, WindowType::Hann);
+        stft_.prepare(fftSize_, hopSize_, WindowType::Hann);
 
         // Prepare overlap-add synthesis with synthesis windowing enabled
         // PV pitch shifting modifies the spectrum, so IFFT output needs windowing
         // to avoid boundary discontinuities. Hann² at 75% overlap is COLA-compliant.
-        ola_.prepare(kFFTSize, kHopSize, WindowType::Hann, 9.0f, true);
+        ola_.prepare(fftSize_, hopSize_, WindowType::Hann, 9.0f, true);
 
         // Prepare spectral buffers
-        analysisSpectrum_.prepare(kFFTSize);
-        synthesisSpectrum_.prepare(kFFTSize);
+        analysisSpectrum_.prepare(fftSize_);
+        synthesisSpectrum_.prepare(fftSize_);
 
         // Allocate phase tracking arrays
-        const std::size_t numBins = kFFTSize / 2 + 1;
+        const std::size_t numBins = fftSize_ / 2 + 1;
         prevPhase_.resize(numBins, 0.0f);
         synthPhase_.resize(numBins, 0.0f);
         magnitude_.resize(numBins, 0.0f);
@@ -370,23 +385,23 @@ void PhaseVocoderPitchShifter::prepare(double sampleRate, std::size_t /*maxBlock
         expectedPhaseInc_.resize(numBins);
         for (std::size_t k = 0; k < numBins; ++k) {
             expectedPhaseInc_[k] = kTwoPi * static_cast<float>(k) *
-                                   static_cast<float>(kHopSize) /
-                                   static_cast<float>(kFFTSize);
+                                   static_cast<float>(hopSize_) /
+                                   static_cast<float>(fftSize_);
         }
 
         // Output buffer for resampled output
-        outputBuffer_.resize(kFFTSize * 4, 0.0f);
+        outputBuffer_.resize(fftSize_ * 4, 0.0f);
         outputReadPos_ = 0;
         outputWritePos_ = 0;
         outputSamplesReady_ = 0;
 
         // Input buffer for accumulating samples
-        inputBuffer_.resize(kFFTSize * 4, 0.0f);
+        inputBuffer_.resize(fftSize_ * 4, 0.0f);
         inputWritePos_ = 0;
         inputSamplesReady_ = 0;
 
         // Prepare formant preservation
-        formantPreserver_.prepare(kFFTSize, sampleRate);
+        formantPreserver_.prepare(fftSize_, sampleRate);
         originalEnvelope_.resize(numBins, 1.0f);
         shiftedEnvelope_.resize(numBins, 1.0f);
         shiftedMagnitude_.resize(numBins, 0.0f);
@@ -402,6 +417,7 @@ void PhaseVocoderPitchShifter::process(const float* input, float* output, std::s
         // At unity pitch, pass through (with latency compensation)
         if (std::abs(pitchRatio - 1.0f) < 0.0001f) {
             processUnityPitch(input, output, numSamples);
+            padProcess_.processMono(output, numSamples);
             return;
         }
 
@@ -432,11 +448,14 @@ void PhaseVocoderPitchShifter::process(const float* input, float* output, std::s
         for (std::size_t i = samplesToOutput; i < numSamples; ++i) {
             output[i] = 0.0f;
         }
+
+        // The lag in ms of 44.1 kHz (T5.7); every output sample is written above.
+        padProcess_.processMono(output, numSamples);
     }
 
 void PhaseVocoderPitchShifter::processFrame(const SpectralBuffer& analysis, SpectralBuffer& synthesis,
                       float pitchRatio) noexcept {
-        const std::size_t numBins = kFFTSize / 2 + 1;
+        const std::size_t numBins = fftSize_ / 2 + 1;
 
         // Step 1: Extract magnitude and compute instantaneous frequency
         for (std::size_t k = 0; k < numBins; ++k) {
@@ -487,7 +506,7 @@ void PhaseVocoderPitchShifter::processFrame(const SpectralBuffer& analysis, Spec
                 isPeak_[k] = false;
             }
 
-            for (std::size_t k = 1; k < numBins - 1 && numPeaks_ < kMaxPeaks; ++k) {
+            for (std::size_t k = 1; k < numBins - 1 && numPeaks_ < maxPeaks_; ++k) {
                 if (magnitude_[k] > magnitude_[k - 1] && magnitude_[k] > magnitude_[k + 1]) {
                     isPeak_[k] = true;
                     peakIndices_[numPeaks_] = static_cast<uint16_t>(k);

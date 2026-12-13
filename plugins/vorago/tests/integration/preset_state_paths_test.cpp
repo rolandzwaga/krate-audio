@@ -24,5 +24,8 @@ TEST_CASE("Vorago_PresetStatePaths", "[vorago][presets][state][state-paths]") {
         c.replacePresetManagerForTest(user, factory);
         return c.presetManagerForTest();
     };
+    // Block-rate T3.6 (design 2.3): the processor delivers through BlockAutomation with real policies, so a value
+    // flushed in a zero-length call is in the next getState, and a load wins over a pending host point.
+    hooks.blockAutomationMoves = true;
     Krate::TestSupport::checkPresetStatePaths(hooks);
 }

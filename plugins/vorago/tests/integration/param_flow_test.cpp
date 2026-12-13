@@ -32,7 +32,6 @@ constexpr std::size_t kFourSecondBlocks = 375;  // 4 s at 512
 // MacrosAreLive: at C3 the drone is still swelling at 4 s (rmsDiff 6.8e-4 < 1e-3);
 // lengthened to 8 s, never loosened.
 constexpr std::size_t kEightSecondBlocks = 750;  // 8 s at 512
-constexpr std::size_t kLatencySamples = 3072;   // FR-033: smear 2048 + cavern 1024
 
 void prepareFixture(VoragoTest::ProcessorFixture& fx) {
     fx.prepare(kSampleRate, static_cast<Steinberg::int32>(kBlock));
@@ -203,16 +202,19 @@ TEST_CASE("Vorago_ParamFlowReachesEngine", "[vorago][integration]") {
         };
         REQUIRE(getters(*m0.proc->engineForTest()) != getters(*m1.proc->engineForTest()));
 
-        const float precondition = stereoPeak(m0, kLatencySamples);
-        WARN("macros-live precondition peak(M0, [3072, end))=" << precondition);
+        // FR-033: the reported latency (smear + cavern; the cavern half is 1024
+        // samples in 44.1 kHz ms since block-rate T5.5), read from the processor.
+        const std::size_t latency = m0.proc->getLatencySamples();
+        const float precondition = stereoPeak(m0, latency);
+        WARN("macros-live precondition peak(M0, [" << latency << ", end))=" << precondition);
         REQUIRE(precondition >= 1.0e-4f);
 
         const double rmsL = VoragoTest::rmsDiff(std::span<const float>(m0.capturedL),
                                                 std::span<const float>(m1.capturedL),
-                                                kLatencySamples);
+                                                latency);
         const double rmsR = VoragoTest::rmsDiff(std::span<const float>(m0.capturedR),
                                                 std::span<const float>(m1.capturedR),
-                                                kLatencySamples);
+                                                latency);
         WARN("macros-live rmsDiff(M0, M1) L=" << rmsL << " R=" << rmsR);
         REQUIRE(std::max(rmsL, rmsR) > 1.0e-3);
     }
@@ -225,10 +227,6 @@ TEST_CASE("Vorago_ParamFlowReachesEngine", "[vorago][integration]") {
         // 20 s attack leaves a lone velocity-100 note at ~5e-4 RMS in the 1 s
         // window after block 94, under the 1e-3 floor; from ~5 s it is ~2.6e-3.
         constexpr std::size_t kChangeBlock = 469;
-        constexpr std::size_t kWindowStart = kChangeBlock * kBlock + kLatencySamples;
-        constexpr std::size_t kWindowEnd = kWindowStart + 48000;
-        constexpr std::size_t kBlocks = (kWindowEnd + kBlock - 1) / kBlock;
-        static_assert(kBlocks * kBlock >= kWindowEnd);
 
         VoragoTest::MultiParamChanges atOffset300;
         atOffset300.addQueue(::Vorago::kMasterGainId).addTestPoint(300, 0.0);
@@ -247,9 +245,13 @@ TEST_CASE("Vorago_ParamFlowReachesEngine", "[vorago][integration]") {
         r0.shortenStage0();  // FR-034 A5: every arm, inside the ruled 20 s attack
         r1.shortenStage0();
         r2.shortenStage0();
-        renderBlocks(r0, kBlocks, &ev, nullptr);
-        renderBlocks(r1, kBlocks, &ev, &atOffset300, kChangeBlock);
-        renderBlocks(r2, kBlocks, &ev, &atOffset0, kChangeBlock);
+        // The window starts one reported latency (FR-033) after the change.
+        const std::size_t windowStart = kChangeBlock * kBlock + r0.proc->getLatencySamples();
+        const std::size_t windowEnd = windowStart + 48000;
+        const std::size_t blocks = (windowEnd + kBlock - 1) / kBlock;
+        renderBlocks(r0, blocks, &ev, nullptr);
+        renderBlocks(r1, blocks, &ev, &atOffset300, kChangeBlock);
+        renderBlocks(r2, blocks, &ev, &atOffset0, kChangeBlock);
 
         const float diffL = VoragoTest::maxAbsDiff(std::span<const float>(r1.capturedL),
                                                    std::span<const float>(r2.capturedL));
@@ -262,10 +264,10 @@ TEST_CASE("Vorago_ParamFlowReachesEngine", "[vorago][integration]") {
         // Non-vacuity: the change is audible against the unchanged render.
         const double rmsL = VoragoTest::rmsDiff(std::span<const float>(r0.capturedL),
                                                 std::span<const float>(r1.capturedL),
-                                                kWindowStart, kWindowEnd);
+                                                windowStart, windowEnd);
         const double rmsR = VoragoTest::rmsDiff(std::span<const float>(r0.capturedR),
                                                 std::span<const float>(r1.capturedR),
-                                                kWindowStart, kWindowEnd);
+                                                windowStart, windowEnd);
         WARN("SC-008 (2) non-vacuity rmsDiff(R0, R1) L=" << rmsL << " R=" << rmsR);
         REQUIRE(std::max(rmsL, rmsR) > 1.0e-3);
     }

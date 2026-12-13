@@ -18,6 +18,15 @@ Auto-loads when working under `plugins/disrumpo/`. Root `CLAUDE.md` still applie
   ```bash
   node tools/run-gate.js --filter '~[performance]~[perf]~[benchmark]~[!benchmark]' disrumpo_tests   # sharded, see root CLAUDE.md; CPU lane alone: node tools/run-cpu-tests.js disrumpo_tests
   ```
+- **Allocation and block-rate tests:** `tests/unit/process_allocation_test.cpp` (`Disrumpo_ProcessAllocatesNothing`,
+  `[rt][process-alloc]`) and `tests/unit/block_rate_test.cpp` (cases `Disrumpo_BlockRate_<group>_<k>`, tag `[block-rate]`,
+  `[long]` on the preset sweeps and the extra rates 88.2 / 96 / 176.4 kHz; the hidden `Disrumpo_BlockRate_ReferenceFingerprint`
+  writes the 44.1 kHz / 512 render that `tools/compare-block-rate-fingerprints.js` compares before and after a change). The rows
+  that still fail are `tests/block_rate_baseline.txt`: it only shrinks (never add a row, loosen a bar, drop a block size, rate
+  or scenario). Run `node tools/run-gate.js --filter '[block-rate]~[long]' disrumpo_tests`.
+  **Process path:** the shared `Krate::Plugins::HostBlockSlicer` (`plugins/shared/src/processor/block_slicer.h`) reads every
+  parameter point and event and calls this Processor's handler members; no private `getPoint` / `getEvent` loop.
+  Slice cap `kMaxSlice` = 2048 (= `BandProcessor::kMaxBlockSize`); `SliceClocks::cell` = `modulationEngine_.cellClock()` with `slicerAdvances = false`: the modulation cell advances inside `ModulationEngine::processCells`, the slicer only reads it.
 - **pluginval:** `tools/pluginval.exe --strictness-level 5 --validate "build/windows-x64-release/VST3/Release/Disrumpo.vst3"`
 - **UI:** `resources/editor.uidesc` (custom views: morph pad, spectrum).
 - **Editor zoom** (`specs/ui-zoom/`): the labelled `ZoomMenu` in the header after the title; `createView` calls

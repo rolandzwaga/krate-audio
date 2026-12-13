@@ -14,7 +14,11 @@
 
 #include <krate/dsp/systems/mass_dynamics.h>
 
+#include <algorithm>
 #include <array>
+#include <cmath>
+#include <cstddef>
+#include <numbers>
 
 namespace Krate::DSP::detail {
 
@@ -48,6 +52,52 @@ struct MassDynamicsProbe {
     /// BassCompressor switches above, e.g. setFixedReleaseMs(compressor(md), 275.0f)).
     [[nodiscard]] static TransientShaper& shaper(MassDynamics& m) noexcept { return m.shaper_; }
     [[nodiscard]] static BassCompressor& compressor(MassDynamics& m) noexcept { return m.comp_; }
+
+    // ---- block-rate T5.24 (BR-241, design 2.13) --------------------------------------
+    /// One reading of the detector high-pass hp_[0] (a copy, with the coefficients in effect, from a reset
+    /// state), driven at the sidechain's rate by a unit sine at hz for `seconds` (at least 2).
+    struct HpSineReading {
+        double sidechainRate = 0.0;
+        double responseDb = -400.0;    ///< steady amplitude over whole cycles of the final second, dB re 1
+        double firstSecondPeak = 0.0;  ///< max |y| over the first second
+        double lastSecondPeak = 0.0;   ///< max |y| over the final second
+        bool finite = true;            ///< every output sample finite
+    };
+    [[nodiscard]] static HpSineReading hpSine(const BassCompressor& c, double hz, double seconds) {
+        auto hp = c.hp_[0];
+        hp.reset();
+        HpSineReading r;
+        r.sidechainRate = c.scRate_;
+        const double fs = c.scRate_;
+        const auto n = static_cast<std::size_t>(std::llround(seconds * fs));
+        const auto oneSecond = static_cast<std::size_t>(std::llround(fs));
+        const double w = 2.0 * std::numbers::pi * hz / fs;
+        const auto window = static_cast<std::size_t>(std::llround(std::floor(hz) * fs / hz));   // whole cycles
+        const std::size_t lockStart = n - window;
+        double si = 0.0;
+        double co = 0.0;
+        for (std::size_t i = 0; i < n; ++i) {
+            const double phase = w * static_cast<double>(i);
+            const double y = hp.process(static_cast<float>(std::sin(phase)));
+            if (!detail::isFinite(static_cast<float>(y))) {
+                r.finite = false;
+                return r;
+            }
+            const double a = std::abs(y);
+            if (i < oneSecond)
+                r.firstSecondPeak = std::max(r.firstSecondPeak, a);
+            if (i + oneSecond >= n)
+                r.lastSecondPeak = std::max(r.lastSecondPeak, a);
+            if (i >= lockStart) {
+                si += y * std::sin(phase);
+                co += y * std::cos(phase);
+            }
+        }
+        const double amp = 2.0 * std::sqrt(si * si + co * co) / static_cast<double>(window);
+        if (amp > 0.0)
+            r.responseDb = 20.0 * std::log10(amp);
+        return r;
+    }
 };
 
 }  // namespace Krate::DSP::detail

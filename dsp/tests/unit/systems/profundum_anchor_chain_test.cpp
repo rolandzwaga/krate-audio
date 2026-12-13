@@ -21,6 +21,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <hwy/targets.h>   // SC-003 ISA arm: SupportedAndGeneratedTargets, SetSupportedTargetsForTest
+#include <krate/dsp/core/simd_dispatch.h>
 
 #include <algorithm>
 #include <array>
@@ -456,11 +457,12 @@ TEST_CASE("ProfundumAnchor_PhaseLockProcessedVoice", "[systems][profundum][ancho
 
 namespace {
 
-/// Restricts Highway dispatch to one target; restores real detection on scope exit (also on a failed REQUIRE).
+/// Restricts Highway dispatch to one target; on scope exit (also on a failed REQUIRE) restores the pin every test
+/// executable runs under (dsp_test_main.cpp, core/simd_dispatch.h).
 class HwyTargetMock {
 public:
     explicit HwyTargetMock(std::int64_t target) { hwy::SetSupportedTargetsForTest(target); }
-    ~HwyTargetMock() { hwy::SetSupportedTargetsForTest(0); }
+    ~HwyTargetMock() { Krate::DSP::pinSimdDispatchForTests(); }
     HwyTargetMock(const HwyTargetMock&) = delete;
     HwyTargetMock& operator=(const HwyTargetMock&) = delete;
 };
@@ -481,7 +483,9 @@ double coreRenderAbsSum() {
 
 template <typename Body>
 void forEachIsa(const Body& body) {   // const ref: called once per target, never forwarded
+    hwy::SetSupportedTargetsForTest(0);   // lift the test-main pin: enumerate every target this CPU supports
     const std::vector<std::int64_t> targets = hwy::SupportedAndGeneratedTargets();
+    Krate::DSP::pinSimdDispatchForTests();
     REQUIRE(!targets.empty());
     for (const std::int64_t t : targets) {
         const HwyTargetMock mock(t);
@@ -492,6 +496,28 @@ void forEachIsa(const Body& body) {   // const ref: called once per target, neve
 }
 
 }  // namespace
+
+// The test main pins dispatch to one target (core/simd_dispatch.h) so every CI runner computes the same numbers;
+// the every-ISA mock above must hand that pin back, or every later test in the process runs on the last mocked target.
+TEST_CASE("SimdDispatch_TestMainPinsOneTargetAndMockRestoresIt", "[systems][simd-dispatch]") {
+    hwy::SetSupportedTargetsForTest(0);
+    const std::int64_t cpu = hwy::SupportedTargets();
+    Krate::DSP::pinSimdDispatchForTests();
+#if HWY_ARCH_X86
+    const std::int64_t expected = ((cpu & HWY_AVX2) != 0) ? HWY_AVX2 : cpu;
+#elif HWY_ARCH_ARM
+    const std::int64_t expected = ((cpu & HWY_NEON) != 0) ? HWY_NEON : cpu;
+#else
+    const std::int64_t expected = cpu;
+#endif
+    REQUIRE(hwy::SupportedTargets() == expected);
+    for (const std::int64_t t : {HWY_SSE2, HWY_STATIC_TARGET}) {
+        if ((cpu & t) == 0)
+            continue;
+        { const HwyTargetMock mock(t); REQUIRE(hwy::SupportedTargets() == t); }
+        REQUIRE(hwy::SupportedTargets() == expected);
+    }
+}
 
 TEST_CASE("AnchorOscillator_PhaseLockEveryIsaSmoke", "[systems][profundum][anchor-chain]") {
     forEachIsa([] {

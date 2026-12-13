@@ -413,7 +413,7 @@ public:
     [[nodiscard]] float getEnvelopeValue() const noexcept {
         if (state_ == EnvelopeState::Idle) return 0.0f;
         if (state_ == EnvelopeState::Complete) return 1.0f;
-        return std::clamp(stagePhase_, 0.0f, 1.0f);
+        return std::clamp(static_cast<float>(stagePhase_), 0.0f, 1.0f);
     }
 
     /// @brief Check if envelope has finished (FR-026)
@@ -583,7 +583,7 @@ private:
             stagePhase_ = 1.0f;
 
             // Calculate final cutoff for completed stage
-            const float curvedPhase = applyCurve(stagePhase_, stageCurve_);
+            const float curvedPhase = applyCurve(static_cast<float>(stagePhase_), stageCurve_);
             currentCutoff_ = stageFromFreq_ + (stageToFreq_ - stageFromFreq_) * curvedPhase;
             currentCutoff_ = clampFrequency(currentCutoff_);
 
@@ -602,7 +602,7 @@ private:
             }
         } else {
             // Calculate current cutoff based on curved phase
-            const float curvedPhase = applyCurve(stagePhase_, stageCurve_);
+            const float curvedPhase = applyCurve(static_cast<float>(stagePhase_), stageCurve_);
             currentCutoff_ = stageFromFreq_ + (stageToFreq_ - stageFromFreq_) * curvedPhase;
             currentCutoff_ = clampFrequency(currentCutoff_);
         }
@@ -650,7 +650,9 @@ private:
     // Envelope state
     EnvelopeState state_ = EnvelopeState::Idle;
     int currentStage_ = 0;
-    float stagePhase_ = 0.0f;
+    // double: a 5 s stage at 192 kHz steps it by 5.2e-7, 8.7 ulps of a float phase near 1,
+    // which ran the stage 1.34 % long (block-rate audit T5.73)
+    double stagePhase_ = 0.0;
     float phaseIncrement_ = 0.0f;
 
     // Transition state

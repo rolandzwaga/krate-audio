@@ -9,19 +9,27 @@
 #include <krate/dsp/primitives/fft.h>
 #include <krate/dsp/core/math_constants.h>
 #include <krate/dsp/core/db_utils.h>
+#include <krate/dsp/core/rate_reference.h>
 
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <catch2/catch_approx.hpp>
 #include <catch2/benchmark/catch_benchmark.hpp>
 
+#include <allocation_detector.h>
+#include "dsp_partition_check.h"
+
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
 #include <cstdio>
 #include <cstdint>
 #include <cstring>
+#include <memory>
+#include <numbers>
 #include <numeric>
+#include <span>
 #include <vector>
 
 using Catch::Approx;
@@ -1396,4 +1404,433 @@ TEST_CASE("HarmonicOscillatorBank_ContinuousFrequencyUpdates", "[processors][pro
     CHECK(std::abs(sineOn[0] - sineOff[0]) <= 1e-4f * std::abs(sineOff[0]) + 1e-7f);
     std::printf("HarmonicOscillatorBank continuous updates: worst partial %+.4f dB (bar 0.05); default path worst %+.2f dB (control > 1)\n",
                 worstOnDb, worstOffDb);
+}
+
+// =============================================================================
+// Block-rate audit BR-191 (ruling R19 (a)): copyStateFrom is the outgoing
+// signal of Innexus's two-signal crossfades. The copy renders exactly what the
+// original renders from the copy point on, and copying allocates nothing.
+// =============================================================================
+TEST_CASE("HarmonicOscillatorBank copyStateFrom renders the same samples as the original",
+          "[processors][harmonic-oscillator-bank]") {
+    constexpr double kSr = 44100.0;
+    HarmonicOscillatorBank original;
+    HarmonicOscillatorBank copy;
+    original.prepare(kSr);
+    copy.prepare(kSr);
+    original.loadFrame(makeHarmonicFrame(220.0f, 12, 0.5f), 220.0f);
+    original.setStereoSpread(0.4f);
+    original.setDetuneSpread(0.2f);
+
+    for (int i = 0; i < 1000; ++i) {
+        float l = 0.0f;
+        float r = 0.0f;
+        original.processStereo(l, r);
+    }
+
+    auto& detector = TestHelpers::AllocationDetector::instance();
+    detector.startTracking();
+    copy.copyStateFrom(original);
+    const size_t allocations = detector.stopTracking();
+    REQUIRE(allocations == 0);
+
+    float maxDiff = 0.0f;
+    float peak = 0.0f;
+    for (int i = 0; i < 2000; ++i) {
+        float oL = 0.0f;
+        float oR = 0.0f;
+        float cL = 0.0f;
+        float cR = 0.0f;
+        original.processStereo(oL, oR);
+        copy.processStereo(cL, cR);
+        maxDiff = std::max({maxDiff, std::abs(oL - cL), std::abs(oR - cR)});
+        peak = std::max(peak, std::abs(oL));
+    }
+    INFO("max |original - copy| over 2000 samples: " << maxDiff << " (peak " << peak << ")");
+    REQUIRE(peak > 0.01f);
+    REQUIRE(maxDiff <= 1e-7f);
+}
+
+// =============================================================================
+// Block-rate audit T5.56 (RULE-1207-INNEXUS-HARMONIC-PEAK): Innexus's harmonic
+// path on Frozen_Cathedral peaked -0.42 dB at 48 kHz, -0.16 at 96, -0.44 at 192
+// against 44.1 kHz with the RMS equal. The fixture is that preset's harmonic
+// voice: the block-rate probe's injected analysis (24 harmonics, 0.5 / k,
+// analysis phase 0) at note 60, stereo spread 0.85, detune spread 0.2.
+// =============================================================================
+namespace {
+
+struct RateLevels {
+    double peakDb = 0.0;
+    double rmsDb = 0.0;
+};
+
+struct VoiceRender {
+    RateLevels levels;
+    std::vector<float> samples;   // interleaved L, R
+};
+
+VoiceRender renderFrozenCathedralVoice(double sampleRate, float detuneSpread, double detuneReferenceRate) {
+    HarmonicFrame frame = makeHarmonicFrame(261.6256f, 24, 0.5f);
+    for (int i = 0; i < frame.numPartials; ++i)
+        frame.partials[static_cast<size_t>(i)].phase = 0.0f;
+    HarmonicOscillatorBank bank;
+    bank.prepare(sampleRate);
+    bank.setDetuneReferenceRate(detuneReferenceRate);
+    bank.loadFrame(frame, 261.6256f);
+    bank.setStereoSpread(0.85f);
+    bank.setDetuneSpread(detuneSpread);
+
+    const auto n = static_cast<size_t>(2.5 * sampleRate);
+    VoiceRender out;
+    out.samples.reserve(2 * n);
+    double sumSq = 0.0;
+    float peak = 0.0f;
+    for (size_t s = 0; s < n; ++s) {
+        float l = 0.0f;
+        float r = 0.0f;
+        bank.setDetuneSpread(detuneSpread);   // Innexus drives the spreads per sample (the cached restore)
+        bank.processStereo(l, r);
+        out.samples.push_back(l);
+        out.samples.push_back(r);
+        peak = std::max({peak, std::abs(l), std::abs(r)});
+        sumSq += static_cast<double>(l) * l + static_cast<double>(r) * r;
+    }
+    const double rms = std::sqrt(sumSq / (2.0 * static_cast<double>(n)));
+    out.levels = {20.0 * std::log10(static_cast<double>(peak)), 20.0 * std::log10(rms)};
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("HarmonicOscillatorBank keeps the 44.1 kHz peak and RMS of a detuned voice at every rate",
+          "[processors][harmonic-oscillator-bank][sample-rate]") {
+    REQUIRE(HarmonicOscillatorBank{}.detuneReferenceRate() == 0.0);   // default off: other consumers unchanged
+
+    // At the reference rate the opt-in renders bit for bit what the default path renders.
+    const VoiceRender ref = renderFrozenCathedralVoice(44100.0, 0.2f, kVoicingReferenceRateHz);
+    const VoiceRender refDefault = renderFrozenCathedralVoice(44100.0, 0.2f, 0.0);
+    REQUIRE(ref.samples.size() == refDefault.samples.size());
+    CHECK(std::memcmp(ref.samples.data(), refDefault.samples.data(), ref.samples.size() * sizeof(float)) == 0);
+
+    for (double sr : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        const RateLevels at = renderFrozenCathedralVoice(sr, 0.2f, kVoicingReferenceRateHz).levels;
+        const RateLevels plain = renderFrozenCathedralVoice(sr, 0.2f, 0.0).levels;
+        std::printf("T5.56 bank at %.0f Hz: peak %+.4f dB, RMS %+.4f dB against 44.1 kHz (opt-in off: peak %+.4f dB)\n",
+                    sr, at.peakDb - ref.levels.peakDb, at.rmsDb - ref.levels.rmsDb,
+                    plain.peakDb - ref.levels.peakDb);
+        INFO(sr << " Hz: peak " << at.peakDb << " dBFS (44.1k " << ref.levels.peakDb << "), RMS " << at.rmsDb
+                << " dBFS (44.1k " << ref.levels.rmsDb << ")");
+        CHECK(std::abs(at.peakDb - ref.levels.peakDb) <= 0.1);
+        CHECK(std::abs(at.rmsDb - ref.levels.rmsDb) <= 0.05);
+    }
+}
+
+// =============================================================================
+// BR-192: prepare() after use renders like a fresh bank. The bandwidth noise LCG
+// (noiseState_) kept running across prepare(), so a re-activated Innexus voice
+// rendered different noise than a fresh instance. reset() keeps the sequence on
+// purpose (Membrum, Profundum and Innexus call it per note or strike).
+// =============================================================================
+TEST_CASE("HarmonicOscillatorBank: prepare after use renders like a fresh bank (BR-192)",
+          "[dsp][processors][harmonic_osc_bank][block-rate][BR-192]") {
+    constexpr double kFs = 44100.0;
+    auto frame = makeHarmonicFrame(220.0f, 12, 0.5f);
+    for (int i = 0; i < frame.numPartials; ++i)
+        frame.partials[static_cast<size_t>(i)].bandwidth = 0.5f;
+
+    auto factory = [&] {
+        auto bank = std::make_unique<HarmonicOscillatorBank>();
+        bank->prepare(kFs);
+        bank->loadFrame(frame, 220.0f);
+        return bank;
+    };
+    auto useThenReset = [&](std::unique_ptr<HarmonicOscillatorBank>& bank) {
+        std::vector<float> scratch(3001, 0.0f);
+        bank->processBlock(scratch.data(), scratch.size());
+        bank->prepare(kFs);
+        bank->loadFrame(frame, 220.0f);
+    };
+    auto render = [](std::unique_ptr<HarmonicOscillatorBank>& bank, std::span<const float>, std::span<float> out,
+                     size_t offset, size_t n) { bank->processBlock(out.data() + offset, n); };
+    const std::vector<float> input(8192, 0.0f);
+    Krate::TestSupport::checkResetEqualsFresh(factory, useThenReset, render, std::span<const float>(input));
+}
+
+// =============================================================================
+// Block-rate audit T9.65 (RULE-1211-T929-HARMONIC-BANK-REROLL-RATE): with
+// setContinuousFrequencyUpdates off, every frame that moves a partial's
+// frequency keeps the MCF state under the new coefficient, which re-rolls the
+// partial's level by an amount that depends on the coefficient: large at
+// 44.1 kHz for high partials, small at higher rates. A chaotic frame sequence
+// (Innexus sc-feedback) therefore played 1.5 to 5.9 dB quieter above 44.1 kHz.
+// The fixture: 80 partials on 196 Hz, every 512 / 44100 s a new frame with
+// random harmonic indices, inharmonic deviations and amplitudes, the bank
+// prepared as Innexus prepares it.
+// =============================================================================
+namespace {
+
+struct RetuneRender {
+    std::vector<float> left;
+    double rmsDb = 0.0;
+    double band4to16Db = 0.0;
+};
+
+RetuneRender renderChaoticFrames(double sampleRate, double retuneReferenceRate) {
+    constexpr int kPartials = 80;
+    constexpr float kPitch = 196.0f;
+    constexpr double kFramePeriod = 512.0 / 44100.0;
+    constexpr double kSeconds = 1.3;
+    auto bank = std::make_unique<HarmonicOscillatorBank>();
+    bank->prepare(sampleRate);
+    bank->setDetuneReferenceRate(kVoicingReferenceRateHz);
+    bank->setReferenceRateRetune(retuneReferenceRate);
+    bank->setInharmonicityAmount(1.0f);
+
+    std::uint32_t seed = 0x2545F491u;
+    const auto uniform = [&seed](float lo, float hi) {
+        seed = seed * 1664525u + 1013904223u;
+        return lo + (hi - lo) * static_cast<float>(seed >> 8) * (1.0f / 16777216.0f);
+    };
+    HarmonicFrame frame;
+    frame.f0 = kPitch;
+    frame.f0Confidence = 1.0f;
+    frame.numPartials = kPartials;
+    frame.globalAmplitude = 0.5f;
+
+    RetuneRender out;
+    out.left.assign(static_cast<size_t>(std::llround(kSeconds * sampleRate)), 0.0f);
+    size_t written = 0;
+    for (int k = 0;; ++k) {
+        const auto frameStart = static_cast<size_t>(std::llround(k * kFramePeriod * sampleRate));
+        for (; written < std::min(frameStart, out.left.size()); ++written) {
+            float r = 0.0f;
+            bank->processStereo(out.left[written], r);
+        }
+        if (written >= out.left.size())
+            break;
+        for (int i = 0; i < kPartials; ++i) {
+            auto& p = frame.partials[static_cast<size_t>(i)];
+            // A chaotic analysis hands a partial slot another harmonic at every frame.
+            const int n = std::clamp(static_cast<int>(uniform(1.0f, static_cast<float>(kPartials) + 1.0f)), 1, kPartials);
+            p.harmonicIndex = n;
+            p.relativeFrequency = static_cast<float>(n);
+            p.frequency = kPitch * static_cast<float>(n);
+            p.inharmonicDeviation = uniform(-0.45f, 0.45f);
+            p.amplitude = uniform(0.3f, 1.0f) / std::sqrt(static_cast<float>(n));
+            p.phase = 0.0f;
+            p.stability = 1.0f;
+            p.age = 10;
+        }
+        // the load's offset from the frame's 44.1 kHz instant, as Innexus passes it
+        bank->setReferenceLoadOffset(static_cast<double>(frameStart) - k * kFramePeriod * sampleRate);
+        bank->loadFrame(frame, kPitch);
+    }
+
+    // RMS and the 4-16 kHz band level (Welch, 4096-point Hann, hop 2048) over [0.3, 1.3) s.
+    const auto from = static_cast<size_t>(std::llround(0.3 * sampleRate));
+    double sumSq = 0.0;
+    for (size_t i = from; i < out.left.size(); ++i)
+        sumSq += static_cast<double>(out.left[i]) * out.left[i];
+    out.rmsDb = 10.0 * std::log10(sumSq / static_cast<double>(out.left.size() - from));
+
+    constexpr size_t kN = 4096;
+    FFT fft;
+    fft.prepare(kN);
+    std::vector<float> windowed(kN);
+    std::vector<Complex> spectrum(kN / 2 + 1);
+    double windowPower = 0.0;
+    for (size_t i = 0; i < kN; ++i) {
+        const double w = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(i) / kN);
+        windowPower += w * w;
+    }
+    double bandPower = 0.0;
+    int segments = 0;
+    for (size_t start = from; start + kN <= out.left.size(); start += kN / 2, ++segments) {
+        for (size_t i = 0; i < kN; ++i) {
+            const double w = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(i) / kN);
+            windowed[i] = static_cast<float>(w) * out.left[start + i];
+        }
+        fft.forward(windowed.data(), spectrum.data());
+        for (size_t b = 1; b < kN / 2; ++b) {
+            const double hz = static_cast<double>(b) * sampleRate / kN;
+            if (hz >= 4000.0 && hz < 16000.0)
+                bandPower += 2.0 * (static_cast<double>(spectrum[b].real) * spectrum[b].real +
+                                    static_cast<double>(spectrum[b].imag) * spectrum[b].imag) /
+                             (static_cast<double>(kN) * windowPower);
+        }
+    }
+    out.band4to16Db = 10.0 * std::log10(bandPower / std::max(segments, 1));
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("HarmonicOscillatorBank_ReferenceRateRetune keeps the 44.1 kHz level of a chaotic frame sequence",
+          "[processors][harmonic-oscillator-bank][sample-rate][block-rate]") {
+    REQUIRE(HarmonicOscillatorBank{}.referenceRateRetune() == 0.0);   // default off: other consumers unchanged
+
+    // At the reference rate the opt-in renders bit for bit what the default path renders.
+    const RetuneRender ref = renderChaoticFrames(44100.0, kVoicingReferenceRateHz);
+    const RetuneRender refDefault = renderChaoticFrames(44100.0, 0.0);
+    REQUIRE(ref.left.size() == refDefault.left.size());
+    CHECK(std::memcmp(ref.left.data(), refDefault.left.data(), ref.left.size() * sizeof(float)) == 0);
+
+    for (double sr : {48000.0, 96000.0, 192000.0}) {
+        const RetuneRender at = renderChaoticFrames(sr, kVoicingReferenceRateHz);
+        const RetuneRender plain = renderChaoticFrames(sr, 0.0);
+        std::printf("T9.65 bank at %.0f Hz: RMS %+.3f dB, 4-16 kHz %+.3f dB against 44.1 kHz "
+                    "(opt-in off: RMS %+.3f dB, 4-16 kHz %+.3f dB)\n",
+                    sr, at.rmsDb - ref.rmsDb, at.band4to16Db - ref.band4to16Db, plain.rmsDb - ref.rmsDb,
+                    plain.band4to16Db - ref.band4to16Db);
+        INFO(sr << " Hz: RMS " << at.rmsDb << " dBFS (44.1k " << ref.rmsDb << "), 4-16 kHz " << at.band4to16Db
+                << " dB (44.1k " << ref.band4to16Db << ")");
+        CHECK(std::abs(at.rmsDb - ref.rmsDb) <= 0.5);               // the probe's rms_db bar
+        CHECK(std::abs(at.band4to16Db - ref.band4to16Db) <= 1.5);   // the probe's band bar
+    }
+
+    // The retune allocates nothing (it runs on the audio thread at every frame).
+    {
+        auto bank = std::make_unique<HarmonicOscillatorBank>();
+        bank->prepare(96000.0);
+        bank->setReferenceRateRetune(kVoicingReferenceRateHz);
+        HarmonicFrame a = makeHarmonicFrame(196.0f, 80, 0.5f);
+        HarmonicFrame b = a;
+        for (int i = 0; i < b.numPartials; ++i)
+            b.partials[static_cast<size_t>(i)].inharmonicDeviation = 0.3f;
+        bank->loadFrame(a, 196.0f);
+        auto& detector = TestHelpers::AllocationDetector::instance();
+        detector.startTracking();
+        float l = 0.0f;
+        float r = 0.0f;
+        for (int k = 0; k < 8; ++k) {
+            bank->loadFrame((k % 2) != 0 ? a : b, 196.0f);
+            for (int s = 0; s < 64; ++s)
+                bank->processStereo(l, r);
+        }
+        CHECK(detector.stopTracking() == 0);
+    }
+}
+
+// =============================================================================
+// Block-rate audit T9.66 (RULE-1211-T929-INNEXUS-SIDECHAIN-RELEASE-LEVEL): the
+// bandwidth noise (an LCG through a 500 Hz lowpass, per partial) ran at the host
+// rate, so every rate played another noise realisation in time and the level of
+// a noisy frame at a given instant (Innexus's sidechain release reference)
+// differed from 44.1 kHz by up to 2 dB. With setNoiseReferenceRate the noise is
+// generated on the reference rate's grid (same draws, same lowpass) and
+// interpolated to the host rate. The fixture: 48 harmonics of 196 Hz, every
+// 512 / 44100 s a frame with new amplitudes and bandwidths (some partials
+// without bandwidth, so the set of noisy partials changes), the bank prepared as
+// Innexus prepares it; the level is read in windows of four periods.
+// =============================================================================
+namespace {
+
+std::vector<double> renderNoisyFrameLevels(double sampleRate, double noiseReferenceRate,
+                                           std::vector<float>* rendered = nullptr) {
+    constexpr int kPartials = 48;
+    constexpr float kPitch = 196.0f;
+    constexpr double kFramePeriod = 512.0 / 44100.0;
+    constexpr double kSeconds = 1.25;
+    constexpr double kWindow = 4.0 / 196.0;
+    auto bank = std::make_unique<HarmonicOscillatorBank>();
+    bank->prepare(sampleRate);
+    bank->setDetuneReferenceRate(kVoicingReferenceRateHz);
+    bank->setReferenceRateRetune(kVoicingReferenceRateHz);
+    bank->setNoiseReferenceRate(noiseReferenceRate);
+
+    std::uint32_t seed = 0x6A09E667u;
+    const auto uniform = [&seed](float lo, float hi) {
+        seed = seed * 1664525u + 1013904223u;
+        return lo + (hi - lo) * static_cast<float>(seed >> 8) * (1.0f / 16777216.0f);
+    };
+    HarmonicFrame frame = makeHarmonicFrame(kPitch, kPartials, 0.5f);
+
+    std::vector<float> left(static_cast<size_t>(std::llround(kSeconds * sampleRate)), 0.0f);
+    size_t written = 0;
+    for (int k = 0;; ++k) {
+        const auto frameStart = static_cast<size_t>(std::llround(k * kFramePeriod * sampleRate));
+        for (; written < std::min(frameStart, left.size()); ++written) {
+            float r = 0.0f;
+            bank->processStereo(left[written], r);
+        }
+        if (written >= left.size())
+            break;
+        for (int i = 0; i < kPartials; ++i) {
+            auto& p = frame.partials[static_cast<size_t>(i)];
+            p.amplitude = uniform(0.6f, 1.0f) / std::sqrt(static_cast<float>(i + 1));
+            p.bandwidth = uniform(0.0f, 1.0f) < 0.25f ? 0.0f : uniform(0.1f, 0.6f);
+        }
+        bank->setReferenceLoadOffset(static_cast<double>(frameStart) - k * kFramePeriod * sampleRate);
+        bank->loadFrame(frame, kPitch, true);
+    }
+
+    // The level (dB) in windows of four periods, every 40 ms from 0.1 s.
+    std::vector<double> levels;
+    const auto len = static_cast<size_t>(std::llround(kWindow * sampleRate));
+    for (double t = 0.1; t + kWindow < kSeconds; t += 0.04) {
+        const auto from = static_cast<size_t>(std::llround(t * sampleRate));
+        double sumSq = 0.0;
+        for (size_t i = from; i < from + len; ++i)
+            sumSq += static_cast<double>(left[i]) * left[i];
+        levels.push_back(10.0 * std::log10(sumSq / static_cast<double>(len) + 1e-30));
+    }
+    if (rendered != nullptr)
+        *rendered = std::move(left);
+    return levels;
+}
+
+} // namespace
+
+TEST_CASE("HarmonicOscillatorBank_NoiseReferenceRate keeps the 44.1 kHz level of a noisy frame sequence",
+          "[processors][harmonic-oscillator-bank][sample-rate][block-rate]") {
+    REQUIRE(HarmonicOscillatorBank{}.noiseReferenceRate() == 0.0);   // default off: other consumers unchanged
+
+    // At the reference rate the opt-in renders bit for bit what the default path renders.
+    std::vector<float> ref;
+    std::vector<float> refDefault;
+    const std::vector<double> refLevels = renderNoisyFrameLevels(44100.0, kVoicingReferenceRateHz, &ref);
+    (void)renderNoisyFrameLevels(44100.0, 0.0, &refDefault);
+    REQUIRE(ref.size() == refDefault.size());
+    CHECK(std::memcmp(ref.data(), refDefault.data(), ref.size() * sizeof(float)) == 0);
+
+    for (double sr : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        const std::vector<double> at = renderNoisyFrameLevels(sr, kVoicingReferenceRateHz);
+        const std::vector<double> plain = renderNoisyFrameLevels(sr, 0.0);
+        REQUIRE(at.size() == refLevels.size());
+        double worst = 0.0;
+        double worstPlain = 0.0;
+        for (size_t w = 0; w < at.size(); ++w) {
+            worst = std::max(worst, std::abs(at[w] - refLevels[w]));
+            worstPlain = std::max(worstPlain, std::abs(plain[w] - refLevels[w]));
+        }
+        std::printf("T9.66 bank at %.0f Hz: worst window level %.3f dB from 44.1 kHz (opt-in off: %.3f dB)\n", sr,
+                    worst, worstPlain);
+        INFO(sr << " Hz: worst window level " << worst << " dB from 44.1 kHz");
+        CHECK(worst <= 0.5);   // the probe's level bar at the playing end
+    }
+
+    // The reference-grid noise allocates nothing (it runs on the audio thread).
+    {
+        auto bank = std::make_unique<HarmonicOscillatorBank>();
+        bank->prepare(96000.0);
+        bank->setNoiseReferenceRate(kVoicingReferenceRateHz);
+        HarmonicFrame a = makeHarmonicFrame(196.0f, 48, 0.5f);
+        HarmonicFrame b = a;
+        for (int i = 0; i < a.numPartials; ++i) {
+            a.partials[static_cast<size_t>(i)].bandwidth = 0.3f;
+            b.partials[static_cast<size_t>(i)].bandwidth = (i % 3) == 0 ? 0.0f : 0.5f;
+        }
+        bank->loadFrame(a, 196.0f);
+        auto& detector = TestHelpers::AllocationDetector::instance();
+        detector.startTracking();
+        float l = 0.0f;
+        float r = 0.0f;
+        for (int k = 0; k < 8; ++k) {
+            bank->loadFrame((k % 2) != 0 ? a : b, 196.0f);
+            for (int s = 0; s < 64; ++s)
+                bank->processStereo(l, r);
+        }
+        CHECK(detector.stopTracking() == 0);
+    }
 }

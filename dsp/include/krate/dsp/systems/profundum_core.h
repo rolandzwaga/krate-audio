@@ -24,6 +24,7 @@
 #include <krate/dsp/primitives/smoother.h>                   // L1, Phase 2
 #include <krate/dsp/processors/harmonic_oscillator_bank.h>   // L2
 #include <krate/dsp/processors/harmonic_types.h>             // L2
+#include <krate/dsp/processors/oversampled_residual_path.h>  // L2, residual notches (plan S2.2), shared
 #include <krate/dsp/processors/spectral_shape_recipe.h>      // L2
 
 #include <algorithm>
@@ -379,6 +380,11 @@ public:
     static constexpr float kExcitationSmoothMs = 5.0f;
     static constexpr float kExcitationCeiling = 6.0f;
     static_assert(kExcitationCeiling < 2.0f * kBankHeadroom, "SC-019");
+    /// T9.61: the low-frequency group delay of PolyphaseHalfbandOversampler's up -> down round trip in host samples
+    /// at 4x and 2x (PolyphaseHalfband_GroupDelayRecorded; pinned by ProfundumCore_ExcitationOsDelayMatchesOversampler).
+    /// T9.72: the one owner is OversampledResidualPath (its ReferenceLag compensates the excitation residual).
+    static constexpr double kExcitationOsDelay4x = OversampledResidualPath::kRoundTripDelay4x;
+    static constexpr double kExcitationOsDelay2x = OversampledResidualPath::kRoundTripDelay2x;
 
     /// Stores the sanitised pending value (FR-043); latched at the next control update. No-op
     /// before prepare (Phase 1 FR-061 pattern).
@@ -1124,9 +1130,6 @@ private:
     /// HarmonicFold::kCalibrationPeak; harmonic_fold.h is deliberately not included).
     static constexpr float kExcitationCalibrationPeak = 0.3552343859f;
     static constexpr float kExcitationInvCalibrationPeak = 1.0f / kExcitationCalibrationPeak;   // 1/P
-    /// Residual notches at the 2fs stage (plan S2.2): frequency as a fraction of fs, and Q.
-    static constexpr std::array<float, 3> kExcitationNotchFractions{0.50f, 0.52f, 0.55f};
-    static constexpr std::array<float, 3> kExcitationNotchQ{1.5f, 2.0f, 1.5f};
     static constexpr std::size_t kExcitationTablePhases = 512;   // K, plan S5.4 "Tables"
 
     /// FR-043: non-finite -> previous (pending) value; denormal (exponent bits 0) -> 0.0f;
@@ -1144,7 +1147,6 @@ private:
         const float fs = static_cast<float>(sr);
         const std::size_t factor = sr <= 100000.0 ? std::size_t{4} : std::size_t{2};
         const float osRate = fs * static_cast<float>(factor);
-        const float twoXRate = 2.0f * fs;
         for (ExcitationChannel& ch : excChannels_) {
             ch.os.setFactor(factor);
             // Phase 9 close (2026-10-21): double-precision state. The float32 TDF2 at fc / fs = 0.01 .. 0.0026
@@ -1152,10 +1154,14 @@ private:
             // later stages lifted to -65 .. -78 dBFS at the voice sum (Phase 9 SC-021(a)).
             ch.splitBase.configure(kExcitationSplitHz, kButterworthQ, fs);
             ch.splitOs.configure(kExcitationSplitHz, kButterworthQ, osRate);
-            for (std::size_t k = 0; k < ch.notch.size(); ++k)
-                ch.notch[k].configure(FilterType::Notch, kExcitationNotchFractions[k] * fs, kExcitationNotchQ[k],
-                                      0.0f, twoXRate);
+            OversampledResidualPath::configureResidualNotches(ch.notch, sr);
             ch.dc.prepare(sr, kExcitationDcCornerHz);
+            // T9.61 (block-rate audit): the oversampled residual lags the zero-delay base band by the oversampler's
+            // round trip, a fixed count of host samples per factor, so its lag in seconds (and with it the phase at
+            // which the residual's partials meet the base band's below the 500 Hz split) shrank as the rate rose:
+            // 192 kHz read 12 % darker than 44.1 kHz. Above 44.1 kHz the residual is delayed by the rest of the
+            // 44.1 kHz lag (T9.72: the shared OversampledResidualPath::ReferenceLag). 44.1 kHz and below: no delay.
+            ch.lag.configure(sr, factor);
         }
         mixS_.configure(kExcitationSmoothMs, fs);
         log2DriveS_.configure(kExcitationSmoothMs, fs);
@@ -1257,6 +1263,7 @@ private:
         ch.dc.reset();
         ch.dcIn = 0.0f;
         ch.dcOut = 0.0f;
+        ch.lag.reset();   // T9.61: the residual delay carries the residual too
     }
 
     /// Engage from idle (FR-007): clear the residual-carrying state and seed the ADAA history from
@@ -1378,11 +1385,9 @@ private:
 
                 // Decimate through the 2fs notch hook (plan S2.2), then the 2 Hz DC blocker.
                 auto& notch = ch.notch;
-                const float r = ch.os.downsample(ch.buf.data(), [&notch](float t) noexcept {
-                    for (Biquad& bq : notch)
-                        t = bq.process(t);
-                    return t;
-                });
+                ch.lag.process(ch.buf.data(), factor);   // T9.61: the 44.1 kHz lag in seconds (prepareExcitation)
+                const float r =
+                    ch.os.downsample(ch.buf.data(), [&notch](float t) noexcept { return notch.process(t); });
                 ch.dcIn = r;
                 ch.dcOut = ch.dc.process(r);
 
@@ -1411,6 +1416,8 @@ private:
                 if (!detail::isFinite(v))
                     return false;
             }
+            if (!ch.lag.stateFinite())   // T9.61 (the residual delay's allpass)
+                return false;
         }
         return detail::isFinite(mixS_.getCurrentValue()) && detail::isFinite(log2DriveS_.getCurrentValue())
                && detail::isFinite(biasS_.getCurrentValue());
@@ -1421,13 +1428,14 @@ private:
         PolyphaseHalfbandOversampler os;
         LowpassBiquadD splitBase;   // Phase 9 close: double state (see prepareExcitation)
         LowpassBiquadD splitOs;
-        std::array<Biquad, 3> notch{};
+        OversampledResidualPath::ResidualNotches notch{};   // three notches + the fitted fourth (T5.23)
         DCBlocker dc;
         float dcIn = 0.0f;    // last value passed to dc.process (== its private x1_, dc_blocker.h)
         float dcOut = 0.0f;   // last value dc.process returned (== its private y1_)
         float v1 = 0.0f;      // ADAA history: previous argument
         float s1 = 1.0f;      // ADAA history: √(1 + v1²)
         std::array<float, PolyphaseHalfbandOversampler::kMaxFactor> buf{};
+        OversampledResidualPath::ReferenceLag lag;   // T9.61 / T9.72: the residual's 44.1 kHz lag in seconds
     };
 
     std::array<ExcitationChannel, 2> excChannels_{};

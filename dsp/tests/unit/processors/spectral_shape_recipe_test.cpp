@@ -1210,9 +1210,10 @@ std::vector<float> centsUp(double lo, double hi) {
     return f;
 }
 
-/// Cap-taper start in Hz: capHz * 2^(-kCapTaperCents / 1200), in double.
+/// Cap-taper start in Hz: capHz * 2^(-kCapTaperCents / 1200), in double, with capHz the cap of
+/// min(fs, 44.1 kHz) (block-rate audit T5.23, BR-113 ruling (a): the taper is keyed to the 44.1 kHz cap).
 double taperStartHz(double fs) {
-    return static_cast<double>(SpectralShapeRecipe::capFrequency(fs)) *
+    return static_cast<double>(SpectralShapeRecipe::capFrequency(std::min(fs, 44100.0))) *
            std::pow(2.0, -static_cast<double>(SpectralShapeRecipe::kCapTaperCents) / 1200.0);
 }
 
@@ -1339,9 +1340,11 @@ TEST_CASE("SpectralShapeRecipe_LowNoteGuardContinuity", "[processors][profundum]
 
     SECTION("(b) at and above the onset the full vector equals the onset vector") {
         const Controls mid = ProfundumTest::midGrid();
-        const std::vector<float> ref = ProfundumTest::fullOf(mid, 32.70f, 48000.0, 64);
+        // N 58 (was 64): 58 x 130.81 Hz stays below the 7 723 Hz taper start the 48 kHz cap taper has since
+        // block-rate audit T5.23 (BR-113 ruling (a), keyed to the 44.1 kHz cap; 64 x 130.81 Hz is inside it).
+        const std::vector<float> ref = ProfundumTest::fullOf(mid, 32.70f, 48000.0, 58);
         for (const float f0 : {32.70f, 40.0f, 65.41f, 130.81f}) {
-            const std::vector<float> a = ProfundumTest::fullOf(mid, f0, 48000.0, 64);
+            const std::vector<float> a = ProfundumTest::fullOf(mid, f0, 48000.0, 58);
             for (std::size_t i = 0; i < a.size(); ++i) {
                 INFO("f0 " << f0 << " n " << (i + 1) << " a " << a[i] << " ref " << ref[i]);
                 REQUIRE(std::abs(static_cast<double>(a[i]) - static_cast<double>(ref[i])) <=
@@ -1484,8 +1487,9 @@ TEST_CASE("SpectralShapeRecipe_CapTaperExact", "[processors][profundum]") {
         }
     }
 
-    SECTION("taper start = capHz * 2^(-1430/1200); 1 cent below it the mask is 1") {
-        REQUIRE(taperStartHz(48000.0) == Approx(8406.0).margin(1.0));
+    SECTION("taper start = capHz(min(fs, 44.1k)) * 2^(-1430/1200); 1 cent below it the mask is 1") {
+        // Block-rate audit T5.23 (BR-113 ruling (a), 2026-12-07): 48 kHz has the 44.1 kHz taper start (was 8406 Hz).
+        REQUIRE(taperStartHz(48000.0) == Approx(7723.0).margin(1.0));
         const double oneStepDown =
             std::pow(10.0, -static_cast<double>(SpectralShapeRecipe::kCapTaperDbPerCent) / 20.0);
         for (const double fs : kRates) {
@@ -1688,4 +1692,35 @@ TEST_CASE("SpectralShapeRecipe_MatchesCalibrationModel", "[processors][profundum
         }
     }
     WARN("Calibration-model match: worst |a_cpp - a_model| " << worst << " (tolerance " << tolerance << ")");
+}
+
+// ------------------------------------------------------------------------------
+// Block-rate audit T5.23, BR-113 (B2 / B3, ruling 2026-12-07 (a)): the cap taper is keyed to the 44.1 kHz cap,
+// so every partial below 16 kHz has its 44.1 kHz mask value at every rate (0.1 dB, dB floored at -60 dB).
+// ------------------------------------------------------------------------------
+TEST_CASE("SpectralShapeRecipe_TaperMatches44k1AtEveryRate", "[processors][profundum][sample_rate]") {
+    constexpr int kN = 64;
+    const auto toDb = [](float m) { return 20.0 * std::log10(std::max(static_cast<double>(m), 1.0e-3)); };
+    for (const float f0 : {164.81f, 82.41f}) {
+        const std::vector<float> ref = maskOf(f0, 44100.0, kN);
+        for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+            const std::vector<float> m = maskOf(f0, fs, kN);
+            double worst = 0.0;
+            int worstN = 0;
+            for (int n = 1; n <= kN; ++n) {
+                if (static_cast<double>(n) * static_cast<double>(f0) >= 16000.0)
+                    break;
+                const auto i = static_cast<std::size_t>(n - 1);
+                const double d = std::abs(toDb(m[i]) - toDb(ref[i]));
+                if (d > worst) {
+                    worst = d;
+                    worstN = n;
+                }
+            }
+            WARN("f0 " << f0 << " fs " << fs << ": h50 " << toDb(m[49]) << " / " << toDb(ref[49]) << ", h55 "
+                       << toDb(m[54]) << " / " << toDb(ref[54]) << ", h64 " << toDb(m[63]) << " / " << toDb(ref[63])
+                       << " dB (fs / 44.1k); worst " << worst << " dB at h" << worstN);
+            CHECK(worst <= 0.1);
+        }
+    }
 }

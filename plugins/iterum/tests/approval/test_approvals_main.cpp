@@ -27,6 +27,7 @@
 #include <ApprovalTests.hpp>
 #include <catch2/catch_session.hpp>
 #include <enable_ftz_daz.h>
+#include <krate/dsp/core/simd_dispatch.h>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
 
@@ -52,6 +53,7 @@ using Catch::Approx;
 
 int main(int argc, char* argv[]) {
     enableFTZDAZ();
+    Krate::DSP::pinSimdDispatchForTests();   // one SIMD target on every runner (simd_dispatch.h)
 
     // Configure ApprovalTests to use subdirectory for approved files
     auto directoryDisposer = ApprovalTests::Approvals::useApprovalsSubdirectory("approved");

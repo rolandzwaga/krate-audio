@@ -10,7 +10,7 @@
 //     setupProcessing equals the Phase 11 formula ceil((R_eff + 1250) fs / 1000) + 64 for T's release.
 //   - Profundum_PresetMonoSumMechanics: T's 48 kHz E1 sweep render reads valid on W1 below f_c with rho >= 0.99 and
 //     |Q| <= 1.0 dB, 0 anchor mismatches, the R' = -L copy fails the rho bar; a SOLID-stored T reads L == R bitwise
-//     from s0 = 544.
+//     from s0 = 550 (R9 (a)).
 //   - Profundum_PresetDeterminismMechanics: a test-local DRIFT -> Mass preset reproduces under its seed within
 //     kSampleTolerance and differs under seed ^ 0x5A5A; T (seed-independent) agrees under both seeds.
 //   Per push ([profundum][distinct]):
@@ -146,7 +146,7 @@ static_assert(kPresetChordNotes[0] == 28 && kPresetChordNotes[1] == 35 && kPrese
         q += 1.0;
     }
     return static_cast<Steinberg::uint32>(q) +
-           static_cast<Steinberg::uint32>(Krate::DSP::ProfundumEngine::kLimiterLookaheadSamples);
+           static_cast<Steinberg::uint32>(Krate::DSP::ProfundumEngine::limiterLookaheadSamplesAt(fs));
 }
 
 /// R_eff = max(A, B release) through the macro law, on a stack-local matrix (tail_test.cpp:68-78).
@@ -445,8 +445,8 @@ TEST_CASE("Profundum_PresetMonoSumMechanics", "[profundum][sweep]") {
         CHECK(rd.controlRho < sft::kSubBandRhoBar);
     }
 
-    SECTION("SOLID-stored T reads L == R bitwise from s0 = 544") {
-        REQUIRE(presetSolidSettleSample(kSwFs) == 544u);   // 64 + llround(10 ms * 48 kHz)
+    SECTION("SOLID-stored T reads L == R bitwise from s0 = 550") {
+        REQUIRE(presetSolidSettleSample(kSwFs) == 550u);   // 70 (the look-ahead at 48 kHz, R9 (a)) + llround(10 ms * 48 kHz)
         const std::vector<std::uint8_t> comp = swPresetComp(swStateSolid(), swStateSolid());
         const DecodedPresetState d = decodePresetState(comp);
         REQUIRE(d.ok);
@@ -455,7 +455,7 @@ TEST_CASE("Profundum_PresetMonoSumMechanics", "[profundum][sweep]") {
         const PresetRenderReadings rd = presetSweepReadings(r, d);
         INFO("L != R samples from " << rd.solidFrom << ": " << rd.solidDiffering);
         CHECK(rd.solidActive);
-        CHECK(rd.solidFrom == 544u);
+        CHECK(rd.solidFrom == 550u);
         CHECK(rd.solidDiffering == 0u);
         CHECK(rd.solidBitIdentical);
         CHECK(rd.heldRmsDb > -60.0);   // the identity is not read on silence

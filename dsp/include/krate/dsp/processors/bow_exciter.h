@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/primitives/lfo.h>
 #include <krate/dsp/primitives/one_pole.h>
 
@@ -162,20 +163,26 @@ public:
     /// the rosin noise, white at a fixed per-sample level, grows only with its
     /// square root: its share of the force fell 3 dB per doubling of the rate
     /// (Membrum's Friction pads read -2.5 to -2.8 dB in the 4-16 kHz octaves
-    /// at 96 kHz against 48 kHz). Enabled, at a rate other than 48 kHz the
-    /// noise is scaled by sqrt(fs / 48 kHz), the law fix plan T4.28 gave
-    /// ImpactExciter's contact noise; at 48 kHz, and without the opt-in, the
-    /// noise is untouched (a branch), so every other consumer (Innexus) is
-    /// bit-identical. The factor is relative to the host rate, also with the
-    /// 2x oversampled junction. Takes effect at once and survives prepare().
-    void setRateReferencedNoise(bool enabled) noexcept
+    /// at 96 kHz against 48 kHz). Enabled, at a rate other than the reference
+    /// `refFs` the noise is scaled by sqrt(fs / refFs), the law fix plan T4.28
+    /// gave ImpactExciter's contact noise; at the reference, and without the
+    /// opt-in, the noise is untouched (a branch), so a render there is
+    /// bit-identical. The reference is 48 kHz by default (Membrum, ruling
+    /// R12); a consumer voiced at another rate passes it (block-rate audit
+    /// T5.20). Innexus leaves the opt-in off: its bowed rate rows did not
+    /// move toward 44.1 kHz with it (BR-068 refuted). A non-finite or
+    /// non-positive `refFs` keeps the default. The factor is
+    /// relative to the host rate, also with the 2x oversampled junction.
+    /// Takes effect at once and survives prepare().
+    void setRateReferencedNoise(bool enabled, double refFs = kNoiseRefRate) noexcept
     {
         rateReferencedNoise_ = enabled;
+        noiseRefRate_ = (detail::isFinite(refFs) && refFs > 0.0) ? refFs : kNoiseRefRate;
         updateNoiseRateScale();
     }
     [[nodiscard]] bool getRateReferencedNoise() const noexcept { return rateReferencedNoise_; }
 
-    /// @brief The 48 kHz reference rate of setRateReferencedNoise().
+    /// @brief The default (48 kHz) reference rate of setRateReferencedNoise().
     static constexpr double kNoiseRefRate = 48000.0;
 
     // ===== Note Events =====
@@ -369,11 +376,11 @@ private:
     }
 
     /// setRateReferencedNoise's factor for the prepared rate: exactly 1 at
-    /// 48 kHz and without the opt-in (a branch).
+    /// the reference rate and without the opt-in (a branch).
     void updateNoiseRateScale() noexcept
     {
-        noiseRateScale_ = (rateReferencedNoise_ && sampleRate_ > 0.0 && sampleRate_ != kNoiseRefRate)
-            ? static_cast<float>(std::sqrt(sampleRate_ / kNoiseRefRate))
+        noiseRateScale_ = (rateReferencedNoise_ && sampleRate_ > 0.0 && sampleRate_ != noiseRefRate_)
+            ? static_cast<float>(std::sqrt(sampleRate_ / noiseRefRate_))
             : 1.0f;
     }
 
@@ -399,6 +406,7 @@ private:
     float noiseHpState_{0.0f};
     float noiseHpCoeff_{0.0f};
     bool rateReferencedNoise_{false};  // setRateReferencedNoise
+    double noiseRefRate_{kNoiseRefRate};  // its reference rate
     float noiseRateScale_{1.0f};       // its factor at the prepared rate
 
     // Bow hair LPF (FR-009)

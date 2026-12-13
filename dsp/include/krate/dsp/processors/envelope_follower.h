@@ -29,6 +29,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 
 
 namespace Krate::DSP {
@@ -126,8 +127,8 @@ public:
     /// @brief Reset internal state without reallocation
     /// @note Clears envelope and filter state
     void reset() noexcept {
-        envelope_ = 0.0f;
-        squaredEnvelope_ = 0.0f;
+        envelope_ = 0.0;
+        squaredEnvelope_ = 0.0;
         sidechainFilter_.reset();
     }
 
@@ -187,16 +188,26 @@ public:
         }
 
         // Flush denormals (SC-007, T096)
-        envelope_ = detail::flushDenormal(envelope_);
-        squaredEnvelope_ = detail::flushDenormal(squaredEnvelope_);
+        // the test of detail::flushDenormal, on the double state
+        if (std::abs(envelope_) < static_cast<double>(kDenormalThreshold))
+            envelope_ = 0.0;
+        if (std::abs(squaredEnvelope_) < static_cast<double>(kDenormalThreshold))
+            squaredEnvelope_ = 0.0;
 
-        return envelope_;
+        return static_cast<float>(envelope_);
     }
 
     /// @brief Get current envelope value without advancing state
     /// @return Current envelope value [0.0, 1.0+]
     [[nodiscard]] float getCurrentValue() const noexcept {
-        return envelope_;
+        return static_cast<float>(envelope_);
+    }
+
+    /// @brief Overwrite the detector state (tests: a consumer's non-finite guard). Since T5.72 the
+    /// double state cannot be overflowed by a finite input sample.
+    void setStateForTest(double envelope, double squaredEnvelope) noexcept {
+        envelope_ = envelope;
+        squaredEnvelope_ = squaredEnvelope;
     }
 
     // =========================================================================
@@ -316,7 +327,9 @@ private:
     /// Uses attack/release coefficients in the squared domain for dynamics processing.
     /// Technical note: True RMS of sine = peak/sqrt(2) = 0.707
     void processRMS(float sample) noexcept {
-        const float squared = sample * sample;
+        // squared in double, explicitly: the result does not depend on whether fast-math keeps
+        // the float rounding of sample * sample (T5.72)
+        const double squared = static_cast<double>(sample) * static_cast<double>(sample);
 
         // Asymmetric smoothing in squared domain (for dynamics processing)
         if (squared > squaredEnvelope_) {
@@ -355,19 +368,18 @@ private:
     // Coefficient Calculation (JUCE-style for faster response)
     // =========================================================================
 
-    // 2π constant for coefficient calculation
-    static constexpr float kTwoPi = 6.283185307f;
-
     /// Calculate one-pole coefficient using JUCE-style formula (~99% settling)
     /// Formula: coeff = exp(-2π / (time_ms * 0.001 * sampleRate))
     /// This gives faster response than traditional 63% time constant formula.
     /// With this formula, attack/release time represents near-complete settling.
-    [[nodiscard]] float calculateCoefficient(float timeMs) const noexcept {
+    /// Double, like the state it drives (T5.72): a float coefficient put a release to silence
+    /// 0.1 dB off at -60 dB at 192 kHz.
+    [[nodiscard]] double calculateCoefficient(float timeMs) const noexcept {
         if (sampleRate_ <= 0.0f || timeMs <= 0.0f) {
-            return 0.0f;
+            return 0.0;
         }
-        const float timeSamples = timeMs * 0.001f * sampleRate_;
-        return detail::constexprExp(-kTwoPi / timeSamples);
+        const double timeSamples = static_cast<double>(timeMs) * 0.001 * static_cast<double>(sampleRate_);
+        return std::exp(-2.0 * std::numbers::pi / timeSamples);
     }
 
     void updateAttackCoeff() noexcept {
@@ -390,12 +402,12 @@ private:
     float releaseTimeMs_ = kDefaultReleaseMs;
 
     // Coefficients (recalculated when time or sample rate changes)
-    float attackCoeff_ = 0.0f;
-    float releaseCoeff_ = 0.0f;
+    double attackCoeff_ = 0.0;  // double, like the state (T5.72)
+    double releaseCoeff_ = 0.0;
 
     // Envelope state
-    float envelope_ = 0.0f;
-    float squaredEnvelope_ = 0.0f;  // For RMS mode
+    double envelope_ = 0.0;         // double at every rate (T5.72): float stalled 0.08 dB short at 192 kHz
+    double squaredEnvelope_ = 0.0;  // For RMS mode
 
     // Sample rate
     float sampleRate_ = 44100.0f;

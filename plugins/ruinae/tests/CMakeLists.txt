@@ -10,6 +10,7 @@
 add_executable(ruinae_tests
     unit/test_main.cpp
     unit/ruinae_engine_test.cpp
+    unit/allvoice_morph_cell_rate_test.cpp  # BR-049: AllVoice Morph cell staircase at six rates (hidden, run by name)
     unit/ruinae_engine_integration_test.cpp
     unit/ruinae_voice_test.cpp
     unit/sound_source_regression_test.cpp
@@ -54,11 +55,21 @@ add_executable(ruinae_tests
     integration/mod_matrix_grid_test.cpp
     integration/mod_ring_indicator_test.cpp
     integration/processor_audio_test.cpp
+    # BR-181: the 12.47-16 kHz band at 96 / 192 kHz vs 44.1 kHz, per stage ([ruinae][sample_rate][attribution])
+    integration/hf_band_rate_attribution_test.cpp
+    # BR-182: the Xenoform / Glass_Automaton / Vowel_Ghost rate outliers, per section ([ruinae][sample_rate][attribution])
+    integration/preset_rate_outlier_attribution_test.cpp
     # process() runs with FTZ / DAZ whatever the caller's floating-point mode ([ruinae][numerics][denormal])
     integration/denormal_mode_test.cpp
     integration/midi_events_test.cpp
-    # Output does not depend on the host buffer size (T2.31: R-150, R-151, R-051, R-052)
-    integration/block_size_invariance_test.cpp
+    # R-052: the Arp Pitch source returns to zero when the arp leaves a Mod mode (moved out of block_size_invariance_test.cpp)
+    integration/arp_pitch_source_reset_test.cpp
+    # BR-139: a free-rate arp walks its pattern while the host is stopped (T3.19)
+    integration/arp_stopped_transport_test.cpp
+    # BR-034: note expression at the same 64-sample cell at every block size; policyOf vs the registration (T3.20)
+    integration/controller_cell_timing_test.cpp
+    # BR-175: arp rate / gate modulation read at every engine cell, the same at every block size (T3.21)
+    integration/arp_modulation_timing_test.cpp
     integration/tempo_sync_test.cpp
     integration/param_flow_test.cpp
     integration/trance_gate_param_flow_test.cpp
@@ -103,6 +114,7 @@ add_executable(ruinae_tests
     unit/controller/preset_browser_test.cpp
     unit/controller/preset_state_paths_test.cpp   # specs/state-path-audit: the shared one-writer / one-apply probe
     unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
+    unit/block_rate_test.cpp           # block size and sample rate (B1..B4, block_rate_probe.h, block_rate_baseline.txt)
 
     # Chord/Inversion Lane Disabled State Tests (arp-chord-lane)
     unit/controller/chord_lane_disabled_test.cpp
@@ -160,6 +172,9 @@ add_executable(ruinae_tests
     # Arpeggiator and modulation regression (audit fix plan T6.5)
     unit/processor/arp_regression_test.cpp
     integration/mod_regression_test.cpp
+
+    # Block-rate audit T3.15: process() on the shared HostBlockSlicer (adoption step 1)
+    unit/processor/slicer_wiring_test.cpp
 
     # Processor/Controller implementation (needed by plugin shell tests)
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor.cpp
@@ -220,6 +235,7 @@ target_compile_definitions(ruinae_tests
     PRIVATE
         RUINAE_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
         RUINAE_RESOURCES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../resources"
+        RUINAE_BLOCK_RATE_BASELINE="${CMAKE_CURRENT_SOURCE_DIR}/block_rate_baseline.txt"
 )
 
 # Disable -ffast-math for IEEE 754 compliant NaN handling

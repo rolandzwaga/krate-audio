@@ -207,18 +207,19 @@ TEST_CASE("ArpeggiatorCore: timing accuracy at 120 BPM",
         }
     }
 
-    SECTION("1/16 note = every 5513 samples") {
+    SECTION("1/16 note = every 5512.5 samples") {
         arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
 
-        // 120 BPM, 1/16 note: (60/120)*0.25*44100 = 5512.5 -> 5513 samples (rounded, R-106)
-        // First step fires immediately at 0, then every 5513
+        // 120 BPM, 1/16 note: (60/120)*0.25*44100 = 5512.5 samples. First step fires immediately at 0, step i at
+        // llround(i * 5512.5): the step clock rounds the exact position, not the length (block-rate T2.17, BR-075;
+        // whole 5513-sample steps drifted half a sample per step, step 99 at 545787 instead of 545738).
         auto events = collectEvents(arp, ctx, 1200);
         auto noteOns = filterNoteOns(events);
 
         REQUIRE(noteOns.size() >= 100);
 
         for (size_t i = 0; i < 100; ++i) {
-            int32_t expected = static_cast<int32_t>(i * 5513);
+            const auto expected = static_cast<int32_t>(std::llround(static_cast<double>(i) * 5512.5));
             CHECK(std::abs(noteOns[i].sampleOffset - expected) <= 1);
         }
     }
@@ -1913,8 +1914,11 @@ TEST_CASE("ArpeggiatorCore: Retrigger Note -- resets pattern on noteOn",
         // is step 0 of a pair and lasts the even (long) duration, 16538. Without the
         // reset it would be step 23 (odd, 5512).
         // R-199 rewrite: was 5512, when the step fired with counter 0 lasted dur(1).
+        // The long half is 11025 * 1.5 = 16537.5 samples. That step starts at the exact position 259087.5 (step 22's
+        // pair start 242550 + 16537.5), on sample 259088, and ends at exactly 275625: a gap of 16537 (block-rate
+        // T2.17, BR-075: the step clock rounds positions, not lengths; whole 16538-sample halves gave 16538).
         int32_t gapAfterRetrigger = offsets[1] - offsets[0];
-        CHECK(gapAfterRetrigger == 16538);
+        CHECK(gapAfterRetrigger == 16537);
     }
 }
 

@@ -2253,3 +2253,497 @@ TEST_CASE("DigitalDelay limits the left and right channels independently", "[fea
     INFO("largest change of the right channel " << worst);
     CHECK(worst < 1e-5f);
 }
+
+// =============================================================================
+// Block-rate audit T9.42 (RULE-1210-OPEN-ITERUM-DIGITAL-ERA-FOLDBACK): the era stage and the wavefolder against
+// the 44.1 kHz reference
+// =============================================================================
+// The bands are the block-rate probe's (tests/test_helpers/block_rate_probe.h, which pulls in the VST3 SDK and cannot
+// be included here): the energy spectrum of the whole render, zero-padded to at least one second, 24 log-spaced bands
+// from 40 Hz to 16 kHz with a band more than 60 dB under the strongest reading as that floor, the RMS of the band
+// differences as the distance (bar 1.5 dB), the power-weighted centroid in 20 Hz - 16 kHz (bar 5 %) and the 4x true
+// peak (bar 0.5 dB).
+
+namespace {
+
+constexpr std::array<double, 6> kDdrRates{44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+constexpr int kDdrBands = 24;
+constexpr double kDdrPi = 3.14159265358979323846;
+
+void ddrFft(std::vector<double>& re, std::vector<double>& im) {
+    const std::size_t n = re.size();
+    for (std::size_t i = 1, j = 0; i < n; ++i) {
+        std::size_t bit = n >> 1;
+        for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) {
+            std::swap(re[i], re[j]);
+            std::swap(im[i], im[j]);
+        }
+    }
+    for (std::size_t len = 2; len <= n; len <<= 1) {
+        const double ang = -2.0 * kDdrPi / static_cast<double>(len);
+        for (std::size_t k = 0; k < len / 2; ++k) {
+            const double cr = std::cos(ang * static_cast<double>(k));
+            const double ci = std::sin(ang * static_cast<double>(k));
+            for (std::size_t i = 0; i < n; i += len) {
+                const std::size_t a = i + k;
+                const std::size_t b = a + len / 2;
+                const double tr = re[b] * cr - im[b] * ci;
+                const double ti = re[b] * ci + im[b] * cr;
+                re[b] = re[a] - tr;
+                im[b] = im[a] - ti;
+                re[a] += tr;
+                im[a] += ti;
+            }
+        }
+    }
+}
+
+/// The probe's 4x true peak (32-tap Hann-windowed sinc between samples).
+double ddrTruePeak(const std::vector<float>& x) {
+    constexpr int kTaps = 32;
+    constexpr int kHalf = kTaps / 2;
+    std::array<std::array<double, kTaps>, 3> table{};
+    for (int ph = 1; ph <= 3; ++ph) {
+        double sum = 0.0;
+        for (int j = 0; j < kTaps; ++j) {
+            const double u = static_cast<double>(j - (kHalf - 1)) - ph / 4.0;
+            const double w = 0.5 + 0.5 * std::cos(kDdrPi * u / kHalf);
+            const double v = std::sin(kDdrPi * u) / (kDdrPi * u) * w;
+            table[static_cast<std::size_t>(ph - 1)][static_cast<std::size_t>(j)] = v;
+            sum += v;
+        }
+        for (auto& c : table[static_cast<std::size_t>(ph - 1)]) c /= sum;
+    }
+    double pk = 0.0;
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        pk = std::max(pk, std::fabs(static_cast<double>(x[i])));
+        if (i < static_cast<std::size_t>(kHalf - 1) || i + kHalf >= x.size()) continue;
+        for (const auto& row : table) {
+            double s = 0.0;
+            for (std::size_t j = 0; j < static_cast<std::size_t>(kTaps); ++j) s += row[j] * x[i - (kHalf - 1) + j];
+            pk = std::max(pk, std::fabs(s));
+        }
+    }
+    return pk;
+}
+
+struct DdrFeatures {
+    std::array<double, kDdrBands> bandsDb{};
+    double centroidHz = 0.0;
+    double peakDb = -300.0;
+};
+
+DdrFeatures ddrFeatures(const std::array<std::vector<float>, 2>& out, double fs) {
+    std::size_t n = 1;
+    while (n < std::max(out[0].size(), static_cast<std::size_t>(fs))) n <<= 1;
+    std::vector<double> energy(n / 2 + 1, 0.0);
+    std::vector<double> re(n);
+    std::vector<double> im(n);
+    DdrFeatures f;
+    double pk = 0.0;
+    for (const auto& ch : out) {
+        std::fill(re.begin(), re.end(), 0.0);
+        std::fill(im.begin(), im.end(), 0.0);
+        for (std::size_t i = 0; i < ch.size(); ++i) re[i] = ch[i];
+        ddrFft(re, im);
+        for (std::size_t k = 1; k < n / 2; ++k)
+            energy[k] += 2.0 * (re[k] * re[k] + im[k] * im[k]) / static_cast<double>(n) / fs;
+        pk = std::max(pk, ddrTruePeak(ch));
+    }
+    f.peakDb = 20.0 * std::log10(std::max(pk, 1e-15));
+    const double df = fs / static_cast<double>(n);
+    const double ratio = std::pow(16000.0 / 40.0, 1.0 / kDdrBands);
+    std::array<double, kDdrBands> e{};
+    double num = 0.0;
+    double den = 0.0;
+    for (std::size_t k = 1; k < energy.size(); ++k) {
+        const double hz = static_cast<double>(k) * df;
+        if (hz >= 20.0 && hz <= 16000.0) {
+            num += hz * energy[k];
+            den += energy[k];
+        }
+        if (hz < 40.0 || hz >= 16000.0) continue;
+        const int b = std::min(kDdrBands - 1, static_cast<int>(std::floor(std::log(hz / 40.0) / std::log(ratio))));
+        e[static_cast<std::size_t>(b)] += energy[k];
+    }
+    f.centroidHz = den > 0.0 ? num / den : 0.0;
+    double mx = 0.0;
+    for (const double v : e) mx = std::max(mx, v);
+    for (std::size_t b = 0; b < e.size(); ++b) f.bandsDb[b] = 10.0 * std::log10(std::max(e[b], mx * 1e-6 + 1e-300));
+    return f;
+}
+
+struct DdrSetting {
+    const char* name;
+    DigitalEra era;
+    float wavefold;
+};
+
+/// Iterum's mode-digital scenario (plugins/iterum/tests/unit/block_rate_test.cpp, digitalSettings()): 237 ms, feedback
+/// 0.55, Medium limiter, the era at Age 0.3, modulation 0.3 at 2.3 Hz (Triangle), mix 0.6, width 150 %, wavefold
+/// Serge with symmetry 0.2; input 1 kHz Hann bursts of 20 ms at 0.1 s and 1.4 s, amplitude 0.5; 2.5 s in 512-sample
+/// calls.
+std::array<std::vector<float>, 2> ddrRenderModeDigital(double fs, const DdrSetting& s) {
+    DigitalDelay delay;
+    delay.prepare(fs, 512, 10000.0f);
+    delay.reset();
+    delay.setTimeMode(TimeMode::Free);
+    delay.setTime(237.0f);
+    delay.setFeedback(0.55f);
+    delay.setLimiterCharacter(LimiterCharacter::Medium);
+    delay.setEra(s.era);
+    delay.setAge(0.3f);
+    delay.setModulationDepth(0.3f);
+    delay.setModulationRate(2.3f);
+    delay.setModulationWaveform(Waveform::Triangle);
+    delay.setMix(0.6f);
+    delay.setWidth(150.0f);
+    delay.setWavefoldAmount(s.wavefold);
+    delay.setWavefoldModel(WavefolderModel::Serge);
+    delay.setWavefoldSymmetry(0.2f);
+    const auto n = static_cast<std::size_t>(std::llround(2.5 * fs));
+    std::array<std::vector<float>, 2> out{std::vector<float>(n, 0.0f), std::vector<float>(n, 0.0f)};
+    for (std::size_t i = 0; i < n; ++i) {
+        const double t = static_cast<double>(i) / fs;
+        for (const double t0 : {0.1, 1.4}) {
+            if (t >= t0 && t < t0 + 0.02) {
+                const double w = 0.5 - 0.5 * std::cos(2.0 * kDdrPi * (t - t0) / 0.02);
+                out[0][i] = static_cast<float>(0.5 * w * std::sin(2.0 * kDdrPi * 1000.0 * (t - t0)));
+                out[1][i] = out[0][i];
+            }
+        }
+    }
+    BlockContext ctx;
+    ctx.sampleRate = fs;
+    ctx.tempoBPM = 120.0;
+    for (std::size_t at = 0; at < n; at += 512) {
+        const std::size_t len = std::min<std::size_t>(512, n - at);
+        ctx.blockSize = len;
+        delay.process(out[0].data() + at, out[1].data() + at, len, ctx);
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("DigitalDelay T9.42: the mode-digital render matches 44.1 kHz at every rate by stage",
+          "[features][digital-delay][rate]") {
+    // Step 1 (attribution): both stages, the era stage alone (wavefold 0), the wavefolder alone (era Pristine),
+    // neither, and Lo-Fi. The band distance and centroid bars hold for every setting. The true peak of "neither" is
+    // the loop's own (neither stage is in it: +1.07 / +0.95 dB at 48 / 96 kHz, reported, outside T9.42), so a stage's
+    // share of the peak row, its peak deviation less that of "neither" at the same rate, is held to the bar.
+    const DdrSetting neither{"neither (Pristine, wavefold 0)", DigitalEra::Pristine, 0.0f};
+    std::array<double, kDdrRates.size()> neitherPeakDb{};
+    {
+        const DdrFeatures reference = ddrFeatures(ddrRenderModeDigital(44100.0, neither), 44100.0);
+        for (std::size_t r = 0; r < kDdrRates.size(); ++r) {
+            if (kDdrRates[r] == 44100.0) continue;
+            neitherPeakDb[r] = ddrFeatures(ddrRenderModeDigital(kDdrRates[r], neither), kDdrRates[r]).peakDb -
+                               reference.peakDb;
+        }
+    }
+    const std::array<DdrSetting, 5> settings{{
+        {"both (80s Age 0.3, wavefold 15 % Serge)", DigitalEra::EightiesDigital, 15.0f},
+        {"era alone (80s Age 0.3, wavefold 0)", DigitalEra::EightiesDigital, 0.0f},
+        {"wavefolder alone (Pristine, wavefold 15 % Serge)", DigitalEra::Pristine, 15.0f},
+        {"neither (Pristine, wavefold 0)", DigitalEra::Pristine, 0.0f},
+        {"Lo-Fi Age 0.3, wavefold 15 % Serge", DigitalEra::LoFi, 15.0f},
+    }};
+    for (const auto& s : settings) {
+        const DdrFeatures reference = ddrFeatures(ddrRenderModeDigital(44100.0, s), 44100.0);
+        for (std::size_t r = 0; r < kDdrRates.size(); ++r) {
+            const double fs = kDdrRates[r];
+            if (fs == 44100.0) continue;
+            const DdrFeatures f = ddrFeatures(ddrRenderModeDigital(fs, s), fs);
+            double s2 = 0.0;
+            std::size_t worst = 0;
+            for (std::size_t b = 0; b < f.bandsDb.size(); ++b) {
+                const double d = f.bandsDb[b] - reference.bandsDb[b];
+                s2 += d * d;
+                if (std::fabs(d) > std::fabs(f.bandsDb[worst] - reference.bandsDb[worst])) worst = b;
+            }
+            const double distance = std::sqrt(s2 / kDdrBands);
+            const double centroidPct = 100.0 * (f.centroidHz - reference.centroidHz) / reference.centroidHz;
+            const double peakDb = f.peakDb - reference.peakDb;
+            WARN(s.name << " @ " << fs << " Hz: band_distance " << distance << " dB (worst band from "
+                        << 40.0 * std::pow(400.0, static_cast<double>(worst) / kDdrBands) << " Hz: "
+                        << f.bandsDb[worst] - reference.bandsDb[worst] << " dB), centroid " << centroidPct
+                        << " %, peak " << peakDb << " dB (the stage's share " << peakDb - neitherPeakDb[r]
+                        << " dB)");
+            CHECK(distance <= 1.5);
+            CHECK(std::fabs(centroidPct) <= 5.0);
+            CHECK(std::fabs(peakDb - neitherPeakDb[r]) <= 0.5);
+        }
+    }
+}
+
+TEST_CASE("DigitalDelay T9.42: echo times with the era on equal the 44.1 kHz ones within one sample",
+          "[features][digital-delay][rate]") {
+    // One 1 kHz Hann burst of 20 ms at 50 ms; 80s Age 0.3 with the mode-digital wavefold, no feedback, no modulation,
+    // wet only. The echo time is the lag of the cross-correlation peak of the left output with the input burst
+    // (parabolic), in seconds; the bar is one sample of the rate under test, on the era stage's share: the echo time
+    // with the era on less the one with it off (Pristine) at the same rate, against the same difference at 44.1 kHz.
+    // The Pristine echo itself is the loop's (early by 1 sample at 88.2 kHz, about 3 at 176.4 / 192 kHz; reported,
+    // outside T9.42).
+    const auto echoSeconds = [](double fs, float delayMs, DigitalEra era) {
+        DigitalDelay delay;
+        delay.prepare(fs, 512, 10000.0f);
+        delay.reset();
+        delay.setTimeMode(TimeMode::Free);
+        delay.setTime(delayMs);
+        delay.setFeedback(0.0f);
+        delay.setEra(era);
+        delay.setAge(0.3f);
+        delay.setModulationDepth(0.0f);
+        delay.setMix(1.0f);
+        delay.setWavefoldAmount(15.0f);
+        delay.setWavefoldModel(WavefolderModel::Serge);
+        delay.setWavefoldSymmetry(0.2f);
+        constexpr double t0 = 0.05;
+        const auto burstLen = static_cast<std::size_t>(std::llround(0.02 * fs));
+        const auto start = static_cast<std::size_t>(std::llround(t0 * fs));
+        std::vector<float> burst(burstLen);
+        for (std::size_t i = 0; i < burstLen; ++i) {
+            const double t = static_cast<double>(i) / fs;
+            const double w = 0.5 - 0.5 * std::cos(2.0 * kDdrPi * t / 0.02);
+            burst[i] = static_cast<float>(0.5 * w * std::sin(2.0 * kDdrPi * 1000.0 * t));
+        }
+        const auto n = static_cast<std::size_t>(std::llround((t0 + 0.1 + delayMs / 1000.0) * fs));
+        std::vector<float> left(n, 0.0f);
+        std::vector<float> right(n, 0.0f);
+        std::copy(burst.begin(), burst.end(), left.begin() + static_cast<std::ptrdiff_t>(start));
+        std::copy(burst.begin(), burst.end(), right.begin() + static_cast<std::ptrdiff_t>(start));
+        BlockContext ctx;
+        ctx.sampleRate = fs;
+        for (std::size_t at = 0; at < n; at += 512) {
+            const std::size_t len = std::min<std::size_t>(512, n - at);
+            ctx.blockSize = len;
+            delay.process(left.data() + at, right.data() + at, len, ctx);
+        }
+        const auto lagOf = [&](std::size_t lag) {
+            double s = 0.0;
+            for (std::size_t i = 0; i < burstLen && start + lag + i < n; ++i)
+                s += static_cast<double>(burst[i]) * left[start + lag + i];
+            return s;
+        };
+        const auto centre = static_cast<std::size_t>(std::llround(delayMs / 1000.0 * fs));
+        const auto span = static_cast<std::size_t>(std::llround(0.004 * fs));
+        std::size_t best = centre > span ? centre - span : 1;
+        const std::size_t first = best;
+        double bestV = lagOf(best);
+        for (std::size_t lag = first; lag <= centre + span; ++lag) {
+            const double v = lagOf(lag);
+            if (v > bestV) {
+                bestV = v;
+                best = lag;
+            }
+        }
+        const double a = lagOf(best - 1);
+        const double c = lagOf(best + 1);
+        const double den = a - 2.0 * bestV + c;
+        const double frac = den != 0.0 ? 0.5 * (a - c) / den : 0.0;
+        return (static_cast<double>(best) + frac) / fs;
+    };
+    for (const float delayMs : {1.0f, 1.25f, 1.5f, 2.0f, 3.0f, 237.0f}) {
+        const double reference = echoSeconds(44100.0, delayMs, DigitalEra::EightiesDigital);
+        const double referenceOff = echoSeconds(44100.0, delayMs, DigitalEra::Pristine);
+        for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+            const double here = echoSeconds(fs, delayMs, DigitalEra::EightiesDigital);
+            const double hereOff = echoSeconds(fs, delayMs, DigitalEra::Pristine);
+            const double share = ((here - hereOff) - (reference - referenceOff)) * fs;
+            WARN("delay " << delayMs << " ms @ " << fs << " Hz: echo at " << here * 1000.0 << " ms, at 44.1 kHz "
+                          << reference * 1000.0 << " ms, late by " << (here - reference) * fs
+                          << " samples; the era stage's share " << share << " samples");
+            CHECK(std::fabs(share) <= 1.0);
+        }
+    }
+}
+
+// =============================================================================
+// Block-rate audit T9.75 (RULE-1212-T942-DIGITAL-REMAINDER): the loop's echo time, the loop's peak and the Lo-Fi
+// island's peak against the 44.1 kHz reference
+// =============================================================================
+
+namespace {
+
+struct DdrLoop {
+    DigitalEra era = DigitalEra::Pristine;
+    float age = 0.3f;
+    float feedback = 0.55f;
+    float modDepth = 0.3f;
+    float wavefold = 0.0f;
+    float width = 150.0f;
+};
+
+/// ddrRenderModeDigital()'s render with the loop's settings open (the attribution of T9.75).
+std::array<std::vector<float>, 2> ddrRenderLoop(double fs, const DdrLoop& s) {
+    DigitalDelay delay;
+    delay.prepare(fs, 512, 10000.0f);
+    delay.reset();
+    delay.setTimeMode(TimeMode::Free);
+    delay.setTime(237.0f);
+    delay.setFeedback(s.feedback);
+    delay.setLimiterCharacter(LimiterCharacter::Medium);
+    delay.setEra(s.era);
+    delay.setAge(s.age);
+    delay.setModulationDepth(s.modDepth);
+    delay.setModulationRate(2.3f);
+    delay.setModulationWaveform(Waveform::Triangle);
+    delay.setMix(0.6f);
+    delay.setWidth(s.width);
+    delay.setWavefoldAmount(s.wavefold);
+    delay.setWavefoldModel(WavefolderModel::Serge);
+    delay.setWavefoldSymmetry(0.2f);
+    const auto n = static_cast<std::size_t>(std::llround(2.5 * fs));
+    std::array<std::vector<float>, 2> out{std::vector<float>(n, 0.0f), std::vector<float>(n, 0.0f)};
+    for (std::size_t i = 0; i < n; ++i) {
+        const double t = static_cast<double>(i) / fs;
+        for (const double t0 : {0.1, 1.4}) {
+            if (t >= t0 && t < t0 + 0.02) {
+                const double w = 0.5 - 0.5 * std::cos(2.0 * kDdrPi * (t - t0) / 0.02);
+                out[0][i] = static_cast<float>(0.5 * w * std::sin(2.0 * kDdrPi * 1000.0 * (t - t0)));
+                out[1][i] = out[0][i];
+            }
+        }
+    }
+    BlockContext ctx;
+    ctx.sampleRate = fs;
+    ctx.tempoBPM = 120.0;
+    for (std::size_t at = 0; at < n; at += 512) {
+        const std::size_t len = std::min<std::size_t>(512, n - at);
+        ctx.blockSize = len;
+        delay.process(out[0].data() + at, out[1].data() + at, len, ctx);
+    }
+    return out;
+}
+
+/// The echo time in seconds of one 1 kHz Hann burst of 20 ms at 50 ms through @p delayMs, no feedback, no
+/// modulation, wet only: the lag of the cross-correlation peak of the left output with the burst (parabolic).
+double ddrEchoSeconds(double fs, float delayMs, DigitalEra era) {
+    DigitalDelay delay;
+    delay.prepare(fs, 512, 10000.0f);
+    delay.reset();
+    delay.setTimeMode(TimeMode::Free);
+    delay.setTime(delayMs);
+    delay.setFeedback(0.0f);
+    delay.setEra(era);
+    delay.setAge(0.3f);
+    delay.setModulationDepth(0.0f);
+    delay.setMix(1.0f);
+    constexpr double t0 = 0.05;
+    const auto burstLen = static_cast<std::size_t>(std::llround(0.02 * fs));
+    const auto start = static_cast<std::size_t>(std::llround(t0 * fs));
+    std::vector<float> burst(burstLen);
+    for (std::size_t i = 0; i < burstLen; ++i) {
+        const double t = static_cast<double>(i) / fs;
+        const double w = 0.5 - 0.5 * std::cos(2.0 * kDdrPi * t / 0.02);
+        burst[i] = static_cast<float>(0.5 * w * std::sin(2.0 * kDdrPi * 1000.0 * t));
+    }
+    const auto n = static_cast<std::size_t>(std::llround((t0 + 0.1 + delayMs / 1000.0) * fs));
+    std::vector<float> left(n, 0.0f);
+    std::vector<float> right(n, 0.0f);
+    std::copy(burst.begin(), burst.end(), left.begin() + static_cast<std::ptrdiff_t>(start));
+    std::copy(burst.begin(), burst.end(), right.begin() + static_cast<std::ptrdiff_t>(start));
+    BlockContext ctx;
+    ctx.sampleRate = fs;
+    for (std::size_t at = 0; at < n; at += 512) {
+        const std::size_t len = std::min<std::size_t>(512, n - at);
+        ctx.blockSize = len;
+        delay.process(left.data() + at, right.data() + at, len, ctx);
+    }
+    const auto lagOf = [&](std::size_t lag) {
+        double s = 0.0;
+        for (std::size_t i = 0; i < burstLen && start + lag + i < n; ++i)
+            s += static_cast<double>(burst[i]) * left[start + lag + i];
+        return s;
+    };
+    const auto centre = static_cast<std::size_t>(std::llround(delayMs / 1000.0 * fs));
+    const auto span = static_cast<std::size_t>(std::llround(0.0004 * fs));
+    std::size_t best = centre > span ? centre - span : 1;
+    const std::size_t first = best;
+    double bestV = lagOf(best);
+    for (std::size_t lag = first; lag <= centre + span; ++lag) {
+        const double v = lagOf(lag);
+        if (v > bestV) {
+            bestV = v;
+            best = lag;
+        }
+    }
+    const double a = lagOf(best - 1);
+    const double c = lagOf(best + 1);
+    const double den = a - 2.0 * bestV + c;
+    const double frac = den != 0.0 ? 0.5 * (a - c) / den : 0.0;
+    return (static_cast<double>(best) + frac) / fs;
+}
+
+}  // namespace
+
+TEST_CASE("DigitalDelay T9.75: Pristine echo times equal the 44.1 kHz ones within one sample",
+          "[features][digital-delay][rate]") {
+    // The bar is one sample of the rate under test on the echo time in seconds against the 44.1 kHz echo of the same
+    // delay (T9.42's brief, asserted here for the loop itself). The search spans +-0.4 ms around the set delay, under
+    // half a period of the 1 kHz burst, so the correlation peak is the echo's, not a neighbouring cycle's.
+    for (const float delayMs : {1.0f, 1.25f, 1.5f, 2.0f, 3.0f, 37.3f, 237.0f, 375.0f}) {
+        const double reference = ddrEchoSeconds(44100.0, delayMs, DigitalEra::Pristine);
+        WARN("delay " << delayMs << " ms @ 44100 Hz: echo at " << reference * 1000.0 << " ms, late against the set "
+                      << "delay by " << (reference - delayMs / 1000.0) * 44100.0 << " samples");
+        for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+            const double here = ddrEchoSeconds(fs, delayMs, DigitalEra::Pristine);
+            WARN("delay " << delayMs << " ms @ " << fs << " Hz: echo at " << here * 1000.0 << " ms, late against "
+                          << "44.1 kHz by " << (here - reference) * fs << " samples");
+            CHECK(std::fabs(here - reference) * fs <= 1.0);
+        }
+    }
+}
+
+TEST_CASE("DigitalDelay T9.75: the Pristine mode-digital loop peaks as at 44.1 kHz at every rate",
+          "[features][digital-delay][rate]") {
+    // The mode-digital render with neither stage (Pristine, wavefold 0): its true peak within 0.5 dB of the 44.1 kHz
+    // render's (the block-rate probe's peak bar). The attribution renders (modulation off, feedback off, width 100 %)
+    // are reported.
+    const DdrLoop neither{};
+    const DdrLoop noMod{DigitalEra::Pristine, 0.3f, 0.55f, 0.0f, 0.0f, 150.0f};
+    const DdrLoop noFeedback{DigitalEra::Pristine, 0.3f, 0.0f, 0.3f, 0.0f, 150.0f};
+    const DdrLoop narrow{DigitalEra::Pristine, 0.3f, 0.55f, 0.3f, 0.0f, 100.0f};
+    const std::array<std::pair<const char*, DdrLoop>, 4> settings{{
+        {"neither (Pristine, wavefold 0)", neither},
+        {"neither, modulation 0", noMod},
+        {"neither, feedback 0", noFeedback},
+        {"neither, width 100 %", narrow},
+    }};
+    for (const auto& [name, s] : settings) {
+        const double referenceDb = ddrFeatures(ddrRenderLoop(44100.0, s), 44100.0).peakDb;
+        for (std::size_t r = 0; r < kDdrRates.size(); ++r) {
+            const double fs = kDdrRates[r];
+            if (fs == 44100.0) continue;
+            const double peakDb = ddrFeatures(ddrRenderLoop(fs, s), fs).peakDb - referenceDb;
+            WARN(name << " @ " << fs << " Hz: peak " << peakDb << " dB against 44.1 kHz");
+            if (&s == &settings[0].second) CHECK(std::fabs(peakDb) <= 0.5);
+        }
+    }
+}
+
+TEST_CASE("DigitalDelay T9.75: Lo-Fi Age 1 peaks as at 44.1 kHz at every rate", "[features][digital-delay][rate]") {
+    // Lo-Fi Age 1 (factor 4, 4 bit) in the mode-digital render without the wavefolder and the modulation (whose
+    // crossfades the loop's peak case covers): true peak within 0.5 dB and band distance within 1.5 dB of the
+    // 44.1 kHz render (the block-rate probe's bars).
+    const DdrLoop lofi{DigitalEra::LoFi, 1.0f, 0.55f, 0.0f, 0.0f, 150.0f};
+    const DdrFeatures reference = ddrFeatures(ddrRenderLoop(44100.0, lofi), 44100.0);
+    for (std::size_t r = 0; r < kDdrRates.size(); ++r) {
+        const double fs = kDdrRates[r];
+        if (fs == 44100.0) continue;
+        const DdrFeatures f = ddrFeatures(ddrRenderLoop(fs, lofi), fs);
+        double s2 = 0.0;
+        for (std::size_t b = 0; b < f.bandsDb.size(); ++b) {
+            const double d = f.bandsDb[b] - reference.bandsDb[b];
+            s2 += d * d;
+        }
+        const double distance = std::sqrt(s2 / kDdrBands);
+        const double peakDb = f.peakDb - reference.peakDb;
+        WARN("Lo-Fi Age 1 @ " << fs << " Hz: peak " << peakDb << " dB, band_distance " << distance << " dB");
+        CHECK(std::fabs(peakDb) <= 0.5);
+        CHECK(distance <= 1.5);
+    }
+}

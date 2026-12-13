@@ -147,6 +147,20 @@ struct BlockContext {
         const double totalQuarterNotes = static_cast<double>(timeSignatureNumerator) * quarterNotesPerBeat;
         return static_cast<size_t>(static_cast<double>(beatSamples) * totalQuarterNotes);
     }
+
+    /// @brief The exact length of one bar in samples, unrounded: numerator x (4 / denominator) quarters at the
+    /// current tempo (clamped as tempoToSamples clamps it). samplesPerBar() truncates through the beat, ~3.5
+    /// samples short per bar at 128 BPM / 44.1 kHz (BR-138); bar lines come from samplesToNextBoundary instead.
+    /// @return Samples per bar, 0 when sampleRate <= 0 or the denominator is 0
+    [[nodiscard]] constexpr double samplesPerBarExact() const noexcept {
+        if (sampleRate <= 0.0 || timeSignatureDenominator == 0) {
+            return 0.0;
+        }
+        const double clampedTempo = std::clamp(tempoBPM, kMinTempoBPM, kMaxTempoBPM);
+        const double quartersPerBar = static_cast<double>(timeSignatureNumerator) *
+                                      (4.0 / static_cast<double>(timeSignatureDenominator));
+        return quartersPerBar * (60.0 / clampedTempo) * sampleRate;
+    }
 };
 
 } // namespace Krate::DSP

@@ -105,6 +105,7 @@
 
 #include <catch2/catch_all.hpp>
 
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/effects/aether_reverb.h>
 
 #include <algorithm>
@@ -1023,12 +1024,15 @@ TEST_CASE("AetherReverb_CpuBudget", "[.perf][effects][aether]")
     // -------------------------------------------------------------------------
     // (b) N = 8, the shipped default
     // -------------------------------------------------------------------------
+    // diffusionFftSize @1024 / @4096 (RA-2), in 44.1 kHz ms at 48 kHz (block-rate T5.5)
+    const auto latency1024 = static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(1024.0, kSr48));
+    const auto latency4096 = static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(4096.0, kSr48));
     const Measurement shipped = measureSteady(specDefault());
     REQUIRE(shipped.finite);
     REQUIRE(shipped.recoveries == 0u);
     REQUIRE(shipped.shimmerActive);              // 48 kHz >= kShimmerMinSampleRate (RA-6)
     REQUIRE(shipped.bloomCount == 8u);           // driveBloom(8) really took 8 slots
-    REQUIRE(shipped.latencySamples == 1024u);    // diffusionFftSize @1024 (RA-2)
+    REQUIRE(shipped.latencySamples == latency1024);  // diffusionFftSize @1024 (RA-2)
     WARN(reportBlock("(b) shipped default - N=8, Granular shimmer + bloom + spectral @1024",
                      shipped.nsPerBlock, kBaselineDefaultNsPerBlock));
 
@@ -1043,7 +1047,7 @@ TEST_CASE("AetherReverb_CpuBudget", "[.perf][effects][aether]")
     REQUIRE(worst.recoveries == 0u);
     REQUIRE(worst.shimmerActive);
     REQUIRE(worst.bloomCount == static_cast<std::size_t>(AetherReverb::kMaxBloomResonators));
-    REQUIRE(worst.latencySamples == 4096u);
+    REQUIRE(worst.latencySamples == latency4096);
     WARN(reportBlock("(c) worst case - N=16, everything on, spectral @4096, size=density=1, "
                      "32 bloom resonators",
                      worst.nsPerBlock, kBaselineWorstNsPerBlock));
@@ -1059,7 +1063,7 @@ TEST_CASE("AetherReverb_CpuBudget", "[.perf][effects][aether]")
     // (and partly lossy) configuration.
     REQUIRE(frozen.frozen);
     REQUIRE(frozen.shimmerActive);
-    REQUIRE(frozen.latencySamples == 1024u);
+    REQUIRE(frozen.latencySamples == latency1024);
     WARN(reportBlock("(d) frozen - (b) with setFreeze(true) settled", frozen.nsPerBlock,
                      kBaselineFrozenNsPerBlock));
 
@@ -1071,7 +1075,7 @@ TEST_CASE("AetherReverb_CpuBudget", "[.perf][effects][aether]")
     REQUIRE(morph.recoveries == 0u);
     REQUIRE(morph.shimmerActive);
     REQUIRE(morph.bloomCount == 8u);
-    REQUIRE(morph.latencySamples == 1024u);
+    REQUIRE(morph.latencySamples == latency1024);
     // Precondition: the trajectory really does defeat the kMorphEpsilon gate.
     // >= 90 % rather than 100 % because a smoothed triangle crosses its own
     // target twice per traversal, and on those chunks the applied position's

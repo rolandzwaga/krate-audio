@@ -65,6 +65,7 @@
 #pragma once
 
 // Layer 0: Core
+#include <krate/dsp/core/control_clock.h>  // the FR-007 absolute grid (block-rate design 2.8)
 #include <krate/dsp/core/db_utils.h>  // detail::isFinite - NEVER std::isnan (-ffast-math)
 #include <krate/dsp/core/random.h>    // deriveStreamSeed
 
@@ -123,6 +124,8 @@ struct VoragoEngineConfig {
     bool atmosBlurEnabled = true;
     /// No Phase-10 consumer; off saves the freeze FFT and its ring.
     bool atmosFreezeEnabled = false;
+    /// Sizes at 44.1 kHz; the stage scales them with the rate and keeps its
+    /// latency equal in ms (block-rate audit T5.6, ruling R14 (a)).
     std::size_t atmosBlurFftSize = 1024;
     std::size_t atmosFreezeFftSize = 2048;
 
@@ -139,6 +142,9 @@ struct VoragoEngineConfig {
     /// macro needs it, and SC-022 clause 2 needs BOTH states reachable on the
     /// real object, so the flag is carried here rather than assumed.
     bool smearEnabled = true;
+    /// Size at 44.1 kHz; the stage scales it with the rate and reports
+    /// referenceScaledSamples(2048, fs), 46.44 ms at every rate (block-rate
+    /// audit T5.6, ruling R14 (a)).
     std::size_t smearFftSize = 2048;
 };
 
@@ -470,7 +476,7 @@ public:
         sumGain_.snapTo(sumGainForPolyphony(polyphony_));              // :263
         sumGainHeld_ = sumGain_.getCurrentValue();                     // :191
 
-        sampleCounter_ = 0;
+        controlClock_.prepare(ControlClock::fixedSamples(kControlChunkSamples));
         nonFinitePending_ = 0u;
         loopBusSumSq_ = 0.0;  // Phase 13d loop-bus meter (the voices turned it off)
         // The FR-051 change detector is rewound with the component it shadows:
@@ -539,6 +545,13 @@ public:
     }
 
     [[nodiscard]] bool isPrepared() const noexcept { return prepared_; }
+
+    /// @brief The FR-007 absolute 64-sample grid (block-rate design 2.8): a
+    ///        host's slicer reads it as its controller clock and never advances
+    ///        it (processStereoBlock does). prepare() and reset() / silence()
+    ///        rewind it; no call length moves its phase.
+    [[nodiscard]] ControlClock& controlClock() noexcept { return controlClock_; }
+    [[nodiscard]] const ControlClock& controlClock() const noexcept { return controlClock_; }
 
     /// @brief A PARTIAL accounting of the heap this engine holds.
     ///
@@ -961,7 +974,7 @@ public:
     }
     [[nodiscard]] float getSubTrackingAmount() const noexcept { return subTracking_; }
 
-    /// @brief WRITES `smearBase_`, NOT `smear_`.
+    /// @brief WRITES `smearBase_`, and the component as base + the last fold.
     ///
     /// FR-026's tidal fold re-writes the COMPONENT every control chunk as
     /// `clamp(smearBase_ + maxOverRenderingVoices(getTidalFogDepth()), 0, 1)`
@@ -969,16 +982,22 @@ public:
     /// overwritten on the next chunk and the Fog macro row would stop meaning
     /// anything. The component IS written here too, so the value is live before
     /// the first control step and so prepare() can snap the smoothers to it -
-    /// but `smearBase_` is the field the fold reads and `getSmearAmount()`
-    /// reports, because SC-009 clause 1 compares a row's base against the value
-    /// read back from that target's getter, and a getter reading the component
-    /// would compare against a number the matrix does not own.
+    /// but as `clamp(smearBase_ + lastFog_, 0, 1)`, the fog the last control step
+    /// folded (0 before the first step), so a repeated call with the same base
+    /// between two control steps writes exactly what that step wrote: the
+    /// processor re-applies its macros at every process() call, and a host block
+    /// that starts mid-chunk must not drop the fog for the rest of the chunk
+    /// (block-rate audit BR-221). `smearBase_` is the field the fold reads and
+    /// `getSmearAmount()` reports, because SC-009 clause 1 compares a row's base
+    /// against the value read back from that target's getter, and a getter
+    /// reading the component would compare against a number the matrix does not
+    /// own.
     void setSmearAmount(float a) noexcept {
         if (!detail::isFinite(a)) {
             return;  // FR-071: rejected, the previous value stands
         }
         smearBase_ = std::clamp(a, 0.0f, 1.0f);
-        smear_.setSmearAmount(smearBase_);
+        smear_.setSmearAmount(std::clamp(smearBase_ + lastFog_, 0.0f, 1.0f));
     }
     [[nodiscard]] float getSmearAmount() const noexcept { return smearBase_; }
 
@@ -1268,7 +1287,7 @@ public:
     ///   - `!prepared_`: `n` zeros on both channels, and nothing advances.
     ///
     /// @par Partition invariance (FR-007, SC-007)
-    /// The loop walks the ABSOLUTE 64-sample grid held in sampleCounter_, not
+    /// The loop walks the ABSOLUTE 64-sample grid held in controlClock_, not
     /// the caller's blocks: a control step lands once per 64 ELAPSED samples,
     /// never once per call. Every component in steps 2 and 3 carries its own
     /// absolute grid across calls (atmosphere_engine.h:699-707,
@@ -1293,11 +1312,11 @@ public:
 
         std::size_t done = 0;
         while (done < n) {
-            const auto phase = static_cast<std::size_t>(sampleCounter_ % kControlChunkSamples);
-            if (phase == 0u) {
+            if (controlClock_.atTick()) {
                 runPreRenderControlStep();
             }
-            const std::size_t slice = std::min(n - done, kControlChunkSamples - phase);
+            const std::size_t slice =
+                std::min(n - done, controlClock_.interval() - controlClock_.phase());
 
             // --- 1. the voice sum --------------------------------------------
             std::fill_n(busL_.data(), slice, 0.0f);
@@ -1395,9 +1414,9 @@ public:
             std::copy_n(busL_.data(), slice, outL + done);
             std::copy_n(busR_.data(), slice, outR + done);
 
-            sampleCounter_ += slice;
+            controlClock_.advance(slice);
             done += slice;
-            if (sampleCounter_ % kControlChunkSamples == 0u) {
+            if (controlClock_.atTick()) {
                 runPostRenderControlStep();
             }
         }
@@ -1622,12 +1641,23 @@ private:
         limiter_.reset();
         sumGain_.snapTo(sumGainForPolyphony(polyphony_));
         sumGainHeld_ = sumGain_.getCurrentValue();
-        sampleCounter_ = 0;
+        controlClock_.reset();
+        lastFog_ = 0.0f;  // BR-221: no control step has folded since the rewind
         nonFinitePending_ = 0u;
+        // Block-rate T9.6: the allocator back to what prepare() leaves (step 4).
+        // Its timestamps pick the slot of the next note (Oldest), and every slot
+        // has its own seed, so a pool left as the last pass used it starts the
+        // next note on another slot, another waveform, than a fresh engine.
+        allocator_.reset();
+        allocator_.setAllocationMode(AllocationMode::Oldest);
+        allocator_.setStealMode(StealMode::Hard);
+        static_cast<void>(allocator_.setVoiceCount(polyphony_));  // nothing to release: all idle
         // Every voice has just been reset(), so no slot is carrying a tail a
-        // teardown could still be needed for. voiceSerial_/nextSerial_ are
-        // deliberately NOT rewound: they are allocation ORDER, and the steal
-        // tie-break reads them for the life of the engine.
+        // teardown could still be needed for. Block-rate T9.6: the allocation
+        // serials restart with the pool, as in prepare(): every slot is idle, so
+        // no order is left for the steal tie-break to keep.
+        voiceSerial_.fill(std::uint64_t{0});
+        nextSerial_ = 1u;
         orphanTail_ = 0u;
         retriggerSlot_ = -1;
         // No note-on is in flight, so no teardown can be owed. lastStolenVoice_
@@ -1786,8 +1816,10 @@ private:
         // COMPONENT IS WRITTEN ONLY HERE. That is the whole precedence rule, and
         // it is why the Fog macro row survives the next control chunk. At tidal
         // depth 0 the fold is the identity and the component reads exactly
-        // smearBase_.
-        smear_.setSmearAmount(std::clamp(smearBase_ + fog, 0.0f, 1.0f));  // spectral_smear.h:376
+        // smearBase_. lastFog_ keeps the folded fog so that setSmearAmount(),
+        // called again between two steps, re-writes this same value (BR-221).
+        lastFog_ = fog;
+        smear_.setSmearAmount(std::clamp(smearBase_ + lastFog_, 0.0f, 1.0f));  // spectral_smear.h:376
     }
 
     /// @brief AFTER the slice that completed a chunk (plan S6.6 steps 6-7).
@@ -2004,11 +2036,16 @@ private:
     OnePoleSmoother sumGain_;   ///< FR-043, target 1/sqrt(polyphony)
     float sumGainHeld_ = 1.0f;  ///< read ONCE per control chunk (T015)
 
-    std::uint64_t sampleCounter_ = 0;  ///< the FR-007 absolute grid anchor
+    /// The FR-007 absolute grid anchor: interval kControlChunkSamples, set by
+    /// prepare(), rewound by clearRunState(), advanced only by processStereoBlock.
+    ControlClock controlClock_;
 
     /// FR-026's fold BASE. Written only by setSmearAmount and reported by
     /// getSmearAmount(); the COMPONENT is written by the control step.
     float smearBase_ = kDefaultSmearAmount;
+    /// The fog the last control step folded into the smear component (BR-221);
+    /// setSmearAmount writes `clamp(smearBase_ + lastFog_, 0, 1)`. Run state.
+    float lastFog_ = 0.0f;
     float smearDecoherence_ = kDefaultSmearDecoherence;
     float smearTilt_ = 0.0f;
     float ghostPeak_ = kGhostDefaultPeakLevel;  // 13c B-14

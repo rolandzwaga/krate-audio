@@ -1,0 +1,426 @@
+// ==============================================================================
+// ArpeggiatorCore step clock: partition-invariant step edges and bar lines in musical time
+// ==============================================================================
+// Block-rate audit T2.17 (BR-038, BR-075, BR-077, BR-138, BR-140, BR-172; design 2.11 / 2.15). The step clock is a
+// MusicalStepClock: a step edge is llround of its exact position, the same absolute sample however the host cuts
+// its calls; a host sync of a locked clock changes nothing, and a tempo change re-derives the next edge with the
+// NEW tempo; Retrigger Beat finds the bar line in musical time, rounded as the step edges are.
+//
+// The driver behaves like a host: per call it takes the PPQ at the call start (from the tempo map, the same value
+// in every plan), calls syncToMusicalPosition when it syncs (as Gradus does, every playing call), then
+// processBlock with that call's tempo, time signature, PPQ and transportPositionSamples. Every plan is also cut at
+// each scripted tempo change, so all plans see the same input. Plans compare EXACTLY (one build, one code path);
+// comparisons with a computed grid allow +/- 1 sample (the test's own double arithmetic is a separately compiled
+// computation, dsp/CLAUDE.md).
+// ==============================================================================
+
+#include <krate/dsp/processors/arpeggiator_core.h>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace Krate::DSP;
+
+namespace {
+
+struct AbsEvent {
+    ArpEvent::Type type = ArpEvent::Type::NoteOn;
+    std::uint8_t note = 0;
+    std::uint8_t velocity = 0;
+    std::int64_t sample = 0;
+    bool operator==(const AbsEvent&) const = default;
+};
+
+enum class HostSync : std::uint8_t { EveryCall, FirstCall, Never };
+
+struct TempoChange {
+    std::int64_t sample = 0;
+    double tempo = 120.0;
+};
+
+struct HostRun {
+    double fs = 44100.0;
+    std::vector<TempoChange> tempoMap{{0, 120.0}};  ///< sorted, the first at sample 0
+    std::int64_t total = 0;
+    bool ppqValid = true;  ///< false: no PPQ, transportPositionSamples counts samples from 0 (Ruinae's free-run)
+    HostSync sync = HostSync::EveryCall;
+    std::uint8_t numerator = 4;
+    std::uint8_t denominator = 4;
+};
+
+struct Plan {
+    std::string name;
+    std::vector<std::size_t> sizes;
+};
+
+std::vector<Plan> plans() {
+    std::vector<Plan> p;
+    for (const std::size_t n : {std::size_t{1}, std::size_t{2}, std::size_t{7}, std::size_t{16}, std::size_t{64},
+                                std::size_t{441}, std::size_t{512}, std::size_t{4096}, std::size_t{8192}}) {
+        p.push_back({std::to_string(n), {n}});
+    }
+    p.push_back({"varying", {1, 3, 17, 64, 500, 2048, 7, 333, 8192, 129, 4095, 2}});
+    p.push_back({"varying+zero", {0, 1, 3, 0, 17, 64, 500, 0, 2048, 7, 333, 8192, 129}});
+    return p;
+}
+
+/// The tempo segment that holds `sample`.
+std::size_t segmentAt(const HostRun& run, std::int64_t sample) {
+    std::size_t s = 0;
+    while (s + 1 < run.tempoMap.size() && run.tempoMap[s + 1].sample <= sample) ++s;
+    return s;
+}
+
+/// The host PPQ at `sample`, from the tempo map: the same value whichever call starts there.
+double ppqAt(const HostRun& run, std::int64_t sample) {
+    double ppq = 0.0;
+    for (std::size_t s = 0; s < run.tempoMap.size(); ++s) {
+        const std::int64_t start = run.tempoMap[s].sample;
+        if (start >= sample) break;
+        const std::int64_t end = (s + 1 < run.tempoMap.size()) ? std::min(run.tempoMap[s + 1].sample, sample) : sample;
+        ppq += static_cast<double>(end - start) * run.tempoMap[s].tempo / 60.0 / run.fs;
+    }
+    return ppq;
+}
+
+/// Drives a configured arp through `run` in calls of `sizes` (cycled), cut at every tempo change.
+std::vector<AbsEvent> runHost(ArpeggiatorCore& arp, const HostRun& run, const std::vector<std::size_t>& sizes) {
+    std::vector<AbsEvent> out;
+    std::array<ArpEvent, ArpeggiatorCore::kMaxEvents> events{};
+    std::int64_t start = 0;
+    std::size_t call = 0;
+    bool first = true;
+    while (start < run.total) {
+        const std::size_t seg = segmentAt(run, start);
+        std::int64_t limit = run.total;
+        if (seg + 1 < run.tempoMap.size()) limit = std::min(limit, run.tempoMap[seg + 1].sample);
+        const auto n = static_cast<std::size_t>(
+            std::min<std::int64_t>(static_cast<std::int64_t>(sizes[call++ % sizes.size()]), limit - start));
+
+        const double tempo = run.tempoMap[seg].tempo;
+        const double ppq = ppqAt(run, start);
+        BlockContext ctx;
+        ctx.sampleRate = run.fs;
+        ctx.blockSize = n;
+        ctx.tempoBPM = tempo;
+        ctx.timeSignatureNumerator = run.numerator;
+        ctx.timeSignatureDenominator = run.denominator;
+        ctx.isPlaying = true;
+        if (run.ppqValid) {
+            ctx.projectTimeMusic = ppq;
+            ctx.projectTimeMusicValid = true;
+            ctx.transportPositionSamples = std::llround(ppq * 60.0 / tempo * run.fs);
+            if (run.sync == HostSync::EveryCall || (run.sync == HostSync::FirstCall && first)) {
+                arp.syncToMusicalPosition(ppq);
+            }
+        } else {
+            ctx.transportPositionSamples = start;
+        }
+        first = false;
+
+        const std::size_t count = arp.processBlock(ctx, events);
+        for (std::size_t i = 0; i < count; ++i) {
+            out.push_back({events[i].type, events[i].note, events[i].velocity, start + events[i].sampleOffset});
+        }
+        start += static_cast<std::int64_t>(n);
+    }
+    return out;
+}
+
+using Setup = std::function<void(ArpeggiatorCore&)>;
+
+std::vector<AbsEvent> render(const Setup& setup, const HostRun& run, const std::vector<std::size_t>& sizes) {
+    auto arp = std::make_unique<ArpeggiatorCore>();
+    arp->prepare(run.fs, 8192);
+    arp->setEnabled(true);
+    arp->setMode(ArpMode::Up);
+    setup(*arp);
+    return runHost(*arp, run, sizes);
+}
+
+std::vector<AbsEvent> noteOns(const std::vector<AbsEvent>& events) {
+    std::vector<AbsEvent> ons;
+    for (const auto& e : events) {
+        if (e.type == ArpEvent::Type::NoteOn) ons.push_back(e);
+    }
+    return ons;
+}
+
+std::string describeFirstMismatch(const std::vector<AbsEvent>& ref, const std::vector<AbsEvent>& got) {
+    const std::size_t n = std::min(ref.size(), got.size());
+    for (std::size_t i = 0; i < n; ++i) {
+        if (!(ref[i] == got[i])) {
+            return "#" + std::to_string(i) + ": 512 has note " + std::to_string(ref[i].note) + " type " +
+                   std::to_string(static_cast<int>(ref[i].type)) + " at " + std::to_string(ref[i].sample) +
+                   ", plan has note " + std::to_string(got[i].note) + " type " +
+                   std::to_string(static_cast<int>(got[i].type)) + " at " + std::to_string(got[i].sample);
+        }
+    }
+    return "sizes " + std::to_string(ref.size()) + " vs " + std::to_string(got.size());
+}
+
+/// Every plan renders the 512 plan's event list exactly; returns that list.
+std::vector<AbsEvent> requireAllPlansAgree(const Setup& setup, const HostRun& run) {
+    const auto reference = render(setup, run, {512});
+    for (const auto& plan : plans()) {
+        const auto events = render(setup, run, plan.sizes);
+        INFO("plan " << plan.name << ": " << events.size() << " events, 512 has " << reference.size() << "; first "
+                     << "mismatch " << describeFirstMismatch(reference, events));
+        CHECK(events == reference);
+    }
+    return reference;
+}
+
+std::int64_t roundedSample(double exact) {
+    return static_cast<std::int64_t>(std::llround(exact));
+}
+
+void configureChord(ArpeggiatorCore& arp) {
+    arp.noteOn(60, 100);
+    arp.noteOn(64, 100);
+    arp.noteOn(67, 100);
+}
+
+}  // namespace
+
+TEST_CASE("ArpeggiatorCore_SyncedStepEdgesArePartitionInvariant", "[processors][arpeggiator][block-rate]") {
+    struct Case {
+        const char* name;
+        double tempo;
+        double fs;
+        NoteValue value;
+        double quarters;
+    };
+    for (const Case c : {Case{"120 BPM 1/16 44.1k", 120.0, 44100.0, NoteValue::Sixteenth, 0.25},
+                         Case{"140 BPM 1/64 44.1k", 140.0, 44100.0, NoteValue::SixtyFourth, 0.0625},
+                         Case{"140 BPM 1/64 48k", 140.0, 48000.0, NoteValue::SixtyFourth, 0.0625}}) {
+        INFO(c.name);
+        HostRun run;
+        run.fs = c.fs;
+        run.tempoMap = {{0, c.tempo}};
+        run.total = static_cast<std::int64_t>(10.0 * c.fs);
+        const Setup setup = [&](ArpeggiatorCore& arp) {
+            arp.setTempoSync(true);
+            arp.setNoteValue(c.value, NoteModifier::None);
+            configureChord(arp);
+        };
+        const auto reference = requireAllPlansAgree(setup, run);
+
+        const double step = c.quarters * 60.0 / c.tempo * c.fs;
+        const auto ons = noteOns(reference);
+        const auto expectedSteps = static_cast<std::size_t>(std::floor(static_cast<double>(run.total - 1) / step)) + 1;
+        CHECK(ons.size() == expectedSteps);
+        for (std::size_t k = 0; k < ons.size(); ++k) {
+            const std::int64_t grid = roundedSample(static_cast<double>(k) * step);
+            INFO("NoteOn " << k << " at " << ons[k].sample << ", grid " << grid);
+            CHECK(std::abs(ons[k].sample - grid) <= 1);
+        }
+    }
+}
+
+TEST_CASE("ArpeggiatorCore_TempoChangeStepLandsOnNewGrid", "[processors][arpeggiator][block-rate]") {
+    constexpr double kFs = 44100.0;
+
+    SECTION("1/2-note steps, 120 -> 140 BPM on beat 3 (mid-step)") {
+        HostRun run;
+        run.fs = kFs;
+        run.tempoMap = {{0, 120.0}, {66150, 140.0}};  // beat 3 at 120 BPM: ppq 3.0, inside the step ppq 2..4
+        run.total = 300000;
+        const Setup setup = [](ArpeggiatorCore& arp) {
+            arp.setTempoSync(true);
+            arp.setNoteValue(NoteValue::Half, NoteModifier::None);
+            configureChord(arp);
+        };
+        const auto reference = requireAllPlansAgree(setup, run);
+        // From ppq 3.0 at sample 66150 the steps at ppq 4, 6, 8 ... sit 1, 3, 5 ... quarters of 140 BPM later.
+        std::vector<std::int64_t> grid;
+        for (double q = 4.0; q < 20.0; q += 2.0) {
+            const auto s = roundedSample(66150.0 + (q - 3.0) * 60.0 / 140.0 * kFs);
+            if (s < run.total) grid.push_back(s);
+        }
+        std::vector<AbsEvent> after;
+        for (const auto& e : noteOns(reference)) {
+            if (e.sample >= 66150) after.push_back(e);
+        }
+        REQUIRE(after.size() == grid.size());
+        for (std::size_t i = 0; i < grid.size(); ++i) {
+            INFO("NoteOn " << i << " after the change at " << after[i].sample << ", grid " << grid[i]);
+            CHECK(std::abs(after[i].sample - grid[i]) <= 1);
+        }
+    }
+
+    SECTION("1/16, swing 50 %, 120 -> 140 BPM on a step boundary") {
+        HostRun run;
+        run.fs = kFs;
+        run.tempoMap = {{0, 120.0}, {44100, 140.0}};  // ppq 2.0: a pair boundary of the 1/16 grid
+        run.total = 140000;
+        const Setup setup = [](ArpeggiatorCore& arp) {
+            arp.setTempoSync(true);
+            arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+            arp.setSwing(50.0f);
+            configureChord(arp);
+        };
+        const auto reference = requireAllPlansAgree(setup, run);
+        // Pairs start every 0.5 quarters from ppq 2.0; the long half lasts 0.25 x 1.5 = 0.375 quarters.
+        std::vector<std::int64_t> grid;
+        for (int j = 0; j < 200; ++j) {
+            for (const double q : {0.5 * j, 0.5 * j + 0.375}) {
+                const auto s = roundedSample(44100.0 + q * 60.0 / 140.0 * kFs);
+                if (s < run.total) grid.push_back(s);
+            }
+        }
+        std::vector<AbsEvent> after;
+        for (const auto& e : noteOns(reference)) {
+            if (e.sample >= 44100) after.push_back(e);
+        }
+        REQUIRE(after.size() == grid.size());
+        for (std::size_t i = 0; i < grid.size(); ++i) {
+            INFO("NoteOn " << i << " after the change at " << after[i].sample << ", grid " << grid[i]);
+            CHECK(std::abs(after[i].sample - grid[i]) <= 1);
+        }
+    }
+}
+
+TEST_CASE("ArpeggiatorCore_RetriggerBeatBarLinesInMusicalTime", "[processors][arpeggiator][block-rate]") {
+    constexpr int kBars = 64;
+    struct Case {
+        double tempo;
+        double fs;
+    };
+    for (const Case c : {Case{128.0, 44100.0}, Case{128.0, 48000.0}, Case{140.0, 48000.0}, Case{174.0, 44100.0}}) {
+        INFO(c.tempo << " BPM, " << c.fs << " Hz");
+        HostRun run;
+        run.fs = c.fs;
+        run.tempoMap = {{0, c.tempo}};
+        const double bar = 4.0 * 60.0 / c.tempo * c.fs;
+        run.total = roundedSample(kBars * bar) + 100;
+        const Setup setup = [](ArpeggiatorCore& arp) {
+            arp.setTempoSync(true);
+            arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+            arp.setSwing(50.0f);
+            arp.setRetrigger(ArpRetriggerMode::Beat);
+            configureChord(arp);  // 16 steps over 3 notes: only a pattern restart puts note 60 on every downbeat
+        };
+        const auto reference = requireAllPlansAgree(setup, run);
+        const auto ons = noteOns(reference);
+        for (int b = 0; b <= kBars; ++b) {
+            const std::int64_t downbeat = roundedSample(b * bar);
+            const auto it = std::find_if(ons.begin(), ons.end(),
+                                         [&](const AbsEvent& e) { return std::abs(e.sample - downbeat) <= 1; });
+            INFO("bar " << b << " downbeat at " << downbeat);
+            REQUIRE(it != ons.end());
+            CHECK(it->note == 60);
+        }
+    }
+}
+
+TEST_CASE("ArpeggiatorCore_FreeRunRetriggerBeatUsesExactBar", "[processors][arpeggiator][block-rate]") {
+    constexpr int kBars = 64;
+    constexpr double kFs = 44100.0;
+    constexpr double kTempo = 128.0;
+    for (const float swing : {0.0f, 50.0f}) {
+        INFO("swing " << swing << " %");
+        HostRun run;
+        run.fs = kFs;
+        run.tempoMap = {{0, kTempo}};
+        run.ppqValid = false;
+        run.sync = HostSync::Never;
+        BlockContext barCtx;
+        barCtx.sampleRate = kFs;
+        barCtx.tempoBPM = kTempo;
+        const double bar = barCtx.samplesPerBarExact();  // 82687.5
+        run.total = roundedSample(kBars * bar) + 100;
+        const Setup setup = [swing](ArpeggiatorCore& arp) {
+            arp.setTempoSync(true);
+            arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+            arp.setSwing(swing);
+            arp.setRetrigger(ArpRetriggerMode::Beat);
+            configureChord(arp);
+        };
+        const auto reference = requireAllPlansAgree(setup, run);
+        const auto ons = noteOns(reference);
+        for (int b = 0; b <= kBars; ++b) {
+            const std::int64_t restart = roundedSample(b * bar);
+            const auto it = std::find_if(ons.begin(), ons.end(),
+                                         [&](const AbsEvent& e) { return std::abs(e.sample - restart) <= 1; });
+            INFO("bar " << b << " restart at " << restart);
+            REQUIRE(it != ons.end());
+            CHECK(it->note == 60);
+        }
+    }
+}
+
+TEST_CASE("ArpeggiatorCore_FreeRunStepsLandOnExactGrid", "[processors][arpeggiator][block-rate]") {
+    constexpr double kFs = 44100.0;
+    constexpr std::size_t kSteps = 1000;
+    struct Case {
+        const char* name;
+        bool tempoSync;
+        double step;
+    };
+    for (const Case c : {Case{"tempo sync 120 BPM 1/16, no host PPQ", true, 0.25 * 60.0 / 120.0 * kFs},
+                         Case{"free rate 7 Hz", false, kFs / 7.0}}) {
+        INFO(c.name);
+        HostRun run;
+        run.fs = kFs;
+        run.tempoMap = {{0, 120.0}};
+        run.ppqValid = false;
+        run.sync = HostSync::Never;
+        run.total = roundedSample(static_cast<double>(kSteps) * c.step) + 1;
+        const Setup setup = [&](ArpeggiatorCore& arp) {
+            arp.setTempoSync(c.tempoSync);
+            arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+            arp.setFreeRate(7.0f);
+            configureChord(arp);
+        };
+        const auto reference = requireAllPlansAgree(setup, run);
+        const auto ons = noteOns(reference);
+        REQUIRE(ons.size() == kSteps + 1);
+        for (std::size_t k = 0; k <= kSteps; ++k) {
+            const std::int64_t grid = roundedSample(static_cast<double>(k) * c.step);
+            INFO("NoteOn " << k << " at " << ons[k].sample << ", grid " << grid);
+            CHECK(std::abs(ons[k].sample - grid) <= 1);
+        }
+    }
+}
+
+TEST_CASE("ArpeggiatorCore_LockedSyncIsANoOp", "[processors][arpeggiator][block-rate]") {
+    constexpr double kFs = 44100.0;
+    for (const float swing : {0.0f, 50.0f}) {
+        INFO("swing " << swing << " %");
+        HostRun run;
+        run.fs = kFs;
+        run.tempoMap = {{0, 128.0}};  // 1/16 = 5167.96875 samples: fractional edges
+        run.total = 600000;
+        const Setup setup = [swing](ArpeggiatorCore& arp) {
+            arp.setTempoSync(true);
+            arp.setNoteValue(NoteValue::Sixteenth, NoteModifier::None);
+            arp.setSwing(swing);
+            configureChord(arp);
+        };
+        HostRun once = run;
+        once.sync = HostSync::FirstCall;
+        const auto reference = render(setup, once, {512});
+        REQUIRE(noteOns(reference).size() > 100);
+        for (const auto& plan : plans()) {
+            for (const HostSync sync : {HostSync::FirstCall, HostSync::EveryCall}) {
+                HostRun r = run;
+                r.sync = sync;
+                const auto events = render(setup, r, plan.sizes);
+                INFO("plan " << plan.name << (sync == HostSync::EveryCall ? ", sync every call" : ", sync once")
+                             << ": first mismatch " << describeFirstMismatch(reference, events));
+                CHECK(events == reference);
+            }
+        }
+    }
+}

@@ -243,3 +243,97 @@ TEST_CASE("PitchDetector: Edge cases", "[pitch_detector]") {
         CHECK(detectedFreq == Approx(440.0f).epsilon(0.1f));
     }
 }
+
+// ==============================================================================
+// Block-rate: the default window derives from the rate (BR-118)
+// ==============================================================================
+
+namespace {
+
+constexpr double kBlockRateRates[] = {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+
+// Push `seconds` of a unit sine (phase computed in double) into the detector.
+void pushSineSeconds(PitchDetector& detector, double frequency, double sampleRate,
+                     double seconds) {
+    const auto numSamples = static_cast<std::size_t>(seconds * sampleRate);
+    for (std::size_t i = 0; i < numSamples; ++i) {
+        const double phase = 6.283185307179586 * frequency * static_cast<double>(i) / sampleRate;
+        detector.push(static_cast<float>(std::sin(phase)));
+    }
+}
+
+} // namespace
+
+TEST_CASE("PitchDetector: default window detects as at 44.1 kHz at every rate",
+          "[pitch_detector][block-rate]") {
+    PitchDetector reference;
+    reference.prepare(44100.0);
+    const double hopMsAt44k1 = static_cast<double>(reference.hopSize()) * 1000.0 / 44100.0;
+
+    for (const double fs : kBlockRateRates) {
+        CAPTURE(fs);
+
+        // 200 and 300 Hz are detected at 44.1 kHz; so they are at every rate.
+        for (const double freq : {200.0, 300.0}) {
+            CAPTURE(freq);
+            PitchDetector detector;
+            detector.prepare(fs);
+            pushSineSeconds(detector, freq, fs, 0.5);
+            CHECK(detector.isPitchValid());
+        }
+
+        // Detections come at the 44.1 kHz hop in time.
+        PitchDetector detector;
+        detector.prepare(fs);
+        const double hopMs = static_cast<double>(detector.hopSize()) * 1000.0 / fs;
+        CHECK(hopMs == Approx(hopMsAt44k1).epsilon(0.02));
+    }
+
+    SECTION("an explicit window keeps today's behaviour") {
+        PitchDetector detector;
+        detector.prepare(96000.0, PitchDetector::kDefaultWindowSize);
+        CHECK(detector.hopSize() == PitchDetector::kDefaultWindowSize / 4);
+        // The lag cap stays at 255 samples, so a 200 Hz period (480 samples) is out
+        // of reach: whatever is detected lies above 96000 / 256 = 375 Hz.
+        pushSineSeconds(detector, 200.0, 96000.0, 0.5);
+        CHECK((!detector.isPitchValid() || detector.getDetectedFrequency() > 375.0f));
+    }
+}
+
+// ==============================================================================
+// Accuracy near the floor (RULE-1207-PITCHDETECTOR-BIAS)
+// ==============================================================================
+
+namespace {
+
+double centsBetween(double measured, double truth) {
+    return 1200.0 * std::log2(measured / truth);
+}
+
+} // namespace
+
+TEST_CASE("PitchDetector: default window is accurate near its floor at every rate",
+          "[pitch_detector][block-rate]") {
+    for (const double fs : kBlockRateRates) {
+        CAPTURE(fs);
+
+        // 200 and 300 Hz lie inside the default range (173-1000 Hz): within 3 cents.
+        for (const double freq : {200.0, 300.0}) {
+            CAPTURE(freq);
+            PitchDetector detector;
+            detector.prepare(fs);
+            pushSineSeconds(detector, freq, fs, 0.5);
+            REQUIRE(detector.isPitchValid());
+            const double cents = centsBetween(detector.getDetectedFrequency(), freq);
+            CAPTURE(cents);
+            CHECK(std::abs(cents) <= 3.0);
+        }
+
+        // 160 Hz is below the default window's floor (172.9 Hz): no valid pitch.
+        PitchDetector detector;
+        detector.prepare(fs);
+        pushSineSeconds(detector, 160.0, fs, 0.5);
+        CAPTURE(detector.getDetectedFrequency(), detector.getConfidence());
+        CHECK_FALSE(detector.isPitchValid());
+    }
+}

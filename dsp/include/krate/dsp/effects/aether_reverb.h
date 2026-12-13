@@ -633,7 +633,11 @@
 // >= 75 % overlap and FORBIDS it at 50 %, where Hann^2 is not COLA
 // (primitives/stft.h:225-228). The stage is switched at PREPARE and has NO
 // RUNTIME TOGGLE - a latency that changes mid-render is a click plus a host
-// renegotiation.
+// renegotiation. PrepareConfig::diffusionFftSize is the size AT 44.1 kHz:
+// diffusionFftSize_ = rateScaledPow2(it, fs), so the frame, hop and bin width
+// keep their 44.1 kHz ms and Hz (within the 48 / 44.1 ratio), and the latency
+// diffusionLatency_ = referenceScaledSamples(it, fs) is the same milliseconds at
+// every rate (block-rate audit T5.5, ruling R14 (a)). At 44.1 kHz both equal it.
 //
 // (a) SMEAR, REDRAWN EVERY HOP. Per bin, per channel:
 //         phase += amount * rng.nextFloat() * kPi
@@ -666,8 +670,8 @@
 //     samplesAvailable_ >= fftSize_ (:134-138), so no frame exists until fftSize
 //     samples have been pushed, while the consumer demands one output per input
 //     from the very first slice. The stage therefore emits literal 0.0f for the
-//     first spectralWarmupRemaining_ == diffusionFftSize_ output samples and only
-//     then starts draining wetFifoL_/R_.
+//     first spectralWarmupRemaining_ == diffusionLatency_ (>= fftSize) output
+//     samples and only then starts draining wetFifoL_/R_.
 //     DRAINING "AS SOON AS SOMETHING IS AVAILABLE" IS A DEFECT, and a subtle one:
 //     the pump produces its first hop inside the SAME slice whose push crosses
 //     fftSize, so the resulting offset is (ceil(fftSize/slice) - 1) * slice -
@@ -675,13 +679,13 @@
 //     fftSize = 1024. Never fftSize, and never the same twice. That would make
 //     getLatencySamples() wrong in every host, break SC-011's partition
 //     invariance and put SC-018 clause 5 out of reach. The counter makes the
-//     offset EXACTLY fftSize for every partition, which is what the dry path
+//     offset EXACTLY diffusionLatency_ for every partition, which is what the dry path
 //     aligns to and what SC-018 clause 5 asserts directly.
 //
 // (d) ONE LATENCY, BOTH PATHS. getLatencySamples() returns
-//     spectralEnabled_ ? diffusionFftSize_ : 0 and is constant for a prepared
-//     configuration. The dry runs through dryAlignL_/R_ at exactly fftSize
-//     samples so the engine reports ONE number. THE ALIGNMENT DELAY LINE IS
+//     spectralEnabled_ ? diffusionLatency_ : 0 and is constant for a prepared
+//     configuration. The dry runs through dryAlignL_/R_ at exactly
+//     diffusionLatency_ samples so the engine reports ONE number. THE ALIGNMENT DELAY LINE IS
 //     PREPARED WITH kInterpMarginSamples OF HEADROOM, and that is load-bearing
 //     rather than defensive: DelayLine::prepare stores
 //     maxDelaySamples_ = (size_t)(sampleRate * (double)maxDelaySeconds)
@@ -749,6 +753,7 @@
 #include <krate/dsp/core/interpolation.h>                  // L0  cubicHermiteInterpolate
 #include <krate/dsp/core/math_constants.h>                 // L0  kPi, kTwoPi, kHalfPi
 #include <krate/dsp/core/random.h>                         // L0  Xorshift32, deriveStreamSeed
+#include <krate/dsp/core/rate_reference.h>                 // L0  rateScaledPow2, referenceScaledSamples
 #include <krate/dsp/primitives/delay_line.h>               // L1  DelayLine, nextPowerOf2
 #include <krate/dsp/primitives/smoother.h>                 // L1  OnePoleSmoother, LinearRamp
 #include <krate/dsp/primitives/spectral_buffer.h>          // L1  SpectralBuffer
@@ -1717,8 +1722,8 @@ public:
         bool shimmerEnabled = true;
         PitchMode shimmerMode = PitchMode::Granular;  ///< pitch_shift_processor.h:58-63
         bool bloomEnabled = true;
-        bool spectralDiffusionEnabled = true;  ///< default ON; costs diffusionFftSize latency
-        std::size_t diffusionFftSize = 1024;   ///< clamped to [256, 4096], snapped down to a power of 2
+        bool spectralDiffusionEnabled = true;  ///< default ON; costs diffusionFftSize latency (in 44.1 kHz ms)
+        std::size_t diffusionFftSize = 1024;   ///< AT 44.1 kHz; clamped to [256, 4096], snapped down to a power of 2
         std::uint32_t seed = 1;
         /// specs/vorago-phase9-cavern-space: glide the delay READ LENGTH per
         /// sample across the control chunk instead of stepping it once per
@@ -1762,10 +1767,24 @@ public:
         maxBlockSamples_ = std::clamp(config.maxBlockSamples, std::size_t{64}, std::size_t{8192});
         maxDelaySeconds_ = std::clamp(config.maxDelaySeconds, 0.05f, 1.0f);
 
+        // Block-rate audit T5.5 (BR-214, BR-099, ruling R14 (a)): the configured
+        // size is the size AT 44.1 kHz. The frame, hop and bin width follow the
+        // rate (rateScaledPow2: 1x at 44.1 / 48, 2x at 88.2 / 96, 4x at 176.4 /
+        // 192 kHz), and the latency is the 44.1 kHz size in milliseconds at every
+        // rate (referenceScaledSamples). The warm-up can never be shorter than one
+        // frame, so where the octave rounding keeps a frame longer than that (below
+        // 44.1 kHz only) the latency is the frame. All integer arithmetic, exact at
+        // 44.1 kHz by rate_reference.h's branch: every value there is unchanged.
         const std::size_t requestedFft =
             std::clamp(config.diffusionFftSize, std::size_t{256}, std::size_t{4096});
-        diffusionFftSize_ = std::clamp(std::bit_floor(requestedFft), std::size_t{256}, std::size_t{4096});
+        const std::size_t fftAt44k1 =
+            std::clamp(std::bit_floor(requestedFft), std::size_t{256}, std::size_t{4096});
+        diffusionFftSize_ =
+            std::clamp(rateScaledPow2(fftAt44k1, sampleRate_), std::size_t{256}, std::size_t{16384});
         diffusionHopSize_ = diffusionFftSize_ / 4u;  // 75 % overlap, FR-060
+        diffusionLatency_ = std::max(
+            static_cast<std::size_t>(referenceScaledSamples(static_cast<double>(fftAt44k1), sampleRate_)),
+            diffusionFftSize_);
 
         spectralEnabled_ = config.spectralDiffusionEnabled;
         bloomEnabled_ = config.bloomEnabled;
@@ -1966,19 +1985,22 @@ public:
             specL_.prepare(diffusionFftSize_);
             specR_.prepare(diffusionFftSize_);
 
-            // THE RING IS 2 * fftSize == 8 * hop, AND BOTH FACTS ARE USED.
-            // Power of two, so the per-sample read wraps with a mask; an exact
-            // multiple of hop, so a whole hop-sized pull always lands in one
-            // contiguous run and OverlapAdd::pullSamples (which needs a
-            // contiguous destination, primitives/stft.h:325-345) can write
-            // straight into it. The occupancy never exceeds hop + one slice.
-            const std::size_t ring = 2u * diffusionFftSize_;
+            // THE RING IS bit_ceil(2 * fftSize + pad), pad = latency - fftSize (0 at
+            // 44.1 kHz, where it is 2 * fftSize == 8 * hop as before), AND BOTH ITS
+            // FACTS ARE USED. Power of two, so the per-sample read wraps with a
+            // mask; a power of two >= fftSize is an exact multiple of hop, so a
+            // whole hop-sized pull always lands in one contiguous run and
+            // OverlapAdd::pullSamples (which needs a contiguous destination,
+            // primitives/stft.h:325-345) can write straight into it. The occupancy
+            // never exceeds hop + one slice + pad: the warm-up holds the read
+            // cursor for `pad` samples after the first frame.
+            const std::size_t ring = std::bit_ceil(diffusionFftSize_ + diffusionLatency_);
             wetFifoL_.assign(ring, 0.0f);
             wetFifoR_.assign(ring, 0.0f);
             wetFifoMask_ = ring - std::size_t{1};
 
-            // FR-062: the dry path carries the SAME fftSize so the engine reports
-            // ONE latency. kInterpMarginSamples of headroom is load-bearing, not
+            // FR-062: the dry path carries the SAME latency (diffusionLatency_) so
+            // the engine reports ONE latency. kInterpMarginSamples of headroom is load-bearing, not
             // defensive - see banner item (13d): DelayLine::read() clamps to
             // maxDelaySamples_ = (size_t)(sr * (double)maxDelaySeconds)
             // (primitives/delay_line.h:267-269, :293), and the float round-trip
@@ -1989,7 +2011,7 @@ public:
             // (primitives/delay_line.h:86) and an implicit double argument is a
             // C4244 against the zero-warning gate.
             const float alignSeconds = static_cast<float>(
-                static_cast<double>(diffusionFftSize_ + kInterpMarginSamples) / sampleRate_);
+                static_cast<double>(diffusionLatency_ + kInterpMarginSamples) / sampleRate_);
             dryAlignL_.prepare(sampleRate_, alignSeconds);
             dryAlignR_.prepare(sampleRate_, alignSeconds);
         } else {
@@ -2007,7 +2029,7 @@ public:
         wetFifoRead_ = 0;
         wetFifoWrite_ = 0;
         wetFifoCount_ = 0;
-        spectralWarmupRemaining_ = spectralEnabled_ ? diffusionFftSize_ : std::size_t{0};
+        spectralWarmupRemaining_ = spectralEnabled_ ? diffusionLatency_ : std::size_t{0};
 
         // --- step 12: the life modulators (FR-070 - FR-074, plan S7.12) ------
         // BOTH RATES ARE PINNED HERE, NOT INHERITED - see banner item (8b). The
@@ -2179,7 +2201,7 @@ public:
         wetFifoRead_ = 0;
         wetFifoWrite_ = 0;
         wetFifoCount_ = 0;
-        spectralWarmupRemaining_ = spectralEnabled_ ? diffusionFftSize_ : std::size_t{0};
+        spectralWarmupRemaining_ = spectralEnabled_ ? diffusionLatency_ : std::size_t{0};
         dryAlignL_.reset();
         dryAlignR_.reset();
 
@@ -2876,12 +2898,16 @@ public:
     }
 
     /// @brief Reported algorithmic latency. FR-084, RA-2.
-    /// @return diffusionFftSize when the spectral stage is enabled at prepare,
-    ///         otherwise exactly 0. Constant for a prepared configuration - no
-    ///         setter changes it. The shimmer taps' latency is NOT included:
-    ///         they live inside the feedback loop.
+    /// @return the diffusion latency when the spectral stage is enabled at
+    ///         prepare, otherwise exactly 0: PrepareConfig::diffusionFftSize
+    ///         samples at 44.1 kHz and the same milliseconds at every rate
+    ///         (referenceScaledSamples; 1024 -> 1024 / 1115 / 2048 / 2229 / 4096
+    ///         / 4458 at 44.1 / 48 / 88.2 / 96 / 176.4 / 192 kHz, 23.22 ms).
+    ///         Constant for a prepared configuration - no setter changes it. The
+    ///         shimmer taps' latency is NOT included: they live inside the
+    ///         feedback loop.
     [[nodiscard]] std::size_t getLatencySamples() const noexcept {
-        return spectralEnabled_ ? diffusionFftSize_ : std::size_t{0};
+        return spectralEnabled_ ? diffusionLatency_ : std::size_t{0};
     }
 
     /// @brief Copy the currently applied N x N morph matrix, row-major.
@@ -3055,7 +3081,10 @@ private:
     /// unless S, decaySeconds or damping actually moved.
     static constexpr float kJotRecomputeEpsilon = 1e-7f;
     /// FR-031: T60_nyq = T60_dc * kDampingNyquistRatio^damping, i.e. 20x
-    /// shorter at Nyquist at damping = 1 (fdn_reverb.h:578-580).
+    /// shorter at Nyquist at damping = 1 (fdn_reverb.h:578-580). Damping sets
+    /// the decay at the 44.1 kHz Nyquist (22.05 kHz); at other rates the
+    /// damping filter keeps the 44.1 kHz filter's gain at 11.025 kHz
+    /// (jotDampingCoeff, BR-044).
     static constexpr float kDampingNyquistRatio = 0.05f;
 
     /// "No owner" sentinel for bloomOwner_ / bloomVoiceId_, matching
@@ -3413,11 +3442,9 @@ private:
         for (std::size_t i = 0; i < numChannels_; ++i) {
             const float m = effectiveDelay_[i];
             const float gDC = std::pow(10.0f, -3.0f * m / (t60dc * sr));
-            const float gNyq = std::pow(10.0f, -3.0f * m / (t60nyq * sr));
             feedbackGain_[i] = std::min(gDC, 1.0f);
-            float ratio = (gDC > 1e-10f) ? (gNyq / gDC) : 1.0f;
-            ratio = std::clamp(ratio, 0.0f, 1.0f);
-            dampCoeff_[i] = std::clamp((2.0f * ratio) / (1.0f + ratio), 0.001f, 1.0f);
+            dampCoeff_[i] = std::clamp(static_cast<float>(jotDampingCoeff(t60dc, t60nyq, m / sr, sr)),
+                                       0.001f, 1.0f);
         }
     }
 
@@ -4045,7 +4072,7 @@ private:
             case 9:
                 // The wet FIFO and the warm-up counter together. Re-arming the
                 // counter is what keeps getLatencySamples() honest across a
-                // clear: the stage owes the caller diffusionFftSize_ literal
+                // clear: the stage owes the caller diffusionLatency_ literal
                 // zeros again, exactly as after prepare() (FR-062, FR-084).
                 std::fill(wetFifoL_.begin(), wetFifoL_.end(), 0.0f);
                 std::fill(wetFifoR_.begin(), wetFifoR_.end(), 0.0f);
@@ -4053,7 +4080,7 @@ private:
                 wetFifoWrite_ = 0;
                 wetFifoCount_ = 0;
                 spectralWarmupRemaining_ =
-                    spectralEnabled_ ? diffusionFftSize_ : std::size_t{0};
+                    spectralEnabled_ ? diffusionLatency_ : std::size_t{0};
                 break;
             // dryAlignL_/R_ are deliberately absent - see kClearStageCount.
             // PitchShiftProcessor::reset() is a documented no-op when unprepared
@@ -4403,8 +4430,8 @@ private:
         for (std::size_t k = 0; k < slice; ++k) {
             dryAlignL_.write(dryScratchL_[k]);
             dryAlignR_.write(dryScratchR_[k]);
-            dryScratchL_[k] = dryAlignL_.read(diffusionFftSize_);
-            dryScratchR_[k] = dryAlignR_.read(diffusionFftSize_);
+            dryScratchL_[k] = dryAlignL_.read(diffusionLatency_);
+            dryScratchR_[k] = dryAlignR_.read(diffusionLatency_);
         }
 
         stftL_.pushSamples(wetScratchL_.data(), slice);
@@ -4427,8 +4454,10 @@ private:
             olaL_.synthesize(specL_);
             olaR_.synthesize(specR_);
 
-            // Defensive only: the occupancy never exceeds hop + one slice, and
-            // the ring is 2 * fftSize == 8 * hop. If it ever did, dropping the
+            // Defensive only: the occupancy never exceeds hop + one slice + pad
+            // (pad = diffusionLatency_ - diffusionFftSize_, the samples the
+            // warm-up holds back), and the ring is bit_ceil(2 * fftSize + pad).
+            // If it ever did, dropping the
             // OLDEST samples is the one behaviour that cannot read unwritten
             // memory or run the read cursor past the write cursor.
             if ((wetFifoCount_ + hop) > ring) {
@@ -4460,8 +4489,9 @@ private:
 
         // The FIFO underflow rule (banner item (13c)): emit literal 0.0f for the
         // first spectralWarmupRemaining_ output samples and DO NOT touch the read
-        // cursor while doing so. That zero-fill IS the fftSize offset the dry path
-        // was just aligned to.
+        // cursor while doing so. That zero-fill IS the diffusionLatency_ offset the
+        // dry path was just aligned to: fftSize, plus the pad that makes it the
+        // 44.1 kHz milliseconds at this rate (0 at 44.1 kHz).
         //
         // THE COUNTER IS THE RULE, NOT "emit zeros whenever the FIFO happens to be
         // empty" - and that difference is load-bearing, not defensive. Draining as
@@ -4473,8 +4503,8 @@ private:
         // never the same twice. getLatencySamples() would then be a lie in every
         // host, SC-011's partition invariance would fail, and SC-018 clause 5's
         // "the first getLatencySamples() samples are exactly 0.0f" would be
-        // unreachable. Counting down from diffusionFftSize_ makes the offset
-        // EXACTLY fftSize for every partition.
+        // unreachable. Counting down from diffusionLatency_ (>= fftSize) makes the
+        // offset EXACTLY the reported latency for every partition.
         //
         // After the warm-up the FIFO can never run dry: by output index n the pump
         // has been given n + 1 samples, which is at least
@@ -4854,6 +4884,9 @@ private:
     float maxDelaySeconds_ = 0.50f;
     std::size_t diffusionFftSize_ = 1024;
     std::size_t diffusionHopSize_ = 256;
+    /// Warm-up and dry alignment, == getLatencySamples() when the stage is on:
+    /// the 44.1 kHz FFT size in milliseconds at the prepared rate, >= the frame.
+    std::size_t diffusionLatency_ = 1024;
     bool spectralEnabled_ = true;
     bool bloomEnabled_ = true;
     bool shimmerAllocated_ = true;
@@ -5009,8 +5042,8 @@ private:
     SpectralBuffer specR_;
     Xorshift32 smearRngL_{1u};
     Xorshift32 smearRngR_{1u};
-    /// Exactly 2 * diffusionFftSize_ == 8 * diffusionHopSize_ floats. Power of
-    /// two, so the per-sample read wraps with wetFifoMask_; exact multiple of the
+    /// bit_ceil(diffusionFftSize_ + diffusionLatency_) floats (2 * fftSize == 8 *
+    /// hop at 44.1 kHz). Power of two, so the per-sample read wraps with wetFifoMask_; exact multiple of the
     /// hop, so every hop-sized OverlapAdd::pullSamples lands in one contiguous
     /// run. Empty when the stage is disabled at prepare.
     std::vector<float> wetFifoL_;
@@ -5020,11 +5053,11 @@ private:
     std::size_t wetFifoWrite_ = 0;
     std::size_t wetFifoCount_ = 0;
     /// Output samples still owed a literal 0.0f, counted down from
-    /// diffusionFftSize_. This - not "the FIFO happens to be empty" - is what
+    /// diffusionLatency_. This - not "the FIFO happens to be empty" - is what
     /// makes the reported latency exact and partition-independent; see the long
     /// note in runSpectralStage().
     std::size_t spectralWarmupRemaining_ = 0;
-    DelayLine dryAlignL_;  ///< FR-062, exactly fftSize samples
+    DelayLine dryAlignL_;  ///< FR-062, exactly diffusionLatency_ samples
     DelayLine dryAlignR_;
 
     // ---- life modulators (6 objects at N = 8, 10 at N = 16 - FR-006) ----

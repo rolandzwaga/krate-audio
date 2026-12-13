@@ -335,7 +335,13 @@ TEST_CASE("Profundum_ProcessorScriptRender", "[profundum][probe]") {
         REQUIRE(move.sample % kBlock != 0u);
 
         const esPt::VoiceEngineTaps proc = renderScriptThroughProcessor(s, false, -1, ctx);
-        const esPt::VoiceEngineTaps direct = esPt::voiceEngineRender(s);
+        // Block-rate T3.3 (design 5.1, ruling R1): Morph Position is Continuous, so the processor hands the point to
+        // the engine at the first reference-cell tick at or after its sample (one tick every
+        // ControlClock::referenceTime(512, fs) samples from activation); the engine-direct reference sets it there.
+        const std::size_t cell = Krate::DSP::ControlClock::referenceTime(512, s.fs);
+        esPt::VoiceEngineScript atTick = s;
+        atTick.events.back().sample = move.sample + (cell - move.sample % cell) % cell;
+        const esPt::VoiceEngineTaps direct = esPt::voiceEngineRender(atTick);
         REQUIRE(ctx.stop.empty());
         CHECK(fx->proc->endpointRejectionsForTest() == 0u);
         REQUIRE(proc.sumL.size() == kTotal);

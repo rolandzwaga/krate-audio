@@ -746,3 +746,7 @@ To add new persistent parameters:
 5. **If renumbering enums**: Add migration block for `version < N+1` (see ModSource migration above)
 6. **Test round-trip**: Save state, load state, verify all values restored
 7. **Test backward compatibility**: Load old preset (version < N+1), verify defaults applied correctly
+
+## Pending Values in getState (block-rate audit)
+
+Automation delivered to a slice but not yet applied must still be saved: `Processor::getState` calls `HostBlockSlicer::readPending` (safe from any thread) so the saved value is the latest one the host sent. After `setState`, the processor calls `HostBlockSlicer::requestStateLoaded()`: the slicer drops the stale pending curve values and pushes the loaded ones once, at the next slice start, before any further delivery. `Processor::getState` stays the only writer of component state and `setState` the only apply path (`specs/state-path-audit/`).

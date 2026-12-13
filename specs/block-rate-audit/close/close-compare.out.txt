@@ -1,0 +1,39 @@
+## iterum: listed 319, stale 5, still failing 314, unlisted failing 0
+## disrumpo: listed 954, stale 15, still failing 939, unlisted failing 25
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_0|preset:Chaos/Henon_Map|rate|96k vs 44.1k|tail_minus60_ms value=-20.7 bar=14.68 126.1 ms here, 146.8 ms at 44.1k
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_0|preset:Chaos/Henon_Map|rate|192k vs 44.1k|onset_ms[1] value=5.7653182 bar=1 28.24 ms after the event here, 22.47 ms at 44.1k
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_0|preset:Morph/Smooth_Crossfade|rate|48k vs 44.1k|decay_ms value=-3.5658662 bar=2.7109216 131.98 ms here, 135.55 ms at 44.1k
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_0|preset:Morph/Smooth_Crossfade|rate|96k vs 44.1k|decay_ms value=-3.5169933 bar=2.7109216 132.03 ms here, 135.55 ms at 44.1k
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_0|preset:Morph/Smooth_Crossfade|rate|192k vs 44.1k|decay_ms value=-3.508185 bar=2.7109216 132.04 ms here, 135.55 ms at 44.1k
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_0|preset:Pads/Evolving_Texture|rate|96k vs 44.1k|tail_minus60_ms value=43 bar=12.33 166.3 ms here, 123.3 ms at 44.1k
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_0|preset:Pads/Evolving_Texture|rate|192k vs 44.1k|release_ms value=-2.9548746 bar=1 40.74 ms here, 43.695 ms at 44.1k
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_1|preset:Morph/Digital_Organic|rate|48k vs 44.1k|onset_ms[0] value=-26.374298 bar=1 18.69 ms after the event here, 45.07 ms at 44.1k
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_1|preset:Morph/Digital_Organic|rate|96k vs 44.1k|onset_ms[0] value=2.2493304 bar=1 47.32 ms after the event here, 45.07 ms at 44.1k
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_1|preset:Morph/Digital_Organic|rate|192k vs 44.1k|onset_ms[0] value=2.2626011 bar=1 47.33 ms after the event here, 45.07 ms at 44.1k
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_3|preset:Chaos/Slow_Chaos|rate|96k vs 44.1k|attack_ms value=12.078224 bar=2.1598399 120.07 ms here, 107.99 ms at 44.1k
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_3|preset:Chaos/Slow_Chaos|rate|192k vs 44.1k|attack_ms value=12.155154 bar=2.1598399 120.15 ms here, 107.99 ms at 44.1k
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_4|preset:Chaos/Chaotic_Sweep|rate|96k vs 44.1k|onset_ms[1] value=1.5861782 bar=1 21.83 ms after the event here, 20.25 ms at 44.1k
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_4|preset:Chaos/Chaotic_Sweep|rate|192k vs 44.1k|tail_minus60_ms value=9.5 bar=6.59 75.4 ms here, 65.9 ms at 44.1k
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_4|preset:Chaos/Chaotic_Sweep|rate|192k vs 44.1k|release_ms value=1.2784596 bar=1 7.8883 ms here, 6.6098 ms at 44.1k
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_4|preset:Morph/Three_Node_Blend|rate|192k vs 44.1k|release_ms value=-1.2158093 bar=1 35.471 ms here, 36.687 ms at 44.1k
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_5|preset:Experimental/Spectral_Scatter|rate|48k vs 44.1k|release_ms value=-45.821223 bar=3.1940743 113.88 ms here, 159.7 ms at 44.1k
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_6|preset:Pads/Spectral_Pad|rate|96k vs 44.1k|rms_db value=-0.60451913 bar=0.5 -22.63 dBFS here, -22.02 at 44.1k
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_6|preset:Pads/Spectral_Pad|rate|96k vs 44.1k|band_distance_db value=1.6383442 bar=1.5 worst band from 1027 Hz: -7.899 dB
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_6|preset:Pads/Spectral_Pad|rate|192k vs 44.1k|rms_db value=-0.62228258 bar=0.5 -22.65 dBFS here, -22.02 at 44.1k
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_6|preset:Pads/Spectral_Pad|rate|192k vs 44.1k|band_distance_db value=1.5989851 bar=1.5 worst band from 1027 Hz: -7.682 dB
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_6|preset:Pads/Spectral_Pad|rate|192k vs 44.1k|correlation value=0.052996028 bar=0.05 0.271 here, 0.218 at 44.1k
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_7|preset:Chaos/Fast_Chaos|rate|48k vs 44.1k|onset_ms[1] value=5.9376771 bar=1 43.61 ms after the event here, 37.67 ms at 44.1k
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_7|preset:Chaos/Fast_Chaos|rate|48k vs 44.1k|attack_ms value=-100.42945 bar=2.8773744 43.439 ms here, 143.87 ms at 44.1k
+  UNLISTED Disrumpo_BlockRate_Presets_Rate_7|preset:Chaos/Fast_Chaos|rate|48k vs 44.1k|decay_ms value=28.315177 bar=1.1613042 86.38 ms here, 58.065 ms at 44.1k
+## ruinae: listed 1465, stale 1, still failing 1464, unlisted failing 1
+  UNLISTED Ruinae_BlockRate_Presets_Rate_7|preset:Rhythmic/Sidechain_Wash|rate|48k vs 44.1k|peak_db value=1.0833174 bar=0.5 -9.593 dBFS here, -10.68 at 44.1k
+## innexus: listed 261, stale 0, still failing 261, unlisted failing 0
+## gradus: listed 25, stale 0, still failing 25, unlisted failing 0
+## membrum: listed 237, stale 0, still failing 237, unlisted failing 2
+  UNLISTED Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Unnatural/Drone and Sustain|rate|96k vs 44.1k|peak_db value=-1.0055475 bar=0.5 -8.011 dBFS here, -7.006 at 44.1k
+  UNLISTED Membrum_BlockRate_Presets_Rate_0|preset:Kit Presets/Unnatural/Drone and Sustain|rate|192k vs 44.1k|peak_db value=-0.9568261 bar=0.5 -7.962 dBFS here, -7.006 at 44.1k
+## seraphis: listed 372, stale 0, still failing 372, unlisted failing 0
+## vorago: listed 544, stale 0, still failing 544, unlisted failing 0
+## profundum: listed 149, stale 0, still failing 149, unlisted failing 2
+  UNLISTED Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Eight Oh Boom|rate|96k vs 44.1k|release_ms value=2.0569854 bar=1.4426763 74.191 ms here, 72.134 ms at 44.1k
+  UNLISTED Profundum_BlockRate_Presets_Rate_4|preset:Kicks/Eight Oh Boom|rate|192k vs 44.1k|release_ms value=1.5475891 bar=1.4426763 73.681 ms here, 72.134 ms at 44.1k

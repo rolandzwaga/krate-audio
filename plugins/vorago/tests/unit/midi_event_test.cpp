@@ -453,10 +453,16 @@ TEST_CASE("Vorago_MidiEventTranslation", "[vorago][processor][midi]") {
                             std::span<const std::size_t>(pattern));
             REQUIRE(fx.capturedL.size() == kInvarianceSamples);
             if (probeSlices) {
-                // FR-026's seam: one event-free 4096 block renders as 2 slices.
+                // FR-026's seam: one event-free 4096 block renders as 1 slice plus
+                // one per absolute multiple of the 2048 cap strictly inside it
+                // (block-rate design 2.4; user ruling T3.4, 2026-12-03).
+                const std::size_t absStart = fx.capturedL.size();  // samples since setActive(true)
                 fx.reserveCapture(fx.capturedL.size() + block);
                 REQUIRE(fx.processBlock(block) == Steinberg::kResultOk);
-                REQUIRE(fx.proc->lastSliceCountForTest() == 2u);
+                constexpr std::size_t kSliceCap = 2048;
+                const std::size_t expectedSlices =
+                    1u + (absStart + block - 1u) / kSliceCap - absStart / kSliceCap;
+                REQUIRE(fx.proc->lastSliceCountForTest() == expectedSlices);
             }
             return takeCapture(fx);
         };

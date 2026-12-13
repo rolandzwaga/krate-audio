@@ -16,6 +16,7 @@
 #pragma once
 
 #include <krate/dsp/core/block_context.h>
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/modulation_curves.h>
 #include <krate/dsp/core/modulation_types.h>
@@ -31,9 +32,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 
 namespace Krate::DSP {
@@ -157,6 +160,12 @@ public:
         rungler_.reset();
         wasPlaying_ = false;
 
+        // Cell driver: rewind to a cell start with an empty analysis ring; the
+        // cell length set by prepareCells() stays.
+        cellClock_.reset();
+        std::fill(analysisRingL_.begin(), analysisRingL_.end(), 0.0f);
+        std::fill(analysisRingR_.begin(), analysisRingR_.end(), 0.0f);
+
         externalValues_.fill(0.0f);
         modOffsets_.fill(0.0f);
         modOffsetsStart_.fill(0.0f);
@@ -197,6 +206,71 @@ public:
     void process(const BlockContext& ctx,
                  const float* inputL, const float* inputR,
                  size_t numSamples) noexcept {
+        // Pieces of at most monoBuffer_.size(): process(8192) is exactly two
+        // process(4096) calls, never 4096 samples of source time (BR-015).
+        for (size_t offset = 0; offset < numSamples;) {
+            const size_t len = std::min(numSamples - offset, monoBuffer_.size());
+            processPiece(ctx,
+                         (inputL != nullptr) ? inputL + offset : nullptr,
+                         (inputR != nullptr) ? inputR + offset : nullptr,
+                         len);
+            offset += len;
+        }
+    }
+
+    // =========================================================================
+    // Cell driver (block-rate audit design 2.14)
+    // =========================================================================
+
+    /// @brief Set the cell length and size the analysis ring. Prepare-time only
+    /// (it allocates); prepare() and resetSources() keep the length.
+    /// @param cellSamples Cell length in samples (Ruinae: 64; Disrumpo:
+    /// ControlClock::referenceTime(512, fs)); 0 is taken as 1.
+    void prepareCells(size_t cellSamples) noexcept {
+        cellClock_.prepare(cellSamples);
+        analysisRingL_.assign(cellClock_.interval(), 0.0f);
+        analysisRingR_.assign(cellClock_.interval(), 0.0f);
+    }
+
+    /// @brief The cell clock. An owner's slicer takes it with slicerAdvances =
+    /// false: processCells() advances it.
+    [[nodiscard]] ControlClock& cellClock() noexcept { return cellClock_; }
+
+    /// @brief Samples until the next cell starts (0 at a cell start).
+    [[nodiscard]] size_t samplesToNextCell() const noexcept {
+        return cellClock_.samplesToNextTick();
+    }
+
+    /// @brief Run n samples on the absolute cell grid.
+    ///
+    /// Where a cell starts inside the call, the engine runs process() over the
+    /// whole cell with the PREVIOUS cell's analysis samples (a one-cell delay),
+    /// evaluates the routings once and calls onCell(offsetInCall); the offsets
+    /// then hold for the cell. Every piece's analysis samples go into the ring
+    /// for the next cell (a null pointer writes zeros). Nothing depends on n.
+    /// Requires prepareCells().
+    template <class OnCell>
+    void processCells(const BlockContext& ctxAtStart, const float* analysisL, const float* analysisR,
+                      size_t n, OnCell&& onCell) noexcept {  // NOLINT(cppcoreguidelines-missing-std-forward): onCell runs once per cell
+        assert(analysisRingL_.size() == cellClock_.interval() && "prepareCells() before processCells()");
+        cellClock_.forEachPiece(n, [&](size_t offset, size_t len, bool startsOnTick) {
+            if (startsOnTick) {
+                BlockContext cellCtx = ctxAtStart;
+                cellCtx.blockSize = cellClock_.interval();
+                process(cellCtx, analysisRingL_.data(), analysisRingR_.data(), cellClock_.interval());
+                onCell(offset);
+            }
+            const auto at = static_cast<std::ptrdiff_t>(cellClock_.phase());
+            copyOrZero(analysisL, offset, len, analysisRingL_.begin() + at);
+            copyOrZero(analysisR, offset, len, analysisRingR_.begin() + at);
+        });
+    }
+
+private:
+    /// @brief One piece of process(), at most monoBuffer_.size() samples.
+    void processPiece(const BlockContext& ctx,
+                      const float* inputL, const float* inputR,
+                      size_t numSamples) noexcept {
         // Update LFO tempo
         lfo1_.setTempo(static_cast<float>(ctx.tempoBPM));
         lfo2_.setTempo(static_cast<float>(ctx.tempoBPM));
@@ -219,12 +293,10 @@ public:
         // LFOs and EnvFollower are always processed (cheap, commonly routed).
         // Transient detector is only processed when routed.
         // =====================================================================
-        const size_t safeSamples = (numSamples <= monoBuffer_.size())
-                                       ? numSamples : monoBuffer_.size();
         const bool needsMono = sourceActive_[static_cast<size_t>(ModSource::PitchFollower)]
                             || sourceActive_[static_cast<size_t>(ModSource::Transient)];
 
-        for (size_t i = 0; i < safeSamples; ++i) {
+        for (size_t i = 0; i < numSamples; ++i) {
             float sampleL = (inputL != nullptr) ? inputL[i] : 0.0f;
             float sampleR = (inputR != nullptr) ? inputR[i] : 0.0f;
 
@@ -251,20 +323,20 @@ public:
         // Only process sources that have active routings.
         // =====================================================================
         if (sourceActive_[static_cast<size_t>(ModSource::PitchFollower)]) {
-            pitchFollower_.processBlock(monoBuffer_.data(), safeSamples);
+            pitchFollower_.processBlock(monoBuffer_.data(), numSamples);
         }
         if (sourceActive_[static_cast<size_t>(ModSource::Random)]) {
-            random_.processBlock(safeSamples);
+            random_.processBlock(numSamples);
         }
         if (sourceActive_[static_cast<size_t>(ModSource::Chaos)]) {
             chaos_.setTempo(static_cast<float>(ctx.tempoBPM));
-            chaos_.processBlock(safeSamples);
+            chaos_.processBlock(numSamples);
         }
         if (sourceActive_[static_cast<size_t>(ModSource::SampleHold)]) {
-            sampleHold_.processBlock(safeSamples);
+            sampleHold_.processBlock(numSamples);
         }
         if (sourceActive_[static_cast<size_t>(ModSource::Rungler)]) {
-            for (size_t i = 0; i < safeSamples; ++i) {
+            for (size_t i = 0; i < numSamples; ++i) {
                 (void)rungler_.process();
             }
         }
@@ -289,6 +361,17 @@ public:
         evaluateRoutings(numSamples);
     }
 
+    /// @brief Copy len analysis samples from src + offset to dst; zeros for a null src.
+    static void copyOrZero(const float* src, size_t offset, size_t len,
+                           std::vector<float>::iterator dst) noexcept {
+        if (src != nullptr) {
+            std::copy(src + offset, src + offset + len, dst);
+        } else {
+            std::fill(dst, dst + static_cast<std::ptrdiff_t>(len), 0.0f);
+        }
+    }
+
+public:
     // =========================================================================
     // Modulation Value Retrieval (FR-060, FR-061, FR-062)
     // =========================================================================
@@ -933,6 +1016,13 @@ private:
 
     /// @brief Mono mix buffer for block-rate pitch follower processing.
     std::array<float, 4096> monoBuffer_ = {};
+
+    /// @brief Cell grid of processCells(); its length is set by prepareCells().
+    ControlClock cellClock_;
+
+    /// @brief The previous cell's analysis signal (one cell long, sized in prepareCells()).
+    std::vector<float> analysisRingL_;
+    std::vector<float> analysisRingR_;
 
     /// @brief Tracks which sources have at least one active routing.
     std::array<bool, kModSourceCount> sourceActive_ = {};

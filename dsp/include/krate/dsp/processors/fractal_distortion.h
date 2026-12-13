@@ -256,14 +256,16 @@ public:
     ///
     /// Prepares all internal components including smoothers, DC blocker,
     /// and frequency decay filters. Must be called before processing.
-    /// Supports sample rates from 44100Hz to 192000Hz.
+    /// Supports any sample rate from 44100Hz up; Disrumpo clocks it up to 8x
+    /// the host rate, and every filter keeps its Hz there (BR-022).
     ///
-    /// @param sampleRate Sample rate in Hz (clamped to [44100, 192000])
+    /// @param sampleRate Sample rate in Hz (floored at 44100)
     /// @param maxBlockSize Maximum expected block size (reserved for future use)
     /// @note NOT real-time safe (initializes components)
     void prepare(double sampleRate, [[maybe_unused]] size_t maxBlockSize) noexcept {
-        // Clamp sample rate to valid range (FR-003)
-        sampleRate_ = std::clamp(sampleRate, 44100.0, 192000.0);
+        // Floor the sample rate (FR-003); no upper clamp: the filters are
+        // designed at the rate the processor really runs at (BR-022)
+        sampleRate_ = std::max(sampleRate, 44100.0);
 
         // Configure smoothers (FR-018, FR-022)
         driveSmoother_.configure(kSmoothingTimeMs, static_cast<float>(sampleRate_));

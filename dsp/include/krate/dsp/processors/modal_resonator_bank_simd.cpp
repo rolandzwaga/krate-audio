@@ -34,9 +34,14 @@ namespace hn = hwy::HWY_NAMESPACE;
 // ProcessModalBankSampleSIMDImpl: Coupled-form resonator loop vectorized across modes
 //
 // For each group of N modes (4 SSE / 8 AVX2):
-//   1. Load sin/cos state, epsilon, radius, inputGain
+//   1. Load sin/cos state, epsilon, decay d = 1 - R, inputGain
 //   2. Coupled-form advance: s_new = R*(s + eps*c) + gain*excitation
 //                            c_new = R*(c - eps*s_new)
+//      evaluated as x - d*x (block-rate audit T5.82): a float R near 1 holds
+//      1 - R only in steps of 6e-8, which quantized a long decay's t60 (+0.6 %
+//      at 10 s at 192 kHz); d keeps full precision. On an FMA target NegMulAdd
+//      replaces the Mul by R; one Add puts the per-sample dither on d (see
+//      ModalResonatorBank::nextDecayDither).
 //   3. Accumulate output: sum += s_new
 //   4. Write back sin/cos state
 // -----------------------------------------------------------------------------
@@ -46,15 +51,17 @@ void ProcessModalBankSampleSIMDImpl(
     float* HWY_RESTRICT sinState,
     float* HWY_RESTRICT cosState,
     const float* HWY_RESTRICT epsilon,
-    const float* HWY_RESTRICT radius,
+    const float* HWY_RESTRICT decay,
     const float* HWY_RESTRICT inputGain,
     float excitation,
+    float decayDither,
     int numModes,
     float* HWY_RESTRICT outSum) {
 
     const hn::ScalableTag<float> d;
     const size_t N = hn::Lanes(d);
     const auto vExcitation = hn::Set(d, excitation);
+    const auto vDither = hn::Set(d, decayDither);
 
     // Phase 9 perf: dual accumulators break the FMA-into-vSum dependency
     // chain. The Highway reduction docs explicitly recommend 2-4 split
@@ -89,18 +96,18 @@ void ProcessModalBankSampleSIMDImpl(
         auto vSin = hn::LoadU(d, sinState + i);
         auto vCos = hn::LoadU(d, cosState + i);
         const auto vEps = hn::LoadU(d, epsilon + i);
-        const auto vR = hn::LoadU(d, radius + i);
+        const auto vD = hn::Add(hn::LoadU(d, decay + i), vDither);
         const auto vGain = hn::LoadU(d, inputGain + i);
 
         // Coupled-form resonator (FR-003):
         // s_new = R * (s + eps * c) + gain * excitation
         // c_new = R * (c - eps * s_new)
-        const auto vSPlusEpsC = hn::MulAdd(vEps, vCos, vSin);           // s + eps*c
-        const auto vRSPlusEpsC = hn::Mul(vR, vSPlusEpsC);               // R*(s + eps*c)
-        const auto vSNew = hn::MulAdd(vGain, vExcitation, vRSPlusEpsC); // R*(s+eps*c) + gain*ex
+        const auto vSPlusEpsC = hn::MulAdd(vEps, vCos, vSin);           // u = s + eps*c
+        const auto vUPlusIn = hn::MulAdd(vGain, vExcitation, vSPlusEpsC); // u + gain*ex
+        const auto vSNew = hn::NegMulAdd(vD, vSPlusEpsC, vUPlusIn);     // R*u + gain*ex
 
-        const auto vCMinusEpsSNew = hn::NegMulAdd(vEps, vSNew, vCos);   // c - eps*s_new
-        const auto vCNew = hn::Mul(vR, vCMinusEpsSNew);                 // R*(c - eps*s_new)
+        const auto vCMinusEpsSNew = hn::NegMulAdd(vEps, vSNew, vCos);   // v = c - eps*s_new
+        const auto vCNew = hn::NegMulAdd(vD, vCMinusEpsSNew, vCMinusEpsSNew); // R*v
 
         // Accumulate output into split accumulators (alternating)
         if (useSum0) {
@@ -123,11 +130,13 @@ void ProcessModalBankSampleSIMDImpl(
         float s = sinState[i];
         float c = cosState[i];
         float eps = epsilon[i];
-        float R = radius[i];
+        float dk = decay[i] + decayDither;
         float gain = inputGain[i];
 
-        float s_new = R * (s + eps * c) + gain * excitation;
-        float c_new = R * (c - eps * s_new);
+        const float u = s + eps * c;
+        float s_new = (u + gain * excitation) - dk * u;
+        const float v = c - eps * s_new;
+        float c_new = v - dk * v;
 
         sinState[i] = s_new;
         cosState[i] = c_new;
@@ -159,16 +168,17 @@ float processModalBankSampleSIMD(
     float* sinState,
     float* cosState,
     const float* epsilon,
-    const float* radius,
+    const float* decay,
     const float* inputGain,
     float excitation,
+    float decayDither,
     int numModes) noexcept {
 
     float outSum = 0.0f;
 
     HWY_DYNAMIC_DISPATCH(ProcessModalBankSampleSIMDImpl)(
-        sinState, cosState, epsilon, radius, inputGain,
-        excitation, numModes, &outSum);
+        sinState, cosState, epsilon, decay, inputGain,
+        excitation, decayDither, numModes, &outSum);
 
     return outSum;
 }

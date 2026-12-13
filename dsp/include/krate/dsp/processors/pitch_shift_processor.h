@@ -14,7 +14,7 @@
 // Quality Modes:
 // - Simple: Delay-line modulation (zero latency, audible artifacts)
 // - Granular: OLA grains (~46ms latency, good quality)
-// - PhaseVocoder: STFT-based (~116ms latency, excellent quality)
+// - PhaseVocoder: STFT-based (116.1 ms latency at every rate, excellent quality)
 // ==============================================================================
 
 #pragma once
@@ -29,13 +29,16 @@
 #include <vector>
 
 // Layer 0 dependencies
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/math_constants.h>
 #include <krate/dsp/core/pitch_utils.h>
 
 // Layer 1 dependencies
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/primitives/delay_line.h>
 #include <krate/dsp/primitives/pitch_detector.h>
+#include <krate/dsp/primitives/reference_latency_pad.h>
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/primitives/spectral_utils.h>
 #include <krate/dsp/primitives/stft.h>
@@ -58,7 +61,7 @@ namespace Krate::DSP {
 enum class PitchMode : std::uint8_t {
     Simple = 0,      ///< Delay-line modulation, zero latency, audible artifacts
     Granular = 1,    ///< OLA grains, ~46ms latency, good quality
-    PhaseVocoder = 2, ///< STFT-based, ~116ms latency, excellent quality
+    PhaseVocoder = 2, ///< STFT-based, 116.1 ms latency at every rate, excellent quality
     PitchSync = 3    ///< Pitch-synchronized grains, ~5-10ms latency, good for tonal signals
 };
 
@@ -72,7 +75,7 @@ enum class PitchMode : std::uint8_t {
 /// Supports three quality modes with different latency/quality trade-offs:
 /// - Simple: Zero latency using delay-line modulation (audible artifacts)
 /// - Granular: Low latency (~46ms) using overlap-add grains
-/// - PhaseVocoder: High quality using STFT with phase locking (~116ms latency)
+/// - PhaseVocoder: High quality using STFT with phase locking (116.1 ms latency at every rate)
 ///
 /// Formant preservation is available in Granular and PhaseVocoder modes
 /// to prevent the "chipmunk" effect when shifting vocals.
@@ -286,7 +289,7 @@ public:
     /// Returns the algorithmic latency for the current mode:
     /// - Simple: 0 samples
     /// - Granular: ~grain_size samples (~2048 at 44.1kHz)
-    /// - PhaseVocoder: FFT_SIZE + HOP_SIZE samples (~5120 at 44.1kHz)
+    /// - PhaseVocoder: 116.1 ms at every rate (5120 samples at 44.1 kHz)
     ///
     /// @return Latency in samples for current mode
     ///
@@ -339,6 +342,14 @@ public:
     std::size_t pullSharedAnalysisOutput(float* output,
                                          std::size_t maxSamples) noexcept;
 
+    /// @brief Delay a fully written buffer of shared-analysis output so its lag
+    ///        is the 44.1 kHz lag in ms (the frame scales with the rate).
+    ///
+    /// Call once per output sample, in order, after pullSharedAnalysisOutput()
+    /// (and the zero-fill of what it did not cover). A no-op at 44.1 kHz and
+    /// when the mode is NOT PhaseVocoder.
+    void padSharedOutput(float* buffer, std::size_t numSamples) noexcept;
+
     /// @brief Query available output samples from the PhaseVocoder OLA buffer.
     ///
     /// @return Samples available, or 0 if mode is not PhaseVocoder.
@@ -368,17 +379,27 @@ public:
                                 float sharedPeriod,
                                 float sharedConfidence) noexcept;
 
-    /// @brief Get the PhaseVocoder's FFT size for shared STFT configuration.
-    /// @return 4096 (compile-time constant).
+    /// @brief Get the PhaseVocoder's FFT size at the 44.1 kHz reference.
+    /// @return 4096 (compile-time constant). The prepared size is
+    ///         getPhaseVocoderActiveFftSize().
     [[nodiscard]] static constexpr std::size_t getPhaseVocoderFFTSize() noexcept {
         return 4096;
     }
 
-    /// @brief Get the PhaseVocoder's hop size for shared STFT configuration.
-    /// @return 1024 (compile-time constant).
+    /// @brief Get the PhaseVocoder's hop size at the 44.1 kHz reference.
+    /// @return 1024 (compile-time constant). The prepared size is
+    ///         getPhaseVocoderActiveHopSize().
     [[nodiscard]] static constexpr std::size_t getPhaseVocoderHopSize() noexcept {
         return 1024;
     }
+
+    /// @brief The PhaseVocoder's FFT size at the prepared rate, for a shared
+    ///        STFT: rateScaledPow2(4096, fs) (4096 at 44.1 / 48 kHz, 8192 at
+    ///        88.2 / 96 kHz, 16384 at 176.4 / 192 kHz).
+    [[nodiscard]] std::size_t getPhaseVocoderActiveFftSize() const noexcept;
+
+    /// @brief The PhaseVocoder's hop size at the prepared rate (FFT size / 4).
+    [[nodiscard]] std::size_t getPhaseVocoderActiveHopSize() const noexcept;
 
 private:
     //=========================================================================
@@ -829,19 +850,25 @@ private:
 /// 4. Resynthesizing using overlap-add
 ///
 /// Quality is significantly higher than delay-line methods, especially
-/// for large pitch shifts, at the cost of ~116ms latency.
+/// for large pitch shifts, at the cost of 116.1 ms latency.
 ///
 /// Sources:
 /// - Dolson, "The Phase Vocoder: A Tutorial"
 /// - Laroche & Dolson, "Improved Phase Vocoder Time-Scale Modification"
 ///
-/// Latency: FFT_SIZE + HOP_SIZE samples (~116ms at 44.1kHz with 4096 FFT)
+/// Rate (block-rate audit T5.7, BR-045; design 2.16 / 2.17): the frame is
+/// rateScaledPow2(kFFTSize, fs) samples, so its length in ms and its bin width
+/// in Hz stay those of 44.1 kHz (within the 48 / 44.1 ratio), and a
+/// ReferenceLatencyPad on each output path brings the lag to its 44.1 kHz
+/// value in ms. Reported latency: 116.1 ms at every rate (5120 samples at 44.1 kHz).
 class PhaseVocoderPitchShifter {
 public:
-    static constexpr std::size_t kFFTSize = 4096;      // ~93ms at 44.1kHz
-    static constexpr std::size_t kHopSize = 1024;      // 75% overlap (4x)
-    static constexpr std::size_t kMaxBins = 4097;      // 8192/2+1 (max supported FFT)
-    static constexpr std::size_t kMaxPeaks = 512;      // Max detectable peaks per frame
+    static constexpr std::size_t kFFTSize = 4096;      // the 44.1 kHz reference frame, ~93ms
+    static constexpr std::size_t kHopSize = 1024;      // the 44.1 kHz reference hop, 75% overlap (4x)
+    static constexpr std::size_t kMaxBins = 16384 / 2 + 1;  // the frame at 176.4 / 192 kHz
+    static constexpr std::size_t kMaxPeaks = 512;      // Max detectable peaks per frame at the 44.1 kHz frame
+    // The cap scales with the frame (512 per 4096 points, the same per Hz): up to 4x at 176.4 / 192 kHz.
+    static constexpr std::size_t kMaxPeaksCapacity = kMaxPeaks * 4;
     // Note: kPi and kTwoPi are now defined in math_constants.h (Layer 0)
 
     PhaseVocoderPitchShifter() = default;
@@ -877,7 +904,14 @@ public:
 
         // Transient detector state
         transientDetector_.reset();
+
+        padProcess_.reset();
+        padShared_.reset();
     }
+
+    /// The frame and hop at the prepared rate (kFFTSize / kHopSize at 44.1 kHz).
+    [[nodiscard]] std::size_t fftSize() const noexcept { return fftSize_; }
+    [[nodiscard]] std::size_t hopSize() const noexcept { return hopSize_; }
 
     /// @brief Enable or disable formant preservation
     void setFormantPreserve(bool enable) noexcept {
@@ -945,9 +979,16 @@ public:
     void process(const float* input, float* output, std::size_t numSamples,
                  float pitchRatio) noexcept;
 
-    [[nodiscard]] static std::size_t getLatencySamples() noexcept {
-        // Total latency: FFT size + hop size
-        return kFFTSize + kHopSize;
+    /// 116.1 ms at the prepared rate: referenceScaledSamples(kFFTSize + kHopSize, fs).
+    [[nodiscard]] std::size_t getLatencySamples() const noexcept {
+        return latencySamples_;
+    }
+
+    /// Delays a buffer of shared-analysis output the caller has fully written
+    /// (pullOutputSamples() plus its zero-fill) by the pad that brings the
+    /// path's lag to its 44.1 kHz value in ms. A no-op at 44.1 kHz.
+    void padSharedOutput(float* buffer, std::size_t numSamples) noexcept {
+        padShared_.processMono(buffer, numSamples);
     }
 
     //=========================================================================
@@ -961,7 +1002,7 @@ public:
     /// and overlap-add. Bypasses internal STFT analysis entirely.
     ///
     /// @param analysis  Read-only reference to the pre-computed analysis spectrum.
-    ///                  Must have numBins() == kFFTSize / 2 + 1 (2049).
+    ///                  Must have numBins() == fftSize() / 2 + 1 (2049 at 44.1 kHz).
     ///                  The caller MUST NOT modify this spectrum during or after
     ///                  the call. The reference is only valid for the duration
     ///                  of this call (FR-024).
@@ -969,7 +1010,7 @@ public:
     ///                    Clamped to [0.25, 4.0].
     ///
     /// @pre  prepare() has been called.
-    /// @pre  analysis.numBins() == kFFTSize / 2 + 1 (= 2049 for kFFTSize = 4096).
+    /// @pre  analysis.numBins() == fftSize() / 2 + 1 (= 2049 at 44.1 kHz).
     /// @post One synthesis frame has been added to the internal OLA buffer.
     ///       Use outputSamplesAvailable() and pullOutputSamples() to retrieve output.
     ///
@@ -986,10 +1027,10 @@ public:
         if (!ola_.isPrepared()) return;
 
         // Guard: numBins mismatch (FR-008)
-        constexpr std::size_t kExpectedBins = kFFTSize / 2 + 1;
-        assert(analysis.numBins() == kExpectedBins &&
-               "SpectralBuffer numBins mismatch: expected kFFTSize / 2 + 1");
-        if (analysis.numBins() != kExpectedBins) return;
+        const std::size_t expectedBins = fftSize_ / 2 + 1;
+        assert(analysis.numBins() == expectedBins &&
+               "SpectralBuffer numBins mismatch: expected fftSize() / 2 + 1");
+        if (analysis.numBins() != expectedBins) return;
 
         // Clamp pitch ratio
         pitchRatio = std::clamp(pitchRatio, 0.25f, 4.0f);
@@ -1015,11 +1056,10 @@ public:
     ///
     /// @param analysis  Read-only reference to the pre-computed analysis spectrum.
     /// @pre  prepare() has been called.
-    /// @pre  analysis.numBins() == kFFTSize / 2 + 1.
+    /// @pre  analysis.numBins() == fftSize() / 2 + 1.
     void synthesizePassthrough(const SpectralBuffer& analysis) noexcept {
         if (!ola_.isPrepared()) return;
-        constexpr std::size_t kExpectedBins = kFFTSize / 2 + 1;
-        if (analysis.numBins() != kExpectedBins) return;
+        if (analysis.numBins() != fftSize_ / 2 + 1) return;
 
         ola_.synthesize(analysis);
     }
@@ -1090,7 +1130,7 @@ private:
     /// (FR-024: no reference or pointer is retained after return).
     ///
     /// @param analysis  Read-only reference to the analysis spectrum (magnitude + phase).
-    ///                  Must have numBins() == kFFTSize / 2 + 1 (2049).
+    ///                  Must have numBins() == fftSize() / 2 + 1 (2049 at 44.1 kHz).
     /// @param synthesis  Output synthesis spectrum (written with pitch-shifted Cartesian data).
     ///                   Reset and populated during this call.
     /// @param pitchRatio  Pitch ratio for this frame (e.g., 1.0594 for +1 semitone).
@@ -1121,7 +1161,7 @@ private:
 
     // Phase locking state (pre-allocated, zero runtime allocation)
     std::array<bool, kMaxBins> isPeak_{};               // Peak flag per analysis bin
-    std::array<uint16_t, kMaxPeaks> peakIndices_{};     // Analysis-domain peak bin indices
+    std::array<uint16_t, kMaxPeaksCapacity> peakIndices_{};  // Analysis-domain peak bin indices
     std::size_t numPeaks_ = 0;                          // Number of detected peaks this frame
     std::array<uint16_t, kMaxBins> regionPeak_{};       // Region-peak assignment per analysis bin
     bool phaseLockingEnabled_ = true;                   // Phase locking toggle (default: enabled)
@@ -1141,6 +1181,17 @@ private:
     std::size_t outputSamplesReady_ = 0;
 
     float sampleRate_ = 44100.0f;
+
+    // The frame at the prepared rate and the reported latency (T5.7)
+    std::size_t fftSize_ = kFFTSize;
+    std::size_t hopSize_ = kHopSize;
+    std::size_t maxPeaks_ = kMaxPeaks;  // kMaxPeaks x fftSize_ / kFFTSize
+    std::size_t latencySamples_ = kFFTSize + kHopSize;
+
+    // Each output path's lag brought to its 44.1 kHz value in ms: process()
+    // and the shared-analysis path (padSharedOutput) keep their own state.
+    ReferenceLatencyPad padProcess_;
+    ReferenceLatencyPad padShared_;
 };
 
 // Compile-time verification that PitchShiftProcessor's FFT/hop accessors
@@ -1174,6 +1225,36 @@ struct PitchShiftProcessor::Impl {
     OnePoleSmoother semitoneSmoother;
     OnePoleSmoother centsSmoother;
 
+    // The smoothing grid (block-rate audit T2.12, design 2.8): a tick every
+    // kSmoothingSubBlockSize samples of absolute time, whatever the call
+    // lengths. At a tick the smoothers advance one whole interval and the
+    // end-of-cell ratio is held for the cell.
+    ControlClock smoothingClock;
+    float heldRatio = 1.0f;
+
+
+    // The phase vocoder's frame grid (block-rate audit T2.12, B1).
+    // PhaseVocoderPitchShifter::process pushes the whole call, synthesizes
+    // every frame it completes at the OLA read position, then pulls. A call
+    // that runs past a frame-completing sample therefore places that frame
+    // (and the first output sample) by where the call started. Every call
+    // to the shifter is cut so that a frame-completing sample (the fftSize()-th
+    // sample pushed since reset, then every hopSize()-th) starts a call: the
+    // frames then land on absolute samples, whatever the call lengths.
+    std::size_t pvUntilFrame = PhaseVocoderPitchShifter::kFFTSize - 1;  ///< samples before the next completing one
+
+    void processPhaseVocoder(const float* input, float* output, std::size_t numSamples,
+                             float pitchRatio) noexcept {
+        std::size_t done = 0;
+        while (done < numSamples) {
+            const std::size_t span = (pvUntilFrame == 0) ? phaseVocoderShifter.hopSize() : pvUntilFrame;
+            const std::size_t len = std::min(numSamples - done, span);
+            phaseVocoderShifter.process(input + done, output + done, len, pitchRatio);
+            pvUntilFrame = span - len;
+            done += len;
+        }
+    }
+
     // Shared-analysis delegation methods (spec 065)
     void processWithSharedAnalysis(const SpectralBuffer& analysis,
                                    float pitchRatio) noexcept {
@@ -1192,6 +1273,11 @@ struct PitchShiftProcessor::Impl {
                                          std::size_t maxSamples) noexcept {
         if (!prepared || mode != PitchMode::PhaseVocoder) return 0;
         return phaseVocoderShifter.pullOutputSamples(output, maxSamples);
+    }
+
+    void padSharedOutput(float* buffer, std::size_t numSamples) noexcept {
+        if (!prepared || mode != PitchMode::PhaseVocoder) return;
+        phaseVocoderShifter.padSharedOutput(buffer, numSamples);
     }
 
     std::size_t sharedAnalysisSamplesAvailable() const noexcept {
@@ -1235,6 +1321,10 @@ inline void PitchShiftProcessor::prepare(double sampleRate, std::size_t maxBlock
     pImpl_->semitoneSmoother.configure(kSmoothTimeMs, static_cast<float>(sampleRate));
     pImpl_->centsSmoother.configure(kSmoothTimeMs, static_cast<float>(sampleRate));
 
+    // The 64-sample smoothing grid stays fixed in samples (ruling R2's policy
+    // for this grid); reset() below rewinds it.
+    pImpl_->smoothingClock.prepare(ControlClock::fixedSamples(kSmoothingSubBlockSize));
+
     pImpl_->prepared = true;
     reset();
 }
@@ -1250,6 +1340,10 @@ inline void PitchShiftProcessor::reset() noexcept {
     pImpl_->semitoneSmoother.setTarget(pImpl_->semitones);
     pImpl_->centsSmoother.reset();
     pImpl_->centsSmoother.setTarget(pImpl_->cents);
+    pImpl_->smoothingClock.reset();
+    pImpl_->pvUntilFrame = pImpl_->phaseVocoderShifter.fftSize() - 1;
+    pImpl_->heldRatio = semitonesToRatio(pImpl_->semitoneSmoother.getCurrentValue() +
+                                         pImpl_->centsSmoother.getCurrentValue() / 100.0f);
 }
 
 inline void PitchShiftProcessor::snapParameters() noexcept {
@@ -1267,29 +1361,34 @@ inline void PitchShiftProcessor::process(const float* input, float* output,
         return;
     }
 
-    // Update smoother targets
-    pImpl_->semitoneSmoother.setTarget(pImpl_->semitones);
-    pImpl_->centsSmoother.setTarget(pImpl_->cents);
-
-    // Sub-block processing: advance smoothers and recompute pitch ratio every
-    // kSmoothingSubBlockSize samples for smooth parameter automation.
+    // Pieces of the absolute 64-sample smoothing grid (design 2.8): at a tick
+    // the smoothers advance one whole cell and the end-of-cell ratio is held;
+    // a call that starts mid-cell renders on the held ratio of its cell.
+    // The ratio arithmetic stays written in this loop, as before the clock:
+    // under MSVC /fp:fast the same expression in a helper called from a
+    // lambda compiled to a ratio 1 ulp off at whole 64-sample calls, enough to
+    // move the PitchSync drones of Iterum's Freeze (rate192 freeze-drones peak).
+    auto& clock = pImpl_->smoothingClock;
     std::size_t samplesProcessed = 0;
     while (samplesProcessed < numSamples) {
-        const std::size_t subBlockSize = std::min(kSmoothingSubBlockSize,
-                                                   numSamples - samplesProcessed);
-
-        // Advance smoothers by sub-block size (O(1) closed-form)
-        pImpl_->semitoneSmoother.advanceSamples(subBlockSize);
-        pImpl_->centsSmoother.advanceSamples(subBlockSize);
-
-        // Compute pitch ratio from smoothed parameters
-        const float smoothedSemitones = pImpl_->semitoneSmoother.getCurrentValue();
-        const float smoothedCents = pImpl_->centsSmoother.getCurrentValue();
-        const float totalSemitones = smoothedSemitones + smoothedCents / 100.0f;
-        const float pitchRatio = semitonesToRatio(totalSemitones);
+        const std::size_t subBlockSize = std::min(clock.interval() - clock.phase(),
+                                                  numSamples - samplesProcessed);
+        if (clock.atTick()) {
+            pImpl_->semitoneSmoother.setTarget(pImpl_->semitones);
+            pImpl_->centsSmoother.setTarget(pImpl_->cents);
+            pImpl_->semitoneSmoother.advanceSamples(clock.interval());
+            pImpl_->centsSmoother.advanceSamples(clock.interval());
+            const float smoothedSemitones = pImpl_->semitoneSmoother.getCurrentValue();
+            const float smoothedCents = pImpl_->centsSmoother.getCurrentValue();
+            const float totalSemitones = smoothedSemitones + smoothedCents / 100.0f;
+            pImpl_->heldRatio = semitonesToRatio(totalSemitones);
+        }
+        const float pitchRatio = pImpl_->heldRatio;
 
         const float* subInput = input + samplesProcessed;
         float* subOutput = output + samplesProcessed;
+        clock.advance(subBlockSize);
+        samplesProcessed += subBlockSize;
 
         // Route sub-block to appropriate processor
         switch (pImpl_->mode) {
@@ -1302,15 +1401,13 @@ inline void PitchShiftProcessor::process(const float* input, float* output,
                 break;
 
             case PitchMode::PhaseVocoder:
-                pImpl_->phaseVocoderShifter.process(subInput, subOutput, subBlockSize, pitchRatio);
+                pImpl_->processPhaseVocoder(subInput, subOutput, subBlockSize, pitchRatio);
                 break;
 
             case PitchMode::PitchSync:
                 pImpl_->pitchSyncShifter.process(subInput, subOutput, subBlockSize, pitchRatio);
                 break;
         }
-
-        samplesProcessed += subBlockSize;
     }
 }
 
@@ -1373,8 +1470,8 @@ inline std::size_t PitchShiftProcessor::getLatencySamples() const noexcept {
             // Use actual grain size from the shifter
             return pImpl_->granularShifter.getLatencySamples();
         case PitchMode::PhaseVocoder:
-            // Use actual latency from the phase vocoder
-            return Krate::DSP::PhaseVocoderPitchShifter::getLatencySamples();
+            // 116.1 ms at the prepared rate
+            return pImpl_->phaseVocoderShifter.getLatencySamples();
         case PitchMode::PitchSync:
             // Use actual latency from the pitch-sync shifter (variable, ~5-20ms)
             return pImpl_->pitchSyncShifter.getLatencySamples();
@@ -1394,6 +1491,18 @@ inline std::size_t PitchShiftProcessor::pullSharedAnalysisOutput(
     return pImpl_->pullSharedAnalysisOutput(output, maxSamples);
 }
 
+inline void PitchShiftProcessor::padSharedOutput(float* buffer, std::size_t numSamples) noexcept {
+    pImpl_->padSharedOutput(buffer, numSamples);
+}
+
+inline std::size_t PitchShiftProcessor::getPhaseVocoderActiveFftSize() const noexcept {
+    return pImpl_->phaseVocoderShifter.fftSize();
+}
+
+inline std::size_t PitchShiftProcessor::getPhaseVocoderActiveHopSize() const noexcept {
+    return pImpl_->phaseVocoderShifter.hopSize();
+}
+
 inline std::size_t PitchShiftProcessor::sharedAnalysisSamplesAvailable() const noexcept {
     return pImpl_->sharedAnalysisSamplesAvailable();
 }
@@ -1410,32 +1519,33 @@ inline void PitchShiftProcessor::processWithSharedPitch(
         return;
     }
 
-    // Update smoother targets
-    pImpl_->semitoneSmoother.setTarget(pImpl_->semitones);
-    pImpl_->centsSmoother.setTarget(pImpl_->cents);
-
-    // Sub-block processing with smoothing (same pattern as standard process())
+    // The same absolute smoothing grid as process(): the two paths share one
+    // clock, and the ratio arithmetic is written in the loop as process() has it.
+    auto& clock = pImpl_->smoothingClock;
     std::size_t samplesProcessed = 0;
     while (samplesProcessed < numSamples) {
-        const std::size_t subBlockSize = std::min(kSmoothingSubBlockSize,
-                                                   numSamples - samplesProcessed);
-
-        pImpl_->semitoneSmoother.advanceSamples(subBlockSize);
-        pImpl_->centsSmoother.advanceSamples(subBlockSize);
-
-        const float smoothedSemitones = pImpl_->semitoneSmoother.getCurrentValue();
-        const float smoothedCents = pImpl_->centsSmoother.getCurrentValue();
-        const float totalSemitones = smoothedSemitones + smoothedCents / 100.0f;
-        const float pitchRatio = semitonesToRatio(totalSemitones);
+        const std::size_t subBlockSize = std::min(clock.interval() - clock.phase(),
+                                                  numSamples - samplesProcessed);
+        if (clock.atTick()) {
+            pImpl_->semitoneSmoother.setTarget(pImpl_->semitones);
+            pImpl_->centsSmoother.setTarget(pImpl_->cents);
+            pImpl_->semitoneSmoother.advanceSamples(clock.interval());
+            pImpl_->centsSmoother.advanceSamples(clock.interval());
+            const float smoothedSemitones = pImpl_->semitoneSmoother.getCurrentValue();
+            const float smoothedCents = pImpl_->centsSmoother.getCurrentValue();
+            const float totalSemitones = smoothedSemitones + smoothedCents / 100.0f;
+            pImpl_->heldRatio = semitonesToRatio(totalSemitones);
+        }
+        const float pitchRatio = pImpl_->heldRatio;
 
         const float* subInput = input + samplesProcessed;
         float* subOutput = output + samplesProcessed;
+        clock.advance(subBlockSize);
+        samplesProcessed += subBlockSize;
 
         pImpl_->processWithSharedPitch(subInput, subOutput, subBlockSize,
                                         pitchRatio, sharedPeriod,
                                         sharedConfidence);
-
-        samplesProcessed += subBlockSize;
     }
 }
 

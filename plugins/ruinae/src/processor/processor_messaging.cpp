@@ -71,6 +71,8 @@ Steinberg::tresult PLUGIN_API Processor::notify(Steinberg::Vst::IMessage* messag
             route.active = static_cast<uint8_t>(val != 0 ? 1 : 0);
 
         voiceRoutes_.store(static_cast<size_t>(slotIndex), route);
+        // No parameter changed: the next process() call pushes the table (T3.19).
+        slicer_->requestParamPush();
 
         // Send authoritative state back to controller (T086)
         sendVoiceModRouteState();
@@ -92,6 +94,8 @@ Steinberg::tresult PLUGIN_API Processor::notify(Steinberg::Vst::IMessage* messag
 
         // Deactivate the slot (publish a default-constructed route)
         voiceRoutes_.store(static_cast<size_t>(slotIndex), Krate::Plugins::VoiceModRoute{});
+        // No parameter changed: the next process() call pushes the table (T3.19).
+        slicer_->requestParamPush();
 
         // Send authoritative state back to controller (T086)
         sendVoiceModRouteState();

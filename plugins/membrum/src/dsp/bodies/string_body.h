@@ -74,8 +74,12 @@ struct StringBody
     /// (the strike normalisation) restores the level. Chosen so a
     /// velocity-1 Impulse strike at Size 1 (80 Hz, the hottest loop) stays
     /// linear within -40 dB ("String body: velocity scales the string and the
-    /// loop stays linear").
-    static constexpr float kStringLoopHeadroom = 0.25f;
+    /// loop stays linear"). T9.60: above 44.1 kHz WaveguideString resamples
+    /// its 44.1 kHz burst band-limited, which carries the burst's inter-sample
+    /// peak that 44.1 kHz's own samples miss (0.25 left about 2 % of room at
+    /// 44.1 kHz and clipped the 48 and 88.2 kHz loops); 0.24 leaves room for
+    /// that peak at every rate from 44.1 to 192 kHz.
+    static constexpr float kStringLoopHeadroom = 0.24f;
 
     /// Velocity of the next noteOn's burst (DrumVoice sets it, clamped to
     /// [0, 1], before configureForNoteOn).

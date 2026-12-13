@@ -3,9 +3,11 @@
 
 #include "dsp/harmonic_physics.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <numeric>
+#include <vector>
 
 using Catch::Approx;
 
@@ -768,4 +770,97 @@ TEST_CASE("HarmonicPhysics CPU benchmark: all processors < 0.5% CPU at 48kHz/512
 
     // SC-006: Must be under 0.5% CPU (53.33 us per frame)
     REQUIRE(usPerFrame < kBudgetMicroseconds);
+}
+
+// =============================================================================
+// Block-rate T5.33 (BR-066, FR-018): the dynamics run in time, not in frames
+// =============================================================================
+
+TEST_CASE("HarmonicPhysics dynamics follow time, not frame count", "[innexus][physics][block-rate]")
+{
+    SECTION("an amplitude step reaches the same level after 0.25 s at every frame period")
+    {
+        // The agent amplitude 0.25 s after a step 0.1 -> 0.5 at Stability 1, read between the two frames around
+        // 0.25 s (linear in time), so periods that do not divide 0.25 s compare at the same instant.
+        auto agentAt = [](double periodSeconds) {
+            Innexus::HarmonicPhysics physics;
+            physics.prepare(44100.0, 512);
+            physics.setFramePeriodSeconds(periodSeconds);
+            physics.setStability(1.0f);
+            physics.setEntropy(0.0f);
+            auto first = makeFrame({0.1f});
+            physics.processFrame(first); // initialises the agent at 0.1, time 0
+            constexpr double kAt = 0.25;
+            double tPrev = 0.0;
+            double aPrev = 0.1;
+            for (int i = 1;; ++i)
+            {
+                auto f = makeFrame({0.5f});
+                physics.processFrame(f);
+                const double t = i * periodSeconds;
+                const double a = f.partials[0].amplitude;
+                if (t >= kAt)
+                    return aPrev + (a - aPrev) * (kAt - tPrev) / (t - tPrev);
+                tPrev = t;
+                aPrev = a;
+            }
+        };
+        const double reference = agentAt(512.0 / 44100.0);
+        for (const double period : {256.0 / 44100.0, 1024.0 / 48000.0})
+        {
+            const double a = agentAt(period);
+            INFO("frame period " << period * 1000.0 << " ms: agent " << a << " against " << reference
+                                 << " at 512 / 44100 s");
+            CHECK(std::abs(a / reference - 1.0) <= 0.02);
+        }
+    }
+
+    SECTION("at 512 / 44100 s the dynamics are the frame-counted expressions")
+    {
+        Innexus::HarmonicPhysics physics;
+        physics.prepare(44100.0, 512);
+        physics.setStability(0.8f);
+        physics.setEntropy(0.3f);
+
+        std::vector<float> inputs{0.1f};
+        inputs.insert(inputs.end(), 10, 0.5f);
+        inputs.insert(inputs.end(), 30, 0.497f);
+        inputs.insert(inputs.end(), 10, 0.2f);
+
+        // The k = 1 recurrence for one partial (growth 1/20, decay 0.5, base inertia 0.95, entropy on the excess,
+        // the energy budget), written out here
+        float agent = 0.0f;
+        float persistence = 0.0f;
+        int mismatches = 0;
+        for (size_t i = 0; i < inputs.size(); ++i)
+        {
+            const float in = inputs[i];
+            if (i == 0)
+            {
+                agent = in;
+            }
+            else
+            {
+                if (std::abs(in - agent) < 0.01f)
+                    persistence += (1.0f / 20.0f) * (1.0f - persistence);
+                else
+                    persistence *= 0.5f;
+                persistence = std::min(persistence, 1.0f);
+                const float inertia = 0.8f * (0.95f + (1.0f - 0.95f) * persistence);
+                agent = inertia * agent + (1.0f - inertia) * in;
+                if (agent > in)
+                    agent = in + (agent - in) * (1.0f - 0.3f * (1.0f - persistence));
+                if (in * in > 0.0f && agent * agent > in * in)
+                    agent *= std::sqrt((in * in) / (agent * agent));
+            }
+            auto f = makeFrame({in});
+            physics.processFrame(f);
+            if (std::abs(f.partials[0].amplitude - agent) > 1e-6f)
+            {
+                ++mismatches;
+                UNSCOPED_INFO("frame " << i << ": " << f.partials[0].amplitude << " against " << agent);
+            }
+        }
+        CHECK(mismatches == 0);
+    }
 }

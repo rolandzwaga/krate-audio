@@ -332,20 +332,48 @@ constexpr float kInertSampleTolerance = 1.0e-3f;
 
 TEST_CASE("WaveguideString_RetuneIsInert")
 {
+    // Re-captured 2026-12-09 (block-rate audit T5.59, user ruling 2026-12-08):
+    // at this 48 kHz rate the default Linear read is now the allpass tap plus
+    // the section matched to the 44.1 kHz read, so the render moved (worst
+    // metric rel err 0.080, checkpoint[0] 0.126778 -> 0.200870). Captured from
+    // the MSVC Release build; the purpose (retune() inert unless called) and
+    // the tolerances are unchanged. Previous reference: rms 0.1436508833, peak
+    // 0.9972609282, meanAbs 0.09595044019, totalVariation 1191.300687.
+    // Re-captured 2026-12-09 (block-rate audit T5.67): above 44.1 kHz noteOn's
+    // noise burst is now the 44.1 kHz burst resampled linearly onto the loop,
+    // so this 48 kHz render moved again (worst metric rel err 0.120,
+    // checkpoint[1] -0.001179 -> 0.874918). Captured from the MSVC Release
+    // build; purpose and tolerances unchanged. Previous reference: rms
+    // 0.1418473466, peak 0.9949074984, meanAbs 0.09531708182, totalVariation
+    // 1286.976343.
+    // Re-captured 2026-12-10 (block-rate audit T6.19, user ruling 2026-12-10):
+    // noteOn()'s loop budget and the dispersion design are now evaluated in
+    // double, so the fast-math build reads the budget the IEEE build reads;
+    // MSVC's own render moved (worst metric rel err 1.63e-4, totalVariation
+    // 1441.458813 -> 1441.223581). Captured from the MSVC Release build;
+    // purpose and tolerances unchanged. Previous reference: rms 0.1552411833,
+    // peak 0.9994250536, meanAbs 0.1025008298, totalVariation 1441.458813.
+    // Re-captured 2026-12-11 (block-rate audit T9.60, user ruling run24-T9.60-r1):
+    // above 44.1 kHz noteOn's noise burst is now the 44.1 kHz burst resampled
+    // band-limited (windowed sinc) onto the loop, so this 48 kHz render moved
+    // (worst metric rel err 0.0267, checkpoint[1] 0.874904 -> 0.839796).
+    // Captured from the MSVC Release build; purpose and tolerances unchanged.
+    // Previous reference: rms 0.1552385758, peak 0.9995148182, meanAbs
+    // 0.1024983174, totalVariation 1441.223581.
     TestUtils::RenderFingerprint reference;
-    reference.rms = 0.1436508833;
-    reference.peak = 0.9972609282;
-    reference.meanAbs = 0.09595044019;
-    reference.totalVariation = 1191.300687;
+    reference.rms = 0.1522296062;
+    reference.peak = 0.9979626536;
+    reference.meanAbs = 0.09976643816;
+    reference.totalVariation = 1459.69025;
     reference.checkpoints = {
-        0.126778394f,    0.00764224678f, -0.254685491f,  0.365551293f,
-        -0.165372536f,   0.202980816f,   -0.279971242f,  0.00767450687f,
-        0.0933671817f,   -0.0985474661f, -0.019424323f,  -0.141530901f,
-        0.326102227f,    -0.0404677428f, -0.0145856328f, -0.103211559f,
-        0.0161293782f,   0.0557430461f,  -0.109924428f,  0.0721576139f,
-        -0.00428781332f, 0.0573766157f,  -0.0928087085f, 0.0536922701f,
-        0.0338792987f,   -0.0143022379f, -0.0381714962f, -0.0388597995f,
-        0.0769120529f,   -0.0462584309f, 0.0173085276f,  -0.00710133882f};
+        -0.0649946555f,  0.839796484f,    -0.181128904f,  0.416767865f,
+        -0.240487218f,   0.0161372516f,   -0.344056576f,  -0.153824151f,
+        0.337671489f,    -0.166891962f,   0.0899614096f,  -0.159763634f,
+        0.131435037f,    0.0405178815f,   -0.108515672f,  -0.00591796311f,
+        0.00692141009f,  -0.00399949076f, -0.106469773f,  0.070861727f,
+        0.0145087522f,   0.0622041821f,   -0.0654596612f, 0.0116228219f,
+        0.0210952181f,   -0.0409121923f,  -0.0223541223f, -0.00667120563f,
+        0.0796964541f,   -0.0543874986f,  0.015785981f,   -0.0161937345f};
 
     WaveguideString string;
     configureTestString(string);

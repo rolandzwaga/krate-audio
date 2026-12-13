@@ -126,9 +126,9 @@ using Krate::DSP::detail::isFinite;
 // D-013 / D-162 (Disrumpo audit T2.17) both primitives reset on a non-finite
 // INPUT, so processing a NaN no longer poisons them: DCBlocker is poisoned
 // through its public setState() (the exact x1_ = y1_ = NaN state processing a
-// NaN used to leave), and the RMS-mode EnvelopeFollower through a FINITE sample
-// whose square overflows, which still turns squaredEnvelope_ into inf - inf =
-// NaN. The remaining members serve the D-162 absorption case at the end.
+// NaN used to leave), and the EnvelopeFollower through its setStateForTest()
+// (its double state at 48 kHz, T5.72, no longer overflows on a finite sample).
+// The remaining members serve the D-162 absorption case at the end.
 // ==============================================================================
 namespace Krate::DSP::detail {
 
@@ -142,8 +142,8 @@ struct FeedbackEcologyNonFiniteProbe {
     /// Sticks a NaN in the governor tracker's squaredEnvelope_ (RMS mode):
     /// 1e20^2 overflows to +inf and the attack branch computes
     /// inf + attackCoeff_ * (prev - inf) = NaN; the release branch then keeps it.
-    static void poisonFollower(FeedbackEcology& fe) noexcept {
-        static_cast<void>(fe.follower_.processSample(1.0e20f));
+    static void poisonFollower(FeedbackEcology& fe, float nonFinite) noexcept {
+        fe.follower_.setStateForTest(nonFinite, nonFinite);
     }
 
     /// Feeds a non-finite sample INTO that loop's DCBlocker (the pre-T2.17
@@ -869,7 +869,7 @@ TEST_CASE("FeedbackEcology_NonFinite", "[feedback_ecology]") {
         REQUIRE(fe.getNonFiniteResetCount() == 0u);
 
         // *** THE INJECTION ***
-        Probe::poisonFollower(fe);
+        Probe::poisonFollower(fe, bitNaN());
         REQUIRE(fe.getNonFiniteResetCount() == 0u);  // the probe itself counts nothing
         // The poison really is in the tracker's state - otherwise the guard
         // below would have nothing to catch.

@@ -55,5 +55,7 @@ TEST_CASE("Membrum_PresetStatePaths", "[membrum][presets][state][state-paths]")
                Membrum::Controller::selectedPadProxyOffset(id) >= 0;
     };
     hooks.normalizePresetChunk = kitPresetAsState;
+    // Block-rate T3.14: Membrum delivers through BlockAutomation with real policies.
+    hooks.blockAutomationMoves = true;
     Krate::TestSupport::checkPresetStatePaths(hooks);
 }

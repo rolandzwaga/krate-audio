@@ -71,10 +71,10 @@ public:
     void processBlock(size_t numSamples) noexcept {
         float rate = tempoSync_ ? tempoSyncRate() : rate_;
         float phaseInc = rate / static_cast<float>(sampleRate_);
-        phase_ += phaseInc * static_cast<float>(numSamples);
+        phase_ += static_cast<double>(phaseInc * static_cast<float>(numSamples));
 
-        while (phase_ >= 1.0f) {
-            phase_ -= 1.0f;
+        while (phase_ >= 1.0) {
+            phase_ -= 1.0;
             currentTarget_ = rng_.nextFloat();
         }
 
@@ -93,11 +93,11 @@ public:
         // Advance phase
         float rate = tempoSync_ ? tempoSyncRate() : rate_;
         float phaseInc = rate / static_cast<float>(sampleRate_);
-        phase_ += phaseInc;
+        phase_ += static_cast<double>(phaseInc);
 
         // On trigger: generate new random value
-        if (phase_ >= 1.0f) {
-            phase_ -= 1.0f;
+        if (phase_ >= 1.0) {
+            phase_ -= 1.0;
             currentTarget_ = rng_.nextFloat();  // [-1, 1]
         }
 
@@ -157,7 +157,9 @@ private:
     bool tempoSync_ = false;
     float bpm_ = 120.0f;
 
-    float phase_ = 0.0f;
+    // double (block-rate audit T5.73): per sample at 192 kHz a slow rate stepped a float phase by
+    // a few ulps near 1, and 1 Hz triggered 0.17 % slow, 0.1 Hz 0.78 % fast
+    double phase_ = 0.0;
     float currentTarget_ = 0.0f;
 
     static constexpr uint32_t kSeed = 98765;  ///< restored by prepare() and reset()

@@ -1,0 +1,43 @@
+Profundum_BlockRate_Presets_Rate_0|preset:Animated/Tidal Fold|rate|192k vs 44.1k|attack_ms  # unassigned, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Presets_Rate_0|preset:Animated/Tidal Fold|rate|192k vs 44.1k|rms_db  # BR-228, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Presets_Rate_0|preset:Animated/Tidal Fold|rate|96k vs 44.1k|attack_ms  # unassigned, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Presets_Rate_0|preset:Animated/Tidal Fold|rate|96k vs 44.1k|rms_db  # BR-228, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Dark To Bright|rate|192k vs 44.1k|attack_ms  # unassigned, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Dark To Bright|rate|192k vs 44.1k|rms_db  # BR-228, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Presets_Rate_1|preset:Harmonic/Dark To Bright|rate|96k vs 44.1k|attack_ms  # unassigned, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Presets_Rate_2|preset:Kicks/Club Kick|rate|192k vs 44.1k|band_distance_db  # BR-228, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Presets_Rate_2|preset:Kicks/Club Kick|rate|96k vs 44.1k|band_distance_db  # unassigned ruled 2026-12-11
+Profundum_BlockRate_Presets_Rate_2|preset:Plucked/Punch Anchor|rate|192k vs 44.1k|band_distance_db  # BR-242, inaudible, user listening 2026-12-12
+Profundum_BlockRate_Presets_Rate_2|preset:Plucked/Punch Anchor|rate|192k vs 44.1k|centroid_pct  # BR-242, inaudible, user listening 2026-12-12
+Profundum_BlockRate_Presets_Rate_2|preset:Resonant/Poly Swell|rate|192k vs 44.1k|attack_ms  # unassigned ruled 2026-12-11
+Profundum_BlockRate_Presets_Rate_3|preset:Plucked/Rebound|rate|192k vs 44.1k|attack_ms  # unassigned, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Presets_Rate_3|preset:Plucked/Rebound|rate|192k vs 44.1k|band_distance_db  # unassigned ruled 2026-12-11
+Profundum_BlockRate_Presets_Rate_3|preset:Plucked/Rebound|rate|192k vs 44.1k|centroid_pct  # unassigned ruled 2026-12-11
+Profundum_BlockRate_Presets_Rate_4|preset:Driven/Fault Line|rate|192k vs 44.1k|centroid_pct  # unassigned ruled 2026-12-11
+Profundum_BlockRate_Presets_Rate_4|preset:Driven/Rectified Follow|rate|192k vs 44.1k|rms_db  # BR-228, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Presets_Rate_4|preset:Driven/Rectified Follow|rate|96k vs 44.1k|rms_db  # BR-228, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|192k vs 44.1k|attack_ms  # unassigned ruled 2026-12-11
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|192k vs 44.1k|band_distance_db  # BR-242, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|192k vs 44.1k|centroid_pct  # BR-242, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|192k vs 44.1k|rms_db  # unassigned ruled 2026-12-11
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|96k vs 44.1k|band_distance_db  # BR-242, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Presets_Rate_6|preset:Harmonic/Pressure Front|rate|96k vs 44.1k|centroid_pct  # BR-242, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Presets_Rate_7|preset:Plucked/Ghost Kick|rate|192k vs 44.1k|attack_ms  # unassigned ruled 2026-12-11
+Profundum_BlockRate_Presets_Rate_7|preset:Plucked/Ghost Kick|rate|96k vs 44.1k|attack_ms  # unassigned, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Rate_anchor_176k|anchor|rate|176.4k vs 44.1k|tail_minus60_ms  # unassigned, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Rate_anchor_192k|anchor|rate|192k vs 44.1k|tail_minus60_ms  # unassigned, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Rate_anchor_48k|anchor|rate|48k vs 44.1k|tail_minus60_ms  # unassigned, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Rate_anchor_88k|anchor|rate|88.2k vs 44.1k|tail_minus60_ms  # unassigned, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Rate_anchor_96k|anchor|rate|96k vs 44.1k|tail_minus60_ms  # unassigned, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Rate_hot_176k|hot|rate|176.4k vs 44.1k|tail_minus60_ms  # unassigned ruled 2026-12-11
+Profundum_BlockRate_Rate_hot_192k|hot|rate|192k vs 44.1k|tail_minus60_ms  # unassigned ruled 2026-12-11
+Profundum_BlockRate_Rate_hot_48k|hot|rate|48k vs 44.1k|tail_minus60_ms  # BR-114, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Rate_hot_88k|hot|rate|88.2k vs 44.1k|tail_minus60_ms  # unassigned ruled 2026-12-11
+Profundum_BlockRate_Rate_hot_96k|hot|rate|96k vs 44.1k|tail_minus60_ms  # BR-114, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Rate_low-A1_192k|low-A1|rate|192k vs 44.1k|tail_minus60_ms  # unassigned, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Rate_low-A1_48k|low-A1|rate|48k vs 44.1k|tail_minus60_ms  # unassigned, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Rate_low-A1_96k|low-A1|rate|96k vs 44.1k|tail_minus60_ms  # unassigned, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Rate_stereo-field_176k|stereo-field|rate|176.4k vs 44.1k|tail_minus60_ms  # unassigned, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Rate_stereo-field_192k|stereo-field|rate|192k vs 44.1k|tail_minus60_ms  # BR-114 ruled 2026-12-02
+Profundum_BlockRate_Rate_stereo-field_48k|stereo-field|rate|48k vs 44.1k|tail_minus60_ms  # unassigned, inaudible, user listening 2026-12-11
+Profundum_BlockRate_Rate_stereo-field_96k|stereo-field|rate|96k vs 44.1k|tail_minus60_ms  # unassigned, inaudible, user listening 2026-12-11

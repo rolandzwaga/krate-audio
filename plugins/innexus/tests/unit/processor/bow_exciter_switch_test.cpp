@@ -6,11 +6,18 @@
 
 #include "processor/innexus_voice.h"
 #include "plugin_ids.h"
+#include "processor/processor.h"
+#include "vst_param_changes.h"
 
 #include <krate/dsp/processors/bow_exciter.h>
 #include <krate/dsp/processors/impact_exciter.h>
 
 #include <catch2/catch_test_macros.hpp>
+
+#include "public.sdk/source/common/memorystream.h"
+
+#include <memory>
+#include <vector>
 
 TEST_CASE("Switching Impact to Bow mid-note does not crash",
           "[innexus][voice][bow][exciter_switch]")
@@ -94,4 +101,86 @@ TEST_CASE("Switching Bow to Impact mid-note does not crash",
     // Voice should remain valid
     REQUIRE(voice.active);
     REQUIRE(voice.midiNote == 57);
+}
+
+// =============================================================================
+// Bow Oversampling from saved state (block-rate audit T9.28)
+// =============================================================================
+// The parameter path applies the switch to every voice's bow; the state path
+// (host load, preset load) used to store only the atomic, so a saved
+// Bow Oversampling = on played the 1x bow after every load.
+
+namespace {
+
+std::unique_ptr<Innexus::Processor> makeBowOsProcessor()
+{
+    auto proc = std::make_unique<Innexus::Processor>();
+    proc->initialize(nullptr);
+    Steinberg::Vst::ProcessSetup setup{};
+    setup.processMode = Steinberg::Vst::kRealtime;
+    setup.symbolicSampleSize = Steinberg::Vst::kSample32;
+    setup.maxSamplesPerBlock = 128;
+    setup.sampleRate = 44100.0;
+    proc->setupProcessing(setup);
+    proc->setActive(true);
+    return proc;
+}
+
+void sendBowOsParam(Innexus::Processor& proc, double value)
+{
+    std::vector<float> outL(128, 0.0f);
+    std::vector<float> outR(128, 0.0f);
+    Krate::Test::ParameterChanges changes;
+    changes.addChange(Innexus::kBowOversamplingId, value);
+    Steinberg::Vst::ProcessData data{};
+    data.numSamples = 128;
+    data.numOutputs = 1;
+    data.inputParameterChanges = &changes;
+    Steinberg::Vst::AudioBusBuffers outBus{};
+    outBus.numChannels = 2;
+    float* channels[2] = {outL.data(), outR.data()};
+    outBus.channelBuffers32 = channels;
+    data.outputs = &outBus;
+    proc.process(data);
+}
+
+} // namespace
+
+TEST_CASE("Bow Oversampling saved in state reaches every voice's bow exciter",
+          "[innexus][voice][bow][oversampling][state][block-rate]")
+{
+    auto saver = makeBowOsProcessor();
+    sendBowOsParam(*saver, 1.0);
+    REQUIRE(saver->testVoiceBowOversampling(0));
+
+    Steinberg::MemoryStream saved;
+    REQUIRE(saver->getState(&saved) == Steinberg::kResultOk);
+
+    SECTION("state with the switch on enables the 2x bow on all voices")
+    {
+        auto loader = makeBowOsProcessor();
+        REQUIRE_FALSE(loader->testVoiceBowOversampling(0));
+
+        saved.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
+        REQUIRE(loader->setState(&saved) == Steinberg::kResultOk);
+
+        for (size_t v = 0; v < 8; ++v)
+            REQUIRE(loader->testVoiceBowOversampling(v));
+    }
+
+    SECTION("state with the switch off clears a 2x bow")
+    {
+        auto off = makeBowOsProcessor();
+        Steinberg::MemoryStream offState;
+        REQUIRE(off->getState(&offState) == Steinberg::kResultOk);
+
+        auto loader = makeBowOsProcessor();
+        sendBowOsParam(*loader, 1.0);
+        REQUIRE(loader->testVoiceBowOversampling(0));
+
+        offState.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
+        REQUIRE(loader->setState(&offState) == Steinberg::kResultOk);
+        for (size_t v = 0; v < 8; ++v)
+            REQUIRE_FALSE(loader->testVoiceBowOversampling(v));
+    }
 }

@@ -7113,3 +7113,509 @@ TEST_CASE("ContinuousBody_ColdStartReachesTargetQuickly")
         }
     }
 }
+
+// Re-prepare memory safety (block-rate audit T5.52, design 2.23): one body
+// re-prepared through 44.1k/512 -> 96k/64 -> 192k/8192 -> 44.1k/512 -> 48k/1,
+// every material (all three engines) rendered after each prepare(). Every
+// rate-sized line is resized before it is indexed; an ASan build runs it clean.
+TEST_CASE("ContinuousBody_ReprepareSequenceIsMemorySafe", "[systems][continuous_body][rate][reprepare]")
+{
+    using CB = Krate::DSP::ContinuousBody;
+    struct Step {
+        double fs;
+        std::size_t block;
+    };
+    constexpr std::array<Step, 5> kSequence{{
+        {44100.0, 512}, {96000.0, 64}, {192000.0, 8192}, {44100.0, 512}, {48000.0, 1}}};
+
+    CB body;
+    body.setResonance(0.8f);
+    body.setMix(1.0f);
+    body.setCloudMix(0.5f);
+    body.setCloudSize(1.0f);
+    body.setCloudDecaySec(8.0f);
+    body.setWidth(1.0f);
+    Krate::DSP::Xorshift32 rng(0x5EED0052u);
+    for (const auto& step : kSequence) {
+        body.prepare(step.fs);
+        for (std::size_t m = 0; m < CB::kNumMaterials; ++m) {
+            INFO("re-prepared at " << step.fs << " Hz, block " << step.block << ", material " << m);
+            body.setMaterial(static_cast<CB::BodyMaterial>(m));
+            const auto n = static_cast<std::size_t>(0.1 * step.fs);
+            std::vector<float> inL(n);
+            std::vector<float> inR(n);
+            for (std::size_t i = 0; i < n; ++i) {
+                inL[i] = (i < 64) ? 0.5f * rng.nextFloat() : 0.0f;
+                inR[i] = (i < 64) ? 0.5f * rng.nextFloat() : 0.0f;
+            }
+            std::vector<float> outL(n, 0.0f);
+            std::vector<float> outR(n, 0.0f);
+            for (std::size_t pos = 0; pos < n; pos += step.block) {
+                const std::size_t len = std::min(step.block, n - pos);
+                body.processStereoBlock(inL.data() + pos, inR.data() + pos, outL.data() + pos,
+                                        outR.data() + pos, len);
+            }
+            bool finite = true;
+            float peak = 0.0f;
+            for (std::size_t i = 0; i < n; ++i) {
+                finite = finite && Krate::DSP::detail::isFinite(outL[i]) && Krate::DSP::detail::isFinite(outR[i]);
+                peak = std::max(peak, std::abs(outL[i]));
+            }
+            CHECK(finite);
+            CHECK(peak > 0.0f);  // non-vacuity: the body rendered
+        }
+    }
+}
+
+// =============================================================================
+// Design 2.20: reset() leaves the body as a fresh one is, the setter-written
+// resonator-bypass flag included (RULE-1211-T918-CONTINUOUSBODY-RESET-BYPASS).
+// A body bypassed before reset() used to snap its bypass ramp to "bypassed" and
+// then ramp out once its owner re-pushed bypass = false; a fresh body was never
+// bypassed. Seraphis reconfigures every voice through this path (BR-213).
+// =============================================================================
+TEST_CASE("ContinuousBody_ResetReturnsResonatorBypassToDefault",
+          "[systems][continuous_body][reset][block-rate]")
+{
+    using CB = Krate::DSP::ContinuousBody;
+    constexpr double kSampleRate = 48000.0;
+    constexpr std::size_t kBlock = 512;
+    constexpr std::size_t kBlocks = 8;   // 85 ms: the 10 ms bypass ramp and well past it
+    constexpr double kBarRatio = 1.0e-6; // -120 dB relative to the fresh peak
+
+    CB fresh;
+    fresh.prepare(kSampleRate);
+
+    CB live;
+    live.prepare(kSampleRate);
+    live.setResonatorBypass(true);
+    renderNoiseBlocks(live, 8, 0.5f, 0x5EED0058u);  // the 10 ms ramp completes into bypass
+    live.reset();
+
+    REQUIRE(live.isResonatorBypass() == CB::kDefaultResonatorBypass);
+    REQUIRE(live.isResonatorBypass() == fresh.isResonatorBypass());
+
+    // Owner re-pushes the default, as a host's first block does on a fresh body.
+    live.setResonatorBypass(CB::kDefaultResonatorBypass);
+    fresh.setResonatorBypass(CB::kDefaultResonatorBypass);
+
+    Krate::DSP::Xorshift32 rng(0x5EED0059u);
+    std::vector<float> inL(kBlock * kBlocks);
+    std::vector<float> inR(kBlock * kBlocks);
+    for (std::size_t i = 0; i < inL.size(); ++i) {
+        inL[i] = 0.5f * rng.nextFloat();
+        inR[i] = 0.5f * rng.nextFloat();
+    }
+    std::vector<float> freshL(inL.size(), 0.0f);
+    std::vector<float> freshR(inL.size(), 0.0f);
+    std::vector<float> liveL(inL.size(), 0.0f);
+    std::vector<float> liveR(inL.size(), 0.0f);
+    for (std::size_t pos = 0; pos < inL.size(); pos += kBlock) {
+        fresh.processStereoBlock(inL.data() + pos, inR.data() + pos, freshL.data() + pos,
+                                 freshR.data() + pos, kBlock);
+        live.processStereoBlock(inL.data() + pos, inR.data() + pos, liveL.data() + pos,
+                                liveR.data() + pos, kBlock);
+    }
+
+    double freshPeak = 0.0;
+    double firstBlockDiff = 0.0;
+    double maxDiff = 0.0;
+    for (std::size_t i = 0; i < inL.size(); ++i) {
+        freshPeak = std::max({freshPeak, static_cast<double>(std::abs(freshL[i])),
+                              static_cast<double>(std::abs(freshR[i]))});
+        const double d = std::max(std::abs(static_cast<double>(liveL[i]) - freshL[i]),
+                                  std::abs(static_cast<double>(liveR[i]) - freshR[i]));
+        maxDiff = std::max(maxDiff, d);
+        if (i < kBlock) {
+            firstBlockDiff = std::max(firstBlockDiff, d);
+        }
+    }
+    const double ratio = maxDiff / std::max(freshPeak, 1.0e-30);
+    INFO("fresh peak " << freshPeak << ", first-block |live - fresh| " << firstBlockDiff
+                       << ", whole |live - fresh| " << maxDiff << " ("
+                       << 20.0 * std::log10(std::max(ratio, 1.0e-30)) << " dB re fresh peak)");
+    REQUIRE(freshPeak > 1.0e-3);  // non-vacuity: the fresh body rendered
+    REQUIRE(firstBlockDiff <= kBarRatio * freshPeak);
+    REQUIRE(ratio <= kBarRatio);
+}
+
+// =============================================================================
+// Block-rate audit T9.10 (RULE-1211-CONTINUOUSBODY-AGC-RATE): the body's level and
+// spectrum at every rate against 44.1 kHz
+// =============================================================================
+// Written VERIFY-FIRST for RULE-1210-OPEN-CONTINUOUS-BODY-EXCITATION (the body never calls
+// ModalResonatorBank::setRateInvariantExcitation), which it refuted: the opt-in moved Glass
+// by 0.01 dB and Ice by 0.3 dB at most. The drift it exposed is the input AGC / excitation
+// estimator's: a follower fed 64-sample chunks (a shorter span at a higher rate), an
+// estimator window of whole chunks (10.0 to 10.67 ms), a coupling floor in absolute units
+// while the modal drive scales as 1/fs, and a mode count that grows with the rate. Each
+// voicing below is the
+// body as the plugin's voice configures it (Seraphis `clean`: Glass, resonance 0.7,
+// damping 0.25, cloud decay 4 s, note 48; Vorago "Ice Shelf": Ice, resonance 0.99,
+// damping 0.01, cloud decay 20 s, note 36), driven by the same continuous-time signal at
+// every rate (the note's harmonic series, 1/k amplitudes, up to 15 kHz, RMS 0.1) for 6 s,
+// after 1 s of silence (an exact physical span, so the 500 ms material crossfade has
+// finished and the input starts at the same instant of the body's control timeline).
+// Over the last 3 s it compares, against 44.1 kHz: RMS (0.5 dB), the probe's 24-band
+// distance (1.5 dB) and the centroid (5 %), the block-rate probe's rate bars. The 24 bands
+// are the probe's (tests/test_helpers/block_rate_probe.h: 40 Hz - 16 kHz, a band more than
+// 60 dB under the strongest reads as that floor); that header pulls in the VST3 SDK, so the
+// bands are computed here from a Welch power spectral density in physical units (a 0.5 s
+// Hann window at every rate).
+
+namespace {
+
+constexpr std::array<double, 6> kCbxRates{44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+constexpr int kCbxBands = 24;
+constexpr double kCbxBandLoHz = 40.0;
+constexpr double kCbxBandHiHz = 16000.0;
+constexpr double kCbxSettleSec = 1.0;
+constexpr double kCbxRenderSec = 6.0;
+constexpr double kCbxAnalyseFromSec = 3.0;
+constexpr double kCbxRmsBarDb = 0.5;
+constexpr double kCbxBandBarDb = 1.5;
+constexpr double kCbxCentroidBarPct = 5.0;
+
+struct CbxVoicing {
+    const char* name;
+    Krate::DSP::ContinuousBody::BodyMaterial material;
+    float resonance;
+    float damping;
+    float cloudDecaySec;
+    float noteHz;
+};
+
+struct CbxMeasure {
+    bool finite = true;
+    double rmsDb = -300.0;
+    std::array<double, kCbxBands> bandsDb{};
+    double centroidHz = 0.0;
+};
+
+/// In-place iterative radix-2 FFT of re / im (size a power of two).
+void cbxFft(std::vector<double>& re, std::vector<double>& im)
+{
+    const std::size_t n = re.size();
+    for (std::size_t i = 1, j = 0; i < n; ++i) {
+        std::size_t bit = n >> 1;
+        for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) {
+            std::swap(re[i], re[j]);
+            std::swap(im[i], im[j]);
+        }
+    }
+    for (std::size_t len = 2; len <= n; len <<= 1) {
+        const double ang = -2.0 * std::numbers::pi / static_cast<double>(len);
+        const double wr = std::cos(ang);
+        const double wi = std::sin(ang);
+        for (std::size_t i = 0; i < n; i += len) {
+            double cr = 1.0;
+            double ci = 0.0;
+            for (std::size_t k = 0; k < len / 2; ++k) {
+                const std::size_t a = i + k;
+                const std::size_t b = a + len / 2;
+                const double tr = re[b] * cr - im[b] * ci;
+                const double ti = re[b] * ci + im[b] * cr;
+                re[b] = re[a] - tr;
+                im[b] = im[a] - ti;
+                re[a] += tr;
+                im[a] += ti;
+                const double ncr = cr * wr - ci * wi;
+                ci = cr * wi + ci * wr;
+                cr = ncr;
+            }
+        }
+    }
+}
+
+/// The note's harmonic series up to 15 kHz, 1/k amplitudes, seeded phases, RMS 0.1:
+/// the same continuous-time signal at every rate.
+std::vector<float> cbxHarmonicInput(double fs, double noteHz, double seconds)
+{
+    const auto n = static_cast<std::size_t>(std::llround(seconds * fs));
+    std::vector<double> acc(n, 0.0);
+    const auto partials = static_cast<int>(15000.0 / noteHz);
+    std::uint32_t rng = 0x7A11E5u;
+    double power = 0.0;
+    for (int k = 1; k <= partials; ++k) {
+        power += 0.5 / (static_cast<double>(k) * static_cast<double>(k));
+    }
+    const double scale = 0.1 / std::sqrt(power);
+    for (int k = 1; k <= partials; ++k) {
+        rng ^= rng << 13;
+        rng ^= rng >> 17;
+        rng ^= rng << 5;
+        const double ph = 2.0 * std::numbers::pi * static_cast<double>(rng) / 4294967296.0;
+        const double a = scale / static_cast<double>(k);
+        const double w = 2.0 * std::numbers::pi * noteHz * static_cast<double>(k) / fs;
+        const double cw = std::cos(w);
+        const double sw = std::sin(w);
+        double re = std::cos(ph);
+        double im = std::sin(ph);
+        for (std::size_t i = 0; i < n; ++i) {
+            acc[i] += a * im;
+            const double nre = re * cw - im * sw;
+            im = re * sw + im * cw;
+            re = nre;
+        }
+    }
+    std::vector<float> x(n);
+    for (std::size_t i = 0; i < n; ++i) x[i] = static_cast<float>(acc[i]);
+    return x;
+}
+
+/// Render the voicing's body at `fs` (cloud mix `cloudMix`) for `renderSec` of the harmonic
+/// input, after the settle span; `onsetShift` samples of silence are added to that span,
+/// which moves the input's onset against the body's control timeline.
+void cbxRenderOutput(const CbxVoicing& v, double fs, std::size_t onsetShift, double renderSec, float cloudMix,
+                     std::vector<float>& outL, std::vector<float>& outR)
+{
+    using CB = Krate::DSP::ContinuousBody;
+    CB body;
+    body.prepare(fs);
+    body.setNoteFrequencyHz(v.noteHz);
+    body.setKeyTracking(1.0f);
+    body.setDrive(1.0f);
+    body.setMix(1.0f);
+    body.setCloudMix(cloudMix);
+    body.setCloudDecaySec(v.cloudDecaySec);
+    body.setWidth(CB::kDefaultWidth);
+    body.setResonance(v.resonance);
+    body.setDamping(v.damping);
+    body.setMaterial(CB::BodyMaterial::Chamber);  // force a fresh modal assignment (assignModalAt)
+    body.setMaterial(v.material);
+    {
+        const auto settle = static_cast<std::size_t>(std::llround(kCbxSettleSec * fs)) + onsetShift;
+        std::vector<float> zeros(settle, 0.0f);
+        std::vector<float> sinkL(settle, 0.0f);
+        std::vector<float> sinkR(settle, 0.0f);
+        for (std::size_t pos = 0; pos < settle; pos += 512) {
+            const std::size_t len = std::min<std::size_t>(512, settle - pos);
+            body.processStereoBlock(zeros.data() + pos, zeros.data() + pos, sinkL.data() + pos, sinkR.data() + pos, len);
+        }
+    }
+
+    const std::vector<float> in = cbxHarmonicInput(fs, static_cast<double>(v.noteHz), renderSec);
+    const std::size_t n = in.size();
+    outL.assign(n, 0.0f);
+    outR.assign(n, 0.0f);
+    constexpr std::size_t kBlock = 512;
+    for (std::size_t pos = 0; pos < n; pos += kBlock) {
+        const std::size_t len = std::min(kBlock, n - pos);
+        body.processStereoBlock(in.data() + pos, in.data() + pos, outL.data() + pos, outR.data() + pos, len);
+    }
+}
+
+/// Render the voicing's body at `fs` and measure RMS, 24 bands and centroid over
+/// [kCbxAnalyseFromSec, renderSec) (see cbxRenderOutput for `onsetShift`).
+CbxMeasure cbxRenderBody(const CbxVoicing& v, double fs, std::size_t onsetShift = 0,
+                         double renderSec = kCbxRenderSec)
+{
+    std::vector<float> outL;
+    std::vector<float> outR;
+    cbxRenderOutput(v, fs, onsetShift, renderSec, Krate::DSP::ContinuousBody::kDefaultCloudMix, outL, outR);
+    const std::size_t n = outL.size();
+
+    CbxMeasure m;
+    const auto from = static_cast<std::size_t>(std::llround(kCbxAnalyseFromSec * fs));
+    double sumSq = 0.0;
+    for (std::size_t i = from; i < n; ++i) {
+        m.finite = m.finite && Krate::DSP::detail::isFinite(outL[i]) && Krate::DSP::detail::isFinite(outR[i]);
+        sumSq += static_cast<double>(outL[i]) * outL[i] + static_cast<double>(outR[i]) * outR[i];
+    }
+    const double rms = std::sqrt(sumSq / static_cast<double>(2 * (n - from)));
+    m.rmsDb = 20.0 * std::log10(std::max(rms, 1e-15));
+
+    // Welch PSD in power per Hz: 0.5 s Hann window, 50 % overlap, both channels.
+    const auto win = static_cast<std::size_t>(std::llround(0.5 * fs));
+    std::size_t nfft = 1;
+    while (nfft < win) nfft <<= 1;
+    std::vector<double> w(win);
+    double sumW2 = 0.0;
+    for (std::size_t i = 0; i < win; ++i) {
+        w[i] = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(i) / static_cast<double>(win));
+        sumW2 += w[i] * w[i];
+    }
+    std::vector<double> psd(nfft / 2 + 1, 0.0);
+    std::vector<double> re(nfft);
+    std::vector<double> im(nfft);
+    int frames = 0;
+    for (const std::vector<float>* ch : {&outL, &outR}) {
+        for (std::size_t s = from; s + win <= n; s += win / 2) {
+            std::fill(re.begin(), re.end(), 0.0);
+            std::fill(im.begin(), im.end(), 0.0);
+            for (std::size_t i = 0; i < win; ++i) re[i] = w[i] * static_cast<double>((*ch)[s + i]);
+            cbxFft(re, im);
+            for (std::size_t k = 1; k < nfft / 2; ++k) psd[k] += 2.0 * (re[k] * re[k] + im[k] * im[k]) / (fs * sumW2);
+            ++frames;
+        }
+    }
+    const double df = fs / static_cast<double>(nfft);
+    std::array<double, kCbxBands> e{};
+    const double ratio = std::pow(kCbxBandHiHz / kCbxBandLoHz, 1.0 / kCbxBands);
+    double num = 0.0;
+    double den = 0.0;
+    for (std::size_t k = 1; k < psd.size(); ++k) {
+        const double f = static_cast<double>(k) * df;
+        const double p = psd[k] * df / static_cast<double>(frames);
+        if (f >= 20.0 && f <= kCbxBandHiHz) {
+            num += f * p;
+            den += p;
+        }
+        if (f < kCbxBandLoHz || f >= kCbxBandHiHz) continue;
+        const int b = std::min(kCbxBands - 1, static_cast<int>(std::floor(std::log(f / kCbxBandLoHz) / std::log(ratio))));
+        e[static_cast<std::size_t>(b)] += p;
+    }
+    double mx = 0.0;
+    for (double x : e) mx = std::max(mx, x);
+    for (std::size_t b = 0; b < e.size(); ++b) m.bandsDb[b] = 10.0 * std::log10(std::max(e[b], mx * 1e-6 + 1e-300));
+    m.centroidHz = den > 0.0 ? num / den : 0.0;
+    return m;
+}
+
+}  // namespace
+
+TEST_CASE("ContinuousBody_RateLevel_MatchesReference44k", "[systems][continuous_body][rate]")
+{
+    using BodyMaterial = Krate::DSP::ContinuousBody::BodyMaterial;
+    const std::array<CbxVoicing, 2> voicings{{
+        {"Seraphis clean (Glass)", BodyMaterial::Glass, 0.7f, 0.25f, 4.0f, 130.8128f},
+        {"Vorago Ice Shelf (Ice)", BodyMaterial::Ice, 0.99f, 0.01f, 20.0f, 65.40639f},
+    }};
+    for (const CbxVoicing& v : voicings) {
+        INFO(v.name);
+        const CbxMeasure ref = cbxRenderBody(v, kCbxRates[0]);
+        REQUIRE(ref.finite);
+        REQUIRE(ref.rmsDb > -100.0);  // non-vacuity: the body sounds at 44.1 kHz
+        for (std::size_t r = 1; r < kCbxRates.size(); ++r) {
+            const CbxMeasure m = cbxRenderBody(v, kCbxRates[r]);
+            double s2 = 0.0;
+            for (std::size_t b = 0; b < m.bandsDb.size(); ++b) {
+                const double d = m.bandsDb[b] - ref.bandsDb[b];
+                s2 += d * d;
+            }
+            const double bandDist = std::sqrt(s2 / kCbxBands);
+            const double rmsDelta = m.rmsDb - ref.rmsDb;
+            const double centroidPct = 100.0 * (m.centroidHz - ref.centroidHz) / ref.centroidHz;
+            INFO(kCbxRates[r] << " Hz vs 44.1 kHz: rms " << m.rmsDb << " dB (" << rmsDelta << " dB), band distance "
+                              << bandDist << " dB, centroid " << m.centroidHz << " Hz vs " << ref.centroidHz << " Hz ("
+                              << centroidPct << " %)");
+            CHECK(m.finite);
+            CHECK(std::fabs(rmsDelta) <= kCbxRmsBarDb);
+            CHECK(bandDist <= kCbxBandBarDb);
+            CHECK(std::fabs(centroidPct) <= kCbxCentroidBarPct);
+        }
+    }
+}
+
+// T9.56 (RULE-1211, fix B): clause 5's stationarity gate compared each 10 ms window's
+// input RMS with the 300 ms reference. On a low note that window spans a fraction of the
+// period, so its RMS jitters by more than the gate's threshold and the windows the
+// estimator accepts depend on where the note's onset falls against the window grid: the
+// Ice Shelf body moved about +/-1 dB at 44.1 kHz for a sub-millisecond onset shift. The
+// gate reads a smoothed level, so the 3-8 s level holds within 0.25 dB for every onset
+// shift over one note period.
+TEST_CASE("ContinuousBody_Excitation_LevelIndependentOfOnsetPhase", "[systems][continuous_body][rate]")
+{
+    using BodyMaterial = Krate::DSP::ContinuousBody::BodyMaterial;
+    const CbxVoicing ice{"Vorago Ice Shelf (Ice)", BodyMaterial::Ice, 0.99f, 0.01f, 20.0f, 65.40639f};
+    constexpr double kFs = 44100.0;
+    constexpr double kPhaseRenderSec = 8.0;
+    constexpr double kPhaseBarDb = 0.25;
+    constexpr int kShifts = 12;
+    const double periodSamples = kFs / static_cast<double>(ice.noteHz);
+    const CbxMeasure ref = cbxRenderBody(ice, kFs, 0, kPhaseRenderSec);
+    REQUIRE(ref.finite);
+    REQUIRE(ref.rmsDb > -100.0);  // non-vacuity: the body sounds
+    for (int k = 1; k <= kShifts; ++k) {
+        const auto shift = static_cast<std::size_t>(std::llround(periodSamples * k / kShifts));
+        const CbxMeasure m = cbxRenderBody(ice, kFs, shift, kPhaseRenderSec);
+        INFO("onset shift " << shift << " samples: rms " << m.rmsDb << " dB vs " << ref.rmsDb << " dB ("
+                            << (m.rmsDb - ref.rmsDb) << " dB)");
+        CHECK(m.finite);
+        CHECK(std::fabs(m.rmsDb - ref.rmsDb) <= kPhaseBarDb);
+    }
+}
+
+// T9.74 (RULE-1212-T956-OPENED-ROWS): the Vorago Ice Shelf body (note 36, 65.4 Hz) carries
+// a line at the input's harmonic 41, 2681.7 Hz, that T9.56 measured rate dependent (44.1 kHz
+// -82.8 dB, 96 kHz -72.9 dB, without the cloud); T9.56 named it for Vorago space-freeze's
+// worst band at 48 kHz. Over the same 3-6 s span as the rate test, with the cloud off and at
+// its default, the line's frequency (within 0.5 Hz) and level (within the probe's 1.5 dB
+// band bar) are the same at every rate as at 44.1 kHz.
+namespace {
+
+struct CbxLine {
+    double hz = 0.0;
+    double levelDb = -300.0;
+};
+
+/// The strongest component within +/-4 Hz of `lineHz` over [kCbxAnalyseFromSec, end):
+/// a Hann-windowed DFT scanned in 0.05 Hz steps, amplitude in dBFS, both channels' power.
+CbxLine cbxMeasureLine(const std::vector<float>& outL, const std::vector<float>& outR, double fs, double lineHz)
+{
+    const auto from = static_cast<std::size_t>(std::llround(kCbxAnalyseFromSec * fs));
+    const std::size_t n = outL.size() - from;
+    std::vector<double> w(n);
+    double sumW = 0.0;
+    for (std::size_t i = 0; i < n; ++i) {
+        w[i] = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(i) / static_cast<double>(n));
+        sumW += w[i];
+    }
+    CbxLine best;
+    for (int s = -80; s <= 80; ++s) {
+        const double f = lineHz + 0.05 * static_cast<double>(s);
+        const double dw = 2.0 * std::numbers::pi * f / fs;
+        const double wr = std::cos(dw);
+        const double wi = std::sin(dw);
+        double power = 0.0;
+        for (const std::vector<float>* ch : {&outL, &outR}) {
+            double re = 0.0;
+            double im = 0.0;
+            double cr = 1.0;
+            double ci = 0.0;
+            for (std::size_t i = 0; i < n; ++i) {
+                const double x = w[i] * static_cast<double>((*ch)[from + i]);
+                re += x * cr;
+                im -= x * ci;
+                const double ncr = cr * wr - ci * wi;
+                ci = cr * wi + ci * wr;
+                cr = ncr;
+            }
+            const double amp = 2.0 * std::sqrt(re * re + im * im) / sumW;
+            power += 0.5 * amp * amp;
+        }
+        const double db = 10.0 * std::log10(std::max(power, 1e-300));
+        if (db > best.levelDb) best = CbxLine{f, db};
+    }
+    return best;
+}
+
+}  // namespace
+
+TEST_CASE("ContinuousBody_IceShelfHarmonic41Line_MatchesReference44k", "[systems][continuous_body][rate]")
+{
+    using BodyMaterial = Krate::DSP::ContinuousBody::BodyMaterial;
+    const CbxVoicing ice{"Vorago Ice Shelf (Ice)", BodyMaterial::Ice, 0.99f, 0.01f, 20.0f, 65.40639f};
+    const double lineHz = 41.0 * static_cast<double>(ice.noteHz);
+    constexpr double kLineHzBar = 0.5;
+    constexpr double kLineLevelBarDb = 1.5;
+    for (const float cloudMix : {0.0f, Krate::DSP::ContinuousBody::kDefaultCloudMix}) {
+        std::array<CbxLine, kCbxRates.size()> lines{};
+        for (std::size_t r = 0; r < kCbxRates.size(); ++r) {
+            std::vector<float> outL;
+            std::vector<float> outR;
+            cbxRenderOutput(ice, kCbxRates[r], 0, kCbxRenderSec, cloudMix, outL, outR);
+            lines[r] = cbxMeasureLine(outL, outR, kCbxRates[r], lineHz);
+        }
+        REQUIRE(lines[0].levelDb > -100.0);  // non-vacuity: the line sounds at 44.1 kHz
+        for (std::size_t r = 1; r < kCbxRates.size(); ++r) {
+            INFO("cloud mix " << cloudMix << ", " << kCbxRates[r] << " Hz: line " << lines[r].hz << " Hz "
+                              << lines[r].levelDb << " dB, 44.1 kHz " << lines[0].hz << " Hz " << lines[0].levelDb
+                              << " dB");
+            CHECK(std::fabs(lines[r].hz - lines[0].hz) <= kLineHzBar);
+            CHECK(std::fabs(lines[r].levelDb - lines[0].levelDb) <= kLineLevelBarDb);
+        }
+    }
+}

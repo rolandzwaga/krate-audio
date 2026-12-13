@@ -55,11 +55,14 @@ std::array<std::uint32_t, 12> snapshotMacroBits(const ::Vorago::MacroParams& m) 
     return bits;
 }
 
-// One single-point change delivered through a parameter-only process() call.
+// One single-point change delivered through a parameter-only process() call,
+// then one rendered cell (block-rate T3.6, design 5.1): a Continuous value
+// reaches its pack atomic at the next reference-cell tick.
 void sendThroughProcess(VoragoTest::ProcessorFixture& fx, Steinberg::Vst::ParamID id, double v) {
     Krate::Test::ParameterChanges pc;
     pc.addChange(id, v);
     REQUIRE(fx.processNoOutputs(&pc) == Steinberg::kResultOk);
+    fx.renderToDeliveryTick();
 }
 
 Steinberg::Vst::ParamID macroId(int i) {
@@ -169,7 +172,8 @@ TEST_CASE("Vorago_ParamDenormRoundTrip", "[vorago][params]") {
     }
 
     SECTION("ThroughProcess") {
-        VoragoTest::ProcessorFixture fx;  // initialised, NOT prepared
+        VoragoTest::ProcessorFixture fx;
+        fx.prepare();  // block-rate T3.6: sendThroughProcess renders on to the delivery tick
         const GlobalParams& g = fx.proc->globalParamsForTest();
         const MacroParams& m = fx.proc->macroParamsForTest();
 
@@ -196,6 +200,7 @@ TEST_CASE("Vorago_ParamDenormRoundTrip", "[vorago][params]") {
             q.addTestPoint(0, 0.1);
             q.addTestPoint(100, 0.9);
             REQUIRE(fx.processNoOutputs(&mpc) == Steinberg::kResultOk);
+            fx.renderToDeliveryTick();
             REQUIRE(m.fog.load() == Approx(0.9f).margin(1e-6));
         }
 

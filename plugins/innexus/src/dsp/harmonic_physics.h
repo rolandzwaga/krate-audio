@@ -17,6 +17,7 @@
 
 #include <krate/dsp/processors/harmonic_types.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -42,20 +43,47 @@ public:
 
     HarmonicPhysics() noexcept = default;
 
+    /// The call period the per-call constants are voiced at: one 512-sample hop at 44.1 kHz.
+    static constexpr double kReferenceFramePeriodSeconds = 512.0 / 44100.0;
+
     /// @brief Initialize for processing (FR-018).
     /// Derives timing constants from hopSize so persistence behavior
-    /// scales with analysis rate.
+    /// scales with analysis rate: the call period is hopSize / sampleRate.
     /// @param sampleRate Sample rate in Hz
     /// @param hopSize Analysis hop size in samples
-    void prepare([[maybe_unused]] double sampleRate, int hopSize) noexcept
+    void prepare(double sampleRate, int hopSize) noexcept
     {
-        // FR-018: Derive timing constants from hopSize so persistence behavior
-        // scales with analysis rate. Target: persistence reaches 1.0 after ~20
-        // stable frames (growthRate = 1/20), halves per unstable frame (decayFactor = 0.5).
-        // These numeric targets are expressed as functions of hopSize per FR-016.
-        (void)hopSize; // hopSize available for future rate-dependent tuning
-        persistenceGrowthRate_ = 1.0f / 20.0f;
-        persistenceDecayFactor_ = 0.5f;
+        // FR-018 (block-rate T5.33, BR-066): the dynamics run in time. Targets at the 44.1 kHz / 512 reference:
+        // persistence reaches 1.0 after ~20 stable frames (growthRate = 1/20), halves per unstable frame
+        // (decayFactor = 0.5); another call period scales them (setFramePeriodSeconds).
+        setFramePeriodSeconds(sampleRate > 0.0 && hopSize > 0
+                                  ? static_cast<double>(hopSize) / sampleRate
+                                  : kReferenceFramePeriodSeconds);
+    }
+
+    /// @brief The time between two processFrame() calls, in seconds (FR-018, block-rate T5.33). Each per-call factor
+    /// f voiced at the 512 / 44100 s reference becomes f^k with k = periodSeconds / (512 / 44100): persistence growth
+    /// 1 - (1 - 1/20)^k, persistence decay 0.5^k, the inertia blend I^k, the entropy decay of the excess
+    /// (1 - entropy x (1 - persistence))^k. At k = 1 (within 1e-9) the frame-counted expressions are taken by a
+    /// branch. No allocation; recomputes only on a change.
+    void setFramePeriodSeconds(double periodSeconds) noexcept
+    {
+        if (periodSeconds == framePeriodSeconds_)
+            return;
+        framePeriodSeconds_ = periodSeconds;
+        const double k = std::max(periodSeconds, 0.0) / kReferenceFramePeriodSeconds;
+        frameCounted_ = std::abs(k - 1.0) <= 1e-9;
+        periodRatio_ = static_cast<float>(k);
+        if (frameCounted_)
+        {
+            persistenceGrowthRate_ = 1.0f / 20.0f;
+            persistenceDecayFactor_ = 0.5f;
+        }
+        else
+        {
+            persistenceGrowthRate_ = 1.0f - std::pow(1.0f - 1.0f / 20.0f, periodRatio_);
+            persistenceDecayFactor_ = std::pow(0.5f, periodRatio_);
+        }
     }
 
     /// @brief Reset all agent state to initial values (FR-017).
@@ -286,8 +314,11 @@ private:
             // High stability + high persistence = very resistant to change
             // kBaseInertia ensures SC-004: even with fresh persistence=0,
             // stability=1.0 resists changes by >= 95%
-            const float effectiveInertia =
+            // In time (FR-018, block-rate T5.33): the per-call blend I^k, I clamped to [0, 1] for pow
+            float effectiveInertia =
                 stability_ * (kBaseInertia + (1.0f - kBaseInertia) * persistence);
+            if (!frameCounted_)
+                effectiveInertia = std::pow(std::clamp(effectiveInertia, 0.0f, 1.0f), periodRatio_);
 
             // (d) Update agent amplitude: blend between current agent and input
             // inertia=1 means keep agent, inertia=0 means follow input
@@ -301,8 +332,11 @@ private:
             if (agentAmp > inputAmp)
             {
                 const float excess = agentAmp - inputAmp;
-                const float decayedExcess =
-                    excess * (1.0f - entropy_ * (1.0f - persistence));
+                // In time (FR-018, block-rate T5.33): the per-call factor ^k, clamped to [0, 1] for pow
+                float keep = 1.0f - entropy_ * (1.0f - persistence);
+                if (!frameCounted_)
+                    keep = std::pow(std::clamp(keep, 0.0f, 1.0f), periodRatio_);
+                const float decayedExcess = excess * keep;
                 agentAmp = inputAmp + decayedExcess;
             }
         }
@@ -366,6 +400,9 @@ private:
     // =========================================================================
     float persistenceGrowthRate_ = 0.0f;
     float persistenceDecayFactor_ = 0.0f;
+    double framePeriodSeconds_ = -1.0;  ///< the call period the factors were computed for (none before prepare())
+    float periodRatio_ = 1.0f;          ///< k = framePeriodSeconds_ / kReferenceFramePeriodSeconds
+    bool frameCounted_ = true;          ///< k == 1: the frame-counted expressions, bit-identical to before T5.33
 };
 
 } // namespace Innexus

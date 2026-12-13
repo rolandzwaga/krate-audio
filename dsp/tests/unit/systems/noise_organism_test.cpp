@@ -3389,13 +3389,14 @@ static_assert(kAggregateMetricTolerance < kMeasuredMetricTolerance,
 //       "NoiseOrganism_RenderFingerprint*" 2>&1 | tee fingerprint.log
 //
 // PROVENANCE:
-//   Commit      : 45688623 (working tree, Vorago Phase 2 groups A-Q + the
-//                 Group Q kModelTrimDb re-measurement)
+//   Commit      : f41a3276 (working tree, block-rate audit T5.11: the dust
+//                 carrier voiced against 44.1 kHz, BR-043 / BR-180; this
+//                 48 kHz render moves by design. Previous capture: 45688623)
 //   Machine     : x86-64 (AVX2), Windows dev box
 //   OS          : Windows 11 Pro 10.0.26200
 //   Compiler    : MSVC 19.44 (Visual Studio 17.14, MSBuild 17.14.51), /O2
 //   Build config: preset windows-x64-release, Release, target dsp_systems_tests
-//   Captured    : 2026-09-01
+//   Captured    : 2026-12-07 (previous: 2026-09-01)
 //
 // Cross-toolchain agreement with this golden was MEASURED, not assumed - see the
 // three-toolchain probe block above. Worst deviation of a GNU/LLVM build from
@@ -3405,19 +3406,19 @@ static_assert(kAggregateMetricTolerance < kMeasuredMetricTolerance,
 constexpr bool kReferenceCaptured = true;
 
 constexpr TU::RenderFingerprint kReferenceConfigurationC{
-    .rms            = 0.00531463084,
-    .peak           = 0.0271308925,
-    .meanAbs        = 0.00417837181,
-    .totalVariation = 147.30002,
+    .rms            = 0.0052965334,
+    .peak           = 0.0269811433,
+    .meanAbs        = 0.00416346558,
+    .totalVariation = 146.648953,
     .checkpoints    = {
-        0.0034387277f, -0.00252404436f, -0.00158313406f, 0.00304301037f,
-        0.00805828348f, -0.00437153643f, 0.000811805483f, -0.000306179572f,
-        -0.00146145071f, -0.00187194999f, -0.00290038227f, -0.000420284458f,
-        -0.00109898811f, -0.000275952742f, 0.00333082536f, 0.00628290884f,
-        -0.00483129267f, 0.00711781438f, 0.000763240969f, -0.00844803173f,
-        0.00575330807f, -0.00631179381f, -0.00318246777f, 4.24394384e-05f,
-        -0.00356013235f, -0.00951034669f, -0.00198852154f, 0.00244908337f,
-        0.00348327495f, 0.00647279667f, -0.000765147503f, -0.000602838758f,
+        0.00329119759f, -0.00275897887f, -0.00150167756f, 0.00299505191f,
+        0.00798901357f, -0.00430489937f, 0.00081804255f, -0.000306048023f,
+        -0.00142722623f, -0.00201036804f, -0.00288331881f, -0.000315468991f,
+        -0.00107504614f, -0.000395265874f, 0.0033144583f, 0.00620874995f,
+        -0.00479151076f, 0.00701499265f, 0.000598228013f, -0.00820445456f,
+        0.0056712511f, -0.00625635404f, -0.0030822542f, 5.46579249e-05f,
+        -0.00367253996f, -0.00942467526f, -0.00195470708f, 0.00242284057f,
+        0.003425017f, 0.00627016695f, -0.000679696328f, -0.000624646316f,
     },
 };
 

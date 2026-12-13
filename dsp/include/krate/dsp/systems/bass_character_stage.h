@@ -185,7 +185,7 @@ public:
         for (std::size_t c = 0; c < ch_.size(); ++c) {
             auto& ch = ch_[c];
             for (auto& s : ch.slot)
-                s.path.prepare(sampleRate);
+                s.path.prepare(sampleRate, true);   // T9.72: Crush's hold grid and the output at their 44.1 kHz lag
             const double processRate = sampleRate * static_cast<double>(ch.slot[0].path.factor());
             ch.tube.prepare(sampleRate, processRate);
             ch.fold.prepare(sampleRate, processRate);

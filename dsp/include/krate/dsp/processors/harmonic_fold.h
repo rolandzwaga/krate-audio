@@ -31,6 +31,7 @@
 #include <krate/dsp/primitives/lowpass_biquad_d.h>   // Phase 9 close: the split LPs in double
 #include <krate/dsp/primitives/polyphase_halfband_oversampler.h>
 #include <krate/dsp/primitives/smoother.h>
+#include <krate/dsp/processors/oversampled_residual_path.h>   // residual notches (S2.2), shared
 
 #include <algorithm>
 #include <array>
@@ -132,7 +133,6 @@ public:
         const std::size_t factor = (sampleRate <= 100000.0) ? std::size_t{4} : std::size_t{2};
         const auto fs = static_cast<float>(sampleRate);
         const auto osRate = static_cast<float>(sampleRate * static_cast<double>(factor));
-        const auto twoXRate = static_cast<float>(sampleRate * 2.0);
         for (auto& ch : channels_) {
             ch.os.setFactor(factor);
             ch.detOs.setFactor(kDetectorPeakOversampling);  // D-4: at every rate
@@ -140,11 +140,9 @@ public:
             // -100 .. -118 dBFS quasi-periodic floor; Phase 9 SC-021(a), lowpass_biquad_d.h).
             ch.splitBase.configure(kSplitHz, kButterworthQ, fs);
             ch.splitOs.configure(kSplitHz, kButterworthQ, osRate);
-            for (std::size_t k = 0; k < ch.notch.size(); ++k) {
-                ch.notch[k].configure(FilterType::Notch, kNotchRatios[k] * fs, kNotchQs[k], 0.0f,
-                                      twoXRate);
-            }
+            OversampledResidualPath::configureResidualNotches(ch.notch, sampleRate);
             ch.dc.prepare(sampleRate, kDcCornerHz);
+            ch.lag.configure(sampleRate, factor);   // T9.72: the residual's 44.1 kHz lag in seconds
         }
 
         amountSmoother_.configure(kAmountSmoothMs, fs);
@@ -260,7 +258,7 @@ public:
                 return false;
             if (!ch.splitBase.stateFinite() || !ch.splitOs.stateFinite())
                 return false;
-            if (!detail::isFinite(ch.dcIn) || !detail::isFinite(ch.dcOut))
+            if (!detail::isFinite(ch.dcIn) || !detail::isFinite(ch.dcOut) || !ch.lag.stateFinite())
                 return false;
             for (const auto& n : ch.notch) {
                 if (!biquadFinite(n))
@@ -304,9 +302,6 @@ public:
 
 private:
     static constexpr float kButterworthQ = 0.70710678f;
-    /// Residual notch pre-filter at the 2fs stage (S2.2): centres re the base rate, and their Qs.
-    static constexpr std::array<float, 3> kNotchRatios{0.50f, 0.52f, 0.55f};
-    static constexpr std::array<float, 3> kNotchQs{1.5f, 2.0f, 1.5f};
     /// S4.3: points on q in (0, P] for the peak-preserving makeup, and phase points for c(a).
     static constexpr std::size_t kMakeupPoints = 4096;
     static constexpr std::size_t kH1PhasePoints = 512;
@@ -315,11 +310,12 @@ private:
         PolyphaseHalfbandOversampler os;
         LowpassBiquadD splitBase;   // Phase 9 close: double state (see prepare)
         LowpassBiquadD splitOs;
-        std::array<Biquad, 3> notch{};
+        OversampledResidualPath::ResidualNotches notch{};   // three notches + the fitted fourth (T5.23)
         DCBlocker dc;
         float dcIn = 0.0f;   // mirrors of the DC blocker's last input / output (its x1_/y1_
         float dcOut = 0.0f;  // are private), so stateFinite() can see them
         std::array<float, PolyphaseHalfbandOversampler::kMaxFactor> buf{};
+        OversampledResidualPath::ReferenceLag lag;   // T9.72: the residual's 44.1 kHz lag in seconds
         // Detector (S4.4), one per channel (C-4).
         std::array<float, kDetectorSegments> ring{};
         float ringMax = 0.0f;   // max over ring, refreshed when a segment completes
@@ -368,6 +364,7 @@ private:
         ch.dcIn = 0.0f;
         ch.dcOut = 0.0f;
         ch.buf.fill(0.0f);
+        ch.lag.reset();
     }
 
     void resetState() noexcept {
@@ -552,14 +549,13 @@ private:
             const float loOs = ch.splitOs.process(u);
             ch.buf[i] = phiFold(u, G, invG, m) - m.c * (loOs + m.oneMinusW * (u - loOs));
         }
+        // Block-rate audit T9.72: above 44.1 kHz the residual is delayed by the rest of the 44.1 kHz lag in seconds
+        // against the zero-delay base band (OversampledResidualPath::ReferenceLag); 44.1 kHz and below: untouched.
+        ch.lag.process(ch.buf.data(), factor);
 
         // Decimate through the 2fs notch hook (S2.2), then the 2 Hz DC blocker.
         auto& notch = ch.notch;
-        const float r = ch.os.downsample(ch.buf.data(), [&notch](float v) noexcept {
-            for (auto& bq : notch)
-                v = bq.process(v);
-            return v;
-        });
+        const float r = ch.os.downsample(ch.buf.data(), [&notch](float v) noexcept { return notch.process(v); });
         ch.dcIn = r;
         ch.dcOut = ch.dc.process(r);
         return base + ch.dcOut;

@@ -24,6 +24,12 @@
 #include "pluginterfaces/vst/ivstevents.h"
 #include "public.sdk/source/common/memorystream.h"
 
+#include "state/component_state.h"
+#include "test_helpers/block_rate_probe.h"
+#include "vst_event_list.h"
+#include "vst_param_changes.h"
+
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstring>
@@ -276,4 +282,192 @@ TEST_CASE("Innexus - body mix=1 adds coloring to voice output",
 
     float voiceWet = voice.bodyResonance.process(1.0f);
     REQUIRE(voiceWet != 1.0f); // body resonance modifies the signal
+}
+
+// =============================================================================
+// Block-rate audit T6.17 (BR-059, ruling R23 (b)): Body Size and Body Material
+// reach the body resonator; a state written before they acted (version 3 or
+// lower) loads with both at their defaults, the sound it had.
+// =============================================================================
+namespace {
+
+Innexus::SampleAnalysis* makeBodyAnalysis()
+{
+    auto* analysis = new Innexus::SampleAnalysis();
+    analysis->sampleRate = 44100.0f;
+    analysis->hopTimeSec = 512.0f / 44100.0f;
+    constexpr float kF0 = 110.0f;
+    for (int f = 0; f < 400; ++f)
+    {
+        Krate::DSP::HarmonicFrame frame{};
+        frame.f0 = kF0;
+        frame.f0Confidence = 0.9f;
+        frame.numPartials = 16;
+        frame.globalAmplitude = 0.5f;
+        for (int p = 0; p < 16; ++p)
+        {
+            auto& partial = frame.partials[static_cast<size_t>(p)];
+            partial.harmonicIndex = p + 1;
+            partial.frequency = kF0 * static_cast<float>(p + 1);
+            partial.amplitude = 0.5f / static_cast<float>(p + 1);
+            partial.relativeFrequency = static_cast<float>(p + 1);
+            partial.stability = 1.0f;
+            partial.age = 10;
+        }
+        analysis->frames.push_back(frame);
+    }
+    analysis->totalFrames = analysis->frames.size();
+    analysis->filePath = "body_shape.wav";
+    return analysis;
+}
+
+void renderBodyBlock(Innexus::Processor& proc, IEventList* events, IParameterChanges* params,
+                     std::vector<float>& sink)
+{
+    std::vector<float> outL(static_cast<size_t>(kBlockSize), 0.0f);
+    std::vector<float> outR(static_cast<size_t>(kBlockSize), 0.0f);
+    float* outBuffers[2] = {outL.data(), outR.data()};
+    AudioBusBuffers outBus{};
+    outBus.numChannels = 2;
+    outBus.channelBuffers32 = outBuffers;
+    ProcessData data{};
+    data.processMode = kRealtime;
+    data.symbolicSampleSize = kSample32;
+    data.numSamples = kBlockSize;
+    data.numOutputs = 1;
+    data.outputs = &outBus;
+    data.inputEvents = events;
+    data.inputParameterChanges = params;
+    proc.process(data);
+    sink.insert(sink.end(), outL.begin(), outL.end());
+}
+
+/// One Impact note through the Modal resonator with Body Mix 1 and the given Size / Material, set through parameter
+/// changes before the note; returns 1 s of the left channel from the note-on.
+std::vector<float> renderBodyNote(double size, double material)
+{
+    Innexus::Processor proc;
+    REQUIRE(proc.initialize(nullptr) == kResultOk);
+    auto setup = makeSetup();
+    REQUIRE(proc.setupProcessing(setup) == kResultOk);
+    REQUIRE(proc.setActive(true) == kResultOk);
+    proc.testInjectAnalysis(makeBodyAnalysis());
+
+    Krate::Test::ParameterChanges params;
+    params.addParam(Innexus::kPhysModelMixId, 1.0);
+    params.addParam(Innexus::kExciterTypeId, 0.5); // Impact
+    params.addParam(Innexus::kResonanceTypeId, 0.0); // Modal
+    params.addParam(Innexus::kBodyMixId, 1.0);
+    params.addParam(Innexus::kBodySizeId, size);
+    params.addParam(Innexus::kBodyMaterialId, material);
+    std::vector<float> discard;
+    renderBodyBlock(proc, nullptr, &params, discard);
+    // Lead-in: the reference cell delivers the values before the note.
+    for (int b = 0; b < 16; ++b)
+        renderBodyBlock(proc, nullptr, nullptr, discard);
+
+    Krate::Test::EventListNoteIdEqPitch events;
+    events.addNoteOn(45, 0.9f, 0);
+    std::vector<float> out;
+    renderBodyBlock(proc, &events, nullptr, out);
+    while (out.size() < static_cast<size_t>(kSampleRate))
+        renderBodyBlock(proc, nullptr, nullptr, out);
+
+    REQUIRE(proc.setActive(false) == kResultOk);
+    REQUIRE(proc.terminate() == kResultOk);
+    return out;
+}
+
+/// writeComponentState's stream for @p s with its version word replaced by @p version.
+std::vector<char> componentStateBytes(const Innexus::ComponentState& s, int32 version)
+{
+    MemoryStream stream;
+    REQUIRE(Innexus::writeComponentState(s, 0, &stream) == kResultOk);
+    std::vector<char> bytes(static_cast<size_t>(stream.getSize()));
+    std::memcpy(bytes.data(), stream.getData(), bytes.size());
+    REQUIRE(bytes.size() >= 4);
+    const auto v = static_cast<uint32>(version);
+    for (size_t i = 0; i < 4; ++i)
+        bytes[i] = static_cast<char>((v >> (8 * i)) & 0xFFu);
+    return bytes;
+}
+
+void loadBytes(MemoryStream& stream, const std::vector<char>& bytes)
+{
+    int32 written = 0;
+    stream.write(const_cast<char*>(bytes.data()), static_cast<int32>(bytes.size()), &written);
+    stream.seek(0, IBStream::kIBSeekSet, nullptr);
+}
+
+} // namespace
+
+TEST_CASE("Innexus - body size and material change the voice", "[innexus][body]")
+{
+    namespace D = Krate::TestSupport::BlockRateProbeDetail;
+    const auto a = renderBodyNote(0.1, 0.2);
+    const auto b = renderBodyNote(0.9, 0.8);
+    const auto bandsOf = [](const std::vector<float>& x) {
+        const std::vector<std::vector<float>> chans{x};
+        return D::bandEnergiesDb(D::energySpectrum(chans, 1, kSampleRate, 0, x.size()));
+    };
+    const auto ea = bandsOf(a);
+    const auto eb = bandsOf(b);
+    double worst = 0.0;
+    for (size_t k = 0; k < ea.size(); ++k)
+        worst = std::max(worst, std::abs(ea[k] - eb[k]));
+    CAPTURE(worst);
+    REQUIRE(worst > 3.0);
+}
+
+TEST_CASE("Innexus - older states load the body at its default", "[innexus][body][state]")
+{
+    Innexus::ComponentState stored;
+    stored.bodySize = 0.9f;
+    stored.bodyMaterial = 0.1f;
+    stored.bodyMix = 0.7f;
+
+    for (const int32 version : {3, 4})
+    {
+        CAPTURE(version);
+        const bool older = version <= 3;
+        const float wantSize = older ? 0.5f : 0.9f;
+        const float wantMaterial = older ? 0.5f : 0.1f;
+        const auto bytes = componentStateBytes(stored, version);
+
+        // Processor: setState, then getState reads the body back
+        Innexus::Processor proc;
+        REQUIRE(proc.initialize(nullptr) == kResultOk);
+        auto setup = makeSetup();
+        REQUIRE(proc.setupProcessing(setup) == kResultOk);
+        REQUIRE(proc.setActive(true) == kResultOk);
+        MemoryStream in;
+        loadBytes(in, bytes);
+        REQUIRE(proc.setState(&in) == kResultOk);
+        MemoryStream saved;
+        REQUIRE(proc.getState(&saved) == kResultOk);
+        REQUIRE(proc.setActive(false) == kResultOk);
+        REQUIRE(proc.terminate() == kResultOk);
+
+        REQUIRE(saved.getSize() >= 4);
+        int32 savedVersion = 0;
+        std::memcpy(&savedVersion, saved.getData(), sizeof(savedVersion));
+        CHECK(savedVersion == 4);
+        saved.seek(0, IBStream::kIBSeekSet, nullptr);
+        Innexus::ComponentState readBack;
+        REQUIRE(Innexus::readComponentState(&saved, readBack) == kResultOk);
+        CHECK(readBack.bodySize == Approx(wantSize).margin(1e-6));
+        CHECK(readBack.bodyMaterial == Approx(wantMaterial).margin(1e-6));
+        CHECK(readBack.bodyMix == Approx(0.7f).margin(1e-6));
+
+        // Controller: setComponentState shows the same values
+        Innexus::Controller controller;
+        REQUIRE(controller.initialize(nullptr) == kResultOk);
+        MemoryStream ctrlIn;
+        loadBytes(ctrlIn, bytes);
+        REQUIRE(controller.setComponentState(&ctrlIn) == kResultOk);
+        CHECK(controller.getParamNormalized(Innexus::kBodySizeId) == Approx(wantSize).margin(1e-6));
+        CHECK(controller.getParamNormalized(Innexus::kBodyMaterialId) == Approx(wantMaterial).margin(1e-6));
+        CHECK(controller.getParamNormalized(Innexus::kBodyMixId) == Approx(0.7).margin(1e-6));
+        REQUIRE(controller.terminate() == kResultOk);
+    }
 }

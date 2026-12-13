@@ -17,10 +17,13 @@
 
 #include <krate/dsp/core/noise_color.h>
 #include <krate/dsp/core/random.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/primitives/biquad.h>
 #include <krate/dsp/primitives/pink_noise_filter.h>
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 
@@ -41,6 +44,31 @@ namespace Krate::DSP {
 /// - Grey: Inverse A-weighting (perceptually flat loudness)
 /// - Velvet: Sparse random +/-1 impulse train (smooth, textural)
 /// - RadioStatic: White band-limited to ~5 kHz (AM radio character)
+///
+/// @par Reference rate (block-rate audit BR-043, BR-180)
+/// By default every colour is a per-sample law: white of fixed per-sample
+/// variance, Kellet's pink with its 44.1 kHz poles, a brown leak of 0.99 per
+/// sample, one-sample differentiators. So the level per Hz and the spectrum move
+/// with the rate. Membrum's level calibration is built on that law, so it stays
+/// the default. setReferenceRate(refFs) opts in: above refFs every colour then
+/// sounds below 16 kHz as it does today at refFs (identity at fs <= refFs, by a
+/// branch):
+/// - each recurrence of the colour runs across one reference period, D = fs /
+///   refFs samples (a fractional delay: cubic Lagrange on the feed-forward
+///   paths, linear on the feedback paths): Kellet's pink stages, the brown
+///   integrator, the blue and violet differentiators and the RadioStatic
+///   low-pass with its coefficients at refFs. Their responses are then the
+///   refFs discrete-time responses, images included, and today's clamps act
+///   on the same per-reference-period values, so they engage about as often
+///   as at refFs. Grey's shelves are in Hz already and run at fs;
+/// - the coloured signal is scaled by whiteNoiseDensityGain(fs, refFs) (each
+///   Velvet impulse by fs / refFs: its area), so the level per Hz equals the
+///   reference's, and then low-passed to the reference band (4th-order
+///   Butterworth at 21 kHz x refFs / 44.1 kHz), which removes the images.
+/// The band-limited output is not clamped again: a second clamp would put
+/// clipping distortion into the quiet bands (Violet's 40-51 Hz band read
+/// +4.5 to +12.9 dB). Like any band-limited noise of that power it exceeds
+/// +-1 now and then (White about 7.5 % of samples, Violet about 1 %).
 ///
 /// @par Thread Safety
 /// Single-threaded model. All methods called from audio thread.
@@ -111,12 +139,24 @@ public:
     /// @note Real-time safe
     void setSeed(uint32_t seed) noexcept;
 
+    /// @brief Voice every colour against a reference rate (block-rate audit
+    /// BR-043, BR-180; see the class note "Reference rate").
+    /// @param refFs Reference rate in Hz; <= 0 (the default) keeps the
+    ///        per-sample law of today bit for bit.
+    /// @note Real-time safe (coefficient arithmetic only, no allocation). May be
+    ///       called before or after prepare(); prepare() re-derives the terms.
+    void setReferenceRate(double refFs) noexcept;
+
+    /// @brief The reference rate set by setReferenceRate() (0 when none).
+    [[nodiscard]] double referenceRate() const noexcept { return referenceRate_; }
+
     // =========================================================================
     // Processing (FR-007, FR-008, FR-015)
     // =========================================================================
 
     /// @brief Generate single noise sample.
-    /// @return Noise sample in range [-1.0, 1.0]
+    /// @return Noise sample in range [-1.0, 1.0] (with a reference rate below
+    ///         the running rate: band-limited, see the class note)
     /// @pre prepare() has been called
     /// @note Real-time safe, zero allocation
     [[nodiscard]] float process() noexcept;
@@ -182,6 +222,69 @@ private:
 
     // Radio static band-limiting filter (~5kHz AM radio bandwidth)
     Biquad radioLowPass_;
+    static constexpr float kRadioCutoffHz = 5000.0f;
+    static constexpr float kRadioQ = 0.707f;
+
+    // Per-sample laws of the colours (FR-011 to FR-013)
+    static constexpr float kBrownLeak = 0.99f;
+    static constexpr float kBrownScale = 5.0f;
+    static constexpr float kBlueScale = 0.7f;    // normalization per research.md
+    static constexpr float kVioletScale = 0.5f;  // normalization per research.md
+
+    // -------------------------------------------------------------------------
+    // Reference rate (setReferenceRate; see the class note)
+    // -------------------------------------------------------------------------
+
+    /// A read at a fractional delay: four taps from `first` samples behind the
+    /// newest value on, with their weights (cubic Lagrange, or linear with the
+    /// last two weights 0), derived once in deriveRateTerms().
+    struct PeriodTap {
+        unsigned first = 0;
+        std::array<float, 4> weight{};
+    };
+
+    /// The last kSize values of one signal, read at a fractional delay.
+    struct PeriodLine {
+        static constexpr unsigned kSize = 16;
+        std::array<float, kSize> value{};
+        unsigned newest = 0;
+
+        void push(float v) noexcept {
+            newest = (newest + 1u) & (kSize - 1u);
+            value[newest] = v;
+        }
+        [[nodiscard]] float read(const PeriodTap& tap) const noexcept {
+            float y = 0.0f;
+            for (unsigned i = 0; i < 4u; ++i)
+                y += tap.weight[i] * value[(newest - tap.first - i) & (kSize - 1u)];
+            return y;
+        }
+        void clear() noexcept {
+            value.fill(0.0f);
+            newest = 0;
+        }
+    };
+
+    // The longest reference period a PeriodLine holds: two periods plus the
+    // cubic taps stay inside kSize (fs / refFs is 4.35 at 192 kHz / 44.1 kHz).
+    static constexpr double kMaxPeriodSamples = 6.0;
+    // The reference band at 44.1 kHz; scaled with the reference rate.
+    static constexpr double kReferenceBandHzAt44k1 = 21000.0;
+
+    double referenceRate_ = 0.0;  // <= 0: the per-sample law of today
+    bool rateScaled_ = false;     // a reference is set and fs > refFs
+    float whiteGain_ = 1.0f;      // whiteNoiseDensityGain(fs, refFs)
+    float impulseGain_ = 1.0f;    // fs / refFs: a Velvet impulse's area
+    PeriodTap ffPeriod_;          // feed-forward, one reference period
+    PeriodTap ffTwoPeriods_;      // feed-forward, two reference periods
+    PeriodTap fbPeriod_;          // feedback (newest value one sample old), one period
+    PeriodTap fbTwoPeriods_;      // feedback, two periods
+    BiquadCoefficients radioRef_; // the RadioStatic low-pass at refFs
+    Biquad24dB bandLimit_;        // the reference band
+    PeriodLine inLine_;           // the white draw (pink, violet, radio)
+    PeriodLine outLine_;          // brown, the radio low-pass output
+    PeriodLine pinkLine_;         // pink (blue)
+    std::array<PeriodLine, PinkNoiseFilter::kNumStages> pinkStages_;
 
     // =========================================================================
     // Internal Processing
@@ -211,6 +314,21 @@ private:
     /// @brief Generate radio static via band-limited white noise.
     [[nodiscard]] float processRadioStatic(float white) noexcept;
 
+    /// @brief The colours against the reference rate (rateScaled_ only).
+    [[nodiscard]] float processAtReference(float white) noexcept;
+
+    /// @brief Kellet's pink across one reference period, clamped like today's.
+    [[nodiscard]] float pinkAtReference(float white) noexcept;
+
+    /// @brief Re-derive the reference-rate terms from sampleRate_ and referenceRate_.
+    void deriveRateTerms() noexcept;
+
+    /// @brief A feed-forward read at `delay` (>= 1) samples behind the newest value.
+    [[nodiscard]] static PeriodTap cubicTap(double delay) noexcept;
+
+    /// @brief A read at `delay` (>= 0) samples behind the newest value, linear.
+    [[nodiscard]] static PeriodTap linearTap(double delay) noexcept;
+
     /// @brief Reset filter state (called on color change).
     void resetFilterState() noexcept;
 };
@@ -231,8 +349,68 @@ inline void NoiseOscillator::prepare(double sampleRate) noexcept {
                              static_cast<float>(sampleRate));
 
     // Configure radio static low-pass filter (~5kHz cutoff for AM radio bandwidth)
-    radioLowPass_.configure(FilterType::Lowpass, 5000.0f, 0.707f, 0.0f,
+    radioLowPass_.configure(FilterType::Lowpass, kRadioCutoffHz, kRadioQ, 0.0f,
                             static_cast<float>(sampleRate));
+
+    deriveRateTerms();
+}
+
+inline void NoiseOscillator::setReferenceRate(double refFs) noexcept {
+    referenceRate_ = refFs;
+    deriveRateTerms();
+}
+
+inline NoiseOscillator::PeriodTap NoiseOscillator::cubicTap(double delay) noexcept {
+    // Lagrange through the values `first` .. `first` + 3 behind the newest,
+    // evaluated at t = delay - first, t in [1, 2).
+    const double k = std::floor(delay);
+    const double t = delay - k + 1.0;
+    PeriodTap tap;
+    tap.first = static_cast<unsigned>(k) - 1u;
+    tap.weight = {static_cast<float>(-(t - 1.0) * (t - 2.0) * (t - 3.0) / 6.0),
+                  static_cast<float>(t * (t - 2.0) * (t - 3.0) / 2.0),
+                  static_cast<float>(-t * (t - 1.0) * (t - 3.0) / 2.0),
+                  static_cast<float>(t * (t - 1.0) * (t - 2.0) / 6.0)};
+    return tap;
+}
+
+inline NoiseOscillator::PeriodTap NoiseOscillator::linearTap(double delay) noexcept {
+    const double k = std::floor(delay);
+    const double mu = delay - k;
+    PeriodTap tap;
+    tap.first = static_cast<unsigned>(k);
+    tap.weight = {static_cast<float>(1.0 - mu), static_cast<float>(mu), 0.0f, 0.0f};
+    return tap;
+}
+
+inline void NoiseOscillator::deriveRateTerms() noexcept {
+    const double fs = sampleRate_;
+    const double refFs = referenceRate_;
+
+    // Today's law without a reference and at or below it, by this branch (never
+    // by sqrt(1) or a one-sample period: the macOS fast-math rule).
+    rateScaled_ = refFs > 0.0 && fs > refFs;
+    if (!rateScaled_) {
+        return;
+    }
+
+    const double period = std::min(fs / refFs, kMaxPeriodSamples);
+    whiteGain_ = static_cast<float>(whiteNoiseDensityGain(fs, refFs));
+    impulseGain_ = static_cast<float>(fs / refFs);
+
+    ffPeriod_ = cubicTap(period);
+    ffTwoPeriods_ = cubicTap(2.0 * period);
+    // A feedback read happens before the current value is pushed: the newest
+    // value is one sample old.
+    fbPeriod_ = linearTap(period - 1.0);
+    fbTwoPeriods_ = linearTap(2.0 * period - 1.0);
+
+    radioRef_ = BiquadCoefficients::calculate(FilterType::Lowpass, kRadioCutoffHz, kRadioQ,
+                                              0.0f, static_cast<float>(refFs));
+    bandLimit_.setButterworth(FilterType::Lowpass,
+                              static_cast<float>(kReferenceBandHzAt44k1 *
+                                                 (refFs / kVoicingReferenceRateHz)),
+                              static_cast<float>(fs));
 }
 
 inline void NoiseOscillator::reset() noexcept {
@@ -258,6 +436,10 @@ inline void NoiseOscillator::setSeed(uint32_t seed) noexcept {
 inline float NoiseOscillator::process() noexcept {
     // Generate white noise as base
     float white = processWhite();
+
+    if (rateScaled_) {
+        return processAtReference(white);
+    }
 
     switch (color_) {
         case NoiseColor::White:
@@ -293,6 +475,73 @@ inline float NoiseOscillator::process() noexcept {
     }
 }
 
+inline float NoiseOscillator::processAtReference(float white) noexcept {
+    float coloured = white;
+    switch (color_) {
+        case NoiseColor::Pink:
+            coloured = pinkAtReference(white);
+            break;
+
+        case NoiseColor::Brown:
+            // The leaky integrator across one reference period.
+            brown_ = kBrownLeak * outLine_.read(fbPeriod_) + (1.0f - kBrownLeak) * white;
+            outLine_.push(brown_);
+            coloured = std::clamp(brown_ * kBrownScale, -1.0f, 1.0f);
+            break;
+
+        case NoiseColor::Blue: {
+            const float pink = pinkAtReference(white);
+            pinkLine_.push(pink);
+            coloured = std::clamp((pink - pinkLine_.read(ffPeriod_)) * kBlueScale, -1.0f, 1.0f);
+            break;
+        }
+
+        case NoiseColor::Violet:
+            inLine_.push(white);
+            coloured = std::clamp((white - inLine_.read(ffPeriod_)) * kVioletScale, -1.0f, 1.0f);
+            break;
+
+        case NoiseColor::Grey:
+            coloured = processGrey(white);
+            break;
+
+        case NoiseColor::Velvet:
+            // An impulse of the reference's area: its level per Hz is the
+            // reference's once band-limited.
+            return bandLimit_.process(processVelvet(white) * impulseGain_);
+
+        case NoiseColor::RadioStatic: {
+            // The low-pass with its coefficients at refFs, across reference periods.
+            inLine_.push(white);
+            const float radio = radioRef_.b0 * white + radioRef_.b1 * inLine_.read(ffPeriod_) +
+                                radioRef_.b2 * inLine_.read(ffTwoPeriods_) -
+                                radioRef_.a1 * outLine_.read(fbPeriod_) -
+                                radioRef_.a2 * outLine_.read(fbTwoPeriods_);
+            outLine_.push(radio);
+            coloured = std::clamp(radio, -1.0f, 1.0f);
+            break;
+        }
+
+        case NoiseColor::White:
+        default:
+            break;
+    }
+    return bandLimit_.process(coloured * whiteGain_);
+}
+
+inline float NoiseOscillator::pinkAtReference(float white) noexcept {
+    inLine_.push(white);
+    float pink = 0.0f;
+    for (std::size_t i = 0; i < pinkStages_.size(); ++i) {
+        const float stage = PinkNoiseFilter::kReferencePole[i] * pinkStages_[i].read(fbPeriod_) +
+                            PinkNoiseFilter::kReferenceGain[i] * white;
+        pinkStages_[i].push(stage);
+        pink += stage;
+    }
+    pink += inLine_.read(ffPeriod_) * PinkNoiseFilter::kDelayedGain + white * PinkNoiseFilter::kDirectGain;
+    return std::clamp(pink * PinkNoiseFilter::kOutputScale, -1.0f, 1.0f);
+}
+
 inline void NoiseOscillator::processBlock(float* output, size_t numSamples) noexcept {
     // Delegate to process() to guarantee bit-identical output regardless of
     // compiler FMA contraction differences between loop and scalar contexts.
@@ -316,11 +565,10 @@ inline float NoiseOscillator::processPink(float white) noexcept {
 
 inline float NoiseOscillator::processBrown(float white) noexcept {
     // FR-011: Leaky integrator with leak coefficient 0.99
-    constexpr float kLeak = 0.99f;
-    brown_ = kLeak * brown_ + (1.0f - kLeak) * white;
+    brown_ = kBrownLeak * brown_ + (1.0f - kBrownLeak) * white;
 
     // Scale output to usable level and clamp to [-1, 1]
-    float output = brown_ * 5.0f;
+    float output = brown_ * kBrownScale;
     output = std::min(output, 1.0f);
     output = std::max(output, -1.0f);
     return output;
@@ -329,7 +577,7 @@ inline float NoiseOscillator::processBrown(float white) noexcept {
 inline float NoiseOscillator::processBlue(float pink) noexcept {
     // FR-012: Differentiate pink noise for +3dB/octave
     // y[n] = x[n] - x[n-1]
-    float blue = (pink - prevPink_) * 0.7f;  // 0.7 normalization per research.md
+    float blue = (pink - prevPink_) * kBlueScale;
     prevPink_ = pink;
 
     // Clamp to [-1, 1]
@@ -341,7 +589,7 @@ inline float NoiseOscillator::processBlue(float pink) noexcept {
 inline float NoiseOscillator::processViolet(float white) noexcept {
     // FR-013: Differentiate white noise for +6dB/octave
     // y[n] = x[n] - x[n-1]
-    float violet = (white - prevWhite_) * 0.5f;  // 0.5 normalization per research.md
+    float violet = (white - prevWhite_) * kVioletScale;
     prevWhite_ = white;
 
     // Clamp to [-1, 1]
@@ -410,6 +658,15 @@ inline void NoiseOscillator::resetFilterState() noexcept {
 
     // Reset radio static band-limiting filter
     radioLowPass_.reset();
+
+    // Reset the reference-rate emulation
+    bandLimit_.reset();
+    inLine_.clear();
+    outLine_.clear();
+    pinkLine_.clear();
+    for (PeriodLine& line : pinkStages_) {
+        line.clear();
+    }
 }
 
 } // namespace Krate::DSP

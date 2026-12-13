@@ -18,6 +18,7 @@
 
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <vector>
 
 using Catch::Approx;
@@ -270,6 +271,39 @@ TEST_CASE("YIN frequency hysteresis prevents jitter on stable pitch (FR-016)",
 
     // Hysteresis should keep the same frequency as the first estimate
     REQUIRE(est2.frequency == Approx(est1.frequency).margin(1.0f));
+}
+
+// Block-rate T5.50 (RULE-1207-PITCH-OCTAVE): the band suppresses jitter between equally periodic frames; it does
+// not pin the F0 of a less periodic frame (a note's onset window, noise) for the rest of the note. The live
+// analysis latched its onset frame (99.73 Hz, confidence 0.87) and read a steady 100 Hz 4.6 cents flat.
+TEST_CASE("YIN hysteresis yields to a materially more periodic frame (FR-016)",
+          "[dsp][yin][pitch][FR-016]") {
+    YinPitchDetector yin(1024);
+    yin.prepare(kSampleRate);
+
+    std::vector<float> buffer(1024);
+
+    // A less periodic first frame, 1 % low (17 cents): a 99 Hz sawtooth with deterministic noise
+    generateSawtooth(buffer.data(), buffer.size(), 99.0f, kSampleRate);
+    std::uint32_t seed = 12345u;
+    for (auto& s : buffer) {
+        seed = seed * 1664525u + 1013904223u;
+        s += 0.1f * (static_cast<float>(seed >> 8) / 16777216.0f - 0.5f);
+    }
+    const F0Estimate est1 = yin.detect(buffer.data(), buffer.size());
+    REQUIRE(est1.voiced);
+    INFO("first frame " << est1.frequency << " Hz, confidence " << est1.confidence);
+    REQUIRE(std::abs(1200.0 * std::log2(static_cast<double>(est1.frequency) / 100.0)) >= 5.0);
+
+    // A clean 100 Hz frame, within the 2 % band of the first
+    generateSawtooth(buffer.data(), buffer.size(), 100.0f, kSampleRate);
+    const F0Estimate est2 = yin.detect(buffer.data(), buffer.size());
+    INFO("first frame " << est1.frequency << " Hz, confidence " << est1.confidence << "; second frame "
+                        << est2.frequency << " Hz, confidence " << est2.confidence);
+    REQUIRE(est2.voiced);
+    REQUIRE(est2.confidence > est1.confidence + 0.005f);
+    const double cents = 1200.0 * std::log2(static_cast<double>(est2.frequency) / 100.0);
+    CHECK(std::abs(cents) <= 1.0);
 }
 
 // =============================================================================

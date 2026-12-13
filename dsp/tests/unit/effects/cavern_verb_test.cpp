@@ -31,6 +31,7 @@
 #include <reverb_metrics.h>
 
 #include <krate/dsp/core/db_utils.h>  // T012: detail::isNaN / isInf, the fast-math-safe form
+#include <krate/dsp/core/rate_reference.h>  // T5.5: referenceScaledSamples
 #include <krate/dsp/effects/cavern_verb.h>
 #include <krate/dsp/primitives/fft.h>              // T006's per-tap band-energy measurement
 #include <krate/dsp/primitives/smoother.h>         // T008: calculateOnePolCoefficient
@@ -1143,7 +1144,10 @@ TEST_CASE("CavernVerb_Latency", "[effects][cavern]") {
 
                 const std::size_t latency = cav.getLatencySamples();
                 INFO("spectral " << spectral << ", FFT " << fft);
-                REQUIRE(latency == (spectral ? fft : std::size_t{0}));
+                // fft at 44.1 kHz, the same ms at this 48 kHz rate (block-rate T5.5).
+                REQUIRE(latency == (spectral ? static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(
+                                                   static_cast<double>(fft), kSampleRate48))
+                                             : std::size_t{0}));
 
                 const std::size_t n = latency + 512u;
                 std::vector<float> outL;
@@ -1303,12 +1307,15 @@ TEST_CASE("CavernVerb_SampleRates", "[effects][cavern]") {
 
     SECTION("allocation formula and latency, FR-075 / SC-015") {
         for (const double sr : rates) {
-            // --- spectral stage ON: latency is the configured FFT size --------
+            // --- spectral stage ON: latency is the configured FFT size in 44.1
+            //     kHz milliseconds (block-rate audit T5.5, ruling R14 (a)) -------
             CavernVerb::PrepareConfig cfg{};
             CavernVerb cav;
             cav.prepare(sr, cfg);
             REQUIRE(cav.isPrepared());
-            REQUIRE(cav.getLatencySamples() == cfg.diffusionFftSize);
+            REQUIRE(cav.getLatencySamples() ==
+                    static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(
+                        static_cast<double>(cfg.diffusionFftSize), sr)));
 
             // THE FORMULA, never linearity in rate: the buffers are power-of-two
             // quantised and the four alignment lines are sized in SAMPLES of
@@ -4325,7 +4332,18 @@ constexpr double kMirrorHighToLowMax = 0.35;
     if (!(coefficient > 0.0) || !(coefficient < 2.0)) {
         return 0.0;
     }
-    const double r = coefficient / (2.0 - coefficient);
+    // BR-044: away from 44.1 kHz the engine maps the law's 44.1 kHz coefficient
+    // to the running rate by matching |H| at 11.025 kHz (jotDampingCoeff, with
+    // the same L). Undo that first: G2 = |H48(11025 Hz)|^2, and at 44.1 kHz
+    // G2 = c44^2 / (1 + (1 - c44)^2), so c44 = (sqrt(G2 (2 - G2)) - G2) / (1 - G2).
+    const double sh = std::sin(TestUtils::kPiDouble * 11025.0 / kSampleRate48);
+    const double g2 = (coefficient * coefficient) /
+                      ((coefficient * coefficient) + (4.0 * (1.0 - coefficient) * sh * sh));
+    if (!(g2 > 0.0) || !(g2 < 1.0)) {
+        return 0.0;
+    }
+    const double c44 = (std::sqrt(g2 * (2.0 - g2)) - g2) / (1.0 - g2);
+    const double r = c44 / (2.0 - c44);
     if (!(r > 0.0) || !(r < 1.0)) {
         return 0.0;
     }
@@ -5576,5 +5594,21 @@ TEST_CASE("CavernVerb_BreathDualTarget", "[effects][cavern]") {
                                   << fpTidalL.totalVariation);
         REQUIRE(relL > TestUtils::kMetricTolerance);
         REQUIRE(relR > TestUtils::kMetricTolerance);
+    }
+}
+
+// ==============================================================================
+// Block-rate audit T5.5 (BR-214, ruling R14 (a)): CavernVerb forwards its
+// AetherReverb's latency, which is 1024 samples at 44.1 kHz and the same
+// milliseconds (23.22 ms) at every rate.
+// ==============================================================================
+TEST_CASE("CavernVerb_LatencyEqualInMsAtEveryRate", "[effects][cavern][rate]") {
+    for (const double sr : {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        CavernVerb::PrepareConfig cfg{};
+        CavernVerb cav;
+        cav.prepare(sr, cfg);
+        const auto expected = static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(1024.0, sr));
+        INFO(sr << " Hz: latency " << cav.getLatencySamples() << ", expected " << expected);
+        CHECK(cav.getLatencySamples() == expected);
     }
 }

@@ -20,6 +20,7 @@
 #include <array>
 #include <cmath>
 #include <random>
+#include <string>
 #include <vector>
 
 using namespace Krate::DSP;
@@ -2326,6 +2327,123 @@ TEST_CASE("SVF: with smoothing off, snapToTarget keeps the mix of the current mo
         const float diff = maxAbsDiffThrough(reference, underTest, longNoise, kSettle);
         INFO("max abs diff after " << kSettle << " samples: " << diff);
         CHECK(diff <= kTolerance);
+    }
+}
+
+// ==============================================================================
+// RULE-1203-SVF-MIX-TARGET (block-rate audit T3.39): with smoothing on, the mix
+// must belong to the resonance the filter is set to, whatever order setMode,
+// setResonance and a snap (snapToTarget, reset, enableSmoothing(false)) come in.
+// ==============================================================================
+
+TEST_CASE("SVF_MixFollowsTargetResonanceInEveryOrder", "[primitives][svf]") {
+    constexpr float kQ1 = 0.7071f;
+    constexpr float kQ2 = 8.0f;
+    constexpr float kCutoffHz = 1500.0f;
+    constexpr size_t kSettleSamples = 8192;  // ~37 time constants of the 5 ms smoother
+    constexpr size_t kImpulseSamples = 2048;
+    constexpr float kTolerance = 1e-5f;
+
+    enum class Order : uint8_t { A_ModeThenQ, B_QThenMode, C_QOnlyNoSnap };
+    enum class Snap : uint8_t { SnapToTarget, Reset, SmoothingOff, None };
+
+    const auto gainFor = [](SVFMode mode) {
+        return (mode == SVFMode::Peak || mode == SVFMode::LowShelf
+                || mode == SVFMode::HighShelf) ? 6.0f : 0.0f;
+    };
+
+    const auto impulseResponse = [&](SVF& f) {
+        std::vector<float> out(kImpulseSamples);
+        for (size_t i = 0; i < kImpulseSamples; ++i) {
+            out[i] = f.process(i == 0 ? 1.0f : 0.0f);
+        }
+        return out;
+    };
+
+    struct Arm {
+        Order order;
+        Snap snap;
+        const char* name;
+    };
+    const Arm arms[] = {
+        {Order::A_ModeThenQ, Snap::SnapToTarget, "A: setMode, setResonance, snapToTarget"},
+        {Order::B_QThenMode, Snap::SnapToTarget, "B: setResonance, setMode, snapToTarget"},
+        {Order::C_QOnlyNoSnap, Snap::None, "C: setResonance, no snap, settle"},
+        {Order::A_ModeThenQ, Snap::Reset, "A: setMode, setResonance, reset"},
+        {Order::B_QThenMode, Snap::Reset, "B: setResonance, setMode, reset"},
+        {Order::A_ModeThenQ, Snap::SmoothingOff, "A: setMode, setResonance, enableSmoothing(false)"},
+        {Order::B_QThenMode, Snap::SmoothingOff, "B: setResonance, setMode, enableSmoothing(false)"},
+    };
+
+    for (const SVFMode mode : {SVFMode::Allpass, SVFMode::Peak, SVFMode::LowShelf,
+                               SVFMode::HighShelf, SVFMode::Bandpass}) {
+        const float gainDb = gainFor(mode);
+
+        // A fresh filter, smoothing off, configured at q2: the ground truth.
+        SVF reference;
+        reference.prepare(kTestSampleRate);
+        reference.setMode(mode);
+        reference.setGain(gainDb);
+        reference.setCutoff(kCutoffHz);
+        reference.setResonance(kQ2);
+        reference.reset();
+        const std::vector<float> expected = impulseResponse(reference);
+
+        for (const Arm& arm : arms) {
+            // Smoothing on, settled at q1 in the same mode.
+            SVF f;
+            f.prepare(kTestSampleRate);
+            f.enableSmoothing(true);
+            f.setMode(mode);
+            f.setGain(gainDb);
+            f.setCutoff(kCutoffHz);
+            f.setResonance(kQ1);
+            f.reset();
+
+            switch (arm.order) {
+                case Order::A_ModeThenQ:
+                    f.setMode(mode);
+                    f.setResonance(kQ2);
+                    break;
+                case Order::B_QThenMode:
+                    f.setResonance(kQ2);
+                    f.setMode(mode);
+                    break;
+                case Order::C_QOnlyNoSnap:
+                    f.setResonance(kQ2);
+                    break;
+            }
+            switch (arm.snap) {
+                case Snap::SnapToTarget: f.snapToTarget(); break;
+                case Snap::Reset: f.reset(); break;
+                case Snap::SmoothingOff: f.enableSmoothing(false); break;
+                case Snap::None: break;
+            }
+
+            // Settle on silence: the state stays zero, the coefficients settle.
+            for (size_t i = 0; i < kSettleSamples; ++i) {
+                (void)f.process(0.0f);
+            }
+            const std::vector<float> actual = impulseResponse(f);
+
+            size_t firstMismatch = kImpulseSamples;
+            float maxDiff = 0.0f;
+            for (size_t i = 0; i < kImpulseSamples; ++i) {
+                const float diff = std::abs(actual[i] - expected[i]);
+                if (diff > kTolerance && firstMismatch == kImpulseSamples) {
+                    firstMismatch = i;
+                }
+                maxDiff = std::max(maxDiff, diff);
+            }
+            INFO("mode " << static_cast<int>(mode) << ", order " << arm.name
+                 << ": max abs diff " << maxDiff << ", first mismatching sample "
+                 << firstMismatch
+                 << (firstMismatch < kImpulseSamples
+                         ? " (actual " + std::to_string(actual[firstMismatch])
+                               + ", expected " + std::to_string(expected[firstMismatch]) + ")"
+                         : std::string{}));
+            CHECK(firstMismatch == kImpulseSamples);
+        }
     }
 }
 

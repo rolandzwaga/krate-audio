@@ -23,6 +23,14 @@
 #pragma once
 
 #include "test_helpers/arp_shared_prefix_golden.h"
+#include "test_helpers/process_allocation_probe.h"
+
+#include "parameters/arp_params_common.h"
+#include "processor/block_automation.h"
+
+#include "public.sdk/source/vst/vstparameters.h"
+
+#include <catch2/catch_test_macros.hpp>
 
 #include <array>
 #include <atomic>
@@ -30,6 +38,7 @@
 #include <cstdint>
 #include <initializer_list>
 #include <memory>
+#include <optional>
 #include <type_traits>
 
 namespace Krate::Test {
@@ -141,6 +150,74 @@ inline uint32_t sharedArpHandleFingerprint(Handle handle, uint32_t firstId, uint
         }
     }
     return h;
+}
+
+// Block-rate audit BR-127 (design 2.7): a Dice pulse {1.0 @ 10, 0.0 @ 20} inside
+// ONE 512-sample host block, read through Krate::Plugins::BlockAutomation with
+// policyOf(id) and delivered to handle(params, id, value) the way the slicer
+// delivers it (deliverAllNow's held curve values before offset 0, then the steps due at each
+// offset). Returns whether the pulse set diceTrigger. Under arpAutomationPolicy
+// (Trigger) every point reaches the handler, so the rising 1.0 fires; a
+// Continuous policy, its held value delivered at once (a last-point reader), hands it only the trailing 0.0.
+template <class P, class Handle, class PolicyOf>
+inline bool sharedArpDicePulseFires(Handle handle, PolicyOf policyOf, uint32_t diceId) {
+    constexpr std::size_t kBlock = 512;
+    auto p = std::make_unique<P>();
+    setSharedArpFieldsDeterministic(*p);
+    p->diceTrigger.store(false, std::memory_order_relaxed);
+
+    Krate::TestSupport::ProcessAllocationDetail::Changes changes(1);
+    changes.add(diceId, 10, 1.0);
+    changes.add(diceId, 20, 0.0);
+
+    // ~160 KiB of fixed storage: on the heap, never a stack local.
+    auto automation = std::make_unique<Krate::Plugins::BlockAutomation<4>>();
+    automation->begin(&changes, kBlock, policyOf);
+    const auto deliver = [&](Steinberg::Vst::ParamID id, double value, Krate::Plugins::AutomationPolicy) {
+        handle(*p, id, value);
+    };
+    automation->deliverAllNow(deliver);
+    for (std::size_t offset = 0; offset < kBlock; ++offset) {
+        automation->popDueSteps(offset, false, deliver);
+    }
+    automation->end();
+    return p->diceTrigger.load(std::memory_order_relaxed);
+}
+
+// Block-rate audit design 2.7 / 5.1: the class arpAutomationPolicy gives each
+// shared arp ID follows that ID's registered stepCount in the plugin. Every ID in
+// [kArpBaseId, kArpInversionLaneSpeedId] the shared handler handles has a policy
+// and is registered: Trigger iff it is the Dice ID, Discrete or Trigger iff
+// stepCount > 0, Continuous iff stepCount == 0. Every other ID in the span (a
+// read-only playhead, an ID outside the shared handler) answers std::nullopt.
+template <class Ids, class P>
+inline void checkArpPolicyMatchesRegistration(const Krate::Shared::ArpSharedParamConfig& config,
+                                              Steinberg::Vst::ParameterContainer& container) {
+    using Krate::Plugins::AutomationPolicy;
+    auto scratch = std::make_unique<P>();
+    int handled = 0;
+    for (Steinberg::Vst::ParamID id = Ids::kArpBaseId; id <= Ids::kArpInversionLaneSpeedId; ++id) {
+        const bool isHandled = Krate::Shared::handleArpParamChangeShared<Ids>(*scratch, id, 0.5, config);
+        const std::optional<AutomationPolicy> policy = Krate::Shared::arpAutomationPolicy<Ids>(id, config);
+        INFO("param " << id);
+        if (!isHandled) {
+            CHECK_FALSE(policy.has_value());
+            continue;
+        }
+        ++handled;
+        REQUIRE(policy.has_value());
+        const Steinberg::Vst::Parameter* param = container.getParameter(id);
+        REQUIRE(param != nullptr);
+        const Steinberg::int32 stepCount = param->getInfo().stepCount;
+        INFO("stepCount " << stepCount << ", policy " << static_cast<int>(*policy));
+        CHECK((*policy == AutomationPolicy::Trigger) == (id == Ids::kArpDiceTriggerId));
+        if (stepCount > 0) {
+            CHECK((*policy == AutomationPolicy::Discrete || *policy == AutomationPolicy::Trigger));
+        } else {
+            CHECK(*policy == AutomationPolicy::Continuous);
+        }
+    }
+    CHECK(handled > 0);
 }
 
 // Pinned 2026-11-22 from the two plugins' separate handler copies, before they

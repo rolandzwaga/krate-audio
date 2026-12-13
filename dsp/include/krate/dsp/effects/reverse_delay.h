@@ -30,6 +30,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <memory>
 #include <vector>
 
 namespace Krate::DSP {
@@ -95,6 +96,10 @@ public:
     // Internal
     static constexpr float kSmoothingTimeMs = 20.0f;
     static constexpr float kMinDelayForNetwork = 1.0f;  // Minimal delay in FFN
+    // FlexibleFeedbackNetwork's construction delay and feedback, where its prepare() snaps its smoothers
+    // (reset() puts them back there; the reset-equals-fresh test fails if the network's values change)
+    static constexpr float kNetworkConstructionDelayMs = 500.0f;
+    static constexpr float kNetworkConstructionFeedback = 0.5f;
 
     // =========================================================================
     // Construction / Destruction
@@ -118,6 +123,7 @@ public:
     /// @param maxBlockSize Maximum samples per process() call
     /// @param maxChunkMs Maximum chunk size in milliseconds
     void prepare(double sampleRate, std::size_t maxBlockSize, float maxChunkMs) noexcept {
+        restoreConstructionSettings();
         sampleRate_ = sampleRate;
         maxBlockSize_ = maxBlockSize;
         maxChunkMs_ = std::min(maxChunkMs, kMaxChunkMs);
@@ -151,7 +157,24 @@ public:
     }
 
     /// @brief Reset all internal state
+    /// @post Every value a setter writes back at its construction value, applied to the components as
+    /// prepare() applies it, so the owner's next parameter set glides from there as on a fresh delay
+    /// (block-rate T9.9, design 2.20). The components keep their memory: no allocation (Iterum resets on a
+    /// mode switch)
     void reset() noexcept {
+        restoreSetterValues();
+        reverseProcessor_.setChunkSizeMs(chunkSizeMs_);
+        reverseProcessor_.setPlaybackMode(PlaybackMode::FullReverse);
+        feedbackNetwork_.setFilterEnabled(filterEnabled_);
+        feedbackNetwork_.setFilterCutoff(filterCutoffHz_);
+        feedbackNetwork_.setFilterType(FilterType::Lowpass);
+        // The loop's smoothers where prepare() leaves them on a never-used network (its construction delay and
+        // feedback, which it snaps to), gliding to the targets prepare() sets
+        feedbackNetwork_.setDelayTimeMs(kNetworkConstructionDelayMs);
+        feedbackNetwork_.setFeedbackAmount(kNetworkConstructionFeedback);
+        feedbackNetwork_.snapParameters();
+        feedbackNetwork_.setDelayTimeMs(kMinDelayForNetwork);
+        feedbackNetwork_.setFeedbackAmount(feedbackAmount_);
         feedbackNetwork_.reset();
         reverseProcessor_.reset();
         dryWetSmoother_.snapTo(dryWetMix_ / 100.0f);
@@ -327,6 +350,35 @@ private:
         std::size_t samples = ctx.tempoToSamples(noteValue_, noteModifier_);
         float ms = static_cast<float>(samples) * 1000.0f / static_cast<float>(ctx.sampleRate);
         return std::clamp(ms, kMinChunkMs, maxChunkMs_);
+    }
+
+    /// @brief Return every member a setter writes to its construction value, and the
+    /// feedback network and reverse processor the setters and prepare() configure to
+    /// never-used ones (block-rate design 2.20, BR-162): a re-prepared delay then renders
+    /// its owner's parameters as a fresh one does. prepare() only (it frees what the
+    /// components hold); reset() restores the values alone (restoreSetterValues()).
+    void restoreConstructionSettings() noexcept {
+        // In place: both keep their addresses, so the setProcessor(&reverseProcessor_) that
+        // prepare() installs again points at the new processor
+        std::destroy_at(&feedbackNetwork_);
+        std::construct_at(&feedbackNetwork_);
+        std::destroy_at(&reverseProcessor_);
+        std::construct_at(&reverseProcessor_);
+        restoreSetterValues();
+    }
+
+    /// @brief Return every member a setter writes to its construction value (no
+    /// allocation, no component touched): restoreConstructionSettings() and reset()
+    void restoreSetterValues() noexcept {
+        timeMode_ = TimeMode::Free;
+        noteValue_ = NoteValue::Quarter;
+        noteModifier_ = NoteModifier::None;
+        chunkSizeMs_ = kDefaultChunkMs;
+        crossfadePercent_ = kDefaultCrossfade;
+        dryWetMix_ = kDefaultDryWetMix;
+        feedbackAmount_ = kDefaultFeedback;
+        filterCutoffHz_ = kDefaultFilterCutoff;
+        filterEnabled_ = false;
     }
 
     // =========================================================================

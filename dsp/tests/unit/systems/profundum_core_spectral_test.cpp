@@ -148,21 +148,28 @@ std::vector<Descriptors> renderedSweep(ProfundumCore& core, Controls base, float
     return out;
 }
 
-/// Nothing in the cap taper and the guard at identity: every mask factor at (f0, fs) is exactly 1,
-/// and N·f0 is below the taper start capHz·2^(−kCapTaperCents/1200) (plan S1 C-8 (i)).
+/// The guard at identity and the cap taper keyed to the 44.1 kHz cap (block-rate audit T5.23, BR-113 ruling
+/// (a) of 2026-12-07, superseding plan S1 C-8 (i)'s 48 kHz taper start of 8 406 Hz): every mask factor at
+/// (f0, fs) below the taper start capFrequency(min(fs, 44.1 kHz))·2^(−kCapTaperCents/1200) (7 723 Hz at
+/// 44.1 kHz and above) is exactly 1, and every factor at or above it is the 44.1 kHz mask's.
 void requireNoHarmonicInTaper(float f0, double fs, int numPartials) {
     const auto n = static_cast<std::size_t>(numPartials);
     std::array<float, Krate::DSP::kMaxPartials> mask{};
     SpectralShapeRecipe::evaluateMask(f0, fs, std::span<float>(mask.data(), n));
-    for (std::size_t k = 0; k < n; ++k) {
-        INFO("f0 " << f0 << " fs " << fs << " n " << (k + 1) << " mask " << mask[k]);
-        REQUIRE(mask[k] == 1.0f);
-    }
-    const double capHz = static_cast<double>(SpectralShapeRecipe::capFrequency(fs));
+    std::array<float, Krate::DSP::kMaxPartials> mask44k1{};
+    SpectralShapeRecipe::evaluateMask(f0, std::min(fs, 44100.0), std::span<float>(mask44k1.data(), n));
+    const double capHz = static_cast<double>(SpectralShapeRecipe::capFrequency(std::min(fs, 44100.0)));
     const double taperStart =
         capHz * std::exp2(-static_cast<double>(SpectralShapeRecipe::kCapTaperCents) / 1200.0);
-    INFO("N·f0 " << static_cast<double>(numPartials) * static_cast<double>(f0) << " Hz, taper start " << taperStart);
-    REQUIRE(static_cast<double>(numPartials) * static_cast<double>(f0) < taperStart);
+    for (std::size_t k = 0; k < n; ++k) {
+        const double hz = static_cast<double>(k + 1) * static_cast<double>(f0);
+        INFO("f0 " << f0 << " fs " << fs << " n " << (k + 1) << " (" << hz << " Hz, taper start " << taperStart
+                   << ") mask " << mask[k] << ", 44.1 kHz mask " << mask44k1[k]);
+        if (hz < taperStart)
+            REQUIRE(mask[k] == 1.0f);
+        else
+            REQUIRE(mask[k] == mask44k1[k]);
+    }
 }
 
 /// Strict increase with +inf as the largest value (fast-math-immune classification).
@@ -828,9 +835,10 @@ void checkSpectrumInvariant(ProfundumCore& core, const Controls& c, float f0, bo
     const int numPartials = core.numPartials();
     const auto n = static_cast<std::size_t>(numPartials);
     if (!allowTaperExclusion)
-        requireNoHarmonicInTaper(f0, fs, numPartials);   // plan S1 C-8 (i)
+        requireNoHarmonicInTaper(f0, fs, numPartials);   // plan S1 C-8 (i), keyed to 44.1 kHz (T5.23)
 
-    const double capHz = static_cast<double>(SpectralShapeRecipe::capFrequency(fs));
+    // The taper start of the 44.1 kHz cap at and above 44.1 kHz (block-rate audit T5.23, BR-113 ruling (a)).
+    const double capHz = static_cast<double>(SpectralShapeRecipe::capFrequency(std::min(fs, 44100.0)));
     const double taperStart =
         capHz * std::exp2(-static_cast<double>(SpectralShapeRecipe::kCapTaperCents) / 1200.0);
     std::array<float, Krate::DSP::kMaxPartials> mask{};
@@ -874,18 +882,24 @@ TEST_CASE("ProfundumCore_SpectrumInvariantC1toC3", "[systems][profundum][long]")
     constexpr int kN = 64;
     auto core = std::make_unique<ProfundumCore>();
     core->prepare(kFs48, kN);
+    // The taper is keyed to the 44.1 kHz cap (block-rate audit T5.23, BR-113 ruling (a)): above about MIDI 47,
+    // 64·f0 crosses its 7 723 Hz start at 48 kHz too, so those harmonics are excluded as at 44.1 kHz (S3.3) and
+    // the mask there is pinned to the 44.1 kHz one (was: nothing in the 8 406 Hz taper, st.excluded == 0).
+    for (int midi = kMidiC1; midi <= kMidiC3; ++midi)
+        requireNoHarmonicInTaper(midiToHz(midi), kFs48, kN);
     for (const NamedState& s : namedStates()) {
         InvarianceStats st;
         for (int midi = kMidiC1; midi <= kMidiC3; ++midi)
-            checkSpectrumInvariant(*core, s.c, midiToHz(midi), false, st);
-        REQUIRE(st.excluded == 0);
+            checkSpectrumInvariant(*core, s.c, midiToHz(midi), true, st);
+        REQUIRE(st.compared > 0);
         WARN("SC-008 " << s.name << " (25 semitones C1-C3, 48 kHz, N 64): worst error " << st.worstDb
-                       << " dB over " << st.compared << " harmonics (bar 0.5)");
+                       << " dB over " << st.compared << " harmonics (bar 0.5), " << st.excluded
+                       << " excluded in the taper");
     }
 }
 
-// OQ-3 condition (3) (plan S9.3): SC-008 at 96 partials. At 48 kHz 96·f0 crosses the 8 410 Hz taper
-// start above about MIDI 33, so harmonics in the taper are excluded (S3.3) and every compared harmonic
+// OQ-3 condition (3) (plan S9.3): SC-008 at 96 partials. At 48 kHz 96·f0 crosses the 7 723 Hz taper
+// start (the 44.1 kHz cap's, block-rate audit T5.23) above about MIDI 40, so harmonics in the taper are excluded (S3.3) and every compared harmonic
 // has mask factor exactly 1.
 TEST_CASE("ProfundumCore_SpectrumInvariantC1toC3N96", "[systems][profundum][long]") {
     constexpr int kN = 96;
@@ -1318,9 +1332,10 @@ TEST_CASE("ProfundumCore_SampleRateChange", "[systems][profundum]") {
         REQUIRE(contains(measured, 1));
         REQUIRE(contains(measured, 8));
 
-        // SC-008 at mid grid, C1/C2/C3. At 44.1 kHz the C3 harmonics above the 7 723 Hz taper start
-        // are excluded (plan S1 C-8 (i)); at 48 and 96 kHz nothing may be in the taper.
-        const bool taperExclusion = fs == 44100.0;
+        // SC-008 at mid grid, C1/C2/C3. The C3 harmonics above the 7 723 Hz taper start are excluded
+        // (plan S1 C-8 (i)), at 48 and 96 kHz too since the taper is keyed to the 44.1 kHz cap (block-rate
+        // audit T5.23, BR-113 ruling (a); was: at 48 and 96 kHz nothing may be in the taper).
+        const bool taperExclusion = fs >= 44100.0;
         InvarianceStats st;
         for (const float f0 : kNotesC1toC3)
             checkSpectrumInvariant(*core, PT::midGrid(), f0, taperExclusion, st);

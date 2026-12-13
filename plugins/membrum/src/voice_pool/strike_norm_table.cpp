@@ -338,8 +338,10 @@ StrikeNormGains StrikeNormTable::gainsForNoteOn(int pad, const PadConfig& cfg,
                 .resonance = velRes_[i][ki]};
     }
     // T4.13: the strike-level points this note's velocity is interpolated
-    // from (Impulse / Mallet / NoiseBurst only).
-    const std::uint32_t need = DrumVoice::strikeLevelIsMeasured(keyCfg_[i].exciterType)
+    // from (Impulse / Mallet / NoiseBurst only; T9.68: and a Friction pad's
+    // expected strike peaks, which its level curve carries).
+    const std::uint32_t need = (DrumVoice::strikeLevelIsMeasured(keyCfg_[i].exciterType)
+                                || keyCfg_[i].exciterType == ExciterType::Friction)
         ? DrumVoice::strikeLevelStepMask(velocity)
         : 0u;
     if (!valid_[i] || (need & ~levelSteps_[i]) != 0u)

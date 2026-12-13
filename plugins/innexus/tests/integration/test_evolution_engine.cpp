@@ -222,6 +222,77 @@ TEST_CASE("EvolutionEngine: RandomWalk mode stays within [0, depth] range", "[ev
     }
 }
 
+// BR-067 (block-rate audit T5.34): the RandomWalk is a diffusion, so its step
+// must scale with sqrt(dt). Its quadratic variation per second (sum of squared
+// per-sample moves over 10 s, divided by 10) must be the same at every rate.
+TEST_CASE("EvolutionEngine: RandomWalk spreads the same in time at every rate",
+          "[evolution][unit][block-rate]")
+{
+    constexpr std::array<double, 6> kRates{44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+    constexpr float kSpeedHz = 10.0f;
+    constexpr double kSeconds = 10.0;
+
+    std::array<Krate::DSP::MemorySlot, 8> slots{};
+    slots[0] = makeTestSlot(0);
+    slots[1] = makeTestSlot(1);
+    slots[2] = makeTestSlot(2);
+
+    std::array<double, kRates.size()> sqrtQv{};
+    for (size_t r = 0; r < kRates.size(); ++r)
+    {
+        const double fs = kRates[r];
+        Innexus::EvolutionEngine engine;
+        engine.prepare(fs);
+        engine.updateWaypoints(slots);
+        engine.setSpeed(kSpeedHz);
+        engine.setDepth(1.0f);
+        engine.setManualOffset(0.0f);
+
+        // Move the phase near 0.5, away from the clamps (Cycle adds speed / fs).
+        engine.setMode(Innexus::EvolutionMode::Cycle);
+        const long long toCentre = std::llround(0.5 * fs / static_cast<double>(kSpeedHz));
+        for (long long i = 0; i < toCentre; ++i)
+            engine.advance();
+
+        engine.setMode(Innexus::EvolutionMode::RandomWalk);
+        const long long n = std::llround(kSeconds * fs);
+        double prev = static_cast<double>(engine.getPosition());
+        double sumSq = 0.0;
+        double minPos = prev;
+        double maxPos = prev;
+        for (long long i = 0; i < n; ++i)
+        {
+            engine.advance();
+            const double pos = static_cast<double>(engine.getPosition());
+            const double d = pos - prev;
+            sumSq += d * d;
+            minPos = std::min(minPos, pos);
+            maxPos = std::max(maxPos, pos);
+            prev = pos;
+        }
+
+        INFO("fs = " << fs << ", min = " << minPos << ", max = " << maxPos);
+        // Non-vacuity: no step was cut by a clamp.
+        REQUIRE(minPos >= 0.1);
+        REQUIRE(maxPos <= 0.9);
+        sqrtQv[r] = std::sqrt(sumSq / kSeconds);
+    }
+
+    // Non-vacuity: 44.1 kHz matches the analytic (0.1 x speed)^2 / (3 x 44100).
+    const double analyticQv = (0.1 * static_cast<double>(kSpeedHz)) * (0.1 * static_cast<double>(kSpeedHz))
+                            / (3.0 * 44100.0);
+    const double qv441 = sqrtQv[0] * sqrtQv[0];
+    INFO("QV at 44.1 kHz = " << qv441 << ", analytic = " << analyticQv);
+    CHECK(std::abs(qv441 / analyticQv - 1.0) <= 0.05);
+
+    for (size_t r = 1; r < kRates.size(); ++r)
+    {
+        INFO("fs = " << kRates[r] << ": sqrt(QV) = " << sqrtQv[r] << ", at 44.1 kHz " << sqrtQv[0]
+                     << ", ratio " << sqrtQv[r] / sqrtQv[0]);
+        CHECK(std::abs(sqrtQv[r] / sqrtQv[0] - 1.0) <= 0.02);
+    }
+}
+
 TEST_CASE("EvolutionEngine: getInterpolatedFrame returns false with <2 waypoints", "[evolution][unit]")
 {
     Innexus::EvolutionEngine engine;

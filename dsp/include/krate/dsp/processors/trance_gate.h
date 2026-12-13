@@ -22,6 +22,7 @@
 
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/euclidean_pattern.h>
+#include <krate/dsp/core/musical_step_clock.h>
 #include <krate/dsp/core/note_value.h>
 #include <krate/dsp/core/transport_sync.h>
 #include <krate/dsp/primitives/smoother.h>
@@ -30,6 +31,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 
 
 namespace Krate::DSP {
@@ -117,6 +119,7 @@ public:
         attackSmoother_.snapTo(1.0f);
         releaseSmoother_.snapTo(1.0f);
 
+        stepClock_.prepare(sampleRate_);
         updateStepDuration();
         attackSmoother_.configure(params_.attackMs, static_cast<float>(sampleRate_));
         releaseSmoother_.configure(params_.releaseMs, static_cast<float>(sampleRate_));
@@ -129,13 +132,14 @@ public:
         prepared_ = true;
         attackSmoother_.configure(params_.attackMs, static_cast<float>(sampleRate_));
         releaseSmoother_.configure(params_.releaseMs, static_cast<float>(sampleRate_));
+        stepClock_.prepare(sampleRate_);
         updateStepDuration();
     }
 
     /// @brief Reset gate state based on mode.
     void reset() noexcept {
         if (params_.perVoice) {
-            sampleCounter_ = 0;
+            stepClock_.reset();
             currentStep_ = 0;
             const int effectiveStep = rotationOffset_ % numSteps_;
             const float level = pattern_[static_cast<size_t>(effectiveStep)];
@@ -262,21 +266,6 @@ public:
             return input;
         }
 
-        // Advance sample counter and check step boundary
-        sampleCounter_++;
-        if (sampleCounter_ >= samplesPerStep_) {
-            sampleCounter_ = 0;
-            currentStep_ = (currentStep_ + 1) % numSteps_;
-
-            // Retrigger: dip smoothers at step boundary for audible step separation
-            if (params_.retriggerDepth > 0.0f) {
-                const float currentVal = attackSmoother_.getCurrentValue();
-                const float dippedVal = currentVal * (1.0f - params_.retriggerDepth);
-                attackSmoother_.snapTo(dippedVal);
-                releaseSmoother_.snapTo(dippedVal);
-            }
-        }
-
         // Read effective step with phase offset
         const int effectiveStep = (currentStep_ + rotationOffset_) % numSteps_;
         const float targetLevel = pattern_[static_cast<size_t>(effectiveStep)];
@@ -300,6 +289,15 @@ public:
         // Apply depth: finalGain = lerp(1.0, smoothedGain, depth)
         const float finalGain = 1.0f + (smoothedGain - 1.0f) * params_.depth;
         currentGainValue_ = finalGain;
+
+        // One sample on; arriving on a step edge starts the next step at the next sample
+        if (advanceTimingOnly() && params_.retriggerDepth > 0.0f) {
+            // Retrigger: dip smoothers at step boundary for audible step separation
+            const float currentVal = attackSmoother_.getCurrentValue();
+            const float dippedVal = currentVal * (1.0f - params_.retriggerDepth);
+            attackSmoother_.snapTo(dippedVal);
+            releaseSmoother_.snapTo(dippedVal);
+        }
 
         return input * finalGain;
     }
@@ -338,7 +336,9 @@ public:
     /// Used to keep newly allocated voices in phase with existing voices.
     void syncTo(const TranceGate& other) noexcept {
         currentStep_ = other.currentStep_;
-        sampleCounter_ = other.sampleCounter_;
+        stepClock_ = other.stepClock_;
+        ranSinceSync_ = other.ranSinceSync_;  // the copied clock is as current as the other gate's
+        stepClock_.setStepSamples(stepSamples_);  // this gate's own step length, as before (no-op when equal)
         // Snap smoothers to the current step's level to avoid transition artifacts
         const int effectiveStep = (currentStep_ + rotationOffset_) % numSteps_;
         const float level = pattern_[static_cast<size_t>(effectiveStep)];
@@ -351,34 +351,46 @@ public:
     /// Call at block start when transport is playing and tempo sync is enabled.
     /// Calculates the correct step and sub-step position from the host's
     /// projectTimeMusic, so transport start/stop/reposition/loop all work.
+    /// The host's position only corrects the step clock (MusicalStepClock::syncToPpq): a clock within 2 samples of
+    /// it does not move, and nothing else changes, so a sync at every call start renders what one sync renders
+    /// whatever the host's block size (block-rate audit BR-173). Only a sync that moved the clock (a transport
+    /// jump, a loop, a start) sets the pattern step from the PPQ and snaps the smoothers when the step changed.
     void syncToMusicalPosition(double projectTimeMusic) noexcept {
         if (!params_.tempoSync || !prepared_) return;
 
+        const std::uint64_t indexBefore = stepClock_.stepIndex();
+        const std::size_t toNextBefore = stepClock_.samplesToNextStep();
+        // A gate not processed since its last sync (an idle voice's) stood still while the host moved on by the
+        // whole call, however short: re-anchor it to the host, never take its position for a drift. In 2-sample
+        // calls an idle clock stayed within the 2-sample drift tolerance and a note-on found it a sample late.
+        if (!ranSinceSync_) stepClock_.reset();
+        ranSinceSync_ = false;
+        const float beatsPerNote = getBeatsForNote(params_.noteValue, params_.noteModifier);
+        stepClock_.syncToPpq(projectTimeMusic, static_cast<double>(beatsPerNote), tempoBPM_);
+        const bool onEdge = stepClock_.samplesToNextStep() == 0;
+        if (stepClock_.stepIndex() == indexBefore && stepClock_.samplesToNextStep() == toNextBefore) return;
+
         const auto pos = calculateMusicalStepPosition(
             projectTimeMusic, params_.noteValue, params_.noteModifier, numSteps_);
-
-        // Rounded, not truncated: the samples into the step are usually an exact integer the product lands an ulp
-        // below (tools/lint-musical-time-truncation.js).
-        const size_t newSampleCounter = std::min(
-            static_cast<size_t>(std::llround(pos.stepFraction * static_cast<double>(samplesPerStep_))),
-            samplesPerStep_);
+        // On a step edge the clock has already started the step there; a PPQ that lands just before the boundary
+        // (an ulp, or under half a sample) maps to the step before it.
+        const int step = (onEdge && pos.stepFraction > 0.5) ? (pos.step + 1) % numSteps_ : pos.step;
 
         // Only snap smoothers if the step actually changed
-        if (pos.step != currentStep_) {
-            const int effectiveStep = (pos.step + rotationOffset_) % numSteps_;
+        if (step != currentStep_) {
+            const int effectiveStep = (step + rotationOffset_) % numSteps_;
             const float level = pattern_[static_cast<size_t>(effectiveStep)];
             attackSmoother_.snapTo(level);
             releaseSmoother_.snapTo(level);
             currentGainValue_ = 1.0f + (level - 1.0f) * params_.depth;
         }
 
-        currentStep_ = pos.step;
-        sampleCounter_ = newSampleCounter;
+        currentStep_ = step;
     }
 
-    /// @brief Get samples per step (debug).
+    /// @brief Get samples per step (debug): llround of the exact step length.
     [[nodiscard]] size_t getSamplesPerStep() const noexcept {
-        return samplesPerStep_;
+        return static_cast<size_t>(std::llround(stepSamples_));
     }
 
     /// @brief Get current tempo (debug).
@@ -396,9 +408,10 @@ public:
         return params_.tempoSync;
     }
 
-    /// @brief Get sample counter within current step (debug).
+    /// @brief Get sample counter within current step (debug): samples since the current step's edge.
     [[nodiscard]] size_t getSampleCounter() const noexcept {
-        return sampleCounter_;
+        const std::size_t toNext = stepClock_.samplesToNextStep();
+        return toNext == 0 ? std::size_t{0} : stepClock_.currentStepSamples() - toNext;
     }
 
 private:
@@ -419,21 +432,6 @@ private:
             return 1.0f;
         }
 
-        // Advance sample counter and check step boundary
-        sampleCounter_++;
-        if (sampleCounter_ >= samplesPerStep_) {
-            sampleCounter_ = 0;
-            currentStep_ = (currentStep_ + 1) % numSteps_;
-
-            // Retrigger: dip smoothers at step boundary for audible step separation
-            if (params_.retriggerDepth > 0.0f) {
-                const float currentVal = attackSmoother_.getCurrentValue();
-                const float dippedVal = currentVal * (1.0f - params_.retriggerDepth);
-                attackSmoother_.snapTo(dippedVal);
-                releaseSmoother_.snapTo(dippedVal);
-            }
-        }
-
         const int effectiveStep = (currentStep_ + rotationOffset_) % numSteps_;
         const float targetLevel = pattern_[static_cast<size_t>(effectiveStep)];
 
@@ -452,33 +450,53 @@ private:
         const float finalGain = 1.0f + (smoothedGain - 1.0f) * params_.depth;
         currentGainValue_ = finalGain;
 
+        // One sample on; arriving on a step edge starts the next step at the next sample
+        if (advanceTimingOnly() && params_.retriggerDepth > 0.0f) {
+            // Retrigger: dip smoothers at step boundary for audible step separation
+            const float currentVal = attackSmoother_.getCurrentValue();
+            const float dippedVal = currentVal * (1.0f - params_.retriggerDepth);
+            attackSmoother_.snapTo(dippedVal);
+            releaseSmoother_.snapTo(dippedVal);
+        }
+
         return finalGain;
     }
 
-    /// @brief Advance timing without computing gain (for bypass).
-    void advanceTimingOnly() noexcept {
-        sampleCounter_++;
-        if (sampleCounter_ >= samplesPerStep_) {
-            sampleCounter_ = 0;
-            currentStep_ = (currentStep_ + 1) % numSteps_;
-        }
+    /// @brief Advance timing one sample without computing gain (also the bypass path).
+    /// The step clock puts edge k at llround(k x exact step) whatever the calls were (block-rate audit BR-173); the
+    /// clock arriving on an edge starts the next pattern step for the sample at the edge.
+    /// @return true when the clock arrived on a step edge.
+    bool advanceTimingOnly() noexcept {
+        stepClock_.advance(1);
+        ranSinceSync_ = true;
+        if (stepClock_.samplesToNextStep() != 0) return false;
+        currentStep_ = (currentStep_ + 1) % numSteps_;
+        return true;
     }
 
-    /// @brief Recalculate step duration from current params/tempo.
-    /// Rounded, not truncated (R-015): the tempo product is often an exact integer the double lands an ulp below
-    /// (50 BPM, dotted 1/4, 44.1 kHz is 79379.99999999999), and truncation lost a sample per step.
+    /// @brief The exact step length in samples from the current params/tempo, handed to the step clock as a double:
+    /// the clock rounds each edge from it, so a step of 5512.5 samples (120 BPM, 1/16, 44.1 kHz) does not drift
+    /// half a sample per step. Same product as MusicalStepClock::syncToPpq's, so a sync at the same tempo finds
+    /// the same length. Tempo or a shorter step that moves the clock past edges advances the pattern by as many.
     void updateStepDuration() noexcept {
+        double exact = 0.0;
         if (params_.tempoSync) {
             const float beatsPerNote = getBeatsForNote(params_.noteValue, params_.noteModifier);
-            const double secondsPerBeat = 60.0 / tempoBPM_;
-            samplesPerStep_ = static_cast<size_t>(
-                std::llround(secondsPerBeat * static_cast<double>(beatsPerNote) * sampleRate_));
+            exact = static_cast<double>(beatsPerNote) * (60.0 / tempoBPM_) * sampleRate_;
         } else {
             const float clampedRate = std::clamp(params_.rateHz, kMinRateHz, kMaxRateHz);
-            samplesPerStep_ = static_cast<size_t>(std::llround(sampleRate_ / static_cast<double>(clampedRate)));
+            exact = sampleRate_ / static_cast<double>(clampedRate);
         }
+        if (!detail::isFinite(exact)) return;
         // Ensure at least 1 sample per step
-        samplesPerStep_ = std::max<size_t>(samplesPerStep_, 1);
+        stepSamples_ = std::max(exact, 1.0);
+        const std::uint64_t indexBefore = stepClock_.stepIndex();
+        stepClock_.setStepSamples(stepSamples_);
+        const std::uint64_t crossed = stepClock_.stepIndex() - indexBefore;
+        if (crossed > 0) {
+            currentStep_ = static_cast<int>((static_cast<std::uint64_t>(currentStep_) + crossed) %
+                                            static_cast<std::uint64_t>(numSteps_));
+        }
     }
 
     // =========================================================================
@@ -488,8 +506,9 @@ private:
     std::array<float, kMaxSteps> pattern_{};     ///< Step levels
     int numSteps_{16};                           ///< Active step count
     int currentStep_{0};                         ///< Current step index
-    size_t sampleCounter_{0};                    ///< Samples within current step
-    size_t samplesPerStep_{5513};                ///< Calculated step duration
+    MusicalStepClock stepClock_;                 ///< Step edges at llround of the exact boundaries
+    bool ranSinceSync_{false};                   ///< The clock advanced since the last host sync
+    double stepSamples_{5512.5};                 ///< Exact step length in samples
     double sampleRate_{kDefaultSampleRate};       ///< Sample rate in Hz
     double tempoBPM_{120.0};                     ///< Current tempo
     OnePoleSmoother attackSmoother_;              ///< Rising transition smoother

@@ -662,7 +662,7 @@ TEST_CASE("Replaying a factory preset's parameters stores exactly what setState 
         loaded.apply({});
         const auto viaState = decode(getStateBytes(*loaded.p));
         Rig replayed(kSr);
-        replayed.apply(decode(bytes));
+        replayed.applyNow(decode(bytes));
         const auto viaReplay = decode(getStateBytes(*replayed.p));
         REQUIRE(viaState.size() == viaReplay.size());
         int here = 0;

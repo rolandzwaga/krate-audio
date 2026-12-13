@@ -19,6 +19,7 @@
 #include "dsp/sample_analysis.h"
 #include "dsp/evolution_engine.h"
 
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/processors/harmonic_snapshot.h>
 #include <krate/dsp/processors/harmonic_types.h>
 
@@ -278,6 +279,17 @@ TEST_CASE("Memory Slot ADSR: recall restores all 9 ADSR values",
     newParams.addParam(Innexus::kAdsrDecayCurveId, curveToNorm(0.0f));
     newParams.addParam(Innexus::kAdsrReleaseCurveId, curveToNorm(0.0f));
     processSlotBlock(proc, kSlotTestBlockSize, nullptr, &newParams);
+
+    // Block-rate T3.32 (design 5.1): the ADSR values are Continuous, delivered at the first reference-cell tick at or
+    // after the call that carries them. Render on to that tick, then one call that starts on it.
+    {
+        const auto cell = static_cast<int32>(Krate::DSP::ControlClock::referenceTime(512, kSlotTestSampleRate));
+        const int32 rendered = 6 * kSlotTestBlockSize;  // the six calls above
+        const int32 toTick = (cell - rendered % cell) % cell;
+        if (toTick > 0)
+            processSlotBlock(proc, toTick);
+        processSlotBlock(proc, kSlotTestBlockSize);
+    }
 
     // Verify ADSR changed
     REQUIRE(proc.getAdsrAmount() == Approx(0.0f).margin(0.01f));

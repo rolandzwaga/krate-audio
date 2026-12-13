@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <numeric>
 #include <vector>
 
@@ -1380,4 +1381,103 @@ TEST_CASE("ADSREnvelope does not regenerate an unchanged curve table",
         for (size_t i = 0; i < out.size(); ++i)
             REQUIRE(out[i] == refOut[i]);
     }
+}
+
+// =============================================================================
+// BR-119: long stages keep their time at every sample rate
+// =============================================================================
+// Float coefficients, state and phase quantise the per-sample increment of a
+// long stage, by an amount that depends on t x fs: the same stage lasts a
+// different time at each rate.
+
+TEST_CASE("BR-119 ADSREnvelope: long stages keep their time at every rate",
+          "[primitives][adsr][sample_rate]") {
+    enum class Shape : std::uint8_t { Exponential, Linear, Logarithmic, Table };
+    const float rates[] = {44100.0f, 48000.0f, 88200.0f, 96000.0f, 176400.0f, 192000.0f};
+    const float timesMs[] = {1000.0f, 3000.0f, 10000.0f};
+    const Shape shapes[] = {Shape::Exponential, Shape::Linear, Shape::Logarithmic, Shape::Table};
+    const char* const shapeNames[] = {"Exponential", "Linear", "Logarithmic", "Table"};
+    const char* const stageNames[] = {"attack", "decay", "release"};
+
+    // Stage duration in seconds: attack = gate to peak; decay (sustain 0) and
+    // release (from 1) = stage entry to the -60 dB point (1e-3). A stage that
+    // never gets there reads as 3x its time.
+    const auto measure = [](Shape shape, int stage, float timeMs, float fs) -> double {
+        ADSREnvelope env;
+        env.prepare(fs);
+        if (shape == Shape::Table) {
+            env.setAttackCurve(0.0f);
+            env.setDecayCurve(0.0f);
+            env.setReleaseCurve(0.0f);
+        } else {
+            EnvCurve curve = EnvCurve::Logarithmic;
+            if (shape == Shape::Exponential) curve = EnvCurve::Exponential;
+            if (shape == Shape::Linear) curve = EnvCurve::Linear;
+            env.setAttackCurve(curve);
+            env.setDecayCurve(curve);
+            env.setReleaseCurve(curve);
+        }
+        env.setAttack(stage == 0 ? timeMs : kMinEnvelopeTimeMs);
+        env.setDecay(stage == 1 ? timeMs : kMinEnvelopeTimeMs);
+        env.setSustain(stage == 1 ? 0.0f : 1.0f);
+        env.setRelease(stage == 2 ? timeMs : kMinEnvelopeTimeMs);
+
+        const long long limit = static_cast<long long>(3.0 * static_cast<double>(timeMs) * 0.001 *
+                                                       static_cast<double>(fs));
+        const int shortLimit = 1000;
+        long long n = 0;
+        env.gate(true);
+        if (stage == 0) {
+            while (env.getStage() == ADSRStage::Attack && n < limit) {
+                (void)env.process();
+                ++n;
+            }
+            return static_cast<double>(n) / static_cast<double>(fs);
+        }
+        for (int i = 0; i < shortLimit && env.getStage() == ADSRStage::Attack; ++i) {
+            (void)env.process();
+        }
+        if (stage == 2) {
+            for (int i = 0; i < shortLimit && env.getStage() != ADSRStage::Sustain; ++i) {
+                (void)env.process();
+            }
+            env.gate(false);
+        }
+        float y = 1.0f;
+        while (y > 1e-3f && n < limit) {
+            y = env.process();
+            ++n;
+        }
+        return static_cast<double>(n) / static_cast<double>(fs);
+    };
+
+    for (int s = 0; s < 4; ++s) {
+        for (int stage = 0; stage < 3; ++stage) {
+            for (const float timeMs : timesMs) {
+                const double d44 = measure(shapes[s], stage, timeMs, 44100.0f);
+                for (const float fs : rates) {
+                    if (fs == 44100.0f) continue;
+                    const double d = measure(shapes[s], stage, timeMs, fs);
+                    INFO(shapeNames[s] << " " << stageNames[stage] << " " << timeMs << " ms at "
+                                       << fs << " Hz: " << d << " s vs 44.1 kHz " << d44 << " s");
+                    CHECK(std::abs(d - d44) <= 0.02 * d44);
+                }
+            }
+        }
+    }
+}
+
+// =============================================================================
+// T5.79: the envelope stays small enough for RuinaeVoice's 12 KB footprint
+// =============================================================================
+// RuinaeVoice holds three envelopes and asserts sizeof < 12288 (SC-009). Only
+// the recursive state (output, phase) needs double at 192 kHz; the one-pole
+// coefficient is held as its distance from 1 (1 - coef) in float, which keeps
+// its relative precision. 2 doubles + 16 floats + a counter + the curve tables
+// and their keys + 12 single-byte fields, no padding: 3216 bytes.
+
+TEST_CASE("T5.79 ADSREnvelope: double only for recursive state and packed without padding",
+          "[primitives][adsr][sample_rate]") {
+    STATIC_REQUIRE(alignof(ADSREnvelope) == alignof(double));
+    REQUIRE(sizeof(ADSREnvelope) <= 3216u);
 }

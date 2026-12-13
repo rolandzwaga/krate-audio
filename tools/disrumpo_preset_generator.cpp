@@ -3927,7 +3927,7 @@ constexpr OutputTrim kOutputTrims[] = {
     {.preset = "Chaos/Attractor_Pan", .db = 8.5f},
     {.preset = "Chaos/Chaos_Morph_4", .db = 4.7f},
     {.preset = "Chaos/Chaotic_Sweep", .db = 9.7f},
-    {.preset = "Chaos/Chua_Circuit", .db = 6.8f},
+    {.preset = "Chaos/Chua_Circuit", .db = 3.6f},  // T5.64: 44.1k/512 RMS back to -18.22 dBFS after T5.48's drive-gate fade
     {.preset = "Chaos/Coupled_Chaos", .db = 2.8f},
     {.preset = "Chaos/Fast_Chaos", .db = 8.0f},
     {.preset = "Chaos/Henon_Map", .db = 10.3f},

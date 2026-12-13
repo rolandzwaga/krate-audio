@@ -261,7 +261,7 @@ public:
         }
 
         // Initialize LFO phase tracking
-        lfoPhase_ = 0.0f;
+        lfoPhase_ = 0.0;
         lfoPhaseIncrement_ = kTwoPi * kDefaultModRate / sampleRate;
 
         // Prepare smoothers
@@ -314,7 +314,7 @@ public:
             stagesL_[i].reset();
             stagesR_[i].reset();
         }
-        lfoPhase_ = 0.0f;
+        lfoPhase_ = 0.0;
 
         // Snap smoothers to current targets
         sizeSmoother_.snapToTarget();
@@ -400,6 +400,8 @@ public:
     [[nodiscard]] float getWidth() const noexcept { return width_; }
     [[nodiscard]] float getModDepth() const noexcept { return modDepth_; }
     [[nodiscard]] float getModRate() const noexcept { return modRate_; }
+    /// @brief The LFO phase in radians, [0, 2 pi) (tests only).
+    [[nodiscard]] double lfoPhaseForTest() const noexcept { return lfoPhase_; }
 
     // =========================================================================
     // Processing
@@ -464,7 +466,7 @@ public:
                 // (:398-401) is OUTSIDE this loop and still advances, so a later
                 // modDepth > 0 resumes on the same phase.
                 const float lfoValue = (modDepth > 0.0f)
-                                     ? std::sin(lfoPhase_ + stagePhaseOffset)
+                                     ? std::sin(static_cast<float>(lfoPhase_) + stagePhaseOffset)
                                      : 0.0f;
                 const float modMs = modDepth * kMaxModDepthMs * lfoValue;
 
@@ -501,9 +503,9 @@ public:
             rightOut[n] = sampleR;
 
             // Advance LFO phase
-            lfoPhase_ += lfoPhaseIncrement_;
-            if (lfoPhase_ >= kTwoPi) {
-                lfoPhase_ -= kTwoPi;
+            lfoPhase_ += static_cast<double>(lfoPhaseIncrement_);
+            if (lfoPhase_ >= 2.0 * std::numbers::pi) {
+                lfoPhase_ -= 2.0 * std::numbers::pi;
             }
         }
     }
@@ -622,9 +624,9 @@ private:
             leftOut[n] = mid + side * width;
             rightOut[n] = mid - side * width;
 
-            lfoPhase_ += lfoPhaseIncrement_;
-            if (lfoPhase_ >= kTwoPi) {
-                lfoPhase_ -= kTwoPi;
+            lfoPhase_ += static_cast<double>(lfoPhaseIncrement_);
+            if (lfoPhase_ >= 2.0 * std::numbers::pi) {
+                lfoPhase_ -= 2.0 * std::numbers::pi;
             }
         }
     }
@@ -660,7 +662,9 @@ private:
     std::array<AllpassStage, kNumDiffusionStages> stagesR_;
 
     // Modulation (manual phase tracking for per-stage offset support)
-    float lfoPhase_ = 0.0f;
+    // Double (T5.72): a float phase of a few radians rounds a 0.1 Hz step at 192 kHz
+    // (3.3e-6 rad) by up to 7 %, so the LFO ran 1.09 % off its rate (0.34 % at 44.1 kHz).
+    double lfoPhase_ = 0.0;
     float lfoPhaseIncrement_ = 0.0f;
 
     // Parameter smoothers

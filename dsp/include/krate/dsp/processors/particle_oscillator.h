@@ -355,9 +355,10 @@ public:
                 continue;
             }
 
-            // Advance envelope phase
-            float envPh = envelopePhase_[idx] + envelopeIncrement_[idx];
-            if (envPh >= 1.0f) {
+            // Advance envelope phase: double (block-rate audit T5.73: a 5 s life at 192 kHz
+            // stepped a float phase by a few ulps near 1 and lived 1.34 % long), at every rate.
+            double envPh = envelopePhase_[idx] + static_cast<double>(envelopeIncrement_[idx]);
+            if (envPh >= 1.0) {
                 slotActive_[idx] = 0;
                 --activeCount_;
                 continue;
@@ -382,7 +383,7 @@ public:
             }
 
             // Envelope table lookup (nearest-neighbor, 256 entries is smooth enough)
-            auto envIndex = static_cast<size_t>(envPh * kEnvMaxIndex);
+            auto envIndex = static_cast<size_t>(static_cast<float>(envPh) * kEnvMaxIndex);
             float envValue = envTable[envIndex];
 
             // Magic circle (Gordon-Smith) phasor — replaces sine table lookup
@@ -516,7 +517,7 @@ private:
     void spawnParticle() noexcept {
         // Find an inactive slot, or steal the oldest
         size_t target = kMaxParticles; // sentinel
-        float maxEnvPhase = -1.0f;
+        double maxEnvPhase = -1.0;
         size_t oldestIdx = kMaxParticles;
 
         for (size_t i = 0; i < kMaxParticles; ++i) {
@@ -600,7 +601,7 @@ private:
     alignas(32) std::array<float, kMaxParticles> sinState_{};
     alignas(32) std::array<float, kMaxParticles> cosState_{};
     alignas(32) std::array<float, kMaxParticles> epsilon_{};
-    alignas(32) std::array<float, kMaxParticles> envelopePhase_{};
+    alignas(32) std::array<double, kMaxParticles> envelopePhase_{};  ///< double: T5.73
     alignas(32) std::array<float, kMaxParticles> envelopeIncrement_{};
 
     // --- Cold particle data: AoS, accessed only during drift updates ---

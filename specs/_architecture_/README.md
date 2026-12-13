@@ -53,6 +53,7 @@ This architecture documentation is split into the following sections:
 | [Plugin UI Patterns](plugin-ui-patterns.md) | Sync visibility switching, mod source dropdown view switching, IArpLane, ArpLaneHeader (+ transform buttons), ArpLaneEditor, ArpModifierLane, ArpConditionLane, ArpLaneContainer, EuclideanDotDisplay, PlayheadTrailState, template conventions |
 | [Innexus Plugin](innexus-plugin.md) | Innexus-specific DSP components (LiveAnalysisPipeline, SampleAnalyzer, PhysicalModelMixer), bus config, harmonic memory |
 | [Membrum Plugin](membrum-plugin.md) | Membrum-specific DSP components (DrumVoice, membrane_modes.h), bus config, parameters |
+| Block size and sample rate | The bars B1 to B4 and the shared components that carry them: see `specs/block-rate-audit/` (`shared-design.md`), and the "Block size and sample rate" sections of each layer file, `plugin-architecture.md`, `plugin-state-persistence.md` and `testing.md` |
 | [Testing](testing.md) | Testing layers, test helpers infrastructure (artifact detection, signal metrics, golden reference) |
 | [Quick Reference](quick-reference.md) | Layer inclusion rules, common include patterns, ODR prevention |
 | [Cross-Cutting Gotchas](gotchas.md) | Recurring, span-the-repo failure modes (build/install, cross-platform numerics, RT-safety, VST3 state/editor, AU wrapper, tests) — an index into the canonical skill/spec docs |

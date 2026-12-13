@@ -464,8 +464,10 @@ prefix) are swept at plan time.
 - **FR-025 Global chain** (line 664; Phase 7 handoff §2). The order is voice sum → `MassDynamics` →
   `BassStereoField::processBlock` (safety stage) → `DCBlocker` ×2 (L, R) → `TruePeakLimiter`.
   - ~~The engine reports `latencySamples() == 0`, the sum of its zero-latency stages.~~ **Amended by G14-1 (user
-    ruling 2026-10-21):** the engine reports `latencySamples() == kLimiterLookaheadSamples` (64 samples at every rate,
-    1.33 ms at 48 kHz) once prepared — the `TruePeakLimiter`'s opt-in look-ahead, the chain's only latency; every
+    ruling 2026-10-21; amended again by R9 (a), block-rate audit, user ruling 2026-12-06):** the engine reports
+    `latencySamples() == limiterLookaheadSamplesAt(fs)` once prepared (the look-ahead is a time, `kLimiterLookaheadMs`
+    = 1.4512 ms: 64 samples at 44.1 kHz, 70 / 128 / 139 / 256 / 279 at 48 / 88.2 / 96 / 176.4 / 192 kHz; ~~64 samples
+    at every rate~~) — the `TruePeakLimiter`'s opt-in look-ahead, the chain's only latency; every
     other stage stays zero-latency (the `static_assert`s on `MassDynamics` and `BassStereoField` stand). Phase 10's
     processor forwards it to the host.
   - The output ceiling is the limiter default (−1 dBTP), settable.

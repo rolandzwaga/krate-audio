@@ -26,6 +26,7 @@
 
 #pragma once
 
+#include "analysis_decimator.h"
 #include "pre_processing_pipeline.h"
 #include "dual_stft_config.h"
 #include "plugin_ids.h"
@@ -100,9 +101,9 @@ public:
     LiveAnalysisPipeline& operator=(LiveAnalysisPipeline&&) = delete;
 
     /// Allocate all buffers and configure pipeline components.
-    /// @param sampleRate Current sample rate
+    /// @param hostRate The host sample rate; the analysis runs at hostRate / decimationFactor()
     /// @param mode Latency mode determining window configuration
-    void prepare(double sampleRate, LatencyMode mode);
+    void prepare(double hostRate, LatencyMode mode);
 
     /// Clear all pipeline state. Call when switching sources or on reset.
     void reset();
@@ -112,6 +113,9 @@ public:
     /// and resets the one it switches to (the state prepare() leaves).
     /// @param mode New latency mode
     void setLatencyMode(LatencyMode mode) noexcept;
+
+    /// The latency mode the pipeline runs in (the last setLatencyMode / prepare).
+    [[nodiscard]] LatencyMode getLatencyMode() const noexcept { return latencyMode_; }
 
     /// Enable or disable spectral coring residual computation.
     /// When disabled, coringEstimator_.estimateResidual() is skipped.
@@ -146,6 +150,32 @@ public:
     /// @param data Pointer to mono audio samples
     /// @param count Number of samples
     void pushSamples(const float* data, size_t count);
+
+    /// HOST samples still to push before the pipeline can emit its next frame (never 0): the next analysis-hop
+    /// boundary, hopSize minus the analysis samples pushed since the last one (prepare() / reset() start the grid),
+    /// times the decimation factor D, less the host samples the decimator holds in its partial group (block-rate
+    /// T5.33). The short STFT emits at fftSize pushed analysis samples, then every hopSize; a gated hop emits its
+    /// gated frame at its end, the first hop's included (block-rate T4.2). A function of the samples pushed, never of
+    /// the length of a push (block-rate T3.33: the processor cuts its render there, so a frame is loaded at the sample
+    /// it is emitted).
+    [[nodiscard]] std::size_t samplesToNextFrame() const noexcept
+    {
+        constexpr std::size_t hop = kShortWindowConfig.hopSize;
+        static_assert(kShortWindowConfig.fftSize % hop == 0, "the first frame falls on the hop grid");
+        return decimator_.factor() * (hop - samplesPushed_ % hop) - decimator_.heldSamples();
+    }
+
+    /// The rate the analysis runs at: the host rate / D (44.1 or 48 kHz for the six supported host rates).
+    [[nodiscard]] double analysisSampleRate() const noexcept { return decimator_.analysisRate(); }
+
+    /// The decimation factor D in front of the analysis: 1 at 44.1 / 48, 2 at 88.2 / 96, 4 at 176.4 / 192 kHz.
+    [[nodiscard]] std::size_t decimationFactor() const noexcept { return decimator_.factor(); }
+
+    /// The live frame period in host samples: the short hop x D.
+    [[nodiscard]] std::size_t hopSizeInHostSamples() const noexcept
+    {
+        return kShortWindowConfig.hopSize * decimator_.factor();
+    }
 
     /// Check if a new analysis frame is available since last consume.
     [[nodiscard]] bool hasNewFrame() const noexcept { return newFrameAvailable_; }
@@ -188,6 +218,7 @@ private:
     // =========================================================================
     // Pipeline components
     // =========================================================================
+    AnalysisDecimator decimator_; ///< host rate -> analysis rate, in front of everything below (T5.33)
     PreProcessingPipeline preProcessing_;
     // Both YIN windows are prepared up front, so a Latency Mode change on the
     // audio thread allocates nothing; activeYin() picks the mode's detector.
@@ -225,6 +256,10 @@ private:
     static constexpr size_t kMaxPreProcBlockSize = 8192;
     std::array<float, kMaxPreProcBlockSize> preProcBuffer_{};
 
+    /// The analysis hop being staged (block-rate T4.2): its fill is samplesPushed_ % hopSize, so it restarts with
+    /// the hop grid (prepare(), reset()); a full hop is gated, then fed to the STFTs and the YIN buffer.
+    std::array<float, kShortWindowConfig.hopSize> hopStaging_{};
+
     // =========================================================================
     // Output state
     // =========================================================================
@@ -232,6 +267,10 @@ private:
     Krate::DSP::PolyphonicFrame latestPolyFrame_{};
     Krate::DSP::ResidualFrame latestResidualFrame_{};
     bool newFrameAvailable_ = false;
+
+    /// Analysis samples pushed into the short STFT since prepare() / reset(), kept below fftSize + hopSize (the hop
+    /// grid only).
+    std::size_t samplesPushed_ = 0;
 
     // =========================================================================
     // Configuration
@@ -248,7 +287,12 @@ private:
     // Mode switching state
     // =========================================================================
     bool lastFrameWasPolyphonic_ = false;
-    int modeSwitchCrossfadeRemaining_ = 0; ///< Frames remaining in mode crossfade
+    /// The mode crossfade in time (T5.33): the weight of the new mode's frame, 0 at the switch, advanced by
+    /// modeSwitchFadeStep_ per frame; the fade runs while it is below 1. The step is k / kModeSwitchCrossfadeFrames
+    /// with k = (hop / analysis rate) / (hop / 44100): at k = 1 the weights are 0, 1/4, 2/4, 3/4 (exact in float),
+    /// the four frames of the frame-counted fade.
+    float modeSwitchFadeNew_ = 1.0f;
+    float modeSwitchFadeStep_ = 1.0f / static_cast<float>(kModeSwitchCrossfadeFrames);
     Krate::DSP::HarmonicFrame previousModeFrame_{}; ///< Frame from the old mode for crossfading
 };
 

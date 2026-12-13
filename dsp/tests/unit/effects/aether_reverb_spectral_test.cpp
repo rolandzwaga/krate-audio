@@ -19,7 +19,11 @@
 
 #include <catch2/catch_all.hpp>
 
+#include <allocation_detector.h>
+#include <dsp_partition_check.h>
+
 #include <krate/dsp/core/random.h>
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/effects/aether_reverb.h>
 #include <krate/dsp/primitives/fft.h>
 #include <krate/dsp/primitives/spectral_buffer.h>
@@ -27,10 +31,12 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <numeric>
+#include <span>
 #include <vector>
 
 using Catch::Approx;
@@ -1901,11 +1907,14 @@ TEST_CASE("AetherReverb_TailSmoothness", "[effects][aether]") {
     std::vector<M1Result> metric(kSc7AmountCount);
     std::vector<double> correlation(kSc7AmountCount, 0.0);
     std::vector<double> wetRmsDb(kSc7AmountCount, 0.0);
+    // kSc7FftSize at 44.1 kHz, the same ms at this rate (block-rate T5.5).
+    const auto expectedLatency = static_cast<std::size_t>(
+        Krate::DSP::referenceScaledSamples(static_cast<double>(kSc7FftSize), kSc16SampleRate));
 
     for (std::size_t i = 0; i < kSc7AmountCount; ++i) {
         sweep.push_back(renderSc7(drive, kSc7Amounts[i], /*width=*/1.0f, /*shimmerSend=*/0.0f,
                                   /*spectralEnabled=*/true));
-        REQUIRE(sweep[i].latency == kSc7FftSize);
+        REQUIRE(sweep[i].latency == expectedLatency);
         metric[i] = measureM1(sc7Mono(sweep[i], tailBegin, kSc7AnalysisSamples));
         correlation[i] = sc7Correlation(sweep[i], tailBegin, kSc7AnalysisSamples);
         wetRmsDb[i] = sc7RmsDb(sweep[i], rmsBegin, kSc7RmsSamples);
@@ -1981,7 +1990,8 @@ TEST_CASE("AetherReverb_TailSmoothness", "[effects][aether]") {
     }
 
     // --------------------------------------------------------------------------
-    // Clause 3 - at amount 0 the stage is a pure fftSize-sample delay. Measured
+    // Clause 3 - at amount 0 the stage is a pure getLatencySamples() delay
+    // (fftSize at 44.1 kHz, the same ms at this 48 kHz rate). Measured
     // against a reference rendered with spectralDiffusionEnabled = false, which
     // has no dry-alignment delay and no STFT at all.
     //
@@ -1994,11 +2004,13 @@ TEST_CASE("AetherReverb_TailSmoothness", "[effects][aether]") {
     REQUIRE(bypass.latency == 0u);
     {
         const std::size_t begin = 2u * kSc7FftSize;
-        const Sc7Diff dl = sc7Compare(sweep[0].l, bypass.l, kSc7FftSize, begin, kSc7RenderSamples);
-        const Sc7Diff dr = sc7Compare(sweep[0].r, bypass.r, kSc7FftSize, begin, kSc7RenderSamples);
+        // The lag is the reported latency (1115 at 48 kHz: the 44.1 kHz fftSize
+        // in ms, block-rate T5.5), which clause 1 pins to referenceScaledSamples.
+        const Sc7Diff dl = sc7Compare(sweep[0].l, bypass.l, sweep[0].latency, begin, kSc7RenderSamples);
+        const Sc7Diff dr = sc7Compare(sweep[0].r, bypass.r, sweep[0].latency, begin, kSc7RenderSamples);
         WARN("SC-007 clause 3: worst |err| L=" << dl.worst << " R=" << dr.worst << ", err RMS L="
                                                << dl.rmsDb << " dBFS R=" << dr.rmsDb << " dBFS");
-        INFO("clause 3: the amount-0 wet path must be an EXACT fftSize delay of the "
+        INFO("clause 3: the amount-0 wet path must be an EXACT latency delay of the "
              "stage-disabled render (worst L="
              << dl.worst << " R=" << dr.worst << ")");
         REQUIRE(dl.worst <= kSc7SampleTolerance);
@@ -2118,5 +2130,430 @@ TEST_CASE("AetherReverb_TailSmoothness", "[effects][aether]") {
         INFO("clause 6: width 1 must be strictly less correlated (" << corrWide << " < "
                                                                     << corrNarrow << ")");
         REQUIRE(corrWide < corrNarrow);
+    }
+}
+
+// ==============================================================================
+// Block-rate audit T5.5 (BR-214, BR-099; design 2.16 / 2.10, ruling R14 (a)):
+// the diffusion FFT, hop and bin width follow the rate (rateScaledPow2 of the
+// size at 44.1 kHz) and the reported latency is equal in milliseconds at every
+// rate (referenceScaledSamples(1024, fs) = 23.22 ms).
+// ==============================================================================
+
+namespace {
+
+constexpr std::array<double, 6> kBrRates{44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+constexpr std::size_t kBrFftAt44k1 = 1024;  ///< the shipped diffusionFftSize (Seraphis, Vorago)
+/// The diffusion amount of Seraphis's "aether" block-rate scenario
+/// (plugins/seraphis/tests/unit/block_rate_test.cpp, cs.aether.spectralDiffusion).
+constexpr float kBrSeraphisAmount = 0.4f;
+constexpr std::size_t kBrBlock = 512;
+constexpr double kBrRenderSeconds = 12.0;
+/// Steady state: the comb is sustained. 10 s of analysis holds the smear's own
+/// random variation (seed against seed at one rate) to ~0.4 dB per band; 2 s read ~1-2 dB.
+constexpr double kBrAnalyseFromSeconds = 2.0;
+constexpr int kBrBands = 24;                   ///< the block-rate probe's 24 bands, 40 Hz .. 16 kHz
+constexpr double kBrBandLoHz = 40.0;
+constexpr double kBrBandHiHz = 16000.0;
+constexpr double kBrMaskDb = 60.0;  ///< bands more than 60 dB below the loudest are not compared
+constexpr double kBrPartitionRate = 96000.0;
+
+[[nodiscard]] AetherReverb::PrepareConfig brConfig(bool spectralEnabled) {
+    AetherReverb::PrepareConfig cfg;
+    cfg.maxBlockSamples = 8192;
+    cfg.shimmerEnabled = false;
+    cfg.bloomEnabled = false;
+    cfg.spectralDiffusionEnabled = spectralEnabled;
+    cfg.diffusionFftSize = kBrFftAt44k1;
+    return cfg;
+}
+
+/// LTI wet path apart from the stage under test: no breath, tide or delay modulation.
+void brSettle(AetherReverb& engine, float amount, float mix) {
+    engine.setSizeBreathDepth(0.0f);
+    engine.setDimensionalityTideDepth(0.0f);
+    engine.setModDepth(0.0f);
+    engine.setDamping(0.0f);
+    engine.setDecaySeconds(2.0f);
+    engine.setMix(mix);
+    engine.setSpectralDiffusion(amount);
+}
+
+constexpr std::size_t kBrPartials = 10;
+using BrAmplitudes = std::array<double, kBrPartials>;
+
+/// Partial p of the audit's probe signal: 10 partials, 55 Hz .. 2.64 kHz (geometric).
+[[nodiscard]] double brPartialHz(std::size_t p) {
+    return 55.0 * std::pow(48.0, static_cast<double>(p) / 9.0);
+}
+
+[[nodiscard]] BrAmplitudes brEqualAmplitudes() {
+    BrAmplitudes a{};
+    a.fill(0.05);
+    return a;
+}
+
+/// The comb as a function of time, so it is the same signal at every rate.
+[[nodiscard]] std::vector<float> brComb(double fs, std::size_t numSamples,
+                                        const BrAmplitudes& amplitudes = brEqualAmplitudes()) {
+    std::vector<float> x(numSamples, 0.0f);
+    for (std::size_t p = 0; p < kBrPartials; ++p) {
+        const double f = brPartialHz(p);
+        const double phase = 0.7 * static_cast<double>(p);
+        for (std::size_t i = 0; i < numSamples; ++i) {
+            x[i] += static_cast<float>(
+                amplitudes[p] * std::sin((2.0 * kPiSc16 * f * static_cast<double>(i) / fs) + phase));
+        }
+    }
+    return x;
+}
+
+struct BrStereo {
+    std::vector<float> l;
+    std::vector<float> r;
+};
+
+[[nodiscard]] BrStereo brRender(AetherReverb& engine, const std::vector<float>& input) {
+    BrStereo out{std::vector<float>(input.size(), 0.0f), std::vector<float>(input.size(), 0.0f)};
+    std::vector<float> in(kBrBlock, 0.0f);
+    for (std::size_t base = 0; base < input.size(); base += kBrBlock) {
+        const std::size_t nb = std::min(kBrBlock, input.size() - base);
+        std::copy_n(input.begin() + static_cast<std::ptrdiff_t>(base), nb, in.begin());
+        engine.processStereoBlock(in.data(), in.data(), out.l.data() + base, out.r.data() + base, nb);
+    }
+    return out;
+}
+
+/// Welch power spectrum (both channels summed), normalised to mean square per
+/// bin. The analysis window is 0.5 s at every rate (zero-padded 4x to a power of
+/// two), so a band reads the same window leakage in Hz at every rate.
+struct BrSpectrum {
+    double binHz = 1.0;
+    std::vector<double> power;
+};
+
+[[nodiscard]] BrSpectrum brSpectrum(const std::vector<float>& l, const std::vector<float>& r, double fs,
+                                    std::size_t from) {
+    const auto len = static_cast<std::size_t>(std::llround(0.5 * fs));
+    const std::size_t n = std::bit_ceil(4u * len);
+    Krate::DSP::FFT fft;
+    fft.prepare(n);
+    const std::size_t numBins = fft.numBins();
+    std::vector<double> win(len);
+    double winPower = 0.0;
+    for (std::size_t i = 0; i < len; ++i) {
+        // 4-term Blackman-Harris (-92 dB sidelobes): a band holding no partial reads
+        // its content, not the window's leakage.
+        const double t = 2.0 * kPiSc16 * static_cast<double>(i) / static_cast<double>(len);
+        win[i] = 0.35875 - (0.48829 * std::cos(t)) + (0.14128 * std::cos(2.0 * t)) - (0.01168 * std::cos(3.0 * t));
+        winPower += win[i] * win[i];
+    }
+    std::vector<float> frame(n, 0.0f);
+    std::vector<Krate::DSP::Complex> spectrum(numBins);
+    BrSpectrum out;
+    out.binHz = fs / static_cast<double>(n);
+    out.power.assign(numBins, 0.0);
+    std::size_t frames = 0;
+    for (const std::vector<float>* ch : {&l, &r}) {
+        for (std::size_t off = from; (off + len) <= ch->size(); off += len / 2u) {
+            for (std::size_t i = 0; i < len; ++i) {
+                frame[i] = static_cast<float>(static_cast<double>((*ch)[off + i]) * win[i]);
+            }
+            fft.forward(frame.data(), spectrum.data());
+            for (std::size_t b = 0; b < numBins; ++b) {
+                const double re = static_cast<double>(spectrum[b].real);
+                const double im = static_cast<double>(spectrum[b].imag);
+                out.power[b] += (re * re) + (im * im);
+            }
+            ++frames;
+        }
+    }
+    REQUIRE(frames >= 2u);
+    const double norm = 2.0 / (static_cast<double>(frames / 2u) * static_cast<double>(n) * winPower);
+    for (double& v : out.power) {
+        v *= norm;
+    }
+    return out;
+}
+
+/// The block-rate probe's 24 log bands, 40 Hz .. 16 kHz, in dB. Each bin covers
+/// [f - df/2, f + df/2] and adds to a band in proportion to its overlap, so a
+/// partial's main lobe that straddles a band edge splits the same way on every
+/// rate's bin grid.
+[[nodiscard]] std::vector<double> brBandLevelsDb(const BrSpectrum& sp) {
+    const double ratio = std::pow(kBrBandHiHz / kBrBandLoHz, 1.0 / kBrBands);
+    std::vector<double> bands(kBrBands, 0.0);
+    for (int k = 0; k < kBrBands; ++k) {
+        const double lo = kBrBandLoHz * std::pow(ratio, static_cast<double>(k));
+        const double hi = lo * ratio;
+        for (std::size_t b = 1; b < sp.power.size(); ++b) {
+            const double f = static_cast<double>(b) * sp.binHz;
+            const double overlap = std::min(hi, f + (0.5 * sp.binHz)) - std::max(lo, f - (0.5 * sp.binHz));
+            if (overlap > 0.0) {
+                bands[static_cast<std::size_t>(k)] += sp.power[b] * (overlap / sp.binHz);
+            }
+        }
+    }
+    for (double& v : bands) {
+        v = 10.0 * std::log10(std::max(v, 1e-30));
+    }
+    return bands;
+}
+
+/// Power of each comb partial (+-12 Hz: the 0.5 s window's main lobe is +-8 Hz).
+[[nodiscard]] BrAmplitudes brPartialPowers(const BrSpectrum& sp) {
+    BrAmplitudes powers{};
+    for (std::size_t p = 0; p < kBrPartials; ++p) {
+        const double f0 = brPartialHz(p);
+        for (std::size_t b = 1; b < sp.power.size(); ++b) {
+            if (std::abs((static_cast<double>(b) * sp.binHz) - f0) <= 12.0) {
+                powers[p] += sp.power[b];
+            }
+        }
+    }
+    return powers;
+}
+
+/// The block-rate probe's band distance (block_rate_probe.h, band_distance_db:
+/// the RMS of the per-band dB differences, bar 1.5 dB), taken over the bands of
+/// @p ref within kBrMaskDb of its loudest band. @p worstBand / @p worstDb receive
+/// the largest single-band difference, for the report.
+[[nodiscard]] double brBandDistanceDb(const std::vector<double>& ref, const std::vector<double>& other,
+                                      std::size_t& worstBand, double& worstDb) {
+    const double loudest = *std::max_element(ref.begin(), ref.end());
+    double sumSq = 0.0;
+    std::size_t count = 0;
+    worstDb = 0.0;
+    worstBand = 0;
+    for (std::size_t b = 0; b < ref.size(); ++b) {
+        if (ref[b] < (loudest - kBrMaskDb)) {
+            continue;
+        }
+        const double d = std::abs(ref[b] - other[b]);
+        sumSq += d * d;
+        ++count;
+        if (d > worstDb) {
+            worstDb = d;
+            worstBand = b;
+        }
+    }
+    REQUIRE(count > 0u);
+    return std::sqrt(sumSq / static_cast<double>(count));
+}
+
+[[nodiscard]] double brRmsDb(const BrStereo& s, std::size_t from) {
+    double sum = 0.0;
+    for (std::size_t i = from; i < s.l.size(); ++i) {
+        sum += (static_cast<double>(s.l[i]) * s.l[i]) + (static_cast<double>(s.r[i]) * s.r[i]);
+    }
+    return 10.0 * std::log10(std::max(sum / static_cast<double>(2u * (s.l.size() - from)), 1e-30));
+}
+
+/// Index of the first sample of either channel above 1 % of the render's peak.
+[[nodiscard]] std::size_t brOnset(const BrStereo& s) {
+    float peak = 0.0f;
+    for (std::size_t i = 0; i < s.l.size(); ++i) {
+        peak = std::max({peak, std::abs(s.l[i]), std::abs(s.r[i])});
+    }
+    REQUIRE(peak > 1e-6f);
+    const float threshold = 0.01f * peak;
+    for (std::size_t i = 0; i < s.l.size(); ++i) {
+        if ((std::abs(s.l[i]) > threshold) || (std::abs(s.r[i]) > threshold)) {
+            return i;
+        }
+    }
+    return s.l.size();
+}
+
+}  // namespace
+
+TEST_CASE("AetherReverb_DiffusionGeometryFollowsTheRate", "[effects][aether][rate]") {
+    SECTION("the reported latency is 1024 samples at 44.1 kHz and the same milliseconds at every rate") {
+        for (const double fs : kBrRates) {
+            AetherReverb engine;
+            engine.prepare(fs, AetherReverb::PrepareConfig{});
+            const auto expected =
+                static_cast<std::size_t>(Krate::DSP::referenceScaledSamples(static_cast<double>(kBrFftAt44k1), fs));
+            const double ms = 1000.0 * static_cast<double>(engine.getLatencySamples()) / fs;
+            INFO(fs << " Hz: latency " << engine.getLatencySamples() << " samples = " << ms << " ms, expected "
+                    << expected);
+            CHECK(engine.getLatencySamples() == expected);
+            CHECK(std::abs(ms - (1000.0 * 1024.0 / 44100.0)) <= 0.1);
+        }
+    }
+
+    SECTION("dry and wet both start exactly getLatencySamples() after an impulse; the first ones are 0.0f") {
+        for (const double fs : kBrRates) {
+            const auto renderSamples = static_cast<std::size_t>(0.4 * fs);
+            std::vector<float> impulse(renderSamples, 0.0f);
+            impulse[0] = 1.0f;
+
+            AetherReverb dryEngine;
+            dryEngine.prepare(fs, brConfig(true));
+            brSettle(dryEngine, 0.0f, 0.0f);
+            const std::size_t latency = dryEngine.getLatencySamples();
+            const BrStereo dry = brRender(dryEngine, impulse);
+            std::size_t dryFirst = renderSamples;
+            for (std::size_t i = 0; i < renderSamples; ++i) {
+                if ((dry.l[i] != 0.0f) || (dry.r[i] != 0.0f)) {
+                    dryFirst = i;
+                    break;
+                }
+            }
+
+            AetherReverb wetEngine;
+            wetEngine.prepare(fs, brConfig(true));
+            brSettle(wetEngine, 0.0f, 1.0f);
+            const BrStereo wet = brRender(wetEngine, impulse);
+            std::size_t wetFirst = renderSamples;
+            for (std::size_t i = 0; i < renderSamples; ++i) {
+                if ((wet.l[i] != 0.0f) || (wet.r[i] != 0.0f)) {
+                    wetFirst = i;
+                    break;
+                }
+            }
+
+            AetherReverb offEngine;
+            offEngine.prepare(fs, brConfig(false));
+            brSettle(offEngine, 0.0f, 1.0f);
+            const BrStereo off = brRender(offEngine, impulse);
+            const std::size_t wetOnset = brOnset(wet);
+            const std::size_t offOnset = brOnset(off);
+
+            INFO(fs << " Hz: latency " << latency << ", dry first non-zero " << dryFirst
+                    << ", wet first non-zero " << wetFirst << ", wet onset " << wetOnset
+                    << " vs stage-off onset " << offOnset);
+            CHECK(dryFirst == latency);
+            CHECK(std::abs(dry.l[latency] - 1.0f) <= 1e-4f);
+            CHECK(wetFirst >= latency);
+            CHECK(wetOnset + 1u >= offOnset + latency);
+            CHECK(wetOnset <= offOnset + latency + 1u);
+        }
+    }
+
+    SECTION("the smear's spectrum and level at 96 and 192 kHz match 44.1 kHz") {
+        // The stage sits on the wet path after the FDN, whose response at a given
+        // partial differs between rates (that is not this stage's geometry). The
+        // comb is therefore EQUALISED per rate: a stage-off pilot render measures
+        // each partial at the FDN output, and the input partials are scaled so the
+        // stage's input carries the 44.1 kHz partial levels at every rate. The
+        // amount-0 comparison below proves the equalisation and the analyser; the
+        // amount-0.4 comparison then reads the smear alone.
+        struct RateRead {
+            double fs = 0.0;
+            std::vector<double> input;
+            std::vector<double> plain;
+            std::vector<double> smeared;
+            double plainRmsDb = 0.0;
+            double smearedRmsDb = 0.0;
+        };
+        std::vector<RateRead> reads;
+        BrAmplitudes referencePartials{};
+        for (const double fs : {44100.0, 96000.0, 192000.0}) {
+            const auto total = static_cast<std::size_t>(kBrRenderSeconds * fs);
+            const auto from = static_cast<std::size_t>(kBrAnalyseFromSeconds * fs);
+            RateRead read;
+            read.fs = fs;
+            const std::vector<float> equalComb = brComb(fs, total);
+            read.input = brBandLevelsDb(brSpectrum(equalComb, equalComb, fs, from));
+
+            AetherReverb pilot;
+            pilot.prepare(fs, brConfig(false));
+            brSettle(pilot, 0.0f, 1.0f);
+            const BrStereo pilotOut = brRender(pilot, equalComb);
+            const BrAmplitudes partials = brPartialPowers(brSpectrum(pilotOut.l, pilotOut.r, fs, from));
+            if (reads.empty()) {
+                referencePartials = partials;
+            }
+            BrAmplitudes amplitudes = brEqualAmplitudes();
+            for (std::size_t p = 0; p < kBrPartials; ++p) {
+                REQUIRE(partials[p] > 0.0);
+                amplitudes[p] *= std::sqrt(referencePartials[p] / partials[p]);
+            }
+            const std::vector<float> comb = brComb(fs, total, amplitudes);
+
+            for (const bool smear : {false, true}) {
+                AetherReverb engine;
+                engine.prepare(fs, brConfig(true));
+                brSettle(engine, smear ? kBrSeraphisAmount : 0.0f, 1.0f);
+                const BrStereo out = brRender(engine, comb);
+                const std::size_t start = from + engine.getLatencySamples();
+                (smear ? read.smeared : read.plain) = brBandLevelsDb(brSpectrum(out.l, out.r, fs, start));
+                (smear ? read.smearedRmsDb : read.plainRmsDb) = brRmsDb(out, start);
+            }
+            reads.push_back(std::move(read));
+        }
+        const RateRead& ref = reads.front();
+        for (std::size_t i = 1; i < reads.size(); ++i) {
+            const RateRead& r = reads[i];
+            std::size_t inputBand = 0;
+            std::size_t plainBand = 0;
+            std::size_t smearedBand = 0;
+            double inputWorst = 0.0;
+            double plainWorst = 0.0;
+            double smearedWorst = 0.0;
+            const double inputDistance = brBandDistanceDb(ref.input, r.input, inputBand, inputWorst);
+            const double plainDistance = brBandDistanceDb(ref.plain, r.plain, plainBand, plainWorst);
+            const double smearedDistance = brBandDistanceDb(ref.smeared, r.smeared, smearedBand, smearedWorst);
+            const double levelDelta = r.smearedRmsDb - ref.smearedRmsDb;
+            WARN("T5.5 " << r.fs << " Hz vs 44.1 kHz: band distance input " << inputDistance << " dB (worst band "
+                         << inputBand << " " << inputWorst << " dB), amount 0 " << plainDistance << " dB (worst band "
+                         << plainBand << " " << plainWorst << " dB), amount " << kBrSeraphisAmount << " "
+                         << smearedDistance << " dB (worst band " << smearedBand << ": " << ref.smeared[smearedBand]
+                         << " vs " << r.smeared[smearedBand] << " dB), level " << levelDelta << " dB (amount 0 level "
+                         << (r.plainRmsDb - ref.plainRmsDb) << " dB)");
+            // The analyser and the equalisation first: the same comparisons without the smear.
+            CHECK(inputDistance <= 0.5);
+            CHECK(plainDistance <= 0.5);
+            CHECK(smearedDistance <= 1.5);
+            CHECK(std::abs(levelDelta) <= 0.5);
+        }
+    }
+
+    SECTION("partition invariance at 96 kHz") {
+        const std::vector<float> comb = brComb(kBrPartitionRate, static_cast<std::size_t>(0.4 * kBrPartitionRate));
+        auto factory = [] {
+            AetherReverb engine;
+            engine.prepare(kBrPartitionRate, brConfig(true));
+            brSettle(engine, kBrSeraphisAmount, 0.5f);
+            return engine;
+        };
+        auto render = [](AetherReverb& engine, std::span<const float> in, std::span<float> out, std::size_t offset,
+                         std::size_t n) {
+            std::vector<float> l(n, 0.0f);
+            std::vector<float> r(n, 0.0f);
+            engine.processStereoBlock(in.data() + offset, in.data() + offset, l.data(), r.data(), n);
+            for (std::size_t k = 0; k < n; ++k) {
+                out[offset + k] = l[k] + r[k];
+            }
+        };
+        Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(comb));
+    }
+
+    SECTION("no allocation in processStereoBlock after prepare, at every rate") {
+        {
+            [[maybe_unused]] const TestHelpers::AllocationScope control;
+            TestHelpers::allocateObservably();
+            REQUIRE(TestHelpers::AllocationDetector::instance().getAllocationCount() > 0u);
+        }
+        for (const double fs : kBrRates) {
+            AetherReverb engine;
+            engine.prepare(fs, brConfig(true));
+            brSettle(engine, kBrSeraphisAmount, 0.5f);
+            const std::vector<float> comb = brComb(fs, static_cast<std::size_t>(0.25 * fs));
+            std::vector<float> outL(kBrBlock, 0.0f);
+            std::vector<float> outR(kBrBlock, 0.0f);
+            std::size_t allocs = 0;
+            {
+                [[maybe_unused]] const TestHelpers::AllocationScope scope;
+                for (std::size_t base = 0; base + kBrBlock <= comb.size(); base += kBrBlock) {
+                    engine.processStereoBlock(comb.data() + base, comb.data() + base, outL.data(), outR.data(),
+                                              kBrBlock);
+                }
+                allocs = TestHelpers::AllocationDetector::instance().getAllocationCount();
+            }
+            INFO(fs << " Hz: " << allocs << " allocations");
+            CHECK(allocs == 0u);
+        }
     }
 }

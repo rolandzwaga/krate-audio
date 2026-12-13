@@ -473,19 +473,44 @@ inline constexpr std::size_t kBaseCommitCaptureCapacity = 1048576u;
 
 /// @brief Base-commit fingerprint of Fixture A's left channel.
 /// @see PROVENANCE above. Consumed ONLY via `compareFingerprints(...)`.
+/// RE-PINNED (block-rate audit T5.69, user ruling 2026-12-09 "store
+/// readPosition as a double, and take scheduler option (a), carrying the
+/// remainder"): GrainScheduler now carries each interval's fractional
+/// remainder, so each grain interval keeps its sub-sample part (the onsets
+/// move by under one sample per interval) and the density is exact. The
+/// constant before it read worst metric relative error 1.28e-02 (the peak,
+/// +0.11 dB; rms -0.01 %, meanAbs -0.01 %, total variation -0.07 %); every
+/// counter (grains born / retired / skipped, the RNG state) was unchanged.
+/// RE-PINNED AGAIN (block-rate audit T5.6, ruling R14 (a) and the in-run user
+/// ruling of 2026-12-09), on top of T5.69: (1) the blur size is the size at
+/// 44.1 kHz and the layer latency that size in ms, so at Fixture A's 48 kHz the
+/// blurred bus leaves 1115 samples late instead of 1024
+/// (kBaseCommitLatencySamples); (2) the grain pitch drift steps every
+/// referenceScaledSamples(32, fs) samples (35 at 48 kHz) with its a and g from
+/// that interval, so the walk is the 44.1 kHz walk in seconds. A DELIBERATE
+/// change to what Fixture A renders: against the T5.69 constant it reads rms
+/// +0.30 %, peak -9.1 % (-0.83 dB, the worst metric), meanAbs +0.61 %, total
+/// variation -0.16 %, and the checkpoint samples moved; every counter is
+/// unchanged. Harvested inside dsp_systems_tests by clause 1's own paste-ready
+/// printer ('dsp_systems_tests.exe "AtmosphereGhost_DefaultInert"'), run twice
+/// on the same binary; the two printed literals are byte-identical (md5
+/// 7bf68b5c4d0fdfa8ec2fa3be12d983eb). Same machine and toolchain as the
+/// PROVENANCE above. The drift lanes' 150 ms smoother then became the double
+/// OnePoleSmoother transcription (same task); clause 1 passes against this
+/// constant after it (bound 0.001), so it was not re-harvested.
 inline constexpr Krate::DSP::TestUtils::RenderFingerprint kBaseCommitFingerprint{
-    .rms = 0.045187897370990084,
-    .peak = 0.33692830801010132,
-    .meanAbs = 0.032592553826707081,
-    .totalVariation = 10665.913020271684,
-    .checkpoints = {0.0f,           0.0f,           0.0106146391f,  -0.0268118661f,
-                    0.0180485547f,  -0.0440961868f, 0.0131073035f,  -0.0413083509f,
-                    0.00852230657f, 0.0368464105f,  0.0120678088f,  0.0335803144f,
-                    -0.120695569f,  0.0142731145f,  -0.0414592922f, -0.0222398806f,
-                    0.0609053336f,  -0.0864504129f, 0.00113214867f, 0.0223359391f,
-                    0.0264347196f,  -0.0045719496f, -0.0384042189f, -0.0134430099f,
-                    -0.0516529046f, -0.0402912796f, -0.108581103f,  0.0112841651f,
-                    0.0489074551f,  0.0338527374f,  -0.0236443058f, -0.0199564919f}};
+    .rms = 0.045318883426688494,
+    .peak = 0.310283362865448,
+    .meanAbs = 0.032790417746025716,
+    .totalVariation = 10641.583745060922,
+    .checkpoints = {0.00000000f, 0.00000000f, 0.00543589890f, -0.0150014712f,
+                    0.00839020498f, -0.0543303415f, 0.0500436388f, 0.0314029306f,
+                    0.0386225209f, 0.00126798591f, -0.000307764625f, -0.0306121502f,
+                    -0.0523730852f, 0.0117983026f, 0.00115373102f, -0.0161679313f,
+                    0.00524709839f, -0.0355660357f, 0.0215239599f, 0.0946718603f,
+                    -0.0193364527f, -0.0250209346f, -0.00731246592f, 0.00626041042f,
+                    -0.0111375339f, -0.0693485141f, -0.0653378069f, 0.0335601307f,
+                    0.0218251180f, -0.0139978267f, 0.0119367819f, 0.0198283028f}};
 
 /// `getGrainRngState()` (`atmosphere_engine.h:1118`) after Fixture A.
 /// SC-001 clause 2's no-trigger arm compares this as an INTEGER, at
@@ -499,7 +524,9 @@ inline constexpr std::uint64_t kBaseCommitTotalBorn = 17u;
 inline constexpr std::uint64_t kBaseCommitTotalRetired = 14u;
 inline constexpr std::uint64_t kBaseCommitSkipPoolFull = 0u;
 inline constexpr std::uint64_t kBaseCommitSkipRingCold = 1u;
-inline constexpr std::size_t kBaseCommitLatencySamples = 1024u;
+/// The blur latency at Fixture A's 48 kHz: the 1024-sample blur at 44.1 kHz in
+/// ms (block-rate audit T5.6, ruling R14 (a)), referenceScaledSamples(1024, 48000).
+inline constexpr std::size_t kBaseCommitLatencySamples = 1115u;
 
 // -----------------------------------------------------------------------------
 // 6.2 Fixture B - the 60 s VoragoEngine default render plus one held note
@@ -715,20 +742,69 @@ inline constexpr std::size_t kBaseCommitLatencySamples = 1024u;
 //   Non-vacuous    rms = 0.083921090720230143 and peak = 0.28364601731300354 are
 //                  both NON-ZERO; checkpoint 0 is exactly 0 (silent engine at
 //                  sample 0), as before.
+// PROVENANCE (NINTH harvest - block-rate audit T5.6, ruling R14 (a),
+// 2026-12-09; supersedes the eighth above, kept for the record):
+//   Why            the smear and the atmosphere blur take their FFT sizes as
+//                  the sizes at 44.1 kHz and report their latency in 44.1 kHz
+//                  ms, so at Fixture B's 48 kHz the smear delays by 2229
+//                  samples (was 2048) and the ghost blur by 1115 (was 1024).
+//                  A DELIBERATE change to what Fixture B renders: the eighth-
+//                  harvest constant read worst metric relative error 0.0019998
+//                  (bound 0.005) - the metrics within their bound - and only
+//                  the checkpoint samples moved with the shift.
+//   Harvested      INSIDE dsp_systems_tests by clause (a)'s own paste-ready
+//                  printer, run twice on the same binary (the gate shard and
+//                  'dsp_systems_tests.exe "VoragoEngine_GhostExtensionWiring"');
+//                  the two printed literals are byte-identical (md5
+//                  72e8c49230e3f79fcc911a95c054512a over the printed block).
+//   Machine        CodeBox, 13th Gen Intel(R) Core(TM) i9-13900HX, Windows 11 Pro
+//   Toolchain      MSVC, Visual Studio 17 2022 generator, x64, preset
+//                  windows-x64-release; enableFTZDAZ() via dsp_test_main.cpp
+//   Non-vacuous    rms = 0.083985940611135734 and
+//                  peak = 0.28325420618057251 are both NON-ZERO.
+//   Re-checked     2026-12-09 (T5.6 run 11) on the tree with T5.69's scheduler
+//                  and the drift on the 44.1 kHz time grid: clause (a) passes
+//                  against this constant (bound 0.005), so it is not re-harvested.
+// PROVENANCE (TENTH harvest - block-rate audit T9.56, rulings 2026-12-11 fix B
+// and run24-T9.56-r1, case (2) of the task's pre-authorised ruling; supersedes
+// the ninth above, kept for the record):
+//   Why            ContinuousBody's excitation estimator moved to the 44.1 kHz
+//                  window grid in physical time, its clause-5 gate reads a
+//                  smoothed level, and a decrease is plant-limited while the
+//                  body charges. A DELIBERATE change to what Fixture B renders:
+//                  against the ninth constant, worst metric relative error
+//                  0.0863 (bound 0.005): rms 0.083986 -> 0.089588 (+6.67 %),
+//                  meanAbs 0.060556 -> 0.065739 (+8.56 %), totalVariation
+//                  1146.86 -> 1245.87 (+8.63 %), peak 0.283254 -> 0.289744.
+//   Whole move     the ruled 44.1 kHz sound change: the same recipe rendered at
+//                  44.1 kHz moves by rms +6.39 %, meanAbs +9.07 %,
+//                  totalVariation +9.05 % against the estimator without the
+//                  change, and this 48 kHz render now matches the 44.1 kHz one
+//                  (rms 0.05 %, meanAbs 0.14 %, totalVariation 0.19 %, peak
+//                  0.46 %, all inside the unchanged 0.005 bound).
+//   Harvested      INSIDE dsp_systems_tests by clause (a)'s own paste-ready
+//                  printer, run twice on the same binary; the two printed
+//                  literals are byte-identical (md5
+//                  eb356878ad9487efb7ab5607d72fa838 over the printed block).
+//   Machine        CodeBox, 13th Gen Intel(R) Core(TM) i9-13900HX, Windows 11 Pro
+//   Toolchain      MSVC, Visual Studio 17 2022 generator, x64, preset
+//                  windows-x64-release; enableFTZDAZ() via dsp_test_main.cpp
+//   Non-vacuous    rms = 0.089588424807581696 and
+//                  peak = 0.28974407911300659 are both NON-ZERO.
 inline constexpr Krate::DSP::TestUtils::RenderFingerprint kBaseCommitVoragoFingerprint{
-    .rms = 0.083921090720230143,
-    .peak = 0.28364601731300354,
-    .meanAbs = 0.060460486382468627,
-    .totalVariation = 1144.5759229488212,
+    .rms = 0.089588424807581696,
+    .peak = 0.28974407911300659,
+    .meanAbs = 0.065739253692480168,
+    .totalVariation = 1245.8695088834156,
     .checkpoints = {
-        0.00000000f, 6.51735581e-06f, 5.75574159e-05f, 0.000428832573f,
-        -0.000618209480f, 0.000510345097f, -0.00850169733f, 0.00323287258f,
-        -0.0420707837f, 0.00646594958f, 0.0696276426f, 0.0632918328f,
-        0.143161803f, -0.0523532741f, 0.0792985857f, -0.148858026f,
-        -0.0980994105f, -0.140016571f, -0.0737961084f, 0.185397238f,
-        -0.00387744745f, 0.147780731f, -0.137294084f, -0.0133171864f,
-        -0.0670235306f, -0.140023872f, -0.00506512448f, -0.0225401577f,
-        0.0692861080f, 0.00630343566f, 0.158507675f, 0.0313161425f,}};
+        0.00000000f, 2.31438207e-06f, 9.97973530e-06f, -0.000248011289f,
+        -0.00177753414f, -0.000394895906f, -0.00897187740f, 0.0277526751f,
+        -0.0298653841f, 0.109294049f, 0.145873189f, 0.0800015554f,
+        0.000820515270f, -0.177834079f, 0.0158628765f, -0.150784910f,
+        0.0403377824f, -0.0524944998f, 0.129567981f, 0.0737003982f,
+        -0.118257411f, -0.0470192134f, -0.194859415f, 0.0498292558f,
+        -0.136673421f, 0.0130775543f, 0.108772963f, 0.121365286f,
+        0.151952863f, 0.0382159092f, 0.146167979f, -0.109008856f,}};
 
 // -----------------------------------------------------------------------------
 // 6.3 Fixture C - SC-011 (c)'s forward arm at the SHORT (filling-ring) pre-roll

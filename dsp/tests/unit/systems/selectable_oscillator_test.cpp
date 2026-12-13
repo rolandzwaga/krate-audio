@@ -23,8 +23,11 @@
 #include <cmath>
 #include <complex>
 #include <cstddef>
+#include <iomanip>
 #include <numbers>
 #include <numeric>
+#include <sstream>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -1421,6 +1424,313 @@ TEST_CASE("Formant and Additive oscillators: pitch range and inharmonic floor",
                      << " Hz, worst non-harmonic " << dbc << " dBc");
                 CHECK(dbc <= -60.0);
             }
+        }
+    }
+}
+
+// =============================================================================
+// Block-rate audit T5.8 (BR-042, BR-041): the SpectralFreeze pitch and the
+// Additive level do not depend on the sample rate (bar B2; B3: 44.1 kHz is the
+// voicing reference and its sound stays).
+// =============================================================================
+
+#include <render_fingerprint.h>  // test_helpers
+
+namespace {
+
+using Krate::DSP::TestUtils::RenderFingerprint;
+
+constexpr std::array<double, 3> kRateCheckRates{44100.0, 96000.0, 192000.0};
+
+/// Smallest power of two holding at least `seconds` of audio at `sampleRate`.
+size_t pow2SamplesFor(double sampleRate, double seconds) {
+    const auto need = static_cast<size_t>(std::ceil(sampleRate * seconds));
+    size_t n = 1;
+    while (n < need) n <<= 1;
+    return n;
+}
+
+/// A fingerprint as a C++ initializer, so a red run prints the values to pin.
+std::string fingerprintLiteral(const RenderFingerprint& fp) {
+    std::ostringstream s;
+    s << std::setprecision(9) << std::showpoint << "{" << fp.rms << ", " << fp.peak << ", " << fp.meanAbs
+      << ", " << fp.totalVariation << ", {";
+    for (size_t k = 0; k < fp.checkpoints.size(); ++k) {
+        s << (k > 0 ? ", " : "") << fp.checkpoints[k] << "f";
+    }
+    s << "}}";
+    return s.str();
+}
+
+void setUpSpectralFreeze(SelectableOscillator& osc, double sampleRate, double noteHz,
+                         float offsetSemitones) {
+    osc.prepare(sampleRate, kBlockSize);
+    osc.setType(OscType::SpectralFreeze);
+    osc.setParam(OscParam::SpectralPitchShift, offsetSemitones);
+    osc.setFrequency(static_cast<float>(noteHz));
+}
+
+struct AdditiveRateCase {
+    double hz;
+    size_t partials;
+};
+
+// Flat tilt, inharmonicity 0: 128 partials at 220, 440 and 1000 Hz, and
+// Ruinae's default 16 partials at 2 kHz.
+constexpr std::array<AdditiveRateCase, 4> kAdditiveRateCases{
+    {{220.0, 128}, {440.0, 128}, {1000.0, 128}, {2000.0, 16}}};
+
+void setUpAdditive(SelectableOscillator& osc, double sampleRate, const AdditiveRateCase& c) {
+    osc.prepare(sampleRate, kBlockSize);
+    osc.setType(OscType::Additive);
+    osc.setFrequency(static_cast<float>(c.hz));
+    osc.setParam(OscParam::AdditiveNumPartials, static_cast<float>(c.partials));
+    osc.setParam(OscParam::AdditiveSpectralTilt, 0.0f);
+    osc.setParam(OscParam::AdditiveInharmonicity, 0.0f);
+}
+
+/// Power spectrum of exactly kAnalysisSeconds of `x` (Blackman-Harris over that
+/// span, zero-padded to a power of two), so every rate analyses with the same
+/// window in Hz. Four seconds put the main lobe at +-1 Hz: with one second
+/// (+-4 Hz) the 1320 Hz partial, 1.96 Hz above a band edge, leaked into the band
+/// below by an amount that followed the bin grid (0.67 Hz at 44.1 kHz, 0.73 Hz at
+/// 96 / 192 kHz), not the sound. Scaled so that the one-sided sum of the bins in
+/// a band is the mean-square level of the signal in that band.
+constexpr double kAnalysisSeconds = 4.0;
+struct AnalysisSpectrum {
+    double binHz = 1.0;
+    std::vector<double> power;  // bins 0..n/2
+};
+AnalysisSpectrum analysisSpectrum(const std::vector<float>& x, double sampleRate) {
+    const auto len = static_cast<size_t>(sampleRate * kAnalysisSeconds);
+    const size_t n = pow2SamplesFor(sampleRate, kAnalysisSeconds);
+    std::vector<std::complex<double>> a(n);
+    double sumW2 = 0.0;
+    for (size_t i = 0; i < len && i < x.size(); ++i) {
+        const double w = blackmanHarris4(i, len);
+        sumW2 += w * w;
+        a[i] = {static_cast<double>(x[i]) * w, 0.0};
+    }
+    qualityFft(a);
+    AnalysisSpectrum sp;
+    sp.binHz = sampleRate / static_cast<double>(n);
+    sp.power.assign(n / 2 + 1, 0.0);
+    for (size_t k = 1; k < n / 2; ++k) {
+        sp.power[k] = 2.0 * std::norm(a[k]) / (static_cast<double>(n) * sumW2);
+    }
+    return sp;
+}
+
+/// RMS of the content below 16 kHz, in dB.
+double rmsBelow16kDb(const AnalysisSpectrum& sp) {
+    double sum = 0.0;
+    for (size_t k = 1; k < sp.power.size(); ++k) {
+        if (static_cast<double>(k) * sp.binHz >= 16000.0) break;
+        sum += sp.power[k];
+    }
+    return 10.0 * std::log10(std::max(sum, 1e-30));
+}
+
+/// 24 log-spaced band levels from 40 Hz to 16 kHz in dB; a band more than 60 dB
+/// below the strongest reads as that floor (as the block-rate probe reads it).
+std::array<double, 24> bandLevelsDb(const AnalysisSpectrum& sp) {
+    constexpr double kLo = 40.0;
+    constexpr double kHi = 16000.0;
+    std::array<double, 24> e{};
+    const double logRatio = std::log(kHi / kLo) / 24.0;
+    for (size_t k = 1; k < sp.power.size(); ++k) {
+        const double f = static_cast<double>(k) * sp.binHz;
+        if (f < kLo || f >= kHi) continue;
+        const auto b = std::min<size_t>(23, static_cast<size_t>(std::floor(std::log(f / kLo) / logRatio)));
+        e[b] += sp.power[k];
+    }
+    const double mx = *std::max_element(e.begin(), e.end());
+    std::array<double, 24> db{};
+    for (size_t b = 0; b < 24; ++b) db[b] = 10.0 * std::log10(std::max(e[b], mx * 1e-6 + 1e-300));
+    return db;
+}
+
+/// Peak power within +-4 Hz of `hz` (covers the analysis window's main lobe).
+double peakPowerNear(const AnalysisSpectrum& sp, double hz) {
+    const auto lo = static_cast<size_t>(std::max(1.0, std::floor((hz - 4.0) / sp.binHz)));
+    const auto hi = std::min(sp.power.size() - 1, static_cast<size_t>(std::ceil((hz + 4.0) / sp.binHz)));
+    double p = 0.0;
+    for (size_t k = lo; k <= hi; ++k) p = std::max(p, sp.power[k]);
+    return p;
+}
+
+// The 44.1 kHz renders as they were before T5.8 (captured on unchanged code,
+// MSVC Release): the fix must not move the 44.1 kHz sound (B3). Compared with
+// the shared cross-toolchain tolerances of render_fingerprint.h.
+const RenderFingerprint kSpectralFreeze44k1Before{
+    0.710541823, 0.999999881, 0.640696373, 1332.87311,
+    {-0.817696393f, 0.497365177f, -0.0836223289f, -0.345825851f, 0.710323453f, -0.941413224f,
+     -0.908878088f, 0.708568454f, -0.420819789f, 0.0811408088f, 0.268551111f, 0.598448634f,
+     -0.818161249f, 0.956526160f, -0.999785721f, 0.943639040f, 0.634393215f, -0.195090383f,
+     -0.290284544f, 0.707106709f, -0.956940174f, 0.980785191f, -0.539884806f, 0.923479855f,
+     0.215480685f, -0.999174654f, 0.135513887f, 0.948989093f, 0.460983306f, -0.803631067f,
+     -0.714385509f, 0.578369975f}};
+const RenderFingerprint kAdditive44k1Before{
+    0.706903276, 1.75148952, 0.590794343, 14206.5664,
+    {0.0433639623f, 0.851085424f, 0.575088799f, -1.26967287f, 0.0816541538f, -0.0604062304f,
+     1.00283086f, 0.394037277f, 0.334955871f, -0.118008882f, -0.863818884f, -1.59722257f,
+     -0.842502058f, 0.356389701f, 1.20548499f, 0.455819875f, 0.934215903f, -0.242685050f,
+     -0.266692430f, 0.344982088f, 0.528992772f, -0.366398364f, -0.272640139f, -0.854530811f,
+     0.228763178f, 0.554285586f, -1.29851949f, 1.36717248f, -0.125923142f, 0.151502967f,
+     -0.709946573f, 0.530334651f}};
+
+} // namespace
+
+TEST_CASE("SelectableOscillator_SpectralFreezeTracksPitchAtEveryRate",
+          "[systems][selectable_oscillator][spectral_freeze][rate]") {
+    constexpr std::array<int, 7> kNotes{24, 36, 48, 60, 72, 84, 96};
+    constexpr std::array<float, 2> kOffsets{0.0f, -12.0f};
+
+    SECTION("every note within 3 cents at 44.1, 96 and 192 kHz") {
+        for (const double sampleRate : kRateCheckRates) {
+            const auto settle = static_cast<size_t>(0.2 * sampleRate);
+            const size_t capture = pow2SamplesFor(sampleRate, 1.0);
+            for (const float offset : kOffsets) {
+                for (const int note : kNotes) {
+                    const int heard = note + static_cast<int>(offset);
+                    if (heard < 24) continue;
+                    SelectableOscillator osc;
+                    setUpSpectralFreeze(osc, sampleRate, midiToHz(note), offset);
+                    const auto x = renderQualityCapture(osc, settle, capture);
+                    const double expectedHz = midiToHz(heard);
+                    const double hz = refinedPeakHz(x, sampleRate, 0.25 * expectedHz, 4.0 * expectedHz);
+                    const double cents = hz > 0.0 ? 1200.0 * std::log2(hz / expectedHz) : 1.0e6;
+                    INFO("rate " << sampleRate << " Hz, MIDI " << note << ", offset " << offset
+                         << " st: expected " << expectedHz << " Hz, measured " << hz << " Hz ("
+                         << cents << " cents)");
+                    CHECK(std::abs(cents) <= 3.0);
+                }
+            }
+        }
+    }
+
+    SECTION("the 44.1 kHz render is the one before the change") {
+        std::vector<float> render;
+        for (const float offset : kOffsets) {
+            for (const int note : {24, 60, 96}) {
+                SelectableOscillator osc;
+                setUpSpectralFreeze(osc, kSampleRate, midiToHz(note), offset);
+                const auto x = renderQualityCapture(osc, 4096, 4096);
+                render.insert(render.end(), x.begin(), x.end());
+            }
+        }
+        const auto fp = Krate::DSP::TestUtils::fingerprintRender(render);
+        const auto cmp = Krate::DSP::TestUtils::compareFingerprints(fp, kSpectralFreeze44k1Before);
+        INFO("fingerprint " << fingerprintLiteral(fp) << "; " << cmp.detail);
+        REQUIRE(fp.rms > 0.1);  // not vacuous
+        REQUIRE(cmp.withinTolerance());
+    }
+
+    SECTION("prepare, then reset and render, allocates nothing after prepare") {
+        TestHelpers::AllocationDetector::instance().startTracking();
+        TestHelpers::allocateObservably();
+        REQUIRE(TestHelpers::AllocationDetector::instance().stopTracking() > 0);  // the detector counts
+
+        for (const double sampleRate : kRateCheckRates) {
+            SelectableOscillator osc;
+            setUpSpectralFreeze(osc, sampleRate, 440.0, 0.0f);
+            std::array<float, kBlockSize> block{};
+            TestHelpers::AllocationDetector::instance().startTracking();
+            osc.reset();
+            osc.setFrequency(110.0f);
+            osc.setParam(OscParam::SpectralPitchShift, -12.0f);
+            for (int i = 0; i < 64; ++i) osc.processBlock(block.data(), kBlockSize);
+            const auto allocs = TestHelpers::AllocationDetector::instance().stopTracking();
+            INFO("rate " << sampleRate << " Hz: " << allocs << " allocations");
+            REQUIRE(allocs == 0);
+        }
+    }
+}
+
+TEST_CASE("SelectableOscillator_AdditiveLevelIndependentOfRate",
+          "[systems][selectable_oscillator][additive][rate]") {
+    SECTION("level and spectrum below 16 kHz match 44.1 kHz; nothing above 22.05 kHz") {
+        for (const auto& c : kAdditiveRateCases) {
+            double refRmsDb = 0.0;
+            std::array<double, 24> refBands{};
+            for (const double sampleRate : kRateCheckRates) {
+                SelectableOscillator osc;
+                setUpAdditive(osc, sampleRate, c);
+                const auto settle = static_cast<size_t>(0.2 * sampleRate);
+                const auto x = renderQualityCapture(osc, settle, static_cast<size_t>(sampleRate * kAnalysisSeconds));
+                const auto sp = analysisSpectrum(x, sampleRate);
+                const double rmsDb = rmsBelow16kDb(sp);
+                const auto bands = bandLevelsDb(sp);
+                if (sampleRate == kSampleRate) {
+                    refRmsDb = rmsDb;
+                    refBands = bands;
+                    REQUIRE(rmsDb > -40.0);  // not vacuous
+                    continue;
+                }
+
+                INFO(c.hz << " Hz, " << c.partials << " partials, rate " << sampleRate
+                     << " Hz: RMS below 16 kHz " << rmsDb << " dB, " << refRmsDb << " dB at 44.1 kHz ("
+                     << (rmsDb - refRmsDb) << " dB)");
+                CHECK(std::abs(rmsDb - refRmsDb) <= 0.5);
+                for (size_t b = 0; b < bands.size(); ++b) {
+                    INFO("band " << b << ": " << bands[b] << " dB, " << refBands[b] << " dB at 44.1 kHz");
+                    CHECK(std::abs(bands[b] - refBands[b]) <= 1.5);
+                }
+
+                // Every partial above 22.05 kHz is silent.
+                const double fundamental = peakPowerNear(sp, c.hz);
+                REQUIRE(fundamental > 0.0);
+                double worstDbc = -300.0;
+                double worstHz = 0.0;
+                for (size_t n = 1; n <= c.partials; ++n) {
+                    const double f = static_cast<double>(n) * c.hz;
+                    if (f < 22050.0) continue;
+                    if (f + 4.0 >= 0.5 * sampleRate) break;
+                    const double dbc =
+                        10.0 * std::log10(std::max(peakPowerNear(sp, f), 1e-300) / fundamental);
+                    if (dbc > worstDbc) {
+                        worstDbc = dbc;
+                        worstHz = f;
+                    }
+                }
+                INFO("loudest partial above 22.05 kHz: " << worstHz << " Hz at " << worstDbc << " dBc");
+                CHECK(worstDbc <= -60.0);
+            }
+        }
+    }
+
+    SECTION("the 44.1 kHz render is the one before the change") {
+        std::vector<float> render;
+        for (const auto& c : kAdditiveRateCases) {
+            SelectableOscillator osc;
+            setUpAdditive(osc, kSampleRate, c);
+            const auto x = renderQualityCapture(osc, 4096, 4096);
+            render.insert(render.end(), x.begin(), x.end());
+        }
+        const auto fp = Krate::DSP::TestUtils::fingerprintRender(render);
+        const auto cmp = Krate::DSP::TestUtils::compareFingerprints(fp, kAdditive44k1Before);
+        INFO("fingerprint " << fingerprintLiteral(fp) << "; " << cmp.detail);
+        REQUIRE(fp.rms > 0.1);  // not vacuous
+        REQUIRE(cmp.withinTolerance());
+    }
+
+    SECTION("prepare, then reset and render, allocates nothing after prepare") {
+        TestHelpers::AllocationDetector::instance().startTracking();
+        TestHelpers::allocateObservably();
+        REQUIRE(TestHelpers::AllocationDetector::instance().stopTracking() > 0);  // the detector counts
+
+        for (const double sampleRate : kRateCheckRates) {
+            SelectableOscillator osc;
+            setUpAdditive(osc, sampleRate, kAdditiveRateCases[1]);
+            std::array<float, kBlockSize> block{};
+            TestHelpers::AllocationDetector::instance().startTracking();
+            osc.reset();
+            osc.setFrequency(1000.0f);
+            osc.setParam(OscParam::AdditiveNumPartials, 64.0f);
+            for (int i = 0; i < 64; ++i) osc.processBlock(block.data(), kBlockSize);
+            const auto allocs = TestHelpers::AllocationDetector::instance().stopTracking();
+            INFO("rate " << sampleRate << " Hz: " << allocs << " allocations");
+            REQUIRE(allocs == 0);
         }
     }
 }

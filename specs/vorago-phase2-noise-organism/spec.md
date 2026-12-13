@@ -866,7 +866,10 @@ ODR sweep run this session over `dsp/`, `plugins/` and `tools/` with
   (`systems/character_processor.h`, `systems/tape_machine.h`, `effects/pattern_freeze_mode.h`,
   `primitives/noise_oscillator.h`, `plugins/membrum/src/dsp/exciters/noise_burst_exciter.h`) calls
   `setSeed`, so all five see zero change. Trace: roadmap line 481 ("shared-component changes must keep
-  [existing consumers'] tests green").
+  [existing consumers'] tests green"). **Amended (block-rate audit BR-159, 2026-12-02):** an un-seeded
+  `reset()` restores one fixed state (the construction seed advanced once, XOR `0xDEADBEEF`) instead of
+  scrambling the current one, so a re-prepared instance renders what a fresh one renders; a never-used
+  generator's first reset is unchanged, and `CharacterProcessor` now seeds its generators.
 - **FR-082** — Rationale, recorded because it is the one shared-component change in this phase: without
   it, `kMaxSources` slots emit **bit-identical** noise (all `Xorshift32 rng_{12345}`, `:593`, advanced
   identically), summing coherently at +12 dB instead of the +6 dB of four independent sources — i.e.

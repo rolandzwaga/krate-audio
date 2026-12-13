@@ -16,7 +16,7 @@
 //     read window [2 s, 2 s + 2^17), gated as in Phase 9 (r.valid and E1 below f_c): |Q| <= kSubBandQBarDb (1.0 dB)
 //     and rho >= kSubBandRhoBar (0.99);
 //   - SOLID: the processor output is L == R bitwise from (start of the block that set the mode
-//     + ceil(kModeCrossfadeMs * fs / 1000) + kLimiterLookaheadSamples) on;
+//     + ceil(kModeCrossfadeMs * fs / 1000) + the limiter look-ahead at fs) on;
 //   - every voice's anchorL == anchorR bitwise in every chunk, in every mode and both voice counts;
 //   - non-vacuity arm: in SPREAD with Spread 801 = 1, the output L != R somewhere (so the L == R checks can fail).
 // [long]: run by the main loop at close (T031).
@@ -70,8 +70,11 @@ constexpr std::array<int, 4> kMspPolyOffsetsSt{0, 5, 7, 10};
 // ceil(kModeCrossfadeMs * fs / 1000) in integer arithmetic (no /fp:fast rounding at the ceil).
 static_assert(Krate::DSP::BassStereoField::kModeCrossfadeMs == 10.0f, "bass_stereo_field.h:91");
 constexpr std::size_t kMspCrossfadeSamples = (10u * kMspFsInt + 999u) / 1000u;  // 480 at 48 kHz
-constexpr std::size_t kMspSolidFrom = kMspSwitch + kMspCrossfadeSamples + MspEngine::kLimiterLookaheadSamples;
-static_assert(kMspSolidFrom < kMspSettle, "the crossfade has ended before the read window");
+// The limiter look-ahead is a time since R9 (a) (70 samples at 48 kHz), resolved at run time; the compile-time check
+// below bounds it by the limiter's largest look-ahead.
+const std::size_t kMspSolidFrom = kMspSwitch + kMspCrossfadeSamples + MspEngine::limiterLookaheadSamplesAt(kMspFs);
+static_assert(kMspSwitch + kMspCrossfadeSamples + Krate::DSP::TruePeakLimiter::kMaxLookaheadSamples < kMspSettle,
+              "the crossfade has ended before the read window");
 
 /// The Image Mode list (field_params.h:38-39): Solid 0, Spread 1, Wide 2 over three entries.
 [[nodiscard]] double mspModeNorm(MspImg m) noexcept { return static_cast<double>(static_cast<int>(m)) / 2.0; }

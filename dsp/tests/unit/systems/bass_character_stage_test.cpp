@@ -45,6 +45,7 @@
 #include <complex>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -2349,7 +2350,7 @@ TEST_CASE("BassCharacter_DryShareNoComb", "[systems][profundum][shape-character]
     std::vector<float> ref(kN);
     {
         OversampledResidualPath path;
-        path.prepare(kBcsFs);
+        path.prepare(kBcsFs, true);   // as the stage prepares its slots' paths (T9.72: the 44.1 kHz lag in seconds)
         REQUIRE(path.factor() == 4);
         std::array<float, OversampledResidualPath::kMaxFactor> u{};
         std::array<float, OversampledResidualPath::kMaxFactor> lin{};
@@ -2597,4 +2598,105 @@ TEST_CASE("BassCharacter_AlgorithmQueue", "[systems][profundum][shape-character]
     WARN("SC-029 sampled ordered triples (xorshift32 seed 0x13579BDF), " << recorded << " recorded:\n"
                                                                          << printed.str());
     CHECK(recorded >= 30u);
+}
+
+namespace {
+
+/// The block-rate probe's spectral reading (tests/test_helpers/block_rate_probe.h, restated: that header pulls in
+/// the VST3 SDK): 24 log bands over [40 Hz, 16 kHz) with a floor 60 dB under the strongest band, and the
+/// power-weighted centroid over [20 Hz, 16 kHz], from the energy spectrum of one channel zero-padded to >= 1 s.
+struct CrushRateReading {
+    std::array<double, 24> bandsDb{};
+    double centroidHz = 0.0;
+};
+
+/// Crush alone as Punch Anchor sets it (Amount 0.3, Tone 0.6) on Punch Anchor's core recipe at A1, rendered at fs
+/// in 512-sample blocks for 1.5 s; read over [0.5 s, 1.5 s).
+CrushRateReading crushPunchAnchorReading(double fs) {
+    namespace Sct = Krate::DSP::ShapeCharacterTest;
+    const double f0 = Sct::noteHz(33);  // A1, the probe's preset note
+    BassCharacterStage s;
+    s.setAlgorithm(BcsAlgo::Crush);
+    s.setAmount(0.3f);
+    s.setTone(0.6f);
+    s.setFundamentalHz(static_cast<float>(f0));
+    s.prepare(fs, 512);
+    // Punch Anchor's core (depth 0.55, body 0.4, edge 0.35; tools/profundum_preset_defs.h), all 96 partials.
+    constexpr SpectralShapeRecipe::Controls kPunchAnchorCore{.depth = 0.55f, .body = 0.4f, .edge = 0.35f};
+    std::vector<float> l = HarmonicFoldTest::recipeAdditive(kPunchAnchorCore, f0, fs, 1.5, 96);
+    const std::size_t total = l.size();
+    for (std::size_t pos = 0; pos < total; pos += 512)
+        s.processBlock(l.data() + pos, l.data() + pos, std::min<std::size_t>(512, total - pos));
+    REQUIRE(s.stateFinite());
+    REQUIRE(BcsProbe::crushMaxOccupancy(s) >= 1);  // not vacuous: the hold engines ran
+    REQUIRE(BcsProbe::crushRetirements(s) == 0);
+
+    const auto from = static_cast<std::size_t>(std::llround(0.5 * fs));
+    const std::size_t len = total - from;
+    std::size_t n = 1;
+    while (n < std::max(len, static_cast<std::size_t>(fs)))
+        n <<= 1;
+    std::vector<std::complex<double>> a(n);
+    for (std::size_t i = 0; i < len; ++i)
+        a[i] = static_cast<double>(l[from + i]);
+    ProfundumTest::fftDouble(a);
+    const double df = fs / static_cast<double>(n);
+    constexpr double kLo = 40.0;
+    constexpr double kHi = 16000.0;
+    const double ratio = std::pow(kHi / kLo, 1.0 / 24.0);
+    std::array<double, 24> e{};
+    double num = 0.0;
+    double den = 0.0;
+    for (std::size_t k = 1; k < n / 2; ++k) {
+        const double f = static_cast<double>(k) * df;
+        const double p = 2.0 * std::norm(a[k]) / static_cast<double>(n) / fs;
+        if (f >= 20.0 && f <= kHi) {
+            num += f * p;
+            den += p;
+        }
+        if (f < kLo || f >= kHi)
+            continue;
+        const int b = std::min(23, static_cast<int>(std::floor(std::log(f / kLo) / std::log(ratio))));
+        e[static_cast<std::size_t>(b)] += p;
+    }
+    double mx = 0.0;
+    for (const double v : e)
+        mx = std::max(mx, v);
+    CrushRateReading r;
+    for (std::size_t b = 0; b < e.size(); ++b)
+        r.bandsDb[b] = 10.0 * std::log10(std::max(e[b], mx * 1e-6 + 1e-300));
+    r.centroidHz = den > 0.0 ? num / den : 0.0;
+    return r;
+}
+
+}  // namespace
+
+// Block-rate audit T9.62 (RULE-1211-T931-PROFUNDUM-CRUSH-BSPLINE, B2 / B3): Crush's hold engines band-limit each
+// step with a B-spline kernel. It spans the same time as at 44.1 kHz at every core rate, so Crush alone, as Punch
+// Anchor sets it, reads the 44.1 kHz centroid (bar 5 %) and band levels (band distance, bar 1.5 dB) at every rate.
+TEST_CASE("BassCharacter_CrushMatches44k1AtEveryRate", "[systems][profundum][shape-character][bass-character][sample_rate]") {
+    const CrushRateReading ref = crushPunchAnchorReading(44100.0);
+    REQUIRE(ref.centroidHz > 0.0);
+    for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        const CrushRateReading r = crushPunchAnchorReading(fs);
+        double s2 = 0.0;
+        double worst = 0.0;
+        std::size_t worstBand = 0;
+        for (std::size_t b = 0; b < r.bandsDb.size(); ++b) {
+            const double d = r.bandsDb[b] - ref.bandsDb[b];
+            s2 += d * d;
+            if (std::abs(d) > std::abs(worst)) {
+                worst = d;
+                worstBand = b;
+            }
+        }
+        const double dist = std::sqrt(s2 / 24.0);
+        const double centroidPct = 100.0 * (r.centroidHz - ref.centroidHz) / ref.centroidHz;
+        std::printf("BassCharacter_CrushMatches44k1AtEveryRate fs %.0f: centroid %.2f Hz (44.1k %.2f Hz) %+.3f %%, "
+                    "band distance %.3f dB, worst band %zu %+.3f dB\n",
+                    fs, r.centroidHz, ref.centroidHz, centroidPct, dist, worstBand, worst);
+        INFO("fs " << fs << ": centroid " << centroidPct << " %, band distance " << dist << " dB");
+        CHECK(std::abs(centroidPct) <= 5.0);
+        CHECK(dist <= 1.5);
+    }
 }

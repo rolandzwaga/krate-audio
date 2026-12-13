@@ -23,6 +23,15 @@
 // layer is the one a 96 kHz render plays. The envelope and the bloom sweep
 // run at the host rate; the level table and the gains are read at the
 // internal rate.
+//
+// Resampling (T9.70): above kResampledAboveRate (96 kHz) the noise source and
+// the SVF run at 96 kHz, the rate a 48 kHz and a 96 kHz render run them at,
+// and a StreamingResampler brings the layer to the host rate (as ClickLayer
+// does from 48 kHz, T9.59). Run at 176.4 or 192 kHz, the SVF's bilinear
+// response held more of the layer near the top of the band (the Hi Bongo
+// layer alone read +0.7 dB at 12.5-16 kHz at 192 kHz against 48 kHz). The
+// envelope and the bloom still run at the host rate. Up to 96 kHz nothing
+// changes (a branch).
 // ==============================================================================
 
 #include "dsp/level_calibration.h"
@@ -31,6 +40,7 @@
 #include <krate/dsp/primitives/adsr_envelope.h>
 #include <krate/dsp/primitives/noise_oscillator.h>
 #include <krate/dsp/primitives/polyphase_halfband_oversampler.h>
+#include <krate/dsp/primitives/streaming_resampler.h>
 #include <krate/dsp/primitives/svf.h>
 
 #include <algorithm>
@@ -56,12 +66,25 @@ class NoiseLayer
 public:
     /// T4.39: host rates below this run the noise and the SVF at twice the rate.
     static constexpr double kOversampleBelowRate = 88200.0;
+    /// T9.70: host rates above this run the noise and the SVF at this rate
+    /// (the rate a 48 kHz and a 96 kHz render run them at) and resample.
+    static constexpr double kResampledAboveRate = 2.0 * kLevelCalibrationSampleRate;
 
     void prepare(double sampleRate, std::uint32_t voiceId) noexcept
     {
         sampleRate_ = sampleRate;
         oversampled_ = sampleRate < kOversampleBelowRate;
         internalRate_ = oversampled_ ? 2.0 * sampleRate : sampleRate;
+        // T9.70: above kResampledAboveRate the noise and the SVF run at that
+        // rate and are resampled to the host rate (see the banner).
+        resampled_ = sampleRate > kResampledAboveRate;
+        if (resampled_)
+        {
+            internalRate_ = kResampledAboveRate;
+            // Allocates the kernel and history here, never on a trigger.
+            resampler_.prepare(internalRate_, sampleRate, 1);
+            latencyOutputs_ = static_cast<int>(std::llround(resampler_.latencySamples()));
+        }
         decimator_.setFactor(2);
         noise_.prepare(internalRate_);
         noise_.setSeed(voiceId + 1u);
@@ -88,6 +111,8 @@ public:
         noise_.reset();
         filter_.reset();
         decimator_.reset();
+        if (resampled_)
+            resampler_.reset();  // T9.70
         envelope_.reset();
         mix_    = 0.0f;
         outMix_ = 0.0f;
@@ -238,6 +263,15 @@ public:
             bloomCounter_ = 0;
             filter_.setCutoff(bloomStartHz_);
         }
+        // T9.70: the resampler's first latencyOutputs_ outputs (its latency)
+        // are taken off here, so the host-rate noise starts at the trigger
+        // from the reset filter, as at 96 kHz. A silent layer skips it.
+        if (resampled_ && mix_ > 0.0f)
+        {
+            resampler_.reset();
+            for (int i = 0; i < latencyOutputs_; ++i)
+                (void)nextResampled();
+        }
     }
 
     /// Per-sample output. Returns the layer's natural amplitude (filtered
@@ -346,6 +380,8 @@ private:
     /// SVF at the internal rate, decimated when that is twice the host rate.
     [[nodiscard]] float filteredNoise() noexcept
     {
+        if (resampled_)  // T9.70
+            return nextResampled();
         if (!oversampled_)
             return filter_.process(noise_.process());
         // The decimator runs at factor 2 (two samples used); the buffer is sized for
@@ -356,6 +392,25 @@ private:
         twoX[1] = filter_.process(noise_.process());
         return decimator_.downsample(twoX.data());
     }
+
+    /// T9.70: one host-rate sample of the resampled layer, feeding the
+    /// resampler noise through the SVF at the internal rate until it completes
+    /// one (each output needs at most two inputs above kResampledAboveRate;
+    /// the bound only guards the loop).
+    [[nodiscard]] float nextResampled() noexcept
+    {
+        float y = 0.0f;
+        if (resampler_.process(nullptr, 0, &y, 1) == 1)
+            return y;
+        for (int i = 0; i < kMaxInputsPerOutput; ++i)
+        {
+            const float x = filter_.process(noise_.process());
+            if (resampler_.process(&x, 1, &y, 1) == 1)
+                return y;
+        }
+        return 0.0f;
+    }
+    static constexpr int kMaxInputsPerOutput = 8;
 
     /// Samples between bloom cutoff updates. Control-rate (0.33 ms @ 48 kHz),
     /// far below audibility for a 30+ ms sweep, so the audio hot loop only
@@ -609,6 +664,10 @@ private:
     double                       internalRate_ = 44100.0;
     bool                         oversampled_  = false;
     Krate::DSP::PolyphaseHalfbandOversampler decimator_{};
+    // T9.70: the layer at kResampledAboveRate resampled to the host rate.
+    Krate::DSP::StreamingResampler resampler_;
+    bool resampled_      = false;  // host rate above kResampledAboveRate
+    int  latencyOutputs_ = 0;      // resampler latency, host samples
     // processBlock(): host samples per stage pass, and their noise at the
     // internal rate.
     static constexpr int         kStageBlock = 64;

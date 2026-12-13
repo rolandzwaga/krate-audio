@@ -88,8 +88,9 @@ public:
         delayL_.startIncrementalReset();
         delayR_.startIncrementalReset();
         pool_.reset();
-        scheduler_.reset();
+        scheduler_.reset();  // restarts its jitter stream at its configured seed
         processor_.reset();
+        rng_ = Xorshift32(seed_);
 
         // Snap smoothers to current values
         grainSizeSmoother_.snapTo(grainSizeMs_);
@@ -266,11 +267,16 @@ public:
         return pool_.activeCount();
     }
 
-    /// Seed RNG for reproducible behavior (testing)
+    /// Seed RNG for reproducible behavior (testing); reset() and
+    /// startIncrementalReset() restart both streams at these seeds.
     void seed(uint32_t seedValue) noexcept {
+        seed_ = seedValue;
         rng_ = Xorshift32(seedValue);
         scheduler_.seed(seedValue + 1);
     }
+
+    /// Seed of the grain-parameter stream of an engine that seed() was never called on
+    static constexpr std::uint32_t kDefaultSeed = 54321;
 
 private:
     void triggerNewGrain(float grainSizeMs, float pitchSemitones,
@@ -335,7 +341,8 @@ private:
     GrainPool pool_;
     GrainScheduler scheduler_;
     GrainProcessor processor_;
-    Xorshift32 rng_{54321};
+    std::uint32_t seed_ = kDefaultSeed;
+    Xorshift32 rng_{kDefaultSeed};
 
     // Parameter smoothers
     OnePoleSmoother grainSizeSmoother_;

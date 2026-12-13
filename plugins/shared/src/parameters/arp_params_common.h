@@ -36,6 +36,8 @@
 
 #include <krate/dsp/core/note_value.h>
 
+#include "processor/block_automation.h"
+
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/base/ustring.h"
 #include "pluginterfaces/vst/vsttypes.h"
@@ -45,6 +47,7 @@
 #include <cmath>
 #include <cstdio>
 #include <iterator>
+#include <optional>
 
 namespace Krate::Shared {
 
@@ -242,6 +245,86 @@ inline bool handleArpParamChangeShared(P& params, Steinberg::Vst::ParamID id,
         return true;
     }
     return false;
+}
+
+/// The BlockAutomation policy of a shared arp ID (block-rate design 2.7): a value exactly for the IDs
+/// handleArpParamChangeShared handles, std::nullopt for every other ID (the caller's own IDs, a read-only playhead in
+/// the span). The class follows each plugin's registered stepCount (design 5.1): Trigger for Dice (every point reaches
+/// the handler in order, so any point >= 0.5 fires), Discrete for lists, toggles, lane lengths and integer step values,
+/// Continuous for the stepCount-0 controls. Ratchet Swing follows ArpSharedParamConfig: the 3-position Ratchet Shuffle
+/// (Gradus) is Discrete, the 50-75 % control (Ruinae) Continuous.
+/// Every case here changes together with handleArpParamChangeShared's; checkArpPolicyMatchesRegistration
+/// (tests/test_helpers/arp_shared_handle_golden.h) compares both against each plugin's registration.
+/// Audio thread, allocation-free.
+template <class Ids>
+[[nodiscard]] inline std::optional<Krate::Plugins::AutomationPolicy>
+arpAutomationPolicy(Steinberg::Vst::ParamID id, const ArpSharedParamConfig& config) noexcept {
+    using Krate::Plugins::AutomationPolicy;
+    constexpr AutomationPolicy kDiscrete = AutomationPolicy::Discrete;
+    constexpr AutomationPolicy kContinuous = AutomationPolicy::Continuous;
+
+    switch (id) {
+        // Lists, toggles and integer values (stepCount > 0): a step at its offset.
+        case Ids::kArpOperatingModeId:
+        case Ids::kArpModeId:
+        case Ids::kArpOctaveRangeId:
+        case Ids::kArpOctaveModeId:
+        case Ids::kArpTempoSyncId:
+        case Ids::kArpNoteValueId:
+        case Ids::kArpLatchModeId:
+        case Ids::kArpRetriggerId:
+        case Ids::kArpVelocityLaneLengthId:
+        case Ids::kArpGateLaneLengthId:
+        case Ids::kArpPitchLaneLengthId:
+        case Ids::kArpModifierLaneLengthId:
+        case Ids::kArpRatchetLaneLengthId:
+        case Ids::kArpConditionLaneLengthId:
+        case Ids::kArpChordLaneLengthId:
+        case Ids::kArpInversionLaneLengthId:
+        case Ids::kArpAccentVelocityId:
+        case Ids::kArpEuclideanEnabledId:
+        case Ids::kArpEuclideanHitsId:
+        case Ids::kArpEuclideanStepsId:
+        case Ids::kArpEuclideanRotationId:
+        case Ids::kArpFillToggleId:
+        case Ids::kArpScaleTypeId:
+        case Ids::kArpRootNoteId:
+        case Ids::kArpScaleQuantizeInputId:
+        case Ids::kArpMidiOutId:
+        case Ids::kArpVoicingModeId:
+            return kDiscrete;
+
+        // Continuous controls (stepCount 0): the host's curve.
+        case Ids::kArpFreeRateId:
+        case Ids::kArpGateLengthId:
+        case Ids::kArpSwingId:
+        case Ids::kArpSlideTimeId:
+        case Ids::kArpSpiceId:
+        case Ids::kArpHumanizeId:
+            return kContinuous;
+
+        // Dice fires on any point >= 0.5, so every point reaches the handler in order.
+        case Ids::kArpDiceTriggerId:
+            return AutomationPolicy::Trigger;
+
+        case Ids::kArpRatchetSwingId:
+            return config.ratchetSwingPositions != nullptr ? kDiscrete : kContinuous;
+
+        default:
+            break;
+    }
+
+    // Per-step lanes: [first step ID, last step ID], as in handleArpParamChangeShared.
+    if (id >= Ids::kArpVelocityLaneStep0Id && id <= Ids::kArpVelocityLaneStep31Id) return kContinuous;
+    if (id >= Ids::kArpGateLaneStep0Id && id <= Ids::kArpGateLaneStep31Id) return kContinuous;
+    if (id >= Ids::kArpPitchLaneStep0Id && id <= Ids::kArpPitchLaneStep31Id) return kDiscrete;
+    if (id >= Ids::kArpModifierLaneStep0Id && id <= Ids::kArpModifierLaneStep31Id) return kDiscrete;
+    if (id >= Ids::kArpRatchetLaneStep0Id && id <= Ids::kArpRatchetLaneStep31Id) return kDiscrete;
+    if (id >= Ids::kArpConditionLaneStep0Id && id <= Ids::kArpConditionLaneStep31Id) return kDiscrete;
+    if (id >= Ids::kArpChordLaneStep0Id && id <= Ids::kArpChordLaneStep31Id) return kDiscrete;
+    if (id >= Ids::kArpInversionLaneStep0Id && id <= Ids::kArpInversionLaneStep31Id) return kDiscrete;
+    if (id >= Ids::kArpVelocityLaneSpeedId && id <= Ids::kArpInversionLaneSpeedId) return kDiscrete;
+    return std::nullopt;
 }
 
 /// Writes the value text of a shared arp ID whose display is the same in both

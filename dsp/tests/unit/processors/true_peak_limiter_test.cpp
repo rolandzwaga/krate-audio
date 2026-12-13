@@ -624,3 +624,101 @@ TEST_CASE("TruePeakLimiter interpolating detector reads the band-limited peak in
             REQUIRE(L[i] == in[i - kInterpLookahead]);
     }
 }
+
+// Block-rate audit T5.1 (shared-design.md 2.17): the look-ahead given as a time, resolved by prepare() to
+// llround(ms x fs / 1000) samples, clamped to [0, kMaxLookaheadSamples].
+TEST_CASE("TruePeakLimiter setLookaheadMs resolves at prepare to the rate", "[processors][true-peak-limiter]")
+{
+    constexpr std::array<double, 6> kRates{44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+    // Profundum's 64 samples at 44.1 kHz (BR-114) and Membrum's 1 ms (T4.26, MB-241).
+    constexpr std::array<std::size_t, 6> k64At44k1{64, 70, 128, 139, 256, 279};
+    constexpr std::array<std::size_t, 6> kOneMs{44, 48, 88, 96, 176, 192};
+
+    for (std::size_t k = 0; k < kRates.size(); ++k)
+    {
+        INFO("fs " << kRates[k]);
+        TruePeakLimiter a;
+        a.setLookaheadMs(64.0 / 44.1);
+        a.prepare(kRates[k], 512);
+        CHECK(a.lookaheadSamples() == k64At44k1[k]);
+
+        TruePeakLimiter b;
+        b.setLookaheadMs(1.0);
+        b.setInterpolatingDetector(true);   // Membrum's bus limiter
+        b.prepare(kRates[k], 512);
+        CHECK(b.lookaheadSamples() == kOneMs[k]);
+        CHECK(b.interpolatingDetector());
+    }
+
+    SECTION("clamped to kMaxLookaheadSamples")
+    {
+        TruePeakLimiter lim;
+        lim.setLookaheadMs(100.0);
+        lim.prepare(192000.0, 512);
+        CHECK(lim.lookaheadSamples() == TruePeakLimiter::kMaxLookaheadSamples);
+    }
+
+    SECTION("the last setter called before prepare() wins, in both orders")
+    {
+        TruePeakLimiter msLast;
+        msLast.setLookaheadSamples(300);
+        msLast.setLookaheadMs(1.0);
+        msLast.prepare(96000.0, 512);
+        CHECK(msLast.lookaheadSamples() == 96u);
+
+        TruePeakLimiter samplesLast;
+        samplesLast.setLookaheadMs(1.0);
+        samplesLast.setLookaheadSamples(300);
+        samplesLast.prepare(96000.0, 512);
+        CHECK(samplesLast.lookaheadSamples() == 300u);
+    }
+
+    SECTION("a negative time gives no look-ahead")
+    {
+        TruePeakLimiter lim;
+        lim.setLookaheadSamples(64);
+        lim.setLookaheadMs(-1.0);
+        lim.prepare(48000.0, 512);
+        CHECK(lim.lookaheadSamples() == 0u);
+    }
+
+    SECTION("a re-prepare at another rate re-resolves the time")
+    {
+        TruePeakLimiter lim;
+        lim.setLookaheadMs(1.0);
+        lim.prepare(44100.0, 512);
+        CHECK(lim.lookaheadSamples() == 44u);
+        lim.prepare(192000.0, 512);
+        CHECK(lim.lookaheadSamples() == 192u);
+        lim.prepare(88200.0, 256);
+        CHECK(lim.lookaheadSamples() == 88u);
+    }
+
+    SECTION("setLookaheadMs(1.0) renders bit-identically to setLookaheadSamples(llround(fs / 1000))")
+    {
+        for (const double fs : kRates)
+        {
+            INFO("fs " << fs);
+            const int n = 6000;
+            TruePeakLimiter viaMs, viaSamples;
+            viaMs.setLookaheadMs(1.0);
+            viaMs.setInterpolatingDetector(true);
+            viaMs.prepare(fs, 512);
+            viaMs.setCeilingDb(-1.0f);
+            viaSamples.setLookaheadSamples(static_cast<std::size_t>(std::llround(fs / 1000.0)));
+            viaSamples.setInterpolatingDetector(true);
+            viaSamples.prepare(fs, 512);
+            viaSamples.setCeilingDb(-1.0f);
+            REQUIRE(viaMs.lookaheadSamples() == viaSamples.lookaheadSamples());
+            const std::vector<float> in = hotAsymmetricTone(n);
+            std::vector<float> aL = in, aR = in, bL = in, bR = in;
+            viaMs.processBlock(aL.data(), aR.data(), n);
+            viaSamples.processBlock(bL.data(), bR.data(), n);
+            for (std::size_t i = 0; i < static_cast<std::size_t>(n); ++i)
+            {
+                REQUIRE(aL[i] == bL[i]);
+                REQUIRE(aR[i] == bR[i]);
+            }
+        }
+    }
+}

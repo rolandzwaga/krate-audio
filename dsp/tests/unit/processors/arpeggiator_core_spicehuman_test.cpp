@@ -1048,6 +1048,8 @@ TEST_CASE("Humanize_Full_TimingDistribution",
 
     for (size_t i = 0; i < count; ++i) {
         int32_t offset = testNoteOns[i].sampleOffset - refNoteOns[i].sampleOffset;
+        // R11 (a): a negative humanize offset is clamped at the step; no NoteOn is early
+        CHECK(offset >= 0);
         int32_t absOffset = offset < 0 ? -offset : offset;
         if (absOffset > maxAbsOffset) maxAbsOffset = absOffset;
         sumAbsOffset += static_cast<double>(absOffset);

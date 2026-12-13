@@ -235,11 +235,24 @@ private:
 
     /// @brief Sort breakpoints by x coordinate.
     void sortBreakpoints() noexcept {
-        std::sort(breakpoints_.begin(), breakpoints_.begin() + count_);
+        // count_ is in [kMinBreakpoints, kMaxBreakpoints] by construction; the clamp states it for GCC -Warray-bounds.
+        // An insertion sort that moves only strictly smaller points: the order std::sort gives at this size (both
+        // libstdc++ and MSVC insertion-sort fewer than 16 elements), without the heap code GCC 13 misreads through
+        // a returned CustomCurve (-Warray-bounds on customCurveFromPoints).
+        const auto n = static_cast<std::size_t>(std::clamp(count_, 1, kMaxBreakpoints));
+        for (std::size_t i = 1; i < n; ++i) {
+            const Breakpoint key = breakpoints_[i];
+            std::size_t j = i;
+            while (j > 0 && key < breakpoints_[j - 1]) {
+                breakpoints_[j] = breakpoints_[j - 1];
+                --j;
+            }
+            breakpoints_[j] = key;
+        }
 
         // Ensure endpoints are correct
         breakpoints_[0].x = 0.0f;
-        breakpoints_[count_ - 1].x = 1.0f;
+        breakpoints_[n - 1].x = 1.0f;
     }
 
     // =========================================================================

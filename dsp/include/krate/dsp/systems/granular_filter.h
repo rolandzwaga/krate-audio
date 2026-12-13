@@ -339,7 +339,7 @@ public:
                 envelopeSum += envelope;
 
                 // Read from delay buffers with interpolation
-                const float delaySamples = std::max(0.0f, grain->readPosition);
+                const auto delaySamples = static_cast<float>(std::max(0.0, grain->readPosition));
                 float sampleL = delayL_.readLinear(delaySamples);
                 float sampleR = delayR_.readLinear(delaySamples);
 
@@ -360,7 +360,7 @@ public:
                 // Advance grain state (readPosition is a delay: the write head
                 // adds to it, playback takes it away; same as GrainProcessor)
                 grain->envelopePhase += grain->envelopeIncrement;
-                grain->readPosition += (writes ? 1.0f : 0.0f) - grain->playbackRate;
+                grain->readPosition += (writes ? 1.0 : 0.0) - static_cast<double>(grain->playbackRate);
 
                 // Check if grain completed
                 if (grain->envelopePhase >= 1.0f) {

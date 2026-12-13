@@ -16,6 +16,8 @@
 #include "ruinae_types.h"
 
 #include <artifact_detection.h>
+#include <krate/dsp/core/random.h>
+#include <krate/dsp/core/rate_reference.h>
 
 #include <algorithm>
 #include <array>
@@ -1197,9 +1199,11 @@ TEST_CASE("RuinaeEffectsChain_Echo_ArrivesAtSetDelayTime", "[ruinae-fx][delay][t
     SECTION("Spectral") {
         // T3.6b: the spectral delay is not latency-compensated (its repeats are spaced by the
         // set time), so its first echo arrives one FFT size late: 250 ms + fftSize, +/- 1 hop
-        // at the default FFT size (1024 -> hop 512).
+        // at the default FFT size (1024 -> hop 512). T5.2, ruling R14 (c): the lateness is the
+        // 44.1 kHz one (fftSize samples there) in ms at every rate.
         check(RuinaeDelayType::Spectral, static_cast<double>(SpectralDelay::kDefaultFFTSize / 2),
-              static_cast<double>(SpectralDelay::kDefaultFFTSize));
+              static_cast<double>(referenceScaledSamples(
+                  static_cast<double>(SpectralDelay::kDefaultFFTSize), sampleRate)));
     }
 }
 
@@ -3093,4 +3097,208 @@ TEST_CASE("Tape delay at Wear 0 Age 0 is silent with no input", "[effects-chain]
     const float rms = static_cast<float>(std::sqrt(sum / static_cast<double>(counted)));
     INFO("RMS " << linearToDbFS(rms) << " dBFS, peak " << linearToDbFS(peak) << " dBFS");
     REQUIRE(rms <= 1e-6f);
+}
+
+// BR-039 (fix plan T4.10): the delay slot's pre-warm end and line-clear completion were quantised to the end of
+// the chunk processChunk was called with, so a Delay Type switch started its crossfade (and its incoming type)
+// at a sample that depended on where the host block fell. The switch must render the same for every partition.
+TEST_CASE("RuinaeEffectsChain delay type switch renders the same for every call partition",
+          "[systems][ruinae_effects_chain][block-size]") {
+    constexpr size_t kMaxBlock = 2048;
+    const auto total = static_cast<size_t>(3.0 * kSampleRate);
+    const size_t switchToPingPong = 22050 + 37;
+    const size_t switchToDigital = static_cast<size_t>(1.7 * kSampleRate) + 11;
+
+    // A 30 ms noise burst every 250 ms
+    std::vector<float> inL(total, 0.0f);
+    std::vector<float> inR(total, 0.0f);
+    {
+        Xorshift32 rng(20261206u);
+        const auto period = static_cast<size_t>(0.25 * kSampleRate);
+        const auto burst = static_cast<size_t>(0.030 * kSampleRate);
+        for (size_t i = 0; i < total; ++i) {
+            if (i % period < burst) {
+                inL[i] = 0.5f * rng.nextFloat();
+                inR[i] = 0.5f * rng.nextFloat();
+            }
+        }
+    }
+
+    const float delayMs = GENERATE(120.0f, 400.0f);
+
+    const auto render = [&](const std::vector<size_t>& sizes) {
+        RuinaeEffectsChain chain;
+        chain.prepare(kSampleRate, kMaxBlock);
+        chain.setReverbEnabled(false);
+        chain.setDelayEnabled(true);
+        chain.setDelayDigitalModDepth(0.0f);
+        chain.setDelayPingPongModDepth(0.0f);
+        chain.setDelayMix(0.5f);
+        chain.setDelayFeedback(0.4f);
+        chain.setDelayTime(delayMs);
+        std::vector<float> l = inL;
+        std::vector<float> r = inR;
+        size_t pos = 0;
+        size_t call = 0;
+        while (pos < total) {
+            // The setters run at a call boundary of every partition, as the engine applies them at a slice start
+            if (pos == switchToPingPong) chain.setDelayType(RuinaeDelayType::PingPong);
+            if (pos == switchToDigital) chain.setDelayType(RuinaeDelayType::Digital);
+            size_t n = std::min(sizes[call++ % sizes.size()], total - pos);
+            if (pos < switchToPingPong) n = std::min(n, switchToPingPong - pos);
+            if (pos < switchToDigital) n = std::min(n, switchToDigital - pos);
+            chain.processBlock(l.data() + pos, r.data() + pos, n);
+            pos += n;
+        }
+        REQUIRE(chain.getActiveDelayType() == RuinaeDelayType::Digital);
+        return std::make_pair(std::move(l), std::move(r));
+    };
+
+    const auto reference = render({64});
+    float peak = 0.0f;
+    for (size_t i = 0; i < total; ++i) {
+        peak = std::max({peak, std::abs(reference.first[i]), std::abs(reference.second[i])});
+    }
+    REQUIRE(peak > 0.01f);
+
+    const std::vector<std::vector<size_t>> partitions = {
+        {1}, {7}, {64}, {100}, {441}, {512}, {2048}, {1, 17, 64, 333, 2048, 5, 1000, 129, 7, 512}};
+    for (const auto& sizes : partitions) {
+        const auto out = render(sizes);
+        float maxDiff = 0.0f;
+        size_t worst = 0;
+        for (size_t i = 0; i < total; ++i) {
+            const float d = std::max(std::abs(out.first[i] - reference.first[i]),
+                                     std::abs(out.second[i] - reference.second[i]));
+            if (d > maxDiff) {
+                maxDiff = d;
+                worst = i;
+            }
+        }
+        INFO("delay " << delayMs << " ms, first call size " << sizes.front() << " (" << sizes.size()
+                      << " sizes): max |diff| " << maxDiff << " at sample " << worst << ", peak " << peak
+                      << " (" << linearToDbFS(maxDiff / peak) << " dB re peak)");
+        CHECK(maxDiff <= 1e-4f * peak);
+    }
+}
+
+// =============================================================================
+// BR-179: a chain re-prepared after use renders like a fresh chain
+// =============================================================================
+// The host re-runs setupProcessing (another rate or block size) on a live
+// instance: the chain's prepare() must leave it as a never-used chain is, so the
+// processor's first block glides from the same construction values in both
+// (design 2.20, ruling R20 (a): the fresh render is the reference).
+
+namespace {
+
+struct Br179Scenario {
+    RuinaeDelayType type = RuinaeDelayType::Digital;
+    bool synced = false;  ///< delay time from a note value at the tempo
+    bool reverb = false;
+};
+
+/// The setters the processor's first block calls (applyParamsToEngine order:
+/// FX enables, delay, reverb, then the tempo-dependent delay time).
+void applyBr179Scenario(RuinaeEffectsChain& chain, const Br179Scenario& s, double tempo) {
+    chain.setDelayEnabled(true);
+    chain.setReverbEnabled(s.reverb);
+    chain.setModulationType(ModulationType::None);
+    chain.setDelayType(s.type);
+    chain.setDelayFeedback(0.5f);
+    chain.setDelayMix(0.4f);
+    ReverbParams rp;
+    rp.roomSize = 0.7f;
+    rp.mix = 0.35f;
+    chain.setReverbParams(rp);
+    chain.setReverbType(0);
+    chain.setDelayTempo(tempo);
+    chain.setDelayTime(s.synced ? dropdownToDelayMs(kNoteValueDefaultIndex, tempo) : 300.0f);
+}
+
+/// 1.5 s: a 50 ms 440 Hz burst, then silence, the scenario applied before every block.
+std::vector<float> renderBr179(RuinaeEffectsChain& chain, const Br179Scenario& s, double tempo,
+                               double sampleRate, size_t blockSize) {
+    const auto total = static_cast<size_t>(1.5 * sampleRate);
+    const auto burst = static_cast<size_t>(0.05 * sampleRate);
+    std::vector<float> out(2 * total, 0.0f);
+    std::vector<float> left(blockSize);
+    std::vector<float> right(blockSize);
+    for (size_t start = 0; start < total; start += blockSize) {
+        const size_t n = std::min(blockSize, total - start);
+        for (size_t i = 0; i < n; ++i) {
+            const size_t k = start + i;
+            const float x = k < burst ? 0.5f * std::sin(2.0f * 3.14159265358979323846f * 440.0f *
+                                                        static_cast<float>(static_cast<double>(k) / sampleRate))
+                                      : 0.0f;
+            left[i] = x;
+            right[i] = x;
+        }
+        applyBr179Scenario(chain, s, tempo);
+        chain.processBlock(left.data(), right.data(), n);
+        std::copy_n(left.data(), n, out.data() + start);
+        std::copy_n(right.data(), n, out.data() + total + start);
+    }
+    return out;
+}
+
+void checkReprepareMatchesFresh(const Br179Scenario& s, double tempo, double sampleRate,
+                                size_t blockSize) {
+    // Chain A: played at 44.1 kHz / 512, then set up again.
+    RuinaeEffectsChain used;
+    used.prepare(kSampleRate, kBlockSize);
+    used.reset();
+    (void)renderBr179(used, s, tempo, kSampleRate, kBlockSize);
+    used.prepare(sampleRate, blockSize);
+    used.reset();
+
+    // Chain B: fresh at the new setup.
+    RuinaeEffectsChain fresh;
+    fresh.prepare(sampleRate, blockSize);
+    fresh.reset();
+
+    const auto a = renderBr179(used, s, tempo, sampleRate, blockSize);
+    const auto b = renderBr179(fresh, s, tempo, sampleRate, blockSize);
+    const size_t total = b.size() / 2;
+    const float peak = peakAbsolute(b.data(), b.size());
+    REQUIRE(peak > 0.01f);
+    float maxDiff = 0.0f;
+    size_t worst = 0;
+    size_t first = b.size();
+    for (size_t i = 0; i < b.size(); ++i) {
+        const float d = std::abs(a[i] - b[i]);
+        if (d > maxDiff) {
+            maxDiff = d;
+            worst = i;
+        }
+        if (first == b.size() && d > 1e-4f * peak) first = i;
+    }
+    INFO("re-setup " << sampleRate << " Hz / " << blockSize << ": max |A - B| " << maxDiff
+                     << " at sample " << (worst % total) << " ("
+                     << static_cast<double>(worst % total) / sampleRate << " s), first over bar at "
+                     << (first == b.size() ? -1.0 : static_cast<double>(first % total) / sampleRate)
+                     << " s, peak " << peak << " (" << linearToDbFS(maxDiff / peak) << " dB re peak)");
+    CHECK(maxDiff <= 1e-4f * peak);
+}
+
+} // anonymous namespace
+
+TEST_CASE("RuinaeEffectsChain: prepare after use renders like a fresh chain (BR-179)",
+          "[systems][ruinae_effects_chain][reconfigure][BR-179]") {
+    auto check = [](const Br179Scenario& s, double tempo) {
+        checkReprepareMatchesFresh(s, tempo, 44100.0, 8192);
+        checkReprepareMatchesFresh(s, tempo, 96000.0, 64);
+    };
+    SECTION("Digital, free time") {
+        check({.type = RuinaeDelayType::Digital}, 120.0);
+    }
+    SECTION("Digital, synced time") {
+        check({.type = RuinaeDelayType::Digital, .synced = true}, 132.0);
+    }
+    SECTION("PingPong") {
+        check({.type = RuinaeDelayType::PingPong}, 120.0);
+    }
+    SECTION("Digital with the reverb on") {
+        check({.type = RuinaeDelayType::Digital, .reverb = true}, 120.0);
+    }
 }

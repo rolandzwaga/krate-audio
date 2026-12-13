@@ -52,6 +52,7 @@ add_executable(vorago_tests
     # state-path-audit: one state writer, one apply path (the shared probe)
     integration/preset_state_paths_test.cpp
     unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
+    unit/block_rate_test.cpp           # block-size / sample-rate probe (block_rate_probe.h)
     # Phase 14 (specs/vorago-phase14-presets-release)
     integration/ecosystem_rule_probe_test.cpp
     unit/ecosystem_roster_test.cpp
@@ -116,6 +117,7 @@ target_compile_definitions(vorago_tests
     PRIVATE
         VORAGO_RESOURCES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../resources"
         VORAGO_PERF_BUDGET_HEADER="${CMAKE_SOURCE_DIR}/dsp/tests/unit/systems/vorago_perf_budget.h"
+        VORAGO_BLOCK_RATE_BASELINE="${CMAKE_CURRENT_SOURCE_DIR}/block_rate_baseline.txt"
 )
 
 # Disable -ffast-math for IEEE 754 compliant NaN/Inf handling.

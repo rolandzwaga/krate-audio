@@ -1250,3 +1250,49 @@ TEST_CASE("processBlock handles null and zero size", "[modal_resonator][safety]"
     resonator.processBlock(buffer.data(), 0);
     resonator.processBlock(buffer.data(), -1);
 }
+
+// Block-rate audit T5.73 (float recursive state): a 20 Hz mode at 192 kHz has theta 6.5e-4, where a float
+// cos(theta) and a float two-pole state put the ring 5 % sharp and 0.3 dB off its decay (measured, float-state/T5.73.md).
+TEST_CASE("ModalResonator: a low mode at 192 kHz rings at its frequency and decay", "[modal_resonator][block-rate][float-drift]") {
+    constexpr double fs = 192000.0;
+    constexpr float hz = 20.0f;
+    constexpr float t60 = 5.0f;
+    ModalResonator resonator;
+    resonator.setModeFrequency(0, hz);
+    resonator.setModeDecay(0, t60);
+    resonator.setModeAmplitude(0, 1.0f);
+    resonator.prepare(fs);
+    resonator.strike(1.0f);
+
+    const auto n = static_cast<size_t>(2.5 * fs);
+    std::vector<double> y(n);
+    for (size_t i = 0; i < n; ++i)
+        y[i] = static_cast<double>(resonator.process(0.0f));
+
+    // Frequency from the rising zero crossings over 2 s (exact for a damped sinusoid)
+    double first = -1.0, last = -1.0;
+    int crossings = 0;
+    for (size_t i = 1; i < static_cast<size_t>(2.0 * fs); ++i) {
+        if (y[i - 1] < 0.0 && y[i] >= 0.0) {
+            const double t = static_cast<double>(i - 1) + (-y[i - 1]) / (y[i] - y[i - 1]);
+            if (first < 0.0) first = t;
+            last = t;
+            ++crossings;
+        }
+    }
+    REQUIRE(crossings > 10);
+    const double measuredHz = static_cast<double>(crossings - 1) * fs / (last - first);
+
+    // Decay: two windows of 4 periods, 1 s (20 periods) apart, against R^fs of the asked t60
+    const auto rms = [&](size_t from) {
+        const auto w = static_cast<size_t>(4.0 * fs / hz);
+        double s = 0.0;
+        for (size_t i = from; i < from + w; ++i) s += y[i] * y[i];
+        return std::sqrt(s / static_cast<double>(w));
+    };
+    const double measuredDb = 20.0 * std::log10(rms(static_cast<size_t>(1.5 * fs)) / rms(static_cast<size_t>(0.5 * fs)));
+    const double expectedDb = -60.0 / static_cast<double>(t60);
+    INFO("ring " << measuredHz << " Hz (asked " << hz << "), decay over 1 s " << measuredDb << " dB (exact " << expectedDb << ")");
+    CHECK(std::abs(measuredHz / static_cast<double>(hz) - 1.0) < 1e-3);
+    CHECK(std::abs(measuredDb - expectedDb) < 0.05);
+}

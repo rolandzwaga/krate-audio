@@ -464,20 +464,25 @@ public:
 
     /// FR-002's ownership guard, asserted just below the class.
     ///
-    /// MEASURED, not guessed: `sizeof(VoragoVoice)` is **124 992 B** (clang 20,
+    /// MEASURED, not guessed: `sizeof(VoragoVoice)` is **149 792 B** (clang 21,
     /// -std=c++20 -O1, x86_64-pc-windows-msvc, repo headers, this class as
-    /// shipped; alignof is 32). Re-recorded 2026-11-25 when ModalResonatorBank
-    /// gained its per-mode decay-rate scale array (Membrum audit fix plan T4.8:
-    /// 96 floats, +416 B per bank with padding, two banks in each of the two
-    /// ContinuousBody slots); the class measured 123 328 B just before that change (first
-    /// recorded at 117 920 B). The bound is ceil(124 992 x 1.05) = 131 242
-    /// rounded up to the next 64 B = 131 264 - the
+    /// shipped; alignof is 32). Re-recorded 2026-12-09 when Biquad gained its
+    /// double section for low corners (block-rate audit T5.61: 28 B to 88 B per
+    /// Biquad); it measured 138 336 B before. Re-recorded 2026-12-08 when
+    /// OnePoleSmoother moved
+    /// its value and coefficient to double (block-rate audit T5.27, BR-250: 20 B
+    /// to 32 B per smoother), and the drift / OU lanes that transcribe it with it;
+    /// it measured 135 392 B then and 124 992 B before, re-recorded 2026-11-25
+    /// when ModalResonatorBank gained its per-mode decay-rate scale array (Membrum
+    /// audit fix plan T4.8), 123 328 B before that (first recorded at 117 920 B).
+    /// The bound is ceil(149 792 x 1.05) = 157 282
+    /// rounded up to the next 64 B = 157 312 - the
     /// seraphis_voice.h:186-204 rule. A padding difference between
     /// toolchains therefore does not turn a size guard into a build break, while
     /// any of the members FR-002 forbids - ModulationEngine, VoiceModRouter,
     /// PolySynthEngine, SynthVoice, CavernVerb, SubharmonicEngine, SpectralSmear,
     /// AtmosphereEngine - still blows it.
-    static constexpr std::size_t kVoiceSizeBound = 131264;
+    static constexpr std::size_t kVoiceSizeBound = 157312;
 
     // =========================================================================
     // Construction
@@ -1019,7 +1024,6 @@ public:
         // the only way into stage 0 on this voice.
         if (mse_.getState() == MultiStageEnvState::Idle) {
             attackStartLevel_ = mse_.getOutput();
-            attackSamples_ = 0u;
         }
         mse_.gate(true);                           // multi_stage_envelope.h:99
         if (envMode_ == EnvelopeMode::Growth) {
@@ -1931,31 +1935,10 @@ private:
         // clearing path that is not idempotent is not a rewind.
         installIdentityNeutral();
 
-        // Phase 13b SC-012 (found by VoragoVoice_EcosystemLeverReset): the per-NOTE
-        // configuration noteOn() writes SURVIVES the component resets below.
-        // ContinuousBody::reset() snaps its 20 ms log-frequency note glide to the
-        // PRESERVED noteHz_ (continuous_body.h refreshSmootherTargets +
-        // snapToTarget), and HarmonicCloud::reset() keeps fundamentalHz_ and
-        // early-outs an unchanged setFundamentalHz(), so a voice reset after a
-        // note takes its next noteOn() at the same pitch as "no change": no
-        // glide, no FR-013 pitch-jump crossfade - and renders unlike a freshly
-        // prepared twin, which glides and crossfades from the defaults. Restore
-        // the prepare-time defaults FIRST; the resets then snap to them exactly
-        // as prepare() does. Scalar writes only, so every clearing path -
-        // including the RT-safe steal and recovery ones - can afford them.
-        // The resonance network keeps noteHz_ too, but it holds no smoother on
-        // it (setNoteFrequency only dirties the anchors, which reset() dirties
-        // anyway), so both twins recompute the same anchors at the first step.
-        cloud_.setFundamentalHz(220.0f);  // harmonic_cloud.h: `float fundamentalHz_ = 220.0f;`
-        bodies_[0].setNoteFrequencyHz(ContinuousBody::kDefaultNoteHz);
-        bodies_[1].setNoteFrequencyHz(ContinuousBody::kDefaultNoteHz);
-
         // FR-011's latch is state in TWO objects, and clearing only ours strands
-        // the other. HarmonicCloud::reset() deliberately does NOT drop a spectral
-        // target - it is documented as "silence all partial state WITHOUT changing
-        // configuration" (harmonic_cloud.h:312-313) and treats the supplied target
-        // as configuration, which is why its own recomputes are target-aware
-        // (:338-352). So without this call the cloud walks out of every clearing
+        // the other. HarmonicCloud::reset() now drops the target itself (run
+        // state, design 2.20), so this call is redundant but harmless. Without a
+        // clear, the cloud would walk out of every clearing
         // path still holding the pre-clear parent+child spectrum, while
         // `targetActive_ = false` below tells updateSpectrumTarget() it has nothing
         // to clear: the `else if (targetActive_)` arm can then NEVER fire and the
@@ -1983,7 +1966,6 @@ private:
         }
         mse_.reset();
         attackStartLevel_ = 0.0f;
-        attackSamples_ = 0u;
         growth_.reset();
         for (auto& s : sched_) {
             s.reset();
@@ -2076,25 +2058,20 @@ private:
     }
 
     /// FR-016 option (b): reshape stage 0 to e0 + span * u^n, where u is the
-    /// stage's elapsed fraction from the voice's OWN sample count (mirroring
-    /// enterStage()'s total, multi_stage_envelope.h:378-379), span = stage-0
-    /// level - e0, n = kAttackShapePower. u is NOT taken from the envelope's
-    /// Linear output: its float phase accumulator ends about 1 % short of the
-    /// target over 20 s at 48 kHz and snaps on completion (:334-337), and u^n
-    /// turns that 1 % into a 7 % step at the stage-0 -> stage-1 boundary (T041
-    /// clause 2 at n = 6, 2026-10-02). With the count, u reaches 1 on the very
-    /// sample the envelope completes, so both ends are continuous: u = 0 gives
-    /// e0 and u = 1 gives the stage-0 level. Identity when the stage does not
-    /// rise (span <= 1e-6). u^n by repeated multiplication - no pow.
-    [[nodiscard]] float shapeAttack(float e, std::uint32_t samplesIntoStage) const noexcept {
+    /// stage's elapsed fraction, span = stage-0 level - e0, n = kAttackShapePower.
+    /// u is the envelope's own progress, MultiStageEnvelope::getStageProgress():
+    /// its integer sample count over the stage's total, so it is exact at any
+    /// stage length and rate and reaches 1 on the very sample the envelope
+    /// completes (BR-119). Both ends are continuous: u = 0 gives e0 and u = 1
+    /// gives the stage-0 level. Identity when the stage does not rise
+    /// (span <= 1e-6). u^n by repeated multiplication - no pow.
+    [[nodiscard]] float shapeAttack(float e) const noexcept {
         const float e0 = attackStartLevel_;
         const float span = stageLevel_[0] - e0;
         if (span <= 1.0e-6f) {
             return e;
         }
-        const float total = std::max(
-            1.0f, std::round(stageTimeMs_[0] * 0.001f * static_cast<float>(sampleRate_)));
-        const float u = std::min(1.0f, static_cast<float>(samplesIntoStage) / total);
+        const auto u = static_cast<float>(mse_.getStageProgress());
         float un = u;
         for (int k = 1; k < kAttackShapePower; ++k) {
             un *= u;
@@ -2715,8 +2692,7 @@ private:
             for (std::size_t s = 0; s < n; ++s) {
                 float e = mse_.process();  // multi_stage_envelope.h:223
                 if (mse_.getCurrentStage() == 0 && mse_.getState() == MultiStageEnvState::Running) {
-                    ++attackSamples_;  // the envelope's own counter, mirrored (:331)
-                    e = shapeAttack(e, attackSamples_);  // FR-016 option (b)
+                    e = shapeAttack(e);  // FR-016 option (b)
                 }
                 const float g = velocity_ * e;
                 excL_[s] *= g;
@@ -2970,7 +2946,6 @@ private:
     float velocity_ = 1.0f;
     float envOutput_ = 0.0f;
     float attackStartLevel_ = 0.0f;  // FR-016: the envelope's level at stage-0 entry
-    std::uint32_t attackSamples_ = 0u;  // FR-016: samples rendered inside stage 0
 
     // --- silence carry (the D3 anti-click tail) ------------------------------
     float fadeTailL_ = 0.0f;

@@ -127,7 +127,9 @@ public:
         invFsF_ = 1.0f / static_cast<float>(sampleRate_);   // the bank's inverseSampleRate_ (harmonic_oscillator_bank.h:135)
 
         // S4.2: the taper start and tail floor in float, as evaluateMask (spectral_shape_recipe.h:161-163).
-        taperStartHz_ = capHz_ * std::exp2(-SpectralShapeRecipe::kCapTaperCents / 1200.0f);
+        // Keyed to the recipe's taper cap (block-rate audit T5.23, BR-113); capHz_ stays the f0 clamp and hard zero.
+        taperStartHz_ = SpectralShapeRecipe::taperCapFrequency(sampleRate_)
+                        * std::exp2(-SpectralShapeRecipe::kCapTaperCents / 1200.0f);
         tailFloor_ = std::pow(10.0f, -SpectralShapeRecipe::kCapTaperDbPerCent
                                          * (SpectralShapeRecipe::kCapTaperCents - SpectralShapeRecipe::kCapTailCents)
                                          / 20.0f);
@@ -713,7 +715,9 @@ private:
             return;
         }
         taperFast_ = false;
-        const double y1 = 1200.0 * std::log2(static_cast<double>(capHz_) / static_cast<double>(fT));
+        const double y1 = 1200.0
+                          * std::log2(static_cast<double>(SpectralShapeRecipe::taperCapFrequency(sampleRate_))
+                                      / static_cast<double>(fT));
         const double wRef =
             std::exp2(kTaperLog2PerCent * (y1 - static_cast<double>(SpectralShapeRecipe::kCapTaperCents)));
         triActive_ = 0;

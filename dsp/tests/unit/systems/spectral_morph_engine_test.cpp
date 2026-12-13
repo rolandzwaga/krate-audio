@@ -3009,3 +3009,40 @@ TEST_CASE("SpectralMorph_ExtremesStayFinite", "[spectral_morph][seraphis]") {
                                << ". The setSpectralTarget rejection/acceptance and mirror-image "
                                   "clauses landed with T018 at the end of this case.");
 }
+
+// T5.74 (block-rate audit, RULE-1209-FLOAT-DRIFT-SYSTEMS): the travel position advances by the slew cap
+// once per chunk. At the slowest travel rate the cap is a handful of float ulps of the position, so a
+// float position rounds every step to a whole number of ulps: from 0.5 at 1/600 journey/s with two
+// states, 9 ulps instead of 9.32 per 64-sample chunk at 192 kHz (3.4 % slow); 0.4 % already at
+// 44.1 kHz. Travelled distance over 60 s must be within 0.1 % of rate x time.
+TEST_CASE("SpectralMorph_SlowTravelHoldsRateAt192k", "[spectral_morph][seraphis][block-rate]") {
+    constexpr double kRate = 192000.0;
+    constexpr std::size_t kChunk = 64;
+    SpectralMorphEngine engine;
+    engine.prepare(kRate);
+    engine.setStateCount(2);
+    engine.setState(0, makeFactoryState(SpectralStateId::SineStack));
+    engine.setState(1, makeFactoryState(SpectralStateId::Bell));
+    engine.setTravelMode(SpectralMorphEngine::TravelMode::External);
+
+    // Out to 0.5 at the fastest rate (it lands exactly: the cap snaps the last step).
+    engine.setTravelRate(SpectralMorphEngine::kMaxTravelRate);
+    engine.setTargetPosition(0.5f);
+    for (int c = 0; c < 10000 && engine.getTravelPosition() != 0.5f; ++c)
+        engine.updateChunk(kChunk);
+    REQUIRE(engine.getTravelPosition() == 0.5f);
+
+    // Then 60 s toward 1 at the slowest rate.
+    engine.setTravelRate(SpectralMorphEngine::kMinTravelRate);
+    engine.setTargetPosition(1.0f);
+    constexpr double kSeconds = 60.0;
+    const auto chunks = static_cast<int>(kSeconds * kRate / static_cast<double>(kChunk));
+    for (int c = 0; c < chunks; ++c)
+        engine.updateChunk(kChunk);
+    const double travelled = static_cast<double>(engine.getTravelPosition()) - 0.5;
+    const double expected = static_cast<double>(SpectralMorphEngine::kMinTravelRate) * kSeconds;
+    const double errPct = 100.0 * std::abs(travelled - expected) / expected;
+    INFO("travelled " << travelled << " in " << kSeconds << " s, expected " << expected << " (" << errPct
+                      << " %)");
+    REQUIRE(errPct < 0.1);
+}

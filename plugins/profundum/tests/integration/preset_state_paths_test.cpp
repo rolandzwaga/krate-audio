@@ -22,5 +22,8 @@ TEST_CASE("Profundum_PresetStatePaths", "[profundum][browser][state-paths]") {
         c.replacePresetManagerForTest(user, factory);
         return c.presetManagerForTest();
     };
+    // Block-rate T3.3 (design 2.3): Profundum delivers through BlockAutomation with real policies, so a Continuous
+    // value flushed in a zero-length call is pending until getState lays it on, and a load wins over a stale point.
+    hooks.blockAutomationMoves = true;
     Krate::TestSupport::checkPresetStatePaths(hooks);
 }

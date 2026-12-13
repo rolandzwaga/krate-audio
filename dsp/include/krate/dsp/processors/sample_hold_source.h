@@ -71,10 +71,10 @@ public:
     /// @param numSamples Number of samples in the block
     void processBlock(size_t numSamples) noexcept {
         float phaseInc = rate_ / static_cast<float>(sampleRate_);
-        phase_ += phaseInc * static_cast<float>(numSamples);
+        phase_ += static_cast<double>(phaseInc * static_cast<float>(numSamples));
 
-        while (phase_ >= 1.0f) {
-            phase_ -= 1.0f;
+        while (phase_ >= 1.0) {
+            phase_ -= 1.0;
             heldValue_ = sampleCurrentInput();
         }
 
@@ -92,10 +92,10 @@ public:
     /// @brief Process one sample.
     void process() noexcept {
         float phaseInc = rate_ / static_cast<float>(sampleRate_);
-        phase_ += phaseInc;
+        phase_ += static_cast<double>(phaseInc);
 
-        if (phase_ >= 1.0f) {
-            phase_ -= 1.0f;
+        if (phase_ >= 1.0) {
+            phase_ -= 1.0;
             heldValue_ = sampleCurrentInput();
         }
 
@@ -169,7 +169,9 @@ private:
     SampleHoldInputType inputType_ = SampleHoldInputType::Random;
     float rate_ = kDefaultRate;
     float slewMs_ = kDefaultSlew;
-    float phase_ = 0.0f;
+    // double (block-rate audit T5.73): per sample at 192 kHz a slow rate stepped a float phase by
+    // a few ulps near 1, and 1 Hz triggered 0.17 % slow, 0.1 Hz 0.78 % fast
+    double phase_ = 0.0;
     float heldValue_ = 0.0f;
     float externalLevel_ = 0.0f;
 

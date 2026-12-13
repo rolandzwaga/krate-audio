@@ -14,6 +14,9 @@ add_executable(membrum_tests
 
     # Processor tests
     unit/processor/membrum_processor_tests.cpp
+    unit/processor/test_slicer_wiring.cpp   # block-rate T3.12: the slicer wiring (bus guard, sorted events, coupling cap)
+    unit/processor/test_post_voice_slices.cpp   # block-rate T3.13: post-voice stage per slice, voice grid clock
+    unit/processor/test_param_point_order.cpp   # block-rate T3.14: real policies, a point at a note-on's offset applies first
     unit/processor/test_morph_host_simulation.cpp
     unit/processor/test_snare_body_balance.cpp
     unit/processor/test_note_off_policy.cpp
@@ -30,6 +33,7 @@ add_executable(membrum_tests
     unit/exciters/test_clap_exciter.cpp
     unit/exciters/test_friction_exciter.cpp
     unit/exciters/test_sustained_bow_and_inject.cpp
+    unit/exciters/test_friction_clap_rate_level.cpp
     unit/exciters/test_fm_impulse_exciter.cpp
     unit/exciters/test_feedback_exciter.cpp
     unit/exciters/test_velocity_mapping.cpp
@@ -111,6 +115,8 @@ add_executable(membrum_tests
     unit/voice_pool/test_voice_retirement.cpp
     unit/voice_pool/test_voice_pool_allocator_lifecycle.cpp
     unit/voice_pool/test_auto_release_block_size.cpp
+    # Block-rate T4.7 (BR-206, BR-083): retirement in voice time, freed in its call
+    unit/voice_pool/test_retirement_voice_time.cpp
     # Fix plan T8.7 (retirement ruling): retirement relative to the tail's own level
     unit/voice_pool/test_retirement_tail_relative.cpp
     unit/voice_pool/test_resonant_filter_headroom.cpp
@@ -129,6 +135,8 @@ add_executable(membrum_tests
     # Phase 5: cross-pad coupling tests
     unit/dsp/test_pad_category.cpp
     unit/dsp/test_coupling_matrix.cpp
+    unit/dsp/test_pad_receivers_partition.cpp
+    unit/dsp/test_voice_partition_invariance.cpp
     unit/processor/test_coupling_integration.cpp
     unit/processor/test_coupling_receivers.cpp
     unit/processor/test_coupling_state.cpp
@@ -160,6 +168,8 @@ add_executable(membrum_tests
     unit/processor/test_preset_load_handoff.cpp
     # Fix plan T2.3: a kit load fades ringing voices, the coupling tail, the limiter and the master gain
     unit/processor/test_kit_switch_click.cpp
+    # Block-rate T4.8 (BR-084): the kit-fade end and the limiter reset land on their sample at every block size
+    unit/processor/test_kit_fade_block_invariance.cpp
     # Fix plan T2.4: audition pad-down / pad-up go through an SPSC queue
     unit/processor/test_audition_queue.cpp
     # Fix plan T2.10: the master gain ramps over 10 ms instead of stepping per block
@@ -205,6 +215,7 @@ add_executable(membrum_tests
     unit/preset/test_kit_browser_load.cpp
     unit/preset/test_preset_state_paths.cpp   # specs/state-path-audit: the shared one-writer / one-apply probe
     unit/process_allocation_test.cpp   # audio-thread allocation guard (process_allocation_probe.h)
+    unit/block_rate_test.cpp           # block-size / sample-rate probe (block_rate_probe.h)
     integration/test_editor_asan_lifecycle.cpp
     integration/test_param_audibility.cpp
     integration/test_velocity_timbre.cpp
@@ -343,6 +354,7 @@ target_include_directories(membrum_tests
 target_compile_definitions(membrum_tests
     PRIVATE
         MEMBRUM_RESOURCES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../resources"
+        MEMBRUM_BLOCK_RATE_BASELINE="${CMAKE_CURRENT_SOURCE_DIR}/block_rate_baseline.txt"
 )
 
 target_compile_features(membrum_tests PRIVATE cxx_std_20)

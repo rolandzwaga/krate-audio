@@ -5,6 +5,33 @@ All notable changes to Innexus will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2] - 2026-12-12
+
+### Changed
+
+- **Bow exciter with ADSR Amount above 0 runs its envelope at the displayed speed** — it ran twice as fast; presets using Bow with an ADSR now have tails about twice as long (up to 1.1 dB level change).
+- **Freeze, source and anti-click transitions crossfade two signals** instead of fading from one held sample, which removes a 40 Hz DC thump on retrigger and steal (affects about 26 presets, most audible on Noise_Burst and freeze-morph patches).
+- **Body Size and Body Material act on the body resonator.** Presets whose Size or Material is not the default now sound different; projects saved before this version load with the old body shape and the 54 factory presets were regenerated.
+- **Master gain is smoothed per sample and the live sidechain feedback path changes slightly** at 44.1 kHz.
+
+### Fixed
+
+- **Physical-model voices are tuned correctly at every sample rate** — they were +147 cents sharp at 48 kHz, +1347 cents at 96 kHz and +2547 cents at 192 kHz. Bow and modal excitation keep their level, and modal decays hold their time at every rate.
+- **Live sidechain analysis tracks the same pitch range at every rate** — the lowest detectable pitch rose from 86 Hz to 188 Hz at 96 kHz and 375 Hz at 192 kHz; the noise gate decides once per analysis hop instead of once per buffer.
+- **Noisy partials play the same level and release at every sample rate** — the bandwidth noise ran at the host rate, so the sidechain release and the level at the end of a note differed by up to 2 dB and 19 ms from 44.1 kHz.
+- **Analysis feedback plays as loud above 44.1 kHz as at 44.1 kHz** — with the sidechain fed back into the analysis it played 3 to 4 dB quieter at 88.2 kHz and above.
+- **The live sidechain is analysed at 44.1 kHz at every host rate** — at 48, 96 and 192 kHz it was analysed at 48 kHz, so frames, onsets and the harmonic physics ran on a different hop than at 44.1 kHz.
+- **Notes and trigger parameters start at the exact sample the host places them**, and automation no longer depends on the host's buffer size; a live sidechain frame loads at the sample where its analysis completes.
+- **A sample analysed at another rate than the host plays its noise layer at the right frequencies without gaps**, also a 48 kHz file at a 44.1 kHz host (such projects change).
+- **Modulators, the evolution engine and smoothers continue through silence** exactly as at any other buffer size, and the evolution random walk keeps its step size across rates.
+- **The first note after activation plays the loaded levels** and a re-activated instance starts like a fresh one.
+- **Loading a project or preset while audio runs no longer re-builds analysis state under the audio thread.**
+- **The plugin reports its tail to the host**, so offline bounces no longer cut the ring-out.
+- **No heap corruption when the sample rate or buffer size changes.**
+- **Every exciter drives the modal bank at the same strength at every sample rate** — Impact, Bow and the other exciters hit the physical-model resonators harder or softer the further the host rate was from 44.1 kHz; 44.1 kHz is unchanged.
+- **Bow Oversampling from a saved project reaches the bow exciter** — the saved Bow Oversampling setting is now applied to the bow exciters when a project or preset loads.
+- **Partials that change frequency keep their level at every sample rate** — a partial that re-rolled its amplitude when its frequency moved did so at a rate-dependent instant, up to 6.3 dB quieter than at 44.1 kHz; it now follows the 44.1 kHz instant and the sidechain's noisy partials match 44.1 kHz.
+
 ## [1.1.1] - 2026-12-01
 
 ### Fixed

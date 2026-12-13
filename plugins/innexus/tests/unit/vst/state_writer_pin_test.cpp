@@ -85,8 +85,13 @@ TEST_CASE("Innexus component state bytes are pinned for a non-default state", "[
 
     // Taken from getState after the T9.8 format step (2026-12-01): version 3, the M2 levels normalized (0.75 /
     // 0.25 / 0.25 where version 2 wrote 1.5 / 0.5 / -0.5); the size is unchanged.
+    // Block-rate T6.17 (BR-059, ruling R23 (b)): version 4 has version 3's layout, so the same bytes with the
+    // version word read as 3 still hash to the T9.8 pin.
     CHECK(bytes.size() == 677u);
-    CHECK(fnv1a64(bytes, pinned) == 0x7a216af7762ff95dULL);
+    CHECK(static_cast<unsigned char>(bytes[0]) == 4u);
+    std::vector<char> asVersion3 = bytes;
+    asVersion3[0] = 3;
+    CHECK(fnv1a64(asVersion3, pinned) == 0x7a216af7762ff95dULL);
 
     proc.setActive(static_cast<Steinberg::TBool>(false));
     proc.terminate();

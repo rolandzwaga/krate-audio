@@ -7,7 +7,8 @@
 // the bar (plan 3.3). Each equality carries a non-vacuity precondition; if a
 // precondition misses, LENGTHEN the script - never move a threshold.
 //
-//   PartitionInvariance  host blocks {1, 7, 32, 65, 512, 4096} vs 512
+//   PartitionInvariance  host blocks {1, 7, 32, 65, 4096, 8192}, a varying sequence (64 sizes 1..8192) and
+//                        max > actual (blocks of 512 under a declared maximum of 8192) vs 512
 //   EventOrder           an unsorted list renders as the sorted one (FR-025)
 //   Overflow             spec SC-009 / plan 4.3: events past 1024 are read in list
 //                        order at non-decreasing effective offsets (FR-025)
@@ -17,8 +18,11 @@
 //   SliceCount           one slice per distinct event offset (plan 2.5.6)
 //   PartitionInvarianceMorphMod_<Envelope|Cycle|Velocity|ModWheel>
 //                        Phase 14 T016 (SC-012 (a); FR-021): the PartitionInvariance
-//                        script with Morph Modulation at Amount 1, host blocks
-//                        {1, 7, 32, 65, 4096} vs 512
+//                        script with Morph Modulation at Amount 1, the same plans vs 512
+//
+// Profundum_PartitionInvarianceAutomation (block-rate T6.14, BR-112): the PartitionInvariance script with ramps on
+// Output Gain, the Weight macro, Morph Position and Output Ceiling, lone Pitch Bend and Mod Wheel streams inside
+// blocks and a zero-length call, rendered as a host does (design 7) at the same plans vs 512.
 // ==============================================================================
 
 #include "profundum_test_fixture.h"
@@ -42,7 +46,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <random>
 #include <span>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -244,20 +250,175 @@ public:
     return ScriptedEvent{.sample = 0, .kind = ScriptedEvent::Kind::Param, .id = id, .value = value};
 }
 
-// The PartitionInvariance script with @p params (all at sample 0) in front, rendered in host blocks of @p hostBlock.
-// The observer is attached on EVERY arm (before prepare, detached while inactive: the main_page_sanity_test.cpp
-// pattern), so the reference and the partitions run the same engine path.
-[[nodiscard]] Stereo renderMorphModPartition(std::span<const ScriptedEvent> params, std::size_t hostBlock,
-                                             MorphGridRecorder& rec) {
-    std::vector<ScriptedEvent> script(params.begin(), params.end());
-    script.insert(script.end(), kPartitionScript.begin(), kPartitionScript.end());
+// ---- Block-rate T6.14 (BR-112): plan-driven rendering, automation inside blocks ----
+
+/// A host block plan: @p pattern repeats to the end of the render; @p maxBlock is the declared maximum of setupProcessing.
+struct BlockPlan {
+    std::vector<std::size_t> pattern;
+    Steinberg::int32 maxBlock = 4096;
+};
+
+/// A Continuous-ID ramp [p0, p1] (absolute samples) from v0 to v1, held after p1; delivered as a host does (design 7).
+struct AutoRamp {
+    Steinberg::Vst::ParamID id = 0;
+    std::size_t p0 = 0;
+    std::size_t p1 = 0;
+    double v0 = 0.0;
+    double v1 = 0.0;
+};
+
+/// One lone point (a step on a Controller ID; a jump at sample 0 on a Continuous ID).
+struct AutoPoint {
+    Steinberg::Vst::ParamID id = 0;
+    std::size_t at = 0;
+    double value = 0.0;
+};
+
+struct Automation {
+    std::vector<AutoRamp> ramps;
+    std::vector<AutoPoint> points;
+    std::size_t flushAt = 0;         // absolute position of the zero-length call (0 = none); EVERY plan is cut there
+    std::vector<AutoPoint> flush;    // its points, all at offset 0 (empty = the call carries no change)
+};
+
+/// The 64 block sizes of the `varying` plan: raw mt19937 output only (the std distributions differ per library).
+[[nodiscard]] std::vector<std::size_t> varyingSizes() {
+    std::mt19937 rng(0x5EEDu);
+    std::vector<std::size_t> sizes;
+    for (int i = 0; i < 64; ++i) {
+        const double u = static_cast<double>(rng() >> 8) * 0x1.0p-24;
+        const double n = std::floor(std::exp(u * std::log(8193.0)));
+        sizes.push_back(static_cast<std::size_t>(std::clamp(n, 1.0, 8192.0)));
+    }
+    return sizes;
+}
+
+struct NamedPlan {
+    std::string name;
+    BlockPlan plan;
+};
+
+/// The partitions every leg compares against the 512 render (prepared with max 4096).
+[[nodiscard]] std::vector<NamedPlan> partitionPlans() {
+    std::vector<NamedPlan> plans;
+    for (const std::size_t n : {std::size_t{1}, std::size_t{7}, std::size_t{32}, std::size_t{65}, std::size_t{4096}}) {
+        plans.push_back({.name = std::to_string(n), .plan = BlockPlan{.pattern = {n}, .maxBlock = 4096}});
+    }
+    plans.push_back({.name = "8192", .plan = BlockPlan{.pattern = {8192}, .maxBlock = 8192}});
+    plans.push_back({.name = "varying", .plan = BlockPlan{.pattern = varyingSizes(), .maxBlock = 8192}});
+    plans.push_back({.name = "max>actual", .plan = BlockPlan{.pattern = {512}, .maxBlock = 8192}});
+    return plans;
+}
+
+[[nodiscard]] BlockPlan referencePlan() { return BlockPlan{.pattern = {512}, .maxBlock = 4096}; }
+
+/// Renders kPartitionScript's notes plus @p a as a host does: per block, the notes and points inside it at their
+/// offsets, a ramp as two knots on its line (max(blockStart, p0) and min(blockEnd - 1, p1)), every block cut at
+/// a.flushAt, where a zero-length call follows. The observer (when given) is attached on EVERY arm (before prepare,
+/// detached while inactive: the main_page_sanity_test.cpp pattern), so the reference and the partitions run the same
+/// engine path.
+[[nodiscard]] Stereo renderPlan(const Automation& a, const BlockPlan& plan, MorphGridRecorder* rec) {
+    REQUIRE_FALSE(plan.pattern.empty());
     ProcessorFixture fx;
-    fx.proc->setEngineObserverForTest(&rec);
-    REQUIRE(fx.prepare(kSampleRate, 4096) == Steinberg::kResultOk);
-    fx.renderScript(std::span<const ScriptedEvent>(script), kPartitionTotal, hostBlock);
+    if (rec != nullptr) {
+        fx.proc->setEngineObserverForTest(rec);
+    }
+    REQUIRE(fx.prepare(kSampleRate, plan.maxBlock) == Steinberg::kResultOk);
+    fx.reserveCapture(kPartitionTotal);
+
+    Krate::Test::EventList ev;
+    MultiParamChanges pc;
+    pc.reserve(16);
+    struct Knot {
+        Steinberg::Vst::ParamID id;
+        Steinberg::int32 offset;
+        double value;
+    };
+    std::vector<Knot> knots;
+    knots.reserve(64);
+
+    std::size_t start = 0;
+    std::size_t idx = 0;
+    bool flushed = a.flushAt == 0u;
+    while (start < kPartitionTotal) {
+        if (!flushed && start == a.flushAt) {
+            pc.clear();
+            for (const AutoPoint& f : a.flush) {
+                pc.queueFor(f.id).addTestPoint(0, f.value);
+            }
+            REQUIRE(fx.processBlock(0, nullptr, a.flush.empty() ? nullptr : &pc) == Steinberg::kResultOk);
+            pc.clear();
+            flushed = true;
+            continue;
+        }
+        std::size_t n = std::min(plan.pattern[idx % plan.pattern.size()], kPartitionTotal - start);
+        ++idx;
+        if (!flushed && start < a.flushAt) {
+            n = std::min(n, a.flushAt - start);
+        }
+        const std::size_t end = start + n;  // exclusive
+
+        ev.clear();
+        for (const ScriptedEvent& s : kPartitionScript) {
+            const auto at = static_cast<std::size_t>(s.sample);
+            if (at < start || at >= end) {
+                continue;
+            }
+            const auto offset = static_cast<Steinberg::int32>(at - start);
+            if (s.kind == ScriptedEvent::Kind::NoteOn) {
+                ev.addNoteOn(s.pitch, s.velocity, offset);
+            } else {
+                ev.addNoteOff(s.pitch, offset);
+            }
+        }
+
+        knots.clear();
+        for (const AutoPoint& p : a.points) {
+            if (p.at >= start && p.at < end) {
+                knots.push_back({.id = p.id, .offset = static_cast<Steinberg::int32>(p.at - start), .value = p.value});
+            }
+        }
+        for (const AutoRamp& r : a.ramps) {
+            if (r.p0 > end - 1u || r.p1 < start) {
+                continue;
+            }
+            const std::size_t first = std::max(start, r.p0);
+            const std::size_t last = std::min(end - 1u, r.p1);
+            const auto onLine = [&r](std::size_t s) {
+                return r.v0 + (r.v1 - r.v0) * (static_cast<double>(s) - static_cast<double>(r.p0)) /
+                                  static_cast<double>(r.p1 - r.p0);
+            };
+            knots.push_back({.id = r.id, .offset = static_cast<Steinberg::int32>(first - start), .value = onLine(first)});
+            if (last != first) {
+                knots.push_back({.id = r.id, .offset = static_cast<Steinberg::int32>(last - start), .value = onLine(last)});
+            }
+        }
+        std::stable_sort(knots.begin(), knots.end(), [](const Knot& x, const Knot& y) {
+            return x.id != y.id ? x.id < y.id : x.offset < y.offset;
+        });
+        pc.clear();
+        for (const Knot& k : knots) {
+            pc.queueFor(k.id).addTestPoint(k.offset, k.value);
+        }
+
+        REQUIRE(fx.processBlock(n, &ev, &pc) == Steinberg::kResultOk);
+        start = end;
+    }
     fx.proc->setActive(0u);
-    fx.proc->setEngineObserverForTest(nullptr);
+    if (rec != nullptr) {
+        fx.proc->setEngineObserverForTest(nullptr);
+    }
     return takeCapture(fx);
+}
+
+// The PartitionInvariance script with @p params (all at sample 0) in front, rendered under @p plan.
+[[nodiscard]] Stereo renderMorphModPartition(std::span<const ScriptedEvent> params, const BlockPlan& plan,
+                                             MorphGridRecorder& rec) {
+    Automation a;
+    for (const ScriptedEvent& p : params) {
+        a.points.push_back({.id = p.id, .at = static_cast<std::size_t>(p.sample), .value = p.value});
+    }
+    return renderPlan(a, plan, &rec);
 }
 
 // Source (1003) + Amount 1 (1004 = 1.0) + Morph Position 0.5 (105) + the source's own @p extras, all at sample 0.
@@ -269,7 +430,7 @@ void requireMorphModPartitionInvariance(double sourceNorm, std::initializer_list
     const std::span<const ScriptedEvent> p(params);
 
     MorphGridRecorder refRec(kMorphGridRows);
-    const Stereo ref = renderMorphModPartition(p, 512, refRec);
+    const Stereo ref = renderMorphModPartition(p, referencePlan(), refRec);
 
     // Non-vacuity: the modulation moved the target off b = 0.5 at least once.
     std::size_t moved = 0;
@@ -283,11 +444,10 @@ void requireMorphModPartitionInvariance(double sourceNorm, std::initializer_list
     REQUIRE_FALSE(refRec.targets.empty());
     REQUIRE(moved >= 1u);
 
-    for (const std::size_t hostBlock : {std::size_t{1}, std::size_t{7}, std::size_t{32}, std::size_t{65},
-                                        std::size_t{4096}}) {
-        INFO("host block = " << hostBlock);
+    for (const NamedPlan& np : partitionPlans()) {
+        INFO("host block plan = " << np.name);
         MorphGridRecorder rec(kMorphGridRows);
-        const Stereo got = renderMorphModPartition(p, hostBlock, rec);
+        const Stereo got = renderMorphModPartition(p, np.plan, rec);
         requireNoMismatches(got, ref);
     }
 }
@@ -303,14 +463,17 @@ TEST_CASE("Profundum_MidiEventTranslation", "[profundum][processor][midi]") {
             REQUIRE(s.sample % 32 != 0);
         }
 
-        const auto render = [&](std::size_t hostBlock) {
+        const auto render = [&](const BlockPlan& plan) { return renderPlan(Automation{}, plan, nullptr); };
+
+        // The plan renderer with no automation is the fixture's renderScript.
+        {
             ProcessorFixture fx;
             REQUIRE(fx.prepare(kSampleRate, 4096) == Steinberg::kResultOk);
-            fx.renderScript(std::span<const ScriptedEvent>(script), kTotal, hostBlock);
-            return takeCapture(fx);
-        };
+            fx.renderScript(std::span<const ScriptedEvent>(script), kTotal, 512);
+            requireNoMismatches(render(referencePlan()), takeCapture(fx));
+        }
 
-        const Stereo ref = render(512);
+        const Stereo ref = render(referencePlan());
         const double refDbL = rmsDb(std::span<const float>(ref.l), 24000, 96000);
         const double refDbR = rmsDb(std::span<const float>(ref.r), 24000, 96000);
         WARN("PartitionInvariance: 512 render rmsDb[24000, 96000) L = " << refDbL
@@ -318,10 +481,9 @@ TEST_CASE("Profundum_MidiEventTranslation", "[profundum][processor][midi]") {
         REQUIRE(refDbL >= -40.0);  // non-vacuity precondition
         REQUIRE(refDbR >= -40.0);
 
-        for (const std::size_t hostBlock : {std::size_t{1}, std::size_t{7}, std::size_t{32},
-                                            std::size_t{65}, std::size_t{4096}}) {
-            INFO("host block = " << hostBlock);
-            const Stereo got = render(hostBlock);
+        for (const NamedPlan& np : partitionPlans()) {
+            INFO("host block plan = " << np.name);
+            const Stereo got = render(np.plan);
             requireNoMismatches(got, ref);
         }
     }
@@ -569,5 +731,113 @@ TEST_CASE("Profundum_MidiEventTranslation", "[profundum][processor][midi]") {
     SECTION("PartitionInvarianceMorphMod_ModWheel") {
         // Mod Wheel (6) = 1.0, constant from sample 0.
         requireMorphModPartitionInvariance(1.0, {paramAtZero(::Profundum::kModWheelId, 1.0)});
+    }
+}
+
+// ---- Block-rate T6.14 (BR-112; B1): automation inside blocks, controller streams, 8192 and varying blocks ----
+// Ramps on the Continuous IDs (Output Gain, Weight macro, Morph Position, Output Ceiling) are delivered as a host does
+// (design 7: two knots per block on the ramp's line); Pitch Bend and Mod Wheel are streams of lone points (Controller:
+// every point a step); one zero-length call at 92003 carries a Weight jump. Every plan, the 512 reference included,
+// is cut at that position. Bars: 1e-4 of the reference peak per channel (a curve sampled from other knots on the same
+// line may differ in its last bits), the engine's morph target at every grid point within 1e-6.
+namespace {
+
+constexpr std::size_t kFlushAt = 92003;
+
+[[nodiscard]] Automation makeAutomation(bool withFlushPoint) {
+    namespace P = ::Profundum;
+    Automation a;
+    a.points = {{.id = P::kOutputGainId, .at = 0, .value = 0.8},
+                {.id = P::kMacroWeightId, .at = 0, .value = 0.5},
+                {.id = P::kMorphPositionId, .at = 0, .value = 0.0},
+                {.id = P::kOutputCeilingId, .at = 0, .value = 1.0}};
+    a.ramps = {{.id = P::kOutputGainId, .p0 = 10007, .p1 = 30011, .v0 = 0.8, .v1 = 0.5},
+               {.id = P::kMacroWeightId, .p0 = 35003, .p1 = 60013, .v0 = 0.5, .v1 = 0.85},
+               {.id = P::kMorphPositionId, .p0 = 5003, .p1 = 80021, .v0 = 0.0, .v1 = 1.0},
+               {.id = P::kOutputCeilingId, .p0 = 62011, .p1 = 90001, .v0 = 1.0, .v1 = 0.6}};
+    constexpr double kTwoPi = 6.283185307179586;
+    for (std::size_t k = 0; 21011 + 173 * k <= 41011; ++k) {
+        a.points.push_back({.id = P::kPitchBendId,
+                            .at = 21011 + 173 * k,
+                            .value = 0.5 + 0.3 * std::sin(kTwoPi * static_cast<double>(k) / 30.0)});
+    }
+    a.points.push_back({.id = P::kPitchBendId, .at = 41185, .value = 0.5});
+    for (std::size_t k = 0; 45007 + 211 * k <= 70003; ++k) {
+        a.points.push_back(
+            {.id = P::kModWheelId,
+             .at = 45007 + 211 * k,
+             .value = std::clamp(0.5 + 0.5 * std::sin(kTwoPi * static_cast<double>(k) / 25.0), 0.0, 1.0)});
+    }
+    a.flushAt = kFlushAt;
+    if (withFlushPoint) {
+        a.flush = {{.id = P::kMacroWeightId, .at = 0, .value = 0.3}};
+    }
+    return a;
+}
+
+[[nodiscard]] float maxAbsDiff(const Stereo& a, const Stereo& b) {
+    REQUIRE(a.l.size() == b.l.size());
+    REQUIRE(a.r.size() == b.r.size());
+    float d = 0.0f;
+    for (std::size_t i = 0; i < a.l.size(); ++i) {
+        d = std::max(d, std::fabs(a.l[i] - b.l[i]));
+    }
+    for (std::size_t i = 0; i < a.r.size(); ++i) {
+        d = std::max(d, std::fabs(a.r[i] - b.r[i]));
+    }
+    return d;
+}
+
+}  // namespace
+
+TEST_CASE("Profundum_PartitionInvarianceAutomation", "[profundum][processor][midi][block-rate]") {
+    const Automation a = makeAutomation(true);
+
+    // Positions that start a ramp / stream, end a ramp, or carry the flush are no multiple of any partition.
+    for (const std::size_t at : {std::size_t{5003}, std::size_t{10007}, std::size_t{30011}, std::size_t{35003},
+                                 std::size_t{60013}, std::size_t{62011}, std::size_t{80021}, std::size_t{90001},
+                                 std::size_t{21011}, std::size_t{41185}, std::size_t{45007}, kFlushAt}) {
+        INFO("position " << at);
+        for (const std::size_t m : {std::size_t{7}, std::size_t{32}, std::size_t{65}, std::size_t{4096},
+                                    std::size_t{8192}}) {
+            REQUIRE(at % m != 0u);
+        }
+    }
+
+    MorphGridRecorder refRec(kMorphGridRows);
+    const Stereo ref = renderPlan(a, referencePlan(), &refRec);
+    const float refPeak = stereoPeak(ref, 0, kPartitionTotal);
+    WARN("PartitionInvarianceAutomation: 512 reference peak = " << refPeak << ", grid records = "
+                                                               << refRec.targets.size());
+
+    // Non-vacuity.
+    REQUIRE(refPeak >= kAudibleFloor);
+    const Stereo plain = renderPlan(Automation{}, referencePlan(), nullptr);
+    const float automationEffect = maxAbsDiff(ref, plain);
+    WARN("automation vs notes alone: max |diff| = " << automationEffect);
+    REQUIRE(automationEffect > 1.0e-2f * refPeak);
+    const Stereo noFlush = renderPlan(makeAutomation(false), referencePlan(), nullptr);
+    const float flushEffect = maxAbsDiff(ref, noFlush);
+    WARN("zero-length flush vs none: max |diff| = " << flushEffect);
+    REQUIRE(flushEffect > 0.0f);
+    std::vector<float> distinct = refRec.targets;
+    std::sort(distinct.begin(), distinct.end());
+    distinct.erase(std::unique(distinct.begin(), distinct.end()), distinct.end());
+    REQUIRE(distinct.size() >= 20u);
+
+    for (const NamedPlan& np : partitionPlans()) {
+        INFO("host block plan = " << np.name);
+        MorphGridRecorder rec(kMorphGridRows);
+        const Stereo got = renderPlan(a, np.plan, &rec);
+        const float diff = maxAbsDiff(got, ref);
+        WARN("plan " << np.name << ": max |diff| = " << diff << " (bar " << 1.0e-4f * refPeak << ")");
+        REQUIRE(diff <= 1.0e-4f * refPeak);
+        REQUIRE(rec.targets.size() == refRec.targets.size());
+        float worstTarget = 0.0f;
+        for (std::size_t i = 0; i < rec.targets.size(); ++i) {
+            worstTarget = std::max(worstTarget, std::fabs(rec.targets[i] - refRec.targets[i]));
+        }
+        INFO("worst morph target difference = " << worstTarget);
+        REQUIRE(worstTarget <= 1.0e-6f);
     }
 }

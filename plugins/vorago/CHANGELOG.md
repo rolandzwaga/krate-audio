@@ -5,6 +5,24 @@ All notable changes to Vorago will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2] - 2026-12-12
+
+### Changed
+
+- **Spectral stages keep their FFT sizes and latency in milliseconds at every sample rate**, so they sound as at 44.1 kHz.
+- **Channel pressure follows the engine's 64-sample tick at its own sample offset** instead of once per buffer; dense channel-pressure passages differ by up to 2 dB in one band.
+- **The body's level follower no longer jumps with the note's phase**, so low notes on bodies like Ice Shelf hold a steady level from note to note and sound the same at every sample rate. Many presets come in fuller over their first seconds, up to about 8 dB on Chamber Drone; the settled level is unchanged.
+
+### Fixed
+
+- **Automation, pedal and controller values no longer depend on the host's buffer size** — parameters are delivered by class (stepped values at their exact sample, continuous values on the engine grid).
+- **The tidal fog of the smear no longer jumps when the host buffer does not end on the control grid.**
+- **At high sample rates, noise colours, resonance glides, noise-filter wander and the noise bus stereo width behave as at 44.1 kHz.**
+- **Reconfiguring the plugin after automated playback renders like a freshly loaded instance.**
+- **Glass, Metal Plate and Ice bodies settle on the exact note pitch at every sample rate.** Their modes could stop up to half a cent short, by an amount the sample rate decided; on Ice Shelf a mode beside the note's 41st partial rang up to 11 dB louder at 96 kHz than at 44.1 kHz.
+- **The Radio Static noise keeps its brightness above 44.1 kHz** — its low-pass now keeps the response it has at 44.1 kHz at 88.2 to 192 kHz.
+- **The first note after the sound has died away is voiced like a fresh instance** — the engine no longer keeps the previous voice assignment once everything is silent.
+
 ## [1.1.1] - 2026-12-01
 
 ### Fixed

@@ -50,6 +50,15 @@ abbreviations (`Mod` not `Modulation`); inconsistent terms (`Mix` not `DryWet`).
   node tools/run-gate.js --filter '~[performance]~[perf]~[benchmark]~[!benchmark]' plugin_tests   # sharded, see root CLAUDE.md; CPU lane alone: node tools/run-cpu-tests.js plugin_tests
   node tools/run-gate.js --filter '~[performance]~[perf]~[benchmark]~[!benchmark]' approval_tests   # sharded, see root CLAUDE.md; CPU lane alone: node tools/run-cpu-tests.js approval_tests
   ```
+- **Allocation and block-rate tests:** `tests/unit/process_allocation_test.cpp` (`Iterum_ProcessAllocatesNothing`,
+  `[rt][process-alloc]`) and `tests/unit/block_rate_test.cpp` (cases `Iterum_BlockRate_<group>_<k>`, tag `[block-rate]`,
+  `[long]` on the preset sweeps and the extra rates 88.2 / 96 / 176.4 kHz; the hidden `Iterum_BlockRate_ReferenceFingerprint`
+  writes the 44.1 kHz / 512 render that `tools/compare-block-rate-fingerprints.js` compares before and after a change). The rows
+  that still fail are `tests/block_rate_baseline.txt`: it only shrinks (never add a row, loosen a bar, drop a block size, rate
+  or scenario). Run `node tools/run-gate.js --filter '[block-rate]~[long]' plugin_tests`.
+  **Process path:** the shared `Krate::Plugins::HostBlockSlicer` (`plugins/shared/src/processor/block_slicer.h`) reads every
+  parameter point and event and calls this Processor's handler members; no private `getPoint` / `getEvent` loop.
+  Slice cap `kMaxSlice` = 2048, every engine and buffer prepared to it; `SliceClocks::cell` = `cell_` (a 512-sample cell at the 44.1 kHz reference, `ControlClock::referenceTime`). Iterum's two test targets are `plugin_tests` and `approval_tests`; gate both for output changes.
 - **pluginval:** `tools/pluginval.exe --strictness-level 5 --validate "build/windows-x64-release/VST3/Release/Iterum.vst3"`
 - **Editor zoom** (`specs/ui-zoom/`): the `ZoomMenu` dropdown between the logo and the mode tabs; `createView` calls
   `enableZoom`, the preset browser and save dialog are sized with `frameDesignRect`, and the tap editor clamps its

@@ -652,6 +652,26 @@ const std::vector<LimiterHeadroomTrim> kLimiterHeadroomTrims = {
     {.kit="Orchestral", .pad=1, .levelDb=-0.9},            {.kit="Rock Big Room", .pad=16, .levelDb=-1.1},
     {.kit="Latin Perc", .pad=20, .levelDb=-2.2},           {.kit="Experimental FX Kit", .pad=8, .levelDb=-0.3},
     {.kit="Glass Bell Garden", .pad=31, .levelDb=-0.5},
+    // Fix plan T9.60 (ruling run24-T9.60-r3): the String loop is linear now,
+    // so this pad's hottest velocity-127 hits keep the peak the old clipping
+    // shaved off (-0.95 dBTP at 48 kHz); the same trim at every rate.
+    {.kit="World Metal", .pad=22, .levelDb=-0.5},
+};
+
+// Fix plan T5.78 (block-rate audit, RULE-1209-MEMBRUM-UNNATURAL-LIMITER): the
+// trims above were cut at 48 kHz. At 44.1 kHz, the voicing reference, these
+// pads read above -1 dBTP on the same probe (worst of 32 hits at velocity 127;
+// Drone and Sustain 60 -0.75, 61 -0.44 (48 kHz -0.79), 63 +0.52 (48 kHz
+// -0.17); Ghost Bones 41 -0.59, 43 -0.21 (48 kHz -0.83), 49 -0.93; Glass Bell
+// Garden 66 -0.21), so their Level comes down by the dB given, to about
+// -1.6 dBTP at the louder of 44.1 and 48 kHz. Applied after the T5.14
+// restores, so it is a Level cut on every pad (several restores leave Level at
+// 1.0 and the rest in Body Trim), never a Body Trim cut.
+const std::vector<LimiterHeadroomTrim> kReferenceRateLimiterTrims = {
+    {.kit="Drone and Sustain", .pad=24, .levelDb=-0.8},    {.kit="Drone and Sustain", .pad=25, .levelDb=-1.2},
+    {.kit="Drone and Sustain", .pad=27, .levelDb=-2.1},    {.kit="Ghost Bones", .pad=5, .levelDb=-1.0},
+    {.kit="Ghost Bones", .pad=7, .levelDb=-1.4},           {.kit="Ghost Bones", .pad=13, .levelDb=-0.7},
+    {.kit="Glass Bell Garden", .pad=30, .levelDb=-1.4},
 };
 
 // Fix plan T5.14 (user rulings at the phase-5 kit review, 2026-11-25): the
@@ -1240,6 +1260,19 @@ static int run(int argc, char* argv[]) {
                 return 1;
             }
             applyKitRestoreKnobs(pad, knobs);
+        }
+
+        // Fix plan T5.78: the limiter-headroom Level trims at 44.1 kHz.
+        for (const auto& trim : kReferenceRateLimiterTrims) {
+            if (kit.name != trim.kit)
+                continue;
+            auto& pad = pads[static_cast<std::size_t>(trim.pad)];
+            if (pad.enabled < 0.5) {
+                std::cout << "  REFERENCE-RATE LIMITER TRIM: " << kit.name << " pad " << trim.pad
+                          << " is disabled\n";
+                return 1;
+            }
+            pad.level *= std::pow(10.0, trim.levelDb / 20.0);
         }
 
         // Fix plan T1.22: store base values that play these fields at the

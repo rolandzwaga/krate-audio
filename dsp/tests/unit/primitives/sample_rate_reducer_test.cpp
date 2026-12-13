@@ -12,9 +12,18 @@
 
 #include <krate/dsp/primitives/sample_rate_reducer.h>
 #include <spectral_analysis.h>
+#include <allocation_detector.h>
+#include "dsp_partition_check.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <complex>
+#include <cstdint>
+#include <numbers>
+#include <span>
+#include <string>
+#include <vector>
 
 using Catch::Approx;
 using namespace Krate::DSP;
@@ -531,4 +540,399 @@ TEST_CASE("SampleRateReducer factor=16 intermediate case", "[samplerate][layer1]
 
     REQUIRE(uniqueValues.size() >= 6);
     REQUIRE(uniqueValues.size() <= 12);
+}
+
+// =============================================================================
+// Block-rate audit T5.13 (BR-011, BR-117, BR-163): the factor and the smoothing
+// against a reference rate (shared-design 2.18)
+// =============================================================================
+
+namespace {
+
+constexpr std::array<double, 6> kSrrRates{44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+
+/// Mean length of the held runs of a ZOH render of the ramp x[n] = n (the first
+/// and the last, partial, runs left out). A held level is an input sample, an
+/// integer; a sub-sample edge's blend between two levels is not one and starts
+/// no run.
+double srrMeanRunLength(SampleRateReducer& reducer, std::size_t numSamples) {
+    std::vector<float> y(numSamples);
+    for (std::size_t i = 0; i < numSamples; ++i) {
+        y[i] = reducer.process(static_cast<float>(i));
+    }
+    std::size_t first = 0;
+    std::size_t last = 0;
+    std::size_t transitions = 0;
+    float level = y[0];
+    for (std::size_t i = 1; i < numSamples; ++i) {
+        if (y[i] != level && y[i] == std::floor(y[i])) {
+            level = y[i];
+            if (transitions == 0) first = i;
+            last = i;
+            ++transitions;
+        }
+    }
+    if (transitions < 2) return 0.0;
+    return static_cast<double>(last - first) / static_cast<double>(transitions - 1);
+}
+
+/// The 63 % step-response time (the time constant) in ms of the output smoother:
+/// factor 1, a unit step, the one-pole's pole read from two successive residuals.
+double srrSmoothingTimeMs(SampleRateReducer& reducer, double fs) {
+    std::array<float, 8> y{};
+    for (auto& v : y) v = reducer.process(1.0f);
+    const double pole = (1.0 - static_cast<double>(y[3])) / (1.0 - static_cast<double>(y[2]));
+    return -1000.0 / (fs * std::log(pole));
+}
+
+} // namespace
+
+TEST_CASE("SampleRateReducer: with a reference rate the effective rate and smoothing are the same in Hz at every rate (BR-117)",
+          "[sample_rate_reducer][rate]") {
+    SECTION("factor and smoothing against 44.1 kHz at six rates; no reference keeps today's hold") {
+        // 44.1 kHz smoothing time, the reference of every rate below
+        double smoothingMs44 = 0.0;
+        {
+            SampleRateReducer reducer;
+            reducer.setReferenceRate(44100.0);
+            reducer.prepare(44100.0);
+            reducer.setReductionFactor(1.0f);
+            reducer.setSmoothness(0.5f);
+            smoothingMs44 = srrSmoothingTimeMs(reducer, 44100.0);
+        }
+
+        for (const double fs : kSrrRates) {
+            INFO("fs " << fs);
+            const auto oneSecond = static_cast<std::size_t>(fs);
+
+            // Factor 4 against 44.1 kHz: a hold of 4 x fs / 44100 samples, the same 11.025 kHz at every rate
+            {
+                SampleRateReducer reducer;
+                reducer.setReferenceRate(44100.0);
+                reducer.prepare(fs);
+                reducer.setReductionFactor(4.0f);
+                reducer.setMode(SampleRateReducer::Mode::ZOH);
+                reducer.setJitter(0.0f);
+                reducer.setSmoothness(0.0f);
+                const double expected = 4.0 * fs / 44100.0;
+                const double runLength = srrMeanRunLength(reducer, oneSecond);
+                INFO("mean run length " << runLength << " samples, expected " << expected);
+                CHECK(std::abs(runLength - expected) <= 0.01 * expected);
+            }
+
+            // Smoothing 0.5: the same time constant in ms as at 44.1 kHz
+            {
+                SampleRateReducer reducer;
+                reducer.setReferenceRate(44100.0);
+                reducer.prepare(fs);
+                reducer.setReductionFactor(1.0f);
+                reducer.setSmoothness(0.5f);
+                const double ms = srrSmoothingTimeMs(reducer, fs);
+                INFO("smoothing time " << ms << " ms, at 44.1 kHz " << smoothingMs44 << " ms");
+                CHECK(std::abs(ms - smoothingMs44) <= 0.02 * smoothingMs44);
+            }
+
+            // Without a reference: today's behaviour, a hold of 4 host samples at every rate
+            {
+                SampleRateReducer reducer;
+                reducer.prepare(fs);
+                reducer.setReductionFactor(4.0f);
+                const double runLength = srrMeanRunLength(reducer, oneSecond);
+                INFO("no reference: mean run length " << runLength);
+                CHECK(std::abs(runLength - 4.0) <= 0.04);
+            }
+
+            // No allocation after prepare()
+            {
+                SampleRateReducer reducer;
+                reducer.setReferenceRate(44100.0);
+                reducer.prepare(fs);
+                reducer.setReductionFactor(7.0f);
+                reducer.setJitter(0.5f);
+                reducer.setSmoothness(0.3f);
+                std::vector<float> buffer(512, 0.25f);
+                TestHelpers::AllocationScope scope;
+                for (std::size_t at = 0; at < oneSecond; at += buffer.size()) {
+                    reducer.process(buffer.data(), buffer.size());
+                }
+                CHECK(scope.getAllocationCount() == 0);
+            }
+        }
+    }
+
+    SECTION("factor 1 is the identity at every rate, a reference set") {
+        SampleRateReducer reducer;
+        reducer.setReferenceRate(44100.0);
+        reducer.prepare(192000.0);
+        reducer.setReductionFactor(1.0f);
+        std::vector<float> input(4096);
+        generateSine(input.data(), input.size(), 1234.5f, 192000.0f, 0.7f);
+        bool identical = true;
+        for (const float x : input) {
+            identical = identical && (reducer.process(x) == x);
+        }
+        CHECK(identical);
+    }
+
+    SECTION("a reference equal to the rate gives the no-reference output sample for sample") {
+        SampleRateReducer plain;
+        SampleRateReducer referenced;
+        plain.prepare(44100.0);
+        referenced.setReferenceRate(44100.0);
+        referenced.prepare(44100.0);
+        for (auto* r : {&plain, &referenced}) {
+            r->setReductionFactor(4.7f);
+            r->setMode(SampleRateReducer::Mode::Linear);
+            r->setJitter(0.3f);
+            r->setSmoothness(0.4f);
+        }
+        std::vector<float> input(8192);
+        generateSine(input.data(), input.size(), 3456.0f, 44100.0f, 0.8f);
+        bool identical = true;
+        for (const float x : input) {
+            identical = identical && (plain.process(x) == referenced.process(x));
+        }
+        CHECK(identical);
+    }
+
+    SECTION("partition invariant with a reference and jitter") {
+        constexpr double fs = 96000.0;
+        std::vector<float> input(static_cast<std::size_t>(fs));
+        generateSine(input.data(), input.size(), 2345.0f, static_cast<float>(fs), 0.6f);
+        auto factory = [] {
+            SampleRateReducer r;
+            r.setReferenceRate(44100.0);
+            r.prepare(fs);
+            r.setReductionFactor(4.0f);
+            r.setMode(SampleRateReducer::Mode::Linear);
+            r.setJitter(0.5f);
+            r.setSmoothness(0.3f);
+            return r;
+        };
+        auto render = [](SampleRateReducer& r, std::span<const float> in, std::span<float> out, std::size_t offset,
+                         std::size_t n) {
+            std::copy(in.begin() + static_cast<std::ptrdiff_t>(offset),
+                      in.begin() + static_cast<std::ptrdiff_t>(offset + n),
+                      out.begin() + static_cast<std::ptrdiff_t>(offset));
+            r.process(out.data() + offset, n);
+        };
+        Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input));
+    }
+}
+
+// =============================================================================
+// Block-rate audit T9.71 (user listening 2026-12-12, Disrumpo's Sharp Focus and
+// Sample Rate Crush): the hold sounds the same at every rate as at 44.1 kHz
+// =============================================================================
+
+namespace {
+
+/// One second of a fixed sum of 256 sines at random frequencies, uniform 5 - 15 kHz, and random phases: a
+/// noise-like top band (Sharp Focus' Aliasing band) whose hold aliases fill every band below it, the same
+/// continuous signal at every rate
+std::vector<float> srrGridSignal(double fs) {
+    constexpr int kPartials = 256;
+    std::array<double, kPartials> freq{};
+    std::array<double, kPartials> phase{};
+    std::uint32_t seed = 0x1234567u;
+    const auto next = [&seed] {
+        seed = seed * 1664525u + 1013904223u;
+        return static_cast<double>(seed >> 8) / 16777216.0;
+    };
+    for (std::size_t k = 0; k < freq.size(); ++k) {
+        freq[k] = 5000.0 + 10000.0 * next();
+        phase[k] = 2.0 * std::numbers::pi * next();
+    }
+    std::vector<float> x(static_cast<std::size_t>(fs));
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        const double t = static_cast<double>(i) / fs;
+        double sum = 0.0;
+        for (std::size_t k = 0; k < freq.size(); ++k) sum += std::sin(2.0 * std::numbers::pi * freq[k] * t + phase[k]);
+        x[i] = static_cast<float>(0.02 * sum);
+    }
+    return x;
+}
+
+/// The block-rate probe's band measure (block_rate_probe.h bandEnergiesDb, which this executable cannot include):
+/// continuous-time power of y from 0.1 s on, in 24 log bands 40 Hz - 16 kHz, a band more than 60 dB below the
+/// strongest read as -60 dB
+std::vector<double> srrGridBandsDb(const std::vector<float>& y, double fs) {
+    constexpr int kBands = 24;
+    constexpr double kLo = 40.0;
+    constexpr double kHi = 16000.0;
+    const auto from = static_cast<std::size_t>(0.1 * fs);
+    const std::size_t len = y.size() - from;
+    std::size_t n = 1;
+    while (n < std::max(len, static_cast<std::size_t>(fs))) n <<= 1;
+    std::vector<std::complex<double>> a(n);
+    for (std::size_t i = 0; i < len; ++i) a[i] = y[from + i];
+    for (std::size_t i = 1, j = 0; i < n; ++i) {
+        std::size_t bit = n >> 1;
+        for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) std::swap(a[i], a[j]);
+    }
+    for (std::size_t span = 2; span <= n; span <<= 1) {
+        const double ang = -2.0 * std::numbers::pi / static_cast<double>(span);
+        const std::complex<double> wl(std::cos(ang), std::sin(ang));
+        for (std::size_t i = 0; i < n; i += span) {
+            std::complex<double> w(1.0, 0.0);
+            for (std::size_t k = 0; k < span / 2; ++k) {
+                const std::complex<double> u = a[i + k];
+                const std::complex<double> v = a[i + k + span / 2] * w;
+                a[i + k] = u + v;
+                a[i + k + span / 2] = u - v;
+                w *= wl;
+            }
+        }
+    }
+    std::vector<double> e(kBands, 0.0);
+    const double df = fs / static_cast<double>(n);
+    const double ratio = std::pow(kHi / kLo, 1.0 / kBands);
+    for (std::size_t k = 1; k < n / 2; ++k) {
+        const double f = static_cast<double>(k) * df;
+        if (f < kLo || f >= kHi) continue;
+        const int b = std::min(kBands - 1, static_cast<int>(std::floor(std::log(f / kLo) / std::log(ratio))));
+        e[static_cast<std::size_t>(b)] += 2.0 * std::norm(a[k]) / static_cast<double>(n) / fs;
+    }
+    const double mx = *std::max_element(e.begin(), e.end());
+    std::vector<double> db(kBands);
+    for (std::size_t b = 0; b < e.size(); ++b) db[b] = 10.0 * std::log10(std::max(e[b], mx * 1e-6 + 1e-300));
+    return db;
+}
+
+struct SrrGridSetting {
+    const char* name;
+    float factor;
+    SampleRateReducer::Mode mode;
+    float jitter;
+    float smoothness;
+};
+
+/// Disrumpo's settings at fs: the factor against 44.1 kHz on the reference grid (at 44.1 kHz the reference equals
+/// the rate, as a 44.1 kHz host runs it)
+std::vector<float> srrGridRender(const SrrGridSetting& s, double fs, const std::vector<float>& input, bool grid = true) {
+    SampleRateReducer reducer;
+    reducer.setReferenceRate(44100.0);
+    reducer.setReferenceGrid(grid);
+    reducer.prepare(fs);
+    reducer.setReductionFactor(s.factor);
+    reducer.setMode(s.mode);
+    reducer.setJitter(s.jitter);
+    reducer.setSmoothness(s.smoothness);
+    std::vector<float> y(input.size());
+    for (std::size_t i = 0; i < input.size(); ++i) y[i] = reducer.process(input[i]);
+    return y;
+}
+
+constexpr std::array<SrrGridSetting, 3> kSrrGridSettings{{
+    {"factor 4 ZOH (Sharp Focus' Aliasing band)", 4.0f, SampleRateReducer::Mode::ZOH, 0.0f, 0.0f},
+    {"factor 8 ZOH", 8.0f, SampleRateReducer::Mode::ZOH, 0.0f, 0.0f},
+    {"factor 8 Linear, jitter 0.2, smoothness 0.15 (Sample Rate Crush band 1)", 8.0f, SampleRateReducer::Mode::Linear,
+     0.2f, 0.15f},
+}};
+
+} // namespace
+
+TEST_CASE("SampleRateReducer_ReferenceGridMatches44k1BandsAtEveryRate", "[sample_rate_reducer][rate][block-rate]") {
+    const std::vector<float> in44 = srrGridSignal(44100.0);
+    for (const SrrGridSetting& s : kSrrGridSettings) {
+        const std::vector<double> ref = srrGridBandsDb(srrGridRender(s, 44100.0, in44), 44100.0);
+        for (const double fs : {48000.0, 96000.0, 192000.0}) {
+            const std::vector<double> got = srrGridBandsDb(srrGridRender(s, fs, srrGridSignal(fs)), fs);
+            double s2 = 0.0;
+            double worst = 0.0;
+            std::string perBand;
+            for (std::size_t b = 0; b < ref.size(); ++b) {
+                const double d = got[b] - ref[b];
+                s2 += d * d;
+                if (std::abs(d) > std::abs(worst)) worst = d;
+                perBand += " " + std::to_string(static_cast<int>(std::lround(10.0 * d)));
+            }
+            const double distance = std::sqrt(s2 / static_cast<double>(ref.size()));
+            INFO(s.name << " at " << fs << " Hz: band distance " << distance << " dB (worst band " << worst
+                        << " dB), the probe's bar 1.5 dB; per band (0.1 dB, 40 Hz up):" << perBand);
+            CHECK(distance <= 1.5);
+        }
+    }
+}
+
+TEST_CASE("SampleRateReducer_ReferenceGridLatencyIdentityAndPartition", "[sample_rate_reducer][rate][block-rate]") {
+    SECTION("at 44.1 kHz the grid changes nothing, sample for sample") {
+        const std::vector<float> in44 = srrGridSignal(44100.0);
+        for (const SrrGridSetting& s : kSrrGridSettings) {
+            SampleRateReducer plain;
+            plain.prepare(44100.0);
+            plain.setReductionFactor(s.factor);
+            plain.setMode(s.mode);
+            plain.setJitter(s.jitter);
+            plain.setSmoothness(s.smoothness);
+            const std::vector<float> grid = srrGridRender(s, 44100.0, in44);
+            std::size_t differing = 0;
+            for (std::size_t i = 0; i < in44.size(); ++i) {
+                if (plain.process(in44[i]) != grid[i]) ++differing;
+            }
+            INFO(s.name << ": " << differing << " samples differ");
+            CHECK(differing == 0u);
+        }
+    }
+
+    SECTION("the grid's delay is latencySamples(), at most 0.25 ms (T9.43 r1 lane bar), 0 at 44.1 kHz") {
+        for (const double fs : kSrrRates) {
+            SampleRateReducer reducer;
+            reducer.setReferenceRate(44100.0);
+            reducer.setReferenceGrid(true);
+            reducer.prepare(fs);
+            reducer.setReductionFactor(1.0f);
+            const int latency = reducer.latencySamples();
+            const double ms = 1000.0 * latency / fs;
+            INFO(fs << " Hz: latency " << latency << " samples = " << ms << " ms");
+            CHECK(ms <= 0.25);
+            if (fs == 44100.0) {
+                CHECK(latency == 0);
+                continue;
+            }
+            CHECK(latency > 0);
+            // Factor 1 on the grid is the input, band-limited to 22.05 kHz and delayed by exactly latencySamples()
+            std::vector<float> input(static_cast<std::size_t>(0.1 * fs));
+            generateSine(input.data(), input.size(), 1000.0f, static_cast<float>(fs), 0.5f);
+            double worst = 0.0;
+            for (std::size_t i = 0; i < input.size(); ++i) {
+                const float y = reducer.process(input[i]);
+                if (i >= 64) worst = std::max(worst, std::abs(static_cast<double>(y - input[i - static_cast<std::size_t>(latency)])));
+            }
+            INFO("worst error against the input delayed by the latency " << worst);
+            CHECK(worst <= 1e-3);
+        }
+    }
+
+    SECTION("partition invariant on the grid with jitter, and no allocation") {
+        constexpr double fs = 96000.0;
+        const std::vector<float> input = srrGridSignal(fs);
+        auto factory = [] {
+            SampleRateReducer r;
+            r.setReferenceRate(44100.0);
+            r.setReferenceGrid(true);
+            r.prepare(fs);
+            r.setReductionFactor(8.0f);
+            r.setMode(SampleRateReducer::Mode::Linear);
+            r.setJitter(0.2f);
+            r.setSmoothness(0.15f);
+            return r;
+        };
+        auto render = [](SampleRateReducer& r, std::span<const float> in, std::span<float> out, std::size_t offset,
+                         std::size_t n) {
+            std::copy(in.begin() + static_cast<std::ptrdiff_t>(offset),
+                      in.begin() + static_cast<std::ptrdiff_t>(offset + n),
+                      out.begin() + static_cast<std::ptrdiff_t>(offset));
+            r.process(out.data() + offset, n);
+        };
+        Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input));
+
+        SampleRateReducer reducer = factory();
+        std::vector<float> buffer(512, 0.25f);
+        TestHelpers::AllocationScope scope;
+        for (int b = 0; b < 200; ++b) reducer.process(buffer.data(), buffer.size());
+        CHECK(scope.getAllocationCount() == 0);
+    }
 }

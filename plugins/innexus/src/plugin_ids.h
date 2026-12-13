@@ -29,7 +29,9 @@ static constexpr auto kSubCategories = "Instrument|Synth";
 
 // The state version writeComponentState writes (state/component_state.h). Version 3 stores every field in the
 // processor's own units (state-path Phase 5, T9.8); versions 1 and 2 are migrated by readComponentState.
-inline constexpr Steinberg::int32 kCurrentStateVersion = 3;
+// Version 4 has version 3's layout; Body Size and Body Material act from version 4 (block-rate audit BR-059, ruling
+// R23 (b)): an older stream loads them at their defaults, the sound it had.
+inline constexpr Steinberg::int32 kCurrentStateVersion = 4;
 
 // The state versions Processor::setState, Controller::setComponentState and the preset browser's load accept
 // (state-path-audit T7.2: one gate, so the two components never disagree on a stream). Every later block is

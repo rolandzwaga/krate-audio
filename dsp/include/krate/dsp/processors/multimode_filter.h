@@ -24,6 +24,7 @@
 #include <krate/dsp/primitives/smoother.h>
 #include <krate/dsp/primitives/oversampler.h>
 #include <krate/dsp/core/db_utils.h>
+#include <krate/dsp/core/control_clock.h>
 
 #include <algorithm>
 #include <array>
@@ -105,6 +106,8 @@ public:
     static constexpr float kMaxDrive = 24.0f;
     static constexpr float kDefaultSmoothingMs = 5.0f;
     static constexpr size_t kMaxStages = 4;
+    /// process() reconfigures its biquads once per this many samples at 44.1 kHz (the same time at every rate)
+    static constexpr size_t kCoefficientTickSamples = 32;
 
     // -------------------------------------------------------------------------
     // Lifecycle
@@ -153,20 +156,26 @@ public:
         // Pre-allocate oversampled buffer
         oversampledBuffer_.resize(maxBlockSize * 2);  // 2x oversampling
 
+        // process()'s coefficient grid, defined in time (block-rate audit T2.24, design 2.8)
+        coeffClock_.prepare(ControlClock::referenceTime(kCoefficientTickSamples, sampleRate));
+
         // Reset filter state
         reset();
 
-        // Initial coefficient calculation
-        updateCoefficients();
+        // Initial coefficient calculation (the smoothers were just snapped to the parameters)
+        updateCoefficientsFromSmoothed();
     }
 
     /// @brief Reset filter state without reallocation
-    /// @note Real-time safe
+    /// @note Real-time safe. Rewinds process()'s coefficient grid; the next process() starts on the
+    ///       parameters it was given (no glide), as a fresh filter does.
     void reset() noexcept {
         for (auto& stage : stages_) {
             stage.reset();
         }
         oversampler_.reset();
+        coeffClock_.reset();
+        primed_ = false;
     }
 
     // -------------------------------------------------------------------------
@@ -176,26 +185,44 @@ public:
     /// @brief Process audio buffer with current settings
     /// @param buffer Audio samples (in-place processing)
     /// @param numSamples Number of samples to process
-    /// @note Real-time safe. Parameters smoothed per-block.
+    /// @note Real-time safe. The parameters are smoothed per sample; the biquads take the smoothed values at
+    ///       the ticks of a grid of kCoefficientTickSamples at 44.1 kHz (defined in time) that survives every
+    ///       call, so the output does not depend on how a caller cuts its buffer into calls (block-rate audit
+    ///       T2.24, BR-155). A type or slope change takes effect at the next tick.
     void process(float* buffer, size_t numSamples) noexcept {
         if (!prepared_ || buffer == nullptr || numSamples == 0) {
             return;
         }
 
-        // Update smoothed parameters and recalculate coefficients
-        updateSmoothedParameters();
-        updateCoefficients();
-
-        // Apply drive if enabled (pre-filter saturation)
-        if (drive_ > 0.0f) {
-            applyDrive(buffer, numSamples);
+        // A fresh or reset filter starts on the parameters it was given, not on a glide towards them
+        if (!primed_) {
+            cutoffSmooth_.snapToTarget();
+            resonanceSmooth_.snapToTarget();
+            gainSmooth_.snapToTarget();
+            driveSmooth_.snapToTarget();
+            primed_ = true;
         }
 
-        // Process through active biquad stages
-        const size_t activeStages = getActiveStages();
-        for (size_t s = 0; s < activeStages; ++s) {
-            stages_[s].processBlock(buffer, numSamples);
-        }
+        coeffClock_.forEachPiece(numSamples, [this, buffer](size_t offset, size_t length, bool startsOnTick) {
+            // The cell's coefficients are the smoothed values at its start
+            if (startsOnTick) {
+                updateCoefficientsFromSmoothed();
+            }
+            float* piece = buffer + offset;
+
+            // Apply drive if enabled (pre-filter saturation)
+            if (drive_ > 0.0f) {
+                applyDrive(piece, length);
+            }
+
+            // Process through active biquad stages
+            const size_t activeStages = getActiveStages();
+            for (size_t s = 0; s < activeStages; ++s) {
+                stages_[s].processBlock(piece, length);
+            }
+
+            advanceSmoothers(length);
+        });
     }
 
     /// @brief Process single sample (for modulation sources)
@@ -319,6 +346,15 @@ public:
     /// @brief Get configured sample rate
     [[nodiscard]] double sampleRate() const noexcept { return sampleRate_; }
 
+    /// @brief Samples process() will run before its next coefficient tick: 0 when the next sample to
+    ///        process is a tick (ControlClock::samplesToNextTick)
+    [[nodiscard]] std::size_t samplesToNextCoefficientTick() const noexcept {
+        return coeffClock_.samplesToNextTick();
+    }
+
+    /// @brief The interval of process()'s coefficient grid, in samples
+    [[nodiscard]] std::size_t coefficientTickInterval() const noexcept { return coeffClock_.interval(); }
+
 private:
     // -------------------------------------------------------------------------
     // Internal Methods
@@ -339,36 +375,21 @@ private:
         }
     }
 
-    /// @brief Update smoothed parameter values
-    void updateSmoothedParameters() noexcept {
-        // Cast to void to suppress [[nodiscard]] - we're advancing state, not using return
-        (void)cutoffSmooth_.process();
-        (void)resonanceSmooth_.process();
-        (void)gainSmooth_.process();
-        (void)driveSmooth_.process();
-    }
-
-    /// @brief Calculate and set coefficients for all active stages
-    void updateCoefficients() noexcept {
-        const float sr = static_cast<float>(sampleRate_);
-        const size_t activeStages = getActiveStages();
-
-        // For LP/HP/BP/Notch with multiple stages, use Butterworth Q values
-        if (activeStages > 1 && (type_ == FilterType::Lowpass ||
-                                  type_ == FilterType::Highpass ||
-                                  type_ == FilterType::Bandpass ||
-                                  type_ == FilterType::Notch)) {
-            for (size_t i = 0; i < activeStages; ++i) {
-                const float stageQ = butterworthQ(i, activeStages);
-                stages_[i].configure(type_, cutoff_, stageQ, gain_, sr);
+    /// @brief Advance the four parameter smoothers by @p n samples, exactly as n process() calls each
+    ///        (a smoother within its completion threshold lands on its target, as process() does)
+    void advanceSmoothers(size_t n) noexcept {
+        for (OnePoleSmoother* s : {&cutoffSmooth_, &resonanceSmooth_, &gainSmooth_, &driveSmooth_}) {
+            if (s->isComplete()) {
+                s->snapToTarget();
+                continue;
             }
-        } else {
-            // Single stage or Allpass/Shelf/Peak: use user-specified Q
-            stages_[0].configure(type_, cutoff_, resonance_, gain_, sr);
+            for (size_t i = 0; i < n; ++i) {
+                (void)s->process();
+            }
         }
     }
 
-    /// @brief Update coefficients from smoothed values (for processSample)
+    /// @brief Update coefficients from smoothed values (for processSample and process)
     void updateCoefficientsFromSmoothed() noexcept {
         const float sr = static_cast<float>(sampleRate_);
         const float smoothedCutoff = cutoffSmooth_.getCurrentValue();
@@ -436,6 +457,11 @@ private:
     // Drive processing (2x mono oversampler)
     Oversampler<2, 1> oversampler_;
     std::vector<float> oversampledBuffer_;  // Pre-allocated in prepare()
+
+    // process()'s coefficient grid: kCoefficientTickSamples at 44.1 kHz, on an absolute grid that survives
+    // every call; only prepare() / reset() rewind it
+    ControlClock coeffClock_;
+    bool primed_ = false;  ///< process() has snapped the smoothers since prepare() / reset()
 };
 
 } // namespace Krate::DSP

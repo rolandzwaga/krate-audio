@@ -325,7 +325,8 @@ public:
         if (i >= kPartials) {
             return 0.0f;
         }
-        return 1.0f + (w1_ * kMaxAmpJitter * std::clamp(jitter_.smoothCur[i], -1.0f, 1.0f));
+        return 1.0f + (w1_ * kMaxAmpJitter *
+                       std::clamp(static_cast<float>(jitter_.smoothCur[i]), -1.0f, 1.0f));
     }
 
     /// @brief The stage-2 cent offset applied to ratio i.
@@ -333,7 +334,8 @@ public:
         if (i >= kPartials) {
             return 0.0f;
         }
-        return w2_ * kMaxDecoherenceCents * std::clamp(decohere_.smoothCur[i], -1.0f, 1.0f);
+        return w2_ * kMaxDecoherenceCents *
+               std::clamp(static_cast<float>(decohere_.smoothCur[i]), -1.0f, 1.0f);
     }
 
     /// @brief The stage-3 cent offset actually applied to ratio i (w3 * 7 * s_i).
@@ -387,7 +389,7 @@ public:
         if (i >= kPartials) {
             return 0.0f;
         }
-        return std::clamp(decohere_.smoothCur[i], -1.0f, 1.0f);
+        return std::clamp(static_cast<float>(decohere_.smoothCur[i]), -1.0f, 1.0f);
     }
 
     /// @name OU coefficient introspection
@@ -428,15 +430,18 @@ private:
     /// (systems/harmonic_cloud.h:923-952).
     struct OuBank {
         alignas(32) std::array<float, kPartials> walk{};      ///< x_i
-        alignas(32) std::array<float, kPartials> smoothCur{}; ///< one-pole current
+        /// One-pole current, in DOUBLE as OnePoleSmoother's own `current_` (BR-250,
+        /// block-rate audit T5.27): a float lane stalls short of the target where
+        /// the shared smoother does not.
+        alignas(32) std::array<double, kPartials> smoothCur{};
         alignas(32) std::array<float, kPartials> smoothTgt{}; ///< one-pole target
         std::array<LaneRng, kPartials> rng{};
         float a = 0.0f;           ///< AR(1) retention coefficient
         float g = 0.0f;           ///< AR(1) innovation gain
-        float smoothCoeff = 0.0f; ///< PER BANK: the two banks smooth at different times
+        double smoothCoeff = 0.0; ///< PER BANK: the two banks smooth at different times
         int samplesUntilControl = 0; ///< SHARED across the bank's 64 lanes
-        int cachedPowN = 0;          ///< powf memo (harmonic_cloud.h:950-951)
-        float cachedPowValue = 0.0f;
+        int cachedPowN = 0;          ///< pow memo (HarmonicCloud::DriftLanes::cachedPowN)
+        double cachedPowValue = 0.0;
     };
 
     /// Disjoint salt ranges over one base seed, i.e. the 4 x 64 = 256-salt cross
@@ -462,21 +467,23 @@ private:
 
     [[nodiscard]] static bool bankFinite(const OuBank& bank) noexcept {
         for (std::size_t i = 0; i < kPartials; ++i) {
-            if (!isFiniteValue(bank.walk[i]) || !isFiniteValue(bank.smoothCur[i]) ||
+            if (!isFiniteValue(bank.walk[i]) ||
+                !isFiniteValue(static_cast<float>(bank.smoothCur[i])) ||
                 !isFiniteValue(bank.smoothTgt[i])) {
                 return false;
             }
         }
-        return isFiniteValue(bank.a) && isFiniteValue(bank.g) && isFiniteValue(bank.smoothCoeff);
+        return isFiniteValue(bank.a) && isFiniteValue(bank.g) &&
+               isFiniteValue(static_cast<float>(bank.smoothCoeff));
     }
 
     static void clearBank(OuBank& bank) noexcept {
         bank.walk.fill(0.0f);
-        bank.smoothCur.fill(0.0f);
+        bank.smoothCur.fill(0.0);
         bank.smoothTgt.fill(0.0f);
         bank.samplesUntilControl = 0;
         bank.cachedPowN = 0;
-        bank.cachedPowValue = 0.0f;
+        bank.cachedPowValue = 0.0;
     }
 
     /// Zero every DYNAMIC value. The per-bank coefficients (a, g, smoothCoeff) are
@@ -554,7 +561,9 @@ private:
         const double variance = 1.0 - (a * a);
         bank.g = static_cast<float>(static_cast<double>(BrownianDrift::kInternalStd) *
                                     std::sqrt(variance > 0.0 ? variance : 0.0));
-        bank.smoothCoeff = calculateOnePolCoefficient(smoothMs, static_cast<float>(sampleRate_));
+        // OnePoleSmoother::configure's own double coefficient (T5.27, BR-250).
+        bank.smoothCoeff =
+            OnePoleSmoother::coefficientFor(smoothMs, static_cast<float>(sampleRate_));
     }
 
     /// @brief One OU control step for every lane of a bank
@@ -592,18 +601,19 @@ private:
 
     /// @brief Advance every lane's output one-pole by `numSamples`.
     ///
-    /// THIS IS A TRANSCRIPTION OF OnePoleSmoother::advanceSamples
-    /// (primitives/smoother.h:243-254), NOT the exponential identity. The naive
-    /// `cur = tgt + (cur - tgt) * coeff^N` omits three observable operations:
+    /// THIS IS A TRANSCRIPTION OF OnePoleSmoother::advanceSamples, NOT the
+    /// exponential identity, and like it steps in DOUBLE (current and coefficient;
+    /// the target stays float): block-rate audit T5.27 / BR-250, run-5 ruling. The
+    /// naive `cur = tgt + (cur - tgt) * coeff^N` omits two observable operations:
     ///   1. the isComplete() early RETURN, which leaves current_ UNCHANGED - it
-    ///      does not snap (smoother.h:244, :232-234);
-    ///   2. detail::flushDenormal (:250);
-    ///   3. a post-advance HARD SNAP to target below kCompletionThreshold (:251-253).
-    /// (3) is a nonlinear, path-dependent step an order of magnitude larger than the
-    /// equivalence gate's tolerance.
+    ///      does not snap;
+    ///   2. a post-advance HARD SNAP to target below kCompletionThreshold.
+    /// (2) is a nonlinear, path-dependent step an order of magnitude larger than the
+    /// equivalence gate's tolerance. (The float form's detail::flushDenormal went
+    /// with the double state: the step snaps 1e-4 from the target.)
     ///
     /// coeff^N is formed by the SAME expression advanceSamples uses -
-    /// `std::pow(coefficient_, static_cast<float>(numSamples))` (:248) - and NOT
+    /// `std::pow(coefficient_, static_cast<double>(numSamples))` - and NOT
     /// from a precomputed coeff^k table. That distinction is the equivalence itself:
     /// a `for (k) table[k] = std::pow(coeff, float(k))` loop is unrolled by /O2,
     /// which makes every exponent a compile-time constant, and under /fp:fast (and
@@ -613,8 +623,8 @@ private:
     ///
     /// It IS memoised on numSamples (OuBank::cachedPowN). That is not the rejected
     /// table: the memo is filled by this same call site with the same runtime
-    /// numSamples, so no exponent ever becomes a compile-time constant and the float
-    /// served is bit-for-bit the float the uncached form computed. What it removes is
+    /// numSamples, so no exponent ever becomes a compile-time constant and the value
+    /// served is bit-for-bit the value the uncached form computed. What it removes is
     /// redundancy - the caller only ever advances to a control boundary, so
     /// numSamples is the same value on every call of a block.
     ///
@@ -625,24 +635,27 @@ private:
     /// @param numSamples Samples to advance; bounded by kEntropyControlInterval,
     ///                   because the caller only advances to the next boundary.
     static void advanceSmootherAllLanes(OuBank& bank, int numSamples) noexcept {
-        if (numSamples <= 0) { // advanceSamples(0) is a no-op (smoother.h:244)
+        if (numSamples <= 0) { // advanceSamples(0) is a no-op
             return;
         }
         if (bank.cachedPowN != numSamples) {
-            bank.cachedPowValue =
-                std::pow(bank.smoothCoeff, static_cast<float>(numSamples)); // smoother.h:248
+            // Through size_t, as advanceSamples converts its size_t numSamples
+            // (HarmonicCloud::advanceSmootherAllLanes: -ffast-math turns
+            // pow(x, (fp)int) into llvm.powi, 1 ULP off).
+            bank.cachedPowValue = std::pow(
+                bank.smoothCoeff, static_cast<double>(static_cast<std::size_t>(numSamples)));
             bank.cachedPowN = numSamples;
         }
-        const float coeffN = bank.cachedPowValue;
+        const double coeffN = bank.cachedPowValue;
+        const auto threshold = static_cast<double>(kCompletionThreshold);
         for (std::size_t i = 0; i < kPartials; ++i) {
-            const float diff0 = bank.smoothCur[i] - bank.smoothTgt[i];
-            if (std::abs(diff0) < kCompletionThreshold) {
-                continue; // smoother.h:244 - SKIP this lane, do NOT snap it
+            const auto target = static_cast<double>(bank.smoothTgt[i]);
+            if (std::abs(bank.smoothCur[i] - target) < threshold) {
+                continue; // isComplete() early return - SKIP this lane, do NOT snap it
             }
-            bank.smoothCur[i] = bank.smoothTgt[i] + (diff0 * coeffN);      // :247-249
-            bank.smoothCur[i] = detail::flushDenormal(bank.smoothCur[i]);  // :250
-            if (std::abs(bank.smoothCur[i] - bank.smoothTgt[i]) < kCompletionThreshold) {
-                bank.smoothCur[i] = bank.smoothTgt[i]; // :251-253
+            bank.smoothCur[i] = target + ((bank.smoothCur[i] - target) * coeffN);
+            if (std::abs(bank.smoothCur[i] - target) < threshold) {
+                bank.smoothCur[i] = target; // post-advance snap
             }
         }
     }
@@ -809,8 +822,8 @@ private:
         for (std::size_t i = 0; i < count; ++i) {
             // The banks publish their smoothed output exactly as BrownianDrift
             // does - clamped to [-1, +1] (brownian_drift.h:212-214).
-            const float d = std::clamp(jitter_.smoothCur[i], -1.0f, 1.0f);
-            const float c = std::clamp(decohere_.smoothCur[i], -1.0f, 1.0f);
+            const float d = std::clamp(static_cast<float>(jitter_.smoothCur[i]), -1.0f, 1.0f);
+            const float c = std::clamp(static_cast<float>(decohere_.smoothCur[i]), -1.0f, 1.0f);
 
             amplitudes[i] *= 1.0f + (w1_ * kMaxAmpJitter * d); // (a) stage 1
             amplitudes[i] *= life_[i];                         // (4) stage 4, L_i

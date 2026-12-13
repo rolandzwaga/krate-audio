@@ -146,7 +146,11 @@ public:
             if (bin >= numBins) break;
 
             // Use parabolic interpolation across 3 bins for a better
-            // magnitude estimate (same as the partial tracker does)
+            // magnitude estimate (same as the partial tracker does), on a
+            // spectral peak only: on a shoulder (a neighbour above the centre)
+            // the parabola's vertex lies outside the 3 bins and its height has
+            // no bound (block-rate T5.50: an f0 / 2 candidate scored up to 9x
+            // the true F0 in a 1024-point Blackman-Harris spectrum)
             float mag = spectrum.getMagnitude(bin);
             if (bin > 0 && bin < numBins - 1) {
                 float magL = spectrum.getMagnitude(bin - 1);
@@ -154,7 +158,7 @@ public:
                 // Take the max of center and interpolated peak
                 float interpMag = mag;
                 float denom = magL - 2.0f * mag + magR;
-                if (denom != 0.0f) {
+                if (denom != 0.0f && magL <= mag && magR <= mag) {
                     float delta = 0.5f * (magL - magR) / denom;
                     interpMag = mag - 0.25f * (magL - magR) * delta;
                 }

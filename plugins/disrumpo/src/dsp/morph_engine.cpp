@@ -40,6 +40,7 @@ MorphEngine::MorphEngine() noexcept {
 
 void MorphEngine::prepare(double sampleRate, int maxBlockSize, int maxOversampleFactor) noexcept {
     sampleRate_ = sampleRate;
+    hostRate_ = sampleRate;
 
     // Configure position smoothers
     smootherX_.configure(smoothingTimeMs_, static_cast<float>(sampleRate));
@@ -81,7 +82,8 @@ void MorphEngine::updateLatencyAlignment() noexcept {
     // FFT size (setNodes), and an engine may run without the adapters of idle slots
     int latency = 0;
     for (int i = 0; i < activeNodeCount_; ++i) {
-        latency = std::max(latency, DistortionAdapter::latencyFor(nodes_[i].type, nodes_[i].params.fftSize));
+        latency = std::max(latency,
+                           DistortionAdapter::latencyFor(nodes_[i].type, nodes_[i].params.fftSize, hostRate_));
     }
     latency_ = latency;
     for (DistortionAdapter* adapter : adapters_) {

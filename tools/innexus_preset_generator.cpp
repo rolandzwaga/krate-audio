@@ -1897,6 +1897,10 @@ static bool buildComponentState(const InnexusPresetState& definition, const std:
 
     auto state = std::make_unique<Innexus::ComponentState>();
     copyDefinition(definition, *state);
+    // The per-preset Body Size and Body Material values in the definitions never acted before the block-rate fix
+    // T6.17 (BR-059, ruling R23 (b)): every factory preset rendered at 0.5 / 0.5, so it keeps that sound. The values
+    // stay in the definitions for a later revoicing under its own ruling.
+    Innexus::restoreInertBodyShape(*state);
     MemoryStream encoded;
     if (Innexus::writeComponentState(*state, 0, &encoded) != kResultOk) {
         why = "writeComponentState failed";

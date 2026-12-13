@@ -79,7 +79,8 @@ function parseCatch2Failures(text) {
         const m = failed.exec(lines[i]);
         if (!m) continue;
         const detail = [];
-        for (let j = i + 1; j < lines.length && lines[j] !== '' && detail.length < 8; ++j) detail.push(lines[j].trim());
+        // 24 lines: Catch2 wraps at 80 columns, and a block-rate message names its keys after ~7 lines
+        for (let j = i + 1; j < lines.length && lines[j] !== '' && detail.length < 24; ++j) detail.push(lines[j].trim());
         out.push({ file: m[1], line: Number(m[2] || m[3]), testCase, detail: detail.join(' ') });
     }
     return out;

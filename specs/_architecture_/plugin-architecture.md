@@ -1510,3 +1510,20 @@ bool settingsDrawerTargetOpen_ = false;
 - Voice Allocation: COptionMenu (tag 2203), auto-populated from StringListParameter
 - Voice Steal: COptionMenu (tag 2204), auto-populated from StringListParameter
 - Gain Compensation: ToggleButton (tag 2205), default ON
+
+## Block-Rate Shared Processor Layer (block-rate audit)
+
+Every plugin's `process()` hands the host call to the shared `Krate::Plugins::HostBlockSlicer` (`plugins/shared/src/processor/block_slicer.h`) and implements its handler members; nothing reads `getPoint` / `getEvent` directly (gated by `tools/lint-block-rate-probe.js`).
+
+| File | Components |
+|------|-----------|
+| `block_event_cursor.h` | `BlockEventCursor`: clamped, ordered event walk with overflow reader |
+| `block_automation.h` | `BlockAutomation`, `AutomationPolicy`, `CurveConvention`, `lastPointOf`, `readPending` |
+| `block_slicer.h` | `HostBlockSlicer`, `renderSliced`, `renderAtItems`, `SliceClock` / `SliceClocks`, `SliceOptions` |
+| `host_transport.h` | `HostTransport`: host `ProcessContext` to `BlockContext` with one rule |
+| `process_bus.h` | `StereoOut`, `resolveMainOut`, `tailSamplesFromSeconds` |
+| `../midi/midi_event_dispatcher.h` | `dispatchMidiEvent` |
+
+**Handler members** (the plugin's Processor): `policyOf(ParamID)`, `onParam`, `onParamsDelivered(offset)`, `onEvent`, `render(offset, n, transport)`, and optional `onCell` / `wantsCell`, `onControlTick` / `wantsControlTick`, `cutsRender(event)`, `nextCut(from)` / `onCut(offset)`, `snapToParameters()`.
+
+**Order at a slice start p** (design 2.4): (0) non-cutting events before p not handed over yet; (1) if a Discrete / Trigger point is due, every pending curve value as it stood one sample before p; (2) Discrete and Trigger points up to p; (3) at a cell tick the Continuous values then `onCell`, at a controller tick the Controller and ContinuousFine values then `onControlTick`; (4) `onParamsDelivered`, and `snapToParameters` on the first slice after `reset()`; (5) events up to p; (6) Pedal points; (7) `onCut`; (8) render to the nearest of the next cutting event, step point, clock tick, absolute multiple of the slice cap, `nextCut`, or the end of the call.

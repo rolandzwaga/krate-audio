@@ -22,5 +22,8 @@ TEST_CASE("Gradus_PresetStatePaths", "[gradus][preset][state][state-paths]") {
         c.replacePresetManagerForTest(user, factory);
         return c.getPresetManager();
     };
+    // Block-rate adoption step 3 (T3.23): the processor delivers through BlockAutomation, so a flushed value is
+    // saved and a load wins over a point still waiting for its cell tick.
+    hooks.blockAutomationMoves = true;
     Krate::TestSupport::checkPresetStatePaths(hooks);
 }

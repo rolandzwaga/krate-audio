@@ -1,0 +1,7 @@
+{
+  "sites": {
+    "plugins/gradus/src/processor/processor.cpp": {
+      "processContext": 1
+    }
+  }
+}

@@ -10,13 +10,16 @@
 // Chaigne-Lambourg frequency-dependent damping model.
 // ==============================================================================
 
+#include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/dsp_utils.h>
+#include <krate/dsp/primitives/biquad_section_d.h>
 #include <krate/dsp/processors/iresonator.h>
 #include <krate/dsp/processors/modal_resonator_bank_simd.h>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <numbers>
 
@@ -50,6 +53,7 @@ struct BowedModeBPF {
     [[nodiscard]] float process(float input) noexcept
     {
         float output = b0 * input + z1;
+        // float-state-ok: the bank runs a tap below kBowedDoubleBelowFsRatio fs as a double section (T5.73)
         z1 = /* b1 * input = 0 */ -a1 * output + z2;
         z2 = b2 * input - a2 * output;
         return output;
@@ -72,6 +76,20 @@ class ModalResonatorBank : public IResonator {
 public:
     static constexpr int kMaxModes = 96;
     static constexpr int kNumBowedModes = 8;
+    /// A bowed-mode tap below this fraction of the sample rate runs as a double section
+    /// (block-rate audit T5.73). A float RBJ band-pass at Q 50 leaves the 0.05 dB bar up to
+    /// 0.0026 fs (worst of 0.98 to 1.02 fc: 50 Hz at 192 kHz -8.0 dB, 300 Hz -0.29 dB, 500 Hz
+    /// -0.053 dB; 90 Hz at 44.1 kHz -0.15 dB) and stays within 0.035 dB from 0.0034 fs up, so
+    /// the taps from 132 Hz up at 44.1 kHz keep the float section and render as before.
+    static constexpr double kBowedDoubleBelowFsRatio = 3.0e-3;
+    /// The weighted bowed loop's output level (user ruling 2026-12-12, "Fix, level-match, re-pin"). The bow force
+    /// used to enter as the impulse input gains (6 to 100 times the FR-024 bow weights) plus the bow weights: that
+    /// drove the modes into the 0.707 soft clip and the loop into chaos, its pitch wandering -18 to +3.5 cents and
+    /// its brightness -7 to +31 % within one render and differing per platform ("RULE-1207-BOW-VOICING bank").
+    /// Through the bow weights alone it is stable and 4.43 dB quieter; this restores the level (the test's render,
+    /// mean RMS over 1-4 s: 0.6885 before across four builds, 0.4134 after; peak 0.95 after). It scales the bank's
+    /// output after the bowed-mode taps have read it.
+    static constexpr float kBowedOutputLevel = 1.6655f;
 
     /// Mode-count granularity handed to the Highway kernel.
     ///
@@ -186,8 +204,9 @@ public:
     }
 
     /// Opt-in (default off: every existing consumer is unchanged): make an
-    /// injected excitation ring each mode as a 48 kHz render does, at every
-    /// sample rate (fix plan T4.28, MB-276).
+    /// injected excitation ring each mode as a render at the reference rate
+    /// (48 kHz by default) does, at every sample rate (fix plan T4.28,
+    /// MB-276).
     ///
     /// The kernel s' = R(s + eps c) + g x, c' = R(c - eps s') answers a unit
     /// sample with h[n] = g R^n cos((n + 1/2) phi) / cos(phi / 2), where phi
@@ -199,7 +218,8 @@ public:
     /// 48 kHz, and an 18 kHz mode with tau = 0.2 ms sits at 16.3 kHz at
     /// 48 kHz and 17.5 kHz at 96 kHz.
     ///
-    /// Enabled, at any rate but 48 kHz:
+    /// Enabled, at any rate but the reference (below, 48 kHz is the default
+    /// reference):
     /// - A mode below 48 kHz's Nyquist guard (0.49 x 48 kHz = 23.52 kHz) gets
     ///   the input gain that makes its response to a force at its pole
     ///   frequency, per unit force (H / fs: a strike is integrated per
@@ -221,8 +241,14 @@ public:
     ///   mode to match and rings as set; its response at 0 Hz, which a 48 kHz
     ///   render does not have, is subtracted through kappa (a heavily damped
     ///   ultrasonic mode otherwise adds a direct path to the audio band).
-    /// All of it is skipped by a branch at 48 kHz, so a 48 kHz render is
-    /// unchanged. Takes effect at the next setModes / updateModes /
+    /// - Each lightly damped mode well below a third of the reference rate
+    ///   adds a g to a second direct term, highpassed above the lowest such mode,
+    ///   which gives its skirt (its answer well above its frequency) the
+    ///   reference skirt's level up to that third (skirtDirectCoefficient,
+    ///   skirtWeight, skirtTerm; block-rate audit T9.70). Not while bow mode
+    ///   is on. getDirectGain() does not include it.
+    /// All of it is skipped by a branch at the reference rate, so a render
+    /// there is unchanged. Takes effect at the next setModes / updateModes /
     /// retuneModes; `getModeFrequency` keeps returning the frequency that was
     /// set.
     /// Sources: J.O. Smith, Physical Audio Signal Processing, "Digital
@@ -233,9 +259,17 @@ public:
     /// heavily damped modes near Nyquist answer a strike as at 48 kHz" and
     /// "MB-276 bank: modes gone within a sample answer a strike as at 48 kHz"
     /// (dsp_processors_tests).
-    void setRateInvariantExcitation(bool enabled) noexcept
+    ///
+    /// `refFs` is the reference rate (block-rate audit T5.20, BR-189): 48 kHz
+    /// by default (Membrum, ruling R12); Innexus passes 44.1 kHz. Everything
+    /// above that reads "48 kHz" reads the reference rate. A non-finite or
+    /// non-positive `refFs` keeps the default.
+    void setRateInvariantExcitation(bool enabled, double refFs = kExcitationRefRate) noexcept
     {
         rateInvariantExcitation_ = enabled;
+        excitationRefRate_ = (detail::isFinite(refFs) && refFs > 0.0)
+            ? static_cast<float>(refFs)
+            : kExcitationRefRate;
     }
     [[nodiscard]] bool getRateInvariantExcitation() const noexcept
     {
@@ -274,12 +308,28 @@ public:
     void prepare(double sampleRate) noexcept override
     {
         sampleRate_ = static_cast<float>(sampleRate);
-        smoothCoeff_ = std::exp(-1.0f / (kSmoothingTimeMs * 0.001f * sampleRate_));
-        envelopeAttackCoeff_ = std::exp(-1.0f / (kEnvelopeAttackMs * 0.001f * sampleRate_));
-        // Energy follower EMA coefficients (FR-023)
-        controlAlpha_ = std::exp(-1.0f / (kControlEnergyTauMs * 0.001f * sampleRate_));
-        perceptualAlpha_ = std::exp(-1.0f / (kPerceptualEnergyTauMs * 0.001f * sampleRate_));
+        applyDynamicsCoefficients();
         prepared_ = true;
+    }
+
+    /// Switch the bank's dynamics: the 2 ms coefficient smoothing, the 5 ms
+    /// envelope attack and the 5 / 30 ms energy followers. On (the default),
+    /// `prepare()` computes them for its rate. Off, they stay at the values of
+    /// a bank that was never prepared (exactly 0), while the rate still
+    /// follows `prepare()`. Takes effect at once and survives later
+    /// `prepare()` calls. Block-rate audit ruling R22 (b): Innexus prepares
+    /// its per-voice bank for the rate only and switches the dynamics off, so
+    /// the 44.1 kHz render its factory presets were voiced with does not move.
+    void setDynamicsEnabled(bool on) noexcept
+    {
+        dynamicsEnabled_ = on;
+        applyDynamicsCoefficients();
+    }
+
+    /// @return true when the dynamics are on (see setDynamicsEnabled).
+    [[nodiscard]] bool getDynamicsEnabled() const noexcept
+    {
+        return dynamicsEnabled_;
     }
 
     /// Reset all filter states and envelope state to zero. Ends any release
@@ -290,6 +340,7 @@ public:
         std::memset(cosState_, 0, sizeof(cosState_));
         envelopeState_ = 0.0f;
         previousEnvelope_ = 0.0f;
+        skirtHp_.reset();  // T9.70
         if (releaseRate_ != 0.0f) {
             releaseRate_ = 0.0f;
             updateDampingLaw(storedDampingLaw_);
@@ -297,10 +348,14 @@ public:
         // Snap smoothed arrays to targets
         std::memcpy(epsilon_, epsilonTarget_, sizeof(epsilon_));
         std::memcpy(radius_, radiusTarget_, sizeof(radius_));
+        std::memcpy(decay_, decayTarget_, sizeof(decay_));
         std::memcpy(inputGain_, inputGainTarget_, sizeof(inputGain_));
+        decayDitherState_ = kDecayDitherSeed;
         // Reset bowed-mode filters
         for (auto& f : bowedModeFilters_)
             f.reset();
+        for (auto& d : bowedModeSectionsD_)
+            d.reset();
         bowedModeSumVelocity_ = 0.0f;
     }
 
@@ -368,7 +423,9 @@ public:
         std::memset(cosState_, 0, sizeof(cosState_));
         envelopeState_ = 0.0f;
         previousEnvelope_ = 0.0f;
+        skirtHp_.reset();  // T9.70
         releaseRate_ = 0.0f;  // a note-on ends any release
+        decayDitherState_ = kDecayDitherSeed;  // a note-on renders the same whatever came before
         computeModeCoefficients(frequencies, amplitudes, numPartials,
                                 damping.b1, damping.b3, stretch, scatter, true,
                                 extraDecayRate, decayRateScale);
@@ -468,7 +525,7 @@ public:
     {
         // setRateInvariantExcitation at a rate other than 48 kHz (a branch:
         // every other bank runs the code below as before).
-        if (rateInvariantExcitation_ && sampleRate_ != kExcitationRefRate) {
+        if (rateInvariantExcitation_ && sampleRate_ != excitationRefRate_) {
             retuneModesReferenced(frequencies, amplitudes, numPartials, damping, stretch,
                                   scatter, extraDecayRate, decayRateScale);
             return;
@@ -548,6 +605,7 @@ public:
         const auto bytes = static_cast<std::size_t>(numSimdModes_) * sizeof(float);
         std::memcpy(epsilon_, epsilonTarget_, bytes);
         std::memcpy(radius_, radiusTarget_, bytes);
+        std::memcpy(decay_, decayTarget_, bytes);
         std::memcpy(inputGain_, inputGainTarget_, bytes);
     }
 
@@ -572,7 +630,7 @@ public:
             // unchanged). eps, the input gain and the direct term keep the
             // values the previous radius gave them until the next setModes /
             // updateModes / retuneModes.
-            if (rateInvariantExcitation_ && sampleRate_ != kExcitationRefRate)
+            if (rateInvariantExcitation_ && sampleRate_ != excitationRefRate_)
                 f_w = referencedModeFrequency(eps, radiusTarget_[k]);
             float decayRate_k = b1 + b3 * f_w * f_w;
             // A branch, not `+ 0`: a bank without extra rates evaluates the
@@ -586,7 +644,9 @@ public:
             // arithmetic under fast-math contraction.
             if (releaseRate_ > 0.0f)
                 decayRate_k += releaseRate_;
-            radiusTarget_[k] = std::exp(-decayRate_k / sampleRate_);
+            const float x = -decayRate_k / sampleRate_;
+            radiusTarget_[k] = std::exp(x);
+            decayTarget_[k] = -std::expm1(x);
         }
     }
 
@@ -627,12 +687,17 @@ public:
 
         const float ex = applyTransientEmphasis(excitation);
         float modeSum = processModalBankSampleSIMD(
-            sinState_, cosState_, epsilon_, radius_, inputGain_,
-            ex, numSimdModes_);
+            sinState_, cosState_, epsilon_, decay_, inputGain_,
+            ex, nextDecayDither(), numSimdModes_);
         // setRateInvariantExcitation's direct term; a branch, so a bank
         // without it evaluates the same expression as before.
         if (directGain_ != 0.0f)
             modeSum += directGain_ * ex;
+        // T9.70: its skirt term (a branch, like the direct term); not in a
+        // bowed loop, whose velocity taps read this output (the term belongs
+        // to a strike; fed back, it moved Innexus's bowed pitch).
+        if (skirtGain_ != 0.0f && !bowModeActive_)
+            modeSum += skirtTerm(ex);
 
         const float output = applyOutputStage(modeSum);
         // setBowInjectionThroughInputGains: bow mode on the SIMD path still
@@ -669,12 +734,15 @@ public:
             // `numSimdModes_`, not `numModes_`: see the kSimdModeGranularity
             // banner - the kernel's scalar tail costs ~9x the vector body.
             float modeSum = processModalBankSampleSIMD(
-                sinState_, cosState_, epsilon_, radius_, inputGain_,
-                ex, numSimdModes_);
+                sinState_, cosState_, epsilon_, decay_, inputGain_,
+                ex, nextDecayDither(), numSimdModes_);
             // setRateInvariantExcitation's direct term (a branch: see
             // processSampleNoSmooth).
             if (directGain_ != 0.0f)
                 modeSum += directGain_ * ex;
+            // T9.70: its skirt term (see processSampleNoSmooth).
+            if (skirtGain_ != 0.0f && !bowModeActive_)
+                modeSum += skirtTerm(ex);
 
             output[i] = applyOutputStage(modeSum);
         }
@@ -693,12 +761,19 @@ public:
     }
 
     /// Check mode energy and zero out states below silence threshold (FR-027).
+    /// With `setReactivateRingingModes(true)`, a culled mode whose energy is
+    /// back at or above the threshold is re-activated (see there).
     void flushSilentModes() noexcept
     {
         for (int k = 0; k < numModes_; ++k) {
-            if (!active_[k])
-                continue;
             float energy = sinState_[k] * sinState_[k] + cosState_[k] * cosState_[k];
+            if (!active_[k]) {
+                if (reactivateRingingModes_ && energy >= kSilenceThreshold) {
+                    active_[k] = true;
+                    ++numActiveModes_;
+                }
+                continue;
+            }
             if (energy < kSilenceThreshold) {
                 sinState_[k] = 0.0f;
                 cosState_[k] = 0.0f;
@@ -707,6 +782,17 @@ public:
             }
         }
     }
+
+    /// Opt-in (block-rate audit T4.7, BR-206): a culled mode still runs in the
+    /// kernel, so input can ring it again. On, `flushSilentModes` re-activates
+    /// such a mode once its energy is at or above the threshold; off (the
+    /// default), a mode culled in a call that ended before the strike reached
+    /// it (a 1-sample first call) stays out of damp / raiseReleaseDecayRate /
+    /// updateDampingLaw and the active-mode count for good, so a caller that
+    /// releases the bank or counts its modes renders differently per block
+    /// size. Off keeps every other consumer's render exactly as it was.
+    /// Survives `prepare()`, `reset()` and `setModes()`.
+    void setReactivateRingingModes(bool on) noexcept { reactivateRingingModes_ = on; }
 
     /// @return Number of active (non-culled) modes
     [[nodiscard]] int getNumActiveModes() const noexcept
@@ -766,7 +852,7 @@ public:
         // reading of a struck heavily damped set does not blow up"; fix plan
         // T4.28). The sum drives Membrum's tension modulation and Nonlinear
         // Coupling.
-        if (rateInvariantExcitation_ && sampleRate_ != kExcitationRefRate)
+        if (rateInvariantExcitation_ && sampleRate_ != excitationRefRate_)
         {
             for (int k = 0; k < numModes_; ++k)
             {
@@ -808,6 +894,9 @@ public:
                 continue;
             radiusTarget_[k] *= scale;
             radius_[k] *= scale;
+            // 1 - R scale = (1 - scale) + scale (1 - R), at full precision (T5.82)
+            decayTarget_[k] = (1.0f - scale) + scale * decayTarget_[k];
+            decay_[k] = (1.0f - scale) + scale * decay_[k];
         }
         // Domain clamp: damp(0) is reachable and log(0) is not finite.
         const float added = -std::log(std::max(scale, 1.0e-6f)) * sampleRate_;
@@ -826,12 +915,17 @@ public:
         const float r = std::clamp(ratePerSecond, 0.0f, kMaxReleaseRate);
         if (r <= releaseRate_)
             return;
-        const float f = std::exp(-(r - releaseRate_) / sampleRate_);
+        const float x = -(r - releaseRate_) / sampleRate_;
+        const float f = std::exp(x);
+        const float e = -std::expm1(x);  // 1 - f at full precision (T5.82)
         for (int k = 0; k < numModes_; ++k) {
             if (!active_[k])
                 continue;
             radiusTarget_[k] *= f;
             radius_[k] *= f;
+            // 1 - R f = (1 - f) + f (1 - R)
+            decayTarget_[k] = e + f * decayTarget_[k];
+            decay_[k] = e + f * decay_[k];
         }
         releaseRate_ = r;
     }
@@ -857,7 +951,7 @@ public:
         if (eps <= 0.0f) return 0.0f;
         // setRateInvariantExcitation moved eps: undo it (a branch, so a bank
         // without it evaluates the expression below as before).
-        if (rateInvariantExcitation_ && sampleRate_ != kExcitationRefRate)
+        if (rateInvariantExcitation_ && sampleRate_ != excitationRefRate_)
             return referencedModeFrequency(eps, radiusTarget_[k]);
         return std::asin(eps * 0.5f) * sampleRate_
                / std::numbers::pi_v<float>;
@@ -873,7 +967,7 @@ public:
         float eps = epsilon_[k];
         if (eps <= 0.0f) return 0.0f;
         // As in getModeFrequency, with the running radius.
-        if (rateInvariantExcitation_ && sampleRate_ != kExcitationRefRate)
+        if (rateInvariantExcitation_ && sampleRate_ != excitationRefRate_)
             return referencedModeFrequency(eps, radius_[k]);
         return std::asin(eps * 0.5f) * sampleRate_
                / std::numbers::pi_v<float>;
@@ -998,6 +1092,27 @@ public:
     }
 
 private:
+    /// The four dynamics coefficients for sampleRate_: computed when the
+    /// dynamics are on, assigned exactly 0 (the unprepared values) when off.
+    void applyDynamicsCoefficients() noexcept
+    {
+        if (dynamicsEnabled_)
+        {
+            smoothCoeff_ = std::exp(-1.0f / (kSmoothingTimeMs * 0.001f * sampleRate_));
+            envelopeAttackCoeff_ = std::exp(-1.0f / (kEnvelopeAttackMs * 0.001f * sampleRate_));
+            // Energy follower EMA coefficients (FR-023)
+            controlAlpha_ = std::exp(-1.0f / (kControlEnergyTauMs * 0.001f * sampleRate_));
+            perceptualAlpha_ = std::exp(-1.0f / (kPerceptualEnergyTauMs * 0.001f * sampleRate_));
+        }
+        else
+        {
+            smoothCoeff_ = 0.0f;
+            envelopeAttackCoeff_ = 0.0f;
+            controlAlpha_ = 0.0f;
+            perceptualAlpha_ = 0.0f;
+        }
+    }
+
     // Voicing constants (may be promoted to parameters in future phases)
     // kTransientEmphasisGain may be promoted to a user-facing parameter in a future phase
     static constexpr float kTransientEmphasisGain = 4.0f;
@@ -1023,6 +1138,17 @@ private:
     /// or less not at all).
     static constexpr float kPoleMatchFull = 0.7f;
     static constexpr float kPoleMatchNone = 0.4f;
+    /// setRateInvariantExcitation: the frequency, as a fraction of the
+    /// reference rate, where the skirt term matches the reference skirt
+    /// (16 kHz at 48 kHz, the top of the block-rate probe's bands; T9.70).
+    static constexpr float kSkirtAnchorFraction = 1.0f / 3.0f;
+    /// setRateInvariantExcitation: the decay per reference sample up to which
+    /// a mode takes its whole part of the skirt term (48 /s, tau 21 ms at
+    /// 48 kHz); none from twice it (T9.70, skirtWeight).
+    static constexpr float kSkirtDampingFull = 0.001f;
+    /// setRateInvariantExcitation: the skirt term's highpass sits this many
+    /// times above the lowest mode that takes part (T9.70, updateSkirtTerm).
+    static constexpr double kSkirtHighpassOverLowestMode = 2.0;
     /// setRateInvariantExcitation: `retuneModes` keeps the amplitude of a mode
     /// whose radius is at least this; below it the mode is gone within one
     /// retune interval (0.9^32 = 0.03).
@@ -1042,6 +1168,10 @@ private:
     /// decay-rate scale, so the longest T60 stays ln(1000) / 0.2 = 34.5 s and
     /// a voice keeps retiring.
     static constexpr float kMinDecayRate = 1.0f / 5.0f;
+    /// Seed of the 1 - R dither (reset and setModes restart it).
+    static constexpr std::uint32_t kDecayDitherSeed = 0x9E3779B9u;
+    /// 2^-55: a signed 32-bit draw times this is uniform in [-2^-24, 2^-24).
+    static constexpr float kDecayDitherScale = 0x1.0p-55f;
 
     // Golden-ratio-derived scatter displacement constant
     static constexpr float kScatterD =
@@ -1069,6 +1199,8 @@ private:
     bool hasDecayRateScale_ = false;
     /// setRateInvariantExcitation (fix plan T4.28); off by default.
     bool rateInvariantExcitation_ = false;
+    /// setReactivateRingingModes (block-rate audit T4.7); off by default.
+    bool reactivateRingingModes_ = false;
     bool active_[kMaxModes]{};
 
     int numActiveModes_ = 0;
@@ -1082,6 +1214,8 @@ private:
     float previousEnvelope_ = 0.0f;
     float envelopeAttackCoeff_ = 0.0f;
     bool prepared_ = false;
+    /// setDynamicsEnabled (ruling R22 (b)); on by default.
+    bool dynamicsEnabled_ = true;
 
     // Output-stage configuration (Phase 11 / spec 145). Defaults preserve the
     // historical "softClip-only at 0.707, no extra gain" behaviour so
@@ -1117,6 +1251,38 @@ private:
     float bowPosition_{0.13f};
     bool bowModeActive_{false};
     bool bowInjectViaInputGains_{false};  ///< setBowInjectionThroughInputGains
+    /// setRateInvariantExcitation's reference rate (block-rate audit T5.20);
+    /// kExcitationRefRate by default. Last, in the tail padding (T5.54,
+    /// RULE-1207-BOW-VOICING): declared beside rateInvariantExcitation_ it
+    /// moved every member below it by 8 bytes, and the bowed loop (BowExciter
+    /// on the velocity taps) follows the rounding of the code the compiler
+    /// emits for that layout: Innexus's pm-bow-modal sat 30 cents sharp at
+    /// 44.1 kHz. Here the bank keeps the layout it was voiced with ("RULE-1207-
+    /// BOW-VOICING bank" in test_modal_bank_rate_invariance.cpp).
+    float excitationRefRate_ = kExcitationRefRate;
+    /// The double sections of the bowed-mode taps below kBowedDoubleBelowFsRatio fs
+    /// (block-rate audit T5.73). Here, after excitationRefRate_, for the reason
+    /// above: grown inside BowedModeBPF (24 to 88 B) they moved Innexus's bowed
+    /// voice at 44.1 kHz by 8.9 cents with every tap still on its float section.
+    std::array<BiquadSectionD, kNumBowedModes> bowedModeSectionsD_{};
+    std::array<bool, kNumBowedModes> bowedModeUsesDouble_{};
+    bool anyBowedModeDouble_ = false;
+    /// 1 - radius_ and 1 - radiusTarget_ at full float precision; the recursion
+    /// runs on these (x - d x). Near R = 1 a float radius holds 1 - R only in
+    /// steps of 6e-8, which quantized a long decay's t60 (+0.60 % at 10 s at
+    /// 192 kHz, -0.46 % at 40 s at 44.1 kHz; block-rate audit T5.82). The radius
+    /// arrays stay for every other reader (getRadiusTargets, the amplitude and
+    /// frequency readings, the retune, the decayScale choke). These three sit
+    /// here, at the end, for the reason at excitationRefRate_ (the layout the
+    /// bowed loop was voiced with).
+    alignas(32) float decay_[kMaxModes]{};
+    alignas(32) float decayTarget_[kMaxModes]{};
+    /// State of the per-sample dither on 1 - R (nextDecayDither).
+    std::uint32_t decayDitherState_ = kDecayDitherSeed;
+    /// T9.70: setRateInvariantExcitation's skirt term (skirtTerm): its gain
+    /// and its highpass. Last, for the reason at excitationRefRate_.
+    float skirtGain_ = 0.0f;
+    BiquadSectionD skirtHp_{};
 
     /// Recompute harmonic weights for bowed-mode excitation (FR-024).
     /// Weight per mode k: sin((k+1) * pi * bowPosition_)
@@ -1146,22 +1312,155 @@ private:
             if (eps <= 0.0f) continue;
             float freq = std::asin(eps * 0.5f) * sampleRate_
                          / std::numbers::pi_v<float>;
-            if (freq > 0.0f && freq < sampleRate_ * 0.49f)
+            if (freq > 0.0f && freq < sampleRate_ * 0.49f) {
                 bowedModeFilters_[static_cast<size_t>(k)].setCoefficients(
                     freq, 50.0f, static_cast<double>(sampleRate_));
+                setBowedModeSectionD(static_cast<size_t>(k), freq);
+            }
         }
+        anyBowedModeDouble_ = false;
+        for (int k = 0; k < numBowed; ++k)
+            anyBowedModeDouble_ = anyBowedModeDouble_ || bowedModeUsesDouble_[static_cast<size_t>(k)];
     }
 
-    /// setRateInvariantExcitation, one mode below 48 kHz's Nyquist guard at a
-    /// rate other than 48 kHz: replaces `eps` (in: 2 sin(pi f / fs)) and
-    /// `gain` so the mode answers as the 48 kHz mode does, and returns the
-    /// mode's part of the direct term (see the setter). Pure: reads only the
-    /// sample rate.
+    /// T5.73: the double section of bowed-mode tap k, when its corner is below
+    /// kBowedDoubleBelowFsRatio fs (the same RBJ band-pass at Q 50 as BowedModeBPF).
+    /// Both are TDF2: a tap that crosses over carries its state.
+    void setBowedModeSectionD(size_t k, float freq) noexcept
+    {
+        const auto fs = static_cast<double>(sampleRate_);
+        const bool useDouble = static_cast<double>(freq) < kBowedDoubleBelowFsRatio * fs;
+        BowedModeBPF& f = bowedModeFilters_[k];
+        BiquadSectionD& d = bowedModeSectionsD_[k];
+        if (useDouble) {
+            const double w0 = 2.0 * std::numbers::pi * static_cast<double>(freq) / fs;
+            const double alpha = std::sin(w0) / (2.0 * 50.0);
+            const double a0 = 1.0 + alpha;
+            d.setCoefficients(BiquadSectionD{.b0 = alpha / a0, .b1 = 0.0, .b2 = -alpha / a0,
+                                             .a1 = (-2.0 * std::cos(w0)) / a0, .a2 = (1.0 - alpha) / a0});
+            if (!bowedModeUsesDouble_[k]) {
+                d.z1 = static_cast<double>(f.z1);
+                d.z2 = static_cast<double>(f.z2);
+            }
+        } else if (bowedModeUsesDouble_[k]) {
+            f.z1 = static_cast<float>(d.z1);
+            f.z2 = static_cast<float>(d.z2);
+        }
+        bowedModeUsesDouble_[k] = useDouble;
+    }
+
+    /// setRateInvariantExcitation's skirt term (block-rate audit T9.70): the
+    /// direct gain per unit input gain of a ringing mode, at a rate other than
+    /// the reference. Well above its frequency a lightly damped mode answers
+    /// like the integrator g / (1 - z^-1), |H| = g / (2 sin(pi f / fs)), whose
+    /// shape near Nyquist depends on the rate: against the reference mode
+    /// (scaled by fs / ref) it reads (fs / ref) sin(pi f / fs) /
+    /// sin(pi f / ref) too low, -1.25 dB at 16 kHz at 96 kHz (a membrane whose
+    /// modes sit below 2.5 kHz had its 7.6-16 kHz output 0.3-1.2 dB weak at
+    /// 88.2-192 kHz). That skirt is H = (g / 2)(1 - j cot(pi f / fs)), so a
+    /// direct term a g gives it the magnitude g sqrt((1/2 + a)^2 +
+    /// cot^2(pi f / fs) / 4), which matches the reference skirt's at
+    /// f_a = ref / 3 (16 kHz at 48 kHz) when (1/2 + a)^2 = r^2 / (4 sin^2(pi / 3))
+    /// - 1 / (4 sin^2(pi f_a / fs)) + 1/4, r = fs / ref; below f_a it is
+    /// within 0.1 dB of the reference shape at 96 and 192 kHz. Near a mode's
+    /// own frequency the term is negligible against the ring. Below a mode,
+    /// where the reference and this rate agree, it does not belong: the term
+    /// runs through a second-order highpass an octave above the lowest ringing
+    /// mode (skirtTerm), so it does not lift the bands under the body's modes,
+    /// where the bank answers weakly (a membrane's 40-200 Hz bands read
+    /// +1.5 dB at 192 kHz without it). Second order: there the bank answers
+    /// as j g f fs / (2 pi f_k^2), and a one-pole's j f / f_c is in phase with
+    /// it (a 2 kHz heavy set read +0.56 dB at 250-500 Hz at 96 kHz), while a
+    /// second-order section's -(f / f_c)^2 is in quadrature (and is the sign of
+    /// the reference's own real part there). 0 at the reference rate (r = 1).
+    [[nodiscard]] float skirtDirectCoefficient() const noexcept
+    {
+        const float r = sampleRate_ / excitationRefRate_;
+        const float sinA = std::sin(std::numbers::pi_v<float> * kSkirtAnchorFraction * excitationRefRate_
+                                    / sampleRate_);
+        const float sinRef = std::sin(std::numbers::pi_v<float> * kSkirtAnchorFraction);
+        const float sq = r * r / (4.0f * sinRef * sinRef) - 1.0f / (4.0f * sinA * sinA) + 0.25f;
+        return std::sqrt(std::max(sq, 0.0f)) - 0.5f;
+    }
+
+    /// T9.70: how much of a mode's gain the skirt term takes. The flat term
+    /// holds for a mode answering well above its frequency, and a ringing
+    /// mode's answer between and below its neighbours is not that skirt: in
+    /// full up to kSkirtDampingFull per reference sample, fading to none at
+    /// twice it, and by 1 - (f / f_a)^2 in frequency, none at the anchor f_a
+    /// (a mode near it has no skirt below f_a to correct, and its term would
+    /// only reach the bands under it). The damping bound keeps the term off
+    /// sets whose modes are short and crowd the bands the term reaches: with
+    /// it at the light-damping tier (0.01) a 2 to 20 kHz set of 1 to 12 ms
+    /// modes read +0.89 dB at 2-4 kHz under a pitch sweep at 96 kHz ("MB-276
+    /// bank: a pitch sweep", bar 0.5; +0.39 without the term), +0.41 here.
+    [[nodiscard]] float skirtWeight(float f, float decayRate) const noexcept
+    {
+        const float x = decayRate / excitationRefRate_;
+        const float damping = std::clamp(2.0f - x / kSkirtDampingFull, 0.0f, 1.0f);
+        const float u = f / (kSkirtAnchorFraction * excitationRefRate_);
+        return damping * std::max(1.0f - u * u, 0.0f);
+    }
+
+    /// T9.70: skirtGain_ and skirtHp_ for the modes computeModeCoefficients
+    /// has just set (at a rate other than the reference): the skirt-weighted
+    /// sum of their input gains below the reference rate's Nyquist guard, and
+    /// the highpass an octave above the lowest mode with a weight (the
+    /// section's phase above its corner adds to the skirt's own, so it sits as
+    /// low as the bands under the modes allow). A pass of its own, after
+    /// that loop, which recomputes f_w and the decay rate with the loop's
+    /// expressions: under MSVC /fp:fast any change to the loop moves the code
+    /// emitted for it, and the sum inside the loop moved Innexus's bowed voice
+    /// at 44.1 kHz by +3.79 cents (centroid +11 %, "RULE-1207-BOW-VOICING
+    /// bank"), a rate where the term is not even used.
+    void updateSkirtTerm(const float* frequencies, int numPartials, float b1, float b3, float B,
+                         float C) noexcept
+    {
+        float skirtSum = 0.0f;
+        float skirtLowHz = kNyquistGuard * excitationRefRate_;
+        for (int k = 0; k < numPartials; ++k) {
+            if (!active_[k])
+                continue;
+            const float n_k = static_cast<float>(k + 1);
+            float f_w = frequencies[k] * std::sqrt(1.0f + B * n_k * n_k);
+            f_w *= (1.0f + C * std::sin(static_cast<float>(k) * kScatterD));
+            if (f_w >= kNyquistGuard * excitationRefRate_)
+                continue;
+            float decayRate = b1 + b3 * f_w * f_w;
+            if (hasExtraDecayRate_)
+                decayRate += extraDecayRate_[k];
+            if (hasDecayRateScale_)
+                decayRate = std::max(decayRate * decayRateScale_[k], kMinDecayRate);
+            if (releaseRate_ > 0.0f)
+                decayRate += releaseRate_;
+            const float w = skirtWeight(f_w, decayRate);
+            skirtSum += w * inputGainTarget_[k];
+            if (w > 0.0f)
+                skirtLowHz = std::min(skirtLowHz, f_w);
+        }
+        skirtGain_ = skirtDirectCoefficient() * skirtSum;
+        skirtHp_.setCoefficients(highpassSectionD(kSkirtHighpassOverLowestMode * static_cast<double>(skirtLowHz),
+                                                  std::numbers::sqrt2 / 2.0, static_cast<double>(sampleRate_)));
+    }
+
+    /// T9.70: the skirt term for one excitation sample: skirtGain_ x the
+    /// excitation through a Butterworth highpass above the lowest ringing mode.
+    [[nodiscard]] float skirtTerm(float ex) noexcept
+    {
+        return skirtGain_ * static_cast<float>(skirtHp_.process(static_cast<double>(ex)));
+    }
+
+    /// setRateInvariantExcitation, one mode below the reference rate's Nyquist
+    /// guard at a rate other than the reference: replaces `eps` (in:
+    /// 2 sin(pi f / fs)) and `gain` so the mode answers as the reference-rate
+    /// mode does, and returns the mode's part of the direct term (see the
+    /// setter). "48" below names the reference rate (48 kHz by default).
+    /// Pure: reads only the sample rate and the reference rate.
     [[nodiscard]] float referenceModeTo48k(float f_w, float decayRate, float amp,
                                            float& eps, float& gain) const noexcept
     {
-        const float x = decayRate / kExcitationRefRate;  // 48 kHz decay per sample
-        const float s48 = std::sin(std::numbers::pi_v<float> * f_w / kExcitationRefRate);
+        const float x = decayRate / excitationRefRate_;  // 48 kHz decay per sample
+        const float s48 = std::sin(std::numbers::pi_v<float> * f_w / excitationRefRate_);
         const float sFs = 0.5f * eps;
         // Both squared cosines are positive: f_w is below both Nyquist guards.
         const float c48Sq = std::max(1.0f - s48 * s48, kMinCosSq);
@@ -1171,7 +1470,7 @@ private:
             // Light damping: phi = 2 pi f / fs to within the tier, and
             // sqrt(R48 / R) = exp(u) to second order (|u| <= 0.006 down to
             // 22.05 kHz, so the third-order term is under 4e-8).
-            const float u = 0.5f * decayRate * (1.0f / sampleRate_ - 1.0f / kExcitationRefRate);
+            const float u = 0.5f * decayRate * (1.0f / sampleRate_ - 1.0f / excitationRefRate_);
             const float h = 0.5f * u * u;
             eps = std::min(eps * (1.0f + u + h), 2.0f * kMaxSinHalfAngle);
             gain = amp * (1.0f - u + h) * std::sqrt(cFsSq / c48Sq);
@@ -1194,7 +1493,7 @@ private:
         const float match = std::clamp((r48 - kPoleMatchNone) / (kPoleMatchFull - kPoleMatchNone),
                                        0.0f, 1.0f);
         if (match > 0.0f) {
-            const float halfFs = std::asin(sinHalf48) * (kExcitationRefRate / sampleRate_);
+            const float halfFs = std::asin(sinHalf48) * (excitationRefRate_ / sampleRate_);
             const float matched = 2.0f * std::min(std::sin(halfFs) / std::sqrt(rFs),
                                                   kMaxSinHalfAngle);
             eps += match * (matched - eps);
@@ -1214,7 +1513,7 @@ private:
         const float d48 = om48 * om48 + 16.0f * r48 * sq48 * (1.0f - sq48);
         const float nFs = omFs * omFs + 4.0f * rFs * sqFs;
         const float dFs = omFs * omFs + 16.0f * rFs * sqFs * (1.0f - sqFs);
-        const float rateRatio = sampleRate_ / kExcitationRefRate;
+        const float rateRatio = sampleRate_ / excitationRefRate_;
         gain = amp * rateRatio * (omFs / om48)
                * std::sqrt(std::max((n48 * dFs) / (nFs * d48), 0.0f));
         // Response at 0 Hz per unit input, g (1 - R) / ((1 - R)^2 + R^2 eps^2),
@@ -1310,7 +1609,7 @@ private:
             return e;
         };
         float lo = 0.0f;
-        float hi = kNyquistGuard * std::min(sampleRate_, kExcitationRefRate);
+        float hi = kNyquistGuard * std::min(sampleRate_, excitationRefRate_);
         // Above what the mapping gives just under the guard: a mode with no
         // 48 kHz counterpart, left as set.
         if (eps > mapped(hi * (1.0f - 1.0e-6f)) * (1.0f + 1.0e-6f))
@@ -1395,7 +1694,7 @@ private:
         const float C = scatter * 0.10f;
 
         // setRateInvariantExcitation: only at a rate other than 48 kHz.
-        const bool rateReferenced = rateInvariantExcitation_ && sampleRate_ != kExcitationRefRate;
+        const bool rateReferenced = rateInvariantExcitation_ && sampleRate_ != excitationRefRate_;
         float directSum = 0.0f;
 
         for (int k = 0; k < numPartials; ++k) {
@@ -1407,6 +1706,7 @@ private:
                 active_[k] = false;
                 epsilonTarget_[k] = 0.0f;
                 radiusTarget_[k] = 0.0f;
+                decayTarget_[k] = 1.0f;
                 inputGainTarget_[k] = 0.0f;
                 continue;
             }
@@ -1429,6 +1729,7 @@ private:
                 active_[k] = false;
                 epsilonTarget_[k] = 0.0f;
                 radiusTarget_[k] = 0.0f;
+                decayTarget_[k] = 1.0f;
                 inputGainTarget_[k] = 0.0f;
                 continue;
             }
@@ -1452,7 +1753,8 @@ private:
             // never releases keeps its exact arithmetic under fast-math.
             if (releaseRate_ > 0.0f)
                 decayRate_k += releaseRate_;
-            float R_k = std::exp(-decayRate_k / sampleRate_);
+            const float x_k = -decayRate_k / sampleRate_;
+            float R_k = std::exp(x_k);
 
             // Coupled-form frequency coefficient
             float eps_k = 2.0f * std::sin(std::numbers::pi_v<float> * f_w / sampleRate_);
@@ -1468,7 +1770,7 @@ private:
             // T4.28): a branch, so 48 kHz and every caller that leaves it off
             // evaluate exactly the expressions above.
             if (rateReferenced) {
-                if (f_w < kNyquistGuard * kExcitationRefRate)
+                if (f_w < kNyquistGuard * excitationRefRate_)
                     directSum += referenceModeTo48k(f_w, decayRate_k, amp, eps_k, gain_k);
                 else
                     // No 48 kHz mode to match: the mode rings as set, and
@@ -1480,6 +1782,7 @@ private:
 
             epsilonTarget_[k] = eps_k;
             radiusTarget_[k] = R_k;
+            decayTarget_[k] = -std::expm1(x_k);  // 1 - R_k at full precision (T5.82)
             inputGainTarget_[k] = gain_k;
             active_[k] = true;
             ++numActiveModes_;
@@ -1488,12 +1791,17 @@ private:
 
         // The direct term of setRateInvariantExcitation; 0 without it.
         directGain_ = directSum;
+        // T9.70: its skirt term; 0 without it (and at the reference rate).
+        skirtGain_ = 0.0f;
+        if (rateReferenced)
+            updateSkirtTerm(frequencies, numPartials, b1, b3, B, C);
 
         // Deactivate and zero coefficient TARGETS for modes beyond numPartials.
         for (int k = numPartials; k < kMaxModes; ++k) {
             active_[k] = false;
             epsilonTarget_[k] = 0.0f;
             radiusTarget_[k] = 0.0f;
+            decayTarget_[k] = 1.0f;
             inputGainTarget_[k] = 0.0f;
         }
 
@@ -1516,6 +1824,7 @@ private:
         for (int k = numPartials; k < numSimdModes_; ++k) {
             epsilon_[k] = 0.0f;
             radius_[k] = 0.0f;
+            decay_[k] = 1.0f;
             inputGain_[k] = 0.0f;
             sinState_[k] = 0.0f;
             cosState_[k] = 0.0f;
@@ -1524,6 +1833,7 @@ private:
         if (snapSmoothing) {
             std::memcpy(epsilon_, epsilonTarget_, sizeof(epsilon_));
             std::memcpy(radius_, radiusTarget_, sizeof(radius_));
+            std::memcpy(decay_, decayTarget_, sizeof(decay_));
             std::memcpy(inputGain_, inputGainTarget_, sizeof(inputGain_));
         }
 
@@ -1547,6 +1857,19 @@ private:
         return modeSum;
     }
 
+    /// The per-sample dither on 1 - R, uniform in [-2^-24, 2^-24) (an LCG,
+    /// advanced once per sample, so it does not depend on the block cut).
+    /// x - d x rounds to the float grid, and with d x only some ulps of x the
+    /// rounding error, averaged over the ringing values, is not zero: it moved
+    /// a decay's t60 by up to -0.18 % (40 s at 192 kHz) with d exact. The
+    /// dither spreads d x over the grid and takes that bias out (block-rate
+    /// audit T5.82); it moves the amplitude by about 1e-8 per sample.
+    [[nodiscard]] float nextDecayDither() noexcept
+    {
+        decayDitherState_ = decayDitherState_ * 1664525u + 1013904223u;
+        return static_cast<float>(static_cast<std::int32_t>(decayDitherState_)) * kDecayDitherScale;
+    }
+
     /// Smooth coefficients toward targets (one-pole per coefficient).
     /// Called once per block (in processBlock) or once per sample (in processSample).
     /// Branchless: inactive modes have zero targets and converge to zero.
@@ -1555,7 +1878,16 @@ private:
         const float oneMinusCoeff = 1.0f - smoothCoeff_;
         for (int k = 0; k < numModes_; ++k) {
             epsilon_[k] += oneMinusCoeff * (epsilonTarget_[k] - epsilon_[k]);
-            radius_[k] += oneMinusCoeff * (radiusTarget_[k] - radius_[k]);
+            // Near R = 1 the step drops under half an ulp while the radius is still
+            // 0.5 ulp / (1 - c) short of the target (1.15e-5 at 192 kHz: a retuned decay
+            // rang 20 % off); a step that no longer moves the radius lands on the target
+            // (block-rate audit T5.73).
+            const float radius = radius_[k] + oneMinusCoeff * (radiusTarget_[k] - radius_[k]);
+            // float-state-ok: a stalled step snaps to the target, so the radius converges (T5.73)
+            radius_[k] = (radius == radius_[k]) ? radiusTarget_[k] : radius;
+            // 1 - R follows the radius, so the smoothing keeps its timing; at the
+            // target it takes the full-precision 1 - R (block-rate audit T5.82).
+            decay_[k] = (radius_[k] == radiusTarget_[k]) ? decayTarget_[k] : 1.0f - radius_[k];
             inputGain_[k] += oneMinusCoeff * (inputGainTarget_[k] - inputGain_[k]);
         }
     }
@@ -1567,6 +1899,9 @@ private:
     {
         float ex = applyTransientEmphasis(excitation);
         float output = 0.0f;
+        // Advanced once per sample on every path, so the sequence does not
+        // depend on which path ran.
+        const float dither = nextDecayDither();
 
         if (decayScale != 1.0f) {
             for (int k = 0; k < numModes_; ++k) {
@@ -1576,12 +1911,34 @@ private:
                 float R = std::pow(radius_[k], decayScale);
                 float gain = inputGain_[k];
 
-                // FR-024: When bowed, inject force directly with harmonic weight
-                // (bypass inputGain normalization designed for impulsive excitation)
+                // FR-024: When bowed, the bow force enters through the harmonic
+                // bow weights alone (not the impulse input gains: see kBowedOutputLevel)
                 float injection = (bowModeActive_ && !bowInjectViaInputGains_)
-                    ? gain * ex + bowWeights_[k] * excitation * kBowInjectionGain
+                    ? bowWeights_[k] * excitation * kBowInjectionGain
                     : gain * ex;
 
+                float s_new = R * (s + eps * c) + injection;
+                float c_new = R * (c - eps * s_new);
+
+                sinState_[k] = s_new;
+                cosState_[k] = c_new;
+                output += s_new;
+            }
+        } else if (bowModeActive_ && !bowInjectViaInputGains_) {
+            // The bowed loop (Innexus) keeps the float radius. Ruled 2026-12-10
+            // (T5.82, option A): bowed long decays keep the old quantization
+            // (t60 34.5 s: +0.116 % at 44.1 kHz, +2.63 % at 192 kHz).
+            for (int k = 0; k < numModes_; ++k) {
+                float s = sinState_[k];
+                float c = cosState_[k];
+                float eps = epsilon_[k];
+                float R = radius_[k];
+
+                // FR-024: the bow force enters through the harmonic bow weights
+                // alone (see kBowedOutputLevel)
+                const float injection = bowWeights_[k] * excitation * kBowInjectionGain;
+
+                // Gordon-Smith coupled-form resonator (FR-003)
                 float s_new = R * (s + eps * c) + injection;
                 float c_new = R * (c - eps * s_new);
 
@@ -1594,17 +1951,15 @@ private:
                 float s = sinState_[k];
                 float c = cosState_[k];
                 float eps = epsilon_[k];
-                float R = radius_[k];
+                float dk = decay_[k] + dither;
                 float gain = inputGain_[k];
 
-                // FR-024: When bowed, inject force directly with harmonic weight
-                float injection = (bowModeActive_ && !bowInjectViaInputGains_)
-                    ? gain * ex + bowWeights_[k] * excitation * kBowInjectionGain
-                    : gain * ex;
-
-                // Gordon-Smith coupled-form resonator (FR-003)
-                float s_new = R * (s + eps * c) + injection;
-                float c_new = R * (c - eps * s_new);
+                // Gordon-Smith coupled-form resonator (FR-003), R = 1 - dk as
+                // x - dk x like the SIMD kernel (T5.82)
+                const float u = s + eps * c;
+                float s_new = (u + gain * ex) - dk * u;
+                const float v = c - eps * s_new;
+                float c_new = v - dk * v;
 
                 sinState_[k] = s_new;
                 cosState_[k] = c_new;
@@ -1616,12 +1971,19 @@ private:
         // processSampleNoSmooth).
         if (directGain_ != 0.0f)
             output += directGain_ * ex;
+        // T9.70: its skirt term (see processSampleNoSmooth).
+        if (skirtGain_ != 0.0f && !bowModeActive_)
+            output += skirtTerm(ex);
 
         output = applyOutputStage(output);
 
         // FR-020: Feed output through bowed-mode bandpass velocity taps
         if (bowModeActive_)
             updateBowedModeTaps(output);
+
+        // The weighted bowed loop's level, after the taps read the loop's own output
+        if (bowModeActive_ && !bowInjectViaInputGains_)
+            output *= kBowedOutputLevel;
 
         return output;
     }
@@ -1632,8 +1994,17 @@ private:
     {
         float sum = 0.0f;
         int numBowed = std::min(numModes_, kNumBowedModes);
-        for (int k = 0; k < numBowed; ++k) {
-            sum += bowedModeFilters_[static_cast<size_t>(k)].process(output);
+        if (!anyBowedModeDouble_) {
+            for (int k = 0; k < numBowed; ++k) {
+                sum += bowedModeFilters_[static_cast<size_t>(k)].process(output);
+            }
+        } else {
+            for (int k = 0; k < numBowed; ++k) {
+                const auto i = static_cast<size_t>(k);
+                sum += bowedModeUsesDouble_[i]
+                           ? static_cast<float>(bowedModeSectionsD_[i].process(static_cast<double>(output)))
+                           : bowedModeFilters_[i].process(output);
+            }
         }
         bowedModeSumVelocity_ = sum;
     }

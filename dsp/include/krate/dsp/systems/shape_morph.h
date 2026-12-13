@@ -142,7 +142,7 @@ public:
         }
 
         for (auto& ch : channels_) {
-            ch.path.prepare(sampleRate);
+            ch.path.prepare(sampleRate, true);   // T9.72: the 44.1 kHz round-trip lag in seconds
             ch.roundAdaa.setDrive(kRoundDrive);
             // C-23: ROUND's low-pass, HOLLOW's notch + band and BITE's emphasis run at fs.
             ch.roundLp.prepare(sampleRate);

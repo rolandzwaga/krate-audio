@@ -19,11 +19,14 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstdio>
 #include <catch2/catch_approx.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <krate/dsp/effects/pattern_freeze_mode.h>
 #include <krate/dsp/core/block_context.h>
 #include <krate/dsp/primitives/biquad.h>
 #include <krate/dsp/processors/noise_generator.h>
+
+#include "dsp_partition_check.h"
 
 #include <algorithm>
 #include <cmath>
@@ -32,6 +35,7 @@
 #include <initializer_list>
 #include <memory>
 #include <numeric>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -3455,5 +3459,121 @@ TEST_CASE("PROBE Freeze signal path at defaults", "[.][probe][freeze-path]") {
             std::printf(" %lld", len);
         }
         std::printf("\n");
+    }
+}
+
+// =============================================================================
+// Block-rate audit BR-158 (specs/block-rate-audit/tasks/T2.21.md): every boundary is an absolute sample, llround of
+// its exact musical position, whatever the host's cuts
+// =============================================================================
+
+namespace {
+
+/// A PatternFreezeMode under checkPartitionInvariant. The engine lives on the heap: its scheduler callback captures
+/// `this`, which a move of the engine itself would leave dangling.
+struct PfPartitionRig {
+    std::unique_ptr<PatternFreezeMode> mode;
+    std::vector<float> right;
+};
+
+/// 120 BPM, 1/16 steps (5512.5 samples at 44.1 kHz: every odd boundary sits on a half sample), Euclidean 5 of 16
+/// (odd steps among the hits), Noise Bursts at 1/16, Capture 1/1, wet only.
+void pfHalfSampleConfig(PatternFreezeMode& m, PatternType type) {
+    pfFreshDefaults(m);
+    m.setPatternType(type);
+    m.setEuclideanSteps(16);
+    m.setEuclideanHits(5);
+    m.setNoteValue(NoteValue::Sixteenth);
+    m.setNoiseBurstRate(NoteValue::Sixteenth);
+    m.setCaptureLength(CaptureLength::Whole);
+}
+
+[[nodiscard]] PfPartitionRig pfMakePartitionRig(PatternType type, size_t maxBlock) {
+    PfPartitionRig rig{std::make_unique<PatternFreezeMode>(), std::vector<float>(8192, 0.0f)};
+    pfHalfSampleConfig(*rig.mode, type);
+    rig.mode->prepare(kPfSr, maxBlock, 5000.0f);
+    pfHalfSampleConfig(*rig.mode, type);
+    return rig;
+}
+
+/// Renders [offset, offset + n) in calls of at most @p cut samples. Synced: the host's song position of each call's
+/// first sample, offset / fs x tempo / 60. Free-running: transport stopped, no song position.
+void pfPartitionRender(PfPartitionRig& rig, std::span<const float> in, std::span<float> out, size_t offset, size_t n,
+                       bool synced, size_t cut) {
+    size_t done = 0;
+    while (done < n) {
+        const size_t len = std::min(n - done, cut);
+        const size_t at = offset + done;
+        std::copy_n(in.begin() + static_cast<std::ptrdiff_t>(at), len, out.begin() + static_cast<std::ptrdiff_t>(at));
+        std::copy_n(in.begin() + static_cast<std::ptrdiff_t>(at), len, rig.right.begin());
+        const BlockContext ctx{.sampleRate = kPfSr,
+                               .blockSize = len,
+                               .tempoBPM = 120.0,
+                               .isPlaying = synced,
+                               .transportPositionSamples = static_cast<int64_t>(at),
+                               .projectTimeMusic = synced ? static_cast<double>(at) / kPfSr * 120.0 / 60.0 : 0.0,
+                               .projectTimeMusicValid = synced};
+        rig.mode->process(&out[at], rig.right.data(), len, ctx);
+        done += len;
+    }
+}
+
+}  // anonymous namespace
+
+TEST_CASE("PatternFreezeMode_HalfSampleBoundariesArePartitionInvariant", "[effects][pattern_freeze][block-rate]") {
+    // BR-158: hits, bursts and captures at k x 5512.5 samples rounded the half-sample tie by the last ulp of the
+    // block's musical position, so they moved by one sample with the host's cut (-14.3 to -16.2 dB at 16538 / 49613).
+    const std::vector<float> input = pfTones(pfAt(3.0), {{0.0, 220.0, 0.5f}});
+    const bool synced = GENERATE(true, false);
+    const PatternType type = GENERATE(PatternType::Euclidean, PatternType::NoiseBursts);
+    struct Pass {
+        size_t maxBlock;
+        size_t cut;  ///< the largest call the render makes; above maxBlock, process() splits the call itself
+    };
+    for (const Pass pass : {Pass{512, 512}, Pass{2048, 2048}, Pass{512, 8192}}) {
+        INFO((synced ? "synced" : "free-running") << ", pattern " << static_cast<int>(type) << ", maxBlockSize "
+                                                   << pass.maxBlock << ", calls up to " << pass.cut);
+        auto factory = [type, pass] { return pfMakePartitionRig(type, pass.maxBlock); };
+        auto render = [synced, pass](PfPartitionRig& rig, std::span<const float> in, std::span<float> out,
+                                     size_t offset, size_t n) {
+            pfPartitionRender(rig, in, out, offset, n, synced, pass.cut);
+        };
+
+        // Not vacuous: the reference cut plays the window from the first bar line on
+        auto probe = factory();
+        std::vector<float> ref(input.size(), 0.0f);
+        for (size_t offset = 0; offset < input.size(); offset += 512) {
+            render(probe, input, ref, offset, std::min<size_t>(512, input.size() - offset));
+        }
+        REQUIRE(probe.mode->getCaptureCount() >= 1);
+        if (type == PatternType::Euclidean) {
+            REQUIRE(probe.mode->getHitCount() >= 8);
+        }
+        REQUIRE(pfPeak(ref, pfAt(2.0), input.size()) > 0.05);
+
+        Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input));
+    }
+}
+
+TEST_CASE("PatternFreezeMode_BoundaryAtLlroundOfExactPosition", "[effects][pattern_freeze][block-rate]") {
+    // Steps 16, Hits 1, Rotation 1: step 15 is the only hit, k = 15 + 16 m at beat k / 4 = k x 5512.5 samples, a half
+    // sample for every such k. The window exists from the bar line at 88200, so k = 31 and k = 47 sound. Attack 0 on
+    // a DC 0.5 input makes a slice's first sample its onset and leaves the wet exactly 0 between slices.
+    const size_t total = 259088 + 4096;
+    for (const size_t call : {size_t{1}, size_t{127}, size_t{512}, size_t{8192}}) {
+        PfRig rig = pfTransportRig(total, [](PatternFreezeMode& m) {
+            m.setEuclideanSteps(16);
+            m.setEuclideanHits(1);
+            m.setEuclideanRotation(1);
+            m.setNoteValue(NoteValue::Sixteenth);
+        });
+        rig.runTo(total, call);
+        for (const int64_t k : {int64_t{31}, int64_t{47}}) {
+            const auto expected = static_cast<size_t>(std::llround(static_cast<double>(k) * 5512.5));
+            const size_t onset = pfFirstAbove(rig.out(), expected - 4000, expected + 4000);
+            INFO("calls of " << call << ": hit k = " << k << " expected at sample " << expected << ", found at "
+                             << onset);
+            CHECK(onset == expected);
+        }
     }
 }

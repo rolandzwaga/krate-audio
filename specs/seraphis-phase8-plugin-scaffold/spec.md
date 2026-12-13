@@ -736,6 +736,11 @@ reader must consult to know the behaviour. No threshold was relaxed by any answe
   (processor → `IMessage` → controller → `getComponentHandler()->restartComponent`) for the phase that
   first makes the latency variable. Asserted by SC-013, whose clause 4 is now an invariance matrix
   measuring strictly more real behaviour than a fabricated-host flag count could.
+  **Amended 2026-12 (block-rate audit, ruling R14 (a)):** the latency is 1024 samples at 44.1 kHz and
+  equal in milliseconds (23.22 ms) at every rate (`referenceScaledSamples(1024, fs)`: 1115 @ 48, 2048 @
+  88.2, 2229 @ 96, 4096 @ 176.4, 4458 @ 192 kHz); `diffusionFftSize` is the size at 44.1 kHz and the
+  diffusion frame follows the rate. It is still stable between `setupProcessing()` calls, 1024 before the
+  first one, and moved by no parameter.
 - **FR-034** The `SeraphisMacroMatrix` instance MUST be applied every slice even in Phase 8, at its
   default (neutral) values. `SeraphisMacroValues`' defaults are the documented FR-060 neutral
   (`seraphis_macro_matrix.h:121–128`), and `computeAetherTargets()` is what pushes the reverb's eight

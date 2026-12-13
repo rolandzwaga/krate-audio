@@ -19,12 +19,24 @@
 // Per-sample output is summed into the exciter's excitation feed so it
 // actually drives the body's modal bank -- matching how real beater impacts
 // inject broadband energy into drum heads.
+//
+// Sample rate (block-rate audit T9.59; ruling R12: Membrum's reference rate
+// is 48 kHz, DrumVoice::kLevelReferenceRate): the burst (noise, bandpass,
+// envelope) always runs at 48 kHz. At any other host rate, 44.1 kHz
+// included, the shared StreamingResampler brings it to the host rate (band-
+// limited at half the lower rate, so 44.1 kHz gets the 48 kHz burst cut at
+// 22.05 kHz), with its latency taken off at trigger(), so a hit plays the
+// same burst below 20 kHz at every rate: the same noise draw (a host-rate
+// noise drew a different realisation per rate, and the body it drives rang
+// differently at every rate), the same level and spectrum. At 48 kHz it runs
+// at the host rate as before (a branch, bit-identical).
 // ==============================================================================
 
 #include "dsp/level_calibration.h"
 
 #include <krate/dsp/core/noise_color.h>
 #include <krate/dsp/primitives/noise_oscillator.h>
+#include <krate/dsp/primitives/streaming_resampler.h>
 #include <krate/dsp/primitives/svf.h>
 
 #include <algorithm>
@@ -48,26 +60,40 @@ public:
     void prepare(double sampleRate, std::uint32_t voiceId) noexcept
     {
         sampleRate_ = sampleRate;
-        noise_.prepare(sampleRate);
+        // T9.59: the burst's own rate, 48 kHz at every host rate (the
+        // host rate itself at 48 kHz, by a branch).
+        resampled_ = sampleRate != kBurstReferenceRateHz;
+        burstRate_ = resampled_ ? kBurstReferenceRateHz : sampleRate;
+        noise_.prepare(burstRate_);
         noise_.setSeed(voiceId * 2u + 17u);
         noise_.setColor(Krate::DSP::NoiseColor::White);
 
-        filter_.prepare(sampleRate);
+        filter_.prepare(burstRate_);
         filter_.setMode(Krate::DSP::SVFMode::Bandpass);
         filter_.setCutoff(3000.0f);
         filter_.setResonance(0.8f);
 
         // T2.13 (MB-024): the White burst through the Bandpass (Q 0.8) at the
-        // brightness's centre keeps its 48 kHz energy at every rate.
-        rateGain_.build(Krate::DSP::NoiseColor::White, sampleRate, 0.8,
+        // brightness's centre keeps its 48 kHz energy at every rate (T9.59:
+        // at the burst's rate).
+        rateGain_.build(Krate::DSP::NoiseColor::White, burstRate_, 0.8,
                         Krate::DSP::SVFMode::Bandpass, denormBrightness);
         standaloneGain_ = kStandaloneOutputGain
-            * LevelCalibration::rateGain(Krate::DSP::NoiseColor::White, sampleRate, 3000.0,
+            * LevelCalibration::rateGain(Krate::DSP::NoiseColor::White, burstRate_, 3000.0,
                                          0.8, Krate::DSP::SVFMode::Bandpass);
+
+        // T9.59: allocates the kernel and history here, never on a trigger.
+        if (resampled_)
+        {
+            resampler_.prepare(burstRate_, sampleRate, 1);
+            latencyOutputs_ = static_cast<int>(std::llround(resampler_.latencySamples()));
+        }
 
         mix_ = 0.0f;
         sampleIdx_ = 0;
         burstSamples_ = 0;
+        hostIdx_ = 0;
+        hostBurstSamples_ = 0;
     }
 
     void reset() noexcept
@@ -76,6 +102,10 @@ public:
         filter_.reset();
         sampleIdx_ = 0;
         burstSamples_ = 0;
+        if (resampled_)
+            resampler_.reset();
+        hostIdx_ = 0;
+        hostBurstSamples_ = 0;
     }
 
     /// Apply normalized params. Safe to call between notes.
@@ -118,13 +148,29 @@ public:
         filter_.reset();
 
         velocity_ = std::clamp(velocity, 0.0f, 1.0f);
-        burstSamples_ = static_cast<int>(std::lround(burstMs(velocity_) * 1e-3 * sampleRate_));
+        burstSamples_ = static_cast<int>(std::lround(burstMs(velocity_) * 1e-3 * burstRate_));
         burstSamples_ = std::max(burstSamples_, 2);
         riseSamples_ = std::max(1, burstSamples_ / 5);  // 20% raised-cosine rise
         decaySamples_ = std::max(1, burstSamples_ - riseSamples_);
         // Decay constant so the envelope falls to ~ -60 dB across decaySamples_.
         decayK_ = 6.9078f / static_cast<float>(decaySamples_); // ln(1000) ≈ 6.9078
         sampleIdx_ = 0;
+
+        // T9.59: the burst at the host rate lasts as long in ms; the
+        // resampler's first latencyOutputs_ outputs (its latency) are taken
+        // off here, so the host-rate burst starts at the trigger.
+        if (resampled_)
+        {
+            hostBurstSamples_ =
+                std::max(static_cast<int>(std::lround(burstMs(velocity_) * 1e-3 * sampleRate_)), 2);
+            hostIdx_ = 0;
+            resampler_.reset();
+            if (mix_ > 0.0f)
+            {
+                for (int i = 0; i < latencyOutputs_; ++i)
+                    (void)nextResampled();
+            }
+        }
     }
 
     /// Per-sample click output. Returns 0 after the burst finishes.
@@ -135,6 +181,43 @@ public:
     /// `standaloneGain()` to calibrate against the ImpactExciter's
     /// impulse peak (~1.0).
     [[nodiscard]] float processSample() noexcept
+    {
+        // T9.59: at any rate but 48 kHz, the 48 kHz burst resampled.
+        if (resampled_)
+        {
+            if (mix_ <= 0.0f || hostIdx_ >= hostBurstSamples_)
+                return 0.0f;
+            ++hostIdx_;
+            return nextResampled();
+        }
+        return burstSample();
+    }
+
+private:
+    /// T9.59: one host-rate output of the resampled burst, feeding the
+    /// resampler 48 kHz burst samples until it completes one (each output
+    /// needs at most ceil(48 kHz / fs) + 1 of them; the bound only guards
+    /// the loop).
+    [[nodiscard]] float nextResampled() noexcept
+    {
+        float y = 0.0f;
+        if (resampler_.process(nullptr, 0, &y, 1) == 1)
+            return y;
+        for (int i = 0; i < kMaxInputsPerOutput; ++i)
+        {
+            const float x = burstSample();
+            if (resampler_.process(&x, 1, &y, 1) == 1)
+                return y;
+        }
+        return 0.0f;
+    }
+    static constexpr int kMaxInputsPerOutput = 64;  // above 48 kHz / StreamingResampler's 1 kHz floor
+    /// T9.59: the burst's rate, Membrum's reference rate (ruling R12; equal
+    /// to DrumVoice::kLevelReferenceRate, which includes this header).
+    static constexpr double kBurstReferenceRateHz = 48000.0;
+
+    /// One sample of the burst at its own rate (0 past its end).
+    [[nodiscard]] float burstSample() noexcept
     {
         if (mix_ <= 0.0f || sampleIdx_ >= burstSamples_) {
             return 0.0f;
@@ -157,6 +240,7 @@ public:
         return mix_ * velocity_ * env * f;
     }
 
+public:
     /// Block-rate output (writes, does not add).
     void processBlock(float* out, int numSamples) noexcept
     {
@@ -174,7 +258,10 @@ public:
         return std::max(0.5f, contactMsCached_ * vScale);
     }
 
-    [[nodiscard]] bool isActive() const noexcept { return sampleIdx_ < burstSamples_; }
+    [[nodiscard]] bool isActive() const noexcept
+    {
+        return resampled_ ? hostIdx_ < hostBurstSamples_ : sampleIdx_ < burstSamples_;
+    }
     [[nodiscard]] float mix() const noexcept { return mix_; }
 
     /// Gain for the standalone (direct-to-output and excitation) path:
@@ -236,6 +323,13 @@ private:
     int   sampleIdx_        = 0;
     std::uint32_t hitSeed_    = 0;      // T2.23: setHitSeed() value ^ 17
     bool          hasHitSeed_ = false;
+    // T9.59: the burst's rate (48 kHz) and its resampling to the host rate.
+    Krate::DSP::StreamingResampler resampler_;
+    double burstRate_        = 48000.0;
+    bool   resampled_        = false;   // host rate other than 48 kHz
+    int    latencyOutputs_   = 0;       // resampler latency, host samples
+    int    hostBurstSamples_ = 0;       // burst length at the host rate
+    int    hostIdx_          = 0;       // host samples of the burst played
 };
 
 } // namespace Membrum

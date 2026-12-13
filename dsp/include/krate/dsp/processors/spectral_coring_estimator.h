@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include <krate/dsp/core/rate_reference.h>
 #include <krate/dsp/primitives/spectral_buffer.h>
 #include <krate/dsp/processors/harmonic_types.h>
 #include <krate/dsp/processors/residual_types.h>
@@ -86,13 +87,18 @@ public:
             return result;
 
         const auto& bandEdges = getResidualBandEdges();
-        const float nyquist = sampleRate_ * 0.5f;
+        // The band layout is in Hz (BR-064): fractions of the 22050 Hz reference
+        // Nyquist at every rate (at 44.1 kHz the host Nyquist, as before).
+        const float layoutNyquist = static_cast<float>(kVoicingReferenceNyquistHz);
 
         // For each bin, check if it's near a harmonic. If not, accumulate
         // its energy into the appropriate residual band.
         for (size_t b = 1; b < numBins_; ++b)
         {
             const float binFreq = static_cast<float>(b) * binSpacing;
+            // Above 22.05 kHz: neither a band nor totalEnergy
+            if (binFreq > layoutNyquist)
+                break;
             const float mag = spectrum.getMagnitude(b);
             const float binEnergy = mag * mag;
 
@@ -116,8 +122,8 @@ public:
                 continue;
 
             // Accumulate into the correct residual band
-            // Band edges are normalized to Nyquist
-            const float normFreq = binFreq / nyquist;
+            // Band edges are fractions of the reference Nyquist
+            const float normFreq = binFreq / layoutNyquist;
 
             for (size_t band = 0; band < kResidualBands; ++band)
             {
@@ -131,13 +137,22 @@ public:
             result.totalEnergy += binEnergy;
         }
 
+        // Above 44.1 kHz a bin covers less than a 22.05 kHz layout bin's band, so a
+        // sum over a band holds fewer, stronger bins: the same sum in Hz. The
+        // synthesizer's level law expects the analysis's |X|^2 to grow as fs / 44100
+        // (an RMS over bins does), so the sums carry that factor: the same level in
+        // Hz at every host rate (BR-064). Exactly 1 by a branch at 44.1 kHz.
+        const float densityScale = (static_cast<double>(sampleRate_) == kVoicingReferenceRateHz)
+            ? 1.0f
+            : static_cast<float>(static_cast<double>(sampleRate_) / kVoicingReferenceRateHz);
+
         // Convert accumulated squared magnitudes to RMS-like values
         // Take sqrt to match the ResidualFrame convention (RMS energy per band)
         for (size_t band = 0; band < kResidualBands; ++band)
         {
-            result.bandEnergies[band] = std::sqrt(result.bandEnergies[band]);
+            result.bandEnergies[band] = std::sqrt(result.bandEnergies[band] * densityScale);
         }
-        result.totalEnergy = std::sqrt(result.totalEnergy);
+        result.totalEnergy = std::sqrt(result.totalEnergy * densityScale);
 
         // Spectral coring does not detect transients
         result.transientFlag = false;

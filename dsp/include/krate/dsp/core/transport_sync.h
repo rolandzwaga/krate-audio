@@ -8,11 +8,12 @@
 // Constitution Compliance:
 // - Principle II: Real-Time Safety (noexcept, no allocation)
 // - Principle III: Modern C++ (constexpr, header-only)
-// - Principle IX: Layer 0 (depends only on note_value.h, Layer 0)
+// - Principle IX: Layer 0 (depends only on note_value.h and db_utils.h, Layer 0)
 // ==============================================================================
 
 #pragma once
 
+#include "db_utils.h"
 #include "note_value.h"
 
 #include <cmath>
@@ -87,6 +88,34 @@ struct MusicalStepPosition {
 {
     if (tempoBPM <= 0.0) return 0;
     return static_cast<int64_t>(std::llround(ppq * (60.0 / tempoBPM) * sampleRate));
+}
+
+/// @brief Samples from the block that starts at `ppq` to the first musical boundary at or after it.
+///
+/// Boundaries sit at k x quartersPerUnit quarters (a bar: numerator x 4 / denominator; a 1/16 step: 0.25). Both
+/// ends are llround of their exact position from ppq 0 at this tempo: the block start through ppqToSamples, boundary
+/// k at llround(k x quartersPerUnit x 60 / tempo x fs). So 0 means the block starts on a boundary (a PPQ an ulp
+/// either side of it gives 0 too), and a boundary that falls on a half sample lands on the same sample however the
+/// host cuts its blocks (BR-077 / BR-138: bar lines from a truncated samplesPerBar drifted ~3.5 samples per bar).
+/// MusicalStepClock rounds its step edges by the same rule.
+///
+/// @return The offset in samples (>= 0), or -1 ("no boundary") when tempo or fs is not finite or <= 0,
+///         quartersPerUnit is not finite or <= 0, or ppq is not finite.
+[[nodiscard]] inline std::int64_t samplesToNextBoundary(double ppq, double quartersPerUnit, double tempoBpm,
+                                                        double fs) noexcept
+{
+    if (!detail::isFinite(ppq) || !detail::isFinite(quartersPerUnit) || !detail::isFinite(tempoBpm) ||
+        !detail::isFinite(fs) || quartersPerUnit <= 0.0 || tempoBpm <= 0.0 || fs <= 0.0) {
+        return -1;
+    }
+    const std::int64_t start = ppqToSamples(ppq, tempoBpm, fs);
+    const double unitSamples = quartersPerUnit * (60.0 / tempoBpm) * fs;
+    const double unitIndex = std::floor(ppq / quartersPerUnit);
+    for (int i = -1; i <= 2; ++i) {
+        const auto edge = static_cast<std::int64_t>(std::llround((unitIndex + static_cast<double>(i)) * unitSamples));
+        if (edge >= start) return edge - start;
+    }
+    return -1;  // not reached: boundary unitIndex + 1 lies after the block start
 }
 
 } // namespace Krate::DSP

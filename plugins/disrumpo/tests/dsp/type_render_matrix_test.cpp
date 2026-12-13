@@ -113,6 +113,13 @@ bool driftsBelowDcBlocker(DistortionType t) { return t == DistortionType::Stocha
 /// -40.7 dBFS (both read the dither on digital silence). No -90 dBFS bar on silence.
 bool dithersOnSilence(DistortionType t) { return t == DistortionType::Quantize; }
 
+/// Sample Reduce's default jitter moves each hold instant at random, so its staircase carries sub-audio noise: the mean
+/// of one kMeasure window read 0.0012 rms over 30 windows, the same at 44.1 kHz (the voicing reference) and 48 kHz,
+/// and 0.00016 over all 30 (2026-12-12; T9.71's reference grid made 48 kHz read the 44.1 kHz staircase). Its DC is the
+/// mean over kLongDcMeasure, against the same 1e-3 bar.
+bool jittersBelowDcWindow(DistortionType t) { return t == DistortionType::SampleReduce; }
+constexpr size_t kLongDcMeasure = 10 * kMeasure;  // 10.2 s
+
 size_t countNonFinite(const std::vector<float>& a, const std::vector<float>& b) {
     size_t c = 0;
     for (const float v : a) c += fin(v) ? 0 : 1;
@@ -131,7 +138,8 @@ void setUpType(Rig& r, DistortionType type) {
 void checkType(DistortionType type) {
     const char* name = getTypeName(type);
     const int osProfile = getRecommendedOversample(type);
-    const auto in = toneAtMinus6(kLen);
+    const size_t dcLen = jittersBelowDcWindow(type) ? kLongDcMeasure : kMeasure;
+    const auto in = toneAtMinus6(kWarm + dcLen);
     std::vector<float> outL;
     std::vector<float> outR;
 
@@ -143,7 +151,7 @@ void checkType(DistortionType type) {
         r.render(in, in, outL, outR);
         const size_t nonFinite = countNonFinite(outL, outR);
         const double nonHarmonicDb = readAliasing(outL, kSr, kToneHz, kFft, 4).nonHarmonicRelDb();
-        const double dc = meanOf(outL.data() + kWarm, kMeasure);
+        const double dc = meanOf(outL.data() + kWarm, dcLen);
         const double peakDb = toDb(peakOf(outL.data() + kWarm, kMeasure));
         std::printf("T6.01 %s drive %.1f: non-harmonic %.1f dB (OS profile %dx), DC %.3g, peak %.2f dBFS, "
                     "non-finite %zu\n", name, drive * 10.0, nonHarmonicDb, osProfile, dc, peakDb, nonFinite);
@@ -184,7 +192,7 @@ void checkType(DistortionType type) {
         r.apply({{node0(NodeParamType::kNodeDrive), 0.75}, {node0(NodeParamType::kNodeBias), bias}});
         r.reactivate();
         r.render(in, in, outL, outR);
-        const double dc = meanOf(outL.data() + kWarm, kMeasure);
+        const double dc = meanOf(outL.data() + kWarm, dcLen);
         std::printf("T6.01 %s bias %+.0f: DC %.3g (%s)\n", name, bias * 2.0 - 1.0, dc,
                     dcBlocked(type) ? "DC-blocked" : "not DC-blocked");
         INFO(name << " bias " << bias * 2.0 - 1.0 << ": DC " << dc);

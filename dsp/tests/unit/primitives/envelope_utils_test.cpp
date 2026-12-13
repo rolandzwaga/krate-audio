@@ -102,7 +102,7 @@ TEST_CASE("envelope_utils: calcEnvCoefficients one-pole converges to target", "[
     // Simulate a rising curve from 0.0 to 1.0
     auto coeffs = calcEnvCoefficients(10.0f, 44100.0f, 1.0f, kDefaultTargetRatioA, true);
 
-    float output = 0.0f;
+    double output = 0.0;  // the coefficients are double (BR-119)
     int numSamples = static_cast<int>(10.0f * 0.001f * 44100.0f); // 441 samples
 
     for (int i = 0; i < numSamples; ++i) {
@@ -128,4 +128,39 @@ TEST_CASE("envelope_utils: getDecayTargetRatio returns correct values", "[primit
     REQUIRE(getDecayTargetRatio(EnvCurve::Exponential) == Approx(kDefaultTargetRatioDR));
     REQUIRE(getDecayTargetRatio(EnvCurve::Linear) == Approx(kLinearTargetRatio));
     REQUIRE(getDecayTargetRatio(EnvCurve::Logarithmic) == Approx(kDefaultTargetRatioDR));
+}
+
+// =============================================================================
+// BR-119: coefficient precision at long times and high rates
+// =============================================================================
+// 1 - coef is about log((1+r)/r) / (t fs): at 120 s / 192 kHz a few float ulps
+// below 1.0, so a float coefficient quantises it by up to 50 %.
+
+TEST_CASE("BR-119 calcEnvCoefficients: 1 - coef keeps its precision at 120 s / 192 kHz",
+          "[primitives][envelope_utils][sample_rate]") {
+    const float rates[] = {44100.0f, 48000.0f, 88200.0f, 96000.0f, 176400.0f, 192000.0f};
+    const float timesMs[] = {1000.0f, 30000.0f, 120000.0f};
+    const float ratios[] = {kDefaultTargetRatioA, kDefaultTargetRatioDR};
+
+    for (const float fs : rates) {
+        for (const float timeMs : timesMs) {
+            for (const float ratio : ratios) {
+                INFO("fs " << fs << " Hz, t " << timeMs << " ms, ratio " << ratio);
+                const auto coeffs = calcEnvCoefficients(timeMs, fs, 1.0f, ratio, true);
+                const long double r = static_cast<long double>(ratio);
+                const long double rate = static_cast<long double>(timeMs) * 0.001L *
+                                         static_cast<long double>(fs);
+                const long double expected = -std::expm1(-std::log((1.0L + r) / r) / rate);
+                const long double actual = 1.0L - static_cast<long double>(coeffs.coef);
+                INFO("1 - coef " << static_cast<double>(actual) << ", expected "
+                                 << static_cast<double>(expected));
+                CHECK(std::abs(actual - expected) <= 1e-6L * expected);
+            }
+        }
+    }
+
+    // The Linear ratio (100) at 2 s / 192 kHz: 1 - coef is about 2.6e-8, below
+    // half a float ulp under 1.0. The coefficient must still be below 1.
+    const auto linear = calcEnvCoefficients(2000.0f, 192000.0f, 1.0f, kLinearTargetRatio, true);
+    CHECK(linear.coef < 1.0);
 }

@@ -90,7 +90,9 @@
 #include <render_fingerprint.h>
 
 #include <krate/dsp/core/block_context.h>
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/core/note_value.h>
+#include <krate/dsp/core/rate_reference.h>  // block-rate T5.4: the send lateness in ms
 #include <krate/dsp/effects/spectral_delay.h>
 #include <krate/dsp/primitives/fft.h>
 #include <krate/dsp/processors/brownian_drift.h>
@@ -101,6 +103,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -156,6 +159,20 @@ struct SeraphisEffectsStageBypassProbe {
     [[nodiscard]] static const Krate::DSP::SpectralDelay& spectralDelay(
         const Seraphis::Processor& processor) noexcept {
         return processor.spectralDelay_;
+    }
+    /// Block-rate T5.4: snap the send's smoothers to their targets (a synced
+    /// base delay snaps at the next process()), so a first-echo measurement does
+    /// not wait out the per-frame base-delay ramp.
+    static void snapSendParameters(Seraphis::Processor& processor) noexcept {
+        processor.spectralDelay_.snapParameters();
+    }
+    /// Block-rate T5.4: the running send chunk and the pre-fill pad, as
+    /// setupProcessing() derived them.
+    [[nodiscard]] static std::size_t sendChunk(const Seraphis::Processor& processor) noexcept {
+        return processor.fxSendChunk_;
+    }
+    [[nodiscard]] static std::size_t sendPad(const Seraphis::Processor& processor) noexcept {
+        return processor.fxSendPad_;
     }
     [[nodiscard]] static const Krate::DSP::BrownianDrift& widthDrift(
         const Seraphis::Processor& processor) noexcept {
@@ -663,12 +680,16 @@ constexpr std::size_t kDryProbeEngageBlock = 4;
 constexpr std::size_t kDryProbeEngageSample = kDryProbeEngageBlock * kBlockSamples;
 /// FR-004's window: the component cannot emit anything derived from its input
 /// until fftSize samples have been pushed, and the accumulator adds a fixed
-/// one-chunk pipeline delay on top of that.
-constexpr std::size_t kDryProbeSilentSamples =
-    Krate::DSP::SpectralDelay::kDefaultFFTSize + Seraphis::kFxSendChunkSamples;
-static_assert(kDryProbeSilentSamples == 1536u,
-              "FR-004: fftSize (1024) + kFxSendChunkSamples (512)");
-/// 24 576 samples. Covers the engage point, the 1536-sample silent window, the
+/// one-chunk pipeline delay on top of that. Block-rate T5.4: read from the
+/// running processor - SpectralDelay's wet pre-fill (getLatencySamples() - hop)
+/// plus the accumulator's chunk + pad, referenceScaledSamples(1536, fs): 1536 at
+/// 44.1 kHz, 1672 at this file's 48 kHz.
+[[nodiscard]] std::size_t dryProbeSilentSamples(const Seraphis::Processor& processor) {
+    const Krate::DSP::SpectralDelay& delay = Probe::spectralDelay(processor);
+    return (delay.getLatencySamples() - delay.getFFTSize() / 2u) + Probe::sendChunk(processor)
+           + Probe::sendPad(processor);
+}
+/// 24 576 samples. Covers the engage point, the ~1.6k-sample silent window, the
 /// 250 ms (12 000-sample) delay and a margin, so the LATE clause below can
 /// observe the return actually arriving.
 constexpr std::size_t kDryProbeBlocks = 48;
@@ -1390,6 +1411,7 @@ TEST_CASE("Effects chain order matches C-1", "[seraphis][effects]") {
     SECTION("the send carries no current-block dry") {
         Fixture fx;
         REQUIRE(fx.prepare(kSampleRate, kBlock) == Steinberg::kResultOk);
+        const std::size_t silentSamples = dryProbeSilentSamples(*fx.proc);
 
         // Block 0 drives kFxDelayMixId back to 0 EXPLICITLY. The atomics survive
         // a re-prepare, so without it render B would start with the 1.0 render A
@@ -1435,7 +1457,7 @@ TEST_CASE("Effects chain order matches C-1", "[seraphis][effects]") {
         // --- Non-vacuity: the bus is LOUD across the measured window ---------
         float busPeak = 0.0f;
         for (std::size_t i = kDryProbeEngageSample;
-             i < kDryProbeEngageSample + kDryProbeSilentSamples; ++i) {
+             i < kDryProbeEngageSample + silentSamples; ++i) {
             busPeak = std::max(busPeak, std::fabs(fx.capturedL[i]));
         }
         INFO("bus peak across the FR-004 window = " << busPeak);
@@ -1444,18 +1466,18 @@ TEST_CASE("Effects chain order matches C-1", "[seraphis][effects]") {
         // --- THE CLAUSE: no return at all for fftSize + one chunk ------------
         float worstEarlyReturn = 0.0f;
         for (std::size_t i = kDryProbeEngageSample;
-             i < kDryProbeEngageSample + kDryProbeSilentSamples; ++i) {
+             i < kDryProbeEngageSample + silentSamples; ++i) {
             worstEarlyReturn = std::max(worstEarlyReturn, std::fabs(fx.capturedL[i] - noSendL[i]));
         }
         INFO("worst isolated return inside the first "
-             << kDryProbeSilentSamples << " samples = " << worstEarlyReturn);
+             << silentSamples << " samples = " << worstEarlyReturn);
         CHECK(worstEarlyReturn < kDryProbeSilentFloor);
 
         // --- And the return DOES arrive afterwards ---------------------------
         // Without this a send that produced nothing at all would satisfy the
         // clause above perfectly.
         float worstLateReturn = 0.0f;
-        for (std::size_t i = kDryProbeEngageSample + kDryProbeSilentSamples; i < noSendL.size();
+        for (std::size_t i = kDryProbeEngageSample + silentSamples; i < noSendL.size();
              ++i) {
             worstLateReturn = std::max(worstLateReturn, std::fabs(fx.capturedL[i] - noSendL[i]));
         }
@@ -3441,13 +3463,15 @@ static_assert(kFreezePrimeBlocks == 4u,
 /// is one 512-sample block, so the crossfade is 8 blocks - NOT one hop.
 constexpr std::size_t kFreezeCrossfadeBlocks = 8;
 
-/// The send's own output latency: SpectralDelay's fftSize + hop (1536, T2.31)
-/// plus the accumulator's fixed one-chunk pipeline delay (512), i.e. four blocks.
-constexpr std::size_t kFreezePipelineBlocks =
-    (Krate::DSP::SpectralDelay::kDefaultFFTSize + (Krate::DSP::SpectralDelay::kDefaultFFTSize / 2u)
-     + Seraphis::kFxSendChunkSamples)
-    / kBlockSamples;
-static_assert(kFreezePipelineBlocks == 4u, "(1024 + 512 + 512) / 512");
+/// The send's own output latency: SpectralDelay::getLatencySamples() (its wet
+/// pre-fill + hop, T2.31) plus the accumulator's pre-fill (chunk + pad), in whole
+/// blocks rounded up. Block-rate T5.4: read from the running processor - four
+/// blocks at 44.1 kHz (1536 + 512), five at this file's 48 kHz (1627 + 557).
+[[nodiscard]] std::size_t freezePipelineBlocks(const Seraphis::Processor& processor) {
+    const std::size_t samples = Probe::spectralDelay(processor).getLatencySamples()
+                                + Probe::sendChunk(processor) + Probe::sendPad(processor);
+    return (samples + kBlockSamples - 1u) / kBlockSamples;
+}
 
 // -----------------------------------------------------------------------------
 // FR-009a's window in samples, at this file's 48 kHz - so the geometry below is
@@ -3478,10 +3502,9 @@ static_assert(kFreezePostEngageBlocks * kBlockSamples * 1000u >= std::size_t{200
               "SC-007: the measurement point must be at least 200 ms after the engage");
 /// AND it must sit past the whole engage pipeline, or the window would straddle a
 /// crossfade that is still running: priming + capture frame + crossfade + the
-/// send's own output latency = 4 + 1 + 8 + 4 = 17 blocks.
-static_assert(kFreezePostEngageBlocks
-                  > kFreezePrimeBlocks + 1u + kFreezeCrossfadeBlocks + kFreezePipelineBlocks,
-              "SC-007: 200 ms must clear priming + capture + crossfade + pipeline");
+/// send's own output latency = 4 + 1 + 8 + 5 = 18 blocks (block-rate T5.4: the
+/// pipeline term is read from the running processor, so the check is a REQUIRE
+/// at the top of "Spectral freeze holds the Aether tail").
 
 constexpr std::size_t kFreezeWindowBlocks = 47;  // ~0.5 s
 constexpr std::size_t kFreezeWindowABlock = kFreezeEngageBlock + kFreezePostEngageBlocks;
@@ -3675,18 +3698,35 @@ void applyFreezeScript(std::size_t b, Fixture& fx, double mixNormalized,
     }
 }
 
+/// Block-rate T3.9: the send machine and the freeze push run at reference-cell
+/// ticks, so a bypassed send engages at the first cell tick at or after the
+/// toggle block's start, and the live-sample count grows by whole cells. The
+/// primed push lands at the first tick whose count reaches the priming window;
+/// this is the block that holds that tick (engage + kFreezePrimeBlocks at a
+/// 512-sample cell, where every block start is a tick).
+[[nodiscard]] std::size_t freezePrimedBlock() {
+    const std::size_t cell = Krate::DSP::ControlClock::referenceTime(512, kSampleRate);
+    const std::size_t toggle = kFreezeEngageBlock * kBlockSamples;
+    const std::size_t engageTick = (toggle + cell - 1u) / cell * cell;
+    const auto prime = static_cast<std::size_t>(Seraphis::kFxFreezePrimeSamples);
+    const std::size_t primeCells = (prime + cell - 1u) / cell;
+    return (engageTick + primeCells * cell) / kBlockSamples;
+}
+
 /// The ordering observer, shared by both arms: it records the freeze state around
 /// the priming window and the send's chunk count just before the engage.
 [[nodiscard]] auto makeFreezeOrderingObserver(FreezeOrdering& ordering) {
-    return [&ordering](std::size_t b, Fixture& fx) {
+    const std::size_t primedBlock = freezePrimedBlock();
+    REQUIRE(primedBlock >= kFreezeEngageBlock + kFreezePrimeBlocks);
+    return [&ordering, primedBlock](std::size_t b, Fixture& fx) {
         const Krate::DSP::SpectralDelay& sd = Probe::spectralDelay(*fx.proc);
         if (b == kFreezeEngageBlock - 1u) {
             ordering.chunksBeforeEngage = fx.proc->sendChunkCountForTest();
         } else if (b == kFreezeEngageBlock) {
             ordering.frozenAtEngage = sd.isFreezeEnabled();
-        } else if (b == kFreezeEngageBlock + kFreezePrimeBlocks - 1u) {
+        } else if (b == primedBlock - 1u) {
             ordering.frozenOneBlockShortOfPrimed = sd.isFreezeEnabled();
-        } else if (b == kFreezeEngageBlock + kFreezePrimeBlocks) {
+        } else if (b == primedBlock) {
             ordering.frozenWhenPrimed = sd.isFreezeEnabled();
         }
     };
@@ -3707,6 +3747,14 @@ void applyFreezeScript(std::size_t b, Fixture& fx, double mixNormalized,
 // SC-007 - THE SPECTRAL FREEZE CAPTURES AND HOLDS
 // =============================================================================
 TEST_CASE("Spectral freeze holds the Aether tail", "[seraphis][effects]") {
+    {
+        // SC-007: 200 ms must clear priming + capture + crossfade + pipeline (the
+        // pipeline read from a processor at this file's rate, block-rate T5.4).
+        Fixture pipelineFx;
+        REQUIRE(pipelineFx.prepare(kSampleRate, kBlock) == Steinberg::kResultOk);
+        REQUIRE(kFreezePostEngageBlocks > kFreezePrimeBlocks + 1u + kFreezeCrossfadeBlocks
+                                              + freezePipelineBlocks(*pipelineFx.proc));
+    }
 
     // =========================================================================
     // ARM (a) - FROM THE C-6 DEFAULTS. The freeze is the ONLY thing that differs
@@ -4543,17 +4591,18 @@ TEST_CASE("Effects renders are seed-deterministic", "[seraphis][effects]") {
 // transition actually produced and measures the wrong programme material
 // entirely - the same defect Phase 9 recorded for the reverb alone
 // (specs/seraphis-phase9-parameters/spec.md:2100-2104). The shift is DERIVED
-// here from the three shipped constants and cross-checked against the plugin's
-// own reported latency at runtime, never transcribed as 3072.
+// here from the running processor (block-rate T5.4, T5.5: 3072 at 44.1 kHz, 3299
+// at this file's 48 kHz) and cross-checked against the plugin's own reported
+// latency at runtime, never transcribed.
 //
-// WHY THE SEND-BYPASS IS SCHEDULED EXACTLY kClickWindowShiftSamples AFTER THE
+// WHY THE SEND-BYPASS IS SCHEDULED EXACTLY clickWindowShiftSamples() AFTER THE
 // WANDER DISENGAGE - and this is the one non-obvious thing in the layout, so it
 // is written down rather than left to be rediscovered:
 //
 //   The 20 ms return-gain ramp of FR-008/FR-009 is a gain on the send's RETURN,
 //   applied to the FIFO's output in the same slice the host's write lands in
 //   (processor.cpp:2033-2039). Its edge is therefore at the WRITE sample, while
-//   the window this criterion mandates sits 3072 samples LATER. Positive control
+//   the window this criterion mandates sits one shift LATER. Positive control
 //   (b) - the mandatory one that snaps that ramp to instant - can only fail
 //   clause 3 if a return-gain edge falls inside a MEASURED window at all, and
 //   with a freely-spaced schedule not one of the six does. Placing the
@@ -4581,20 +4630,27 @@ TEST_CASE("Effects renders are seed-deterministic", "[seraphis][effects]") {
 namespace {
 
 /// The three terms of the spec's shift, each from the constant that owns it.
-/// AetherReverb::getLatencySamples() is `spectralEnabled_ ? diffusionFftSize_ : 0`
-/// (aether_reverb.h:2607-2613) and makeSeraphisReverbConfig pins both, so the
-/// plugin reports a CONSTANT 1024 (processor.cpp:1258-1270) - which the render
-/// helper REQUIREs against this value rather than trusting the comment.
-constexpr std::size_t kClickReverbLatency = 1024;
-/// SpectralDelay::getLatencySamples() at the default size: fftSize + hop (the
-/// fixed wet FIFO plus the one frame the per-bin loop costs, T2.31).
-constexpr std::size_t kClickSendSpectralLatency =
-    Krate::DSP::SpectralDelay::kDefaultFFTSize + (Krate::DSP::SpectralDelay::kDefaultFFTSize / 2u);
-constexpr std::size_t kClickWindowShiftSamples = kClickReverbLatency
-                                                + Seraphis::kFxSendChunkSamples
-                                                + kClickSendSpectralLatency;
-static_assert(kClickWindowShiftSamples == 3072u,
-              "SC-008 clause 1: 1024 (reverb) + 512 (accumulator) + 1536 (fftSize + hop)");
+/// AetherReverb::getLatencySamples() is `spectralEnabled_ ? diffusionLatency_ : 0`
+/// and makeSeraphisReverbConfig pins the stage on at 1024 (the size at 44.1 kHz), so
+/// the plugin reports 1024 samples in 44.1 kHz milliseconds: 1115 at this rate
+/// (block-rate audit T5.5, ruling R14 (a); referenceScaledSamples, rounded) - which
+/// the render helper REQUIREs against the running processor's getLatencySamples()
+/// rather than trusting this derivation.
+constexpr std::size_t kClickReverbLatency =
+    static_cast<std::size_t>((1024.0 * kSampleRate / 44100.0) + 0.5);
+/// SpectralDelay::getLatencySamples(): its fixed wet pre-fill plus the one frame
+/// the per-bin loop costs (T2.31). Block-rate T5.4: read from the running
+/// processor - 1536 at 44.1 kHz, 1627 at this file's 48 kHz.
+[[nodiscard]] std::size_t clickSendSpectralLatency(const Seraphis::Processor& processor) {
+    return Probe::spectralDelay(processor).getLatencySamples();
+}
+/// SC-008 clause 1's shift: reverb + the accumulator's pre-fill (chunk + pad) +
+/// the spectral latency, from the running processor (block-rate T5.4, T5.5): 1024 +
+/// 512 + 1536 = 3072 at 44.1 kHz, 1115 + 557 + 1627 = 3299 at this file's 48 kHz.
+[[nodiscard]] std::size_t clickWindowShiftSamples(const Seraphis::Processor& processor) {
+    return kClickReverbLatency + Probe::sendChunk(processor) + Probe::sendPad(processor)
+           + clickSendSpectralLatency(processor);
+}
 
 /// +/- 10 ms at 48 kHz, i.e. a 20 ms window - the same geometry Phase 9's SC-005
 /// uses (param_continuity_test.cpp:613-615).
@@ -4620,12 +4676,6 @@ static_assert(kClickBoundFactor == 1.5f, "SC-008 clause 3: max(test) <= 1.5 x ma
 /// is named for. (The same rounding every other case in this TU uses.)
 constexpr std::size_t kClickSecondBlocks = kIndepBlocksPerSecond;   // ~1 s
 constexpr std::size_t kClickStepBlocks = 2u * kClickSecondBlocks;   // ~2 s
-/// The shift, in whole blocks. The schedule is expressed in blocks, so the
-/// pairing below is only exact because the shift divides the block length.
-constexpr std::size_t kClickShiftBlocks = kClickWindowShiftSamples / kBlockSamples;  // 6
-static_assert(kClickWindowShiftSamples % kBlockSamples == 0u,
-              "the schedule places transitions on block boundaries, so the shift must be "
-              "a whole number of blocks for the bypass/disengage pairing to be exact");
 
 /// Transitions sit on the ODD seconds, references on the EVEN ones: transition i
 /// at (i+1) x 2 s + 1 s, reference k at (k+1) x 2 s. That interleaving is what
@@ -4636,9 +4686,6 @@ constexpr std::size_t kClickFreezeOnBlock = 2u * kClickStepBlocks + kClickSecond
 constexpr std::size_t kClickFreezeOffBlock = 3u * kClickStepBlocks + kClickSecondBlocks;    // 658
 constexpr std::size_t kClickWanderOnBlock = 4u * kClickStepBlocks + kClickSecondBlocks;     // 846
 constexpr std::size_t kClickWanderOffBlock = 5u * kClickStepBlocks + kClickSecondBlocks;    // 1034
-/// See the banner: one shift after the disengage, so its return-gain edge lands
-/// at the centre of the disengage's measured window.
-constexpr std::size_t kClickSendBypassBlock = kClickWanderOffBlock + kClickShiftBlocks;     // 1040
 /// 1222 x 512 = 625 664 samples = 13.03 s. The last reference window ends at
 /// 578 496, so the render outlasts every measured span by ~1 s.
 constexpr std::size_t kClickTotalBlocks = 6u * kClickStepBlocks + kClickSecondBlocks;       // 1222
@@ -4653,28 +4700,47 @@ static_assert(kClickSendEngageBlock * kBlockSamples
               "FR-008: the engage must be unambiguously past kFxSendDrainMs of bypass");
 
 struct ClickTransition {
-    std::size_t block;
+    std::size_t sample;
     const char* name;
 };
 
-constexpr ClickTransition kClickTransitions[] = {
-    {.block = kClickSendEngageBlock, .name = "send engage"},
-    {.block = kClickFreezeOnBlock, .name = "freeze on"},
-    {.block = kClickFreezeOffBlock, .name = "freeze off"},
-    {.block = kClickWanderOnBlock, .name = "wander-bypass engage"},
-    {.block = kClickWanderOffBlock, .name = "wander-bypass disengage"},
-    {.block = kClickSendBypassBlock, .name = "send bypass"},
-};
 constexpr std::size_t kClickTransitionCount = 6;
-static_assert(sizeof(kClickTransitions) / sizeof(kClickTransitions[0]) == kClickTransitionCount,
-              "SC-008: SIX transitions are in scope");
-
 /// Clause 3's "same number of draws on both sides".
 constexpr std::size_t kClickReferenceCount = kClickTransitionCount;
+constexpr std::size_t kClickWanderOffIndex = 4;
+constexpr std::size_t kClickSendBypassIndex = 5;
 
-[[nodiscard]] constexpr std::size_t clickTestWindowStart(std::size_t i) noexcept {
-    return kClickTransitions[i].block * kBlockSamples + kClickWindowShiftSamples
-           - kClickHalfWindow;
+/// The schedule, with the shift read from the running processor (block-rate
+/// T5.4: the send's pipeline follows the rate-scaled FFT, so the shift is 3299
+/// samples at this file's 48 kHz and no longer a whole number of blocks). The
+/// send-bypass is written ONE SHIFT AFTER the wander disengage, to the sample -
+/// see the banner: its return-gain edge lands at the exact centre of the
+/// disengage's measured window. captureTapRenderSplit() breaks the block grid at
+/// the bypass write, so the edge needs no block boundary.
+struct ClickSchedule {
+    std::size_t shift = 0;
+    std::array<ClickTransition, kClickTransitionCount> transitions{};
+
+    [[nodiscard]] std::size_t testWindowStart(std::size_t i) const noexcept {
+        return transitions[i].sample + shift - kClickHalfWindow;
+    }
+    [[nodiscard]] std::size_t pinnedBypassSample() const noexcept {
+        return transitions[kClickSendBypassIndex].sample;
+    }
+};
+
+[[nodiscard]] ClickSchedule makeClickSchedule(const Seraphis::Processor& processor) {
+    ClickSchedule s;
+    s.shift = clickWindowShiftSamples(processor);
+    s.transitions = {{
+        {.sample = kClickSendEngageBlock * kBlockSamples, .name = "send engage"},
+        {.sample = kClickFreezeOnBlock * kBlockSamples, .name = "freeze on"},
+        {.sample = kClickFreezeOffBlock * kBlockSamples, .name = "freeze off"},
+        {.sample = kClickWanderOnBlock * kBlockSamples, .name = "wander-bypass engage"},
+        {.sample = kClickWanderOffBlock * kBlockSamples, .name = "wander-bypass disengage"},
+        {.sample = kClickWanderOffBlock * kBlockSamples + s.shift, .name = "send bypass"},
+    }};
+    return s;
 }
 
 [[nodiscard]] constexpr std::size_t clickRefWindowStart(std::size_t k) noexcept {
@@ -4690,50 +4756,45 @@ constexpr std::size_t kClickReferenceCount = kClickTransitionCount;
     return (mark + kClickFiftyMs <= begin) || (mark >= end + kClickFiftyMs);
 }
 
-[[nodiscard]] constexpr bool clickReferencesAreQuiescent() noexcept {
+/// SC-008 clause 2: every reference window must lie inside the render and at
+/// least 50 ms clear of every transition's raw AND shifted position.
+[[nodiscard]] bool clickReferencesAreQuiescent(const ClickSchedule& s) noexcept {
     for (std::size_t k = 0; k < kClickReferenceCount; ++k) {
         const std::size_t begin = clickRefWindowStart(k);
         if (begin + kClickWindowSamples > kClickTotalSamples) {
             return false;
         }
-        for (auto kClickTransition : kClickTransitions) {
-            const std::size_t event = kClickTransition.block * kBlockSamples;
+        for (const ClickTransition& transition : s.transitions) {
+            const std::size_t event = transition.sample;
             if (!clickWindowIsClearOf(begin, event)
-                || !clickWindowIsClearOf(begin, event + kClickWindowShiftSamples)) {
+                || !clickWindowIsClearOf(begin, event + s.shift)) {
                 return false;
             }
         }
     }
     return true;
 }
-static_assert(clickReferencesAreQuiescent(),
-              "SC-008 clause 2: every reference window must lie inside the render and at "
-              "least 50 ms clear of every transition's raw AND shifted position");
 
-[[nodiscard]] constexpr bool clickTestWindowsFitTheRender() noexcept {
+/// SC-008 clause 1: every shifted window must be inside the render.
+[[nodiscard]] bool clickTestWindowsFitTheRender(const ClickSchedule& s) noexcept {
     for (std::size_t i = 0; i < kClickTransitionCount; ++i) {
-        if (clickTestWindowStart(i) + kClickWindowSamples > kClickTotalSamples) {
+        if (s.testWindowStart(i) + kClickWindowSamples > kClickTotalSamples) {
             return false;
         }
     }
     return true;
 }
-static_assert(clickTestWindowsFitTheRender(),
-              "SC-008 clause 1: every shifted window must be inside the render");
 
 /// The disengage's window has to contain the bypass edge for positive control
-/// (b) to be capable of failing at all - see the banner. Asserted rather than
-/// left as a comment, so a future re-spacing that breaks the pairing fails here
-/// instead of silently turning the control vacuous.
-constexpr std::size_t kClickWanderOffIndex = 4;
-static_assert(kClickTransitions[kClickWanderOffIndex].block == kClickWanderOffBlock,
-              "the pairing assertion below indexes the transition table, so a reordering must "
-              "fail here rather than silently point at another transition");
-static_assert(kClickSendBypassBlock * kBlockSamples >= clickTestWindowStart(kClickWanderOffIndex)
-                  && kClickSendBypassBlock * kBlockSamples
-                         < clickTestWindowStart(kClickWanderOffIndex) + kClickWindowSamples,
-              "the send-bypass edge must lie inside the wander-disengage window, or SC-008's "
-              "positive control (b) has no return-gain edge to measure");
+/// (b) to be capable of failing at all - see the banner. Asserted (at the top of
+/// the case, the shift being the running processor's) rather than left as a
+/// comment, so a future re-spacing that breaks the pairing fails there instead
+/// of silently turning the control vacuous.
+[[nodiscard]] bool clickBypassPairsWithDisengage(const ClickSchedule& s) noexcept {
+    const std::size_t pinned = s.pinnedBypassSample();
+    const std::size_t begin = s.testWindowStart(kClickWanderOffIndex);
+    return pinned >= begin && pinned < begin + kClickWindowSamples;
+}
 
 // --- the operating point, every value DERIVED from the shipped ranges --------
 /// kDefaultDelayMs = 250 through the registered range. 0.125 is exact in binary
@@ -4787,10 +4848,10 @@ struct ClickStats {
     int worstRefChannel = 0;
 };
 
-[[nodiscard]] ClickStats measureClicks(const TapRender& r) {
+[[nodiscard]] ClickStats measureClicks(const TapRender& r, const ClickSchedule& schedule) {
     ClickStats s{};
     for (std::size_t i = 0; i < kClickTransitionCount; ++i) {
-        const std::size_t t0 = clickTestWindowStart(i);
+        const std::size_t t0 = schedule.testWindowStart(i);
         const float d = std::max(channelMaxDelta(r.left, t0, kClickWindowSamples),
                                  channelMaxDelta(r.right, t0, kClickWindowSamples));
         if (d > s.maxTest) {
@@ -4834,8 +4895,8 @@ struct ClickScriptRender {
     std::size_t pushesAfterFreezeOff = 0;
 };
 
-/// The pinned send-bypass write: one shift after the wander disengage (banner).
-constexpr std::size_t kClickPinnedBypassSample = kClickSendBypassBlock * kBlockSamples;
+/// The pinned send-bypass write is one shift after the wander disengage (banner):
+/// ClickSchedule::pinnedBypassSample().
 
 /// How far before the pinned bypass positive control (b) may move it. Positive
 /// control (b) snaps the return off in ONE sample, so its step is the return's
@@ -4898,8 +4959,8 @@ template <typename Script>
 /// - "the same render" in the criterion's own words. `bypassSample` places the
 /// send-bypass write (see kClickEdgeSearchSamples); `engageSend` false renders
 /// the same script with the send never engaged, which isolates the return.
-[[nodiscard]] ClickScriptRender renderClickScript(bool snapReturnRamp,
-                                                  std::size_t bypassSample = kClickPinnedBypassSample,
+[[nodiscard]] ClickScriptRender renderClickScript(const ClickSchedule& schedule,
+                                                  bool snapReturnRamp, std::size_t bypassSample,
                                                   bool engageSend = true) {
     Fixture fx;
     REQUIRE(fx.prepare(kSampleRate, kBlock) == Steinberg::kResultOk);
@@ -4909,6 +4970,8 @@ template <typename Script>
     // The shift's first term, MEASURED rather than transcribed: FR-033 reports
     // AetherReverb's own latency and nothing else (processor.cpp:1265-1270).
     REQUIRE(static_cast<std::size_t>(fx.proc->getLatencySamples()) == kClickReverbLatency);
+    // The schedule's shift is THIS render's (block-rate T5.4).
+    REQUIRE(clickWindowShiftSamples(*fx.proc) == schedule.shift);
 
     ClickScriptRender out;
     bool wanderRan = false;
@@ -4975,16 +5038,16 @@ template <typename Script>
 /// same script with the send never engaged; the return gain acts on the FIFO
 /// output in the slice the write lands in, so its edge is at the write sample
 /// of the tap (banner), and both renders are identical up to the pinned write.
-[[nodiscard]] std::size_t loudestReturnBypassSample() {
-    const ClickScriptRender withSend = renderClickScript(/*snapReturnRamp*/ false);
+[[nodiscard]] std::size_t loudestReturnBypassSample(const ClickSchedule& schedule) {
+    const std::size_t pinned = schedule.pinnedBypassSample();
+    const ClickScriptRender withSend = renderClickScript(schedule, /*snapReturnRamp*/ false, pinned);
     const ClickScriptRender noSend =
-        renderClickScript(/*snapReturnRamp*/ false, kClickPinnedBypassSample, /*engageSend*/ false);
+        renderClickScript(schedule, /*snapReturnRamp*/ false, pinned, /*engageSend*/ false);
     REQUIRE(withSend.tap.left.size() == noSend.tap.left.size());
 
-    std::size_t best = kClickPinnedBypassSample;
+    std::size_t best = pinned;
     float bestReturn = -1.0f;
-    for (std::size_t s = kClickPinnedBypassSample - kClickEdgeSearchSamples; s <= kClickPinnedBypassSample;
-         ++s) {
+    for (std::size_t s = pinned - kClickEdgeSearchSamples; s <= pinned; ++s) {
         const float ret = std::max(std::fabs(withSend.tap.left[s] - noSend.tap.left[s]),
                                    std::fabs(withSend.tap.right[s] - noSend.tap.right[s]));
         if (ret > bestReturn) {
@@ -4999,16 +5062,38 @@ template <typename Script>
 }  // namespace
 
 TEST_CASE("Effects transitions are click-free", "[seraphis][effects]") {
+    // The schedule's shift, read from a processor at this file's rate (block-rate
+    // T5.4), and the layout assertions it feeds.
+    const ClickSchedule schedule = [] {
+        Fixture fx;
+        REQUIRE(fx.prepare(kSampleRate, kBlock) == Steinberg::kResultOk);
+        return makeClickSchedule(*fx.proc);
+    }();
+    INFO("shift = " << schedule.shift << " samples");
+    static_assert(std::tuple_size_v<decltype(schedule.transitions)> == kClickTransitionCount,
+                  "SC-008: SIX transitions are in scope");
+    // The pairing assertions index the transition table, so a reordering must
+    // fail here rather than silently point at another transition.
+    REQUIRE(schedule.transitions[kClickWanderOffIndex].sample == kClickWanderOffBlock * kBlockSamples);
+    REQUIRE(clickReferencesAreQuiescent(schedule));
+    REQUIRE(clickTestWindowsFitTheRender(schedule));
+    // The send-bypass edge must lie inside the wander-disengage window, or
+    // SC-008's positive control (b) has no return-gain edge to measure - and the
+    // pairing is exact: the pinned bypass is the window's centre.
+    REQUIRE(clickBypassPairsWithDisengage(schedule));
+    REQUIRE(schedule.pinnedBypassSample()
+            == schedule.testWindowStart(kClickWanderOffIndex) + kClickHalfWindow);
+
     // Positive control (b)'s step is the return's value at the bypass sample, so
     // the bypass is written where the return is largest (kClickEdgeSearchSamples);
     // both arms use that same sample, so they stay "the same render".
-    const std::size_t bypassSample = loudestReturnBypassSample();
-    INFO("send-bypass written at sample " << bypassSample << " (pinned: " << kClickPinnedBypassSample
-                                          << ")");
-    REQUIRE(bypassSample > clickTestWindowStart(kClickWanderOffIndex));
-    REQUIRE(bypassSample < clickTestWindowStart(kClickWanderOffIndex) + kClickWindowSamples);
+    const std::size_t bypassSample = loudestReturnBypassSample(schedule);
+    INFO("send-bypass written at sample " << bypassSample
+                                          << " (pinned: " << schedule.pinnedBypassSample() << ")");
+    REQUIRE(bypassSample > schedule.testWindowStart(kClickWanderOffIndex));
+    REQUIRE(bypassSample < schedule.testWindowStart(kClickWanderOffIndex) + kClickWindowSamples);
 
-    const ClickScriptRender shipped = renderClickScript(/*snapReturnRamp*/ false, bypassSample);
+    const ClickScriptRender shipped = renderClickScript(schedule, /*snapReturnRamp*/ false, bypassSample);
 
     REQUIRE(shipped.tap.left.size() == kClickTotalSamples);
     REQUIRE(shipped.tap.right.size() == kClickTotalSamples);
@@ -5029,7 +5114,7 @@ TEST_CASE("Effects transitions are click-free", "[seraphis][effects]") {
     CHECK(clickRenderIsFinite(shipped.tap));
 
     // --- CLAUSES 1-3 ---------------------------------------------------------
-    const ClickStats stats = measureClicks(shipped.tap);
+    const ClickStats stats = measureClicks(shipped.tap, schedule);
 
     // The per-channel statistic this case measures with IS the one T017's FR-010a
     // section measures with; asserted on the window that produced max(reference)
@@ -5048,7 +5133,7 @@ TEST_CASE("Effects transitions are click-free", "[seraphis][effects]") {
 
     const float bound = kClickBoundFactor * stats.maxRef;
     INFO("SC-008: worst test window is \""
-         << kClickTransitions[stats.worstTestIndex].name << "\" at " << stats.maxTest
+         << schedule.transitions[stats.worstTestIndex].name << "\" at " << stats.maxTest
          << " against bound " << bound << " (" << kClickBoundFactor << " x max reference "
          << stats.maxRef << ", from sample " << stats.worstRefStart << " channel "
          << stats.worstRefChannel << "); " << kClickTransitionCount << " draws each side");
@@ -5119,19 +5204,19 @@ TEST_CASE("Effects transitions are click-free", "[seraphis][effects]") {
     // If this ever stops passing, the statistic has stopped being able to see the
     // ramp at all and clause 3's green is worthless.
     {
-        const ClickScriptRender snapped = renderClickScript(/*snapReturnRamp*/ true, bypassSample);
+        const ClickScriptRender snapped = renderClickScript(schedule, /*snapReturnRamp*/ true, bypassSample);
         REQUIRE(snapped.tap.left.size() == kClickTotalSamples);
         REQUIRE(snapped.sendChunks > std::size_t{0});
         REQUIRE(snapped.wanderRan);
 
-        const ClickStats snappedStats = measureClicks(snapped.tap);
+        const ClickStats snappedStats = measureClicks(snapped.tap, schedule);
         REQUIRE(snappedStats.maxRef > 0.0f);
 
         INFO("SC-008 control (b): snapped worst test window is \""
-             << kClickTransitions[snappedStats.worstTestIndex].name << "\" at "
+             << schedule.transitions[snappedStats.worstTestIndex].name << "\" at "
              << snappedStats.maxTest << " (max reference " << snappedStats.maxRef
              << "); the shipped arm scored " << stats.maxTest << " in \""
-             << kClickTransitions[stats.worstTestIndex].name << "\" against " << bound);
+             << schedule.transitions[stats.worstTestIndex].name << "\" against " << bound);
         CHECK(snappedStats.worstTestIndex == kClickWanderOffIndex);
         CHECK(snappedStats.maxTest > stats.maxTest);
     }
@@ -5519,3 +5604,153 @@ TEST_CASE("Seraphis_MacroDissolve_ReachesEffects", "[effects][phase11]") {
     }
 }
 
+// =============================================================================
+// Block-rate T5.4 (BR-098, BR-215) - THE SEND'S FIRST ECHO IS EQUAL IN MS
+// =============================================================================
+// Ruling R14 (c): the send keeps its 44.1 kHz lateness - SpectralDelay's wet
+// pre-fill (1024) plus the accumulator's one-chunk pre-fill (512), 1536 samples
+// = 34.83 ms - in ms at every rate, so the first echo lands Delay Time + 34.83 ms
+// after the dry onset at 44.1 to 192 kHz, free and tempo-synced.
+//
+// The echo is the ISOLATED RETURN: the same script rendered with FR-040's probe
+// skipping the send, subtracted from the render with it running (the FR-004
+// method above: both renders are bit-identical until the return arrives). The
+// dry onset is read from the send-skipped render. Both onsets are the first
+// sample above the same fraction of their own peak, so a return that is a
+// shifted copy of the bus reads the shift. The excitation is SC-019's short
+// burst (sustaining layers off, minimum attack and release).
+namespace {
+
+constexpr double kEchoRates[] = {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+/// The send's lateness at the 44.1 kHz reference: 1024 + 512 samples.
+constexpr double kEchoLatenessAt44k1Samples = 1536.0;
+constexpr double kEchoNoteAtS = 0.1;    // past the 20 ms return-gain ramp
+constexpr double kEchoNoteLenS = 0.03;  // a short burst
+constexpr double kEchoRenderS = 0.6;    // past 250 ms + 34.83 ms + the burst
+constexpr float kEchoOnsetFraction = 0.1f;
+
+[[nodiscard]] std::size_t echoBlocksFor(double seconds, double fs) {
+    return static_cast<std::size_t>(std::ceil(seconds * fs / static_cast<double>(kBlockSamples)));
+}
+
+struct EchoRender {
+    std::vector<float> left;
+    std::size_t sendChunks = 0;
+    /// chunk + pad + SpectralDelay's fixed lateness (getLatencySamples() - hop)
+    std::size_t sendLateness = 0;
+    std::size_t sendChunk = 0;
+    std::size_t spectralHop = 0;
+};
+
+[[nodiscard]] EchoRender renderEchoArm(double fs, bool synced, bool sendSkipped) {
+    Fixture fx;
+    REQUIRE(fx.prepare(fs, kBlock) == Steinberg::kResultOk);
+    const Krate::DSP::SpectralDelay& delay = Probe::spectralDelay(*fx.proc);
+    const std::size_t spectralHop = delay.getFFTSize() / 2u;
+    const std::size_t sendLateness = Probe::sendChunk(*fx.proc) + Probe::sendPad(*fx.proc)
+                                     + (delay.getLatencySamples() - spectralHop);
+    if (synced) {
+        fx.setTempo(120.0, 4, 4, true, true);
+    }
+    const ScopedEffectsProbe guard(*fx.proc, /*bypassed*/ sendSkipped, /*afterOutput*/ false,
+                                   /*rampSnap*/ false);
+    const std::size_t noteOnBlock = echoBlocksFor(kEchoNoteAtS, fs);
+    const std::size_t noteOffBlock = noteOnBlock + echoBlocksFor(kEchoNoteLenS, fs);
+    const std::size_t totalBlocks = noteOnBlock + echoBlocksFor(kEchoRenderS, fs);
+
+    fx.renderBlocks(totalBlocks, kBlockSamples,
+                    [&](std::size_t b, Krate::Test::EventList&, SeraphisTest::ParameterChanges&) {
+                        if (b == 0) {
+                            fx.setParam(Seraphis::kFxDelayMixId, 1.0);
+                            fx.setParam(Seraphis::kFxDelayTimeId,
+                                        250.0 / static_cast<double>(Seraphis::kFxDelayTimeMaxMs));
+                            fx.setParam(Seraphis::kFxDelaySyncId, synced ? 1.0 : 0.0);
+                            fx.setParam(Seraphis::kFxDelaySyncNoteId,
+                                        syncNoteNormalized(kSyncDefaultIndex));  // 1/16
+                            fx.setParam(Seraphis::kFxDelayFeedbackId, 0.0);
+                            fx.setParam(Seraphis::kFxDelaySpreadId, 0.0);
+                            fx.setParam(Seraphis::kFxDelayDiffusionId, 0.0);
+                            fx.setParam(Seraphis::kFxWanderDepthId, 0.0);
+                            fx.setParam(Seraphis::kFxAzimuthDepthId, 0.0);
+                            fx.setParam(Seraphis::kAetherMixId, 0.0);
+                            fx.setParam(Seraphis::kAtmosLevelId, 0.0);
+                            fx.setParam(Seraphis::kBodyMixId, 0.0);
+                            fx.setParam(Seraphis::kBodyCloudMixId, 0.0);
+                            fx.setParam(Seraphis::kCloudAttackId, 0.0);
+                            fx.setParam(Seraphis::kEnvReleaseMsId, 0.0);
+                        } else if (b == 1) {
+                            Probe::snapSendParameters(*fx.proc);
+                        }
+                        if (b == noteOnBlock) {
+                            for (const Steinberg::int16 pitch : kEightNoteChord) {
+                                fx.pushEvent(Steinberg::Vst::Event::kNoteOnEvent, pitch,
+                                             kChordVelocity, 0);
+                            }
+                        } else if (b == noteOffBlock) {
+                            for (const Steinberg::int16 pitch : kEightNoteChord) {
+                                fx.pushEvent(Steinberg::Vst::Event::kNoteOffEvent, pitch, 0.0f, 0);
+                            }
+                        }
+                    });
+    REQUIRE(fx.checkCanaries());
+    return {.left = fx.capturedL,
+            .sendChunks = fx.proc->sendChunkCountForTest(),
+            .sendLateness = sendLateness,
+            .sendChunk = Probe::sendChunk(*fx.proc),
+            .spectralHop = spectralHop};
+}
+
+/// The first sample above kEchoOnsetFraction of the signal's own peak.
+[[nodiscard]] std::size_t echoOnset(const std::vector<float>& x) {
+    float peak = 0.0f;
+    for (const float v : x) {
+        peak = std::max(peak, std::fabs(v));
+    }
+    const float threshold = kEchoOnsetFraction * peak;
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        if (std::fabs(x[i]) > threshold) {
+            return i;
+        }
+    }
+    return x.size();
+}
+
+}  // namespace
+
+TEST_CASE("Seraphis_SendFirstEchoEqualInMsAcrossRates", "[seraphis][integration][effects][rate]") {
+    for (const bool synced : {false, true}) {
+        // Free 250 ms; synced 1/16 at 120 BPM = 125 ms
+        const double delayMs = synced ? 125.0 : 250.0;
+        const double expectedMs = delayMs + kEchoLatenessAt44k1Samples * 1000.0 / 44100.0;
+        for (const double fs : kEchoRates) {
+            CAPTURE(synced, fs);
+            const EchoRender dry = renderEchoArm(fs, synced, /*sendSkipped*/ true);
+            const EchoRender wet = renderEchoArm(fs, synced, /*sendSkipped*/ false);
+            REQUIRE(wet.sendChunks > std::size_t{0});
+            REQUIRE(dry.left.size() == wet.left.size());
+            // The structure: the chunk is the scaled FFT's hop, and chunk + pad +
+            // SpectralDelay's fixed lateness is the 44.1 kHz 1536 samples in ms.
+            REQUIRE(wet.sendChunk == wet.spectralHop);
+            REQUIRE(static_cast<std::int64_t>(wet.sendLateness)
+                    == Krate::DSP::referenceScaledSamples(kEchoLatenessAt44k1Samples, fs));
+
+            std::vector<float> ret(dry.left.size());
+            for (std::size_t i = 0; i < ret.size(); ++i) {
+                ret[i] = wet.left[i] - dry.left[i];
+            }
+            const std::size_t dryAt = echoOnset(dry.left);
+            const std::size_t echoAt = echoOnset(ret);
+            REQUIRE(dryAt < dry.left.size());
+            REQUIRE(echoAt < ret.size());
+            REQUIRE(echoAt > dryAt);
+            // Ruling (fix-plan row T5.4, (a)): the measured echo within ONE HOP of
+            // the rate in question - SpectralDelay reads its delay to the nearest
+            // frame (+5.96 ms at 44.1 kHz on unchanged code); the exact lateness
+            // is the structural REQUIRE above.
+            const double lagMs = static_cast<double>(echoAt - dryAt) * 1000.0 / fs;
+            const double hopMs = static_cast<double>(wet.spectralHop) * 1000.0 / fs;
+            CAPTURE(lagMs, expectedMs, hopMs);
+            REQUIRE(std::abs(lagMs - expectedMs) <= hopMs);
+        }
+    }
+}

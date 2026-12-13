@@ -514,3 +514,41 @@ TEST_CASE("tempoToSamples accuracy (SC-004)", "[block_context][US1]") {
         }
     }
 }
+
+// =============================================================================
+// samplesPerBarExact (block-rate audit T2.9, design 2.11)
+// =============================================================================
+
+// The bar length in double. samplesPerBar() truncates through the beat (BR-138): 128 BPM / 44.1 kHz gives 82684
+// for an 82687.5-sample bar, about 3.5 samples of drift per bar. It stays as it is until its consumers move.
+TEST_CASE("BlockContext_samplesPerBarExact", "[core][musical-time][block_context]") {
+    BlockContext ctx;
+    ctx.sampleRate = 44100.0;
+    ctx.tempoBPM = 128.0;
+    ctx.timeSignatureNumerator = 4;
+    ctx.timeSignatureDenominator = 4;
+    CHECK(ctx.samplesPerBarExact() == 82687.5);
+    CHECK(ctx.samplesPerBar() == 82684);  // the truncated value, unchanged
+
+    ctx.sampleRate = 48000.0;
+    ctx.tempoBPM = 140.0;
+    ctx.timeSignatureNumerator = 7;
+    ctx.timeSignatureDenominator = 8;
+    CHECK(ctx.samplesPerBarExact() == Approx(3.5 * 60.0 / 140.0 * 48000.0).margin(1e-9));
+
+    // Tempo clamped as tempoToSamples clamps it; no rate or no denominator: 0.
+    ctx.timeSignatureNumerator = 4;
+    ctx.timeSignatureDenominator = 4;
+    ctx.tempoBPM = 1000.0;
+    CHECK(ctx.samplesPerBarExact() == Approx(4.0 * 60.0 / kMaxTempoBPM * 48000.0).margin(1e-9));
+    ctx.tempoBPM = 0.0;
+    CHECK(ctx.samplesPerBarExact() == Approx(4.0 * 60.0 / kMinTempoBPM * 48000.0).margin(1e-9));
+    ctx.tempoBPM = 120.0;
+    ctx.sampleRate = 0.0;
+    CHECK(ctx.samplesPerBarExact() == 0.0);
+    ctx.sampleRate = 48000.0;
+    ctx.timeSignatureDenominator = 0;
+    CHECK(ctx.samplesPerBarExact() == 0.0);
+
+    static_assert(noexcept(ctx.samplesPerBarExact()));
+}

@@ -822,4 +822,182 @@ ComponentStateRead readComponentState(Steinberg::IBStreamer& streamer, Component
     return ComponentStateRead::Complete;
 }
 
+CustomCurve customCurveFromPoints(const std::array<std::pair<float, float>, 8>& points, int count) noexcept {
+    CustomCurve curve;
+    curve.reset();
+    const int n = std::clamp(count, 2, 8);
+    curve.setBreakpoint(0, 0.0f, points[0].second);
+    for (int i = 1; i < n - 1; ++i) {
+        const auto& p = points[static_cast<size_t>(i)];
+        curve.addBreakpoint(p.first, p.second);
+    }
+    curve.setBreakpoint(curve.getBreakpointCount() - 1, 1.0f, points[static_cast<size_t>(n - 1)].second);
+    return curve;
+}
+
+void curvePointsFromCurve(const CustomCurve& curve, std::array<std::pair<float, float>, 8>& points,
+                          int& count) noexcept {
+    count = std::clamp(curve.getBreakpointCount(), 2, 8);
+    for (int i = 0; i < count; ++i) {
+        const Breakpoint bp = curve.getBreakpoint(i);
+        points[static_cast<size_t>(i)] = {bp.x, bp.y};
+    }
+}
+
+namespace {
+
+void applySweepParam(ComponentState& s, SweepParamType type, double v) noexcept {
+    const auto f = static_cast<float>(v);
+    switch (type) {
+        case SweepParamType::kSweepFrequency: s.sweepFrequencyHz = sweepFreqNormToHz(f); break;
+        case SweepParamType::kSweepWidth: s.sweepWidthNorm = f; break;
+        case SweepParamType::kSweepIntensity: s.sweepIntensityNorm = f; break;
+        case SweepParamType::kSweepLFORate: s.sweepLfoRateHz = lfoRateNormToHz(f); break;
+        case SweepParamType::kSweepLFODepth: s.sweepLfoDepth = f; break;
+        case SweepParamType::kSweepEnvAttack: s.sweepEnvAttackMs = sweepEnvAttackMsFromNorm(v); break;
+        case SweepParamType::kSweepEnvRelease: s.sweepEnvReleaseMs = sweepEnvReleaseMsFromNorm(v); break;
+        case SweepParamType::kSweepEnvSensitivity: s.sweepEnvSensitivity = f; break;
+        default: {
+            const auto first = static_cast<int>(SweepParamType::kSweepCustomCurveP0X);
+            const int rel = static_cast<int>(type) - first;
+            if (rel < 0 || rel > static_cast<int>(SweepParamType::kSweepCustomCurveP7Y) - first) {
+                break;
+            }
+            // The point of the curve's parameters, the curve rebuilt from all of them (Processor::onParam)
+            std::array<std::pair<float, float>, 8> points{};
+            int count = 2;
+            curvePointsFromCurve(s.customCurve, points, count);
+            auto& p = points[static_cast<size_t>(rel / 2)];
+            (rel % 2 == 0 ? p.first : p.second) = unitFromNorm(v);
+            s.customCurve = customCurveFromPoints(points, count);
+            break;
+        }
+    }
+}
+
+void applyModParam(ComponentState& s, ModParamType type, double v) noexcept {
+    const auto f = static_cast<float>(v);
+    switch (type) {
+        case ModParamType::kLFO1Rate: s.lfo1.rateHz = lfoRateNormToHz(f); break;
+        case ModParamType::kLFO1Phase: s.lfo1.phaseDeg = kLfoPhaseDegRange.toPlain(f); break;
+        case ModParamType::kLFO2Rate: s.lfo2.rateHz = lfoRateNormToHz(f); break;
+        case ModParamType::kLFO2Phase: s.lfo2.phaseDeg = kLfoPhaseDegRange.toPlain(f); break;
+        case ModParamType::kEnvFollowerAttack: s.envFollowerAttackMs = kEnvFollowerAttackMsRange.toPlain(f); break;
+        case ModParamType::kEnvFollowerRelease: s.envFollowerReleaseMs = kEnvFollowerReleaseMsRange.toPlain(f); break;
+        case ModParamType::kEnvFollowerSensitivity: s.envFollowerSensitivity = f; break;
+        case ModParamType::kRandomRate: s.randomRateHz = kRandomRateHzRange.toPlain(f); break;
+        case ModParamType::kRandomSmoothness: s.randomSmoothness = f; break;
+        case ModParamType::kChaosSpeed: s.chaosSpeed = kChaosSpeedRange.toPlain(f); break;
+        case ModParamType::kChaosCoupling: s.chaosCoupling = f; break;
+        case ModParamType::kSampleHoldRate: s.sampleHoldRateHz = kSampleHoldRateHzRange.toPlain(f); break;
+        case ModParamType::kSampleHoldSlew: s.sampleHoldSlewMs = kSampleHoldSlewMsRange.toPlain(f); break;
+        case ModParamType::kPitchFollowerMinHz: s.pitchFollowerMinHz = kPitchFollowerMinHzRange.toPlain(f); break;
+        case ModParamType::kPitchFollowerMaxHz: s.pitchFollowerMaxHz = kPitchFollowerMaxHzRange.toPlain(f); break;
+        case ModParamType::kPitchFollowerConfidence: s.pitchFollowerConfidence = f; break;
+        case ModParamType::kPitchFollowerTrackingSpeed:
+            s.pitchFollowerTrackingMs = kPitchFollowerTrackingMsRange.toPlain(f);
+            break;
+        case ModParamType::kTransientSensitivity: s.transientSensitivity = f; break;
+        case ModParamType::kTransientAttack: s.transientAttackMs = kTransientAttackMsRange.toPlain(f); break;
+        case ModParamType::kTransientDecay: s.transientDecayMs = kTransientDecayMsRange.toPlain(f); break;
+        case ModParamType::kRunglerRate: s.runglerRateHz = kRunglerRateHzRange.toPlain(f); break;
+        case ModParamType::kRunglerDepth: s.runglerDepth = f; break;
+        case ModParamType::kMacro1Value: s.macros[0].value = f; break;
+        case ModParamType::kMacro1Min: s.macros[0].minOutput = f; break;
+        case ModParamType::kMacro1Max: s.macros[0].maxOutput = f; break;
+        case ModParamType::kMacro2Value: s.macros[1].value = f; break;
+        case ModParamType::kMacro2Min: s.macros[1].minOutput = f; break;
+        case ModParamType::kMacro2Max: s.macros[1].maxOutput = f; break;
+        case ModParamType::kMacro3Value: s.macros[2].value = f; break;
+        case ModParamType::kMacro3Min: s.macros[2].minOutput = f; break;
+        case ModParamType::kMacro3Max: s.macros[2].maxOutput = f; break;
+        case ModParamType::kMacro4Value: s.macros[3].value = f; break;
+        case ModParamType::kMacro4Min: s.macros[3].minOutput = f; break;
+        case ModParamType::kMacro4Max: s.macros[3].maxOutput = f; break;
+        default: break;
+    }
+}
+
+void applyNodeParam(BandMorphCache& cache, uint8_t node, NodeParamType type, double v) noexcept {
+    auto& mn = cache.nodes[static_cast<size_t>(node)];
+    switch (type) {
+        case NodeParamType::kNodeDrive: mn.commonParams.drive = nodeDriveFromNorm(v); break;
+        case NodeParamType::kNodeMix: mn.commonParams.mix = static_cast<float>(v); break;
+        case NodeParamType::kNodeTone: mn.commonParams.toneHz = nodeToneHzFromNorm(v); break;
+        case NodeParamType::kNodeBias:
+            // The node parameter, then the type's slots again (the slot wins, Processor::onParam)
+            mn.params.bias = bipolarFromNorm(v);
+            applyShapeSlots(mn.type, mn.shapeSlots, mn.params);
+            break;
+        case NodeParamType::kNodePosX: mn.posX = unitFromNorm(v); break;
+        case NodeParamType::kNodePosY: mn.posY = unitFromNorm(v); break;
+        case NodeParamType::kNodeLinePos: mn.linePos = unitFromNorm(v); break;
+        default: {
+            const auto paramByte = static_cast<uint8_t>(type);
+            if (paramByte >= static_cast<uint8_t>(NodeParamType::kNodeShape0) &&
+                paramByte <= static_cast<uint8_t>(NodeParamType::kNodeShape9)) {
+                const int slot = paramByte - static_cast<uint8_t>(NodeParamType::kNodeShape0);
+                mn.shapeSlots[slot] = static_cast<float>(v);
+                cache.shapeShadow[static_cast<size_t>(node)].typeSlots[static_cast<int>(mn.type)][slot] =
+                    static_cast<float>(v);
+                applyShapeSlots(mn.type, mn.shapeSlots, mn.params);
+            }
+            break;
+        }
+    }
+}
+
+void applyBandParam(ComponentState& s, uint8_t band, BandParamType type, double v) noexcept {
+    switch (type) {
+        case BandParamType::kBandGain: s.bandStates[band].gainDb = bandGainDbFromNorm(v); break;
+        case BandParamType::kBandPan: s.bandStates[band].pan = bipolarFromNorm(v); break;
+        case BandParamType::kBandMorphX: s.morph[band].morphX = static_cast<float>(v); break;
+        case BandParamType::kBandMorphY: s.morph[band].morphY = static_cast<float>(v); break;
+        case BandParamType::kBandMorphSmoothing:
+            s.morph[band].morphSmoothingMs = kMorphSmoothingMsRange.toPlainExact(v);
+            break;
+        default: break;  // the Displayed proxies are the editor's: nothing stored
+    }
+}
+
+}  // namespace
+
+void applyNormalizedParam(ComponentState& s, Steinberg::Vst::ParamID id, double normalized) noexcept {
+    const auto f = static_cast<float>(normalized);
+    switch (id) {
+        case kInputGainId: s.inputGain = f; return;
+        case kOutputGainId: s.outputGain = f; return;
+        case kGlobalMixId: s.globalMix = f; return;
+        default: break;
+    }
+    if (isSweepParamId(id)) {
+        applySweepParam(s, static_cast<SweepParamType>(id & 0xFF), normalized);
+    } else if (isModulationParamId(id)) {
+        if (isRoutingParamId(id)) {
+            const uint8_t idx = extractRoutingIndex(id);
+            if (idx < Krate::DSP::kMaxModRoutings && extractRoutingOffset(id) == 2) {  // Amount [-1, +1]
+                s.routings[idx].amount = bipolarFromNorm(normalized);
+            }
+        } else {
+            applyModParam(s, static_cast<ModParamType>(id & 0xFF), normalized);
+        }
+    } else if (isNodeParamId(id)) {
+        const uint8_t band = extractBandFromNodeParam(id);
+        const uint8_t node = extractNode(id);
+        if (band < kMaxBands && node < kMaxMorphNodes) {
+            applyNodeParam(s.morph[band], node, extractNodeParamType(id), normalized);
+        }
+    } else if (isBandParamId(id)) {
+        const uint8_t band = extractBandIndex(id);
+        if (band < kMaxBands) {
+            applyBandParam(s, band, extractBandParamType(id), normalized);
+        }
+    } else if (isCrossoverParamId(id)) {
+        const uint8_t index = extractCrossoverIndex(id);
+        if (index < kMaxBands - 1) {
+            s.crossoverHz[index] = crossoverNormToHzExact(normalized);
+        }
+    }
+}
+
 }  // namespace Disrumpo

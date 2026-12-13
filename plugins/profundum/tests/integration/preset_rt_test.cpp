@@ -13,15 +13,17 @@
 //     the case's wall clock printed and <= 15 s (R-11: split by preset index, _0of4 .. _3of4; two shards read 14.34 / 13.79 s alone, 16.02 / 15.68 s under load).
 //   - Profundum_PresetLoadUnderHeldNote (FR-048, SC-028): a default-state processor holds E1 from 0; setState(Comp)
 //     at L = 12288 between two process() calls; render to L + 100 ms + 4096 + 512; 0 non-finite;
-//     step(L, L + 20 ms) <= 2 max(step(L - 4096, L), step(L + 100 ms, L + 100 ms + 4096)); worst ratio printed.
-//     Non-vacuity: T's render with a 0.5 full-scale step injected at L + 100 fails the bound.
+//     slope(L, L + 20 ms) <= 2 max(slope(L - 4096 - 32, L - 32), slope(L + 100 ms, L + 100 ms + 4096)); worst ratio
+//     printed. slope = the largest |dy/dt| of an 8x band-limited reconstruction (T9.73; the per-sample step read
+//     sample alignment, Profundum_PresetLoadUnderHeldNote_AlignmentFree). Non-vacuity: T's render with a 0.5
+//     full-scale step injected at L, and at L + 100, fails the bound.
 //
 // Recorded choices (T020 notes):
 //   - The measured RT block calls Processor::process directly with a stack ProcessData over the fixture's
 //     pre-sized channel buffers (no capture insert, no Catch2 assertion inside the scope), as
 //     unit/phase11_alloc_test.cpp does. A teeth arm (one vector allocation inside a scope) proves the counter is
 //     live in this binary.
-//   - Plan 5.6 "Lanes": every per-push SOLID-active preset is checked L == R bitwise from s0 (544 at 48 kHz) on its
+//   - Plan 5.6 "Lanes": every per-push SOLID-active preset is checked L == R bitwise from s0 (550 at 48 kHz) on its
 //     render-guard render (stored variant).
 
 #include <catch2/catch_test_macros.hpp>
@@ -50,6 +52,7 @@
 #include <iostream>
 #include <limits>
 #include <memory>
+#include <numbers>
 #include <string>
 #include <utility>
 #include <vector>
@@ -297,19 +300,87 @@ constexpr std::size_t kRtRefSpan = 4096u;           // 2^12
     return worst;
 }
 
+// T9.73 (RULE-1212-T961-SC028-ALIGNMENT): the per-sample step above reads where the samples fall on an edge about two
+// samples wide (Fault Line's load edge read 0.59-0.87 by alignment alone), and the reference window at 48 kHz sees one
+// alignment of the E1 period (1164.95 samples). SC-028 is judged on the band-limited signal instead: an 8x windowed-sinc
+// reconstruction, its largest slope in full scale per second.
+constexpr std::size_t kRtSlopeOs = 8;     // reconstruction points per sample
+constexpr std::size_t kRtSlopeHalf = 32;  // windowed-sinc half length, in samples
+
+/// The 8 phases of a Blackman-windowed sinc over [-kRtSlopeHalf, kRtSlopeHalf]: taps[p][j] weights x[n + j - H + 1]
+/// for the value at n + p / 8 (p >= 1).
+[[nodiscard]] const std::array<std::array<double, 2u * kRtSlopeHalf>, kRtSlopeOs>& rtSincTaps() {
+    static const auto taps = [] {
+        std::array<std::array<double, 2u * kRtSlopeHalf>, kRtSlopeOs> t{};
+        constexpr double kPi = std::numbers::pi;
+        const auto h =static_cast<double>(kRtSlopeHalf);
+        for (std::size_t p = 1; p < kRtSlopeOs; ++p) {   // phase 0 is x[n] itself (rtSlope)
+            const double frac = static_cast<double>(p) / static_cast<double>(kRtSlopeOs);
+            for (std::size_t j = 0; j < 2u * kRtSlopeHalf; ++j) {
+                const double u = static_cast<double>(j) - h + 1.0 - frac;   // tap offset from the evaluated point
+                const double sinc = std::sin(kPi * u) / (kPi * u);   // u != 0 for p >= 1
+                const double w = (u + h) / (2.0 * h);                        // 0..1 across the support
+                const double blackman = 0.42 - 0.5 * std::cos(2.0 * kPi * w) + 0.08 * std::cos(4.0 * kPi * w);
+                t[p][j] = sinc * blackman;
+            }
+        }
+        return t;
+    }();
+    return taps;
+}
+
+/// The largest |dy/dt| of the band-limited reconstruction of x over t in [a - 1, b - 1] (the span step(a, b) reads),
+/// in full scale per second at `fs`. Needs a >= kRtSlopeHalf and b + kRtSlopeHalf <= x.size().
+[[nodiscard]] double rtSlope(const std::vector<float>& x, std::size_t a, std::size_t b, double fs) {
+    REQUIRE(a >= kRtSlopeHalf);
+    REQUIRE(b + kRtSlopeHalf <= x.size());
+    const auto& taps = rtSincTaps();
+    const auto at = [&](std::size_t n, std::size_t p) {
+        if (p == 0u) {
+            return static_cast<double>(x[n]);
+        }
+        double y = 0.0;
+        for (std::size_t j = 0; j < 2u * kRtSlopeHalf; ++j) {
+            y += static_cast<double>(x[n + j + 1u - kRtSlopeHalf]) * taps[p][j];
+        }
+        return y;
+    };
+    double worst = 0.0;
+    double prev = at(a - 1u, 0);
+    for (std::size_t n = a - 1u; n + 1u < b; ++n) {
+        for (std::size_t p = 1; p <= kRtSlopeOs; ++p) {
+            const double y = p == kRtSlopeOs ? at(n + 1u, 0) : at(n, p);
+            worst = std::max(worst, std::abs(y - prev));
+            prev = y;
+        }
+    }
+    return worst * static_cast<double>(kRtSlopeOs) * fs;
+}
+
+/// rtSlope over both channels.
+[[nodiscard]] double rtSlope(const RtGuardRender& r, std::size_t a, std::size_t b, double fs) {
+    return std::max(rtSlope(r.L, a, b, fs), rtSlope(r.R, a, b, fs));
+}
+
 struct RtHeldGate {
-    double transient = 0.0;   // step(L, L + 20 ms)
-    double reference = 0.0;   // max(step(L - 4096, L), step(L + 100 ms, L + 100 ms + 4096))
+    double transient = 0.0;   // slope(L, L + 20 ms)
+    double reference = 0.0;   // max(slope(L - 4096 - 32, L - 32), slope(L + 100 ms, L + 100 ms + 4096))
     double ratio = 0.0;       // transient / reference (+inf on a zero reference with a nonzero transient)
+    double stepRatio = 0.0;   // the same ratio from the per-sample step (printed, not asserted)
     bool pass = false;
 };
 
+/// SC-028 on rtSlope (T9.73). The pre-load reference window ends kRtSlopeHalf before L, so its reconstruction reads
+/// no sample at or after the load.
 [[nodiscard]] RtHeldGate rtHeldGate(const RtGuardRender& r) {
     RtHeldGate g;
     const std::size_t L = kRtLoadAt;
     const std::size_t after = L + rtMs(100.0);
-    g.transient = rtStep(r, L, L + rtMs(20.0));
-    g.reference = std::max(rtStep(r, L - kRtRefSpan, L), rtStep(r, after, after + kRtRefSpan));
+    g.transient = rtSlope(r, L, L + rtMs(20.0), kRtFs);
+    g.reference = std::max(rtSlope(r, L - kRtRefSpan - kRtSlopeHalf, L - kRtSlopeHalf, kRtFs),
+                           rtSlope(r, after, after + kRtRefSpan, kRtFs));
+    const double stepReference = std::max(rtStep(r, L - kRtRefSpan, L), rtStep(r, after, after + kRtRefSpan));
+    g.stepRatio = stepReference > 0.0 ? rtStep(r, L, L + rtMs(20.0)) / stepReference : 0.0;
     if (g.reference > 0.0) {
         g.ratio = g.transient / g.reference;
     } else {
@@ -368,7 +439,7 @@ void runRenderGuardShard(std::size_t shard, std::size_t shards) {
     const std::vector<RtPreset> presets = rtPresetsUnderTest(shard, shards);
     REQUIRE(!presets.empty());
     const std::size_t s0 = presetSolidSettleSample(kRtFs);
-    REQUIRE(s0 == 544u);
+    REQUIRE(s0 == 550u);
     float worstPeak = -200.0f;
     std::string worstName;
     for (const RtPreset& p : presets) {
@@ -440,29 +511,95 @@ TEST_CASE("Profundum_PresetLoadUnderHeldNote", "[profundum][preset][rt]") {
         RtGuardRender r = rtHeldLoadRender(p.comp);
         const std::size_t nonFinite = rtNonFinite(r.L, r.R);
         const RtHeldGate g = rtHeldGate(r);
-        std::cout << "  held-load " << p.name << ": step(L, L+20ms)=" << g.transient << " reference=" << g.reference
-                  << " ratio=" << g.ratio << " nonFinite=" << nonFinite << "\n";
+        std::cout << "  held-load " << p.name << ": slope(L, L+20ms)=" << g.transient << " reference=" << g.reference
+                  << " FS/s ratio=" << g.ratio << " (per-sample step ratio " << g.stepRatio
+                  << ") nonFinite=" << nonFinite << "\n";
         if (g.ratio > worstRatio || worstName.empty()) {
             worstRatio = std::max(worstRatio, g.ratio);
             worstName = p.name;
         }
-        INFO("preset " << p.name << ": step(L, L + 20 ms) = " << g.transient << ", reference = " << g.reference
+        INFO("preset " << p.name << ": slope(L, L + 20 ms) = " << g.transient << ", reference = " << g.reference
                        << ", ratio = " << g.ratio << " (bar 2), " << nonFinite << " non-finite samples");
         CHECK(nonFinite == 0u);
         CHECK(g.pass);
 
         // Non-vacuity on T (index 0): a 0.5 full-scale step injected at L + 100 fails the bound.
         if (k == 0u) {
+            // T9.73: a 0.5 click AT the load moment (a one-sample step between L - 1 and L) fails it too; the
+            // pre-load reference window ends kRtSlopeHalf before L, so the click cannot reach it.
+            RtGuardRender click = r;
+            for (std::size_t i = kRtLoadAt; i < click.L.size(); ++i) {
+                click.L[i] += 0.5f;
+                click.R[i] += 0.5f;
+            }
+            const RtHeldGate badAtLoad = rtHeldGate(click);
+            INFO("T with a 0.5 step at L: slope(L, L + 20 ms) = " << badAtLoad.transient
+                                                                  << ", reference = " << badAtLoad.reference);
+            CHECK_FALSE(badAtLoad.pass);
+
             for (std::size_t i = kRtLoadAt + 100u; i < r.L.size(); ++i) {
                 r.L[i] += 0.5f;
                 r.R[i] += 0.5f;
             }
             const RtHeldGate bad = rtHeldGate(r);
-            INFO("T with a 0.5 step at L + 100: step(L, L + 20 ms) = " << bad.transient
+            INFO("T with a 0.5 step at L + 100: slope(L, L + 20 ms) = " << bad.transient
                                                                        << ", reference = " << bad.reference);
             CHECK_FALSE(bad.pass);
         }
     }
     std::cout << "held-load worst ratio=" << worstRatio << " (" << worstName << ") over " << presets.size()
               << " presets\n";
+}
+
+// T9.73 (RULE-1212-T961-SC028-ALIGNMENT): the SC-028 readings do not depend on where the samples fall. Two synthetic
+// renders of the held-load length, each shifted by k / 8 sample (k = 0..7), go through rtHeldGate:
+//   (a) a 0.5 sine at fs / 6, a whole number of samples per period (the 48 kHz reference window's case): transient
+//       and reference agree within 3 % over the eight shifts;
+//   (b) a 0.5 Gaussian edge (sigma 1 sample, about two samples wide, as Fault Line's load edge) at L + 12 ms over a
+//       0.1 sine at E1 (41.2 Hz): the transient agrees within 3 % over the eight shifts.
+// The per-sample step reads (a) 13 % and (b) 11 % apart over the same shifts.
+TEST_CASE("Profundum_PresetLoadUnderHeldNote_AlignmentFree", "[profundum][preset][rt]") {
+    constexpr double kPi = std::numbers::pi;
+    const std::size_t total = kRtLoadAt + rtMs(100.0) + kRtRefSpan + kRtBlock;
+    const auto render = [total](const auto& f) {
+        RtGuardRender r;
+        r.L.resize(total);
+        for (std::size_t n = 0; n < total; ++n) {
+            r.L[n] = static_cast<float>(f(static_cast<double>(n)));
+        }
+        r.R = r.L;
+        return r;
+    };
+    const double edgeAt = static_cast<double>(kRtLoadAt + rtMs(12.0));
+    double sineTransient[2] = {std::numeric_limits<double>::max(), 0.0};
+    double sineReference[2] = {std::numeric_limits<double>::max(), 0.0};
+    double edgeTransient[2] = {std::numeric_limits<double>::max(), 0.0};
+    const auto track = [](double (&mm)[2], double v) {
+        mm[0] = std::min(mm[0], v);
+        mm[1] = std::max(mm[1], v);
+    };
+    for (std::size_t k = 0; k < 8u; ++k) {
+        const double shift = static_cast<double>(k) / 8.0;
+        const RtHeldGate sine = rtHeldGate(render([shift](double n) {
+            return 0.5 * std::sin(2.0 * kPi * (n + shift) / 6.0);
+        }));
+        const RtHeldGate edge = rtHeldGate(render([shift, edgeAt](double n) {
+            return 0.1 * std::sin(2.0 * kPi * 41.2034 * n / kRtFs) +
+                   0.25 * (1.0 + std::erf((n + shift - edgeAt) / std::numbers::sqrt2));
+        }));
+        std::cout << "  alignment shift " << shift << ": sine transient=" << sine.transient
+                  << " reference=" << sine.reference << "; edge transient=" << edge.transient << "\n";
+        track(sineTransient, sine.transient);
+        track(sineReference, sine.reference);
+        track(edgeTransient, edge.transient);
+    }
+    INFO("sine transient " << sineTransient[0] << " .. " << sineTransient[1] << ", sine reference " << sineReference[0]
+                           << " .. " << sineReference[1] << ", edge transient " << edgeTransient[0] << " .. "
+                           << edgeTransient[1]);
+    REQUIRE(sineTransient[0] > 0.0);
+    REQUIRE(sineReference[0] > 0.0);
+    REQUIRE(edgeTransient[0] > 0.0);
+    CHECK(sineTransient[1] / sineTransient[0] <= 1.03);
+    CHECK(sineReference[1] / sineReference[0] <= 1.03);
+    CHECK(edgeTransient[1] / edgeTransient[0] <= 1.03);
 }

@@ -21,6 +21,7 @@
 #include "dsp/custom_curve.h"
 #include "dsp/distortion_types.h"
 #include "dsp/morph_node.h"
+#include "dsp/sweep_envelope.h"
 #include "dsp/sweep_types.h"
 #include "plugin_ids.h"
 #include "state_codec.h"
@@ -29,9 +30,11 @@
 
 #include "base/source/fstreamer.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 
 namespace Disrumpo {
 
@@ -151,6 +154,57 @@ struct ComponentState {
 
     std::array<BandMorphCache, kMaxBands> morph{};
 };
+
+// ------------------------------------------------------------------------------
+// Normalized parameter value -> the unit the processor stores it in: the one copy of each conversion
+// Processor::onParam applies inline, shared with applyNormalizedParam (block-rate audit T3.29)
+// ------------------------------------------------------------------------------
+
+/// Sweep envelope attack [1, 100] ms.
+[[nodiscard]] inline float sweepEnvAttackMsFromNorm(double norm) noexcept {
+    return kMinSweepEnvAttackMs + static_cast<float>(norm) * (kMaxSweepEnvAttackMs - kMinSweepEnvAttackMs);
+}
+
+/// Sweep envelope release [10, 500] ms.
+[[nodiscard]] inline float sweepEnvReleaseMsFromNorm(double norm) noexcept {
+    return kMinSweepEnvReleaseMs + static_cast<float>(norm) * (kMaxSweepEnvReleaseMs - kMinSweepEnvReleaseMs);
+}
+
+/// Node Drive [0, 10], exact (D-160).
+[[nodiscard]] inline float nodeDriveFromNorm(double norm) noexcept { return static_cast<float>(norm * 10.0); }
+
+/// Node Tone [200, 8000] Hz, exact (D-160).
+[[nodiscard]] inline float nodeToneHzFromNorm(double norm) noexcept { return static_cast<float>(200.0 + norm * 7800.0); }
+
+/// A bipolar [-1, +1] value: node Bias, band Pan, routing Amount (exact, D-160).
+[[nodiscard]] inline float bipolarFromNorm(double norm) noexcept { return static_cast<float>(norm * 2.0 - 1.0); }
+
+/// A [0, 1] position: a node's MorphPad / Line position, a custom-curve point coordinate.
+[[nodiscard]] inline float unitFromNorm(double norm) noexcept {
+    return std::clamp(static_cast<float>(norm), 0.0f, 1.0f);
+}
+
+/// Band Gain [-24, +24] dB, in double: the state stores dB, so a load through the parameters comes back
+/// bit-exact (D-160).
+[[nodiscard]] inline float bandGainDbFromNorm(double norm) noexcept {
+    return static_cast<float>(static_cast<double>(kMinBandGainDb) +
+                              norm * static_cast<double>(kMaxBandGainDb - kMinBandGainDb));
+}
+
+/// The custom-curve points (point i of the count is P<i>, x then y) as a curve: the first point at x = 0, the last
+/// at x = 1, the ones between inserted by x (as a state load builds it).
+[[nodiscard]] CustomCurve customCurveFromPoints(const std::array<std::pair<float, float>, 8>& points,
+                                                int count) noexcept;
+
+/// The curve's breakpoints as its host parameters (count, then point i = breakpoint i).
+void curvePointsFromCurve(const CustomCurve& curve, std::array<std::pair<float, float>, 8>& points,
+                          int& count) noexcept;
+
+/// One host parameter value into @p s, in the unit @p s stores it in, through the conversion Processor::onParam
+/// applies: Processor::getState lays the values the slicer still holds for a later cell tick (readPending) onto its
+/// snapshot (block-rate design 2.3). Only the IDs a host automates as a curve (Continuous) can be pending, so only
+/// they are handled; any other ID leaves @p s unchanged. Pure: no processor or controller state.
+void applyNormalizedParam(ComponentState& s, Steinberg::Vst::ParamID id, double normalized) noexcept;
 
 /// @brief Snapshot -> stream, in the layout getState has always written. The stream
 /// ends with the instance-ID trailer (kInstanceIdMarker + @p instanceId, 12 bytes).

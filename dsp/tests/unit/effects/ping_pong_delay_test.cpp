@@ -15,9 +15,18 @@
 #include <krate/dsp/effects/ping_pong_delay.h>
 #include <krate/dsp/core/block_context.h>
 
+#include "dsp_partition_check.h"
+
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <complex>
+#include <cstdint>
+#include <memory>
+#include <numbers>
 #include <numeric>
+#include <span>
+#include <vector>
 
 using namespace Krate::DSP;
 using Catch::Approx;
@@ -860,6 +869,408 @@ TEST_CASE("PingPongDelay feedback transition doesn't cause distortion",
 
         INFO("Final peak after decay: " << finalPeak);
         REQUIRE(finalPeak < peakBeforeDrop * 0.3f);  // Decayed significantly
+    }
+}
+
+// =============================================================================
+// Block-rate audit (BR-004, T2.25): a synced time or note value change glides
+// through the delay-time smoother (ruling R6 (a)) and an L/R ratio change
+// crossfades to the new taps, instead of jumping the read tap at the first
+// sample of the call.
+// =============================================================================
+
+namespace {
+
+constexpr std::size_t kPpgOneSecond = 44100;
+
+/// 440 Hz sine at amplitude 0.5, sample n of a continuous signal.
+float ppgSine(std::size_t n) {
+    constexpr double kTwoPi = 6.283185307179586;
+    return static_cast<float>(0.5 * std::sin(kTwoPi * 440.0 * static_cast<double>(n) / kSampleRate));
+}
+
+/// Renders samples [begin, end) of ppgSine through the delay in 512-sample calls
+/// (the last one shorter, so `end` is a call boundary) into outL / outR.
+void ppgRender(PingPongDelay& delay, std::vector<float>& outL, std::vector<float>& outR, std::size_t begin,
+               std::size_t end, const BlockContext& ctx) {
+    std::array<float, kBlockSize> l{};
+    std::array<float, kBlockSize> r{};
+    for (std::size_t pos = begin; pos < end; pos += kBlockSize) {
+        const std::size_t n = std::min(kBlockSize, end - pos);
+        for (std::size_t i = 0; i < n; ++i) {
+            l[i] = ppgSine(pos + i);
+            r[i] = l[i];
+        }
+        delay.process(l.data(), r.data(), n, ctx);
+        for (std::size_t i = 0; i < n; ++i) {
+            outL[pos + i] = l[i];
+            outR[pos + i] = r[i];
+        }
+    }
+}
+
+/// Largest |y[n] - y[n-1]| for n in [begin, end).
+float ppgMaxStep(const std::vector<float>& y, std::size_t begin, std::size_t end) {
+    float worst = 0.0f;
+    for (std::size_t n = std::max<std::size_t>(begin, 1); n < end; ++n) {
+        worst = std::max(worst, std::abs(y[n] - y[n - 1]));
+    }
+    return worst;
+}
+
+/// Dual-mono, fully wet, no feedback: each output channel is its delay line's tap.
+void ppgConfigureTapOnly(PingPongDelay& delay) {
+    delay.setFeedback(0.0f);
+    delay.setCrossFeedback(0.0f);
+    delay.setWidth(100.0f);
+    delay.setMix(1.0f);
+    delay.setLRRatio(LRRatio::OneToOne);
+    delay.snapParameters();
+}
+
+}  // namespace
+
+TEST_CASE("PingPongDelay_SyncedTempoChangeGlides", "[ping-pong][block-rate]") {
+    auto delay = std::make_unique<PingPongDelay>();
+    delay->prepare(kSampleRate, kBlockSize, kMaxDelayMs);
+    delay->setTimeMode(TimeMode::Synced);
+    delay->setNoteValue(NoteValue::Eighth, NoteModifier::None);
+    ppgConfigureTapOnly(*delay);
+
+    std::vector<float> outL(2 * kPpgOneSecond, 0.0f);
+    std::vector<float> outR(2 * kPpgOneSecond, 0.0f);
+    ppgRender(*delay, outL, outR, 0, kPpgOneSecond, makeTestContext(kSampleRate, 120.0));
+    ppgRender(*delay, outL, outR, kPpgOneSecond, 2 * kPpgOneSecond, makeTestContext(kSampleRate, 121.0));
+
+    // Settled: from 300 ms (the 250 ms echo is running) to the change.
+    const float settled = ppgMaxStep(outL, 13230, kPpgOneSecond);
+    // The 50 ms after the change.
+    const float after = ppgMaxStep(outL, kPpgOneSecond, kPpgOneSecond + 2205);
+    INFO("settled step " << settled << ", step after the tempo change " << after);
+    REQUIRE(settled > 0.0f);
+    REQUIRE(after <= 2.0f * settled);
+}
+
+TEST_CASE("PingPongDelay_RatioChangeGlides", "[ping-pong][block-rate]") {
+    // 310 ms, not 300: 300 -> 150 ms moves the right tap by exactly 66 cycles of 440 Hz,
+    // so a hard jump lands in phase and cannot fail the bar.
+    auto delay = std::make_unique<PingPongDelay>();
+    delay->prepare(kSampleRate, kBlockSize, kMaxDelayMs);
+    delay->setTimeMode(TimeMode::Free);
+    delay->setDelayTimeMs(310.0f);
+    ppgConfigureTapOnly(*delay);
+
+    const auto ctx = makeTestContext();
+    std::vector<float> outL(2 * kPpgOneSecond, 0.0f);
+    std::vector<float> outR(2 * kPpgOneSecond, 0.0f);
+    ppgRender(*delay, outL, outR, 0, kPpgOneSecond, ctx);
+    delay->setLRRatio(LRRatio::TwoToOne);
+    ppgRender(*delay, outL, outR, kPpgOneSecond, 2 * kPpgOneSecond, ctx);
+
+    // Settled: from 350 ms (the 310 ms echo is running) to the change.
+    const float settled = ppgMaxStep(outR, 15435, kPpgOneSecond);
+    const float after = ppgMaxStep(outR, kPpgOneSecond, kPpgOneSecond + 2205);
+    INFO("settled step " << settled << ", step after the ratio change " << after);
+    REQUIRE(settled > 0.0f);
+    REQUIRE(after <= 2.0f * settled);
+}
+
+TEST_CASE("PingPongDelay_SyncedPartitionInvariant", "[ping-pong][block-rate]") {
+    // Tempo 120 BPM until sample 30000 and 121 after; ratio 1:1 until sample 60000
+    // and 2:1 after. A host sends one tempo per block, so the render cuts its call
+    // at both positions (ruling R15) and passes the value of that position.
+    // static: the render lambda passes them to std::min by reference (an odr-use)
+    // without capturing them, which only a static local allows (GCC rejects an automatic one).
+    static constexpr std::size_t kTempoChangeAt = 30000;
+    static constexpr std::size_t kRatioChangeAt = 60000;
+    constexpr std::size_t kLength = 90000;
+
+    std::vector<float> input(kLength);
+    for (std::size_t n = 0; n < kLength; ++n) input[n] = ppgSine(n);
+
+    const auto factory = [] {
+        auto d = std::make_unique<PingPongDelay>();
+        d->prepare(kSampleRate, 8192, kMaxDelayMs);
+        d->setTimeMode(TimeMode::Synced);
+        d->setNoteValue(NoteValue::Quarter, NoteModifier::None);
+        d->setFeedback(0.5f);
+        d->setCrossFeedback(1.0f);
+        d->setWidth(100.0f);
+        d->setMix(1.0f);
+        d->setLRRatio(LRRatio::OneToOne);
+        d->snapParameters();
+        return d;
+    };
+
+    for (const bool rightChannel : {false, true}) {
+        INFO((rightChannel ? "right channel" : "left channel"));
+        const auto render = [rightChannel](std::unique_ptr<PingPongDelay>& d, std::span<const float> in,
+                                           std::span<float> out, std::size_t offset, std::size_t n) {
+            std::vector<float> l;
+            std::vector<float> r;
+            std::size_t pos = offset;
+            const std::size_t end = offset + n;
+            while (pos < end) {
+                std::size_t cut = end;
+                if (pos < kTempoChangeAt) cut = std::min(cut, kTempoChangeAt);
+                if (pos < kRatioChangeAt) cut = std::min(cut, kRatioChangeAt);
+                const std::size_t len = cut - pos;
+                l.assign(in.begin() + static_cast<std::ptrdiff_t>(pos),
+                         in.begin() + static_cast<std::ptrdiff_t>(cut));
+                r = l;
+                d->setLRRatio(pos < kRatioChangeAt ? LRRatio::OneToOne : LRRatio::TwoToOne);
+                const auto ctx = makeTestContext(kSampleRate, pos < kTempoChangeAt ? 120.0 : 121.0);
+                d->process(l.data(), r.data(), len, ctx);
+                const auto& src = rightChannel ? r : l;
+                std::copy(src.begin(), src.end(), out.begin() + static_cast<std::ptrdiff_t>(pos));
+                pos = cut;
+            }
+        };
+        Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input));
+    }
+}
+
+// =============================================================================
+// Block-rate audit T6.7 (BR-162): a delay prepared and reset again after use
+// (Iterum's setupProcessing, then setActive) renders what a fresh one renders.
+// The parameters are set before every call, in the order of Iterum's
+// applyModeParams for PingPong, so a fresh delay glides from its construction
+// values to them; a re-prepared one must glide the same way.
+// =============================================================================
+
+namespace {
+
+constexpr float kBr162MaxDelayMs = 10000.0f;  // what Iterum's setupProcessing passes
+
+/// 2 s at fs: a 30 ms burst of seeded noise (amplitude 0.5) from burstAt seconds, then silence.
+std::vector<float> br162Input(double fs, double burstAt) {
+    std::vector<float> in(static_cast<std::size_t>(2.0 * fs), 0.0f);
+    const auto start = static_cast<std::size_t>(burstAt * fs);
+    const auto length = static_cast<std::size_t>(0.03 * fs);
+    std::uint32_t state = 0x1234567u;
+    for (std::size_t i = start; i < start + length; ++i) {
+        state = state * 1664525u + 1013904223u;
+        in[i] = 0.5f * (static_cast<float>(state >> 8) / 8388608.0f - 1.0f);
+    }
+    return in;
+}
+
+/// Construct, prepare, reset: the host order Iterum uses.
+std::unique_ptr<PingPongDelay> br162Make(double fs, std::size_t maxBlock) {
+    auto d = std::make_unique<PingPongDelay>();
+    d->prepare(fs, maxBlock, kBr162MaxDelayMs);
+    (*d).reset();
+    return d;
+}
+
+/// Iterum's PingPong setters, in its order, with non-default values.
+void br162Apply(PingPongDelay& d) {
+    d.setDelayTimeMs(300.0f);
+    d.setTimeMode(TimeMode::Free);
+    d.setNoteValue(NoteValue::Quarter, NoteModifier::None);
+    d.setLRRatio(LRRatio::OneToOne);
+    d.setFeedback(0.6f);
+    d.setCrossFeedback(0.3f);
+    d.setWidth(80.0f);
+    d.setModulationDepth(0.2f);
+    d.setModulationRate(0.5f);
+    d.setMix(0.7f);  // 0.5 is kDefaultMix: the mix must differ from it for its glide to show
+}
+
+/// Sets the parameters, then renders samples [offset, offset + n) of the mono
+/// input on both channels in process() calls of at most maxBlock samples, and
+/// writes channel `channel` (0 = L, 1 = R) into `out`.
+struct Br162Render {
+    double fs = 44100.0;
+    std::size_t maxBlock = 512;
+    int channel = 0;
+
+    void operator()(std::unique_ptr<PingPongDelay>& d, std::span<const float> in, std::span<float> out,
+                    std::size_t offset, std::size_t n) const {
+        br162Apply(*d);
+        const BlockContext ctx{.sampleRate = fs, .tempoBPM = 120.0};
+        std::vector<float> l(in.begin() + static_cast<std::ptrdiff_t>(offset),
+                             in.begin() + static_cast<std::ptrdiff_t>(offset + n));
+        std::vector<float> r = l;
+        for (std::size_t at = 0; at < n; at += maxBlock) {
+            d->process(l.data() + at, r.data() + at, std::min(maxBlock, n - at), ctx);
+        }
+        const auto& src = channel == 0 ? l : r;
+        std::copy(src.begin(), src.end(), out.begin() + static_cast<std::ptrdiff_t>(offset));
+    }
+};
+
+/// A delay used for 1.5 s at useFs / useBlock, then prepared at fs / block and
+/// reset, against a fresh delay prepared at fs / block.
+void br162CheckMove(double useFs, std::size_t useBlock, double fs, std::size_t block, double burstAt = 0.05) {
+    const auto input = br162Input(fs, burstAt);
+    const auto useInput = br162Input(useFs, burstAt);
+    for (int channel = 0; channel < 2; ++channel) {
+        INFO("channel " << (channel == 0 ? "L" : "R"));
+        const auto factory = [fs, block] { return br162Make(fs, block); };
+        const auto useThenReset = [&](std::unique_ptr<PingPongDelay>& d) {
+            d->prepare(useFs, useBlock, kBr162MaxDelayMs);
+            (*d).reset();
+            Br162Render use{useFs, useBlock, channel};
+            const std::span<const float> used(useInput.data(), static_cast<std::size_t>(1.5 * useFs));
+            (void)Krate::TestSupport::partition_check_detail::renderInCalls(
+                d, use, used, {Krate::TestSupport::kPartitionReferenceBlock});
+            d->prepare(fs, block, kBr162MaxDelayMs);
+            (*d).reset();
+        };
+        Krate::TestSupport::checkResetEqualsFresh(factory, useThenReset, Br162Render{fs, block, channel},
+                                                  std::span<const float>(input));
+    }
+}
+
+}  // namespace
+
+TEST_CASE("PingPongDelay: prepare and reset after use render like a fresh delay (BR-162)",
+          "[effects][ping_pong][reconfigure][BR-162]") {
+    SECTION("44.1 kHz / 512 -> 44.1 kHz / 512") {
+        br162CheckMove(44100.0, 512, 44100.0, 512);
+    }
+    SECTION("44.1 kHz / 512 -> 96 kHz / 64") {
+        br162CheckMove(44100.0, 512, 96000.0, 64);
+    }
+    // The smoothers settle within kSmoothingTimeMs (20 ms), before a burst at 0.05 s:
+    // only signal inside the glide shows whether the re-prepared delay glides too.
+    SECTION("burst at 0 s, 44.1 kHz / 512 -> 44.1 kHz / 512") {
+        br162CheckMove(44100.0, 512, 44100.0, 512, 0.0);
+    }
+    SECTION("burst at 0 s, 44.1 kHz / 512 -> 96 kHz / 64") {
+        br162CheckMove(44100.0, 512, 96000.0, 64, 0.0);
+    }
+}
+
+// =============================================================================
+// Block-rate audit T9.8 (RULE-1210-OPEN-LINEAR-READ-RESPONSE): the fractional
+// read keeps the 44.1 kHz linear-read response in Hz at every rate
+// =============================================================================
+// The block-rate probe's 24 bands (40 Hz - 16 kHz, energy per band, a band more
+// than 60 dB under the strongest reads as that floor), test-local because the
+// probe header needs the VST3 SDK, which the dsp test targets do not link.
+
+namespace {
+
+constexpr int kPplBands = 24;
+
+void pplFft(std::vector<std::complex<double>>& a) {
+    const std::size_t n = a.size();
+    for (std::size_t i = 1, j = 0; i < n; ++i) {
+        std::size_t bit = n >> 1;
+        for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) std::swap(a[i], a[j]);
+    }
+    for (std::size_t len = 2; len <= n; len <<= 1) {
+        const double ang = -2.0 * std::numbers::pi / static_cast<double>(len);
+        const std::complex<double> w(std::cos(ang), std::sin(ang));
+        for (std::size_t i = 0; i < n; i += len) {
+            std::complex<double> c(1.0, 0.0);
+            for (std::size_t k = 0; k < len / 2; ++k) {
+                const std::complex<double> t = a[i + k + len / 2] * c;
+                a[i + k + len / 2] = a[i + k] - t;
+                a[i + k] += t;
+                c *= w;
+            }
+        }
+    }
+}
+
+/// The 24 band levels (dB) of the energy of the channels, summed.
+std::array<double, kPplBands> pplBandsDb(const std::vector<std::vector<float>>& chans, double sr) {
+    constexpr double kLo = 40.0;
+    constexpr double kHi = 16000.0;
+    std::size_t len = 0;
+    for (const auto& c : chans) len = std::max(len, c.size());
+    std::size_t n = 1;
+    while (n < std::max<std::size_t>(len, static_cast<std::size_t>(sr))) n <<= 1;
+    const double df = sr / static_cast<double>(n);
+    std::array<double, kPplBands> e{};
+    const double ratio = std::pow(kHi / kLo, 1.0 / kPplBands);
+    std::vector<std::complex<double>> a(n);
+    for (const auto& c : chans) {
+        std::fill(a.begin(), a.end(), std::complex<double>{});
+        for (std::size_t i = 0; i < c.size(); ++i) a[i] = c[i];
+        pplFft(a);
+        for (std::size_t k = 1; k < n / 2; ++k) {
+            const double f = static_cast<double>(k) * df;
+            if (f < kLo || f >= kHi) continue;
+            const int b = std::min(kPplBands - 1, static_cast<int>(std::floor(std::log(f / kLo) / std::log(ratio))));
+            e[static_cast<std::size_t>(b)] += 2.0 * std::norm(a[k]) / static_cast<double>(n) / sr;
+        }
+    }
+    double mx = 0.0;
+    for (double v : e) mx = std::max(mx, v);
+    std::array<double, kPplBands> db{};
+    for (std::size_t b = 0; b < db.size(); ++b) db[b] = 10.0 * std::log10(std::max(e[b], mx * 1e-6 + 1e-300));
+    return db;
+}
+
+/// The largest band difference (dB) of `a` from `ref`.
+double pplWorstBandDiffDb(const std::array<double, kPplBands>& a, const std::array<double, kPplBands>& ref) {
+    double w = 0.0;
+    for (std::size_t b = 0; b < a.size(); ++b) w = std::max(w, std::fabs(a[b] - ref[b]));
+    return w;
+}
+
+/// 375 ms at 2:1 (L 16537.5, R 8268.75 samples at 44.1 kHz; whole numbers at the other
+/// rates), feedback 0.45, fully wet, 5 s in 512-sample calls. The input is the same in
+/// physical units at every rate: an impulse whose energy per Hz does not depend on the
+/// rate (static), or a 4 s log sweep 20 Hz - 20 kHz (modulated: the read's fraction
+/// sweeps while each band passes).
+std::vector<std::vector<float>> pplRender(double fs, bool modulated) {
+    PingPongDelay delay;
+    delay.prepare(fs, 512, 1000.0f);
+    delay.setDelayTimeMs(375.0f);
+    delay.setLRRatio(LRRatio::TwoToOne);
+    delay.setFeedback(0.45f);
+    delay.setCrossFeedback(0.0f);
+    delay.setMix(1.0f);
+    if (modulated) {
+        delay.setModulationDepth(0.3f);
+        delay.setModulationRate(1.0f);
+    }
+    delay.snapParameters();
+    const auto n = static_cast<std::size_t>(5.0 * fs);
+    std::vector<std::vector<float>> out(2, std::vector<float>(n, 0.0f));
+    constexpr double kSweepS = 4.0;
+    constexpr double kSweepF0 = 20.0;
+    const double sweepK = std::log(20000.0 / kSweepF0);
+    for (std::size_t i = 0; i < n; ++i) {
+        float x = 0.0f;
+        if (!modulated) {
+            x = (i == 0) ? static_cast<float>(0.01 * fs / 44100.0) : 0.0f;
+        } else {
+            const double t = static_cast<double>(i) / fs;
+            if (t < kSweepS)
+                x = static_cast<float>(0.01 * std::sin(2.0 * std::numbers::pi * kSweepF0 * kSweepS / sweepK *
+                                                       (std::exp(t * sweepK / kSweepS) - 1.0)));
+        }
+        out[0][i] = x;
+        out[1][i] = x;
+    }
+    const BlockContext ctx{fs, 512, 120.0, 4, 4, true};
+    for (std::size_t pos = 0; pos < n; pos += 512) {
+        const std::size_t len = std::min<std::size_t>(512, n - pos);
+        delay.process(out[0].data() + pos, out[1].data() + pos, len, ctx);
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("PingPongDelay: a fractional delay keeps the 44.1 kHz read response at every rate (T9.8)",
+          "[effects][ping_pong][rate][block-rate]") {
+    for (const bool modulated : {false, true}) {
+        INFO((modulated ? "modulated (depth 0.3, 1 Hz)" : "static"));
+        const auto ref = pplBandsDb(pplRender(44100.0, modulated), 44100.0);
+        for (const double fs : {48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+            INFO("sample rate " << fs);
+            const auto bands = pplBandsDb(pplRender(fs, modulated), fs);
+            CHECK(pplWorstBandDiffDb(bands, ref) <= 0.5);
+        }
     }
 }
 

@@ -1765,10 +1765,10 @@ struct PresetSweepRender {
     double anchorPeak = 0.0;
 };
 
-/// The sample from which a SOLID preset reads L == R bitwise (plan 5.6): kLimiterLookaheadSamples +
-/// llround(kModeCrossfadeMs * fs / 1000). 544 at 48 kHz.
+/// The sample from which a SOLID preset reads L == R bitwise (plan 5.6): the limiter look-ahead at fs +
+/// llround(kModeCrossfadeMs * fs / 1000). 550 at 48 kHz (70 + 480, R9 (a)).
 [[nodiscard]] inline std::size_t presetSolidSettleSample(double fs) {
-    return Krate::DSP::ProfundumEngine::kLimiterLookaheadSamples +
+    return Krate::DSP::ProfundumEngine::limiterLookaheadSamplesAt(fs) +
            static_cast<std::size_t>(
                std::llround(static_cast<double>(Krate::DSP::BassStereoField::kModeCrossfadeMs) * fs / 1000.0));
 }

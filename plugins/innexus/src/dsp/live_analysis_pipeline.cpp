@@ -19,10 +19,22 @@ namespace Innexus {
 // ==============================================================================
 // Prepare
 // ==============================================================================
-void LiveAnalysisPipeline::prepare(double sampleRate, LatencyMode mode)
+void LiveAnalysisPipeline::prepare(double hostRate, LatencyMode mode)
 {
+    // Block-rate T5.33 (BR-063): every component below runs at the analysis rate, the host rate decimated by 1, 2 or
+    // 4, so the windows and hops (in analysis samples, dual_stft_config.h) and the F0 floors are the same in Hz and
+    // seconds at every host rate.
+    decimator_.prepare(hostRate);
+    const double sampleRate = decimator_.analysisRate();
     sampleRate_ = static_cast<float>(sampleRate);
     latencyMode_ = mode;
+
+    // The mode-switch fade in time (BR-066): k = (hop / analysis rate) / (hop / 44100); k = 1 by a branch at 44.1 kHz
+    // (fast-math must not leave 0.25 one ulp off there)
+    modeSwitchFadeStep_ = (sampleRate == Krate::DSP::kVoicingReferenceRateHz)
+        ? 1.0f / static_cast<float>(kModeSwitchCrossfadeFrames)
+        : static_cast<float>(Krate::DSP::kVoicingReferenceRateHz / sampleRate
+                             / static_cast<double>(kModeSwitchCrossfadeFrames));
 
     // Pre-processing pipeline
     preProcessing_.prepare(sampleRate);
@@ -96,7 +108,8 @@ void LiveAnalysisPipeline::prepare(double sampleRate, LatencyMode mode)
     previousModeFrame_ = {};
     newFrameAvailable_ = false;
     lastFrameWasPolyphonic_ = false;
-    modeSwitchCrossfadeRemaining_ = 0;
+    modeSwitchFadeNew_ = 1.0f;
+    samplesPushed_ = 0;  // the short STFT was prepared: its hop grid (and the hop staging) restarts
 
     prepared_ = true;
 }
@@ -169,10 +182,12 @@ void LiveAnalysisPipeline::reset()
     if (!prepared_)
         return;
 
+    decimator_.reset();  // its partial group belongs to the hop grid that restarts here
     preProcessing_.reset();
     yinShort_.reset();
     yinLong_.reset();
     shortStft_.reset();
+    samplesPushed_ = 0;  // the short STFT's hop grid (and the hop staging) restarts with it
     if (longStftActive_)
         longStft_.reset();
     tracker_.reset();
@@ -188,7 +203,7 @@ void LiveAnalysisPipeline::reset()
     previousModeFrame_ = {};
     newFrameAvailable_ = false;
     lastFrameWasPolyphonic_ = false;
-    modeSwitchCrossfadeRemaining_ = 0;
+    modeSwitchFadeNew_ = 1.0f;
 }
 
 // ==============================================================================
@@ -241,74 +256,100 @@ void LiveAnalysisPipeline::pushSamples(const float* data, size_t count)
     if (!prepared_ || data == nullptr || count == 0)
         return;
 
-    // Process in chunks that fit our pre-processing buffer
+    constexpr size_t fft = kShortWindowConfig.fftSize;
+    constexpr size_t hop = kShortWindowConfig.hopSize;
+
+    // Process in host chunks whose decimated output fits our pre-processing buffer (T5.33: kMaxPreProcBlockSize x D
+    // host samples give at most kMaxPreProcBlockSize analysis samples, the partial group included)
+    const size_t factor = decimator_.factor();
     size_t offset = 0;
     while (offset < count)
     {
-        const size_t chunkSize = std::min(count - offset, kMaxPreProcBlockSize);
+        const size_t hostChunk = std::min(count - offset, kMaxPreProcBlockSize * factor);
+        offset += hostChunk;
 
-        // Copy to pre-processing buffer for in-place processing
-        std::memcpy(preProcBuffer_.data(), data + offset, chunkSize * sizeof(float));
+        // Decimate to the analysis rate into the pre-processing buffer (D = 1: a copy) for in-place processing
+        const size_t chunkSize = decimator_.process(data + offset - hostChunk, hostChunk, preProcBuffer_.data(),
+                                                    kMaxPreProcBlockSize);
 
-        // Apply pre-processing (DC removal, HPF, noise gate, transient suppression)
-        preProcessing_.processBlock(preProcBuffer_.data(), chunkSize);
+        // Apply pre-processing (DC removal, HPF, transient suppression): per sample, whatever the span
+        preProcessing_.processBlockUngated(preProcBuffer_.data(), chunkSize);
 
-        // Feed processed samples to STFTs
-        shortStft_.pushSamples(preProcBuffer_.data(), chunkSize);
-        if (longStftActive_)
+        // Stage the samples on the short STFT's hop grid (samplesToNextFrame): it emits at fftSize pushed samples,
+        // then every hopSize. The noise gate decides on the RMS of each whole hop (block-rate T4.2, ruling R25 (b)),
+        // so what is gated and how many gated frames are emitted depend on pipeline time, never on the push span.
+        // A partial hop waits here; no STFT frame can be due before it completes.
+        size_t staged = 0;
+        while (staged < chunkSize)
         {
-            longStft_.pushSamples(preProcBuffer_.data(), chunkSize);
+            const size_t fill = samplesPushed_ % hop;
+            const size_t n = std::min(chunkSize - staged, hop - fill);
+            std::memcpy(hopStaging_.data() + fill, preProcBuffer_.data() + staged, n * sizeof(float));
+            staged += n;
+            samplesPushed_ += n;
+            if (samplesPushed_ >= fft)
+                samplesPushed_ = fft + (samplesPushed_ - fft) % hop;
+            if (fill + n < hop)
+                continue;
+
+            // Noise gate (FR-007) on the completed hop
+            const bool gated = preProcessing_.gateHop(hopStaging_.data(), hop);
+
+            // Feed the hop to the STFTs
+            shortStft_.pushSamples(hopStaging_.data(), hop);
+            if (longStftActive_)
+            {
+                longStft_.pushSamples(hopStaging_.data(), hop);
+            }
+
+            // Accumulate in YIN buffer
+            for (size_t i = 0; i < hop; ++i)
+            {
+                yinBuffer_[yinWriteIndex_] = hopStaging_[i];
+                yinWriteIndex_ = (yinWriteIndex_ + 1) % yinWindowSize_;
+                if (yinWriteIndex_ == 0)
+                    yinBufferFilled_ = true;
+            }
+
+            // If the noise gate fired, skip STFT analysis entirely and emit a
+            // zero-confidence frame for this hop.  This prevents the overlapping
+            // STFT window from producing spurious pitch detections during silence.
+            if (gated)
+            {
+                // Drain any pending STFT hops so the internal ring buffer stays
+                // in sync, but discard the spectra.
+                while (shortStft_.canAnalyze())
+                    shortStft_.analyze(shortSpectrum_);
+                if (longStftActive_)
+                {
+                    while (longStft_.canAnalyze())
+                        longStft_.analyze(longSpectrum_);
+                }
+
+                latestFrame_ = {};
+                latestPolyFrame_ = {};
+                latestResidualFrame_ = {};
+                newFrameAvailable_ = true;
+                lastFrameWasPolyphonic_ = false;
+                continue;
+            }
+
+            // Check if short STFT has enough data for analysis
+            while (shortStft_.canAnalyze())
+            {
+                shortStft_.analyze(shortSpectrum_);
+
+                // Also analyze long STFT if it's ready
+                longSpectrumReady_ = false;
+                if (longStftActive_ && longStft_.canAnalyze())
+                {
+                    longStft_.analyze(longSpectrum_);
+                    longSpectrumReady_ = true;
+                }
+
+                runAnalysis();
+            }
         }
-
-        // Accumulate in YIN buffer
-        for (size_t i = 0; i < chunkSize; ++i)
-        {
-            yinBuffer_[yinWriteIndex_] = preProcBuffer_[i];
-            yinWriteIndex_ = (yinWriteIndex_ + 1) % yinWindowSize_;
-            if (yinWriteIndex_ == 0)
-                yinBufferFilled_ = true;
-        }
-
-        offset += chunkSize;
-    }
-
-    // If the noise gate fired, skip STFT analysis entirely and emit a
-    // zero-confidence frame.  This prevents the overlapping STFT window
-    // from producing spurious pitch detections during silence.
-    if (preProcessing_.isGated())
-    {
-        // Drain any pending STFT hops so the internal ring buffer stays
-        // in sync, but discard the spectra.
-        while (shortStft_.canAnalyze())
-            shortStft_.analyze(shortSpectrum_);
-        if (longStftActive_)
-        {
-            while (longStft_.canAnalyze())
-                longStft_.analyze(longSpectrum_);
-        }
-
-        latestFrame_ = {};
-        latestPolyFrame_ = {};
-        latestResidualFrame_ = {};
-        newFrameAvailable_ = true;
-        lastFrameWasPolyphonic_ = false;
-        return;
-    }
-
-    // Check if short STFT has enough data for analysis
-    while (shortStft_.canAnalyze())
-    {
-        shortStft_.analyze(shortSpectrum_);
-
-        // Also analyze long STFT if it's ready
-        longSpectrumReady_ = false;
-        if (longStftActive_ && longStft_.canAnalyze())
-        {
-            longStft_.analyze(longSpectrum_);
-            longSpectrumReady_ = true;
-        }
-
-        runAnalysis();
     }
 }
 
@@ -434,7 +475,7 @@ void LiveAnalysisPipeline::runAnalysis()
     {
         // Snapshot the current frame before switching modes
         previousModeFrame_ = latestFrame_;
-        modeSwitchCrossfadeRemaining_ = kModeSwitchCrossfadeFrames;
+        modeSwitchFadeNew_ = 0.0f;
     }
 
     if (usePolyPath)
@@ -448,11 +489,11 @@ void LiveAnalysisPipeline::runAnalysis()
         lastFrameWasPolyphonic_ = false;
     }
 
-    // Apply crossfade between old mode's frame and new mode's frame
-    if (modeSwitchCrossfadeRemaining_ > 0)
+    // Apply crossfade between old mode's frame and new mode's frame: in time (T5.33, BR-066), kModeSwitchCrossfadeFrames
+    // frames of 512 samples at 44.1 kHz
+    if (modeSwitchFadeNew_ < 1.0f)
     {
-        float fadeNew = 1.0f - static_cast<float>(modeSwitchCrossfadeRemaining_) /
-                                   static_cast<float>(kModeSwitchCrossfadeFrames);
+        float fadeNew = modeSwitchFadeNew_;
         float fadeOld = 1.0f - fadeNew;
 
         crossfadeFrames(latestFrame_, previousModeFrame_, fadeNew);
@@ -462,7 +503,7 @@ void LiveAnalysisPipeline::runAnalysis()
             previousModeFrame_.globalAmplitude * fadeOld +
             latestFrame_.globalAmplitude * fadeNew;
 
-        --modeSwitchCrossfadeRemaining_;
+        modeSwitchFadeNew_ += modeSwitchFadeStep_;
     }
 
     newFrameAvailable_ = true;

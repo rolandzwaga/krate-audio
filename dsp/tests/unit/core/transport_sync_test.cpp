@@ -12,7 +12,14 @@
 
 #include <krate/dsp/core/transport_sync.h>
 
+#include "dsp_partition_check.h"
+
+#include <algorithm>
+#include <bit>
+#include <cmath>
+#include <cstdint>
 #include <utility>
+#include <vector>
 
 using namespace Krate::DSP;
 using Catch::Approx;
@@ -251,4 +258,121 @@ TEST_CASE("ppqToSamples returns the integer sample a PPQ position sits on", "[tr
     CHECK(misses == 0);
     CHECK(ppqToSamples(-1.0, 120.0, 44100.0) == -22050);  // pre-roll stays negative
     CHECK(ppqToSamples(1.0, 0.0, 44100.0) == 0);          // no tempo: no position
+}
+
+// =============================================================================
+// samplesToNextBoundary (block-rate audit T2.9, design 2.11)
+// =============================================================================
+
+namespace {
+
+/// llround(num / den) for num >= 0, den > 0, in integers: the exact boundary sample, half away from zero.
+std::int64_t roundedRatio(std::int64_t num, std::int64_t den) {
+    return (2 * num + den) / (2 * den);
+}
+
+/// The PPQ a host reports for a block that starts at `sample`.
+double hostPpqAt(std::int64_t sample, double fs, double tempo) {
+    return static_cast<double>(sample) / fs * tempo / 60.0;
+}
+
+constexpr std::int64_t kSixRates[] = {44100, 48000, 88200, 96000, 176400, 192000};
+
+} // namespace
+
+// A bar line is llround of its exact position from ppq 0, never truncated: at 128 BPM / 44.1 kHz a bar is 82687.5
+// samples, so every odd bar ends on a half sample (BR-077 / BR-138 truncated it to 82684 through the beat).
+TEST_CASE("samplesToNextBoundary_EqualsLlroundOfExactBoundary", "[core][musical-time][transport_sync]") {
+    std::size_t misses = 0;
+    std::size_t checks = 0;
+    for (const std::int64_t tempo : {std::int64_t{128}, std::int64_t{140}}) {
+        for (const std::int64_t fs : kSixRates) {
+            for (std::int64_t k = 1; k <= 64; ++k) {
+                // Bar k of 4/4 sits at k x 4 quarters = k x 240 x fs / tempo samples.
+                const std::int64_t edge = roundedRatio(k * 4 * 60 * fs, tempo);
+                for (const std::int64_t d : {std::int64_t{0}, std::int64_t{1}, std::int64_t{300}, std::int64_t{511},
+                                             std::int64_t{4095}}) {
+                    const std::int64_t start = edge - d;
+                    const double ppq = hostPpqAt(start, static_cast<double>(fs), static_cast<double>(tempo));
+                    const std::int64_t got =
+                        samplesToNextBoundary(ppq, 4.0, static_cast<double>(tempo), static_cast<double>(fs));
+                    ++checks;
+                    if (got != edge - start) {
+                        ++misses;
+                        INFO(tempo << " BPM, " << fs << " Hz, bar " << k << ", d " << d << ": got " << got);
+                        CHECK(got == edge - start);
+                    }
+                }
+            }
+        }
+    }
+    CHECK(checks == 2 * 6 * 64 * 5);
+    CHECK(misses == 0);
+
+    // The half-sample bars at 128 BPM / 44.1 kHz: bar 1 at 82687.5 -> 82688, bar 2 at 165375, bar 3 at 248062.5.
+    CHECK(roundedRatio(1 * 240 * 44100, 128) == 82688);
+    CHECK(samplesToNextBoundary(hostPpqAt(82688 - 300, 44100.0, 128.0), 4.0, 128.0, 44100.0) == 300);
+    CHECK(samplesToNextBoundary(hostPpqAt(82688, 44100.0, 128.0), 4.0, 128.0, 44100.0) == 0);
+    CHECK(samplesToNextBoundary(hostPpqAt(82689, 44100.0, 128.0), 4.0, 128.0, 44100.0) == 165375 - 82689);
+    CHECK(samplesToNextBoundary(hostPpqAt(248063 - 1, 44100.0, 128.0), 4.0, 128.0, 44100.0) == 1);
+
+    // A block that starts exactly on a boundary, or an ulp either side of its PPQ, reads 0.
+    for (const double ppq : {8.0, std::nextafter(8.0, 0.0), std::nextafter(8.0, 16.0)}) {
+        CHECK(samplesToNextBoundary(ppq, 4.0, 140.0, 48000.0) == 0);
+    }
+    // Other units: 7/8 bars (3.5 quarters) and 1/16 steps, pre-roll included.
+    CHECK(samplesToNextBoundary(0.0, 3.5, 140.0, 48000.0) == 0);
+    CHECK(samplesToNextBoundary(hostPpqAt(1, 48000.0, 140.0), 3.5, 140.0, 48000.0) == 72000 - 1);
+    CHECK(samplesToNextBoundary(hostPpqAt(-100, 44100.0, 120.0), 0.25, 120.0, 44100.0) == 100);
+}
+
+// Every bar line inside a block is found at the same absolute sample however the host cuts the transport, once.
+TEST_CASE("samplesToNextBoundary_IsCutInvariant", "[core][musical-time][transport_sync]") {
+    auto plans = Krate::TestSupport::standardPartitions();
+    plans.push_back({"512", {512}});
+    plans.push_back({"2048", {2048}});
+    for (const auto [tempo, fs] : {std::pair{std::int64_t{128}, std::int64_t{44100}},
+                                   std::pair{std::int64_t{140}, std::int64_t{48000}}}) {
+        constexpr std::int64_t kBars = 12;
+        const std::int64_t total = roundedRatio(kBars * 240 * fs, tempo) + 1000;
+        std::vector<std::int64_t> expected;
+        for (std::int64_t k = 0; k <= kBars; ++k) expected.push_back(roundedRatio(k * 240 * fs, tempo));
+
+        for (const auto& plan : plans) {
+            std::vector<std::int64_t> found;
+            std::int64_t start = 0;
+            std::size_t call = 0;
+            while (start < total) {
+                const auto n = static_cast<std::int64_t>(
+                    std::min<std::size_t>(plan.sizes[call++ % plan.sizes.size()], static_cast<std::size_t>(total - start)));
+                const std::int64_t offset = samplesToNextBoundary(
+                    hostPpqAt(start, static_cast<double>(fs), static_cast<double>(tempo)), 4.0,
+                    static_cast<double>(tempo), static_cast<double>(fs));
+                if (offset < 0) FAIL("no boundary reported for a playing host at sample " << start);
+                if (offset < n) found.push_back(start + offset);
+                start += n;
+            }
+            INFO(tempo << " BPM, " << fs << " Hz, plan " << plan.name);
+            CHECK(found == expected);
+        }
+    }
+}
+
+TEST_CASE("samplesToNextBoundary_InvalidInput", "[core][musical-time][transport_sync]") {
+    volatile std::uint64_t nanBits = 0x7FF8000000000000ull;
+    const double nan = std::bit_cast<double>(static_cast<std::uint64_t>(nanBits));
+    volatile std::uint64_t infBits = 0x7FF0000000000000ull;
+    const double inf = std::bit_cast<double>(static_cast<std::uint64_t>(infBits));
+
+    CHECK(samplesToNextBoundary(1.0, 4.0, 0.0, 44100.0) == -1);
+    CHECK(samplesToNextBoundary(1.0, 4.0, -120.0, 44100.0) == -1);
+    CHECK(samplesToNextBoundary(1.0, 4.0, nan, 44100.0) == -1);
+    CHECK(samplesToNextBoundary(1.0, 4.0, inf, 44100.0) == -1);
+    CHECK(samplesToNextBoundary(1.0, 4.0, 120.0, 0.0) == -1);
+    CHECK(samplesToNextBoundary(1.0, 4.0, 120.0, nan) == -1);
+    CHECK(samplesToNextBoundary(1.0, 0.0, 120.0, 44100.0) == -1);
+    CHECK(samplesToNextBoundary(1.0, -4.0, 120.0, 44100.0) == -1);
+    CHECK(samplesToNextBoundary(1.0, nan, 120.0, 44100.0) == -1);
+    CHECK(samplesToNextBoundary(nan, 4.0, 120.0, 44100.0) == -1);
+    CHECK(samplesToNextBoundary(1.0, 4.0, 120.0, 44100.0) == 66150);  // and a valid call is not -1
 }

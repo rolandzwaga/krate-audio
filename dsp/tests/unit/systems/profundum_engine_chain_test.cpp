@@ -304,10 +304,10 @@ bool pchMonoSumCell(const PchMsCell& c, std::ostringstream& csv) {
     if (c.mode == PchMode::Solid) {
         CHECK(resyncBefore == 0);   // the cell starts in WIDE
         REQUIRE(resyncAfter == 1);  // C-2: the copy runs once per SOLID entry
-        // G14-1 (2026-10-21): the limiter's look-ahead delay line (kLimiterLookaheadSamples, the FR-025 latency)
+        // G14-1 (2026-10-21): the limiter's look-ahead delay line (the FR-025 latency, 70 samples at 48 kHz since R9 (a))
         // still holds the last pre-copy L != R samples at the DC-blocker copy; the identity holds from the copy plus
-        // the latency (FR-029 as amended; the smoke read exactly 64 differing samples after the copy).
-        const std::size_t latency = Krate::DSP::ProfundumEngine::kLimiterLookaheadSamples;
+        // the latency (FR-029 as amended; the smoke read exactly the look-ahead's differing samples after the copy).
+        const std::size_t latency = Krate::DSP::ProfundumEngine::limiterLookaheadSamplesAt(kPchFs);
         const auto from = static_cast<std::size_t>(resyncAt) + latency;
         REQUIRE(from < start);      // the crossfade has ended before the read window
         solidOk = std::memcmp(t.outL.data() + from, t.outR.data() + from, (total - from) * sizeof(float)) == 0;

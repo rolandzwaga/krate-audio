@@ -27,6 +27,7 @@
 #include <krate/dsp/core/math_constants.h>
 #include <krate/dsp/core/sigmoid.h>
 #include <krate/dsp/primitives/biquad.h>
+#include <krate/dsp/primitives/biquad_section_d.h>
 #include <krate/dsp/primitives/dc_blocker.h>
 #include <krate/dsp/primitives/delay_line.h>
 #include <krate/dsp/primitives/one_pole.h>
@@ -126,6 +127,14 @@ public:
     ///
     /// @note FR-002: Resets all delay buffers, filter states, and feedback values
     void reset() noexcept;
+
+    /// @brief Return every setting and state to a default-constructed instance's, prepared at the
+    /// current sample rate: a re-used instance then runs as a fresh one does (its smoothers glide
+    /// from the defaults, not from the last use). reset() keeps the settings and smoothers. The
+    /// reference rates return to none: an owner that sets them sets them again and re-prepares.
+    ///
+    /// @note Real-time safe once prepared: the Karplus-Strong delay prepare() sized is kept
+    void restoreConstructionState() noexcept;
 
     /// @brief Take over @p other's loop and DC-blocker state (warm start), keeping this
     /// instance's sample rate and parameters.
@@ -323,6 +332,39 @@ public:
     /// @return Target damping amount
     [[nodiscard]] float getDamping() const noexcept;
 
+    /// @brief Map Damping to its loop lowpass cutoff against @p refFs instead of the prepared rate
+    /// (BR-024): the cutoff in Hz is the one @p refFs gives, clamped to 0.45 x the rate. 0 (the
+    /// default): against the prepared rate. Re-applies the damping; allocates nothing.
+    void setDampingReferenceRate(double refFs) noexcept;
+
+    /// @brief Map KarplusStrong's decay cutoff against @p refFs instead of the prepared rate
+    /// (BR-024): 0.4 x @p refFs is its top, clamped to 0.4 x the rate. 0 (the default): against
+    /// the prepared rate. Taken by the next sample; allocates nothing.
+    void setKarplusReferenceRate(double refFs) noexcept;
+
+    /// @brief Keep the AllpassChain loop gain below 1 at every drive (block-rate audit T9.71, opt-in):
+    /// the chain's feedback is held to at most kChainLoopGainCeiling / (drive x the curve's largest
+    /// |f(x) / x|), so a resonance decays once the input stops. Without it a loop gain above 1 (feedback
+    /// 0.5 at drive 4.06) latches, by chance, on a lasting tone or on DC. Off (the default) leaves the
+    /// chain as it was; restoreConstructionState() turns it off. The other topologies are unaffected.
+    void setChainLoopGainLimit(bool enabled) noexcept;
+
+    /// The small-signal loop gain setChainLoopGainLimit() keeps the AllpassChain loop at or below
+    static constexpr float kChainLoopGainCeiling = 0.98f;
+
+    /// FeedbackMatrix's cross-feedback lowpass (Butterworth at this cutoff, at most 0.45 fs): its zero at fs / 2
+    /// keeps the loop from oscillating there. The Householder matrix's -1 eigenvalue, the one-sample loop and an
+    /// allpass of gain 1 at fs / 2 gave a loop gain of feedback x the shaper's slope at fs / 2, above 1 at high
+    /// drive: rounding noise grew into an fs / 2 oscillation whose phase followed the platform's libm.
+    static constexpr double kMatrixCrossLowpassHz = 20000.0;
+
+    /// @brief The loop lowpass cutoff in Hz the damping maps to (SingleAllpass, AllpassChain,
+    /// FeedbackMatrix).
+    [[nodiscard]] float getDampingCutoffHz() const noexcept;
+
+    /// @brief KarplusStrong's loop lowpass cutoff in Hz from decay and frequency, before damping.
+    [[nodiscard]] float getKarplusCutoffHz() const noexcept;
+
     // =========================================================================
     // Processing (FR-024 to FR-030)
     // =========================================================================
@@ -402,7 +444,9 @@ private:
         [[nodiscard]] float process(float input, float feedbackGain) noexcept;
 
     private:
-        Biquad allpass_;
+        /// Double coefficients and state (design 2.13): a float32 RBJ allpass at Q 10 and a tiny fc/fs
+        /// (400 Hz at a 1.5 MHz clock) kept a rate-dependent limit cycle after the input stopped (BR-236).
+        BiquadSectionD allpass_;
         Waveshaper waveshaper_;
         OnePoleLP dampingLP_;
         float lastOutput_ = 0.0f;
@@ -431,6 +475,7 @@ private:
     /// @brief Set @p filter's state to the one a constant input @p input settles it to, at its own
     /// coefficients (warmStartFrom).
     static void primeAtDc(Biquad& filter, float input) noexcept;
+    static void primeAtDc(BiquadSectionD& filter, double input) noexcept;
 
     /// @brief Process SingleAllpass topology.
     [[nodiscard]] float processSingleAllpass(float input) noexcept;
@@ -465,6 +510,8 @@ private:
     float drive_ = 1.0f;
     float decay_ = 1.0f;
     float damping_ = 0.0f;
+    double dampingReferenceRate_ = 0.0;  ///< setDampingReferenceRate; 0 = the prepared rate
+    double karplusReferenceRate_ = 0.0;  ///< setKarplusReferenceRate; 0 = the prepared rate
     WaveshapeType saturationCurve_ = WaveshapeType::Tanh;
     bool prepared_ = false;
 
@@ -504,6 +551,33 @@ private:
     Waveshaper chainWaveshaper_;
     OnePoleLP chainDampingLP_;
     float chainLastOutput_ = 0.0f;
+    bool chainLoopGainLimit_ = false;  ///< setChainLoopGainLimit
+    float chainSectorGain_ = 1.0f;     ///< largest |f(x) / x| of the saturation curve at drive 1
+
+    /// The largest |f(x) / x| of @p type at drive 1, over |x| from 1e-4 to 100 (the curve's sector gain:
+    /// its small-signal gain bound, the damping lowpass, allpasses and soft clip adding at most 1)
+    [[nodiscard]] static float curveSectorGain(WaveshapeType type) noexcept {
+        Waveshaper shaper;
+        shaper.setType(type);
+        shaper.setDrive(1.0f);
+        float gain = 0.0f;
+        float x = 1e-4f;
+        for (int k = 0; k <= 60; ++k) {
+            gain = std::max({gain, std::abs(shaper.process(x) / x), std::abs(shaper.process(-x) / x)});
+            x *= 1.2589254f;  // 10^0.1
+        }
+        return gain;
+    }
+
+    /// The AllpassChain feedback this sample: the smoothed feedback, limited by setChainLoopGainLimit
+    [[nodiscard]] float chainFeedback() const noexcept {
+        const float feedback = feedbackSmoother_.getCurrentValue();
+        if (!chainLoopGainLimit_) {
+            return feedback;
+        }
+        const float gainPerFeedback = chainWaveshaper_.getDrive() * chainSectorGain_;
+        return feedback * gainPerFeedback > kChainLoopGainCeiling ? kChainLoopGainCeiling / gainPerFeedback : feedback;
+    }
 
     // =========================================================================
     // KarplusStrong Components
@@ -527,6 +601,7 @@ private:
     static constexpr std::array<float, 4> kMatrixDetuneRatios = {1.0f, 1.003f, 0.997f, 1.005f};
     std::array<SaturatedAllpassStage, 4> matrixStages_;
     std::array<float, 4> matrixLastOutputs_ = {0.0f, 0.0f, 0.0f, 0.0f};
+    std::array<BiquadSectionD, 4> matrixCrossLowpass_{};   // kMatrixCrossLowpassHz
 };
 
 // =============================================================================
@@ -538,8 +613,8 @@ private:
 // -----------------------------------------------------------------------------
 
 inline void AllpassSaturator::SaturatedAllpassStage::prepare(double sampleRate) noexcept {
-    // Configure allpass with default Q
-    allpass_.configure(FilterType::Allpass, 440.0f, 10.0f, 0.0f, static_cast<float>(sampleRate));
+    // Configure allpass with default Q (the state is kept, as Biquad::configure kept it)
+    allpass_.setCoefficients(allpassSectionD(440.0, 10.0, sampleRate));
     waveshaper_.setType(WaveshapeType::Tanh);
     waveshaper_.setDrive(1.0f);
     dampingLP_.prepare(sampleRate);
@@ -562,12 +637,13 @@ inline void AllpassSaturator::SaturatedAllpassStage::warmStartFrom(const Saturat
     dampingLP_.setCutoff(cutoff);
     lastOutput_ = other.lastOutput_;
     // The allpass (configured for this rate) starts settled on its input's DC
-    primeAtDc(allpass_, allpassInput);
+    primeAtDc(allpass_, static_cast<double>(allpassInput));
 }
 
 inline void AllpassSaturator::SaturatedAllpassStage::setFrequency(float hz, float sampleRate) noexcept {
-    // High Q for sharp resonance
-    allpass_.configure(FilterType::Allpass, hz, 10.0f, 0.0f, sampleRate);
+    // High Q for sharp resonance; hz clamped as Biquad::configure clamped it
+    allpass_.setCoefficients(allpassSectionD(static_cast<double>(detail::clampFrequency(hz, sampleRate)), 10.0,
+                                             static_cast<double>(sampleRate)));
 }
 
 inline void AllpassSaturator::SaturatedAllpassStage::setDrive(float drive) noexcept {
@@ -588,7 +664,7 @@ inline float AllpassSaturator::SaturatedAllpassStage::process(float input, float
     const float feedbackedInput = input + dampedFeedback * feedbackGain;
 
     // Process through allpass
-    const float allpassed = allpass_.process(feedbackedInput);
+    const auto allpassed = static_cast<float>(allpass_.process(static_cast<double>(feedbackedInput)));
 
     // Apply saturation
     const float saturated = waveshaper_.process(allpassed);
@@ -652,6 +728,8 @@ inline void AllpassSaturator::prepare(double sampleRate, [[maybe_unused]] size_t
                                        static_cast<float>(sampleRate));
         matrixStages_[i].setDrive(drive_);
         matrixStages_[i].setSaturationCurve(saturationCurve_);
+        matrixCrossLowpass_[i].setCoefficients(
+            lowpassSectionD(std::min(kMatrixCrossLowpassHz, 0.45 * sampleRate), 0.7071067811865476, sampleRate));
     }
 
     appliedFrequency_ = kNotApplied;
@@ -688,7 +766,21 @@ inline void AllpassSaturator::reset() noexcept {
     for (auto& stage : matrixStages_) {
         stage.reset();
     }
+    for (auto& lp : matrixCrossLowpass_) {
+        lp.reset();
+    }
     matrixLastOutputs_.fill(0.0f);
+}
+
+inline void AllpassSaturator::restoreConstructionState() noexcept {
+    const bool wasPrepared = prepared_;
+    const double rate = sampleRate_;
+    DelayLine buffer = std::move(ksDelay_);
+    *this = AllpassSaturator{};
+    ksDelay_ = std::move(buffer);
+    if (wasPrepared) {
+        prepare(rate, 0);  // rt-alloc-ok: the Karplus-Strong delay kept above was sized by the first prepare()
+    }
 }
 
 inline void AllpassSaturator::primeAtDc(Biquad& filter, float input) noexcept {
@@ -704,6 +796,14 @@ inline void AllpassSaturator::primeAtDc(Biquad& filter, float input) noexcept {
     (void)seeded.process(1.0f);
     seeded.setCoefficients(c);
     filter = seeded;
+}
+
+inline void AllpassSaturator::primeAtDc(BiquadSectionD& filter, double input) noexcept {
+    // Transposed direct form II at a constant input u: y = H(1) u, z1 = y - b0 u, z2 = b2 u - a2 y
+    const double den = 1.0 + filter.a1 + filter.a2;
+    const double y = den != 0.0 ? (filter.b0 + filter.b1 + filter.b2) / den * input : 0.0;
+    filter.z1 = y - filter.b0 * input;
+    filter.z2 = filter.b2 * input - filter.a2 * y;
 }
 
 inline void AllpassSaturator::warmStartFrom(const AllpassSaturator& other) noexcept {
@@ -736,7 +836,7 @@ inline void AllpassSaturator::warmStartFrom(const AllpassSaturator& other) noexc
             chainDampingLP_.setCutoff(cutoff);
             chainLastOutput_ = other.chainLastOutput_;
             for (auto& ap : chainAllpasses_) {
-                primeAtDc(ap, loopDc * feedback);
+                primeAtDc(ap, loopDc * chainFeedback());
             }
             break;
         }
@@ -745,6 +845,7 @@ inline void AllpassSaturator::warmStartFrom(const AllpassSaturator& other) noexc
             std::array<float, 4> crossFeedback{};
             HouseholderMatrix::multiply(matrixLastOutputs_.data(), crossFeedback.data());
             for (size_t i = 0; i < matrixStages_.size(); ++i) {
+                primeAtDc(matrixCrossLowpass_[i], static_cast<double>(crossFeedback[i]));   // unity at DC
                 const float allpassInput =
                     crossFeedback[i] * feedback + matrixLastOutputs_[i] * feedback * 0.7f;
                 matrixStages_[i].warmStartFrom(other.matrixStages_[i], sampleRate_, allpassInput);
@@ -806,7 +907,15 @@ inline float AllpassSaturator::getFeedback() const noexcept {
 // Saturation Control
 // -----------------------------------------------------------------------------
 
+inline void AllpassSaturator::setChainLoopGainLimit(bool enabled) noexcept {
+    chainLoopGainLimit_ = enabled;
+    chainSectorGain_ = curveSectorGain(saturationCurve_);
+}
+
 inline void AllpassSaturator::setSaturationCurve(WaveshapeType type) noexcept {
+    if (chainLoopGainLimit_ && type != saturationCurve_) {
+        chainSectorGain_ = curveSectorGain(type);
+    }
     saturationCurve_ = type;
     singleStage_.setSaturationCurve(type);
     chainWaveshaper_.setType(type);
@@ -850,9 +959,7 @@ inline void AllpassSaturator::setDamping(float damping) noexcept {
     if (!prepared_) return;
 
     // Map damping to cutoff: 0 = transparent (near-nyquist), 1 = dark (~100Hz)
-    const float maxCutoff = static_cast<float>(sampleRate_) * 0.45f;
-    constexpr float minCutoff = 100.0f;
-    const float cutoff = maxCutoff * std::pow(minCutoff / maxCutoff, damping_);
+    const float cutoff = getDampingCutoffHz();
 
     // Apply to stage damping LPs (SingleAllpass + FeedbackMatrix)
     singleStage_.setDampingCutoff(cutoff);
@@ -866,6 +973,33 @@ inline void AllpassSaturator::setDamping(float damping) noexcept {
 
 inline float AllpassSaturator::getDamping() const noexcept {
     return damping_;
+}
+
+inline void AllpassSaturator::setDampingReferenceRate(double refFs) noexcept {
+    dampingReferenceRate_ = refFs;
+    setDamping(damping_);  // returns before any filter when unprepared
+}
+
+inline void AllpassSaturator::setKarplusReferenceRate(double refFs) noexcept {
+    karplusReferenceRate_ = refFs;
+}
+
+inline float AllpassSaturator::getDampingCutoffHz() const noexcept {
+    const float maxCutoff = static_cast<float>(sampleRate_) * 0.45f;
+    constexpr float minCutoff = 100.0f;
+    if (dampingReferenceRate_ <= 0.0) {
+        return maxCutoff * std::pow(minCutoff / maxCutoff, damping_);
+    }
+    // Against the reference rate (BR-024): its cutoff in Hz, at most 0.45 x the prepared rate
+    const float maxReference = static_cast<float>(dampingReferenceRate_) * 0.45f;
+    return std::min(maxReference * std::pow(minCutoff / maxReference, damping_), maxCutoff);
+}
+
+inline float AllpassSaturator::getKarplusCutoffHz() const noexcept {
+    float feedback = 0.0f;
+    float cutoff = 0.0f;
+    decayToFeedbackAndCutoff(decay_, frequency_, feedback, cutoff);
+    return cutoff;
 }
 
 // -----------------------------------------------------------------------------
@@ -1000,7 +1134,7 @@ inline float AllpassSaturator::processSingleAllpass(float input) noexcept {
 }
 
 inline float AllpassSaturator::processAllpassChain(float input) noexcept {
-    const float feedback = feedbackSmoother_.getCurrentValue();
+    const float feedback = chainFeedback();
 
     // Apply damping LP to feedback signal
     const float dampedFeedback = chainDampingLP_.process(chainLastOutput_);
@@ -1077,9 +1211,10 @@ inline float AllpassSaturator::processFeedbackMatrix(float input) noexcept {
     std::array<float, 4> feedbackSignals{};
     HouseholderMatrix::multiply(matrixLastOutputs_.data(), feedbackSignals.data());
 
-    // Scale by feedback amount
-    for (auto& fb : feedbackSignals) {
-        fb *= feedback;
+    // Through the cross lowpass (no gain at fs / 2), scaled by the feedback amount
+    for (size_t i = 0; i < feedbackSignals.size(); ++i) {
+        feedbackSignals[i] =
+            static_cast<float>(matrixCrossLowpass_[i].process(static_cast<double>(feedbackSignals[i]))) * feedback;
     }
 
     // Process each stage: input goes to first channel, cross-feedback to all
@@ -1130,7 +1265,13 @@ inline void AllpassSaturator::decayToFeedbackAndCutoff(
     const float normalizedDecay = std::clamp(decaySeconds, 0.001f, 10.0f) / 10.0f;
     const float minCutoff = frequency * 2.0f;
     const float maxCutoff = static_cast<float>(sampleRate_) * 0.4f;
-    outCutoff = minCutoff + normalizedDecay * (maxCutoff - minCutoff);
+    if (karplusReferenceRate_ <= 0.0) {
+        outCutoff = minCutoff + normalizedDecay * (maxCutoff - minCutoff);
+    } else {
+        // Against the reference rate (BR-024), then held to 0.4 x the prepared rate below
+        const float maxReference = static_cast<float>(karplusReferenceRate_) * 0.4f;
+        outCutoff = minCutoff + normalizedDecay * (maxReference - minCutoff);
+    }
     outCutoff = std::clamp(outCutoff, 20.0f, maxCutoff);
 }
 

@@ -62,8 +62,9 @@ inline constexpr std::size_t kMaxBlockSamples = Krate::DSP::SeraphisEngine::kMax
 
 /// @brief Build the shipped AetherReverb::PrepareConfig. Prepare-time only.
 ///
-/// `spectralDiffusionEnabled` and `diffusionFftSize` MUST NOT be changed: the
-/// resulting 1024-sample latency is owned by FR-033, not dodged here.
+/// `spectralDiffusionEnabled` and `diffusionFftSize` MUST NOT be changed: 1024 at
+/// 44.1 kHz; the latency is 23.22 ms at every rate, owned by FR-033 (amended,
+/// block-rate ruling R14 (a)), not dodged here.
 [[nodiscard]] inline Krate::DSP::AetherReverb::PrepareConfig makeSeraphisReverbConfig(
     std::size_t maxBlockSamples) noexcept {
 
@@ -79,7 +80,7 @@ inline constexpr std::size_t kMaxBlockSamples = Krate::DSP::SeraphisEngine::kMax
     cfg.shimmerMode              = Krate::DSP::PitchMode::Granular;  // :1582
     cfg.bloomEnabled             = true;            // :1583
     cfg.spectralDiffusionEnabled = true;            // :1584  MUST stay true (FR-033/FR-053)
-    cfg.diffusionFftSize         = 1024;            // :1585  MUST stay 1024 -> 1024-sample latency
+    cfg.diffusionFftSize         = 1024;            // :1585  MUST stay 1024 at 44.1 kHz -> 23.22 ms latency at every rate
     cfg.seed                     = kReverbSeed;     // :1586  explicit, never the struct default
     return cfg;
 }

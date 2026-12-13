@@ -18,6 +18,7 @@
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "public.sdk/source/common/memorystream.h"
 
+#include <krate/dsp/core/control_clock.h>
 #include <krate/dsp/core/db_utils.h>
 
 #include <algorithm>
@@ -275,6 +276,27 @@ struct Rig {
         for (const auto& c : l) pc.addChange(c.first, c.second);
         float z[4] = {0.0f, 0.0f, 0.0f, 0.0f};
         processBlock(z, z + 1, z + 2, z + 3, 0, &pc);
+    }
+
+    /// The samples of one modulation cell at this rate (Processor::kModCellSamplesAtReference, design 2.9).
+    [[nodiscard]] int32 cellSamples() const {
+        return static_cast<int32>(
+            Krate::DSP::ControlClock::referenceTime(Processor::kModCellSamplesAtReference, sr));
+    }
+
+    /// One cell of silence, so the Continuous values a zero-length apply() left pending reach the processor at
+    /// the cell tick inside it (T3.29: a zero-length call delivers only the Discrete ones). For a test that
+    /// reads the processor's live values, or builds a patch step by step, without rendering.
+    void deliverPending() {
+        std::vector<float> z(static_cast<size_t>(cellSamples()) * 4, 0.0f);
+        const auto n = static_cast<size_t>(cellSamples());
+        processBlock(z.data(), z.data() + n, z.data() + 2 * n, z.data() + 3 * n, cellSamples(), nullptr);
+    }
+
+    /// apply() and deliverPending(): every value in place, in the order of the calls.
+    void applyNow(const PList& l) {
+        apply(l);
+        deliverPending();
     }
 
     void render(const std::vector<float>& inL, const std::vector<float>& inR,

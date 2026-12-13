@@ -47,6 +47,7 @@
 
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/core/math_constants.h>
+#include <krate/dsp/primitives/biquad.h>
 
 #include <algorithm>
 #include <cmath>
@@ -119,7 +120,9 @@ public:
     /// @brief Configure the filter for processing.
     ///
     /// Calculates the pole coefficient R from the sample rate and cutoff
-    /// frequency using: R = exp(-2*pi*cutoffHz/sampleRate)
+    /// frequency using: R = exp(-2*pi*cutoffHz/sampleRate), computed in double and
+    /// bounded to [0.9, 1 - 1e-7], so the corner stays in Hz at any clocked rate
+    /// (BR-232).
     ///
     /// @param sampleRate Sample rate in Hz (clamped to >= 1000)
     /// @param cutoffHz Cutoff frequency in Hz (clamped to [1, sampleRate/4])
@@ -242,14 +245,16 @@ private:
         const float maxCutoff = static_cast<float>(sampleRate_ / 4.0);
         const float clampedCutoff = std::clamp(cutoffHz_, 1.0f, maxCutoff);
 
-        // FR-008: R = exp(-2*pi*cutoffHz/sampleRate)
-        R_ = std::exp(-kTwoPi * clampedCutoff / static_cast<float>(sampleRate_));
+        // FR-008: R = exp(-2*pi*cutoffHz/sampleRate), in double so the corner stays in Hz
+        // at any clocked rate (BR-232: a 0.9999 clamp moved a 10 Hz corner above 628 kHz).
+        const double r = std::exp(-2.0 * std::numbers::pi * static_cast<double>(clampedCutoff) /
+                                  sampleRate_);
 
-        // Clamp R to ensure stability [0.9, 0.9999]
-        R_ = std::clamp(R_, 0.9f, 0.9999f);
+        // Stability bound [0.9, 1 - 1e-7]: the upper bound never binds at a real rate.
+        R_ = static_cast<float>(std::clamp(r, 0.9, 1.0 - 1.0e-7));
     }
 
-    float R_{0.0f};           ///< Pole coefficient [0.9, 0.9999]
+    float R_{0.0f};           ///< Pole coefficient [0.9, 1 - 1e-7]
     float x1_{0.0f};          ///< Previous input sample
     float y1_{0.0f};          ///< Previous output sample (state)
     bool prepared_{false};     ///< Whether prepare() has been called
@@ -320,6 +325,7 @@ public:
     void reset() noexcept {
         x1_ = x2_ = 0.0f;
         y1_ = y2_ = 0.0f;
+        preciseY1_ = preciseY2_ = 0.0;
     }
 
     /// @brief Change cutoff frequency without full re-preparation.
@@ -343,6 +349,17 @@ public:
             return x;
         }
 
+        if (precise_) {
+            // A low corner (detail::biquadNeedsDouble): double coefficients and output history
+            const double yd = preciseB0_ * static_cast<double>(x) + preciseB1_ * static_cast<double>(x1_) +
+                              preciseB2_ * static_cast<double>(x2_) - preciseA1_ * preciseY1_ - preciseA2_ * preciseY2_;
+            x2_ = x1_;
+            x1_ = x;
+            preciseY2_ = preciseY1_;
+            preciseY1_ = (yd > -kPreciseFlush && yd < kPreciseFlush) ? 0.0 : yd;
+            return static_cast<float>(yd);
+        }
+
         // 2nd-order biquad: y[n] = b0*x[n] + b1*x[n-1] + b2*x[n-2] - a1*y[n-1] - a2*y[n-2]
         float y = b0_ * x + b1_ * x1_ + b2_ * x2_ - a1_ * y1_ - a2_ * y2_;
 
@@ -350,6 +367,7 @@ public:
         x2_ = x1_;
         x1_ = x;
         y2_ = y1_;
+        // float-state-ok: the float path runs only where detail::biquadNeedsDouble is false (within 0.025 dB, T5.61)
         y1_ = detail::flushDenormal(y);
 
         return y;
@@ -390,7 +408,29 @@ private:
         b2_ = ((1.0f + cosW0) / 2.0f) * a0Inv;
         a1_ = (-2.0f * cosW0) * a0Inv;
         a2_ = (1.0f - alpha) * a0Inv;
+
+        // A low corner runs in double (block-rate audit T5.61): float cos(w0) and poles put a
+        // 10 Hz corner 2.07 dB off at 192 kHz. The output history carries over either way.
+        const bool precise = detail::biquadNeedsDouble(fc, Q, static_cast<float>(sampleRate_));
+        if (precise) {
+            const BiquadSectionD d = highpassSectionD(static_cast<double>(fc), static_cast<double>(Q), sampleRate_);
+            preciseB0_ = d.b0;
+            preciseB1_ = d.b1;
+            preciseB2_ = d.b2;
+            preciseA1_ = d.a1;
+            preciseA2_ = d.a2;
+            if (!precise_) {
+                preciseY1_ = static_cast<double>(y1_);
+                preciseY2_ = static_cast<double>(y2_);
+            }
+        } else if (precise_) {
+            y1_ = static_cast<float>(preciseY1_);
+            y2_ = static_cast<float>(preciseY2_);
+        }
+        precise_ = precise;
     }
+
+    static constexpr double kPreciseFlush = static_cast<double>(kDenormalThreshold);
 
     // Biquad coefficients
     float b0_ = 0.0f, b1_ = 0.0f, b2_ = 0.0f;
@@ -399,6 +439,12 @@ private:
     // State variables
     float x1_ = 0.0f, x2_ = 0.0f;  // Input history
     float y1_ = 0.0f, y2_ = 0.0f;  // Output history
+
+    // The double path (precise_): coefficients and output history
+    double preciseB0_ = 0.0, preciseB1_ = 0.0, preciseB2_ = 0.0;
+    double preciseA1_ = 0.0, preciseA2_ = 0.0;
+    double preciseY1_ = 0.0, preciseY2_ = 0.0;
+    bool precise_ = false;
 
     // Configuration
     bool prepared_ = false;

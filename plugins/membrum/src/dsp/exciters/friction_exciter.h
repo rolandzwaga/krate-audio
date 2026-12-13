@@ -127,6 +127,14 @@ struct FrictionExciter
         // so at velocity 1 the knob spanned only 0.5 -> 1.0 (slope 3 -> 1) and
         // the change was lost under the click and noise layers at the voice
         // output. Velocity keeps the bow speed, the brightness and the gain.
+        // T9.68: every strike starts from BowExciter's reset state, as on a
+        // fresh voice (its strike-norm probes end in a reset). The held stage
+        // feeds the energy control (processHeld: up to kHeldMaxEnergyRatio x
+        // target) and nothing cleared that reading, the hair filter or the
+        // noise high-pass, so a strike on a reused voice ran against them and
+        // came out 20-26 dB weak. The parameters and the hit seed are set
+        // after it (without a hit seed the noise restarts its default stream).
+        core_.reset();
         core_.setPressure(pressureAmount_);
         // FR-013: velocity → speed.
         core_.setSpeed(0.2f + (0.8f - 0.2f) * velocity);

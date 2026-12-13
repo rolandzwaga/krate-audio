@@ -21,6 +21,15 @@ Auto-loads when working under `plugins/ruinae/`. Root `CLAUDE.md` still applies.
   ```bash
   node tools/run-gate.js --filter '~[performance]~[perf]~[benchmark]~[!benchmark]' ruinae_tests   # sharded, see root CLAUDE.md; CPU lane alone: node tools/run-cpu-tests.js ruinae_tests
   ```
+- **Allocation and block-rate tests:** `tests/unit/process_allocation_test.cpp` (`Ruinae_ProcessAllocatesNothing`,
+  `[rt][process-alloc]`) and `tests/unit/block_rate_test.cpp` (cases `Ruinae_BlockRate_<group>_<k>`, tag `[block-rate]`,
+  `[long]` on the preset sweeps and the extra rates 88.2 / 96 / 176.4 kHz; the hidden `Ruinae_BlockRate_ReferenceFingerprint`
+  writes the 44.1 kHz / 512 render that `tools/compare-block-rate-fingerprints.js` compares before and after a change). The rows
+  that still fail are `tests/block_rate_baseline.txt`: it only shrinks (never add a row, loosen a bar, drop a block size, rate
+  or scenario). Run `node tools/run-gate.js --filter '[block-rate]~[long]' ruinae_tests`.
+  **Process path:** the shared `Krate::Plugins::HostBlockSlicer` (`plugins/shared/src/processor/block_slicer.h`) reads every
+  parameter point and event and calls this Processor's handler members; no private `getPoint` / `getEvent` loop.
+  Slice cap `kMaxSliceSamples` = 2048; `SliceClocks::cell` = `cellClock_` (slicer advances), `controller` = `engine_.modCellClock()` (read only, the engine advances it). Arp events cut the engine render through the shared `renderAtItems` (`processor_midi.cpp`); controller events do not cut (`cutsRender` false, rule R-006).
 - **pluginval:** `tools/pluginval.exe --strictness-level 5 --validate "build/windows-x64-release/VST3/Release/Ruinae.vst3"`
 - **Editor zoom** (`specs/ui-zoom/`): the `ZoomSegments` button in the top bar right of Save; `createView` calls
   `enableZoom`, the preset browsers, save dialog and ADSR overlay are sized with `frameDesignRect`, never

@@ -16,12 +16,15 @@
 #include <catch2/catch_approx.hpp>
 
 #include <krate/dsp/primitives/ladder_filter.h>
+#include <krate/dsp/core/rate_reference.h>
 
 // Spectral analysis utilities for FFT-based aliasing measurement (SC-003)
 #include <spectral_analysis.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <complex>
 #include <limits>
 #include <vector>
 
@@ -2598,6 +2601,184 @@ TEST_CASE("LadderFilter linear model doesn't generate harmonics (no aliasing sou
     // Harmonic content should be negligible for linear system
     // (threshold of 40dB accounts for numerical noise)
     REQUIRE(sar >= 40.0f);
+}
+
+// ==============================================================================
+// Rate: the Nonlinear ladder keeps its response at every rate
+// (block-rate audit T9.11, RULE-1210-OPEN-RUINAE-LADDER-RATE)
+// ==============================================================================
+// Ruinae's voice runs the Nonlinear ladder per sample (process(), 1 iteration)
+// and SelfOscillatingFilter wraps it with 4 iterations. Rendered at 48 / 96 /
+// 192 kHz against 44.1 kHz over a Triplet_Bounce-like setting (a filter-envelope
+// sweep from the 0.45 fs clamp at 44.1 kHz down to 200 Hz), the response holds
+// the B2 bars: 24-band distance <= 1.5 dB, centroid within 5 %. The small-signal
+// cases split the stage discretisation (k 0) and the feedback (k 0.6) from the
+// tanh (drive 12 dB).
+
+namespace {
+namespace ladder_rate {
+
+constexpr int kBands = 24;
+constexpr double kBandLoHz = 40.0;
+constexpr double kBandHiHz = 16000.0;
+constexpr double kRenderSeconds = 0.6;
+constexpr double kAnalysisFromSeconds = 0.02;
+
+void fftInPlace(std::vector<std::complex<double>>& a) {
+    const std::size_t n = a.size();
+    for (std::size_t i = 1, j = 0; i < n; ++i) {
+        std::size_t bit = n >> 1;
+        for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) std::swap(a[i], a[j]);
+    }
+    for (std::size_t len = 2; len <= n; len <<= 1) {
+        const double ang = -2.0 * 3.141592653589793 / static_cast<double>(len);
+        const std::complex<double> wl(std::cos(ang), std::sin(ang));
+        for (std::size_t i = 0; i < n; i += len) {
+            std::complex<double> w(1.0, 0.0);
+            for (std::size_t k = 0; k < len / 2; ++k) {
+                const std::complex<double> u = a[i + k];
+                const std::complex<double> v = a[i + k + len / 2] * w;
+                a[i + k] = u + v;
+                a[i + k + len / 2] = u - v;
+                w *= wl;
+            }
+        }
+    }
+}
+
+struct Features {
+    std::array<double, kBands> bandsDb{};
+    double centroidHz = 0.0;
+};
+
+/// The probe's analysis (block_rate_probe.h): energy per bin of the render from
+/// kAnalysisFromSeconds on, zero-padded to at least 1 s; 24 log bands over
+/// 40 Hz - 16 kHz floored 60 dB under the strongest; centroid over 20 Hz - 16 kHz.
+Features analyse(const std::vector<float>& x, double fs) {
+    const auto from = static_cast<std::size_t>(kAnalysisFromSeconds * fs);
+    const std::size_t len = x.size() - from;
+    std::size_t n = 1;
+    while (n < std::max(len, static_cast<std::size_t>(fs))) n <<= 1;
+    std::vector<std::complex<double>> a(n);
+    for (std::size_t i = 0; i < len; ++i) a[i] = x[from + i];
+    fftInPlace(a);
+    const double df = fs / static_cast<double>(n);
+    std::array<double, kBands> e{};
+    double num = 0.0;
+    double den = 0.0;
+    const double ratio = std::pow(kBandHiHz / kBandLoHz, 1.0 / kBands);
+    for (std::size_t k = 1; k < n / 2; ++k) {
+        const double f = static_cast<double>(k) * df;
+        const double p = 2.0 * std::norm(a[k]) / static_cast<double>(n) / fs;
+        if (f >= 20.0 && f <= kBandHiHz) {
+            num += f * p;
+            den += p;
+        }
+        if (f < kBandLoHz || f >= kBandHiHz) continue;
+        const int b = std::min(kBands - 1, static_cast<int>(std::floor(std::log(f / kBandLoHz) / std::log(ratio))));
+        e[static_cast<std::size_t>(b)] += p;
+    }
+    double mx = 0.0;
+    for (double v : e) mx = std::max(mx, v);
+    Features out;
+    for (std::size_t b = 0; b < e.size(); ++b)
+        out.bandsDb[b] = 10.0 * std::log10(std::max(e[b], mx * 1e-6 + 1e-300));
+    out.centroidHz = den > 0.0 ? num / den : 0.0;
+    return out;
+}
+
+double bandDistanceDb(const Features& a, const Features& ref) {
+    double s2 = 0.0;
+    for (std::size_t b = 0; b < a.bandsDb.size(); ++b) {
+        const double d = a.bandsDb[b] - ref.bandsDb[b];
+        s2 += d * d;
+    }
+    return std::sqrt(s2 / kBands);
+}
+
+double centroidPct(const Features& a, const Features& ref) {
+    return 100.0 * (a.centroidHz - ref.centroidHz) / ref.centroidHz;
+}
+
+/// A 110 Hz saw built from its harmonics below 16 kHz (the same signal at every
+/// rate), times amplitude.
+std::vector<float> source(double fs, double amplitude) {
+    const auto n = static_cast<std::size_t>(kRenderSeconds * fs);
+    std::vector<double> acc(n, 0.0);
+    for (int h = 1; 110.0 * h < kBandHiHz; ++h) {
+        const double w = 2.0 * 3.141592653589793 * 110.0 * h / fs;
+        const std::complex<double> step(std::cos(w), std::sin(w));
+        std::complex<double> z(1.0, 0.0);
+        for (std::size_t i = 0; i < n; ++i) {
+            acc[i] += z.imag() / h;
+            z *= step;
+        }
+    }
+    std::vector<float> x(n);
+    for (std::size_t i = 0; i < n; ++i) x[i] = static_cast<float>(amplitude * 0.5 * acc[i]);
+    return x;
+}
+
+/// A filter-envelope sweep retriggered every 200 ms (Triplet_Bounce-like):
+/// 20 kHz (above the ladder's 0.45 fs clamp at 44.1 kHz) falling to 200 Hz
+/// with a 40 ms time constant.
+float cutoffAt(double t) {
+    const double phase = std::fmod(t, 0.2);
+    return static_cast<float>(200.0 * std::pow(100.0, std::exp(-phase / 0.04)));
+}
+
+struct Setting {
+    const char* name;
+    double amplitude;
+    float driveDb;
+    float resonance;
+    int iterations;
+};
+
+/// The ladder at the host rate as its consumers run it (process(), 1x), its
+/// cutoff written every sample.
+std::vector<float> render(double fs, const Setting& s) {
+    LadderFilter f;
+    f.prepare(fs, 512);
+    f.setModel(LadderModel::Nonlinear);
+    f.setOversamplingFactor(1);
+    f.setIterations(s.iterations);
+    f.setDrive(s.driveDb);
+    f.setResonance(s.resonance);
+    f.setCutoff(cutoffAt(0.0));
+    f.reset();
+    std::vector<float> x = source(fs, s.amplitude);
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        f.setCutoff(cutoffAt(static_cast<double>(i) / fs));
+        x[i] = f.process(x[i]);
+    }
+    return x;
+}
+
+} // namespace ladder_rate
+} // namespace
+
+TEST_CASE("LadderFilter Nonlinear keeps its 44.1 kHz response at every rate",
+          "[ladder][nonlinear][block-rate][rate]") {
+    using namespace ladder_rate;
+    const std::array<Setting, 4> settings{{
+        {"linear (drive 0, k 0, -40 dB)", 0.01, 0.0f, 0.0f, 1},
+        {"feedback (drive 0, k 0.6, -40 dB)", 0.01, 0.0f, 0.6f, 1},
+        {"nonlinear (drive 12 dB, k 0.6)", 0.5, 12.0f, 0.6f, 1},
+        {"nonlinear, 4 iterations (drive 12 dB, k 0.6)", 0.5, 12.0f, 0.6f, 4},
+    }};
+    for (const Setting& s : settings) {
+        const Features ref = analyse(render(kVoicingReferenceRateHz, s), kVoicingReferenceRateHz);
+        for (const double fs : {48000.0, 96000.0, 192000.0}) {
+            const Features at = analyse(render(fs, s), fs);
+            INFO(s.name << " at " << fs << " Hz: band " << bandDistanceDb(at, ref) << " dB, centroid "
+                        << centroidPct(at, ref) << " %");
+            CHECK(bandDistanceDb(at, ref) <= 1.5);
+            CHECK(std::fabs(centroidPct(at, ref)) <= 5.0);
+        }
+    }
 }
 
 // ==============================================================================

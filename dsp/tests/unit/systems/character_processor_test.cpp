@@ -12,11 +12,15 @@
 
 #include <krate/dsp/systems/character_processor.h>
 #include <krate/dsp/primitives/fft.h>
+#include "dsp_partition_check.h"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <numeric>
+#include <span>
 #include <vector>
 
 using Catch::Approx;
@@ -992,10 +996,18 @@ TEST_CASE("CharacterProcessor Tape mode THD measurement", "[character][layer3][t
     auto measureTHDAtSaturation = [&](float satAmount) {
         character.setTapeSaturation(satAmount);
 
-        // Let saturation settle
-        for (int i = 0; i < 10; ++i) {
-            generateSine(buffer.data(), buffer.size(), 1000.0f, 44100.0f, 0.5f);
-            character.process(buffer.data(), buffer.size());
+        // Let saturation settle. The saturation glides for seconds (one smoother step per 512-sample
+        // drive cell), so this settle does not reach the target: the case measures at the saturation the
+        // glide reaches after it (the "100 %" sections at about 0.57). Since block-rate audit T2.15 the
+        // mono process() glides at the stereo pace, twice the pace it had here before (10 calls of 4096
+        // samples, 80 single steps, then 8 more in the measured block). 38 cells of the doubled step put
+        // the measured block's 8 cells at the same mean saturation, so the case still measures where it
+        // did (user ruling (a), 2026-12-02; the bars are unchanged).
+        constexpr size_t kSettleSamples = 38 * CharacterProcessor::kTapeDriveGridSamples;
+        for (size_t done = 0; done < kSettleSamples; done += buffer.size()) {
+            const size_t n = std::min(buffer.size(), kSettleSamples - done);
+            generateSine(buffer.data(), n, 1000.0f, 44100.0f, 0.5f);
+            character.process(buffer.data(), n);
         }
 
         // Measure with FFT-based THD
@@ -1587,4 +1599,386 @@ TEST_CASE("CharacterProcessor Tape mode treats left and right alike", "[systems]
     }
     INFO("largest |L - R| " << worst);
     CHECK(worst < 1e-3f);
+}
+
+// =============================================================================
+// Block-rate audit T5.13 (BR-011): DigitalVintage against the 44.1 kHz reference
+// =============================================================================
+// The 24 bands are those of the block-rate probe (tests/test_helpers/block_rate_probe.h:
+// 24 log-spaced bands from 40 Hz to 16 kHz, a band more than 60 dB under the strongest
+// reads as that floor). That header pulls in the VST3 SDK and cannot be included in a dsp
+// test target, so the bands are computed here, from a Welch power spectral density in
+// physical units (power per Hz, a 0.5 s Hann window at every rate), so that renders at
+// different rates compare directly.
+
+namespace {
+
+constexpr int kCprBands = 24;
+constexpr double kCprBandLoHz = 40.0;
+constexpr double kCprBandHiHz = 16000.0;
+constexpr std::array<double, 6> kCprRates{44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
+
+/// In-place iterative radix-2 FFT of re / im (size a power of two).
+void cprFft(std::vector<double>& re, std::vector<double>& im) {
+    const std::size_t n = re.size();
+    for (std::size_t i = 1, j = 0; i < n; ++i) {
+        std::size_t bit = n >> 1;
+        for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) {
+            std::swap(re[i], re[j]);
+            std::swap(im[i], im[j]);
+        }
+    }
+    for (std::size_t len = 2; len <= n; len <<= 1) {
+        const double ang = -2.0 * 3.14159265358979323846 / static_cast<double>(len);
+        const double wr = std::cos(ang);
+        const double wi = std::sin(ang);
+        for (std::size_t i = 0; i < n; i += len) {
+            double cr = 1.0;
+            double ci = 0.0;
+            for (std::size_t k = 0; k < len / 2; ++k) {
+                const std::size_t a = i + k;
+                const std::size_t b = a + len / 2;
+                const double tr = re[b] * cr - im[b] * ci;
+                const double ti = re[b] * ci + im[b] * cr;
+                re[b] = re[a] - tr;
+                im[b] = im[a] - ti;
+                re[a] += tr;
+                im[a] += ti;
+                const double ncr = cr * wr - ci * wi;
+                ci = cr * wi + ci * wr;
+                cr = ncr;
+            }
+        }
+    }
+}
+
+/// The same continuous-time signal at every rate: a seeded multisine "white noise"
+/// (240 partials log-spaced over 40 Hz - 15.9 kHz, amplitudes flat per Hz, RMS 0.15)
+/// plus sines at 3 kHz and 6 kHz, amplitude 0.2.
+std::vector<float> cprSignal(double fs, double seconds) {
+    const auto n = static_cast<std::size_t>(std::llround(seconds * fs));
+    std::vector<double> acc(n, 0.0);
+    constexpr int kPartials = 240;
+    constexpr double kTwoPi = 6.28318530717958647692;
+    std::uint32_t rng = 0x1234567u;
+    std::vector<double> hz(kPartials);
+    std::vector<double> amp(kPartials);
+    std::vector<double> phase(kPartials);
+    double power = 0.0;
+    for (int p = 0; p < kPartials; ++p) {
+        hz[static_cast<std::size_t>(p)] =
+            40.0 * std::pow(15900.0 / 40.0, (static_cast<double>(p) + 0.5) / kPartials);
+        amp[static_cast<std::size_t>(p)] = std::sqrt(hz[static_cast<std::size_t>(p)]);
+        rng ^= rng << 13;
+        rng ^= rng >> 17;
+        rng ^= rng << 5;
+        phase[static_cast<std::size_t>(p)] = kTwoPi * static_cast<double>(rng) / 4294967296.0;
+        power += 0.5 * amp[static_cast<std::size_t>(p)] * amp[static_cast<std::size_t>(p)];
+    }
+    const double scale = 0.15 / std::sqrt(power);
+    auto addSine = [&](double f, double a, double ph) {
+        double re = std::cos(ph);
+        double im = std::sin(ph);
+        const double cw = std::cos(kTwoPi * f / fs);
+        const double sw = std::sin(kTwoPi * f / fs);
+        for (std::size_t i = 0; i < n; ++i) {
+            acc[i] += a * im;
+            const double nre = re * cw - im * sw;
+            im = re * sw + im * cw;
+            re = nre;
+        }
+    };
+    for (std::size_t p = 0; p < static_cast<std::size_t>(kPartials); ++p) {
+        addSine(hz[p], scale * amp[p], phase[p]);
+    }
+    addSine(3000.0, 0.2, 0.0);
+    addSine(6000.0, 0.2, 0.0);
+    std::vector<float> x(n);
+    for (std::size_t i = 0; i < n; ++i) x[i] = static_cast<float>(acc[i]);
+    return x;
+}
+
+struct CprBands {
+    std::array<double, kCprBands> db{};
+    double levelDb = 0.0;  ///< total power 40 Hz - 16 kHz
+};
+
+/// Welch band powers of x from `start` on: 0.5 s Hann segments, hop 0.25 s, zero-padded at least 2x.
+CprBands cprBandsDb(const std::vector<float>& x, std::size_t start, double fs) {
+    const auto len = static_cast<std::size_t>(std::llround(0.5 * fs));
+    std::size_t n = 1;
+    while (n < 2 * len) n <<= 1;
+    std::vector<double> win(len);
+    double w2 = 0.0;
+    for (std::size_t i = 0; i < len; ++i) {
+        win[i] = 0.5 - 0.5 * std::cos(6.28318530717958647692 * static_cast<double>(i) / static_cast<double>(len));
+        w2 += win[i] * win[i];
+    }
+    const double ratio = std::pow(kCprBandHiHz / kCprBandLoHz, 1.0 / kCprBands);
+    std::array<double, kCprBands> power{};
+    int segments = 0;
+    std::vector<double> re(n);
+    std::vector<double> im(n);
+    for (std::size_t at = start; at + len <= x.size(); at += len / 2) {
+        std::fill(re.begin(), re.end(), 0.0);
+        std::fill(im.begin(), im.end(), 0.0);
+        for (std::size_t i = 0; i < len; ++i) re[i] = win[i] * static_cast<double>(x[at + i]);
+        cprFft(re, im);
+        for (std::size_t k = 1; k < n / 2; ++k) {
+            const double f = static_cast<double>(k) * fs / static_cast<double>(n);
+            if (f < kCprBandLoHz || f >= kCprBandHiHz) continue;
+            const int b = std::min(kCprBands - 1, static_cast<int>(std::floor(std::log(f / kCprBandLoHz) / std::log(ratio))));
+            // power per Hz x bin width: 2 |X|^2 / (fs sum w^2) x fs / n
+            power[static_cast<std::size_t>(b)] += 2.0 * (re[k] * re[k] + im[k] * im[k]) / (w2 * static_cast<double>(n));
+        }
+        ++segments;
+    }
+    CprBands out;
+    double mx = 0.0;
+    double total = 0.0;
+    for (auto& p : power) {
+        p /= static_cast<double>(segments);
+        mx = std::max(mx, p);
+        total += p;
+    }
+    for (std::size_t b = 0; b < power.size(); ++b) out.db[b] = 10.0 * std::log10(std::max(power[b], mx * 1e-6 + 1e-300));
+    out.levelDb = 10.0 * std::log10(total + 1e-300);
+    return out;
+}
+
+struct CprDigitalSetting {
+    const char* name;
+    float factor;
+    float bits;
+    float dither;
+};
+
+CharacterProcessor cprMakeDigital(double fs, const CprDigitalSetting& s) {
+    CharacterProcessor c;
+    c.prepare(fs, 512);
+    c.setMode(CharacterMode::DigitalVintage);
+    c.setDigitalSampleRateReduction(s.factor);
+    c.setDigitalBitDepth(s.bits);
+    c.setDigitalDitherAmount(s.dither);
+    c.reset();  // lands on DigitalVintage: no crossfade from Clean
+    return c;
+}
+
+} // namespace
+
+TEST_CASE("CharacterProcessor DigitalVintage: Lo-Fi and 80s settings keep their spectrum in Hz at every rate (BR-011)",
+          "[character_processor][rate]") {
+    const std::array<CprDigitalSetting, 2> settings{{
+        {"Lo-Fi Age 1", 4.0f, 4.0f, 0.0f},
+        {"80s Age 1", 2.0f, 8.0f, 0.5f},
+    }};
+
+    auto renderBands = [](double fs, const CprDigitalSetting& s) {
+        auto x = cprSignal(fs, 2.0);
+        auto c = cprMakeDigital(fs, s);
+        for (std::size_t at = 0; at < x.size(); at += 512) {
+            c.process(x.data() + at, std::min<std::size_t>(512, x.size() - at));
+        }
+        return cprBandsDb(x, static_cast<std::size_t>(std::llround(0.25 * fs)), fs);
+    };
+
+    for (const auto& s : settings) {
+        INFO(s.name);
+        const auto reference = renderBands(44100.0, s);
+        for (const double fs : kCprRates) {
+            if (fs == 44100.0) continue;
+            INFO("fs " << fs);
+            const auto bands = renderBands(fs, s);
+            double s2 = 0.0;
+            for (std::size_t b = 0; b < bands.db.size(); ++b) {
+                const double d = bands.db[b] - reference.db[b];
+                UNSCOPED_INFO("band " << b << ": " << bands.db[b] << " dB, at 44.1 kHz " << reference.db[b] << " dB");
+                s2 += d * d;
+            }
+            const double distance = std::sqrt(s2 / static_cast<double>(kCprBands));
+            INFO("band distance " << distance << " dB, level " << bands.levelDb - reference.levelDb << " dB vs 44.1 kHz");
+            CHECK(distance <= 1.5);
+            CHECK(std::abs(bands.levelDb - reference.levelDb) <= 0.5);
+        }
+    }
+
+    SECTION("the reference-clocked crusher is partition invariant and resets to fresh") {
+        constexpr double fs = 96000.0;
+        const auto input = cprSignal(fs, 0.5);
+        const CprDigitalSetting s = settings[1];
+        auto factory = [&s] { return cprMakeDigital(fs, s); };
+        auto render = [](CharacterProcessor& c, std::span<const float> in, std::span<float> out, std::size_t offset,
+                         std::size_t n) {
+            std::copy(in.begin() + static_cast<std::ptrdiff_t>(offset),
+                      in.begin() + static_cast<std::ptrdiff_t>(offset + n),
+                      out.begin() + static_cast<std::ptrdiff_t>(offset));
+            c.process(out.data() + offset, n);
+        };
+        Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input));
+        auto useThenReset = [&input](CharacterProcessor& c) {
+            std::vector<float> scratch(input.begin(), input.begin() + 7777);
+            c.process(scratch.data(), scratch.size());
+            c.reset();
+        };
+        Krate::TestSupport::checkResetEqualsFresh(factory, useThenReset, render, std::span<const float>(input));
+    }
+}
+
+// =============================================================================
+// Block-rate audit T9.42 (RULE-1210-OPEN-ITERUM-DIGITAL-ERA-FOLDBACK): the era stage folds back at every rate as
+// it does at 44.1 kHz
+// =============================================================================
+// Iterum's mode-digital input (two 1 kHz Hann bursts of 20 ms, amplitude 0.5, at 0.1 s and 1.4 s): its hold images
+// fold back into 7.5 - 12 kHz at 44.1 kHz, a designed character (the 80s ADC, Lo-Fi's aliasing), so every other rate
+// must fold them back the same way.
+
+namespace {
+
+std::vector<float> cprModeDigitalBursts(double fs, double seconds) {
+    const auto n = static_cast<std::size_t>(std::llround(seconds * fs));
+    std::vector<float> x(n, 0.0f);
+    constexpr double kTwoPi = 6.28318530717958647692;
+    for (std::size_t i = 0; i < n; ++i) {
+        const double t = static_cast<double>(i) / fs;
+        for (const double t0 : {0.1, 1.4}) {
+            if (t >= t0 && t < t0 + 0.02) {
+                const double w = 0.5 - 0.5 * std::cos(kTwoPi * (t - t0) / 0.02);
+                x[i] = static_cast<float>(0.5 * w * std::sin(kTwoPi * 1000.0 * (t - t0)));
+            }
+        }
+    }
+    return x;
+}
+
+}  // namespace
+
+TEST_CASE("CharacterProcessor DigitalVintage: 80s Age 0.3 and Lo-Fi Age 1 fold back at every rate as at 44.1 kHz",
+          "[character_processor][rate]") {
+    // 80s Age 0.3 and Lo-Fi Age 1 as DigitalDelay sets them (digital_delay.h applyEraSettings)
+    const std::array<CprDigitalSetting, 2> settings{{
+        {"80s Age 0.3", 1.3f, 12.2f, 0.5f},
+        {"Lo-Fi Age 1", 4.0f, 4.0f, 0.0f},
+    }};
+    auto render = [](double fs, const CprDigitalSetting& s) {
+        auto x = cprModeDigitalBursts(fs, 2.5);
+        auto c = cprMakeDigital(fs, s);
+        for (std::size_t at = 0; at < x.size(); at += 512) {
+            c.process(x.data() + at, std::min<std::size_t>(512, x.size() - at));
+        }
+        return x;
+    };
+
+    for (const auto& s : settings) {
+        INFO(s.name);
+        const auto reference = cprBandsDb(render(44100.0, s), 0, 44100.0);
+        for (const double fs : kCprRates) {
+            if (fs == 44100.0) continue;
+            INFO("fs " << fs);
+            const auto bands = cprBandsDb(render(fs, s), 0, fs);
+            double s2 = 0.0;
+            for (std::size_t b = 0; b < bands.db.size(); ++b) {
+                const double d = bands.db[b] - reference.db[b];
+                UNSCOPED_INFO("band " << b << ": " << bands.db[b] << " dB, at 44.1 kHz " << reference.db[b] << " dB");
+                s2 += d * d;
+            }
+            const double distance = std::sqrt(s2 / static_cast<double>(kCprBands));
+            INFO("band distance " << distance << " dB, level " << bands.levelDb - reference.levelDb << " dB vs 44.1 kHz");
+            CHECK(distance <= 1.5);
+            CHECK(std::abs(bands.levelDb - reference.levelDb) <= 0.5);
+        }
+
+        // 44.1 kHz keeps today's path: the reducer, then the crusher, at the host rate. Compiled twice (inlined into
+        // CharacterProcessor and here), fast-math may round one operation differently (measured: 3e-8 on a few
+        // hundred samples, MSVC /fp:fast), so the bar is 1e-6, far below the finest quantisation step (2^-12.2)
+        SampleRateReducer reducer;
+        reducer.setReferenceRate(44100.0);
+        reducer.prepare(44100.0);
+        reducer.setReductionFactor(s.factor);
+        reducer.reset();
+        BitCrusher crusher;
+        crusher.prepare(44100.0);
+        crusher.setBitDepth(s.bits);
+        crusher.setDither(s.dither);
+        crusher.reset();
+        auto expected = cprModeDigitalBursts(44100.0, 2.5);
+        reducer.process(expected.data(), expected.size());
+        crusher.process(expected.data(), expected.size());
+        const auto got = render(44100.0, s);
+        float largest = 0.0f;
+        for (std::size_t i = 0; i < got.size(); ++i) largest = std::max(largest, std::abs(got[i] - expected[i]));
+        CHECK(largest <= 1e-6f);
+    }
+}
+
+TEST_CASE("CharacterProcessor DigitalVintage: the 80s anti-alias low-pass runs at 44.1 kHz inside the era stage",
+          "[character_processor][rate]") {
+    // 80s Age 0.3 with its 14 kHz anti-alias low-pass (digital_delay.h applyEraSettings, k80sAntiAliasHz): the low-pass
+    // is the era's emulated ADC filter, so it runs on the era's 44.1 kHz grid at every host rate (T9.42 follow-up 2)
+    constexpr float kCutoffHz = 14000.0f;
+    const CprDigitalSetting s{"80s Age 0.3", 1.3f, 12.2f, 0.5f};
+    auto render = [&](double fs) {
+        auto x = cprModeDigitalBursts(fs, 2.5);
+        auto c = cprMakeDigital(fs, s);
+        c.setDigitalAntiAliasCutoff(kCutoffHz);
+        for (std::size_t at = 0; at < x.size(); at += 512) {
+            c.process(x.data() + at, std::min<std::size_t>(512, x.size() - at));
+        }
+        return x;
+    };
+
+    const auto reference = cprBandsDb(render(44100.0), 0, 44100.0);
+    for (const double fs : kCprRates) {
+        if (fs == 44100.0) continue;
+        INFO("fs " << fs);
+        const auto bands = cprBandsDb(render(fs), 0, fs);
+        double s2 = 0.0;
+        for (std::size_t b = 0; b < bands.db.size(); ++b) {
+            const double d = bands.db[b] - reference.db[b];
+            UNSCOPED_INFO("band " << b << ": " << bands.db[b] << " dB, at 44.1 kHz " << reference.db[b] << " dB");
+            s2 += d * d;
+        }
+        const double distance = std::sqrt(s2 / static_cast<double>(kCprBands));
+        INFO("band distance " << distance << " dB, level " << bands.levelDb - reference.levelDb << " dB vs 44.1 kHz");
+        CHECK(distance <= 1.5);
+        CHECK(std::abs(bands.levelDb - reference.levelDb) <= 0.5);
+    }
+
+    // 44.1 kHz keeps DigitalDelay's former path: the low-pass, then the reducer and the crusher, at the host rate
+    // (bar 1e-6 as above: the same arithmetic compiled twice)
+    Biquad lowpass;
+    lowpass.configure(FilterType::Lowpass, kCutoffHz, 0.707f, 0.0f, 44100.0f);
+    SampleRateReducer reducer;
+    reducer.setReferenceRate(44100.0);
+    reducer.prepare(44100.0);
+    reducer.setReductionFactor(s.factor);
+    reducer.reset();
+    BitCrusher crusher;
+    crusher.prepare(44100.0);
+    crusher.setBitDepth(s.bits);
+    crusher.setDither(s.dither);
+    crusher.reset();
+    auto expected = cprModeDigitalBursts(44100.0, 2.5);
+    for (float& v : expected) v = lowpass.process(v);
+    reducer.process(expected.data(), expected.size());
+    crusher.process(expected.data(), expected.size());
+    const auto got = render(44100.0);
+    float largest = 0.0f;
+    for (std::size_t i = 0; i < got.size(); ++i) largest = std::max(largest, std::abs(got[i] - expected[i]));
+    CHECK(largest <= 1e-6f);
+
+    // Off (cutoff 0) is the path without it
+    auto off = cprModeDigitalBursts(44100.0, 2.5);
+    auto plain = off;
+    auto withOff = cprMakeDigital(44100.0, s);
+    withOff.setDigitalAntiAliasCutoff(kCutoffHz);
+    withOff.setDigitalAntiAliasCutoff(0.0f);
+    auto without = cprMakeDigital(44100.0, s);
+    for (std::size_t at = 0; at < off.size(); at += 512) {
+        const std::size_t len = std::min<std::size_t>(512, off.size() - at);
+        withOff.process(off.data() + at, len);
+        without.process(plain.data() + at, len);
+    }
+    CHECK(off == plain);
 }
