@@ -4,6 +4,7 @@
 
 #include <catch2/catch_session.hpp>
 #include <enable_ftz_daz.h>
+#include <krate/dsp/core/simd_dispatch.h>
 
 // FR-061. Global allocation-operator replacements live in ONE shared header so
 // the matched set and its visibility cannot drift per-TU. This MUST be included
@@ -25,5 +26,6 @@ void* moduleHandle = nullptr;
 
 int main(int argc, char* argv[]) {
     enableFTZDAZ();
+    Krate::DSP::pinSimdDispatchForTests();   // one SIMD target on every runner (simd_dispatch.h)
     return Catch::Session().run(argc, argv);
 }

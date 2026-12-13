@@ -12,10 +12,12 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <enable_ftz_daz.h>
+#include <krate/dsp/core/simd_dispatch.h>
 
 // Provide main for Catch2
 int main(int argc, char* argv[]) {
     enableFTZDAZ();
+    Krate::DSP::pinSimdDispatchForTests();   // one SIMD target on every runner (simd_dispatch.h)
     return Catch::Session().run(argc, argv);
 }
 

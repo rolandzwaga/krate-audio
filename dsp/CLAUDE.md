@@ -41,6 +41,10 @@ Also check `dsp_utils.h` and `specs/_architecture_/` for an existing component b
 - SIMD math uses Google Highway (linked PRIVATE — no Highway headers in public API) and pffft
   (fetched via FetchContent, **not** vendored in `extern/`). SSE needs 16-byte alignment, AVX 32 —
   use `alignas()`.
+- **Every test executable's `main()` calls `Krate::DSP::pinSimdDispatchForTests()`** (`core/simd_dispatch.h`) after
+  `enableFTZDAZ()`: Highway then dispatches to AVX2 (x86) / NEON (arm64) on every CI runner. Without it the runner's
+  CPU picked the target (AVX-512 on some), and block-rate baseline rows flipped run to run with no code change
+  (Membrum exciter-feedback 48k, 2026-12-13). A test that mocks targets (`HwyTargetMock`) re-pins on exit.
 
 ## Real-time safety (audio thread = hard real-time)
 

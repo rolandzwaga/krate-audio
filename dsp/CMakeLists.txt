@@ -8,6 +8,7 @@
 # Most DSP code is header-only; .cpp files provide out-of-line implementations
 add_library(KrateDSP STATIC
     include/krate/dsp/core/spectral_simd.cpp
+    include/krate/dsp/core/simd_dispatch.cpp
     include/krate/dsp/processors/spectral_state.cpp
     include/krate/dsp/effects/fdn_reverb_simd.cpp
     include/krate/dsp/processors/arpeggiator_core.cpp
