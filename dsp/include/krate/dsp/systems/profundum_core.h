@@ -1386,11 +1386,8 @@ private:
                 // Decimate through the 2fs notch hook (plan S2.2), then the 2 Hz DC blocker.
                 auto& notch = ch.notch;
                 ch.lag.process(ch.buf.data(), factor);   // T9.61: the 44.1 kHz lag in seconds (prepareExcitation)
-                const float r = ch.os.downsample(ch.buf.data(), [&notch](float t) noexcept {
-                    for (Biquad& bq : notch)
-                        t = bq.process(t);
-                    return t;
-                });
+                const float r =
+                    ch.os.downsample(ch.buf.data(), [&notch](float t) noexcept { return notch.process(t); });
                 ch.dcIn = r;
                 ch.dcOut = ch.dc.process(r);
 

@@ -44,7 +44,25 @@ public:
     static constexpr double kFourTimesLimitHz = 100000.0;                                // 4x up to 100 kHz, 2x above (FR-068)
     /// The residual notch sections at the 2fs stage: the three notches, then the fourth (fitted) section.
     static constexpr std::size_t kResidualNotchSections = kNotchRatios.size() + 1;
-    using ResidualNotches = std::array<Biquad, kResidualNotchSections>;
+    /// The sections in series. process() runs the fourth only where configureResidualNotches fitted it
+    /// (residualNotchFitActive): elsewhere it is the identity, and skipping it leaves every sample as it was
+    /// (SC-002 CPU, block-rate audit). Iterates as the four sections (reset, stateFinite, response).
+    struct ResidualNotches {
+        std::array<Biquad, kResidualNotchSections> sections{};
+        bool fitted = false;   ///< sections.back() is a fitted section, not the identity
+
+        [[nodiscard]] float process(float v) noexcept {
+            for (std::size_t k = 0; k < kNotchRatios.size(); ++k)
+                v = sections[k].process(v);
+            return fitted ? sections.back().process(v) : v;
+        }
+        [[nodiscard]] Biquad& operator[](std::size_t k) noexcept { return sections[k]; }
+        [[nodiscard]] const Biquad& operator[](std::size_t k) const noexcept { return sections[k]; }
+        [[nodiscard]] auto begin() noexcept { return sections.begin(); }
+        [[nodiscard]] auto end() noexcept { return sections.end(); }
+        [[nodiscard]] auto begin() const noexcept { return sections.begin(); }
+        [[nodiscard]] auto end() const noexcept { return sections.end(); }
+    };
     /// The band over which the fourth section makes the set's response the 44.1 kHz set's.
     static constexpr double kNotchMatchLowHz = 20.0;
     static constexpr double kNotchMatchHighHz = 16000.0;
@@ -103,6 +121,7 @@ public:
         for (std::size_t k = 0; k < kNotchRatios.size(); ++k)
             notches[k].configure(FilterType::Notch, kNotchRatios[k] * fs, kNotchQs[k], 0.0f, twoXRate);
         notches[kNotchRatios.size()].setCoefficients(residualNotchFit(sampleRate));
+        notches.fitted = residualNotchFitActive(sampleRate);
     }
 
     /// Block-rate audit T9.72 (lifted from ProfundumCore, T9.61): the low-frequency group delay of the halfband
@@ -142,37 +161,59 @@ public:
             // The 44.1 kHz test is explicit: d·44100/44100 - d need not round to exactly 0.
             on_ = sampleRate > kVoicingReferenceRateHz && extra > 0.0;
             whole_ = 0;
-            a_ = 0.0f;
+            a_ = 0.0;
             if (on_) {
                 const double whole = extra < 1.5 ? 0.0 : std::floor(extra - 0.5);   // fraction in [0.5, 1.5) when whole > 0
                 whole_ = std::min(static_cast<std::size_t>(whole), kCapacity - 1);
                 const double d = extra - static_cast<double>(whole_);
-                a_ = static_cast<float>((1.0 - d) / (1.0 + d));
+                a_ = (1.0 - d) / (1.0 + d);
             }
         }
 
         void reset() noexcept {
             line_.fill(0.0f);
             pos_ = 0;
-            apX1_ = 0.0f;
-            apY1_ = 0.0f;
+            apX1_ = 0.0;
+            apY1_ = 0.0;
         }
 
         [[nodiscard]] bool active() const noexcept { return on_; }
 
         /// In place on n oversampled residual samples; a no-op while inactive.
+        /// The allpass state lives in locals for the loop (buf may alias the members, which would make every
+        /// sample store and reload it on the recursion's critical path). With no whole-sample delay (every lag
+        /// at 48 kHz) the line would hand back the sample just written, so it is skipped: the output is the
+        /// same, and the line is not read while whole_ == 0 (every owner resets after configure()).
         void process(float* buf, std::size_t n) noexcept {
             if (!on_)
                 return;
-            constexpr std::size_t kMask = kCapacity - 1;
-            for (std::size_t i = 0; i < n; ++i) {
-                line_[pos_] = buf[i];
-                const float delayed = line_[(pos_ + kCapacity - whole_) & kMask];
-                pos_ = (pos_ + 1) & kMask;
-                buf[i] = a_ * (delayed - apY1_) + apX1_;
-                apX1_ = delayed;
-                apY1_ = buf[i];
+            double x1 = apX1_;   // recursive state is double (dsp/CLAUDE.md); samples stay float
+            double y1 = apY1_;
+            const double a = a_;
+            if (whole_ == 0) {
+                for (std::size_t i = 0; i < n; ++i) {
+                    const double x = static_cast<double>(buf[i]);
+                    const double y = a * (x - y1) + x1;
+                    x1 = x;
+                    y1 = y;
+                    buf[i] = static_cast<float>(y);
+                }
+            } else {
+                constexpr std::size_t kMask = kCapacity - 1;
+                std::size_t pos = pos_;
+                for (std::size_t i = 0; i < n; ++i) {
+                    line_[pos] = buf[i];
+                    const double delayed = static_cast<double>(line_[(pos + kCapacity - whole_) & kMask]);
+                    pos = (pos + 1) & kMask;
+                    const double y = a * (delayed - y1) + x1;
+                    x1 = delayed;
+                    y1 = y;
+                    buf[i] = static_cast<float>(y);
+                }
+                pos_ = pos;
             }
+            apX1_ = x1;
+            apY1_ = y1;
         }
 
         /// The allpass state (apX1 is the delay line's last output).
@@ -182,10 +223,10 @@ public:
         static_assert((kCapacity & (kCapacity - 1)) == 0, "power of two (mask)");
         std::array<float, kCapacity> line_{};
         std::size_t pos_ = 0;
-        float apX1_ = 0.0f;   // the Thiran allpass's previous input and output
-        float apY1_ = 0.0f;
+        double apX1_ = 0.0;   // the Thiran allpass's previous input and output
+        double apY1_ = 0.0;
         std::size_t whole_ = 0;
-        float a_ = 0.0f;
+        double a_ = 0.0;
         bool on_ = false;
     };
     using ReferenceLag = BasicReferenceLag<64>;
@@ -267,11 +308,7 @@ public:
         }
         const float linBase = downLin_.downsample(lin);
         linBase_ = linBase;
-        const float resBase = downRes_.downsample(res, [this](float v) noexcept {
-            for (auto& n : notch_)
-                v = n.process(v);
-            return v;
-        });
+        const float resBase = downRes_.downsample(res, [this](float v) noexcept { return notch_.process(v); });
         dcIn_ = resBase;
         dcOut_ = dc_.process(resBase);
         return linBase + dcOut_;

@@ -271,11 +271,7 @@ private:
             ch.uPrev = u[i];
         }
         const float linBase = ch.downLin.downsample(lin.data());
-        const float resBase = ch.downRes.downsample(res.data(), [&ch](float v) noexcept {
-            for (auto& q : ch.notch)
-                v = q.process(v);
-            return v;
-        });
+        const float resBase = ch.downRes.downsample(res.data(), [&ch](float v) noexcept { return ch.notch.process(v); });
         ch.dcIn = resBase;
         ch.dcOut = ch.dc.process(resBase);
         return linBase + ch.dcOut;

@@ -555,11 +555,7 @@ private:
 
         // Decimate through the 2fs notch hook (S2.2), then the 2 Hz DC blocker.
         auto& notch = ch.notch;
-        const float r = ch.os.downsample(ch.buf.data(), [&notch](float v) noexcept {
-            for (auto& bq : notch)
-                v = bq.process(v);
-            return v;
-        });
+        const float r = ch.os.downsample(ch.buf.data(), [&notch](float v) noexcept { return notch.process(v); });
         ch.dcIn = r;
         ch.dcOut = ch.dc.process(r);
         return base + ch.dcOut;
