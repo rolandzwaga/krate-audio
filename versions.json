@@ -140,29 +140,29 @@
       }
     },
     "Iterum": {
-      "version": "1.2.2",
+      "version": "1.2.3",
       "download_url": "https://krateaudio.com/iterum/",
       "release_notes": "",
-      "tag": "iterum/v1.2.2",
-      "pub_date": "2026-12-13T19:25:33Z",
+      "tag": "iterum/v1.2.3",
+      "pub_date": "2026-12-14T22:55:42Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/iterum/v1.2.2",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/iterum/v1.2.3",
       "description": "Multi-Mode Delay",
-      "notes_markdown": "### Changed\n\n- **Digital mode's 80s and Lo-Fi eras alias the same way at every sample rate as at 44.1 kHz** — above 44.1 kHz the era stage (its 80s anti-alias filter, sample-rate reducer and bit crusher) now runs at 44.1 kHz, so its fold-back lands where it does at 44.1 kHz; echo times are unchanged and 44.1 kHz sounds exactly as before.\n- **Mode sounds no longer depend on the host's buffer size or sample rate** *(shared DSP)* — Shimmer pitch, Tape drive, BBD saturation, MultiTap pattern morphs and the Freeze capture points now move on a fixed time grid instead of once per audio buffer, so a project renders the same at 64, 512 or 2048-sample buffers. A few presets change slightly at 44.1 kHz as a result (for example Shimmer / Subtle Shine is about 1.2 dB quieter at its peak and Tape / Vintage Dub about 0.5 dB).\n- **BBD mode modulation, feedback, bandwidth and saturation move every sample** — they used to step once per audio buffer, which gave an audible zipper at small buffers; BBD presets with modulation now sound the same at every buffer size.\n- **Ping-Pong in Synced mode glides to a new tempo, note value or L/R ratio** — discrete changes of note value, ratio and Free / Synced now crossfade over 20 ms instead of jumping.\n- **Reverse mode in Alternating and Random alternates per chunk as designed** instead of following the host buffer size.\n- **Spectral modes keep their 44.1 kHz window length in milliseconds at every sample rate** — the Spectral delay, the phase-vocoder pitch shifter and the spectral freeze size their FFT from the sample rate, so they sound as at 44.1 kHz, and the reported latency is the same in milliseconds at every rate (it grows in samples from 48 kHz up).\n\n### Fixed\n\n- **Output Gain no longer clicks under automation** — it is smoothed per sample instead of stepping once per audio buffer, and every automated parameter now takes effect at the sample the host placed it.\n- **No memory overrun when the host sends a larger buffer than it announced** — render buffers are sized for the largest slice, so an oversized block stays in bounds.\n- **No heap corruption when the sample rate or buffer size changes** — re-preparing the pitch shifter at a new rate (Shimmer, Granular, Spectral) no longer corrupts memory.\n- **Noise textures keep their level and spectrum at high sample rates** — Freeze vinyl crackle, velvet noise and rumble, and the tape hiss and BBD clock noise, no longer change loudness or colour at 88.2 kHz and above.\n- **Digital, BBD and Tape modes sound as at 44.1 kHz at high rates** — the BBD compander times, the tape splice click, the delay-line crossfade threshold, the Granular grain read position and the Shimmer loop latency compensation now follow the sample rate.\n- **After the host changes the buffer size or sample rate, or deactivates and reactivates, every mode starts like a freshly loaded one** — Granular, Shimmer, Ping-Pong, Reverse, Tape and the mode crossfade no longer carry leftover random sequences, glides or crossfade positions.\n- **The Tape factory presets load the echo times they were designed with** instead of a 20 ms comb (Slapback Echo 120 ms, Lo-Fi Groove 250 ms, Vintage Dub 375 ms, Studio Reel 500 ms, the others 280-600 ms), and every factory preset now carries a real Tape echo time for when you switch it to Tape. The Granular presets' Pitch Spray is the few semitones they were designed with instead of the maximum spray (Grain Storm keeps its 12 semitones).\n- **Digital mode's echoes land at the 44.1 kHz echo time at every sample rate** *(shared DSP)* — at 88.2 to 192 kHz the echoes came up to 3 samples early or 2 samples late, and a modulated Digital delay crossfaded at other moments than at 44.1 kHz, which raised its peak by about 1 dB at 48 and 96 kHz. 44.1 kHz is unchanged.\n- **Ping-Pong and Multi-Tap echoes keep the 44.1 kHz brightness at every sample rate** *(shared DSP)* — the interpolation of a fractional-time echo read now has the same frequency response in Hz at every rate as at 44.1 kHz, so the echoes keep their tone.\n- **After a reset, BBD, Shimmer and Reverse start like a freshly loaded mode** — leftover delay-line contents, clock phases and chunk positions no longer colour the first echoes after the host deactivates and reactivates.",
+      "notes_markdown": "### Fixed\n\n- **Dropdown lists opened away from their control on Linux when the editor was zoomed** *(shared editor)* — At any zoom above 100 % a list opened at the zoom factor times its position, pushed back only by the window edge: at 150 %, a dropdown in the middle of the editor opened its list at the right edge. The GUI library placed its Linux menus in window pixels where the editor's unzoomed coordinates were expected. Lists now open at their control at every zoom level. Windows and macOS were not affected.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.2/Iterum-1.2.2-macOS.pkg",
-          "size": 8444042,
-          "sha256": "3aa2f1922351b6806c291be9fc554d754f45492784cf72b647d778cd16eb0cbf",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnyZV2Ln51UQ96xpUgkTHb2ugq6uI+tEK3AJLs4bJqlbKOIlUivkC9pg7cx0ba0aQO9TBWbZAa911Q8YE4ZINPQE=\ntrusted comment: krate:1:Iterum:1.2.2:darwin-universal:Iterum-1.2.2-macOS.pkg\n8pJstpB8JwqEyUlkGdI/sAChZ5t8koMtW5Rpd5FolrQVVt9MoTM8Xu+Cm0ieLNQ0VmnmOW5YbYo9lw+bZBA2Ag==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.3/Iterum-1.2.3-macOS.pkg",
+          "size": 8444976,
+          "sha256": "33175264c22d3d422c1b6625648b3d78623818df0215461eb92cb312896c5ae4",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn8bJLi3Omq1pkt06A2/eYAleCDdV4AqP/tebLvBeURObczPBt+eE41ImsnfCVJ23CVcPRWGTm+J0tjuG8bN9pwo=\ntrusted comment: krate:1:Iterum:1.2.3:darwin-universal:Iterum-1.2.3-macOS.pkg\nvHDjzFJepCTVOqcLQ1UJZcwgTwchbTzq7WuPK+bbPcu0v8BkuxV0/6wbpU9GHpOJVMIHIsgDlj0esXci41eGAw==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.2/Iterum-1.2.2-Linux-x64.tar.gz",
-          "size": 1824290,
-          "sha256": "17d74dabed13d71bd81e10a66ffc8ea35a5294fe2b5e021fe719ee6a4f20448d",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn4+BWaGRFAYHSIWgsN6ABL1zVcWAeC21F8ooYpSlEFLuXvzXHJOtLZzjyg/vEtScqCc0NqGOr6j9hw2RpDa94Qc=\ntrusted comment: krate:1:Iterum:1.2.2:linux-x86_64:Iterum-1.2.2-Linux-x64.tar.gz\nm1lyXg6qIkwP3RM01/qoadRcJhyD5iK3AMDwM/thPKughwuH31AqSN+b3h4nzoQh93daUpQ1gwhCu/JYXiXfDA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.3/Iterum-1.2.3-Linux-x64.tar.gz",
+          "size": 1824298,
+          "sha256": "8147d32f10dee3fbfb5e2fb18797b747e64c6aa4beea0a1e04fee3b197ae80d5",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn+1zPBdonO2+o5erN+fGF4J9RPtaZ6fk+OCeqJa0X4OkT50FTJ8LoX8P5o0te5BWOQmZ9q1HxIfNNTSU5wfOlAg=\ntrusted comment: krate:1:Iterum:1.2.3:linux-x86_64:Iterum-1.2.3-Linux-x64.tar.gz\ns1GYTUrpBEiBu1Z6cT5/GC180rI2Oxbg1p3tUU9J7MQdnP3sxZXLHYFGmrTIXc2+f+OmN9T2JMigLHYq/WOxBw==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -171,10 +171,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.2/Iterum-1.2.2-Windows-x64.exe",
-          "size": 3888119,
-          "sha256": "4d544f9ec241cb95b792e3db3e9950200c129621794e7e60b07e87227d27d416",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn0u2no7HvazBDRXrhjGhoNgUk+QtwIgScXtyrwS3LA3yaeobHyITRJLQv20txYca5Vdqor8zDKvALAYb15XHTA4=\ntrusted comment: krate:1:Iterum:1.2.2:windows-x86_64:Iterum-1.2.2-Windows-x64.exe\nlCTzjs/yrFdi1YLY/gdqppxqheccZFmjmouRvih78U2OQHfKdFbgjg/jVHhEJedNqnplxwcZCTOkcB440axPBw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.3/Iterum-1.2.3-Windows-x64.exe",
+          "size": 3886251,
+          "sha256": "4138519429283c16657b17dacee39dd9fb06936b3b7e4b30b110b25745e5cf3f",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrnx7KJixMB3OudZyk1oML6XFQ4MgmI2OINMu7URaF6ggtKqE5Js/9uR53H30qKazsXgb0AP51JYFvdWCug+pxvAM=\ntrusted comment: krate:1:Iterum:1.2.3:windows-x86_64:Iterum-1.2.3-Windows-x64.exe\nvgFcv7midLGmkomfKDLqnTy+fUFaSQdVKv7oUb5vVpWScRsHU8Lo3T1XVQEK5Fzf5GYEMzLx46nf1195CoW6DQ==\n",
           "format": "inno-exe"
         }
       },
