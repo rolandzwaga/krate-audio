@@ -2,29 +2,29 @@
   "schema_version": 2,
   "plugins": {
     "Disrumpo": {
-      "version": "1.2.2",
+      "version": "1.2.3",
       "download_url": "https://krateaudio.com/disrumpo/",
       "release_notes": "",
-      "tag": "disrumpo/v1.2.2",
-      "pub_date": "2026-12-13T19:50:24Z",
+      "tag": "disrumpo/v1.2.3",
+      "pub_date": "2026-12-14T23:21:33Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/disrumpo/v1.2.2",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/disrumpo/v1.2.3",
       "description": "Multiband Morphing Distortion",
-      "notes_markdown": "### Changed\n\n- **Modulation and the sweep update on a fixed 11.6 ms grid** — routes and sweep lanes used to update once per host buffer, so they changed with the buffer size; they now run on a 64-sample grid at 44.1 kHz. Audio-driven routes (Envelope Follower, Transient, Pitch Follower, the sweep envelope) react up to 11.6 ms later than before, and a handful of presets move slightly (Chua Circuit and Step Scanner are re-trimmed, about 3 dB quieter in RMS).\n- **Ring Saturation Track and Harmonic modes track pitch more accurately** — the tracker finds zero crossings between samples and ignores the residue after a silence (Track / Harmonic pitch moves from 441.94 Hz to 439.16 Hz on the reference tone); the Square and Saw carriers are band-limited.\n- **Modulated drive that crosses zero sounds the same at every sample rate** — six presets move slightly at 44.1 kHz.\n\n### Fixed\n\n- **Automation and drive and tone changes no longer step per buffer** — drive and tone are smoothed over 5 ms, and switches take effect at the sample the host places them.\n- **A host that reports no valid tempo no longer runs tempo-synced LFOs at 1 BPM** — modulation and sweep LFOs keep 120 BPM until a valid tempo arrives.\n- **Spectral, Fractal, Granular, Allpass Resonant, Aliasing and Sample Reduce behave as at 44.1 kHz at high sample rates**, as do the DC blockers, the frequency shifter and the Chaos, Pitch Follower, Rungler, Random and S&H modulation sources. Experimental / All Types Morph and Morph / Spectral Morph change slightly at 44.1 kHz too.\n- **No heap corruption when the sample rate or buffer size changes** in modes that use the phase-vocoder pitch shifter.\n- **Oversample Max and the lo-fi types alias the same way at 88.2 to 192 kHz as at 44.1 kHz** — a band capped below 8x oversampling (and Bitcrush, Sample Reduce, Quantize, Aliasing, Bitwise Mangler and Spectral) now runs its shaper at the 44.1 / 48 kHz base clock at those rates, so it folds back as at 44.1 kHz; the reported latency at those caps rises to at most 0.25 ms (Spectral and Granular: their 44.1 kHz latency plus at most 0.17 ms).\n- **Sample Reduce and Aliasing sound as at 44.1 kHz at 48, 96 and 192 kHz** — at those rates they now hold and alias on the 44.1 kHz sample instants and resample the result, where a hold that is not a whole number of samples dulled the top octave and added low-frequency grit (Sweep / Sharp Focus, Lo-Fi / Sample Rate Crush). At those rates the two types add up to 0.23 ms of latency, which the other bands and the reported latency include; 44.1, 88.2 and 176.4 kHz are unchanged.\n- **No burst when Oversample Max changes on a Silicon Fuzz band** — the incoming oversampling path started on the Germanium transistor and crossfaded to Silicon, a burst of up to +11 dB at every sample rate, 44.1 kHz included (there a latency change masked part of it; the switch now peaks about 3 dB lower).\n- **Spectral Pad no longer ends in a stuck one-ear tone** — Allpass Resonant's Allpass Chain loop could latch, by chance, on a lasting ~1.2 kHz whistle in one channel after the input stopped; its loop gain now stays under unity, so the chain rings and decays. Spectral Pad, Allpass Shimmer and a few presets' tails change slightly at 44.1 kHz.\n- **A reactivated Disrumpo, or a project loaded after the host prepared it, sounds like a freshly loaded one** — leftover filter, oversampling and modulation state no longer colours the first notes.",
+      "notes_markdown": "### Fixed\n\n- **Dropdown lists opened away from their control on Linux when the editor was zoomed** *(shared editor)* — At any zoom above 100 % a list opened at the zoom factor times its position, pushed back only by the window edge: at 150 %, a dropdown in the middle of the editor opened its list at the right edge. The GUI library placed its Linux menus in window pixels where the editor's unzoomed coordinates were expected. Lists now open at their control at every zoom level. Windows and macOS were not affected.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.2/Disrumpo-1.2.2-macOS.pkg",
-          "size": 8638255,
-          "sha256": "0a3721078594100dcf41fccd94365774d6fc8c2b24c1e4f01868f7d1934ded50",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn0V4JB5UwodI5xIhiqVCw5A09L1nXMOJtr0cdgeXLsCiUoxzDqP+gSdXEY/RT+R/ISLI8BwvuBYDp8LoxXnFbQ4=\ntrusted comment: krate:1:Disrumpo:1.2.2:darwin-universal:Disrumpo-1.2.2-macOS.pkg\nsBQuPduXeHQDJG7eeFsslszZDkvDxZQRMSBSlWBeMIARg+Ma9cITtP9WdjiLUDbB+mpYrITGauL4TCDMKyC8BA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.3/Disrumpo-1.2.3-macOS.pkg",
+          "size": 8639553,
+          "sha256": "135fb3d4d02b022fbadcca029191eb2279989ea1333bd629a241331486b327ab",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrnw47UILtMrKtvCQduTdTbPxDriBdn4mFYi+wjSKGxQIcjkgAIK/9YO5bLiDxmTsovmKOgZumbddtBMsEq35TQws=\ntrusted comment: krate:1:Disrumpo:1.2.3:darwin-universal:Disrumpo-1.2.3-macOS.pkg\nRNzp9RlNedJqLKJb5vHG8stumSUxQlAHnLr4ZpMVWNRjH9Kav5DbOUPpOumc4DqU4B1myKlNBIgA2W56LP/rBw==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.2/Disrumpo-1.2.2-Linux-x64.tar.gz",
-          "size": 1889688,
-          "sha256": "f53aa6586d6cb112d3e3f9d89459722ad2af37a15b363a5bd9b726db937a2ab7",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn/85YsIM1MzUGg+I8QuWIgg8+Nbcjs7VFe/Y1WCo7IL9Cn6e2cZGIEXu7BNM94mvyJ/8++uOG2ZD801K7DkKSgg=\ntrusted comment: krate:1:Disrumpo:1.2.2:linux-x86_64:Disrumpo-1.2.2-Linux-x64.tar.gz\nZw06m2isAjcX3KvrIQp16KB6xdUul0mMhonHl48tud3Rj0AhrWGGd7CFDs56X3bEM0g2G6WaJwbok7uePpAtAw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.3/Disrumpo-1.2.3-Linux-x64.tar.gz",
+          "size": 1890168,
+          "sha256": "ef7abf148c6304a268af3596515aab702654877678b3c2af9c7fefbefe122d7c",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn6b89s+mkjpe6Cu568igpnSCggd9MZ3z1zW7vWFLXrtDx8e51puKp9qxq1qfoRQkChMRFxrRPbVPjOxV/xFWTws=\ntrusted comment: krate:1:Disrumpo:1.2.3:linux-x86_64:Disrumpo-1.2.3-Linux-x64.tar.gz\noBcqFi71anrCTWLn1K0EVO83AihDSmUxjF8CwYGh832df4XS4c4Ja1oKFXJx3ZQlo30areeFGtWkaiquDfMnBw==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -33,10 +33,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.2/Disrumpo-1.2.2-Windows-x64.exe",
-          "size": 3871617,
-          "sha256": "2b2824d5cb1de88b9027ae9a6b48a9d8a2936847bf54d0deae80bbfb574923da",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn3/eqzhixOPG7dM5+NNrDLE0GeW5Of/7ngJ8RdFyFTyTBp2xFi0vkx5AZW+zYxFq3AknLf1PWrbpJWY+uBwZ1Ak=\ntrusted comment: krate:1:Disrumpo:1.2.2:windows-x86_64:Disrumpo-1.2.2-Windows-x64.exe\nqhj63Vx8fZnCkvPxXhb8cVXOVsW+pNFVcRnuw8wQcDNaDDBRaUDG5GLp8UwYDf/LFStp0uP98AnHrQsZolIGDw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.3/Disrumpo-1.2.3-Windows-x64.exe",
+          "size": 3870483,
+          "sha256": "7c7338bea8ee8d5297a05fb1fc093743aab8d51d2b3157883869f8c2ef80bada",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn/lO/HzqdrfzZgpn6oKvJS3mUQl8yKSze7rD8DTYONYvuoRfVzy5NwWhdKyjcpw3g2JRCPcaL/woJbMLDTpU4w4=\ntrusted comment: krate:1:Disrumpo:1.2.3:windows-x86_64:Disrumpo-1.2.3-Windows-x64.exe\nhYEpx2NFacXQTu4dnQERdIuYxiuSYFusBROrNJ5tEvFIkm+UAXwepnyvV6LUkQdQbgypDsc24eP5h/deCZMuAQ==\n",
           "format": "inno-exe"
         }
       },
