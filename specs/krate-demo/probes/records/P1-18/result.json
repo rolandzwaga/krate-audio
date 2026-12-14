@@ -2,17 +2,17 @@
   "lane": "L2",
   "fr055": {
     "interactionVideoSeconds": [
-      6.5527972,
-      33.801635
+      6.5342955,
+      22.8320303
     ],
     "menu": "no",
     "tooltip": "no",
     "answeredBy": "the user (FR-055); the agent claims nothing from the metrics"
   },
   "recording": {
-    "path": "F:/tmp/krate-demo-probes/P1-14/2026-12-13 23-34-44.mp4",
+    "path": "F:/tmp/krate-demo-probes/P1-14/2026-12-14 23-31-07.mp4",
     "exists": true,
-    "size": 50109164,
-    "sha256": "bb0a3b48b63740ded3523ab85d8ba6cf3d3d65c6a51b1a4344cf23231c4bcb0b"
+    "size": 50096641,
+    "sha256": "decc19a6c2bcad56c19d8d46e8d3c66c2098f83a99a3759c04703f5397a805ba"
   }
 }

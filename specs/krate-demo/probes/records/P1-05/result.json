@@ -72,324 +72,324 @@
       {
         "entryIndex": 1,
         "value": 1,
-        "scheduledSample": 446720,
-        "appliedSample": 446720,
-        "spikeNs": "325132855517200",
-        "changeVideoMs": 4542.691,
+        "scheduledSample": 692992,
+        "appliedSample": 692992,
+        "spikeNs": "411313791082900",
+        "changeVideoMs": 4535.2253,
         "searchFrames": [
           272,
           392
         ],
         "firstChangedFrame": 272,
-        "delayMs": -9.357666666666773,
-        "overlapsFr055Interaction": false
+        "delayMs": -1.891966666667031,
+        "overlapsFr055Interaction": true
       },
       {
         "entryIndex": 2,
         "value": 0,
-        "scheduledSample": 542720,
-        "appliedSample": 542720,
-        "spikeNs": "325134851147300",
-        "changeVideoMs": 6538.3211,
+        "scheduledSample": 788992,
+        "appliedSample": 788992,
+        "spikeNs": "411315791503200",
+        "changeVideoMs": 6535.6456,
         "searchFrames": [
           392,
           512
         ],
         "firstChangedFrame": 392,
-        "delayMs": -4.987766666667085,
+        "delayMs": -2.312266666666801,
         "overlapsFr055Interaction": true
       },
       {
         "entryIndex": 3,
         "value": 1,
-        "scheduledSample": 638720,
-        "appliedSample": 638720,
-        "spikeNs": "325136848836700",
-        "changeVideoMs": 8536.0105,
+        "scheduledSample": 884992,
+        "appliedSample": 884992,
+        "spikeNs": "411317791113900",
+        "changeVideoMs": 8535.2563,
         "searchFrames": [
           512,
           632
         ],
         "firstChangedFrame": 512,
-        "delayMs": -2.6771666666663805,
+        "delayMs": -1.922966666665161,
         "overlapsFr055Interaction": true
       },
       {
         "entryIndex": 4,
         "value": 0,
-        "scheduledSample": 734720,
-        "appliedSample": 734720,
-        "spikeNs": "325138849463900",
-        "changeVideoMs": 10536.6377,
+        "scheduledSample": 980992,
+        "appliedSample": 980992,
+        "spikeNs": "411319791402100",
+        "changeVideoMs": 10535.5445,
         "searchFrames": [
           632,
           752
         ],
         "firstChangedFrame": 632,
-        "delayMs": -3.3043666666653735,
+        "delayMs": -2.2111666666660312,
         "overlapsFr055Interaction": true
       },
       {
         "entryIndex": 5,
         "value": 1,
-        "scheduledSample": 830720,
-        "appliedSample": 830720,
-        "spikeNs": "325140849079300",
-        "changeVideoMs": 12536.2531,
+        "scheduledSample": 1076992,
+        "appliedSample": 1076992,
+        "spikeNs": "411321791298300",
+        "changeVideoMs": 12535.4407,
         "searchFrames": [
           752,
           872
         ],
         "firstChangedFrame": 752,
-        "delayMs": -2.9197666666659643,
+        "delayMs": -2.107366666665257,
         "overlapsFr055Interaction": true
       },
       {
         "entryIndex": 6,
         "value": 0,
-        "scheduledSample": 926720,
-        "appliedSample": 926720,
-        "spikeNs": "325142848610400",
-        "changeVideoMs": 14535.7842,
+        "scheduledSample": 1172992,
+        "appliedSample": 1172992,
+        "spikeNs": "411323791122000",
+        "changeVideoMs": 14535.2644,
         "searchFrames": [
           872,
           992
         ],
-        "firstChangedFrame": 872,
-        "delayMs": -2.4508666666661156,
+        "firstChangedFrame": null,
+        "delayMs": null,
         "overlapsFr055Interaction": true
       },
       {
         "entryIndex": 7,
         "value": 1,
-        "scheduledSample": 1022720,
-        "appliedSample": 1022720,
-        "spikeNs": "325144848666100",
-        "changeVideoMs": 16535.8399,
+        "scheduledSample": 1268992,
+        "appliedSample": 1268992,
+        "spikeNs": "411325791093400",
+        "changeVideoMs": 16535.2358,
         "searchFrames": [
           992,
           1112
         ],
-        "firstChangedFrame": 992,
-        "delayMs": -2.506566666663275,
+        "firstChangedFrame": 1060,
+        "delayMs": 1131.4308666666693,
         "overlapsFr055Interaction": true
       },
       {
         "entryIndex": 8,
         "value": 0,
-        "scheduledSample": 1118720,
-        "appliedSample": 1118720,
-        "spikeNs": "325146848427800",
-        "changeVideoMs": 18535.6016,
+        "scheduledSample": 1364992,
+        "appliedSample": 1364992,
+        "spikeNs": "411327791323100",
+        "changeVideoMs": 18535.4655,
         "searchFrames": [
           1112,
           1232
         ],
         "firstChangedFrame": 1112,
-        "delayMs": -2.2682666666660225,
+        "delayMs": -2.1321666666626697,
         "overlapsFr055Interaction": true
       },
       {
         "entryIndex": 9,
         "value": 1,
-        "scheduledSample": 1214720,
-        "appliedSample": 1214720,
-        "spikeNs": "325148848669100",
-        "changeVideoMs": 20535.8429,
+        "scheduledSample": 1460992,
+        "appliedSample": 1460992,
+        "spikeNs": "411329791114900",
+        "changeVideoMs": 20535.2573,
         "searchFrames": [
           1232,
           1352
         ],
-        "firstChangedFrame": 1250,
-        "delayMs": 297.4904333333325,
+        "firstChangedFrame": 1232,
+        "delayMs": -1.9239666666653648,
         "overlapsFr055Interaction": true
       },
       {
         "entryIndex": 10,
         "value": 0,
-        "scheduledSample": 1310720,
-        "appliedSample": 1310720,
-        "spikeNs": "325150848781600",
-        "changeVideoMs": 22535.9554,
+        "scheduledSample": 1556992,
+        "appliedSample": 1556992,
+        "spikeNs": "411331791035700",
+        "changeVideoMs": 22535.1781,
         "searchFrames": [
           1352,
           1472
         ],
         "firstChangedFrame": 1352,
-        "delayMs": -2.6220666666631587,
+        "delayMs": -1.8447666666652367,
         "overlapsFr055Interaction": true
       },
       {
         "entryIndex": 11,
         "value": 1,
-        "scheduledSample": 1406720,
-        "appliedSample": 1406720,
-        "spikeNs": "325152848693100",
-        "changeVideoMs": 24535.8669,
+        "scheduledSample": 1652992,
+        "appliedSample": 1652992,
+        "spikeNs": "411333791429400",
+        "changeVideoMs": 24535.5718,
         "searchFrames": [
           1472,
           1592
         ],
-        "firstChangedFrame": null,
-        "delayMs": null,
-        "overlapsFr055Interaction": true
+        "firstChangedFrame": 1478,
+        "delayMs": 97.76153333333059,
+        "overlapsFr055Interaction": false
       },
       {
         "entryIndex": 12,
         "value": 0,
-        "scheduledSample": 1502720,
-        "appliedSample": 1502720,
-        "spikeNs": "325154848445700",
-        "changeVideoMs": 26535.6195,
+        "scheduledSample": 1748992,
+        "appliedSample": 1748992,
+        "spikeNs": "411335791321200",
+        "changeVideoMs": 26535.4636,
         "searchFrames": [
           1592,
           1712
         ],
-        "firstChangedFrame": null,
-        "delayMs": null,
-        "overlapsFr055Interaction": true
+        "firstChangedFrame": 1592,
+        "delayMs": -2.130266666663374,
+        "overlapsFr055Interaction": false
       },
       {
         "entryIndex": 13,
         "value": 1,
-        "scheduledSample": 1598720,
-        "appliedSample": 1598720,
-        "spikeNs": "325156848760000",
-        "changeVideoMs": 28535.9338,
+        "scheduledSample": 1844992,
+        "appliedSample": 1844992,
+        "spikeNs": "411337791375200",
+        "changeVideoMs": 28535.5176,
         "searchFrames": [
           1712,
           1832
         ],
-        "firstChangedFrame": null,
-        "delayMs": null,
-        "overlapsFr055Interaction": true
+        "firstChangedFrame": 1712,
+        "delayMs": -2.1842666666634614,
+        "overlapsFr055Interaction": false
       },
       {
         "entryIndex": 14,
         "value": 0,
-        "scheduledSample": 1694720,
-        "appliedSample": 1694720,
-        "spikeNs": "325158848658400",
-        "changeVideoMs": 30535.8322,
+        "scheduledSample": 1940992,
+        "appliedSample": 1940992,
+        "spikeNs": "411339791277100",
+        "changeVideoMs": 30535.4195,
         "searchFrames": [
           1832,
           1952
         ],
-        "firstChangedFrame": null,
-        "delayMs": null,
-        "overlapsFr055Interaction": true
+        "firstChangedFrame": 1832,
+        "delayMs": -2.0861666666642122,
+        "overlapsFr055Interaction": false
       },
       {
         "entryIndex": 15,
         "value": 1,
-        "scheduledSample": 1790720,
-        "appliedSample": 1790720,
-        "spikeNs": "325160848641200",
-        "changeVideoMs": 32535.815,
+        "scheduledSample": 2036992,
+        "appliedSample": 2036992,
+        "spikeNs": "411341791241500",
+        "changeVideoMs": 32535.3839,
         "searchFrames": [
           1952,
           2072
         ],
-        "firstChangedFrame": null,
-        "delayMs": null,
-        "overlapsFr055Interaction": true
+        "firstChangedFrame": 1952,
+        "delayMs": -2.050566666668601,
+        "overlapsFr055Interaction": false
       },
       {
         "entryIndex": 16,
         "value": 0,
-        "scheduledSample": 1886720,
-        "appliedSample": 1886720,
-        "spikeNs": "325162848366600",
-        "changeVideoMs": 34535.5404,
+        "scheduledSample": 2132992,
+        "appliedSample": 2132992,
+        "spikeNs": "411343791021200",
+        "changeVideoMs": 34535.1636,
         "searchFrames": [
           2072,
           2192
         ],
-        "firstChangedFrame": null,
-        "delayMs": null,
+        "firstChangedFrame": 2072,
+        "delayMs": -1.8302666666713776,
         "overlapsFr055Interaction": false
       },
       {
         "entryIndex": 17,
         "value": 1,
-        "scheduledSample": 1982720,
-        "appliedSample": 1982720,
-        "spikeNs": "325164848694300",
-        "changeVideoMs": 36535.8681,
+        "scheduledSample": 2228992,
+        "appliedSample": 2228992,
+        "spikeNs": "411345791431400",
+        "changeVideoMs": 36535.5738,
         "searchFrames": [
           2192,
           2312
         ],
-        "firstChangedFrame": null,
-        "delayMs": null,
+        "firstChangedFrame": 2192,
+        "delayMs": -2.2404666666698176,
         "overlapsFr055Interaction": false
       },
       {
         "entryIndex": 18,
         "value": 0,
-        "scheduledSample": 2078720,
-        "appliedSample": 2078720,
-        "spikeNs": "325166848423400",
-        "changeVideoMs": 38535.5972,
+        "scheduledSample": 2324992,
+        "appliedSample": 2324992,
+        "spikeNs": "411347791100000",
+        "changeVideoMs": 38535.2424,
         "searchFrames": [
           2312,
           2432
         ],
-        "firstChangedFrame": null,
-        "delayMs": null,
+        "firstChangedFrame": 2312,
+        "delayMs": -1.9090666666743346,
         "overlapsFr055Interaction": false
       },
       {
         "entryIndex": 19,
         "value": 1,
-        "scheduledSample": 2174720,
-        "appliedSample": 2174720,
-        "spikeNs": "325168848516600",
-        "changeVideoMs": 40535.6904,
+        "scheduledSample": 2420992,
+        "appliedSample": 2420992,
+        "spikeNs": "411349791334300",
+        "changeVideoMs": 40535.4767,
         "searchFrames": [
           2432,
           2552
         ],
-        "firstChangedFrame": null,
-        "delayMs": null,
+        "firstChangedFrame": 2432,
+        "delayMs": -2.1433666666707722,
         "overlapsFr055Interaction": false
       },
       {
         "entryIndex": 20,
         "value": 0,
-        "scheduledSample": 2270720,
-        "appliedSample": 2270720,
-        "spikeNs": "325170848761300",
-        "changeVideoMs": 42535.9351,
+        "scheduledSample": 2516992,
+        "appliedSample": 2516992,
+        "spikeNs": "411351791174300",
+        "changeVideoMs": 42535.3167,
         "searchFrames": [
           2552,
-          3998
+          3997
         ],
-        "firstChangedFrame": 3895,
-        "delayMs": 22380.73156666667,
+        "firstChangedFrame": 2552,
+        "delayMs": -1.9833666666745557,
         "overlapsFr055Interaction": false
       }
     ],
     "delay": {
-      "count": 11,
+      "count": 19,
       "of": 20,
-      "medianMs": -2.6220666666631587,
-      "maxMs": 22380.73156666667,
+      "medianMs": -2.050566666668601,
+      "maxMs": 1131.4308666666693,
       "includesOriginError": true
     }
   },
   "budget": {
     "framePeriodMs": 16.666666666666668,
-    "originErrorBoundMs": 132.1682,
+    "originErrorBoundMs": 121.7315,
     "originErrorAssumption": "the first frame is captured between sending StartRecord and the outputActive event (FR-054)",
-    "calibrationBoundMs": 0.0243,
-    "totalMs": 148.85916666666668,
+    "calibrationBoundMs": 0.0209,
+    "totalMs": 138.41906666666668,
     "plusMinusOneFrame": false
   },
   "calibration": {
-    "offsetNs": "-5600",
-    "boundNs": "24300",
-    "minRttNs": "48600",
+    "offsetNs": "-5300",
+    "boundNs": "20900",
+    "minRttNs": "41800",
     "exchanges": 50,
     "domain": "spike std::chrono::steady_clock and Node process.hrtime.bigint(), both QueryPerformanceCounter (plan §1.2)"
   },
@@ -408,7 +408,7 @@
         "h": 600,
         "w": 960
       },
-      "title": "KrateDemoProbe-72876"
+      "title": "KrateDemoProbe-78988"
     },
     "referenceContentScale": 1
   }
