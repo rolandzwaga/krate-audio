@@ -1,0 +1,426 @@
+{
+  "job": "p1-01-load",
+  "entry": "P1-01",
+  "kind": "steps",
+  "stepFile": "p1-01-load.json",
+  "variant": null,
+  "mode": null,
+  "command": "node apps/krate-demo/probes/driver/probe-driver.mjs --steps apps/krate-demo/probes/host-spike/steps/p1-01-load.json --record P1-01 --out F:\\tmp\\krate-demo-probes\\P1-01\\p1-01-load --exe F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe",
+  "exitCode": 0,
+  "timedOut": false,
+  "wallNsProvisional": "30343237100",
+  "childOutputTail": [
+    "P1-01: ok (exit 0)"
+  ],
+  "fr013": {
+    "outcome": "identical",
+    "processesBefore": [],
+    "processesAfter": [],
+    "listings": [
+      "listings-before.json",
+      "listings-after.json"
+    ]
+  },
+  "appData": [
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-jFTYDs\\krate-demo-appdata-PYQpUl\\appdata"
+  ],
+  "checkRemoved": true,
+  "probeRoots": [
+    {
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-jFTYDs\\krate-demo-appdata-PYQpUl",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-jFTYDs\\krate-demo-appdata-PYQpUl\\appdata",
+      "removedBySpike": true,
+      "removedByLauncher": false,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": true
+    }
+  ],
+  "jobTempLeftovers": [],
+  "mediaDir": "F:\\tmp\\krate-demo-probes\\P1-01\\p1-01-load",
+  "media": [
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-01\\p1-01-load\\child-stderr.txt",
+      "size": 0,
+      "mtime": "2026-12-13T20:18:12.612Z",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-01\\p1-01-load\\child-stdout.txt",
+      "size": 19,
+      "mtime": "2026-12-13T20:18:12.612Z",
+      "sha256": "57ae12e50e1d0df22fa3e01d77f7949268e78fb521e19a5141fbbda07da4240f"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-01\\p1-01-load\\command.txt",
+      "size": 285,
+      "mtime": "2026-12-13T20:17:42.326Z",
+      "sha256": "f7e4849b5163ee391ab77fb3dc75987ee05131aae7aa3f55dce8e54a895c0d48"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-01\\p1-01-load\\driver-log.jsonl",
+      "size": 4564,
+      "mtime": "2026-12-13T20:17:42.598Z",
+      "sha256": "2b66023245ea41eb541310c5ceeb5794eead58b87f730220627e2a9e8cab85f9"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-01\\p1-01-load\\run.json",
+      "size": 7769,
+      "mtime": "2026-12-13T20:17:42.612Z",
+      "sha256": "3de1c84956f398fd37a642ef7102f09c02c3e9943151af4c4abdb634e609fb74"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-01\\p1-01-load\\spike-log.jsonl",
+      "size": 18335,
+      "mtime": "2026-12-13T20:17:42.599Z",
+      "sha256": "ce04c6a9e10e577e89e75c2f8b61d1472a8bc7f0eafd61340f6d1959bf5843d3"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-01\\p1-01-load\\spike-stderr.txt",
+      "size": 0,
+      "mtime": "2026-12-13T20:17:42.347Z",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "analysis": {
+    "driverRun": {
+      "ok": true,
+      "exitCode": 0,
+      "error": null,
+      "strayStdoutBytes": 0,
+      "probeRootRemoved": true
+    },
+    "callCount": 8,
+    "renders": [],
+    "applied": {
+      "lines": 0,
+      "scheduledNotApplied": 0,
+      "recordsDropped": []
+    },
+    "stopSteps": [
+      {
+        "event": "stop_step",
+        "name": "note_offs",
+        "ns": "316906286051400",
+        "skipped": "no process loop ran: no note sent, no block, no WAV",
+        "step": 1,
+        "thread": "ui",
+        "tid": 69200
+      },
+      {
+        "event": "stop_step",
+        "name": "two_blocks",
+        "ns": "316906286066100",
+        "skipped": "no process loop ran: no note sent, no block, no WAV",
+        "step": 2,
+        "thread": "ui",
+        "tid": 69200
+      },
+      {
+        "event": "stop_step",
+        "name": "wav_closed",
+        "ns": "316906286076800",
+        "skipped": "no process loop ran: no note sent, no block, no WAV",
+        "step": 3,
+        "thread": "ui",
+        "tid": 69200
+      },
+      {
+        "event": "stop_step",
+        "name": "processing_off_inactive",
+        "ns": "316906286150100",
+        "setActive": 0,
+        "setProcessing": -2147467263,
+        "step": 4,
+        "thread": "ui",
+        "tid": 69200
+      },
+      {
+        "event": "stop_step",
+        "name": "editor_closed",
+        "ns": "316906286162400",
+        "skipped": "editor not open",
+        "step": 5,
+        "thread": "ui",
+        "tid": 69200
+      },
+      {
+        "event": "stop_step",
+        "name": "plug_provider_released",
+        "ns": "316906349094600",
+        "step": 6,
+        "thread": "ui",
+        "tid": 69200
+      }
+    ],
+    "runFailedLines": [],
+    "loadNsProvisional": 170128100,
+    "classInfo": {
+      "category": "Audio Module Class",
+      "cid": "94C64960F7E844BEB439A0F395AF84C9",
+      "name": "Profundum",
+      "sdkVersion": "VST 3.8.1",
+      "vendor": "Krate Audio",
+      "version": "1.1.2.1"
+    },
+    "controllerCid": "449C9192E39F4DA0AD6E7BCA260F4CA0",
+    "paramCount": 95,
+    "setupCalls": [
+      {
+        "call": "SpikePlugProvider::initializeWithLogging",
+        "ns": "316906158216100",
+        "thread": "ui",
+        "tresult": 0
+      },
+      {
+        "call": "IEditController::setComponentHandler",
+        "ns": "316906158250800",
+        "thread": "ui",
+        "tresult": 0
+      },
+      {
+        "call": "IComponent::getState",
+        "ns": "316906158271400",
+        "thread": "ui",
+        "tresult": 0
+      },
+      {
+        "call": "IEditController::setComponentState",
+        "ns": "316906158305100",
+        "thread": "ui",
+        "tresult": 0
+      },
+      {
+        "call": "IComponent::activateBus(kEvent, kInput, 0, true)",
+        "ns": "316906158311700",
+        "thread": "ui",
+        "tresult": 0
+      },
+      {
+        "call": "IComponent::activateBus(kAudio, kOutput, 0, true)",
+        "ns": "316906158317800",
+        "thread": "ui",
+        "tresult": 0
+      },
+      {
+        "call": "IAudioProcessor::setupProcessing",
+        "ns": "316906282364600",
+        "thread": "ui",
+        "tresult": 0
+      },
+      {
+        "call": "IComponent::setActive(true)",
+        "ns": "316906282432900",
+        "thread": "ui",
+        "tresult": 0
+      },
+      {
+        "call": "IAudioProcessor::setProcessing(true)",
+        "ns": "316906282440000",
+        "thread": "ui",
+        "tresult": -2147467263
+      }
+    ],
+    "moduleCreate": [
+      {
+        "error": "",
+        "event": "module_create",
+        "ns": "316906157142100",
+        "ok": true,
+        "path": "F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3",
+        "thread": "ui",
+        "tid": 69200
+      }
+    ],
+    "paramInfo": [
+      {
+        "canAutomate": true,
+        "defaultNormalizedValue": 0,
+        "flags": 9,
+        "id": 1,
+        "isHidden": false,
+        "isList": true,
+        "isReadOnly": false,
+        "shortTitle": "",
+        "stepCount": 1,
+        "title": "Voice Mode",
+        "unitId": 0,
+        "units": ""
+      },
+      {
+        "canAutomate": true,
+        "defaultNormalizedValue": 0.5,
+        "flags": 1,
+        "id": 100,
+        "isHidden": false,
+        "isList": false,
+        "isReadOnly": false,
+        "shortTitle": "",
+        "stepCount": 0,
+        "title": "Weight",
+        "unitId": 0,
+        "units": "%"
+      },
+      {
+        "canAutomate": true,
+        "defaultNormalizedValue": 0,
+        "flags": 1,
+        "id": 105,
+        "isHidden": false,
+        "isList": false,
+        "isReadOnly": false,
+        "shortTitle": "",
+        "stepCount": 0,
+        "title": "Morph Position",
+        "unitId": 0,
+        "units": "%"
+      },
+      {
+        "canAutomate": true,
+        "defaultNormalizedValue": 0.399999999223421,
+        "flags": 1,
+        "id": 420,
+        "isHidden": false,
+        "isList": false,
+        "isReadOnly": false,
+        "shortTitle": "",
+        "stepCount": 0,
+        "title": "Attack",
+        "unitId": 0,
+        "units": "ms"
+      },
+      {
+        "canAutomate": false,
+        "defaultNormalizedValue": 0,
+        "flags": 8,
+        "id": 1001,
+        "isHidden": false,
+        "isList": true,
+        "isReadOnly": false,
+        "shortTitle": "",
+        "stepCount": 1,
+        "title": "Edit Target",
+        "unitId": 0,
+        "units": ""
+      }
+    ],
+    "tail": {
+      "tailSamples": 64870
+    },
+    "setupCallLines": [
+      {
+        "call": "SpikePlugProvider::initializeWithLogging",
+        "event": "setup_call",
+        "ns": "316906158219100",
+        "thread": "ui",
+        "tid": 69200,
+        "tresult": 0
+      },
+      {
+        "call": "IEditController::setComponentHandler",
+        "event": "setup_call",
+        "ns": "316906158252200",
+        "thread": "ui",
+        "tid": 69200,
+        "tresult": 0
+      },
+      {
+        "call": "IComponent::getState",
+        "event": "setup_call",
+        "ns": "316906158272700",
+        "thread": "ui",
+        "tid": 69200,
+        "tresult": 0
+      },
+      {
+        "bytes": 626,
+        "event": "state_transfer",
+        "ns": "316906158299700",
+        "thread": "ui",
+        "tid": 69200,
+        "tresult": 0,
+        "where": "FR-020 step 2 (after initialize)"
+      },
+      {
+        "call": "IEditController::setComponentState",
+        "event": "setup_call",
+        "ns": "316906158306300",
+        "thread": "ui",
+        "tid": 69200,
+        "tresult": 0
+      },
+      {
+        "call": "IComponent::activateBus(kEvent, kInput, 0, true)",
+        "event": "setup_call",
+        "ns": "316906158313000",
+        "thread": "ui",
+        "tid": 69200,
+        "tresult": 0
+      },
+      {
+        "call": "IComponent::activateBus(kAudio, kOutput, 0, true)",
+        "event": "setup_call",
+        "ns": "316906158318900",
+        "thread": "ui",
+        "tid": 69200,
+        "tresult": 0
+      },
+      {
+        "call": "IAudioProcessor::setupProcessing",
+        "event": "setup_call",
+        "ns": "316906282371400",
+        "thread": "ui",
+        "tid": 69200,
+        "tresult": 0
+      },
+      {
+        "call": "IComponent::setActive(true)",
+        "event": "setup_call",
+        "ns": "316906282434500",
+        "thread": "ui",
+        "tid": 69200,
+        "tresult": 0
+      },
+      {
+        "call": "IAudioProcessor::setProcessing(true)",
+        "event": "setup_call",
+        "ns": "316906282441300",
+        "thread": "ui",
+        "tid": 69200,
+        "tresult": -2147467263
+      }
+    ]
+  },
+  "bars": [
+    {
+      "sc": "SC-010",
+      "name": "driver run completed (exit 0, run.json ok)",
+      "pass": true,
+      "detail": "exit 0"
+    },
+    {
+      "sc": "SC-010",
+      "name": "loaded from the build tree by explicit path",
+      "pass": true,
+      "detail": "F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3"
+    },
+    {
+      "sc": "SC-010",
+      "name": "load time recorded",
+      "pass": true,
+      "detail": "loadNs 170128100 (provisional, not cited)"
+    },
+    {
+      "sc": "SC-017",
+      "name": "FR-013 listings: identical, or inconclusive with a Krate module process",
+      "pass": true,
+      "detail": "identical"
+    },
+    {
+      "sc": "SC-017",
+      "name": "every probe root gone after the run",
+      "pass": true,
+      "detail": "krate-demo-appdata-PYQpUl: removed by the spike"
+    }
+  ],
+  "pass": true
+}

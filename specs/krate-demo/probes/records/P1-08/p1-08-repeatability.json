@@ -1,0 +1,81 @@
+{
+  "analysis": "p1-08-repeatability",
+  "entry": "P1-08",
+  "inputs": [
+    "specs/krate-demo/probes/records/P1-07/p1-07-midi-run1/result.json",
+    "specs/krate-demo/probes/records/P1-07/p1-07-midi-run2/result.json"
+  ],
+  "notes": [
+    {
+      "pitch": 36,
+      "run1": {
+        "onset": 96048,
+        "relative": 48,
+        "base": 96000
+      },
+      "run2": {
+        "onset": 96048,
+        "relative": 48,
+        "base": 96000
+      },
+      "equal": true
+    },
+    {
+      "pitch": 43,
+      "run1": {
+        "onset": 232966,
+        "relative": 136966,
+        "base": 96000
+      },
+      "run2": {
+        "onset": 232966,
+        "relative": 136966,
+        "base": 96000
+      },
+      "equal": true
+    },
+    {
+      "pitch": 48,
+      "run1": {
+        "onset": 369788,
+        "relative": 273788,
+        "base": 96000
+      },
+      "run2": {
+        "onset": 369788,
+        "relative": 273788,
+        "base": 96000
+      },
+      "equal": true
+    }
+  ],
+  "d3": "confirmed: onsets equal in both runs",
+  "nullDb": {
+    "perChannel": [
+      ">= 300",
+      ">= 300"
+    ],
+    "worst": ">= 300",
+    "lenSamples": 903168,
+    "bases": [
+      96000,
+      96000
+    ]
+  },
+  "d4Repeatable": true,
+  "bars": [
+    {
+      "sc": "SC-012",
+      "name": "onset samples of both runs for all three notes",
+      "pass": true,
+      "detail": "48/48, 136966/136966, 273788/273788"
+    },
+    {
+      "sc": "SC-012",
+      "name": "null depth between the two WAVs measured",
+      "pass": true,
+      "detail": "worst channel >= 300"
+    }
+  ],
+  "pass": true
+}

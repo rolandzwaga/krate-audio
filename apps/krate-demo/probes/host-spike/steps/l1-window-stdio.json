@@ -1,0 +1,17 @@
+{
+  "probe": 1,
+  "module": "build/windows-x64-release/VST3/Release/Profundum.vst3",
+  "uid": "94C64960F7E844BEB439A0F395AF84C9",
+  "plugin": "Profundum",
+  "mode": "window",
+  "seedUpdateCheck": true,
+  "steps": [
+    { "call": "load", "params": { "sampleRate": 48000, "blockSize": 256 } },
+    { "call": "process_start", "params": { "wavPath": "F:/tmp/krate-demo-probes/P1-21/window-stdio.wav" } },
+    { "call": "editor_open", "saveAs": "editor" },
+    { "waitSamples": 2880000 },
+    { "call": "load_preset", "params": { "path": "plugins/profundum/resources/presets/Sub/Bedrock.vstpreset" }, "saveAs": "presetBedrock" },
+    { "snapshot": "appdata", "saveAs": "appdataBeforeStop" },
+    { "call": "stop" }
+  ]
+}

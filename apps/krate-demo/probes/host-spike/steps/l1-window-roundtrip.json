@@ -1,0 +1,58 @@
+{
+  "probe": 1,
+  "module": "build/windows-x64-release/VST3/Release/Profundum.vst3",
+  "uid": "94C64960F7E844BEB439A0F395AF84C9",
+  "plugin": "Profundum",
+  "mode": "window",
+  "seedUpdateCheck": true,
+  "steps": [
+    { "call": "load", "params": { "sampleRate": 48000, "blockSize": 256 } },
+    { "call": "process_start", "params": { "wavPath": "F:/tmp/krate-demo-probes/P1-04/run.wav" } },
+    { "call": "editor_open", "saveAs": "editor" },
+    { "call": "window_info", "saveAs": "window" },
+    { "pause": "Keep the pointer off the editor. Press Enter to start.", "answerKey": "ready" },
+
+    { "call": "capture", "params": { "path": "F:/tmp/krate-demo-probes/P1-04/voicemode-nc1.bmp", "label": "voicemode-nc1" } },
+    { "call": "capture", "params": { "path": "F:/tmp/krate-demo-probes/P1-04/voicemode-nc2.bmp", "label": "voicemode-nc2" } },
+    { "call": "set_parameter", "params": { "id": 1, "value": 1.0, "path": "both", "order": "processor_first", "sampleOffset": 0 } },
+    { "waitSamples": 14400 },
+    { "call": "capture", "params": { "path": "F:/tmp/krate-demo-probes/P1-04/voicemode-after.bmp", "label": "voicemode-after" } },
+
+    { "call": "capture", "params": { "path": "F:/tmp/krate-demo-probes/P1-04/macroweight-nc1.bmp", "label": "macroweight-nc1" } },
+    { "call": "capture", "params": { "path": "F:/tmp/krate-demo-probes/P1-04/macroweight-nc2.bmp", "label": "macroweight-nc2" } },
+    { "call": "set_parameter", "params": { "id": 100, "value": 0.8, "path": "both", "order": "processor_first", "sampleOffset": 0 } },
+    { "waitSamples": 14400 },
+    { "call": "capture", "params": { "path": "F:/tmp/krate-demo-probes/P1-04/macroweight-after.bmp", "label": "macroweight-after" } },
+
+    { "call": "capture", "params": { "path": "F:/tmp/krate-demo-probes/P1-04/morphposition-nc1.bmp", "label": "morphposition-nc1" } },
+    { "call": "capture", "params": { "path": "F:/tmp/krate-demo-probes/P1-04/morphposition-nc2.bmp", "label": "morphposition-nc2" } },
+    { "call": "set_parameter", "params": { "id": 105, "value": 0.6, "path": "both", "order": "processor_first", "sampleOffset": 0 } },
+    { "waitSamples": 14400 },
+    { "call": "capture", "params": { "path": "F:/tmp/krate-demo-probes/P1-04/morphposition-after.bmp", "label": "morphposition-after" } },
+    { "call": "param_string", "params": { "id": 105, "value": 0.6 }, "saveAs": "morphPositionText" },
+
+    { "call": "set_parameter", "params": { "id": 1001, "value": 1.0, "path": "both", "order": "processor_first", "sampleOffset": 0 } },
+    { "waitSamples": 14400 },
+    { "call": "capture", "params": { "path": "F:/tmp/krate-demo-probes/P1-04/edittarget-b.bmp", "label": "edittarget-b" } },
+    { "call": "set_parameter", "params": { "id": 1001, "value": 0.0, "path": "both", "order": "processor_first", "sampleOffset": 0 } },
+    { "waitSamples": 14400 },
+    { "call": "capture", "params": { "path": "F:/tmp/krate-demo-probes/P1-04/edittarget-a.bmp", "label": "edittarget-a" } },
+
+    { "call": "load_preset", "params": { "path": "plugins/profundum/resources/presets/Sub/Bedrock.vstpreset" }, "saveAs": "presetBedrock" },
+    { "call": "capture", "params": { "path": "F:/tmp/krate-demo-probes/P1-04/preset-bedrock.bmp", "label": "preset-bedrock" } },
+    { "call": "load_preset", "params": { "path": "plugins/profundum/resources/presets/Harmonic/Morph Span.vstpreset" }, "saveAs": "presetMorphSpan" },
+    { "call": "capture", "params": { "path": "F:/tmp/krate-demo-probes/P1-04/preset-morph-span.bmp", "label": "preset-morph-span" } },
+
+    { "pause": "Drag the MacroWeight knob once, then press Enter.", "answerKey": "dragDone" },
+
+    { "call": "content_scale", "params": { "factor": 1.0 }, "saveAs": "scale1" },
+    { "call": "content_scale", "params": { "factor": 2.0 }, "saveAs": "scale2" },
+
+    { "pause": "Close the editor window now, then press Enter.", "answerKey": "editorClosed" },
+    { "call": "get_parameter", "params": { "id": 100 }, "saveAs": "afterCloseMacroWeight" },
+    { "call": "readback", "params": { "ids": [1, 100, 105, 1001] }, "saveAs": "afterCloseReadback" },
+
+    { "snapshot": "appdata", "saveAs": "appdataBeforeStop" },
+    { "call": "stop" }
+  ]
+}

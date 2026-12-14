@@ -1,0 +1,194 @@
+{
+  "probe": 1,
+  "module": "build/windows-x64-release/VST3/Release/Profundum.vst3",
+  "uid": "94C64960F7E844BEB439A0F395AF84C9",
+  "plugin": "Profundum",
+  "mode": "headless",
+  "judge": {
+    "expectPresetOk": [
+      true,
+      true,
+      false
+    ]
+  },
+  "comment": "P1-10 (FR-041, SC-014): three load_preset calls while processing, each followed by a fresh readback and the live controller's getParamNormalized for the same IDs (SC-014: the two must match): Bedrock, Morph Span, and a Membrum kit preset whose class ID does not match, expected ok: false (edge case). Preset paths are relative to the repo root.",
+  "steps": [
+    {
+      "call": "load",
+      "params": {
+        "classId": "94C64960F7E844BEB439A0F395AF84C9",
+        "sampleRate": 48000,
+        "blockSize": 256
+      }
+    },
+    {
+      "call": "process_start",
+      "params": {
+        "wavPath": "F:/tmp/krate-demo-probes/P1-10/run.wav"
+      }
+    },
+    {
+      "call": "load_preset",
+      "params": {
+        "path": "plugins/profundum/resources/presets/Sub/Bedrock.vstpreset"
+      }
+    },
+    {
+      "call": "readback",
+      "params": {
+        "ids": [
+          1,
+          100,
+          105,
+          420,
+          1001
+        ]
+      }
+    },
+    {
+      "call": "get_parameter",
+      "params": {
+        "id": 1
+      },
+      "comment": "live controller value after the load (FR-041: compared with the fresh-controller readback above)"
+    },
+    {
+      "call": "get_parameter",
+      "params": {
+        "id": 100
+      },
+      "comment": "live controller value after the load (FR-041: compared with the fresh-controller readback above)"
+    },
+    {
+      "call": "get_parameter",
+      "params": {
+        "id": 105
+      },
+      "comment": "live controller value after the load (FR-041: compared with the fresh-controller readback above)"
+    },
+    {
+      "call": "get_parameter",
+      "params": {
+        "id": 420
+      },
+      "comment": "live controller value after the load (FR-041: compared with the fresh-controller readback above)"
+    },
+    {
+      "call": "get_parameter",
+      "params": {
+        "id": 1001
+      },
+      "comment": "live controller value after the load (FR-041: compared with the fresh-controller readback above)"
+    },
+    {
+      "call": "load_preset",
+      "params": {
+        "path": "plugins/profundum/resources/presets/Harmonic/Morph Span.vstpreset"
+      }
+    },
+    {
+      "call": "readback",
+      "params": {
+        "ids": [
+          1,
+          100,
+          105,
+          420,
+          1001
+        ]
+      }
+    },
+    {
+      "call": "get_parameter",
+      "params": {
+        "id": 1
+      },
+      "comment": "live controller value after the load (FR-041: compared with the fresh-controller readback above)"
+    },
+    {
+      "call": "get_parameter",
+      "params": {
+        "id": 100
+      },
+      "comment": "live controller value after the load (FR-041: compared with the fresh-controller readback above)"
+    },
+    {
+      "call": "get_parameter",
+      "params": {
+        "id": 105
+      },
+      "comment": "live controller value after the load (FR-041: compared with the fresh-controller readback above)"
+    },
+    {
+      "call": "get_parameter",
+      "params": {
+        "id": 420
+      },
+      "comment": "live controller value after the load (FR-041: compared with the fresh-controller readback above)"
+    },
+    {
+      "call": "get_parameter",
+      "params": {
+        "id": 1001
+      },
+      "comment": "live controller value after the load (FR-041: compared with the fresh-controller readback above)"
+    },
+    {
+      "call": "load_preset",
+      "params": {
+        "path": "plugins/membrum/resources/presets/Kit Presets/Acoustic/Acoustic Studio Kit.vstpreset"
+      },
+      "comment": "expected ok: false (another plugin's class ID)"
+    },
+    {
+      "call": "readback",
+      "params": {
+        "ids": [
+          1,
+          100,
+          105,
+          420,
+          1001
+        ]
+      }
+    },
+    {
+      "call": "get_parameter",
+      "params": {
+        "id": 1
+      },
+      "comment": "live controller value after the load (FR-041: compared with the fresh-controller readback above)"
+    },
+    {
+      "call": "get_parameter",
+      "params": {
+        "id": 100
+      },
+      "comment": "live controller value after the load (FR-041: compared with the fresh-controller readback above)"
+    },
+    {
+      "call": "get_parameter",
+      "params": {
+        "id": 105
+      },
+      "comment": "live controller value after the load (FR-041: compared with the fresh-controller readback above)"
+    },
+    {
+      "call": "get_parameter",
+      "params": {
+        "id": 420
+      },
+      "comment": "live controller value after the load (FR-041: compared with the fresh-controller readback above)"
+    },
+    {
+      "call": "get_parameter",
+      "params": {
+        "id": 1001
+      },
+      "comment": "live controller value after the load (FR-041: compared with the fresh-controller readback above)"
+    },
+    {
+      "call": "stop"
+    }
+  ]
+}

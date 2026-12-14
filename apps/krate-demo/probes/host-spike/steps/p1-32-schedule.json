@@ -1,0 +1,35 @@
+{
+  "probe": 1,
+  "module": "build/windows-x64-release/VST3/Release/Profundum.vst3",
+  "uid": "94C64960F7E844BEB439A0F395AF84C9",
+  "plugin": "Profundum",
+  "mode": "headless",
+  "comment": "SC-032 (FR-007, FR-035, FR-036): one anchored schedule holding the three notes of p1-07 and FR-035's series of 20 MorphPosition changes, 0 / 1 alternating, every 96000 samples (2 s), with the controller half. Amp Attack is set after process_start (set_parameter replies only after its block ran).",
+  "steps": [
+    { "call": "load", "params": { "classId": "94C64960F7E844BEB439A0F395AF84C9", "sampleRate": 48000, "blockSize": 256 } },
+    { "call": "process_start", "params": { "wavPath": "F:/tmp/krate-demo-probes/P1-07/sc032.wav" } },
+    { "call": "set_parameter", "params": { "id": 420, "value": 0, "path": "both", "order": "processor_first", "sampleOffset": 0 }, "comment": "Amp Attack -> 0" },
+    { "call": "get_tail_samples", "saveAs": "tail" },
+    {
+      "schedule": {
+        "anchorSample": 96000,
+        "notes": {
+          "pitches": [36, 43, 48],
+          "velocity": 0.7874015748031497,
+          "channel": 0,
+          "durationSamples": 48000,
+          "gapSamples": { "ref": "tail.tailSamples", "plus": 24000 },
+          "comment": "velocity 100/127"
+        },
+        "changes": {
+          "id": 105,
+          "values": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1],
+          "everySamples": 96000,
+          "toController": true
+        }
+      }
+    },
+    { "waitSamples": { "ref": "schedule.end" } },
+    { "call": "stop" }
+  ]
+}

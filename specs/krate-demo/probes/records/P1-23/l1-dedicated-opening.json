@@ -1,0 +1,87 @@
+{
+  "session": "B",
+  "stepFile": "l1-dedicated-opening.json",
+  "command": "node F:\\projects\\iterum\\specs\\krate-demo-phase1\\evidence\\lane-l1-window-roundtrip.js",
+  "ok": true,
+  "exitCode": 0,
+  "seeded": false,
+  "checkStarted": {
+    "reading2UpdateState": {
+      "path": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-nAuIVY\\appdata\\Krate Audio\\Profundum\\update_state.json",
+      "size": 66,
+      "sha256": "b0eb432fe68a0208b388561663dfb5689c5799f3e57e31e0d5314c897fa44fa8"
+    },
+    "reading3UpdateState": {
+      "relPath": "Krate Audio/Profundum/update_state.json",
+      "sha256": "b0eb432fe68a0208b388561663dfb5689c5799f3e57e31e0d5314c897fa44fa8",
+      "size": 66
+    },
+    "logLines": [
+      {
+        "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-nAuIVY\\appdata",
+        "errors": [],
+        "event": "appdata_listing",
+        "files": [
+          {
+            "relPath": "Krate Audio/Profundum/update_state.json",
+            "sha256": "b0eb432fe68a0208b388561663dfb5689c5799f3e57e31e0d5314c897fa44fa8",
+            "size": 66
+          }
+        ],
+        "ns": "323054852934300",
+        "thread": "ui",
+        "tid": 65544
+      }
+    ],
+    "updateStateAppeared": true
+  },
+  "capture": {
+    "path": "F:/tmp/krate-demo-probes/P1-23/opening.bmp",
+    "size": 2304054,
+    "sha256": "df55c00c0d323be5c2fb7f632fb550ba03f62509b1099d1c393b325f3f4c2b26",
+    "contentScale": 1,
+    "width": 960,
+    "height": 600,
+    "png": {
+      "path": "F:/tmp/krate-demo-probes/P1-23/opening.png",
+      "size": 24548,
+      "sha256": "bd455ecf1889eb616345f1657aecd1b4914ca7a6c1964eb04fb6a67596457af4"
+    }
+  },
+  "bannerAnswer": "n",
+  "readings": {
+    "1": {
+      "updateState": "absent",
+      "uiState": "absent",
+      "files": []
+    },
+    "2": {
+      "updateState": {
+        "path": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-nAuIVY\\appdata\\Krate Audio\\Profundum\\update_state.json",
+        "size": 66,
+        "sha256": "b0eb432fe68a0208b388561663dfb5689c5799f3e57e31e0d5314c897fa44fa8"
+      },
+      "uiState": "absent",
+      "files": [
+        {
+          "relPath": "Krate Audio/Profundum/update_state.json",
+          "size": 66,
+          "sha256": "b0eb432fe68a0208b388561663dfb5689c5799f3e57e31e0d5314c897fa44fa8"
+        }
+      ]
+    },
+    "3": [
+      {
+        "relPath": "Krate Audio/Profundum/update_state.json",
+        "sha256": "b0eb432fe68a0208b388561663dfb5689c5799f3e57e31e0d5314c897fa44fa8",
+        "size": 66
+      }
+    ]
+  },
+  "probeRoot": {
+    "removedBySpike": true,
+    "deletedByLauncher": false,
+    "leftInPlace": false
+  },
+  "suppressionRoute": "the seeded update_state.json of FR-046 (launch-env.mjs seedUpdateState)"
+}

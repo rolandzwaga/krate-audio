@@ -1,0 +1,150 @@
+{
+  "probe": "ipc-probe",
+  "mode": "version",
+  "window": false,
+  "command": "node F:\\projects\\iterum\\apps\\krate-demo\\probes\\ipc\\ipc-probe.mjs --mode version --record F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-21\\ipc-version\\ipc-probe",
+  "exe": "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe",
+  "startedAt": "2026-12-13T21:22:25.718Z",
+  "case1": {
+    "name": "version-spike-rejects",
+    "transport": "stdio",
+    "stdoutGuard": true,
+    "dir": "specs\\krate-demo\\probes\\records\\P1-21\\ipc-version\\ipc-probe\\version-spike-rejects",
+    "strayBytes": 0,
+    "strayLines": 0,
+    "straySample": "",
+    "ready": {
+      "log": "F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-21\\ipc-version\\ipc-probe\\version-spike-rejects\\spike-log.jsonl",
+      "mode": "headless",
+      "pid": 3496,
+      "port": null,
+      "threads": {
+        "ipc": 73280,
+        "ui": 60376
+      },
+      "transport": "stdio"
+    },
+    "args": [
+      "--module",
+      "F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3",
+      "--uid",
+      "94C64960F7E844BEB439A0F395AF84C9",
+      "--mode",
+      "headless",
+      "--transport",
+      "stdio",
+      "--log",
+      "F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-21\\ipc-version\\ipc-probe\\version-spike-rejects\\spike-log.jsonl",
+      "--stdout-guard",
+      "on",
+      "--probe-version",
+      "1"
+    ],
+    "result": {
+      "request": {
+        "jsonrpc": "2.0",
+        "probe": 2,
+        "id": "version-case-1",
+        "method": "echo",
+        "params": {
+          "payload": "version#00000000#......................................................................................................................................................................................."
+        }
+      },
+      "reply": {
+        "error": {
+          "code": -32001,
+          "data": {
+            "expected": 1,
+            "got": 2
+          },
+          "message": "probe version mismatch"
+        },
+        "id": "version-case-1",
+        "jsonrpc": "2.0",
+        "probe": 1
+      },
+      "spikeKeptRunning": {
+        "ok": true
+      },
+      "stopSteps": [
+        {
+          "name": "note_offs",
+          "ns": "320789530765400",
+          "skipped": "nothing loaded",
+          "step": 1,
+          "thread": "ui"
+        },
+        {
+          "name": "two_blocks",
+          "ns": "320789531046900",
+          "skipped": "nothing loaded",
+          "step": 2,
+          "thread": "ui"
+        },
+        {
+          "name": "wav_closed",
+          "ns": "320789531065800",
+          "skipped": "nothing loaded",
+          "step": 3,
+          "thread": "ui"
+        },
+        {
+          "name": "processing_off_inactive",
+          "ns": "320789531073400",
+          "skipped": "nothing loaded",
+          "step": 4,
+          "thread": "ui"
+        },
+        {
+          "name": "editor_closed",
+          "ns": "320789531087700",
+          "skipped": "editor not open",
+          "step": 5,
+          "thread": "ui"
+        },
+        {
+          "name": "plug_provider_released",
+          "ns": "320789531096300",
+          "skipped": "nothing loaded",
+          "step": 6,
+          "thread": "ui"
+        }
+      ]
+    },
+    "exitCode": 0,
+    "exitSignal": null,
+    "kills": [],
+    "wavMayBeTruncated": false,
+    "probeRootRemovedBySpike": true,
+    "pass": true
+  },
+  "case2": {
+    "name": "version-client-rejects",
+    "dir": "specs\\krate-demo\\probes\\records\\P1-21\\ipc-version\\ipc-probe\\version-client-rejects",
+    "strayBytes": 0,
+    "launchError": {
+      "name": "Error",
+      "message": "timeout after 5000 ms waiting for ready"
+    },
+    "timeout": true,
+    "kills": [
+      {
+        "reason": "ready timeout",
+        "t": 1797196950811,
+        "wavMayBeTruncated": true
+      }
+    ],
+    "wavMayBeTruncated": true,
+    "logStartProbeVersion": 2,
+    "logReady": true,
+    "pass": true
+  },
+  "failures": [],
+  "leftoverProbeRoots": [
+    "krate-demo-appdata-5PL5NQ"
+  ],
+  "privateTempRemoved": true,
+  "movedLogs": [],
+  "finishedAt": "2026-12-13T21:22:32.330Z",
+  "pass": true
+}

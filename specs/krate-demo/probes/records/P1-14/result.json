@@ -1,0 +1,547 @@
+{
+  "lane": "L2",
+  "notRunningCase": {
+    "url": "ws://127.0.0.1:4455",
+    "connected": false,
+    "error": "OBS connection to ws://127.0.0.1:4455 failed",
+    "elapsedMs": 19.8076,
+    "boundMs": 5000,
+    "pass": true
+  },
+  "portable": "no",
+  "items": {
+    "item1": {
+      "verdict": "pass",
+      "rule": "window_capture discovered with GetInputKindList, a capture attempt reported a source size, and the user answered \"editor\" for all six frames",
+      "windowKind": "window_capture",
+      "captureMethod": 2,
+      "captureAttempts": [
+        {
+          "method": 2,
+          "ok": true,
+          "elapsedMs": 1287.4066,
+          "sourceWidth": 960,
+          "sourceHeight": 600
+        }
+      ]
+    },
+    "item2": {
+      "assessment": "The spike renders to a WAV file with no audio device (D4, FR-022, FR-024), so OBS has no audio of the spike to capture; an OBS audio route would need the host to play to a device or a virtual cable (FR-025, P1-09)."
+    },
+    "item3": {
+      "verdict": "pass",
+      "rule": "probe profile current, no setting refused, input created, GetVideoSettings in the probe profile 1920 x 1080 at 60/1",
+      "probeSettings": {
+        "videoSettings": {
+          "baseHeight": 1080,
+          "baseWidth": 1920,
+          "fpsDenominator": 1,
+          "fpsNumerator": 60,
+          "outputHeight": 1080,
+          "outputWidth": 1920
+        },
+        "recordDirectory": "F:/tmp/krate-demo-probes/P1-14"
+      }
+    },
+    "item4": {
+      "verdict": "pass",
+      "rule": "StartRecord reached outputActive and StopRecord returned outputPath",
+      "outputPath": "F:/tmp/krate-demo-probes/P1-14/2026-12-13 23-34-44.mp4"
+    },
+    "item5": {
+      "verdict": "pass",
+      "rule": "RecordStateChanged seen active and inactive, GetRecordStatus answered; request errors are listed with code and comment",
+      "recordEvents": [
+        {
+          "t": "325128181288500",
+          "outputActive": false,
+          "outputState": "OBS_WEBSOCKET_OUTPUT_STARTING",
+          "outputPath": null
+        },
+        {
+          "t": "325128312831800",
+          "outputActive": true,
+          "outputState": "OBS_WEBSOCKET_OUTPUT_STARTED",
+          "outputPath": "F:/tmp/krate-demo-probes/P1-14/2026-12-13 23-34-44.mp4"
+        },
+        {
+          "t": "325194951071300",
+          "outputActive": false,
+          "outputState": "OBS_WEBSOCKET_OUTPUT_STOPPING",
+          "outputPath": null
+        }
+      ],
+      "recordStatus": {
+        "outputActive": true,
+        "outputBytes": 49781386,
+        "outputDuration": 66349,
+        "outputPaused": false,
+        "outputTimecode": "00:01:06.349"
+      },
+      "errors": []
+    },
+    "item6": {
+      "verdict": "pass",
+      "rule": "ffprobe of the file: 1920 x 1080, avg_frame_rate 60/1",
+      "ffprobe": {
+        "nbReadFrames": 3998,
+        "avgFrameRate": "60/1",
+        "fps": 60,
+        "streamDuration": "66.633333",
+        "formatDuration": "66.633333",
+        "width": 1920,
+        "height": 1080,
+        "formatStartTime": "0.000000",
+        "firstPacketPtsTime": "0.000000"
+      }
+    }
+  },
+  "startDelay": {
+    "sendToActiveMs": 132.1682,
+    "firstFrameInFile": {
+      "formatStartTime": "0.000000",
+      "firstPacketPtsTime": "0.000000"
+    },
+    "firstFrameOnNodeClock": "not observable without a slate (FR-054); bounded above by t_send -> t_active under FR-054's stated assumption"
+  },
+  "skipped": {
+    "render": {
+      "skipped": 0,
+      "total": 4006,
+      "share": 0
+    },
+    "output": {
+      "skipped": 0,
+      "total": 3996,
+      "share": 0
+    },
+    "bar": 0.001,
+    "withinBar": true
+  },
+  "file": {
+    "path": "F:/tmp/krate-demo-probes/P1-14/2026-12-13 23-34-44.mp4",
+    "exists": true,
+    "size": 50109164,
+    "sha256": "bb0a3b48b63740ded3523ab85d8ba6cf3d3d65c6a51b1a4344cf23231c4bcb0b",
+    "ffprobe": {
+      "nbReadFrames": 3998,
+      "avgFrameRate": "60/1",
+      "fps": 60,
+      "streamDuration": "66.633333",
+      "formatDuration": "66.633333",
+      "width": 1920,
+      "height": 1080,
+      "formatStartTime": "0.000000",
+      "firstPacketPtsTime": "0.000000"
+    },
+    "wallClock": {
+      "from": "RecordStateChanged outputActive:true (t_active)",
+      "to": "RecordStateChanged outputActive:false",
+      "seconds": 66.6382395,
+      "clock": "Node process.hrtime.bigint() (FR-008)"
+    },
+    "frameStats": {
+      "count": 3998,
+      "expected": 3998.2943699999996,
+      "deviationPercent": -0.007362389378039142,
+      "withinBar": true
+    }
+  },
+  "identical": {
+    "interval": {
+      "fromFrame": 272,
+      "toFrame": 2672,
+      "seconds": 40
+    },
+    "threshold": 37869,
+    "thresholdRule": "3 x p99 of whole-frame gray diffs over the same no-change interval",
+    "share": 0.9941666666666666
+  },
+  "contentShares": {
+    "whole": {
+      "frames": 3998,
+      "black": 0,
+      "uniform": 0
+    },
+    "mappedClientRect": {
+      "frames": 3998,
+      "black": 0,
+      "uniform": 0
+    },
+    "rule": "black: >= 99 % of pixels luma <= 16; uniform: max - min luma <= 8 (frames.mjs)"
+  },
+  "sixFrames": [
+    {
+      "at": "0 %",
+      "index": 0,
+      "gray": true,
+      "path": "F:/tmp/krate-demo-probes/P1-14/frames/frame-000pct.png",
+      "exists": true,
+      "size": 72715,
+      "sha256": "da20be7eaf3bfb363ee5bbbb8e95e9b7063c7a730a36fac6305ce40e04fede8a",
+      "answer": "editor"
+    },
+    {
+      "at": "20 %",
+      "index": 799,
+      "gray": true,
+      "path": "F:/tmp/krate-demo-probes/P1-14/frames/frame-020pct.png",
+      "exists": true,
+      "size": 63122,
+      "sha256": "dd01069726bd9c3a992589fd79f22c0392e7ffbf0f678218d72b08807fa713d0",
+      "answer": "editor"
+    },
+    {
+      "at": "40 %",
+      "index": 1599,
+      "gray": true,
+      "path": "F:/tmp/krate-demo-probes/P1-14/frames/frame-040pct.png",
+      "exists": true,
+      "size": 61200,
+      "sha256": "87f4e5427497fdf30b87fd437c61a8401737b860793a08b8edfd2f4dc1e1b362",
+      "answer": "editor"
+    },
+    {
+      "at": "60 %",
+      "index": 2398,
+      "gray": true,
+      "path": "F:/tmp/krate-demo-probes/P1-14/frames/frame-060pct.png",
+      "exists": true,
+      "size": 62180,
+      "sha256": "3133bcacaae2cd5afe2ba95bcb918b8f484fe92fe609c197d2b74831a1dd941d",
+      "answer": "editor"
+    },
+    {
+      "at": "80 %",
+      "index": 3198,
+      "gray": true,
+      "path": "F:/tmp/krate-demo-probes/P1-14/frames/frame-080pct.png",
+      "exists": true,
+      "size": 62182,
+      "sha256": "a23920403fc989e490d9cd8cffeeef2094ed6ee45c55d5636cb4d5f0df0fd005",
+      "answer": "editor"
+    },
+    {
+      "at": "100 %",
+      "index": 3997,
+      "gray": true,
+      "path": "F:/tmp/krate-demo-probes/P1-14/frames/frame-100pct.png",
+      "exists": true,
+      "size": 144273,
+      "sha256": "5f07c3cad9d3454e20be336ddbb9ffc0481ca55416dbc1960010df1b050b0b7a",
+      "answer": "editor"
+    }
+  ],
+  "reference": {
+    "capture": {
+      "contentScale": 1,
+      "height": 600,
+      "label": "l2-reference",
+      "path": "F:/tmp/krate-demo-probes/P1-14/reference.bmp",
+      "sha256": "df55c00c0d323be5c2fb7f632fb550ba03f62509b1099d1c393b325f3f4c2b26",
+      "width": 960
+    },
+    "png": {
+      "path": "F:/tmp/krate-demo-probes/P1-14/frames/reference.png",
+      "exists": true,
+      "size": 24548,
+      "sha256": "bd455ecf1889eb616345f1657aecd1b4914ca7a6c1964eb04fb6a67596457af4"
+    }
+  },
+  "isolation": {
+    "before": {
+      "profiles": {
+        "currentProfileName": "Untitled",
+        "profiles": [
+          "Untitled"
+        ]
+      },
+      "sceneCollections": {
+        "currentSceneCollectionName": "Untitled",
+        "sceneCollections": [
+          "Untitled"
+        ]
+      },
+      "recordDirectory": "C:\\Users\\scab\\Videos",
+      "videoSettings": {
+        "baseHeight": 1080,
+        "baseWidth": 1920,
+        "fpsDenominator": 1,
+        "fpsNumerator": 60,
+        "outputHeight": 1080,
+        "outputWidth": 1920
+      }
+    },
+    "after": {
+      "profiles": {
+        "currentProfileName": "Untitled",
+        "profiles": [
+          "Untitled",
+          "krate-demo-probe"
+        ]
+      },
+      "sceneCollections": {
+        "currentSceneCollectionName": "Untitled",
+        "sceneCollections": [
+          "Untitled",
+          "krate-demo-probe"
+        ]
+      },
+      "recordDirectory": "C:\\Users\\scab\\Videos",
+      "videoSettings": {
+        "baseHeight": 1080,
+        "baseWidth": 1920,
+        "fpsDenominator": 1,
+        "fpsNumerator": 60,
+        "outputHeight": 1080,
+        "outputWidth": 1920
+      }
+    },
+    "profilePreexisted": false,
+    "collectionPreexisted": false,
+    "scenePreexisted": false,
+    "inputReplaced": false,
+    "profileCheck": "current profile is \"krate-demo-probe\"",
+    "restore": [
+      {
+        "step": "collection",
+        "ok": true,
+        "sceneCollectionName": "Untitled"
+      },
+      {
+        "step": "profile",
+        "ok": true,
+        "profileName": "Untitled"
+      },
+      {
+        "step": "remove-profile",
+        "ok": true
+      }
+    ],
+    "removedProfile": true,
+    "restoredProfile": true,
+    "restoredCollection": true,
+    "videoSettingsEqual": true,
+    "recordDirectoryEqual": true,
+    "leftoverCollection": "krate-demo-probe",
+    "profileListedAfterMs": 1
+  },
+  "leftBehind": "krate-demo-probe",
+  "obs": {
+    "ok": true,
+    "abortReason": null,
+    "versions": {
+      "obsVersion": "33.0.3",
+      "obsWebSocketVersion": "5.7.6",
+      "rpcVersion": 1,
+      "platform": "windows",
+      "platformDescription": "Windows 11 Version 25H2"
+    },
+    "isolation": {
+      "before": {
+        "profiles": {
+          "currentProfileName": "Untitled",
+          "profiles": [
+            "Untitled"
+          ]
+        },
+        "sceneCollections": {
+          "currentSceneCollectionName": "Untitled",
+          "sceneCollections": [
+            "Untitled"
+          ]
+        },
+        "recordDirectory": "C:\\Users\\scab\\Videos",
+        "videoSettings": {
+          "baseHeight": 1080,
+          "baseWidth": 1920,
+          "fpsDenominator": 1,
+          "fpsNumerator": 60,
+          "outputHeight": 1080,
+          "outputWidth": 1920
+        }
+      },
+      "after": {
+        "profiles": {
+          "currentProfileName": "Untitled",
+          "profiles": [
+            "Untitled",
+            "krate-demo-probe"
+          ]
+        },
+        "sceneCollections": {
+          "currentSceneCollectionName": "Untitled",
+          "sceneCollections": [
+            "Untitled",
+            "krate-demo-probe"
+          ]
+        },
+        "recordDirectory": "C:\\Users\\scab\\Videos",
+        "videoSettings": {
+          "baseHeight": 1080,
+          "baseWidth": 1920,
+          "fpsDenominator": 1,
+          "fpsNumerator": 60,
+          "outputHeight": 1080,
+          "outputWidth": 1920
+        }
+      },
+      "profilePreexisted": false,
+      "collectionPreexisted": false,
+      "scenePreexisted": false,
+      "inputReplaced": false,
+      "profileCheck": "current profile is \"krate-demo-probe\"",
+      "restore": [
+        {
+          "step": "collection",
+          "ok": true,
+          "sceneCollectionName": "Untitled"
+        },
+        {
+          "step": "profile",
+          "ok": true,
+          "profileName": "Untitled"
+        },
+        {
+          "step": "remove-profile",
+          "ok": true
+        }
+      ],
+      "removedProfile": true,
+      "restoredProfile": true,
+      "restoredCollection": true,
+      "videoSettingsEqual": true,
+      "recordDirectoryEqual": true,
+      "leftoverCollection": "krate-demo-probe",
+      "profileListedAfterMs": 1
+    },
+    "settingRefusals": [],
+    "probeSettings": {
+      "videoSettings": {
+        "baseHeight": 1080,
+        "baseWidth": 1920,
+        "fpsDenominator": 1,
+        "fpsNumerator": 60,
+        "outputHeight": 1080,
+        "outputWidth": 1920
+      },
+      "recordDirectory": "F:/tmp/krate-demo-probes/P1-14"
+    },
+    "inputKinds": [
+      "image_source",
+      "color_source_v3",
+      "slideshow_v2",
+      "browser_source",
+      "ffmpeg_source",
+      "text_gdiplus_v3",
+      "text_ft2_source_v2",
+      "vlc_source",
+      "monitor_capture",
+      "window_capture",
+      "game_capture",
+      "dshow_input",
+      "wasapi_input_capture",
+      "wasapi_output_capture",
+      "wasapi_process_output_capture"
+    ],
+    "windowKind": "window_capture",
+    "windowSetting": "KrateDemoProbe-72876:VSTSDK WindowClass:krate_demo_host_spike.exe",
+    "sceneItemId": 1,
+    "captureAttempts": [
+      {
+        "method": 2,
+        "ok": true,
+        "elapsedMs": 1287.4066,
+        "sourceWidth": 960,
+        "sourceHeight": 600
+      }
+    ],
+    "captureMethod": 2,
+    "transform": {
+      "alignment": 5,
+      "boundsAlignment": 0,
+      "boundsHeight": 0,
+      "boundsType": "OBS_BOUNDS_NONE",
+      "boundsWidth": 0,
+      "cropBottom": 0,
+      "cropLeft": 0,
+      "cropRight": 0,
+      "cropToBounds": false,
+      "cropTop": 0,
+      "height": 600,
+      "positionX": 0,
+      "positionY": 0,
+      "rotation": 0,
+      "scaleX": 1,
+      "scaleY": 1,
+      "sourceHeight": 600,
+      "sourceWidth": 960,
+      "width": 960
+    },
+    "statsStart": {
+      "activeFps": 60.0000024000001,
+      "availableDiskSpace": 8059.4140625,
+      "averageFrameRenderTime": 0.276111,
+      "cpuUsage": 0.39569293087622004,
+      "memoryUsage": 215.4765625,
+      "outputSkippedFrames": 0,
+      "outputTotalFrames": 0,
+      "renderSkippedFrames": 9,
+      "renderTotalFrames": 1247,
+      "webSocketSessionIncomingMessages": 36,
+      "webSocketSessionOutgoingMessages": 36
+    },
+    "statsStop": {
+      "activeFps": 60.0000024000001,
+      "availableDiskSpace": 7990.93359375,
+      "averageFrameRenderTime": 0.479093,
+      "cpuUsage": 0.3663755404870258,
+      "memoryUsage": 365.33203125,
+      "outputSkippedFrames": 0,
+      "outputTotalFrames": 3996,
+      "renderSkippedFrames": 9,
+      "renderTotalFrames": 5253,
+      "webSocketSessionIncomingMessages": 38,
+      "webSocketSessionOutgoingMessages": 40
+    },
+    "t_send": "325128180663600",
+    "t_active": "325128312831800",
+    "startDelayMs": 132.1682,
+    "recordEvents": [
+      {
+        "t": "325128181288500",
+        "outputActive": false,
+        "outputState": "OBS_WEBSOCKET_OUTPUT_STARTING",
+        "outputPath": null
+      },
+      {
+        "t": "325128312831800",
+        "outputActive": true,
+        "outputState": "OBS_WEBSOCKET_OUTPUT_STARTED",
+        "outputPath": "F:/tmp/krate-demo-probes/P1-14/2026-12-13 23-34-44.mp4"
+      },
+      {
+        "t": "325194951071300",
+        "outputActive": false,
+        "outputState": "OBS_WEBSOCKET_OUTPUT_STOPPING",
+        "outputPath": null
+      }
+    ],
+    "outputPath": "F:/tmp/krate-demo-probes/P1-14/2026-12-13 23-34-44.mp4",
+    "stopEvent": {
+      "t": "325194951071300",
+      "outputActive": false,
+      "outputState": "OBS_WEBSOCKET_OUTPUT_STOPPING",
+      "outputPath": null
+    },
+    "recordStatus": {
+      "outputActive": true,
+      "outputBytes": 49781386,
+      "outputDuration": 66349,
+      "outputPaused": false,
+      "outputTimecode": "00:01:06.349"
+    },
+    "stoppedOnError": false,
+    "errors": []
+  }
+}

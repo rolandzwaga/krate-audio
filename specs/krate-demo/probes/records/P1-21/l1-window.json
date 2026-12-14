@@ -1,0 +1,17 @@
+{
+  "session": "C",
+  "stepFile": "l1-window-stdio.json",
+  "command": "node F:\\projects\\iterum\\specs\\krate-demo-phase1\\evidence\\lane-l1-window-roundtrip.js",
+  "ipcProbeCommand": "node F:\\projects\\iterum\\apps\\krate-demo\\probes\\ipc\\ipc-probe.mjs --mode stdout --window --allow-window --record F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-21\\l1-window",
+  "exitCode": 0,
+  "output": {
+    "path": "F:/tmp/krate-demo-probes/P1-21/l1-ipc-probe-output.txt",
+    "size": 133,
+    "sha256": "dc7d84199c776fe3870079f1ee7e3f93d956e9b4416d1922dd58965b0a67805a"
+  },
+  "consoleWindowAnswer": "n",
+  "recordDirFiles": [
+    "ipc-stdout-window.json",
+    "stdout-window"
+  ]
+}

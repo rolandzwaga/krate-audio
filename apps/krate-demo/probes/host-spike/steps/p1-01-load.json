@@ -1,0 +1,18 @@
+{
+  "probe": 1,
+  "module": "build/windows-x64-release/VST3/Release/Profundum.vst3",
+  "uid": "94C64960F7E844BEB439A0F395AF84C9",
+  "plugin": "Profundum",
+  "mode": "headless",
+  "comment": "P1-01 (FR-010, FR-020, SC-010): load at 48000 / 256, ParameterInfo of the five probe IDs (plugin_ids.h:134, :143, :148, :185, :237), the tail, stop.",
+  "steps": [
+    { "call": "load", "params": { "classId": "94C64960F7E844BEB439A0F395AF84C9", "sampleRate": 48000, "blockSize": 256 } },
+    { "call": "param_info", "params": { "id": 1 }, "comment": "VoiceMode" },
+    { "call": "param_info", "params": { "id": 100 }, "comment": "MacroWeight" },
+    { "call": "param_info", "params": { "id": 105 }, "comment": "MorphPosition" },
+    { "call": "param_info", "params": { "id": 420 }, "comment": "Amp Attack" },
+    { "call": "param_info", "params": { "id": 1001 }, "comment": "MorphEditTarget" },
+    { "call": "get_tail_samples" },
+    { "call": "stop" }
+  ]
+}

@@ -1,0 +1,1 @@
+node apps/krate-demo/probes/driver/probe-driver.mjs --steps apps/krate-demo/probes/host-spike/steps/p1-11-reset.json --record P1-11 --variant fresh-preset --out F:\tmp\krate-demo-probes\P1-11\p1-11-reset-fresh-preset --exe F:\projects\iterum\build\krate-demo-probes\bin\Release\krate_demo_host_spike.exe

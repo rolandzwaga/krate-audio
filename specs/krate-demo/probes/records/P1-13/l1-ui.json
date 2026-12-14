@@ -1,0 +1,188 @@
+{
+  "session": "A",
+  "command": "node F:\\projects\\iterum\\specs\\krate-demo-phase1\\evidence\\lane-l1-window-roundtrip.js",
+  "editorOpen": {
+    "contentScaleOffered": true,
+    "forwardedScale": null,
+    "monitorScale": 1.25,
+    "size": {
+      "h": 600,
+      "w": 960
+    },
+    "title": "KrateDemoProbe-58452"
+  },
+  "windowInfo": {
+    "className": "VSTSDK WindowClass",
+    "clientSize": {
+      "h": 600,
+      "w": 960
+    },
+    "exe": "krate_demo_host_spike.exe",
+    "monitorScale": 1.25,
+    "title": "KrateDemoProbe-58452"
+  },
+  "scaleCalls": {
+    "scale1": {
+      "offered": true,
+      "sizeAfter": {
+        "h": 479,
+        "w": 766
+      },
+      "sizeBefore": {
+        "h": 479,
+        "w": 766
+      },
+      "tresult": 0
+    },
+    "scale2": {
+      "offered": true,
+      "sizeAfter": {
+        "h": 958,
+        "w": 1532
+      },
+      "sizeBefore": {
+        "h": 479,
+        "w": 766
+      },
+      "tresult": 0
+    },
+    "log": [
+      {
+        "event": "content_scale_offered",
+        "forwarded": false,
+        "ns": "322970502149500",
+        "thread": "ui",
+        "tid": 61208,
+        "value": 1.25
+      },
+      {
+        "event": "content_scale_offered",
+        "forwarded": false,
+        "ns": "323004650407600",
+        "thread": "ui",
+        "tid": 61208,
+        "value": 1
+      },
+      {
+        "event": "content_scale",
+        "factor": 1,
+        "ns": "323012254970600",
+        "offered": true,
+        "sizeAfter": {
+          "h": 479,
+          "w": 766
+        },
+        "sizeBefore": {
+          "h": 479,
+          "w": 766
+        },
+        "thread": "ui",
+        "tid": 61208,
+        "tresult": 0
+      },
+      {
+        "event": "content_scale",
+        "factor": 2,
+        "ns": "323012263199400",
+        "offered": true,
+        "sizeAfter": {
+          "h": 958,
+          "w": 1532
+        },
+        "sizeBefore": {
+          "h": 479,
+          "w": 766
+        },
+        "thread": "ui",
+        "tid": 61208,
+        "tresult": 0
+      }
+    ]
+  },
+  "capturesContentScale": [
+    {
+      "label": "voicemode-nc1",
+      "contentScale": 1,
+      "width": 960,
+      "height": 600
+    },
+    {
+      "label": "voicemode-nc2",
+      "contentScale": 1,
+      "width": 960,
+      "height": 600
+    },
+    {
+      "label": "voicemode-after",
+      "contentScale": 1,
+      "width": 960,
+      "height": 600
+    },
+    {
+      "label": "macroweight-nc1",
+      "contentScale": 1,
+      "width": 960,
+      "height": 600
+    },
+    {
+      "label": "macroweight-nc2",
+      "contentScale": 1,
+      "width": 960,
+      "height": 600
+    },
+    {
+      "label": "macroweight-after",
+      "contentScale": 1,
+      "width": 960,
+      "height": 600
+    },
+    {
+      "label": "morphposition-nc1",
+      "contentScale": 1,
+      "width": 960,
+      "height": 600
+    },
+    {
+      "label": "morphposition-nc2",
+      "contentScale": 1,
+      "width": 960,
+      "height": 600
+    },
+    {
+      "label": "morphposition-after",
+      "contentScale": 1,
+      "width": 960,
+      "height": 600
+    },
+    {
+      "label": "edittarget-b",
+      "contentScale": 1,
+      "width": 960,
+      "height": 600
+    },
+    {
+      "label": "edittarget-a",
+      "contentScale": 1,
+      "width": 960,
+      "height": 600
+    },
+    {
+      "label": "preset-bedrock",
+      "contentScale": 1,
+      "width": 960,
+      "height": 600
+    },
+    {
+      "label": "preset-morph-span",
+      "contentScale": 1,
+      "width": 960,
+      "height": 600
+    }
+  ],
+  "redirectedUiState": {
+    "reading1": "absent",
+    "reading2": "absent",
+    "reading3": "absent"
+  },
+  "realUiState": "before and after the lane: P1-13/l1-real-ui-state.json"
+}

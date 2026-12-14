@@ -1,0 +1,466 @@
+{
+  "session": "A",
+  "stepFile": "l1-window-roundtrip.json",
+  "command": "node F:\\projects\\iterum\\specs\\krate-demo-phase1\\evidence\\lane-l1-window-roundtrip.js",
+  "ok": true,
+  "r2": {
+    "asked": true,
+    "capture": {
+      "contentScale": 1,
+      "height": 600,
+      "label": "r2-check",
+      "path": "F:/tmp/krate-demo-probes/P1-04/r2-check.bmp",
+      "sha256": "bc9bec5615c388ed6ed1c609f092c038bd5938c6eb251bb17d0b31cf091dd094",
+      "width": 960
+    },
+    "png": {
+      "path": "F:/tmp/krate-demo-probes/P1-04/r2-check.png",
+      "size": 24577,
+      "sha256": "f006cfeccc9f7da8b08b8e1bbe5d5557c0861048576e4c4e750b98196b46b1d6"
+    },
+    "answer": "y"
+  },
+  "r2FallbackNeeded": false,
+  "order": [
+    "load",
+    "process_start",
+    "editor_open",
+    "window_info",
+    "pause",
+    "capture",
+    "capture",
+    "set_parameter",
+    "waitSamples",
+    "capture",
+    "capture",
+    "capture",
+    "set_parameter",
+    "waitSamples",
+    "capture",
+    "capture",
+    "capture",
+    "set_parameter",
+    "waitSamples",
+    "capture",
+    "param_string",
+    "set_parameter",
+    "waitSamples",
+    "capture",
+    "set_parameter",
+    "waitSamples",
+    "capture",
+    "load_preset",
+    "capture",
+    "load_preset",
+    "capture",
+    "pause",
+    "content_scale",
+    "content_scale",
+    "pause",
+    "get_parameter",
+    "readback",
+    "snapshot",
+    "stop"
+  ],
+  "captures": [
+    {
+      "label": "voicemode-nc1",
+      "width": 960,
+      "height": 600,
+      "contentScale": 1,
+      "path": "F:/tmp/krate-demo-probes/P1-04/voicemode-nc1.bmp",
+      "size": 2304054,
+      "sha256": "4ec28e4493011f0771790d8c3f86c24551f181f6017098bbdbc8e2315e57c7df"
+    },
+    {
+      "label": "voicemode-nc2",
+      "width": 960,
+      "height": 600,
+      "contentScale": 1,
+      "path": "F:/tmp/krate-demo-probes/P1-04/voicemode-nc2.bmp",
+      "size": 2304054,
+      "sha256": "4ec28e4493011f0771790d8c3f86c24551f181f6017098bbdbc8e2315e57c7df"
+    },
+    {
+      "label": "voicemode-after",
+      "width": 960,
+      "height": 600,
+      "contentScale": 1,
+      "path": "F:/tmp/krate-demo-probes/P1-04/voicemode-after.bmp",
+      "size": 2304054,
+      "sha256": "ec9db46ae76f6081ca4d0ee30a1ade54f4db0b7b59a08c3b3cc0205e05a771b1"
+    },
+    {
+      "label": "macroweight-nc1",
+      "width": 960,
+      "height": 600,
+      "contentScale": 1,
+      "path": "F:/tmp/krate-demo-probes/P1-04/macroweight-nc1.bmp",
+      "size": 2304054,
+      "sha256": "ec9db46ae76f6081ca4d0ee30a1ade54f4db0b7b59a08c3b3cc0205e05a771b1"
+    },
+    {
+      "label": "macroweight-nc2",
+      "width": 960,
+      "height": 600,
+      "contentScale": 1,
+      "path": "F:/tmp/krate-demo-probes/P1-04/macroweight-nc2.bmp",
+      "size": 2304054,
+      "sha256": "9fdb050ad7af3cf65ec6f30fae6fef4cd52d309f794a54b0abb8b297683c3d2c"
+    },
+    {
+      "label": "macroweight-after",
+      "width": 960,
+      "height": 600,
+      "contentScale": 1,
+      "path": "F:/tmp/krate-demo-probes/P1-04/macroweight-after.bmp",
+      "size": 2304054,
+      "sha256": "e083bce914fbd9a6a0f68e125de705c4dea294c5488d906e2407e33d6cecc095"
+    },
+    {
+      "label": "morphposition-nc1",
+      "width": 960,
+      "height": 600,
+      "contentScale": 1,
+      "path": "F:/tmp/krate-demo-probes/P1-04/morphposition-nc1.bmp",
+      "size": 2304054,
+      "sha256": "de75852cdd969170ca1d49b7610c08b29da49fe95244600216b2a184fc125e4a"
+    },
+    {
+      "label": "morphposition-nc2",
+      "width": 960,
+      "height": 600,
+      "contentScale": 1,
+      "path": "F:/tmp/krate-demo-probes/P1-04/morphposition-nc2.bmp",
+      "size": 2304054,
+      "sha256": "dbfad9cb4cb63636943763abe7b195a7b638a9a9804acfa9f58b8caa45efa869"
+    },
+    {
+      "label": "morphposition-after",
+      "width": 960,
+      "height": 600,
+      "contentScale": 1,
+      "path": "F:/tmp/krate-demo-probes/P1-04/morphposition-after.bmp",
+      "size": 2304054,
+      "sha256": "6e28ded7e3f60958201ca2dd426d98e16acb48e13e416116e02e4b13397ff52c"
+    },
+    {
+      "label": "edittarget-b",
+      "width": 960,
+      "height": 600,
+      "contentScale": 1,
+      "path": "F:/tmp/krate-demo-probes/P1-04/edittarget-b.bmp",
+      "size": 2304054,
+      "sha256": "796b3bd3fee3ccc870c4199e1b5727049784fc6eafbd004b710124ee555f471c"
+    },
+    {
+      "label": "edittarget-a",
+      "width": 960,
+      "height": 600,
+      "contentScale": 1,
+      "path": "F:/tmp/krate-demo-probes/P1-04/edittarget-a.bmp",
+      "size": 2304054,
+      "sha256": "6e28ded7e3f60958201ca2dd426d98e16acb48e13e416116e02e4b13397ff52c"
+    },
+    {
+      "label": "preset-bedrock",
+      "width": 960,
+      "height": 600,
+      "contentScale": 1,
+      "path": "F:/tmp/krate-demo-probes/P1-04/preset-bedrock.bmp",
+      "size": 2304054,
+      "sha256": "ed6b70223df1d0ac0d8a880310e5c2b00986c527ffcd3ddcb154f8af9d27e50c"
+    },
+    {
+      "label": "preset-morph-span",
+      "width": 960,
+      "height": 600,
+      "contentScale": 1,
+      "path": "F:/tmp/krate-demo-probes/P1-04/preset-morph-span.bmp",
+      "size": 2304054,
+      "sha256": "781657c0b23d8398a54cc34a317dd97af9dbe491eb06395068e730c056e4b259"
+    }
+  ],
+  "imagePairs": [
+    {
+      "check": 3,
+      "control": "VoiceMode",
+      "id": 1,
+      "labels": [
+        "voicemode-nc1",
+        "voicemode-nc2",
+        "voicemode-after"
+      ],
+      "rect": {
+        "x": 170,
+        "y": 24,
+        "w": 120,
+        "h": 24,
+        "arithmetic": "origin = header (0,0) [editor.uidesc:135] + VoiceMode (170,24) [editor.uidesc:138] = (170,24); size (120,24); x = 170 x zoom 1 x scale 1 = 170; y = 24 x zoom 1 x scale 1 = 24; w = 120 x zoom 1 x scale 1 = 120; h = 24 x zoom 1 x scale 1 = 24"
+      },
+      "captures": [
+        {
+          "label": "voicemode-nc1",
+          "width": 960,
+          "height": 600,
+          "contentScale": 1,
+          "sha256": "4ec28e4493011f0771790d8c3f86c24551f181f6017098bbdbc8e2315e57c7df"
+        },
+        {
+          "label": "voicemode-nc2",
+          "width": 960,
+          "height": 600,
+          "contentScale": 1,
+          "sha256": "4ec28e4493011f0771790d8c3f86c24551f181f6017098bbdbc8e2315e57c7df"
+        },
+        {
+          "label": "voicemode-after",
+          "width": 960,
+          "height": 600,
+          "contentScale": 1,
+          "sha256": "ec9db46ae76f6081ca4d0ee30a1ade54f4db0b7b59a08c3b3cc0205e05a771b1"
+        }
+      ],
+      "judgement": {
+        "noChangeCount": 0,
+        "changeCount": 2597,
+        "verdict": "pass"
+      },
+      "crops": [
+        {
+          "path": "specs/krate-demo/probes/records/P1-04/voicemode-nc1.png",
+          "size": 465,
+          "sha256": "b2eca1b84602fb2daa8e09c2d01f4fd6bb1228d699a8e639d1e620d4dc743c17"
+        },
+        {
+          "path": "specs/krate-demo/probes/records/P1-04/voicemode-nc2.png",
+          "size": 465,
+          "sha256": "b2eca1b84602fb2daa8e09c2d01f4fd6bb1228d699a8e639d1e620d4dc743c17"
+        },
+        {
+          "path": "specs/krate-demo/probes/records/P1-04/voicemode-after.png",
+          "size": 466,
+          "sha256": "6eae8e5fe1197a217cf10f3c882c4107842c0ec4752150e402dd014588d9e7f9"
+        }
+      ]
+    },
+    {
+      "check": 3,
+      "control": "MacroWeight",
+      "id": 100,
+      "labels": [
+        "macroweight-nc1",
+        "macroweight-nc2",
+        "macroweight-after"
+      ],
+      "rect": {
+        "x": 648,
+        "y": 110,
+        "w": 40,
+        "h": 40,
+        "arithmetic": "origin = page-main (0,56) [editor.uidesc:148] + mass-group (8,8) [editor.uidesc:149] + MacroWeight (640,46) [editor.uidesc:166] = (648,110); size (40,40); x = 648 x zoom 1 x scale 1 = 648; y = 110 x zoom 1 x scale 1 = 110; w = 40 x zoom 1 x scale 1 = 40; h = 40 x zoom 1 x scale 1 = 40"
+      },
+      "captures": [
+        {
+          "label": "macroweight-nc1",
+          "width": 960,
+          "height": 600,
+          "contentScale": 1,
+          "sha256": "ec9db46ae76f6081ca4d0ee30a1ade54f4db0b7b59a08c3b3cc0205e05a771b1"
+        },
+        {
+          "label": "macroweight-nc2",
+          "width": 960,
+          "height": 600,
+          "contentScale": 1,
+          "sha256": "9fdb050ad7af3cf65ec6f30fae6fef4cd52d309f794a54b0abb8b297683c3d2c"
+        },
+        {
+          "label": "macroweight-after",
+          "width": 960,
+          "height": 600,
+          "contentScale": 1,
+          "sha256": "e083bce914fbd9a6a0f68e125de705c4dea294c5488d906e2407e33d6cecc095"
+        }
+      ],
+      "judgement": {
+        "noChangeCount": 0,
+        "changeCount": 104,
+        "verdict": "pass"
+      },
+      "crops": [
+        {
+          "path": "specs/krate-demo/probes/records/P1-04/macroweight-nc1.png",
+          "size": 731,
+          "sha256": "959af9cf503963a854ff6c253ccdd44efbf62b6594ea7d0ff66ec6d32a078416"
+        },
+        {
+          "path": "specs/krate-demo/probes/records/P1-04/macroweight-nc2.png",
+          "size": 731,
+          "sha256": "959af9cf503963a854ff6c253ccdd44efbf62b6594ea7d0ff66ec6d32a078416"
+        },
+        {
+          "path": "specs/krate-demo/probes/records/P1-04/macroweight-after.png",
+          "size": 776,
+          "sha256": "f78228a9acb548146d5b49572cc725beb630fc713df1472e45c367cf8887a0f3"
+        }
+      ]
+    },
+    {
+      "check": 3,
+      "control": "MorphPosition slider",
+      "id": 105,
+      "labels": [
+        "morphposition-nc1",
+        "morphposition-nc2",
+        "morphposition-after"
+      ],
+      "rect": {
+        "x": 344,
+        "y": 458,
+        "w": 476,
+        "h": 24,
+        "arithmetic": "origin = page-main (0,56) [editor.uidesc:148] + morph-anchor (8,332) [editor.uidesc:174] + morph-band (308,0) [editor.uidesc:184] + MorphPosition slider (28,70) [editor.uidesc:191] = (344,458); size (476,24); x = 344 x zoom 1 x scale 1 = 344; y = 458 x zoom 1 x scale 1 = 458; w = 476 x zoom 1 x scale 1 = 476; h = 24 x zoom 1 x scale 1 = 24"
+      },
+      "captures": [
+        {
+          "label": "morphposition-nc1",
+          "width": 960,
+          "height": 600,
+          "contentScale": 1,
+          "sha256": "de75852cdd969170ca1d49b7610c08b29da49fe95244600216b2a184fc125e4a"
+        },
+        {
+          "label": "morphposition-nc2",
+          "width": 960,
+          "height": 600,
+          "contentScale": 1,
+          "sha256": "dbfad9cb4cb63636943763abe7b195a7b638a9a9804acfa9f58b8caa45efa869"
+        },
+        {
+          "label": "morphposition-after",
+          "width": 960,
+          "height": 600,
+          "contentScale": 1,
+          "sha256": "6e28ded7e3f60958201ca2dd426d98e16acb48e13e416116e02e4b13397ff52c"
+        }
+      ],
+      "judgement": {
+        "noChangeCount": 0,
+        "changeCount": 6324,
+        "verdict": "pass"
+      },
+      "crops": [
+        {
+          "path": "specs/krate-demo/probes/records/P1-04/morphposition-slider-nc1.png",
+          "size": 217,
+          "sha256": "ca34e62487e45ec37ab383682a4ea1563a715c1435b2bf738950b26554045d19"
+        },
+        {
+          "path": "specs/krate-demo/probes/records/P1-04/morphposition-slider-nc2.png",
+          "size": 217,
+          "sha256": "ca34e62487e45ec37ab383682a4ea1563a715c1435b2bf738950b26554045d19"
+        },
+        {
+          "path": "specs/krate-demo/probes/records/P1-04/morphposition-slider-after.png",
+          "size": 297,
+          "sha256": "f620bc0cfbf26615b2b55382530a0d13410b803d73b9990db9840e7fa58c2568"
+        }
+      ]
+    },
+    {
+      "check": 4,
+      "control": "MorphPosition read-out",
+      "id": 105,
+      "labels": [
+        "morphposition-nc1",
+        "morphposition-nc2",
+        "morphposition-after"
+      ],
+      "rect": {
+        "x": 848,
+        "y": 460,
+        "w": 96,
+        "h": 20,
+        "arithmetic": "origin = page-main (0,56) [editor.uidesc:148] + morph-anchor (8,332) [editor.uidesc:174] + morph-band (308,0) [editor.uidesc:184] + MorphPosition read-out (532,72) [editor.uidesc:193] = (848,460); size (96,20); x = 848 x zoom 1 x scale 1 = 848; y = 460 x zoom 1 x scale 1 = 460; w = 96 x zoom 1 x scale 1 = 96; h = 20 x zoom 1 x scale 1 = 20"
+      },
+      "captures": [
+        {
+          "label": "morphposition-nc1",
+          "width": 960,
+          "height": 600,
+          "contentScale": 1,
+          "sha256": "de75852cdd969170ca1d49b7610c08b29da49fe95244600216b2a184fc125e4a"
+        },
+        {
+          "label": "morphposition-nc2",
+          "width": 960,
+          "height": 600,
+          "contentScale": 1,
+          "sha256": "dbfad9cb4cb63636943763abe7b195a7b638a9a9804acfa9f58b8caa45efa869"
+        },
+        {
+          "label": "morphposition-after",
+          "width": 960,
+          "height": 600,
+          "contentScale": 1,
+          "sha256": "6e28ded7e3f60958201ca2dd426d98e16acb48e13e416116e02e4b13397ff52c"
+        }
+      ],
+      "judgement": {
+        "noChangeCount": 0,
+        "changeCount": 101,
+        "verdict": "pass"
+      },
+      "crops": [
+        {
+          "path": "specs/krate-demo/probes/records/P1-04/morphposition-read-out-nc1.png",
+          "size": 269,
+          "sha256": "90d107acb0019ebcfcc8bda5f83f81b03cc0e4e50a99a8ef704d5d57d97a551c"
+        },
+        {
+          "path": "specs/krate-demo/probes/records/P1-04/morphposition-read-out-nc2.png",
+          "size": 269,
+          "sha256": "90d107acb0019ebcfcc8bda5f83f81b03cc0e4e50a99a8ef704d5d57d97a551c"
+        },
+        {
+          "path": "specs/krate-demo/probes/records/P1-04/morphposition-read-out-after.png",
+          "size": 304,
+          "sha256": "e4b495dd744245fcbffb283e029470e8112e2c529f8b23a1771827110b957bfc"
+        }
+      ]
+    }
+  ],
+  "check4": {
+    "paramString": {
+      "id": 105,
+      "text": "60%",
+      "value": 0.6
+    },
+    "text": "60%",
+    "userAnswer": "y"
+  },
+  "check1Readback": {
+    "afterCloseReadback": {
+      "stateBytes": 626,
+      "stateSha256": "eb4d544877f8740680eda154d2ad24f14f0f4c4f8d8baec0889efe5336cfccec",
+      "values": {
+        "1": 0,
+        "100": 1,
+        "105": 0,
+        "1001": 0
+      }
+    },
+    "afterCloseMacroWeight": {
+      "id": 100,
+      "value": 1
+    }
+  },
+  "spikeLog": {
+    "path": "F:\\tmp\\krate-demo-probes\\L1\\session-a\\spike-log.jsonl",
+    "size": 2710009,
+    "sha256": "58b91ad9212db85fcf2525faaedfc43960ac152eb4a8e417b6255367b8606251"
+  },
+  "strayStdoutBytes": 0,
+  "exitCode": 0
+}

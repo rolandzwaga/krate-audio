@@ -1256,6 +1256,17 @@ if(VSTWORK_BUILD_KRATE_RENDER)
 endif()
 
 # ==============================================================================
+# apps/krate-demo/probes/host-spike -- Krate Demo Phase 1 spike (never shipped)
+# ==============================================================================
+# Windows-only probe host (specs/krate-demo-phase1). OFF by default: no default build, CI leg or plugin lint builds it.
+# Configure it only in its own tree, build/krate-demo-probes (spec FR-009).
+option(VSTWORK_BUILD_KRATE_DEMO_PROBES "Build the Krate Demo Phase 1 host spike (Windows only)" OFF)
+
+if(VSTWORK_BUILD_KRATE_DEMO_PROBES AND WIN32)
+    add_subdirectory(apps/krate-demo/probes/host-spike)
+endif()
+
+# ==============================================================================
 # MSVC + Ninja: drop the flag copies a later one overrides
 # ==============================================================================
 # See "one value per flag" near the top. Runs last, once every target exists: the SDK's /W3 reaches a target through

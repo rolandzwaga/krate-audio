@@ -1,0 +1,375 @@
+{
+  "job": "p1-06-ramp",
+  "entry": "P1-06",
+  "kind": "steps",
+  "stepFile": "p1-06-ramp.json",
+  "variant": null,
+  "mode": null,
+  "command": "node apps/krate-demo/probes/driver/probe-driver.mjs --steps apps/krate-demo/probes/host-spike/steps/p1-06-ramp.json --record P1-06 --out F:\\tmp\\krate-demo-probes\\P1-06\\p1-06-ramp --exe F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe",
+  "exitCode": 0,
+  "timedOut": false,
+  "wallNsProvisional": "32507412000",
+  "childOutputTail": [
+    "P1-06: ok (exit 0)"
+  ],
+  "fr013": {
+    "outcome": "identical",
+    "processesBefore": [],
+    "processesAfter": [],
+    "listings": [
+      "listings-before.json",
+      "listings-after.json"
+    ]
+  },
+  "appData": [
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-sJ8Rnw\\krate-demo-appdata-F17dZU\\appdata"
+  ],
+  "checkRemoved": true,
+  "probeRoots": [
+    {
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-sJ8Rnw\\krate-demo-appdata-F17dZU",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-sJ8Rnw\\krate-demo-appdata-F17dZU\\appdata",
+      "removedBySpike": true,
+      "removedByLauncher": false,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": true
+    }
+  ],
+  "jobTempLeftovers": [],
+  "mediaDir": "F:\\tmp\\krate-demo-probes\\P1-06\\p1-06-ramp",
+  "media": [
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-06\\p1-06-ramp\\child-stderr.txt",
+      "size": 0,
+      "mtime": "2026-12-13T21:17:08.604Z",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-06\\p1-06-ramp\\child-stdout.txt",
+      "size": 19,
+      "mtime": "2026-12-13T21:17:08.604Z",
+      "sha256": "fb66a9b333648da63b8ebfb6b3384a85dde979fe6651cdbf0fa8541ae703831e"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-06\\p1-06-ramp\\command.txt",
+      "size": 285,
+      "mtime": "2026-12-13T21:16:36.177Z",
+      "sha256": "fc4ffda4b3f284cc2279b19685fa508bc73b3da1db69eed7e33e239d61dc1fb7"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-06\\p1-06-ramp\\driver-log.jsonl",
+      "size": 11106,
+      "mtime": "2026-12-13T21:16:38.588Z",
+      "sha256": "c215e3311c5bd21bc933d0ec79bacde54f3d08955721815da0723200a00871f7"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-06\\p1-06-ramp\\run.json",
+      "size": 8345,
+      "mtime": "2026-12-13T21:16:38.607Z",
+      "sha256": "a5d27220bd58430e1cacc5b7224306e97a77866a2f58652c4d6422938dcb5a9b"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-06\\p1-06-ramp\\spike-log.jsonl",
+      "size": 128091,
+      "mtime": "2026-12-13T21:16:38.589Z",
+      "sha256": "65e0338d21822f41d692cf7e9372542be49facca27c5b42368caa68f5d97adff"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-06\\p1-06-ramp\\spike-stderr.txt",
+      "size": 0,
+      "mtime": "2026-12-13T21:16:36.195Z",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "F:/tmp/krate-demo-probes/P1-06/ramp.wav",
+      "size": 809018,
+      "mtime": "2026-12-13T21:16:38.518Z",
+      "sha256": "ff221773f2294e264cd19f91206d7076ed9f9f39472b6c220fb03cf492c11bfb"
+    }
+  ],
+  "analysis": {
+    "driverRun": {
+      "ok": true,
+      "exitCode": 0,
+      "error": null,
+      "strayStdoutBytes": 0,
+      "probeRootRemoved": true,
+      "kills": [],
+      "wavMayBeTruncated": false
+    },
+    "callCount": 26,
+    "renders": [
+      {
+        "label": "schedule",
+        "wavPath": "F:/tmp/krate-demo-probes/P1-06/ramp.wav",
+        "baseSample": 96000,
+        "entries": 8
+      }
+    ],
+    "applied": {
+      "lines": 8,
+      "scheduledNotApplied": 0,
+      "recordsDropped": []
+    },
+    "stopSteps": [
+      {
+        "block": 392,
+        "by": "audio",
+        "event": "stop_step",
+        "name": "note_offs",
+        "noteOffs": 0,
+        "ns": "320442268034200",
+        "step": 1,
+        "thread": "ui",
+        "tid": 6952
+      },
+      {
+        "blocks": 395,
+        "by": "audio",
+        "event": "stop_step",
+        "extraBlocks": 2,
+        "lastBlock": 394,
+        "name": "extra_blocks",
+        "ns": "320442268060400",
+        "step": 2,
+        "thread": "ui",
+        "tid": 6952
+      },
+      {
+        "blocks": 395,
+        "by": "writer",
+        "event": "stop_step",
+        "frames": 101120,
+        "graceful": true,
+        "name": "wav_closed",
+        "ns": "320442268905800",
+        "step": 3,
+        "thread": "writer",
+        "tid": 68824
+      },
+      {
+        "by": "ui",
+        "event": "stop_step",
+        "name": "deactivate",
+        "ns": "320442269248200",
+        "setActive": 0,
+        "setProcessing": -2147467263,
+        "step": 4,
+        "thread": "ui",
+        "tid": 6952
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "note_offs",
+        "ns": "320442269640100",
+        "requestedNs": "320442247849800",
+        "step": 1,
+        "thread": "ui",
+        "tid": 6952,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "two_blocks",
+        "ns": "320442269655000",
+        "requestedNs": "320442247849800",
+        "step": 2,
+        "thread": "ui",
+        "tid": 6952,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "wav_closed",
+        "ns": "320442269667300",
+        "requestedNs": "320442247849800",
+        "step": 3,
+        "thread": "ui",
+        "tid": 6952,
+        "via": "ProcessLoop::requestNoteOffsAndStop",
+        "wavPath": "F:/tmp/krate-demo-probes/P1-06/ramp.wav"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "processing_off_inactive",
+        "ns": "320442269678100",
+        "requestedNs": "320442247849800",
+        "step": 4,
+        "thread": "ui",
+        "tid": 6952,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "event": "stop_step",
+        "name": "editor_closed",
+        "ns": "320442269692200",
+        "skipped": "editor not open",
+        "step": 5,
+        "thread": "ui",
+        "tid": 6952
+      },
+      {
+        "event": "stop_step",
+        "name": "plug_provider_released",
+        "ns": "320442339005800",
+        "step": 6,
+        "thread": "ui",
+        "tid": 6952
+      }
+    ],
+    "stateTransfers": [
+      {
+        "bytes": 626,
+        "event": "state_transfer",
+        "ns": "320440017154100",
+        "thread": "ui",
+        "tid": 6952,
+        "tresult": 0,
+        "where": "FR-020 step 2 (after initialize)"
+      }
+    ],
+    "runFailedLines": [],
+    "baseSample": 96000,
+    "withinBlock": {
+      "id": 105,
+      "points": 4,
+      "appliedLines": [
+        {
+          "entryIndex": 0,
+          "value": 0.25,
+          "scheduledSample": 96000,
+          "appliedSample": 96000,
+          "block": 375,
+          "offsetInBlock": 0
+        },
+        {
+          "entryIndex": 1,
+          "value": 0.5,
+          "scheduledSample": 96064,
+          "appliedSample": 96064,
+          "block": 375,
+          "offsetInBlock": 64
+        },
+        {
+          "entryIndex": 2,
+          "value": 0.75,
+          "scheduledSample": 96128,
+          "appliedSample": 96128,
+          "block": 375,
+          "offsetInBlock": 128
+        },
+        {
+          "entryIndex": 3,
+          "value": 1,
+          "scheduledSample": 96192,
+          "appliedSample": 96192,
+          "block": 375,
+          "offsetInBlock": 192
+        }
+      ],
+      "blocks": [
+        375
+      ],
+      "onTheirSample": true,
+      "controllerAfter": 1,
+      "lastValue": 1
+    },
+    "perBlock": {
+      "id": 100,
+      "points": 4,
+      "appliedLines": [
+        {
+          "entryIndex": 4,
+          "value": 0.6,
+          "scheduledSample": 98048,
+          "appliedSample": 98048,
+          "block": 383,
+          "offsetInBlock": 0
+        },
+        {
+          "entryIndex": 5,
+          "value": 0.7,
+          "scheduledSample": 98304,
+          "appliedSample": 98304,
+          "block": 384,
+          "offsetInBlock": 0
+        },
+        {
+          "entryIndex": 6,
+          "value": 0.8,
+          "scheduledSample": 98560,
+          "appliedSample": 98560,
+          "block": 385,
+          "offsetInBlock": 0
+        },
+        {
+          "entryIndex": 7,
+          "value": 0.9,
+          "scheduledSample": 98816,
+          "appliedSample": 98816,
+          "block": 386,
+          "offsetInBlock": 0
+        }
+      ],
+      "blocks": [
+        383,
+        384,
+        385,
+        386
+      ],
+      "onTheirSample": true,
+      "controllerAfter": 0.9,
+      "lastValue": 0.9
+    },
+    "droppedOrLate": []
+  },
+  "bars": [
+    {
+      "sc": "FR-033",
+      "name": "driver run completed (exit 0, run.json ok)",
+      "pass": true,
+      "detail": "exit 0"
+    },
+    {
+      "sc": "FR-033",
+      "name": "4 points of parameter 105 in one block, each queued at its own sample offset",
+      "pass": true,
+      "detail": "blocks [375], offsets [0,64,128,192]"
+    },
+    {
+      "sc": "FR-033",
+      "name": "4 points of parameter 100, one per block",
+      "pass": true,
+      "detail": "blocks [383,384,385,386]"
+    },
+    {
+      "sc": "FR-033",
+      "name": "controller half of parameter 105 ends at the ramp's last value",
+      "pass": true,
+      "detail": "1 vs 1"
+    },
+    {
+      "sc": "FR-033",
+      "name": "controller half of parameter 100 ends at the ramp's last value",
+      "pass": true,
+      "detail": "0.9 vs 0.9"
+    },
+    {
+      "sc": "SC-017",
+      "name": "FR-013 listings: identical, or inconclusive with a Krate module process",
+      "pass": true,
+      "detail": "identical"
+    },
+    {
+      "sc": "SC-017",
+      "name": "every probe root gone after the run",
+      "pass": true,
+      "detail": "krate-demo-appdata-F17dZU: removed by the spike"
+    }
+  ],
+  "pass": true
+}

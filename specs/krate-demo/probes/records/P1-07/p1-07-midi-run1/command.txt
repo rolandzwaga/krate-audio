@@ -1,0 +1,1 @@
+node apps/krate-demo/probes/driver/probe-driver.mjs --steps apps/krate-demo/probes/host-spike/steps/p1-07-midi.json --record P1-07 --variant run1 --out F:\tmp\krate-demo-probes\P1-07\p1-07-midi-run1 --exe F:\projects\iterum\build\krate-demo-probes\bin\Release\krate_demo_host_spike.exe

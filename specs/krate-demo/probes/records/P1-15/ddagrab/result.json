@@ -1,0 +1,314 @@
+{
+  "lane": "L3",
+  "probe": "P1-15",
+  "grabber": "ddagrab",
+  "steps": "apps/krate-demo/probes/host-spike/steps/l2-l3-change-series.json",
+  "wavOverride": "F:/tmp/krate-demo-probes/P1-15/ddagrab/change-series.wav",
+  "confirmedAt": "2026-12-13T23:06:00.442Z",
+  "run": {
+    "ok": true,
+    "ready": {
+      "log": "F:\\tmp\\krate-demo-probes\\P1-15\\ddagrab\\spike-log.jsonl",
+      "mode": "window",
+      "pid": 11540,
+      "port": null,
+      "threads": {
+        "ipc": 71236,
+        "ui": 53848
+      },
+      "transport": "stdio"
+    },
+    "args": [
+      "--module",
+      "F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3",
+      "--uid",
+      "94C64960F7E844BEB439A0F395AF84C9",
+      "--mode",
+      "window",
+      "--transport",
+      "stdio",
+      "--log",
+      "F:\\tmp\\krate-demo-probes\\P1-15\\ddagrab\\spike-log.jsonl",
+      "--stdout-guard",
+      "on",
+      "--probe-version",
+      "1"
+    ],
+    "exitCode": 0,
+    "strayStdoutBytes": 0
+  },
+  "probeRoot": {
+    "removedBySpike": true,
+    "deletedByLauncher": false,
+    "leftInPlace": false
+  },
+  "window": {
+    "className": "VSTSDK WindowClass",
+    "clientSize": {
+      "h": 600,
+      "w": 960
+    },
+    "exe": "krate_demo_host_spike.exe",
+    "monitorScale": 1.25,
+    "title": "KrateDemoProbe-11540"
+  },
+  "editor": {
+    "contentScaleOffered": true,
+    "forwardedScale": null,
+    "monitorScale": 1.25,
+    "size": {
+      "h": 600,
+      "w": 960
+    },
+    "title": "KrateDemoProbe-11540"
+  },
+  "pauses": [
+    {
+      "text": "Recorder ready? Press Enter.",
+      "answer": "ffmpeg recording (answered by the lane)"
+    },
+    {
+      "text": "Open one option menu and hover one control now, then press Enter.",
+      "answer": ""
+    }
+  ],
+  "clock": {
+    "exchanges": 50,
+    "offsetNs": "-6350",
+    "boundNs": "22250",
+    "minRttNs": "44500",
+    "index": 46,
+    "domain": "offset = spike steady_clock minus Node hrtime, ns (FR-008)"
+  },
+  "capture": {
+    "ffmpeg": "C:\\Users\\scab\\AppData\\Local\\Microsoft\\WinGet\\Links\\ffmpeg.EXE",
+    "args": [
+      "-hide_banner",
+      "-f",
+      "lavfi",
+      "-i",
+      "ddagrab=output_idx=0:framerate=60:draw_mouse=0",
+      "-vf",
+      "hwdownload,format=bgra",
+      "-c:v",
+      "libx264",
+      "-preset",
+      "ultrafast",
+      "-crf",
+      "0",
+      "-progress",
+      "pipe:1",
+      "-y",
+      "F:/tmp/krate-demo-probes/P1-15/ddagrab/ddagrab.mkv"
+    ],
+    "grabber": "ddagrab",
+    "outputIdx": 0,
+    "title": "KrateDemoProbe-11540",
+    "startDelayMs": 1168.1774,
+    "startDelayNs": "1168177400",
+    "tSpawnNs": "327010821440100",
+    "tFirstFrameNs": "327011989617500",
+    "tQuitNs": "327078548440600",
+    "progressFrames": 4012,
+    "droppedFrames": 55,
+    "duplicatedFrames": 0,
+    "progressReports": 133,
+    "endedWithProgressEnd": true,
+    "exitCode": 0,
+    "killed": false,
+    "errors": []
+  },
+  "analysis": {
+    "errors": [],
+    "file": {
+      "width": 2560,
+      "height": 1600,
+      "frameCount": 4012,
+      "avgFrameRate": "60/1",
+      "streamDuration": null,
+      "formatDuration": "67.834000",
+      "formatStartTime": "0.000000",
+      "packets": 4012,
+      "wallSeconds": 66.5588231,
+      "wallMethod": "tQuitNs - tFirstFrameNs (Node hrtime); true length longer by at most startDelayNs",
+      "frameStats": {
+        "count": 4012,
+        "expected": 3993.5293859999997,
+        "deviationPercent": 0.4625135366413527
+      }
+    },
+    "contentShares": {
+      "frames": 4012,
+      "black": 0,
+      "uniform": 0
+    },
+    "measuredNotBlack": true,
+    "frameTimes": "video packet pts (ffprobe packet=pts_time), relative to the first",
+    "timeline": {
+      "clockDomain": "Node process.hrtime.bigint() ns; spike times converted with the FR-008 offset (spike minus Node)",
+      "originLoNs": "327010821440100",
+      "originHiNs": "327011989617500",
+      "originSpanNs": 1168177400,
+      "originMethod": "the first frame in the file was captured between ffmpeg spawn and its first frame > 0 report",
+      "appliedEntries": 22,
+      "changes": 20
+    },
+    "noChangeInterval": {
+      "first": 102,
+      "last": 267,
+      "fromNoteOnToFirstChangeSeconds": 4.0003168,
+      "framesSeconds": 2.816
+    },
+    "movingInterval": {
+      "first": 336,
+      "last": 2632,
+      "framesSeconds": 38.816
+    },
+    "threshold": 495,
+    "identicalShare": 0.6071428571428571,
+    "movingIntervalAtLeast10s": true,
+    "sixFrames": [
+      {
+        "percent": 0,
+        "index": 0,
+        "seconds": 0,
+        "file": "F:/tmp/krate-demo-probes/P1-15/ddagrab/six-frames/frame-000pct.png",
+        "answer": "editor",
+        "answeredBy": "the user"
+      },
+      {
+        "percent": 20,
+        "index": 801,
+        "seconds": 13.567,
+        "file": "F:/tmp/krate-demo-probes/P1-15/ddagrab/six-frames/frame-020pct.png",
+        "answer": "editor",
+        "answeredBy": "the user"
+      },
+      {
+        "percent": 40,
+        "index": 1610,
+        "seconds": 27.133,
+        "file": "F:/tmp/krate-demo-probes/P1-15/ddagrab/six-frames/frame-040pct.png",
+        "answer": "editor",
+        "answeredBy": "the user"
+      },
+      {
+        "percent": 60,
+        "index": 2408,
+        "seconds": 40.683,
+        "file": "F:/tmp/krate-demo-probes/P1-15/ddagrab/six-frames/frame-060pct.png",
+        "answer": "editor",
+        "answeredBy": "the user"
+      },
+      {
+        "percent": 80,
+        "index": 3211,
+        "seconds": 54.25,
+        "file": "F:/tmp/krate-demo-probes/P1-15/ddagrab/six-frames/frame-080pct.png",
+        "answer": "editor",
+        "answeredBy": "the user"
+      },
+      {
+        "percent": 100,
+        "index": 4011,
+        "seconds": 67.817,
+        "file": "F:/tmp/krate-demo-probes/P1-15/ddagrab/six-frames/frame-100pct.png",
+        "answer": "editor",
+        "answeredBy": "the user"
+      }
+    ]
+  },
+  "fr052": {
+    "measuredNotBlack": true,
+    "sixFramesAllEditor": true,
+    "editorContentVisible": true
+  },
+  "fr055": {
+    "videoSeconds": [
+      6.5,
+      46.3
+    ],
+    "interaction": {
+      "fromNs": "327018538657400",
+      "toNs": "327057112922000"
+    },
+    "menu": "yes",
+    "tooltip": "no",
+    "answeredBy": "the user (FR-055); the agent claims nothing from the metrics"
+  },
+  "seed": {
+    "path": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-sKInY9\\appdata\\Krate Audio\\Profundum\\update_state.json",
+    "content": "{\"last_check_epoch\":1797203166}",
+    "sha256Before": "e0ee8d3c2feb6d4745987fbdc22713be0680565b7fad582b39208af174c55790",
+    "after": {
+      "path": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-sKInY9\\appdata\\Krate Audio\\Profundum\\update_state.json",
+      "size": 31,
+      "sha256": "e0ee8d3c2feb6d4745987fbdc22713be0680565b7fad582b39208af174c55790"
+    },
+    "equal": true
+  },
+  "listingsOutcome": "identical",
+  "media": [
+    {
+      "path": "F:/tmp/krate-demo-probes/P1-15/ddagrab/ddagrab.mkv",
+      "size": 74472497,
+      "sha256": "58fb68ce877c2f9db89203a5658fb28128557cb7ad4e45cdf7b9d155089aafac"
+    },
+    {
+      "path": "F:/tmp/krate-demo-probes/P1-15/ddagrab/change-series.wav",
+      "size": 26210362,
+      "sha256": "2ec12ad71a54faf8a122922d8dd61e9a0a103163d2363ad432bd9d043a930ce6"
+    },
+    {
+      "path": "F:/tmp/krate-demo-probes/P1-15/ddagrab/spike-log.jsonl",
+      "size": 3845231,
+      "sha256": "149fd276f812115f73b90b31fce516a198def2eebc66283dac3734422cb6b345"
+    },
+    {
+      "path": "F:/tmp/krate-demo-probes/P1-15/ddagrab/spike-stderr.txt",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "F:/tmp/krate-demo-probes/P1-15/ddagrab/driver-log.jsonl",
+      "size": 73015,
+      "sha256": "3d7c1b882dc305901f616425137795032f8c759704e443e33f58330c49c64d51"
+    },
+    {
+      "path": "F:/tmp/krate-demo-probes/P1-15/ddagrab/capture.json",
+      "size": 71303,
+      "sha256": "024cd0c28c958545cc4ca605371e3c2c92afc299a9476a1534a9451aea70384b"
+    },
+    {
+      "path": "F:/tmp/krate-demo-probes/P1-15/ddagrab/six-frames/frame-000pct.png",
+      "size": 444633,
+      "sha256": "b0e3c10aaff8d943a1bcb9adf064fb779370d88090bd50c74350ef889a596644"
+    },
+    {
+      "path": "F:/tmp/krate-demo-probes/P1-15/ddagrab/six-frames/frame-020pct.png",
+      "size": 448581,
+      "sha256": "b28c9614d358d6de6fbb5325ba99a02d5d11c68c0358a92f70412c412fcd4d4b"
+    },
+    {
+      "path": "F:/tmp/krate-demo-probes/P1-15/ddagrab/six-frames/frame-040pct.png",
+      "size": 479041,
+      "sha256": "424c75b6850d6a519712ace29175fb37110b6b55fe7528cdc6f8398e55f6a565"
+    },
+    {
+      "path": "F:/tmp/krate-demo-probes/P1-15/ddagrab/six-frames/frame-060pct.png",
+      "size": 448977,
+      "sha256": "01db1a2eb6b960790b48320060982dddec5d74bc29ecfc593c51a963df370ffc"
+    },
+    {
+      "path": "F:/tmp/krate-demo-probes/P1-15/ddagrab/six-frames/frame-080pct.png",
+      "size": 440010,
+      "sha256": "e67e0579c3c1a5030939523b50e792a8d42c4a23aa7a71383933688ed6361ed9"
+    },
+    {
+      "path": "F:/tmp/krate-demo-probes/P1-15/ddagrab/six-frames/frame-100pct.png",
+      "size": 438949,
+      "sha256": "0bec6d4405765896e027c9ba815e11eca3ff13defebb76a57672673e3e7f1b57"
+    }
+  ],
+  "failures": []
+}

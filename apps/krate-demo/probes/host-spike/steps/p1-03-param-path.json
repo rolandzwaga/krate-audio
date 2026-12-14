@@ -1,0 +1,41 @@
+{
+  "probe": 1,
+  "module": "build/windows-x64-release/VST3/Release/Profundum.vst3",
+  "uid": "94C64960F7E844BEB439A0F395AF84C9",
+  "plugin": "Profundum",
+  "mode": "headless",
+  "comment": "P1-03 (FR-030 to FR-033, FR-031 check 6, SC-010): for MacroWeight 100 -> 0.75, VoiceMode 1 -> 1.0 and MorphPosition 105 -> 0.6: set processor_first, get, fresh readback, display string; back to the plugin's own default (its ParameterInfo defaultNormalizedValue, saved by param_info) controller_first, readback; then thread_check with the first value.",
+  "steps": [
+    { "call": "load", "params": { "classId": "94C64960F7E844BEB439A0F395AF84C9", "sampleRate": 48000, "blockSize": 256 } },
+    { "call": "param_info", "params": { "id": 100 }, "saveAs": "info100" },
+    { "call": "param_info", "params": { "id": 1 }, "saveAs": "info1" },
+    { "call": "param_info", "params": { "id": 105 }, "saveAs": "info105" },
+    { "call": "process_start", "params": { "wavPath": "F:/tmp/krate-demo-probes/P1-03/run.wav" } },
+
+    { "call": "set_parameter", "params": { "id": 100, "value": 0.75, "path": "both", "order": "processor_first", "sampleOffset": 0 }, "comment": "MacroWeight" },
+    { "call": "get_parameter", "params": { "id": 100 } },
+    { "call": "readback", "params": { "ids": [100] } },
+    { "call": "param_string", "params": { "id": 100, "value": 0.75 } },
+    { "call": "set_parameter", "params": { "id": 100, "value": { "ref": "info100.defaultNormalizedValue" }, "path": "both", "order": "controller_first", "sampleOffset": 0 } },
+    { "call": "readback", "params": { "ids": [100] } },
+    { "call": "thread_check", "params": { "id": 100, "value": 0.75 } },
+
+    { "call": "set_parameter", "params": { "id": 1, "value": 1.0, "path": "both", "order": "processor_first", "sampleOffset": 0 }, "comment": "VoiceMode" },
+    { "call": "get_parameter", "params": { "id": 1 } },
+    { "call": "readback", "params": { "ids": [1] } },
+    { "call": "param_string", "params": { "id": 1, "value": 1.0 } },
+    { "call": "set_parameter", "params": { "id": 1, "value": { "ref": "info1.defaultNormalizedValue" }, "path": "both", "order": "controller_first", "sampleOffset": 0 } },
+    { "call": "readback", "params": { "ids": [1] } },
+    { "call": "thread_check", "params": { "id": 1, "value": 1.0 } },
+
+    { "call": "set_parameter", "params": { "id": 105, "value": 0.6, "path": "both", "order": "processor_first", "sampleOffset": 0 }, "comment": "MorphPosition" },
+    { "call": "get_parameter", "params": { "id": 105 } },
+    { "call": "readback", "params": { "ids": [105] } },
+    { "call": "param_string", "params": { "id": 105, "value": 0.6 } },
+    { "call": "set_parameter", "params": { "id": 105, "value": { "ref": "info105.defaultNormalizedValue" }, "path": "both", "order": "controller_first", "sampleOffset": 0 } },
+    { "call": "readback", "params": { "ids": [105] } },
+    { "call": "thread_check", "params": { "id": 105, "value": 0.6 } },
+
+    { "call": "stop" }
+  ]
+}
