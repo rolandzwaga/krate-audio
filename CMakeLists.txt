@@ -280,6 +280,9 @@ set(CMAKE_CXX_CLANG_TIDY "")
 
 add_subdirectory(${vst3sdk_SOURCE_DIR} ${PROJECT_BINARY_DIR}/vst3sdk)
 
+# One VSTGUI file is compiled from a corrected copy: an option menu's list in a zoomed editor on Linux.
+include(${CMAKE_SOURCE_DIR}/cmake/KrateVstguiPatch.cmake)
+
 # Build the AUv3 wrapper library (macOS + Xcode only).
 # The SDK only includes this under SMTG_ENABLE_VST3_PLUGIN_EXAMPLES, but our
 # plugins need auv3_wrapper_macos without pulling in all the example plugins.

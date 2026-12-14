@@ -10,9 +10,15 @@
 // Each case opens a real KrateVST3Editor into an X window, with the host loop offered only on the IPlugFrame, as
 // Carla does. They need an X server (CI runs them under xvfb-run); without DISPLAY they skip, or fail when
 // KRATE_REQUIRE_X11 is set.
+//
+// Also here, because it needs the same real frame: an option menu's list in a zoomed editor (user report 2026-12-14,
+// Bitwig on Linux, Gradus at 150 %). VSTGUI's GenericOptionMenu, the only menu Linux has, placed the list at
+// zoom x the menu's position; cmake/KrateVstguiPatch.cmake patches it at build time.
 // ==============================================================================
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "test_helpers/editor_lifecycle_harness.h"
 #include "ui/krate_vst3_editor.h"
@@ -20,6 +26,9 @@
 #include "pluginterfaces/base/funknownimpl.h"
 #include "public.sdk/source/vst/vsteditcontroller.h"
 #include "vstgui/lib/cframe.h"
+#include "vstgui/lib/controls/coptionmenu.h"
+#include "vstgui/lib/cviewcontainer.h"
+#include "vstgui/lib/events.h"
 #include "vstgui/lib/platform/linux/x11platform.h"
 #include "vstgui/lib/platform/platform_x11.h"
 
@@ -43,10 +52,29 @@ namespace {
 using Steinberg::Linux::FileDescriptor;
 using Steinberg::Linux::TimerInterval;
 
+// One X connection held open for the whole process. xvfb-run's server resets when its last client disconnects, and
+// a connect during that reset fails, so a case that connected right after another had let go found no server
+// (HostWindow's id stayed 0 in every second run of the zoom case's sections). The first connect retries for the same
+// reason: another test process may have just exited.
+void holdDisplayOpen() {
+    static xcb_connection_t* const held = [] {
+        xcb_connection_t* connection = xcb_connect(nullptr, nullptr);
+        for (int attempt = 0; attempt < 100 && xcb_connection_has_error(connection) != 0; ++attempt) {
+            xcb_disconnect(connection);
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            connection = xcb_connect(nullptr, nullptr);
+        }
+        return connection;
+    }();
+    (void)held;
+}
+
 void requireDisplay() {
     const char* display = std::getenv("DISPLAY");
-    if (display != nullptr && *display != '\0')
+    if (display != nullptr && *display != '\0') {
+        holdDisplayOpen();
         return;
+    }
     if (std::getenv("KRATE_REQUIRE_X11") != nullptr)
         FAIL("KRATE_REQUIRE_X11 is set but there is no X display (run under xvfb-run)");
     SKIP("no X display");
@@ -256,6 +284,87 @@ TEST_CASE("X events already in xcb's queue reach VSTGUI without new socket data"
         // Only the host's timers run; a readiness-based host would otherwise never call VSTGUI's handler again.
         plugFrame.fireTimers();
         CHECK(poll(&socket, 1, 1000) == 1);
+    }
+    controller.terminate();
+}
+
+namespace {
+
+// The list of the open option menu, in the frame's design coordinates. GenericOptionMenu runs a modal session whose
+// view covers the editor; that view's one child is the list (its border view).
+[[nodiscard]] VSTGUI::CRect openMenuListRect(VSTGUI::CFrame* frame) {
+    VSTGUI::CView* const modal = frame->getModalView();
+    REQUIRE(modal != nullptr);
+    VSTGUI::CViewContainer* const cover = modal->asViewContainer();
+    REQUIRE(cover != nullptr);
+    REQUIRE(cover->getNbViews() == 1);
+    return cover->getView(0)->getViewSize();
+}
+
+// Closes the open menu as a click beside the list does, then runs the host loop until its fade-out has ended the
+// modal session.
+void dismissOpenMenu(VSTGUI::CFrame* frame, const FakeX11PlugFrame& plugFrame) {
+    VSTGUI::MouseDownEvent down(VSTGUI::CPoint(1, 1), VSTGUI::MouseButton::Left);
+    frame->getModalView()->dispatchEvent(down);
+    for (int i = 0; i < 100 && frame->getModalView() != nullptr; ++i)
+        plugFrame.pump(std::chrono::milliseconds(20));
+    REQUIRE(frame->getModalView() == nullptr);
+}
+
+} // namespace
+
+// At 150 % the unpatched GenericOptionMenu opened the dropdown's list at (74, 72) instead of (60, 48), and the
+// code-popped menu's at (105, 45) instead of (70, 30): the position in window pixels, used as design coordinates.
+TEST_CASE("An option menu's list opens at the menu in a zoomed X11 editor", "[x11][editor][linux][zoom]") {
+    requireDisplay();
+    Krate::TestSupport::ensureVstguiInitialized();
+    const double zoom = GENERATE(1.0, 1.5);
+    CAPTURE(zoom);
+    const std::string uidesc = writeUidesc();  // a 200 x 120 editor
+    HostWindow host;
+    REQUIRE(host.id != 0);
+    X11TestController controller;
+    REQUIRE(controller.initialize(nullptr) == Steinberg::kResultOk);
+    FakeX11PlugFrame plugFrame;
+    {
+        OpenEditor open(controller, plugFrame, host.id, uidesc);
+        VSTGUI::CFrame* const frame = open.editor->getFrame();
+
+        // A dropdown inside a panel, as a .uidesc places one: at (60, 30) to (140, 48) in the editor.
+        auto* panel = new VSTGUI::CViewContainer(VSTGUI::CRect(40, 20, 190, 60));
+        auto* dropdown = new VSTGUI::COptionMenu(VSTGUI::CRect(20, 10, 100, 28), nullptr, -1);
+        dropdown->addEntry("One");
+        dropdown->addEntry("Two");
+        panel->addView(dropdown);
+        frame->addView(panel);
+
+        open.editor->setZoomFactor(zoom);
+        REQUIRE(frame->getTransform().m11 == Catch::Approx(zoom));
+        plugFrame.pump(std::chrono::milliseconds(100));
+
+        SECTION("a dropdown control: the list opens under it") {
+            REQUIRE(dropdown->popup());
+            const VSTGUI::CRect list = openMenuListRect(frame);
+            CAPTURE(list.left, list.top, list.right, list.bottom);
+            CHECK(list.left == Catch::Approx(60.0).margin(1.0));
+            CHECK(list.top == Catch::Approx(48.0).margin(1.0));
+            dismissOpenMenu(frame, plugFrame);
+        }
+
+        SECTION("a menu popped up from code: the list opens at the given point") {
+            // As the arp lanes open a step's menu (plugins/shared/src/ui/arp_condition_lane.h).
+            auto menu = VSTGUI::makeOwned<VSTGUI::COptionMenu>(VSTGUI::CRect(0, 0, 1, 1), nullptr, -1);
+            menu->addEntry("One");
+            menu->addEntry("Two");
+            bool closed = false;
+            REQUIRE(menu->popup(frame, VSTGUI::CPoint(70, 30), [&closed](VSTGUI::COptionMenu*) { closed = true; }));
+            const VSTGUI::CRect list = openMenuListRect(frame);
+            CAPTURE(list.left, list.top, list.right, list.bottom);
+            CHECK(list.left == Catch::Approx(70.0).margin(1.0));
+            CHECK(list.top == Catch::Approx(30.0).margin(1.0));
+            dismissOpenMenu(frame, plugFrame);
+            CHECK(closed);
+        }
     }
     controller.terminate();
 }
