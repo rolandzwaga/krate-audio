@@ -5,7 +5,11 @@ All notable changes to Ruinae will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.2.3] - 2026-12-14
+## [1.3.0] - 2026-12-14
+
+### Added
+
+- **Set every step of the arpeggiator's Condition, Chord or Inversion lane at once with Shift** *(shared lanes)* — Hold Shift when you pick a value in a step's menu, or when you click the step to open it, and the value goes to every step of the lane's length, where each step needed its own menu before (a Gradus user's request). A greyed last line in the step menu names the gesture.
 
 ### Fixed
 
