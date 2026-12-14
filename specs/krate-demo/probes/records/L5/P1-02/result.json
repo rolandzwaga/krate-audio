@@ -1,0 +1,41 @@
+{
+  "lane": "L5",
+  "steps": "apps/krate-demo/probes/host-spike/steps/p1-02-pacing.json",
+  "runOk": true,
+  "probeRootRemoved": true,
+  "figures": {
+    "blocks": 11260,
+    "samples": 2882560,
+    "wavFrames": 2882560,
+    "wavFramesEqualsBlocksTimes256": true,
+    "ringOverflow": false,
+    "droppedLogRecords": 0,
+    "lateBlocks": 169,
+    "latenessBlocksLogged": 11264,
+    "latenessMedianNs": 369767,
+    "latenessP99Ns": 7974034,
+    "latenessMaxNs": 18759367
+  },
+  "raw": [
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\L5\\P1-02\\run.json",
+      "size": 6583,
+      "sha256": "cf51aadc815f9de91d0098e3b7ea7ded17458e1fb030ea04ec7df187e0e84e01"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\L5\\P1-02\\spike-log.jsonl",
+      "size": 2945005,
+      "sha256": "32e2a464c8bfc0b73c93070642353f032f54d814287c6e7d9dfe3809c15b5b1b"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\L5\\P1-02\\spike-stderr.txt",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "F:/tmp/krate-demo-probes/P1-02/run.wav",
+      "size": 23068730,
+      "sha256": "24ab2862d7787d7de00eea30c7c7743e999dc4566101ec9b81107c76dce02cd0"
+    }
+  ]
+}

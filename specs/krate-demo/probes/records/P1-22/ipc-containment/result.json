@@ -1,0 +1,88 @@
+{
+  "job": "ipc-containment",
+  "entry": "P1-22",
+  "kind": "ipc",
+  "stepFile": null,
+  "variant": null,
+  "mode": "containment",
+  "command": "node apps/krate-demo/probes/ipc/ipc-probe.mjs --mode containment --record F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-22\\ipc-containment\\ipc-probe",
+  "exitCode": 0,
+  "timedOut": false,
+  "wallNsProvisional": "2163729000",
+  "childOutputTail": [
+    "ipc-probe containment: ok -> specs\\krate-demo\\probes\\records\\P1-22\\ipc-containment\\ipc-probe\\ipc-containment.json"
+  ],
+  "fr013": {
+    "outcome": "identical",
+    "processesBefore": [],
+    "processesAfter": [],
+    "listings": [
+      "listings-before.json",
+      "listings-after.json"
+    ]
+  },
+  "appData": [
+    null,
+    null
+  ],
+  "checkRemoved": true,
+  "probeRoots": [
+    {
+      "probeRoot": "krate-demo-appdata-DLpfU3",
+      "appData": null,
+      "removedBySpike": false,
+      "removedByLauncher": true,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": false
+    },
+    {
+      "probeRoot": "krate-demo-appdata-YCN4BF",
+      "appData": null,
+      "removedBySpike": false,
+      "removedByLauncher": true,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": false
+    }
+  ],
+  "jobTempLeftovers": [],
+  "mediaDir": "F:\\tmp\\krate-demo-probes\\P1-22\\ipc-containment",
+  "media": [],
+  "analysis": {
+    "mode": "containment",
+    "probeRecord": {
+      "path": "F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-22\\ipc-containment\\ipc-probe\\ipc-containment.json",
+      "size": 11711,
+      "mtime": "2026-12-13T21:22:49.994Z",
+      "sha256": "96255b7dd857e7a6cebfd3ef7cdaac5882166db5e3f246e18d6227a6894713f2"
+    },
+    "probePass": true,
+    "probeFailures": [],
+    "privateTempRemoved": true,
+    "leftoverProbeRoots": [
+      "krate-demo-appdata-DLpfU3",
+      "krate-demo-appdata-YCN4BF"
+    ],
+    "movedLogs": []
+  },
+  "bars": [
+    {
+      "sc": "SC-016",
+      "name": "ipc-probe --mode containment: exit 0 (its functional bars, plan §3.5)",
+      "pass": true,
+      "detail": "exit 0, record pass true"
+    },
+    {
+      "sc": "SC-017",
+      "name": "FR-013 listings: identical, or inconclusive with a Krate module process",
+      "pass": true,
+      "detail": "identical"
+    },
+    {
+      "sc": "SC-017",
+      "name": "every probe root gone after the run",
+      "pass": true,
+      "detail": "krate-demo-appdata-DLpfU3: removed by the launcher, krate-demo-appdata-YCN4BF: removed by the launcher"
+    }
+  ],
+  "pass": true
+}

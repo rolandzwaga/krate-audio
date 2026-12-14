@@ -1,0 +1,35 @@
+{
+  "probe": 1,
+  "module": "build/windows-x64-release/VST3/Release/Profundum.vst3",
+  "uid": "94C64960F7E844BEB439A0F395AF84C9",
+  "plugin": "Profundum",
+  "mode": "window",
+  "seedUpdateCheck": true,
+  "steps": [
+    { "call": "load", "params": { "sampleRate": 48000, "blockSize": 256 } },
+    { "call": "process_start", "params": { "wavPath": "F:/tmp/krate-demo-probes/P1-05/change-series.wav" } },
+    { "call": "editor_open", "saveAs": "editor" },
+    { "call": "window_info", "saveAs": "window" },
+    { "pause": "Recorder ready? Press Enter.", "answerKey": "recorderReady" },
+    {
+      "schedule": {
+        "startDelaySamples": 25600,
+        "entries": [
+          { "offset": 0, "op": "note_on", "channel": 0, "pitch": 36, "velocity": 0.7874015748031497 },
+          { "offset": 3168000, "op": "note_off", "channel": 0, "pitch": 36, "velocity": 0 }
+        ],
+        "changes": {
+          "id": 105,
+          "values": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0],
+          "everySamples": 96000,
+          "offset": 192000,
+          "toController": true
+        }
+      }
+    },
+    { "pause": "Open one option menu and hover one control now, then press Enter.", "answerKey": "menuAndHoverDone" },
+    { "waitSamples": { "ref": "schedule.end", "plus": 0 } },
+    { "snapshot": "appdata", "saveAs": "appdataBeforeStop" },
+    { "call": "stop" }
+  ]
+}

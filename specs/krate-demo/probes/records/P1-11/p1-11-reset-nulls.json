@@ -1,0 +1,80 @@
+{
+  "analysis": "p1-11-reset-nulls",
+  "entry": "P1-11",
+  "inputs": [
+    "specs/krate-demo/probes/records/P1-11/p1-11-reset-routes/result.json",
+    "specs/krate-demo/probes/records/P1-11/p1-11-reset-fresh-default/result.json",
+    "specs/krate-demo/probes/records/P1-11/p1-11-reset-fresh-preset/result.json"
+  ],
+  "routes": [
+    {
+      "route": "set_state",
+      "reference": "fresh-default",
+      "routeBase": 25856,
+      "referenceBase": 96000,
+      "lenSamples": 96000,
+      "nullDbPerChannel": [
+        58.66033023536843,
+        58.64445564026912
+      ],
+      "nullDb": 58.64445564026912,
+      "nsProvisional": 135800,
+      "stateSha256": "ae1daeb05bde1e5293a300810cc342370df40dab51665c5e1b669ef1fd5b62d8",
+      "stateEqualsInitial": true,
+      "stateComparison": "against the initial get_state"
+    },
+    {
+      "route": "preset",
+      "reference": "fresh-preset",
+      "routeBase": 151296,
+      "referenceBase": 96000,
+      "lenSamples": 96000,
+      "nullDbPerChannel": [
+        31.080225075959902,
+        31.07442766367801
+      ],
+      "nullDb": 31.07442766367801,
+      "nsProvisional": 418000,
+      "stateSha256": "555748e0af20b2b4c78a8504f3a6d97394cf7a782244ff83bb7ef99af253ae9f",
+      "stateEqualsInitial": false,
+      "stateComparison": "no reference: p1-11-reset.json takes no state reading of the fresh-preset instance"
+    },
+    {
+      "route": "recreate",
+      "reference": "fresh-default",
+      "routeBase": 96000,
+      "referenceBase": 96000,
+      "lenSamples": 96000,
+      "nullDbPerChannel": [
+        ">= 300",
+        ">= 300"
+      ],
+      "nullDb": ">= 300",
+      "nsProvisional": 183365200,
+      "stateSha256": "ae1daeb05bde1e5293a300810cc342370df40dab51665c5e1b669ef1fd5b62d8",
+      "stateEqualsInitial": true,
+      "stateComparison": "against the initial get_state"
+    }
+  ],
+  "bars": [
+    {
+      "sc": "SC-014",
+      "name": "set_state: time, state comparison and 2 s null against fresh-default",
+      "pass": true,
+      "detail": "null 58.64445564026912 dB, state equal true, bases 25856/96000"
+    },
+    {
+      "sc": "SC-014",
+      "name": "preset: time, state comparison and 2 s null against fresh-preset",
+      "pass": true,
+      "detail": "null 31.07442766367801 dB, state equal false, bases 151296/96000"
+    },
+    {
+      "sc": "SC-014",
+      "name": "recreate: time, state comparison and 2 s null against fresh-default",
+      "pass": true,
+      "detail": "null >= 300 dB, state equal true, bases 96000/96000"
+    }
+  ],
+  "pass": true
+}

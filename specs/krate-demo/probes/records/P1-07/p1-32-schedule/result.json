@@ -1,0 +1,635 @@
+{
+  "job": "p1-32-schedule",
+  "entry": "P1-07",
+  "kind": "steps",
+  "stepFile": "p1-32-schedule.json",
+  "variant": null,
+  "mode": null,
+  "command": "node apps/krate-demo/probes/driver/probe-driver.mjs --steps apps/krate-demo/probes/host-spike/steps/p1-32-schedule.json --record P1-07 --out F:\\tmp\\krate-demo-probes\\P1-07\\p1-32-schedule --exe F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe",
+  "exitCode": 0,
+  "timedOut": false,
+  "wallNsProvisional": "70438427500",
+  "childOutputTail": [
+    "P1-07: ok (exit 0)"
+  ],
+  "fr013": {
+    "outcome": "identical",
+    "processesBefore": [],
+    "processesAfter": [],
+    "listings": [
+      "listings-before.json",
+      "listings-after.json"
+    ]
+  },
+  "appData": [
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-XV9B27\\krate-demo-appdata-Ql7loq\\appdata"
+  ],
+  "checkRemoved": true,
+  "probeRoots": [
+    {
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-XV9B27\\krate-demo-appdata-Ql7loq",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-XV9B27\\krate-demo-appdata-Ql7loq\\appdata",
+      "removedBySpike": true,
+      "removedByLauncher": false,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": true
+    }
+  ],
+  "jobTempLeftovers": [],
+  "mediaDir": "F:\\tmp\\krate-demo-probes\\P1-07\\p1-32-schedule",
+  "media": [
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-07\\p1-32-schedule\\child-stderr.txt",
+      "size": 0,
+      "mtime": "2026-12-13T20:13:50.602Z",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-07\\p1-32-schedule\\child-stdout.txt",
+      "size": 19,
+      "mtime": "2026-12-13T20:13:50.602Z",
+      "sha256": "ed51d655dfff58ca881632e2fa1f76c191b32e478386c61d4f3c3b44583b485c"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-07\\p1-32-schedule\\command.txt",
+      "size": 293,
+      "mtime": "2026-12-13T20:12:40.233Z",
+      "sha256": "d1a19abc14f2eb8c03106f721ba7aed6b83900d83d017126b91388d1231fe5f5"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-07\\p1-32-schedule\\driver-log.jsonl",
+      "size": 129183,
+      "mtime": "2026-12-13T20:13:20.592Z",
+      "sha256": "521271a49d71c8084104c99bda4930972de573eb52617c312dda2815a8ca515b"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-07\\p1-32-schedule\\run.json",
+      "size": 12036,
+      "mtime": "2026-12-13T20:13:20.606Z",
+      "sha256": "801cf572febd441792f2bb57c68af2e1606cd1423c560c5a2de0a21539a6bf20"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-07\\p1-32-schedule\\spike-log.jsonl",
+      "size": 1989716,
+      "mtime": "2026-12-13T20:13:20.593Z",
+      "sha256": "dc5a21085687744ca306efc8e027cdf3918a01b7432b1583c1da16dcde99d3f1"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-07\\p1-32-schedule\\spike-stderr.txt",
+      "size": 0,
+      "mtime": "2026-12-13T20:12:40.249Z",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "F:/tmp/krate-demo-probes/P1-07/sc032.wav",
+      "size": 15392826,
+      "mtime": "2026-12-13T20:13:20.529Z",
+      "sha256": "08f40bff69d6f1772dbeb2eb1f662f912ac2da93ea5bcb081a70efe09dd8249f"
+    }
+  ],
+  "analysis": {
+    "driverRun": {
+      "ok": true,
+      "exitCode": 0,
+      "error": null,
+      "strayStdoutBytes": 0,
+      "probeRootRemoved": true
+    },
+    "callCount": 373,
+    "renders": [
+      {
+        "label": "schedule",
+        "wavPath": "F:/tmp/krate-demo-probes/P1-07/sc032.wav",
+        "baseSample": 96000,
+        "entries": 26
+      }
+    ],
+    "applied": {
+      "lines": 26,
+      "scheduledNotApplied": 0,
+      "recordsDropped": []
+    },
+    "stopSteps": [
+      {
+        "block": 7513,
+        "by": "audio",
+        "event": "stop_step",
+        "name": "note_offs",
+        "noteOffs": 0,
+        "ns": "316644279704800",
+        "step": 1,
+        "thread": "ui",
+        "tid": 62088
+      },
+      {
+        "blocks": 7516,
+        "by": "audio",
+        "event": "stop_step",
+        "extraBlocks": 2,
+        "lastBlock": 7515,
+        "name": "extra_blocks",
+        "ns": "316644279731200",
+        "step": 2,
+        "thread": "ui",
+        "tid": 62088
+      },
+      {
+        "blocks": 7516,
+        "by": "writer",
+        "event": "stop_step",
+        "frames": 1924096,
+        "graceful": true,
+        "name": "wav_closed",
+        "ns": "316644280232100",
+        "step": 3,
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "by": "ui",
+        "event": "stop_step",
+        "name": "deactivate",
+        "ns": "316644280503700",
+        "setActive": 0,
+        "setProcessing": -2147467263,
+        "step": 4,
+        "thread": "ui",
+        "tid": 62088
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "note_offs",
+        "ns": "316644280822200",
+        "requestedNs": "316644263635500",
+        "step": 1,
+        "thread": "ui",
+        "tid": 62088,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "two_blocks",
+        "ns": "316644280833100",
+        "requestedNs": "316644263635500",
+        "step": 2,
+        "thread": "ui",
+        "tid": 62088,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "wav_closed",
+        "ns": "316644280842300",
+        "requestedNs": "316644263635500",
+        "step": 3,
+        "thread": "ui",
+        "tid": 62088,
+        "via": "ProcessLoop::requestNoteOffsAndStop",
+        "wavPath": "F:/tmp/krate-demo-probes/P1-07/sc032.wav"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "processing_off_inactive",
+        "ns": "316644280849700",
+        "requestedNs": "316644263635500",
+        "step": 4,
+        "thread": "ui",
+        "tid": 62088,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "event": "stop_step",
+        "name": "editor_closed",
+        "ns": "316644280859200",
+        "skipped": "editor not open",
+        "step": 5,
+        "thread": "ui",
+        "tid": 62088
+      },
+      {
+        "event": "stop_step",
+        "name": "plug_provider_released",
+        "ns": "316644342518400",
+        "step": 6,
+        "thread": "ui",
+        "tid": 62088
+      }
+    ],
+    "runFailedLines": [],
+    "uploadCalls": 1,
+    "baseSample": 96000,
+    "entries": 26,
+    "appliedLines": [
+      {
+        "appliedSample": 96000,
+        "baseSample": 96000,
+        "block": 375,
+        "entryIndex": 0,
+        "event": "applied",
+        "ns": "316606199616700",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 96000,
+        "startNs": "316606199513900",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 96000,
+        "baseSample": 96000,
+        "block": 375,
+        "entryIndex": 1,
+        "event": "applied",
+        "ns": "316606199651500",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 96000,
+        "startNs": "316606199513900",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 144000,
+        "baseSample": 96000,
+        "block": 562,
+        "entryIndex": 2,
+        "event": "applied",
+        "ns": "316607198275800",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 144000,
+        "startNs": "316607198267000",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 192000,
+        "baseSample": 96000,
+        "block": 750,
+        "entryIndex": 3,
+        "event": "applied",
+        "ns": "316608200504800",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 192000,
+        "startNs": "316608199452300",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 232870,
+        "baseSample": 96000,
+        "block": 909,
+        "entryIndex": 4,
+        "event": "applied",
+        "ns": "316609048181400",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 232870,
+        "startNs": "316609047510800",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 280870,
+        "baseSample": 96000,
+        "block": 1097,
+        "entryIndex": 5,
+        "event": "applied",
+        "ns": "316610050215100",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 280870,
+        "startNs": "316610050112300",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 288000,
+        "baseSample": 96000,
+        "block": 1125,
+        "entryIndex": 6,
+        "event": "applied",
+        "ns": "316610200196600",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 288000,
+        "startNs": "316610199600800",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 369740,
+        "baseSample": 96000,
+        "block": 1444,
+        "entryIndex": 7,
+        "event": "applied",
+        "ns": "316611900962600",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 369740,
+        "startNs": "316611900927200",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 384000,
+        "baseSample": 96000,
+        "block": 1500,
+        "entryIndex": 8,
+        "event": "applied",
+        "ns": "316612201527300",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 384000,
+        "startNs": "316612200004100",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 417740,
+        "baseSample": 96000,
+        "block": 1631,
+        "entryIndex": 9,
+        "event": "applied",
+        "ns": "316612899316400",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 417740,
+        "startNs": "316612898246700",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 480000,
+        "baseSample": 96000,
+        "block": 1875,
+        "entryIndex": 10,
+        "event": "applied",
+        "ns": "316614200110800",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 480000,
+        "startNs": "316614199526700",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 576000,
+        "baseSample": 96000,
+        "block": 2250,
+        "entryIndex": 11,
+        "event": "applied",
+        "ns": "316616200535000",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 576000,
+        "startNs": "316616199479300",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 672000,
+        "baseSample": 96000,
+        "block": 2625,
+        "entryIndex": 12,
+        "event": "applied",
+        "ns": "316618199970700",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 672000,
+        "startNs": "316618199796700",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 768000,
+        "baseSample": 96000,
+        "block": 3000,
+        "entryIndex": 13,
+        "event": "applied",
+        "ns": "316620200558900",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 768000,
+        "startNs": "316620199833900",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 864000,
+        "baseSample": 96000,
+        "block": 3375,
+        "entryIndex": 14,
+        "event": "applied",
+        "ns": "316622199906500",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 864000,
+        "startNs": "316622199805400",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 960000,
+        "baseSample": 96000,
+        "block": 3750,
+        "entryIndex": 15,
+        "event": "applied",
+        "ns": "316624200902300",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 960000,
+        "startNs": "316624199397400",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 1056000,
+        "baseSample": 96000,
+        "block": 4125,
+        "entryIndex": 16,
+        "event": "applied",
+        "ns": "316626200389700",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 1056000,
+        "startNs": "316626199628700",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 1152000,
+        "baseSample": 96000,
+        "block": 4500,
+        "entryIndex": 17,
+        "event": "applied",
+        "ns": "316628199710300",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 1152000,
+        "startNs": "316628199581400",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 1248000,
+        "baseSample": 96000,
+        "block": 4875,
+        "entryIndex": 18,
+        "event": "applied",
+        "ns": "316630200519400",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 1248000,
+        "startNs": "316630199444200",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 1344000,
+        "baseSample": 96000,
+        "block": 5250,
+        "entryIndex": 19,
+        "event": "applied",
+        "ns": "316632201464900",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 1344000,
+        "startNs": "316632199424800",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 1440000,
+        "baseSample": 96000,
+        "block": 5625,
+        "entryIndex": 20,
+        "event": "applied",
+        "ns": "316634201009100",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 1440000,
+        "startNs": "316634199989400",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 1536000,
+        "baseSample": 96000,
+        "block": 6000,
+        "entryIndex": 21,
+        "event": "applied",
+        "ns": "316636199410300",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 1536000,
+        "startNs": "316636199370400",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 1632000,
+        "baseSample": 96000,
+        "block": 6375,
+        "entryIndex": 22,
+        "event": "applied",
+        "ns": "316638200717800",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 1632000,
+        "startNs": "316638199980900",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 1728000,
+        "baseSample": 96000,
+        "block": 6750,
+        "entryIndex": 23,
+        "event": "applied",
+        "ns": "316640199863600",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 1728000,
+        "startNs": "316640199691400",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 1824000,
+        "baseSample": 96000,
+        "block": 7125,
+        "entryIndex": 24,
+        "event": "applied",
+        "ns": "316642201190100",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 1824000,
+        "startNs": "316642199456300",
+        "thread": "writer",
+        "tid": 68628
+      },
+      {
+        "appliedSample": 1920000,
+        "baseSample": 96000,
+        "block": 7500,
+        "entryIndex": 25,
+        "event": "applied",
+        "ns": "316644201470300",
+        "producerThread": "audio",
+        "producerTid": 34336,
+        "scheduledSample": 1920000,
+        "startNs": "316644200307100",
+        "thread": "writer",
+        "tid": 68628
+      }
+    ],
+    "mismatched": [],
+    "liveAppliedBetween": [],
+    "liveCallsAfterUpload": []
+  },
+  "bars": [
+    {
+      "sc": "SC-032",
+      "name": "driver run completed (exit 0, run.json ok)",
+      "pass": true,
+      "detail": "exit 0"
+    },
+    {
+      "sc": "SC-032",
+      "name": "the schedule arrived as one upload_schedule call",
+      "pass": true,
+      "detail": "1 upload(s)"
+    },
+    {
+      "sc": "SC-032",
+      "name": "an applied line for every entry, scheduledSample === appliedSample",
+      "pass": true,
+      "detail": "26/26 applied, 0 mismatched"
+    },
+    {
+      "sc": "SC-032",
+      "name": "no live set_parameter or note between the first and the last entry",
+      "pass": true,
+      "detail": "0 live_applied line(s), 0 live call(s)"
+    },
+    {
+      "sc": "SC-017",
+      "name": "FR-013 listings: identical, or inconclusive with a Krate module process",
+      "pass": true,
+      "detail": "identical"
+    },
+    {
+      "sc": "SC-017",
+      "name": "every probe root gone after the run",
+      "pass": true,
+      "detail": "krate-demo-appdata-Ql7loq: removed by the spike"
+    }
+  ],
+  "pass": true
+}

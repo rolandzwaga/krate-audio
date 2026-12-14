@@ -1,0 +1,2433 @@
+{
+  "lane": "L4",
+  "command": "node specs/krate-demo-phase1/evidence/lane-l4-unattended.js",
+  "startedAt": "2026-12-13T22:52:44.830Z",
+  "runs": [
+    {
+      "n": 1,
+      "kind": "hands-off",
+      "dir": "F:/tmp/krate-demo-probes/P1-19/run1",
+      "wavPath": "F:/tmp/krate-demo-probes/P1-19/run1/run1.wav",
+      "driverLogPath": "F:/tmp/krate-demo-probes/P1-19/run1/driver-log.jsonl",
+      "promptsDuringRun": [],
+      "ok": true,
+      "args": [
+        "--module",
+        "F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3",
+        "--uid",
+        "94C64960F7E844BEB439A0F395AF84C9",
+        "--mode",
+        "window",
+        "--transport",
+        "stdio",
+        "--log",
+        "F:\\tmp\\krate-demo-probes\\P1-19\\run1\\spike-log.jsonl",
+        "--stdout-guard",
+        "on",
+        "--probe-version",
+        "1"
+      ],
+      "ready": {
+        "log": "F:\\tmp\\krate-demo-probes\\P1-19\\run1\\spike-log.jsonl",
+        "mode": "window",
+        "pid": 57132,
+        "port": null,
+        "threads": {
+          "ipc": 33872,
+          "ui": 64684
+        },
+        "transport": "stdio"
+      },
+      "logPath": "F:\\tmp\\krate-demo-probes\\P1-19\\run1\\spike-log.jsonl",
+      "seed": {
+        "path": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-V4RI5x\\appdata\\Krate Audio\\Profundum\\update_state.json",
+        "content": "{\"last_check_epoch\":1797202371}",
+        "sha256": "ceb9e1f89352b60c7e76c14631be72fc3efa714cc4f3b04762ef1d981a709631"
+      },
+      "reading1": {
+        "updateState": {
+          "path": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-V4RI5x\\appdata\\Krate Audio\\Profundum\\update_state.json",
+          "size": 31,
+          "sha256": "ceb9e1f89352b60c7e76c14631be72fc3efa714cc4f3b04762ef1d981a709631"
+        },
+        "uiState": "absent",
+        "files": [
+          {
+            "relPath": "Krate Audio/Profundum/update_state.json",
+            "size": 31,
+            "sha256": "ceb9e1f89352b60c7e76c14631be72fc3efa714cc4f3b04762ef1d981a709631"
+          }
+        ]
+      },
+      "load": {
+        "classInfo": {
+          "category": "Audio Module Class",
+          "cid": "94C64960F7E844BEB439A0F395AF84C9",
+          "name": "Profundum",
+          "sdkVersion": "VST 3.8.1",
+          "vendor": "Krate Audio",
+          "version": "1.1.2.1"
+        },
+        "controllerCid": "449C9192E39F4DA0AD6E7BCA260F4CA0",
+        "loadNs": 187171900,
+        "moduleInfoPath": "F:/projects/iterum/build/windows-x64-release/VST3/Release/Profundum.vst3/Contents/Resources/moduleinfo.json",
+        "paramCount": 95,
+        "setupCalls": [
+          {
+            "call": "SpikePlugProvider::initializeWithLogging",
+            "ns": "326215307281300",
+            "thread": "ui",
+            "tresult": 0
+          },
+          {
+            "call": "IEditController::setComponentHandler",
+            "ns": "326215307308000",
+            "thread": "ui",
+            "tresult": 0
+          },
+          {
+            "call": "IComponent::getState",
+            "ns": "326215307330700",
+            "thread": "ui",
+            "tresult": 0
+          },
+          {
+            "call": "IEditController::setComponentState",
+            "ns": "326215307365300",
+            "thread": "ui",
+            "tresult": 0
+          },
+          {
+            "call": "IComponent::activateBus(kEvent, kInput, 0, true)",
+            "ns": "326215307371900",
+            "thread": "ui",
+            "tresult": 0
+          },
+          {
+            "call": "IComponent::activateBus(kAudio, kOutput, 0, true)",
+            "ns": "326215307378400",
+            "thread": "ui",
+            "tresult": 0
+          },
+          {
+            "call": "IAudioProcessor::setupProcessing",
+            "ns": "326215447703000",
+            "thread": "ui",
+            "tresult": 0
+          },
+          {
+            "call": "IComponent::setActive(true)",
+            "ns": "326215447786600",
+            "thread": "ui",
+            "tresult": 0
+          },
+          {
+            "call": "IAudioProcessor::setProcessing(true)",
+            "ns": "326215447792900",
+            "thread": "ui",
+            "tresult": -2147467263
+          }
+        ]
+      },
+      "window": {
+        "className": "VSTSDK WindowClass",
+        "clientSize": {
+          "h": 600,
+          "w": 960
+        },
+        "exe": "krate_demo_host_spike.exe",
+        "monitorScale": 1.25,
+        "title": "KrateDemoProbe-57132"
+      },
+      "editor": {
+        "contentScaleOffered": true,
+        "forwardedScale": null,
+        "monitorScale": 1.25,
+        "size": {
+          "h": 600,
+          "w": 960
+        },
+        "title": "KrateDemoProbe-57132"
+      },
+      "clockSync": {
+        "exchanges": [
+          {
+            "t0": "326215481743700",
+            "s": "326215481820000",
+            "t1": "326215484466400"
+          },
+          {
+            "t0": "326215484505200",
+            "s": "326215484677600",
+            "t1": "326215484818900"
+          },
+          {
+            "t0": "326215484824600",
+            "s": "326215484971100",
+            "t1": "326215485161800"
+          },
+          {
+            "t0": "326215485167300",
+            "s": "326215485230600",
+            "t1": "326215485319100"
+          },
+          {
+            "t0": "326215485322500",
+            "s": "326215485374900",
+            "t1": "326215485508700"
+          },
+          {
+            "t0": "326215485514300",
+            "s": "326215485629900",
+            "t1": "326215485823300"
+          },
+          {
+            "t0": "326215485829800",
+            "s": "326215485883900",
+            "t1": "326215486105400"
+          },
+          {
+            "t0": "326215486111900",
+            "s": "326215486168900",
+            "t1": "326215486226900"
+          },
+          {
+            "t0": "326215486229900",
+            "s": "326215486265800",
+            "t1": "326215486360500"
+          },
+          {
+            "t0": "326215486367700",
+            "s": "326215486448000",
+            "t1": "326215486547800"
+          },
+          {
+            "t0": "326215486554000",
+            "s": "326215486612900",
+            "t1": "326215486735600"
+          },
+          {
+            "t0": "326215486742300",
+            "s": "326215486794400",
+            "t1": "326215486920900"
+          },
+          {
+            "t0": "326215486926200",
+            "s": "326215487062700",
+            "t1": "326215487254200"
+          },
+          {
+            "t0": "326215487260400",
+            "s": "326215487390800",
+            "t1": "326215487551400"
+          },
+          {
+            "t0": "326215487557500",
+            "s": "326215487615600",
+            "t1": "326215487876300"
+          },
+          {
+            "t0": "326215487883000",
+            "s": "326215488010000",
+            "t1": "326215488177200"
+          },
+          {
+            "t0": "326215488183100",
+            "s": "326215488234700",
+            "t1": "326215488444600"
+          },
+          {
+            "t0": "326215488450600",
+            "s": "326215488507000",
+            "t1": "326215488583100"
+          },
+          {
+            "t0": "326215488586500",
+            "s": "326215488618600",
+            "t1": "326215488689700"
+          },
+          {
+            "t0": "326215488693600",
+            "s": "326215488727600",
+            "t1": "326215488926300"
+          },
+          {
+            "t0": "326215488932400",
+            "s": "326215489038900",
+            "t1": "326215489101200"
+          },
+          {
+            "t0": "326215489104200",
+            "s": "326215489131800",
+            "t1": "326215489168800"
+          },
+          {
+            "t0": "326215489171000",
+            "s": "326215489192400",
+            "t1": "326215489368400"
+          },
+          {
+            "t0": "326215489374300",
+            "s": "326215489476700",
+            "t1": "326215489547800"
+          },
+          {
+            "t0": "326215489550800",
+            "s": "326215489658200",
+            "t1": "326215489719500"
+          },
+          {
+            "t0": "326215489722000",
+            "s": "326215489748400",
+            "t1": "326215489785500"
+          },
+          {
+            "t0": "326215489787600",
+            "s": "326215489810300",
+            "t1": "326215489845600"
+          },
+          {
+            "t0": "326215489847500",
+            "s": "326215489866100",
+            "t1": "326215489898400"
+          },
+          {
+            "t0": "326215489900300",
+            "s": "326215489919400",
+            "t1": "326215489964100"
+          },
+          {
+            "t0": "326215489966000",
+            "s": "326215489988200",
+            "t1": "326215490022200"
+          },
+          {
+            "t0": "326215490024100",
+            "s": "326215490043500",
+            "t1": "326215490075900"
+          },
+          {
+            "t0": "326215490077800",
+            "s": "326215490096400",
+            "t1": "326215490128000"
+          },
+          {
+            "t0": "326215490129900",
+            "s": "326215490149200",
+            "t1": "326215490180000"
+          },
+          {
+            "t0": "326215490182000",
+            "s": "326215490204400",
+            "t1": "326215490237900"
+          },
+          {
+            "t0": "326215490239800",
+            "s": "326215490270300",
+            "t1": "326215490313300"
+          },
+          {
+            "t0": "326215490315200",
+            "s": "326215490341500",
+            "t1": "326215490420100"
+          },
+          {
+            "t0": "326215490425900",
+            "s": "326215490463500",
+            "t1": "326215490509100"
+          },
+          {
+            "t0": "326215490511900",
+            "s": "326215490535500",
+            "t1": "326215490616800"
+          },
+          {
+            "t0": "326215490622800",
+            "s": "326215490669800",
+            "t1": "326215490725900"
+          },
+          {
+            "t0": "326215490729200",
+            "s": "326215490766200",
+            "t1": "326215490821700"
+          },
+          {
+            "t0": "326215490824900",
+            "s": "326215490857700",
+            "t1": "326215490940800"
+          },
+          {
+            "t0": "326215490946500",
+            "s": "326215490984700",
+            "t1": "326215491053900"
+          },
+          {
+            "t0": "326215491057000",
+            "s": "326215491086400",
+            "t1": "326215491142000"
+          },
+          {
+            "t0": "326215491144200",
+            "s": "326215491174600",
+            "t1": "326215491251400"
+          },
+          {
+            "t0": "326215491253500",
+            "s": "326215491276800",
+            "t1": "326215491312000"
+          },
+          {
+            "t0": "326215491313800",
+            "s": "326215491337400",
+            "t1": "326215491419400"
+          },
+          {
+            "t0": "326215491425000",
+            "s": "326215491459800",
+            "t1": "326215491508900"
+          },
+          {
+            "t0": "326215491511700",
+            "s": "326215491550300",
+            "t1": "326215491640500"
+          },
+          {
+            "t0": "326215491645900",
+            "s": "326215491690600",
+            "t1": "326215491738300"
+          },
+          {
+            "t0": "326215491741000",
+            "s": "326215491777800",
+            "t1": "326215491823300"
+          }
+        ],
+        "calibration": {
+          "offsetNs": "-5750",
+          "boundNs": "25050",
+          "minRttNs": "50100",
+          "index": 32
+        }
+      },
+      "reference": {
+        "result": {
+          "contentScale": 1,
+          "height": 600,
+          "label": "l4-run1-reference",
+          "path": "F:/tmp/krate-demo-probes/P1-19/run1/reference.bmp",
+          "sha256": "0b7afc54d6aeaf5527b2025f92fb21ffc4c55d1898afcb1f5d5e489c68bc6100",
+          "width": 960
+        },
+        "png": "F:/tmp/krate-demo-probes/P1-19/run1/reference.png"
+      },
+      "schedule": {
+        "vars": {
+          "baseSample": 112640,
+          "count": 22,
+          "end": 3280640
+        },
+        "records": [
+          {
+            "index": 0,
+            "kind": "schedule",
+            "params": {
+              "startDelaySamples": 25600,
+              "entries": [
+                {
+                  "offset": 0,
+                  "op": "note_on",
+                  "channel": 0,
+                  "pitch": 36,
+                  "velocity": 0.7874015748031497
+                },
+                {
+                  "offset": 192000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 1,
+                  "toController": true
+                },
+                {
+                  "offset": 288000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 0,
+                  "toController": true
+                },
+                {
+                  "offset": 384000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 1,
+                  "toController": true
+                },
+                {
+                  "offset": 480000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 0,
+                  "toController": true
+                },
+                {
+                  "offset": 576000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 1,
+                  "toController": true
+                },
+                {
+                  "offset": 672000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 0,
+                  "toController": true
+                },
+                {
+                  "offset": 768000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 1,
+                  "toController": true
+                },
+                {
+                  "offset": 864000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 0,
+                  "toController": true
+                },
+                {
+                  "offset": 960000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 1,
+                  "toController": true
+                },
+                {
+                  "offset": 1056000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 0,
+                  "toController": true
+                },
+                {
+                  "offset": 1152000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 1,
+                  "toController": true
+                },
+                {
+                  "offset": 1248000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 0,
+                  "toController": true
+                },
+                {
+                  "offset": 1344000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 1,
+                  "toController": true
+                },
+                {
+                  "offset": 1440000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 0,
+                  "toController": true
+                },
+                {
+                  "offset": 1536000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 1,
+                  "toController": true
+                },
+                {
+                  "offset": 1632000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 0,
+                  "toController": true
+                },
+                {
+                  "offset": 1728000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 1,
+                  "toController": true
+                },
+                {
+                  "offset": 1824000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 0,
+                  "toController": true
+                },
+                {
+                  "offset": 1920000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 1,
+                  "toController": true
+                },
+                {
+                  "offset": 2016000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 0,
+                  "toController": true
+                },
+                {
+                  "offset": 3168000,
+                  "op": "note_off",
+                  "channel": 0,
+                  "pitch": 36,
+                  "velocity": 0
+                }
+              ]
+            },
+            "result": {
+              "anchored": false,
+              "baseSample": 112640,
+              "count": 22
+            }
+          },
+          {
+            "index": 1,
+            "kind": "waitSamples",
+            "target": 3280640,
+            "reached": 3282688
+          }
+        ]
+      },
+      "obs": {
+        "ok": true,
+        "abortReason": null,
+        "versions": {
+          "obsVersion": "33.0.3",
+          "obsWebSocketVersion": "5.7.6",
+          "rpcVersion": 1,
+          "platform": "windows",
+          "platformDescription": "Windows 11 Version 25H2"
+        },
+        "isolation": {
+          "before": {
+            "profiles": {
+              "currentProfileName": "Untitled",
+              "profiles": [
+                "Untitled"
+              ]
+            },
+            "sceneCollections": {
+              "currentSceneCollectionName": "Untitled",
+              "sceneCollections": [
+                "krate-demo-probe",
+                "Untitled"
+              ]
+            },
+            "recordDirectory": "C:\\Users\\scab\\Videos",
+            "videoSettings": {
+              "baseHeight": 1080,
+              "baseWidth": 1920,
+              "fpsDenominator": 1,
+              "fpsNumerator": 60,
+              "outputHeight": 1080,
+              "outputWidth": 1920
+            }
+          },
+          "after": {
+            "profiles": {
+              "currentProfileName": "Untitled",
+              "profiles": [
+                "Untitled",
+                "krate-demo-probe"
+              ]
+            },
+            "sceneCollections": {
+              "currentSceneCollectionName": "Untitled",
+              "sceneCollections": [
+                "krate-demo-probe",
+                "Untitled"
+              ]
+            },
+            "recordDirectory": "C:\\Users\\scab\\Videos",
+            "videoSettings": {
+              "baseHeight": 1080,
+              "baseWidth": 1920,
+              "fpsDenominator": 1,
+              "fpsNumerator": 60,
+              "outputHeight": 1080,
+              "outputWidth": 1920
+            }
+          },
+          "profilePreexisted": false,
+          "collectionPreexisted": true,
+          "scenePreexisted": true,
+          "inputReplaced": true,
+          "profileCheck": "current profile is \"krate-demo-probe\"",
+          "restore": [
+            {
+              "step": "collection",
+              "ok": true,
+              "sceneCollectionName": "Untitled"
+            },
+            {
+              "step": "profile",
+              "ok": true,
+              "profileName": "Untitled"
+            },
+            {
+              "step": "remove-profile",
+              "ok": true
+            }
+          ],
+          "removedProfile": true,
+          "restoredProfile": true,
+          "restoredCollection": true,
+          "videoSettingsEqual": true,
+          "recordDirectoryEqual": true,
+          "leftoverCollection": "krate-demo-probe",
+          "profileListedAfterMs": 107,
+          "inputGoneAfterMs": 110
+        },
+        "settingRefusals": [],
+        "probeSettings": {
+          "videoSettings": {
+            "baseHeight": 1080,
+            "baseWidth": 1920,
+            "fpsDenominator": 1,
+            "fpsNumerator": 60,
+            "outputHeight": 1080,
+            "outputWidth": 1920
+          },
+          "recordDirectory": "F:/tmp/krate-demo-probes/P1-19/run1"
+        },
+        "inputKinds": [
+          "image_source",
+          "color_source_v3",
+          "slideshow_v2",
+          "browser_source",
+          "ffmpeg_source",
+          "text_gdiplus_v3",
+          "text_ft2_source_v2",
+          "vlc_source",
+          "monitor_capture",
+          "window_capture",
+          "game_capture",
+          "dshow_input",
+          "wasapi_input_capture",
+          "wasapi_output_capture",
+          "wasapi_process_output_capture"
+        ],
+        "windowKind": "window_capture",
+        "windowSetting": "KrateDemoProbe-57132:VSTSDK WindowClass:krate_demo_host_spike.exe",
+        "sceneItemId": 3,
+        "captureAttempts": [
+          {
+            "method": 2,
+            "ok": true,
+            "elapsedMs": 1304.328,
+            "sourceWidth": 960,
+            "sourceHeight": 600
+          }
+        ],
+        "captureMethod": 2,
+        "transform": {
+          "alignment": 5,
+          "boundsAlignment": 0,
+          "boundsHeight": 0,
+          "boundsType": "OBS_BOUNDS_NONE",
+          "boundsWidth": 0,
+          "cropBottom": 0,
+          "cropLeft": 0,
+          "cropRight": 0,
+          "cropToBounds": false,
+          "cropTop": 0,
+          "height": 600,
+          "positionX": 0,
+          "positionY": 0,
+          "rotation": 0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "sourceHeight": 600,
+          "sourceWidth": 960,
+          "width": 960
+        },
+        "statsStart": {
+          "activeFps": 60.0000024000001,
+          "availableDiskSpace": 7902.71875,
+          "averageFrameRenderTime": 0.246865,
+          "cpuUsage": 0.3622892871893719,
+          "memoryUsage": 187.87109375,
+          "outputSkippedFrames": 0,
+          "outputTotalFrames": 0,
+          "renderSkippedFrames": 79,
+          "renderTotalFrames": 25167,
+          "webSocketSessionIncomingMessages": 39,
+          "webSocketSessionOutgoingMessages": 39
+        },
+        "statsStop": {
+          "activeFps": 60.0000024000001,
+          "availableDiskSpace": 7834.96484375,
+          "averageFrameRenderTime": 0.470177,
+          "cpuUsage": 0.3149125330220411,
+          "memoryUsage": 320.30078125,
+          "outputSkippedFrames": 0,
+          "outputTotalFrames": 3993,
+          "renderSkippedFrames": 79,
+          "renderTotalFrames": 29167,
+          "webSocketSessionIncomingMessages": 41,
+          "webSocketSessionOutgoingMessages": 43
+        },
+        "t_send": "326217167316300",
+        "t_active": "326217263288300",
+        "startDelayMs": 95.972,
+        "recordEvents": [
+          {
+            "t": "326217167754200",
+            "outputActive": false,
+            "outputState": "OBS_WEBSOCKET_OUTPUT_STARTING",
+            "outputPath": null
+          },
+          {
+            "t": "326217263288300",
+            "outputActive": true,
+            "outputState": "OBS_WEBSOCKET_OUTPUT_STARTED",
+            "outputPath": "F:/tmp/krate-demo-probes/P1-19/run1/2026-12-13 23-52-53.mp4"
+          },
+          {
+            "t": "326283841385700",
+            "outputActive": false,
+            "outputState": "OBS_WEBSOCKET_OUTPUT_STOPPING",
+            "outputPath": null
+          }
+        ],
+        "outputPath": "F:/tmp/krate-demo-probes/P1-19/run1/2026-12-13 23-52-53.mp4",
+        "stopEvent": {
+          "t": "326283841385700",
+          "outputActive": false,
+          "outputState": "OBS_WEBSOCKET_OUTPUT_STOPPING",
+          "outputPath": null
+        },
+        "recordStatus": {
+          "outputActive": true,
+          "outputBytes": 49743868,
+          "outputDuration": 66299,
+          "outputPaused": false,
+          "outputTimecode": "00:01:06.299"
+        },
+        "stoppedOnError": false,
+        "errors": []
+      },
+      "intervalSeconds": 66.5751784,
+      "reading2": {
+        "updateState": {
+          "path": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-V4RI5x\\appdata\\Krate Audio\\Profundum\\update_state.json",
+          "size": 31,
+          "sha256": "ceb9e1f89352b60c7e76c14631be72fc3efa714cc4f3b04762ef1d981a709631"
+        },
+        "uiState": "absent",
+        "files": [
+          {
+            "relPath": "Krate Audio/Profundum/update_state.json",
+            "size": 31,
+            "sha256": "ceb9e1f89352b60c7e76c14631be72fc3efa714cc4f3b04762ef1d981a709631"
+          }
+        ]
+      },
+      "stopSteps": [
+        {
+          "detail": "ns is when the call returned; the loop logs each step with its own thread",
+          "name": "note_offs",
+          "ns": "326283976630300",
+          "requestedNs": "326283956795800",
+          "step": 1,
+          "thread": "ui",
+          "via": "ProcessLoop::requestNoteOffsAndStop"
+        },
+        {
+          "detail": "ns is when the call returned; the loop logs each step with its own thread",
+          "name": "two_blocks",
+          "ns": "326283976648300",
+          "requestedNs": "326283956795800",
+          "step": 2,
+          "thread": "ui",
+          "via": "ProcessLoop::requestNoteOffsAndStop"
+        },
+        {
+          "detail": "ns is when the call returned; the loop logs each step with its own thread",
+          "name": "wav_closed",
+          "ns": "326283976661700",
+          "requestedNs": "326283956795800",
+          "step": 3,
+          "thread": "ui",
+          "via": "ProcessLoop::requestNoteOffsAndStop",
+          "wavPath": "F:/tmp/krate-demo-probes/P1-19/run1/run1.wav"
+        },
+        {
+          "detail": "ns is when the call returned; the loop logs each step with its own thread",
+          "name": "processing_off_inactive",
+          "ns": "326283976679300",
+          "requestedNs": "326283956795800",
+          "step": 4,
+          "thread": "ui",
+          "via": "ProcessLoop::requestNoteOffsAndStop"
+        },
+        {
+          "name": "editor_closed",
+          "ns": "326283995129100",
+          "result": {
+            "closed": true,
+            "closedByWindowBefore": false
+          },
+          "step": 5,
+          "thread": "ui"
+        },
+        {
+          "name": "plug_provider_released",
+          "ns": "326284071241900",
+          "step": 6,
+          "thread": "ui"
+        }
+      ],
+      "reading3": [
+        {
+          "relPath": "Krate Audio/Profundum/update_state.json",
+          "sha256": "ceb9e1f89352b60c7e76c14631be72fc3efa714cc4f3b04762ef1d981a709631",
+          "size": 31
+        }
+      ],
+      "exitCode": 0,
+      "checkRemoved": true,
+      "deletedByLauncher": false,
+      "analysis": {
+        "wav": {
+          "present": true,
+          "truncated": false,
+          "sampleRate": 48000,
+          "channels": 2,
+          "frames": 3289344,
+          "blocks": 12849,
+          "expectedFrames": 3289344,
+          "loggedFrames": 3289344,
+          "graceful": true,
+          "complete": true
+        },
+        "video": {
+          "present": true,
+          "file": "F:/tmp/krate-demo-probes/P1-19/run1/2026-12-13 23-52-53.mp4",
+          "ffprobe": {
+            "nb_read_frames": 3995,
+            "avg_frame_rate": "60/1",
+            "duration": 66.583333,
+            "width": 1920,
+            "height": 1080
+          },
+          "decodedFrames": 3995,
+          "vsFileDuration": {
+            "count": 3995,
+            "expected": 3994.9999799999996,
+            "deviationPercent": 5.006257948530004e-7
+          },
+          "vsRunInterval": {
+            "count": 3995,
+            "expected": 3994.510704,
+            "deviationPercent": 0.0122492098847107
+          },
+          "runIntervalSeconds": 66.5751784,
+          "coversRun": true,
+          "transform": {
+            "alignment": 5,
+            "boundsAlignment": 0,
+            "boundsHeight": 0,
+            "boundsType": "OBS_BOUNDS_NONE",
+            "boundsWidth": 0,
+            "cropBottom": 0,
+            "cropLeft": 0,
+            "cropRight": 0,
+            "cropToBounds": false,
+            "cropTop": 0,
+            "height": 600,
+            "positionX": 0,
+            "positionY": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "sourceHeight": 600,
+            "sourceWidth": 960,
+            "width": 960
+          },
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 960,
+            "h": 600
+          },
+          "rectNotMapped": null,
+          "contentShares": {
+            "whole": {
+              "frames": 3995,
+              "black": 0,
+              "uniform": 0
+            },
+            "rect": {
+              "frames": 3995,
+              "black": 0,
+              "uniform": 0
+            }
+          },
+          "sixFrames": [
+            {
+              "percent": 0,
+              "frame": 0,
+              "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-000.png"
+            },
+            {
+              "percent": 20,
+              "frame": 799,
+              "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-020.png"
+            },
+            {
+              "percent": 40,
+              "frame": 1598,
+              "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-040.png"
+            },
+            {
+              "percent": 60,
+              "frame": 2396,
+              "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-060.png"
+            },
+            {
+              "percent": 80,
+              "frame": 3195,
+              "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-080.png"
+            },
+            {
+              "percent": 100,
+              "frame": 3994,
+              "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-100.png"
+            }
+          ]
+        },
+        "seed": {
+          "seedPath": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-V4RI5x\\appdata\\Krate Audio\\Profundum\\update_state.json",
+          "seedContent": "{\"last_check_epoch\":1797202371}",
+          "seedSha256": "ceb9e1f89352b60c7e76c14631be72fc3efa714cc4f3b04762ef1d981a709631",
+          "reading1": {
+            "path": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-V4RI5x\\appdata\\Krate Audio\\Profundum\\update_state.json",
+            "size": 31,
+            "sha256": "ceb9e1f89352b60c7e76c14631be72fc3efa714cc4f3b04762ef1d981a709631"
+          },
+          "reading2": {
+            "path": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-V4RI5x\\appdata\\Krate Audio\\Profundum\\update_state.json",
+            "size": 31,
+            "sha256": "ceb9e1f89352b60c7e76c14631be72fc3efa714cc4f3b04762ef1d981a709631"
+          },
+          "reading3": {
+            "relPath": "Krate Audio/Profundum/update_state.json",
+            "sha256": "ceb9e1f89352b60c7e76c14631be72fc3efa714cc4f3b04762ef1d981a709631",
+            "size": 31
+          },
+          "unchanged": true
+        },
+        "errors": [],
+        "media": [
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run1/run1.wav",
+            "present": true,
+            "size": 26314810,
+            "sha256": "ee5e2cf8f4849e160b13a5341a7e94eec5bc08276afe430561a917de89fc2944"
+          },
+          {
+            "path": "F:\\tmp\\krate-demo-probes\\P1-19\\run1\\spike-log.jsonl",
+            "present": true,
+            "size": 3860715,
+            "sha256": "8052493b311db37c783b92474c28026d2bc8b1f6ff941bab60a6193cb0dc74c1"
+          },
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run1/spike-stderr.txt",
+            "present": true,
+            "size": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run1/driver-log.jsonl",
+            "present": true,
+            "size": 211659,
+            "sha256": "edede82b4bfb8e4c66b57f53d9750f65c3a3b2fb967fd154d9a44c235c961f96"
+          },
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run1/2026-12-13 23-52-53.mp4",
+            "present": true,
+            "size": 50071579,
+            "sha256": "53f5f45d312fee7c81788a24aaf07e95637ddfc32aba0d80b4d60e20a7209e9e"
+          },
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run1/reference.bmp",
+            "present": true,
+            "size": 2304054,
+            "sha256": "0b7afc54d6aeaf5527b2025f92fb21ffc4c55d1898afcb1f5d5e489c68bc6100"
+          },
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run1/reference.png",
+            "present": true,
+            "size": 24601,
+            "sha256": "0c1a83127f2ec472c24be0d10e88a7b9181be2e5ac4e9570dfb7f731ba01722f"
+          },
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-000.png",
+            "present": true,
+            "size": 72635,
+            "sha256": "e5f9e74f674a729b0f9d66e68593ce75ca975048122a948bdc12df405203800a"
+          },
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-020.png",
+            "present": true,
+            "size": 63131,
+            "sha256": "2292a0201d80cedb13e445ec638bb18b12436daf0fb151be865e8b7247c5dd23"
+          },
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-040.png",
+            "present": true,
+            "size": 61689,
+            "sha256": "08adbc0307e668ed4ebb3796f9ea94e8b866ee977588446a3157e85c3f783c46"
+          },
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-060.png",
+            "present": true,
+            "size": 61679,
+            "sha256": "5b76e4581e7da97025fb4505cfcea768ed0b4b53778c0265b5c36848786cc533"
+          },
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-080.png",
+            "present": true,
+            "size": 62970,
+            "sha256": "f357fb54b3679aedf9827dc6544fdf56ab0bea4412bed89ae4fafdb34875e22f"
+          },
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-100.png",
+            "present": true,
+            "size": 61814,
+            "sha256": "57d92d6ff400d7bb8df327004ce8c5c1d92b8f76abe8a38a55cb8af3972b239c"
+          }
+        ]
+      },
+      "outcomes": {
+        "completed": true,
+        "wavComplete": true,
+        "obsFramesWholeRun": true,
+        "framesShow": [
+          {
+            "percent": 0,
+            "frame": 0,
+            "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-000.png",
+            "answer": "editor"
+          },
+          {
+            "percent": 20,
+            "frame": 799,
+            "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-020.png",
+            "answer": "editor"
+          },
+          {
+            "percent": 40,
+            "frame": 1598,
+            "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-040.png",
+            "answer": "editor"
+          },
+          {
+            "percent": 60,
+            "frame": 2396,
+            "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-060.png",
+            "answer": "editor"
+          },
+          {
+            "percent": 80,
+            "frame": 3195,
+            "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-080.png",
+            "answer": "editor"
+          },
+          {
+            "percent": 100,
+            "frame": 3994,
+            "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-100.png",
+            "answer": "editor"
+          }
+        ],
+        "editorVisible": true
+      },
+      "sixAnswers": [
+        {
+          "percent": 0,
+          "frame": 0,
+          "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-000.png",
+          "answer": "editor"
+        },
+        {
+          "percent": 20,
+          "frame": 799,
+          "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-020.png",
+          "answer": "editor"
+        },
+        {
+          "percent": 40,
+          "frame": 1598,
+          "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-040.png",
+          "answer": "editor"
+        },
+        {
+          "percent": 60,
+          "frame": 2396,
+          "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-060.png",
+          "answer": "editor"
+        },
+        {
+          "percent": 80,
+          "frame": 3195,
+          "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-080.png",
+          "answer": "editor"
+        },
+        {
+          "percent": 100,
+          "frame": 3994,
+          "path": "F:/tmp/krate-demo-probes/P1-19/run1/frame-100.png",
+          "answer": "editor"
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "kind": "locked",
+      "dir": "F:/tmp/krate-demo-probes/P1-19/run2",
+      "wavPath": "F:/tmp/krate-demo-probes/P1-19/run2/run2.wav",
+      "driverLogPath": "F:/tmp/krate-demo-probes/P1-19/run2/driver-log.jsonl",
+      "promptsDuringRun": [],
+      "ok": true,
+      "args": [
+        "--module",
+        "F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3",
+        "--uid",
+        "94C64960F7E844BEB439A0F395AF84C9",
+        "--mode",
+        "window",
+        "--transport",
+        "stdio",
+        "--log",
+        "F:\\tmp\\krate-demo-probes\\P1-19\\run2\\spike-log.jsonl",
+        "--stdout-guard",
+        "on",
+        "--probe-version",
+        "1"
+      ],
+      "ready": {
+        "log": "F:\\tmp\\krate-demo-probes\\P1-19\\run2\\spike-log.jsonl",
+        "mode": "window",
+        "pid": 24952,
+        "port": null,
+        "threads": {
+          "ipc": 34552,
+          "ui": 25288
+        },
+        "transport": "stdio"
+      },
+      "logPath": "F:\\tmp\\krate-demo-probes\\P1-19\\run2\\spike-log.jsonl",
+      "seed": {
+        "path": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-Z5pzvw\\appdata\\Krate Audio\\Profundum\\update_state.json",
+        "content": "{\"last_check_epoch\":1797202455}",
+        "sha256": "be165e1628fa0717d035bbd8dddfe2af38f2c31565d5c7fc5912ec5c14ec52ba"
+      },
+      "reading1": {
+        "updateState": {
+          "path": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-Z5pzvw\\appdata\\Krate Audio\\Profundum\\update_state.json",
+          "size": 31,
+          "sha256": "be165e1628fa0717d035bbd8dddfe2af38f2c31565d5c7fc5912ec5c14ec52ba"
+        },
+        "uiState": "absent",
+        "files": [
+          {
+            "relPath": "Krate Audio/Profundum/update_state.json",
+            "size": 31,
+            "sha256": "be165e1628fa0717d035bbd8dddfe2af38f2c31565d5c7fc5912ec5c14ec52ba"
+          }
+        ]
+      },
+      "load": {
+        "classInfo": {
+          "category": "Audio Module Class",
+          "cid": "94C64960F7E844BEB439A0F395AF84C9",
+          "name": "Profundum",
+          "sdkVersion": "VST 3.8.1",
+          "vendor": "Krate Audio",
+          "version": "1.1.2.1"
+        },
+        "controllerCid": "449C9192E39F4DA0AD6E7BCA260F4CA0",
+        "loadNs": 216024900,
+        "moduleInfoPath": "F:/projects/iterum/build/windows-x64-release/VST3/Release/Profundum.vst3/Contents/Resources/moduleinfo.json",
+        "paramCount": 95,
+        "setupCalls": [
+          {
+            "call": "SpikePlugProvider::initializeWithLogging",
+            "ns": "326299207564600",
+            "thread": "ui",
+            "tresult": 0
+          },
+          {
+            "call": "IEditController::setComponentHandler",
+            "ns": "326299207598200",
+            "thread": "ui",
+            "tresult": 0
+          },
+          {
+            "call": "IComponent::getState",
+            "ns": "326299207627300",
+            "thread": "ui",
+            "tresult": 0
+          },
+          {
+            "call": "IEditController::setComponentState",
+            "ns": "326299207663200",
+            "thread": "ui",
+            "tresult": 0
+          },
+          {
+            "call": "IComponent::activateBus(kEvent, kInput, 0, true)",
+            "ns": "326299207669900",
+            "thread": "ui",
+            "tresult": 0
+          },
+          {
+            "call": "IComponent::activateBus(kAudio, kOutput, 0, true)",
+            "ns": "326299207676500",
+            "thread": "ui",
+            "tresult": 0
+          },
+          {
+            "call": "IAudioProcessor::setupProcessing",
+            "ns": "326299374890500",
+            "thread": "ui",
+            "tresult": 0
+          },
+          {
+            "call": "IComponent::setActive(true)",
+            "ns": "326299374985200",
+            "thread": "ui",
+            "tresult": 0
+          },
+          {
+            "call": "IAudioProcessor::setProcessing(true)",
+            "ns": "326299374994800",
+            "thread": "ui",
+            "tresult": -2147467263
+          }
+        ]
+      },
+      "window": {
+        "className": "VSTSDK WindowClass",
+        "clientSize": {
+          "h": 600,
+          "w": 960
+        },
+        "exe": "krate_demo_host_spike.exe",
+        "monitorScale": 1.25,
+        "title": "KrateDemoProbe-24952"
+      },
+      "editor": {
+        "contentScaleOffered": true,
+        "forwardedScale": null,
+        "monitorScale": 1.25,
+        "size": {
+          "h": 600,
+          "w": 960
+        },
+        "title": "KrateDemoProbe-24952"
+      },
+      "clockSync": {
+        "exchanges": [
+          {
+            "t0": "326299401886000",
+            "s": "326299401939300",
+            "t1": "326299402043500"
+          },
+          {
+            "t0": "326299402055200",
+            "s": "326299402129600",
+            "t1": "326299402177000"
+          },
+          {
+            "t0": "326299402180300",
+            "s": "326299402245800",
+            "t1": "326299402320500"
+          },
+          {
+            "t0": "326299402330600",
+            "s": "326299402375600",
+            "t1": "326299402432500"
+          },
+          {
+            "t0": "326299402438800",
+            "s": "326299402468300",
+            "t1": "326299402508100"
+          },
+          {
+            "t0": "326299402511000",
+            "s": "326299402539700",
+            "t1": "326299402611900"
+          },
+          {
+            "t0": "326299402618600",
+            "s": "326299402652300",
+            "t1": "326299402690100"
+          },
+          {
+            "t0": "326299402693200",
+            "s": "326299402728000",
+            "t1": "326299402767400"
+          },
+          {
+            "t0": "326299402769800",
+            "s": "326299402794800",
+            "t1": "326299402826400"
+          },
+          {
+            "t0": "326299402828600",
+            "s": "326299402850100",
+            "t1": "326299402934800"
+          },
+          {
+            "t0": "326299402942000",
+            "s": "326299402985000",
+            "t1": "326299403035400"
+          },
+          {
+            "t0": "326299403040100",
+            "s": "326299403072900",
+            "t1": "326299403125600"
+          },
+          {
+            "t0": "326299403128100",
+            "s": "326299403154700",
+            "t1": "326299403193400"
+          },
+          {
+            "t0": "326299403196000",
+            "s": "326299403216700",
+            "t1": "326299403246900"
+          },
+          {
+            "t0": "326299403249200",
+            "s": "326299403289100",
+            "t1": "326299403327600"
+          },
+          {
+            "t0": "326299403329800",
+            "s": "326299403354900",
+            "t1": "326299403398400"
+          },
+          {
+            "t0": "326299403401600",
+            "s": "326299403434000",
+            "t1": "326299403508500"
+          },
+          {
+            "t0": "326299403515300",
+            "s": "326299403559500",
+            "t1": "326299403599400"
+          },
+          {
+            "t0": "326299403602000",
+            "s": "326299403626300",
+            "t1": "326299403701000"
+          },
+          {
+            "t0": "326299403707800",
+            "s": "326299403803900",
+            "t1": "326299403848200"
+          },
+          {
+            "t0": "326299403851900",
+            "s": "326299403876800",
+            "t1": "326299403908200"
+          },
+          {
+            "t0": "326299403910400",
+            "s": "326299403931600",
+            "t1": "326299403972000"
+          },
+          {
+            "t0": "326299403975200",
+            "s": "326299403999300",
+            "t1": "326299404030700"
+          },
+          {
+            "t0": "326299404033000",
+            "s": "326299404061900",
+            "t1": "326299404107300"
+          },
+          {
+            "t0": "326299404111200",
+            "s": "326299404149300",
+            "t1": "326299404190000"
+          },
+          {
+            "t0": "326299404192200",
+            "s": "326299404214900",
+            "t1": "326299404245700"
+          },
+          {
+            "t0": "326299404247800",
+            "s": "326299404284100",
+            "t1": "326299404322500"
+          },
+          {
+            "t0": "326299404324500",
+            "s": "326299404345800",
+            "t1": "326299404450800"
+          },
+          {
+            "t0": "326299404456200",
+            "s": "326299404484000",
+            "t1": "326299404553000"
+          },
+          {
+            "t0": "326299404560400",
+            "s": "326299404605400",
+            "t1": "326299404675000"
+          },
+          {
+            "t0": "326299404678000",
+            "s": "326299404703200",
+            "t1": "326299404735300"
+          },
+          {
+            "t0": "326299404737600",
+            "s": "326299404756600",
+            "t1": "326299404787900"
+          },
+          {
+            "t0": "326299404790000",
+            "s": "326299404820500",
+            "t1": "326299404864000"
+          },
+          {
+            "t0": "326299404867700",
+            "s": "326299404891100",
+            "t1": "326299404940800"
+          },
+          {
+            "t0": "326299404942800",
+            "s": "326299404970500",
+            "t1": "326299405039400"
+          },
+          {
+            "t0": "326299405046300",
+            "s": "326299405080100",
+            "t1": "326299405114200"
+          },
+          {
+            "t0": "326299405117100",
+            "s": "326299405156500",
+            "t1": "326299405215500"
+          },
+          {
+            "t0": "326299405218500",
+            "s": "326299405241500",
+            "t1": "326299405272300"
+          },
+          {
+            "t0": "326299405274600",
+            "s": "326299405295400",
+            "t1": "326299405340900"
+          },
+          {
+            "t0": "326299405343800",
+            "s": "326299405372700",
+            "t1": "326299405453600"
+          },
+          {
+            "t0": "326299405460800",
+            "s": "326299405503500",
+            "t1": "326299405547400"
+          },
+          {
+            "t0": "326299405550300",
+            "s": "326299405576800",
+            "t1": "326299405610900"
+          },
+          {
+            "t0": "326299405613100",
+            "s": "326299405644800",
+            "t1": "326299405684500"
+          },
+          {
+            "t0": "326299405686800",
+            "s": "326299405711900",
+            "t1": "326299405746200"
+          },
+          {
+            "t0": "326299405748500",
+            "s": "326299405767400",
+            "t1": "326299405797200"
+          },
+          {
+            "t0": "326299405799300",
+            "s": "326299405838200",
+            "t1": "326299405912200"
+          },
+          {
+            "t0": "326299405917500",
+            "s": "326299405950200",
+            "t1": "326299405988700"
+          },
+          {
+            "t0": "326299405991700",
+            "s": "326299406014900",
+            "t1": "326299406045900"
+          },
+          {
+            "t0": "326299406048200",
+            "s": "326299406067200",
+            "t1": "326299406097000"
+          },
+          {
+            "t0": "326299406099300",
+            "s": "326299406126300",
+            "t1": "326299406202000"
+          }
+        ],
+        "calibration": {
+          "offsetNs": "-5450",
+          "boundNs": "24350",
+          "minRttNs": "48700",
+          "index": 44
+        }
+      },
+      "reference": {
+        "result": {
+          "contentScale": 1,
+          "height": 600,
+          "label": "l4-run2-reference",
+          "path": "F:/tmp/krate-demo-probes/P1-19/run2/reference.bmp",
+          "sha256": "0b7afc54d6aeaf5527b2025f92fb21ffc4c55d1898afcb1f5d5e489c68bc6100",
+          "width": 960
+        },
+        "png": "F:/tmp/krate-demo-probes/P1-19/run2/reference.png"
+      },
+      "schedule": {
+        "vars": {
+          "baseSample": 110848,
+          "count": 22,
+          "end": 3278848
+        },
+        "records": [
+          {
+            "index": 0,
+            "kind": "schedule",
+            "params": {
+              "startDelaySamples": 25600,
+              "entries": [
+                {
+                  "offset": 0,
+                  "op": "note_on",
+                  "channel": 0,
+                  "pitch": 36,
+                  "velocity": 0.7874015748031497
+                },
+                {
+                  "offset": 192000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 1,
+                  "toController": true
+                },
+                {
+                  "offset": 288000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 0,
+                  "toController": true
+                },
+                {
+                  "offset": 384000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 1,
+                  "toController": true
+                },
+                {
+                  "offset": 480000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 0,
+                  "toController": true
+                },
+                {
+                  "offset": 576000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 1,
+                  "toController": true
+                },
+                {
+                  "offset": 672000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 0,
+                  "toController": true
+                },
+                {
+                  "offset": 768000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 1,
+                  "toController": true
+                },
+                {
+                  "offset": 864000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 0,
+                  "toController": true
+                },
+                {
+                  "offset": 960000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 1,
+                  "toController": true
+                },
+                {
+                  "offset": 1056000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 0,
+                  "toController": true
+                },
+                {
+                  "offset": 1152000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 1,
+                  "toController": true
+                },
+                {
+                  "offset": 1248000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 0,
+                  "toController": true
+                },
+                {
+                  "offset": 1344000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 1,
+                  "toController": true
+                },
+                {
+                  "offset": 1440000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 0,
+                  "toController": true
+                },
+                {
+                  "offset": 1536000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 1,
+                  "toController": true
+                },
+                {
+                  "offset": 1632000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 0,
+                  "toController": true
+                },
+                {
+                  "offset": 1728000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 1,
+                  "toController": true
+                },
+                {
+                  "offset": 1824000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 0,
+                  "toController": true
+                },
+                {
+                  "offset": 1920000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 1,
+                  "toController": true
+                },
+                {
+                  "offset": 2016000,
+                  "op": "param",
+                  "id": 105,
+                  "value": 0,
+                  "toController": true
+                },
+                {
+                  "offset": 3168000,
+                  "op": "note_off",
+                  "channel": 0,
+                  "pitch": 36,
+                  "velocity": 0
+                }
+              ]
+            },
+            "result": {
+              "anchored": false,
+              "baseSample": 110848,
+              "count": 22
+            }
+          },
+          {
+            "index": 1,
+            "kind": "waitSamples",
+            "target": 3278848,
+            "reached": 3281152
+          }
+        ]
+      },
+      "obs": {
+        "ok": true,
+        "abortReason": null,
+        "versions": {
+          "obsVersion": "33.0.3",
+          "obsWebSocketVersion": "5.7.6",
+          "rpcVersion": 1,
+          "platform": "windows",
+          "platformDescription": "Windows 11 Version 25H2"
+        },
+        "isolation": {
+          "before": {
+            "profiles": {
+              "currentProfileName": "Untitled",
+              "profiles": [
+                "Untitled"
+              ]
+            },
+            "sceneCollections": {
+              "currentSceneCollectionName": "Untitled",
+              "sceneCollections": [
+                "krate-demo-probe",
+                "Untitled"
+              ]
+            },
+            "recordDirectory": "C:\\Users\\scab\\Videos",
+            "videoSettings": {
+              "baseHeight": 1080,
+              "baseWidth": 1920,
+              "fpsDenominator": 1,
+              "fpsNumerator": 60,
+              "outputHeight": 1080,
+              "outputWidth": 1920
+            }
+          },
+          "after": {
+            "profiles": {
+              "currentProfileName": "Untitled",
+              "profiles": [
+                "Untitled",
+                "krate-demo-probe"
+              ]
+            },
+            "sceneCollections": {
+              "currentSceneCollectionName": "Untitled",
+              "sceneCollections": [
+                "krate-demo-probe",
+                "Untitled"
+              ]
+            },
+            "recordDirectory": "C:\\Users\\scab\\Videos",
+            "videoSettings": {
+              "baseHeight": 1080,
+              "baseWidth": 1920,
+              "fpsDenominator": 1,
+              "fpsNumerator": 60,
+              "outputHeight": 1080,
+              "outputWidth": 1920
+            }
+          },
+          "profilePreexisted": false,
+          "collectionPreexisted": true,
+          "scenePreexisted": true,
+          "inputReplaced": true,
+          "profileCheck": "current profile is \"krate-demo-probe\"",
+          "restore": [
+            {
+              "step": "collection",
+              "ok": true,
+              "sceneCollectionName": "Untitled"
+            },
+            {
+              "step": "profile",
+              "ok": true,
+              "profileName": "Untitled"
+            },
+            {
+              "step": "remove-profile",
+              "ok": true
+            }
+          ],
+          "removedProfile": true,
+          "restoredProfile": true,
+          "restoredCollection": true,
+          "videoSettingsEqual": true,
+          "recordDirectoryEqual": true,
+          "leftoverCollection": "krate-demo-probe",
+          "profileListedAfterMs": 111,
+          "inputGoneAfterMs": 113
+        },
+        "settingRefusals": [],
+        "probeSettings": {
+          "videoSettings": {
+            "baseHeight": 1080,
+            "baseWidth": 1920,
+            "fpsDenominator": 1,
+            "fpsNumerator": 60,
+            "outputHeight": 1080,
+            "outputWidth": 1920
+          },
+          "recordDirectory": "F:/tmp/krate-demo-probes/P1-19/run2"
+        },
+        "inputKinds": [
+          "image_source",
+          "color_source_v3",
+          "slideshow_v2",
+          "browser_source",
+          "ffmpeg_source",
+          "text_gdiplus_v3",
+          "text_ft2_source_v2",
+          "vlc_source",
+          "monitor_capture",
+          "window_capture",
+          "game_capture",
+          "dshow_input",
+          "wasapi_input_capture",
+          "wasapi_output_capture",
+          "wasapi_process_output_capture"
+        ],
+        "windowKind": "window_capture",
+        "windowSetting": "KrateDemoProbe-24952:VSTSDK WindowClass:krate_demo_host_spike.exe",
+        "sceneItemId": 4,
+        "captureAttempts": [
+          {
+            "method": 2,
+            "ok": true,
+            "elapsedMs": 1284.7201,
+            "sourceWidth": 960,
+            "sourceHeight": 600
+          }
+        ],
+        "captureMethod": 2,
+        "transform": {
+          "alignment": 5,
+          "boundsAlignment": 0,
+          "boundsHeight": 0,
+          "boundsType": "OBS_BOUNDS_NONE",
+          "boundsWidth": 0,
+          "cropBottom": 0,
+          "cropLeft": 0,
+          "cropRight": 0,
+          "cropToBounds": false,
+          "cropTop": 0,
+          "height": 600,
+          "positionX": 0,
+          "positionY": 0,
+          "rotation": 0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "sourceHeight": 600,
+          "sourceWidth": 960,
+          "width": 960
+        },
+        "statsStart": {
+          "activeFps": 60.0000024000001,
+          "availableDiskSpace": 7826.37109375,
+          "averageFrameRenderTime": 0.234059,
+          "cpuUsage": 0.4026908637848198,
+          "memoryUsage": 183.62109375,
+          "outputSkippedFrames": 0,
+          "outputTotalFrames": 0,
+          "renderSkippedFrames": 83,
+          "renderTotalFrames": 30195,
+          "webSocketSessionIncomingMessages": 39,
+          "webSocketSessionOutgoingMessages": 39
+        },
+        "statsStop": {
+          "activeFps": 60.0000024000001,
+          "availableDiskSpace": 7829.55078125,
+          "averageFrameRenderTime": 0.730283,
+          "cpuUsage": 0.5272444050274715,
+          "memoryUsage": 324.34765625,
+          "outputSkippedFrames": 0,
+          "outputTotalFrames": 3993,
+          "renderSkippedFrames": 83,
+          "renderTotalFrames": 34195,
+          "webSocketSessionIncomingMessages": 41,
+          "webSocketSessionOutgoingMessages": 43
+        },
+        "t_send": "326301057663400",
+        "t_active": "326301153025100",
+        "startDelayMs": 95.3617,
+        "recordEvents": [
+          {
+            "t": "326301058006400",
+            "outputActive": false,
+            "outputState": "OBS_WEBSOCKET_OUTPUT_STARTING",
+            "outputPath": null
+          },
+          {
+            "t": "326301153025100",
+            "outputActive": true,
+            "outputState": "OBS_WEBSOCKET_OUTPUT_STARTED",
+            "outputPath": "F:/tmp/krate-demo-probes/P1-19/run2/2026-12-13 23-54-17.mp4"
+          },
+          {
+            "t": "326367738264800",
+            "outputActive": false,
+            "outputState": "OBS_WEBSOCKET_OUTPUT_STOPPING",
+            "outputPath": null
+          }
+        ],
+        "outputPath": "F:/tmp/krate-demo-probes/P1-19/run2/2026-12-13 23-54-17.mp4",
+        "stopEvent": {
+          "t": "326367738264800",
+          "outputActive": false,
+          "outputState": "OBS_WEBSOCKET_OUTPUT_STOPPING",
+          "outputPath": null
+        },
+        "recordStatus": {
+          "outputActive": true,
+          "outputBytes": 49743868,
+          "outputDuration": 66299,
+          "outputPaused": false,
+          "outputTimecode": "00:01:06.299"
+        },
+        "stoppedOnError": false,
+        "errors": []
+      },
+      "intervalSeconds": 66.5824539,
+      "reading2": {
+        "updateState": {
+          "path": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-Z5pzvw\\appdata\\Krate Audio\\Profundum\\update_state.json",
+          "size": 31,
+          "sha256": "be165e1628fa0717d035bbd8dddfe2af38f2c31565d5c7fc5912ec5c14ec52ba"
+        },
+        "uiState": "absent",
+        "files": [
+          {
+            "relPath": "Krate Audio/Profundum/update_state.json",
+            "size": 31,
+            "sha256": "be165e1628fa0717d035bbd8dddfe2af38f2c31565d5c7fc5912ec5c14ec52ba"
+          }
+        ]
+      },
+      "stopSteps": [
+        {
+          "detail": "ns is when the call returned; the loop logs each step with its own thread",
+          "name": "note_offs",
+          "ns": "326367856658300",
+          "requestedNs": "326367836897300",
+          "step": 1,
+          "thread": "ui",
+          "via": "ProcessLoop::requestNoteOffsAndStop"
+        },
+        {
+          "detail": "ns is when the call returned; the loop logs each step with its own thread",
+          "name": "two_blocks",
+          "ns": "326367856681400",
+          "requestedNs": "326367836897300",
+          "step": 2,
+          "thread": "ui",
+          "via": "ProcessLoop::requestNoteOffsAndStop"
+        },
+        {
+          "detail": "ns is when the call returned; the loop logs each step with its own thread",
+          "name": "wav_closed",
+          "ns": "326367856695900",
+          "requestedNs": "326367836897300",
+          "step": 3,
+          "thread": "ui",
+          "via": "ProcessLoop::requestNoteOffsAndStop",
+          "wavPath": "F:/tmp/krate-demo-probes/P1-19/run2/run2.wav"
+        },
+        {
+          "detail": "ns is when the call returned; the loop logs each step with its own thread",
+          "name": "processing_off_inactive",
+          "ns": "326367856710600",
+          "requestedNs": "326367836897300",
+          "step": 4,
+          "thread": "ui",
+          "via": "ProcessLoop::requestNoteOffsAndStop"
+        },
+        {
+          "name": "editor_closed",
+          "ns": "326367864483200",
+          "result": {
+            "closed": true,
+            "closedByWindowBefore": false
+          },
+          "step": 5,
+          "thread": "ui"
+        },
+        {
+          "name": "plug_provider_released",
+          "ns": "326367938707600",
+          "step": 6,
+          "thread": "ui"
+        }
+      ],
+      "reading3": [
+        {
+          "relPath": "Krate Audio/Profundum/update_state.json",
+          "sha256": "be165e1628fa0717d035bbd8dddfe2af38f2c31565d5c7fc5912ec5c14ec52ba",
+          "size": 31
+        }
+      ],
+      "exitCode": 0,
+      "checkRemoved": true,
+      "deletedByLauncher": false,
+      "analysis": {
+        "wav": {
+          "present": true,
+          "truncated": false,
+          "sampleRate": 48000,
+          "channels": 2,
+          "frames": 3287040,
+          "blocks": 12840,
+          "expectedFrames": 3287040,
+          "loggedFrames": 3287040,
+          "graceful": true,
+          "complete": true
+        },
+        "video": {
+          "present": true,
+          "file": "F:/tmp/krate-demo-probes/P1-19/run2/2026-12-13 23-54-17.mp4",
+          "ffprobe": {
+            "nb_read_frames": 3995,
+            "avg_frame_rate": "60/1",
+            "duration": 66.583333,
+            "width": 1920,
+            "height": 1080
+          },
+          "decodedFrames": 3995,
+          "vsFileDuration": {
+            "count": 3995,
+            "expected": 3994.9999799999996,
+            "deviationPercent": 5.006257948530004e-7
+          },
+          "vsRunInterval": {
+            "count": 3995,
+            "expected": 3994.947234,
+            "deviationPercent": 0.001320818446629632
+          },
+          "runIntervalSeconds": 66.5824539,
+          "coversRun": true,
+          "transform": {
+            "alignment": 5,
+            "boundsAlignment": 0,
+            "boundsHeight": 0,
+            "boundsType": "OBS_BOUNDS_NONE",
+            "boundsWidth": 0,
+            "cropBottom": 0,
+            "cropLeft": 0,
+            "cropRight": 0,
+            "cropToBounds": false,
+            "cropTop": 0,
+            "height": 600,
+            "positionX": 0,
+            "positionY": 0,
+            "rotation": 0,
+            "scaleX": 1,
+            "scaleY": 1,
+            "sourceHeight": 600,
+            "sourceWidth": 960,
+            "width": 960
+          },
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 960,
+            "h": 600
+          },
+          "rectNotMapped": null,
+          "contentShares": {
+            "whole": {
+              "frames": 3995,
+              "black": 0,
+              "uniform": 0
+            },
+            "rect": {
+              "frames": 3995,
+              "black": 0,
+              "uniform": 0
+            }
+          },
+          "sixFrames": [
+            {
+              "percent": 0,
+              "frame": 0,
+              "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-000.png"
+            },
+            {
+              "percent": 20,
+              "frame": 799,
+              "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-020.png"
+            },
+            {
+              "percent": 40,
+              "frame": 1598,
+              "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-040.png"
+            },
+            {
+              "percent": 60,
+              "frame": 2396,
+              "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-060.png"
+            },
+            {
+              "percent": 80,
+              "frame": 3195,
+              "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-080.png"
+            },
+            {
+              "percent": 100,
+              "frame": 3994,
+              "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-100.png"
+            }
+          ]
+        },
+        "seed": {
+          "seedPath": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-Z5pzvw\\appdata\\Krate Audio\\Profundum\\update_state.json",
+          "seedContent": "{\"last_check_epoch\":1797202455}",
+          "seedSha256": "be165e1628fa0717d035bbd8dddfe2af38f2c31565d5c7fc5912ec5c14ec52ba",
+          "reading1": {
+            "path": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-Z5pzvw\\appdata\\Krate Audio\\Profundum\\update_state.json",
+            "size": 31,
+            "sha256": "be165e1628fa0717d035bbd8dddfe2af38f2c31565d5c7fc5912ec5c14ec52ba"
+          },
+          "reading2": {
+            "path": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-Z5pzvw\\appdata\\Krate Audio\\Profundum\\update_state.json",
+            "size": 31,
+            "sha256": "be165e1628fa0717d035bbd8dddfe2af38f2c31565d5c7fc5912ec5c14ec52ba"
+          },
+          "reading3": {
+            "relPath": "Krate Audio/Profundum/update_state.json",
+            "sha256": "be165e1628fa0717d035bbd8dddfe2af38f2c31565d5c7fc5912ec5c14ec52ba",
+            "size": 31
+          },
+          "unchanged": true
+        },
+        "errors": [],
+        "media": [
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run2/run2.wav",
+            "present": true,
+            "size": 26296378,
+            "sha256": "7fe53e155dc5092d32fb157e533220ef93da22d4b2b66122fb4e27e67e902366"
+          },
+          {
+            "path": "F:\\tmp\\krate-demo-probes\\P1-19\\run2\\spike-log.jsonl",
+            "present": true,
+            "size": 3857955,
+            "sha256": "94c7a8edead57bda5d4ba55f02785f0d7b37e80c8c15e8e9b1b61ca44fd9c5cf"
+          },
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run2/spike-stderr.txt",
+            "present": true,
+            "size": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run2/driver-log.jsonl",
+            "present": true,
+            "size": 211627,
+            "sha256": "e77c0f0073989e95e174e596c7798d091570bbca45ec5e67b32a87888e75f869"
+          },
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run2/2026-12-13 23-54-17.mp4",
+            "present": true,
+            "size": 50071579,
+            "sha256": "43844ff720fc4dc69fa6290275554e45ef615351962dfa4b641770758fdc3f4e"
+          },
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run2/reference.bmp",
+            "present": true,
+            "size": 2304054,
+            "sha256": "0b7afc54d6aeaf5527b2025f92fb21ffc4c55d1898afcb1f5d5e489c68bc6100"
+          },
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run2/reference.png",
+            "present": true,
+            "size": 24601,
+            "sha256": "0c1a83127f2ec472c24be0d10e88a7b9181be2e5ac4e9570dfb7f731ba01722f"
+          },
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-000.png",
+            "present": true,
+            "size": 72682,
+            "sha256": "26ccc164739e12e94393e75174cb8532ca1d5d0f0c4127c3ac4d718a475fa887"
+          },
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-020.png",
+            "present": true,
+            "size": 63106,
+            "sha256": "fb226f3b4c9649800d052d13810d3acc09f244f1e7b29030976ab27479b2e810"
+          },
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-040.png",
+            "present": true,
+            "size": 61659,
+            "sha256": "b39ff72e1037e910e54ef67800cbd39fb25a44334e82b6e9d0b83abb0e638873"
+          },
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-060.png",
+            "present": true,
+            "size": 61673,
+            "sha256": "de6ef348b30c75f0480e32eb86967796d4952e41a241716c2f22e946564eab85"
+          },
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-080.png",
+            "present": true,
+            "size": 62943,
+            "sha256": "98be18a9fe86516685694ce4770bba43ea7b8235e301adc9684f408d259e086a"
+          },
+          {
+            "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-100.png",
+            "present": true,
+            "size": 61785,
+            "sha256": "5f011b3ee4f16b94cb606d0ceaf2a732e999775605cc65dad42536eac35d3435"
+          }
+        ]
+      },
+      "outcomes": {
+        "completed": true,
+        "wavComplete": true,
+        "obsFramesWholeRun": true,
+        "framesShow": [
+          {
+            "percent": 0,
+            "frame": 0,
+            "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-000.png",
+            "answer": "editor"
+          },
+          {
+            "percent": 20,
+            "frame": 799,
+            "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-020.png",
+            "answer": "editor"
+          },
+          {
+            "percent": 40,
+            "frame": 1598,
+            "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-040.png",
+            "answer": "editor"
+          },
+          {
+            "percent": 60,
+            "frame": 2396,
+            "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-060.png",
+            "answer": "editor"
+          },
+          {
+            "percent": 80,
+            "frame": 3195,
+            "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-080.png",
+            "answer": "editor"
+          },
+          {
+            "percent": 100,
+            "frame": 3994,
+            "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-100.png",
+            "answer": "editor"
+          }
+        ],
+        "editorVisible": true
+      },
+      "sixAnswers": [
+        {
+          "percent": 0,
+          "frame": 0,
+          "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-000.png",
+          "answer": "editor"
+        },
+        {
+          "percent": 20,
+          "frame": 799,
+          "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-020.png",
+          "answer": "editor"
+        },
+        {
+          "percent": 40,
+          "frame": 1598,
+          "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-040.png",
+          "answer": "editor"
+        },
+        {
+          "percent": 60,
+          "frame": 2396,
+          "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-060.png",
+          "answer": "editor"
+        },
+        {
+          "percent": 80,
+          "frame": 3195,
+          "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-080.png",
+          "answer": "editor"
+        },
+        {
+          "percent": 100,
+          "frame": 3994,
+          "path": "F:/tmp/krate-demo-probes/P1-19/run2/frame-100.png",
+          "answer": "editor"
+        }
+      ]
+    }
+  ],
+  "listings": {
+    "outcome": "identical",
+    "before": "specs/krate-demo/probes/records/P1-19/listings-before.json",
+    "after": "specs/krate-demo/probes/records/P1-19/listings-after.json"
+  },
+  "env": {
+    "commitSha": "50cbe77bec8f156416b479c0d339064281c5767b",
+    "module": {
+      "bundle": "F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3",
+      "binary": "F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3\\Contents\\x86_64-win\\Profundum.vst3",
+      "size": 5228544,
+      "mtime": "2026-12-13T12:42:54.197Z"
+    },
+    "classId": "94C64960F7E844BEB439A0F395AF84C9",
+    "pluginVersion": "1.1.2.1",
+    "windowsBuild": {
+      "release": "10.0.26200",
+      "version": "Windows 11 Pro"
+    },
+    "tools": {
+      "node": "v24.23.0",
+      "spikeExe": {
+        "path": "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe",
+        "mtime": "2026-12-13T21:14:03.677Z"
+      },
+      "obs": {
+        "obsVersion": "33.0.3",
+        "obsWebSocketVersion": "5.7.6",
+        "rpcVersion": 1,
+        "platform": "windows",
+        "platformDescription": "Windows 11 Version 25H2"
+      }
+    }
+  },
+  "leftoverNote": "OBS: the scene collection \"krate-demo-probe\" was left behind (obs-websocket has no remove request); delete it in OBS, unless OBS ran portable (DS8).",
+  "finishedAt": "2026-12-13T23:01:29.937Z"
+}

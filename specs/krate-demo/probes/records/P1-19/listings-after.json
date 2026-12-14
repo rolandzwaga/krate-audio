@@ -1,0 +1,4741 @@
+{
+  "listings": [
+    {
+      "root": "C:\\Users\\scab\\AppData\\Local\\Programs\\Common\\VST3",
+      "kind": "vst3",
+      "absent": false,
+      "dirs": [
+        "Disrumpo.vst3",
+        "Disrumpo.vst3/Contents",
+        "Disrumpo.vst3/Contents/Resources",
+        "Disrumpo.vst3/Contents/x86_64-win",
+        "Gradus.vst3",
+        "Gradus.vst3/Contents",
+        "Gradus.vst3/Contents/Resources",
+        "Gradus.vst3/Contents/x86_64-win",
+        "Innexus.vst3",
+        "Innexus.vst3/Contents",
+        "Innexus.vst3/Contents/Resources",
+        "Innexus.vst3/Contents/x86_64-win",
+        "Iterum.vst3",
+        "Iterum.vst3/Contents",
+        "Iterum.vst3/Contents/Resources",
+        "Iterum.vst3/Contents/x86_64-win",
+        "Membrum.vst3",
+        "Membrum.vst3/Contents",
+        "Membrum.vst3/Contents/Resources",
+        "Membrum.vst3/Contents/x86_64-win",
+        "Profundum.vst3",
+        "Profundum.vst3/Contents",
+        "Profundum.vst3/Contents/Resources",
+        "Profundum.vst3/Contents/x86_64-win",
+        "Ruinae.vst3",
+        "Ruinae.vst3/Contents",
+        "Ruinae.vst3/Contents/Resources",
+        "Ruinae.vst3/Contents/x86_64-win",
+        "Seraphis.vst3",
+        "Seraphis.vst3/Contents",
+        "Seraphis.vst3/Contents/Resources",
+        "Seraphis.vst3/Contents/x86_64-win",
+        "Vorago.vst3",
+        "Vorago.vst3/Contents",
+        "Vorago.vst3/Contents/Resources",
+        "Vorago.vst3/Contents/x86_64-win"
+      ],
+      "files": [
+        {
+          "path": "Disrumpo.vst3/Contents/Resources/editor.uidesc",
+          "size": 166334,
+          "mtimeMs": 1797165596434.524,
+          "sha256": "6f428fa4a59a346149f9acdae846446962cb40101677e0206def0927d8f833d1"
+        },
+        {
+          "path": "Disrumpo.vst3/Contents/Resources/moduleinfo.json",
+          "size": 1072,
+          "mtimeMs": 1797165596437.049,
+          "sha256": "bcf0ef910a6d2cb400c393cee5c7b333e45492f47a1c6de4682c69432167b8c0"
+        },
+        {
+          "path": "Disrumpo.vst3/Contents/x86_64-win/Disrumpo.vst3",
+          "size": 5463552,
+          "mtimeMs": 1797165596469.314,
+          "sha256": "cdf491d2eea8536b10f3572488caffa0012a4e0dd04117d8df4b659d7f41531c"
+        },
+        {
+          "path": "Disrumpo.vst3/PlugIn.ico",
+          "size": 254170,
+          "mtimeMs": 1797165596475.3386,
+          "sha256": "1dda09aceb9fa930a3894cce4ad57edd8fa48ce58157c97ba5f971d2d4e79821"
+        },
+        {
+          "path": "Disrumpo.vst3/desktop.ini",
+          "size": 44,
+          "mtimeMs": 1797165596471.326,
+          "sha256": "3f3d19c85c40231d4dec0c6526b77d8325031eb7d52fcf141d68feaa3a88547f"
+        },
+        {
+          "path": "Gradus.vst3/Contents/Resources/editor.uidesc",
+          "size": 44584,
+          "mtimeMs": 1797165686312.8928,
+          "sha256": "3032bb70f7f08258af681892b4e7207df0733da2474c125a3a48480482944f2b"
+        },
+        {
+          "path": "Gradus.vst3/Contents/Resources/moduleinfo.json",
+          "size": 1070,
+          "mtimeMs": 1797165686314.4094,
+          "sha256": "08cfec2cc07d23830ba32eeabdf76c1fcb6b543052fd5bf06dfb9f686b70f107"
+        },
+        {
+          "path": "Gradus.vst3/Contents/x86_64-win/Gradus.vst3",
+          "size": 5324800,
+          "mtimeMs": 1797165686330.3918,
+          "sha256": "f8a46a5113bfa5f6a8a031da0d1f52db7729fdb3ff52e3c799add00714c099e7"
+        },
+        {
+          "path": "Gradus.vst3/PlugIn.ico",
+          "size": 254170,
+          "mtimeMs": 1797165686334.2104,
+          "sha256": "1dda09aceb9fa930a3894cce4ad57edd8fa48ce58157c97ba5f971d2d4e79821"
+        },
+        {
+          "path": "Gradus.vst3/desktop.ini",
+          "size": 44,
+          "mtimeMs": 1797165686332.0105,
+          "sha256": "3f3d19c85c40231d4dec0c6526b77d8325031eb7d52fcf141d68feaa3a88547f"
+        },
+        {
+          "path": "Innexus.vst3/Contents/Resources/editor.uidesc",
+          "size": 67427,
+          "mtimeMs": 1797165660726.2896,
+          "sha256": "83a97d2544d069ea494f77888cdacb391b1cc730bffac9eeba5b2da0fe2327c3"
+        },
+        {
+          "path": "Innexus.vst3/Contents/Resources/moduleinfo.json",
+          "size": 1071,
+          "mtimeMs": 1797165660727.349,
+          "sha256": "4fd0fbce6c20ba6fbb61e60f95b8101fc2f1cfa3b94f9929aeefab3a57ad050e"
+        },
+        {
+          "path": "Innexus.vst3/Contents/x86_64-win/Innexus.vst3",
+          "size": 5582848,
+          "mtimeMs": 1797165660746.1584,
+          "sha256": "95319223c2349a7ede8b393192e4db2cb4cf44571cba5cdb4900ce070974efa1"
+        },
+        {
+          "path": "Innexus.vst3/PlugIn.ico",
+          "size": 254170,
+          "mtimeMs": 1797165660749.1575,
+          "sha256": "1dda09aceb9fa930a3894cce4ad57edd8fa48ce58157c97ba5f971d2d4e79821"
+        },
+        {
+          "path": "Innexus.vst3/desktop.ini",
+          "size": 44,
+          "mtimeMs": 1797165660747.1572,
+          "sha256": "3f3d19c85c40231d4dec0c6526b77d8325031eb7d52fcf141d68feaa3a88547f"
+        },
+        {
+          "path": "Iterum.vst3/Contents/Resources/editor.uidesc",
+          "size": 109222,
+          "mtimeMs": 1797165559630.1963,
+          "sha256": "89e56688e3489fe2f55cc070b24aa5cbc5f64cb5f36c36bb9c89db3420f7531f"
+        },
+        {
+          "path": "Iterum.vst3/Contents/Resources/moduleinfo.json",
+          "size": 1044,
+          "mtimeMs": 1797165559631.1953,
+          "sha256": "e34bfe64e43c50a39a30064975a190c5321a725379a95a9ab318a63682c55f3a"
+        },
+        {
+          "path": "Iterum.vst3/Contents/x86_64-win/Iterum.vst3",
+          "size": 5412864,
+          "mtimeMs": 1797165559644.2227,
+          "sha256": "db11e7af1626e13d9e02230511599ff230d7e0afcd404831f80ebf6c08f44ee7"
+        },
+        {
+          "path": "Iterum.vst3/PlugIn.ico",
+          "size": 254170,
+          "mtimeMs": 1797165559646.2224,
+          "sha256": "1dda09aceb9fa930a3894cce4ad57edd8fa48ce58157c97ba5f971d2d4e79821"
+        },
+        {
+          "path": "Iterum.vst3/desktop.ini",
+          "size": 44,
+          "mtimeMs": 1797165559645.2227,
+          "sha256": "3f3d19c85c40231d4dec0c6526b77d8325031eb7d52fcf141d68feaa3a88547f"
+        },
+        {
+          "path": "Membrum.vst3/Contents/Resources/editor.uidesc",
+          "size": 49213,
+          "mtimeMs": 1797165715069.193,
+          "sha256": "dce0a19558034b50d28b78f5094ed7ccf7e08899729d8fdc3a4b9e64de7a12a2"
+        },
+        {
+          "path": "Membrum.vst3/Contents/Resources/moduleinfo.json",
+          "size": 1070,
+          "mtimeMs": 1797165715070.2053,
+          "sha256": "347e7a89995cd5f49d9efb5e195e096633ad60e69a7b09287247039686044bb7"
+        },
+        {
+          "path": "Membrum.vst3/Contents/x86_64-win/Membrum.vst3",
+          "size": 5625344,
+          "mtimeMs": 1797165715087.3792,
+          "sha256": "1f0de0e853d16c2cb9b88df1f2cdc973c8194118fd185cab47761de9ad690d4c"
+        },
+        {
+          "path": "Membrum.vst3/PlugIn.ico",
+          "size": 254170,
+          "mtimeMs": 1797165715089.8909,
+          "sha256": "1dda09aceb9fa930a3894cce4ad57edd8fa48ce58157c97ba5f971d2d4e79821"
+        },
+        {
+          "path": "Membrum.vst3/desktop.ini",
+          "size": 44,
+          "mtimeMs": 1797165715088.373,
+          "sha256": "3f3d19c85c40231d4dec0c6526b77d8325031eb7d52fcf141d68feaa3a88547f"
+        },
+        {
+          "path": "Profundum.vst3/Contents/Resources/editor.uidesc",
+          "size": 78268,
+          "mtimeMs": 1797165774742.2925,
+          "sha256": "0ac6503185e71ef34c38c02a3d562291ca008d48e7c249d353bd8af8283cfb9c"
+        },
+        {
+          "path": "Profundum.vst3/Contents/Resources/moduleinfo.json",
+          "size": 1079,
+          "mtimeMs": 1797165774743.4172,
+          "sha256": "31e02afc5d5f42b5a1d6d96de06fd089e04fc4a8285614e1cbe0ff245e8042dd"
+        },
+        {
+          "path": "Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
+          "size": 5228544,
+          "mtimeMs": 1797165774759.5273,
+          "sha256": "0d95970c8c098491d6d05afb0ef4b38641b4e52b4e61b545457eaaffc1d61f7f"
+        },
+        {
+          "path": "Profundum.vst3/PlugIn.ico",
+          "size": 254170,
+          "mtimeMs": 1797165774762.6553,
+          "sha256": "1dda09aceb9fa930a3894cce4ad57edd8fa48ce58157c97ba5f971d2d4e79821"
+        },
+        {
+          "path": "Profundum.vst3/desktop.ini",
+          "size": 44,
+          "mtimeMs": 1797165774761.0828,
+          "sha256": "3f3d19c85c40231d4dec0c6526b77d8325031eb7d52fcf141d68feaa3a88547f"
+        },
+        {
+          "path": "Ruinae.vst3/Contents/Resources/editor.uidesc",
+          "size": 251283,
+          "mtimeMs": 1797165632618.2827,
+          "sha256": "d335485e8665aa508f97ae750caf7a1a8448475324a499bbd8faadd64a9335fb"
+        },
+        {
+          "path": "Ruinae.vst3/Contents/Resources/moduleinfo.json",
+          "size": 1067,
+          "mtimeMs": 1797165632619.283,
+          "sha256": "0415fd4b5d3890b2a52ece27747ba32ffdf021290968ed1cb4fa5c47b4c60f4d"
+        },
+        {
+          "path": "Ruinae.vst3/Contents/x86_64-win/Ruinae.vst3",
+          "size": 6624768,
+          "mtimeMs": 1797165632635.8357,
+          "sha256": "b518f2c22ab9c7fb8e672cfd71c40cac431f306cafbb47c523f089ee1154d3ac"
+        },
+        {
+          "path": "Ruinae.vst3/PlugIn.ico",
+          "size": 254170,
+          "mtimeMs": 1797165632637.8354,
+          "sha256": "1dda09aceb9fa930a3894cce4ad57edd8fa48ce58157c97ba5f971d2d4e79821"
+        },
+        {
+          "path": "Ruinae.vst3/desktop.ini",
+          "size": 44,
+          "mtimeMs": 1797165632636.8352,
+          "sha256": "3f3d19c85c40231d4dec0c6526b77d8325031eb7d52fcf141d68feaa3a88547f"
+        },
+        {
+          "path": "Seraphis.vst3/Contents/Resources/editor.uidesc",
+          "size": 63189,
+          "mtimeMs": 1797165733628.2842,
+          "sha256": "35a2d53b48fd989d38034aa6a25e5c4092c698dbf073b56277ebb74719e57bb2"
+        },
+        {
+          "path": "Seraphis.vst3/Contents/Resources/moduleinfo.json",
+          "size": 1075,
+          "mtimeMs": 1797165733629.2927,
+          "sha256": "4f42d661dcbfab12c928ca5d836a9a5dbc52f87e63c5256b9a902c423d90b85c"
+        },
+        {
+          "path": "Seraphis.vst3/Contents/x86_64-win/Seraphis.vst3",
+          "size": 5488640,
+          "mtimeMs": 1797165733642.2947,
+          "sha256": "2d1b8d62ecf671be2da72ece690c45f26204ea27ae8603ec99d4b8194117d060"
+        },
+        {
+          "path": "Seraphis.vst3/PlugIn.ico",
+          "size": 254170,
+          "mtimeMs": 1797165733645.288,
+          "sha256": "1dda09aceb9fa930a3894cce4ad57edd8fa48ce58157c97ba5f971d2d4e79821"
+        },
+        {
+          "path": "Seraphis.vst3/desktop.ini",
+          "size": 44,
+          "mtimeMs": 1797165733643.2874,
+          "sha256": "3f3d19c85c40231d4dec0c6526b77d8325031eb7d52fcf141d68feaa3a88547f"
+        },
+        {
+          "path": "Vorago.vst3/Contents/Resources/editor.uidesc",
+          "size": 55296,
+          "mtimeMs": 1797165751685.1355,
+          "sha256": "bafc731165893009b94ed537791e11f9566a359ba434b0a807f1c3c6ae12aa2e"
+        },
+        {
+          "path": "Vorago.vst3/Contents/Resources/moduleinfo.json",
+          "size": 1067,
+          "mtimeMs": 1797165751686.14,
+          "sha256": "18ceca675f1e26360131cbd2ed76628bd17694eefeabdc69abbc61079c74df6e"
+        },
+        {
+          "path": "Vorago.vst3/Contents/x86_64-win/Vorago.vst3",
+          "size": 5584384,
+          "mtimeMs": 1797165751703.1409,
+          "sha256": "ea040929c8a9187f1dc6d7efe597dfd567a48ec2f1a6e81ef8839964d8d68a38"
+        },
+        {
+          "path": "Vorago.vst3/PlugIn.ico",
+          "size": 254170,
+          "mtimeMs": 1797165751707.1426,
+          "sha256": "1dda09aceb9fa930a3894cce4ad57edd8fa48ce58157c97ba5f971d2d4e79821"
+        },
+        {
+          "path": "Vorago.vst3/desktop.ini",
+          "size": 44,
+          "mtimeMs": 1797165751705.1406,
+          "sha256": "3f3d19c85c40231d4dec0c6526b77d8325031eb7d52fcf141d68feaa3a88547f"
+        }
+      ]
+    },
+    {
+      "root": "C:\\Program Files\\Common Files\\VST3",
+      "kind": "vst3",
+      "absent": false,
+      "dirs": [
+        "drumclone.vst3",
+        "drumclone.vst3/Contents",
+        "drumclone.vst3/Contents/Resources",
+        "drumclone.vst3/Contents/x86_64-win"
+      ],
+      "files": [
+        {
+          "path": "BlueARP.vst3",
+          "size": 1078272,
+          "mtimeMs": 1766999348447.2861,
+          "sha256": "157416893b442a929e9d9d354ae4380005eeb310b835d70dbaf2cb45704ee172"
+        },
+        {
+          "path": "Formula.vst3",
+          "size": 6857216,
+          "mtimeMs": 1725693724000,
+          "sha256": "c3cf272a27016f2008b651ff44a076c68c419186291ff7196db33a33ad05a2f0"
+        },
+        {
+          "path": "Krush.vst3",
+          "size": 7196160,
+          "mtimeMs": 1744023036000,
+          "sha256": "c7f1f13ad997319ccc6d943e04c8f5358de399b129accd4a4e2fc2a004ac9326"
+        },
+        {
+          "path": "PCM2612.vst3",
+          "size": 17180736,
+          "mtimeMs": 1614592554000,
+          "sha256": "594d09034e2175b6357457d74f2d8ff2599add767ef32f3b47724593e6a230ea"
+        },
+        {
+          "path": "PluginDoctor.vst3",
+          "size": 6427136,
+          "mtimeMs": 1765386646000,
+          "sha256": "a97f94495bfbe34143ed638e818a00fd8625f99707957749957d2dec6b0045e5"
+        },
+        {
+          "path": "Terrain.vst3",
+          "size": 7437824,
+          "mtimeMs": 1730464988000,
+          "sha256": "096a1947a1bb8ce4dbca24c73c3aa038a62e15318423bb544be82133b363ff23"
+        },
+        {
+          "path": "Vital.vst3",
+          "size": 15787520,
+          "mtimeMs": 1676773282000,
+          "sha256": "8821bb9c458f443c4228674918c3b38bec8a06556f5eb218e7eef2c5f79e5bc4"
+        },
+        {
+          "path": "Xenos User Manual.pdf",
+          "size": 439736,
+          "mtimeMs": 1680156627680,
+          "sha256": "eea2ecbed924c575b21b2fff8126743fc5a1f49e34602e03ced8bc3f66c1e461"
+        },
+        {
+          "path": "Xenos.vst3",
+          "size": 4957184,
+          "mtimeMs": 1680159504102.3032,
+          "sha256": "9344bece1de5d4ea28ca29adf4c2041dd27ef71dce6842a6fcff45d6a02c00ad"
+        },
+        {
+          "path": "drumclone.vst3/Contents/Resources/moduleinfo.json",
+          "size": 1540,
+          "mtimeMs": 1731119334277.8826,
+          "sha256": "90478ee112962f1dc0a66486264db95f519c2df2b56383c45cdb9bbc050c7db1"
+        },
+        {
+          "path": "drumclone.vst3/Contents/x86_64-win/drumclone.vst3",
+          "size": 9199616,
+          "mtimeMs": 1731119333103.0227,
+          "sha256": "2de7745d4f3589810f14c2cdddcf804f099df2188db1c0f1f0daa481a14ded02"
+        }
+      ]
+    },
+    {
+      "root": "C:\\Program Files (x86)\\Common Files\\VST3",
+      "kind": "vst3",
+      "absent": true,
+      "dirs": [],
+      "files": []
+    },
+    {
+      "root": "C:\\ProgramData\\Krate Audio",
+      "kind": "programdata",
+      "absent": false,
+      "dirs": [
+        "Disrumpo",
+        "Disrumpo/Bass",
+        "Disrumpo/Chaos",
+        "Disrumpo/Drums",
+        "Disrumpo/Dynamic",
+        "Disrumpo/Experimental",
+        "Disrumpo/Init",
+        "Disrumpo/Leads",
+        "Disrumpo/Lo-Fi",
+        "Disrumpo/Morph",
+        "Disrumpo/Pads",
+        "Disrumpo/Sweep",
+        "Gradus",
+        "Gradus/Arp Acid",
+        "Gradus/Arp Advanced",
+        "Gradus/Arp Chords",
+        "Gradus/Arp Classic",
+        "Gradus/Arp Euclidean",
+        "Gradus/Arp Generative",
+        "Gradus/Arp Performance",
+        "Gradus/Arp Polymetric",
+        "Gradus/Arp v1.5",
+        "Gradus/Arp v1.6",
+        "Gradus/Arp v1.7",
+        "Innexus",
+        "Innexus/Brass and Winds",
+        "Innexus/Drums and Perc",
+        "Innexus/Found Sound",
+        "Innexus/Keys",
+        "Innexus/Pads and Drones",
+        "Innexus/Strings",
+        "Innexus/Voice",
+        "Iterum",
+        "Iterum/BBD",
+        "Iterum/Digital",
+        "Iterum/Freeze",
+        "Iterum/Granular",
+        "Iterum/MultiTap",
+        "Iterum/PingPong",
+        "Iterum/Reverse",
+        "Iterum/Shimmer",
+        "Iterum/Spectral",
+        "Iterum/Tape",
+        "Membrum",
+        "Membrum/Kits",
+        "Membrum/Kits/Acoustic",
+        "Membrum/Kits/Electronic",
+        "Membrum/Kits/Percussive",
+        "Membrum/Kits/Unnatural",
+        "Profundum",
+        "Profundum/Animated",
+        "Profundum/Driven",
+        "Profundum/Harmonic",
+        "Profundum/Kicks",
+        "Profundum/Plucked",
+        "Profundum/Resonant",
+        "Profundum/Sub",
+        "Ruinae",
+        "Ruinae/Arp Acid",
+        "Ruinae/Arp Chords",
+        "Ruinae/Arp Classic",
+        "Ruinae/Arp Euclidean",
+        "Ruinae/Arp Generative",
+        "Ruinae/Arp Modulation",
+        "Ruinae/Arp Performance",
+        "Ruinae/Arp Polymetric",
+        "Ruinae/Bass",
+        "Ruinae/Experimental",
+        "Ruinae/Leads",
+        "Ruinae/Modulation",
+        "Ruinae/Pads",
+        "Ruinae/Rhythmic",
+        "Ruinae/Textures",
+        "Seraphis",
+        "Seraphis/Bells",
+        "Seraphis/Choirs",
+        "Seraphis/Cinematic",
+        "Seraphis/Drones",
+        "Seraphis/Motion",
+        "Seraphis/Pads",
+        "Seraphis/Textures",
+        "Vorago",
+        "Vorago/Abyss",
+        "Vorago/Caverns",
+        "Vorago/Drones",
+        "Vorago/Ghosts",
+        "Vorago/Init",
+        "Vorago/Machines",
+        "Vorago/Organisms",
+        "Vorago/Textures"
+      ],
+      "files": [
+        {
+          "path": "Disrumpo/Bass/Dirty_Sub.vstpreset",
+          "size": 19286,
+          "mtimeMs": 1797165596702.4536,
+          "sha256": "81f247ab305648befe93692585c62584151777f3d31d2ff9d99fbe96439df413"
+        },
+        {
+          "path": "Disrumpo/Bass/Multi_Band_Bass.vstpreset",
+          "size": 19260,
+          "mtimeMs": 1797165596718.037,
+          "sha256": "906b903f1c5b0c32e3bdccbe3e4ef6c19fb85f943775b4e3b4b9bb30653f42cc"
+        },
+        {
+          "path": "Disrumpo/Bass/Punchy_Low_End.vstpreset",
+          "size": 19290,
+          "mtimeMs": 1797165596744.7324,
+          "sha256": "f9ba97a934e4f53bd48663e764cef0cd36f399b13fc37c6622d66a3b1145b030"
+        },
+        {
+          "path": "Disrumpo/Bass/Ring_Bass.vstpreset",
+          "size": 19266,
+          "mtimeMs": 1797165596766.0012,
+          "sha256": "40318081dd1cda606c33b552b9ce185ca1345453e32664f8ecda46da1cc1d82d"
+        },
+        {
+          "path": "Disrumpo/Bass/Serge_Bass.vstpreset",
+          "size": 19271,
+          "mtimeMs": 1797165596787.124,
+          "sha256": "1a7d843b9e52eb0ac189bfa703502ca7c25f0fad908043be5f39df39801794b0"
+        },
+        {
+          "path": "Disrumpo/Bass/Soft_Bass_Drive.vstpreset",
+          "size": 19286,
+          "mtimeMs": 1797165596807.978,
+          "sha256": "54d7963f796df062a27b8faec6de023ad540e88459c70f2115cd801e4921ff4c"
+        },
+        {
+          "path": "Disrumpo/Bass/Subharmonic_Growl.vstpreset",
+          "size": 19293,
+          "mtimeMs": 1797165596833.2856,
+          "sha256": "e21e99bc8374f8db74ca4f4ff2b131407b752ab6c4ba861bb0097f6acbd0cd6f"
+        },
+        {
+          "path": "Disrumpo/Bass/Tape_Warmth.vstpreset",
+          "size": 19270,
+          "mtimeMs": 1797165596853.6616,
+          "sha256": "a1607499ba39a23f572b4da20df09ceb11a0345712743eebaabb872233513d86"
+        },
+        {
+          "path": "Disrumpo/Bass/Warm_Bass.vstpreset",
+          "size": 19260,
+          "mtimeMs": 1797165596875.0706,
+          "sha256": "608d40770104a31e1c5247eb288ff391e4d4e99d4b4aee48512fd96a697d98e8"
+        },
+        {
+          "path": "Disrumpo/Bass/Wavefold_Bass.vstpreset",
+          "size": 19272,
+          "mtimeMs": 1797165596898.735,
+          "sha256": "60d4a0884646afa665101ad07d72d4a14c18d05a339f6f839ea388eacb680a8d"
+        },
+        {
+          "path": "Disrumpo/Chaos/Attractor_Pan.vstpreset",
+          "size": 19265,
+          "mtimeMs": 1797165596924.0642,
+          "sha256": "35ad775b8a50a0bf2325fd2db89d302d95251a57c1f06474f5a1ad289d26b787"
+        },
+        {
+          "path": "Disrumpo/Chaos/Chaos_Morph_4.vstpreset",
+          "size": 19248,
+          "mtimeMs": 1797165596943.2268,
+          "sha256": "be5acf68b0bb0f45fa7d3db497022ed86e52b88b333e0222e57f64100a53b687"
+        },
+        {
+          "path": "Disrumpo/Chaos/Chaotic_Sweep.vstpreset",
+          "size": 19280,
+          "mtimeMs": 1797165596961.913,
+          "sha256": "b4ac8682b37a7aecc8c348b40b03dfc840c4632d3de29f012aa0234c2039dd33"
+        },
+        {
+          "path": "Disrumpo/Chaos/Chua_Circuit.vstpreset",
+          "size": 19265,
+          "mtimeMs": 1797165596978.626,
+          "sha256": "c6507d10d3772778c81eb6fd0ea7e119cf636876b29009680d665c7173123d31"
+        },
+        {
+          "path": "Disrumpo/Chaos/Coupled_Chaos.vstpreset",
+          "size": 19263,
+          "mtimeMs": 1797165597005.1853,
+          "sha256": "d49c9d19afc523287479e13b6dce5902239117fd15d077f168807fbc3cc81249"
+        },
+        {
+          "path": "Disrumpo/Chaos/Fast_Chaos.vstpreset",
+          "size": 19290,
+          "mtimeMs": 1797165597027.7827,
+          "sha256": "f60a0fd7bddb6ca96c8259a54c35f624197f49ad7175ee685045a6af206e33e6"
+        },
+        {
+          "path": "Disrumpo/Chaos/Henon_Map.vstpreset",
+          "size": 19262,
+          "mtimeMs": 1797165597050.2588,
+          "sha256": "f7d37f575d51617c1331f73c43b2950ff15075d5aa8eecc59b809955a9356299"
+        },
+        {
+          "path": "Disrumpo/Chaos/Lorenz_Drive.vstpreset",
+          "size": 19272,
+          "mtimeMs": 1797165597073.1836,
+          "sha256": "06f898cd0ac867447ed8a9397f7c84d0a811191c518a4d0c1873f7631b97b5a2"
+        },
+        {
+          "path": "Disrumpo/Chaos/Rossler_Morph.vstpreset",
+          "size": 19295,
+          "mtimeMs": 1797165597097.404,
+          "sha256": "9b31b23bdaa3a9d073cb61aeeb5664aa8a35ef08ad912dda6b7ecaecf0612f4f"
+        },
+        {
+          "path": "Disrumpo/Chaos/Slow_Chaos.vstpreset",
+          "size": 19255,
+          "mtimeMs": 1797165597122.6094,
+          "sha256": "e2ff0b65f424b1a0a4878de7e5d9d62e49d3d15180be9d0f99c7d46aa6045799"
+        },
+        {
+          "path": "Disrumpo/Drums/Aliased_Drums.vstpreset",
+          "size": 19281,
+          "mtimeMs": 1797165597141.7576,
+          "sha256": "9ec4ae524444b9341960b91fd31995988ecd019eb71ef79cc77543beb85e4cf4"
+        },
+        {
+          "path": "Disrumpo/Drums/Crushed_Beats.vstpreset",
+          "size": 19277,
+          "mtimeMs": 1797165597159.597,
+          "sha256": "d0e630bf6dfc9d5d867fa5901aad16c6c2b396837b530ad8c217aa9d62f6fc77"
+        },
+        {
+          "path": "Disrumpo/Drums/Dirty_Groove.vstpreset",
+          "size": 19263,
+          "mtimeMs": 1797165597176.0696,
+          "sha256": "6b8c27b13acb9cc6fdb22d0b9bb46439b49b1bfaae3544d2bde03167f2e01ae3"
+        },
+        {
+          "path": "Disrumpo/Drums/Glitch_Drum.vstpreset",
+          "size": 19280,
+          "mtimeMs": 1797165597192.3608,
+          "sha256": "656208094031ee0b1aff0f1460b84050cb282e1d94182bba2f6733e3942b9655"
+        },
+        {
+          "path": "Disrumpo/Drums/Kick_Saturate.vstpreset",
+          "size": 19275,
+          "mtimeMs": 1797165597207.532,
+          "sha256": "c6ad460161faf48aa24a7a0a284f41c002061dbc3ed0b0175c010a68e61c4a95"
+        },
+        {
+          "path": "Disrumpo/Drums/Punchy_Clip.vstpreset",
+          "size": 19291,
+          "mtimeMs": 1797165597221.6106,
+          "sha256": "7dc18961cfdbdaad0d8ba4a01f6f79e8801e4e591d3a9147a77413f9f19a4963"
+        },
+        {
+          "path": "Disrumpo/Drums/Rectified_Drums.vstpreset",
+          "size": 19281,
+          "mtimeMs": 1797165597237.8225,
+          "sha256": "0722b0c134c77ec144aa530306dd6bd81e24c0692c0695ddde8357429aad5633"
+        },
+        {
+          "path": "Disrumpo/Drums/Snare_Crack.vstpreset",
+          "size": 19296,
+          "mtimeMs": 1797165597254.4204,
+          "sha256": "c7f73b26341d42fc3b1a699eb44becd09b7168414914b46f7b4f7d4778e9a37b"
+        },
+        {
+          "path": "Disrumpo/Drums/Temporal_Snap.vstpreset",
+          "size": 19250,
+          "mtimeMs": 1797165597275.8281,
+          "sha256": "257c7a8353fd6264773c89bfa023e09a7648034466b3f4b4f882cf053410ca9c"
+        },
+        {
+          "path": "Disrumpo/Drums/Transient_Shape.vstpreset",
+          "size": 19316,
+          "mtimeMs": 1797165597292.8232,
+          "sha256": "d22f6dd4bf772cc7e5eb83109204d3bc35fe6030e3bfc2914c982c2589d07719"
+        },
+        {
+          "path": "Disrumpo/Dynamic/Dynamic_Mix.vstpreset",
+          "size": 19273,
+          "mtimeMs": 1797165597307.408,
+          "sha256": "5d61db2ff15bd2540bfcf7d1d28e2a574cdcae553c0dc034c20559a50e4f53ce"
+        },
+        {
+          "path": "Disrumpo/Dynamic/Envelope_Morph.vstpreset",
+          "size": 19284,
+          "mtimeMs": 1797165597323.0735,
+          "sha256": "19983f3e3a60393716124331b9b701c13654e8bb1aa4ecf1b9206e8c9ca53ec8"
+        },
+        {
+          "path": "Disrumpo/Dynamic/Multi_Dynamic.vstpreset",
+          "size": 19278,
+          "mtimeMs": 1797165597338.6265,
+          "sha256": "0ad7beb9d4a1c5b04b378a087be072d179bd2ad20530d9c305894439d242c157"
+        },
+        {
+          "path": "Disrumpo/Dynamic/Pitch_Drive.vstpreset",
+          "size": 19274,
+          "mtimeMs": 1797165597354.2046,
+          "sha256": "9e5a7b21802519eb54cd3cdc564a2e08b1afc74e3a61f8877751cb2613384a1d"
+        },
+        {
+          "path": "Disrumpo/Dynamic/Pitch_Tracker.vstpreset",
+          "size": 19286,
+          "mtimeMs": 1797165597373.6907,
+          "sha256": "6088b2c52efbb6ee10f058397b8f2d7aeb02e713602695655274bf7c2e4ad9bf"
+        },
+        {
+          "path": "Disrumpo/Dynamic/Sidechain_Pump.vstpreset",
+          "size": 19280,
+          "mtimeMs": 1797165597390.1853,
+          "sha256": "92dc9ed7f8106ed7804b73b051af20a9c2de02a6a6164ec0b54c723105c29cc2"
+        },
+        {
+          "path": "Disrumpo/Dynamic/Touch_Sensitive.vstpreset",
+          "size": 19298,
+          "mtimeMs": 1797165597404.7927,
+          "sha256": "1d65bf98d821b29bf39ea2960296d2fd59a6853db83ad8db8d66205ec4fea77d"
+        },
+        {
+          "path": "Disrumpo/Dynamic/Transient_Gate.vstpreset",
+          "size": 19336,
+          "mtimeMs": 1797165597444.542,
+          "sha256": "be1cefffdd4fe40d78bd32118c0dd89c2b3ca709bfc8fa035120f33903e51da1"
+        },
+        {
+          "path": "Disrumpo/Dynamic/Transient_Punch.vstpreset",
+          "size": 19304,
+          "mtimeMs": 1797165597467.241,
+          "sha256": "c80a4bb0ea323a072ecc16fbe4f402cac9328413221cf3f725aff70912e74dd8"
+        },
+        {
+          "path": "Disrumpo/Dynamic/Velocity_Response.vstpreset",
+          "size": 19267,
+          "mtimeMs": 1797165597486.863,
+          "sha256": "bb62df30e9ca4416172e547181451157020e8b84b61a00aa3057c9189dc20c39"
+        },
+        {
+          "path": "Disrumpo/Experimental/Alien_Voice.vstpreset",
+          "size": 19296,
+          "mtimeMs": 1797165597510.168,
+          "sha256": "c41d237d430c938bc2f7e1fe99b7144f34015b17c6c7cce28001b1a82feca7bd"
+        },
+        {
+          "path": "Disrumpo/Experimental/All_Types_Morph.vstpreset",
+          "size": 19304,
+          "mtimeMs": 1797165597530.835,
+          "sha256": "96d4647646845322cff52e7f9780a380666e76f797b0c40bef34d0000c9555f9"
+        },
+        {
+          "path": "Disrumpo/Experimental/Bitwise_Mangler.vstpreset",
+          "size": 19298,
+          "mtimeMs": 1797165597552.7603,
+          "sha256": "fac3197861c39f7ebbb40121225d78d42f9e60cd4fd4012fead081ef064aed5b"
+        },
+        {
+          "path": "Disrumpo/Experimental/Broken_Radio.vstpreset",
+          "size": 19295,
+          "mtimeMs": 1797165597573.7222,
+          "sha256": "4cc172acc32374c2f9d2ad71c4a0103a1de4d9590000c779b06703dd0f996cde"
+        },
+        {
+          "path": "Disrumpo/Experimental/Chaos_Engine.vstpreset",
+          "size": 19296,
+          "mtimeMs": 1797165597594.6526,
+          "sha256": "0d480e16e1bed60065bc298d86c161c016ef92976bfd8a09718f262deeb98fc1"
+        },
+        {
+          "path": "Disrumpo/Experimental/Feedback_Loop.vstpreset",
+          "size": 19298,
+          "mtimeMs": 1797165597625.3545,
+          "sha256": "d37263ef9d3b6b1562120a9d20a451aef510ede0ac70e4d7d543d9f0c881c707"
+        },
+        {
+          "path": "Disrumpo/Experimental/Formant_Shift.vstpreset",
+          "size": 19316,
+          "mtimeMs": 1797165597651.423,
+          "sha256": "af3b38474e14011e93a0b4169f65f977311c935f3f6f6ebc13465f5eb5797ece"
+        },
+        {
+          "path": "Disrumpo/Experimental/Formant_Vowels.vstpreset",
+          "size": 19335,
+          "mtimeMs": 1797165597666.9739,
+          "sha256": "78e224e1c68d82089763218496557278e0849524bcb2519afe773d491b16ef94"
+        },
+        {
+          "path": "Disrumpo/Experimental/Fractal_Noise.vstpreset",
+          "size": 19298,
+          "mtimeMs": 1797165597681.0996,
+          "sha256": "4b843556f18627da3a12e881fdd3f3932c592b419cb0557a2a84b7b0112c7389"
+        },
+        {
+          "path": "Disrumpo/Experimental/Granular_Crush.vstpreset",
+          "size": 19302,
+          "mtimeMs": 1797165597698.6848,
+          "sha256": "f5487869e90314de3e3060bbe787fbccdc95047849bd7e8c47f4046b113e4bd7"
+        },
+        {
+          "path": "Disrumpo/Experimental/Quantize_Glitch.vstpreset",
+          "size": 19296,
+          "mtimeMs": 1797165597712.023,
+          "sha256": "b561ba37cb1b03843a3305fc551f26aa91f4cae5ee87f5a685820c55ea54fb7a"
+        },
+        {
+          "path": "Disrumpo/Experimental/Ring_Chaos.vstpreset",
+          "size": 19305,
+          "mtimeMs": 1797165597733.169,
+          "sha256": "61b6887c0a7a0bbb8564e071f4f7af0a5c40e75a7e72b0813b9d418368d4daae"
+        },
+        {
+          "path": "Disrumpo/Experimental/Serge_Madness.vstpreset",
+          "size": 19296,
+          "mtimeMs": 1797165597746.9253,
+          "sha256": "02bcdc4009c0916ced05b807b2293ad5e7e6f669b09660ef98299a8669e1d06d"
+        },
+        {
+          "path": "Disrumpo/Experimental/Spectral_Scatter.vstpreset",
+          "size": 19299,
+          "mtimeMs": 1797165597762.5388,
+          "sha256": "68fdb3cc76b5b82275533f2bbfc365d224985bc905b0569092806a8ad11e5920"
+        },
+        {
+          "path": "Disrumpo/Experimental/Stochastic_Burst.vstpreset",
+          "size": 19306,
+          "mtimeMs": 1797165597779.4568,
+          "sha256": "0166d5ff5e94fc88dc2711d9b40df3b0689a86e89b77fbeaf1cbfe805ae34a7f"
+        },
+        {
+          "path": "Disrumpo/Experimental/Temporal_Flux.vstpreset",
+          "size": 19292,
+          "mtimeMs": 1797165597797.751,
+          "sha256": "08bcf250f8c27a88f1de4fc5e812b1923c46d8d49cb57b28b5a6bfaf87c8447a"
+        },
+        {
+          "path": "Disrumpo/Init/Init_1_Band.vstpreset",
+          "size": 19221,
+          "mtimeMs": 1797165597822.1023,
+          "sha256": "ab155d4369121028c6b1a3f71a1666bf9d3e6d22e63a2f91c3499d8fd260ba8c"
+        },
+        {
+          "path": "Disrumpo/Init/Init_2_Bands.vstpreset",
+          "size": 19236,
+          "mtimeMs": 1797165597845.5276,
+          "sha256": "7fe747da4bb387c3f790e4f44634cef03c9bb679bde94962fe708a4ab3eb42da"
+        },
+        {
+          "path": "Disrumpo/Init/Init_3_Bands.vstpreset",
+          "size": 19235,
+          "mtimeMs": 1797165597869.472,
+          "sha256": "eef39eb021b7e37de93d81df316aa8ab33872116181a2bfee269df161ac1b687"
+        },
+        {
+          "path": "Disrumpo/Init/Init_4_Bands.vstpreset",
+          "size": 19239,
+          "mtimeMs": 1797165597907.6687,
+          "sha256": "79d7e5c1a70ac23d8b162c3712669a2e692e8b9541abb35987600337bf8ee196"
+        },
+        {
+          "path": "Disrumpo/Leads/Asymmetric_Bite.vstpreset",
+          "size": 19274,
+          "mtimeMs": 1797165597930.4028,
+          "sha256": "782f68069915b304f34bb52c3e4edf696a8f852ac4024de97dae264ce0241741"
+        },
+        {
+          "path": "Disrumpo/Leads/Chaos_Lead.vstpreset",
+          "size": 19266,
+          "mtimeMs": 1797165597954.615,
+          "sha256": "15ef20a92dc1be200ff71ca0ae2e4fa0bd02b2fe85c3d14544cc884c9490e7a8"
+        },
+        {
+          "path": "Disrumpo/Leads/Feedback_Scream.vstpreset",
+          "size": 19282,
+          "mtimeMs": 1797165597976.411,
+          "sha256": "8fcba8eebb8381211d864b4fa598a6d027076463f0b00d071d216a2a4900734a"
+        },
+        {
+          "path": "Disrumpo/Leads/Fractal_Lead.vstpreset",
+          "size": 19283,
+          "mtimeMs": 1797165597996.5593,
+          "sha256": "a76648af906b445aead75eb2170926c438cf1fa5cb425bb0c2b93f6d4cd498bc"
+        },
+        {
+          "path": "Disrumpo/Leads/Fuzz_Face.vstpreset",
+          "size": 19280,
+          "mtimeMs": 1797165598023.6477,
+          "sha256": "6712971350d5149d640dc53d9b21e1421692b8cb0b20f25d3eeb391e1bf07bf9"
+        },
+        {
+          "path": "Disrumpo/Leads/Modulated_Edge.vstpreset",
+          "size": 19273,
+          "mtimeMs": 1797165598046.666,
+          "sha256": "2c7183ab48643c116de4087c04ef1142a84031afab8e30c7dc639a5b98fab582"
+        },
+        {
+          "path": "Disrumpo/Leads/Ring_Mod_Lead.vstpreset",
+          "size": 19288,
+          "mtimeMs": 1797165598071.3435,
+          "sha256": "af09e254a67002cfd7fc59a7fc0a4062ec667b9eb438780aa5872713085520b1"
+        },
+        {
+          "path": "Disrumpo/Leads/Screaming_Lead.vstpreset",
+          "size": 19285,
+          "mtimeMs": 1797165598095.5674,
+          "sha256": "c7efeadd90a940404d69894d97439d352f5f2529bc790e983f1372b1e57dcaef"
+        },
+        {
+          "path": "Disrumpo/Leads/Temporal_Edge.vstpreset",
+          "size": 19315,
+          "mtimeMs": 1797165598123.9092,
+          "sha256": "48383e027733d6b72f6f5af82aedeb1a78206466aadc027186db889f46b6d3fa"
+        },
+        {
+          "path": "Disrumpo/Leads/Wavefold_Lead.vstpreset",
+          "size": 19281,
+          "mtimeMs": 1797165598150.986,
+          "sha256": "46c75eaf70e209202905008f3d769846cc5e6acf3e829b13ec197b3c41ca3464"
+        },
+        {
+          "path": "Disrumpo/Lo-Fi/4-Bit_Retro.vstpreset",
+          "size": 19266,
+          "mtimeMs": 1797165598180.4995,
+          "sha256": "50012428ef4f16bc37857c39f826748b0e4744d30e1c8de1ca05a34fd0b7032d"
+        },
+        {
+          "path": "Disrumpo/Lo-Fi/8-Bit_Crunch.vstpreset",
+          "size": 19274,
+          "mtimeMs": 1797165598207.6177,
+          "sha256": "8fd90903d70e84b877e66c6bdce3f7fb35d7fcaaa070e798e76ef0c958dc96e6"
+        },
+        {
+          "path": "Disrumpo/Lo-Fi/Aliasing_Harsh.vstpreset",
+          "size": 19257,
+          "mtimeMs": 1797165598228.0947,
+          "sha256": "d1f1f92ee6c334c7d1fd05f407789ff219c00e4634288c1b11eba74277eac23a"
+        },
+        {
+          "path": "Disrumpo/Lo-Fi/Bit_Mangler.vstpreset",
+          "size": 19245,
+          "mtimeMs": 1797165598255.7693,
+          "sha256": "7b223994b2dc21e99b1d53b0e05a5cb9639b97a4a207eac323f7a0b7cd4c13a3"
+        },
+        {
+          "path": "Disrumpo/Lo-Fi/Digital_Decay.vstpreset",
+          "size": 19272,
+          "mtimeMs": 1797165598285.4824,
+          "sha256": "48323cf9594e3ab929116824a7e64978ef8456dc78d51daafd84cf6832c5064f"
+        },
+        {
+          "path": "Disrumpo/Lo-Fi/Glitch_Box.vstpreset",
+          "size": 19281,
+          "mtimeMs": 1797165598313.0398,
+          "sha256": "edab17bef6f20645543813743e32e489e5a2e814976313e72fec21bb89d21c15"
+        },
+        {
+          "path": "Disrumpo/Lo-Fi/Multi_Band_Lo-Fi.vstpreset",
+          "size": 19270,
+          "mtimeMs": 1797165598340.8347,
+          "sha256": "b744d5ba29d2e1d814615e08ef86a1921f589c4ef669d2e50ad0786a85c91c64"
+        },
+        {
+          "path": "Disrumpo/Lo-Fi/Quantize_Dirt.vstpreset",
+          "size": 19254,
+          "mtimeMs": 1797165598366.6387,
+          "sha256": "96e3de1ea702c2919582c51115338b59769af1f57b11e8a78910b5f8b51c7d4a"
+        },
+        {
+          "path": "Disrumpo/Lo-Fi/Sample_Rate_Crush.vstpreset",
+          "size": 19278,
+          "mtimeMs": 1797165598395.182,
+          "sha256": "b3031e84c6170d7b3d47890ac5a84589f870057b356cc9087083396f8fc0b2ff"
+        },
+        {
+          "path": "Disrumpo/Lo-Fi/Warm_Lo-Fi.vstpreset",
+          "size": 19260,
+          "mtimeMs": 1797165598429.0142,
+          "sha256": "aae5f5b789ba21a070a3b581286dbf5c27c0c436e6cad5c8d92a914654a37e98"
+        },
+        {
+          "path": "Disrumpo/Morph/Chaos_to_Order.vstpreset",
+          "size": 19286,
+          "mtimeMs": 1797165598457.2324,
+          "sha256": "4d92537eff52a0592e9d1421629d178cff34dbec41841c3d285208edea117895"
+        },
+        {
+          "path": "Disrumpo/Morph/Digital_Organic.vstpreset",
+          "size": 19292,
+          "mtimeMs": 1797165598486.6929,
+          "sha256": "8478303b0ca917caaf3a48584452c96a677eb365d785a509ca2e08d1e14ce53f"
+        },
+        {
+          "path": "Disrumpo/Morph/Feedback_Explorer.vstpreset",
+          "size": 19292,
+          "mtimeMs": 1797165598511.1292,
+          "sha256": "917a77b2553120dbb708dd02630c4c14946e004f95cee4a9c1df8f57c816fe65"
+        },
+        {
+          "path": "Disrumpo/Morph/Formant_Shift.vstpreset",
+          "size": 19291,
+          "mtimeMs": 1797165598534.1533,
+          "sha256": "047fb7a28614c8a50f0880c35dc5a0755519897915d92d89f1ae014198ddccd6"
+        },
+        {
+          "path": "Disrumpo/Morph/Four_Corners.vstpreset",
+          "size": 19250,
+          "mtimeMs": 1797165598558.4482,
+          "sha256": "4dff80a1eba2aca410190567725986e65baad382afce525676e89ac41a5921a3"
+        },
+        {
+          "path": "Disrumpo/Morph/Multi_Band_Morph.vstpreset",
+          "size": 19288,
+          "mtimeMs": 1797165598584.0605,
+          "sha256": "a1164fa48b7cef304de70564456200f1a0f7ecf9da487d1f851e23a485786d34"
+        },
+        {
+          "path": "Disrumpo/Morph/Radial_Blend.vstpreset",
+          "size": 19263,
+          "mtimeMs": 1797165598612.2615,
+          "sha256": "5691f686f402f589359ceee8253163e7d16e4b35d185f6e3c2692349d234ef1c"
+        },
+        {
+          "path": "Disrumpo/Morph/Rectify_Blend.vstpreset",
+          "size": 19290,
+          "mtimeMs": 1797165598638.7117,
+          "sha256": "051d9c9b941e85701672d472c53cb9b323c8546bf21271daa248a8da25ef0142"
+        },
+        {
+          "path": "Disrumpo/Morph/Smooth_Crossfade.vstpreset",
+          "size": 19288,
+          "mtimeMs": 1797165598660.3833,
+          "sha256": "87213b55c5b5480ce665022eebacf65b38412dede77a8ed2e2f1e906b562b6bd"
+        },
+        {
+          "path": "Disrumpo/Morph/Soft_to_Hard.vstpreset",
+          "size": 19289,
+          "mtimeMs": 1797165598686.6362,
+          "sha256": "1beb81754502d6167a0898670266f44cee5ce779051d3a8d326d2f1313a0a8cf"
+        },
+        {
+          "path": "Disrumpo/Morph/Spectral_Morph.vstpreset",
+          "size": 19287,
+          "mtimeMs": 1797165598714.1492,
+          "sha256": "8dec588d2f6e6130bd031cd526a432d1a772852b8d985756ae76abf8c8f892a7"
+        },
+        {
+          "path": "Disrumpo/Morph/Tape_Fold_Morph.vstpreset",
+          "size": 19292,
+          "mtimeMs": 1797165598736.6975,
+          "sha256": "b306b67c015be6c7c221bc65ee454849d2667d14ff64fea709d6e1e42475ba7a"
+        },
+        {
+          "path": "Disrumpo/Morph/Three_Node_Blend.vstpreset",
+          "size": 19274,
+          "mtimeMs": 1797165598762.446,
+          "sha256": "697958ab62cbd65c287c79c991e1b2f6e7953b2a6fad28516c7a28ea64efcfcb"
+        },
+        {
+          "path": "Disrumpo/Morph/Tube_to_Fuzz.vstpreset",
+          "size": 19286,
+          "mtimeMs": 1797165598781.6404,
+          "sha256": "2bbc9d0fe83374f7bb27bcb50d345dadeedcce810b6757e05012fc748cf01021"
+        },
+        {
+          "path": "Disrumpo/Morph/Wavefolder_Quad.vstpreset",
+          "size": 19288,
+          "mtimeMs": 1797165598801.918,
+          "sha256": "272a6103c6cc56011833601415d3d915d5bbd94d385bef302b60d3efba7647e0"
+        },
+        {
+          "path": "Disrumpo/Pads/Allpass_Shimmer.vstpreset",
+          "size": 19281,
+          "mtimeMs": 1797165598819.4634,
+          "sha256": "d498c04ae44e5c1154091772b820e3aba8b3492a9d47956fb3d70ee0685205e4"
+        },
+        {
+          "path": "Disrumpo/Pads/Evolving_Texture.vstpreset",
+          "size": 19294,
+          "mtimeMs": 1797165598835.81,
+          "sha256": "745e4b2fb763679df37e9f9454728d0a11e436caf94458ac6ea2095f2582f341"
+        },
+        {
+          "path": "Disrumpo/Pads/Formant_Pad.vstpreset",
+          "size": 19273,
+          "mtimeMs": 1797165598856.0286,
+          "sha256": "22da648464ed4b178a50fc119db1da029f238f7b06ad9fec893ace422589c3bf"
+        },
+        {
+          "path": "Disrumpo/Pads/Gentle_Warmth.vstpreset",
+          "size": 19281,
+          "mtimeMs": 1797165598878.329,
+          "sha256": "cdccd17213147671d0ac3c350e61e30942030674f11433010cdc295a2e269fb7"
+        },
+        {
+          "path": "Disrumpo/Pads/Granular_Wash.vstpreset",
+          "size": 19286,
+          "mtimeMs": 1797165598897.9238,
+          "sha256": "7cc5f55144cd884d23ea340787541cd861e312656f3652da6d698ba1d724c750"
+        },
+        {
+          "path": "Disrumpo/Pads/Slow_Morph_Pad.vstpreset",
+          "size": 19270,
+          "mtimeMs": 1797165598918.66,
+          "sha256": "faa2ff280857d92e40faf3b1936533fa9ad79c1a586e2c1d8b3100cf688953f0"
+        },
+        {
+          "path": "Disrumpo/Pads/Soft_Sweep.vstpreset",
+          "size": 19281,
+          "mtimeMs": 1797165598938.5647,
+          "sha256": "e91f6c185393ea6f07b64b95d84741a58ec99ebd8032803098c801e920d9d237"
+        },
+        {
+          "path": "Disrumpo/Pads/Spectral_Pad.vstpreset",
+          "size": 19267,
+          "mtimeMs": 1797165598959.6328,
+          "sha256": "cda79a0bbab5901ffd3a0a9cd24969293a6053f6279ba1f7b1273f7188d6bbc4"
+        },
+        {
+          "path": "Disrumpo/Pads/Stochastic_Drift.vstpreset",
+          "size": 19277,
+          "mtimeMs": 1797165598980.2834,
+          "sha256": "6a6f65c0463b1001f22f0a5eb9143c162279d8f52cee06b239e6899435fb7825"
+        },
+        {
+          "path": "Disrumpo/Pads/Tape_Haze.vstpreset",
+          "size": 19277,
+          "mtimeMs": 1797165599000.391,
+          "sha256": "8ca5ede30a754de1e4b3c9cae4be5e365cf1902a97e7f9f00f46b90a20b49fd5"
+        },
+        {
+          "path": "Disrumpo/Sweep/Ease_In_Morph.vstpreset",
+          "size": 19328,
+          "mtimeMs": 1797165599020.475,
+          "sha256": "0a209d99d65f38596473d555adc4df3a79cdb235bf2396a354a9d2afc397b042"
+        },
+        {
+          "path": "Disrumpo/Sweep/Envelope_Follower.vstpreset",
+          "size": 19320,
+          "mtimeMs": 1797165599035.042,
+          "sha256": "74952ff0ccb1b857f98b205f63aedbf8340065d1f54d6f28471ae47e7cf65aab"
+        },
+        {
+          "path": "Disrumpo/Sweep/Frequency_Hunter.vstpreset",
+          "size": 19308,
+          "mtimeMs": 1797165599051.6514,
+          "sha256": "22f1bac8aab4e94aa5bbe0a91604865f673c6716779de17502b847a93e55c721"
+        },
+        {
+          "path": "Disrumpo/Sweep/High_Sweep.vstpreset",
+          "size": 19288,
+          "mtimeMs": 1797165599065.2656,
+          "sha256": "346b19b015c29f95844a0ffe1217b71dd04de5b0dee702026bbadf1e4f9fdd13"
+        },
+        {
+          "path": "Disrumpo/Sweep/Inverse_Link.vstpreset",
+          "size": 19322,
+          "mtimeMs": 1797165599082.4001,
+          "sha256": "6d00b8f160d40f989c27392961bcf1e56f913d55b9d6a749ace17de847038257"
+        },
+        {
+          "path": "Disrumpo/Sweep/Low_Rumble.vstpreset",
+          "size": 19294,
+          "mtimeMs": 1797165599099.3396,
+          "sha256": "d516a92677de35dd317e4650330a0dda9e345df73840cb2c92a8bd14f19aa2e4"
+        },
+        {
+          "path": "Disrumpo/Sweep/Random_Scan.vstpreset",
+          "size": 19295,
+          "mtimeMs": 1797165599113.892,
+          "sha256": "660565602de4c3609661e02f4c17bc5dbbb1c88dc258e3ec062d4a3189044e06"
+        },
+        {
+          "path": "Disrumpo/Sweep/Resonant_Sweep.vstpreset",
+          "size": 19294,
+          "mtimeMs": 1797165599129.4353,
+          "sha256": "205bd14f237bed6e3d813955af04ac5cfd4f86198ea03157ffec86a86846a77f"
+        },
+        {
+          "path": "Disrumpo/Sweep/Sharp_Focus.vstpreset",
+          "size": 19284,
+          "mtimeMs": 1797165599147.4436,
+          "sha256": "9b6f0bc578b5568dc7438b9d549fee5ce505b6c487321830a8db9ffc35bdb621"
+        },
+        {
+          "path": "Disrumpo/Sweep/Slow_Scan.vstpreset",
+          "size": 19288,
+          "mtimeMs": 1797165599166.1775,
+          "sha256": "99f5298c13d46d64470b82d61804917b19c7ea4f2845790766dca9f381b9f761"
+        },
+        {
+          "path": "Disrumpo/Sweep/Step_Scanner.vstpreset",
+          "size": 19302,
+          "mtimeMs": 1797165599184.7986,
+          "sha256": "d6f3b1f35118a40adcf55e74a0f0f2d333d9e3e3add36846414e90339a7f1896"
+        },
+        {
+          "path": "Disrumpo/Sweep/Synced_Pulse.vstpreset",
+          "size": 19293,
+          "mtimeMs": 1797165599205.2424,
+          "sha256": "4eb3e9249d3e5a861c7a957ee0323f5639057dd37f4ca4a735af12b5e76f0645"
+        },
+        {
+          "path": "Disrumpo/Sweep/Triangle_Wobble.vstpreset",
+          "size": 19289,
+          "mtimeMs": 1797165599223.184,
+          "sha256": "a158c09c21d0cf0dd03cd154e2185423d302388e5d48d65d513923dcb27a488a"
+        },
+        {
+          "path": "Disrumpo/Sweep/Wah_Wah_Drive.vstpreset",
+          "size": 19312,
+          "mtimeMs": 1797165599239.4912,
+          "sha256": "06f704d499c0fba98094cc742a622d48be29286ea91b1fc66151ba591f9c15cf"
+        },
+        {
+          "path": "Disrumpo/Sweep/Wide_Sweep.vstpreset",
+          "size": 19305,
+          "mtimeMs": 1797165599259.094,
+          "sha256": "7989224dfe93d0d9adbe003954e0a264ef41a92f914cec29d4cf5fe5d55d347e"
+        },
+        {
+          "path": "Gradus/Arp Acid/Acid_Bass_303.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686445.342,
+          "sha256": "7c97762c5c1100abef7127cd4c72f0f9ddeb6b77a04dd4bf9f91c685b8a11759"
+        },
+        {
+          "path": "Gradus/Arp Acid/Acid_Bubbles.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686452.8523,
+          "sha256": "3fe5c2b6d331edca258299c9d2aa03c68be9b91d55696cfb1f80f7f0d48522f1"
+        },
+        {
+          "path": "Gradus/Arp Acid/Acid_Hypnotic.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686461.3684,
+          "sha256": "410b65a24a7e13303e3eb03df6cf95c8d931ff5f7ea785b270affa10733befd1"
+        },
+        {
+          "path": "Gradus/Arp Acid/Acid_Slide_Machine.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686468.3667,
+          "sha256": "ae46f0dbcc9725fc875ac947624ee80581e5693d467205fddfa8808db2dc3646"
+        },
+        {
+          "path": "Gradus/Arp Acid/Acid_Stab.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686475.892,
+          "sha256": "ff2ebcb94f577b7636a8bca5ea570b92c3e4495ec3a4ea6eedeb7388fade9b67"
+        },
+        {
+          "path": "Gradus/Arp Advanced/Chaos_Matrix.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686489.9756,
+          "sha256": "ef82ed1576cd688e0cb741b016e49942bc8e089076264368cd5529fff1d6f9c6"
+        },
+        {
+          "path": "Gradus/Arp Advanced/Euclidean_Chord_Maze.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686502.5134,
+          "sha256": "be2a75a34e70a175a9d65d9ba794c164385a3522ab68c1c37316bac03f40ada4"
+        },
+        {
+          "path": "Gradus/Arp Advanced/Kitchen_Sink.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686514.5386,
+          "sha256": "f01229b77cde8f399587df1f8bfe02c11f8a90494bba32d2d8ce5f71dcbd87fa"
+        },
+        {
+          "path": "Gradus/Arp Advanced/Metamorphosis.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686525.0798,
+          "sha256": "d1d9b2d659aab3cb8fec1e9c7997027ff612fd9ebe5b2a145b47fdff31a36b19"
+        },
+        {
+          "path": "Gradus/Arp Advanced/Polyrhythmic_Cathedral.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686536.601,
+          "sha256": "c44edcff492a4649d82862e173cd6ec665f6ce10ceecf29b8a6c29f5792b4be3"
+        },
+        {
+          "path": "Gradus/Arp Chords/Chord_Cascade.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686544.1206,
+          "sha256": "23ee5f56cc7c8049574adb4dcb6009596a5979b96ef85869a780a01bb8c497a7"
+        },
+        {
+          "path": "Gradus/Arp Chords/Diatonic_Triads.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686551.9143,
+          "sha256": "c619ef585104889817fb3e67d2c5e80a4e12287521b8a23fe1264894fbb2317b"
+        },
+        {
+          "path": "Gradus/Arp Chords/Minor_7th_Pulse.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686559.6182,
+          "sha256": "12b76709a9ad4bfb968573114409ecdf02b7fed482503123552b12827ba51cb8"
+        },
+        {
+          "path": "Gradus/Arp Chords/Spread_Ninths.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686567.492,
+          "sha256": "a1710896cd218d832408f6c7c064f47ec817465ada65cebd64516725255a3b6a"
+        },
+        {
+          "path": "Gradus/Arp Chords/Stab_Machine.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686577.5747,
+          "sha256": "9eebdfdd6287a2f856024686a3e707afa10005e599b7d41ec8396ffd1a81fb88"
+        },
+        {
+          "path": "Gradus/Arp Classic/Converge_Pulse.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686585.7876,
+          "sha256": "18a8f8e28c7ecb9046911140743e2856ff5a6f5c31e6ed83cd390bc2bded1183"
+        },
+        {
+          "path": "Gradus/Arp Classic/Dotted_Eighth_Drive.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686591.9138,
+          "sha256": "20e921f25172b9e14fdbbfc9bd22293102f5d2d15173fce97f615b75958569e2"
+        },
+        {
+          "path": "Gradus/Arp Classic/Falling_Legato.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686600.5264,
+          "sha256": "143d64a2f8a3aa3aa42abd88030d58af564aa5d4ced482328e0be98aa325fefd"
+        },
+        {
+          "path": "Gradus/Arp Classic/Rising_Accents.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686608.0388,
+          "sha256": "29abfa179409ea2eedd81dd5c6129b66186222ff2263469e79a981c64f0fa2fe"
+        },
+        {
+          "path": "Gradus/Arp Classic/UpDown_Bounce.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686614.613,
+          "sha256": "3f667e602abe190c9ec18758ba96242c3f5243d4c5d80a2a9653f4f8c93b4e92"
+        },
+        {
+          "path": "Gradus/Arp Euclidean/Bossa_Nova_E(516).vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686622.146,
+          "sha256": "0e398f3841dc333b39a00832b563b303cf8ca05ce9adfdafab0e27c6da5bd297"
+        },
+        {
+          "path": "Gradus/Arp Euclidean/Dense_Machine_E(11163).vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686628.1401,
+          "sha256": "38a1e6b5042f2aa74064ea07e12f4acbc64d014de29ec8604a05ad8eace98bd5"
+        },
+        {
+          "path": "Gradus/Arp Euclidean/Samba_Fiesta_E(7162).vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686636.66,
+          "sha256": "7df7d91a613147ad620cda2f453148fec21106755e4fcb24f2fb24113beddddf"
+        },
+        {
+          "path": "Gradus/Arp Euclidean/Sparse_Pulse_E(3165).vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686643.3867,
+          "sha256": "d9fde7974e908be84bfd8cdd07b5caa260bbc83518699afbb7df9370705106a4"
+        },
+        {
+          "path": "Gradus/Arp Euclidean/Tresillo_E(38).vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686650.9878,
+          "sha256": "6b8567ddffc660604748de0b7718e68be24734dace70a14196a324a91214cba8"
+        },
+        {
+          "path": "Gradus/Arp Generative/Chaos_Garden.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686659.4937,
+          "sha256": "5e71a7b908ca3c0fb8af1364078c3cf43591877f7fe6a49f674dd22db4055506"
+        },
+        {
+          "path": "Gradus/Arp Generative/Cosmic_Entropy.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686666.597,
+          "sha256": "36c9ececb6ed2ed05474c2e6fa17cf243109227d7f1d0ef13ffffee43287474e"
+        },
+        {
+          "path": "Gradus/Arp Generative/Probability_Machine.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686674.0315,
+          "sha256": "b98a4591903fad426864c9d05a55ded64183d3216941cfd59af665c3e90e4503"
+        },
+        {
+          "path": "Gradus/Arp Generative/Random_Walk_Drift.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686680.5366,
+          "sha256": "30368453fa832094346562710b2eb1a01210e55b0ee19f7312c3722e08113412"
+        },
+        {
+          "path": "Gradus/Arp Generative/Spice_Evolver.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686686.5435,
+          "sha256": "c3079004821a10944d8a42b97632ccc2f6b3a954b35cc91600d8fef1e89d2945"
+        },
+        {
+          "path": "Gradus/Arp Performance/Build_and_Drop.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686694.0593,
+          "sha256": "f69a6df625a274c2dce7d9b4fe1a8b14e49937d793c55c95ec3d7fd32e8dd02e"
+        },
+        {
+          "path": "Gradus/Arp Performance/Fill_Cascade.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686700.889,
+          "sha256": "9baa99f989544fe8889435128e1b61f121c8cb6e42d13b155a1fdf4d5ee1b37d"
+        },
+        {
+          "path": "Gradus/Arp Performance/Latch_Pad_Builder.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686706.8787,
+          "sha256": "702eb0caa655a749fb7afeb6244b4fe36fa9bf8e41b5ea47eed4d84d145b83c9"
+        },
+        {
+          "path": "Gradus/Arp Performance/Probability_Waves.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686713.9036,
+          "sha256": "fbd0347ca2aa5e2894b3c86fbe0b6e228c81d9ae9f6b8659129e8f63903a5c8f"
+        },
+        {
+          "path": "Gradus/Arp Performance/Retrigger_Stutter.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686723.462,
+          "sha256": "0199714e7858069071187e4dec4c5636480641b46fc657ba7d00be963767c200"
+        },
+        {
+          "path": "Gradus/Arp Polymetric/3x5x7_Evolving.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686730.9707,
+          "sha256": "ced19071bfa0cf1c1e16a644b567bd4ac7709ef3401b3407a1eab6f2e283ffca"
+        },
+        {
+          "path": "Gradus/Arp Polymetric/4x5x6_Groove.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686736.9692,
+          "sha256": "cfff951bd19d9273494b5a457f6f6aaa415070e25fda083a45e19db39ebfc950"
+        },
+        {
+          "path": "Gradus/Arp Polymetric/5x11_Hypnosis.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686743.4934,
+          "sha256": "9388146ed9a3f977f4ed58a33a41b6db6a040b93e425a2c00fcd54f429189b41"
+        },
+        {
+          "path": "Gradus/Arp Polymetric/7x13_Phase_Drift.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686745.4922,
+          "sha256": "4156fd723ca942e6459aecea90683b80e2788d6fc856dbf041d3a3233d6474f8"
+        },
+        {
+          "path": "Gradus/Arp Polymetric/Prime_Cascade_3x7x11.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686752.5447,
+          "sha256": "7766423a284ceaadfb68f1a63c58294769e02900cea2c39c210a23a249750074"
+        },
+        {
+          "path": "Gradus/Arp v1.5/Bass_Register_Lock.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686760.0696,
+          "sha256": "06d62aecfec443e36ea7fc5342fd0328df24d35a4bfdf20e4404bf9e4cc8fd3d"
+        },
+        {
+          "path": "Gradus/Arp v1.5/Bouncing_Ball_Ratchets.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686766.086,
+          "sha256": "185d2863425d9fd3c3d2312207da3f56177bb51ec0f1fae2e40245e1054fcdf6"
+        },
+        {
+          "path": "Gradus/Arp v1.5/Cascading_Harp.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686773.598,
+          "sha256": "ce95b115c5d27300c1f0a86e2e9dc07e9cacad9efdcef142460b44ba0ee34237"
+        },
+        {
+          "path": "Gradus/Arp v1.5/Evolving_Haze.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686778.599,
+          "sha256": "e70946b3ca1da0b5efac5a49151dab2b91bf57973f74b36e06394148cae27451"
+        },
+        {
+          "path": "Gradus/Arp v1.5/Expressive_Curve.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686785.1123,
+          "sha256": "653e46437e873eaca2320c6ac261684aea9a07c0a0bf7c24b916c9749ef3f32d"
+        },
+        {
+          "path": "Gradus/Arp v1.5/Full_Kitchen_Sink.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686791.6309,
+          "sha256": "8cdc1e7e32b07c5dc7c4cdd4036ea9a6cf5a0ac75919be9064238c10cdc8d0d0"
+        },
+        {
+          "path": "Gradus/Arp v1.5/Guitar_Strum_Groove.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686798.625,
+          "sha256": "01e159d51b25ab5fcd19f3a73dd9eb3091358f6f9cb7a9e58eebcdd6718fb16b"
+        },
+        {
+          "path": "Gradus/Arp v1.5/Key-Locked_Wander.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686804.948,
+          "sha256": "c6c38aebf533940c052c56f68a2325945e0df87eeb4b7af720f843fcbdc99baf"
+        },
+        {
+          "path": "Gradus/Arp v1.5/Pedal_Tone_Melody.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686811.4607,
+          "sha256": "e281eccbd11208906d707a5a24eaa84254d620fdc03bd816d182e72adf5966d6"
+        },
+        {
+          "path": "Gradus/Arp v1.5/Polymetric_Pulse.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686817.516,
+          "sha256": "40843487afa1dfc1306cf183be236579bbc42c2fc9151f83248ac4f40fc8172e"
+        },
+        {
+          "path": "Gradus/Arp v1.6/Accelerando_Rush.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686824.6445,
+          "sha256": "aee606e48ba34109766465883e2c41f965f61ef76c359a751db08ae3327c66ad"
+        },
+        {
+          "path": "Gradus/Arp v1.6/Breathing_Pulse.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686832.162,
+          "sha256": "6b51483c264fd56af07670baba8e484015384c6dd36bc01019683706532a346c"
+        },
+        {
+          "path": "Gradus/Arp v1.6/Jazz_Improv.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686839.6816,
+          "sha256": "94bbbcbb89198c43dcf3d4366fe7384f46d4263a4b1de3f18945027b9f2825dc"
+        },
+        {
+          "path": "Gradus/Arp v1.6/Meditative_Loops.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686841.682,
+          "sha256": "e384b62794c07fb1279bad46a57fb1c997e2918af10c3e9594572bdd6d57d111"
+        },
+        {
+          "path": "Gradus/Arp v1.6/Polymetric_Drift.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686850.202,
+          "sha256": "bc3a92e250ff06c1ee2c2542d224dc5533ad086239e0860aa55ec0fc72983455"
+        },
+        {
+          "path": "Gradus/Arp v1.7/Dotted_Echo.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686856.2058,
+          "sha256": "6db893d3c7c77248383b5914c22a681ec8ff36b663abdad30905fd63c1b94dcf"
+        },
+        {
+          "path": "Gradus/Arp v1.7/Fading_Canon.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686863.729,
+          "sha256": "efeb5ecba8b41278f5dfd225dab5e34830844bde056107a5c70a040e814e4b02"
+        },
+        {
+          "path": "Gradus/Arp v1.7/Fifth_Cascade.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686869.2483,
+          "sha256": "348948c4917140aba33ba35a9a8671bea2f0927b8a45d9ae6e18486eed1ad6a5"
+        },
+        {
+          "path": "Gradus/Arp v1.7/Octave_Rain.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686877.257,
+          "sha256": "9694d3ff3d962332b05d5102b2640f5a286f7deb893bcb17eca8f22eb5ab1455"
+        },
+        {
+          "path": "Gradus/Arp v1.7/Scatter_Delay.vstpreset",
+          "size": 3412,
+          "mtimeMs": 1797165686882.3413,
+          "sha256": "7a86615331658c68df971fdf0d747fe64c69a1bda1fd9df4e10e56ee284e5091"
+        },
+        {
+          "path": "Innexus/Brass and Winds/Brass_Section.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165660889.6304,
+          "sha256": "aceafd8823c4da970bfb1bf33da1fc22d4e93c603d1a2390745647b2ca1593d5"
+        },
+        {
+          "path": "Innexus/Brass and Winds/Breathy_Flute.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165660898.595,
+          "sha256": "563f841d441caff61602a497b15019e52f4cc8abe7e79b631657df274caba6eb"
+        },
+        {
+          "path": "Innexus/Brass and Winds/Clarinet_Reed.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165660908.771,
+          "sha256": "05e2737fa43b20a3b5dfcfbce672c07351575ffac63b23ac74b3e12d158e6bea"
+        },
+        {
+          "path": "Innexus/Brass and Winds/Didgeridoo.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165660921.4656,
+          "sha256": "9a43cf661b71e0ab354fb684caf3e16493d92a4febdde5fe366b27ffe478da5c"
+        },
+        {
+          "path": "Innexus/Brass and Winds/Flute_Breath.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165660933.4287,
+          "sha256": "1b2607ca06e712204d85d66fed20ddfbd3e8e551d93a1b60390753e90d754d35"
+        },
+        {
+          "path": "Innexus/Brass and Winds/Horn_Swell.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165660944.0486,
+          "sha256": "a351eec652b9c7652faa7e0c6de729dd499aacf64b2cb5a28a7ea8f162f3d63b"
+        },
+        {
+          "path": "Innexus/Brass and Winds/Reed_Buzz.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165660957.2754,
+          "sha256": "b76d5414451323532ff4a8dd45c76344f6619de9188f0d367a71c6052ea09097"
+        },
+        {
+          "path": "Innexus/Brass and Winds/Woodwind_Choir.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165660966.1719,
+          "sha256": "8d08103f4334d14b5fd3a4d505948bd9f8ec93e053b87b44427e670e67676935"
+        },
+        {
+          "path": "Innexus/Drums and Perc/Cymbal_Wash.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165660974.8203,
+          "sha256": "938508e99f894b14f964e0a7c7ec7ebb5ed483deda186e2c346bddf205df8bce"
+        },
+        {
+          "path": "Innexus/Drums and Perc/Gamelan_Gong.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165660984.2998,
+          "sha256": "2acae60eba6c5bdd5ee197fb3514cf3b9336ded888f2ef366cdafa4e6a67c5fc"
+        },
+        {
+          "path": "Innexus/Drums and Perc/Metallic_Ring.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165660993.3718,
+          "sha256": "7c9b7fb8f0226ea61cf1ce254ecdd6b186c7876929e74849ac977025e21340d6"
+        },
+        {
+          "path": "Innexus/Drums and Perc/Noise_Burst.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661002.4956,
+          "sha256": "3ea01ff5a113633fe3ccdc8f2d512f7f8557c2eea1d45f9395bbc9cb50b66d7f"
+        },
+        {
+          "path": "Innexus/Drums and Perc/Struck_Metal.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661011.7537,
+          "sha256": "91659b7ba4a2cb0aab27827551d3e99655292fecc9efb42481a5d847e534c576"
+        },
+        {
+          "path": "Innexus/Drums and Perc/Tonal_Percussion.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661020.5757,
+          "sha256": "5ecdfd4f64e2e481ceeb0dbadae9a084e4f54a14c0b27147e4617721f79476bf"
+        },
+        {
+          "path": "Innexus/Drums and Perc/Tuned_Drum.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661023.5757,
+          "sha256": "52bcc3e97c6ab2be518d195bbfa6f534b2bfe5e6d1fdde61c6826a1a5db4c908"
+        },
+        {
+          "path": "Innexus/Drums and Perc/Wood_Block.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661031.6938,
+          "sha256": "8dde1d9c7ffdace98a8d478b06dbe4f87bbf97a56227e3a79a873ff820f7e30a"
+        },
+        {
+          "path": "Innexus/Found Sound/Alien_Transmission.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661042.2153,
+          "sha256": "3c0ea17e4011c466e2d87b351e9432a31ceabf6fde1e5d23304a7beade013d63"
+        },
+        {
+          "path": "Innexus/Found Sound/Bowed_Glass.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661049.7346,
+          "sha256": "04a6bdff411e61e8b823fadb8ffaa9ff3abdb9a961e24d0bffbec15410d21d52"
+        },
+        {
+          "path": "Innexus/Found Sound/Chaos_Machine.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661057.7373,
+          "sha256": "00cc10a8ad9640dc51b23dc0f45ba7cfe643aedf37bcd4d4e8da4d76926a48fa"
+        },
+        {
+          "path": "Innexus/Found Sound/Field_Recording.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661068.2522,
+          "sha256": "322d7877b135e7a1308034908e9f24fe9ebedd0fb12d716a13ee2b7094b476be"
+        },
+        {
+          "path": "Innexus/Found Sound/Glass_Resonance.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661078.7673,
+          "sha256": "605c9ef13dccaf1cd733335b7c24ff80e72d41634f1817b5b2df66b60a4c8fc6"
+        },
+        {
+          "path": "Innexus/Found Sound/Industrial_Reson.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661087.599,
+          "sha256": "a74fe7a9ac836f57db24ef163f239350777bfca0c2a627278f100ce1ccf11132"
+        },
+        {
+          "path": "Innexus/Found Sound/Object_Study.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661098.5742,
+          "sha256": "090d9ef0c3bca022137a9cf72ed0b0184dc8617839c34f7d1ec1a7d5ee308f19"
+        },
+        {
+          "path": "Innexus/Keys/Electric_Piano.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661108.8481,
+          "sha256": "16d986bf002057fd72f129c0d39710a611145389e4b95d1ea53e18947830fd1a"
+        },
+        {
+          "path": "Innexus/Keys/Glass_Bells.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661116.5105,
+          "sha256": "d1ad8c81cbd1353fc89cd38280391ca8dfe770a0bdc4dee5be3059f5252098e7"
+        },
+        {
+          "path": "Innexus/Keys/Hollow_Organ.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661124.9858,
+          "sha256": "6fcb373c21d69bf360c164acad019ab2220251e2f746c5b4c438a6805f21c142"
+        },
+        {
+          "path": "Innexus/Keys/Mallet_Bright.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661134.6868,
+          "sha256": "8dc6322ddbf9e6162e0e960da2f45c401a62d2af6e6ab7159bce339871ab7edf"
+        },
+        {
+          "path": "Innexus/Keys/Music_Box.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661142.2905,
+          "sha256": "a53069e91e17119d2cb2f9a1da4934d2cad00b03830d5826b93b36a8ec34d364"
+        },
+        {
+          "path": "Innexus/Keys/Organ_Sustain.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661150.433,
+          "sha256": "cab648c4fa549f2a69bc96428b279e641933928612acdd83cf4e435772b685e1"
+        },
+        {
+          "path": "Innexus/Keys/Piano_Attack.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661159.4387,
+          "sha256": "5f488599d3fc82e4d88e41d33c9eef8df00e7baf895f1fa09689ba03f200aef5"
+        },
+        {
+          "path": "Innexus/Keys/Struck_Marimba.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661170.6016,
+          "sha256": "dd9706eedf7036ee1e7e317eb670597423c701edc11d1c9774d11b5fc3d6d5f5"
+        },
+        {
+          "path": "Innexus/Pads and Drones/Ambient_Wash.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661178.6074,
+          "sha256": "192893f8abe64ea20328be1b248cc1d50785bb3c26de34e15bee7f445cf679fc"
+        },
+        {
+          "path": "Innexus/Pads and Drones/Bowed_Ambient.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661185.9946,
+          "sha256": "cd337614cb7ac17c773099c1514af058b45def2fddf973e3bdae2f409d922c4f"
+        },
+        {
+          "path": "Innexus/Pads and Drones/Crystalline_Bed.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661193.1204,
+          "sha256": "70ec82f0d6d989e7a9c06f6f77d747e4eb8737f9aecb630e953e802a3f53a542"
+        },
+        {
+          "path": "Innexus/Pads and Drones/Drone_Engine.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661202.1665,
+          "sha256": "ec4ec5f9a46a3471ae59b98c9fc03c5abe26fde96c4b2539855a81df440aee3e"
+        },
+        {
+          "path": "Innexus/Pads and Drones/Evolving_Texture.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661209.1648,
+          "sha256": "eb5ade0e0015eb85e710da61e754c0748d3ea177afcf2943ba9aafbd56e79aa0"
+        },
+        {
+          "path": "Innexus/Pads and Drones/Feedback_Drone.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661218.0874,
+          "sha256": "ecd26a37e897d079b24aa7ca2110343657d92d8b340c3f3de4eac4756985cd52"
+        },
+        {
+          "path": "Innexus/Pads and Drones/Frozen_Cathedral.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661225.6953,
+          "sha256": "20422cc6b75a53b61889056da984212eadc3613c120e4ef0f5d723e07a766593"
+        },
+        {
+          "path": "Innexus/Pads and Drones/Frozen_Pad.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661236.2236,
+          "sha256": "24dbc33ef47788911ef8d811c7377a769f2510820622f74b9f5fe3a025da2114"
+        },
+        {
+          "path": "Innexus/Strings/Bowed_Cello.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661244.7454,
+          "sha256": "7be40616f25bb9ff5891aa4113f7f91c7f5990fe24339706196c044422e8611c"
+        },
+        {
+          "path": "Innexus/Strings/Bowed_Sustain.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661252.2622,
+          "sha256": "8db4e6d53ba8792a56fe2a5298eaca8340040019eb9f5de96dd70ff5c0093b1c"
+        },
+        {
+          "path": "Innexus/Strings/Cello_Warmth.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661259.7898,
+          "sha256": "9b1bbfcbc6cc54a6f91b25c91136caf30645f74881e35ed9229fd9d3d8a5c800"
+        },
+        {
+          "path": "Innexus/Strings/Guitar_Harmonics.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661267.7239,
+          "sha256": "b8128b6c1cb3ba3276c75836a053b229a3bb895d22b42a9b4d4590122f8c9b05"
+        },
+        {
+          "path": "Innexus/Strings/Piano_Harmonics.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661276.5183,
+          "sha256": "8d55b55481d10d33169aad0f3b7b8849941a152cdea73b0792c3dbd28d39d97f"
+        },
+        {
+          "path": "Innexus/Strings/Plucked_Decay.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661285.201,
+          "sha256": "ec0841c59df1b404b33f461f796e82b235dc5740fe1b8bbf6479fe95a596a7c9"
+        },
+        {
+          "path": "Innexus/Strings/Plucked_Guitar.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661292.7366,
+          "sha256": "cf06a9d1070e4d3de8ef76db6ae86d3f64f9fc38b336984b922e4a9791abad56"
+        },
+        {
+          "path": "Innexus/Strings/Sitar_Drone.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661300.2688,
+          "sha256": "77151291a54a476aeaa8afb4aa726d75a0c42ada0bb02df029bc0debf22f02ad"
+        },
+        {
+          "path": "Innexus/Strings/String_Ensemble.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661310.8052,
+          "sha256": "22ba040d5ab95b51b93b165f51e7cf2e5bf0d4895df0f0af1b169de6541cbeed"
+        },
+        {
+          "path": "Innexus/Voice/Choir_Sustain.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661319.7295,
+          "sha256": "7557fdf879e3874dbe36f56e73b47a81f2e092b4e30a7c21e06a2918d14037e5"
+        },
+        {
+          "path": "Innexus/Voice/Ethereal_Soprano.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661326.7773,
+          "sha256": "d8617469b6549a6aac0e04757b017154d503e5bef287833e54a360d795244aca"
+        },
+        {
+          "path": "Innexus/Voice/Formant_Shimmer.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661334.2993,
+          "sha256": "258463f431b322cf8f09cc0c9474ae684f0e9ae863f49eed19c7b3a65728c491"
+        },
+        {
+          "path": "Innexus/Voice/Speech_Texture.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661342.4397,
+          "sha256": "cf08cb0a01e06997aeca32043156facf8dfa0db8c5ae5aab3d52d292c11c049a"
+        },
+        {
+          "path": "Innexus/Voice/Vocal_Drone.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661350.4956,
+          "sha256": "494c989b8c27947e7d60e67c6a89d1b31776823995a9bfed0d2d3a7e6fa07b03"
+        },
+        {
+          "path": "Innexus/Voice/Vocal_Freeze.vstpreset",
+          "size": 741,
+          "mtimeMs": 1797165661358.496,
+          "sha256": "3355d69152e8e467db6352016a6e733e138b280d3332fdabf522cc4386bda05c"
+        },
+        {
+          "path": "Iterum/BBD/Analog_Dreams.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559741.7534,
+          "sha256": "4e6d30033ab6d82962ac547f013a40806eb5bb403b9365b2c4cb264a3f861645"
+        },
+        {
+          "path": "Iterum/BBD/Classic_Chorus.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559747.7532,
+          "sha256": "e7f361f229f28fae28ac28f9e7f1d947139b101bc05cc8985f6145bce856692a"
+        },
+        {
+          "path": "Iterum/BBD/Clean_Repeat.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559754.2617,
+          "sha256": "9a6d30ff6486307a98867cecea3d950fef2ed5f0e24f5ec8c06485790d153971"
+        },
+        {
+          "path": "Iterum/BBD/Dark_Bucket.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559759.7786,
+          "sha256": "be7755878f835c4614d483211163827bed9a1512c9b52d1df0744c2b558e2d47"
+        },
+        {
+          "path": "Iterum/BBD/Drum_Pocket.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559764.7913,
+          "sha256": "f8bc244014d653f55b1a425b66223aeddc76a7ceaef89b46e6839b372de59a43"
+        },
+        {
+          "path": "Iterum/BBD/Murky_Depths.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559770.293,
+          "sha256": "a19f2797cc8f40c7a734b9d6a1b0d8db05708404f879fbf5b55f6accb54b0034"
+        },
+        {
+          "path": "Iterum/BBD/Space_Echo.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559775.3513,
+          "sha256": "f189db2a8e677acb40c97de22e2cdac9edbc276b22135b82be2ea157ada5b169"
+        },
+        {
+          "path": "Iterum/BBD/Subtle_Widen.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559780.3745,
+          "sha256": "20270d8dffbbe7ab020981283ac5fdacf60f91352b7966af180d84189c99cafe"
+        },
+        {
+          "path": "Iterum/BBD/Synth_Lead.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559784.3738,
+          "sha256": "20dfde41bc7de81631a5cd192f60c02cd7efe31fa6b5b39f5117c12e71c099a3"
+        },
+        {
+          "path": "Iterum/BBD/Vintage_Flange.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559790.3965,
+          "sha256": "69c5385b2239dcd32796ee2b5dcba9a795b463bcfbacbca2322d77700d51e227"
+        },
+        {
+          "path": "Iterum/Digital/Clean_Vocal.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559799.4,
+          "sha256": "2974e7aacd8926372127b89b3228d9047f0a5aa02b648b048e38c738013adefa"
+        },
+        {
+          "path": "Iterum/Digital/Crystal_Clear.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559805.4841,
+          "sha256": "58ca21c5b929e95172ebb1db83592d203c8c85cff608a314170cffe13615aa9b"
+        },
+        {
+          "path": "Iterum/Digital/Dotted_Eighth.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559811.5425,
+          "sha256": "215675ad3ea9ea2d9903f7be8ef9b79dcefd8274a068e91af780ae91ecf8c28d"
+        },
+        {
+          "path": "Iterum/Digital/Long_Tail.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559817.959,
+          "sha256": "beabeaa500113a6511f74da188925705b9928458181d4167a3a339efce50951a"
+        },
+        {
+          "path": "Iterum/Digital/Modulated_Space.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559825.6792,
+          "sha256": "ba39257475c8e003b83bb4d2a65db4c8ab368310b6073e444517351454affba5"
+        },
+        {
+          "path": "Iterum/Digital/Ping_Pong_Lite.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559834.176,
+          "sha256": "d16849f767581bd0460bf4e01d7fc1741ed0fab7fc929e4f492eac1518d558e1"
+        },
+        {
+          "path": "Iterum/Digital/Precise_Hit.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559840.604,
+          "sha256": "f89fd225c3957c462103592a21cd73a7fef0ee1eed58e74622d7487d7f314389"
+        },
+        {
+          "path": "Iterum/Digital/Rhythmic_Sync.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559846.0818,
+          "sha256": "03ad7067b3b50d53a569644974686ae64d689bdb2019a7d2ab669bc4aef889f4"
+        },
+        {
+          "path": "Iterum/Digital/Subtle_Room.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559851.6064,
+          "sha256": "1be5220b376171ed040ae67dcb2b3d466327d76eed11780db40d17694d64f112"
+        },
+        {
+          "path": "Iterum/Digital/Wide_Stereo.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559857.6062,
+          "sha256": "7d028d4537483b3912138231fd67c82d6a160b648044dbd8d3f403e48e819a17"
+        },
+        {
+          "path": "Iterum/Freeze/Euclidean_Pulse.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559864.1245,
+          "sha256": "70120a2ed012c7dc1a020651f83e027514488b3193c5b12d5e88686d903ae8c4"
+        },
+        {
+          "path": "Iterum/Freeze/Fifths_Drone.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559869.1255,
+          "sha256": "e567dd20f0351306b7b4cc7e90f23126e06e927c8e89fc6fd2047f3ae592c9b8"
+        },
+        {
+          "path": "Iterum/Freeze/Ghost_Pattern.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559878.1792,
+          "sha256": "a2d10571e1469efefb60bcfe794443da501f1477fffca524d8ba57a5a3b99d6f"
+        },
+        {
+          "path": "Iterum/Freeze/Granular_Cloud.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559883.8398,
+          "sha256": "b60169a16722ddcb404ce6b208de89db376a5ca78395c72ca5ac8eab0e18b124"
+        },
+        {
+          "path": "Iterum/Freeze/Harmonic_Bed.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559892.3694,
+          "sha256": "2f234c8860f39a56ea9c58a238c0df9f54a8b38d742845ba16c387a66ce84d01"
+        },
+        {
+          "path": "Iterum/Freeze/Noise_Texture.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559897.3694,
+          "sha256": "daea0d202e60bd77c625dd714d974bbc047c28f1c8b156a60f872c9701b480d8"
+        },
+        {
+          "path": "Iterum/Freeze/Radio_Static.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559902.8933,
+          "sha256": "636e78721f4bbabe0ca5457ec6ba627105e04650312599c3ca45e1aa6d1456b9"
+        },
+        {
+          "path": "Iterum/Freeze/Scatter_Drift.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559907.8928,
+          "sha256": "734e6f7778fffe7631fe32029af4743611ce21604790e4b64c5d31e8d012f92f"
+        },
+        {
+          "path": "Iterum/Freeze/Slice_Machine.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559915.419,
+          "sha256": "2de57599337cd5c569a25f5784823d8a5bee7fac1b8c2597b348fb616cf2be88"
+        },
+        {
+          "path": "Iterum/Freeze/Stutter_Fill.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559922.9414,
+          "sha256": "e708e0bb1f70e4400be15993ab3291a428638b1221e1372632d4851ed83e3eef"
+        },
+        {
+          "path": "Iterum/Freeze/Total_Freeze.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559930.6013,
+          "sha256": "aff6c8f7fa492f0c594037f3eb9f4fda7017eacbe97688e2ed7d5b4957b13931"
+        },
+        {
+          "path": "Iterum/Granular/Ambient_Drift.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559939.5066,
+          "sha256": "8eb6c211802e6e212e0fbd5e2cd489215d93f77b7cc67ee481455d2697546a9e"
+        },
+        {
+          "path": "Iterum/Granular/Cloud_Nine.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559944.8694,
+          "sha256": "5f0be1153b22857b1f63dc4925e4769b2a9d171e820af5105a012d18f9454512"
+        },
+        {
+          "path": "Iterum/Granular/Frozen_Moment.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559951.5422,
+          "sha256": "c7d37cb2b5d744c7057cae3c4e42a264daea48de1494fdd833728cbbae02ffab"
+        },
+        {
+          "path": "Iterum/Granular/Grain_Cascade.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559958.5305,
+          "sha256": "7dd2438a8952b6dbd089dfd6b426c7b0e0ef360f4d90b4fffd6e0f2b4b28a504"
+        },
+        {
+          "path": "Iterum/Granular/Grain_Storm.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559963.635,
+          "sha256": "38942676f54ba75c436b6d6530c63717235145117773a4bb31b49af8c395eb8f"
+        },
+        {
+          "path": "Iterum/Granular/LoFi_Clouds.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559969.471,
+          "sha256": "0ac1cd0df7a38d1c7ce01c1ed100c2a393e7395f717625302735b8a7a1ac90cf"
+        },
+        {
+          "path": "Iterum/Granular/Micro_Slice.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559976.6765,
+          "sha256": "a69229c4460617e6583f335c3cfb51aa063c35f6d08b6755c87114073a36a1c9"
+        },
+        {
+          "path": "Iterum/Granular/Stutter_Step.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559984.2295,
+          "sha256": "1f9a3e88086dc991674afd7f43ba359dc83d8fbdc152d5092bbb042f6f9ad345"
+        },
+        {
+          "path": "Iterum/Granular/Time_Warp.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559989.785,
+          "sha256": "51b5fb15da5b665f0b3b3e37feef6481fbb2c2bdde6bfef02f813312cef7a4a0"
+        },
+        {
+          "path": "Iterum/Granular/Whisper_Trail.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165559997.8694,
+          "sha256": "d720d7c9329ab3641d7f239a67999ff5c56a56b2cd65e0569601a32aeca4788e"
+        },
+        {
+          "path": "Iterum/MultiTap/Alternating_Stereo.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560004.385,
+          "sha256": "f172543d64c5fe2808b08c7ba815f11a3b528827b86ac17ee8b040c94fe2cfa0"
+        },
+        {
+          "path": "Iterum/MultiTap/Cascading_Echoes.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560013.106,
+          "sha256": "293f67dd860addea7e59b509d617216bacc8778bf26d935a571e6429a768ab4a"
+        },
+        {
+          "path": "Iterum/MultiTap/Dub_Echoes.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560019.0967,
+          "sha256": "3c615c6deff0081e063225783728e7ba28f43d5b42031a491b2430a0b091f508"
+        },
+        {
+          "path": "Iterum/MultiTap/Fibonacci_Rhythm.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560024.613,
+          "sha256": "b91d426d9b94c0148459a1c0dec24f8a7759af1c7b6e0a4bebddb8fea939c25e"
+        },
+        {
+          "path": "Iterum/MultiTap/Golden_Ratio.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560038.3652,
+          "sha256": "23782d8d624cb1e9ca52c6475ba673ef45aa21be0684bd751e2b47c93d16c0c6"
+        },
+        {
+          "path": "Iterum/MultiTap/Prime_Numbers.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560045.7908,
+          "sha256": "facc630cf4a6042bc5bc75c52d6cbd52e651b47a4a624f53cba9d6db8fdb21e6"
+        },
+        {
+          "path": "Iterum/MultiTap/Sixteenth_Grid.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560051.2256,
+          "sha256": "49e853eb7dbbb16edd06417a404485d4b9607718f992610697d21a907f2faa9d"
+        },
+        {
+          "path": "Iterum/MultiTap/Slow_Buildup.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560058.2266,
+          "sha256": "569f1f91b6fd8f06e9d561db6b3d6f1b2591010c98f38ba70ccafe40c024ff78"
+        },
+        {
+          "path": "Iterum/MultiTap/Tight_Pocket.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560063.4382,
+          "sha256": "fbc7ad3a176858d3bd0432bb209be6d6a9b3e38ac4266a11fc51614266d550a6"
+        },
+        {
+          "path": "Iterum/MultiTap/Wide_Taps.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560068.44,
+          "sha256": "b9a3f3bffa058c3c8e608a1367ee8fa520e6d53d69bf354d94c70e52671fcfea"
+        },
+        {
+          "path": "Iterum/PingPong/Asymmetric.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560076.955,
+          "sha256": "0b446c8790c03f5e6ec925b1337f29f995554ed195f1ed1a0f3caea62a4f86e5"
+        },
+        {
+          "path": "Iterum/PingPong/Guitar_Spread.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560084.4905,
+          "sha256": "16bc32533090e906dfdae885b15f82d84d880b70ede593fd1b6e5453f2afc9bb"
+        },
+        {
+          "path": "Iterum/PingPong/Modulated_Space.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560092.0156,
+          "sha256": "cd95396d7cc9a89889dcc58182e88bf663880fef9aaa17a63d1e47336948c1f3"
+        },
+        {
+          "path": "Iterum/PingPong/Rhythmic_Tennis.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560099.529,
+          "sha256": "6348615207618f8d376e7b1fc3f52e27319ef3d06665f9239d62de67f8fb7161"
+        },
+        {
+          "path": "Iterum/PingPong/Slow_Motion.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560105.6123,
+          "sha256": "060111061d7c6eac8833ff7ebe06db99d844647cef63457bff83058adaafb936"
+        },
+        {
+          "path": "Iterum/PingPong/Subtle_Bounce.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560112.6587,
+          "sha256": "54bf3cc1f3179c3d9b4ccef3cea7c9f827e1f47101e27b48ada191e90f255ad7"
+        },
+        {
+          "path": "Iterum/PingPong/Synth_Panorama.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560119.1707,
+          "sha256": "fe3a73044ccd9fd8a0b8f920a63628129dc5d88038f811ebe724f58e2e4f06f6"
+        },
+        {
+          "path": "Iterum/PingPong/Tight_Pocket.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560125.1814,
+          "sha256": "75610d642ac8a2ef012a284051a541bbec7657d7b67f21478ac81fe439cd346e"
+        },
+        {
+          "path": "Iterum/PingPong/Vocal_Depth.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560131.703,
+          "sha256": "fd6a25cab5b2f6dfbb22f1b3b50175267fe15e5433227b77c3129088e0c86dc5"
+        },
+        {
+          "path": "Iterum/PingPong/Wide_Pong.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560140.24,
+          "sha256": "36a87f56fe7ddfa6c3f678ce317a3b41cbd8a43f2c7dc08ac010272e310ebaac"
+        },
+        {
+          "path": "Iterum/Reverse/Alternating_Reality.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560145.8972,
+          "sha256": "7528af59a03f707d762176ab3317f0339b9a41fb8f4fddfbee85e9e4b9f2c051"
+        },
+        {
+          "path": "Iterum/Reverse/Backward_Glance.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560152.4004,
+          "sha256": "968533a439edc6f645da80684fcfbe64c180c3b0c6457efd9fc82e07381c1407"
+        },
+        {
+          "path": "Iterum/Reverse/Drum_Reverse.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560159.7124,
+          "sha256": "e88b3a5a4a99bcd7018613fe264265bd44d2c15c27bd14cac8fad4fc707bde65"
+        },
+        {
+          "path": "Iterum/Reverse/Filtered_Ghost.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560165.7278,
+          "sha256": "d5e2c94ef59b6783b4b9237a6e0e0f0f313e9ccbdeb30dff136f2537ce6de7c9"
+        },
+        {
+          "path": "Iterum/Reverse/Ghostly.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560171.244,
+          "sha256": "5075b2020e1cf60adc8d93ae6d0f882039913da719c69dcf40756f5b6cb0a475"
+        },
+        {
+          "path": "Iterum/Reverse/Long_Tail_Reverse.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560177.6838,
+          "sha256": "7dbf033a58943994f0a44b1164b19c07925b64d3342ed2190debfe733d8623d8"
+        },
+        {
+          "path": "Iterum/Reverse/Random_Chaos.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560183.1794,
+          "sha256": "fd9c4f8e26785431715b0dbe320f71e5d94d867cb3f048d04eddc68ed0d76b74"
+        },
+        {
+          "path": "Iterum/Reverse/Short_Flip.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560189.6875,
+          "sha256": "935160c39805ab7cca30577bda195ff4ef565b7970b34e64a60dbe273b379d46"
+        },
+        {
+          "path": "Iterum/Reverse/Swell_Up.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560196.7004,
+          "sha256": "fab614539cdf743103f1e9058f865ea23b6fbe6cfe2f42cf00d34bc1290fea8d"
+        },
+        {
+          "path": "Iterum/Reverse/Vocal_Spirit.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560202.7473,
+          "sha256": "2e4bf7d2d24442e38e388ab01b83d38d483ceb1675f4c76dd11abd4c48141b6b"
+        },
+        {
+          "path": "Iterum/Shimmer/Bright_Stars.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560208.6565,
+          "sha256": "10c42765621f9039406422acaaef0a7dba2be19fe54850fb1b1ecbc70ca79b81"
+        },
+        {
+          "path": "Iterum/Shimmer/Cathedral.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560210.6914,
+          "sha256": "df6b13287f0d306654d7a65bc5f66d15a18bca4a6b49bee80de71f4f664d9eb2"
+        },
+        {
+          "path": "Iterum/Shimmer/Dark_Shimmer.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560216.6958,
+          "sha256": "65a376640b86c4a1f888738a18b86fdf0eb0d7717a7ae3d4968f5dfce8aa5423"
+        },
+        {
+          "path": "Iterum/Shimmer/Detune_Wash.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560221.5552,
+          "sha256": "7d71584fb9026c9f7c70e8c83edb3425e7bd3f9f75373605da8717b076032a10"
+        },
+        {
+          "path": "Iterum/Shimmer/Fifth_Up.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560227.555,
+          "sha256": "f87de034482f22e8840cde714fd6c8d3b455297074a60f4663107b65ed00f6a2"
+        },
+        {
+          "path": "Iterum/Shimmer/Heavenly.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560233.0286,
+          "sha256": "949b5334edef0490d823fbead019aadec072922655c7273562da4bd2cc291701"
+        },
+        {
+          "path": "Iterum/Shimmer/Infinite_Rise.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560238.1135,
+          "sha256": "f4f68db8389cf219b55ef055b87c117eb80298fefd081ac3777c5db575cbffd5"
+        },
+        {
+          "path": "Iterum/Shimmer/Octave_Below.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560244.549,
+          "sha256": "d72ac5187a0830175064e552d22d1a495f88816b7e3a5397372cd6c9a3af8e7c"
+        },
+        {
+          "path": "Iterum/Shimmer/Subtle_Shine.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560249.5503,
+          "sha256": "ee0cbe26bc7f7da45df112c51b73f782e357091c071b0d20d5ac8b23b0854b66"
+        },
+        {
+          "path": "Iterum/Shimmer/Vocal_Halo.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560255.063,
+          "sha256": "820e95d36c1245089d790a456380e9c4ba96cf61f84b5135839d512cdfff95f1"
+        },
+        {
+          "path": "Iterum/Spectral/Crystal_Diffusion.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560260.5789,
+          "sha256": "efe8b7073963221b34f6e42b7f486031e7a5b47d65657f8e680a00b0ff02a025"
+        },
+        {
+          "path": "Iterum/Spectral/Frequency_Cascade.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560262.5837,
+          "sha256": "0754c5d922e1b0dfcc22193e8ed6d3caea779fd1c0539bfec209fc48071c1391"
+        },
+        {
+          "path": "Iterum/Spectral/Ghost_Frequencies.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560267.5828,
+          "sha256": "83fce4c45a2f268d4d30ce4ac7a9c70b7977de625744b531cf911be55b2c2168"
+        },
+        {
+          "path": "Iterum/Spectral/Low_End_Spread.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560276.246,
+          "sha256": "06e6a1b1bb625779e1ab66ec5f1e33d33923d39149e774871d92efab2c8aa6ab"
+        },
+        {
+          "path": "Iterum/Spectral/Mono_to_Wide.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560282.778,
+          "sha256": "96c1f79ae2164c357ad0e5068f69247f59864feab9785e110e348234eb2ccb0d"
+        },
+        {
+          "path": "Iterum/Spectral/Prism.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560289.2776,
+          "sha256": "64c5d36202791c309f6c26bcfb27181859aa5a867d7d9ecb3e630224444683c7"
+        },
+        {
+          "path": "Iterum/Spectral/Rainbow_Scatter.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560295.2866,
+          "sha256": "7c1d58f7822ff25a879b02e24049f2691452a9affae89770c49820d4490cf9d7"
+        },
+        {
+          "path": "Iterum/Spectral/Resonant_Sweep.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560302.806,
+          "sha256": "e49899394a48279f61bd0a737aec017788afe17ce17f3eb6de8b783a6c76becd"
+        },
+        {
+          "path": "Iterum/Spectral/Spectral_Freeze.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560315.4102,
+          "sha256": "b2ccb707f5eb0e1724673fdfa224a41ae0b2e751cc9e39364c47877419105fbe"
+        },
+        {
+          "path": "Iterum/Spectral/Treble_Trail.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560329.4705,
+          "sha256": "c593f755e9a552ebbd3850a40a47bb4aca87e3180b2100ef543d3c2e9991ede6"
+        },
+        {
+          "path": "Iterum/Tape/LoFi_Groove.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560339.6755,
+          "sha256": "5fdc8453c082a783687886e3382f6c0d052903ff76194a8f29a49e365eb06226"
+        },
+        {
+          "path": "Iterum/Tape/Old_Radio.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560347.833,
+          "sha256": "63540ef60738850841e182b325ce46c9a08b9c18f89b8f34fffa84244c0b4cdd"
+        },
+        {
+          "path": "Iterum/Tape/Slapback_Echo.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560358.248,
+          "sha256": "35147ae9f2b9ca6d909689dfedf39b72b3e4503d99795fa72b0da5e7c5fae4fc"
+        },
+        {
+          "path": "Iterum/Tape/Splice_Madness.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560366.8513,
+          "sha256": "f5e44ee344e9c5049fffa56ac67940d35d0800c7921a786a8b45540f8fac42fe"
+        },
+        {
+          "path": "Iterum/Tape/Studio_Reel.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560373.7466,
+          "sha256": "1f7418cc19d435b5ede76e66ff797c740c4ee7fe7836111327edf817474ef9b2"
+        },
+        {
+          "path": "Iterum/Tape/Tape_Saturation.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560379.588,
+          "sha256": "c96057bd0016a23e902dac6b8f6b1567fd6bec812bb540fe8d100406a38c3f0f"
+        },
+        {
+          "path": "Iterum/Tape/VHS_Memory.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560387.0984,
+          "sha256": "aad2075c043efdee5b6bf21413df077ae40ab120e5e883faa24ea25e1abddd87"
+        },
+        {
+          "path": "Iterum/Tape/Vintage_Dub.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560393.6128,
+          "sha256": "10cf0c1065290f476dd47ce77ee0258be2f47ae6a239c89c2f2fdf21179bcfac"
+        },
+        {
+          "path": "Iterum/Tape/Warm_Bass.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560401.132,
+          "sha256": "5f7c77da80e288041585ef1017a4cbcf17f6e912cb9bae76627da86a46ef17f7"
+        },
+        {
+          "path": "Iterum/Tape/Worn_Cassette.vstpreset",
+          "size": 796,
+          "mtimeMs": 1797165560408.252,
+          "sha256": "910d2700e03bbfba99d0eb12d614d39e4f7b5c25c112d360d32d2a20f5f08dd0"
+        },
+        {
+          "path": "Membrum/Kits/Acoustic/Acoustic Studio Kit.vstpreset",
+          "size": 18572,
+          "mtimeMs": 1797165715208.5732,
+          "sha256": "f3ea15a80aecac59bde189e7e00549be88818cee9c964945ff5fdb4e59610491"
+        },
+        {
+          "path": "Membrum/Kits/Acoustic/Jazz Brushes.vstpreset",
+          "size": 18565,
+          "mtimeMs": 1797165715220.9448,
+          "sha256": "046abadb72ac5f2090b6420f68697fad4818c543db2284c3d9e9e68c027093be"
+        },
+        {
+          "path": "Membrum/Kits/Acoustic/Orchestral.vstpreset",
+          "size": 18563,
+          "mtimeMs": 1797165715231.8738,
+          "sha256": "62f1a32e915a08058efa1c76845f7b532c651ac82ca0b63c95c404749cae13f6"
+        },
+        {
+          "path": "Membrum/Kits/Acoustic/Rock Big Room.vstpreset",
+          "size": 18566,
+          "mtimeMs": 1797165715243.2688,
+          "sha256": "e57dacc07a659bfc645b49819740e1cec63edf80c555d34f5cb9f1203f087d1e"
+        },
+        {
+          "path": "Membrum/Kits/Acoustic/Vintage Wood.vstpreset",
+          "size": 18565,
+          "mtimeMs": 1797165715256.3118,
+          "sha256": "8bab577adb8862438a7ef028fb2e67ec537f6baa52d74449bb7a98a20ec2b97f"
+        },
+        {
+          "path": "Membrum/Kits/Electronic/808 Electronic Kit.vstpreset",
+          "size": 18575,
+          "mtimeMs": 1797165715267.8262,
+          "sha256": "c64e897d621b13192051b1e110e73ac7cbcda558ff2705dd1cd189a375f9e62d"
+        },
+        {
+          "path": "Membrum/Kits/Electronic/909 Drum Machine.vstpreset",
+          "size": 18573,
+          "mtimeMs": 1797165715280.8645,
+          "sha256": "e6244248185bbc4b7d1a429868bf9a7fce48d47b33512fa72fd3ebcff7695094"
+        },
+        {
+          "path": "Membrum/Kits/Electronic/LinnDrum CR-78.vstpreset",
+          "size": 18571,
+          "mtimeMs": 1797165715348.6511,
+          "sha256": "8e766a6383e760d4d1d0209ffb379adff4b1247a4796e69d3114913427fc4c2b"
+        },
+        {
+          "path": "Membrum/Kits/Electronic/Modular West Coast.vstpreset",
+          "size": 18575,
+          "mtimeMs": 1797165715397.8186,
+          "sha256": "e2d99e590d53c291248f2c79477d2d6b09b356211c7cea44a3f72198b6997dba"
+        },
+        {
+          "path": "Membrum/Kits/Electronic/Trap Modern.vstpreset",
+          "size": 18568,
+          "mtimeMs": 1797165715411.621,
+          "sha256": "6754c94ed4ce4c29e7146be92b80b29c2f7a3686b1432f1856a494305625ea2b"
+        },
+        {
+          "path": "Membrum/Kits/Percussive/Cajon and Frames.vstpreset",
+          "size": 18573,
+          "mtimeMs": 1797165715425.3127,
+          "sha256": "981fe13fb0078d88eaca3062e1e06346230b3b8a5b45809e538771f94eb9026e"
+        },
+        {
+          "path": "Membrum/Kits/Percussive/Hand Drums.vstpreset",
+          "size": 18567,
+          "mtimeMs": 1797165715440.4788,
+          "sha256": "2369d8701b673ea94dc73207c2644318b95eff277b1a539eddb91c119eae210a"
+        },
+        {
+          "path": "Membrum/Kits/Percussive/Latin Perc.vstpreset",
+          "size": 18567,
+          "mtimeMs": 1797165715453.6562,
+          "sha256": "76fb8816b40ebe9aee7ed56d22ac9a70a46dc9fd1df37dda4c8b685a7f3a67aa"
+        },
+        {
+          "path": "Membrum/Kits/Percussive/Tabla.vstpreset",
+          "size": 18562,
+          "mtimeMs": 1797165715466.734,
+          "sha256": "a5954ff6138070c57b6c47538bbddcb28760dcc0b04a959e496e70aef3bdf6dd"
+        },
+        {
+          "path": "Membrum/Kits/Percussive/World Metal.vstpreset",
+          "size": 18568,
+          "mtimeMs": 1797165715526.1604,
+          "sha256": "ee7e9ae9da70275ccab72f759327c6f13dc78d6eb24d5654cd787b02ed452f70"
+        },
+        {
+          "path": "Membrum/Kits/Unnatural/Chaos Engine.vstpreset",
+          "size": 18567,
+          "mtimeMs": 1797165715605.3423,
+          "sha256": "9e7b49cfd4677b43f7423d8ab4df5b9bdf6c302824996059231418514fca6393"
+        },
+        {
+          "path": "Membrum/Kits/Unnatural/Drone and Sustain.vstpreset",
+          "size": 18572,
+          "mtimeMs": 1797165715621.586,
+          "sha256": "5dcbca4f77d3d5af9c43b6a4935f15003432fa34d7cc872693b1e8d77acdea73"
+        },
+        {
+          "path": "Membrum/Kits/Unnatural/Experimental FX Kit.vstpreset",
+          "size": 18574,
+          "mtimeMs": 1797165715672.4753,
+          "sha256": "fc2ad37c04f659fe1f2692f6f0f4611c33cc550fe2a6179a16885f0dd5b1e7f2"
+        },
+        {
+          "path": "Membrum/Kits/Unnatural/Ghost Bones.vstpreset",
+          "size": 18566,
+          "mtimeMs": 1797165715684.384,
+          "sha256": "f18e0bec3e4058a7200161cd47cbd57209da9a4530317302f94d1959d215cee7"
+        },
+        {
+          "path": "Membrum/Kits/Unnatural/Glass Bell Garden.vstpreset",
+          "size": 18572,
+          "mtimeMs": 1797165715747.6836,
+          "sha256": "ccd94941e766d362876bac8353afeb733ad317d3aa7762e9de6829fe1928b62d"
+        },
+        {
+          "path": "Profundum/Animated/Body Wave.vstpreset",
+          "size": 1354,
+          "mtimeMs": 1797165774870.7573,
+          "sha256": "164dad5df4d1ec961546be0ef2385dbf519dd76e64135fd0a00927ec85876e9b"
+        },
+        {
+          "path": "Profundum/Animated/Breathing Depth.vstpreset",
+          "size": 1366,
+          "mtimeMs": 1797165774877.9167,
+          "sha256": "f2421d952b525d757cf2590480708ca946540aac4b50928f16b9b87ea33ba1a1"
+        },
+        {
+          "path": "Profundum/Animated/Drifting Weight.vstpreset",
+          "size": 1338,
+          "mtimeMs": 1797165774886.5564,
+          "sha256": "08f1a69e081728a98b546cfc43ff871d3cc4acc6af08ecb448896c7a8389e164"
+        },
+        {
+          "path": "Profundum/Animated/Edge Cycle.vstpreset",
+          "size": 1346,
+          "mtimeMs": 1797165774894.5474,
+          "sha256": "4a7526642950afc6b202d74acefa308778aa85183692f5123fe3fdccdfb6652a"
+        },
+        {
+          "path": "Profundum/Animated/Envelope Mass.vstpreset",
+          "size": 1360,
+          "mtimeMs": 1797165774900.5542,
+          "sha256": "b04400604df39e5fb45f39bcdc40c2c5ba491104c99cc1e9702783c522bf4baa"
+        },
+        {
+          "path": "Profundum/Animated/Mass Tide.vstpreset",
+          "size": 1351,
+          "mtimeMs": 1797165774907.5674,
+          "sha256": "dff914331ede29bff8f9819311ff6cc86b27142215829d3692652405f62e433e"
+        },
+        {
+          "path": "Profundum/Animated/Orbiting Field.vstpreset",
+          "size": 1378,
+          "mtimeMs": 1797165774914.568,
+          "sha256": "6111ba1a8bc61c7009a2eab9fbeaabcb8cb69618f04a0c68e4ce5544835867b8"
+        },
+        {
+          "path": "Profundum/Animated/Shifting Spectrum.vstpreset",
+          "size": 1347,
+          "mtimeMs": 1797165774922.098,
+          "sha256": "c13fa5e7966500fd24858f45d733305465a594c509546a76f9b9e79410b75b39"
+        },
+        {
+          "path": "Profundum/Animated/Tidal Fold.vstpreset",
+          "size": 1466,
+          "mtimeMs": 1797165774924.098,
+          "sha256": "7c4258f72b0382b8de861bf5fbe555725becc25b23f8e96a789490c8750869c2"
+        },
+        {
+          "path": "Profundum/Driven/Bite Down.vstpreset",
+          "size": 1395,
+          "mtimeMs": 1797165774927.098,
+          "sha256": "d508d408276c5c7b4ca273c410f60b63ffab88a6c3261271247fd4278d05ea10"
+        },
+        {
+          "path": "Profundum/Driven/Clean To Violent.vstpreset",
+          "size": 1382,
+          "mtimeMs": 1797165774933.2175,
+          "sha256": "f0bd75e61c50aa54e0add56b1c87418ae62f04ed01aabcc6a9a4addfa93869dd"
+        },
+        {
+          "path": "Profundum/Driven/Crushed Basalt.vstpreset",
+          "size": 1376,
+          "mtimeMs": 1797165774940.218,
+          "sha256": "e18ecbbc8279a9d3fc19ecf4607e1b6152e6dcd18bd644a8a4de286521dcbb7e"
+        },
+        {
+          "path": "Profundum/Driven/Fault Line.vstpreset",
+          "size": 1365,
+          "mtimeMs": 1797165774946.8867,
+          "sha256": "26ffb43266a4d6b4f351f16755a54f7ebc8aeb85fd39a683050cb6a74729ed70"
+        },
+        {
+          "path": "Profundum/Driven/Fed Fold.vstpreset",
+          "size": 1362,
+          "mtimeMs": 1797165774954.879,
+          "sha256": "fb58c2b8371db50afe43a79c6ad2abdd471b6ad29d090a2dd622962b9852ef88"
+        },
+        {
+          "path": "Profundum/Driven/Folded Mass.vstpreset",
+          "size": 1411,
+          "mtimeMs": 1797165774961.8801,
+          "sha256": "71c5cd6057cc0d09e1a69d744d89d1cefe15d526fb0f0cbc7985f3eab6418646"
+        },
+        {
+          "path": "Profundum/Driven/Folding Wire.vstpreset",
+          "size": 1379,
+          "mtimeMs": 1797165774964.9211,
+          "sha256": "f7a26eaf0dfc9cb9830597f088c6336c7a9524b9ca8d693edf9834863ab734cf"
+        },
+        {
+          "path": "Profundum/Driven/Phase Bite.vstpreset",
+          "size": 1411,
+          "mtimeMs": 1797165774971.8818,
+          "sha256": "38a25a636c696ac8de4f63d493e87bc0f82110eceeec72e8622bc65b11589ce2"
+        },
+        {
+          "path": "Profundum/Driven/Poly Ignition.vstpreset",
+          "size": 1467,
+          "mtimeMs": 1797165774977.795,
+          "sha256": "052b6bd2d591a0856da29adccbcc17628ee096fccc23eb2cd6d6dbdd193e91e6"
+        },
+        {
+          "path": "Profundum/Driven/Poly Rectifier.vstpreset",
+          "size": 1354,
+          "mtimeMs": 1797165774984.7952,
+          "sha256": "0c6cf9b69e7ea281ec80f8f089c86409c5cf6ffe30b80594765c6edc89bfb6fb"
+        },
+        {
+          "path": "Profundum/Driven/Rectified Floor.vstpreset",
+          "size": 1522,
+          "mtimeMs": 1797165774990.8027,
+          "sha256": "4611ba10af4ba67e0ef2eb896b5da7d7e809c875b1741118bd91ae7efc4507c6"
+        },
+        {
+          "path": "Profundum/Driven/Rectified Follow.vstpreset",
+          "size": 1374,
+          "mtimeMs": 1797165774997.8,
+          "sha256": "a816349dae51651cb44e12da29b429a3728b0cedde5295296aa3fec004b9efd4"
+        },
+        {
+          "path": "Profundum/Driven/Struck Fold.vstpreset",
+          "size": 1446,
+          "mtimeMs": 1797165775004.316,
+          "sha256": "530418b7da6760dfa8e56e10a007499006c64dc34bf47c4bd1b43fd1b818fbd9"
+        },
+        {
+          "path": "Profundum/Driven/Valve Pressure.vstpreset",
+          "size": 1392,
+          "mtimeMs": 1797165775011.3147,
+          "sha256": "0b80f24802a10a5d42b0d3a3c09301481a3d0e9e3faa1a3185414960e97c6606"
+        },
+        {
+          "path": "Profundum/Driven/Wide Rectifier.vstpreset",
+          "size": 1353,
+          "mtimeMs": 1797165775018.8564,
+          "sha256": "8cca8ac29fe0bf7b027b00eef72a6be573566503e02019e044de0237cd95a332"
+        },
+        {
+          "path": "Profundum/Harmonic/Biting Reed.vstpreset",
+          "size": 1359,
+          "mtimeMs": 1797165775024.8572,
+          "sha256": "dd63fa9e35a135a62cc0c825fab3d3ca950b2cc01a6498c6f094dbfaaed9b12e"
+        },
+        {
+          "path": "Profundum/Harmonic/Dark To Bright.vstpreset",
+          "size": 1322,
+          "mtimeMs": 1797165775034.8743,
+          "sha256": "825dfc3bc6ea3a9f8bd85248437769ba2e9086be550553b10bd162b923172f00"
+        },
+        {
+          "path": "Profundum/Harmonic/Edge Ignition.vstpreset",
+          "size": 1445,
+          "mtimeMs": 1797165775041.9978,
+          "sha256": "71b798bde12fcee0e12fbe9dec2e60f9653e031c2ecbc4e0b2f8dd82ba0c9639"
+        },
+        {
+          "path": "Profundum/Harmonic/Envelope Restart.vstpreset",
+          "size": 1384,
+          "mtimeMs": 1797165775047.6812,
+          "sha256": "d743003e350df9060a5316fe3e2a51ebb5679be23481751c6f7daede1d0dba19"
+        },
+        {
+          "path": "Profundum/Harmonic/Morph Span.vstpreset",
+          "size": 1307,
+          "mtimeMs": 1797165775054.6772,
+          "sha256": "9318420c11352c8913d51f100374c014cee1ee6386cd17289d6914bd559f41ae"
+        },
+        {
+          "path": "Profundum/Harmonic/Poly Spread.vstpreset",
+          "size": 1459,
+          "mtimeMs": 1797165775061.6846,
+          "sha256": "a719807a736eb2fae13b7add6ada10d2790b2cd90d1dfd932c0142e8a20fa8fa"
+        },
+        {
+          "path": "Profundum/Harmonic/Pressure Front.vstpreset",
+          "size": 1369,
+          "mtimeMs": 1797165775073.6885,
+          "sha256": "871d2ee337975a10258cee46ad77c5239e5c495b6976810a80473d959c77d0d8"
+        },
+        {
+          "path": "Profundum/Harmonic/Spread Choir.vstpreset",
+          "size": 1356,
+          "mtimeMs": 1797165775082.6711,
+          "sha256": "c60df2f85f6ca65e4314336893bdf14e141cfa1a06182ce850a7fb1e95138b47"
+        },
+        {
+          "path": "Profundum/Harmonic/Stiff Wire.vstpreset",
+          "size": 1386,
+          "mtimeMs": 1797165775090.6694,
+          "sha256": "3ee1a1662fa5c6b730cf1c8fa5381438701e0dbd67a99ab19369a9dec6d90f83"
+        },
+        {
+          "path": "Profundum/Harmonic/Wide Harmonics.vstpreset",
+          "size": 1371,
+          "mtimeMs": 1797165775098.664,
+          "sha256": "28dea1bdea5369d94a469f75a3063f92000f2c881d35113a201a3ce19275254f"
+        },
+        {
+          "path": "Profundum/Kicks/Club Kick.vstpreset",
+          "size": 1377,
+          "mtimeMs": 1797165775104.7617,
+          "sha256": "cdb119e75123755d251921cfe3ce036e08fe69f897481ce50c0ee1adc490cacc"
+        },
+        {
+          "path": "Profundum/Kicks/Deep 808.vstpreset",
+          "size": 1342,
+          "mtimeMs": 1797165775110.769,
+          "sha256": "c9bf4b7ffd4d387577a94d3f5a5c8cfe7138fd550bc723fadbd8b1eda6ee6bb8"
+        },
+        {
+          "path": "Profundum/Kicks/Eight Oh Boom.vstpreset",
+          "size": 1352,
+          "mtimeMs": 1797165775116.3477,
+          "sha256": "1623ea1de46d9b99eef5baf50e9b08dac643d358dee01b1245a16e63d9f728df"
+        },
+        {
+          "path": "Profundum/Kicks/Folded Kick.vstpreset",
+          "size": 1369,
+          "mtimeMs": 1797165775121.4438,
+          "sha256": "bf0ac5c1391e34c4b93f601862d12490ce37ac2bef703fdcf2f7b167eb6cf388"
+        },
+        {
+          "path": "Profundum/Kicks/Gabber Kick.vstpreset",
+          "size": 1337,
+          "mtimeMs": 1797165775124.07,
+          "sha256": "98b5a7f17d13776451f44ac894f2e87ddd98f306dfa2f1de570c5ece92eeadbb"
+        },
+        {
+          "path": "Profundum/Kicks/Hardstyle Kick.vstpreset",
+          "size": 1353,
+          "mtimeMs": 1797165775130.2683,
+          "sha256": "735e38a7a89e62174db8a4cc261a5770f0fd613f9ac50a1bc44665226c815a08"
+        },
+        {
+          "path": "Profundum/Kicks/Lo-Fi Kick.vstpreset",
+          "size": 1324,
+          "mtimeMs": 1797165775143.2896,
+          "sha256": "fe9a296549f37902ab38ac014535fb25532c4abb561c184b8f8d33c8379a3e65"
+        },
+        {
+          "path": "Profundum/Kicks/Punch Kick.vstpreset",
+          "size": 1361,
+          "mtimeMs": 1797165775151.9902,
+          "sha256": "7913ba00bb55fc3e63b60d0aff1ec71d41c7b2d7c021ac2f8d60935ad1dc221c"
+        },
+        {
+          "path": "Profundum/Kicks/Rebound Kick.vstpreset",
+          "size": 1342,
+          "mtimeMs": 1797165775159.993,
+          "sha256": "67ae82f4cd5c9786122fb42aebc47313e60480ba748d0c0ea2cb644f88a8864b"
+        },
+        {
+          "path": "Profundum/Kicks/Sub Boom.vstpreset",
+          "size": 1345,
+          "mtimeMs": 1797165775166.989,
+          "sha256": "41b94c8d59a93f5ea2bc9b42d1efacbea4f8f5f31f6412c9e9370dd62e159c67"
+        },
+        {
+          "path": "Profundum/Kicks/Techno Kick.vstpreset",
+          "size": 1331,
+          "mtimeMs": 1797165775175.9875,
+          "sha256": "1077f0314a52c9e6fedb8b1b893e56f4e4d06e6441c397cd002940e04ddded6f"
+        },
+        {
+          "path": "Profundum/Plucked/Curved Drop.vstpreset",
+          "size": 1354,
+          "mtimeMs": 1797165775181.996,
+          "sha256": "a08a81c9472d59693ec35ff99368a8edf80c9ba0c5efbf26acff073d1e351a90"
+        },
+        {
+          "path": "Profundum/Plucked/Dropping Stone.vstpreset",
+          "size": 1344,
+          "mtimeMs": 1797165775189.083,
+          "sha256": "b6beba10bb9b0cdb5dca1064dcf97a0b76cbb76cff5b735a9921d495d0a648e9"
+        },
+        {
+          "path": "Profundum/Plucked/Ghost Kick.vstpreset",
+          "size": 1340,
+          "mtimeMs": 1797165775195.0818,
+          "sha256": "cc920eaed77b02e3b2f13b796423a7fd184516470b988da0106723523c669f79"
+        },
+        {
+          "path": "Profundum/Plucked/Hard Attack.vstpreset",
+          "size": 1365,
+          "mtimeMs": 1797165775200.084,
+          "sha256": "e9f48e94aedd438ad03482dc9044feedbc95e4d22d27af96e053d6779fa66fcf"
+        },
+        {
+          "path": "Profundum/Plucked/Poly Pluck.vstpreset",
+          "size": 1343,
+          "mtimeMs": 1797165775205.7554,
+          "sha256": "101855246f05cd780fcd4129335b00be6b579636cd4abb8de49a7ffe21bfcf52"
+        },
+        {
+          "path": "Profundum/Plucked/Punch Anchor.vstpreset",
+          "size": 1397,
+          "mtimeMs": 1797165775211.9915,
+          "sha256": "6d0c0d529b6b3619457c5948b16720c470596458190258d7f4a65455e89e3b97"
+        },
+        {
+          "path": "Profundum/Plucked/Rebound.vstpreset",
+          "size": 1371,
+          "mtimeMs": 1797165775219.751,
+          "sha256": "8e06749e977d767ea2b499d53843720f5d1521f021086dcb07cab8dc66fb51d0"
+        },
+        {
+          "path": "Profundum/Plucked/Slow Fall.vstpreset",
+          "size": 1374,
+          "mtimeMs": 1797165775229.6848,
+          "sha256": "b1d753abdc889cfdc7440c3c415017eda4a2fea648acb20e5f03ce2cd1d8fbf4"
+        },
+        {
+          "path": "Profundum/Resonant/Glide Path.vstpreset",
+          "size": 1368,
+          "mtimeMs": 1797165775236.689,
+          "sha256": "0973ac6b31d195083580137c5136ef07ff2149f55d77521f918585af2839bc95"
+        },
+        {
+          "path": "Profundum/Resonant/Gravity Well.vstpreset",
+          "size": 1383,
+          "mtimeMs": 1797165775244.706,
+          "sha256": "61b7b9686454ac89ca972b889d52c8f6e493e0feca45aafc34317f14d5abbc54"
+        },
+        {
+          "path": "Profundum/Resonant/Halfway Morph.vstpreset",
+          "size": 1292,
+          "mtimeMs": 1797165775252.7124,
+          "sha256": "b075794e4bec14f48eca71d75abbc3800a2fcdf45d644b172f99dfc070f0ff96"
+        },
+        {
+          "path": "Profundum/Resonant/Legato Line.vstpreset",
+          "size": 1354,
+          "mtimeMs": 1797165775260.7126,
+          "sha256": "482d178668794d43de972ab4c477184bd6ad5e5a418880d4940c43164d44cb8e"
+        },
+        {
+          "path": "Profundum/Resonant/Loose Ends.vstpreset",
+          "size": 1362,
+          "mtimeMs": 1797165775267.2217,
+          "sha256": "62df367681bd04d3de20fff250fdc07717f5ebce87dc7ea4149b3bcbad732df3"
+        },
+        {
+          "path": "Profundum/Resonant/Poly Swell.vstpreset",
+          "size": 1445,
+          "mtimeMs": 1797165775277.2224,
+          "sha256": "6e8fd74c7ebc7eb8ce5bac26bbc0b990d909ba0205ba49e24c7c231594272ed2"
+        },
+        {
+          "path": "Profundum/Resonant/Restrike.vstpreset",
+          "size": 1384,
+          "mtimeMs": 1797165775284.2207,
+          "sha256": "a2c8e7f9443432eda3bef5a7f999733614b8c0cd8463948184a58c4fe11ff667"
+        },
+        {
+          "path": "Profundum/Resonant/Slow Swell.vstpreset",
+          "size": 1381,
+          "mtimeMs": 1797165775294.2207,
+          "sha256": "082d3928f964de5da6d950f3ae82c39ded3713e738a6951ed4fc3b37f5164430"
+        },
+        {
+          "path": "Profundum/Sub/Bedrock Sine.vstpreset",
+          "size": 1331,
+          "mtimeMs": 1797165775302.2422,
+          "sha256": "901841b7ba13518acbe6ad9bed3659b0f72cc70fabc53dbd51816277342e3079"
+        },
+        {
+          "path": "Profundum/Sub/Bedrock.vstpreset",
+          "size": 1381,
+          "mtimeMs": 1797165775308.2427,
+          "sha256": "1494d5f3712f65062e5515ce6503b884c553e29d484533efde5a7892dbd7f63e"
+        },
+        {
+          "path": "Profundum/Sub/Continuous Phase.vstpreset",
+          "size": 1354,
+          "mtimeMs": 1797165775314.2422,
+          "sha256": "42d259a98938bc1a19cb673765c339b1b6fafcf627e0dadf29b894480f2d3ba5"
+        },
+        {
+          "path": "Profundum/Sub/Heavy Mass.vstpreset",
+          "size": 1346,
+          "mtimeMs": 1797165775320.0964,
+          "sha256": "e898f4ba37d44e016bb12f12419432a05dfd4634690aadb1c178be0f5ea8f094"
+        },
+        {
+          "path": "Profundum/Sub/Locked Floor.vstpreset",
+          "size": 1353,
+          "mtimeMs": 1797165775327.1082,
+          "sha256": "845da1cb2fe83f57401300547f98123afef51208f120368a71217f66c889ed32"
+        },
+        {
+          "path": "Profundum/Sub/Long Tail.vstpreset",
+          "size": 1459,
+          "mtimeMs": 1797165775333.1062,
+          "sha256": "d299e722335dd75707b0f99aae393a732b4fdb287e9a22987f573ce390e19c60"
+        },
+        {
+          "path": "Profundum/Sub/Lopsided Sub.vstpreset",
+          "size": 1371,
+          "mtimeMs": 1797165775339.1052,
+          "sha256": "264bf2360020d7109af6ecc8126ec8aba4e8b0fc444c49c5356adc4527674b88"
+        },
+        {
+          "path": "Profundum/Sub/Mono Bedrock.vstpreset",
+          "size": 1388,
+          "mtimeMs": 1797165775345.6511,
+          "sha256": "572ab493239817985fcaee0d4da5201afa96d62b00fc9ca6ef4c6a0a1424c076"
+        },
+        {
+          "path": "Profundum/Sub/Rounded Weight.vstpreset",
+          "size": 1385,
+          "mtimeMs": 1797165775354.6482,
+          "sha256": "78e4d1f652893854f2c14402b693318e51bb6f88dd528c04d5a9b5ff88fffeb9"
+        },
+        {
+          "path": "Profundum/Sub/Triangle Floor.vstpreset",
+          "size": 1382,
+          "mtimeMs": 1797165775361.6418,
+          "sha256": "a2441b1b9dc48412e6149e9f8718054a4013391d476477fd9470c2fdf6adaf2d"
+        },
+        {
+          "path": "Profundum/Sub/Under Octave.vstpreset",
+          "size": 1377,
+          "mtimeMs": 1797165775369.6482,
+          "sha256": "a03d1eeda9854264e618a5e06f0cc2e55b43643025586511187de73aa4b69bcf"
+        },
+        {
+          "path": "Profundum/Sub/Weight Lever.vstpreset",
+          "size": 1360,
+          "mtimeMs": 1797165775378.6416,
+          "sha256": "f58dbfbc1622b41860d7d9220125ff1631fb65dcce5d890c648b6d353945e1b2"
+        },
+        {
+          "path": "Ruinae/Arp Acid/Acid_Line_303.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632732.5479,
+          "sha256": "42a2b097f85eff9db5449830bef840890e40c7d15f5ffa4bab6745c431ac0396"
+        },
+        {
+          "path": "Ruinae/Arp Acid/Digital_Acid_Stab.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632738.548,
+          "sha256": "792e030ae8179f3075359713a0610d7b4dac429e87d982163ae9aacf41e916bd"
+        },
+        {
+          "path": "Ruinae/Arp Chords/Cathedral_Triads.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632744.693,
+          "sha256": "960314921b975033adc611989a44d7cc8c555c1fba8d471d544a15a894ea3440"
+        },
+        {
+          "path": "Ruinae/Arp Chords/Dorian_Cascade.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632750.2114,
+          "sha256": "9fafbbd431f367d4f67998d7377e67b1bcc7dcaadfdadaf007fe52d946d42beb"
+        },
+        {
+          "path": "Ruinae/Arp Chords/Lydian_Aurora.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632756.7217,
+          "sha256": "f52624b1c0ca3a59cbd99125e9e640b4c6804d4775331dc93988a311655f9927"
+        },
+        {
+          "path": "Ruinae/Arp Chords/Minor_7th_Pulse.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632764.2324,
+          "sha256": "580605f1801493c000e0affb803bbaa5afb8aed961e4cdae0207dc0568d0918f"
+        },
+        {
+          "path": "Ruinae/Arp Chords/Stab_Machine.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632770.3076,
+          "sha256": "f40bdbd6d8dca551d754ee8d9d0c27183950bfe4c4958b61ab8d2c84a00d06b3"
+        },
+        {
+          "path": "Ruinae/Arp Classic/Pulse_Climb.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632778.3142,
+          "sha256": "4c5992c498f0f684a27e75a6760dd1f685258a3050b17121fab786c21f5a16c1"
+        },
+        {
+          "path": "Ruinae/Arp Classic/Triplet_Bounce.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632786.358,
+          "sha256": "5e7ff49f808c5cb61eb34cc7d58b13d86de86a01bd196a3045c38c5ae2ee12a6"
+        },
+        {
+          "path": "Ruinae/Arp Classic/Vowel_Descent.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632795.6812,
+          "sha256": "e1aa8c58b4277b2fca5173569de946654be85b04c8c95dc8695569ddab033c92"
+        },
+        {
+          "path": "Ruinae/Arp Euclidean/Granular_Samba.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632805.291,
+          "sha256": "e2e04be04253422c37f5846580bf58a4260d03a9251d0bb56238f84fdf141b33"
+        },
+        {
+          "path": "Ruinae/Arp Euclidean/Marimba_Bossa.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632811.8142,
+          "sha256": "9a04d61d7298d3a79d8a18adffc278d360670c2d711a55fa5288bf670213cce3"
+        },
+        {
+          "path": "Ruinae/Arp Euclidean/Obsidian_Tresillo.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632817.8145,
+          "sha256": "fe81691fe07a74d181dfeaca22be1577905dd07df8a2a1befbf6621ebba6e2a7"
+        },
+        {
+          "path": "Ruinae/Arp Generative/Chaos_Garden.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632825.3257,
+          "sha256": "bfa5d44f374cd960bfd736291735ab1a77438ef8ea580fb5bcf7805099be9dd7"
+        },
+        {
+          "path": "Ruinae/Arp Generative/Vox_Oracle.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632831.8352,
+          "sha256": "47c7faf7ce5583da0b0fc52981b0bfb6fb05758145acf53d1f668bec075cd436"
+        },
+        {
+          "path": "Ruinae/Arp Modulation/Arp_Chaos_Matrix.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632839.3447,
+          "sha256": "bccec8a325eb0c5810a5a43aa521f70818bb73b074a8b06cd4cf7155615f1779"
+        },
+        {
+          "path": "Ruinae/Arp Modulation/Arp_FX_Depth.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632851.8633,
+          "sha256": "ab98ed08db8ce09f7f4552920ef52c433a873ec5353fb2570ef83e6b6367df4f"
+        },
+        {
+          "path": "Ruinae/Arp Modulation/Arp_Filter_Sweep.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632845.3525,
+          "sha256": "9d019666ee64b163517259fc8ad571ebbd1b04a29df06a67a41d19e5a3eec70b"
+        },
+        {
+          "path": "Ruinae/Arp Modulation/Arp_Morph_Sequence.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632858.379,
+          "sha256": "8183005f4907b0ebedecc3e9df06885a57f04aa880bfe9a5fc75019e4cbf9e5a"
+        },
+        {
+          "path": "Ruinae/Arp Modulation/Arp_Self_Modulator.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632865.5396,
+          "sha256": "6d813835733b49159592a2ab086370d1c3e12d4902f157d120884252f91fc981"
+        },
+        {
+          "path": "Ruinae/Arp Modulation/Arp_Tilt_Cascade.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632873.3984,
+          "sha256": "af0236297a50f4570fe150d456ac44efd13bf1473f6e8638f2f2fe9284503677"
+        },
+        {
+          "path": "Ruinae/Arp Performance/Fill_Cascade.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632880.0867,
+          "sha256": "d1547697b7ae84d9b754a4c7f28c86e54909d2aa9e91eeaf6112936075d27449"
+        },
+        {
+          "path": "Ruinae/Arp Performance/Ratio_Stutter.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632885.9136,
+          "sha256": "759a5ea595fc2d688cddc6fcd77652e068ebb4e3957d393267b44a7074d225e8"
+        },
+        {
+          "path": "Ruinae/Arp Polymetric/3x5x7_Evolving.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632893.446,
+          "sha256": "1d4dae08d0382128b20ec74ea9a37d84f767e25e70bd62c065376d567a2fbb8d"
+        },
+        {
+          "path": "Ruinae/Arp Polymetric/Reich_Drift.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632899.5117,
+          "sha256": "8bb0cde21eba069be06b51d47c900ba6c2b5f86afae2a1b385e56b18dac5a9d3"
+        },
+        {
+          "path": "Ruinae/Bass/Acid_Bass.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632906.526,
+          "sha256": "e16f261fdcd871250107e73d81908bb13393534f05e8526b455c85a1def81923"
+        },
+        {
+          "path": "Ruinae/Bass/Additive_Sub.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632913.7832,
+          "sha256": "77d3cc63832cf7af77ac272e22e904a662c5359cbdd439dd789937b9ea9e74cc"
+        },
+        {
+          "path": "Ruinae/Bass/Anvil_Ring.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632920.2964,
+          "sha256": "f981a4a4bd7af66913e6e7eee935bf5d87509f270b303c0ae2b2415026e3fd2b"
+        },
+        {
+          "path": "Ruinae/Bass/Auto_Wah.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632926.8047,
+          "sha256": "b1ec45d0d039b1c773aedf8e2ac1607bcc5118fae61fcc5221df03402906b8e9"
+        },
+        {
+          "path": "Ruinae/Bass/Bitrot.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632932.3528,
+          "sha256": "0e89518166e7fc9fa9643e3bf3447c62dfe02db6d54043be80ea8fb72cd4e5bd"
+        },
+        {
+          "path": "Ruinae/Bass/Echo_Bass.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632939.856,
+          "sha256": "476fb9e9874d41a86fc9bf369a0a8a3d192b1b4baace155987bb4f44e55a8030"
+        },
+        {
+          "path": "Ruinae/Bass/FM_Bass.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632952.3894,
+          "sha256": "3f36de79437cc3d760dd8f24448d8d2aea4d0292bbf8c77f71d3b01bfb6b2a6d"
+        },
+        {
+          "path": "Ruinae/Bass/Fifth_Cellar.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632945.8623,
+          "sha256": "91151d9311f833c76e66a2f5001abf5f7140b0610bd6cdfd2f5a78cf0a695d3a"
+        },
+        {
+          "path": "Ruinae/Bass/Foldback.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632954.8896,
+          "sha256": "5404e27c009819c3ad0176b2ed65133208b1861b2cd9d6709f5d723109052ca0"
+        },
+        {
+          "path": "Ruinae/Bass/Gravel_Pit.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632962.4182,
+          "sha256": "2f65eb449d9fdd8bfdb17129d4872164a60e3933f23faebdc207b52400c0bbc6"
+        },
+        {
+          "path": "Ruinae/Bass/Gut_String.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632968.417,
+          "sha256": "acb8edc8b47dd761a2c58a40df191bef21dc2f91b1a039bd53f7316d0f2f6b5c"
+        },
+        {
+          "path": "Ruinae/Bass/Lorenz_Maw.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632976.482,
+          "sha256": "3ededbc7e2286856247ca64875fd350de087549191279a51a7f0ac3c869519f3"
+        },
+        {
+          "path": "Ruinae/Bass/Massive.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632984.552,
+          "sha256": "f672cf9b5ade86dc378b1796c128120a0df5801150844b70cdb0bf1f5060ede4"
+        },
+        {
+          "path": "Ruinae/Bass/Phase_Bass.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165632994.063,
+          "sha256": "c2d7d724a5b5cb9f6c72762d412b1bdf25026cac70109b72e9e6427aa8f6afea"
+        },
+        {
+          "path": "Ruinae/Bass/Reese.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633001.8865,
+          "sha256": "1cf1a6e0e05d3574e881d876b587403b982ceb91f962a27eb49ab9ba61a3021e"
+        },
+        {
+          "path": "Ruinae/Bass/Sub_Bass.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633010.3987,
+          "sha256": "abdc221303706777c8cffc481d6317db7ea12dff34deac8d51b7843c535cff10"
+        },
+        {
+          "path": "Ruinae/Bass/Swarm_Sub.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633016.4038,
+          "sha256": "4708b4d72af2c273650a041522d7ff6401b17996525b98142aacbb1484b29910"
+        },
+        {
+          "path": "Ruinae/Bass/Sync_Fist.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633022.9187,
+          "sha256": "b2655574168c528f24617c8ab34465be02be81b2b1c9c8ba4eef43f154344754"
+        },
+        {
+          "path": "Ruinae/Bass/Vocal_Bass.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633029.4211,
+          "sha256": "f2ae476811749bc829e869c769a8e6cc3c9ca28ee0828a1f8285e67d4150d214"
+        },
+        {
+          "path": "Ruinae/Bass/Wobble.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633035.4312,
+          "sha256": "07aa42616e72704fdbe7cc8219dac2f6071aa6e585a4fc4ecb1af92a66d88221"
+        },
+        {
+          "path": "Ruinae/Experimental/Benjolin_Drift.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633042.546,
+          "sha256": "a13a44cc14f92142a94ab15ddac11d9d7afa94531aa73cf136eddda5464f94aa"
+        },
+        {
+          "path": "Ruinae/Experimental/Chaos_Machine.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633051.07,
+          "sha256": "a093de0dcaaefab2a59afe38b6e77ef71457ab834d6074d8b36654221f32d67f"
+        },
+        {
+          "path": "Ruinae/Experimental/Double_Fold.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633057.5854,
+          "sha256": "30ba8d1be836a83efe2faf18a93df24cccd5bd9f0e8ad5d20f02973d98aca8d9"
+        },
+        {
+          "path": "Ruinae/Experimental/Dub_Chamber.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633066.1042,
+          "sha256": "d5c56d0812a1972342cf6bf0e2c900b674a20068372ad4d34632a3d917e37ed3"
+        },
+        {
+          "path": "Ruinae/Experimental/FM_Grunge.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633081.1448,
+          "sha256": "927f47cad793eac1484b3871e9b1abdb7b95c0945a5c8023654a3c406f578864"
+        },
+        {
+          "path": "Ruinae/Experimental/Fission_Cloud.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633073.6265,
+          "sha256": "42fc7ec33ac69d4e59fd9eecbe3a56cac00e6101480dbf3db2fc6e6a3d2fb066"
+        },
+        {
+          "path": "Ruinae/Experimental/Folded_Scream.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633088.1418,
+          "sha256": "5e198b986b3395841d94ff62f35fa3e007f842432843effe9d6938cce02a7772"
+        },
+        {
+          "path": "Ruinae/Experimental/Frozen_Spectral.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633099.254,
+          "sha256": "c5ac4b9fc2a13e745f7b4e2af716f1ada710ed3c482231d55b4ff5b6b87e166a"
+        },
+        {
+          "path": "Ruinae/Experimental/Glass_Automaton.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633106.2583,
+          "sha256": "bbc9e393fc0133b3223a710ca73dada0ae28754d3563bbc98c0b23cc125ab6ff"
+        },
+        {
+          "path": "Ruinae/Experimental/Glossolalia.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633113.7756,
+          "sha256": "245bedfa2fbd6eca8a266506232d4bd625f57224b8121c2f988ecd024f54a303"
+        },
+        {
+          "path": "Ruinae/Experimental/Grain_Reactor.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633120.2925,
+          "sha256": "f590d3e220d0d7272438e196c43738470783ebcbcd5b00d72fd3ba3bff3ab6a3"
+        },
+        {
+          "path": "Ruinae/Experimental/Inharmonic_Bells.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633128.2996,
+          "sha256": "da9d3f9364ff3e478657ae4e1bfe93087a620bcdda77e79160e3f1562c4f27ef"
+        },
+        {
+          "path": "Ruinae/Experimental/Living_Harmonics.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633136.4924,
+          "sha256": "a5993b96a475c24a846183bd4b70bd1ee5997a7b01a7c7985c61eb61318185f2"
+        },
+        {
+          "path": "Ruinae/Experimental/Lorenz_Choir.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633146.8174,
+          "sha256": "377d5521f853b624e8cc8f33718a3d91172501febc438f7fa188366ffd0e45b3"
+        },
+        {
+          "path": "Ruinae/Experimental/Particle_Storm.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633156.4766,
+          "sha256": "a9027ae646e25b545a5c748bb524592709ef3e3c7156d6c210a8e4913cc6af3f"
+        },
+        {
+          "path": "Ruinae/Experimental/Rusted_Circuit.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633163.3206,
+          "sha256": "e30fb08a48bed9b02bc8527f0c5186f5c3968e091a00853e2d0a8474e1b3f68c"
+        },
+        {
+          "path": "Ruinae/Experimental/Sinew.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633169.8342,
+          "sha256": "904d233d15ac4497351f51b76f3e3d6e1e10a493332ef5f06fad0f5bcadf6664"
+        },
+        {
+          "path": "Ruinae/Experimental/Tidal_Breath.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633175.703,
+          "sha256": "29b57aa78084b65cd8e63fd811dd18fb7ac7331171aef6ee6332bf115ca19251"
+        },
+        {
+          "path": "Ruinae/Experimental/Tidal_Lock.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633182.5386,
+          "sha256": "29d610d72ac6a76dcc8a67f99105b40905c42cad18600f8fc676afe3b52c7706"
+        },
+        {
+          "path": "Ruinae/Experimental/Vox_Automata.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633191.5671,
+          "sha256": "68e8a55574c908918a2844092b39a1b762720083b147178948074bc10bd4d4cf"
+        },
+        {
+          "path": "Ruinae/Leads/Aurora_Bell.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633206.3098,
+          "sha256": "6867f93f1e85e392d6318d2fe3106aa35d7170c55429d799b8d865660f149c94"
+        },
+        {
+          "path": "Ruinae/Leads/Chaos_Siren.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633216.098,
+          "sha256": "63f6bc2321abc9f255596a196d00baeb818ba0cfacd1252247c331dacbceed0b"
+        },
+        {
+          "path": "Ruinae/Leads/Clangourous.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633226.6113,
+          "sha256": "0f4ff0d91c981f5012771524c1a0dd81c9e049012fedf4b7150377ea29e50ae0"
+        },
+        {
+          "path": "Ruinae/Leads/Comb_Razor.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633236.9192,
+          "sha256": "e92a3c0a1c1d33e1f1bdcab111fdac6c9dd1bb15bb5e3158a4bcb7a63d50c462"
+        },
+        {
+          "path": "Ruinae/Leads/Fifth_Column.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633248.4558,
+          "sha256": "073aeab72206de973196826e0bfbb653861cc910d6267dcb3164082b7a5bc5a2"
+        },
+        {
+          "path": "Ruinae/Leads/Foldbeast.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633257.6936,
+          "sha256": "4791e421f68f07a81434b46d90965d614cba3cb698735900f66baa9930460df5"
+        },
+        {
+          "path": "Ruinae/Leads/Grain_Storm.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633267.1533,
+          "sha256": "0400ccacf2efb268d0db269c16794b1c41b7c3fe2db23ae4bad261f8094094b1"
+        },
+        {
+          "path": "Ruinae/Leads/Octave_Titan.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633277.711,
+          "sha256": "fb218199fbfe23c040ef10f1e7169f1d415483ecaf39c07ec340b15e705e2024"
+        },
+        {
+          "path": "Ruinae/Leads/PD_Warp.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633298.42,
+          "sha256": "33406f02f34801752ceb24920ab1f0d5ac31732c803f17253d597ef2fcf81dab"
+        },
+        {
+          "path": "Ruinae/Leads/PWM_Sweep.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633320.9653,
+          "sha256": "59498033d879ee25e324c18e5f397446b4ee773129a63c9f9869eecd6e9b35be"
+        },
+        {
+          "path": "Ruinae/Leads/Particle_Beam.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633288.1582,
+          "sha256": "cf8927de432fa6e536e04b9be65beaed5adf8f606ad2cfad36f383b7d9ef0a67"
+        },
+        {
+          "path": "Ruinae/Leads/Phase_Lead.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633308.504,
+          "sha256": "62af38f0fe6cf9192aedf4890ab2c0602f637104b1aa14f72c352608418cfc0a"
+        },
+        {
+          "path": "Ruinae/Leads/Regal_Fanfare.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633329.3025,
+          "sha256": "2b4e44ead3e2006de50521da005ef2c02972e2580bdb1b400cd5c45c24e99014"
+        },
+        {
+          "path": "Ruinae/Leads/Self_Osc_Ping.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633335.83,
+          "sha256": "e2e064cff223d610e71bdf9b1ebac7d4d96f7cd57de08347d8dc4a8ef8e7d746"
+        },
+        {
+          "path": "Ruinae/Leads/Spectral_Slide.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633343.6072,
+          "sha256": "aff0fd30ef1fb31b6fd1c3befc7c4b2cb712d31a8157a2dabded8e9be1a860d8"
+        },
+        {
+          "path": "Ruinae/Leads/Supersaw.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633350.642,
+          "sha256": "55fc634714beef1213cd71a657ba63d0696020cbd0b88b80db21c0ab43abb822"
+        },
+        {
+          "path": "Ruinae/Leads/Sync_Screamer.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633357.4182,
+          "sha256": "c8d8356c3a1fd0ab0c0f1f9fcb0ce3ecbe3e2e42d33411e1b29fa6037065254a"
+        },
+        {
+          "path": "Ruinae/Leads/Tape_Drive.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633366.4685,
+          "sha256": "fe7c5ca2a315566e3e15d152a3808c09b542982d1126e170e1c863a3c59803cc"
+        },
+        {
+          "path": "Ruinae/Leads/Third_Voice.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633377.6062,
+          "sha256": "4716a356bc2140155051a46e91b7fd55b00fd92b2308f1dd3580cd514839d24f"
+        },
+        {
+          "path": "Ruinae/Leads/Vox_Machina.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633386.576,
+          "sha256": "7b93ef54085c7303b5178fc037f36dba84c4c4a32569f7390ad79134a9e3b392"
+        },
+        {
+          "path": "Ruinae/Modulation/Macro_Performer.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633398.1492,
+          "sha256": "b61ab59071e9311e2830be84b06449da129cb7d7fd4efd0c6f55a21f456c6ec7"
+        },
+        {
+          "path": "Ruinae/Modulation/Modulation_Maze.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633405.7637,
+          "sha256": "f924b2dd108f7fb04693e717338441d0f363e522d5287b12537b54578209aa18"
+        },
+        {
+          "path": "Ruinae/Modulation/Velocity_Canvas.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633415.282,
+          "sha256": "ca65c3d73a037a6101fc6dd75244927d8709844a3f72c06b9da6852a736968f7"
+        },
+        {
+          "path": "Ruinae/Pads/Arctic_Frost.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633425.3538,
+          "sha256": "facf3096e96b86381c368f6fc8065340e952eaa459066674d2b0c4532384ce71"
+        },
+        {
+          "path": "Ruinae/Pads/Brass_Regiment.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633435.87,
+          "sha256": "e1f79859745bd354d365c7e755d0339ef75cd35f39a3d13d72259f9b69e6839b"
+        },
+        {
+          "path": "Ruinae/Pads/Cathedral_Organ.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633446.39,
+          "sha256": "858aa3b51025315894e3d1dc0afde77722632b5bb931b29b61f81b0ae84f8f65"
+        },
+        {
+          "path": "Ruinae/Pads/Choir.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633456.642,
+          "sha256": "af284a2d82f12ae42530eda65842263f0b3b05046f6cee61ae4a9feb8fc43550"
+        },
+        {
+          "path": "Ruinae/Pads/Crystal_Choir.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633466.9104,
+          "sha256": "06d674ab87fe690ed1a14ed31b05575c58b7bffd21b326a324b0a9744076357a"
+        },
+        {
+          "path": "Ruinae/Pads/Dark_Matter.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633476.4233,
+          "sha256": "26e409d50791a84eca605cbdae72e78941432d5fe7966514a735c812e2a21200"
+        },
+        {
+          "path": "Ruinae/Pads/Deep_Cavern.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633485.8462,
+          "sha256": "fdfafe68499db78a974a50dd726b6270816ca9ed20517714a7f1eeeec1f1bede"
+        },
+        {
+          "path": "Ruinae/Pads/Dreamscape.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633495.3638,
+          "sha256": "65dd47f08cf6c40e10f312a33f32f2de6e04ff36154784a3866f13d6e3e6b0c8"
+        },
+        {
+          "path": "Ruinae/Pads/Formant_Sea.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633503.5342,
+          "sha256": "ca4cb10624dce529c7edc5d2716cd13f3c063ac08bc5acd530ae1997914ef4d9"
+        },
+        {
+          "path": "Ruinae/Pads/Frozen_Time.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633512.0479,
+          "sha256": "ccbfa0c627a36e063356a16494e3906bbed770310ca3b30859dd9b8136599396"
+        },
+        {
+          "path": "Ruinae/Pads/Glass_Shimmer.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633519.552,
+          "sha256": "8b22d874c059ce8349c26610c6ab85f216bfdceacaf8d27cc8f89504650c3351"
+        },
+        {
+          "path": "Ruinae/Pads/Harmonic_Heaven.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633525.561,
+          "sha256": "663f2657b2ea154e50308cb232ee90328d5630bfdbfb279cf5074077ef2fa23e"
+        },
+        {
+          "path": "Ruinae/Pads/Nebula_Rise.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633533.0774,
+          "sha256": "3775fe0a264e7872f2a81bc1ac0e6525581116233e982b76aaaba21f8e4b4b43"
+        },
+        {
+          "path": "Ruinae/Pads/Quantum_Field.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633541.5862,
+          "sha256": "5270ed6b19065a2adb978f8794b53f6d3951758055b69b3ac3c8733d06512612"
+        },
+        {
+          "path": "Ruinae/Pads/Solar_Flare.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633551.0942,
+          "sha256": "32eb8f30d2882abd5649ded5161ec472c97a3dd26949ddf81a6633a913d364e8"
+        },
+        {
+          "path": "Ruinae/Pads/Spectral_Drift.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633561.655,
+          "sha256": "e4c6aa95847f9c9a436c8eea3bc9b026822dc685466dd2270485603bb21f28bd"
+        },
+        {
+          "path": "Ruinae/Pads/Velvet_Strings.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633567.6433,
+          "sha256": "a5e549ac4e8ad5546df7d26f738a147558ed8a261dd827f9a904c2469db80a74"
+        },
+        {
+          "path": "Ruinae/Pads/Warm_Analog.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633578.1592,
+          "sha256": "3aaa882efda8ac7dcadebdee43cf975729b7a448bfd9b0a8a9e2a82cf18b19d2"
+        },
+        {
+          "path": "Ruinae/Pads/Warm_Tape.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633588.1821,
+          "sha256": "901da7c2dbf39ad5ac1a054d1a2eebe52f6894e0bb9e21beb50bd05f1e334623"
+        },
+        {
+          "path": "Ruinae/Pads/Xenoform.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633596.491,
+          "sha256": "dafde406b6bfd44f34cfb29987ed64e8121dc4e26a8692672993e6010e5f331a"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Acid_Gate.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633606.7283,
+          "sha256": "74ed4ca2596cf4f3b723774be3c1568d9fd0a40e16908fbdb5bfe079edc8915f"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Bounce_Lead.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633616.2644,
+          "sha256": "1ef22d512a1a632ff538f543b9b1637265e080a99d8be922ec3a022b2bcec9f8"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Chaos_Step.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633624.3293,
+          "sha256": "45bf0ba9649a89e5da33a953325130397cd69a2b079c839251a3bb72b1db38a9"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Choppy_Texture.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633635.2644,
+          "sha256": "4d56094d43e3364e9fb9cccb1163a538341c8c54db730e170d670987ad477911"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Comb_Runner.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633645.8633,
+          "sha256": "20b9e27db04d47dfeb37c3cf719781744fb4c9fed674162086493e0e31a73dad"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Duck_Runner.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633652.938,
+          "sha256": "912f8aeb24fd2b97b81ae05028950e1d3362fe85d0d3074162726285568f0b07"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Euclid_Pluck.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633668.2476,
+          "sha256": "98377c5aeb000050cd30522315fc91f0ced3313cb6b4c994d052bc52dd8b7533"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Euclidean_Bells.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633660.2483,
+          "sha256": "cb5b6ecf21ca88791bc0e6af227244360a0733e0830777312f55dcc0c5f08dec"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Fold_Groove.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633678.9863,
+          "sha256": "beff04b83d5b294801c54e0e88bf0bd61595a9d9bd052eb8326e023af93168d3"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Fractal_Grid.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633683.2139,
+          "sha256": "fe8ae313762134dc66177eaffbca81383a925fb03218b784dbe3ff68640dcf2f"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Gate_Ladder.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633693.9182,
+          "sha256": "97b753950a8292ee08daa2939396f79bf5c10351345180de2980ee63acf5eeaa"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Gate_Strings.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633706.7097,
+          "sha256": "4f79872f743bc442b52cc7e5d86a965a0fe223b30be37898f9be109b5ced028e"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Glitch_Step.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633720.7717,
+          "sha256": "7ba675fb344f43813a0515ab8976c81b344ddcddc7f6dd5f297c1ebc3177231b"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Grain_Scatter.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633732.0588,
+          "sha256": "7a3bf35e25c7ee86d782e5274921124e100619f6f77d7b5e694fe0107506df58"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Granular_Cascade.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633740.5857,
+          "sha256": "a9bd59a122d3542e0edb61e69f0aef1a876eef91a14c80aba98d73238f9f7264"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Half_Time_Crush.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633752.0989,
+          "sha256": "3d260d5e1d2d81d9c2d18bf0c19a0265cb1ef032f8b2746ca3e0359c159d992e"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Harmony_Gate.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633760.2363,
+          "sha256": "2830de677b84829a2510dab067df1563783b3e4d9ec69178195e541628a7e21e"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Noise_Tick.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633768.2444,
+          "sha256": "f0559102eccbfa7829492c7d5760e73fc2a49c546cf2a63de286ed554ce3490f"
+        },
+        {
+          "path": "Ruinae/Rhythmic/PWM_Strut.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633795.973,
+          "sha256": "dd26d5e320a601ec1c4ac4db1839b55e97af33b0ffde74dbb9a24ee089e5eb64"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Phase_Pulse.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633771.3242,
+          "sha256": "7cbfa03a09445db6f4b0cd04dbbe32a7bd303485e44c274ff7e0e3ff5c3ce6ba"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Polymeter_Pulse.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633783.456,
+          "sha256": "92728ef36d581ae6f7169ca51732311abefeee89583c99b0edd2b08aaa78b624"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Ratchet_Bell.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633804.0056,
+          "sha256": "285eaa09f634f90e4d4bb292a049fab2fdea7de367813167fb1fd0b1996f0303"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Ratchet_Fury.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633813.5261,
+          "sha256": "efd9034beb21987aec717046bac90a127e7fa0690153a6f686c0c488e778ef1b"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Ring_Pulse.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633822.049,
+          "sha256": "f5e16f953bee0593c0062e609066b616bb7aa1970d7523ccd24c513ca55982d3"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Ring_Sequence.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633830.5586,
+          "sha256": "495f54f33db7fbb5080773acc5a19e221b7c6e607db4e7c2164f32ee66ffc011"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Rossler_Riot.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633842.662,
+          "sha256": "56de8ddb8b95c39aac6e6b2eb9849f759c97aa65a672ce725b364f6150b8a0a8"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Sidechain_Sync.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633854.173,
+          "sha256": "c261127383c719a763ddc2f27f62c2d8fa337b1a000ac642be847b09757dc4f6"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Sidechain_Wash.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633866.198,
+          "sha256": "94eda7f99c6657d22b9ab36d13b7957de89fb84ee09385bef9c1e5669346d72f"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Spectral_Chop.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633874.709,
+          "sha256": "e2ef32958e4a43d2f2f665a576711a067f744608473aa2058dadaffb35b0e00f"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Spectral_Ratchet.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633881.2195,
+          "sha256": "1485967f2e0e8f4953507bd65168f15395c2e385950de8fb195c87038709b80d"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Stutter_Bass.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633889.2195,
+          "sha256": "210642df4386aeb84415cdf52980f235b45904797d9aade31e1d5ab7fb930dbc"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Sub_Pulse_Grid.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633898.2773,
+          "sha256": "d6f4c2dc285c967c5763ff23de372bf234245658a67a5818a8bd604b83ecd7bc"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Swing_Vox.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633905.8394,
+          "sha256": "63b6405c0609f0a387ed528b672ae99e874c4fa55ecb4cde3a7311b5955d6057"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Sync_Ratchet.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633913.3535,
+          "sha256": "d0ecb7e97f182c313df6600e9f3b90ad09ef80c34038ef7b1acd5ab16739995e"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Tape_Groove.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633922.43,
+          "sha256": "e1dbaa9c72cf14be5fdd7cfa6bed4de728fd16427bd28de6aa6bf075a32e89dd"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Tape_Shuffle.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633933.2625,
+          "sha256": "38bc743ba1ec3ec64ac45b605f40f59d79b97764bb50a7283a126fa87f278bd7"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Trance_Gate_Pad.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633941.775,
+          "sha256": "137b859224f22cce285f787903263722546bf2cc6420cd2ee83072d7808e3ad7"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Vapor_Arp.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633951.284,
+          "sha256": "2348ec65662ff204031703dcea85adea717c8f9305dc7f3e71196e1ad3980059"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Vowel_Sequencer.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633960.3079,
+          "sha256": "009a46d6f1d816a81bb46b3a504ea8fe5aa07d10a08ef825a2357c3941faf581"
+        },
+        {
+          "path": "Ruinae/Rhythmic/Wobble_Gate.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633968.306,
+          "sha256": "08a0db8827b935a4183627dc7b3fdb5c02880a7e31800c6c548faa87f995350a"
+        },
+        {
+          "path": "Ruinae/Textures/Abyssal.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633977.4585,
+          "sha256": "d9682f581eb2bd7c580bad45b793fd83c56817ea3ddf6563e464aef53fdc291a"
+        },
+        {
+          "path": "Ruinae/Textures/Attractor_Storm.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633984.6587,
+          "sha256": "d7b29df8decf5853748cbc1c4cd4d1fcd145cec8a5fb4c19f1d38fbdd30f4293"
+        },
+        {
+          "path": "Ruinae/Textures/Binary_Rain.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165633995.1726,
+          "sha256": "068854f916301285706f2523a55d7c98d204f1e0849e520b017c79a9f24a076f"
+        },
+        {
+          "path": "Ruinae/Textures/Casio_Nebula.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165634004.4424,
+          "sha256": "9539166310c1748c48b8e9be6888f49e0cadd339c45cf05599dfcb5696659d09"
+        },
+        {
+          "path": "Ruinae/Textures/Chaos_Wind.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165634012.6826,
+          "sha256": "7ead0d5e71fddd0b5625a91096251f157af69e5da642bd0e064efc589c828f2c"
+        },
+        {
+          "path": "Ruinae/Textures/Degauss_Drift.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165634019.1855,
+          "sha256": "61daf28e2e1af31ee91f70f09d2c871da9ab8071b1d3a64eaf578f5866ea4117"
+        },
+        {
+          "path": "Ruinae/Textures/Digital_Decay.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165634027.2,
+          "sha256": "e97e5c039bd11f1af8671e79206bbb613c142c01e4f6056398533c2c21b3d1ca"
+        },
+        {
+          "path": "Ruinae/Textures/Ferric_Storm.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165634033.7036,
+          "sha256": "95e9b2a05c74329b85d6ee8b7d66f676e56ff411bc5610772736eea2c7818fc4"
+        },
+        {
+          "path": "Ruinae/Textures/Grain_Destroy.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165634040.2158,
+          "sha256": "a956eb214780927a14a9ab739e38178968487fb784a1afea3fe192365b8708bf"
+        },
+        {
+          "path": "Ruinae/Textures/Granular_Fog.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165634046.218,
+          "sha256": "0f1e70b1d8250232e9b7cecbfc230ef98df22987700b204e6e852d831fae2d21"
+        },
+        {
+          "path": "Ruinae/Textures/Metal_Resonance.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165634054.2957,
+          "sha256": "19725f95622176da0b69fe68e8668c1ba6e05f91e217af9570c2c70f9ac28962"
+        },
+        {
+          "path": "Ruinae/Textures/Origami_Cloud.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165634056.809,
+          "sha256": "77024fd86ef7ad984008aac7527f8acf0c3e5db2fb768d6d72fc6f93700c66ca"
+        },
+        {
+          "path": "Ruinae/Textures/Particle_Cloud.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165634063.33,
+          "sha256": "e2cd6cede6804690d8ad81a1ded932ec3d9e77d8613410ef621d7714c387fdf9"
+        },
+        {
+          "path": "Ruinae/Textures/Ping_Garden.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165634069.3318,
+          "sha256": "f05e8de520148be5198cc70cb1cb6be9849874e1e9d02b10e6cc488508eae9c4"
+        },
+        {
+          "path": "Ruinae/Textures/Rosin_Halo.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165634075.8457,
+          "sha256": "d6281c49742487d49a982c1e42940bae5c57b61145d2e5244019d1f7083433f6"
+        },
+        {
+          "path": "Ruinae/Textures/Shimmer_Verb.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165634083.3677,
+          "sha256": "6e7b8aa162e074bf05d291078577738fb43a862579fd0a8f41753d7a4ec50731"
+        },
+        {
+          "path": "Ruinae/Textures/Spectral_Ghost.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165634089.365,
+          "sha256": "fc440f2199b1da1623ef52d954dca1f0fd929b41f74dbaf68a79ba7d9eb0a993"
+        },
+        {
+          "path": "Ruinae/Textures/Spectral_Wash.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165634095.3843,
+          "sha256": "f25c5a020219ae86c7c723084db58bca8a4035fe02d2627e62db49c024573084"
+        },
+        {
+          "path": "Ruinae/Textures/Vowel_Cloud.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165634100.8997,
+          "sha256": "6cf41193fb254cba8cdec0fbc851661e32fede37a55cde58b611de16bb0c0379"
+        },
+        {
+          "path": "Ruinae/Textures/Vowel_Ghost.vstpreset",
+          "size": 3428,
+          "mtimeMs": 1797165634108.4124,
+          "sha256": "c4135c322c37280960b5f575976119699d7fb4aba6d3497ffd779b27d261eed7"
+        },
+        {
+          "path": "Seraphis/Bells/Bell Garden.vstpreset",
+          "size": 3372,
+          "mtimeMs": 1797165733734.838,
+          "sha256": "c678b633398d9df6026d64748d3a5988fe5bae566ff80a738a28f291788c0556"
+        },
+        {
+          "path": "Seraphis/Bells/Bronze Halo.vstpreset",
+          "size": 3372,
+          "mtimeMs": 1797165733741.837,
+          "sha256": "5b85c59886e26cd177eece916ae15c4752a67736d2d7be537045af6556b46b35"
+        },
+        {
+          "path": "Seraphis/Bells/Frost Bell.vstpreset",
+          "size": 3371,
+          "mtimeMs": 1797165733748.8367,
+          "sha256": "f75b5ddcc9643449e66ebed71519694b550aa49fd41ef21636d81034695fddad"
+        },
+        {
+          "path": "Seraphis/Bells/Glass Carillon.vstpreset",
+          "size": 3375,
+          "mtimeMs": 1797165733756.844,
+          "sha256": "e66a1114c023429eb733f3232802a72f16ffed0c529f321f1e94f5b7bb2d0333"
+        },
+        {
+          "path": "Seraphis/Bells/Struck Ice.vstpreset",
+          "size": 3371,
+          "mtimeMs": 1797165733762.8416,
+          "sha256": "3421798539452cb79ad65524af83d6c731a3fb7fc64c27dbd05161820498b45a"
+        },
+        {
+          "path": "Seraphis/Bells/Temple Rim.vstpreset",
+          "size": 3371,
+          "mtimeMs": 1797165733769.3618,
+          "sha256": "f772d02a8fb7257237a5184ee11dedd394ba9c9be6e5907dbb0e7abd609a6d07"
+        },
+        {
+          "path": "Seraphis/Choirs/Aeolian Voices.vstpreset",
+          "size": 3377,
+          "mtimeMs": 1797165733775.3633,
+          "sha256": "d614bb42d34903386c454894e5a281a1ef4f4564819aa38040357bee97572e21"
+        },
+        {
+          "path": "Seraphis/Choirs/Angelic Drift.vstpreset",
+          "size": 3376,
+          "mtimeMs": 1797165733780.3745,
+          "sha256": "c2a8a653cdafb81b3056bb808e90284b9fb1b7b0aeb37cc185c45507aa5e0e58"
+        },
+        {
+          "path": "Seraphis/Choirs/Breath Chorus.vstpreset",
+          "size": 3376,
+          "mtimeMs": 1797165733786.3723,
+          "sha256": "2d6f8702b4d7fc8668d0c5f6efa691dd9ac046427bfa48838020d35a5fc3af5d"
+        },
+        {
+          "path": "Seraphis/Choirs/Ghost Choir.vstpreset",
+          "size": 3374,
+          "mtimeMs": 1797165733791.8838,
+          "sha256": "fb0ff186e78db68dcf8941ff36ecd076577938ecfd70543e376c7e142bdd934c"
+        },
+        {
+          "path": "Seraphis/Choirs/Vowel Field.vstpreset",
+          "size": 3374,
+          "mtimeMs": 1797165733796.8906,
+          "sha256": "65b3a3e7fbb348bce384185bb133be6c0a589b3978aaa9cb7388227e527f593f"
+        },
+        {
+          "path": "Seraphis/Choirs/Whispered Mass.vstpreset",
+          "size": 3377,
+          "mtimeMs": 1797165733802.8916,
+          "sha256": "9e086c42fb552f9a16b8737fb0a0b1e1943582ff237aabcb42c665083853c7d5"
+        },
+        {
+          "path": "Seraphis/Cinematic/Aftermath.vstpreset",
+          "size": 3378,
+          "mtimeMs": 1797165733807.8958,
+          "sha256": "0f94f945a07a8d76c7b40aaad0a2f7266a1a40a3081c1cfef4d34be86d10ac1a"
+        },
+        {
+          "path": "Seraphis/Cinematic/Approach Vector.vstpreset",
+          "size": 3384,
+          "mtimeMs": 1797165733813.8916,
+          "sha256": "27e19c980feecf8e3db7f7d988e389a50642f915cf739e4f511c5d568a9a4b14"
+        },
+        {
+          "path": "Seraphis/Cinematic/Event Horizon.vstpreset",
+          "size": 3382,
+          "mtimeMs": 1797165733819.8955,
+          "sha256": "0c5a9af7aaf92e06b25d6df7ccd30c9fcec259e46027b65d510186a4a5c6bf52"
+        },
+        {
+          "path": "Seraphis/Cinematic/Rising Dread.vstpreset",
+          "size": 3381,
+          "mtimeMs": 1797165733825.89,
+          "sha256": "1a8a853b99f82367dad8cc5df62722f3021ef743e1430a95b27a610d7560992d"
+        },
+        {
+          "path": "Seraphis/Cinematic/Signal Lost.vstpreset",
+          "size": 3380,
+          "mtimeMs": 1797165733831.891,
+          "sha256": "a6a69d0291033341595e7c9a6dfdd1b6b5fcea0f1034db1a8149e37c8db95267"
+        },
+        {
+          "path": "Seraphis/Cinematic/Vast.vstpreset",
+          "size": 3373,
+          "mtimeMs": 1797165733839.8933,
+          "sha256": "f0dc20834f7da3648205b6bf6170ef2d47886169b2fa9a86181f383f0da30e44"
+        },
+        {
+          "path": "Seraphis/Drones/Continuum.vstpreset",
+          "size": 3372,
+          "mtimeMs": 1797165733852.9048,
+          "sha256": "d05849781bfd253705fe01244b1c4df1dcc79ff58c4f5c502283ac5bde7efa2c"
+        },
+        {
+          "path": "Seraphis/Drones/Deep Well.vstpreset",
+          "size": 3372,
+          "mtimeMs": 1797165733862.916,
+          "sha256": "4101906384c2b5287080e1bd35f35ccc9471994edfc6df172ef8fb1268295d5b"
+        },
+        {
+          "path": "Seraphis/Drones/Iron Lung.vstpreset",
+          "size": 3372,
+          "mtimeMs": 1797165733871.4446,
+          "sha256": "ab7a62758ee7eda77c83913cd07a8ccaa6d8c07c98c4c06b3eb914448efa7a35"
+        },
+        {
+          "path": "Seraphis/Drones/Stone Circle.vstpreset",
+          "size": 3375,
+          "mtimeMs": 1797165733879.455,
+          "sha256": "74c89bbe12fe46e350ace5f46f215fee839dc3dc8d1111441bb66e2336e61eb9"
+        },
+        {
+          "path": "Seraphis/Drones/Tectonic.vstpreset",
+          "size": 3371,
+          "mtimeMs": 1797165733887.449,
+          "sha256": "d96a5fd721dd53b8ecf7e2945d41edcc8c4f706c1f9094ed46b15961931bf3ce"
+        },
+        {
+          "path": "Seraphis/Drones/Undertow.vstpreset",
+          "size": 3371,
+          "mtimeMs": 1797165733894.9792,
+          "sha256": "35c4f8c0e056416caa2b0f15442c4772cdfa984f4ccb80db590bea2159c9dde3"
+        },
+        {
+          "path": "Seraphis/Motion/Orbit Study.vstpreset",
+          "size": 3374,
+          "mtimeMs": 1797165733902.9775,
+          "sha256": "6a482d683ae8faa433365540e30b1d5cbc6d360d5f87b4ce31c645f1b2553917"
+        },
+        {
+          "path": "Seraphis/Motion/Restless.vstpreset",
+          "size": 3371,
+          "mtimeMs": 1797165733909.9792,
+          "sha256": "c5a963efc7b6a77683ecb4cab9de0fc9e301cd4338a8981df082259cfdbaea29"
+        },
+        {
+          "path": "Seraphis/Motion/Slow Weather.vstpreset",
+          "size": 3375,
+          "mtimeMs": 1797165733916.9797,
+          "sha256": "73cfd6b028992974a02b5b85cd614c145b96b12150bd52b3c0ed6d35f62ed770"
+        },
+        {
+          "path": "Seraphis/Motion/Spiral Arms.vstpreset",
+          "size": 3374,
+          "mtimeMs": 1797165733922.982,
+          "sha256": "6dd6364071496a793eb4273b3b7fd3e0a96514e6c840bae9d97117a98afc675a"
+        },
+        {
+          "path": "Seraphis/Motion/Tide Pool.vstpreset",
+          "size": 3372,
+          "mtimeMs": 1797165733930.9878,
+          "sha256": "0c82190600fa66528138b2389584b1599c0e8f96e709eb8cfe559c828bd5619a"
+        },
+        {
+          "path": "Seraphis/Motion/Wander Lamp.vstpreset",
+          "size": 3374,
+          "mtimeMs": 1797165733936.9792,
+          "sha256": "85e9a4471b555fe1b7b3a7725ce97783782622a30887520cbe17a6345726c545"
+        },
+        {
+          "path": "Seraphis/Pads/Blue Hour.vstpreset",
+          "size": 3368,
+          "mtimeMs": 1797165733944.9797,
+          "sha256": "a7f303dcc9edb932b56753edb96d5f06d65a732592c1dddc1c0d0959fd79940c"
+        },
+        {
+          "path": "Seraphis/Pads/Cathedral Moss.vstpreset",
+          "size": 3373,
+          "mtimeMs": 1797165733950.9863,
+          "sha256": "cf6d0fb4b176e3a7214f1372785ccbc83f9a2b94b0612897cc4b7d509880067b"
+        },
+        {
+          "path": "Seraphis/Pads/Distant Choir.vstpreset",
+          "size": 3372,
+          "mtimeMs": 1797165733956.9866,
+          "sha256": "01df35af0feebbf3e100fba45dcb67e5461fd745e8b36dc0f71f65764d0cdc53"
+        },
+        {
+          "path": "Seraphis/Pads/First Light.vstpreset",
+          "size": 3370,
+          "mtimeMs": 1797165733962.9875,
+          "sha256": "58fd09e97c906e0ae863320449e60971d4e2c8b15495587f26897f15d3f19593"
+        },
+        {
+          "path": "Seraphis/Pads/Long Exhale.vstpreset",
+          "size": 3370,
+          "mtimeMs": 1797165733969.5085,
+          "sha256": "1fe72c74bb0ef53abe932e6e007ddeb4beba1feefd7058c35f91d962f4773e87"
+        },
+        {
+          "path": "Seraphis/Pads/Warm Static.vstpreset",
+          "size": 3370,
+          "mtimeMs": 1797165733974.5046,
+          "sha256": "6e0d225678532657834054e53523f3790f172b8099af0c7a352aa062a3ebeea6"
+        },
+        {
+          "path": "Seraphis/Textures/Paper Sky.vstpreset",
+          "size": 3376,
+          "mtimeMs": 1797165733981.5059,
+          "sha256": "5827d4a6a1a59a772d3f9fc6089e624ebb77266f4cfcb414bdb98914149eede8"
+        },
+        {
+          "path": "Seraphis/Textures/Quiet Machine.vstpreset",
+          "size": 3380,
+          "mtimeMs": 1797165733986.0183,
+          "sha256": "0c37ca2c67a5a3c77b2fcba9686247eabf3f52c88c84b24ec841bad7d6154ef7"
+        },
+        {
+          "path": "Seraphis/Textures/Rust Bloom.vstpreset",
+          "size": 3377,
+          "mtimeMs": 1797165733991.019,
+          "sha256": "5b9bb760562ec948d823b8ba3f9e11efbedf29b628522ed72cbfb04b73fa73ae"
+        },
+        {
+          "path": "Seraphis/Textures/Sea Glass.vstpreset",
+          "size": 3376,
+          "mtimeMs": 1797165733996.531,
+          "sha256": "307896356fd9378509f8b4d6dffc8509c5fbae0156a37e8137e327efdd1e4a8c"
+        },
+        {
+          "path": "Seraphis/Textures/Slow Snow.vstpreset",
+          "size": 3376,
+          "mtimeMs": 1797165734002.5317,
+          "sha256": "43c0d52ce0d844d7e5a98dbe03f51ac6b64af4c13f3bdc5e75f6e9bf263c16de"
+        },
+        {
+          "path": "Seraphis/Textures/Vellum.vstpreset",
+          "size": 3373,
+          "mtimeMs": 1797165734007.5315,
+          "sha256": "d3f9a50201f48a3dd11dfb948887a654d27800253ab1bb7d3cc78a3851be04b5"
+        },
+        {
+          "path": "Vorago/Abyss/Abyssal Wind.vstpreset",
+          "size": 1175,
+          "mtimeMs": 1797165751817.9414,
+          "sha256": "c1964a50c1f7bd34efdd2c4ab2201d2fb56166c279eb219201ff7286776aa737"
+        },
+        {
+          "path": "Vorago/Abyss/Lightless.vstpreset",
+          "size": 1176,
+          "mtimeMs": 1797165751824.9414,
+          "sha256": "164fa7f1aab2fa7cb094bfd0396e6c1c442853eb283ae007ae1d8ca42219dfda"
+        },
+        {
+          "path": "Vorago/Abyss/Stone Gravity.vstpreset",
+          "size": 1180,
+          "mtimeMs": 1797165751831.941,
+          "sha256": "725655a8db65762579ad9f6e4ebea9b871bbe849df4cce38d0391d495d8186c0"
+        },
+        {
+          "path": "Vorago/Abyss/Sudden Chasm.vstpreset",
+          "size": 1172,
+          "mtimeMs": 1797165751835.9402,
+          "sha256": "a7881ff6198b9229a277b5a988da042e515d81cddba3a6b34b6f2989da157bbf"
+        },
+        {
+          "path": "Vorago/Abyss/Tectonic Floor.vstpreset",
+          "size": 1170,
+          "mtimeMs": 1797165751842.9453,
+          "sha256": "183c9be00d2a8c1a77638f43639f2640b6fe80951fe1827b8a4fb5751f58a07a"
+        },
+        {
+          "path": "Vorago/Abyss/Weighted Deep.vstpreset",
+          "size": 1176,
+          "mtimeMs": 1797165751849.9438,
+          "sha256": "e4aaac3ea8559b21642afd86916d437bb70dfc349ff56e3ea968647420ed3941"
+        },
+        {
+          "path": "Vorago/Caverns/Cathedral Void.vstpreset",
+          "size": 1196,
+          "mtimeMs": 1797165751857.453,
+          "sha256": "6bdce3cfc4dc8fa93a53baa962c553e51f3f746bc765cee9525b034a9dbad974"
+        },
+        {
+          "path": "Vorago/Caverns/Cavern Wall.vstpreset",
+          "size": 1185,
+          "mtimeMs": 1797165751865.453,
+          "sha256": "46734996f5d0318dc89ccb0c1e06c6ade793257a31fb4eca33d33f352b62eab3"
+        },
+        {
+          "path": "Vorago/Caverns/Column Hymn.vstpreset",
+          "size": 1184,
+          "mtimeMs": 1797165751872.4563,
+          "sha256": "de99b7699b5f26bc8f7abe5c0278c28a1dcd0d9627f778bbdf647a330348bb9c"
+        },
+        {
+          "path": "Vorago/Caverns/Endless Descent.vstpreset",
+          "size": 1197,
+          "mtimeMs": 1797165751879.4558,
+          "sha256": "937008957903a4295a9bd593e63f18fba9a99c477c2e93de5712878fd219dc29"
+        },
+        {
+          "path": "Vorago/Caverns/Glass Well.vstpreset",
+          "size": 1173,
+          "mtimeMs": 1797165751887.9783,
+          "sha256": "f09a6566110025c9aac6417f29a0a4deba3687a0becc26244c9b46e7845401f7"
+        },
+        {
+          "path": "Vorago/Caverns/Resonant Shaft.vstpreset",
+          "size": 1183,
+          "mtimeMs": 1797165751896.979,
+          "sha256": "6b8aa9bd8fcd73fdccbc32d4da43d51bc797579ad3baf1ca46dd772f4bbd005f"
+        },
+        {
+          "path": "Vorago/Drones/Chamber Drone.vstpreset",
+          "size": 1172,
+          "mtimeMs": 1797165751900.0667,
+          "sha256": "abda097d0f456c29859b70cd0402c124cfac13e95def413db23ddb90a400f1d8"
+        },
+        {
+          "path": "Vorago/Drones/Crowded Dark.vstpreset",
+          "size": 1189,
+          "mtimeMs": 1797165751906.9812,
+          "sha256": "e1206e4e4b910725cfe20be1796478146bb575527590565fb568d5b56cddf8fd"
+        },
+        {
+          "path": "Vorago/Drones/Drifting Strata.vstpreset",
+          "size": 1187,
+          "mtimeMs": 1797165751916.9812,
+          "sha256": "066aff9b7c31e7b5f80dd91fda499042984ab23e306479062ed384eff156b61f"
+        },
+        {
+          "path": "Vorago/Drones/Hull Ark.vstpreset",
+          "size": 1184,
+          "mtimeMs": 1797165751926.9788,
+          "sha256": "c0d2478517cee69e05f666421a87c963c797609737413035388d31da8f78a75e"
+        },
+        {
+          "path": "Vorago/Drones/Monolith.vstpreset",
+          "size": 1171,
+          "mtimeMs": 1797165751936.977,
+          "sha256": "a590794fe16c60635e5448fcc8a744dccf685266bcb2b97aa455dc8090a10005"
+        },
+        {
+          "path": "Vorago/Drones/Slow Bloom.vstpreset",
+          "size": 1161,
+          "mtimeMs": 1797165751946.9846,
+          "sha256": "ce6cf943d73bebab6b5dbcafa61b6d5a3f6098d0290f98025b63829224c33ac2"
+        },
+        {
+          "path": "Vorago/Drones/Strung Abyss.vstpreset",
+          "size": 1176,
+          "mtimeMs": 1797165751957.0215,
+          "sha256": "701179cddebe0a6d2cd6f5784929202277df49a13821523b640e33c1e940964d"
+        },
+        {
+          "path": "Vorago/Ghosts/Choir of Absence.vstpreset",
+          "size": 1184,
+          "mtimeMs": 1797165751965.021,
+          "sha256": "a6506bb9d394357ca5f383b6b6b1a2776cbad76732f13ecdab425cbb41724d05"
+        },
+        {
+          "path": "Vorago/Ghosts/Dead Air.vstpreset",
+          "size": 1176,
+          "mtimeMs": 1797165751973.0242,
+          "sha256": "0487741cae4da68af444c78aadb049d2f9bc4bec62ca176794ef8b2ad387fed3"
+        },
+        {
+          "path": "Vorago/Ghosts/Fogbound.vstpreset",
+          "size": 1180,
+          "mtimeMs": 1797165751982.031,
+          "sha256": "eb2c6d3f90772856788ce76a1a6ae5128ae64d1074dff700da1d2033d3d14d9c"
+        },
+        {
+          "path": "Vorago/Ghosts/Glass Sphere.vstpreset",
+          "size": 1186,
+          "mtimeMs": 1797165751990.5454,
+          "sha256": "aa975187dbdf0bfccf42aebcfe80594cec28327aa5ceb902518e688fc1027deb"
+        },
+        {
+          "path": "Vorago/Ghosts/Haunted Colony.vstpreset",
+          "size": 1178,
+          "mtimeMs": 1797165751998.618,
+          "sha256": "2a96d437d8eb9c206b263457c7594bcf95115bbbcbac35d0b74cf3127d93ebf0"
+        },
+        {
+          "path": "Vorago/Init/- Init -.vstpreset",
+          "size": 1052,
+          "mtimeMs": 1797165752005.6177,
+          "sha256": "34bb91b050804c591372a8c5bbc439bc8f8d99a0364c8eefc1c97b642f8cf862"
+        },
+        {
+          "path": "Vorago/Machines/Entropic Hum.vstpreset",
+          "size": 1183,
+          "mtimeMs": 1797165752014.6245,
+          "sha256": "fb59ee0a990523d9012cd0505876750503a4ea39ac752a005f976a858a9216ec"
+        },
+        {
+          "path": "Vorago/Machines/Feedback Mire.vstpreset",
+          "size": 1188,
+          "mtimeMs": 1797165752023.618,
+          "sha256": "184de76377922f2d8857acba655d64ef501f349a332581e66cad40a859502389"
+        },
+        {
+          "path": "Vorago/Machines/Feeding Loops.vstpreset",
+          "size": 1197,
+          "mtimeMs": 1797165752030.6172,
+          "sha256": "d8a4b9f4bf25141ac2c7338664d47d4b6607208dfbb3032211e949f03f742a86"
+        },
+        {
+          "path": "Vorago/Machines/Hull Resonance.vstpreset",
+          "size": 1179,
+          "mtimeMs": 1797165752040.6287,
+          "sha256": "e7f5031d718b0137b18e2c6d89935d2ea45093a8880cc550031983012cd09a18"
+        },
+        {
+          "path": "Vorago/Machines/Iron Plate.vstpreset",
+          "size": 1180,
+          "mtimeMs": 1797165752043.6362,
+          "sha256": "592abd722cbd92ed0c1cc60f5a0a9d1f4a821b09078932a49e60f11a9cb40917"
+        },
+        {
+          "path": "Vorago/Machines/Pressure Front.vstpreset",
+          "size": 1201,
+          "mtimeMs": 1797165752051.6367,
+          "sha256": "9f538718fb87a8236d54997e7643e248a98967d755a074fd502a78a57a54a0db"
+        },
+        {
+          "path": "Vorago/Machines/Steam Vent.vstpreset",
+          "size": 1182,
+          "mtimeMs": 1797165752059.1636,
+          "sha256": "a1528a47a3a8f05ff8f20ce0c0d6c4159ff5053d4ce18798c75f9ebf55d65608"
+        },
+        {
+          "path": "Vorago/Organisms/Bloom Colony.vstpreset",
+          "size": 1189,
+          "mtimeMs": 1797165752068.1567,
+          "sha256": "686280b09145e37b86c84a157855d8c4d69d4a7915659fd6892328c7f2bf2414"
+        },
+        {
+          "path": "Vorago/Organisms/Colony Pulse.vstpreset",
+          "size": 1184,
+          "mtimeMs": 1797165752076.1633,
+          "sha256": "03482059f5232b05f9e68a41d9f5df7da4e1a34017eb1cf8e52e0913564bc1a9"
+        },
+        {
+          "path": "Vorago/Organisms/Growth Ring.vstpreset",
+          "size": 1183,
+          "mtimeMs": 1797165752083.1616,
+          "sha256": "82e434a6755674e18dc907f64c1350c1e9bb5b2e76ff569fa346cb3b06caab80"
+        },
+        {
+          "path": "Vorago/Organisms/Singing Colony.vstpreset",
+          "size": 1196,
+          "mtimeMs": 1797165752091.6292,
+          "sha256": "8d4ac2353f1c91d7e63c786568e71049c2883b9a677151263e03d6976814cf33"
+        },
+        {
+          "path": "Vorago/Organisms/Spore Drift.vstpreset",
+          "size": 1193,
+          "mtimeMs": 1797165752100.6294,
+          "sha256": "5036d20c5263eaa6a1ab66b501c9705311ce580b92c0b90122a45922015cb593"
+        },
+        {
+          "path": "Vorago/Organisms/Teeming.vstpreset",
+          "size": 1187,
+          "mtimeMs": 1797165752108.6345,
+          "sha256": "70b6bcd2ef2cdbacbe68237911b5334c986cf3117cd1d17f788fee87fd331cfc"
+        },
+        {
+          "path": "Vorago/Textures/Erosion.vstpreset",
+          "size": 1189,
+          "mtimeMs": 1797165752117.7869,
+          "sha256": "76bb75d87b3772e8eeb27772d67586586fde8e73d61eb537b6a78f9c7a5b1183"
+        },
+        {
+          "path": "Vorago/Textures/Ice Shelf.vstpreset",
+          "size": 1180,
+          "mtimeMs": 1797165752129.7805,
+          "sha256": "478d42757c3ea8943288a540e2f8a47dd57234062f76c9036abde33a08b979eb"
+        },
+        {
+          "path": "Vorago/Textures/Smeared Horizon.vstpreset",
+          "size": 1186,
+          "mtimeMs": 1797165752140.7815,
+          "sha256": "fc0e6ea1bd56e97457892102b31f5602e3e6d2f3c0c86a2484b037b9bf94c54d"
+        },
+        {
+          "path": "Vorago/Textures/Swarm Breath.vstpreset",
+          "size": 1182,
+          "mtimeMs": 1797165752149.5078,
+          "sha256": "72377096ff11a00969ee64fa1d7e036fefc2f3d46e4ec7897ff757c59b07c84f"
+        },
+        {
+          "path": "Vorago/Textures/Wind Through Basalt.vstpreset",
+          "size": 1184,
+          "mtimeMs": 1797165752157.4883,
+          "sha256": "ccd49d069edd16ede2044a98bada620538242f9bb0c2127869cc58bbbeb87fec"
+        }
+      ]
+    },
+    {
+      "root": "C:\\Users\\scab\\AppData\\Roaming\\Krate Audio",
+      "kind": "appdata",
+      "absent": false,
+      "dirs": [
+        "Disrumpo",
+        "Gradus",
+        "Innexus",
+        "Iterum",
+        "Membrum",
+        "Profundum",
+        "Ruinae",
+        "Seraphis",
+        "Vorago"
+      ],
+      "files": [
+        {
+          "path": "Disrumpo/update_state.json",
+          "size": 66,
+          "mtimeMs": 1797078184390.588,
+          "sha256": "2aee8219393ce5c9be1d2c1415e847a28b2c7fe0580dd233ba3d5351fd36902a"
+        },
+        {
+          "path": "Gradus/ui_state.json",
+          "size": 27,
+          "mtimeMs": 1796290504327.2227,
+          "sha256": "f0733029255f8a204aba971c29eee6a8b311aac1204675682e0506afdd724633"
+        },
+        {
+          "path": "Gradus/update_state.json",
+          "size": 72,
+          "mtimeMs": 1797115313651.7502,
+          "sha256": "f2190d7677902a2ab06878435a9667196589bf785d99a41912008e39b8154eb3"
+        },
+        {
+          "path": "Innexus/ui_state.json",
+          "size": 27,
+          "mtimeMs": 1795970206696.7988,
+          "sha256": "885fd84143e1627fb6df3a6a0f959bac2939bf697b6f1f6899ce02871353f623"
+        },
+        {
+          "path": "Innexus/update_state.json",
+          "size": 66,
+          "mtimeMs": 1797155375093.2668,
+          "sha256": "09952c7dddcf2d6ab1721b760e9e00bb599965422c76622e30f4de920f6f5d6c"
+        },
+        {
+          "path": "Iterum/ui_state.json",
+          "size": 27,
+          "mtimeMs": 1796290680571.1316,
+          "sha256": "f0733029255f8a204aba971c29eee6a8b311aac1204675682e0506afdd724633"
+        },
+        {
+          "path": "Iterum/update_state.json",
+          "size": 71,
+          "mtimeMs": 1797051387157.7642,
+          "sha256": "3300006ce1086653194541122c6d0bfbeb8c2383ac54828f79a7c02088c67e04"
+        },
+        {
+          "path": "Membrum/ui_state.json",
+          "size": 27,
+          "mtimeMs": 1795975339589.0598,
+          "sha256": "f0733029255f8a204aba971c29eee6a8b311aac1204675682e0506afdd724633"
+        },
+        {
+          "path": "Membrum/update_state.json",
+          "size": 66,
+          "mtimeMs": 1797103564124.6814,
+          "sha256": "ef8adcb8b3e93e68b632753f0ea60d3ddb5e656c1dc81c598220fa1b0833ea26"
+        },
+        {
+          "path": "Profundum/update_state.json",
+          "size": 66,
+          "mtimeMs": 1797116176209.8987,
+          "sha256": "b967dd7b7174f5c7f35278869e1478c13b2d181272484eae187fee864c7463c3"
+        },
+        {
+          "path": "Ruinae/ui_state.json",
+          "size": 27,
+          "mtimeMs": 1795974475423.081,
+          "sha256": "f0733029255f8a204aba971c29eee6a8b311aac1204675682e0506afdd724633"
+        },
+        {
+          "path": "Ruinae/update_state.json",
+          "size": 71,
+          "mtimeMs": 1797041031820.5278,
+          "sha256": "acde5220d8c2efd262ba35bed34bb6baf523e7eb68335b7ce6ff19eb85a4bf03"
+        },
+        {
+          "path": "Seraphis/ui_state.json",
+          "size": 27,
+          "mtimeMs": 1795971768776.938,
+          "sha256": "49de8efd4e7c0cadc14f76fd16eeaadb7f2a5b26b31d1185ce90a26556790204"
+        },
+        {
+          "path": "Seraphis/update_state.json",
+          "size": 66,
+          "mtimeMs": 1797103790888.4739,
+          "sha256": "2e23cebaee2f3fddd209ed0e7b47079b769b89448289312ae38cc12dce6d8996"
+        },
+        {
+          "path": "Vorago/ui_state.json",
+          "size": 27,
+          "mtimeMs": 1795970895764.1702,
+          "sha256": "49de8efd4e7c0cadc14f76fd16eeaadb7f2a5b26b31d1185ce90a26556790204"
+        },
+        {
+          "path": "Vorago/update_state.json",
+          "size": 66,
+          "mtimeMs": 1797050250787.779,
+          "sha256": "dea45ddb573067fe919e8bfe666d0f8aef965c06a1394888effe28e5b0aebf66"
+        }
+      ]
+    },
+    {
+      "root": "C:\\Users\\scab\\Documents\\Krate Audio",
+      "kind": "documents",
+      "absent": false,
+      "dirs": [
+        "Disrumpo",
+        "Gradus",
+        "Innexus",
+        "Iterum",
+        "Iterum/Digital",
+        "Membrum",
+        "Membrum/Kits",
+        "Profundum",
+        "Profundum/Sub",
+        "Ruinae",
+        "Ruinae/All",
+        "Seraphis",
+        "Vorago"
+      ],
+      "files": [
+        {
+          "path": "Iterum/Digital/test test test.vstpreset",
+          "size": 0,
+          "mtimeMs": 1796063392343.6985,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "Ruinae/All/test_probe.vstpreset",
+          "size": 0,
+          "mtimeMs": 1796032892049.6848,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    }
+  ],
+  "processes": [],
+  "outcome": "identical",
+  "takenAt": "2026-12-13T22:56:51.501Z"
+}

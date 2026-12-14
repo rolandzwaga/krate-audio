@@ -1,0 +1,77 @@
+{
+  "comment": "Probe evidence only (FR-034, FR-047): plan 1.1's control table as data, read by the capture analysis (analysis/rect.mjs clientRect, analysis/image-pair.mjs). Never sent to the spike or a plugin; not a step file. Origins are design pixels from plugins/profundum/resources/editor.uidesc; rect is the client-area rect at zoom step 0 (zoom 1) and content scale 1.0.",
+  "plugin": "Profundum",
+  "uidesc": "plugins/profundum/resources/editor.uidesc",
+  "clientSize": { "w": 960, "h": 600, "source": "editor.uidesc:133" },
+  "zoom": 1,
+  "scale": 1,
+  "controls": [
+    {
+      "control": "VoiceMode",
+      "class": "CSegmentButton",
+      "id": 1,
+      "uidescLine": 138,
+      "chain": [
+        { "name": "header", "x": 0, "y": 0, "source": "editor.uidesc:135" },
+        { "name": "VoiceMode", "x": 170, "y": 24, "source": "editor.uidesc:138" }
+      ],
+      "size": { "w": 120, "h": 24 },
+      "rect": { "x": 170, "y": 24, "w": 120, "h": 24 }
+    },
+    {
+      "control": "MacroWeight",
+      "class": "ArcKnob",
+      "id": 100,
+      "uidescLine": 166,
+      "chain": [
+        { "name": "page-main", "x": 0, "y": 56, "source": "editor.uidesc:148" },
+        { "name": "mass-group", "x": 8, "y": 8, "source": "editor.uidesc:149" },
+        { "name": "MacroWeight", "x": 640, "y": 46, "source": "editor.uidesc:166" }
+      ],
+      "size": { "w": 40, "h": 40 },
+      "rect": { "x": 648, "y": 110, "w": 40, "h": 40 }
+    },
+    {
+      "control": "MorphPosition slider",
+      "class": "MorphIndicatorSlider",
+      "id": 105,
+      "uidescLine": 191,
+      "chain": [
+        { "name": "page-main", "x": 0, "y": 56, "source": "editor.uidesc:148" },
+        { "name": "morph-anchor", "x": 8, "y": 332, "source": "editor.uidesc:174" },
+        { "name": "morph-band", "x": 308, "y": 0, "source": "editor.uidesc:184" },
+        { "name": "MorphPosition slider", "x": 28, "y": 70, "source": "editor.uidesc:191" }
+      ],
+      "size": { "w": 476, "h": 24 },
+      "rect": { "x": 344, "y": 458, "w": 476, "h": 24 }
+    },
+    {
+      "control": "MorphPosition read-out",
+      "class": "CParamDisplay",
+      "id": 105,
+      "uidescLine": 193,
+      "chain": [
+        { "name": "page-main", "x": 0, "y": 56, "source": "editor.uidesc:148" },
+        { "name": "morph-anchor", "x": 8, "y": 332, "source": "editor.uidesc:174" },
+        { "name": "morph-band", "x": 308, "y": 0, "source": "editor.uidesc:184" },
+        { "name": "MorphPosition read-out", "x": 532, "y": 72, "source": "editor.uidesc:193" }
+      ],
+      "size": { "w": 96, "h": 20 },
+      "rect": { "x": 848, "y": 460, "w": 96, "h": 20 }
+    },
+    {
+      "control": "MorphEditTarget",
+      "class": "CSegmentButton",
+      "id": 1001,
+      "uidescLine": 199,
+      "chain": [
+        { "name": "page-main", "x": 0, "y": 56, "source": "editor.uidesc:148" },
+        { "name": "morph-anchor", "x": 8, "y": 332, "source": "editor.uidesc:174" },
+        { "name": "morph-band", "x": 308, "y": 0, "source": "editor.uidesc:184" },
+        { "name": "MorphEditTarget", "x": 8, "y": 172, "source": "editor.uidesc:199" }
+      ],
+      "size": { "w": 120, "h": 24 },
+      "rect": { "x": 324, "y": 560, "w": 120, "h": 24 }
+    }
+  ]
+}

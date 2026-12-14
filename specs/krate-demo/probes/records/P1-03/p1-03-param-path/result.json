@@ -1,0 +1,693 @@
+{
+  "job": "p1-03-param-path",
+  "entry": "P1-03",
+  "kind": "steps",
+  "stepFile": "p1-03-param-path.json",
+  "variant": null,
+  "mode": null,
+  "command": "node apps/krate-demo/probes/driver/probe-driver.mjs --steps apps/krate-demo/probes/host-spike/steps/p1-03-param-path.json --record P1-03 --out F:\\tmp\\krate-demo-probes\\P1-03\\p1-03-param-path --exe F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe",
+  "exitCode": 0,
+  "timedOut": false,
+  "wallNsProvisional": "34253464400",
+  "childOutputTail": [
+    "P1-03: ok (exit 0)"
+  ],
+  "fr013": {
+    "outcome": "identical",
+    "processesBefore": [],
+    "processesAfter": [],
+    "listings": [
+      "listings-before.json",
+      "listings-after.json"
+    ]
+  },
+  "appData": [
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-PbYSSJ\\krate-demo-appdata-AzfsM2\\appdata"
+  ],
+  "checkRemoved": true,
+  "probeRoots": [
+    {
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-PbYSSJ\\krate-demo-appdata-AzfsM2",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-PbYSSJ\\krate-demo-appdata-AzfsM2\\appdata",
+      "removedBySpike": true,
+      "removedByLauncher": false,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": true
+    }
+  ],
+  "jobTempLeftovers": [],
+  "mediaDir": "F:\\tmp\\krate-demo-probes\\P1-03\\p1-03-param-path",
+  "media": [
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-03\\p1-03-param-path\\child-stderr.txt",
+      "size": 0,
+      "mtime": "2026-12-13T20:10:38.201Z",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-03\\p1-03-param-path\\child-stdout.txt",
+      "size": 19,
+      "mtime": "2026-12-13T20:10:38.201Z",
+      "sha256": "cab7908b8a584c5341539362e5feaff0a4ed1990db24a3a752dda2c518169f8b"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-03\\p1-03-param-path\\command.txt",
+      "size": 297,
+      "mtime": "2026-12-13T20:10:04.020Z",
+      "sha256": "30e953107c472f941e2d82c232e7f740156cf1165e40402b129378444616bc3c"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-03\\p1-03-param-path\\driver-log.jsonl",
+      "size": 11964,
+      "mtime": "2026-12-13T20:10:04.443Z",
+      "sha256": "1f8e22d578fef1479510a06141d4780739365c5829c3640c9f28cde7d4c9b6d9"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-03\\p1-03-param-path\\run.json",
+      "size": 18801,
+      "mtime": "2026-12-13T20:10:04.456Z",
+      "sha256": "e3ff3eeacd373f817036b24649acb6b25267271da977b41c31f3ffa7a7ff9d12"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-03\\p1-03-param-path\\spike-log.jsonl",
+      "size": 32141,
+      "mtime": "2026-12-13T20:10:04.442Z",
+      "sha256": "6fd67f456bef946e470a611b69045c8853f68769cc00f3a74c676f9ede5f497b"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-03\\p1-03-param-path\\spike-stderr.txt",
+      "size": 0,
+      "mtime": "2026-12-13T20:10:04.040Z",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "F:/tmp/krate-demo-probes/P1-03/run.wav",
+      "size": 34874,
+      "mtime": "2026-12-13T20:10:04.378Z",
+      "sha256": "5fad60ea9057ffc2a2c46ad0bcdae2e14ae6bfbedaa8abeff128361bf54d0496"
+    }
+  ],
+  "analysis": {
+    "driverRun": {
+      "ok": true,
+      "exitCode": 0,
+      "error": null,
+      "strayStdoutBytes": 0,
+      "probeRootRemoved": true
+    },
+    "callCount": 27,
+    "renders": [],
+    "applied": {
+      "lines": 0,
+      "scheduledNotApplied": 0,
+      "recordsDropped": []
+    },
+    "stopSteps": [
+      {
+        "block": 14,
+        "by": "audio",
+        "event": "stop_step",
+        "name": "note_offs",
+        "noteOffs": 0,
+        "ns": "316448128485100",
+        "step": 1,
+        "thread": "ui",
+        "tid": 46568
+      },
+      {
+        "blocks": 17,
+        "by": "audio",
+        "event": "stop_step",
+        "extraBlocks": 2,
+        "lastBlock": 16,
+        "name": "extra_blocks",
+        "ns": "316448128510800",
+        "step": 2,
+        "thread": "ui",
+        "tid": 46568
+      },
+      {
+        "blocks": 17,
+        "by": "writer",
+        "event": "stop_step",
+        "frames": 4352,
+        "graceful": true,
+        "name": "wav_closed",
+        "ns": "316448129488800",
+        "step": 3,
+        "thread": "writer",
+        "tid": 17496
+      },
+      {
+        "by": "ui",
+        "event": "stop_step",
+        "name": "deactivate",
+        "ns": "316448129623300",
+        "setActive": 0,
+        "setProcessing": -2147467263,
+        "step": 4,
+        "thread": "ui",
+        "tid": 46568
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "note_offs",
+        "ns": "316448129945400",
+        "requestedNs": "316448107433900",
+        "step": 1,
+        "thread": "ui",
+        "tid": 46568,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "two_blocks",
+        "ns": "316448129956900",
+        "requestedNs": "316448107433900",
+        "step": 2,
+        "thread": "ui",
+        "tid": 46568,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "wav_closed",
+        "ns": "316448129968700",
+        "requestedNs": "316448107433900",
+        "step": 3,
+        "thread": "ui",
+        "tid": 46568,
+        "via": "ProcessLoop::requestNoteOffsAndStop",
+        "wavPath": "F:/tmp/krate-demo-probes/P1-03/run.wav"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "processing_off_inactive",
+        "ns": "316448129977200",
+        "requestedNs": "316448107433900",
+        "step": 4,
+        "thread": "ui",
+        "tid": 46568,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "event": "stop_step",
+        "name": "editor_closed",
+        "ns": "316448129986900",
+        "skipped": "editor not open",
+        "step": 5,
+        "thread": "ui",
+        "tid": 46568
+      },
+      {
+        "event": "stop_step",
+        "name": "plug_provider_released",
+        "ns": "316448192450500",
+        "step": 6,
+        "thread": "ui",
+        "tid": 46568
+      }
+    ],
+    "runFailedLines": [],
+    "paramInfo": {
+      "1": {
+        "canAutomate": true,
+        "defaultNormalizedValue": 0,
+        "flags": 9,
+        "id": 1,
+        "isHidden": false,
+        "isList": true,
+        "isReadOnly": false,
+        "shortTitle": "",
+        "stepCount": 1,
+        "title": "Voice Mode",
+        "unitId": 0,
+        "units": ""
+      },
+      "100": {
+        "canAutomate": true,
+        "defaultNormalizedValue": 0.5,
+        "flags": 1,
+        "id": 100,
+        "isHidden": false,
+        "isList": false,
+        "isReadOnly": false,
+        "shortTitle": "",
+        "stepCount": 0,
+        "title": "Weight",
+        "unitId": 0,
+        "units": "%"
+      },
+      "105": {
+        "canAutomate": true,
+        "defaultNormalizedValue": 0,
+        "flags": 1,
+        "id": 105,
+        "isHidden": false,
+        "isList": false,
+        "isReadOnly": false,
+        "shortTitle": "",
+        "stepCount": 0,
+        "title": "Morph Position",
+        "unitId": 0,
+        "units": "%"
+      }
+    },
+    "sets": [
+      {
+        "params": {
+          "id": 100,
+          "value": 0.75,
+          "path": "both",
+          "order": "processor_first",
+          "sampleOffset": 0
+        },
+        "result": {
+          "appliedBlock": 1,
+          "appliedSample": 256,
+          "calls": [
+            {
+              "call": "IParameterChanges point (next block)",
+              "ns": "316448042813200",
+              "queued": true,
+              "sampleOffset": 0,
+              "thread": "ui"
+            },
+            {
+              "call": "IEditController::setParamNormalized",
+              "ns": "316448042835600",
+              "thread": "ui",
+              "tresult": 0
+            }
+          ],
+          "handlerCalls": [],
+          "id": 100,
+          "order": "processor_first",
+          "path": "both",
+          "pendingHandlerCalls": [],
+          "sampleOffset": 0,
+          "value": 0.75
+        },
+        "error": null
+      },
+      {
+        "params": {
+          "id": 100,
+          "value": 0.5,
+          "path": "both",
+          "order": "controller_first",
+          "sampleOffset": 0
+        },
+        "result": {
+          "appliedBlock": 2,
+          "appliedSample": 512,
+          "calls": [
+            {
+              "call": "IEditController::setParamNormalized",
+              "ns": "316448051148800",
+              "thread": "ui",
+              "tresult": 0
+            },
+            {
+              "call": "IParameterChanges point (next block)",
+              "ns": "316448051152800",
+              "queued": true,
+              "sampleOffset": 0,
+              "thread": "ui"
+            }
+          ],
+          "handlerCalls": [],
+          "id": 100,
+          "order": "controller_first",
+          "path": "both",
+          "pendingHandlerCalls": [],
+          "sampleOffset": 0,
+          "value": 0.5
+        },
+        "error": null
+      },
+      {
+        "params": {
+          "id": 1,
+          "value": 1,
+          "path": "both",
+          "order": "processor_first",
+          "sampleOffset": 0
+        },
+        "result": {
+          "appliedBlock": 5,
+          "appliedSample": 1280,
+          "calls": [
+            {
+              "call": "IParameterChanges point (next block)",
+              "ns": "316448065073700",
+              "queued": true,
+              "sampleOffset": 0,
+              "thread": "ui"
+            },
+            {
+              "call": "IEditController::setParamNormalized",
+              "ns": "316448065081100",
+              "thread": "ui",
+              "tresult": 0
+            }
+          ],
+          "handlerCalls": [],
+          "id": 1,
+          "order": "processor_first",
+          "path": "both",
+          "pendingHandlerCalls": [],
+          "sampleOffset": 0,
+          "value": 1
+        },
+        "error": null
+      },
+      {
+        "params": {
+          "id": 1,
+          "value": 0,
+          "path": "both",
+          "order": "controller_first",
+          "sampleOffset": 0
+        },
+        "result": {
+          "appliedBlock": 6,
+          "appliedSample": 1536,
+          "calls": [
+            {
+              "call": "IEditController::setParamNormalized",
+              "ns": "316448071105600",
+              "thread": "ui",
+              "tresult": 0
+            },
+            {
+              "call": "IParameterChanges point (next block)",
+              "ns": "316448071109600",
+              "queued": true,
+              "sampleOffset": 0,
+              "thread": "ui"
+            }
+          ],
+          "handlerCalls": [],
+          "id": 1,
+          "order": "controller_first",
+          "path": "both",
+          "pendingHandlerCalls": [],
+          "sampleOffset": 0,
+          "value": 0
+        },
+        "error": null
+      },
+      {
+        "params": {
+          "id": 105,
+          "value": 0.6,
+          "path": "both",
+          "order": "processor_first",
+          "sampleOffset": 0
+        },
+        "result": {
+          "appliedBlock": 9,
+          "appliedSample": 2304,
+          "calls": [
+            {
+              "call": "IParameterChanges point (next block)",
+              "ns": "316448085994000",
+              "queued": true,
+              "sampleOffset": 0,
+              "thread": "ui"
+            },
+            {
+              "call": "IEditController::setParamNormalized",
+              "ns": "316448086000400",
+              "thread": "ui",
+              "tresult": 0
+            }
+          ],
+          "handlerCalls": [],
+          "id": 105,
+          "order": "processor_first",
+          "path": "both",
+          "pendingHandlerCalls": [],
+          "sampleOffset": 0,
+          "value": 0.6
+        },
+        "error": null
+      },
+      {
+        "params": {
+          "id": 105,
+          "value": 0,
+          "path": "both",
+          "order": "controller_first",
+          "sampleOffset": 0
+        },
+        "result": {
+          "appliedBlock": 10,
+          "appliedSample": 2560,
+          "calls": [
+            {
+              "call": "IEditController::setParamNormalized",
+              "ns": "316448092474900",
+              "thread": "ui",
+              "tresult": 0
+            },
+            {
+              "call": "IParameterChanges point (next block)",
+              "ns": "316448092478000",
+              "queued": true,
+              "sampleOffset": 0,
+              "thread": "ui"
+            }
+          ],
+          "handlerCalls": [],
+          "id": 105,
+          "order": "controller_first",
+          "path": "both",
+          "pendingHandlerCalls": [],
+          "sampleOffset": 0,
+          "value": 0
+        },
+        "error": null
+      }
+    ],
+    "gets": [
+      {
+        "id": 100,
+        "value": 0.75,
+        "expected": 0.75
+      },
+      {
+        "id": 1,
+        "value": 1,
+        "expected": 1
+      },
+      {
+        "id": 105,
+        "value": 0.6,
+        "expected": 0.6
+      }
+    ],
+    "readbacks": [
+      {
+        "id": 100,
+        "value": 0.75,
+        "expected": 0.75,
+        "withinTol": true,
+        "stepCount": 0,
+        "steppedExact": null,
+        "stateSha256": "abc1d3ab149e939c7858f9ade49e4c4e9de20f4e6a9b9170e84e0e4d5f89b0fd"
+      },
+      {
+        "id": 100,
+        "value": 0.5,
+        "expected": 0.5,
+        "withinTol": true,
+        "stepCount": 0,
+        "steppedExact": null,
+        "stateSha256": "ae1daeb05bde1e5293a300810cc342370df40dab51665c5e1b669ef1fd5b62d8"
+      },
+      {
+        "id": 1,
+        "value": 1,
+        "expected": 1,
+        "withinTol": true,
+        "stepCount": 1,
+        "steppedExact": true,
+        "stateSha256": "dea85d8b617c71168447decc520e0f5b1beb3f124961e93ea867951e916cedfc"
+      },
+      {
+        "id": 1,
+        "value": 0,
+        "expected": 0,
+        "withinTol": true,
+        "stepCount": 1,
+        "steppedExact": true,
+        "stateSha256": "abc1d3ab149e939c7858f9ade49e4c4e9de20f4e6a9b9170e84e0e4d5f89b0fd"
+      },
+      {
+        "id": 105,
+        "value": 0.6000000238418579,
+        "expected": 0.6,
+        "withinTol": true,
+        "stepCount": 0,
+        "steppedExact": null,
+        "stateSha256": "e90e318e1ee13f56e0e2cb88e8c02ee1b44766bde778ee87db6e7b4101c1da91"
+      },
+      {
+        "id": 105,
+        "value": 0,
+        "expected": 0,
+        "withinTol": true,
+        "stepCount": 0,
+        "steppedExact": null,
+        "stateSha256": "dea85d8b617c71168447decc520e0f5b1beb3f124961e93ea867951e916cedfc"
+      }
+    ],
+    "displayStrings": [
+      {
+        "id": 100,
+        "value": 0.75,
+        "text": "75%"
+      },
+      {
+        "id": 1,
+        "value": 1,
+        "text": "Poly"
+      },
+      {
+        "id": 105,
+        "value": 0.6,
+        "text": "60%"
+      }
+    ],
+    "threadChecks": [
+      {
+        "id": 100,
+        "value": 0.75,
+        "before": 0.5,
+        "expectedBefore": 0.5,
+        "after": 0.75,
+        "beforeOk": true,
+        "afterOk": true,
+        "carryingBlock": 4,
+        "appliedBlock": 4,
+        "heldNsProvisional": 9793500,
+        "thread": "ui",
+        "handlerCalls": [],
+        "error": null
+      },
+      {
+        "id": 1,
+        "value": 1,
+        "before": 0,
+        "expectedBefore": 0,
+        "after": 1,
+        "beforeOk": true,
+        "afterOk": true,
+        "carryingBlock": 8,
+        "appliedBlock": 8,
+        "heldNsProvisional": 9171000,
+        "thread": "ui",
+        "handlerCalls": [],
+        "error": null
+      },
+      {
+        "id": 105,
+        "value": 0.6,
+        "before": 0,
+        "expectedBefore": 0,
+        "after": 0.6000000238418579,
+        "beforeOk": true,
+        "afterOk": true,
+        "carryingBlock": 12,
+        "appliedBlock": 12,
+        "heldNsProvisional": 10106200,
+        "thread": "ui",
+        "handlerCalls": [],
+        "error": null
+      }
+    ],
+    "handlerLines": [],
+    "outputParameterChanges": []
+  },
+  "bars": [
+    {
+      "sc": "SC-010",
+      "name": "driver run completed (exit 0, run.json ok)",
+      "pass": true,
+      "detail": "exit 0"
+    },
+    {
+      "sc": "SC-010",
+      "name": "readback within 1e-6 for parameter 100",
+      "pass": true,
+      "detail": "0.75 vs 0.75; 0.5 vs 0.5"
+    },
+    {
+      "sc": "SC-010",
+      "name": "readback within 1e-6 for parameter 1",
+      "pass": true,
+      "detail": "1 vs 1; 0 vs 0"
+    },
+    {
+      "sc": "SC-010",
+      "name": "readback within 1e-6 for parameter 105",
+      "pass": true,
+      "detail": "0.6000000238418579 vs 0.6; 0 vs 0"
+    },
+    {
+      "sc": "SC-010",
+      "name": "stepped parameter 1 reads back an exact step",
+      "pass": true,
+      "detail": "1 (stepCount 1)"
+    },
+    {
+      "sc": "SC-010",
+      "name": "stepped parameter 1 reads back an exact step",
+      "pass": true,
+      "detail": "0 (stepCount 1)"
+    },
+    {
+      "sc": "FR-031 check 6",
+      "name": "thread_check 100: before = old value, after = new value within 1e-6, carrying block logged",
+      "pass": true,
+      "detail": "before 0.5 (old 0.5), after 0.75 (new 0.75), carryingBlock 4"
+    },
+    {
+      "sc": "FR-031 check 6",
+      "name": "thread_check 1: before = old value, after = new value within 1e-6, carrying block logged",
+      "pass": true,
+      "detail": "before 0 (old 0), after 1 (new 1), carryingBlock 8"
+    },
+    {
+      "sc": "FR-031 check 6",
+      "name": "thread_check 105: before = old value, after = new value within 1e-6, carrying block logged",
+      "pass": true,
+      "detail": "before 0 (old 0), after 0.6000000238418579 (new 0.6), carryingBlock 12"
+    },
+    {
+      "sc": "FR-031 check 6",
+      "name": "every controller call on the UI thread",
+      "pass": true,
+      "detail": "6 controller call(s), 0 off the ui thread"
+    },
+    {
+      "sc": "SC-017",
+      "name": "FR-013 listings: identical, or inconclusive with a Krate module process",
+      "pass": true,
+      "detail": "identical"
+    },
+    {
+      "sc": "SC-017",
+      "name": "every probe root gone after the run",
+      "pass": true,
+      "detail": "krate-demo-appdata-AzfsM2: removed by the spike"
+    }
+  ],
+  "pass": true
+}

@@ -1,0 +1,15 @@
+{
+  "probe": 1,
+  "module": "build/windows-x64-release/VST3/Release/Profundum.vst3",
+  "uid": "94C64960F7E844BEB439A0F395AF84C9",
+  "plugin": "Profundum",
+  "mode": "headless",
+  "comment": "P1-02 (FR-022 to FR-024, SC-010): 60 s of paced processing (2,880,000 samples at 48 kHz), then the loop statistics. Lateness from an agent run is provisional.",
+  "steps": [
+    { "call": "load", "params": { "classId": "94C64960F7E844BEB439A0F395AF84C9", "sampleRate": 48000, "blockSize": 256 } },
+    { "call": "process_start", "params": { "wavPath": "F:/tmp/krate-demo-probes/P1-02/run.wav" } },
+    { "waitSamples": 2880000, "comment": "60 s after the current sample" },
+    { "call": "process_stats" },
+    { "call": "stop" }
+  ]
+}

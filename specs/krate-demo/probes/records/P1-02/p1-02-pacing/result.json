@@ -1,0 +1,382 @@
+{
+  "job": "p1-02-pacing",
+  "entry": "P1-02",
+  "kind": "steps",
+  "stepFile": "p1-02-pacing.json",
+  "variant": null,
+  "mode": null,
+  "command": "node apps/krate-demo/probes/driver/probe-driver.mjs --steps apps/krate-demo/probes/host-spike/steps/p1-02-pacing.json --record P1-02 --out F:\\tmp\\krate-demo-probes\\P1-02\\p1-02-pacing --exe F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe",
+  "exitCode": 0,
+  "timedOut": false,
+  "wallNsProvisional": "97118417800",
+  "childOutputTail": [
+    "P1-02: ok (exit 0)"
+  ],
+  "fr013": {
+    "outcome": "identical",
+    "processesBefore": [],
+    "processesAfter": [
+      {
+        "image": "krate_demo_host_spike.exe",
+        "pid": 27552,
+        "plugin": "profundum",
+        "module": "Profundum.vst3"
+      }
+    ],
+    "listings": [
+      "listings-before.json",
+      "listings-after.json"
+    ]
+  },
+  "appData": [
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-x5QrQF\\krate-demo-appdata-uYfG4i\\appdata"
+  ],
+  "checkRemoved": true,
+  "probeRoots": [
+    {
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-x5QrQF\\krate-demo-appdata-uYfG4i",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-x5QrQF\\krate-demo-appdata-uYfG4i\\appdata",
+      "removedBySpike": true,
+      "removedByLauncher": false,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": true
+    }
+  ],
+  "jobTempLeftovers": [],
+  "mediaDir": "F:\\tmp\\krate-demo-probes\\P1-02\\p1-02-pacing",
+  "media": [
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-02\\p1-02-pacing\\child-stderr.txt",
+      "size": 0,
+      "mtime": "2026-12-13T20:06:45.288Z",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-02\\p1-02-pacing\\child-stdout.txt",
+      "size": 19,
+      "mtime": "2026-12-13T20:06:45.288Z",
+      "sha256": "51d160639c915dcc2b2abcda4ceb86f7fb430f79f15f70ecd743746778e6868d"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-02\\p1-02-pacing\\command.txt",
+      "size": 289,
+      "mtime": "2026-12-13T20:05:08.239Z",
+      "sha256": "d6955d0a93ecd17cb5d52bb9c9da536c334b0aba33a11db83e9b9c4d11b4ab54"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-02\\p1-02-pacing\\driver-log.jsonl",
+      "size": 189145,
+      "mtime": "2026-12-13T20:06:08.733Z",
+      "sha256": "ac62f712283e37445ea2bfdf730333418c048ddaa8f4e900986d5129fbbf6818"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-02\\p1-02-pacing\\run.json",
+      "size": 6682,
+      "mtime": "2026-12-13T20:06:08.751Z",
+      "sha256": "2af78bbc0da7b77e09a2915c63cc6c2aca85405e80b2038eba990b8459031622"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-02\\p1-02-pacing\\spike-log.jsonl",
+      "size": 2942800,
+      "mtime": "2026-12-13T20:06:08.734Z",
+      "sha256": "d1d3690922efe59c4f1da23a01b7ad54a9a6c5019fc2f1971440680176f1df77"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-02\\p1-02-pacing\\spike-stderr.txt",
+      "size": 0,
+      "mtime": "2026-12-13T20:05:08.258Z",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "F:/tmp/krate-demo-probes/P1-02/run.wav",
+      "size": 23054394,
+      "mtime": "2026-12-13T20:06:08.673Z",
+      "sha256": "3952f53ee0415f4cc0c0b2b2540403519d40206c6bbddd8f43582d72dde5536a"
+    }
+  ],
+  "analysis": {
+    "driverRun": {
+      "ok": true,
+      "exitCode": 0,
+      "error": null,
+      "strayStdoutBytes": 0,
+      "probeRootRemoved": true
+    },
+    "callCount": 558,
+    "renders": [],
+    "applied": {
+      "lines": 0,
+      "scheduledNotApplied": 0,
+      "recordsDropped": []
+    },
+    "stopSteps": [
+      {
+        "block": 11254,
+        "by": "audio",
+        "event": "stop_step",
+        "name": "note_offs",
+        "noteOffs": 0,
+        "ns": "316212423542700",
+        "step": 1,
+        "thread": "ui",
+        "tid": 69908
+      },
+      {
+        "blocks": 11257,
+        "by": "audio",
+        "event": "stop_step",
+        "extraBlocks": 2,
+        "lastBlock": 11256,
+        "name": "extra_blocks",
+        "ns": "316212423577000",
+        "step": 2,
+        "thread": "ui",
+        "tid": 69908
+      },
+      {
+        "blocks": 11257,
+        "by": "writer",
+        "event": "stop_step",
+        "frames": 2881792,
+        "graceful": true,
+        "name": "wav_closed",
+        "ns": "316212424036000",
+        "step": 3,
+        "thread": "writer",
+        "tid": 65132
+      },
+      {
+        "by": "ui",
+        "event": "stop_step",
+        "name": "deactivate",
+        "ns": "316212424231600",
+        "setActive": 0,
+        "setProcessing": -2147467263,
+        "step": 4,
+        "thread": "ui",
+        "tid": 69908
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "note_offs",
+        "ns": "316212424645200",
+        "requestedNs": "316212405469700",
+        "step": 1,
+        "thread": "ui",
+        "tid": 69908,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "two_blocks",
+        "ns": "316212424660500",
+        "requestedNs": "316212405469700",
+        "step": 2,
+        "thread": "ui",
+        "tid": 69908,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "wav_closed",
+        "ns": "316212424672400",
+        "requestedNs": "316212405469700",
+        "step": 3,
+        "thread": "ui",
+        "tid": 69908,
+        "via": "ProcessLoop::requestNoteOffsAndStop",
+        "wavPath": "F:/tmp/krate-demo-probes/P1-02/run.wav"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "processing_off_inactive",
+        "ns": "316212424686100",
+        "requestedNs": "316212405469700",
+        "step": 4,
+        "thread": "ui",
+        "tid": 69908,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "event": "stop_step",
+        "name": "editor_closed",
+        "ns": "316212424701800",
+        "skipped": "editor not open",
+        "step": 5,
+        "thread": "ui",
+        "tid": 69908
+      },
+      {
+        "event": "stop_step",
+        "name": "plug_provider_released",
+        "ns": "316212483938300",
+        "step": 6,
+        "thread": "ui",
+        "tid": 69908
+      }
+    ],
+    "runFailedLines": [],
+    "blocks": 11257,
+    "wavFrames": 2881792,
+    "wavHeader": {
+      "sampleRate": 48000,
+      "channels": 2,
+      "formatTag": 3,
+      "bits": 32
+    },
+    "blockLogLines": 11257,
+    "blockLogContiguous": true,
+    "recordsDropped": [],
+    "contextFirst": {
+      "barPositionMusic": 0,
+      "block": 0,
+      "chord": {
+        "chordMask": 0,
+        "keyNote": 0,
+        "rootNote": 0
+      },
+      "continousTimeSamples": 0,
+      "cycleEndMusic": 0,
+      "cycleStartMusic": 0,
+      "event": "context",
+      "frameRate": {
+        "flags": 0,
+        "framesPerSecond": 0
+      },
+      "ns": "316152392502600",
+      "projectTimeMusic": 0,
+      "projectTimeSamples": 0,
+      "sampleRate": 48000,
+      "samplesToNextClock": 0,
+      "smpteOffsetSubframes": 0,
+      "state": 9730,
+      "stateFlags": [
+        "kPlaying",
+        "kProjectTimeMusicValid",
+        "kTempoValid",
+        "kTimeSigValid"
+      ],
+      "systemTime": 0,
+      "tempo": 120,
+      "thread": "writer",
+      "tid": 65132,
+      "timeSigDenominator": 4,
+      "timeSigNumerator": 4,
+      "which": "first"
+    },
+    "contextLast": {
+      "barPositionMusic": 0,
+      "block": 11256,
+      "chord": {
+        "chordMask": 0,
+        "keyNote": 0,
+        "rootNote": 0
+      },
+      "continousTimeSamples": 0,
+      "cycleEndMusic": 0,
+      "cycleStartMusic": 0,
+      "event": "context",
+      "frameRate": {
+        "flags": 0,
+        "framesPerSecond": 0
+      },
+      "ns": "316212423610400",
+      "projectTimeMusic": 120.064,
+      "projectTimeSamples": 2881536,
+      "sampleRate": 48000,
+      "samplesToNextClock": 0,
+      "smpteOffsetSubframes": 0,
+      "state": 9730,
+      "stateFlags": [
+        "kPlaying",
+        "kProjectTimeMusicValid",
+        "kTempoValid",
+        "kTimeSigValid"
+      ],
+      "systemTime": 0,
+      "tempo": 120,
+      "thread": "ui",
+      "tid": 69908,
+      "timeSigDenominator": 4,
+      "timeSigNumerator": 4,
+      "which": "last"
+    },
+    "stats": {
+      "blocks": 0,
+      "currentSample": 0,
+      "droppedRecords": 0,
+      "lastLatenessNsProvisional": 0,
+      "lateBlocksProvisional": 0,
+      "ringOverflow": false,
+      "samples": 0,
+      "wavFrames": 0
+    },
+    "lateness": {
+      "provisional": true,
+      "note": "provisional, not cited: only lane L5 supplies P1-02 figures (FR-022)",
+      "medianNs": "317834",
+      "maxNs": "13619400"
+    }
+  },
+  "bars": [
+    {
+      "sc": "SC-010",
+      "name": "driver run completed (exit 0, run.json ok)",
+      "pass": true,
+      "detail": "exit 0"
+    },
+    {
+      "sc": "SC-010",
+      "name": "WAV 48 kHz, two channels, 32-bit float",
+      "pass": true,
+      "detail": "48000 Hz, 2 ch, tag 3, 32 bit"
+    },
+    {
+      "sc": "SC-010",
+      "name": "WAV frames = blocks x 256 exactly",
+      "pass": true,
+      "detail": "2881792 frames, 11257 blocks"
+    },
+    {
+      "sc": "SC-010",
+      "name": "every block of a 60 s run processed",
+      "pass": true,
+      "detail": "11257 blocks"
+    },
+    {
+      "sc": "SC-010",
+      "name": "per-block log present for every block",
+      "pass": true,
+      "detail": "11257 block lines, contiguous true, 0 records_dropped line(s)"
+    },
+    {
+      "sc": "SC-010",
+      "name": "ProcessContext of block 0",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "sc": "SC-010",
+      "name": "ProcessContext of the last block",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "sc": "SC-017",
+      "name": "FR-013 listings: identical, or inconclusive with a Krate module process",
+      "pass": true,
+      "detail": "identical"
+    },
+    {
+      "sc": "SC-017",
+      "name": "every probe root gone after the run",
+      "pass": true,
+      "detail": "krate-demo-appdata-uYfG4i: removed by the spike"
+    }
+  ],
+  "pass": true
+}

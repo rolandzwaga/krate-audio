@@ -1,0 +1,46 @@
+{
+  "session": "A",
+  "command": "node F:\\projects\\iterum\\specs\\krate-demo-phase1\\evidence\\lane-l1-window-roundtrip.js",
+  "rectDiffs": [
+    {
+      "from": "morphposition-after",
+      "to": "edittarget-b",
+      "counts": {
+        "MorphEditTarget": 2596
+      }
+    },
+    {
+      "from": "edittarget-b",
+      "to": "edittarget-a",
+      "counts": {
+        "MorphEditTarget": 2596
+      }
+    },
+    {
+      "from": "morphposition-after",
+      "to": "edittarget-a",
+      "counts": {
+        "MorphEditTarget": 0
+      }
+    }
+  ],
+  "note": "no no-change control pair precedes the 1001 changes in l1-window-roundtrip.json",
+  "crops": [
+    {
+      "label": "edittarget-b",
+      "png": {
+        "path": "specs/krate-demo/probes/records/P1-12/edittarget-b.png",
+        "size": 289,
+        "sha256": "80f49eeab891f72435854dba52ecc08df36cd367c30e550f53c60dfa880c73df"
+      }
+    },
+    {
+      "label": "edittarget-a",
+      "png": {
+        "path": "specs/krate-demo/probes/records/P1-12/edittarget-a.png",
+        "size": 292,
+        "sha256": "66c7f70be79a818b819edd26e97dbbd5976e7e31fccc676d45c3c4fb263b9f4d"
+      }
+    }
+  ]
+}

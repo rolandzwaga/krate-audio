@@ -1,0 +1,276 @@
+{
+  "job": "p1-11-reset-fresh-default",
+  "entry": "P1-11",
+  "kind": "steps",
+  "stepFile": "p1-11-reset.json",
+  "variant": "fresh-default",
+  "mode": null,
+  "command": "node apps/krate-demo/probes/driver/probe-driver.mjs --steps apps/krate-demo/probes/host-spike/steps/p1-11-reset.json --record P1-11 --variant fresh-default --out F:\\tmp\\krate-demo-probes\\P1-11\\p1-11-reset-fresh-default --exe F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe",
+  "exitCode": 0,
+  "timedOut": false,
+  "wallNsProvisional": "34735001600",
+  "childOutputTail": [
+    "P1-11: ok (exit 0)"
+  ],
+  "fr013": {
+    "outcome": "identical",
+    "processesBefore": [],
+    "processesAfter": [],
+    "listings": [
+      "listings-before.json",
+      "listings-after.json"
+    ]
+  },
+  "appData": [
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-4wIqDL\\krate-demo-appdata-w3ldo5\\appdata"
+  ],
+  "checkRemoved": true,
+  "probeRoots": [
+    {
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-4wIqDL\\krate-demo-appdata-w3ldo5",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-4wIqDL\\krate-demo-appdata-w3ldo5\\appdata",
+      "removedBySpike": true,
+      "removedByLauncher": false,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": true
+    }
+  ],
+  "jobTempLeftovers": [],
+  "mediaDir": "F:\\tmp\\krate-demo-probes\\P1-11\\p1-11-reset-fresh-default",
+  "media": [
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-11\\p1-11-reset-fresh-default\\child-stderr.txt",
+      "size": 0,
+      "mtime": "2026-12-13T21:19:58.064Z",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-11\\p1-11-reset-fresh-default\\child-stdout.txt",
+      "size": 19,
+      "mtime": "2026-12-13T21:19:58.064Z",
+      "sha256": "1ef90a4088f20d8699c0303f83de4fba0b880a858437aad31e22602450943d76"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-11\\p1-11-reset-fresh-default\\command.txt",
+      "size": 325,
+      "mtime": "2026-12-13T21:19:23.414Z",
+      "sha256": "8d6287c54ff4da74143ffe76c059ee5e8b97b0d6bb2ebca4dd6032fc5d789e5c"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-11\\p1-11-reset-fresh-default\\driver-log.jsonl",
+      "size": 16334,
+      "mtime": "2026-12-13T21:19:28.051Z",
+      "sha256": "89b4796f4d2a98a1ea817df689fc70a4eb0f19dc9ca0ffa17d713aa4510247bf"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-11\\p1-11-reset-fresh-default\\run.json",
+      "size": 7109,
+      "mtime": "2026-12-13T21:19:28.075Z",
+      "sha256": "f289396006357aab0be0e46d9890599b3a05b6e73224aab1a5f096ce0a84e446"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-11\\p1-11-reset-fresh-default\\spike-log.jsonl",
+      "size": 219525,
+      "mtime": "2026-12-13T21:19:28.052Z",
+      "sha256": "43d118281a8489919e94cc1fdd8cedf2652be56ad38c11092beb80d130cb0515"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-11\\p1-11-reset-fresh-default\\spike-stderr.txt",
+      "size": 0,
+      "mtime": "2026-12-13T21:19:23.440Z",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "F:/tmp/krate-demo-probes/P1-11/fresh-default.wav",
+      "size": 1562682,
+      "mtime": "2026-12-13T21:19:27.731Z",
+      "sha256": "31d954ae5c8db23ee52627e06da74d51f4e4216b9a1a81ed199d1982270e05da"
+    }
+  ],
+  "analysis": {
+    "driverRun": {
+      "ok": true,
+      "exitCode": 0,
+      "error": null,
+      "strayStdoutBytes": 0,
+      "probeRootRemoved": true,
+      "kills": [],
+      "wavMayBeTruncated": false
+    },
+    "callCount": 42,
+    "renders": [
+      {
+        "label": "schedule",
+        "wavPath": "F:/tmp/krate-demo-probes/P1-11/fresh-default.wav",
+        "baseSample": 96000,
+        "entries": 2
+      }
+    ],
+    "applied": {
+      "lines": 2,
+      "scheduledNotApplied": 0,
+      "recordsDropped": []
+    },
+    "stopSteps": [
+      {
+        "block": 760,
+        "by": "audio",
+        "event": "stop_step",
+        "name": "note_offs",
+        "noteOffs": 0,
+        "ns": "320611480409200",
+        "step": 1,
+        "thread": "ui",
+        "tid": 70780
+      },
+      {
+        "blocks": 763,
+        "by": "audio",
+        "event": "stop_step",
+        "extraBlocks": 2,
+        "lastBlock": 762,
+        "name": "extra_blocks",
+        "ns": "320611480428800",
+        "step": 2,
+        "thread": "ui",
+        "tid": 70780
+      },
+      {
+        "blocks": 763,
+        "by": "writer",
+        "event": "stop_step",
+        "frames": 195328,
+        "graceful": true,
+        "name": "wav_closed",
+        "ns": "320611481995800",
+        "step": 3,
+        "thread": "writer",
+        "tid": 46268
+      },
+      {
+        "by": "ui",
+        "event": "stop_step",
+        "name": "deactivate",
+        "ns": "320611482180300",
+        "setActive": 0,
+        "setProcessing": -2147467263,
+        "step": 4,
+        "thread": "ui",
+        "tid": 70780
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "note_offs",
+        "ns": "320611482621300",
+        "requestedNs": "320611459636500",
+        "step": 1,
+        "thread": "ui",
+        "tid": 70780,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "two_blocks",
+        "ns": "320611482640900",
+        "requestedNs": "320611459636500",
+        "step": 2,
+        "thread": "ui",
+        "tid": 70780,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "wav_closed",
+        "ns": "320611482655500",
+        "requestedNs": "320611459636500",
+        "step": 3,
+        "thread": "ui",
+        "tid": 70780,
+        "via": "ProcessLoop::requestNoteOffsAndStop",
+        "wavPath": "F:/tmp/krate-demo-probes/P1-11/fresh-default.wav"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "processing_off_inactive",
+        "ns": "320611482667700",
+        "requestedNs": "320611459636500",
+        "step": 4,
+        "thread": "ui",
+        "tid": 70780,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "event": "stop_step",
+        "name": "editor_closed",
+        "ns": "320611482682400",
+        "skipped": "editor not open",
+        "step": 5,
+        "thread": "ui",
+        "tid": 70780
+      },
+      {
+        "event": "stop_step",
+        "name": "plug_provider_released",
+        "ns": "320611802044300",
+        "step": 6,
+        "thread": "ui",
+        "tid": 70780
+      }
+    ],
+    "stateTransfers": [
+      {
+        "bytes": 626,
+        "event": "state_transfer",
+        "ns": "320607268782500",
+        "thread": "ui",
+        "tid": 70780,
+        "tresult": 0,
+        "where": "FR-020 step 2 (after initialize)"
+      }
+    ],
+    "runFailedLines": [],
+    "initialState": null,
+    "resets": [],
+    "uploads": [
+      {
+        "label": "schedule",
+        "wavPath": "F:/tmp/krate-demo-probes/P1-11/fresh-default.wav",
+        "baseSample": 96000,
+        "anchorSample": 96000,
+        "startDelaySamples": null,
+        "error": null
+      }
+    ]
+  },
+  "bars": [
+    {
+      "sc": "SC-014",
+      "name": "driver run completed (exit 0, run.json ok)",
+      "pass": true,
+      "detail": "exit 0"
+    },
+    {
+      "sc": "SC-014",
+      "name": "every schedule upload has a baseSample",
+      "pass": true,
+      "detail": "schedule @ 96000"
+    },
+    {
+      "sc": "SC-017",
+      "name": "FR-013 listings: identical, or inconclusive with a Krate module process",
+      "pass": true,
+      "detail": "identical"
+    },
+    {
+      "sc": "SC-017",
+      "name": "every probe root gone after the run",
+      "pass": true,
+      "detail": "krate-demo-appdata-w3ldo5: removed by the spike"
+    }
+  ],
+  "pass": true
+}

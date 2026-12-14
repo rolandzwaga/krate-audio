@@ -1,0 +1,30 @@
+{
+  "probe": 1,
+  "module": "build/windows-x64-release/VST3/Release/Profundum.vst3",
+  "uid": "94C64960F7E844BEB439A0F395AF84C9",
+  "plugin": "Profundum",
+  "mode": "headless",
+  "variants": ["run1", "run2"],
+  "comment": "P1-07 / P1-08 (FR-036, FR-037, SC-012): plan 3.4's notes schedule (anchor 96000, pitches 36/43/48, 1 s each, gap = tail + 24000, velocity 100/127, channel 0). Run twice (run1, run2); the variant only names the WAV, so two concurrent runs never share a file. Amp Attack is set after process_start (set_parameter replies only after its block ran). The final wait is schedule end + 576000 (12 s): the driver's waitSamples takes one ref, so 'end + tail' uses the largest tail the plugin can report, ceil((10000 + 1250) ms x 48) + the limiter look-ahead = about 540070 samples (envelope_utils.h:52 kMaxEnvelopeTimeMs; processor.cpp:631-650 getTailSamples).",
+  "steps": [
+    { "call": "load", "params": { "classId": "94C64960F7E844BEB439A0F395AF84C9", "sampleRate": 48000, "blockSize": 256 } },
+    { "call": "process_start", "params": { "wavPath": "F:/tmp/krate-demo-probes/P1-07/${variant}.wav" } },
+    { "call": "set_parameter", "params": { "id": 420, "value": 0, "path": "both", "order": "processor_first", "sampleOffset": 0 }, "comment": "Amp Attack -> 0, both paths" },
+    { "call": "get_tail_samples", "saveAs": "tail" },
+    {
+      "schedule": {
+        "anchorSample": 96000,
+        "notes": {
+          "pitches": [36, 43, 48],
+          "velocity": 0.7874015748031497,
+          "channel": 0,
+          "durationSamples": 48000,
+          "gapSamples": { "ref": "tail.tailSamples", "plus": 24000 },
+          "comment": "velocity 100/127"
+        }
+      }
+    },
+    { "waitSamples": { "ref": "schedule.end", "plus": 576000 } },
+    { "call": "stop" }
+  ]
+}

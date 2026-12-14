@@ -1,0 +1,28 @@
+{
+  "probe": 1,
+  "module": "build/windows-x64-release/VST3/Release/Profundum.vst3",
+  "uid": "94C64960F7E844BEB439A0F395AF84C9",
+  "plugin": "Profundum",
+  "mode": "headless",
+  "variants": ["with", "without"],
+  "judge": { "changeOffset": 48000 },
+  "comment": "P1-04 check 2 (FR-031, SC-010, SC-011), MacroWeight: note 36 held 2 s, MacroWeight 0.5 at 0, 1.0 at 48000 in the 'with' run only. Anchored at 96000 in both runs (PD15). Amp Attack is set after process_start because set_parameter replies only after its block ran (tasks.md T016: 'set_parameter replies after its block ran').",
+  "steps": [
+    { "call": "load", "params": { "classId": "94C64960F7E844BEB439A0F395AF84C9", "sampleRate": 48000, "blockSize": 256 } },
+    { "call": "process_start", "params": { "wavPath": "F:/tmp/krate-demo-probes/P1-04/render-macro-${variant}.wav" } },
+    { "call": "set_parameter", "params": { "id": 420, "value": 0, "path": "both", "order": "processor_first", "sampleOffset": 0 }, "comment": "Amp Attack -> 0" },
+    {
+      "schedule": {
+        "anchorSample": 96000,
+        "entries": [
+          { "offset": 0, "op": "note_on", "channel": 0, "pitch": 36, "velocity": 0.7874015748031497, "comment": "velocity 100/127" },
+          { "offset": 0, "op": "param", "id": 100, "value": 0.5 },
+          { "offset": 48000, "op": "param", "id": 100, "value": 1.0, "variant": "with" },
+          { "offset": 96000, "op": "note_off", "channel": 0, "pitch": 36, "velocity": 0 }
+        ]
+      }
+    },
+    { "waitSamples": { "ref": "schedule.end", "plus": 48000 } },
+    { "call": "stop" }
+  ]
+}

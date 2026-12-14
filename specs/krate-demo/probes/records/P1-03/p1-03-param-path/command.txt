@@ -1,0 +1,1 @@
+node apps/krate-demo/probes/driver/probe-driver.mjs --steps apps/krate-demo/probes/host-spike/steps/p1-03-param-path.json --record P1-03 --out F:\tmp\krate-demo-probes\P1-03\p1-03-param-path --exe F:\projects\iterum\build\krate-demo-probes\bin\Release\krate_demo_host_spike.exe

@@ -1,0 +1,406 @@
+{
+  "probe": "ipc-probe",
+  "mode": "containment",
+  "window": false,
+  "command": "node F:\\projects\\iterum\\apps\\krate-demo\\probes\\ipc\\ipc-probe.mjs --mode containment --record F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-22\\ipc-containment\\ipc-probe",
+  "exe": "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe",
+  "startedAt": "2026-12-13T21:22:47.907Z",
+  "cases": {
+    "hang": {
+      "name": "containment-hang",
+      "transport": "stdio",
+      "stdoutGuard": true,
+      "dir": "specs\\krate-demo\\probes\\records\\P1-22\\ipc-containment\\ipc-probe\\containment-hang",
+      "strayBytes": 0,
+      "strayLines": 0,
+      "straySample": "",
+      "ready": {
+        "log": "F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-22\\ipc-containment\\ipc-probe\\containment-hang\\spike-log.jsonl",
+        "mode": "headless",
+        "pid": 72916,
+        "port": null,
+        "threads": {
+          "ipc": 61960,
+          "ui": 70844
+        },
+        "transport": "stdio"
+      },
+      "args": [
+        "--module",
+        "F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3",
+        "--uid",
+        "94C64960F7E844BEB439A0F395AF84C9",
+        "--mode",
+        "headless",
+        "--transport",
+        "stdio",
+        "--log",
+        "F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-22\\ipc-containment\\ipc-probe\\containment-hang\\spike-log.jsonl",
+        "--stdout-guard",
+        "on",
+        "--probe-version",
+        "1"
+      ],
+      "result": {
+        "how": "call timeout",
+        "error": {
+          "name": "Error",
+          "message": "timeout after 2000 ms: simulate_hang"
+        },
+        "detectionMs": 2013.6818,
+        "detectionProvisional": true,
+        "timeoutMs": 2000,
+        "exitAfterKill": {
+          "code": null,
+          "signal": "SIGTERM"
+        }
+      },
+      "exitCode": null,
+      "exitSignal": "SIGTERM",
+      "kills": [
+        {
+          "reason": "call timeout (stdio)",
+          "t": 1797196969947,
+          "wavMayBeTruncated": true
+        }
+      ],
+      "wavMayBeTruncated": true,
+      "probeRootRemovedBySpike": false,
+      "log": {
+        "path": "specs\\krate-demo\\probes\\records\\P1-22\\ipc-containment\\ipc-probe\\containment-hang\\spike-log.jsonl",
+        "exists": true,
+        "size": 1399,
+        "lines": 5,
+        "lastEvent": "simulate_hang",
+        "hasEvent": true
+      }
+    },
+    "crash": {
+      "name": "containment-crash",
+      "transport": "stdio",
+      "stdoutGuard": true,
+      "dir": "specs\\krate-demo\\probes\\records\\P1-22\\ipc-containment\\ipc-probe\\containment-crash",
+      "strayBytes": 0,
+      "strayLines": 0,
+      "straySample": "",
+      "ready": {
+        "log": "F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-22\\ipc-containment\\ipc-probe\\containment-crash\\spike-log.jsonl",
+        "mode": "headless",
+        "pid": 66632,
+        "port": null,
+        "threads": {
+          "ipc": 72580,
+          "ui": 72640
+        },
+        "transport": "stdio"
+      },
+      "args": [
+        "--module",
+        "F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3",
+        "--uid",
+        "94C64960F7E844BEB439A0F395AF84C9",
+        "--mode",
+        "headless",
+        "--transport",
+        "stdio",
+        "--log",
+        "F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-22\\ipc-containment\\ipc-probe\\containment-crash\\spike-log.jsonl",
+        "--stdout-guard",
+        "on",
+        "--probe-version",
+        "1"
+      ],
+      "result": {
+        "how": "channel closed",
+        "error": {
+          "name": "Error",
+          "message": "channel closed"
+        },
+        "detectionMs": 3.3611,
+        "detectionProvisional": true,
+        "exit": {
+          "code": 3235774465,
+          "signal": null
+        }
+      },
+      "exitCode": 3235774465,
+      "exitSignal": null,
+      "kills": [],
+      "wavMayBeTruncated": false,
+      "probeRootRemovedBySpike": false,
+      "rawExitCode": 3235774465,
+      "exitCodeUnsigned": 3235774465,
+      "exitCodeMatches": true,
+      "log": {
+        "path": "specs\\krate-demo\\probes\\records\\P1-22\\ipc-containment\\ipc-probe\\containment-crash\\spike-log.jsonl",
+        "exists": true,
+        "size": 1424,
+        "lines": 5,
+        "lastEvent": "simulate_crash",
+        "hasEvent": true
+      }
+    }
+  },
+  "client": {
+    "pid": 64804,
+    "alive": true
+  },
+  "dumpFolders": {
+    "before": [
+      {
+        "dir": "f:/tmp/crashdumps",
+        "state": "present",
+        "files": [
+          {
+            "name": "membrum_tests.exe.17664.dmp",
+            "size": 1248992,
+            "mtimeMs": 1796265097026.137
+          },
+          {
+            "name": "plugin_tests.exe.100068.dmp",
+            "size": 202867,
+            "mtimeMs": 1796684792685.3352
+          },
+          {
+            "name": "plugin_tests.exe.101696.dmp",
+            "size": 201234,
+            "mtimeMs": 1796692458231.59
+          },
+          {
+            "name": "plugin_tests.exe.17340.dmp",
+            "size": 212644,
+            "mtimeMs": 1796621682178.317
+          },
+          {
+            "name": "plugin_tests.exe.26368.dmp",
+            "size": 177318,
+            "mtimeMs": 1796615112788.2456
+          },
+          {
+            "name": "plugin_tests.exe.29872.dmp",
+            "size": 183910,
+            "mtimeMs": 1796618537422.5195
+          },
+          {
+            "name": "plugin_tests.exe.39148.dmp",
+            "size": 196287,
+            "mtimeMs": 1796617309775.9646
+          },
+          {
+            "name": "plugin_tests.exe.45744.dmp",
+            "size": 244558,
+            "mtimeMs": 1796662139710.9973
+          },
+          {
+            "name": "plugin_tests.exe.52200.dmp",
+            "size": 185808,
+            "mtimeMs": 1796621706826.4973
+          },
+          {
+            "name": "plugin_tests.exe.55056.dmp",
+            "size": 213277,
+            "mtimeMs": 1796621683857.8918
+          },
+          {
+            "name": "plugin_tests.exe.60304.dmp",
+            "size": 212054,
+            "mtimeMs": 1796599249516.3438
+          },
+          {
+            "name": "plugin_tests.exe.60936.dmp",
+            "size": 180341,
+            "mtimeMs": 1796615105320.2244
+          },
+          {
+            "name": "plugin_tests.exe.91248.dmp",
+            "size": 176924,
+            "mtimeMs": 1796599320166.322
+          },
+          {
+            "name": "ruinae_tests.exe.110632.dmp",
+            "size": 120816,
+            "mtimeMs": 1796664007173.69
+          },
+          {
+            "name": "ruinae_tests.exe.32104.dmp",
+            "size": 387988,
+            "mtimeMs": 1796638955767.517
+          },
+          {
+            "name": "ruinae_tests.exe.38328.dmp",
+            "size": 264556,
+            "mtimeMs": 1796638953191.1858
+          },
+          {
+            "name": "ruinae_tests.exe.45124.dmp",
+            "size": 211993,
+            "mtimeMs": 1796599651189.5496
+          },
+          {
+            "name": "ruinae_tests.exe.96732.dmp",
+            "size": 248010,
+            "mtimeMs": 1796599493254.536
+          },
+          {
+            "name": "seraphis_tests.exe.33892.dmp",
+            "size": 103837,
+            "mtimeMs": 1796640832443.547
+          },
+          {
+            "name": "seraphis_tests.exe.59556.dmp",
+            "size": 105609,
+            "mtimeMs": 1796640133807.0676
+          },
+          {
+            "name": "seraphis_tests.exe.62704.dmp",
+            "size": 148285,
+            "mtimeMs": 1796686300977.636
+          },
+          {
+            "name": "seraphis_tests.exe.7556.dmp",
+            "size": 102485,
+            "mtimeMs": 1796685467916.8708
+          }
+        ]
+      },
+      {
+        "dir": "C:\\Users\\scab\\AppData\\Local\\CrashDumps",
+        "state": "present",
+        "files": []
+      }
+    ],
+    "after": [
+      {
+        "dir": "f:/tmp/crashdumps",
+        "state": "present",
+        "files": [
+          {
+            "name": "membrum_tests.exe.17664.dmp",
+            "size": 1248992,
+            "mtimeMs": 1796265097026.137
+          },
+          {
+            "name": "plugin_tests.exe.100068.dmp",
+            "size": 202867,
+            "mtimeMs": 1796684792685.3352
+          },
+          {
+            "name": "plugin_tests.exe.101696.dmp",
+            "size": 201234,
+            "mtimeMs": 1796692458231.59
+          },
+          {
+            "name": "plugin_tests.exe.17340.dmp",
+            "size": 212644,
+            "mtimeMs": 1796621682178.317
+          },
+          {
+            "name": "plugin_tests.exe.26368.dmp",
+            "size": 177318,
+            "mtimeMs": 1796615112788.2456
+          },
+          {
+            "name": "plugin_tests.exe.29872.dmp",
+            "size": 183910,
+            "mtimeMs": 1796618537422.5195
+          },
+          {
+            "name": "plugin_tests.exe.39148.dmp",
+            "size": 196287,
+            "mtimeMs": 1796617309775.9646
+          },
+          {
+            "name": "plugin_tests.exe.45744.dmp",
+            "size": 244558,
+            "mtimeMs": 1796662139710.9973
+          },
+          {
+            "name": "plugin_tests.exe.52200.dmp",
+            "size": 185808,
+            "mtimeMs": 1796621706826.4973
+          },
+          {
+            "name": "plugin_tests.exe.55056.dmp",
+            "size": 213277,
+            "mtimeMs": 1796621683857.8918
+          },
+          {
+            "name": "plugin_tests.exe.60304.dmp",
+            "size": 212054,
+            "mtimeMs": 1796599249516.3438
+          },
+          {
+            "name": "plugin_tests.exe.60936.dmp",
+            "size": 180341,
+            "mtimeMs": 1796615105320.2244
+          },
+          {
+            "name": "plugin_tests.exe.91248.dmp",
+            "size": 176924,
+            "mtimeMs": 1796599320166.322
+          },
+          {
+            "name": "ruinae_tests.exe.110632.dmp",
+            "size": 120816,
+            "mtimeMs": 1796664007173.69
+          },
+          {
+            "name": "ruinae_tests.exe.32104.dmp",
+            "size": 387988,
+            "mtimeMs": 1796638955767.517
+          },
+          {
+            "name": "ruinae_tests.exe.38328.dmp",
+            "size": 264556,
+            "mtimeMs": 1796638953191.1858
+          },
+          {
+            "name": "ruinae_tests.exe.45124.dmp",
+            "size": 211993,
+            "mtimeMs": 1796599651189.5496
+          },
+          {
+            "name": "ruinae_tests.exe.96732.dmp",
+            "size": 248010,
+            "mtimeMs": 1796599493254.536
+          },
+          {
+            "name": "seraphis_tests.exe.33892.dmp",
+            "size": 103837,
+            "mtimeMs": 1796640832443.547
+          },
+          {
+            "name": "seraphis_tests.exe.59556.dmp",
+            "size": 105609,
+            "mtimeMs": 1796640133807.0676
+          },
+          {
+            "name": "seraphis_tests.exe.62704.dmp",
+            "size": 148285,
+            "mtimeMs": 1796686300977.636
+          },
+          {
+            "name": "seraphis_tests.exe.7556.dmp",
+            "size": 102485,
+            "mtimeMs": 1796685467916.8708
+          }
+        ]
+      },
+      {
+        "dir": "C:\\Users\\scab\\AppData\\Local\\CrashDumps",
+        "state": "present",
+        "files": []
+      }
+    ],
+    "newFiles": []
+  },
+  "failures": [],
+  "leftoverProbeRoots": [
+    "krate-demo-appdata-DLpfU3",
+    "krate-demo-appdata-YCN4BF"
+  ],
+  "privateTempRemoved": true,
+  "movedLogs": [],
+  "finishedAt": "2026-12-13T21:22:49.994Z",
+  "pass": true
+}

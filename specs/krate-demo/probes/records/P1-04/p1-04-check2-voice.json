@@ -1,0 +1,35 @@
+{
+  "analysis": "p1-04-check2-voice",
+  "entry": "P1-04",
+  "inputs": [
+    "specs/krate-demo/probes/records/P1-04/p1-04-render-voice-with/result.json",
+    "specs/krate-demo/probes/records/P1-04/p1-04-render-voice-without/result.json"
+  ],
+  "changeOffset": 48000,
+  "with": {
+    "label": "schedule",
+    "wavPath": "F:/tmp/krate-demo-probes/P1-04/render-voice-with.wav",
+    "baseSample": 96000,
+    "entries": 6
+  },
+  "without": {
+    "label": "schedule",
+    "wavPath": "F:/tmp/krate-demo-probes/P1-04/render-voice-without.wav",
+    "baseSample": 96000,
+    "entries": 5
+  },
+  "preNullDb": ">= 300",
+  "postNullDb": 47.41423382146023,
+  "withBase": 96000,
+  "withoutBase": 96000,
+  "verdict": "fail",
+  "bars": [
+    {
+      "sc": "SC-010",
+      "name": "render pair judged (pre and post null depth, verdict)",
+      "pass": true,
+      "detail": "pre >= 300, post 47.41423382146023, fail"
+    }
+  ],
+  "pass": true
+}

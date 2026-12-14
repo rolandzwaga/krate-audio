@@ -1,0 +1,459 @@
+{
+  "job": "p1-10-presets",
+  "entry": "P1-10",
+  "kind": "steps",
+  "stepFile": "p1-10-presets.json",
+  "variant": null,
+  "mode": null,
+  "command": "node apps/krate-demo/probes/driver/probe-driver.mjs --steps apps/krate-demo/probes/host-spike/steps/p1-10-presets.json --record P1-10 --out F:\\tmp\\krate-demo-probes\\P1-10\\p1-10-presets --exe F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe",
+  "exitCode": 0,
+  "timedOut": false,
+  "wallNsProvisional": "30475918800",
+  "childOutputTail": [
+    "P1-10: ok (exit 0)"
+  ],
+  "fr013": {
+    "outcome": "identical",
+    "processesBefore": [],
+    "processesAfter": [],
+    "listings": [
+      "listings-before.json",
+      "listings-after.json"
+    ]
+  },
+  "appData": [
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-cef6nu\\krate-demo-appdata-54MN4g\\appdata"
+  ],
+  "checkRemoved": true,
+  "probeRoots": [
+    {
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-cef6nu\\krate-demo-appdata-54MN4g",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-cef6nu\\krate-demo-appdata-54MN4g\\appdata",
+      "removedBySpike": true,
+      "removedByLauncher": false,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": true
+    }
+  ],
+  "jobTempLeftovers": [],
+  "mediaDir": "F:\\tmp\\krate-demo-probes\\P1-10\\p1-10-presets",
+  "media": [
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-10\\p1-10-presets\\child-stderr.txt",
+      "size": 0,
+      "mtime": "2026-12-13T21:18:06.852Z",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-10\\p1-10-presets\\child-stdout.txt",
+      "size": 19,
+      "mtime": "2026-12-13T21:18:06.852Z",
+      "sha256": "eff2116d31321a18aa20d72ce5e0eef11ff0e97215a12d20ff99c8dc4a6d3bc5"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-10\\p1-10-presets\\command.txt",
+      "size": 291,
+      "mtime": "2026-12-13T21:17:36.446Z",
+      "sha256": "622318d30454c1d6706725fc98243da65798f927610c0381100c215261e95321"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-10\\p1-10-presets\\driver-log.jsonl",
+      "size": 8776,
+      "mtime": "2026-12-13T21:17:36.840Z",
+      "sha256": "a54db142cc56912587d72522707b9383542df82f06beff0b646bad501bdb0cd9"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-10\\p1-10-presets\\run.json",
+      "size": 12536,
+      "mtime": "2026-12-13T21:17:36.862Z",
+      "sha256": "c4647cbcf61f60cfe6be636af90afedb0d40e00774d5311872a48783b8afa2cf"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-10\\p1-10-presets\\spike-log.jsonl",
+      "size": 26505,
+      "mtime": "2026-12-13T21:17:36.841Z",
+      "sha256": "c8272db089e5b22c8a90e0af66385a97be866c98e1d116014b8a851387550339"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-10\\p1-10-presets\\spike-stderr.txt",
+      "size": 0,
+      "mtime": "2026-12-13T21:17:36.466Z",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "F:/tmp/krate-demo-probes/P1-10/run.wav",
+      "size": 14394,
+      "mtime": "2026-12-13T21:17:36.767Z",
+      "sha256": "7f443662a721536d3a1c3f3cae4d5630b346281a3c3c6287bbd00e0851f59a12"
+    }
+  ],
+  "analysis": {
+    "driverRun": {
+      "ok": true,
+      "exitCode": 0,
+      "error": null,
+      "strayStdoutBytes": 0,
+      "probeRootRemoved": true,
+      "kills": [],
+      "wavMayBeTruncated": false
+    },
+    "callCount": 24,
+    "renders": [],
+    "applied": {
+      "lines": 0,
+      "scheduledNotApplied": 0,
+      "recordsDropped": []
+    },
+    "stopSteps": [
+      {
+        "block": 4,
+        "by": "audio",
+        "event": "stop_step",
+        "name": "note_offs",
+        "noteOffs": 0,
+        "ns": "320500516974600",
+        "step": 1,
+        "thread": "ui",
+        "tid": 33896
+      },
+      {
+        "blocks": 7,
+        "by": "audio",
+        "event": "stop_step",
+        "extraBlocks": 2,
+        "lastBlock": 6,
+        "name": "extra_blocks",
+        "ns": "320500517016500",
+        "step": 2,
+        "thread": "ui",
+        "tid": 33896
+      },
+      {
+        "blocks": 7,
+        "by": "writer",
+        "event": "stop_step",
+        "frames": 1792,
+        "graceful": true,
+        "name": "wav_closed",
+        "ns": "320500518405400",
+        "step": 3,
+        "thread": "writer",
+        "tid": 24620
+      },
+      {
+        "by": "ui",
+        "event": "stop_step",
+        "name": "deactivate",
+        "ns": "320500518682800",
+        "setActive": 0,
+        "setProcessing": -2147467263,
+        "step": 4,
+        "thread": "ui",
+        "tid": 33896
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "note_offs",
+        "ns": "320500519254500",
+        "requestedNs": "320500498068100",
+        "step": 1,
+        "thread": "ui",
+        "tid": 33896,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "two_blocks",
+        "ns": "320500519298000",
+        "requestedNs": "320500498068100",
+        "step": 2,
+        "thread": "ui",
+        "tid": 33896,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "wav_closed",
+        "ns": "320500519331000",
+        "requestedNs": "320500498068100",
+        "step": 3,
+        "thread": "ui",
+        "tid": 33896,
+        "via": "ProcessLoop::requestNoteOffsAndStop",
+        "wavPath": "F:/tmp/krate-demo-probes/P1-10/run.wav"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "processing_off_inactive",
+        "ns": "320500519351800",
+        "requestedNs": "320500498068100",
+        "step": 4,
+        "thread": "ui",
+        "tid": 33896,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "event": "stop_step",
+        "name": "editor_closed",
+        "ns": "320500519373600",
+        "skipped": "editor not open",
+        "step": 5,
+        "thread": "ui",
+        "tid": 33896
+      },
+      {
+        "event": "stop_step",
+        "name": "plug_provider_released",
+        "ns": "320500589861200",
+        "step": 6,
+        "thread": "ui",
+        "tid": 33896
+      }
+    ],
+    "stateTransfers": [
+      {
+        "bytes": 626,
+        "event": "state_transfer",
+        "ns": "320500293462500",
+        "thread": "ui",
+        "tid": 33896,
+        "tresult": 0,
+        "where": "FR-020 step 2 (after initialize)"
+      },
+      {
+        "call": "IEditController::setComponentState tresult=0 thread=ui",
+        "event": "state_transfer",
+        "loadPresetOk": true,
+        "ns": "320500485626200",
+        "observed": true,
+        "thread": "ui",
+        "tid": 33896,
+        "where": "PresetFile::loadPreset (component state to controller)"
+      },
+      {
+        "call": "IEditController::setComponentState tresult=0 thread=ui",
+        "event": "state_transfer",
+        "loadPresetOk": true,
+        "ns": "320500491486600",
+        "observed": true,
+        "thread": "ui",
+        "tid": 33896,
+        "where": "PresetFile::loadPreset (component state to controller)"
+      }
+    ],
+    "runFailedLines": [],
+    "presets": [
+      {
+        "path": "plugins/profundum/resources/presets/Sub/Bedrock.vstpreset",
+        "ok": true,
+        "calls": [
+          "FileStream::open",
+          "IComponent::setState tresult=0 thread=ui",
+          "IEditController::setComponentState tresult=0 thread=ui",
+          "PresetFile::loadPreset -> true"
+        ],
+        "thread": "ui",
+        "handlerCalls": [],
+        "error": null,
+        "readback": {
+          "stateBytes": 626,
+          "stateSha256": "555748e0af20b2b4c78a8504f3a6d97394cf7a782244ff83bb7ef99af253ae9f",
+          "values": {
+            "1": 0,
+            "100": 0.5,
+            "105": 0,
+            "420": 0.2954240015263495,
+            "1001": 0
+          }
+        },
+        "live": {
+          "1": 0,
+          "100": 0.5,
+          "105": 0,
+          "420": 0.2954240015263495,
+          "1001": 0
+        },
+        "liveMatchesFresh": true,
+        "stateCalls": [
+          "IComponent::setState tresult=0 thread=ui",
+          "IEditController::setComponentState tresult=0 thread=ui"
+        ]
+      },
+      {
+        "path": "plugins/profundum/resources/presets/Harmonic/Morph Span.vstpreset",
+        "ok": true,
+        "calls": [
+          "FileStream::open",
+          "IComponent::setState tresult=0 thread=ui",
+          "IEditController::setComponentState tresult=0 thread=ui",
+          "PresetFile::loadPreset -> true"
+        ],
+        "thread": "ui",
+        "handlerCalls": [],
+        "error": null,
+        "readback": {
+          "stateBytes": 626,
+          "stateSha256": "60ea1e224087dc7142f75d0949ec0713b2073627e44314d534cd067477b62fa5",
+          "values": {
+            "1": 0,
+            "100": 0.5,
+            "105": 0,
+            "420": 0.19999999896456128,
+            "1001": 0
+          }
+        },
+        "live": {
+          "1": 0,
+          "100": 0.5,
+          "105": 0,
+          "420": 0.19999999896456128,
+          "1001": 0
+        },
+        "liveMatchesFresh": true,
+        "stateCalls": [
+          "IComponent::setState tresult=0 thread=ui",
+          "IEditController::setComponentState tresult=0 thread=ui"
+        ]
+      },
+      {
+        "path": "plugins/membrum/resources/presets/Kit Presets/Acoustic/Acoustic Studio Kit.vstpreset",
+        "ok": false,
+        "calls": [
+          "FileStream::open",
+          "PresetFile::loadPreset -> false"
+        ],
+        "thread": "ui",
+        "handlerCalls": [],
+        "error": null,
+        "readback": {
+          "stateBytes": 626,
+          "stateSha256": "60ea1e224087dc7142f75d0949ec0713b2073627e44314d534cd067477b62fa5",
+          "values": {
+            "1": 0,
+            "100": 0.5,
+            "105": 0,
+            "420": 0.19999999896456128,
+            "1001": 0
+          }
+        },
+        "live": {
+          "1": 0,
+          "100": 0.5,
+          "105": 0,
+          "420": 0.19999999896456128,
+          "1001": 0
+        },
+        "liveMatchesFresh": true,
+        "stateCalls": []
+      }
+    ],
+    "readbacks": [
+      {
+        "stateBytes": 626,
+        "stateSha256": "555748e0af20b2b4c78a8504f3a6d97394cf7a782244ff83bb7ef99af253ae9f",
+        "values": {
+          "1": 0,
+          "100": 0.5,
+          "105": 0,
+          "420": 0.2954240015263495,
+          "1001": 0
+        }
+      },
+      {
+        "stateBytes": 626,
+        "stateSha256": "60ea1e224087dc7142f75d0949ec0713b2073627e44314d534cd067477b62fa5",
+        "values": {
+          "1": 0,
+          "100": 0.5,
+          "105": 0,
+          "420": 0.19999999896456128,
+          "1001": 0
+        }
+      },
+      {
+        "stateBytes": 626,
+        "stateSha256": "60ea1e224087dc7142f75d0949ec0713b2073627e44314d534cd067477b62fa5",
+        "values": {
+          "1": 0,
+          "100": 0.5,
+          "105": 0,
+          "420": 0.19999999896456128,
+          "1001": 0
+        }
+      }
+    ],
+    "expectPresetOk": [
+      true,
+      true,
+      false
+    ],
+    "readbackUnchangedByRefusedPreset": true
+  },
+  "bars": [
+    {
+      "sc": "SC-014",
+      "name": "driver run completed (exit 0, run.json ok)",
+      "pass": true,
+      "detail": "exit 0"
+    },
+    {
+      "sc": "SC-014",
+      "name": "loadPreset results match the expectation",
+      "pass": true,
+      "detail": "got [true,true,false], expected [true,true,false]"
+    },
+    {
+      "sc": "FR-041",
+      "name": "plugins/profundum/resources/presets/Sub/Bedrock.vstpreset: loadPreset called component setState and controller setComponentState, each kResultOk",
+      "pass": true,
+      "detail": "IComponent::setState tresult=0 thread=ui; IEditController::setComponentState tresult=0 thread=ui"
+    },
+    {
+      "sc": "FR-041",
+      "name": "plugins/profundum/resources/presets/Harmonic/Morph Span.vstpreset: loadPreset called component setState and controller setComponentState, each kResultOk",
+      "pass": true,
+      "detail": "IComponent::setState tresult=0 thread=ui; IEditController::setComponentState tresult=0 thread=ui"
+    },
+    {
+      "sc": "FR-041",
+      "name": "plugins/membrum/resources/presets/Kit Presets/Acoustic/Acoustic Studio Kit.vstpreset: a refused preset reached neither setState nor setComponentState",
+      "pass": true,
+      "detail": "none"
+    },
+    {
+      "sc": "SC-014",
+      "name": "plugins/profundum/resources/presets/Sub/Bedrock.vstpreset: live controller values equal the fresh-controller readback within 0.000001",
+      "pass": true,
+      "detail": "live {\"1\":0,\"100\":0.5,\"105\":0,\"420\":0.2954240015263495,\"1001\":0}, fresh {\"1\":0,\"100\":0.5,\"105\":0,\"420\":0.2954240015263495,\"1001\":0}"
+    },
+    {
+      "sc": "SC-014",
+      "name": "plugins/profundum/resources/presets/Harmonic/Morph Span.vstpreset: live controller values equal the fresh-controller readback within 0.000001",
+      "pass": true,
+      "detail": "live {\"1\":0,\"100\":0.5,\"105\":0,\"420\":0.19999999896456128,\"1001\":0}, fresh {\"1\":0,\"100\":0.5,\"105\":0,\"420\":0.19999999896456128,\"1001\":0}"
+    },
+    {
+      "sc": "SC-014",
+      "name": "plugins/membrum/resources/presets/Kit Presets/Acoustic/Acoustic Studio Kit.vstpreset: live controller values equal the fresh-controller readback within 0.000001",
+      "pass": true,
+      "detail": "live {\"1\":0,\"100\":0.5,\"105\":0,\"420\":0.19999999896456128,\"1001\":0}, fresh {\"1\":0,\"100\":0.5,\"105\":0,\"420\":0.19999999896456128,\"1001\":0}"
+    },
+    {
+      "sc": "SC-017",
+      "name": "FR-013 listings: identical, or inconclusive with a Krate module process",
+      "pass": true,
+      "detail": "identical"
+    },
+    {
+      "sc": "SC-017",
+      "name": "every probe root gone after the run",
+      "pass": true,
+      "detail": "krate-demo-appdata-54MN4g: removed by the spike"
+    }
+  ],
+  "pass": true
+}

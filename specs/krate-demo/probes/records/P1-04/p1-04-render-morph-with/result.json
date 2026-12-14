@@ -1,0 +1,245 @@
+{
+  "job": "p1-04-render-morph-with",
+  "entry": "P1-04",
+  "kind": "steps",
+  "stepFile": "p1-04-render-pair-morph.json",
+  "variant": "with",
+  "mode": null,
+  "command": "node apps/krate-demo/probes/driver/probe-driver.mjs --steps apps/krate-demo/probes/host-spike/steps/p1-04-render-pair-morph.json --record P1-04 --variant with --out F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-morph-with --exe F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe",
+  "exitCode": 0,
+  "timedOut": false,
+  "wallNsProvisional": "43703683100",
+  "childOutputTail": [
+    "P1-04: ok (exit 0)"
+  ],
+  "fr013": {
+    "outcome": "identical",
+    "processesBefore": [],
+    "processesAfter": [],
+    "listings": [
+      "listings-before.json",
+      "listings-after.json"
+    ]
+  },
+  "appData": [
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-LKYUJw\\krate-demo-appdata-tWTrFh\\appdata"
+  ],
+  "checkRemoved": true,
+  "probeRoots": [
+    {
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-LKYUJw\\krate-demo-appdata-tWTrFh",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-LKYUJw\\krate-demo-appdata-tWTrFh\\appdata",
+      "removedBySpike": true,
+      "removedByLauncher": false,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": true
+    }
+  ],
+  "jobTempLeftovers": [],
+  "mediaDir": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-morph-with",
+  "media": [
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-morph-with\\child-stderr.txt",
+      "size": 0,
+      "mtime": "2026-12-13T20:08:55.429Z",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-morph-with\\child-stdout.txt",
+      "size": 19,
+      "mtime": "2026-12-13T20:08:55.429Z",
+      "sha256": "db7c3790d3818ed502ffb06d2f1165e5276733dccfe8a8d2b0b93a14ce0b462f"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-morph-with\\command.txt",
+      "size": 326,
+      "mtime": "2026-12-13T20:08:11.805Z",
+      "sha256": "14d6ea9e81c7b58d06e9b5cbfbb5ebff20a54f1f45c01c95a6f789d7797d228b"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-morph-with\\driver-log.jsonl",
+      "size": 20474,
+      "mtime": "2026-12-13T20:08:17.167Z",
+      "sha256": "1d93d4f6f8c7029dc6fce441797fb720e6f6e4df143b479663cbb7a9f7e14291"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-morph-with\\run.json",
+      "size": 8750,
+      "mtime": "2026-12-13T20:08:17.186Z",
+      "sha256": "6343ca26c2b8467c5a4f947164f14f2c98e1297cab842d23bc497196a902f6c9"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-morph-with\\spike-log.jsonl",
+      "size": 269706,
+      "mtime": "2026-12-13T20:08:17.168Z",
+      "sha256": "76b308edf7cad38624beab8d43c95eb7172b0ffdae769219a4a6c7422c026a8e"
+    },
+    {
+      "path": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-morph-with\\spike-stderr.txt",
+      "size": 0,
+      "mtime": "2026-12-13T20:08:11.825Z",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "F:/tmp/krate-demo-probes/P1-04/render-morph-with.wav",
+      "size": 1935418,
+      "mtime": "2026-12-13T20:08:17.096Z",
+      "sha256": "6d6fc81129b65763c0aaca969d39c0baaffdd989f9f9bce8890838c041e2d161"
+    }
+  ],
+  "analysis": {
+    "driverRun": {
+      "ok": true,
+      "exitCode": 0,
+      "error": null,
+      "strayStdoutBytes": 0,
+      "probeRootRemoved": true
+    },
+    "callCount": 53,
+    "renders": [
+      {
+        "label": "schedule",
+        "wavPath": "F:/tmp/krate-demo-probes/P1-04/render-morph-with.wav",
+        "baseSample": 96000,
+        "entries": 4
+      }
+    ],
+    "applied": {
+      "lines": 4,
+      "scheduledNotApplied": 0,
+      "recordsDropped": []
+    },
+    "stopSteps": [
+      {
+        "block": 942,
+        "by": "audio",
+        "event": "stop_step",
+        "name": "note_offs",
+        "noteOffs": 0,
+        "ns": "316340846502800",
+        "step": 1,
+        "thread": "ui",
+        "tid": 28644
+      },
+      {
+        "blocks": 945,
+        "by": "audio",
+        "event": "stop_step",
+        "extraBlocks": 2,
+        "lastBlock": 944,
+        "name": "extra_blocks",
+        "ns": "316340846541200",
+        "step": 2,
+        "thread": "ui",
+        "tid": 28644
+      },
+      {
+        "blocks": 945,
+        "by": "writer",
+        "event": "stop_step",
+        "frames": 241920,
+        "graceful": true,
+        "name": "wav_closed",
+        "ns": "316340846937400",
+        "step": 3,
+        "thread": "writer",
+        "tid": 59112
+      },
+      {
+        "by": "ui",
+        "event": "stop_step",
+        "name": "deactivate",
+        "ns": "316340847156800",
+        "setActive": 0,
+        "setProcessing": -2147467263,
+        "step": 4,
+        "thread": "ui",
+        "tid": 28644
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "note_offs",
+        "ns": "316340847669600",
+        "requestedNs": "316340825415500",
+        "step": 1,
+        "thread": "ui",
+        "tid": 28644,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "two_blocks",
+        "ns": "316340847688500",
+        "requestedNs": "316340825415500",
+        "step": 2,
+        "thread": "ui",
+        "tid": 28644,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "wav_closed",
+        "ns": "316340847704800",
+        "requestedNs": "316340825415500",
+        "step": 3,
+        "thread": "ui",
+        "tid": 28644,
+        "via": "ProcessLoop::requestNoteOffsAndStop",
+        "wavPath": "F:/tmp/krate-demo-probes/P1-04/render-morph-with.wav"
+      },
+      {
+        "detail": "ns is when the call returned; the loop logs each step with its own thread",
+        "event": "stop_step",
+        "name": "processing_off_inactive",
+        "ns": "316340847720400",
+        "requestedNs": "316340825415500",
+        "step": 4,
+        "thread": "ui",
+        "tid": 28644,
+        "via": "ProcessLoop::requestNoteOffsAndStop"
+      },
+      {
+        "event": "stop_step",
+        "name": "editor_closed",
+        "ns": "316340847783200",
+        "skipped": "editor not open",
+        "step": 5,
+        "thread": "ui",
+        "tid": 28644
+      },
+      {
+        "event": "stop_step",
+        "name": "plug_provider_released",
+        "ns": "316340917811400",
+        "step": 6,
+        "thread": "ui",
+        "tid": 28644
+      }
+    ],
+    "runFailedLines": []
+  },
+  "bars": [
+    {
+      "sc": "SC-010",
+      "name": "driver run completed (exit 0, run.json ok)",
+      "pass": true,
+      "detail": "exit 0"
+    },
+    {
+      "sc": "SC-017",
+      "name": "FR-013 listings: identical, or inconclusive with a Krate module process",
+      "pass": true,
+      "detail": "identical"
+    },
+    {
+      "sc": "SC-017",
+      "name": "every probe root gone after the run",
+      "pass": true,
+      "detail": "krate-demo-appdata-tWTrFh: removed by the spike"
+    }
+  ],
+  "pass": true
+}

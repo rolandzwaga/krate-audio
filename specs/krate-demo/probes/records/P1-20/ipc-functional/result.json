@@ -1,0 +1,111 @@
+{
+  "job": "ipc-functional",
+  "entry": "P1-20",
+  "kind": "ipc",
+  "stepFile": null,
+  "variant": null,
+  "mode": "functional",
+  "command": "node apps/krate-demo/probes/ipc/ipc-probe.mjs --mode functional --record F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-20\\ipc-functional\\ipc-probe",
+  "exitCode": 0,
+  "timedOut": false,
+  "wallNsProvisional": "7908236800",
+  "childOutputTail": [
+    "stdio/none/echo: answered 10000/10000, lost 0, duplicated 0, malformed 0, thread ipc; median 41600 ns, p99 196700 ns, max 1267200 ns (provisional, not cited)",
+    "stdio/none/echo_ui: answered 10000/10000, lost 0, duplicated 0, malformed 0, thread ui; median 75900 ns, p99 232900 ns, max 757100 ns (provisional, not cited)",
+    "stdio/loaded/echo: answered 10000/10000, lost 0, duplicated 0, malformed 0, thread ipc; median 45300 ns, p99 158300 ns, max 347700 ns (provisional, not cited)",
+    "stdio/loaded/echo_ui: answered 10000/10000, lost 0, duplicated 0, malformed 0, thread ui; median 79200 ns, p99 254000 ns, max 769100 ns (provisional, not cited)",
+    "socket/none/echo: answered 10000/10000, lost 0, duplicated 0, malformed 0, thread ipc; median 78000 ns, p99 208900 ns, max 1369800 ns (provisional, not cited)",
+    "socket/none/echo_ui: answered 10000/10000, lost 0, duplicated 0, malformed 0, thread ui; median 103600 ns, p99 367300 ns, max 1251400 ns (provisional, not cited)",
+    "socket/loaded/echo: answered 10000/10000, lost 0, duplicated 0, malformed 0, thread ipc; median 68300 ns, p99 213900 ns, max 406800 ns (provisional, not cited)",
+    "socket/loaded/echo_ui: answered 10000/10000, lost 0, duplicated 0, malformed 0, thread ui; median 106900 ns, p99 289500 ns, max 1499300 ns (provisional, not cited)",
+    "ipc-probe functional: ok -> specs\\krate-demo\\probes\\records\\P1-20\\ipc-functional\\ipc-probe\\ipc-functional.json"
+  ],
+  "fr013": {
+    "outcome": "identical",
+    "processesBefore": [],
+    "processesAfter": [],
+    "listings": [
+      "listings-before.json",
+      "listings-after.json"
+    ]
+  },
+  "appData": [
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-ofunzf\\krate-demo-ipc-MJn9Vr\\krate-demo-appdata-W0DUg7\\appdata",
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-ofunzf\\krate-demo-ipc-MJn9Vr\\krate-demo-appdata-bezPvP\\appdata",
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-ofunzf\\krate-demo-ipc-MJn9Vr\\krate-demo-appdata-rXGQpX\\appdata",
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-ofunzf\\krate-demo-ipc-MJn9Vr\\krate-demo-appdata-dN9u8B\\appdata"
+  ],
+  "checkRemoved": true,
+  "probeRoots": [
+    {
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-ofunzf\\krate-demo-ipc-MJn9Vr\\krate-demo-appdata-W0DUg7",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-ofunzf\\krate-demo-ipc-MJn9Vr\\krate-demo-appdata-W0DUg7\\appdata",
+      "removedBySpike": true,
+      "removedByLauncher": false,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": true
+    },
+    {
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-ofunzf\\krate-demo-ipc-MJn9Vr\\krate-demo-appdata-bezPvP",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-ofunzf\\krate-demo-ipc-MJn9Vr\\krate-demo-appdata-bezPvP\\appdata",
+      "removedBySpike": true,
+      "removedByLauncher": false,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": true
+    },
+    {
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-ofunzf\\krate-demo-ipc-MJn9Vr\\krate-demo-appdata-rXGQpX",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-ofunzf\\krate-demo-ipc-MJn9Vr\\krate-demo-appdata-rXGQpX\\appdata",
+      "removedBySpike": true,
+      "removedByLauncher": false,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": true
+    },
+    {
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-ofunzf\\krate-demo-ipc-MJn9Vr\\krate-demo-appdata-dN9u8B",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-ofunzf\\krate-demo-ipc-MJn9Vr\\krate-demo-appdata-dN9u8B\\appdata",
+      "removedBySpike": true,
+      "removedByLauncher": false,
+      "checkRemoved": true,
+      "spikeOwnsRemoval": true
+    }
+  ],
+  "jobTempLeftovers": [],
+  "mediaDir": "F:\\tmp\\krate-demo-probes\\P1-20\\ipc-functional",
+  "media": [],
+  "analysis": {
+    "mode": "functional",
+    "probeRecord": {
+      "path": "F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-20\\ipc-functional\\ipc-probe\\ipc-functional.json",
+      "size": 19381,
+      "mtime": "2026-12-13T21:22:10.202Z",
+      "sha256": "60e1c736159586e4557578b1323aeeffda859986a03deaf052165c44b70ddf8d"
+    },
+    "probePass": true,
+    "probeFailures": [],
+    "privateTempRemoved": true,
+    "leftoverProbeRoots": [],
+    "movedLogs": []
+  },
+  "bars": [
+    {
+      "sc": "SC-015",
+      "name": "ipc-probe --mode functional: exit 0 (its functional bars, plan §3.5)",
+      "pass": true,
+      "detail": "exit 0, record pass true"
+    },
+    {
+      "sc": "SC-017",
+      "name": "FR-013 listings: identical, or inconclusive with a Krate module process",
+      "pass": true,
+      "detail": "identical"
+    },
+    {
+      "sc": "SC-017",
+      "name": "every probe root gone after the run",
+      "pass": true,
+      "detail": "krate-demo-appdata-W0DUg7: removed by the spike, krate-demo-appdata-bezPvP: removed by the spike, krate-demo-appdata-rXGQpX: removed by the spike, krate-demo-appdata-dN9u8B: removed by the spike"
+    }
+  ],
+  "pass": true
+}

@@ -1,0 +1,1 @@
+node apps/krate-demo/probes/ipc/ipc-probe.mjs --mode functional --record F:\projects\iterum\specs\krate-demo\probes\records\P1-20\ipc-functional\ipc-probe

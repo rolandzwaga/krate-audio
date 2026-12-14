@@ -1,0 +1,72 @@
+{
+  "session": "A",
+  "command": "node F:\\projects\\iterum\\specs\\krate-demo-phase1\\evidence\\lane-l1-window-roundtrip.js",
+  "presetBedrock": {
+    "calls": [
+      "FileStream::open",
+      "IComponent::setState tresult=0 thread=ui",
+      "IEditController::setComponentState tresult=0 thread=ui",
+      "PresetFile::loadPreset -> true"
+    ],
+    "handlerCalls": [],
+    "ok": true,
+    "path": "plugins/profundum/resources/presets/Sub/Bedrock.vstpreset",
+    "pendingHandlerCalls": [],
+    "thread": "ui"
+  },
+  "presetMorphSpan": {
+    "calls": [
+      "FileStream::open",
+      "IComponent::setState tresult=0 thread=ui",
+      "IEditController::setComponentState tresult=0 thread=ui",
+      "PresetFile::loadPreset -> true"
+    ],
+    "handlerCalls": [],
+    "ok": true,
+    "path": "plugins/profundum/resources/presets/Harmonic/Morph Span.vstpreset",
+    "pendingHandlerCalls": [],
+    "thread": "ui"
+  },
+  "captures": [
+    {
+      "label": "preset-bedrock",
+      "png": {
+        "path": "F:/tmp/krate-demo-probes/P1-10/preset-bedrock.png",
+        "size": 26439,
+        "sha256": "8a9d0a9ccab88396c111bd55a1a51da452419806e98f9aff3e3a0f1d0d4da7e7"
+      }
+    },
+    {
+      "label": "preset-morph-span",
+      "png": {
+        "path": "F:/tmp/krate-demo-probes/P1-10/preset-morph-span.png",
+        "size": 26443,
+        "sha256": "13a819e7cc364c23f3d66e4905bd42b06dbd157f7e67c186d69b18b4e79d115e"
+      }
+    }
+  ],
+  "rectDiffs": [
+    {
+      "from": "edittarget-a",
+      "to": "preset-bedrock",
+      "counts": {
+        "VoiceMode": 2597,
+        "MacroWeight": 104,
+        "MorphPosition slider": 6248,
+        "MorphPosition read-out": 101,
+        "MorphEditTarget": 0
+      }
+    },
+    {
+      "from": "preset-bedrock",
+      "to": "preset-morph-span",
+      "counts": {
+        "VoiceMode": 0,
+        "MacroWeight": 0,
+        "MorphPosition slider": 0,
+        "MorphPosition read-out": 0,
+        "MorphEditTarget": 0
+      }
+    }
+  ]
+}

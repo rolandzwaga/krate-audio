@@ -1,0 +1,18 @@
+{
+  "lane": "L2",
+  "fr055": {
+    "interactionVideoSeconds": [
+      6.5527972,
+      33.801635
+    ],
+    "menu": "no",
+    "tooltip": "no",
+    "answeredBy": "the user (FR-055); the agent claims nothing from the metrics"
+  },
+  "recording": {
+    "path": "F:/tmp/krate-demo-probes/P1-14/2026-12-13 23-34-44.mp4",
+    "exists": true,
+    "size": 50109164,
+    "sha256": "bb0a3b48b63740ded3523ab85d8ba6cf3d3d65c6a51b1a4344cf23231c4bcb0b"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "probe": 1,
+  "module": "build/windows-x64-release/VST3/Release/Profundum.vst3",
+  "uid": "94C64960F7E844BEB439A0F395AF84C9",
+  "plugin": "Profundum",
+  "mode": "window",
+  "seedUpdateCheck": false,
+  "steps": [
+    { "call": "load", "params": { "sampleRate": 48000, "blockSize": 256 } },
+    { "call": "process_start", "params": { "wavPath": "F:/tmp/krate-demo-probes/P1-23/run.wav" } },
+    { "call": "editor_open", "saveAs": "editor" },
+    { "waitSamples": 480000 },
+    { "call": "capture", "params": { "path": "F:/tmp/krate-demo-probes/P1-23/opening.bmp", "label": "dedicated-opening" } },
+    { "snapshot": "appdata", "saveAs": "appdataBeforeStop" },
+    { "call": "stop" }
+  ]
+}

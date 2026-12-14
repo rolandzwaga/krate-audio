@@ -1,0 +1,55 @@
+{
+  "probe": 1,
+  "module": "build/windows-x64-release/VST3/Release/Profundum.vst3",
+  "uid": "94C64960F7E844BEB439A0F395AF84C9",
+  "plugin": "Profundum",
+  "mode": "headless",
+  "variants": ["routes", "fresh-default", "fresh-preset"],
+  "comment": "P1-11 (FR-042, FR-043): the three reset routes and their fresh references. The render is note 36 on at 0, off at 48000, then 48000 more samples. routes: set_state with the initial bytes and preset (Bedrock) each render relative (the loop keeps running through them, startDelaySamples 25600); recreate restarts the sample count, so its render is anchored at 96000 (PD15), as are the fresh-default and fresh-preset references. Preset paths are relative to the repo root.",
+  "steps": [
+    { "call": "load", "params": { "classId": "94C64960F7E844BEB439A0F395AF84C9", "sampleRate": 48000, "blockSize": 256 } },
+    { "call": "get_state", "saveAs": "initial", "variant": "routes" },
+    { "call": "load_preset", "params": { "path": "plugins/profundum/resources/presets/Sub/Bedrock.vstpreset" }, "variant": "fresh-preset" },
+    { "call": "process_start", "params": { "wavPath": "F:/tmp/krate-demo-probes/P1-11/${variant}.wav" } },
+
+    { "call": "reset", "params": { "route": "set_state", "bytesBase64": { "ref": "initial.bytesBase64" } }, "variant": "routes" },
+    {
+      "variant": "routes",
+      "schedule": {
+        "startDelaySamples": 25600,
+        "entries": [
+          { "offset": 0, "op": "note_on", "channel": 0, "pitch": 36, "velocity": 0.7874015748031497, "comment": "velocity 100/127" },
+          { "offset": 48000, "op": "note_off", "channel": 0, "pitch": 36, "velocity": 0 }
+        ]
+      }
+    },
+    { "waitSamples": { "ref": "schedule.end", "plus": 48000 }, "variant": "routes" },
+
+    { "call": "reset", "params": { "route": "preset", "presetPath": "plugins/profundum/resources/presets/Sub/Bedrock.vstpreset" }, "variant": "routes" },
+    {
+      "variant": "routes",
+      "schedule": {
+        "startDelaySamples": 25600,
+        "entries": [
+          { "offset": 0, "op": "note_on", "channel": 0, "pitch": 36, "velocity": 0.7874015748031497 },
+          { "offset": 48000, "op": "note_off", "channel": 0, "pitch": 36, "velocity": 0 }
+        ]
+      }
+    },
+    { "waitSamples": { "ref": "schedule.end", "plus": 48000 }, "variant": "routes" },
+
+    { "call": "reset", "params": { "route": "recreate" }, "variant": "routes" },
+    {
+      "comment": "every variant: after recreate (routes), or after process_start (fresh-default, fresh-preset)",
+      "schedule": {
+        "anchorSample": 96000,
+        "entries": [
+          { "offset": 0, "op": "note_on", "channel": 0, "pitch": 36, "velocity": 0.7874015748031497 },
+          { "offset": 48000, "op": "note_off", "channel": 0, "pitch": 36, "velocity": 0 }
+        ]
+      }
+    },
+    { "waitSamples": { "ref": "schedule.end", "plus": 48000 } },
+    { "call": "stop" }
+  ]
+}
