@@ -10,7 +10,7 @@ verdicts under FR-083; Q1's `**Mechanism:**` is used only for the verdict `open 
 Draft of 2026-12-13 (task T053): the Option B columns are copied verbatim from `specs/krate-demo/probes/records/P1-24/reaper.md`
 (T037) and `specs/krate-demo/probes/records/P1-24/carla.md` (T038); the Option A cells and the research answers cite
 the headless entries of T051 and repo files re-opened for this draft. A cell, answer or ruling that waits for a lane
-reads `pending: L<n>`; the main loop fills it at "records close" (`specs/krate-demo-phase1/evidence/lanes.md`).
+reads `pending: L<n>`; the main loop fills it at "records close" (`specs/krate-demo-phase1/evidence/lanes.md`). Records close ran on 2026-12-14: every lane cell, answer and ruling is filled from the lane entries of results.md; D1 waits for the user's Q1 decision.
 
 ## Criteria (plan §7.1)
 
@@ -21,9 +21,9 @@ reads `pending: L<n>`; the main loop fills it at "records close" (`specs/krate-d
 | Parameter automation / control access | A host set is one IParameterChanges point in the next block plus IEditController::setParamNormalized, both on the ui thread, addressed by ParamID, readback within 1e-6 for parameters 100, 1 and 105 (P1-03); one uploaded schedule applied 26 of 26 entries on their scheduled sample, 0 mismatched (P1-07, record p1-32-schedule); render pairs of FR-031 check 2 in P1-04 | ReaScript TrackFX_SetParamNormalized(track, fx, param, value) sets a normalized value addressed by FX index and parameter index, not by VST3 ParamID; TrackFX_GetParamIdent and TrackFX_GetParamFromIdent map a parameter to an "identifying string", and the page does not say whether that string is the VST3 ParamID (https://www.reaper.fm/sdk/reascript/reascripthelp.html, REAPER v7.86; https://github.com/justinfrankel/reaper-sdk/blob/61cc0d4ada1e4d8438186ed8ba5e5f9d72b148b9/sdk/reaper_plugin_functions.h#L7765). The page gives this call no sample or block timing; timed changes would be written as FX envelopes, GetFXEnvelope plus InsertEnvelopePoint (https://github.com/justinfrankel/reaper-sdk/blob/61cc0d4ada1e4d8438186ed8ba5e5f9d72b148b9/sdk/reaper_plugin_functions.h#L1787). OSC: the shipped OSC surface maps the FX_PARAM_VALUE pattern to TrackFX_SetParamNormalized (https://github.com/justinfrankel/reaper-sdk/blob/61cc0d4ada1e4d8438186ed8ba5e5f9d72b148b9/reaper-plugins/reaper_csurf/csurf_osc.cpp#L2468-L2520), with the messages defined by .ReaperOSC pattern files (https://www.reaper.fm/sdk/osc/osc.php, v7.86). Web remote: SET/TRACK covers VOL, PAN, WIDTH, MUTE, SOLO, FX (enable), RECARM, RECMON, SEL and SEND, no FX parameter (https://github.com/justinfrankel/reaper-sdk/blob/61cc0d4ada1e4d8438186ed8ba5e5f9d72b148b9/reaper-plugins/reaper_csurf/csurf_www.cpp#L222-L330). | out of process, OSC `/<name>/<pluginId>/set_parameter_value` with types `if` (parameter index, value) calls `plugin->setParameterValue(index, value, ...)` (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/engine/CarlaEngineOscHandlers.cpp#L680-L692, path parsing #L100-L160, method table #L168-L203); in process, the C API `carla_set_parameter_value(handle, pluginId, parameterId, value)` where `parameterId` is the "Parameter index" (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/CarlaHost.h#L1000-L1007). Neither carries a sample offset or a block number, so the change lands at a block the caller does not choose; addressing is by Carla's parameter index, not the VST3 `ParamID`. OSC is enabled and its TCP/UDP ports set by `ENGINE_OPTION_OSC_ENABLED` / `ENGINE_OPTION_OSC_PORT_TCP` / `ENGINE_OPTION_OSC_PORT_UDP` (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/CarlaBackend.h#L1412-L1434). |
 | MIDI injection | Three notes on the sample clock, onsets 48, 96 and 48 samples after their scheduled samples, rise 89.92 to 90.53 dB, in both runs (P1-07); the onsets of the two runs equal and the two WAVs null at >= 300 dB (P1-08) | StuffMIDIMessage(mode, msg1, msg2, msg3) "Stuffs a 3 byte MIDI message into either the Virtual MIDI Keyboard queue, or the MIDI-as-control input queue, or sends to a MIDI hardware output", with no time argument (https://www.reaper.fm/sdk/reascript/reascripthelp.html, REAPER v7.86; https://github.com/justinfrankel/reaper-sdk/blob/61cc0d4ada1e4d8438186ed8ba5e5f9d72b148b9/sdk/reaper_plugin_functions.h#L6704). OSC VKB_MIDI_NOTE, CC, PITCH and the rest go into the same keyboard queue (https://github.com/justinfrankel/reaper-sdk/blob/61cc0d4ada1e4d8438186ed8ba5e5f9d72b148b9/reaper-plugins/reaper_csurf/csurf_osc.cpp#L2849-L2907). Timed notes would be written into the project as a MIDI item, CreateNewMIDIItemInProj plus MIDI_InsertNote at PPQ positions (https://github.com/justinfrankel/reaper-sdk/blob/61cc0d4ada1e4d8438186ed8ba5e5f9d72b148b9/sdk/reaper_plugin_functions.h#L5019); the timing of the live queue is not documented (https://www.reaper.fm/sdk/reascript/reascripthelp.html). | OSC `note_on` (types `iii`: channel, note, velocity) and `note_off` call `sendMidiSingleNote` (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/engine/CarlaEngineOscHandlers.cpp#L766-L779); C API `carla_send_midi_note(handle, pluginId, channel, note, velocity)`, velocity 0 = note-off, with no time argument (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/CarlaHost.h#L1111-L1121). The note is appended to a queue (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/plugin/CarlaPlugin.cpp#L2361-L2374); the native VST3 path drains it only when `extNotes.mutex.tryLock()` succeeds and writes each event zeroed apart from channel, pitch and velocity, so its sample offset is 0 (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/plugin/CarlaPluginVST3.cpp#L1396-L1424): timing is block-quantised and a failed `tryLock` defers it to a later block, so deterministic note timing is not available through either route. |
 | Plugin state / preset loading | PresetFile::loadPreset (`extern/vst3sdk/public.sdk/source/vst/vstpresetfile.h:186`) returned true for two Profundum presets and false for a Membrum preset, which left the state unchanged (P1-10); set_state, preset and recreate reset routes (P1-11); a non-automatable parameter set and read back (P1-12) | TrackFX_SetPreset "Activate a preset with the name shown in the REAPER dropdown. Full paths to .vstpreset files are also supported for VST3 plug-ins." (https://www.reaper.fm/sdk/reascript/reascripthelp.html, REAPER v7.86; https://github.com/justinfrankel/reaper-sdk/blob/61cc0d4ada1e4d8438186ed8ba5e5f9d72b148b9/sdk/reaper_plugin_functions.h#L7781). TrackFX_GetNamedConfigParm / TrackFX_SetNamedConfigParm read and write "vst_chunk[_program] : base64-encoded VST-specific chunk" (https://github.com/justinfrankel/reaper-sdk/blob/61cc0d4ada1e4d8438186ed8ba5e5f9d72b148b9/sdk/reaper_plugin_functions.h#L7695). A .vstpreset passed on the command line is applied to a new track, "supported since build 6.43" (https://github.com/ReaTeam/Doc/blob/a282e2a121b4459a7770bdb629f630289378df31/REAPER-CLI.md, a community transcription of REAPER's own command-line help). | over OSC only `set_program` / `set_midi_program`; `set_custom_data` and `set_chunk` are stubs that return 0 ("TODO", https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/engine/CarlaEngineOscHandlers.cpp#L192-L199). The C API has `carla_load_plugin_state` (Carla's own plugin-state file), `carla_load_project` and `carla_set_chunk_data` (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/CarlaHost.h#L515-L519, #L680-L686, #L1083-L1089). The native `CarlaPluginVST3::setChunkData` is commented out at this tag (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/plugin/CarlaPluginVST3.cpp#L720-L724); the JUCE path implements it with `setStateInformation` (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/plugin/CarlaPluginJuce.cpp#L428-L438). The string `vstpreset` occurs in neither `CarlaHost.h` nor `CarlaPluginVST3.cpp` nor `CarlaPluginJuce.cpp` at the tag, so `.vstpreset` loading is not offered (same three URLs). |
-| Audio routing and capture | The host writes its own WAV: 48000 Hz, 2 channels, format tag 3, 32 bit, frames = blocks x 256 (P1-02); two runs null at >= 300 dB on both channels (P1-08); the device, virtual-device and OBS routes are documented in P1-09, whose OBS assessment (L2 item 2) is pending: L2 | an offline render to a file is documented: "-renderproject filename.rpp : render project and exit" (https://github.com/ReaTeam/Doc/blob/a282e2a121b4459a7770bdb629f630289378df31/REAPER-CLI.md), with the target set through GetSetProjectInfo_String keys RENDER_FILE, RENDER_PATTERN and RENDER_FORMAT (https://github.com/justinfrankel/reaper-sdk/blob/61cc0d4ada1e4d8438186ed8ba5e5f9d72b148b9/sdk/reaper_plugin_functions.h#L3135, REAPER v7.86 API). Whether an offline render is repeatable sample for sample, and a real-time capture route beside the recorded window, are not documented on these pages (https://www.reaper.fm/sdk/reascript/reascripthelp.html). | output goes to an engine audio driver chosen by `ENGINE_OPTION_AUDIO_DRIVER` / `ENGINE_OPTION_AUDIO_DEVICE` (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/CarlaBackend.h#L1400-L1410), or a "Dummy" driver (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/engine/CarlaEngine.cpp#L323-L324); `CarlaHost.h` at the tag exports no offline-render, freewheel or record-to-file function (its only `render` export is `carla_render_inline_display`, https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/CarlaHost.h#L937), so capture would be a device or loopback route outside Carla, as P1-09 examines. |
-| Window management | pending: L1 | TrackFX_Show "showflag=... =2 for hide floating window(index valid), =3 for show floating window (index valid)" and TrackFX_GetFloatingWindow "returns HWND of floating window for effect index, if any" (https://github.com/justinfrankel/reaper-sdk/blob/61cc0d4ada1e4d8438186ed8ba5e5f9d72b148b9/sdk/reaper_plugin_functions.h#L7797, REAPER v7.86 API). The v7.86 API page has no function that sets that window's position, size or focus (searched for "SetWindowPos" and "window position"), so anything beyond show and hide would need the OS window API on the returned HWND, which the cross-platform rule forbids for Krate code (https://www.reaper.fm/sdk/reascript/reascripthelp.html). | `carla_show_custom_ui`, `carla_set_custom_ui_title` and `carla_embed_custom_ui` ("very experimental and subject to change") (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/CarlaHost.h#L1124-L1142), plus `ENGINE_OPTION_UIS_ALWAYS_ON_TOP` (default yes) and `ENGINE_OPTION_FRONTEND_WIN_ID` (parent window for plugin UIs) (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/CarlaBackend.h#L1359-L1363, #L1484-L1487); no export sets a plugin window's position or size (the only `_pos` export is `carla_patchbay_set_group_pos`, a patchbay canvas position, https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/CarlaHost.h#L569), and there is no OSC method for the UI (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/engine/CarlaEngineOscHandlers.cpp#L168-L203). |
-| Headless or unattended operation | pending: L4 | "reaper.exe projectfile.rpp scriptfile.lua" runs a script after loading a project "Since build 6.80", with -nosplash, -ignoreerrors, "-cfgfile file.ini : use full path for alternate resource directory" (which would keep a test off the user's own REAPER settings), -renderproject and -close with its :nosave and :exit arguments ("since 7.29") (https://github.com/ReaTeam/Doc/blob/a282e2a121b4459a7770bdb629f630289378df31/REAPER-CLI.md, community transcription, not a Cockos page). No option that runs without a main window is listed there (https://github.com/ReaTeam/Doc/blob/a282e2a121b4459a7770bdb629f630289378df31/REAPER-CLI.md). | "ways to run without audio, aka dummy driver, in order to detect leaks and memory issues" and "The backend can be running in one machine, while the frontend is in another" (https://kx.studio/Applications:Carla, version 2.5.10); a program can start the engine without the GUI through `carla_standalone_host_init` and `carla_engine_init(handle, driverName, clientName)`, and must "call carla_engine_idle() at regular intervals afterwards" (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/CarlaHost.h#L394-L410). Unattended start, project load and exit of the Carla application itself from the command line: not verified: no documentation page states its command-line options. |
+| Audio routing and capture | The host writes its own WAV: 48000 Hz, 2 channels, format tag 3, 32 bit, frames = blocks x 256 (P1-02); two runs null at >= 300 dB on both channels (P1-08); the device, virtual-device and OBS routes are documented in P1-09; L2 assessed the OBS route (FR-050 item 2): the spike plays to no device, so OBS had no audio of it to capture (P1-14), and the WAV started 9901.931633 ms before the OBS video in that run, a per-run origin gap with a spread of 0.4819999999999709 ms over 20 changes (P1-17) | an offline render to a file is documented: "-renderproject filename.rpp : render project and exit" (https://github.com/ReaTeam/Doc/blob/a282e2a121b4459a7770bdb629f630289378df31/REAPER-CLI.md), with the target set through GetSetProjectInfo_String keys RENDER_FILE, RENDER_PATTERN and RENDER_FORMAT (https://github.com/justinfrankel/reaper-sdk/blob/61cc0d4ada1e4d8438186ed8ba5e5f9d72b148b9/sdk/reaper_plugin_functions.h#L3135, REAPER v7.86 API). Whether an offline render is repeatable sample for sample, and a real-time capture route beside the recorded window, are not documented on these pages (https://www.reaper.fm/sdk/reascript/reascripthelp.html). | output goes to an engine audio driver chosen by `ENGINE_OPTION_AUDIO_DRIVER` / `ENGINE_OPTION_AUDIO_DEVICE` (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/CarlaBackend.h#L1400-L1410), or a "Dummy" driver (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/engine/CarlaEngine.cpp#L323-L324); `CarlaHost.h` at the tag exports no offline-render, freewheel or record-to-file function (its only `render` export is `carla_render_inline_display`, https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/CarlaHost.h#L937), so capture would be a device or loopback route outside Carla, as P1-09 examines. |
+| Window management | The host owns the editor window: the spike opened Profundum's editor in its own window (VSTSDK WindowClass, client 960 x 600, a known title), read its client size and the monitor scale 1.25, never forwarded that scale, and set the content scale to 1.0 and 2.0 itself, with kResultOk each time (P1-13); it captured the client area with PrintWindow and the editor was visible in it (P1-04, `apps/krate-demo/probes/host-spike/src/client_capture.cpp:178`) | TrackFX_Show "showflag=... =2 for hide floating window(index valid), =3 for show floating window (index valid)" and TrackFX_GetFloatingWindow "returns HWND of floating window for effect index, if any" (https://github.com/justinfrankel/reaper-sdk/blob/61cc0d4ada1e4d8438186ed8ba5e5f9d72b148b9/sdk/reaper_plugin_functions.h#L7797, REAPER v7.86 API). The v7.86 API page has no function that sets that window's position, size or focus (searched for "SetWindowPos" and "window position"), so anything beyond show and hide would need the OS window API on the returned HWND, which the cross-platform rule forbids for Krate code (https://www.reaper.fm/sdk/reascript/reascripthelp.html). | `carla_show_custom_ui`, `carla_set_custom_ui_title` and `carla_embed_custom_ui` ("very experimental and subject to change") (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/CarlaHost.h#L1124-L1142), plus `ENGINE_OPTION_UIS_ALWAYS_ON_TOP` (default yes) and `ENGINE_OPTION_FRONTEND_WIN_ID` (parent window for plugin UIs) (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/CarlaBackend.h#L1359-L1363, #L1484-L1487); no export sets a plugin window's position or size (the only `_pos` export is `carla_patchbay_set_group_pos`, a patchbay canvas position, https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/CarlaHost.h#L569), and there is no OSC method for the UI (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/engine/CarlaEngineOscHandlers.cpp#L168-L203). |
+| Headless or unattended operation | A window-mode run completes with nobody at the machine and on a locked workstation: in the hands-off run and in the run made while the session was locked (Winlogon lock 23:54:09, unlock 00:00:06), the spike exited 0, the WAV was complete (3289344 and 3287040 frames = blocks x 256) and OBS window capture recorded 3995 frames with the editor in all six sampled frames (P1-19); every headless probe runs from one Node command (P1-01 to P1-03, P1-07) | "reaper.exe projectfile.rpp scriptfile.lua" runs a script after loading a project "Since build 6.80", with -nosplash, -ignoreerrors, "-cfgfile file.ini : use full path for alternate resource directory" (which would keep a test off the user's own REAPER settings), -renderproject and -close with its :nosave and :exit arguments ("since 7.29") (https://github.com/ReaTeam/Doc/blob/a282e2a121b4459a7770bdb629f630289378df31/REAPER-CLI.md, community transcription, not a Cockos page). No option that runs without a main window is listed there (https://github.com/ReaTeam/Doc/blob/a282e2a121b4459a7770bdb629f630289378df31/REAPER-CLI.md). | "ways to run without audio, aka dummy driver, in order to detect leaks and memory issues" and "The backend can be running in one machine, while the frontend is in another" (https://kx.studio/Applications:Carla, version 2.5.10); a program can start the engine without the GUI through `carla_standalone_host_init` and `carla_engine_init(handle, driverName, clientName)`, and must "call carla_engine_idle() at regular intervals afterwards" (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/CarlaHost.h#L394-L410). Unattended start, project load and exit of the Carla application itself from the command line: not verified: no documentation page states its command-line options. |
 | Stability and maintainability | The client survived a simulated crash (spike exit 3235774465, detected as "channel closed") and a simulated hang (call timeout after 2000 ms, then killed), and kept both spike logs (P1-22); the host is our code on the SDK hosting classes (`extern/vst3sdk/public.sdk/source/vst/hosting/plugprovider.h:36`); SDK maintenance in P1-25 | v7.86 released 2026-11-13 (https://www.reaper.fm/download.php); the extension SDK repository head 61cc0d4 is dated 2026-11-13 (https://github.com/justinfrankel/reaper-sdk/commit/61cc0d4ada1e4d8438186ed8ba5e5f9d72b148b9). The API page itself says "NOTE: this file may not the latest version of this documentation" (https://www.reaper.fm/sdk/reascript/reascripthelp.html, REAPER v7.86). Project state lives in REAPER's .rpp and its resource directory, not in Krate code; behaviour across REAPER updates was not measured (https://www.reaper.fm/sdk/reascript/reascripthelp.html). | releases v2.5.8 (2024-01-18), v2.5.9 (2024-09-22), v2.5.10 (2025-07-31) (https://github.com/falkTX/Carla/releases/tag/v2.5.10); the README lists plugin bridges and transport sync as "In experimental phase / work in progress" (https://github.com/falkTX/Carla/blob/v2.5.10/README.md); VST3 behaviour depends on the build (JUCE or native path, row 1), and the native path still lacks `setChunkData` (row 5). One maintainer holds the copyright (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/CarlaHost.h#L3). |
 | Ease of automated testing | Every headless probe ran unattended from one Node command with machine-checked bars and recorded verdicts (P1-01 to P1-03, P1-07, P1-08, P1-10 to P1-12, P1-20 to P1-22); CI is measured by Phase 5's krate_demo_host_tests against the fixture plugin (`specs/Krate-demo-roadmap.md:971`) and Phase 4's demo-ci.yml (`specs/Krate-demo-roadmap.md:928`) | not verified: no Cockos page on CI runners or unattended licensing was found; the only licence terms stated are the 60-day evaluation and the paid licences (https://www.reaper.fm/purchase.php, read 2026-12-13). | the dummy driver exists for running "without audio" (https://kx.studio/Applications:Carla, version 2.5.10, and https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/engine/CarlaEngine.cpp#L323-L324), and the repository builds in GitHub Actions (`build.yml` badge, https://github.com/falkTX/Carla/blob/v2.5.10/README.md); a CI job would first have to install or build Carla on each OS, since it is not installed here (plan.md §5). |
 | Addendum: invoke the Presentation API | In process: the host holds the plugin's IEditController (`extern/vst3sdk/public.sdk/source/vst/hosting/plugprovider.h:55`) and calls it on its ui thread (P1-03: 6 controller calls, 0 off the ui thread); the Presentation API itself is Phase 3's | only through the plugin's own cooperation: REAPER's documented VST3 interfaces hand the plugin's controller REAPER's extension API (IReaperHostApplication::getReaperApi) but hand no script or extension the plugin's IEditController; the route and its cost are the paragraph under row 12 (https://github.com/justinfrankel/reaper-sdk/blob/61cc0d4ada1e4d8438186ed8ba5e5f9d72b148b9/sdk/reaper_vst3_interfaces.h#L4-L13). | out of process, no: the OSC method table is fixed (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/engine/CarlaEngineOscHandlers.cpp#L168-L203) and every other method goes to `plugin->handleOscMessage` (#L205-L206), whose base implementation does nothing (https://github.com/falkTX/Carla/blob/v2.5.10/source/backend/plugin/CarlaPlugin.cpp#L2353-L2356) and which neither `CarlaPluginVST3.cpp` nor `CarlaPluginJuce.cpp` overrides (no occurrence of `handleOscMessage` in either file at the tag). In process, yes: through the mechanism of row 12. |
@@ -38,13 +38,13 @@ refuses the system VST3 folders (P1-01: Profundum loaded, every setup call on th
 IAudioProcessor::setProcessing(true), -2147467263; 7 of 7 SC-005 refusal cases exit 3 with 0 module_create lines). Its
 device-free process loop at 48000 / 256 processed every block of a 60 s run and wrote the WAV (P1-02: 11257 blocks,
 2881792 frames); it sets parameters and sends notes on the sample clock (P1-03, P1-07, P1-08) and loads presets and
-resets state (P1-10, P1-11). The editor half (the window, the custom controls, the scale) is pending: L1 (P1-04, P1-13).
+resets state (P1-10, P1-11). In window mode it opened the editor, and host-originated changes updated its custom controls with no GUI interaction (FR-031 checks 3 and 4 pass, P1-04), at a content scale the host fixed at 1.0 although the monitor is at 1.25 (P1-13).
 
 ### R2
 
 Answered by the plan §7.1 comparison under FR-083: the in-process extension row reads `has` for REAPER and for Carla
 (P1-24), so R2 goes to the user with Q1 (verdict "open for the user", below). The exit criterion Q1 also needs (SC-011)
-is pending: L1 (P1-04).
+is met (P1-04).
 
 ### R3
 
@@ -66,7 +66,7 @@ channels, rise 89.92 to 90.53 dB, spacing 88870 samples = tail 64870 + 24000 (P1
 Functionally yes: newline-delimited JSON-RPC over stdio and over a 127.0.0.1 socket answered 10000 of 10000 round trips
 in each of the eight series (echo and echo_ui; no module, and Profundum loaded at 48000 / 256), with 0 lost, 0 late, 0
 duplicated and 0 malformed (P1-20); a probe-version mismatch is refused with -32001 "probe version mismatch" and the
-spike keeps running (P1-21). The latency figures are pending: L5 (P1-20).
+spike keeps running (P1-21). In the L5 run made alone, the stdio `echo` median was 32600 ns with no module and 36800 ns with Profundum loaded, the socket's 63800 ns in both conditions, and every series stayed within 224100 ns at p99 (P1-20).
 
 ### R6
 
@@ -85,8 +85,8 @@ each preset load equal a fresh controller's readback of the resulting state (P1-
 
 For host-originated sets of 100, 1 and 105 Profundum called nothing on the component handler (0 handler lines, 0
 output parameter changes, P1-03). Each set of the non-automatable 1001 made it call restartComponent with flags 4
-(kParamValuesChanged, `extern/vst3sdk/pluginterfaces/vst/ivsteditcontroller.h:134`) on the ui thread (P1-12). Whether
-the editor follows a host-originated set is pending: L1 (P1-04 checks 3 and 4).
+(kParamValuesChanged, `extern/vst3sdk/pluginterfaces/vst/ivsteditcontroller.h:134`) on the ui thread (P1-12). The
+editor follows a host-originated set with no component-handler call: checks 3 and 4 pass for VoiceMode, MacroWeight, the MorphPosition slider and its read-out "60%" (P1-04), and the Edit Target segment button follows each set of 1001 (P1-12).
 
 ### R8
 
@@ -103,36 +103,36 @@ its scheduled sample), and four MacroWeight points 256 samples apart went one pe
 controller half ended at each ramp's last value (P1-06). The spike caps a parameter at 5 points per block (P1-06).
 The only host-to-plugin edit bracket VST3 has is the optional IEditControllerHostEditing (beginEditFromHost /
 endEditFromHost, `extern/vst3sdk/pluginterfaces/vst/ivsteditcontroller.h:708-718`), which no plugin under `plugins/`
-implements; Profundum sent no beginEdit / performEdit / endEdit for a host set (P1-06). The plugin's gesture during a real drag is
-pending: L1 (P1-06). Ramps as demo actions are Phases 5 and 7.
+implements; Profundum sent no beginEdit / performEdit / endEdit for a host set (P1-06). During a real drag of MacroWeight, Profundum sent beginEdit, 38 performEdit
+(0.5099999904632568 rising to 1) and endEdit on the ui thread, and the spike forwarded each performEdit to the processor (P1-06). Ramps as demo actions are Phases 5 and 7.
 
 ### R10
 
-pending: L1, L2
+The editor shows a host-originated change: FR-031 checks 3 and 4 pass for VoiceMode (2597 differing pixels after the change, 0 between two captures with no change), MacroWeight (104 / 0), the MorphPosition slider (6324 / 0) and its read-out (101 / 0), whose crop shows "60%" by the user's answer (P1-04). In the OBS window capture, 19 of 20 MorphPosition changes appeared in the slider rect, with a delay of median -2.050566666668601 ms and maximum 1131.4308666666693 ms including origin error, against an uncertainty budget of 138.41906666666668 ms; 17 of the 19 were already in the first frame examined, below what the method resolves (P1-05).
 
 ### R14
 
-pending: L2, L3
+OBS Studio 33.0.3, driven over obs-websocket 5.7.6 alone, did everything FR-050 asks: items 1, 3, 4, 5 and 6 pass, 0 render and 0 output frames skipped over the recording, and ffprobe's 3997 frames are within 0.011927667206293312 % of wall clock x 60 (P1-14). Its window capture records the editor window only: the option menu and the tooltip, separate top-level windows, do not appear in it (P1-18). FFmpeg's gdigrab window grabber recorded 4040 frames, all uniform, so it does not see the editor on this machine; its ddagrab desktop-duplication grabber recorded the editor, the menu and the tooltip, at 2560 x 1600 with 72 frames dropped and 3986 in the file (P1-15). The WAV and the OBS video are offset by a per-run origin gap (-9901.931633 ms in the final L2 run, spread 0.4819999999999709 ms, budget 138.41906666666668 ms, P1-17). Q12 is overturned toward ddagrab (below).
 
 ### R15
 
 On Windows the host-written WAV is deterministic: two runs of the same schedule gave equal onsets and a null of >= 300
 dB on both channels over 903168 samples (P1-08), at 48000 Hz, 2 channels, 32-bit float, frames = blocks x 256 (P1-02).
 The device, virtual-device and OBS routes run on a device clock with latency known only as a maximum, a pipe-size rule
-or a manual offset (P1-09). OBS's capture of the audio is pending: L2 (P1-14); other platforms are Phase 21's.
+or a manual offset (P1-09). OBS had no audio of the spike to capture, since the spike plays to no device (P1-14); other platforms are Phase 21's.
 
 ### R26
 
 Functionally yes: a Node client drove the native spike over stdio for every headless job (P1-01 to P1-12), survived a
 simulated crash and a simulated hang of the spike, detected each and kept the spike's log (P1-22), and the spike's
 stdout carried only protocol in the headless session with the guard off (0 non-protocol bytes, subsystem windows-gui,
-P1-21). The window-mode stdout session is pending: L1 (P1-21).
+P1-21). In the window-mode session, with the editor open and the guard off, the spike wrote 0 non-protocol bytes and no console window appeared (P1-21).
 
 ### R27
 
 Both stdio and a 127.0.0.1 socket answered every round trip (P1-20, the counts in R5); echo was answered on the ipc
 thread and echo_ui on the ui thread, 10000 each per series (P1-20); the version check is in P1-21. The latency
-comparison of the two transports is pending: L5 (P1-20).
+comparison of the two transports, from the L5 run made alone: stdio was the faster, `echo` medians 32600 / 36800 ns against the socket's 63800 / 63800 ns (no module / Profundum loaded); the UI-thread hop added 28400 / 22400 ns on stdio and 11000 / 20600 ns on the socket (P1-20).
 
 ## Rulings
 
@@ -144,7 +144,7 @@ comparison of the two transports is pending: L5 (P1-20).
 is not recorded as held. The headless half of SC-010 is in P1-01, P1-02, P1-03, P1-07 and P1-08; FR-031 check 2 in
 P1-04 gives MacroWeight pass (post-change null 3.0626317201124897 dB), MorphPosition pass (2.4503865847180286 dB) and
 VoiceMode fail (47.41423382146023 dB, the bar is below 20 dB), each with a pre-change null of >= 300 dB. The window
-half of SC-010 and the exit criterion SC-011 are pending: L1 (P1-04).
+half: FR-031 checks 3, 4 and 5 pass (P1-04, P1-06), and the exit criterion SC-011 is met (P1-04).
 
 **Mechanism:** REAPER: a Krate plugin's edit controller queries IReaperHostApplication from the host context it receives
 in IPluginBase::initialize, takes GetExtState through getReaperApi and reads it on its UI thread, while a ReaScript
@@ -165,45 +165,53 @@ decision.
 
 ### Q2
 
-**Verdict:** pending
+**Verdict:** held
 
-**Evidence:** pending: L1 (the window-mode stdout session, P1-21), L5 (the latency figures, P1-20). Headless part: stdio
+**Evidence:** stdio
 answered 10000 of 10000 round trips in each of its four series (echo and echo_ui, both conditions) with 0 lost, 0
 duplicated and 0 malformed (P1-20); the headless stdout stayed clean with the guard off, 0 non-protocol bytes (P1-21);
-the client survived the simulated crash and the simulated hang, detected each and kept the spike's log (P1-22).
+the client survived the simulated crash and the simulated hang, detected each and kept the spike's log (P1-22). In the
+window-mode session, with the editor open and the guard off, stdout carried 0 non-protocol bytes, with no mitigation
+needed (P1-21). The latency figures, recorded and compared but judging nothing (DS9): stdio `echo` medians 32600 /
+36800 ns against the socket's 63800 / 63800 ns, no module / Profundum loaded (P1-20).
 
 ### Q3
 
-**Verdict:** pending
+**Verdict:** held
 
-**Evidence:** pending: L1, L2, L3, L4. No Windows-specific blocker was recorded by the headless entries (P1-01 to
-P1-03, P1-07, P1-08, P1-10 to P1-12, P1-20 to P1-22). Not judged for other OSes; Phase 21.
+**Evidence:** No Windows-specific blocker was recorded, headless (P1-01 to P1-03, P1-07, P1-08, P1-10 to P1-12,
+P1-20 to P1-22) or in the window lanes L1 to L4 (P1-04, P1-13, P1-14, P1-15, P1-19). Two Windows behaviours needed
+handling, and each has a working route: VSTGUI's Win32 tooltip is shown with TTM_POPUP, which needs the Common Controls
+v6 manifest dependency (`apps/krate-demo/probes/host-spike/src/spike_app.cpp:32`, P1-18); and FFmpeg's gdigrab
+recorded only uniform frames of the editor window, while ddagrab and OBS's window capture record it (P1-15, P1-14).
+Not judged for other OSes; Phase 21.
 
 ### Q5
 
-**Verdict:** pending
+**Verdict:** held
 
-**Evidence:** pending: L1, L2, L3, L4. No headless probe needed another plugin format: every one hosted Profundum.vst3
-through the VST3 SDK (P1-01).
+**Evidence:** No probe needed another plugin format: every headless probe and every window lane (L1 to L5) hosted Profundum.vst3
+through the VST3 SDK (P1-01, P1-04, P1-14, P1-15, P1-19, P1-20).
 
 ### Q12
 
-**Verdict:** pending
+**Verdict:** overturned
 
-**Evidence:** pending: L2, L3 (P1-14, P1-15, P1-17, P1-18). The direct-capture candidate is noted in P1-16.
+**Evidence:** Overturned toward FFmpeg ddagrab by the user's ruling of 2026-12-14 (`specs/krate-demo-phase1/spec.md`, FR-083 "Ruling 2026-12-14 (records close)"). OBS window capture passes FR-050 items 1, 3, 4, 5 and 6, skipped 0 of 4003 render and 0 of 3994 output frames (bar 0.1 %), and its 3997 frames are within 0.011927667206293312 % of wall clock x 60 (bar 0.5 %) (P1-14). The share rule is applied against the ddagrab variant of L3, because the gdigrab file's frames were all uniform (P1-15): OBS's identical-frame share 0.98875 exceeds ddagrab's 0.6822801590808661 by more than 5 points (P1-14, P1-15). ddagrab also records the option menu and the tooltip, which OBS window capture does not (P1-15, P1-18). Open for Phase 9: ddagrab's whole-monitor run dropped 72 frames with 3986 in the file, above the 0.1 % bar Q12 applies to OBS, and its frame count is -0.28753537581734967 % off wall clock x 60 (P1-15); the two shares are measured over different content (the whole 2560 x 1600 monitor against OBS's 1920 x 1080 canvas) with thresholds 21 and 37839 (P1-14, P1-15). ddagrab can capture a rectangle of one monitor (`video_size`, `offset_x`, `offset_y`, https://ffmpeg.org/ffmpeg-filters.html#ddagrab), not yet measured here. The direct-capture candidate is noted in P1-16.
 
 ### Q15
 
-**Verdict:** pending
+**Verdict:** held
 
-**Evidence:** pending: L1 (whether the CSegmentButton at `plugins/profundum/resources/editor.uidesc:199` shows the
-selection). Headless part: after an instant set of 1001 to 1 and back to 0, the processor's state (fresh-controller
+**Evidence:** The processor, the controller and the UI all follow an instant set of the non-automatable 1001. In the
+window, the CSegmentButton at `plugins/profundum/resources/editor.uidesc:199` changed in 2596 pixels on the set to B
+and in 2596 back to A, and the editor image after the return equals the one before the first set (P1-12). Headless: after an instant set of 1001 to 1 and back to 0, the processor's state (fresh-controller
 readback) and getParamNormalized both returned the set value, and the controller called restartComponent with flags 4
 each time (P1-12).
 
 ## Assumptions D1 to D4
 
 - **D1:** pending: the user's Q1 decision (P1-24, Q1 above).
-- **D2:** pending: L1, L5 (Q2: P1-20, P1-21, P1-22).
+- **D2:** confirmed: Q2 holds; stdio carried every round trip, stdout stayed clean headless and in window mode, and the client survived a crash and a hang of the spike (P1-20, P1-21, P1-22).
 - **D3:** confirmed by the headless runs: the onsets of two runs are equal for all three notes (P1-08: 48/48, 136966/136966, 273788/273788), and 26 of 26 scheduled entries were applied on their scheduled sample (P1-07, record p1-32-schedule).
-- **D4:** pending: L2, L5. Headless part: the device-free loop processed every block of a 60 s run with a WAV of exactly blocks x 256 frames (P1-02), and two runs null at >= 300 dB (P1-08); its pacing is L5's (P1-02) and the other routes' assessment L2's (P1-09).
+- **D4:** confirmed for the host-written WAV: the device-free loop processed every block of a 60 s run with a WAV of exactly blocks x 256 frames (P1-02), and two runs null at >= 300 dB (P1-08). Paced alone, its blocks started a median 369767 ns, p99 7974034 ns and at most 18759367 ns after their due time, with 169 late blocks, each still processed and written (P1-02). OBS had no audio of the spike to capture (P1-14), and the WAV-to-video offset is a per-run origin gap that Phase 9 measures or replaces with a slate (P1-17); the other routes are documented in P1-09.
