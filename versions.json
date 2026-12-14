@@ -48,29 +48,29 @@
       }
     },
     "Gradus": {
-      "version": "1.11.2",
+      "version": "1.12.0",
       "download_url": "https://krateaudio.com/gradus/",
       "release_notes": "",
-      "tag": "gradus/v1.11.2",
-      "pub_date": "2026-12-13T20:54:04Z",
+      "tag": "gradus/v1.12.0",
+      "pub_date": "2026-12-14T22:18:58Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/gradus/v1.11.2",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/gradus/v1.12.0",
       "description": "Step Arpeggiator",
-      "notes_markdown": "### Changed\n\n- **Strum and humanize keep their spread in milliseconds** and fall on exact sample positions instead of being clamped into the buffer; negative humanize is clamped at the step. The Strum presets (Guitar Strum Groove, Full Kitchen Sink, Cascading Harp) sound slightly different.\n- **The audition voice plays notes at their sample offsets** — a note on and off within one buffer is no longer silent, and the audition volume changes smoothly instead of stepping per buffer.\n\n### Fixed\n\n- **Arp output events and echoes land on the same samples at every buffer size** — keys and arpeggiator parameters take effect at the sample the host placed them, free-rate steps follow an exact grid, Retrigger Beat finds the bar line at every tempo and sample rate, and dense ratchets no longer lose notes. After a transport restart the host sync is re-applied in the same buffer.\n- **Echoes land on their exact musical time at every sample rate**; a delayed echo is no longer a sample early.\n- **Echoes and input notes are handled in time order** so a due echo no longer lands before the note that triggered it.\n- **No crash when the host deactivates the main output**, and a host with no valid tempo no longer produces wrong arp timing.\n- **Deactivating and reactivating stops a held arpeggio** and the arp starts like a freshly loaded one.\n- **The plugin reports its tail to the host**, so offline bounces no longer cut the echoes.",
+      "notes_markdown": "### Added\n\n- **Set every step of the COND, CHORD or INV lane at once with Shift** *(shared lanes)* — Hold Shift when you pick a value in a step's menu, or when you click the step to open it, and the value goes to every step of the lane's length, where each step needed its own menu before (user request). A greyed last line in the step menu names the gesture.\n\n### Fixed\n\n- **Dropdown lists opened away from their control on Linux when the editor was zoomed** *(shared editor)* — At any zoom above 100 % every list, the sequencer lanes' step menus included, opened at the zoom factor times its position, pushed back only by the window edge: at 150 %, the list of a step in the COND lane opened at the right edge of the window (reported from Bitwig). The GUI library placed its Linux menus in window pixels where the editor's unzoomed coordinates were expected. Lists now open at their control at every zoom level. Windows and macOS were not affected.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/gradus/v1.11.2/Gradus-1.11.2-macOS.pkg",
-          "size": 6942065,
-          "sha256": "a99c942af921933021e0d59b1dd0e226c9109f58b89812601e122b50803d7da2",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn/OIv50voVwk3iw1GhzksotWKIOFahTQSgsFQ1KOiCV9l374qCpv0bLfWFyvaKG0N4TqT+xX42qXvXhtiUb1QwY=\ntrusted comment: krate:1:Gradus:1.11.2:darwin-universal:Gradus-1.11.2-macOS.pkg\n9WrsFemGn2GtkNE4Lg3A4qzCT/okkBJgIXOVq/pvigz/MBqUkq2m+cxwLEOYNKgLT85MIfVbohBMc+qSaewVDQ==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/gradus/v1.12.0/Gradus-1.12.0-macOS.pkg",
+          "size": 6951853,
+          "sha256": "74c6c90289fb37a385eae9e746f1041606d46e96b615586c62049fa50b88f1a2",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn+r038cDjIQh8FcBNLQNYdRSquP5FE10DY6qVFb83hNPlqLu+eKP9ipZTqG6orV2ny5Ff88/D7wtX+Ev1W21GwY=\ntrusted comment: krate:1:Gradus:1.12.0:darwin-universal:Gradus-1.12.0-macOS.pkg\n54z3Uu3VRVj3OXgwat0QDvAK4/rfOEhifUMPOferrdONu5DeG9c+/O17KTMard1aEagrRVJfHh8VLXZqu04ICQ==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/gradus/v1.11.2/Gradus-1.11.2-Linux-x64.tar.gz",
-          "size": 1628361,
-          "sha256": "fdd2530f01ce8c969401bcb6234d6e59f12baaea91f8917eff0142cabe4eebed",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn8jggCE6C13vKBklVR6gfBGUAtT8Jew5+cJeAouoCR/R2P18bY9hfZetzXlhGsqHiVOfJySfe3jVNLwJR7nOfAw=\ntrusted comment: krate:1:Gradus:1.11.2:linux-x86_64:Gradus-1.11.2-Linux-x64.tar.gz\n6VpAU+Mqk1LNz0r77RaePFuMO1rZ+b3YUvMijPyKifvq5JOeiQi1lhUi1Vc/qHnaEY3o8EmMe+o0fx4Gr+G0Cg==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/gradus/v1.12.0/Gradus-1.12.0-Linux-x64.tar.gz",
+          "size": 1630442,
+          "sha256": "cd129d9ec3047f29151c5ec0caa6294ada9236c0512999ffa51adbd987e23c6d",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrnw1drtAUBrevsI8FlskGLOCrvQWqF7VWbUmlBNsn6MUGjWV6M6MZDH7DmhvNmfmT9ICFOrRwED+FOcoUDCXHjgc=\ntrusted comment: krate:1:Gradus:1.12.0:linux-x86_64:Gradus-1.12.0-Linux-x64.tar.gz\nybZYlTNrbUzXsx5CD1qve+UQ9+PqHYw7Pcrr4cVA6mZbF9YHj3wsAcd/lG9nYofzx7M93t5dgkAGiztZxc1tBw==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -79,10 +79,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/gradus/v1.11.2/Gradus-1.11.2-Windows-x64.exe",
-          "size": 3695486,
-          "sha256": "00259d59efe7c102d47ca10297186a6cce0c65f4fd16cc3ea873b793e309f0cf",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn9MtF0kuHi6c1IGKrku7NLE97ZnJnCRpLxBaa6GdwpOQJy970nRgZskASkNwF7gR9061Kn8myTnW4lU3xPMAGAQ=\ntrusted comment: krate:1:Gradus:1.11.2:windows-x86_64:Gradus-1.11.2-Windows-x64.exe\nxLashEs0HIMkIwNv2vR4Hq9bA5SoLtoSbu/bdS9IbskRIcdl22QKxwwgiaKLi8eapQ6uOqE+7LM+FN1qDWGCBA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/gradus/v1.12.0/Gradus-1.12.0-Windows-x64.exe",
+          "size": 3696209,
+          "sha256": "0b94f579a425766bc0f3a28c20e53563430f787bcc6c21cfea38e92fd132c2e6",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn8Y4zdLOibGt2Dr+z2t0xNxY2r/ZceP1S16e0CYXFz5q+lAQtnpgk9bRYetXiLZz4i2pCObMB33DKAS+7eFOFwI=\ntrusted comment: krate:1:Gradus:1.12.0:windows-x86_64:Gradus-1.12.0-Windows-x64.exe\nKcoy76o4q0yrj/V4WNUODs32hk4dDorEwtF5qPIGfDj+JrlqM/LaI2yCDPGCXu22wKZ1oDKLzmOSezOxdZq+Dw==\n",
           "format": "inno-exe"
         }
       },
