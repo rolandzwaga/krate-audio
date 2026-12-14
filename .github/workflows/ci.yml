@@ -8,6 +8,7 @@ on:
       - 'plugins/**'
       - 'tests/**'
       - 'extern/**'
+      - 'cmake/**'
       - 'CMakeLists.txt'
       - 'CMakePresets.json'
       - '.github/workflows/ci.yml'
@@ -18,6 +19,7 @@ on:
       - 'plugins/**'
       - 'tests/**'
       - 'extern/**'
+      - 'cmake/**'
       - 'CMakeLists.txt'
       - 'CMakePresets.json'
       - '.github/workflows/ci.yml'
@@ -118,6 +120,7 @@ jobs:
             infra:
               - 'tests/**'
               - 'extern/**'
+              - 'cmake/**'
               - 'CMakeLists.txt'
               - 'CMakePresets.json'
               - '.github/workflows/ci.yml'
