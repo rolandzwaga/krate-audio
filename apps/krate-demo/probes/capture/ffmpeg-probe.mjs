@@ -85,16 +85,25 @@ function resolveFfmpeg(ffmpegExe, env) {
 export const GRABBERS = ['gdigrab', 'ddagrab'];
 
 // The capture command as spawn arguments (no shell: the title stays one argument): gdigrab on the window title
-// (plan §3.6), or ddagrab on monitor `outputIdx` (the 2026-12-13 ruling).
-export function captureArgs(title, outPath, { grabber = 'gdigrab', outputIdx = 0 } = {}) {
+// (plan §3.6), or ddagrab on monitor `outputIdx` (the 2026-12-13 ruling). `region` {x, y, w, h} (ddagrab only, the
+// 2026-12-14 ruling) records just that rectangle, in physical pixels relative to the monitor's top-left corner
+// (ddagrab `video_size`, `offset_x`, `offset_y`); w and h are rounded down to even numbers.
+export function captureArgs(title, outPath, { grabber = 'gdigrab', outputIdx = 0, region = null } = {}) {
   const encode = ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '0', '-progress', 'pipe:1', '-y', outPath];
+  if (region !== null && grabber !== 'ddagrab') throw new Error('captureArgs: a region needs the ddagrab grabber');
   if (grabber === 'gdigrab') {
     return ['-hide_banner', '-f', 'gdigrab', '-framerate', '60', '-draw_mouse', '0', '-i', `title=${title}`, ...encode];
   }
   if (grabber === 'ddagrab') {
     if (!(Number.isInteger(outputIdx) && outputIdx >= 0)) throw new Error('captureArgs: outputIdx must be an integer >= 0');
-    return ['-hide_banner', '-f', 'lavfi', '-i', `ddagrab=output_idx=${outputIdx}:framerate=60:draw_mouse=0`,
-      '-vf', 'hwdownload,format=bgra', ...encode];
+    let source = `ddagrab=output_idx=${outputIdx}:framerate=60:draw_mouse=0`;
+    if (region !== null) {
+      const { x, y, w, h } = region;
+      const ok = [x, y, w, h].every(Number.isInteger) && x >= 0 && y >= 0 && w >= 2 && h >= 2;
+      if (!ok) throw new Error(`captureArgs: region must be integers x, y >= 0 and w, h >= 2, got ${JSON.stringify(region)}`);
+      source += `:video_size=${w - (w % 2)}x${h - (h % 2)}:offset_x=${x}:offset_y=${y}`;
+    }
+    return ['-hide_banner', '-f', 'lavfi', '-i', source, '-vf', 'hwdownload,format=bgra', ...encode];
   }
   throw new Error(`captureArgs: grabber must be one of ${GRABBERS.join(', ')}, got ${JSON.stringify(grabber)}`);
 }
@@ -108,6 +117,7 @@ export function captureArgs(title, outPath, { grabber = 'gdigrab', outputIdx = 0
  * @param {string} o.title the window title (gdigrab `-i title=`; recorded for ddagrab)
  * @param {'gdigrab'|'ddagrab'} [o.grabber='gdigrab'] the FFmpeg capture device
  * @param {number} [o.outputIdx=0] the ddagrab monitor index
+ * @param {{x: number, y: number, w: number, h: number}|null} [o.region=null] the ddagrab rectangle (captureArgs)
  * @param {string} o.outPath the output file (its folder is created)
  * @param {number} [o.minSeconds=60] the least capture time after the first frame > 0 report
  * @param {(ctx: {tSpawnNs: bigint, tFirstFrameNs: bigint, records: object[]}) => Promise<unknown>} [o.during]
@@ -118,12 +128,13 @@ export function captureArgs(title, outPath, { grabber = 'gdigrab', outputIdx = 0
  */
 export async function ffmpegCapture({
   title, outPath, minSeconds = 60, during = async () => {}, ffmpegExe, grabber = 'gdigrab', outputIdx = 0,
+  region = null,
 } = {}) {
   if (typeof title !== 'string' || title === '') throw new Error('ffmpegCapture: title is required');
   if (typeof outPath !== 'string' || outPath === '') throw new Error('ffmpegCapture: outPath is required');
   if (!(minSeconds >= 0)) throw new Error('ffmpegCapture: minSeconds must be a number >= 0');
 
-  const args = captureArgs(title, outPath, { grabber, outputIdx });
+  const args = captureArgs(title, outPath, { grabber, outputIdx, region });
   const exe = resolveFfmpeg(ffmpegExe, process.env);
   fs.mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true });
 
@@ -210,6 +221,7 @@ export async function ffmpegCapture({
     args,
     grabber,
     outputIdx: grabber === 'ddagrab' ? outputIdx : null,
+    region,
     title,
     outPath,
     minSeconds,

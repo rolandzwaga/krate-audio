@@ -1,7 +1,7 @@
 // Lane L3: FFmpeg window capture (specs/krate-demo-phase1, task T048; plan §10 row L3, §3.6, §3.10; FR-008, FR-052,
 // FR-083 (Q12 share); SC-023, SC-034). A main-loop lane: no agent runs it without --dry-run.
 //
-//   node specs/krate-demo-phase1/evidence/lane-l3-ffmpeg-capture.js [--dry-run] [--grabber ddagrab]
+//   node specs/krate-demo-phase1/evidence/lane-l3-ffmpeg-capture.js [--dry-run] [--grabber ddagrab [--crop]]
 //
 // --grabber ddagrab (user ruling 2026-12-13, spec Clarifications "Session 2026-12-13 (lanes)"): the gdigrab run
 // recorded only uniform frames, so this variant records the whole main monitor (ddagrab output 0) instead. Its
@@ -11,6 +11,14 @@
 // menu-and-hover pause is shown 2 s after the first change (as L2 does, so the no-change interval stays clean), the
 // interaction is timed, and after the six frames the user answers whether the option menu and the tooltip appear
 // in the recording. gdigrab keeps its plain pause (its run is recorded).
+//
+// --crop (with --grabber ddagrab only; user, 2026-12-14, after the Q12 ruling toward ddagrab): ddagrab records only
+// the editor's client rectangle (video_size, offset_x, offset_y) instead of the whole monitor, to measure whether the
+// 72 dropped frames of the whole-monitor run shrink. The rectangle comes from capture/window-rect.mjs: the window is
+// found by its window_info title, as gdigrab and OBS find it, and measured in physical pixels relative to the main
+// monitor; the spike's window_info stays free of screen coordinates (plan §3 "window_info"). It is measured again
+// after the capture, and a moved or resized window fails the run. Records go to P1-15/ddagrab-crop/ and
+// records/l3-ddagrab-crop.md, media to F:/tmp/krate-demo-probes/P1-15/ddagrab-crop.
 //
 // Real run (plan §3.10's six steps):
 //   1. prints the plan;
@@ -59,6 +67,7 @@ const MODULES = {
   driver: path.join(PROBES, 'driver', 'probe-driver.mjs'),
   launchEnv: path.join(PROBES, 'driver', 'launch-env.mjs'),
   ffmpegProbe: path.join(PROBES, 'capture', 'ffmpeg-probe.mjs'),
+  windowRect: path.join(PROBES, 'capture', 'window-rect.mjs'),
   video: path.join(PROBES, 'analysis', 'video.mjs'),
   frames: path.join(PROBES, 'analysis', 'frames.mjs'),
   clock: path.join(PROBES, 'analysis', 'clock.mjs'),
@@ -66,23 +75,27 @@ const MODULES = {
 };
 const STEPS = path.join(PROBES, 'host-spike', 'steps', 'l2-l3-change-series.json');
 
-/** `--grabber <name>` out of argv (default gdigrab); the rest goes to lane-common parseLaneArgs. */
+/** `--grabber <name>` (default gdigrab) and `--crop` out of argv; the rest goes to lane-common parseLaneArgs. */
 function splitGrabber(argv) {
   const rest = [];
   let grabber = 'gdigrab';
+  let crop = false;
   for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--crop') { crop = true; continue; }
     if (argv[i] !== '--grabber') { rest.push(argv[i]); continue; }
     grabber = argv[++i];
     if (grabber !== 'gdigrab' && grabber !== 'ddagrab') throw new Error(`--grabber must be gdigrab or ddagrab, got ${grabber}`);
   }
-  return { grabber, rest };
+  if (crop && grabber !== 'ddagrab') throw new Error('--crop needs --grabber ddagrab');
+  return { grabber, crop, rest };
 }
-const { grabber: GRABBER, rest: LANE_ARGS } = splitGrabber(process.argv.slice(2));
-const VARIANT = GRABBER === 'gdigrab' ? '' : `/${GRABBER}`;
+const { grabber: GRABBER, crop: CROP, rest: LANE_ARGS } = splitGrabber(process.argv.slice(2));
+const VARIANT_NAME = GRABBER === 'gdigrab' ? '' : `${GRABBER}${CROP ? '-crop' : ''}`;
+const VARIANT = VARIANT_NAME === '' ? '' : `/${VARIANT_NAME}`;
 const OUTPUT_IDX = 0; // ddagrab: the main monitor
 
 const RECORD = `specs/krate-demo/probes/records/P1-15${VARIANT}`;
-const LANE_RECORD = `specs/krate-demo-phase1/evidence/records/l3${GRABBER === 'gdigrab' ? '' : `-${GRABBER}`}.md`;
+const LANE_RECORD = `specs/krate-demo-phase1/evidence/records/l3${VARIANT_NAME === '' ? '' : `-${VARIANT_NAME}`}.md`;
 const MEDIA = `F:/tmp/krate-demo-probes/P1-15${VARIANT}`;
 const VIDEO = `${MEDIA}/${GRABBER}.mkv`; // plan §3.6 "capture/ffmpeg-probe.mjs"
 const WAV = `${MEDIA}/change-series.wav`;
@@ -173,11 +186,12 @@ function planLines(p) {
   return [
     `Lane L3: FFmpeg ${GRABBER} capture (about 2 min). Profundum's real editor opens on the desktop.`,
     '  1. You confirm FFmpeg is installed and that the editor window stays uncovered and not minimised while it is',
-    `     recorded${GRABBER === 'ddagrab' ? ', on the main monitor (the whole monitor is recorded)' : ''}. Never open the preset browser.`,
+    `     recorded${GRABBER === 'ddagrab' ? `, on the main monitor (${CROP ? 'only the editor rectangle is recorded: never move or resize the window' : 'the whole monitor is recorded'})` : ''}. Never open the preset browser.`,
+    ...(CROP ? ['     A menu or tooltip reaching past the editor rectangle is cut off in the recording.'] : []),
     '  2. FR-013 listings and Krate module processes before.',
     `  3. The spike (${p.spike}) in window mode, seeded, with ${rel(STEPS)}`,
     `     (${p.stepsJson.plugin}, ${p.stepsJson.module}); its WAV goes to ${WAV}.`,
-    `  4. clock_sync x ${CLOCK_EXCHANGES}; at "${p.recorderText}" ffmpeg ${GRABBER === 'ddagrab' ? `ddagrab starts on monitor ${OUTPUT_IDX}` : 'gdigrab starts on the window title'}, then the`,
+    `  4. clock_sync x ${CLOCK_EXCHANGES}; at "${p.recorderText}" ffmpeg ${GRABBER === 'ddagrab' ? `ddagrab starts on monitor ${OUTPUT_IDX}${CROP ? ' (the editor client rectangle, found by its title)' : ''}` : 'gdigrab starts on the window title'}, then the`,
     `     change series (one note held, 20 MorphPosition changes 2 s apart) runs; the capture lasts >= ${MIN_SECONDS} s`,
     `     and ends before the spike stops. Video: ${VIDEO}.`,
     '  5. FR-013 listings after.',
@@ -438,8 +452,8 @@ function envFields(p, loadResult) {
 }
 
 async function realRun(p) {
-  const { driver, launchEnv, ffmpegProbe, clock: clockMod } = p.mods;
-  await lane.confirmOrExit(`FFmpeg is installed, and you will keep the editor window uncovered and not minimised${GRABBER === 'ddagrab' ? ' on the main monitor' : ''} for about 2 minutes (never opening the preset browser). Start?`);
+  const { driver, launchEnv, ffmpegProbe, windowRect, clock: clockMod } = p.mods;
+  await lane.confirmOrExit(`FFmpeg is installed, and you will keep the editor window uncovered and not minimised${GRABBER === 'ddagrab' ? ' on the main monitor' : ''}${CROP ? ', never moving or resizing it,' : ''} for about 2 minutes (never opening the preset browser). Start?`);
   const confirmedAt = new Date().toISOString();
   const command = ['node', ...process.argv.slice(1)].map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(' ');
 
@@ -456,6 +470,7 @@ async function realRun(p) {
   const duringDone = new Promise((resolve) => { releaseDuring = resolve; });
   let captureResult = null;
   let interaction = null; // FR-055 (ddagrab): Node-clock start and end of the menu-and-hover step
+  let crop = null; // --crop: { title, before, region, after, unchanged }
   let clock = null;
   let steps = null;
   let cleanup = null;
@@ -467,6 +482,15 @@ async function realRun(p) {
       captureResult = await capturePromise;
     } catch (err) {
       captureResult = { errors: [{ stage: 'ffmpegCapture', message: err.message }] };
+    }
+    if (crop !== null) {
+      try {
+        crop.after = windowRect.measureWindow(crop.title);
+        crop.unchanged = JSON.stringify(crop.after) === JSON.stringify(crop.before);
+      } catch (err) {
+        crop.after = { error: err.message };
+        crop.unchanged = false;
+      }
     }
   };
 
@@ -511,6 +535,13 @@ async function realRun(p) {
       if (text !== p.recorderText) return lane.ask(`${text} `);
       const title = vars.window?.title;
       if (typeof title !== 'string' || title === '') throw new Error('window_info gave no window title');
+      let region = null;
+      if (CROP) {
+        const before = windowRect.measureWindow(title);
+        crop = { title, before, region: null, after: null, unchanged: null };
+        region = windowRect.regionOnMonitor(before);
+        crop.region = region;
+      }
       let started;
       const startedPromise = new Promise((resolve) => { started = resolve; });
       capturePromise = ffmpegProbe.ffmpegCapture({
@@ -520,6 +551,7 @@ async function realRun(p) {
         ffmpegExe: p.ffmpeg,
         grabber: GRABBER,
         outputIdx: OUTPUT_IDX,
+        region,
         during: () => { started(); return duringDone; },
       });
       await Promise.race([
@@ -528,7 +560,9 @@ async function realRun(p) {
           throw new Error(`ffmpeg ended before its first frame: ${JSON.stringify(r.errors)}`);
         }),
       ]);
-      console.log(GRABBER === 'ddagrab' ? `Recording monitor ${OUTPUT_IDX} ("${title}" on it) to ${VIDEO}.` : `Recording "${title}" to ${VIDEO}.`);
+      console.log(GRABBER === 'ddagrab'
+        ? `Recording monitor ${OUTPUT_IDX} (${region ? `the "${title}" client rectangle ${JSON.stringify(region)}` : `"${title}" on it`}) to ${VIDEO}.`
+        : `Recording "${title}" to ${VIDEO}.`);
       return 'ffmpeg recording (answered by the lane)';
     };
     const client = {
@@ -584,6 +618,9 @@ async function realRun(p) {
   else {
     fs.writeFileSync(`${MEDIA}/capture.json`, `${JSON.stringify(captureResult, null, 2)}\n`);
     if ((captureResult.errors ?? []).length > 0) failures.push(`ffmpegCapture: ${JSON.stringify(captureResult.errors)}`);
+    if (crop !== null && crop.unchanged !== true) {
+      failures.push(`--crop: the window moved, resized or vanished during the capture: before ${JSON.stringify(crop.before)}, after ${JSON.stringify(crop.after)}`);
+    }
     if (captureResult.exitCode !== 0) failures.push(`ffmpeg exited ${captureResult.exitCode}`);
   }
 
@@ -623,6 +660,7 @@ async function realRun(p) {
     args: captureResult.args,
     grabber: captureResult.grabber ?? GRABBER,
     outputIdx: captureResult.outputIdx ?? null,
+    region: captureResult.region ?? null,
     title: captureResult.title,
     startDelayMs: captureResult.startDelayMs ?? null,
     startDelayNs: captureResult.startDelayNs ?? null,
@@ -659,6 +697,7 @@ async function realRun(p) {
       editorContentVisible: analysis?.measuredNotBlack === true && allEditor,
     },
     fr055,
+    crop,
     seed,
     listingsOutcome: after.outcome,
     media: [VIDEO, WAV, `${MEDIA}/spike-log.jsonl`, `${MEDIA}/spike-stderr.txt`, `${MEDIA}/driver-log.jsonl`,
@@ -676,7 +715,7 @@ async function realRun(p) {
 
   const a = analysis ?? {};
   const md = [
-    `# Lane L3: FFmpeg ${GRABBER === 'gdigrab' ? 'window' : `${GRABBER} (monitor ${OUTPUT_IDX})`} capture`,
+    `# Lane L3: FFmpeg ${GRABBER === 'gdigrab' ? 'window' : `${GRABBER} (monitor ${OUTPUT_IDX}${CROP ? ', editor rectangle' : ''})`} capture`,
     '',
     `- **Confirmed by the user:** ${confirmedAt}`,
     `- **Command:** \`${command}\``,
@@ -692,6 +731,9 @@ async function realRun(p) {
     `- **FR-052 editor content visible:** ${result.fr052.editorContentVisible} (measured not black: ${result.fr052.measuredNotBlack}; all six "editor": ${allEditor})`,
     ...(GRABBER === 'ddagrab'
       ? [`- **FR-055:** menu ${fr055?.menu ?? 'n/a'}, tooltip ${fr055?.tooltip ?? 'n/a'}${fr055?.videoSeconds ? ` (interaction at ${fr055.videoSeconds[0]} s to ${fr055.videoSeconds[1]} s of the file)` : ''}`]
+      : []),
+    ...(CROP
+      ? [`- **Crop (--crop):** client rectangle ${crop?.region ? JSON.stringify(crop.region) : 'n/a'} on monitor ${OUTPUT_IDX} (physical pixels, window dpi ${crop?.before?.dpi ?? 'n/a'}); unchanged after the capture: ${crop?.unchanged ?? 'n/a'}`]
       : []),
     `- **SC-034 seed unchanged:** ${seed ? seed.equal : 'n/a'}`,
     `- **Record:** \`${RECORD}/result.json\`, \`env.json\`, \`command.txt\`; media under \`${MEDIA}\` (paths, sizes, SHA-256 in result.json)`,

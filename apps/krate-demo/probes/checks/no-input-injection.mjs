@@ -36,6 +36,12 @@ export const PATTERNS = [
   { id: 'node-user32-ffi', langs: ['js'], re: /['"`]user32(?:\.dll)?['"`]/gi },
 ];
 
+// One file, one pattern each (FR-014 "Ruling 2026-12-15"): every other pattern still scans the file.
+export const EXEMPTIONS = [
+  { relPath: 'apps/krate-demo/probes/capture/window-rect.mjs', pattern: 'node-user32-ffi' }, // read-only window queries
+];
+const exempt = (relPath, pattern) => EXEMPTIONS.some((e) => e.relPath === relPath && e.pattern === pattern);
+
 const langOf = (relPath) => (/\.(?:m|c)?js$/i.test(relPath) ? 'js' : 'other');
 
 /** Hits in comment-stripped `code` of language `lang` ('js' or anything else), as [{ line, pattern }] in text order. */
@@ -55,7 +61,9 @@ export function scan({ repoRoot }) {
   const hits = [];
   for (const { root, exts } of ROOTS) {
     for (const { relPath, code } of scanFiles({ repoRoot, roots: [root], exts })) {
-      for (const hit of findHits(code, langOf(relPath))) hits.push({ relPath, ...hit });
+      for (const hit of findHits(code, langOf(relPath))) {
+        if (!exempt(relPath, hit.pattern)) hits.push({ relPath, ...hit });
+      }
     }
   }
   return hits;

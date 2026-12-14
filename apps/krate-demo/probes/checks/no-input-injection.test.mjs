@@ -116,6 +116,20 @@ test('Node package patterns apply to js files only', () => {
   assert.equal(findHits(`const s = "${USER32}.dll";`, 'js').length, 1);
 });
 
+test('exemption: window-rect.mjs may name user32, nowhere else may, and its input calls are still caught', () => {
+  const exemptRel = `${PROBES}/capture/window-rect.mjs`;
+  const otherRel = `${PROBES}/capture/other.mjs`;
+  const user32Line = `const dll = "${USER32}.dll";\n`;
+  const repoRoot = tempRepo({
+    [exemptRel]: `${user32Line}${WIN32_CALLS[0]}(1, inputs, 40);\n`,
+    [otherRel]: user32Line,
+  });
+  assert.deepEqual(scan({ repoRoot }), [
+    { relPath: otherRel, line: 1, pattern: 'node-user32-ffi' },
+    { relPath: exemptRel, line: 2, pattern: 'win32-input-call' },
+  ]);
+});
+
 test('second root: a forbidden import in a lane script under the evidence folder is caught', () => {
   const rel = `${EVIDENCE}/lane-x.js`;
   const repoRoot = tempRepo({
