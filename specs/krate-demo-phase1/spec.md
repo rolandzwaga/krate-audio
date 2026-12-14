@@ -947,6 +947,13 @@ These close points the roadmap names but does not pin down. Each binds unless th
       more than 5 percentage points. Both shares and the interval are in P1-14 and P1-15.
 
     Otherwise the entry names the better candidate from FR-052 and FR-053.
+
+    **Ruling 2026-12-14 (records close):** Q12 is **overturned toward FFmpeg ddagrab**. The share rule is applied
+    against the ddagrab variant of L3 (P1-15 `ddagrab/`), not the gdigrab file, whose frames were all uniform: OBS's
+    share exceeds ddagrab's by more than 5 points. ddagrab also records the option menu and the tooltip (FR-055),
+    which OBS window capture does not. Recorded with it, as open for Phase 9: ddagrab's whole-monitor run dropped
+    frames above the 0.1 % bar Q12 applies to OBS (P1-15), and the two shares are measured over different content
+    (the whole monitor against OBS's canvas) with different noise thresholds (P1-14, P1-15).
   - **Q15 (instant set of a non-automatable parameter)** holds if FR-040 shows the processor, the controller and the UI
     all follow an instant set. Otherwise the ruling is overturned toward "a demo file never sets a non-automatable
     parameter".
@@ -1388,3 +1395,7 @@ in plan §13; the only requirement text that changed is FR-013's.
   Duplication capture) as an extra L3 variant? → A: Yes, after L2 and L4. [FR-052, SC-023]
 - Q: L2 (OBS window capture) recorded neither the option menu nor the tooltip (FR-055). Add the FR-055 check to the
   ddagrab variant of L3? → A: Yes (2026-12-14). [FR-055, FR-052]
+- Q: Q12 cannot be decided by its written rule: OBS window capture passes every numeric bar but misses the menu and
+  the tooltip; ddagrab shows both but dropped frames above the 0.1 % bar; the identical-frame shares are over
+  different content. How is Q12 recorded? → A: Overturned toward FFmpeg ddagrab, its dropped frames recorded as open
+  for Phase 9 (2026-12-14). [FR-083]

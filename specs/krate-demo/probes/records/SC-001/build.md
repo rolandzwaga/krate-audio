@@ -86,3 +86,33 @@ grep "VSTWORK_BUILD_KRATE_DEMO_PROBES:BOOL=ON" build/windows-x64-release/CMakeCa
 Exit code: **1** (no match); prints nothing. A wider `grep "VSTWORK_BUILD_KRATE_DEMO_PROBES"` over the same file also
 exits 1: the option is not in that cache at all. `build/windows-x64-release/CMakeCache.txt` is 63,955 bytes with
 mtime 2026-12-12T15:58:37, before this phase began, so no phase command configured that tree.
+
+## Re-run at records close, 2026-12-14 (plan R2)
+
+A main-loop lane changed a spike source: `apps/krate-demo/probes/host-spike/src/spike_app.cpp:32` now carries the
+Common Controls v6 manifest dependency (VSTGUI's Win32 tooltip needs comctl32 v6; without it the spike showed no
+tooltip). The four T054 commands were re-run on HEAD `0b4ba3f4`, nothing else heavy running.
+
+| Step | Command | Result |
+|---|---|---|
+| 1 | `"/c/Program Files/CMake/bin/cmake.exe" --build build/krate-demo-probes --config Release --target krate_demo_host_spike --clean-first -- -m:2 /nr:false > F:/tmp/krate-demo-probes/build-spike-clean.log 2>&1` | exit **0**; 2 `MSBuild version` lines (clean pass, then build) |
+| 2 | `node tools/check-build-warnings.js F:/tmp/krate-demo-probes/build-spike-clean.log` | exit **0**: `check-build-warnings: OK (no warnings in F:/tmp/krate-demo-probes/build-spike-clean.log)` |
+| 3 | the step 3 `grep -E` over `F:/tmp/krate-demo-probes/build-spike-clean.log` | prints nothing (exit 1) |
+| 4 | `grep "VSTWORK_BUILD_KRATE_DEMO_PROBES:BOOL=ON" build/windows-x64-release/CMakeCache.txt` | prints nothing (exit 1) |
+
+| File | Size (bytes) | SHA-256 |
+|---|---|---|
+| `F:/tmp/krate-demo-probes/build-spike-clean.log` (141 lines) | 5,953 | `dcf428e350a1a22a115a90172b5b7d88c035ede2250b8c16de2fdc5d04cea1c1` |
+| `build/krate-demo-probes/bin/Release/krate_demo_host_spike.exe` (mtime 2026-12-14 23:39:32 +0100) | 830,976 | `3b303730b36d20f801fcb7e50385c468e4d95cf4287249007e998320daa9db0f` |
+
+Log, last 5 lines:
+
+```
+  client_capture.cpp
+  rpc_server.cpp
+  rpc_channels.cpp
+  rpc_methods.cpp
+  krate_demo_host_spike.vcxproj -> F:\projects\iterum\build\krate-demo-probes\bin\Release\krate_demo_host_spike.exe
+```
+
+**Verdict: PASS** (all four checks).
