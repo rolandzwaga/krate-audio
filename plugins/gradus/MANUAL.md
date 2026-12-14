@@ -148,6 +148,8 @@ Nine color-coded tabs select the active lane:
 
 Each lane editor shows a bar chart of step values. Click and drag to edit values. The lane header shows the lane name, step count (adjustable 1-32), and speed multiplier.
 
+The COND, CHORD and INV lanes show each step's value as a label instead. Click a step to pick its value from a menu. Hold **Shift** when you click the value (or when you click the step) to set every step of the lane to it.
+
 ### Per-Lane Controls
 
 ![The detail strip on the Ratchet lane](images/lane-ratchet.png)

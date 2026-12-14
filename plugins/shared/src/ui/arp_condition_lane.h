@@ -4,7 +4,8 @@
 // ArpConditionLane - Per-Step Condition Enum Selection with Popup Menu
 // ==============================================================================
 // Custom CControl implementing IArpLane that renders per-step condition
-// abbreviation cells. Left-click opens COptionMenu popup with 18 conditions,
+// abbreviation cells. Left-click opens COptionMenu popup with 18 conditions
+// (Shift on the step or on the pick: the pick sets every step, arp_step_menu.h),
 // right-click resets to Always (index 0), hover tooltip shows full description.
 // Collapsible header via ArpLaneHeader composition, ViewCreator registration.
 //
@@ -17,6 +18,7 @@
 #include "arp_lane.h"
 #include "arp_lane_view_creator.h"
 #include "arp_lane_header.h"
+#include "arp_step_menu.h"
 #include "color_utils.h"
 
 #include "vstgui/lib/controls/ccontrol.h"
@@ -480,45 +482,46 @@ public:
             return VSTGUI::kMouseEventHandled;
         }
 
-        // Left-click: open COptionMenu popup
+        // Left-click: open the step's menu; with Shift held, the pick goes to every step (arp_step_menu.h)
+        const bool setAllSteps = buttons.isShiftSet();
         VSTGUI::CPoint frameWhere(where);
         localToFrame(frameWhere);
         VSTGUI::CRect menuRect(frameWhere.x, frameWhere.y,
                                 frameWhere.x + 1, frameWhere.y + 1);
         auto* menu = new VSTGUI::COptionMenu(menuRect, nullptr, -1);
-
-        for (const auto* name : kConditionFullNames) {
-            menu->addEntry(name);
-        }
-
-        // Set current selection
-        uint8_t currentCond = stepConditions_[static_cast<size_t>(step)];
-        if (currentCond < kConditionCount) {
-            menu->setCurrent(static_cast<int32_t>(currentCond));
-        }
+        const int32_t firstValueRow =
+            fillArpStepMenu(*menu, kConditionFullNames, kConditionCount,
+                            stepConditions_[static_cast<size_t>(step)], setAllSteps);
 
         // Show popup. The pick arrives in the completion callback, never by reading the menu after popup() returns:
         // on Linux VSTGUI's GenericOptionMenu returns at once and calls back after the user picks, so reading the
         // index right away dropped every pick (user report 2026-11-29; tools/lint-option-menu-popup.js). The callback
         // keeps this lane alive until it has run.
         menu->setListener(nullptr);
+        shiftWatch_.start(getFrame());
         menu->popup(getFrame(), frameWhere,
-                    [this, self = VSTGUI::shared(this), step](VSTGUI::COptionMenu* m) {
-            const int selectedIndex = m->getLastResult();  // -1 when dismissed
+                    [this, self = VSTGUI::shared(this), step, setAllSteps,
+                     firstValueRow](VSTGUI::COptionMenu* m) {
+            const bool allSteps = shiftWatch_.shiftOnPick() || setAllSteps;
+            const int selectedIndex = m->getLastResult() - firstValueRow;  // negative when dismissed
             if (selectedIndex < 0 || selectedIndex >= kConditionCount) return;
-            if (beginEditCallback_ && stepConditionBaseParamId_ != 0) {
-                beginEditCallback_(stepConditionBaseParamId_ + static_cast<uint32_t>(step));
-            }
+            const int firstStep = allSteps ? 0 : step;
+            const int lastStep = allSteps ? numSteps_ - 1 : step;
+            for (int s = firstStep; s <= lastStep; ++s) {
+                if (beginEditCallback_ && stepConditionBaseParamId_ != 0) {
+                    beginEditCallback_(stepConditionBaseParamId_ + static_cast<uint32_t>(s));
+                }
 
-            stepConditions_[static_cast<size_t>(step)] = static_cast<uint8_t>(selectedIndex);
+                stepConditions_[static_cast<size_t>(s)] = static_cast<uint8_t>(selectedIndex);
 
-            if (paramCallback_ && stepConditionBaseParamId_ != 0) {
-                float normalized = static_cast<float>(selectedIndex) / 17.0f;
-                paramCallback_(stepConditionBaseParamId_ + static_cast<uint32_t>(step), normalized);
-            }
+                if (paramCallback_ && stepConditionBaseParamId_ != 0) {
+                    float normalized = static_cast<float>(selectedIndex) / 17.0f;
+                    paramCallback_(stepConditionBaseParamId_ + static_cast<uint32_t>(s), normalized);
+                }
 
-            if (endEditCallback_ && stepConditionBaseParamId_ != 0) {
-                endEditCallback_(stepConditionBaseParamId_ + static_cast<uint32_t>(step));
+                if (endEditCallback_ && stepConditionBaseParamId_ != 0) {
+                    endEditCallback_(stepConditionBaseParamId_ + static_cast<uint32_t>(s));
+                }
             }
             setDirty(true);
         });
@@ -745,6 +748,7 @@ private:
     PasteCallback pasteCallback_;
     bool pasteEnabled_ = false;
     PlayheadTrailState trailState_;
+    ArpStepMenuShiftWatch shiftWatch_;  // Shift on the pick in an open step menu
     float trailAlphas_[PlayheadTrailState::kTrailLength] = {160.0f, 100.0f, 55.0f, 25.0f};
 };
 

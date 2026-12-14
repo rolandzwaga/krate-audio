@@ -1093,6 +1093,8 @@ Per-step playback condition (18 condition types). Each step can have a condition
 
 Per-step chord type. Each step can trigger a chord instead of a single note: None, Dyad, Triad, 7th, or 9th. Combined with the Scale controls, this creates harmonically aware chord progressions.
 
+In the Condition, Chord and Inversion lanes, click a step to pick its value from a menu. Hold **Shift** when you click the value (or when you click the step) to set every step of the lane to it.
+
 **Tip:** Set different lane lengths for polymetric sequences. For example, a 7-step pitch lane with a 16-step velocity lane creates a pattern that doesn't fully repeat for 112 steps (7 × 16).
 
 ---
