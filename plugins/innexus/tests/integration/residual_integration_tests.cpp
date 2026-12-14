@@ -1380,11 +1380,15 @@ TEST_CASE("ResidualIntegration: setState v2 restores residual frames (SC-009)",
     procLoad.setActive(true);
 
     REQUIRE(procLoad.setState(&stream) == kResultOk);
+    // The processor is active: the audio thread installs the state's analysis at its next process call (BR-129); a
+    // flush is one
+    Steinberg::Vst::ProcessData flush{};
+    REQUIRE(procLoad.process(flush) == kResultOk);
 
     // Verify the residual frame count was restored from the state blob
     // WITHOUT overwriting via testInjectAnalysis. The getResidualFrameCount()
-    // accessor reads directly from the currentAnalysis_ pointer that setState
-    // populated with deserialized residual frames.
+    // accessor reads directly from the currentAnalysis_ pointer that the
+    // state's analysis was swapped into.
     REQUIRE(procLoad.getResidualFrameCount() == static_cast<size_t>(numFrames));
 
     procLoad.setActive(false);

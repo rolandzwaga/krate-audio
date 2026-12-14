@@ -5,6 +5,14 @@ All notable changes to Innexus will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.3] - 2026-12-14
+
+### Fixed
+
+- **Loading a project or preset while audio runs no longer changes the memory slots, the evolution and blend state, Bow Oversampling or the noise layer in the middle of an audio buffer** — the load wrote them while the audio thread was reading them, which can glitch playback. They now change together at the start of the next buffer.
+- **Importing a harmonic snapshot into a memory slot while audio runs is applied the same way**, at the start of the next buffer.
+- **A project saved while a memory slot is being captured stores the whole slot** — the save read the slots while the audio thread was writing them, so it could store a half-written one.
+
 ## [1.1.2] - 2026-12-12
 
 ### Changed

@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <mutex>
 
 namespace Innexus {
 
@@ -277,10 +278,25 @@ Steinberg::tresult PLUGIN_API Processor::notify(Steinberg::Vst::IMessage* messag
         if (dataSize != sizeof(Krate::DSP::HarmonicSnapshot))
             return Steinberg::kResultFalse;
 
-        // Fixed-size copy into pre-allocated slot (real-time safe: no allocation)
-        std::memcpy(&memorySlots_[static_cast<size_t>(slotIndex)].snapshot,
-                    data, sizeof(Krate::DSP::HarmonicSnapshot));
-        memorySlots_[static_cast<size_t>(slotIndex)].occupied = true;
+        // Handed to the audio thread, which writes the slot at its next process() call (BR-129; at once while
+        // processing is stopped). This thread never writes a slot process() reads.
+        const std::scoped_lock lifecycle(lifecycleMutex_);
+        (void)acquirePendingLoad();
+        PendingLoad& load = *pendingLoad_;
+        const auto index = static_cast<size_t>(slotIndex);
+        const auto bit = static_cast<std::uint8_t>(1u << index);
+        std::memcpy(&load.slots[index].snapshot, data, sizeof(Krate::DSP::HarmonicSnapshot));
+        if ((load.slotMask & bit) != 0u && (load.snapshotOnlyMask & bit) == 0u)
+        {
+            // A state still pending holds this slot whole: the import replaces its snapshot there
+            load.slots[index].occupied = true;
+        }
+        else
+        {
+            load.slotMask = static_cast<std::uint8_t>(load.slotMask | bit);
+            load.snapshotOnlyMask = static_cast<std::uint8_t>(load.snapshotOnlyMask | bit);
+        }
+        publishPendingLoad();
 
         return Steinberg::kResultOk;
     }
@@ -310,7 +326,11 @@ Steinberg::tresult PLUGIN_API Processor::notify(Steinberg::Vst::IMessage* messag
 
         const std::string filePath(static_cast<const char*>(data),
                                    static_cast<size_t>(dataSize));
-        loadSample(filePath);
+        {
+            // getState reads the path (BR-129): a save on another thread finishes first
+            const std::scoped_lock lifecycle(lifecycleMutex_);
+            loadSample(filePath);
+        }
 
         // Notify controller that the sample was loaded (for filename display)
         auto* reply = allocateMessage();

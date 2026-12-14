@@ -13,6 +13,8 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <mutex>
+#include <thread>
 
 namespace Innexus {
 
@@ -143,17 +145,164 @@ Steinberg::tresult PLUGIN_API Processor::getState(Steinberg::IBStream* state)
 
     // The snapshot holds the 8 memory slots (about 12 KB): off the stack
     auto s = std::make_unique<ComponentState>();
-    captureState(*s);
-    // A curve value the host sent that has not reached its reference-cell tick yet (a parameter flushed while no audio
-    // runs, block-rate design 2.3) is part of the state: laid onto the image, never through a parameter handler.
-    slicer_->readPending([&s](Steinberg::Vst::ParamID id, double normalized) {
-        applyNormalizedToState(*s, id, normalized);
-    });
+    std::uint64_t instanceId = 0;
+    {
+        // A load, setActive or setupProcessing on another thread finishes first; process() never waits.
+        const std::scoped_lock lifecycle(lifecycleMutex_);
+        // A load the audio thread has not applied yet is the newest state: held, so it cannot be applied while this
+        // reads it.
+        const int held = acquirePendingLoad();
+        captureState(*s, held == kLoadReady ? pendingLoad_.get() : nullptr);
+        pendingLoadState_.store(held, std::memory_order_release);
+        // A curve value the host sent that has not reached its reference-cell tick yet (a parameter flushed while no
+        // audio runs, block-rate design 2.3) is part of the state: laid onto the image, never through a parameter
+        // handler.
+        slicer_->readPending([&s](Steinberg::Vst::ParamID id, double normalized) {
+            applyNormalizedToState(*s, id, normalized);
+        });
+        instanceId = instanceId_;
+    }
     // The one writer of the Innexus state layout (state/component_state.h)
-    return writeComponentState(*s, instanceId_, state);
+    return writeComponentState(*s, instanceId, state);
 }
 
-void Processor::captureState(ComponentState& s) const
+// ==============================================================================
+// State-load hand-off (BR-129)
+// ==============================================================================
+// setState and the slot import (notify) run on a host thread while process() may run on the audio thread, so neither
+// writes an object process() reads and writes: the memory slots, the evolution waypoints, the blender weights, the
+// voices' bow exciters, the analysis.
+//
+// - pendingLoad_ (PendingLoad, allocated with the Processor) holds those parts of the load. Only the thread that
+//   moved pendingLoadState_ to kLoadWriting (a host-thread call) writes or reads it; only the thread that moved it to
+//   kLoadApplying (process() on the audio thread, or a host-thread call while processing is stopped) applies it.
+// - pendingLoadState_ hands it over:
+//     Idle/Ready -> Writing   host thread, CAS, acquire
+//     Writing    -> Ready     host thread, store, release (publishes the load)
+//     Ready      -> Applying  consumer, CAS, acquire
+//     Applying   -> Idle      consumer, store, release
+//   The audio thread never waits: a load held for Writing is applied a call later. The host thread yields while a
+//   load is Applying.
+// - A state replaces every slot of a load not yet applied; an import keeps a pending state and replaces one slot's
+//   snapshot in it.
+// - A state's residual frames travel as a whole analysis (built here, on the host thread). The apply swaps it in and
+//   leaves the analysis it replaced in pendingLoad_; the next host-thread call that takes pendingLoad_ frees it.
+// - The parameter atomics are stored at once, as before.
+// - While processing is not active (active_ false) the load applies at once on its own thread. setState, getState,
+//   the load messages, setActive and setupProcessing hold lifecycleMutex_ (process() never does).
+// - getState reads the memory slots from a copy the writer publishes after every change (triple buffer, never the
+//   live slots), and returns a load that is still pending as if it were applied.
+// ==============================================================================
+
+int Processor::acquirePendingLoad() noexcept
+{
+    for (;;)
+    {
+        int held = pendingLoadState_.load(std::memory_order_acquire);
+        if ((held == kLoadIdle || held == kLoadReady) &&
+            pendingLoadState_.compare_exchange_weak(held, kLoadWriting, std::memory_order_acquire,
+                                                    std::memory_order_relaxed))
+        {
+            if (held == kLoadIdle)
+            {
+                // The analysis the last apply replaced: freed here, never on the audio thread
+                delete pendingLoad_->analysis;
+                pendingLoad_->analysis = nullptr;
+            }
+            return held;
+        }
+        std::this_thread::yield();  // being applied: wait for it
+    }
+}
+
+void Processor::publishPendingLoad() noexcept
+{
+    pendingLoadState_.store(kLoadReady, std::memory_order_release);
+
+    // Processing is stopped: no audio thread can exist, apply it now.
+    if (!active_.load(std::memory_order_acquire))
+        applyPendingLoadNow();
+}
+
+void Processor::applyPendingLoadNow() noexcept
+{
+    consumePendingLoad();
+    // Idle now: taking it frees the analysis the apply replaced
+    pendingLoadState_.store(acquirePendingLoad(), std::memory_order_release);
+}
+
+void Processor::consumePendingLoad() noexcept
+{
+    int expected = kLoadReady;
+    if (!pendingLoadState_.compare_exchange_strong(expected, kLoadApplying, std::memory_order_acquire,
+                                                   std::memory_order_relaxed))
+        return;  // nothing published, or a host-thread call holds it
+
+    PendingLoad& load = *pendingLoad_;
+    for (std::size_t i = 0; i < memorySlots_.size(); ++i)
+    {
+        const auto bit = static_cast<std::uint8_t>(1u << i);
+        if ((load.slotMask & bit) == 0u)
+            continue;
+        if ((load.snapshotOnlyMask & bit) != 0u)
+        {
+            // An import: the snapshot; the slot keeps its ADSR values
+            memorySlots_[i].snapshot = load.slots[i].snapshot;
+            memorySlots_[i].occupied = true;
+        }
+        else
+        {
+            memorySlots_[i] = load.slots[i];
+        }
+    }
+
+    if (load.wholeState)
+    {
+        // Evolution waypoints and blender weights follow the loaded slots and weights
+        evolutionEngine_.updateWaypoints(memorySlots_);
+        for (int i = 0; i < 8; ++i)
+            harmonicBlender_.setSlotWeight(i, blendSlotWeights_[static_cast<size_t>(i)].load(std::memory_order_relaxed));
+        harmonicBlender_.setLiveWeight(blendLiveWeight_.load(std::memory_order_relaxed));
+        // The parameter path (kBowOversamplingId) applies the switch to every voice's bow; a load must too.
+        const bool oversampled = bowOversampling_.load(std::memory_order_relaxed) > 0.5f;
+        for (auto& v : voices_)
+            v.bowExciter.setOversamplingEnabled(oversampled);
+    }
+
+    // The state's analysis in, the one it replaces back to the host thread. No voice is touched here: the voices were
+    // prepared in setActive() for the only sizes a state can carry (state/component_state.h admits kShortWindowConfig
+    // only); syncResidualGeometry() applies the per-analysis geometry right after this, in process().
+    if (load.analysis != nullptr)
+        load.analysis = currentAnalysis_.exchange(load.analysis, std::memory_order_acq_rel);
+
+    // Published before the load reads Idle, so a getState that sees Idle sees the loaded slots
+    if (load.slotMask != 0u)
+        publishMemorySlots();
+    load.slotMask = 0;
+    load.snapshotOnlyMask = 0;
+    load.wholeState = false;
+    pendingLoadState_.store(kLoadIdle, std::memory_order_release);
+}
+
+void Processor::publishMemorySlots() noexcept
+{
+    (*slotCopies_)[slotCopyBack_] = memorySlots_;
+    slotCopyBack_ = static_cast<std::uint8_t>(
+        slotCopyMiddle_.exchange(static_cast<std::uint8_t>(slotCopyBack_ | kSlotCopyFresh), std::memory_order_acq_rel) &
+        kSlotCopyIndexMask);
+}
+
+const std::array<Krate::DSP::MemorySlot, 8>& Processor::latestPublishedMemorySlots() noexcept
+{
+    if ((slotCopyMiddle_.load(std::memory_order_acquire) & kSlotCopyFresh) != 0u)
+    {
+        slotCopyFront_ = static_cast<std::uint8_t>(
+            slotCopyMiddle_.exchange(slotCopyFront_, std::memory_order_acq_rel) & kSlotCopyIndexMask);
+    }
+    return (*slotCopies_)[slotCopyFront_];
+}
+
+void Processor::captureState(ComponentState& s, const PendingLoad* pending)
 {
     constexpr auto kRelaxed = std::memory_order_relaxed;
 
@@ -170,8 +319,10 @@ void Processor::captureState(ComponentState& s) const
     s.residualBrightness = residualBrightness_.load(kRelaxed);
     s.transientEmphasis = transientEmphasis_.load(kRelaxed);
 
-    // --- M2 residual frames (FR-027) ---
-    const SampleAnalysis* analysis = currentAnalysis_.load(std::memory_order_acquire);
+    // --- M2 residual frames (FR-027): a pending state's analysis is the one the next process() call installs ---
+    const SampleAnalysis* analysis = (pending != nullptr && pending->analysis != nullptr)
+        ? pending->analysis
+        : currentAnalysis_.load(std::memory_order_acquire);
     if (analysis && !analysis->residualFrames.empty())
     {
         s.residualFrames = analysis->residualFrames;
@@ -197,7 +348,26 @@ void Processor::captureState(ComponentState& s) const
 
     // --- M5 parameters (harmonic memory) ---
     s.selectedSlot = std::clamp(static_cast<int>(std::round(memorySlot_.load(kRelaxed) * 7.0f)), 0, 7);
-    s.memorySlots = memorySlots_;  // FR-020b
+    // FR-020b: the published copy (the audio thread writes the live slots), then a pending load as its apply leaves them
+    s.memorySlots = latestPublishedMemorySlots();
+    if (pending != nullptr)
+    {
+        for (std::size_t i = 0; i < s.memorySlots.size(); ++i)
+        {
+            const auto bit = static_cast<std::uint8_t>(1u << i);
+            if ((pending->slotMask & bit) == 0u)
+                continue;
+            if ((pending->snapshotOnlyMask & bit) != 0u)
+            {
+                s.memorySlots[i].snapshot = pending->slots[i].snapshot;
+                s.memorySlots[i].occupied = true;
+            }
+            else
+            {
+                s.memorySlots[i] = pending->slots[i];
+            }
+        }
+    }
 
     // --- M6 parameters (creative extensions) ---
     s.stereoSpread = stereoSpread_.load(kRelaxed);
@@ -287,10 +457,9 @@ Steinberg::tresult PLUGIN_API Processor::setState(Steinberg::IBStream* state)
     auto loaded = std::make_unique<ComponentState>();
     if (readComponentState(state, *loaded) != Steinberg::kResultOk)
         return Steinberg::kResultFalse;
+    // A save, another load, setActive or setupProcessing on another thread finishes first; process() never waits.
+    const std::scoped_lock lifecycle(lifecycleMutex_);
     applyState(*loaded);
-    // A host curve value still waiting for its reference-cell tick never overwrites this load (design 2.3): the slicer
-    // drops it at the next process() call (an atomic request; no lock, nothing freed on the audio thread).
-    slicer_->requestStateLoaded();
     return Steinberg::kResultOk;
 }
 
@@ -314,25 +483,7 @@ void Processor::applyState(const ComponentState& s)
     residualBrightness_.store(s.residualBrightness);
     transientEmphasis_.store(s.transientEmphasis);
 
-    // Residual frames: a new analysis that carries them, handed over atomically
-    if (!s.residualFrames.empty())
-    {
-        auto analysisFFTSize = static_cast<size_t>(s.analysisFFTSize);
-        auto analysisHopSize = static_cast<size_t>(s.analysisHopSize);
-
-        auto* analysis = currentAnalysis_.load(std::memory_order_acquire);
-        auto* newAnalysis = analysis ? new SampleAnalysis(*analysis) : new SampleAnalysis();
-        newAnalysis->analysisFFTSize = analysisFFTSize;
-        newAnalysis->analysisHopSize = analysisHopSize;
-        newAnalysis->residualFrames = s.residualFrames;
-
-        // No voice is touched here (BR-129): the voices were prepared in setActive() for the only sizes a state can
-        // carry (state/component_state.h admits kShortWindowConfig only); the per-analysis geometry is applied by the
-        // audio thread (syncResidualGeometry() in process()). A message thread never touches a voice.
-
-        auto* old = currentAnalysis_.exchange(newAnalysis, std::memory_order_acq_rel);
-        pendingDeletion_ = old;
-    }
+    // The residual frames travel with the hand-off at the end of this function (BR-129)
 
     // --- M3 parameters (sidechain) ---
     inputSource_.store(s.inputSource > 0 ? 1.0f : 0.0f);
@@ -347,7 +498,7 @@ void Processor::applyState(const ComponentState& s)
 
     // --- M5 parameters (harmonic memory) ---
     memorySlot_.store(static_cast<float>(s.selectedSlot) / 7.0f, std::memory_order_relaxed);
-    memorySlots_ = s.memorySlots;
+    // The slots themselves travel with the hand-off at the end of this function (BR-129)
 
     // --- M6 parameters (creative extensions) ---
     stereoSpread_.store(s.stereoSpread);
@@ -374,12 +525,7 @@ void Processor::applyState(const ComponentState& s)
     for (size_t i = 0; i < s.blendSlotWeights.size(); ++i)
         blendSlotWeights_[i].store(s.blendSlotWeights[i]);
     blendLiveWeight_.store(s.blendLiveWeight);
-
-    // Update evolution engine waypoints and blender weights after state load
-    evolutionEngine_.updateWaypoints(memorySlots_);
-    for (int i = 0; i < 8; ++i)
-        harmonicBlender_.setSlotWeight(i, blendSlotWeights_[static_cast<size_t>(i)].load(std::memory_order_relaxed));
-    harmonicBlender_.setLiveWeight(blendLiveWeight_.load(std::memory_order_relaxed));
+    // The evolution waypoints and the blender weights follow in the hand-off (consumePendingLoad)
 
     // --- Harmonic Physics, Analysis Feedback Loop ---
     warmth_.store(s.warmth);
@@ -425,10 +571,7 @@ void Processor::applyState(const ComponentState& s)
     bowPressure_.store(s.bowPressure);
     bowSpeed_.store(s.bowSpeed);
     bowPosition_.store(s.bowPosition);
-    bowOversampling_.store(s.bowOversampling);
-    // The parameter path (kBowOversamplingId) applies the switch to every voice's bow; a load must too.
-    for (auto& v : voices_)
-        v.bowExciter.setOversamplingEnabled(s.bowOversampling > 0.5f);
+    bowOversampling_.store(s.bowOversampling);  // the voices' bows take it in the hand-off (consumePendingLoad)
     bodySize_.store(s.bodySize);
     bodyMaterial_.store(s.bodyMaterial);
     bodyMix_.store(s.bodyMix);
@@ -442,6 +585,32 @@ void Processor::applyState(const ComponentState& s)
         instanceId_ = s.instanceId;
         Krate::Plugins::SharedDisplayBridge::instance().registerInstance(instanceId_, &sharedDisplay_);
     }
+
+    // --- The parts process() reads and writes: handed to the audio thread (BR-129, "State-load hand-off" above) ---
+    (void)acquirePendingLoad();
+    PendingLoad& load = *pendingLoad_;
+    load.slots = s.memorySlots;
+    load.slotMask = 0xFF;
+    load.snapshotOnlyMask = 0;
+    load.wholeState = true;
+    // Residual frames: a new analysis that carries them, built on the one a still-pending state left, else on the
+    // current one. A state without residual frames leaves the analysis as it is.
+    if (!s.residualFrames.empty())
+    {
+        const SampleAnalysis* base =
+            load.analysis != nullptr ? load.analysis : currentAnalysis_.load(std::memory_order_acquire);
+        auto newAnalysis = base ? std::make_unique<SampleAnalysis>(*base) : std::make_unique<SampleAnalysis>();
+        newAnalysis->analysisFFTSize = static_cast<size_t>(s.analysisFFTSize);
+        newAnalysis->analysisHopSize = static_cast<size_t>(s.analysisHopSize);
+        newAnalysis->residualFrames = s.residualFrames;
+        delete load.analysis;  // a pending state's, which no process() call took
+        load.analysis = newAnalysis.release();
+    }
+    // A host curve value still waiting for its reference-cell tick never overwrites this load (design 2.3): the slicer
+    // drops it at its next call (an atomic request). Raised before the load reads Ready, so the call that applies the
+    // load has the request too.
+    slicer_->requestStateLoaded();
+    publishPendingLoad();
 }
 
 } // namespace Innexus

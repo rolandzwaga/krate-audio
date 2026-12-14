@@ -1265,6 +1265,7 @@ TEST_CASE("M5 State: all 8 slots round-trip through state save/reload (SC-004)",
         M5TestFixture fix;
         stream.resetReadPos();
         REQUIRE(fix.processor.setState(&stream) == kResultOk);
+        fix.processBlock();  // the fixture is active: the audio thread takes the slots at its next process call (BR-129)
 
         // Verify all 8 slots are occupied and match originals
         for (int slot = 0; slot < 8; ++slot)
@@ -1318,6 +1319,7 @@ TEST_CASE("M5 State: partial slot occupancy round-trips correctly",
         M5TestFixture fix;
         stream.resetReadPos();
         REQUIRE(fix.processor.setState(&stream) == kResultOk);
+        fix.processBlock();  // the fixture is active: the audio thread takes the slots at its next process call (BR-129)
 
         // Slots 0, 2, 6 occupied
         REQUIRE(fix.processor.getMemorySlot(0).occupied == true);
@@ -1418,6 +1420,7 @@ TEST_CASE("M5 State: loading state with empty slots correctly initializes all sl
         M5TestFixture fix;
         stream.resetReadPos();
         REQUIRE(fix.processor.setState(&stream) == kResultOk);
+        fix.processBlock();  // the fixture is active: the audio thread takes the slots at its next process call (BR-129)
 
         // All 8 memory slots should be empty
         for (int slot = 0; slot < 8; ++slot)
@@ -1701,6 +1704,7 @@ TEST_CASE("M5 JSON: notify() handles HarmonicSnapshotImport message",
 
     // Call notify
     REQUIRE(fix.processor.notify(&msg) == Steinberg::kResultOk);
+    fix.processBlock();  // the fixture is active: the audio thread takes the slot at its next process call (BR-129)
 
     // Verify slot 2 is now occupied with the correct data
     const auto& slot = fix.processor.getMemorySlot(2);

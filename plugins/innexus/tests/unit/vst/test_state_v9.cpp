@@ -295,6 +295,9 @@ TEST_CASE("StateV9: per-slot ADSR data round-trips for all 8 slots",
         auto proc = createAndSetupProcessor();
         stream.resetReadPos();
         REQUIRE(proc->setState(&stream) == kResultOk);
+        // The processor is active: the audio thread takes the slots at its next process call (BR-129); a flush is one
+        Steinberg::Vst::ProcessData flush{};
+        REQUIRE(proc->process(flush) == kResultOk);
 
         constexpr float kTol = 1e-4f;
         for (int s = 0; s < 8; ++s)
@@ -371,6 +374,9 @@ TEST_CASE("StateV9: default state has ADSR Amount 0.0 and default curves",
     auto proc = createAndSetupProcessor();
     stream.resetReadPos();
     REQUIRE(proc->setState(&stream) == kResultOk);
+    // The processor is active: the audio thread takes the slots at its next process call (BR-129); a flush is one
+    Steinberg::Vst::ProcessData flush{};
+    REQUIRE(proc->process(flush) == kResultOk);
 
     constexpr float kTol = 1e-4f;
     REQUIRE(proc->getAdsrAmount() == Approx(0.0f).margin(kTol));

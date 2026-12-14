@@ -163,6 +163,9 @@ TEST_CASE("Bow Oversampling saved in state reaches every voice's bow exciter",
 
         saved.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
         REQUIRE(loader->setState(&saved) == Steinberg::kResultOk);
+        // The processor is active: the audio thread applies the switch at its next process call (BR-129); a flush is one
+        Steinberg::Vst::ProcessData flush{};
+        REQUIRE(loader->process(flush) == Steinberg::kResultOk);
 
         for (size_t v = 0; v < 8; ++v)
             REQUIRE(loader->testVoiceBowOversampling(v));
@@ -180,6 +183,9 @@ TEST_CASE("Bow Oversampling saved in state reaches every voice's bow exciter",
 
         offState.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
         REQUIRE(loader->setState(&offState) == Steinberg::kResultOk);
+        // The processor is active: the audio thread applies the switch at its next process call (BR-129); a flush is one
+        Steinberg::Vst::ProcessData flush{};
+        REQUIRE(loader->process(flush) == Steinberg::kResultOk);
         for (size_t v = 0; v < 8; ++v)
             REQUIRE_FALSE(loader->testVoiceBowOversampling(v));
     }

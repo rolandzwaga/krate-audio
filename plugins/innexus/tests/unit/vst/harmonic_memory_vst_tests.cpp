@@ -391,6 +391,9 @@ TEST_CASE("M5 VST: JSON export -> import via notify() round-trip",
     attrs->setBinary("snapshotData", &parsed, sizeof(parsed));
 
     REQUIRE(proc.notify(&msg) == Steinberg::kResultOk);
+    // The processor is active: the audio thread takes the slot at its next process call (BR-129); a flush is one
+    Steinberg::Vst::ProcessData flush{};
+    REQUIRE(proc.process(flush) == Steinberg::kResultOk);
 
     // 4. Verify the slot is populated correctly (SC-010: within 1e-6)
     const auto& slot = proc.getMemorySlot(5);
