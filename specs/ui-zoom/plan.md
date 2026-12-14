@@ -484,6 +484,7 @@ files, the probe, the `frameDesignRect` / `frameWindowSize` rule).
 | Native text-edit fields scale wrongly | Host test step 3 | VSTGUI scales the platform text field by the view's transform; if a host shows otherwise, read `CTextEdit` before changing anything. |
 | macOS and Linux differ | Not testable on the Windows box | `check-portability.js` per phase; the zoom path is plain VSTGUI with no platform code. Unverified on those systems until CI or a tester runs it. |
 | A zoomed editor larger than the screen | Small displays | R3 placement rule, enforced by the probe. |
+| On Linux an option menu's list opens at zoom x the menu's position | User report 2026-12-14 (Bitwig, Gradus at 150 %): every dropdown and code-popped menu, every plugin | VSTGUI's `GenericOptionMenu` (the only menu Linux has) places the list from the menu's rectangle in window pixels inside a container that uses design coordinates. Fixed at build time by `cmake/KrateVstguiPatch.cmake`; test "An option menu's list opens at the menu in a zoomed X11 editor" (`shared_tests`, `[x11]`). Sections 7.1 and 7.6 called these menus zoom-safe from the Windows host test, which only ever shows native menus. |
 
 ## 10. Parked: found during the roll-out, not caused by zoom
 
