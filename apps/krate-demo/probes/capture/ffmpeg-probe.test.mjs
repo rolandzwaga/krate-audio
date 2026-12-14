@@ -22,6 +22,24 @@ test('captureArgs: ddagrab records monitor outputIdx and downloads the D3D11 fra
     'ddagrab=output_idx=2:framerate=60:draw_mouse=0');
 });
 
+test('captureArgs: ddagrab with a region records only that rectangle of the monitor (user ruling 2026-12-14)', () => {
+  assert.equal(captureArgs('t', 'out.mkv', { grabber: 'ddagrab', region: { x: 400, y: 300, w: 960, h: 600 } })[4],
+    'ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=960x600:offset_x=400:offset_y=300');
+  // odd sizes are rounded down to even ones (safe for any chroma subsampling the encoder picks)
+  assert.equal(captureArgs('t', 'out.mkv', { grabber: 'ddagrab', region: { x: 0, y: 0, w: 1201, h: 751 } })[4],
+    'ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=1200x750:offset_x=0:offset_y=0');
+});
+
+test('captureArgs: a bad region, or a region with gdigrab, is refused', () => {
+  const bad = [{ x: -1, y: 0, w: 960, h: 600 }, { x: 0, y: 0, w: 1, h: 600 }, { x: 0, y: 0, w: 960, h: 0 },
+    { x: 0.5, y: 0, w: 960, h: 600 }, { x: 0, y: 0, w: 960 }];
+  for (const region of bad) {
+    assert.throws(() => captureArgs('t', 'out.mkv', { grabber: 'ddagrab', region }), /region/, JSON.stringify(region));
+  }
+  assert.throws(() => captureArgs('t', 'out.mkv', { grabber: 'gdigrab', region: { x: 0, y: 0, w: 960, h: 600 } }),
+    /region.*ddagrab/);
+});
+
 test('captureArgs: an unknown grabber or a bad monitor index is refused', () => {
   assert.deepEqual(GRABBERS, ['gdigrab', 'ddagrab']);
   assert.throws(() => captureArgs('t', 'out.mkv', { grabber: 'dshow' }), /grabber must be one of gdigrab, ddagrab/);

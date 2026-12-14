@@ -382,6 +382,12 @@ These close points the roadmap names but does not pin down. Each binds unless th
     `CFrame::platformOnMouse*`.
   - Node: any input-automation package.
 
+  **Ruling 2026-12-15 (user, the ddagrab crop):** `apps/krate-demo/probes/capture/window-rect.mjs` is exempt from the
+  `node-user32-ffi` pattern only. It finds the editor window by title and reads its client rectangle through read-only
+  user32 calls (`FindWindowW`, `GetClientRect`, `ClientToScreen`, `MonitorFromWindow`, `GetMonitorInfoW`,
+  `GetDpiForWindow`), for lane L3b's `--crop` run. Every other pattern still scans that file, so an input call or an
+  input message added there still fails the check.
+
   `apps/krate-demo/probes/checks/no-input-injection.mjs` scans for these and exits non-zero on a hit. It has a
   `--self-test` that proves each pattern is caught, and its `node --test` file is
   `apps/krate-demo/probes/checks/no-input-injection.test.mjs` (every test file under `checks/` and `analysis/` is named

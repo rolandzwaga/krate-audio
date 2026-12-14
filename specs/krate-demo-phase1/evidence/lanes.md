@@ -108,6 +108,23 @@ FFmpeg whole-monitor capture: the gdigrab run of L3 recorded only uniform frames
 - **Script status:** `--dry-run --grabber ddagrab` exit 0 (main loop, 2026-12-13); a 4 s ddagrab test of monitor 0
   at 2560 x 1600 kept up (58 fps, 1 frame dropped). Not run. Runs after L2 and L4.
 
+## L3c (ddagrab editor rectangle, user 2026-12-14)
+
+The L3b run kept the whole monitor and dropped 72 frames (`records/l3-ddagrab.md`). This run records only the editor's
+client rectangle, to measure whether the drops shrink (spec FR-083 "Ruling 2026-12-14", Phase 9 open item).
+
+- **SCs:** SC-023 (the crop variant), SC-034; FR-055 (as L3b)
+- **The user first:** As L3b, and never moves or resizes the editor window while it is recorded. A menu or tooltip
+  reaching past the editor rectangle is cut off in the recording.
+- **Command:** `node specs/krate-demo-phase1/evidence/lane-l3-ffmpeg-capture.js --grabber ddagrab --crop`.
+- **Record:** `specs/krate-demo/probes/records/P1-15/ddagrab-crop/`;
+  `specs/krate-demo-phase1/evidence/records/l3-ddagrab-crop.md`; media under
+  `F:/tmp/krate-demo-probes/P1-15/ddagrab-crop`.
+- **Expected duration:** about 2 min.
+- **Script status:** `--dry-run --grabber ddagrab --crop` exit 0 (main loop, 2026-12-15). The rectangle comes from
+  `apps/krate-demo/probes/capture/window-rect.mjs` (window found by title, physical pixels, main monitor only; FR-014
+  "Ruling 2026-12-15"), measured again after the capture: a moved or resized window fails the run. Not run.
+
 ## L4
 
 Unattended and locked runs: needs the user away from the machine, and the workstation locked once.
