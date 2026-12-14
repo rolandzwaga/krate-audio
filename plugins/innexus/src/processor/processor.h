@@ -59,6 +59,7 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -418,6 +419,9 @@ public:
     {
         return memorySlots_[static_cast<size_t>(std::clamp(index, 0, 7))];
     }
+
+    /// @brief The occupied slots the evolution engine moves between (TEST ONLY, BR-129).
+    [[nodiscard]] int evolutionWaypointCountForTest() const noexcept { return evolutionEngine_.getNumWaypoints(); }
 
     /// @brief Get selected slot index from normalized parameter (TEST ONLY).
     int getSelectedSlotIndex() const
@@ -961,9 +965,65 @@ private:
     uint64_t instanceId_ = 0;
     SharedDisplay sharedDisplay_;
 
-    /// @brief Live state -> the snapshot getState writes, in the state's units (state/component_state.h)
-    void captureState(ComponentState& s) const;
-    /// @brief A loaded snapshot -> the live state (setState, after readComponentState)
+    // =========================================================================
+    // State-load hand-off (BR-129; the model is processor_state.cpp, "State-load hand-off")
+    // =========================================================================
+    /// What a host-thread call leaves for the audio thread: the parts of a state or of a slot import that live in
+    /// objects process() reads and writes (the parameter atomics are stored at once).
+    struct PendingLoad
+    {
+        std::array<Krate::DSP::MemorySlot, 8> slots{};
+        std::uint8_t slotMask = 0;          ///< bit i: slots[i] is to be applied
+        std::uint8_t snapshotOnlyMask = 0;  ///< bit i: an import, slots[i].snapshot only (the live slot keeps its ADSR)
+        bool wholeState = false;            ///< a state: also the evolution waypoints, blend weights, bow oversampling
+        /// While the load is published: the analysis to install (a state's residual frames), or nullptr.
+        /// After it is applied: the analysis it replaced, for the next host-thread call to free.
+        SampleAnalysis* analysis = nullptr;
+    };
+    static constexpr int kLoadIdle = 0;      ///< nothing pending
+    static constexpr int kLoadWriting = 1;   ///< a host-thread call owns pendingLoad_
+    static constexpr int kLoadReady = 2;     ///< published, not yet applied
+    static constexpr int kLoadApplying = 3;  ///< being applied (audio thread, or processing stopped)
+
+    /// Host thread, under lifecycleMutex_: takes pendingLoad_ for writing (waits while a load is being applied) and
+    /// returns the state it held, kLoadIdle or kLoadReady. From kLoadIdle it frees the analysis the last apply replaced.
+    int acquirePendingLoad() noexcept;
+    /// Host thread, under lifecycleMutex_, after acquirePendingLoad: publishes pendingLoad_; applies it at once when
+    /// processing is stopped.
+    void publishPendingLoad() noexcept;
+    /// Applies a published load: the top of process(), or a host-thread call while processing is stopped. Never waits,
+    /// allocates nothing, frees nothing.
+    void consumePendingLoad() noexcept;
+    /// Host thread, under lifecycleMutex_, processing stopped: applies a published load and frees what it replaced.
+    void applyPendingLoadNow() noexcept;
+    /// The thread that writes memorySlots_ (process(), or the host thread while processing is stopped): the copy
+    /// getState reads.
+    void publishMemorySlots() noexcept;
+    /// Host thread, under lifecycleMutex_: the slots as last published.
+    [[nodiscard]] const std::array<Krate::DSP::MemorySlot, 8>& latestPublishedMemorySlots() noexcept;
+
+    // Heap-allocated with the object, like the slicer: a Processor may live on a stack (tests, tools).
+    std::unique_ptr<PendingLoad> pendingLoad_ = std::make_unique<PendingLoad>();
+    std::atomic<int> pendingLoadState_{kLoadIdle};
+    /// True between setActive(true) and setActive(false): process() may run, so a load is handed over.
+    std::atomic<bool> active_{false};
+    /// Held by setState, getState, the load messages, setActive and setupProcessing; never by process().
+    std::mutex lifecycleMutex_;
+
+    // memorySlots_ as getState reads it: a triple buffer. The writer owns slotCopyBack_, the reader slotCopyFront_,
+    // slotCopyMiddle_ holds the third index and the "fresh" bit.
+    using SlotArray = std::array<Krate::DSP::MemorySlot, 8>;
+    static constexpr std::uint8_t kSlotCopyIndexMask = 0x3;
+    static constexpr std::uint8_t kSlotCopyFresh = 0x4;
+    std::unique_ptr<std::array<SlotArray, 3>> slotCopies_ = std::make_unique<std::array<SlotArray, 3>>();
+    std::atomic<std::uint8_t> slotCopyMiddle_{1};
+    std::uint8_t slotCopyBack_ = 0;
+    std::uint8_t slotCopyFront_ = 2;
+
+    /// @brief Live state -> the snapshot getState writes, in the state's units (state/component_state.h). @p pending:
+    /// a load the audio thread has not applied yet (held by the caller), saved as if it were applied; or nullptr.
+    void captureState(ComponentState& s, const PendingLoad* pending);
+    /// @brief A loaded snapshot -> the live state (setState, after readComponentState). Under lifecycleMutex_.
     void applyState(const ComponentState& s);
 
     // =========================================================================

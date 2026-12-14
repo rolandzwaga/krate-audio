@@ -34,6 +34,7 @@
 #include <cstdint>
 #include <cstring>
 
+#include <mutex>
 #include <random>
 #include <utility>
 
@@ -66,6 +67,9 @@ Processor::~Processor()
     }
     delete pendingDeletion_;
     pendingDeletion_ = nullptr;
+    // A state's analysis no process() call took, or the one the last apply replaced
+    delete pendingLoad_->analysis;
+    pendingLoad_->analysis = nullptr;
 }
 
 // ==============================================================================
@@ -152,6 +156,8 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state)
     KRATE_BRIDGE_LOG("Innexus::Processor::setActive(%s)",
         state ? "true" : "false");
     flushControllerMessages();  // a flush point when there is no message timer
+    // A load or a save on another thread finishes first (BR-129); process() does not run during this call.
+    const std::scoped_lock lifecycle(lifecycleMutex_);
     if (state)
     {
         // SC-010: Clean up any pending deletions from previous activation cycle
@@ -281,9 +287,16 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state)
         // DataExchange: open queue for display data transfer
         if (dataExchange_)
             dataExchange_->onActivate(processSetup);
+
+        // process() may run from here on: a state load is handed to it (BR-129)
+        active_.store(true, std::memory_order_release);
     }
     else
     {
+        // No process() runs now: a load it did not take is applied here, and later loads apply at once (BR-129)
+        active_.store(false, std::memory_order_release);
+        applyPendingLoadNow();
+
         // DataExchange: close queue before deactivation
         if (dataExchange_)
             dataExchange_->onDeactivate();
@@ -310,6 +323,8 @@ Steinberg::tresult PLUGIN_API Processor::setActive(Steinberg::TBool state)
 Steinberg::tresult PLUGIN_API Processor::setupProcessing(
     Steinberg::Vst::ProcessSetup& newSetup)
 {
+    // A load or a save on another thread finishes first (BR-129)
+    const std::scoped_lock lifecycle(lifecycleMutex_);
     sampleRate_ = newSetup.sampleRate;
     displaySendIntervalSamples_ = 0; // recompute on next send
 
@@ -486,11 +501,17 @@ Steinberg::tresult PLUGIN_API Processor::process(Steinberg::Vst::ProcessData& da
     // FR-013) applies the steps and the events, and renders nothing.
 
     // --- The thread hand-offs, before the slicer (T3.33) ---
+    // BR-129: a state's or an import's memory slots, evolution waypoints, blender weights, bow oversampling and
+    // analysis, parked by the host thread (processor_state.cpp, "State-load hand-off"). Never waits.
+    consumePendingLoad();
     // BR-129: a state load stores the latency mode only; the audio thread applies it (no-op when unchanged).
     liveAnalysis_.setLatencyMode(latencyMode_.load(std::memory_order_relaxed) > 0.5f
                                      ? LatencyMode::HighPrecision : LatencyMode::LowLatency);
-    // A new analysis from the background thread (FR-058), then the analysis render() reads (acquire semantics)
-    checkForNewAnalysis();
+    // A new analysis from the background thread (FR-058), then the analysis render() reads (acquire semantics). Not
+    // while a load still waits (a host-thread call held it during this call): its analysis was built on the current
+    // one and goes in first; the finished sample analysis lands on top of it at the next call (BR-129).
+    if (pendingLoadState_.load(std::memory_order_acquire) == kLoadIdle)
+        checkForNewAnalysis();
     // The residual synths take the geometry of the analysis their frames come from (T5.19, BR-065)
     syncResidualGeometry();
     callAnalysis_ = currentAnalysis_.load(std::memory_order_acquire);
@@ -991,6 +1012,9 @@ void Processor::render(std::size_t offset, std::size_t n, const Krate::DSP::Bloc
 
             // M6: Update evolution waypoints after capture (FR-018)
             evolutionEngine_.updateWaypoints(memorySlots_);
+
+            // The copy getState reads (BR-129): a save never reads the live slots
+            publishMemorySlots();
 
             // Auto-reset trigger (FR-006)
             memoryCapture_.store(0.0f, std::memory_order_relaxed);
