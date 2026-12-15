@@ -531,6 +531,21 @@ function moduleInfoClass(modulePath, uid) {
   return cls ? { cid: cls.CID, version: cls.Version, source: `moduleinfo.json (${file}); no session of this job calls load` } : null;
 }
 
+/**
+ * The probe roots a killed or crashed spike left in ipc-probe.mjs's private TEMP (record.leftoverProbeRoots, names),
+ * each with its full path and redirected APPDATA under record.privateTemp (SC-017). The launcher removed them with the
+ * private TEMP. A record without privateTemp keeps the bare name and no APPDATA.
+ */
+export function leftoverProbeRootRows(record, spikeOwnsRemoval) {
+  return (record?.leftoverProbeRoots ?? []).map((name) => {
+    const probeRoot = record.privateTemp ? path.join(record.privateTemp, name) : name;
+    return {
+      probeRoot, appData: record.privateTemp ? path.join(probeRoot, 'appdata') : null, removedBySpike: false,
+      removedByLauncher: record.privateTempRemoved === true, checkRemoved: record.privateTempRemoved === true, spikeOwnsRemoval,
+    };
+  });
+}
+
 function analyzeIpc(job, ctx, r) {
   const dir = path.join(ctx.recordDir, 'ipc-probe');
   const recordFile = path.join(dir, `ipc-${job.mode}.json`); // ipc-probe.mjs writes <record>/ipc-<mode>.json
@@ -555,12 +570,7 @@ function analyzeIpc(job, ctx, r) {
       probeRoot: e.path, appData: path.join(e.path, 'appdata'), removedBySpike: e.exists === false && checkRemoved(e.path),
       removedByLauncher: false, checkRemoved: checkRemoved(e.path), spikeOwnsRemoval: true,
     })));
-  for (const name of record?.leftoverProbeRoots ?? []) {
-    probeRoots.push({
-      probeRoot: name, appData: null, removedBySpike: false, removedByLauncher: record.privateTempRemoved === true,
-      checkRemoved: record.privateTempRemoved === true, spikeOwnsRemoval: !IPC_KILLS_BY_DESIGN.includes(job.mode),
-    });
-  }
+  probeRoots.push(...leftoverProbeRootRows(record, !IPC_KILLS_BY_DESIGN.includes(job.mode)));
   // ipc-probe.mjs judges its own bars (plan §3.5) and exits non-zero when one fails; its records are in ipc-probe/.
   return {
     analysis: {

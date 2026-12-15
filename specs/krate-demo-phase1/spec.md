@@ -385,7 +385,8 @@ These close points the roadmap names but does not pin down. Each binds unless th
   **Ruling 2026-12-15 (user, the ddagrab crop):** `apps/krate-demo/probes/capture/window-rect.mjs` is exempt from the
   `node-user32-ffi` pattern only. It finds the editor window by title and reads its client rectangle through read-only
   user32 calls (`FindWindowW`, `GetClientRect`, `ClientToScreen`, `MonitorFromWindow`, `GetMonitorInfoW`,
-  `GetDpiForWindow`), for lane L3b's `--crop` run. Every other pattern still scans that file, so an input call or an
+  `GetDpiForWindow`), with `SetThreadDpiAwarenessContext` on its own thread so the rectangle is in physical pixels,
+  for lane L3c's `--crop` run. Every other pattern still scans that file, so an input call or an
   input message added there still fails the check.
 
   `apps/krate-demo/probes/checks/no-input-injection.mjs` scans for these and exits non-zero on a hit. It has a
@@ -962,7 +963,10 @@ These close points the roadmap names but does not pin down. Each binds unless th
     (the whole monitor against OBS's canvas) with different noise thresholds (P1-14, P1-15).
     **Update 2026-12-15 (lane L3c):** cropped to the editor's client rectangle, ddagrab dropped 2 frames of 4036,
     inside the 0.1 % bar, and still recorded the menu and the tooltip (P1-15 `ddagrab-crop/`). The dropped-frame item
-    is closed for the cropped capture; the share comparison over different content stays open for Phase 9.
+    is closed for the cropped capture. The share comparison over different content does not reopen the ruling, since
+    OBS window capture records no option menu or tooltip (user, 2026-12-15). Open for Phase 9: crop (popups past the
+    editor's edge are cut off) or whole monitor (72 frames dropped), and how the capture controller finds and keeps
+    the window's screen rectangle (lane L3c finds it by title, outside the host protocol; a moved window breaks it).
   - **Q15 (instant set of a non-automatable parameter)** holds if FR-040 shows the processor, the controller and the UI
     all follow an instant set. Otherwise the ruling is overturned toward "a demo file never sets a non-automatable
     parameter".

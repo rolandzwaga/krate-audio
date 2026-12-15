@@ -34,7 +34,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { REPO_ROOT, RpcError, TimeoutError, launchSpike, resolveSpikeExe, runSteps } from '../driver/probe-driver.mjs';
-import { MARKER, checkRemoved } from '../driver/launch-env.mjs';
+import { MARKER, checkRemoved, seedEvidence } from '../driver/launch-env.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const STEPS_DIR = path.join(HERE, '..', 'host-spike', 'steps');
@@ -173,9 +173,11 @@ async function withSession(ctx, { name, steps, transport = 'stdio', stdoutGuard 
     if (spawned.client.readable !== spawned.child.stdout) spawned.client.readable.on('error', onStreamError('socket'));
     session.ready = spawned.ready;
     session.args = spawned.launch.args;
+    session.appData = spawned.launch.appData; // SC-017: the redirected APPDATA this session used
     session.result = await body({ ...spawned, exited, session });
   } catch (err) {
     session.error = errInfo(err);
+    if (!spawned && err.launch) session.appData = err.launch.appData;
   } finally {
     if (spawned) {
       let exit = await within(exited, EXIT_WAIT_MS);
@@ -452,7 +454,11 @@ async function stdoutMode(ctx, { window }) {
         modulePath: launch.modulePath, appData: launch.appData,
       });
       await within(exited, EXIT_WAIT_MS);
-      return { calls: records.map((r) => ({ kind: r.kind, method: r.method, ok: r.kind !== 'call' || r.result !== undefined })) };
+      // FR-046 / SC-034: a seeded window session records the seed and its hash before and after (the stop listing).
+      const stop = records.find((r) => r.kind === 'call' && r.method === 'stop')?.result;
+      return {
+        seed: seedEvidence(launch, stop?.appDataListing, steps.plugin),
+        calls: records.map((r) => ({ kind: r.kind, method: r.method, ok: r.kind !== 'call' || r.result !== undefined })) };
     } finally {
       // A message with another probe version is not a valid probe message: its bytes count too (newline included).
       rejectedCount = client.rejectedMessages.length;
@@ -590,6 +596,21 @@ async function containmentMode(ctx) {
 // ---------------------------------------------------------------------------------------------------------------
 // version (FR-062)
 // ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * FR-062 case 2 verdict: the ready timeout, the spike log's `start` with probeVersion 2 and its `ready`, zero stray
+ * bytes, and the client's own rejection of the probe-2 `ready` with an error message (clientRejections).
+ */
+export function judgeClientRejects(c) {
+  const rejectedReady = (c.clientRejections ?? []).some((r) => {
+    let msg;
+    try { msg = JSON.parse(r.raw); } catch { return false; }
+    return msg?.method === 'ready' && msg.probe === 2 && /^probe version mismatch: expected 1, got 2$/.test(r.error ?? '');
+  });
+  return c.timeout === true && /waiting for ready/.test(c.launchError?.message ?? '')
+    && c.logStartProbeVersion === 2 && c.logReady === true && c.strayBytes === 0 && rejectedReady;
+}
+
 async function versionMode(ctx) {
   const source = readJson(path.join(STEPS_DIR, 'p1-01-load.json'));
   const failures = [];
@@ -622,10 +643,10 @@ async function versionMode(ctx) {
   if (!case1.pass) failures.push(`case 1 (spike rejects probe 2): ${spikeSide.error?.message ?? JSON.stringify(r1?.reply ?? null)}`);
 
   // Case 2: a spike started with --probe-version 2 stamps 2 on every message, its `ready` first. The client's handler
-  // refuses it (RpcClient.handleLine: probe !== 1 -> rejectedMessages), so launchSpike never sees ready.
-  // launchSpike returns no client when ready is refused, so the evidence is: the ready timeout, the spike log's
-  // `start` (probeVersion 2) and `ready` lines, and zero stray bytes (the message was well-formed JSON-RPC, refused
-  // for its version only).
+  // refuses it (RpcClient.handleLine: probe !== 1 -> rejections, each with its error message), so launchSpike never
+  // sees ready. The evidence is: the client's rejection of the ready with its error message (launchSpike's error
+  // carries it as clientRejections), the ready timeout, the spike log's `start` (probeVersion 2) and `ready` lines,
+  // and zero stray bytes (the message was well-formed JSON-RPC, refused for its version only).
   const dir = path.join(ctx.recordDir, 'version-client-rejects');
   const clientSide = { name: 'version-client-rejects', dir: path.relative(REPO_ROOT, dir), strayBytes: 0 };
   try {
@@ -642,13 +663,14 @@ async function versionMode(ctx) {
     clientSide.timeout = err instanceof TimeoutError;
     clientSide.kills = err.kills ?? []; // FR-015: the ready timeout killed the spike (no WAV was ever opened)
     clientSide.wavMayBeTruncated = clientSide.kills.length > 0;
+    clientSide.clientRejections = err.clientRejections ?? []; // FR-062: { error, raw } per refused message
+    clientSide.appData = err.launch?.appData ?? null; // SC-017
   }
   await sleep(1_500); // the killed spike's stdout closes; RpcClient.close flushes any partial line to onStray
   const lines = readLog(path.join(dir, 'spike-log.jsonl'));
   clientSide.logStartProbeVersion = lines.find((l) => l.event === 'start')?.probeVersion ?? null;
   clientSide.logReady = lines.some((l) => l.event === 'ready');
-  clientSide.pass = clientSide.timeout === true && /waiting for ready/.test(clientSide.launchError?.message ?? '')
-    && clientSide.logStartProbeVersion === 2 && clientSide.logReady && clientSide.strayBytes === 0;
+  clientSide.pass = judgeClientRejects(clientSide);
   if (!clientSide.pass) failures.push(`case 2 (client rejects probe 2): ${clientSide.unexpected ?? clientSide.launchError?.message}`);
 
   return { case1, case2: clientSide, failures };
@@ -681,7 +703,9 @@ async function main(argv) {
     baseEnv: { ...process.env, TEMP: privateTemp, TMP: privateTemp },
   };
   const command = ['node', ...process.argv.slice(1)].map((a) => (/[\s"]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a)).join(' ');
-  const record = { probe: 'ipc-probe', mode: opts.mode, window: opts.window, command, exe: ctx.exe, startedAt: new Date().toISOString() };
+  const record = {
+    probe: 'ipc-probe', mode: opts.mode, window: opts.window, command, exe: ctx.exe, privateTemp, startedAt: new Date().toISOString(),
+  };
 
   try {
     let out;

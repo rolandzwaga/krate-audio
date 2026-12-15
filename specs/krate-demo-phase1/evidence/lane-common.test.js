@@ -144,3 +144,42 @@ test('listingsBefore / listingsAfter compare the FR-013 roots of the given envir
   assert.equal(after.outcome, 'inconclusive');
   assert.equal(after.processes.length, 1);
 });
+
+// FR-006: a lane records the commit, the module binary's path / size / mtime / SHA-256, the class ID and plugin
+// version the load reply gave, the Windows build and every tool's version, so no entry reads "not recorded".
+test('envRecord gives every FR-006 field; missingEnvFields names what is absent', (t) => {
+  const root = tempDir(t, 'lane-common-env-');
+  const bundle = path.join(root, 'Fixture.vst3');
+  const binary = path.join(bundle, 'Contents', 'x86_64-win', 'Fixture.vst3');
+  fs.mkdirSync(path.dirname(binary), { recursive: true });
+  fs.writeFileSync(binary, 'abc');
+  const spike = path.join(root, 'spike.exe');
+  fs.writeFileSync(spike, 'spike!');
+  const env = lane.envRecord({
+    modulePath: bundle,
+    classInfo: { cid: '00112233445566778899AABBCCDDEEFF', version: '1.2.3.4' },
+    spike,
+    gitHead: () => '0123abcd',
+    gitDirty: () => true,
+    windowsBuild: () => ({ osRelease: '10.0.26200', ver: 'Microsoft Windows [Version 10.0.26200.6899]' }),
+  });
+  assert.equal(env.commitSha, '0123abcd');
+  assert.equal(env.uncommittedChanges, true);
+  assert.equal(env.module.path, bundle);
+  assert.equal(env.module.binary, binary);
+  assert.equal(env.module.size, 3);
+  assert.match(env.module.mtime, /^\d{4}-\d{2}-\d{2}T/);
+  assert.equal(env.module.sha256, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+  assert.equal(env.classId, '00112233445566778899AABBCCDDEEFF');
+  assert.equal(env.pluginVersion, '1.2.3.4');
+  assert.equal(env.windowsBuild.osRelease, '10.0.26200');
+  assert.equal(env.tools.node, process.version);
+  assert.equal(env.tools.spikeExe.size, 6);
+  assert.deepEqual(lane.missingEnvFields(env), []);
+
+  const bare = lane.envRecord({
+    modulePath: path.join(root, 'Absent.vst3'), classInfo: null, spike: path.join(root, 'no.exe'),
+    gitHead: () => '0123abcd', gitDirty: () => false, windowsBuild: () => ({ osRelease: '10.0.26200', ver: null }),
+  });
+  assert.deepEqual(lane.missingEnvFields(bare), ['module size', 'module mtime', 'class ID', 'plugin version', 'spike exe']);
+});

@@ -8,7 +8,7 @@
   "command": "node apps/krate-demo/probes/ipc/ipc-probe.mjs --mode version --record F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-21\\ipc-version\\ipc-probe",
   "exitCode": 0,
   "timedOut": false,
-  "wallNsProvisional": "6681525900",
+  "wallNsProvisional": "6686887100",
   "childOutputTail": [
     "ipc-probe version: ok -> specs\\krate-demo\\probes\\records\\P1-21\\ipc-version\\ipc-probe\\ipc-version.json"
   ],
@@ -22,22 +22,22 @@
     ]
   },
   "appData": [
-    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-oyBIdo\\krate-demo-ipc-mfDzAT\\krate-demo-appdata-CK3vg7\\appdata",
-    null
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FgFmVW\\krate-demo-ipc-LAEiej\\krate-demo-appdata-kRm5tC\\appdata",
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FgFmVW\\krate-demo-ipc-LAEiej\\krate-demo-appdata-H20nDV\\appdata"
   ],
   "checkRemoved": true,
   "probeRoots": [
     {
-      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-oyBIdo\\krate-demo-ipc-mfDzAT\\krate-demo-appdata-CK3vg7",
-      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-oyBIdo\\krate-demo-ipc-mfDzAT\\krate-demo-appdata-CK3vg7\\appdata",
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FgFmVW\\krate-demo-ipc-LAEiej\\krate-demo-appdata-kRm5tC",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FgFmVW\\krate-demo-ipc-LAEiej\\krate-demo-appdata-kRm5tC\\appdata",
       "removedBySpike": true,
       "removedByLauncher": false,
       "checkRemoved": true,
       "spikeOwnsRemoval": true
     },
     {
-      "probeRoot": "krate-demo-appdata-5PL5NQ",
-      "appData": null,
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FgFmVW\\krate-demo-ipc-LAEiej\\krate-demo-appdata-H20nDV",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FgFmVW\\krate-demo-ipc-LAEiej\\krate-demo-appdata-H20nDV\\appdata",
       "removedBySpike": false,
       "removedByLauncher": true,
       "checkRemoved": true,
@@ -51,15 +51,15 @@
     "mode": "version",
     "probeRecord": {
       "path": "F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-21\\ipc-version\\ipc-probe\\ipc-version.json",
-      "size": 4219,
-      "mtime": "2026-12-13T21:22:32.330Z",
-      "sha256": "058540d7159ce4789d2e9ea7a6e0121f8903aaf07fa9effb657803636dd4f5e6"
+      "size": 5074,
+      "mtime": "2026-12-15T11:43:33.470Z",
+      "sha256": "96fdb4e2ac2b98f846e435cb0d970593f181ff091c9f16828ba6dd210e88c37d"
     },
     "probePass": true,
     "probeFailures": [],
     "privateTempRemoved": true,
     "leftoverProbeRoots": [
-      "krate-demo-appdata-5PL5NQ"
+      "krate-demo-appdata-H20nDV"
     ],
     "movedLogs": []
   },
@@ -80,7 +80,7 @@
       "sc": "SC-017",
       "name": "every probe root gone after the run",
       "pass": true,
-      "detail": "krate-demo-appdata-CK3vg7: removed by the spike, krate-demo-appdata-5PL5NQ: removed by the launcher"
+      "detail": "krate-demo-appdata-kRm5tC: removed by the spike, krate-demo-appdata-H20nDV: removed by the launcher"
     }
   ],
   "pass": true

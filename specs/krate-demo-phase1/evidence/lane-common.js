@@ -3,11 +3,15 @@
 // - listingsBefore / listingsAfter: the FR-013 listings of the user's folders and the Krate module processes;
 // - withLaunchEnv: a redirected, marker-guarded APPDATA around one spike run (FR-012, FR-046), with its first reading;
 // - writeRecord: writes only under the two records roots;
+// - envRecord / missingEnvFields: the FR-006 environment of a lane run;
 // - spikeExe, parseLaneArgs, repoRoot.
 // CommonJS; the .mjs modules of apps/krate-demo/probes/ are imported dynamically. Node built-ins only (FR-081).
 'use strict';
 
+const { execFileSync } = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const readline = require('node:readline');
 const { pathToFileURL } = require('node:url');
@@ -126,6 +130,57 @@ function writeRecord(file, content, { repoRoot: root = repoRoot } = {}) {
   return full;
 }
 
+const fileFacts = (file) => {
+  if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return { path: file, absent: true };
+  const data = fs.readFileSync(file);
+  return {
+    path: file, size: data.length, mtime: fs.statSync(file).mtime.toISOString(),
+    sha256: crypto.createHash('sha256').update(data).digest('hex'),
+  };
+};
+const run = (cmd, args) => execFileSync(cmd, args, { cwd: repoRoot, encoding: 'utf8', windowsHide: true }).trim();
+
+/**
+ * FR-006 environment of a lane run: commit, the module binary (a Windows bundle keeps it at
+ * Contents/x86_64-win/<name>.vst3) with size / mtime / SHA-256, the class ID and plugin version of the spike's `load`
+ * reply (IPluginFactory class info), the Windows build and the tools (node, the spike exe). The git and OS readers can
+ * be injected for tests.
+ */
+function envRecord({
+  modulePath, classInfo, spike,
+  gitHead = () => run('git', ['rev-parse', 'HEAD']),
+  gitDirty = () => run('git', ['status', '--porcelain']) !== '',
+  windowsBuild = () => ({ osRelease: os.release(), ver: run(process.env.ComSpec || 'cmd.exe', ['/d', '/c', 'ver']) }),
+}) {
+  const binary = fs.existsSync(modulePath) && fs.statSync(modulePath).isDirectory()
+    ? path.join(modulePath, 'Contents', 'x86_64-win', path.basename(modulePath))
+    : modulePath;
+  const facts = fileFacts(binary);
+  return {
+    commitSha: gitHead(),
+    uncommittedChanges: gitDirty(),
+    module: { path: modulePath, binary, size: facts.size ?? null, mtime: facts.mtime ?? null, sha256: facts.sha256 ?? null },
+    classId: classInfo?.cid ?? null,
+    pluginVersion: classInfo?.version ?? null,
+    windowsBuild: windowsBuild(),
+    tools: { node: process.version, spikeExe: fileFacts(spike) },
+  };
+}
+
+/** The FR-006 fields `env` (envRecord) lacks, by name; empty when complete. */
+function missingEnvFields(env) {
+  const missing = [];
+  if (!env.commitSha) missing.push('commit SHA');
+  if (env.module?.size == null) missing.push('module size');
+  if (env.module?.mtime == null) missing.push('module mtime');
+  if (!env.classId) missing.push('class ID');
+  if (!env.pluginVersion) missing.push('plugin version');
+  if (!env.windowsBuild?.osRelease) missing.push('Windows build');
+  if (!env.tools?.node) missing.push('node');
+  if (!env.tools?.spikeExe || env.tools.spikeExe.absent) missing.push('spike exe');
+  return missing;
+}
+
 /** The host spike: KRATE_DEMO_SPIKE_EXE, else the probe build tree's path (plan §3.1 build). */
 function spikeExe({ env = process.env } = {}) {
   return env.KRATE_DEMO_SPIKE_EXE
@@ -149,6 +204,8 @@ module.exports = {
   listingsAfter,
   withLaunchEnv,
   writeRecord,
+  envRecord,
+  missingEnvFields,
   spikeExe,
   parseLaneArgs,
   repoRoot,

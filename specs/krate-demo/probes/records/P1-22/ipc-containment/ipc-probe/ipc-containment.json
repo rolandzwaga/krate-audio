@@ -4,7 +4,8 @@
   "window": false,
   "command": "node F:\\projects\\iterum\\apps\\krate-demo\\probes\\ipc\\ipc-probe.mjs --mode containment --record F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-22\\ipc-containment\\ipc-probe",
   "exe": "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe",
-  "startedAt": "2026-12-13T21:22:47.907Z",
+  "privateTemp": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-G8xvhL\\krate-demo-ipc-mTFk5I",
+  "startedAt": "2026-12-15T11:43:49.462Z",
   "cases": {
     "hang": {
       "name": "containment-hang",
@@ -17,11 +18,11 @@
       "ready": {
         "log": "F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-22\\ipc-containment\\ipc-probe\\containment-hang\\spike-log.jsonl",
         "mode": "headless",
-        "pid": 72916,
+        "pid": 31192,
         "port": null,
         "threads": {
-          "ipc": 61960,
-          "ui": 70844
+          "ipc": 3548,
+          "ui": 70640
         },
         "transport": "stdio"
       },
@@ -41,13 +42,14 @@
         "--probe-version",
         "1"
       ],
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-G8xvhL\\krate-demo-ipc-mTFk5I\\krate-demo-appdata-b7U43x\\appdata",
       "result": {
         "how": "call timeout",
         "error": {
           "name": "Error",
           "message": "timeout after 2000 ms: simulate_hang"
         },
-        "detectionMs": 2013.6818,
+        "detectionMs": 2002.4709,
         "detectionProvisional": true,
         "timeoutMs": 2000,
         "exitAfterKill": {
@@ -60,7 +62,7 @@
       "kills": [
         {
           "reason": "call timeout (stdio)",
-          "t": 1797196969947,
+          "t": 1797335031492,
           "wavMayBeTruncated": true
         }
       ],
@@ -69,7 +71,7 @@
       "log": {
         "path": "specs\\krate-demo\\probes\\records\\P1-22\\ipc-containment\\ipc-probe\\containment-hang\\spike-log.jsonl",
         "exists": true,
-        "size": 1399,
+        "size": 1397,
         "lines": 5,
         "lastEvent": "simulate_hang",
         "hasEvent": true
@@ -86,11 +88,11 @@
       "ready": {
         "log": "F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-22\\ipc-containment\\ipc-probe\\containment-crash\\spike-log.jsonl",
         "mode": "headless",
-        "pid": 66632,
+        "pid": 51428,
         "port": null,
         "threads": {
-          "ipc": 72580,
-          "ui": 72640
+          "ipc": 64120,
+          "ui": 40320
         },
         "transport": "stdio"
       },
@@ -110,13 +112,14 @@
         "--probe-version",
         "1"
       ],
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-G8xvhL\\krate-demo-ipc-mTFk5I\\krate-demo-appdata-tGUNb9\\appdata",
       "result": {
         "how": "channel closed",
         "error": {
           "name": "Error",
           "message": "channel closed"
         },
-        "detectionMs": 3.3611,
+        "detectionMs": 2.9751,
         "detectionProvisional": true,
         "exit": {
           "code": 3235774465,
@@ -142,7 +145,7 @@
     }
   },
   "client": {
-    "pid": 64804,
+    "pid": 22552,
     "alive": true
   },
   "dumpFolders": {
@@ -396,11 +399,11 @@
   },
   "failures": [],
   "leftoverProbeRoots": [
-    "krate-demo-appdata-DLpfU3",
-    "krate-demo-appdata-YCN4BF"
+    "krate-demo-appdata-b7U43x",
+    "krate-demo-appdata-tGUNb9"
   ],
   "privateTempRemoved": true,
   "movedLogs": [],
-  "finishedAt": "2026-12-13T21:22:49.994Z",
+  "finishedAt": "2026-12-15T11:43:51.535Z",
   "pass": true
 }

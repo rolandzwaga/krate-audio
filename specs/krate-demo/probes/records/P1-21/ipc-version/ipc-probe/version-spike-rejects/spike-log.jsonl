@@ -1,18 +1,18 @@
-{"args":["--module","F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3","--uid","94C64960F7E844BEB439A0F395AF84C9","--mode","headless","--transport","stdio","--log","F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-21\\ipc-version\\ipc-probe\\version-spike-rejects\\spike-log.jsonl","--stdout-guard","on","--probe-version","1"],"event":"start","mode":"headless","module":"F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3","ns":"320789490272300","pid":3496,"probeVersion":1,"stdoutGuard":true,"thread":"ui","tid":60376,"transport":"stdio"}
-{"event":"vst3_roots","ns":"320789490880500","roots":["C:\\Users\\scab\\AppData\\Local\\Programs\\Common\\VST3","C:\\Program Files\\Common Files\\VST3","C:\\Program Files (x86)\\Common Files\\VST3"],"skippedVars":[],"thread":"ui","tid":60376}
-{"event":"module_path_ok","ns":"320789491216400","resolved":"F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3","thread":"ui","tid":60376}
-{"event":"ready","log":"F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-21\\ipc-version\\ipc-probe\\version-spike-rejects\\spike-log.jsonl","mode":"headless","ns":"320789493233100","pid":3496,"port":null,"thread":"ui","threads":{"ipc":73280,"ui":60376},"tid":60376,"transport":"stdio"}
-{"error":{"code":-32001,"data":{"expected":1,"got":2},"message":"probe version mismatch"},"event":"rpc_error","id":"version-case-1","method":"echo","ns":"320789494555500","thread":"ipc","tid":73280}
-{"answered":1,"event":"rpc_answer","method":"echo","ns":"320789494628500","thread":"ipc","tid":73280}
-{"event":"echo_answered","method":"echo","ns":"320789530270400","thread":"ipc","tid":73280}
-{"event":"stop_step","name":"note_offs","ns":"320789530770200","skipped":"nothing loaded","step":1,"thread":"ui","tid":60376}
-{"event":"stop_step","name":"two_blocks","ns":"320789531050400","skipped":"nothing loaded","step":2,"thread":"ui","tid":60376}
-{"event":"stop_step","name":"wav_closed","ns":"320789531067700","skipped":"nothing loaded","step":3,"thread":"ui","tid":60376}
-{"event":"stop_step","name":"processing_off_inactive","ns":"320789531075200","skipped":"nothing loaded","step":4,"thread":"ui","tid":60376}
-{"event":"stop_step","name":"editor_closed","ns":"320789531089300","skipped":"editor not open","step":5,"thread":"ui","tid":60376}
-{"event":"stop_step","name":"plug_provider_released","ns":"320789531098400","skipped":"nothing loaded","step":6,"thread":"ui","tid":60376}
-{"appData":"C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-oyBIdo\\krate-demo-ipc-mfDzAT\\krate-demo-appdata-CK3vg7\\appdata","errors":[],"event":"appdata_listing","files":[],"ns":"320789531417000","thread":"ui","tid":60376}
-{"bytes":0,"event":"stray_stdout","ns":"320789531429700","thread":"ui","tid":60376}
-{"answered":1,"event":"rpc_answer","method":"stop","ns":"320789531469900","thread":"ui","tid":60376}
-{"error":null,"event":"probe_root_deleted","exists":false,"ns":"320789532242600","path":"C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-oyBIdo\\krate-demo-ipc-mfDzAT\\krate-demo-appdata-CK3vg7","removedEntries":4,"thread":"ui","tid":60376}
-{"code":0,"event":"exit","ns":"320789532257500","thread":"ui","tid":60376}
+{"args":["--module","F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3","--uid","94C64960F7E844BEB439A0F395AF84C9","--mode","headless","--transport","stdio","--log","F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-21\\ipc-version\\ipc-probe\\version-spike-rejects\\spike-log.jsonl","--stdout-guard","on","--probe-version","1"],"event":"start","mode":"headless","module":"F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3","ns":"458851662175700","pid":31216,"probeVersion":1,"stdoutGuard":true,"thread":"ui","tid":85344,"transport":"stdio"}
+{"event":"vst3_roots","ns":"458851662744100","roots":["C:\\Users\\scab\\AppData\\Local\\Programs\\Common\\VST3","C:\\Program Files\\Common Files\\VST3","C:\\Program Files (x86)\\Common Files\\VST3"],"skippedVars":[],"thread":"ui","tid":85344}
+{"event":"module_path_ok","ns":"458851663118300","resolved":"F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3","thread":"ui","tid":85344}
+{"event":"ready","log":"F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-21\\ipc-version\\ipc-probe\\version-spike-rejects\\spike-log.jsonl","mode":"headless","ns":"458851665230400","pid":31216,"port":null,"thread":"ui","threads":{"ipc":43672,"ui":85344},"tid":85344,"transport":"stdio"}
+{"error":{"code":-32001,"data":{"expected":1,"got":2},"message":"probe version mismatch"},"event":"rpc_error","id":"version-case-1","method":"echo","ns":"458851666454300","thread":"ipc","tid":43672}
+{"answered":1,"event":"rpc_answer","method":"echo","ns":"458851666487900","thread":"ipc","tid":43672}
+{"event":"echo_answered","method":"echo","ns":"458851688393200","thread":"ipc","tid":43672}
+{"event":"stop_step","name":"note_offs","ns":"458851688922200","skipped":"nothing loaded","step":1,"thread":"ui","tid":85344}
+{"event":"stop_step","name":"two_blocks","ns":"458851688943900","skipped":"nothing loaded","step":2,"thread":"ui","tid":85344}
+{"event":"stop_step","name":"wav_closed","ns":"458851688951800","skipped":"nothing loaded","step":3,"thread":"ui","tid":85344}
+{"event":"stop_step","name":"processing_off_inactive","ns":"458851688958900","skipped":"nothing loaded","step":4,"thread":"ui","tid":85344}
+{"event":"stop_step","name":"editor_closed","ns":"458851688968900","skipped":"editor not open","step":5,"thread":"ui","tid":85344}
+{"event":"stop_step","name":"plug_provider_released","ns":"458851688976900","skipped":"nothing loaded","step":6,"thread":"ui","tid":85344}
+{"appData":"C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FgFmVW\\krate-demo-ipc-LAEiej\\krate-demo-appdata-kRm5tC\\appdata","errors":[],"event":"appdata_listing","files":[],"ns":"458851689328500","thread":"ui","tid":85344}
+{"bytes":0,"event":"stray_stdout","ns":"458851689344900","thread":"ui","tid":85344}
+{"answered":1,"event":"rpc_answer","method":"stop","ns":"458851689398800","thread":"ui","tid":85344}
+{"error":null,"event":"probe_root_deleted","exists":false,"ns":"458851690633900","path":"C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FgFmVW\\krate-demo-ipc-LAEiej\\krate-demo-appdata-kRm5tC","removedEntries":4,"thread":"ui","tid":85344}
+{"code":0,"event":"exit","ns":"458851690658800","thread":"ui","tid":85344}

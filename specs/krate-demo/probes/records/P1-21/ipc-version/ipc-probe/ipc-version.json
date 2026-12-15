@@ -4,7 +4,8 @@
   "window": false,
   "command": "node F:\\projects\\iterum\\apps\\krate-demo\\probes\\ipc\\ipc-probe.mjs --mode version --record F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-21\\ipc-version\\ipc-probe",
   "exe": "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe",
-  "startedAt": "2026-12-13T21:22:25.718Z",
+  "privateTemp": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FgFmVW\\krate-demo-ipc-LAEiej",
+  "startedAt": "2026-12-15T11:43:26.874Z",
   "case1": {
     "name": "version-spike-rejects",
     "transport": "stdio",
@@ -16,11 +17,11 @@
     "ready": {
       "log": "F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-21\\ipc-version\\ipc-probe\\version-spike-rejects\\spike-log.jsonl",
       "mode": "headless",
-      "pid": 3496,
+      "pid": 31216,
       "port": null,
       "threads": {
-        "ipc": 73280,
-        "ui": 60376
+        "ipc": 43672,
+        "ui": 85344
       },
       "transport": "stdio"
     },
@@ -40,6 +41,7 @@
       "--probe-version",
       "1"
     ],
+    "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FgFmVW\\krate-demo-ipc-LAEiej\\krate-demo-appdata-kRm5tC\\appdata",
     "result": {
       "request": {
         "jsonrpc": "2.0",
@@ -69,42 +71,42 @@
       "stopSteps": [
         {
           "name": "note_offs",
-          "ns": "320789530765400",
+          "ns": "458851688917600",
           "skipped": "nothing loaded",
           "step": 1,
           "thread": "ui"
         },
         {
           "name": "two_blocks",
-          "ns": "320789531046900",
+          "ns": "458851688941600",
           "skipped": "nothing loaded",
           "step": 2,
           "thread": "ui"
         },
         {
           "name": "wav_closed",
-          "ns": "320789531065800",
+          "ns": "458851688949900",
           "skipped": "nothing loaded",
           "step": 3,
           "thread": "ui"
         },
         {
           "name": "processing_off_inactive",
-          "ns": "320789531073400",
+          "ns": "458851688957000",
           "skipped": "nothing loaded",
           "step": 4,
           "thread": "ui"
         },
         {
           "name": "editor_closed",
-          "ns": "320789531087700",
+          "ns": "458851688967200",
           "skipped": "editor not open",
           "step": 5,
           "thread": "ui"
         },
         {
           "name": "plug_provider_released",
-          "ns": "320789531096300",
+          "ns": "458851688975100",
           "skipped": "nothing loaded",
           "step": 6,
           "thread": "ui"
@@ -130,21 +132,28 @@
     "kills": [
       {
         "reason": "ready timeout",
-        "t": 1797196950811,
+        "t": 1797335011958,
         "wavMayBeTruncated": true
       }
     ],
     "wavMayBeTruncated": true,
+    "clientRejections": [
+      {
+        "error": "probe version mismatch: expected 1, got 2",
+        "raw": "{\"jsonrpc\":\"2.0\",\"method\":\"ready\",\"params\":{\"log\":\"F:\\\\projects\\\\iterum\\\\specs\\\\krate-demo\\\\probes\\\\records\\\\P1-21\\\\ipc-version\\\\ipc-probe\\\\version-client-rejects\\\\spike-log.jsonl\",\"mode\":\"headless\",\"pid\":17768,\"port\":null,\"threads\":{\"ipc\":83160,\"ui\":35720},\"transport\":\"stdio\"},\"probe\":2}"
+      }
+    ],
+    "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-FgFmVW\\krate-demo-ipc-LAEiej\\krate-demo-appdata-H20nDV\\appdata",
     "logStartProbeVersion": 2,
     "logReady": true,
     "pass": true
   },
   "failures": [],
   "leftoverProbeRoots": [
-    "krate-demo-appdata-5PL5NQ"
+    "krate-demo-appdata-H20nDV"
   ],
   "privateTempRemoved": true,
   "movedLogs": [],
-  "finishedAt": "2026-12-13T21:22:32.330Z",
+  "finishedAt": "2026-12-15T11:43:33.470Z",
   "pass": true
 }

@@ -70,6 +70,25 @@ function errorEntry(step, requestType, error) {
 }
 
 /** The "recorder not running" case (FR-050 edge case, spec edge-case table): connect must fail within 5 s. */
+/**
+ * SC-022 "the probe profile removed": RemoveProfile is answered before the removal shows in GetProfileList (L2 read
+ * the probe profile right after it, results.md P1-14), so this re-reads GetProfileList every `intervalMs` until
+ * `profile` is no longer listed or `timeoutMs` has passed. -> { confirmed, reads, waitedMs, lastList }
+ */
+export async function waitUntilProfileGone(req, {
+  step, profile, timeoutMs = PROFILE_WAIT_MS, intervalMs = 250, sleepFn = sleep, nowMs = () => Date.now(),
+}) {
+  const start = nowMs();
+  let reads = 0;
+  for (;;) {
+    const lastList = await req(step, 'GetProfileList');
+    reads += 1;
+    if (!lastList.profiles.includes(profile)) return { confirmed: true, reads, waitedMs: nowMs() - start, lastList };
+    if (nowMs() - start >= timeoutMs) return { confirmed: false, reads, waitedMs: nowMs() - start, lastList };
+    await sleepFn(intervalMs);
+  }
+}
+
 export async function obsNotRunningCase({ url = DEFAULT_URL } = {}) {
   const t0 = now();
   try {
@@ -458,8 +477,11 @@ export async function obsCapture({
           step('remove-profile', { ok: false, reason: `the current profile is "${list.currentProfileName}", not the user's "${userProfile}"; not removed` });
         } else if (list.profiles.includes(PROBE)) {
           await req('10-remove', 'RemoveProfile', { profileName: PROBE });
-          record.isolation.removedProfile = true;
-          step('remove-profile', { ok: true });
+          // Removed only once a re-read profile list no longer names it (SC-022); the list read is recorded.
+          const gone = await waitUntilProfileGone(req, { step: '10-remove', profile: PROBE });
+          record.isolation.removedProfile = gone.confirmed;
+          record.isolation.profileListAfterRemove = gone.lastList;
+          step('remove-profile', { ok: gone.confirmed, reads: gone.reads, waitedMs: gone.waitedMs });
         } else {
           step('remove-profile', { ok: true, reason: `no "${PROBE}" profile listed` });
         }

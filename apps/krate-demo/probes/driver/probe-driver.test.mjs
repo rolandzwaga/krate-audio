@@ -180,6 +180,22 @@ test('probe version: a reply with "probe": 2 rejects the pending call with Probe
   fake.client.close();
 });
 
+// FR-062: the client's rejection carries an error message, also for a message with no pending call (the spike's
+// `ready` notification), so a record can show it.
+test('probe version: a "probe": 2 notification is refused with an error message in rejections', async () => {
+  const notes = [];
+  const fake = makeFake({ clientOptions: { onNotification: (m) => notes.push(m) } });
+  const ready = JSON.stringify({ jsonrpc: '2.0', probe: 2, method: 'ready', params: { pid: 1 } });
+  fake.fromSpike.write(`${ready}\n`);
+  await tick();
+  assert.equal(notes.length, 0, 'the refused ready never reaches onNotification');
+  assert.deepEqual(fake.client.rejectedMessages, [ready]);
+  assert.equal(fake.client.rejections.length, 1);
+  assert.equal(fake.client.rejections[0].raw, ready);
+  assert.equal(fake.client.rejections[0].error, 'probe version mismatch: expected 1, got 2');
+  fake.client.close();
+});
+
 test('an error reply rejects with RpcError carrying code and data', async () => {
   const fromSpike = new PassThrough();
   const toSpike = new PassThrough();
