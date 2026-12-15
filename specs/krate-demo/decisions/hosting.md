@@ -103,8 +103,8 @@ its scheduled sample), and four MacroWeight points 256 samples apart went one pe
 controller half ended at each ramp's last value (P1-06). The spike caps a parameter at 5 points per block (P1-06).
 The only host-to-plugin edit bracket VST3 has is the optional IEditControllerHostEditing (beginEditFromHost /
 endEditFromHost, `extern/vst3sdk/pluginterfaces/vst/ivsteditcontroller.h:708-718`), which no plugin under `plugins/`
-implements; Profundum sent no beginEdit / performEdit / endEdit for a host set (P1-06). During a real drag of MacroWeight, Profundum sent beginEdit, 38 performEdit
-(0.5099999904632568 rising to 1) and endEdit on the ui thread, and the spike forwarded each performEdit to the processor (P1-06). Ramps as demo actions are Phases 5 and 7.
+implements; Profundum sent no beginEdit / performEdit / endEdit for a host set (P1-06). During a real drag of MacroWeight, Profundum sent beginEdit, 108 performEdit
+(falling from 0.4950000047683716 to 0, then rising to 1; lane L1 re-run of 2026-12-15) and endEdit on the ui thread, and the spike forwarded each performEdit to the processor (P1-06). Ramps as demo actions are Phases 5 and 7.
 
 ### R10
 

@@ -9,7 +9,7 @@
       "h": 600,
       "w": 960
     },
-    "title": "KrateDemoProbe-58452"
+    "title": "KrateDemoProbe-71384"
   },
   "windowInfo": {
     "className": "VSTSDK WindowClass",
@@ -19,30 +19,57 @@
     },
     "exe": "krate_demo_host_spike.exe",
     "monitorScale": 1.25,
-    "title": "KrateDemoProbe-58452"
+    "title": "KrateDemoProbe-71384"
   },
+  "startingZoomStep": {
+    "step": 0,
+    "factor": 1,
+    "percent": 100,
+    "uiStateBeforeOpen": "absent",
+    "rule": "ui_state.json absent before the editor opened -> loadEditorZoomStep returns 0 (editor_zoom_store.cpp:66-73)"
+  },
+  "windowBeforeScale": {
+    "className": "VSTSDK WindowClass",
+    "clientSize": {
+      "h": 600,
+      "w": 960
+    },
+    "exe": "krate_demo_host_spike.exe",
+    "monitorScale": 1.25,
+    "title": "KrateDemoProbe-71384"
+  },
+  "contentScaleOffered": [
+    {
+      "event": "content_scale_offered",
+      "forwarded": false,
+      "ns": "460681478412200",
+      "thread": "ui",
+      "tid": 54028,
+      "value": 1.25
+    }
+  ],
   "scaleCalls": {
     "scale1": {
       "offered": true,
       "sizeAfter": {
-        "h": 479,
-        "w": 766
+        "h": 600,
+        "w": 960
       },
       "sizeBefore": {
-        "h": 479,
-        "w": 766
+        "h": 600,
+        "w": 960
       },
       "tresult": 0
     },
     "scale2": {
       "offered": true,
       "sizeAfter": {
-        "h": 958,
-        "w": 1532
+        "h": 1200,
+        "w": 1920
       },
       "sizeBefore": {
-        "h": 479,
-        "w": 766
+        "h": 600,
+        "w": 960
       },
       "tresult": 0
     },
@@ -50,51 +77,43 @@
       {
         "event": "content_scale_offered",
         "forwarded": false,
-        "ns": "322970502149500",
+        "ns": "460681478412200",
         "thread": "ui",
-        "tid": 61208,
+        "tid": 54028,
         "value": 1.25
-      },
-      {
-        "event": "content_scale_offered",
-        "forwarded": false,
-        "ns": "323004650407600",
-        "thread": "ui",
-        "tid": 61208,
-        "value": 1
       },
       {
         "event": "content_scale",
         "factor": 1,
-        "ns": "323012254970600",
+        "ns": "460707614517900",
         "offered": true,
         "sizeAfter": {
-          "h": 479,
-          "w": 766
+          "h": 600,
+          "w": 960
         },
         "sizeBefore": {
-          "h": 479,
-          "w": 766
+          "h": 600,
+          "w": 960
         },
         "thread": "ui",
-        "tid": 61208,
+        "tid": 54028,
         "tresult": 0
       },
       {
         "event": "content_scale",
         "factor": 2,
-        "ns": "323012263199400",
+        "ns": "460707655133300",
         "offered": true,
         "sizeAfter": {
-          "h": 958,
-          "w": 1532
+          "h": 1200,
+          "w": 1920
         },
         "sizeBefore": {
-          "h": 479,
-          "w": 766
+          "h": 600,
+          "w": 960
         },
         "thread": "ui",
-        "tid": 61208,
+        "tid": 54028,
         "tresult": 0
       }
     ]

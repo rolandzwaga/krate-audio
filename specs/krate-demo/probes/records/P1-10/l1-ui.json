@@ -32,16 +32,16 @@
       "label": "preset-bedrock",
       "png": {
         "path": "F:/tmp/krate-demo-probes/P1-10/preset-bedrock.png",
-        "size": 26439,
-        "sha256": "8a9d0a9ccab88396c111bd55a1a51da452419806e98f9aff3e3a0f1d0d4da7e7"
+        "size": 26461,
+        "sha256": "9aef6b0decff54c818e082a014f43430e70516305d846db4689bc0dc3691753c"
       }
     },
     {
       "label": "preset-morph-span",
       "png": {
         "path": "F:/tmp/krate-demo-probes/P1-10/preset-morph-span.png",
-        "size": 26443,
-        "sha256": "13a819e7cc364c23f3d66e4905bd42b06dbd157f7e67c186d69b18b4e79d115e"
+        "size": 26462,
+        "sha256": "1a46aef251d0845d66e0e09cf180e74227986a547631b6fd8ce401ed70c5e108"
       }
     }
   ],

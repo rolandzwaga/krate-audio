@@ -3,8 +3,8 @@
   "command": "node F:\\projects\\iterum\\specs\\krate-demo-phase1\\evidence\\lane-l1-window-roundtrip.js",
   "userAnswer": "",
   "window": {
-    "afterLogLine": 4938,
-    "beforeLogLine": 9673
+    "afterLogLine": 4045,
+    "beforeLogLine": 6287
   },
   "sequence": [
     {
@@ -12,286 +12,1161 @@
       "id": 100,
       "value": 0,
       "thread": "ui",
-      "ns": "323008169651900"
+      "ns": "460703970311600"
     },
     {
       "call": "performEdit",
       "id": 100,
-      "value": 0.5099999904632568,
+      "value": 0.4950000047683716,
       "thread": "ui",
-      "ns": "323008240280600"
+      "ns": "460704053806200"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.48500001430511475,
+      "thread": "ui",
+      "ns": "460704062326200"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.4749999940395355,
+      "thread": "ui",
+      "ns": "460704069861300"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.4650000035762787,
+      "thread": "ui",
+      "ns": "460704077929900"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.45500001311302185,
+      "thread": "ui",
+      "ns": "460704085926400"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.4449999928474426,
+      "thread": "ui",
+      "ns": "460704094104600"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.4399999976158142,
+      "thread": "ui",
+      "ns": "460704102294600"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.42500001192092896,
+      "thread": "ui",
+      "ns": "460704110040300"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.41499999165534973,
+      "thread": "ui",
+      "ns": "460704117823200"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.4050000011920929,
+      "thread": "ui",
+      "ns": "460704126442400"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.39500001072883606,
+      "thread": "ui",
+      "ns": "460704133899100"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.38499999046325684,
+      "thread": "ui",
+      "ns": "460704141980900"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.3799999952316284,
+      "thread": "ui",
+      "ns": "460704150010300"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.375,
+      "thread": "ui",
+      "ns": "460704157800600"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.3700000047683716,
+      "thread": "ui",
+      "ns": "460704165875300"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.36500000953674316,
+      "thread": "ui",
+      "ns": "460704181914000"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.36000001430511475,
+      "thread": "ui",
+      "ns": "460704189790900"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.35500001907348633,
+      "thread": "ui",
+      "ns": "460704205879100"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.3500000238418579,
+      "thread": "ui",
+      "ns": "460704213750000"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.3449999988079071,
+      "thread": "ui",
+      "ns": "460704221749000"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.3400000035762787,
+      "thread": "ui",
+      "ns": "460704229761600"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.32999998331069946,
+      "thread": "ui",
+      "ns": "460704237911400"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.32499998807907104,
+      "thread": "ui",
+      "ns": "460704245844800"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.3149999976158142,
+      "thread": "ui",
+      "ns": "460704253838700"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.3100000023841858,
+      "thread": "ui",
+      "ns": "460704261758100"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.3050000071525574,
+      "thread": "ui",
+      "ns": "460704270021800"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.30000001192092896,
+      "thread": "ui",
+      "ns": "460704277837800"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.29500001668930054,
+      "thread": "ui",
+      "ns": "460704285819500"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.2900000214576721,
+      "thread": "ui",
+      "ns": "460704293807600"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.2850000262260437,
+      "thread": "ui",
+      "ns": "460704301825100"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.2750000059604645,
+      "thread": "ui",
+      "ns": "460704317801100"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.26499998569488525,
+      "thread": "ui",
+      "ns": "460704325789100"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.2549999952316284,
+      "thread": "ui",
+      "ns": "460704333759700"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.24000000953674316,
+      "thread": "ui",
+      "ns": "460704341732300"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.22499999403953552,
+      "thread": "ui",
+      "ns": "460704349923900"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.21000000834465027,
+      "thread": "ui",
+      "ns": "460704357917700"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.19499999284744263,
+      "thread": "ui",
+      "ns": "460704365878600"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.17500001192092896,
+      "thread": "ui",
+      "ns": "460704373869500"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.17000001668930054,
+      "thread": "ui",
+      "ns": "460704381865100"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.1599999964237213,
+      "thread": "ui",
+      "ns": "460704389798100"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.1550000011920929,
+      "thread": "ui",
+      "ns": "460704397867900"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.15000000596046448,
+      "thread": "ui",
+      "ns": "460704413745700"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.14500001072883606,
+      "thread": "ui",
+      "ns": "460704421827900"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.14000001549720764,
+      "thread": "ui",
+      "ns": "460704438447600"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.13500002026557922,
+      "thread": "ui",
+      "ns": "460704445904600"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.12999999523162842,
+      "thread": "ui",
+      "ns": "460704461885800"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.12000000476837158,
+      "thread": "ui",
+      "ns": "460704469841300"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.10500001907348633,
+      "thread": "ui",
+      "ns": "460704477771000"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.09000000357627869,
+      "thread": "ui",
+      "ns": "460704485742800"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.06499999761581421,
+      "thread": "ui",
+      "ns": "460704493768700"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.04500001668930054,
+      "thread": "ui",
+      "ns": "460704502194200"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.025000005960464478,
+      "thread": "ui",
+      "ns": "460704509903100"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.010000020265579224,
+      "thread": "ui",
+      "ns": "460704518006800"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0,
+      "thread": "ui",
+      "ns": "460704526005300"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.015000015497207642,
+      "thread": "ui",
+      "ns": "460704845851500"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.034999996423721313,
+      "thread": "ui",
+      "ns": "460704854051200"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.050000011920928955,
+      "thread": "ui",
+      "ns": "460704861910000"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.07000002264976501,
+      "thread": "ui",
+      "ns": "460704869883800"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.0949999988079071,
+      "thread": "ui",
+      "ns": "460704878033500"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.12000000476837158,
+      "thread": "ui",
+      "ns": "460704886035100"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.14500001072883606,
+      "thread": "ui",
+      "ns": "460704893995200"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.17000001668930054,
+      "thread": "ui",
+      "ns": "460704901783100"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.20500001311302185,
+      "thread": "ui",
+      "ns": "460704909788400"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.23500001430511475,
+      "thread": "ui",
+      "ns": "460704917792000"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.26499998569488525,
+      "thread": "ui",
+      "ns": "460704925857200"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.2850000262260437,
+      "thread": "ui",
+      "ns": "460704933874300"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.3100000023841858,
+      "thread": "ui",
+      "ns": "460704941850900"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.32499998807907104,
+      "thread": "ui",
+      "ns": "460704949791900"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.3400000035762787,
+      "thread": "ui",
+      "ns": "460704957856500"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.3500000238418579,
+      "thread": "ui",
+      "ns": "460704965956700"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.36500000953674316,
+      "thread": "ui",
+      "ns": "460704973999600"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.38499999046325684,
+      "thread": "ui",
+      "ns": "460704982060800"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.39500001072883606,
+      "thread": "ui",
+      "ns": "460704989901000"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.41499999165534973,
+      "thread": "ui",
+      "ns": "460704997874900"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.4350000023841858,
+      "thread": "ui",
+      "ns": "460705005831500"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.45500001311302185,
+      "thread": "ui",
+      "ns": "460705013883000"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.47999998927116394,
+      "thread": "ui",
+      "ns": "460705021799300"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.4950000047683716,
+      "thread": "ui",
+      "ns": "460705029860500"
     },
     {
       "call": "performEdit",
       "id": 100,
       "value": 0.5249999761581421,
       "thread": "ui",
-      "ns": "323008248528300"
+      "ns": "460705037832500"
     },
     {
       "call": "performEdit",
       "id": 100,
-      "value": 0.5400000214576721,
+      "value": 0.550000011920929,
       "thread": "ui",
-      "ns": "323008256302700"
+      "ns": "460705045860300"
     },
     {
       "call": "performEdit",
       "id": 100,
-      "value": 0.5550000071525574,
+      "value": 0.574999988079071,
       "thread": "ui",
-      "ns": "323008264358900"
+      "ns": "460705053882800"
     },
     {
       "call": "performEdit",
       "id": 100,
-      "value": 0.5649999976158142,
+      "value": 0.6100000143051147,
       "thread": "ui",
-      "ns": "323008272349900"
+      "ns": "460705061792600"
     },
     {
       "call": "performEdit",
       "id": 100,
-      "value": 0.5899999737739563,
+      "value": 0.6349999904632568,
       "thread": "ui",
-      "ns": "323008280470200"
+      "ns": "460705069879600"
     },
     {
       "call": "performEdit",
       "id": 100,
-      "value": 0.6050000190734863,
+      "value": 0.6649999618530273,
       "thread": "ui",
-      "ns": "323008288263400"
-    },
-    {
-      "call": "performEdit",
-      "id": 100,
-      "value": 0.6150000095367432,
-      "thread": "ui",
-      "ns": "323008296303800"
-    },
-    {
-      "call": "performEdit",
-      "id": 100,
-      "value": 0.6299999952316284,
-      "thread": "ui",
-      "ns": "323008304439400"
-    },
-    {
-      "call": "performEdit",
-      "id": 100,
-      "value": 0.6449999809265137,
-      "thread": "ui",
-      "ns": "323008312584700"
-    },
-    {
-      "call": "performEdit",
-      "id": 100,
-      "value": 0.6599999666213989,
-      "thread": "ui",
-      "ns": "323008320400000"
+      "ns": "460705077852000"
     },
     {
       "call": "performEdit",
       "id": 100,
       "value": 0.6800000071525574,
       "thread": "ui",
-      "ns": "323008328260600"
+      "ns": "460705085791400"
     },
     {
       "call": "performEdit",
       "id": 100,
-      "value": 0.7049999833106995,
+      "value": 0.699999988079071,
       "thread": "ui",
-      "ns": "323008336315900"
+      "ns": "460705093877100"
     },
     {
       "call": "performEdit",
       "id": 100,
-      "value": 0.7200000286102295,
+      "value": 0.7250000238418579,
       "thread": "ui",
-      "ns": "323008344306700"
-    },
-    {
-      "call": "performEdit",
-      "id": 100,
-      "value": 0.7350000143051147,
-      "thread": "ui",
-      "ns": "323008352374700"
+      "ns": "460705101813900"
     },
     {
       "call": "performEdit",
       "id": 100,
       "value": 0.7450000047683716,
       "thread": "ui",
-      "ns": "323008360497400"
+      "ns": "460705109817600"
     },
     {
       "call": "performEdit",
       "id": 100,
       "value": 0.7549999952316284,
       "thread": "ui",
-      "ns": "323008368409100"
+      "ns": "460705117808200"
     },
     {
       "call": "performEdit",
       "id": 100,
-      "value": 0.7699999809265137,
+      "value": 0.7749999761581421,
       "thread": "ui",
-      "ns": "323008376275400"
-    },
-    {
-      "call": "performEdit",
-      "id": 100,
-      "value": 0.7799999713897705,
-      "thread": "ui",
-      "ns": "323008384247700"
+      "ns": "460705125847300"
     },
     {
       "call": "performEdit",
       "id": 100,
       "value": 0.7899999618530273,
       "thread": "ui",
-      "ns": "323008392254300"
-    },
-    {
-      "call": "performEdit",
-      "id": 100,
-      "value": 0.7999999523162842,
-      "thread": "ui",
-      "ns": "323008400295800"
+      "ns": "460705133880700"
     },
     {
       "call": "performEdit",
       "id": 100,
       "value": 0.8100000023841858,
       "thread": "ui",
-      "ns": "323008408505900"
+      "ns": "460705141833400"
     },
     {
       "call": "performEdit",
       "id": 100,
       "value": 0.8199999928474426,
       "thread": "ui",
-      "ns": "323008416295600"
+      "ns": "460705149821600"
     },
     {
       "call": "performEdit",
       "id": 100,
-      "value": 0.8349999785423279,
+      "value": 0.8400000333786011,
       "thread": "ui",
-      "ns": "323008424299600"
-    },
-    {
-      "call": "performEdit",
-      "id": 100,
-      "value": 0.8500000238418579,
-      "thread": "ui",
-      "ns": "323008432467400"
+      "ns": "460705157783100"
     },
     {
       "call": "performEdit",
       "id": 100,
       "value": 0.8550000190734863,
       "thread": "ui",
-      "ns": "323008440371500"
+      "ns": "460705165892000"
     },
     {
       "call": "performEdit",
       "id": 100,
       "value": 0.8650000095367432,
       "thread": "ui",
-      "ns": "323008448408700"
+      "ns": "460705173926600"
     },
     {
       "call": "performEdit",
       "id": 100,
       "value": 0.875,
       "thread": "ui",
-      "ns": "323008456408500"
+      "ns": "460705182106600"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.8849999904632568,
+      "thread": "ui",
+      "ns": "460705190015800"
     },
     {
       "call": "performEdit",
       "id": 100,
       "value": 0.8899999856948853,
       "thread": "ui",
-      "ns": "323008464384100"
-    },
-    {
-      "call": "performEdit",
-      "id": 100,
-      "value": 0.8949999809265137,
-      "thread": "ui",
-      "ns": "323008472347800"
+      "ns": "460705197957600"
     },
     {
       "call": "performEdit",
       "id": 100,
       "value": 0.8999999761581421,
       "thread": "ui",
-      "ns": "323008480297700"
+      "ns": "460705205991400"
     },
     {
       "call": "performEdit",
       "id": 100,
       "value": 0.9099999666213989,
       "thread": "ui",
-      "ns": "323008488306200"
+      "ns": "460705213926200"
     },
     {
       "call": "performEdit",
       "id": 100,
       "value": 0.9249999523162842,
       "thread": "ui",
-      "ns": "323008496270900"
+      "ns": "460705221886100"
     },
     {
       "call": "performEdit",
       "id": 100,
-      "value": 0.9449999928474426,
+      "value": 0.9399999976158142,
       "thread": "ui",
-      "ns": "323008504296100"
+      "ns": "460705229787900"
     },
     {
       "call": "performEdit",
       "id": 100,
-      "value": 0.9599999785423279,
+      "value": 0.949999988079071,
       "thread": "ui",
-      "ns": "323008512264000"
+      "ns": "460705237930900"
+    },
+    {
+      "call": "performEdit",
+      "id": 100,
+      "value": 0.9650000333786011,
+      "thread": "ui",
+      "ns": "460705245858500"
     },
     {
       "call": "performEdit",
       "id": 100,
       "value": 0.9800000190734863,
       "thread": "ui",
-      "ns": "323008520348600"
+      "ns": "460705253925000"
     },
     {
       "call": "performEdit",
       "id": 100,
-      "value": 0.9950000047683716,
+      "value": 0.9900000095367432,
       "thread": "ui",
-      "ns": "323008528332800"
+      "ns": "460705261931400"
     },
     {
       "call": "performEdit",
       "id": 100,
       "value": 1,
       "thread": "ui",
-      "ns": "323008536310200"
+      "ns": "460705269794500"
     },
     {
       "call": "endEdit",
       "id": 100,
       "value": 0,
       "thread": "ui",
-      "ns": "323009073972000"
+      "ns": "460705726081800"
     }
   ],
   "performEditsForwarded": [
     {
       "id": 100,
-      "value": 0.5099999904632568,
+      "value": 0.4950000047683716,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.48500001430511475,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.4749999940395355,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.4650000035762787,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.45500001311302185,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.4449999928474426,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.4399999976158142,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.42500001192092896,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.41499999165534973,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.4050000011920929,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.39500001072883606,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.38499999046325684,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.3799999952316284,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.375,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.3700000047683716,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.36500000953674316,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.36000001430511475,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.35500001907348633,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.3500000238418579,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.3449999988079071,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.3400000035762787,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.32999998331069946,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.32499998807907104,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.3149999976158142,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.3100000023841858,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.3050000071525574,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.30000001192092896,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.29500001668930054,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.2900000214576721,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.2850000262260437,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.2750000059604645,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.26499998569488525,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.2549999952316284,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.24000000953674316,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.22499999403953552,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.21000000834465027,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.19499999284744263,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.17500001192092896,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.17000001668930054,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.1599999964237213,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.1550000011920929,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.15000000596046448,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.14500001072883606,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.14000001549720764,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.13500002026557922,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.12999999523162842,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.12000000476837158,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.10500001907348633,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.09000000357627869,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.06499999761581421,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.04500001668930054,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.025000005960464478,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.010000020265579224,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.015000015497207642,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.034999996423721313,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.050000011920928955,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.07000002264976501,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.0949999988079071,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.12000000476837158,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.14500001072883606,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.17000001668930054,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.20500001311302185,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.23500001430511475,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.26499998569488525,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.2850000262260437,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.3100000023841858,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.32499998807907104,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.3400000035762787,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.3500000238418579,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.36500000953674316,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.38499999046325684,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.39500001072883606,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.41499999165534973,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.4350000023841858,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.45500001311302185,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.47999998927116394,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.4950000047683716,
       "forwarded": true
     },
     {
@@ -301,47 +1176,27 @@
     },
     {
       "id": 100,
-      "value": 0.5400000214576721,
+      "value": 0.550000011920929,
       "forwarded": true
     },
     {
       "id": 100,
-      "value": 0.5550000071525574,
+      "value": 0.574999988079071,
       "forwarded": true
     },
     {
       "id": 100,
-      "value": 0.5649999976158142,
+      "value": 0.6100000143051147,
       "forwarded": true
     },
     {
       "id": 100,
-      "value": 0.5899999737739563,
+      "value": 0.6349999904632568,
       "forwarded": true
     },
     {
       "id": 100,
-      "value": 0.6050000190734863,
-      "forwarded": true
-    },
-    {
-      "id": 100,
-      "value": 0.6150000095367432,
-      "forwarded": true
-    },
-    {
-      "id": 100,
-      "value": 0.6299999952316284,
-      "forwarded": true
-    },
-    {
-      "id": 100,
-      "value": 0.6449999809265137,
-      "forwarded": true
-    },
-    {
-      "id": 100,
-      "value": 0.6599999666213989,
+      "value": 0.6649999618530273,
       "forwarded": true
     },
     {
@@ -351,17 +1206,12 @@
     },
     {
       "id": 100,
-      "value": 0.7049999833106995,
+      "value": 0.699999988079071,
       "forwarded": true
     },
     {
       "id": 100,
-      "value": 0.7200000286102295,
-      "forwarded": true
-    },
-    {
-      "id": 100,
-      "value": 0.7350000143051147,
+      "value": 0.7250000238418579,
       "forwarded": true
     },
     {
@@ -376,22 +1226,12 @@
     },
     {
       "id": 100,
-      "value": 0.7699999809265137,
-      "forwarded": true
-    },
-    {
-      "id": 100,
-      "value": 0.7799999713897705,
+      "value": 0.7749999761581421,
       "forwarded": true
     },
     {
       "id": 100,
       "value": 0.7899999618530273,
-      "forwarded": true
-    },
-    {
-      "id": 100,
-      "value": 0.7999999523162842,
       "forwarded": true
     },
     {
@@ -406,12 +1246,7 @@
     },
     {
       "id": 100,
-      "value": 0.8349999785423279,
-      "forwarded": true
-    },
-    {
-      "id": 100,
-      "value": 0.8500000238418579,
+      "value": 0.8400000333786011,
       "forwarded": true
     },
     {
@@ -431,12 +1266,12 @@
     },
     {
       "id": 100,
-      "value": 0.8899999856948853,
+      "value": 0.8849999904632568,
       "forwarded": true
     },
     {
       "id": 100,
-      "value": 0.8949999809265137,
+      "value": 0.8899999856948853,
       "forwarded": true
     },
     {
@@ -456,12 +1291,17 @@
     },
     {
       "id": 100,
-      "value": 0.9449999928474426,
+      "value": 0.9399999976158142,
       "forwarded": true
     },
     {
       "id": 100,
-      "value": 0.9599999785423279,
+      "value": 0.949999988079071,
+      "forwarded": true
+    },
+    {
+      "id": 100,
+      "value": 0.9650000333786011,
       "forwarded": true
     },
     {
@@ -471,7 +1311,7 @@
     },
     {
       "id": 100,
-      "value": 0.9950000047683716,
+      "value": 0.9900000095367432,
       "forwarded": true
     },
     {

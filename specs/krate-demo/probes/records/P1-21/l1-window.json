@@ -10,6 +10,14 @@
     "sha256": "dc7d84199c776fe3870079f1ee7e3f93d956e9b4416d1922dd58965b0a67805a"
   },
   "consoleWindowAnswer": "n",
+  "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-ipc-bPM8q7\\krate-demo-appdata-PuUtEe\\appdata",
+  "seed": {
+    "path": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-ipc-bPM8q7\\krate-demo-appdata-PuUtEe\\appdata\\Krate Audio\\Profundum\\update_state.json",
+    "content": "{\"last_check_epoch\":1797336892}",
+    "sha256Before": "8a1871772304de29ee2544975a4db3c60a79e2e5c650def76dc8d69926581336",
+    "sha256After": "8a1871772304de29ee2544975a4db3c60a79e2e5c650def76dc8d69926581336",
+    "equal": true
+  },
   "recordDirFiles": [
     "ipc-stdout-window.json",
     "stdout-window"
