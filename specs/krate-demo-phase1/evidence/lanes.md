@@ -57,6 +57,21 @@ Window round trip: opens Profundum's real editor on the desktop (DS2).
 - **Script status:** written (T046); `--dry-run` exit 0 (T055 item 3). Not run. If the user answers "no" to the R2
   question, the lane stops (`lane-l1-window-roundtrip.js:256-261`) and records that the R2 fallback is needed (plan
   §12 R2): see close list item 3.
+- **Re-run needed (compliance remediation, 2026-12-15).** The run of 2026-12-13 (`records/l1.md`) left FR-006,
+  FR-046 / SC-034 and FR-044 / SC-021 partial: it wrote no environment, the seed of sessions A and C only as "equal",
+  and no starting zoom step or window size before the scale calls. The script now writes, and the re-run must show:
+  - `specs/krate-demo-phase1/evidence/records/l1-env.json` (FR-006: commit, module binary path / size / mtime /
+    SHA-256, class ID and plugin version from the `load` reply, Windows build, node, spike exe; `missing` must be `[]`),
+    also as the "Environment" line of `l1.md`; then the Environment fields of P1-04, P1-06, P1-10, P1-12, P1-13, P1-21
+    (L1 part) and P1-23 are rewritten from it, and `check-records.mjs` rule 2 stops failing P1-13 and P1-23;
+  - `seed` in `P1-04/l1-window.json` (session A) and in `P1-21/l1-window.json` (session C, from
+    `ipc-stdout-window.json` `session.result.seed`): path, content, `sha256Before`, `sha256After`, `equal` true
+    (FR-046, SC-034); session C's redirected APPDATA as `appData`;
+  - `startingZoomStep`, `windowBeforeScale` (a `window_info` right before the two `content_scale` calls, step file
+    `l1-window-roundtrip.json`) and `contentScaleOffered` in `P1-13/l1-ui.json` (FR-044, SC-021). The user keeps the
+    editor window on the monitor it opened on: in the first run a DPI change during the drag pause resized it to
+    766 x 479 (results.md P1-13).
+  Until the re-run these items stay `pending-lane`; the first run's records stand for everything else.
 
 ## L2
 
@@ -75,6 +90,16 @@ OBS window capture: a real-window recording on the desktop, and OBS must be inst
 - **Expected duration:** about 4 min (plan §10; `lane-l2-obs-capture.js:607`).
 - **Script status:** written (T047); `--dry-run` exit 0 (T055 item 3). Not run. Leaves the `krate-demo-probe` scene
   collection in a non-portable OBS (plan §12 R9); the record and the lane's closing message name it.
+- **Re-run needed (compliance remediation, 2026-12-15).** The run of 2026-12-14 (`records/l2.md`) left SC-022 partial:
+  (a) P1-05's delay covers 19 of 20 changes (change 6 never detected, changes 1 to 10 overlapped the FR-055 menu and
+  tooltip interaction); (b) the profile list read right after RemoveProfile still named `krate-demo-probe`. The script
+  now (a) shows the FR-055 prompt 2 s after the LAST change of the series (`fr055TargetSample`,
+  `lane-l2-obs-capture.test.js`), so no change overlaps the interaction, and (b) `obs-probe.mjs` re-reads
+  GetProfileList until the probe profile is gone or 10 s pass (`waitUntilProfileGone`, `obs-probe.test.mjs`), setting
+  `isolation.removedProfile` only when confirmed and recording `profileListAfterRemove`. The re-run must show P1-05
+  `fr035.delay.count` 20 of 20 with median and maximum, and P1-14 `removedProfile` true with a profile list that no
+  longer names `krate-demo-probe`. If a change is still undetected with no interaction overlapping it, that is a
+  detector finding for the main loop, never a lowered count. Until the re-run SC-022 stays `pending-lane`.
 
 ## L3
 

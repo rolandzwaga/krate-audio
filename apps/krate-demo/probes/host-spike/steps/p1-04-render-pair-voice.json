@@ -6,7 +6,7 @@
   "mode": "headless",
   "variants": ["with", "without"],
   "judge": { "changeOffset": 48000 },
-  "comment": "P1-04 check 2 (FR-031, SC-010, SC-011), VoiceMode: VoiceMode 0 and note 36 at 0, VoiceMode 1 at 48000 in the 'with' run only, note 43 at 50400 (50 ms later), both held to 96000. Anchored at 96000 in both runs (PD15). Amp Attack is set after process_start because set_parameter replies only after its block ran.",
+  "comment": "P1-04 check 2 (FR-031, SC-010, SC-011), VoiceMode: VoiceMode 0 and note 36 at 0, released at 24000 in both runs (the pre-change window holds the same tail in both); VoiceMode 1 at 48000 in the 'with' run only; then two overlapping notes after the change, 36 at 50400 and 43 at 60000 while 36 is held, both held to 96000. The change precedes both notes because a mode switch releases every voice and resets the mono handler and the allocator (dsp/include/krate/dsp/systems/profundum_engine.h:843-850): with the change between the two notes (the first schedule) note 36 was released in Poly and replaced by 43 in Mono, so both runs sounded note 43 alone and nulled at 47.4 dB. Here Mono plays 36 then 43 on one voice and Poly plays both. Anchored at 96000 in both runs (PD15). Amp Attack is set after process_start because set_parameter replies only after its block ran.",
   "steps": [
     { "call": "load", "params": { "classId": "94C64960F7E844BEB439A0F395AF84C9", "sampleRate": 48000, "blockSize": 256 } },
     { "call": "process_start", "params": { "wavPath": "F:/tmp/krate-demo-probes/P1-04/render-voice-${variant}.wav" } },
@@ -17,8 +17,10 @@
         "entries": [
           { "offset": 0, "op": "param", "id": 1, "value": 0 },
           { "offset": 0, "op": "note_on", "channel": 0, "pitch": 36, "velocity": 0.7874015748031497, "comment": "velocity 100/127" },
+          { "offset": 24000, "op": "note_off", "channel": 0, "pitch": 36, "velocity": 0 },
           { "offset": 48000, "op": "param", "id": 1, "value": 1.0, "variant": "with" },
-          { "offset": 50400, "op": "note_on", "channel": 0, "pitch": 43, "velocity": 0.7874015748031497 },
+          { "offset": 50400, "op": "note_on", "channel": 0, "pitch": 36, "velocity": 0.7874015748031497 },
+          { "offset": 60000, "op": "note_on", "channel": 0, "pitch": 43, "velocity": 0.7874015748031497 },
           { "offset": 96000, "op": "note_off", "channel": 0, "pitch": 36, "velocity": 0 },
           { "offset": 96000, "op": "note_off", "channel": 0, "pitch": 43, "velocity": 0 }
         ]

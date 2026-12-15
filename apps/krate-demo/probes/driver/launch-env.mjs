@@ -137,6 +137,24 @@ export function snapshotAppData(appData, plugin) {
   };
 }
 
+/**
+ * FR-046 / SC-034 evidence of one seeded run: the seed `launch` wrote (makeLaunchEnv's seedPath / seedContent /
+ * seedSha256) and the update_state.json row of `listingAfter` (the stop reply's appDataListing, or a snapshot's
+ * `files`; relPath with either slash). -> { path, content, sha256Before, sha256After, equal }, or null when unseeded.
+ */
+export function seedEvidence(launch, listingAfter, plugin) {
+  if (!launch.seedPath) return null;
+  const rel = `Krate Audio/${plugin}/update_state.json`;
+  const row = Array.isArray(listingAfter)
+    ? listingAfter.find((f) => String(f.relPath).replace(/\\/g, '/') === rel)
+    : undefined;
+  const sha256After = !Array.isArray(listingAfter) ? 'absent: no listing after the run' : (row?.sha256 ?? 'absent');
+  return {
+    path: launch.seedPath, content: launch.seedContent, sha256Before: launch.seedSha256, sha256After,
+    equal: sha256After === launch.seedSha256,
+  };
+}
+
 /** True when the probe root no longer exists (FR-012, SC-017). */
 export function checkRemoved(probeRoot) {
   return !fs.existsSync(probeRoot);

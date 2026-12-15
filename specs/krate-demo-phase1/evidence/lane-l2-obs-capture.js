@@ -75,6 +75,16 @@ const SLIDER_CONTROL = 'MorphPosition slider';
 const CANVAS = Object.freeze({ w: 1920, h: 1080 }); // obs-probe.mjs SetVideoSettings (plan §3.6 step 5, Q7)
 const EXPECTED_FPS = 60;
 const NO_CHANGE_SECONDS = 2; // FR-035: a no-change interval of at least 2 s, taken right before the first change
+
+/**
+ * The sample the FR-055 prompt waits for: 2 s after the last change of the series, so the user's option menu and
+ * tooltip overlap none of the >= 20 changes SC-022's delay is taken over (the first run's interaction began after the
+ * first change and change 6 was never detected, results.md P1-05). FR-055 asks only for "during the OBS run".
+ */
+function fr055TargetSample(plan, baseSample) {
+  const c = plan.changes;
+  return baseSample + (c.offset ?? 0) + (c.values.length - 1) * c.everySamples + NO_CHANGE_SECONDS * plan.sampleRate;
+}
 const SKIPPED_BAR = 0.001; // FR-083 Q12: at most 0.1 % of the frames skipped
 const COUNT_BAR = 0.005; // FR-083 Q12: frame count within ±0.5 % of wall-clock length × 60
 const SIX_POINTS = [0, 0.2, 0.4, 0.6, 0.8, 1]; // plan §3.6: frames at 0 % to 100 % of the file
@@ -500,34 +510,24 @@ async function askChoice(question, choices) {
 // ---------------------------------------------------------------------------------------------------------------
 // Records.
 // ---------------------------------------------------------------------------------------------------------------
-function gitHead() {
-  const r = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot, encoding: 'utf8', windowsHide: true });
-  return r.status === 0 ? r.stdout.trim() : `unavailable (exit ${r.status})`;
-}
-
 function toolVersion(exe) {
   if (!exe) return null;
   const r = spawnSync(exe, ['-version'], { encoding: 'utf8', windowsHide: true });
   return r.status === 0 ? r.stdout.split('\n')[0].trim() : `unavailable (exit ${r.status})`;
 }
 
+// FR-006 through lane-common's envRecord (module binary with size, mtime and SHA-256; the spike exe with its size),
+// plus this lane's tools.
 function envRecord({ plan, loadResult, spike, tools, obsVersions }) {
-  const moduleFile = path.join(repoRoot, plan.stepsJson.module, 'Contents', 'x86_64-win', path.basename(plan.stepsJson.module));
-  const st = fs.existsSync(moduleFile) ? fs.statSync(moduleFile) : null;
-  const spikeStat = fs.existsSync(spike) ? fs.statSync(spike) : null;
+  const env = lane.envRecord({
+    modulePath: path.join(repoRoot, plan.stepsJson.module),
+    classInfo: { cid: loadResult?.classInfo?.cid ?? plan.stepsJson.uid, version: loadResult?.classInfo?.version ?? null },
+    spike,
+  });
   return {
-    commitSha: gitHead(),
-    module: { path: moduleFile, size: st ? st.size : null, mtime: st ? st.mtime.toISOString() : null },
-    classId: plan.stepsJson.uid,
-    pluginVersion: loadResult?.classInfo?.version ?? null,
-    windowsBuild: `${os.version()} ${os.release()}`,
-    tools: {
-      node: process.version,
-      spikeExe: { path: spike, mtime: spikeStat ? spikeStat.mtime.toISOString() : null },
-      ffmpeg: tools.ffmpegVersion,
-      ffprobe: tools.ffprobeVersion,
-      obs: obsVersions,
-    },
+    ...env,
+    windowsBuild: { ...env.windowsBuild, osVersion: os.version() },
+    tools: { ...env.tools, ffmpeg: tools.ffmpegVersion, ffprobe: tools.ffprobeVersion, obs: obsVersions },
   };
 }
 
@@ -612,8 +612,8 @@ function printPlan(plan) {
   console.log(`4. The spike in window mode, seeded, with ${path.relative(repoRoot, STEPS_FILE)}; clock_sync x ${CLOCK_EXCHANGES}; `
     + `${plan ? plan.partA.steps.length : '?'} steps up to the schedule; one reference capture; obsCapture (profile and `
     + 'collection "krate-demo-probe") with the change series and the FR-055 prompt inside the recording; snapshot; stop.');
-  console.log('   During the series the lane asks you to open one parameter option menu (never the preset browser) and to');
-  console.log('   hover one control until its tooltip shows.');
+  console.log('   After the last change of the series the lane asks you to open one parameter option menu (never the preset');
+  console.log('   browser) and to hover one control until its tooltip shows.');
   console.log('5. After listings. 6. Analysis (ffprobe, video.mjs, frames.mjs, clock.mjs), six frames for your answer, the');
   console.log('   FR-055 questions, then the P1-05, P1-14, P1-17, P1-18 records and evidence/records/l2.md.');
   console.log(`Media: ${MEDIA}/P1-14 (OBS file, frames, reference), ${SPIKE_DIR} (spike log), the WAV of the step file.`);
@@ -723,11 +723,11 @@ async function realRun() {
     });
     for (const r of records) run.steps.push({ ...r, index: r.index + offset });
   };
-  // The FR-055 pause: shown only after the no-change interval and the first change (FR-035), with the guidance the
+  // The FR-055 pause: shown only 2 s after the last change of the series (fr055TargetSample), with the guidance the
   // analysis needs; its start and end times locate the interaction in the video.
   const partPrompt = async (text) => {
     if (text !== plan.fr055Text) return prompt(text);
-    const target = vars.schedule.baseSample + (plan.changes.offset ?? 0) + NO_CHANGE_SECONDS * plan.sampleRate;
+    const target = fr055TargetSample(plan, vars.schedule.baseSample);
     for (;;) {
       const stats = await spawned.client.call('process_stats', {});
       if (stats.currentSample >= target) break;
@@ -981,10 +981,14 @@ async function main() {
   return isDry ? dryRun() : realRun();
 }
 
-main().then(
-  (code) => { process.exitCode = code; },
-  (err) => {
-    console.error(`lane-l2-obs-capture: ${err.stack || err}`);
-    process.exitCode = 2;
-  },
-);
+if (require.main === module) {
+  main().then(
+    (code) => { process.exitCode = code; },
+    (err) => {
+      console.error(`lane-l2-obs-capture: ${err.stack || err}`);
+      process.exitCode = 2;
+    },
+  );
+}
+
+module.exports = { fr055TargetSample };

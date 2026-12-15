@@ -20,7 +20,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const {
-  ask, confirmOrExit, listingsBefore, listingsAfter, withLaunchEnv, writeRecord, spikeExe, parseLaneArgs, repoRoot,
+  ask, confirmOrExit, listingsBefore, listingsAfter, withLaunchEnv, writeRecord, envRecord, missingEnvFields, spikeExe,
+  parseLaneArgs, repoRoot,
 } = require('./lane-common.js');
 
 const PROBES = path.join(repoRoot, 'apps', 'krate-demo', 'probes');
@@ -333,6 +334,19 @@ function gestureFromLog(lines) {
   };
 }
 
+// FR-044: the zoom step the editor started at. enableZoom applies loadEditorZoomStep (krate_vst3_editor.h:47), which
+// reads <APPDATA>\Krate Audio\<plugin>\ui_state.json (editor_zoom_store.cpp:34-38, preset_paths.cpp:57-59) and returns
+// step 0, factor 1.0 of kEditorZoomSteps (editor_zoom.h:28), when the file is absent (editor_zoom_store.cpp:66-73).
+// The redirected APPDATA's reading 1, taken before the spike started, tells which case held.
+function startingZoomStep(uiStateReading1) {
+  if (uiStateReading1 === 'absent') {
+    return { step: 0, factor: 1.0, percent: 100, uiStateBeforeOpen: 'absent',
+      rule: 'ui_state.json absent before the editor opened -> loadEditorZoomStep returns 0 (editor_zoom_store.cpp:66-73)' };
+  }
+  return { step: null, uiStateBeforeOpen: uiStateReading1 ?? 'no reading 1',
+    rule: 'ui_state.json present before the editor opened: its zoom_percent decides (editor_zoom_store.cpp:69-73)' };
+}
+
 function realUiState(listing) {
   const root = listing.find((r) => r.kind === 'appdata');
   if (!root || root.absent) return 'absent';
@@ -360,9 +374,14 @@ async function sessionA(mods, steps, rects, lane) {
     ? await ask(pngAnswerQuestion(`Does the crop show '${text}'?`, readOut.crops[2].path))
     : 'not asked: no read-out crop';
   const seedAfter = listingRow(run.readings[3], plugin, 'update_state.json');
+  // FR-046 / SC-034: the seed's path, content and SHA-256 before (as written) and after (the stop reply's listing).
+  const seed = mods.launchEnv.seedEvidence(
+    { seedPath: run.seed.path, seedContent: run.seed.content, seedSha256: run.seed.sha256 }, run.readings[3], plugin);
+  const classInfo = run.records.find((r) => r.method === 'load')?.result?.classInfo ?? null;
 
   writeRecord(`${RECORDS}/P1-04/l1-window.json`, {
     ...result,
+    seed,
     order: run.records.map((r) => (r.kind === 'call' ? r.method : r.kind)),
     captures: Object.values(caps).map((c) => ({ label: c.label, width: c.width, height: c.height, contentScale: c.contentScale, ...mediaFile(c.path) })),
     imagePairs: pairs,
@@ -399,6 +418,11 @@ async function sessionA(mods, steps, rects, lane) {
   writeRecord(`${RECORDS}/P1-13/l1-ui.json`, {
     session: 'A', command: lane.command,
     editorOpen: run.vars.editor ?? null, windowInfo: run.vars.window ?? null,
+    startingZoomStep: startingZoomStep(run.readings[1]?.uiState),
+    // FR-044: the window's client size and monitor scale right before the content_scale calls (the baseline of
+    // their sizeBefore), and every scale the window offered (content_scale_offered, never forwarded, FR-047).
+    windowBeforeScale: run.vars.windowBeforeScale ?? null,
+    contentScaleOffered: logLines.filter((l) => l.event === 'content_scale_offered'),
     scaleCalls: { scale1: run.vars.scale1 ?? null, scale2: run.vars.scale2 ?? null,
       log: logLines.filter((l) => l.event === 'content_scale' || l.event === 'content_scale_offered') },
     capturesContentScale: Object.values(caps).map((c) => ({ label: c.label, contentScale: c.contentScale, width: c.width, height: c.height })),
@@ -406,7 +430,7 @@ async function sessionA(mods, steps, rects, lane) {
     realUiState: 'before and after the lane: P1-13/l1-real-ui-state.json',
   });
   return {
-    ...result, run,
+    ...result, run, classInfo, seed,
     seedEvidence: { seed: run.seed, reading1: run.readings[1]?.updateState, reading3: seedAfter,
       equal: typeof seedAfter === 'object' && seedAfter.sha256 === run.readings[1]?.updateState?.sha256 },
     readings: run.readings, probeRoot: run.probeRoot,
@@ -433,6 +457,7 @@ async function sessionB(mods, steps, lane) {
   const record = {
     session: 'B', stepFile: steps.B.file, command: lane.command, ok: run.ok, error: run.error, exitCode: run.exitCode,
     seeded: false,
+    classInfo: run.records?.find((r) => r.method === 'load')?.result?.classInfo ?? null,
     checkStarted: { reading2UpdateState: reading2, reading3UpdateState: reading3, logLines: updateLines,
       updateStateAppeared: typeof reading2 === 'object' || typeof reading3 === 'object' },
     capture: cap ? { ...mediaFile(cap.path), contentScale: cap.contentScale, width: cap.width, height: cap.height, png } : null,
@@ -463,15 +488,33 @@ async function sessionC(steps, lane) {
   });
   await new Promise((resolve) => out.end(resolve));
   const consoleAnswer = await ask('Did a console window appear? [y/n] ');
+  // ipc-probe.mjs writes the session's redirected APPDATA and, for this seeded step file, the seed evidence
+  // (FR-046 / SC-034: path, content, SHA-256 before and after) into ipc-stdout-window.json.
+  const probeFile = path.join(recordDir, 'ipc-stdout-window.json');
+  const probeRecord = fs.existsSync(probeFile) ? JSON.parse(fs.readFileSync(probeFile, 'utf8')) : null;
   const record = {
     session: 'C', stepFile: steps.C.file, command: lane.command,
     ipcProbeCommand: ['node', ...args].join(' '),
     exitCode: code, output: mediaFile(outFile), consoleWindowAnswer: consoleAnswer,
+    appData: probeRecord?.session?.appData ?? 'absent: no ipc-stdout-window.json',
+    seed: probeRecord?.session?.result?.seed ?? 'absent: no seed evidence in ipc-stdout-window.json',
     recordDirFiles: fs.existsSync(recordDir) ? fs.readdirSync(recordDir) : [],
   };
   writeRecord(`${RECORDS}/P1-21/l1-window.json`, record);
   return record;
 }
+
+const seedLine = (s) => (s && typeof s === 'object'
+  ? `path ${s.path}; content ${s.content}; SHA-256 before ${s.sha256Before}, after ${s.sha256After}: ${s.equal ? 'equal' : 'NOT equal'}`
+  : (s ?? '-'));
+
+const envLine = (e) => (e
+  ? `commit SHA: ${e.commitSha}${e.uncommittedChanges ? ' (uncommitted changes on top of it)' : ''}; `
+    + `module: ${e.module.path} (binary ${e.module.binary}, ${e.module.size} bytes, mtime ${e.module.mtime}, SHA-256 ${e.module.sha256}); `
+    + `class ID: ${e.classId}; plugin version: ${e.pluginVersion}; `
+    + `Windows build: ${e.windowsBuild?.osRelease} (${e.windowsBuild?.ver}); `
+    + `tools: node ${e.tools.node}, ${e.tools.spikeExe.path} (${e.tools.spikeExe.size} bytes, mtime ${e.tools.spikeExe.mtime})`
+  : '-');
 
 function laneMarkdown(lane) {
   const a = lane.sessions.A;
@@ -486,6 +529,8 @@ function laneMarkdown(lane) {
     `- Started: ${lane.startedAt}; finished: ${lane.finishedAt}`,
     `- FR-013 listings: ${lane.listingOutcome ?? 'not taken'} (\`specs/krate-demo-phase1/evidence/records/l1-listings.json\`)`,
     lane.error ? `- Lane error: ${lane.error.message}` : '- Lane error: none',
+    `- Environment (FR-006, \`specs/krate-demo-phase1/evidence/records/l1-env.json\`): ${envLine(lane.env)}`
+      + `; missing: ${lane.envMissing?.length ? lane.envMissing.join(', ') : 'none'}`,
     '',
     '## Session A (`l1-window-roundtrip.json`, seeded)',
     '',
@@ -497,7 +542,7 @@ function laneMarkdown(lane) {
     ...rows,
     '',
     `- Check 4 text: '${a?.text ?? '-'}'; the user's answer "Does the crop show it?": ${a?.check4Answer ?? '-'}`,
-    `- Seed SHA-256 before and after (SC-034): ${a?.seedEvidence ? (a.seedEvidence.equal ? 'equal' : 'NOT equal') : '-'}`,
+    `- Seed (FR-046, SC-034; \`P1-04/l1-window.json\` \`seed\`): ${seedLine(a?.seed)}`,
     '- Records: `P1-04/l1-window.json`, `P1-06/l1-gesture.json`, `P1-10/l1-ui.json`, `P1-12/l1-ui.json`, `P1-13/l1-ui.json`',
     '',
     '## Session B (`l1-dedicated-opening.json`, unseeded)',
@@ -509,6 +554,8 @@ function laneMarkdown(lane) {
     '## Session C (`ipc-probe.mjs --mode stdout --window`)',
     '',
     `- Exit code: ${c ? c.exitCode : 'not run'}; console window answer: ${c?.consoleWindowAnswer ?? '-'}`,
+    `- Redirected APPDATA: ${c?.appData ?? '-'}`,
+    `- Seed (FR-046, SC-034; \`P1-21/l1-window.json\` \`seed\`): ${seedLine(c?.seed)}`,
     '- Record: `P1-21/l1-window.json`',
     '',
   ].join('\n');
@@ -537,6 +584,9 @@ async function main(argv) {
   await confirmOrExit('Run lane L1 now?');
 
   const lane = { command: ['node', ...process.argv.slice(1)].join(' '), startedAt: new Date().toISOString(), sessions: {} };
+  // FR-006: taken before the sessions, so the module and spike facts are those of this run; the class ID and the
+  // plugin version are filled in from session A's (else B's) load reply.
+  lane.env = envRecord({ modulePath: presence['Profundum bundle'].path, classInfo: null, spike: spikeExe() });
   lane.before = await listingsBefore();
   try {
     lane.sessions.A = await sessionA(mods, steps, rects, lane);
@@ -551,6 +601,14 @@ async function main(argv) {
     const after = await listingsAfter(lane.before);
     lane.listingOutcome = after.outcome;
     lane.finishedAt = new Date().toISOString();
+    const classInfo = lane.sessions.A?.classInfo ?? lane.sessions.B?.classInfo ?? null;
+    lane.env.classId = classInfo?.cid ?? null;
+    lane.env.pluginVersion = classInfo?.version ?? null;
+    lane.env.classInfoSource = classInfo ? 'the spike\'s load reply (IPluginFactory class info)' : null;
+    lane.envMissing = missingEnvFields(lane.env);
+    writeRecord('specs/krate-demo-phase1/evidence/records/l1-env.json', {
+      command: lane.command, startedAt: lane.startedAt, finishedAt: lane.finishedAt, env: lane.env, missing: lane.envMissing,
+    });
     writeRecord('specs/krate-demo-phase1/evidence/records/l1-listings.json', {
       before: lane.before, after, outcome: after.outcome,
     });

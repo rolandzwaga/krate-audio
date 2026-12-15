@@ -18,9 +18,14 @@ export const FIELDS = ['Question', 'Procedure', 'Environment', 'Records', 'Resul
 // FR-006: a class ID is the 32 hex digits the plugin reported, a plugin version a dotted number; a documentation-only
 // entry (no plugin involved) says so. Any other text ("not recorded", "not reported") is not a value.
 const DOC_ONLY = 'n/a: documentation entry';
+// The module names its size and mtime; the Windows build names a build number and does not open with "not"; the tools
+// never say a tool's version was not recorded.
 const ENV_VALUE_FORMS = {
   'class ID': new RegExp(`^(?:[0-9A-Fa-f]{32}\\b|${DOC_ONLY})`),
   'plugin version': new RegExp(`^(?:\\d+(?:\\.\\d+)+\\b|${DOC_ONLY})`),
+  module: new RegExp(`(?:\\b\\d+ bytes\\b[\\s\\S]*\\bmtime \\d{4}-\\d{2}-\\d{2}|${DOC_ONLY})`),
+  'Windows build': /^(?!not\b)[\s\S]*\b\d{5}\b/,
+  tools: /^(?!not\b)(?![\s\S]*\bversion not recorded\b)/,
 };
 export const ENV_LABELS = ['commit SHA', 'module', 'class ID', 'plugin version', 'Windows build', 'tools'];
 export const REQUIRED_IDS = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R14', 'R15', 'R26', 'R27',
@@ -504,6 +509,19 @@ export const FIXTURES = [
     id: 'c4', rule: null, why: 'a documentation entry may read "n/a: documentation entry" for class ID and plugin version',
     results: { 'P1-09': withField('Environment', ENV.replace(/class ID: [0-9A-F]+; plugin version: [0-9.]+; /,
       'class ID: n/a: documentation entry; plugin version: n/a: documentation entry; ')) },
+  },
+  {
+    id: 'c5', rule: 2, mentions: 'Windows build', why: 'a Windows build that is not a build number ("not recorded" is no value, FR-006)',
+    results: { 'P1-13': withField('Environment', ENV.replace('Windows build: 10.0.26200', 'Windows build: not recorded by lane L1')) },
+  },
+  {
+    id: 'c6', rule: 2, mentions: 'module', why: 'a module without its size and mtime (FR-006: path, size and mtime)',
+    results: { 'P1-23': withField('Environment', ENV.replace(/, 5228544 bytes, mtime 2026-12-13 13:42/,
+      ' (binary size, mtime and SHA-256 not recorded by lane L1)')) },
+  },
+  {
+    id: 'c7', rule: 2, mentions: 'tools', why: 'tools without the node version (FR-006: every external tool used)',
+    results: { 'P1-13': withField('Environment', ENV.replace('tools: node v24.23.0', 'tools: spike.exe, node version not recorded by lane L1')) },
   },
   // rule 3
   { id: 'd', rule: 3, mentions: 'MIDI injection', why: 'an uncited Option A cell', hosting: (h) => setCell(h, 'MIDI', OA, 'yes, it works') },

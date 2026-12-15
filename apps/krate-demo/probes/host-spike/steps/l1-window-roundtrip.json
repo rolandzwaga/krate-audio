@@ -45,6 +45,7 @@
 
     { "pause": "Drag the MacroWeight knob once, then press Enter.", "answerKey": "dragDone" },
 
+    { "call": "window_info", "saveAs": "windowBeforeScale" },
     { "call": "content_scale", "params": { "factor": 1.0 }, "saveAs": "scale1" },
     { "call": "content_scale", "params": { "factor": 2.0 }, "saveAs": "scale2" },
 

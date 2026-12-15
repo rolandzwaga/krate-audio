@@ -8,7 +8,7 @@
   "command": "node apps/krate-demo/probes/driver/probe-driver.mjs --steps apps/krate-demo/probes/host-spike/steps/p1-04-render-pair-voice.json --record P1-04 --variant without --out F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-voice-without --exe F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe",
   "exitCode": 0,
   "timedOut": false,
-  "wallNsProvisional": "43523134700",
+  "wallNsProvisional": "35517594400",
   "childOutputTail": [
     "P1-04: ok (exit 0)"
   ],
@@ -22,13 +22,13 @@
     ]
   },
   "appData": [
-    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-emXQtK\\krate-demo-appdata-SIG9pc\\appdata"
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-D4LluR\\krate-demo-appdata-oh1CsG\\appdata"
   ],
   "checkRemoved": true,
   "probeRoots": [
     {
-      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-emXQtK\\krate-demo-appdata-SIG9pc",
-      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-emXQtK\\krate-demo-appdata-SIG9pc\\appdata",
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-D4LluR\\krate-demo-appdata-oh1CsG",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-D4LluR\\krate-demo-appdata-oh1CsG\\appdata",
       "removedBySpike": true,
       "removedByLauncher": false,
       "checkRemoved": true,
@@ -41,50 +41,50 @@
     {
       "path": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-voice-without\\child-stderr.txt",
       "size": 0,
-      "mtime": "2026-12-13T20:08:41.276Z",
+      "mtime": "2026-12-15T11:53:16.227Z",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
       "path": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-voice-without\\child-stdout.txt",
       "size": 19,
-      "mtime": "2026-12-13T20:08:41.276Z",
+      "mtime": "2026-12-15T11:53:16.227Z",
       "sha256": "db7c3790d3818ed502ffb06d2f1165e5276733dccfe8a8d2b0b93a14ce0b462f"
     },
     {
       "path": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-voice-without\\command.txt",
       "size": 332,
-      "mtime": "2026-12-13T20:07:57.828Z",
+      "mtime": "2026-12-15T11:52:40.771Z",
       "sha256": "4df0fb631e8713837261126c3335ee32b4853b658767cf083b9f4a372c0e58ee"
     },
     {
       "path": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-voice-without\\driver-log.jsonl",
-      "size": 20157,
-      "mtime": "2026-12-13T20:08:03.185Z",
-      "sha256": "44cc0a66c1422c2ff609c0bc025aa2effc7398da02dff2e7041e0a481d72b7f7"
+      "size": 20309,
+      "mtime": "2026-12-15T11:52:46.198Z",
+      "sha256": "fb16b16afaac52ea2ed94e94e516aaa99bbfe03703640595fbcfd7430d7073c8"
     },
     {
       "path": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-voice-without\\run.json",
-      "size": 8467,
-      "mtime": "2026-12-13T20:08:03.200Z",
-      "sha256": "aaafd911ff881a0d0458962b0761d3b808b878c9308729a99d0a9d3cf7229717"
+      "size": 8851,
+      "mtime": "2026-12-15T11:52:46.203Z",
+      "sha256": "d2d3c6a8cc866a1bc070a72c2c1bfd5166a76123b568f271833d66fced29e784"
     },
     {
       "path": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-voice-without\\spike-log.jsonl",
-      "size": 268696,
-      "mtime": "2026-12-13T20:08:03.186Z",
-      "sha256": "6767798df7b9e05d0c55536159707511c2ec9b050791c8f38d1dc67f6bde64e8"
+      "size": 270119,
+      "mtime": "2026-12-15T11:52:46.197Z",
+      "sha256": "b118611282641985d1d4687cd7b0ddb63e39833f1393cf75180fe7da3a2dc91a"
     },
     {
       "path": "F:\\tmp\\krate-demo-probes\\P1-04\\p1-04-render-voice-without\\spike-stderr.txt",
       "size": 0,
-      "mtime": "2026-12-13T20:07:57.847Z",
+      "mtime": "2026-12-15T11:52:40.789Z",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
       "path": "F:/tmp/krate-demo-probes/P1-04/render-voice-without.wav",
-      "size": 1931322,
-      "mtime": "2026-12-13T20:08:03.109Z",
-      "sha256": "08d368c5496573ee5b0b693554863da1f3b90f0f7b21fa6eb39b0e7f6765e82c"
+      "size": 1943610,
+      "mtime": "2026-12-15T11:52:46.138Z",
+      "sha256": "f60393a3fa5dc17cb72a77a604da5f506a0ce92e0fbfdcc5e1121ad6d19ae464"
     }
   ],
   "analysis": {
@@ -93,7 +93,9 @@
       "exitCode": 0,
       "error": null,
       "strayStdoutBytes": 0,
-      "probeRootRemoved": true
+      "probeRootRemoved": true,
+      "kills": [],
+      "wavMayBeTruncated": false
     },
     "callCount": 52,
     "renders": [
@@ -101,92 +103,92 @@
         "label": "schedule",
         "wavPath": "F:/tmp/krate-demo-probes/P1-04/render-voice-without.wav",
         "baseSample": 96000,
-        "entries": 5
+        "entries": 7
       }
     ],
     "applied": {
-      "lines": 5,
+      "lines": 7,
       "scheduledNotApplied": 0,
       "recordsDropped": []
     },
     "stopSteps": [
       {
-        "block": 940,
+        "block": 946,
         "by": "audio",
         "event": "stop_step",
         "name": "note_offs",
         "noteOffs": 0,
-        "ns": "316326858967400",
+        "ns": "459410886861000",
         "step": 1,
         "thread": "ui",
-        "tid": 9380
+        "tid": 83224
       },
       {
-        "blocks": 943,
+        "blocks": 949,
         "by": "audio",
         "event": "stop_step",
         "extraBlocks": 2,
-        "lastBlock": 942,
+        "lastBlock": 948,
         "name": "extra_blocks",
-        "ns": "316326859006200",
+        "ns": "459410886877500",
         "step": 2,
         "thread": "ui",
-        "tid": 9380
+        "tid": 83224
       },
       {
-        "blocks": 943,
+        "blocks": 949,
         "by": "writer",
         "event": "stop_step",
-        "frames": 241408,
+        "frames": 242944,
         "graceful": true,
         "name": "wav_closed",
-        "ns": "316326860508000",
+        "ns": "459410888622800",
         "step": 3,
         "thread": "writer",
-        "tid": 59112
+        "tid": 84308
       },
       {
         "by": "ui",
         "event": "stop_step",
         "name": "deactivate",
-        "ns": "316326860762400",
+        "ns": "459410888782100",
         "setActive": 0,
         "setProcessing": -2147467263,
         "step": 4,
         "thread": "ui",
-        "tid": 9380
+        "tid": 83224
       },
       {
         "detail": "ns is when the call returned; the loop logs each step with its own thread",
         "event": "stop_step",
         "name": "note_offs",
-        "ns": "316326861320600",
-        "requestedNs": "316326842087500",
+        "ns": "459410889117300",
+        "requestedNs": "459410870307800",
         "step": 1,
         "thread": "ui",
-        "tid": 9380,
+        "tid": 83224,
         "via": "ProcessLoop::requestNoteOffsAndStop"
       },
       {
         "detail": "ns is when the call returned; the loop logs each step with its own thread",
         "event": "stop_step",
         "name": "two_blocks",
-        "ns": "316326861346500",
-        "requestedNs": "316326842087500",
+        "ns": "459410889133000",
+        "requestedNs": "459410870307800",
         "step": 2,
         "thread": "ui",
-        "tid": 9380,
+        "tid": 83224,
         "via": "ProcessLoop::requestNoteOffsAndStop"
       },
       {
         "detail": "ns is when the call returned; the loop logs each step with its own thread",
         "event": "stop_step",
         "name": "wav_closed",
-        "ns": "316326861366200",
-        "requestedNs": "316326842087500",
+        "ns": "459410889143000",
+        "requestedNs": "459410870307800",
         "step": 3,
         "thread": "ui",
-        "tid": 9380,
+        "tid": 83224,
         "via": "ProcessLoop::requestNoteOffsAndStop",
         "wavPath": "F:/tmp/krate-demo-probes/P1-04/render-voice-without.wav"
       },
@@ -194,29 +196,40 @@
         "detail": "ns is when the call returned; the loop logs each step with its own thread",
         "event": "stop_step",
         "name": "processing_off_inactive",
-        "ns": "316326861382100",
-        "requestedNs": "316326842087500",
+        "ns": "459410889152100",
+        "requestedNs": "459410870307800",
         "step": 4,
         "thread": "ui",
-        "tid": 9380,
+        "tid": 83224,
         "via": "ProcessLoop::requestNoteOffsAndStop"
       },
       {
         "event": "stop_step",
         "name": "editor_closed",
-        "ns": "316326861399700",
+        "ns": "459410889162000",
         "skipped": "editor not open",
         "step": 5,
         "thread": "ui",
-        "tid": 9380
+        "tid": 83224
       },
       {
         "event": "stop_step",
         "name": "plug_provider_released",
-        "ns": "316326935442800",
+        "ns": "459410947072500",
         "step": 6,
         "thread": "ui",
-        "tid": 9380
+        "tid": 83224
+      }
+    ],
+    "stateTransfers": [
+      {
+        "bytes": 626,
+        "event": "state_transfer",
+        "ns": "459405633769200",
+        "thread": "ui",
+        "tid": 83224,
+        "tresult": 0,
+        "where": "FR-020 step 2 (after initialize)"
       }
     ],
     "runFailedLines": []
@@ -238,7 +251,7 @@
       "sc": "SC-017",
       "name": "every probe root gone after the run",
       "pass": true,
-      "detail": "krate-demo-appdata-SIG9pc: removed by the spike"
+      "detail": "krate-demo-appdata-oh1CsG: removed by the spike"
     }
   ],
   "pass": true

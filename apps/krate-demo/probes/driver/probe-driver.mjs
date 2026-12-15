@@ -67,6 +67,7 @@ export class RpcClient {
     this.nextId = 1;
     this.pending = new Map();
     this.rejectedMessages = []; // messages whose probe field was not ours (FR-062), raw text
+    this.rejections = []; // the same messages, each with the client's error message: { error, raw } (FR-062)
     this.unmatched = []; // valid replies whose id has no pending call (e.g. after a timeout)
     this.closed = false;
     this.buffer = Buffer.alloc(0);
@@ -101,6 +102,7 @@ export class RpcClient {
     }
     if (msg.probe !== this.probe) {
       this.rejectedMessages.push(text);
+      this.rejections.push({ error: `probe version mismatch: expected ${this.probe}, got ${JSON.stringify(msg.probe)}`, raw: text });
       const call = msg.id !== undefined ? this.pending.get(msg.id) : undefined;
       if (call) this.settle(msg.id, call.reject, new ProbeVersionError(`probe version mismatch: expected ${this.probe}, got ${text}`));
       return;
@@ -545,6 +547,8 @@ export async function launchSpike({
     ready = await readyPromise;
   } catch (err) {
     err.kills = killer.kills; // a ready timeout killed the spike before any WAV was opened
+    err.clientRejections = stdioClient.rejections; // FR-062: e.g. a refused probe-2 ready
+    err.launch = { probeRoot: launch.probeRoot, appData: launch.appData }; // SC-017: the APPDATA it redirected to
     throw err;
   } finally {
     clearTimeout(timer);

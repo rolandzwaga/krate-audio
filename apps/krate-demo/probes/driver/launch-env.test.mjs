@@ -13,6 +13,7 @@ import {
   makeLaunchEnv,
   seedUpdateState,
   snapshotAppData,
+  seedEvidence,
   checkRemoved,
   protectedRoots,
   listRoots,
@@ -124,6 +125,22 @@ test('snapshot: the seed hash after seeding, then a ui_state.json the plugin wro
   assert.equal(second.updateState.sha256, launch.seedSha256);
   assert.deepEqual(second.files.map((f) => f.relPath),
     ['Krate Audio/Profundum/ui_state.json', 'Krate Audio/Profundum/update_state.json']);
+});
+
+// FR-046 / SC-034: every seeded window run records the seed's path and content and its SHA-256 before and after.
+test('seedEvidence: path, content and the seed hash before and after, from a listing such as the stop reply\'s', () => {
+  const seed = { seedPath: 'X:\\a\\appdata\\Krate Audio\\Fixture\\update_state.json', seedContent: '{"last_check_epoch":7}', seedSha256: 'aa' };
+  const same = seedEvidence(seed, [{ relPath: 'Krate Audio/Fixture/update_state.json', size: 22, sha256: 'aa' }], 'Fixture');
+  assert.deepEqual(same, {
+    path: seed.seedPath, content: seed.seedContent, sha256Before: 'aa', sha256After: 'aa', equal: true,
+  });
+  const rewritten = seedEvidence(seed, [{ relPath: 'Krate Audio\\Fixture\\update_state.json', sha256: 'bb' }], 'Fixture');
+  assert.equal(rewritten.sha256After, 'bb');
+  assert.equal(rewritten.equal, false);
+  assert.equal(seedEvidence(seed, [], 'Fixture').sha256After, 'absent');
+  assert.equal(seedEvidence(seed, [], 'Fixture').equal, false);
+  assert.equal(seedEvidence(seed, undefined, 'Fixture').sha256After, 'absent: no listing after the run');
+  assert.equal(seedEvidence({ seedPath: null, seedContent: null, seedSha256: null }, [], 'Fixture'), null, 'unseeded');
 });
 
 test('checkRemoved: false while the probe root exists, true after it is deleted', (t) => {

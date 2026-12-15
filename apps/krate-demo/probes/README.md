@@ -31,7 +31,7 @@ Run from the repository root.
 - **L-NODE-ALL**, every probe test in one command (Node runs the files in parallel):
 
   ```
-  node --test "apps/krate-demo/probes/analysis/*.test.mjs" "apps/krate-demo/probes/checks/*.test.mjs" "apps/krate-demo/probes/driver/*.test.mjs" "apps/krate-demo/probes/capture/*.test.mjs" "specs/krate-demo-phase1/evidence/*.test.js"
+  node --test "apps/krate-demo/probes/analysis/*.test.mjs" "apps/krate-demo/probes/checks/*.test.mjs" "apps/krate-demo/probes/driver/*.test.mjs" "apps/krate-demo/probes/capture/*.test.mjs" "apps/krate-demo/probes/ipc/*.test.mjs" "specs/krate-demo-phase1/evidence/*.test.js"
   ```
 
 - **L-HEADLESS**, every headless probe on the spike, at most 4 jobs at a time, started detached:
