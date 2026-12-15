@@ -23,6 +23,16 @@ again, and a file that still validates replays on the new build.
 
 Platform: Windows only (user ruling 2026-12-15).
 
+Presentation builds (user ruling 2026-12-15, R-OPT): the Presentation API is optional. A root CMake option
+`KRATE_PRESENTATION_API` (default OFF, a configure error on any OS but Windows) compiles it in; with it OFF nothing
+of it is compiled. A product plugin carries its presentation code only in controller and editor code inside
+`#if KRATE_PRESENTATION_API` blocks; the processor, the DSP and anything `process()` reaches never sit inside one,
+so a presentation build sounds exactly like the published plugin. Published plugins (every release, the main tree
+`build/windows-x64-release`, every macOS and Linux build) are built with it OFF and carry no presentation code. A
+presentation build lives in its own build tree, is loaded by the demo host by explicit path, is never installed and
+keeps the plugin's real UID. Phase 3 adds the option and its two guards: a lint that keeps the macro out of
+audio-path files, and a check that an OFF product bundle contains no presentation code.
+
 The plan calls itself an initial architecture proposal, written to give a coding model enough context to develop a
 detailed software roadmap, investigate implementation options and plan an initial prototype. This file is that
 roadmap; the investigations are Phases 1 and 3 and the plan stage of every phase.
@@ -786,9 +796,8 @@ Components:
 - 🆕 `plugins/shared/src/presentation/presentation_contract.h`: the framework-independent C++ contract proposal
   (add. §9), including no VST3 and no VSTGUI header. It defines interface identifiers, API version information,
   element types, action types, capability flags, request and response structures, event structures, error codes and
-  the asynchronous operation semantics. Marked "v0 proposal" until Phase 3 freezes it. It lives in `plugins/shared` and
-  is compiled with the product plugins, so it stays plain portable C++: the product plugins ship on Windows, macOS and Linux and their own existing
-  CI builds them there; that is the plugins' build, not a Krate Demo requirement.
+  the asynchronous operation semantics. Marked "v0 proposal" until Phase 3 freezes it. It lives in `plugins/shared`;
+  from Phase 3 on it is compiled only with `KRATE_PRESENTATION_API` ON (Windows only, R-OPT).
 - 🆕 `apps/krate-demo/contracts/presentation/*.schema.json`: the JSON wire form of the same structures (what the host
   protocol carries, and what the catalog's element list is built from), with a `node --test` file beside it.
 - 🆕 Contract-only cases in `shared_tests`: identifier grammar, size bounds, version negotiation, the operation status
@@ -1316,7 +1325,8 @@ Inventory), so panel expansion is implemented in Phase 13 (Q11) and here `expand
 reported as unsupported.
 
 Components:
-- 🔶 Profundum's controller and editor implement contract v1 through the Phase 3 transport:
+- 🔶 Profundum's controller and editor implement contract v1 through the Phase 3 transport, inside
+  `#if KRATE_PRESENTATION_API` blocks only (R-OPT); its processor is unchanged:
   - the schema: `tab` elements for the pages (MAIN, ADVANCED) and the tabs (SECTIONS, MODULATION, SETTINGS);
     `section` elements for the manual's named areas; one `control` element per visible parameter control, its
     `relatedParameters` holding the semantic parameter ID of the Phase 6 sidecar; `popup` elements for the option
@@ -2135,9 +2145,13 @@ pack, its exporter and the external-LLM trial (Phase 8); the `references`, `need
 - **A new C++ test executable** has exactly one TU including the allocation overrides if it checks allocations, and
   calls `Krate::DSP::pinSimdDispatchForTests()` in `main()` if it links KrateDSP.
 - **Zero warnings; clang-tidy on the changed files.** A new native target is added to `tools/run-clang-tidy.ps1`.
-- **Plugin-side C++ is the plugins' build.** Code in `plugins/shared` or a plugin that the product plugins compile
-  stays plain portable C++ under the root `CLAUDE.md` rules, because the product plugins ship on Windows, macOS and
-  Linux and their own existing CI builds them there; that is not a Krate Demo requirement.
+- **Presentation code is a Windows-only build option (R-OPT).** Presentation code in `plugins/shared` or a plugin
+  compiles only with `KRATE_PRESENTATION_API` ON: in a plugin, only controller and editor code inside
+  `#if KRATE_PRESENTATION_API` blocks, never the processor, the DSP or anything `process()` reaches. It has no
+  portability requirement and still uses VSTGUI's abstractions where VSTGUI offers them. The code outside the blocks
+  is the product plugin's own and keeps the root `CLAUDE.md` rules. Every phase that adds presentation code to a
+  product plugin proves three things: the plugin builds and passes its tests with the option OFF, the OFF bundle
+  contains no presentation code (the Phase 3 check), and the ON and OFF builds render the same audio.
 - **ODR.** Search the tree before adding any class or struct name.
 - **Helper scripts are Node, not Python.**
 - **CI evidence closes as PENDING-CI.** Only the user triggers CI, commits or pushes; the workflow does none of
