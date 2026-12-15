@@ -178,7 +178,7 @@ jobs:
           submodules: false
           fetch-depth: 0  # lint-block-rate-probe.js compares each baseline with the merge base with origin/main
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '20'
       - name: Check repo-map.json
@@ -834,7 +834,7 @@ jobs:
       # Setup ccache with GitHub Actions cache backend
       # cache-budget: ccache, at most CCACHE_MAXSIZE (500M); the action saves a new copy every run.
       - name: Setup ccache
-        uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
+        uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
         with:
           key: macos-xcode-${{ env.BUILD_TYPE }}
           max-size: ${{ env.CCACHE_MAXSIZE }}
@@ -1376,7 +1376,7 @@ jobs:
       # Cache ccache data
       # cache-budget: ccache, at most CCACHE_MAXSIZE (500M); the action saves a new copy every run.
       - name: Setup ccache
-        uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
+        uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
         with:
           key: linux-gcc-${{ env.BUILD_TYPE }}${{ inputs.sanitize && '-sanitize' || '' }}
           max-size: ${{ env.CCACHE_MAXSIZE }}
