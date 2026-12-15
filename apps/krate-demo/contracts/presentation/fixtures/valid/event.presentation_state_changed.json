@@ -1,0 +1,11 @@
+{
+  "type": "presentation_state_changed",
+  "sequence": 1,
+  "elementId": "oscillator.waveform_popup",
+  "state": {
+    "open": true,
+    "visible": true,
+    "available": true
+  },
+  "operationId": 1
+}

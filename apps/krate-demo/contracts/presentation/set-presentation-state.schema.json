@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:presentation:v0:set-presentation-state",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "required": ["changes"],
+      "additionalProperties": false,
+      "properties": {
+        "changes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "required": ["elementId", "property", "value"],
+            "additionalProperties": false,
+            "properties": {
+              "elementId": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/elementId" },
+              "property": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/stateProperty" },
+              "value": { "type": "boolean" }
+            },
+            "if": { "properties": { "property": { "const": "selected" } }, "required": ["property"] },
+            "then": { "properties": { "value": { "const": true } } }
+          }
+        },
+        "schemaRevision": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/schemaRevision" },
+        "schemaGeneration": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/schemaGeneration" },
+        "timeoutMs": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/timeoutMs" }
+      }
+    },
+    "response": {
+      "type": "object",
+      "required": ["apiVersion", "operationId", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "apiVersion": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/apiVersionV0" },
+        "operationId": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/operationId" },
+        "status": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/initialStatus" },
+        "results": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/changeResult" }
+        },
+        "error": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/error" }
+      },
+      "if": { "properties": { "status": { "const": "failed" } }, "required": ["status"] },
+      "then": { "required": ["error"], "properties": { "error": true } },
+      "else": { "properties": { "error": false } }
+    }
+  }
+}

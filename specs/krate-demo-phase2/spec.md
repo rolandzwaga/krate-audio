@@ -881,7 +881,8 @@ The five operations of add. §4 (lines 1344-1500), plus the six the addendum req
   - `Presentation_SchemaDocumentRules` (FR-007, FR-026; SR-1, plan §3.3): on a valid base document, 15 schema-document
     mutations, 5 element-level and 2 capability mutations, each rejected with its `field` and `reason`, one per rule
     of `validateSchemaDocument`'s fixed check order (plan §3.1): duplicate identifier (`duplicate`), unknown parent
-    (`unknown_parent`), a cycle and a self-parent (`cycle`), zero and two defaults in one tab group
+    (`unknown_parent`), a cycle (`elements[].parent`, `cycle`), a self-parent (`parent`, `self_parent`: an element-level
+    rule, plan §3.3 `Presentation_SchemaDocumentRules` row), zero and two defaults in one tab group
     (`no_group_default`, `multiple_group_defaults`), `default` on the wrong type (`wrong_type`), a duplicate highlight
     style, `demo_focus` missing with `Highlighting` (`missing_demo_focus`), an advertised action whose capability is
     undeclared (`missing_for_action`), `actionTypes` not the union of the elements' actions, missing and extra
@@ -1007,16 +1008,19 @@ The five operations of add. §4 (lines 1344-1500), plus the six the addendum req
   `SHARED_FIXTURES_DIR` pattern, `plugins/shared/tests/CMakeLists.txt:93-97`), and asserts an empty list;
   `Presentation_ContractComparisonDetectsMismatch` (FR-060) calls it on a planted in-memory copy. The macro is
   defined for `tools/check-portability.js` by FR-068.
-- **FR-065.** The C++ cases are run through `node tools/run-gate.js --share 4 --filter '[presentation]~[long]~[.]'
-  shared_tests` (roadmap Workflow Hand-off, line 612; the `~[long]~[.]` form that `tools/hooks/guard-test-scope.js:93`
-  does not count as a heavy run); nothing runs `shared_tests` serially.
+- **FR-065.** The C++ cases are run through `node tools/run-gate.js --share 4 --filter
+  '[presentation]~[long]~[.]~[performance]~[perf]~[benchmark]~[!benchmark]' shared_tests` (roadmap Workflow Hand-off,
+  line 612; the `~[long]~[.]` form that `tools/hooks/guard-test-scope.js:93` does not count as a heavy run, plus the
+  four timing exclusions without which `tools/run-gate.js:87-88` refuses the filter with `GATE RED usage`); nothing
+  runs `shared_tests` serially.
 - **FR-066.** Because `tools/affected-tests.js` does not scan `apps/` (`SCAN_ROOTS`, line 46), a change that touches
   only a wire schema or the identifier fixture reaches no case under the default `--scope affected`: `run-gate.js`
   puts `shared_tests` in its skipped set and prints `GATE GREEN nothing to run` (`tools/run-gate.js:139-145`,
   `:292-297`), a vacuous green. For such a change the covering run is
-  `node tools/run-gate.js --scope all --share 4 --filter '[presentation]~[long]~[.]' shared_tests   # gate-all-ok: wire schemas under apps/ are outside affected-tests SCAN_ROOTS`
+  `node tools/run-gate.js --scope all --share 4 --filter '[presentation]~[long]~[.]~[performance]~[perf]~[benchmark]~[!benchmark]' shared_tests   # gate-all-ok: wire schemas under apps/ are outside affected-tests SCAN_ROOTS`
   together with the node test of FR-061. The specification document says so, and the header's second comment
-  (FR-022) names that command.
+  (FR-022) names that command. The node test checks that the command's filter carries every timing exclusion
+  `tools/run-gate.js` requires (read from its source), so a published command the runner refuses fails it.
 - **FR-068.** `tools/check-portability.js` gains one flag in its per-plugin flag list (lines 155-169): for a file under
   `plugins/shared/tests/`, `-DKRATE_PRESENTATION_WIRE_DIR=\"/tmp\"` (the same token-only rule as the other directory
   macros there, "the value only has to exist as a token, since nothing here opens them"). Without it the WSL
@@ -1083,7 +1087,9 @@ The five operations of add. §4 (lines 1344-1500), plus the six the addendum req
 
 - **FR-080.** No file under `plugins/<plugin>/` of any product plugin changes; no parameter, no state byte, no
   `process()` (roadmap lines 2160-2165). `plugins/shared/src/` gains only the new header; no existing shared source
-  changes.
+  changes. **Ruling R-2 (2026-12-15):** the `HostBlockSlicer_RequestsFromSecondThread` start-wait in
+  `plugins/shared/tests/test_block_slicer.cpp` (a load-flake fix the build gate needed; no assertion changed) is its
+  own test-only commit, not part of this phase's change set.
 - **FR-081.** No host, orchestrator, transport or fixture plugin code is written (roadmap line 813). No `apps/krate-demo/`
   path other than `contracts/` changes. No `tools/` path changes other than `tools/check-portability.js` (FR-068).
 - **FR-082.** No AI and no network at runtime: nothing added calls a model, a speech service or an MCP library, and the
@@ -1224,7 +1230,10 @@ The five operations of add. §4 (lines 1344-1500), plus the six the addendum req
   `plugins/shared/tests/presentation_contract_isolation.cpp`, `plugins/shared/tests/CMakeLists.txt`,
   files under `apps/krate-demo/contracts/`, `.github/workflows/ci.yml`, `tools/check-portability.js` (FR-068), and
   `specs/krate-demo-phase2/`. No product plugin path, no `process()` file, no `apps/krate-demo/` path outside
-  `contracts/`, no other `tools/` path.
+  `contracts/`, no other `tools/` path. **Ruling R-2 (2026-12-15):** SC-015 counts only the phase's own files.
+  Housekeeping commits made beside the phase are outside it and are excluded by name: `specs/INDEX.md` (generated
+  index, `a503386c`), `.claude/workflows/krate-demo-phase.js` (workflow wording, `69ef366b`) and
+  `plugins/shared/tests/test_block_slicer.cpp` (its own test-only commit, FR-080 R-2).
 - **SC-016.** The ODR record of the plan lists every type and free-function name the header and the test TU define,
   each with the grep and its empty result (or the other namespace, as for `Capability`).
 - **SC-017.** clang-tidy on the changed files (lane T below): the analysed-file list in
@@ -1264,7 +1273,7 @@ No agent runs it.
 
 | Lane | SCs | Why it needs the user | What the user does first | What is run | Record |
 |---|---|---|---|---|---|
-| **T** clang-tidy on the changed files | SC-017 | clang-tidy is a lane no agent runs (roadmap line 619) | Confirms no build or gate is running (one heavy job at a time) | `evidence/lane-t-tidy.js`, three steps, stopping at the first failure: (1) reconfigure the ninja tree, `"C:/Program Files/CMake/bin/cmake.exe" --preset windows-ninja` (`CMakePresets.json:50`), so its `compile_commands.json` holds the two new TUs and the new OBJECT target; (2) check that `build/windows-ninja/compile_commands.json` has an entry for `plugins/shared/tests/test_presentation_contract.cpp` and for `plugins/shared/tests/presentation_contract_isolation.cpp`, and fail naming the missing one otherwise (`tools/tidy-changed-files.js:150-152` would otherwise skip it silently); (3) `./tools/run-clang-tidy.ps1 -Target shared -BuildDir build/windows-ninja -Jobs 4 -Base dec15f20` (changed-files scope against the phase base, so a commit made before the lane still selects the phase's files; no `-Full`), and fail if its analysed list lacks either TU | `specs/krate-demo-phase2/evidence/records/tidy.md` with the three commands, the compile-database check, the file list the run analysed and its summary line |
+| **T** clang-tidy on the changed files | SC-017 | No longer a user lane: since `6cba26e9` the phase gate runs clang-tidy itself (agent-run on 2026-12-15, `records/tidy.md`); the script stays so anyone can re-run it | Confirms no build or gate is running (one heavy job at a time) | `evidence/lane-t-tidy.js`, three steps, stopping at the first failure: (1) reconfigure the ninja tree, `"C:/Program Files/CMake/bin/cmake.exe" --preset windows-ninja` (`CMakePresets.json:50`), so its `compile_commands.json` holds the two new TUs and the new OBJECT target; (2) check that `build/windows-ninja/compile_commands.json` has an entry for `plugins/shared/tests/test_presentation_contract.cpp` and for `plugins/shared/tests/presentation_contract_isolation.cpp`, and fail naming the missing one otherwise (`tools/tidy-changed-files.js:150-152` would otherwise skip it silently); (3) `./tools/run-clang-tidy.ps1 -Target shared -BuildDir build/windows-ninja -Jobs 4 -Base dec15f20` (changed-files scope against the phase base, so a commit made before the lane still selects the phase's files; no `-Full`), and fail if its analysed list lacks either TU | `specs/krate-demo-phase2/evidence/records/tidy.md` with the three commands, the compile-database check, the file list the run analysed and its summary line |
 | **CI** | SC-010, SC-011, SC-012 | Only the user triggers CI | Pushes the branch and opens a pull request to `main` (the `apps/krate-demo/contracts/presentation/**` and `plugins/**` paths trigger `ci.yml`) | `ci.yml` `build-windows`, `build-macos`, `build-linux`, `test-windows`, `test-macos`, `test-linux` | The run's job logs, quoted in `specs/krate-demo-phase2/compliance.md` |
 
 Lanes the workflow lists that this phase does not need, and why:

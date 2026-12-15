@@ -1,0 +1,12 @@
+{
+  "id": "filter.cutoff_control",
+  "type": "control",
+  "label": "Cutoff",
+  "relatedParameters": [
+    "filter.cutoff"
+  ],
+  "actions": [
+    "highlight",
+    "scroll_to"
+  ]
+}

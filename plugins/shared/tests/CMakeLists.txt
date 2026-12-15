@@ -37,6 +37,7 @@ add_executable(shared_tests
     test_update_checker.cpp
     test_editor_zoom.cpp             # specs/ui-zoom Phase 0: steps, store, KrateVST3Editor zoom, controls, probe
     test_shared_display_bridge.cpp
+    test_presentation_contract.cpp   # Krate Demo Phase 2: the Presentation API contract (FR-060)
 
     # Seraphis Phase 12 (T013 / FR-028a). This TU is the SINGLE owner of the
     # global allocation-operator replacements in shared_tests (it includes
@@ -94,6 +95,7 @@ endif()
 target_compile_definitions(shared_tests
     PRIVATE
         SHARED_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tools/feed-contract/fixtures"
+        KRATE_PRESENTATION_WIRE_DIR="${CMAKE_SOURCE_DIR}/apps/krate-demo/contracts/presentation"
 )
 
 # Compiler warnings
@@ -113,6 +115,20 @@ else()
         -Wno-unused-parameter
     )
 endif()
+
+# Krate Demo Phase 2 (FR-062): the contract header compiles with nothing but the standard library. One TU, one
+# include directory, no link; shared_tests depends on it, so every build of shared_tests (CI included) compiles it.
+add_library(presentation_contract_isolation OBJECT presentation_contract_isolation.cpp)
+target_include_directories(presentation_contract_isolation PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+target_compile_features(presentation_contract_isolation PRIVATE cxx_std_20)
+# The same flags as shared_tests above (FR-062), so the header sees the warnings it sees there. The suppressions are
+# shared_tests' own: C4100 / -Wunused-parameter (unused parameters), C4458 (a declaration hides a class member).
+if(MSVC)
+    target_compile_options(presentation_contract_isolation PRIVATE /W4 /permissive- /Zc:__cplusplus /wd4100 /wd4458)
+else()
+    target_compile_options(presentation_contract_isolation PRIVATE -Wall -Wextra -Wpedantic -Wno-unused-parameter)
+endif()
+add_dependencies(shared_tests presentation_contract_isolation)
 
 # Linux: the update checker's libcurl fetch, tested against a loopback httplib server
 if(UNIX AND NOT APPLE)

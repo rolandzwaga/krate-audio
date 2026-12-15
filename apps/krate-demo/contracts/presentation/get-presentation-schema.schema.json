@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:presentation:v0:get-presentation-schema",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false
+    },
+    "response": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["apiVersion", "pluginId", "schemaRevision", "schemaGeneration", "elements", "actionTypes",
+            "capabilities", "highlightStyles"],
+          "additionalProperties": false,
+          "properties": {
+            "apiVersion": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/apiVersionV0" },
+            "pluginId": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/segmentId" },
+            "schemaRevision": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/schemaRevision" },
+            "schemaGeneration": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/schemaGeneration" },
+            "elements": {
+              "type": "array",
+              "maxItems": 4096,
+              "items": { "$ref": "urn:krate-demo:presentation:v0:element" }
+            },
+            "actionTypes": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/actionType" }
+            },
+            "capabilities": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/capability" }
+            },
+            "highlightStyles": {
+              "type": "array",
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/segmentId" }
+            }
+          }
+        },
+        { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/errorResponseV0" }
+      ]
+    }
+  }
+}

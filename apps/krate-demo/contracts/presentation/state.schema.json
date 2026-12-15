@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:presentation:v0:state",
+  "type": "object",
+  "required": ["elements"],
+  "additionalProperties": false,
+  "properties": {
+    "selectedTab": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/elementId" },
+    "presentationMode": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/segmentId" },
+    "elements": {
+      "type": "object",
+      "maxProperties": 4096,
+      "propertyNames": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/elementId" },
+      "additionalProperties": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/elementState" }
+    }
+  }
+}

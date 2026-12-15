@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:presentation:v0:cancel-operation",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "required": ["operationId"],
+      "additionalProperties": false,
+      "properties": {
+        "operationId": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/operationId" }
+      }
+    },
+    "response": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["apiVersion", "operationId", "status", "alreadyTerminal"],
+          "additionalProperties": false,
+          "properties": {
+            "apiVersion": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/apiVersionV0" },
+            "operationId": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/operationId" },
+            "status": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/operationStatus" },
+            "alreadyTerminal": { "type": "boolean" }
+          }
+        },
+        { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/errorResponseV0" }
+      ]
+    }
+  }
+}

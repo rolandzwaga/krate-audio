@@ -1,0 +1,6 @@
+{
+  "apiVersion": { "major": 0, "minor": 1 },
+  "operationId": 5,
+  "status": "cancelled",
+  "alreadyTerminal": false
+}

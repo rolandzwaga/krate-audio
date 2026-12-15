@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:presentation:v0:element",
+  "type": "object",
+  "required": ["id", "type", "label", "actions"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/elementId" },
+    "type": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/elementType" },
+    "label": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "description": { "type": "string", "maxLength": 512 },
+    "parent": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/elementId" },
+    "actions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/actionType" }
+    },
+    "relatedParameters": {
+      "type": "array",
+      "maxItems": 16,
+      "items": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/elementId" }
+    },
+    "tags": {
+      "type": "array",
+      "maxItems": 16,
+      "items": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/segmentId" }
+    },
+    "default": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "selected": { "type": "boolean" },
+        "expanded": { "type": "boolean" }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "const": "tab" } }, "required": ["type"] },
+      "then": {
+        "properties": {
+          "actions": { "type": "array", "items": { "enum": ["select", "highlight", "clear_highlight", "scroll_to"] } },
+          "default": { "type": "object", "additionalProperties": false, "properties": { "selected": true } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "popup" } }, "required": ["type"] },
+      "then": {
+        "properties": {
+          "actions": {
+            "type": "array",
+            "items": { "enum": ["open", "close", "highlight", "clear_highlight", "scroll_to"] }
+          },
+          "default": false
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "panel" } }, "required": ["type"] },
+      "then": {
+        "properties": {
+          "actions": {
+            "type": "array",
+            "items": { "enum": ["open", "close", "expand", "collapse", "highlight", "clear_highlight", "scroll_to"] }
+          },
+          "default": { "type": "object", "additionalProperties": false, "properties": { "expanded": true } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "section" } }, "required": ["type"] },
+      "then": {
+        "properties": {
+          "actions": {
+            "type": "array",
+            "items": { "enum": ["expand", "collapse", "highlight", "clear_highlight", "scroll_to"] }
+          },
+          "default": { "type": "object", "additionalProperties": false, "properties": { "expanded": true } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "control" } }, "required": ["type"] },
+      "then": {
+        "properties": {
+          "actions": { "type": "array", "items": { "enum": ["highlight", "clear_highlight", "scroll_to"] } },
+          "default": false
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "tooltip" } }, "required": ["type"] },
+      "then": {
+        "required": ["parent"],
+        "properties": {
+          "actions": { "type": "array", "items": { "enum": ["show_tooltip", "hide_tooltip"] } },
+          "default": false,
+          "parent": true
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "scroll_container" } }, "required": ["type"] },
+      "then": {
+        "properties": {
+          "actions": { "type": "array", "items": { "enum": ["highlight", "clear_highlight", "scroll_to"] } },
+          "default": false
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "region" } }, "required": ["type"] },
+      "then": {
+        "properties": {
+          "actions": { "type": "array", "items": { "enum": ["highlight", "clear_highlight", "scroll_to"] } },
+          "default": false
+        }
+      }
+    }
+  ]
+}

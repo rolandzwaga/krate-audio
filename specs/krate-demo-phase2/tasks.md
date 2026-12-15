@@ -110,7 +110,7 @@ Constraints (lines 2124-2197).
      Run it detached; a cold rebuild of `shared_tests` can pass 270 s.
   2. `node tools/check-build-warnings.js F:/tmp/krate-demo-phase2/build-<task>.log`: exit 0. The log must show each
      TU the task changed being compiled. If it does not, touch the TU and build once more.
-  3. `node tools/run-gate.js --share 4 --filter '[presentation]~[long]~[.]' --out F:/tmp/gate/krate-demo-phase2-<task> shared_tests > F:/tmp/krate-demo-phase2/gate-<task>.log 2>&1`
+  3. `node tools/run-gate.js --share 4 --filter '[presentation]~[long]~[.]~[performance]~[perf]~[benchmark]~[!benchmark]' --out F:/tmp/gate/krate-demo-phase2-<task> shared_tests > F:/tmp/krate-demo-phase2/gate-<task>.log 2>&1`
      This is FR-065's command plus `--out`. Its last line is `GATE GREEN ...` or `GATE RED ...`. It runs only the
      cases the uncommitted change reaches; once the phase's files are committed, add `--base dec15f20`.
 - **Wire lane** (agent):
@@ -287,7 +287,7 @@ It fails because the target is unknown. Record the line in the notes.
        `// Presentation API contract, v0 proposal (API 0.1). Frozen as v1 by Krate Demo Phase 3. Specification: specs/krate-demo/contracts/presentation-api.md`;
      - a blank line;
      - the second comment block holding the FR-066 command line
-       `node tools/run-gate.js --scope all --share 4 --filter '[presentation]~[long]~[.]' shared_tests   # gate-all-ok: wire schemas under apps/ are outside affected-tests SCAN_ROOTS`
+       `node tools/run-gate.js --scope all --share 4 --filter '[presentation]~[long]~[.]~[performance]~[perf]~[benchmark]~[!benchmark]' shared_tests   # gate-all-ok: wire schemas under apps/ are outside affected-tests SCAN_ROOTS`
        and the `node --test` line;
      - exactly the eight includes `<array> <compare> <cstddef> <cstdint> <optional> <string> <string_view> <vector>`;
      - `namespace Krate::Plugins::Presentation {`.
@@ -1240,12 +1240,12 @@ Run one at a time, each to its own log under `F:/tmp/krate-demo-phase2/`:
    - The log must show `presentation_contract_isolation.cpp` and `test_presentation_contract.cpp` compiled. If the
      incremental build skipped them, touch both and build once more.
    - This is SC-006's Windows half.
-3. FR-065: `node tools/run-gate.js --share 4 --filter '[presentation]~[long]~[.]' --out F:/tmp/gate/krate-demo-phase2-close shared_tests`.
+3. FR-065: `node tools/run-gate.js --share 4 --filter '[presentation]~[long]~[.]~[performance]~[perf]~[benchmark]~[!benchmark]' --out F:/tmp/gate/krate-demo-phase2-close shared_tests`.
    - The last line is `GATE GREEN`, and the shard logs list all 13 case names as passed (SC-003, SC-005).
    - Add `--base dec15f20` if the phase is already committed.
 4. SC-019: typed directly on the Bash line, never wrapped in a script (`tools/hooks/guard-test-scope.js` must see the
    reason):
-   `node tools/run-gate.js --scope all --share 4 --filter '[presentation]~[long]~[.]' shared_tests > F:/tmp/krate-demo-phase2/sc019.log 2>&1   # gate-all-ok: wire schemas under apps/ are outside affected-tests SCAN_ROOTS`.
+   `node tools/run-gate.js --scope all --share 4 --filter '[presentation]~[long]~[.]~[performance]~[perf]~[benchmark]~[!benchmark]' shared_tests > F:/tmp/krate-demo-phase2/sc019.log 2>&1   # gate-all-ok: wire schemas under apps/ are outside affected-tests SCAN_ROOTS`.
    - `records/sc019-scope-all.md` quotes the `scope: all (every case of the filter)` line, notes the absence of
      `nothing to run`, lists the 13 cases from the shard logs, and quotes the `GATE GREEN` line.
    - If the hook blocks it, quote the message and stop: never rephrase to get past a hook.

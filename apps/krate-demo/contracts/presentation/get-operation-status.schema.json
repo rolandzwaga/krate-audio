@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:presentation:v0:get-operation-status",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "required": ["operationId"],
+      "additionalProperties": false,
+      "properties": {
+        "operationId": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/operationId" }
+      }
+    },
+    "response": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["apiVersion", "operationId", "operation", "status"],
+          "additionalProperties": false,
+          "properties": {
+            "apiVersion": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/apiVersionV0" },
+            "operationId": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/operationId" },
+            "operation": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/operationKind" },
+            "status": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/operationStatus" },
+            "elementId": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/elementId" },
+            "action": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/actionType" },
+            "results": {
+              "type": "array",
+              "maxItems": 64,
+              "items": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/changeResult" }
+            },
+            "error": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/error" }
+          },
+          "if": { "properties": { "status": { "enum": ["failed", "cancelled"] } }, "required": ["status"] },
+          "then": { "required": ["error"], "properties": { "error": true } },
+          "else": { "properties": { "error": false } }
+        },
+        { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/errorResponseV0" }
+      ]
+    }
+  }
+}

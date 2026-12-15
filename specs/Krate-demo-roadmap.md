@@ -688,6 +688,8 @@ Needs from the user: OBS Studio and FFmpeg installed on the dev box before the c
 
 ### Phase 2: Presentation API Contract v0
 
+**Status: ✅ COMPLETE (PENDING-CI: 6 item(s)) (2026-12-15)** — see specs/krate-demo-phase2/compliance.md
+
 **Spec:** `krate-demo-phase2`
 
 The addendum's Phase A. Deliverable: **a versioned Presentation API specification and a C++ interface proposal.** The
