@@ -371,29 +371,29 @@
       }
     },
     "Vorago": {
-      "version": "1.1.2",
+      "version": "1.1.3",
       "download_url": "https://krateaudio.com/vorago/",
       "release_notes": "",
-      "tag": "vorago/v1.1.2",
-      "pub_date": "2026-12-13T23:37:05Z",
+      "tag": "vorago/v1.1.3",
+      "pub_date": "2026-12-15T10:19:37Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/vorago/v1.1.2",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/vorago/v1.1.3",
       "description": "Dark-Ambient Drone Instrument",
-      "notes_markdown": "### Changed\n\n- **Spectral stages keep their FFT sizes and latency in milliseconds at every sample rate**, so they sound as at 44.1 kHz.\n- **Channel pressure follows the engine's 64-sample tick at its own sample offset** instead of once per buffer; dense channel-pressure passages differ by up to 2 dB in one band.\n- **The body's level follower no longer jumps with the note's phase**, so low notes on bodies like Ice Shelf hold a steady level from note to note and sound the same at every sample rate. Many presets come in fuller over their first seconds, up to about 8 dB on Chamber Drone; the settled level is unchanged.\n\n### Fixed\n\n- **Automation, pedal and controller values no longer depend on the host's buffer size** — parameters are delivered by class (stepped values at their exact sample, continuous values on the engine grid).\n- **The tidal fog of the smear no longer jumps when the host buffer does not end on the control grid.**\n- **At high sample rates, noise colours, resonance glides, noise-filter wander and the noise bus stereo width behave as at 44.1 kHz.**\n- **Reconfiguring the plugin after automated playback renders like a freshly loaded instance.**\n- **Glass, Metal Plate and Ice bodies settle on the exact note pitch at every sample rate.** Their modes could stop up to half a cent short, by an amount the sample rate decided; on Ice Shelf a mode beside the note's 41st partial rang up to 11 dB louder at 96 kHz than at 44.1 kHz.\n- **The Radio Static noise keeps its brightness above 44.1 kHz** — its low-pass now keeps the response it has at 44.1 kHz at 88.2 to 192 kHz.\n- **The first note after the sound has died away is voiced like a fresh instance** — the engine no longer keeps the previous voice assignment once everything is silent.",
+      "notes_markdown": "### Fixed\n\n- **Dropdown lists opened away from their control on Linux when the editor was zoomed** *(shared editor)* — At any zoom above 100 % a list opened at the zoom factor times its position, pushed back only by the window edge: at 150 %, a dropdown in the middle of the editor opened its list at the right edge. The GUI library placed its Linux menus in window pixels where the editor's unzoomed coordinates were expected. Lists now open at their control at every zoom level. Windows and macOS were not affected.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/vorago/v1.1.2/Vorago-1.1.2-macOS.pkg",
-          "size": 8045428,
-          "sha256": "651da068f44859dc4d0a2efb90613dce29ab9ab7df4473b945fbf77eb1789b8a",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn0hvbKZnsua2cuqmJBXT3+cmm8y1/pSg5pFZQeq7zK5h1tsWxvUZSZ23fYvrrmqW142VM3/9gSoBTsYFGMDjWgs=\ntrusted comment: krate:1:Vorago:1.1.2:darwin-universal:Vorago-1.1.2-macOS.pkg\nZvu51svmo5ASCMtJCfL3Gwe6nNtEDCrdjNBdWVxyqjy3hzOu1iOSJjfGTzFLOW+eNTdsLeMPAmGnXkN9UrMkBw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/vorago/v1.1.3/Vorago-1.1.3-macOS.pkg",
+          "size": 8044718,
+          "sha256": "f5fe59064807c19a9f19c5b947cd1dc884ddc29d3dce68dd2eb304224811200c",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrnz74ayYdq2hrnXI5220p/zyBlZz+cNRJLnLMPWpAIrV951H5CijBUnwBaNNbA/jX4LBBCMCV0lCHatLAvuRsXws=\ntrusted comment: krate:1:Vorago:1.1.3:darwin-universal:Vorago-1.1.3-macOS.pkg\nmuoS++MUXOS+uruSsFnDclq3TqjKc1pHWkEr/ThRx4+3cidEZystd1vhmdtWj6JSwrvF9RKHF0WgXoVyAOIsAQ==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/vorago/v1.1.2/Vorago-1.1.2-Linux-x64.tar.gz",
-          "size": 1855266,
-          "sha256": "9cc74b611e4c7165cf609210ed4412aa9d1a579cedb22fb0345743b8483f7d38",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn3thJpzAAb07hoZX609+vTb71cahuqvmmfbrxVQu511f6Aa7XrXDP0A8K7HqhkWrTTJNEyECw/6acZkICkvw4wE=\ntrusted comment: krate:1:Vorago:1.1.2:linux-x86_64:Vorago-1.1.2-Linux-x64.tar.gz\nJu47uqdRB8Mv/RFa2mNCdhm4lKCf7nVP+ud3oWIUGZ//tbQg0rsTtN6R8ejWyhavAWNqUBYDu/PJf2DcOw3BAA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/vorago/v1.1.3/Vorago-1.1.3-Linux-x64.tar.gz",
+          "size": 1855838,
+          "sha256": "7eb9d02f1b2fc699b3f84f3570b599978254828d3296a2d84cd9deeda7aded0f",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnzwE86NW4QxvqA2BxhhFGXknucBdo9Ld8y6py8sTCU/RswE9i5rkkEQ101FV7DeALoXxTpZxpmzsIOzuAV9Qxws=\ntrusted comment: krate:1:Vorago:1.1.3:linux-x86_64:Vorago-1.1.3-Linux-x64.tar.gz\nF46wstTCsuNR1Ed9T5iFWlPEOm26vP427f3MvdkBlCHtW9IBvEgjjN5JuqAl+SkGdmij1DAsiuiTwYMsetuvAw==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -402,10 +402,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/vorago/v1.1.2/Vorago-1.1.2-Windows-x64.exe",
-          "size": 3875926,
-          "sha256": "8bd485d6dfc1487fb0f02ddcd9270f56cdc200aca26c7cfbc01973316f28213f",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn/TDrugzu0a9zFqQGJAXfum4AKsRbBSlMtCIRqAWXhMkKTBzWU/0JUqtLgQSHHu6xv41VK4dKxglug/t6BNRXwg=\ntrusted comment: krate:1:Vorago:1.1.2:windows-x86_64:Vorago-1.1.2-Windows-x64.exe\n9tPeYANVBWVmDMg9KznJR7cZbpZpbQFnvjAE4JVhEhFfrPiz8JtubfSTFmkzJLI6stvALxOK9DLFxqucW4D+BA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/vorago/v1.1.3/Vorago-1.1.3-Windows-x64.exe",
+          "size": 3877516,
+          "sha256": "55f58a974c42216613e92c918681e39756251fd771b5ecdbbef4b0435595241d",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnyE64rzB7P2CqJIcWdes51Hwj279e1tkZ4uFtrirP5GUF0N75T0zK7QqHw+x/H79dT0W0z0oCDZCDcmgUgD7Mgk=\ntrusted comment: krate:1:Vorago:1.1.3:windows-x86_64:Vorago-1.1.3-Windows-x64.exe\nXYEI6Jrj9stQFil/ZP2SlF4gCM2gXOWOPUtGZSqSATuRsO627XtsdjGX8e6WtrIhlpXvyB3Pfwj5yrZS+yWJAg==\n",
           "format": "inno-exe"
         }
       },
