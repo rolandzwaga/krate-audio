@@ -325,29 +325,29 @@
       }
     },
     "Seraphis": {
-      "version": "1.1.2",
+      "version": "1.1.3",
       "download_url": "https://krateaudio.com/seraphis/",
       "release_notes": "",
-      "tag": "seraphis/v1.1.2",
-      "pub_date": "2026-12-13T21:46:58Z",
+      "tag": "seraphis/v1.1.3",
+      "pub_date": "2026-12-15T09:52:58Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/seraphis/v1.1.2",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/seraphis/v1.1.3",
       "description": "Spectral Organism Synthesizer",
-      "notes_markdown": "### Changed\n\n- **Spectral delay keeps its first echo and its FFT window in milliseconds at every sample rate**, and drift steps on the 44.1 kHz time grid. The spectral stages sound as at 44.1 kHz and the reported latency is the same in milliseconds at every rate.\n- **Macro-driven effects still lag one 11.6 ms step**, now the same at every buffer size; automation peaks differ by about 2 dB on dense automation.\n- **The body's level follower no longer jumps with the note's phase**, so low notes on resonant bodies hold a steady level from note to note and sound the same at every sample rate. Some sounds open up to about 4 dB quieter in their first seconds; the settled level is unchanged.\n\n### Fixed\n\n- **Smoothed parameters, bloom, macro-driven effects, the spectral send, the effects send and the wander no longer depend on the host's buffer size** — they run on the engine's 64-sample clock and values land at the sample the host places them. A note event past the end of a buffer is clamped to its last sample.\n- **Slow orbit decay and bloom times match across sample rates.**\n- **The pitch estimator keeps its accuracy at every rate**, and a re-activated or re-prepared instance renders like a fresh one.\n- **No heap corruption when the sample rate or buffer size changes.**\n- **Reconfiguring the plugin after automating Resonator Bypass renders like a freshly loaded instance** — the body no longer starts bypassed and fades back in over 10 ms after a sample-rate, buffer-size or state change.\n- **The plugin reports its tail to the host**, so offline bounces no longer cut the reverb and echo ring-out.\n- **Glass, Metal Plate and Ice bodies settle on the exact note pitch at every sample rate.** Their modes could stop up to half a cent short, by an amount the sample rate decided, which moved a mode lying next to a partial of the note by several dB.\n- **The first note after the sound has died away is voiced like a fresh instance** — the engine no longer keeps the previous voice assignment once everything is silent.",
+      "notes_markdown": "### Fixed\n\n- **Dropdown lists opened away from their control on Linux when the editor was zoomed** *(shared editor)* — At any zoom above 100 % a list opened at the zoom factor times its position, pushed back only by the window edge: at 150 %, a dropdown in the middle of the editor opened its list at the right edge. The GUI library placed its Linux menus in window pixels where the editor's unzoomed coordinates were expected. Lists now open at their control at every zoom level. Windows and macOS were not affected.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.2/Seraphis-1.1.2-macOS.pkg",
-          "size": 7717782,
-          "sha256": "d6b671737d46b8d889da6629d897f144e43d381f05d90f30e18d02e7eac99459",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnymGbJMe0HhGET5uvcAxRqKRMVKXKSy61VABskTFYb6dFKRo72s2GAeB01Mu327bX8T9pRlGl12MZ/la+Y7SpAk=\ntrusted comment: krate:1:Seraphis:1.1.2:darwin-universal:Seraphis-1.1.2-macOS.pkg\n6to0gB4jKEe99sF0MHpDBXTpUshu8U3mqLgjITGRMvQzR3kpwq9nO+udFHI/l4XJkq1lQ0fbtGU1Y9zIVzJNDg==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.3/Seraphis-1.1.3-macOS.pkg",
+          "size": 7718262,
+          "sha256": "6471335283e60942feef923c26a3c58085027fc527d22a74cd4f2dc5fa90253c",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnzAMMePAcsSqgmdZMx9TsLtDOqKmdr2il/CSCBPOGQYq9cvhM6qNiHr7oKKEa9MqrFQzzNu6wJMh/xBGhI9dVgI=\ntrusted comment: krate:1:Seraphis:1.1.3:darwin-universal:Seraphis-1.1.3-macOS.pkg\ns91vkuPxvqJ3Yc3K5amYtjRbA3lBb1FS09/ZwNYUbdf+dxHwSJNhVkLshUjpanGdCjT+2vYjQ4858vKoAxXCCA==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.2/Seraphis-1.1.2-Linux-x64.tar.gz",
-          "size": 1821875,
-          "sha256": "0feadfc3b88e3e916fda159cc73b799481e0daecdc371167177588b16fcc1cf1",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn9FUWM+QGjxKM+LcIBnROaTtcIrZXr5I+jb/HpjaQtgUwXg426OEmKLnyesqdELPI5dapPRoUrVPcZ/FR5dI2QQ=\ntrusted comment: krate:1:Seraphis:1.1.2:linux-x86_64:Seraphis-1.1.2-Linux-x64.tar.gz\nou1ieix3KVWNPu84cG6NXiDRLBo5sNvUSbEpv4Gxhy4z7+4B6iMRdj55T6b+uyERyXw/jmno5Uyj7y7nlc8pDg==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.3/Seraphis-1.1.3-Linux-x64.tar.gz",
+          "size": 1820853,
+          "sha256": "2c90309b801b321cfca5d1271678e315e4cf459339e0faddeccb1401530b1a5e",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn2NUbIx1+pIydNqUpsYscLCaT6Ox70HYS6tNd50e1PucWrRHMP/tV9HJ95aDwT37vrKz0FaHKXB3mlvkQhvwLgE=\ntrusted comment: krate:1:Seraphis:1.1.3:linux-x86_64:Seraphis-1.1.3-Linux-x64.tar.gz\nobHqU+3Z/qoaF3oiT0Z/ikC0nVgGJ2pzAzpgrYh58zFrsgS3x7gmfz2DXK7te8SLawio5r6M8XeGqz37BllLAA==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -356,10 +356,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.2/Seraphis-1.1.2-Windows-x64.exe",
-          "size": 3845306,
-          "sha256": "8ecd9e56764bb089896467de5d6ae37700ea912634ce94f14e4b379a20684016",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrnx51Z78G9pD/OABVF7SoLsniivBjCJviC4SpmTs8hu9HE3Ys0jVoxMKs8VpVXPAFtl2hWkhJ1WzUugHp3B/bNQk=\ntrusted comment: krate:1:Seraphis:1.1.2:windows-x86_64:Seraphis-1.1.2-Windows-x64.exe\nXKjoyD/8vq+8oyBOUtK7CvxrjR/qI8X3jy26+aWjrSLqmKDhRiwynouJ8fLc4/vzCpLrfrPcK4eiEaeaffcSDg==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.3/Seraphis-1.1.3-Windows-x64.exe",
+          "size": 3847407,
+          "sha256": "9fd8b7ac02538a2889a4a57f5ed3d8ced62d4ba7534882c83cce816de4eb15a5",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnxJ/VcxCazs4emhxreFJ3OhPHyesdfotFuuVz76qFbRKi6OUJ4hIQLV9s1DD6z70YVgxsIQtne5KoGAMJq6UOwU=\ntrusted comment: krate:1:Seraphis:1.1.3:windows-x86_64:Seraphis-1.1.3-Windows-x64.exe\n/XzdnWc8y6I/nOBdRCw1KlivtxoIA5z5E4dYKs8LOHdXqzPd4ZITutGnDp83gVRtreyx4cSWfdBR8f0XesN9Aw==\n",
           "format": "inno-exe"
         }
       },
