@@ -815,14 +815,28 @@ function analyzeParamPath(job, { calls, spike }) {
   };
 }
 
+// FR-036: the getTailSamples() readings of one run. afterSetup is the reading taken after load (setupProcessing,
+// plugin_session.cpp) and before any parameter set; afterParams is the first reading after the last set_parameter.
+export function tailReadings(calls) {
+  const tails = calls.map((c, i) => ({ i, c })).filter(({ c }) => c.method === 'get_tail_samples');
+  const value = (t) => (typeof t?.c.result?.tailSamples === 'number' ? t.c.result.tailSamples : null);
+  const firstSet = calls.findIndex((c) => c.method === 'set_parameter');
+  const lastSet = calls.findLastIndex((c) => c.method === 'set_parameter');
+  const afterSetup = tails.find(({ i }) => firstSet < 0 || i < firstSet);
+  const afterParams = tails.find(({ i }) => i > lastSet);
+  return { afterSetup: value(afterSetup), afterParams: firstSet < 0 ? null : value(afterParams) };
+}
+
 // P1-07 / P1-08 per run (FR-036, SC-010): onset per note against its scheduled sample, rise, release, spacing.
-function analyzeNotesOf(upload, wav, tailSamples) {
+// The release is the RMS of the 100 ms that start tailSamples after the note off (FR-036).
+export function analyzeNotesOf(upload, wav, tailSamples) {
   const base = upload.baseSample;
   const ons = upload.entries.filter((e) => e.op === 'note_on');
   const live = wav.ch.map((x) => x.some((v) => v !== 0));
   const notes = ons.map((on) => {
     const scheduled = base + on.offset;
     const off = upload.entries.find((e) => e.op === 'note_off' && e.pitch === on.pitch && e.channel === on.channel && e.offset > on.offset);
+    const releaseSample = off ? base + off.offset + tailSamples : null;
     const channels = wav.ch.map((x, c) => {
       if (!live[c]) return { channel: c, silent: true };
       const safe = (fn) => {
@@ -836,7 +850,7 @@ function analyzeNotesOf(upload, wav, tailSamples) {
       const pre = scheduled >= WINDOW_100MS ? safe(() => rmsDb(x, scheduled - WINDOW_100MS, WINDOW_100MS)) : null;
       const post = safe(() => rmsDb(x, scheduled, WINDOW_100MS));
       const riseDb = post === null ? null : post - Math.max(pre ?? FLOOR_DB, FLOOR_DB);
-      const releaseDb = off ? safe(() => rmsDb(x, base + off.offset, WINDOW_100MS)) : null;
+      const releaseDb = releaseSample === null ? null : safe(() => rmsDb(x, releaseSample, WINDOW_100MS));
       return { channel: c, onset, onsetLag: onset === null ? null : onset - scheduled, preDb: pre, postDb: post, riseDb, releaseDb };
     });
     const heard = channels.filter((c) => !c.silent);
@@ -844,7 +858,7 @@ function analyzeNotesOf(upload, wav, tailSamples) {
     const onsetOk = heard.length > 0 && heard.every((c) => c.onset !== null && c.onsetLag <= ONSET_BAR_SAMPLES);
     const riseOk = heard.length > 0 && heard.every((c) => c.riseDb !== null && c.riseDb >= RISE_BAR_DB);
     return {
-      pitch: on.pitch, scheduledSample: scheduled, offset: on.offset, noteOffSample: off ? base + off.offset : null,
+      pitch: on.pitch, scheduledSample: scheduled, offset: on.offset, noteOffSample: off ? base + off.offset : null, releaseSample,
       onset: onsets.length > 0 ? Math.min(...onsets) : null, relativeOnset: onsets.length > 0 ? Math.min(...onsets) - base : null,
       channels, onsetOk, riseOk,
     };
@@ -858,13 +872,15 @@ function analyzeNotesOf(upload, wav, tailSamples) {
 }
 
 function analyzeMidi(job, { calls, uploads, spike, ctx }) {
-  const tail = calls.find((c) => c.method === 'get_tail_samples')?.result?.tailSamples;
+  const tails = tailReadings(calls);
+  const tail = tails.afterParams; // the schedule's gap ref (p1-07-midi.json "tail") and the release window
   const upload = uploads[0];
   if (!upload || upload.baseSample === null) throw new Error('no schedule upload with a baseSample');
   const wav = wavOf(upload.wavPath, ctx.startedMs);
   const notesResult = analyzeNotesOf(upload, wav, tail ?? 0);
   const bars = [
-    bar('SC-010', 'tail read from get_tail_samples', typeof tail === 'number', `tailSamples ${tail}`),
+    bar('SC-010', 'tail read from get_tail_samples after setupProcessing', tails.afterSetup !== null, `tailSamples ${tails.afterSetup}`),
+    bar('SC-010', 'tail read again from get_tail_samples after the parameter sets', tail !== null, `tailSamples ${tail}`),
     ...notesResult.notes.map((n) => bar('SC-010', `note ${n.pitch}: onset within ${ONSET_BAR_SAMPLES} samples of its scheduled sample`, n.onsetOk,
       n.channels.map((c) => (c.silent ? `ch${c.channel} silent` : `ch${c.channel} lag ${c.onsetLag}`)).join(', '))),
     ...notesResult.notes.map((n) => bar('SC-010', `note ${n.pitch}: rise >= ${RISE_BAR_DB} dB over max(100 ms before, ${FLOOR_DB} dBFS)`, n.riseOk,
@@ -874,7 +890,7 @@ function analyzeMidi(job, { calls, uploads, spike, ctx }) {
   ];
   return {
     analysis: {
-      tailSamples: tail ?? null, ...notesResult, wavPath: upload.wavPath, wavFrames: wav.frames,
+      tailSamplesAfterSetup: tails.afterSetup, tailSamples: tail, ...notesResult, wavPath: upload.wavPath, wavFrames: wav.frames,
       quotedStopSteps: spike.filter((e) => e.event === 'stop_step'),
     },
     bars,

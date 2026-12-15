@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 
-import { leftoverProbeRootRows } from './run-headless.mjs';
+import { analyzeNotesOf, leftoverProbeRootRows, tailReadings } from './run-headless.mjs';
 
 test('leftoverProbeRootRows: each leftover root gets its full probe root and APPDATA under the private TEMP', () => {
   const privateTemp = path.join('X:', 'tmp', 'krate-demo-ipc-abc');
@@ -25,4 +25,49 @@ test('leftoverProbeRootRows: a record without privateTemp (older ipc-probe) keep
     removedBySpike: false, removedByLauncher: false, checkRemoved: false, spikeOwnsRemoval: true,
   }]);
   assert.deepEqual(leftoverProbeRootRows(null, true), []);
+});
+
+// FR-036: the driver reads getTailSamples() after setupProcessing (load) and again after the step file's parameter
+// sets; the record carries both readings, and the release is the RMS of the 100 ms that start getTailSamples() after
+// the note off.
+test('tailReadings: one reading after setupProcessing, one after the last parameter set', () => {
+  const calls = [
+    { method: 'load', result: {} },
+    { method: 'get_tail_samples', result: { tailSamples: 64870 } },
+    { method: 'process_start', result: {} },
+    { method: 'set_parameter', params: { id: 420, value: 0 }, result: {} },
+    { method: 'get_tail_samples', result: { tailSamples: 64000 } },
+    { method: 'upload_schedule', result: { baseSample: 96000 } },
+  ];
+  assert.deepEqual(tailReadings(calls), { afterSetup: 64870, afterParams: 64000 });
+});
+
+test('tailReadings: a log with only the post-set reading has no post-setup reading', () => {
+  const calls = [
+    { method: 'load', result: {} },
+    { method: 'set_parameter', params: { id: 420, value: 0 }, result: {} },
+    { method: 'get_tail_samples', result: { tailSamples: 64870 } },
+  ];
+  assert.deepEqual(tailReadings(calls), { afterSetup: null, afterParams: 64870 });
+});
+
+test('analyzeNotesOf: the release is the RMS of the 100 ms that start getTailSamples() after the note off', () => {
+  const tail = 9600; // samples
+  const frames = 96000;
+  const base = 4800;
+  const offAt = base + 4800; // the note off, absolute
+  const x = new Float32Array(frames);
+  for (let i = base; i < offAt + 4800; i++) x[i] = 0.5; // loud from the note on to 100 ms past the note off
+  for (let i = offAt + tail; i < offAt + tail + 4800; i++) x[i] = 0.01; // quiet in the window tail samples later
+  const upload = {
+    baseSample: base,
+    entries: [
+      { op: 'note_on', pitch: 36, channel: 0, offset: 0 },
+      { op: 'note_off', pitch: 36, channel: 0, offset: 4800 },
+    ],
+  };
+  const r = analyzeNotesOf(upload, { ch: [x], frames }, tail);
+  assert.equal(r.notes[0].releaseSample, offAt + tail);
+  const db = r.notes[0].channels[0].releaseDb;
+  assert.ok(Math.abs(db - 20 * Math.log10(0.01)) < 1e-3, `releaseDb ${db}`);
 });

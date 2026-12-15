@@ -117,7 +117,7 @@ OBS Studio 33.0.3, driven over obs-websocket 5.7.6 alone, did everything FR-050 
 ### R15
 
 On Windows the host-written WAV is deterministic: two runs of the same schedule gave equal onsets and a null of >= 300
-dB on both channels over 903168 samples (P1-08), at 48000 Hz, 2 channels, 32-bit float, frames = blocks x 256 (P1-02).
+dB on both channels over 898816 samples (P1-08), at 48000 Hz, 2 channels, 32-bit float, frames = blocks x 256 (P1-02).
 The device, virtual-device and OBS routes run on a device clock with latency known only as a maximum, a pipe-size rule
 or a manual offset (P1-09). OBS had no audio of the spike to capture, since the spike plays to no device (P1-14); other platforms are Phase 21's.
 
@@ -143,7 +143,9 @@ comparison of the two transports, from the L5 run made alone: stdio was the fast
 **Evidence:** P1-24: the in-process extension row reads `has` for REAPER and for Carla, so under FR-083 and FR-084 Q1
 is not recorded as held. The headless half of SC-010 is in P1-01, P1-02, P1-03, P1-07 and P1-08; FR-031 check 2 in
 P1-04 gives MacroWeight pass (post-change null 3.0626317201124897 dB), MorphPosition pass (2.4503865847180286 dB) and
-VoiceMode fail (47.41423382146023 dB, the bar is below 20 dB), each with a pre-change null of >= 300 dB. The window
+VoiceMode pass (1.4355337043844674 dB, the bar is below 20 dB; the 2026-12-15 re-run with the mode set before two
+overlapping notes, `specs/krate-demo/probes/records/P1-04/p1-04-check2-voice.json`, replacing the first schedule's
+47.41423382146023 dB fail), each with a pre-change null of >= 300 dB. The window
 half: FR-031 checks 3, 4 and 5 pass (P1-04, P1-06), and the exit criterion SC-011 is met (P1-04).
 
 **Mechanism:** REAPER: a Krate plugin's edit controller queries IReaperHostApplication from the host context it receives
