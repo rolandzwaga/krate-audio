@@ -14,6 +14,7 @@ records (edges at lines 2001-2007).
 **Probe results:** `specs/krate-demo/probes/results.md` does not exist yet. This phase creates it.
 **Status:** DRAFT. Specification only, no implementation.
 **Date:** 2026-12-13. Verified against `feat/krate-demo` at `35e99b85`.
+Platform: Windows only (user ruling 2026-12-15).
 
 ---
 
@@ -87,7 +88,6 @@ The phase is Windows only (Q3).
 | Parameter ramps as an action, smoothing versus display lag (plan §7.4) | Phases 5, 7 |
 | MIDI chords, sequences and later MIDI actions beyond note on and note off (plan §7.5) | Phases 5, 25 |
 | Extending `SCAN_ROOTS` in `tools/affected-tests.js:46` and `tools/tidy-changed-files.js:38`, the `dsp\|plugins\|tests` filter in `tools/header-consumers.js:45`, and the clang-tidy target lists | The phase that adds the first C++ test executable under `apps/krate-demo/` (Phase 3 or 5) |
-| macOS and Linux hosting and capture | Phase 21 |
 | Any edit under `plugins/`, `dsp/`, `tests/` | never for this phase (roadmap line 682: "touch any plugin source") |
 
 Removed by ruling and never built here (roadmap "Removed or Moved by Ruling", lines 2080-2120): a documentation
@@ -132,7 +132,7 @@ ingester, a planner, a model call, text-to-speech, approval records, an MCP serv
 | `plugins/profundum/resources/presets/` | Category folders Animated, Driven, Harmonic, Kicks, Plucked, Resonant, Sub; for example `Sub/Bedrock.vstpreset` | Loaded by explicit path from the repo |
 | `tools/check-build-warnings.js:1-24` | Fails on any warning in a build log | Native gate of the spike build (SC-001) |
 | `tools/lint-odr.js:31-35`, `tools/check-portability.js:20-30` | Scan `dsp/include` and `plugins/*/src` only | They do not reach `apps/`. ODR is checked by a manual search (FR-004). Portability: Decision DS3. |
-| `.github/workflows/ci.yml:3-21`, `:468`, `:813`, `:1340` | Path filters include `CMakeLists.txt` (on push and pull_request to `main`). Jobs `build-windows`, `build-macos`, `build-linux`. | The PENDING-CI proof that the root edit changes no default build (SC-030) |
+| `.github/workflows/ci.yml:3-21`, `:468` | Path filters include `CMakeLists.txt` (on push and pull_request to `main`). Job `build-windows`. | The PENDING-CI proof that the root edit changes no default build (SC-030) |
 
 Name check (2026-12-13): `grep -rn "krate_demo\|krate-demo"` over `CMakeLists.txt`, `cmake/` and `tools/` (`*.txt`,
 `*.js`, `*.cmake`) found nothing. The roadmap's survey reports the same for `plugins`, `dsp`, `tools`, `tests`,
@@ -244,7 +244,7 @@ These close points the roadmap names but does not pin down. Each binds unless th
 - **FR-002 (gating).** The root `CMakeLists.txt` gains `option(VSTWORK_BUILD_KRATE_DEMO_PROBES ... OFF)` and an
   `add_subdirectory(apps/krate-demo/probes/host-spike)` under `if(VSTWORK_BUILD_KRATE_DEMO_PROBES AND WIN32)`.
   - Nothing else in the root file changes.
-  - With the option OFF, no `krate_demo_host_spike` target is generated on any OS, and the CMake cache differs from a
+  - With the option OFF, no `krate_demo_host_spike` target is generated, and the CMake cache differs from a
     configure of the base commit only by the new `VSTWORK_BUILD_KRATE_DEMO_PROBES:BOOL=OFF` entry (SC-030 defines the
     comparison).
   - Source: DS1; roadmap task note "The root CMakeLists.txt has no apps/ entry".
@@ -868,11 +868,10 @@ These close points the roadmap names but does not pin down. Each binds unless th
   A probe that could not run gets its entry anyway, with the reason and what would make it runnable. Source: roadmap
   line 655.
 - **FR-071 (decision record).** `specs/krate-demo/decisions/hosting.md` holds:
-  - **The plan §7.1 table:** ten criteria, plus the addendum row (roadmap lines 394-406, addendum row :406), for Option A and Option B, with one Option B column per examined host.
+  - **The plan §7.1 table:** ten criteria (platform support reads "Windows only"), plus the addendum row (roadmap lines 394-406, addendum row :406), for Option A and Option B, with one Option B column per examined host.
     - Every **Option A** cell cites a `P1-NN` entry, a repo `file:line`, or a doc URL with its version. "not verified"
-      is not allowed in an Option A cell. A criterion a Windows-only phase cannot measure (cross-platform support, ease
-      of automated testing in CI) cites the repo files that carry it (for example the `editorhost` platform layers) and
-      says which phase measures it.
+      is not allowed in an Option A cell. A criterion this phase cannot measure (ease of automated testing in CI) cites
+      the repo files that carry it and says which phase measures it.
     - **Option B** cells cite a doc URL with its version. "not verified" is allowed only in an Option B cell, and only
       with a stated reason (the host's documentation is silent, or closed). Each examined host's Parameter automation, MIDI injection, Plugin state / preset loading and in-process extension (FR-084) cells must each be backed by a doc URL with its version (for Carla, a source URL at a tag or commit also counts).
   - **Two existing hosts examined for Option B**, REAPER and Carla (FR-084), each in its own column, by its own documentation (Carla also by its source). A cell with no verification says
@@ -938,8 +937,7 @@ These close points the roadmap names but does not pin down. Each binds unless th
 
     The latency numbers (L5) are recorded and compared with the socket, but alone they overturn nothing (DS9).
   - **Q3 (Windows first)** holds unless a Windows-specific blocker is recorded. Each recorded blocker cites the Windows
-    API or behaviour involved (docs URL, or the P1-NN that hit it). Whether another OS shares a blocker is not judged
-    in this Windows-only phase: the verdict states "not judged for other OSes; Phase 21" as its limit.
+    API or behaviour involved (docs URL, or the P1-NN that hit it).
   - **Q5 (VST3 only)** holds if no probe needed another plugin format.
   - **Q12 (OBS first)** is about how the plugin window is recorded (roadmap lines 77-79); the audio route is D4's
     question (FR-025). It holds if:
@@ -1169,7 +1167,7 @@ pass on their numbered entry in `specs/krate-demo/probes/results.md`.
 - **SC-028.** P1-24 (REAPER, Carla and the in-process extension check) and P1-25 exist. P1-25 names the VST3 SDK version 3.8.1 and its MIT licence (`vsttypes.h:27`,
   `LICENSE.txt:1`), and every other library it compares, each with URL, version and licence.
 
-**macOS and Linux (CI, PENDING-CI)**
+**Default build (CI, PENDING-CI)**
 
 - **SC-030.** The root `CMakeLists.txt` edit (FR-002) leaves the default build unchanged.
   - **Locally (agent, configure only, no build):** before the FR-002 edit is applied, configure a scratch directory
@@ -1179,11 +1177,10 @@ pass on their numbered entry in `specs/krate-demo/probes/results.md`.
     `VSTWORK_BUILD_KRATE_DEMO_PROBES:BOOL=OFF`; and the sorted list of cache variable names of the two directories
     differs only by that entry. (A Visual Studio build tree has no `help` target, so `cmake --build <dir> --target help`
     is not used.) Both scratch directories are deleted afterwards.
-  - **CI (PENDING-CI):** in `.github/workflows/ci.yml`, jobs `build-windows` (`:468`, "Windows (MSVC)"),
-    `build-macos` (`:813`, "macOS (Clang)") and `build-linux` (`:1340`, "Linux (GCC)") conclude green; the logs of
-    their "Configure CMake" and "Build All Targets" steps (`:545`, `:553`; `:858`, `:867`; `:1394`, `:1405`) contain no
-    line with `krate_demo_host_spike`; and their "Compiler warning check" step passes. Closes PENDING-CI until the user
-    pushes a pull request to `main`.
+  - **CI (PENDING-CI):** in `.github/workflows/ci.yml`, job `build-windows` (`:468`, "Windows (MSVC)") concludes
+    green; the logs of its "Configure CMake" and "Build All Targets" steps (`:545`, `:553`) contain no line with
+    `krate_demo_host_spike`; and its "Compiler warning check" step passes. Closes PENDING-CI until the user pushes a
+    pull request to `main`.
 
 ---
 
@@ -1205,14 +1202,13 @@ loop runs it after asking the user. No agent runs it. Every lane script:
 | **L3** FFmpeg window capture | A real-window recording on the desktop, and FFmpeg must be installed | Installs FFmpeg (`n9.1` at the survey, or newer) on `PATH`, or sets `KRATE_DEMO_FFMPEG` to its folder | `evidence/lane-l3-ffmpeg-capture.js`: the spike in window mode with the FR-035 change series (one note held) and `ffmpeg-probe.mjs` | P1-15 |
 | **L4** Unattended and locked runs | Needs the user away from the machine, and the workstation locked once | Starts the script, then leaves the machine. For the second run, locks the workstation (Win+L) when the script says so. Returns after the time the script prints. | `evidence/lane-l4-unattended.js`: the L2 setup twice, with no prompts | P1-19 |
 | **L5** Timing readings, alone | Wall-clock measurements need an idle machine: nothing else may run, and no workflow agent may be active (root `CLAUDE.md`, timing-sensitive tests; task constraint "timing cases run alone, outside this workflow") | Confirms that no build, gate, agent lane or other heavy program is running, and leaves the machine idle for the run | `evidence/lane-l5-timing.js`: the headless spike for the 60 s FR-022 pacing run, then `ipc-probe.mjs` for the FR-060 round-trip timings; no window opens | P1-02 (lateness), P1-20 (times) |
-| **CI** | Only the user triggers CI | Pushes a pull request to `main` | `ci.yml` `build-windows`, `build-macos`, `build-linux` | The run's job logs, quoted in compliance (SC-030) |
+| **CI** | Only the user triggers CI | Pushes a pull request to `main` | `ci.yml` `build-windows` | The run's job logs, quoted in compliance (SC-030) |
 
 Lanes the workflow lists that this phase does not need, and why:
 - pluginval and `tools/gen-screenshots.js`: no plugin source changes (FR-080).
 - An authoring trial and voice files: no demo file exists yet.
 - The CPU lane (`tools/run-cpu-tests.js`): no C++ timing test case. The phase's wall-clock readings are lane L5.
 - clang-tidy: DS3.
-- A WSL build: the spike is Windows-only (DS1).
 
 ---
 
@@ -1254,8 +1250,8 @@ Phase 1 adds and changes **no versioned contract**.
   client sets a timeout after which it kills the spike and records the run as failed (FR-063). The simulated crash
   uses `TerminateProcess` with error-reporting dialogs disabled, so no dialog appears on the desktop (FR-063).
 - **Network:** only `127.0.0.1` (the IPC socket and the OBS websocket). No model, speech or MCP call (FR-082).
-- **A test must never touch:** the user's installed plugins, their OBS profiles, their settings files, their
-  presets, or WSL (never shut down or restarted).
+- **A test must never touch:** the user's installed plugins, their OBS profiles, their settings files, or their
+  presets.
 - **Build tree:** the spike builds in `build/krate-demo-probes` only; the user's `build/windows-x64-release` is never configured with the probe option (FR-009).
 - **Machine load:** one heavy job at a time. The build is capped at `-m:2`. The IPC and pacing timings are read only
   in lane L5, alone on an idle machine (SC-029); agent runs record only their functional results and mark any time

@@ -10,6 +10,7 @@ commit on 2026-12-15 (the only change on top of it is the untracked `specs/krate
 `specs/krate-demo/decisions/hosting.md` row "Addendum: invoke the Presentation API" (:29) and Q12 (:198-202).
 **Status:** PLAN, revised 2026-12-15 after the plan review (PD17 to PD20, §14 spec revisions, Review notes). Nothing
 implemented.
+Platform: Windows only (user ruling 2026-12-15).
 
 ---
 
@@ -29,15 +30,15 @@ mechanics and the evidence scripts. The plan decisions (PD) are new; each follow
 | PD7 | One more enum, `PresentationOperation` (the eleven operation names of FR-019), with a wire `$defs/operationName`, carries `editorIndependentOperations` (FR-010) and the doc's operations table. It is compared like the other nine (§3.3). | FR-010 requires the capabilities response to say which operations are editor-independent; FR-019 makes every operation "a named, fixed entry". A list of free strings would be unchecked. ODR search: no hit (§11). |
 | PD8 | Two API-version shapes on the wire: `common#/$defs/apiVersion` (any major) for the `negotiate_presentation_version` response, `common#/$defs/apiVersionV0` (`major` const 0) for every other response. | FR-013: a v0 host must be able to read the `unsupported_api_version` answer of a plugin of another major, which carries the plugin's version. Every other v0 document is only meaningful at major 0, and this is where the wire version is checked when read (§4). |
 | PD9 | `label` has `minLength: 1` (C++ `kMinLabelLength = 1`). `selected` in a `set_presentation_state` change takes only `true` (wire `if` / `then: {properties: {value: {const: true}}}`; C++ step 1). `action_completed` carries `status: "completed"`, `action_failed` carries `failed` or `cancelled`. `error` is forbidden on a response whose status is not `failed` (and on an operation record whose status is neither `failed` nor `cancelled`). | FR-007 makes `label` the required human-readable name; FR-015 "only `true`"; FR-028 item 5 maps terminal statuses to events; FR-047 `error` describes a failure. Each narrows the wire form to what the spec already says, so a malformed document fails at the schema, not in a later phase. |
-| PD10 | Header names avoid platform macros and Objective-C names: no identifier `id`, `None`, `Status`, `Success`, `Bool`, `True`, `False`, `interface`, `small`, `near`, `far`, `ERROR`, `DEBUG`, `RELEASE`, `MAC`; the C++ element field is `elementId` (wire `id`) and the default block is `defaultState` (wire `default`, a C++ keyword). | X11 `X.h` defines `None`, `Status`, `Success`, `Bool`, `True`, `False` as macros; `<windows.h>` defines `interface`, `small`, `near`, `far`, `ERROR`; `id` is a typedef in Objective-C++; `tools/lint-apple-globals.js` names `MAC`, `DEBUG`, `RELEASE` as platform macros and the MacTypes globals (`Size`, `Point`, `Rect`, `Style`, `Handle`, `Duration`, ...). Phase 11 includes the header in plugin editor TUs on all three OSes. |
-| PD11 | Tests build contract structs by default construction and member assignment, never by a partial aggregate or designated initializer. | `shared_tests` compiles with `-Wall -Wextra -Wpedantic` (`plugins/shared/tests/CMakeLists.txt:109-114`); `-Wextra` enables `-Wmissing-field-initializers`, whose treatment of designated initializers in C++ differs between GCC and clang versions. Default-construct-and-assign compiles warning-free on all three. |
+| PD10 | Header names avoid platform macros and Objective-C names: no identifier `id`, `None`, `Status`, `Success`, `Bool`, `True`, `False`, `interface`, `small`, `near`, `far`, `ERROR`, `DEBUG`, `RELEASE`, `MAC`; the C++ element field is `elementId` (wire `id`) and the default block is `defaultState` (wire `default`, a C++ keyword). | X11 `X.h` defines `None`, `Status`, `Success`, `Bool`, `True`, `False` as macros; `<windows.h>` defines `interface`, `small`, `near`, `far`, `ERROR`; `id` is a typedef in Objective-C++; `tools/lint-apple-globals.js` names `MAC`, `DEBUG`, `RELEASE` as platform macros and the MacTypes globals (`Size`, `Point`, `Rect`, `Style`, `Handle`, `Duration`, ...). The header is compiled into the product plugins, which ship on Windows, macOS and Linux and are built there by their own existing CI, so it stays plain portable C++; that is the plugins' build, not a Krate Demo requirement. |
+| PD11 | Tests build contract structs by default construction and member assignment, never by a partial aggregate or designated initializer. | `shared_tests` compiles with `-Wall -Wextra -Wpedantic` (`plugins/shared/tests/CMakeLists.txt:109-114`); `-Wextra` enables `-Wmissing-field-initializers`. Default-construct-and-assign compiles warning-free. |
 | PD12 | The isolation TU holds `static_assert`s for every `noexcept` method and every `constexpr` helper, plus one external-linkage function that constructs every structure and calls every non-`constexpr` helper; that function carries `// NOLINTNEXTLINE(misc-use-internal-linkage): compiled in an OBJECT library that is never linked; internal linkage would make it an unused function (-Wunused-function / C4505)`. | `misc-*` is on in `.clang-tidy` (Checks list, `misc-*`, with only `const-correctness`, `include-cleaner`, `no-recursion`, `non-private-member-variables-in-classes`, `use-anonymous-namespace` off); MSVC `/W4` includes C4505. The repo already suppresses this check with a reason (`plugins/shared/tests/test_main.cpp:13`). |
 | PD13 | `validateSchemaDocument` uses fixed-size `std::array` scratch sized by `kMaxSchemaElements` (parent index, visit marks, per-group counters: about 20 KB of stack), and O(n²) identifier comparison; no heap, no `std::sort` (not `noexcept`; `bugprone-exception-escape` is on). | FR-026: no allocation on any input; 4096 elements × 4096 short `string_view` comparisons is about 8.4 million comparisons, milliseconds in Release. |
 | PD14 | The node test resolves Ajv only from the exact path `apps/krate-demo/contracts/node_modules/ajv/package.json` and requires its `version` to be `8.20.0`; it never relies on Node's walk-up resolution. | The repo root has a `node_modules/` (listed 2026-12-15; it holds no `ajv` today). Walk-up resolution would silently use any future root or `apps/` copy. |
 | PD15 | Generated identifiers in tests (4096 elements, 17 related parameters) use letters only (`el_` + a base-26 letter string). | FR-002 rule 1 rejects a run of three digits, so `e0001` is invalid. |
 | PD16 | The wire-only JSON safety of operation identifiers: `operationId` is `{"type": "integer", "minimum": 1}` with no maximum; the spec document notes that a JSON reader using IEEE doubles loses precision above 2⁵³ − 1, which an identifier counted from 1 by one per operation does not reach. | FR-032 keeps `std::uint64_t`. Ajv accepts `18446744073709551615` as an integer (X6), so no wire bound would catch it anyway; a second numeric constant to compare would be ceremony. |
 | PD17 | Every non-ASCII string in the C++ test TU is built from explicit hex byte escapes, one escape per literal piece (`"\xC3\xA9"` appended in a loop; never `"\xC3\xA9a"`, where the hex escape would swallow the `a`). No raw non-ASCII character, no `\u` / `\U` escape and no `u8"..."` literal appears in either test TU. The case asserts the built bytes before using them (§3.3). | `shared_tests` compiles without `/utf-8` on MSVC: `shared_tests.vcxproj` (build tree read 2026-12-15) carries no `/utf-8`; the only `/utf-8` in the build files is `extern/vst3sdk/vstgui4/vstgui/cmake/modules/vstgui_init.cmake:58`, which appends it to `CMAKE_CXX_FLAGS` in VSTGUI's own directory scope (included from `vstgui4/vstgui/CMakeLists.txt:12`). Without it MSVC reads a BOM-less source in the active code page, so a raw `é` or a `é` in a narrow literal becomes one cp1252 byte; a `u8` literal is `char8_t` in C++20 and does not convert to `std::string_view`. A hex escape gives the code-unit value it names on every compiler (C++20 [lex.ccon]/8, numeric escape sequences). |
-| PD18 | The node test reads every text file it inspects (the source plan, `presentation-api.md`, the header) through one helper, `readText(path)`, which returns the content with every `\r\n` replaced by `\n`; `docSections` and every phrase and line check run on that normalised text. JSON files are parsed (`JSON.parse` treats `\r` as whitespace) and need no normalisation. No `.gitattributes` change. | `.gitattributes` pins only named generated files and fixtures (read 2026-12-15); this checkout runs `core.autocrlf=true` (stated in `.gitattributes` itself), so the markdown files check out CRLF on Windows and LF on Linux. Normalising in the reader makes one code path for both; a `.gitattributes` line would add a path outside SC-015's allowed list. |
+| PD18 | The node test reads every text file it inspects (the source plan, `presentation-api.md`, the header) through one helper, `readText(path)`, which returns the content with every `\r\n` replaced by `\n`; `docSections` and every phrase and line check run on that normalised text. JSON files are parsed (`JSON.parse` treats `\r` as whitespace) and need no normalisation. No `.gitattributes` change. | `.gitattributes` pins only named generated files and fixtures (read 2026-12-15); this checkout runs `core.autocrlf=true` (stated in `.gitattributes` itself), so the markdown files check out CRLF. Normalising in the reader keeps every check independent of line endings; a `.gitattributes` line would add a path outside SC-015's allowed list. |
 | PD19 | Events and requests carry no `apiVersion`; their version is the session's. The plugin emits events, and the host sends requests, only inside a plugin session whose `negotiate_presentation_version` agreed major 0 (FR-013: "After agreement the plugin emits nothing the agreed minor does not define"; "requests carry none"). The reader of an event (the demo host, Phase 5) drops an event that arrives before a successful negotiation; the reader of a request (the plugin) answers a request before a successful negotiation as its implementation of FR-013 decides (Phase 3). §4 states both rows; the Versioning and Events sections of the document state it (§3.7 rows 3, 9). | Option (b) of the review issue. Option (a), a required `apiVersion` on every event, would change FR-021's field list and FR-055's event row, and would still be checked against the negotiated version, so it adds a field without adding a check. The spec's Contracts row (spec.md:1249) claims a per-document `apiVersion` check for every wire document; §14 raises its correction. |
 | PD20 | A page, tab or mode switch whose selection IS a plugin parameter is never a `tab` element and never takes `select` or a `set_presentation_state` change; it changes only through the host parameter and may be declared only as a `control` with `relatedParameters` and `highlight` / `clear_highlight`. The document states it in "Relation to parameters" and gives it a Review-checklist item (§3.7 rows 13, 18). | FR-036 "Selecting a page is not a parameter unless the page genuinely is one" (spec.md:520-524; plan §8, `ai_vst_demo_production_system_plan.md:514`). The case exists: Iterum's ten mode panels are a `UIViewSwitchContainer` (`plugins/iterum/resources/editor.uidesc:706`) driven by an `IconSegmentButton` with `control-tag="Mode"` (`:704`), and `Mode` is the audio parameter `kModeId = 2` "selects active delay mode" (`plugins/iterum/src/plugin_ids.h:57`); Disrumpo's `BandShapeTab` switches on `Band.DisplayedType` (`plugins/disrumpo/resources/editor.uidesc:1316`). Declaring such a strip as a `tab` would make a presentation request change an audio parameter, a second parameter path (Cross-Cutting "One parameter path"). The header cannot enforce it (it does not know a plugin's parameters); the frozen v1 text and the checklist carry it, and Phases 11 and 17 prove it (every parameter value equal before and after a sweep of all actions, roadmap lines 1361-1365). |
 
@@ -57,7 +58,6 @@ mechanics and the evidence scripts. The plan decisions (PD) are new; each follow
 | The root has no global `include_directories(` (the grep finds only `target_include_directories`); `add_subdirectory(plugins/shared)` | root `CMakeLists.txt:641` |
 | The root DOES have one `apps/` entry since Phase 1: `option(VSTWORK_BUILD_KRATE_DEMO_PROBES ... OFF)` and `add_subdirectory(apps/krate-demo/probes/host-spike)` under it. The task text's "no `apps/` entry" is outdated; this phase adds no CMake option (no host, no fixture plugin) | root `CMakeLists.txt:1245-1252` |
 | nlohmann/json `v3.12.0`, marked SYSTEM; Catch2 `v3.16.1` | root `CMakeLists.txt:543-556`, `:433-440` |
-| SDK adds `-ffast-math -ffp-contract=fast` through `add_compile_options` (the macOS leg) | `extern/vst3sdk/cmake/modules/SMTG_PlatformToolset.cmake:46` |
 | `AllocationDetector`, `AllocationScope` (operator-new counter), `allocateObservably()` (volatile store, so clang cannot elide the probe allocation) | `tests/test_helpers/allocation_detector.h:48`, `:111`, `:191` |
 | `.clang-tidy`: header filter covers `plugins/<p>/src` (so the new header is analysed through any TU that includes it); `cppcoreguidelines-*` and `misc-*` on, `special-member-functions` off | `.clang-tidy:16`, Checks list |
 | `check-portability.js`: include roots incl. `plugins/shared/src`, `tests/test_helpers`; discovered `_deps` roots incl. `catch2-src/src`, `nlohmann_json-src/single_include`; per-plugin flags `-D<P>_RESOURCES_DIR`, `_FIXTURES_DIR`, `_SRC_DIR`, `KRATE_DSP_INCLUDE_DIR` as `"/tmp"`; changed + untracked files; a missing header is `skipped`, any other error `failed` | `tools/check-portability.js:38-51`, `:55-91`, `:155-169`, `:218-276`, `:282-287`, `:305-330` |
@@ -141,7 +141,7 @@ tools/check-portability.js                   EDIT one flag (FR-068)
 .github/workflows/ci.yml                     EDIT three path-list entries (FR-067)
 specs/krate-demo-phase2/evidence/
   lanes.md  lane-t-tidy.js                   NEW  user lane T
-  sc007-isolation-plant.js  sc009-name-uniqueness.js  sc013-missing-ajv.js   NEW  agent one-offs
+  sc009-name-uniqueness.js  sc013-missing-ajv.js   NEW  agent one-offs
   records/                                   records of the above, the SC-019 run and lane T
 ```
 
@@ -588,7 +588,7 @@ allocates (strings), which is fine: it is never linked and never runs.
 Includes: `<catch2/catch_test_macros.hpp>`, `<nlohmann/json.hpp>`, `<allocation_detector.h>` (NOT the overrides:
 `test_allocation_detector.cpp` owns them), `"presentation/presentation_contract.h"`, `<fstream>`, `<string>`,
 `<vector>`, `<map>`. `#ifndef KRATE_PRESENTATION_WIRE_DIR` → `#error` (the macro comes from CMake, §3.4; and for the
-WSL syntax pass from FR-068). Every case carries `[presentation]`; none is `[long]`, `[.]` or `[wallclock]` (no
+commit gate's syntax pass from FR-068). Every case carries `[presentation]`; none is `[long]`, `[.]` or `[wallclock]` (no
 wall-clock bar).
 
 Test-local helpers in an anonymous namespace: `readJsonFile(const std::string& name)` (reads
@@ -945,7 +945,8 @@ In `pluginFlagsFor`, after the generic flags (`:162-169`) and before `return fla
     }
 ```
 
-Verified by `node --check tools/check-portability.js` and by the SC-006 run listing both TUs `ok`.
+Verified by `node --check tools/check-portability.js` and by a `node tools/check-portability.js` run listing both TUs
+`ok`.
 
 ### 3.9 `.github/workflows/ci.yml` (FR-067)
 
@@ -957,12 +958,6 @@ change itself marks `infra` (:119-124), so the PR that carries it runs every tar
 
 ### 3.10 Evidence scripts (agent one-offs, Node, under `specs/krate-demo-phase2/evidence/`)
 
-- `sc007-isolation-plant.js` (SC-007): uses the fixed directory `F:/tmp/krate-demo-phase2/isolation-plant/` (refuses
-  to run if it exists); copies the header to `presentation/presentation_contract.h` inside it and the isolation TU to
-  its top, so the TU's `#include "presentation/presentation_contract.h"` resolves through `-I .` to the copy; prepends `#include "pluginterfaces/base/funknown.h"` to the copied header; runs
-  `wsl -e bash -c "cd /mnt/f/tmp/krate-demo-phase2/isolation-plant && g++ -std=c++20 -fsyntax-only -I . presentation_contract_isolation.cpp"`;
-  requires a non-zero exit and the `fatal error: pluginterfaces/base/funknown.h: No such file or directory` line;
-  deletes the dir in `finally`; writes `records/sc007-isolation-plant.md`. (WSL is only used, never shut down.)
 - `sc009-name-uniqueness.js` (SC-009): extracts every function name the header declares (free functions, member
   functions, the 13 interface methods, templates) with a declarator regex, cross-checks it against a literal expected
   list (a name in one and not the other fails). The script **excludes operator overloads and destructors**, and its
@@ -1023,14 +1018,14 @@ by `npm install --prefer-offline --prefix apps/krate-demo/contracts` (the npm ca
   `%PROGRAMDATA%\Krate Audio` or a system VST3 folder; no redirect is needed because no editor opens.
 - **Files written:** the phase's source files; `apps/krate-demo/contracts/node_modules/` (ignored, `.gitignore:93`);
   `build/windows-x64-release` (agent build); gate logs under `F:/tmp/gate/`; `F:/tmp/krate-demo-phase2/` (build log,
-  SC-019 log, the SC-007 plant dir, deleted after); `build/windows-ninja` (lane T, the user's). The planted copies of
+  SC-019 log); `build/windows-ninja` (lane T, the user's). The planted copies of
   SC-003 and node item 9 are in memory. SC-013 renames and restores `node_modules` in `finally`.
 - **Host process, notes on abort:** none exist in this phase.
 - **Network:** only the one-time `npm install` / `npm ci` setup, outside every gate. The node test imports no network
   module and fails before loading anything when Ajv is absent; `$id`s are URNs and never fetched.
 - **Never in a test or gate:** a plugin bundle build, pluginval, `gen-screenshots.js`, a recording, an LLM trial,
-  voice files, clang-tidy (lane T), any CI trigger, a WSL shutdown.
-- **Machine load:** one heavy job at a time: build `-- -m:2`, gate `--share 4`, check-portability's own pool (≤ 6 WSL
+  voice files, clang-tidy (lane T), any CI trigger.
+- **Machine load:** one heavy job at a time: build `-- -m:2`, gate `--share 4`, check-portability's own pool (≤ 6
   `g++` processes), lane T `-Jobs 4`.
 
 ## 7. Test plan
@@ -1056,7 +1051,7 @@ are; the new TU includes `allocation_detector.h` only.
 | FR-014, FR-035 | node item 3 (§4.3 / §6 rows), `Presentation_SizeBounds` (durationMs, style), `Presentation_SchemaDocumentRules` (duplicate style, missing `demo_focus`); "Proved by" rows FR-014, FR-035 | arguments only for highlight; durationMs 600000 / 600001; `demo_focus` required with `Highlighting`; default style, maximum, replace and expiry → Phases 11, 17 | N, O |
 | FR-016, FR-017, FR-034 | valid fixtures (status ×3, cancel); doc §10 phrases; "Proved by" rows | wire shape; behaviour → Phases 3, 17 | O |
 | FR-021, FR-028, SC-020 | six event fixtures; node item 11 extended (13 per-type deletions, 2 status narrowings); doc §9 | every per-type required field of every event type rejected when absent; `action_completed` only `completed`, `action_failed` only `failed` / `cancelled` | O |
-| FR-022, FR-062, SC-006, SC-007 | isolation OBJECT build; node item 6 (includes allow-list, `headerHeadViolations`) and its item 9 teeth; `sc007-isolation-plant.js` | header compiles alone with the shared_tests flags; the first comment equals the FR-022 text and the second holds the FR-066 command and `gate-all-ok:` (a removed or changed version comment is reported); the planted SDK include fails `g++` | N, O, T |
+| FR-022, FR-062, SC-006, SC-007 | isolation OBJECT build; node item 6 (includes allow-list, `headerHeadViolations`) and its item 9 teeth | header compiles alone with the shared_tests flags; the first comment equals the FR-022 text and the second holds the FR-066 command and `gate-all-ok:` (a removed or changed version comment is reported) | N, O |
 | FR-023, FR-025, SC-003 | `Presentation_NameTables`; `Presentation_ContractMatchesWireSchema` | 11 tables, counts, round trip; header names = wire enums | N |
 | FR-024, SC-005 | isolation TU `static_assert`s; node item 6 (`methodThreadCommentViolations`) and its item 9 teeth | 13 `noexcept` methods; each of the 13 has a `// Thread:` comment line (a removed one is reported) | N, O |
 | FR-026, FR-027, FR-050, SC-005 | `Presentation_SizeBounds`, `Presentation_SchemaDocumentRules`, `Presentation_HelpersAllocateNothing` | 15 rows at and past the limit with the field (the non-ASCII label built and checked per PD17); every cross-element rule of `validateSchemaDocument` rejected on its own mutation; zero allocations with a live positive control | N |
@@ -1072,7 +1067,7 @@ are; the new TU includes `allocation_detector.h` only.
 | FR-064, SC-003 | `Presentation_ContractComparisonDetectsMismatch` | exactly the two planted mismatches | N |
 | FR-065, FR-066, SC-019 | the two gate commands of §8 | default scope runs the cases; `--scope all` run not vacuous | N |
 | FR-067 | `lint-workflow-triggers.js`, `lint-gate-mirrors-ci.js`, diff review | three path lines added, nothing else | T |
-| FR-068, SC-006 | `node --check tools/check-portability.js`; `node tools/check-portability.js` | both TUs `ok` | T |
+| FR-068 | `node --check tools/check-portability.js`; `node tools/check-portability.js` | both TUs `ok` | T |
 | FR-080 to FR-082, SC-015 | `git diff --name-only dec15f20` ∪ `git ls-files --others --exclude-standard` | only the allowed paths | T |
 | FR-090 to FR-092, SC-002 | node `document: R11 section`; the grep of §1.1 quoted in compliance | seven phrases + every FR-091 exclusion (`Compare`, `Copy`, `1001`, `kMsgCompare`, `kMsgCopyEndpoint`, `endpoint-name`, `parameter control`, `editor zoom`, `update check`, `never a presentation action`); counts equal the grep at the build commit | O, T |
 | SC-008 | `node tools/lint-odr.js` | exit 0 | T |
@@ -1080,10 +1075,9 @@ are; the new TU includes `allocation_detector.h` only.
 | PD18 | node item 9 (`docSections` on LF and CRLF input) | identical headings and bodies | O |
 | SC-016 | §11 of this plan, repeated by the build stage for every name it adds | each name, grep, empty result | T |
 | SC-017 | lane T | both TUs analysed, 0 warnings | U |
-| SC-010, SC-011, SC-012 | CI (PENDING-CI) | `ci.yml` `build-linux` + `test-linux` (GCC); `build-macos` + `test-macos` (Apple clang, fast-math); `build-windows` + `test-windows` (MSVC 2022): 0 warnings with the isolation object compiled, `[presentation]` cases pass | U |
+| SC-012 | CI (PENDING-CI) | `ci.yml` `build-windows` + `test-windows` (MSVC 2022): 0 warnings with the isolation object compiled, `[presentation]` cases pass | U |
 
-**PENDING-CI list:** SC-010 (`build-linux`, `test-linux`), SC-011 (`build-macos`, `test-macos`), SC-012
-(`build-windows`, `test-windows`): assertion "Compiler warning check" step green on a log that compiled
+**PENDING-CI list:** SC-012 (`build-windows`, `test-windows`): assertion "Compiler warning check" step green on a log that compiled
 `presentation_contract_isolation.cpp` and `test_presentation_contract.cpp`, and the test shard logs list every
 `[presentation]` case as passed. The node test has no CI home until Phase 4's `demo-ci.yml` (DS10); compliance says so.
 
@@ -1114,7 +1108,7 @@ are; the new TU includes `allocation_detector.h` only.
 - **Tooling lane (agent):** `node --check tools/check-portability.js`; `node tools/check-portability.js`;
   `node tools/lint-odr.js`; `node tools/lint-audio-thread-allocations.js`; `node tools/lint-apple-globals.js`;
   `node tools/lint-workflow-triggers.js`; `node tools/lint-gate-mirrors-ci.js`; `node tools/lint-serial-test-runs.js`;
-  `node tools/lint-test-scope.js`; `node tools/lint-tidy-scope.js`; the three evidence one-offs; the SC-014 and SC-015
+  `node tools/lint-test-scope.js`; `node tools/lint-tidy-scope.js`; the two evidence one-offs; the SC-014 and SC-015
   git checks; the PD17 ASCII check of the header and both test TUs.
 - **Plugin lane:** none (no plugin changes).
 - **CPU lane:** none (no timing case, no `process()` change).
@@ -1131,10 +1125,10 @@ the tooling lane. The default look of every editor is unchanged, so no screensho
 | Lane | SCs | What the user does first | Script / command | Record |
 |---|---|---|---|---|
 | **T** clang-tidy on the changed files | SC-017 | Confirms no build or gate is running | `node specs/krate-demo-phase2/evidence/lane-t-tidy.js`: (1) `"C:/Program Files/CMake/bin/cmake.exe" --preset windows-ninja`; (2) reads `build/windows-ninja/compile_commands.json` and fails naming either TU that is missing; (3) `pwsh -NoProfile -File tools/run-clang-tidy.ps1 -Target shared -BuildDir build/windows-ninja -Jobs 4 -Base dec15f20`, capturing output; fails on an empty list, "Nothing changed", a `skip ... not in compile_commands.json` note for either TU, or a non-zero warning count | `specs/krate-demo-phase2/evidence/records/tidy.md`: the three commands, the compile-database check, the analysed file list, the summary line |
-| **CI** | SC-010, SC-011, SC-012 | Pushes the branch and opens a PR to `main` (the user's step; no agent pushes) | `ci.yml` jobs `build-windows`, `build-macos`, `build-linux`, `test-windows`, `test-macos`, `test-linux` | The job logs, quoted in `specs/krate-demo-phase2/compliance.md` |
+| **CI** | SC-012 | Pushes the branch and opens a PR to `main` (the user's step; no agent pushes) | `ci.yml` jobs `build-windows`, `test-windows` | The job logs, quoted in `specs/krate-demo-phase2/compliance.md` |
 
 Not needed in this phase (spec "Lanes that need the user"): plugin bundle build, pluginval, `gen-screenshots.js`,
-recording, LLM trial, voice files, CPU lane, a WSL build (check-portability's WSL syntax pass is agent-run).
+recording, LLM trial, voice files, CPU lane.
 
 ## 11. ODR search (FR-025, SC-016)
 
@@ -1175,20 +1169,19 @@ build that is not above is searched before it is written) and records it in the 
 |---|---|
 | The C++ identifier scan and the ECMAScript pattern disagree on an input the fixture does not hold | Both run the one fixture; the fixture holds an entry for each rule's edge (8/9 segments, 48/49, 128/129, each heuristic); a future disagreement found later gets a fixture entry first |
 | Ajv strict-mode rejections surprise the build stage (strictRequired, strictTypes) | PD1, PD2 measured (X4); `then` with `items` carries `type: "array"` (spec "External facts"); item 1 compiles every schema in strict mode at every run |
-| A header name collides with a platform macro or an Objective-C name in Phase 11's plugin TUs | PD10 naming rules; `lint-apple-globals.js` in the tooling lane; CI on three OSes (SC-010 to SC-012) |
+| A header name collides with a platform macro or an Objective-C name in Phase 11's plugin TUs | PD10 naming rules; `lint-apple-globals.js` in the tooling lane |
 | A header function joins the audio path through a shared bare name | Unique names (§11); `sc009-name-uniqueness.js` checks the extracted list against the literal list and greps the tree |
-| GCC / clang `-Wmissing-field-initializers` on partial initializers | PD11 |
-| clang elides a non-escaping allocation inside an inline helper, so a zero reading on macOS is weaker | The positive control proves the counter is live; MSVC (Windows, agent run and `test-windows`) keeps such calls (`tools/lint-allocation-probes.js:9-12`), so its reading binds |
+| `-Wmissing-field-initializers` on partial initializers | PD11 |
 | `validateSchemaDocument`'s stack scratch (about 20 KB) on a thread with a small stack | Documented in the header; the UI thread and test threads have ≥ 1 MB; Phase 17's helper may move it to preallocated storage |
 | `noexcept` methods returning allocating envelopes terminate on `bad_alloc` | Stated in the interface comment; the contract's no-exception rule (FR-024) is deliberate |
 | A stale ninja compile database makes lane T analyse old flags or skip the new TUs | Lane T reconfigures first and checks both TUs are in `compile_commands.json` before running |
 | Node walk-up resolution picks another Ajv | PD14 exact-path and version check |
 | The doc test is brittle to wording | The phrase table (§3.7) is fixed in the plan and in `doc-requirements.mjs`; the doc is written to it |
 | The `ci.yml` edit makes the PR run every CI target (`infra`) | Expected and one-off; stated in the PR the user opens |
-| `check-portability.js` reports `skipped` because WSL cannot find nlohmann or Catch2 | It discovers `build/windows-x64-release/_deps` (`:55-91`), which the native lane's build populates first; SC-006 accepts only `ok` |
+| `check-portability.js` reports `skipped` because it cannot find nlohmann or Catch2 | It discovers `build/windows-x64-release/_deps` (`:55-91`), which the native lane's build populates first; FR-068 accepts only `ok` |
 | `operationId` above 2⁵³ − 1 loses precision in a JSON reader | PD16 note in the doc; the counter never reaches it |
 | MSVC without `/utf-8` encodes a non-ASCII literal in the active code page, so the code-point test passes or fails for the wrong reason on Windows | PD17: hex byte escapes only, encoding preconditions inside the case, ASCII check of the three C++ files |
-| The doc and header checks read CRLF on Windows and LF on Linux, so one OS runs a different path | PD18: one `readText` normaliser, `docSections` normalises too, a CRLF teeth case |
+| The doc and header checks read CRLF text (`core.autocrlf=true`) | PD18: one `readText` normaliser, `docSections` normalises too, a CRLF teeth case |
 | A later phase declares a parameter-backed mode strip as a `tab` and the frozen v1 contract has no rule against it | PD20 rule in the document and the checklist before the freeze; Phases 11 and 17 sweep every action and compare every parameter value |
 
 ## 13. Decisions needed

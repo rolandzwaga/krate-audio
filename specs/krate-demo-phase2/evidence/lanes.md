@@ -1,8 +1,8 @@
 # Krate Demo Phase 2: lanes that need the user, the PENDING-CI list, and the close-out evidence index
 
 - **Task:** T063 (`specs/krate-demo-phase2/tasks.md`, "T063"). **Date:** 2026-12-15.
-- **Sources:** spec "Lanes that need the user" (`spec.md:1260-1276`), plan §10 (`plan.md:1129-1137`), SC-010 to
-  SC-012 and SC-017 (`spec.md:1197-1202`, `:1230-1234`).
+- Platform: Windows only (user ruling 2026-12-15).
+- **Sources:** spec "Lanes that need the user", plan §10, SC-012 and SC-017.
 - No agent runs a lane below, except lane T: since `6cba26e9` ("the phase gate runs clang-tidy itself") clang-tidy is
   agent-run. Each lane closes when its record exists.
 
@@ -19,28 +19,26 @@
 | Pass | Both TUs are in the analysed list, and the summary reports 0 warnings. An empty list, a "Nothing changed ... 0 files to analyze" summary, or a `skip ... not in compile_commands.json` note for either TU is a fail (`spec.md:1230-1234`). |
 | Status | PASS. Agent-run 2026-12-15T20:08:38Z at `6cba26e9` (`records/tidy.md`): analysed `presentation_contract_isolation.cpp`, `test_block_slicer.cpp` and `test_presentation_contract.cpp`; `Files analyzed: 3`, `Errors: 0`, `Warnings: 0`. The user's earlier run found 44 warnings; they were fixed before this run. |
 
-## Lane CI: the three operating systems
+## Lane CI: Windows
 
 | Field | Value |
 |---|---|
-| SC | SC-010 (Linux, GCC), SC-011 (macOS, Apple clang, fast-math), SC-012 (Windows, MSVC 2022) |
-| Why it needs the user | Only the user triggers CI, commits or pushes. `ci.yml` does not run on a feature-branch push; it runs on the pull request into `main` (`spec.md:1097`). |
+| SC | SC-012 (Windows, MSVC 2022) |
+| Why it needs the user | Only the user triggers CI, commits or pushes. `ci.yml` does not run on a feature-branch push; it runs on the pull request into `main` (spec "Success Criteria"). |
 | What the user does first | Commits the phase, pushes `feat/krate-demo` and opens a pull request into `main`. The `apps/krate-demo/contracts/presentation/**` path (`ci.yml:10`, `:21`, and the `shared` area filter at `:102`) and the `plugins/**` path trigger `ci.yml`. The `ci.yml` change itself sets the `infra` area (`ci.yml:121-126`), so every target builds once. |
-| Jobs | `build-windows` (`ci.yml:471`), `build-macos` (`:816`), `build-linux` (`:1343`), `test-windows` (`:1666`), `test-macos` (`:1706`), `test-linux` (`:1743`) |
+| Jobs | `build-windows` (`ci.yml:471`), `test-windows` (`:1666`) |
 | Record | The job log lines, quoted in `specs/krate-demo-phase2/compliance.md` (one row per SC) |
 | Status | Not run: CI runs only on the roadmap-wide pull request into `main`. The rows wait in `compliance.md` as pending-ci. |
 
 ## Lanes this phase does not need, and why
 
-From `spec.md:1270-1276` and `plan.md:1136-1137`:
+From the spec's "Lanes that need the user" and plan §10:
 
 - **A build of a plugin bundle target, pluginval at strictness 5, `tools/gen-screenshots.js`:** no plugin changes
   (FR-080). `shared_tests` installs nothing and links no plugin.
 - **A real-window recording, an authoring trial with an LLM, voice files:** nothing is replayed or recorded in this
   phase.
 - **The CPU lane:** no timing case, and no `process()` change.
-- **A WSL build:** no native target is Linux-only. `tools/check-portability.js` (a WSL `g++ -fsyntax-only` pass,
-  agent-run: `records/check-portability.md`) and CI's `build-linux` cover GCC.
 
 ## PENDING-CI list
 
@@ -48,9 +46,7 @@ Each SC below closes as PENDING-CI with the job and the assertion that proves it
 
 | SC | Job(s) | Assertion that proves it |
 |---|---|---|
-| SC-010 (Linux, GCC) | `build-linux`, `test-linux` | The "Compiler warning check" step (`ci.yml:1459`) is green on a log that compiled `presentation_contract_isolation.cpp` and `test_presentation_contract.cpp`; the shard logs list all 13 `[presentation]` cases as passed. |
-| SC-011 (macOS, Apple clang, fast-math) | `build-macos`, `test-macos` | The same two assertions; warning step `ci.yml:929`. |
-| SC-012 (Windows, MSVC 2022) | `build-windows`, `test-windows` | The same two assertions; warning step `ci.yml:621`. |
+| SC-012 (Windows, MSVC 2022) | `build-windows`, `test-windows` | The "Compiler warning check" step (`ci.yml:621`) is green on a log that compiled `presentation_contract_isolation.cpp` and `test_presentation_contract.cpp`; the shard logs list all 13 `[presentation]` cases as passed. |
 | (none: DS10) | The wire test has no CI job in this phase | Phase 4's `demo-ci.yml` carries it. The agent run of T062 is its record (`records/wire-test.md`, section 4). |
 
 The 13 `[presentation]` cases, from `plugins/shared/tests/test_presentation_contract.cpp:447-1507`:
@@ -89,13 +85,14 @@ assertions=1374` (`records/native-close.md` step 3).
 | FR-064, SC-003 | `Presentation_ContractMatchesWireSchema` (`:1494`), `Presentation_ContractComparisonDetectsMismatch` (`:1507`), gate shards 11 and 12 | Evidenced |
 | FR-065, FR-066, SC-019 | `records/native-close.md` (FR-065 gate GREEN), `records/sc019-scope-all.md` (`scope: all (every case of the filter)`, GATE GREEN, 13 cases) | Evidenced |
 | FR-067 | **No record on disk.** The coverage map's proof is `git diff --numstat`, the YAML check and the two workflow lints, which T060 quotes in its own return (tasks.md T060 "Verify"), not in a file under `evidence/records/`. T063 read `git diff --numstat -- .github/workflows/ci.yml` = `3 0` and the three added lines at `ci.yml:10`, `:21`, `:102`. `node tools/lint-workflow-triggers.js` and `node tools/lint-gate-mirrors-ci.js` have no on-disk record. | **Reported: lint proof not on disk** |
-| FR-068, SC-006 | `records/check-portability.md` (both TUs `OK`, exit 0); `records/native-close.md` step 2 (`check-build-warnings: OK`) | Evidenced (Windows and WSL GCC syntax; full OS evidence is SC-010 to SC-012) |
+| FR-068 | `records/check-portability.md` (both TUs `OK`, exit 0) | Evidenced |
+| SC-006 | `records/native-close.md` step 2 (`check-build-warnings: OK`) | Evidenced |
 | FR-080 to FR-082, SC-015 | `records/sc015-scope.md`; `records/no-ai-no-network.md` (PASS) | **SC-015 recorded as FAIL** (see "Gaps" below); FR-082 evidenced |
 | FR-090 to FR-092, SC-002 | Wire test `document: R11 section` (`:678`); `records/sc002-r11-grep.md` (verdict PASS, every count equal) | Evidenced |
 | SC-005 | Gate shards 1 to 10 (`records/native-close.md` step 3); the `noexcept` `static_assert`s compiled with 0 warnings (same record, step 2) | Evidenced |
-| SC-007 | Wire test `teeth: ...`; `records/sc007-isolation-plant.md` (exit 1, the `fatal error` line, PASS) | Evidenced |
+| SC-007 | Wire tests `header: ...` and `teeth: ...` | Evidenced |
 | SC-008 | `records/native-close.md` step 6: `lint-odr: OK`, exit 0 | Evidenced |
-| SC-010 to SC-012 | Lane CI (above) | PENDING-CI |
+| SC-012 | Lane CI (above) | PENDING-CI |
 | SC-016 | `records/odr-search.md`, including "Close-out (T062, SC-016)" | Evidenced |
 | SC-017 | Lane T (above); `records/tidy.md` (PASS: 3 files, 0 warnings, at `6cba26e9`) | Evidenced |
 | SC-020 | `Presentation_ErrorPrecedence`, `Presentation_TooltipParent`; wire tests `conditionals: ...` and `document: ...` | Evidenced |
@@ -114,4 +111,4 @@ assertions=1374` (`records/native-close.md` step 3).
 2. **FR-067 has no on-disk record** of `lint-workflow-triggers.js`, `lint-gate-mirrors-ci.js` or the YAML check.
    The `ci.yml` diff itself is on disk (`3 0`). The proof is either T060's returned quotes copied into
    `compliance.md`, or a record that a later step writes.
-3. **SC-010 to SC-012** wait for lane CI. (SC-017 is closed: lane T PASS, `records/tidy.md`.)
+3. **SC-012** waits for lane CI. (SC-017 is closed: lane T PASS, `records/tidy.md`.)

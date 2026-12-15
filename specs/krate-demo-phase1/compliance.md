@@ -2,7 +2,9 @@
 
 **Overall status: COMPLETE (PENDING-CI)**
 
-No item fails or is partial. No item is pending-lane. Two items are pending-ci: FR-002 and SC-030. Both wait for the user's push.
+Platform: Windows only (user ruling 2026-12-15).
+
+No item fails or is partial. No item is pending-lane. Two items are pending-ci: FR-002 and SC-030, on `build-windows` only. Both wait for the user's push.
 
 ## Compliance table
 
@@ -13,7 +15,7 @@ Verdicts are pass, or pending-ci. Evidence is condensed from the verification pa
 | ID | Verdict | Evidence |
 |---|---|---|
 | FR-001 | pass | host-spike/CMakeLists.txt:6-26: OBJECT lib with plugprovider.cpp, module_win32.cpp, editorhost win32 platform.cpp/window.cpp, linked to sdk_hosting. The exe links only krate_demo_spike_sdk_glue, nlohmann_json, ws2_32 and bcrypt; no add_dependencies, POST_BUILD or install. Every TU opens `namespace KrateDemo::Probe`. No include of plugins/ or dsp/ under host-spike/src. `node spike-isolation.mjs` -> 'spike-isolation: clean' rc=0, self-test 44 cases passed. |
-| FR-002 | **pending-ci** | Windows side: CMakeLists.txt:1249 `option(VSTWORK_BUILD_KRATE_DEMO_PROBES ... OFF)` and :1251-1253 `if(VSTWORK_BUILD_KRATE_DEMO_PROBES AND WIN32) add_subdirectory(apps/krate-demo/probes/host-spike)`. `git diff main -- CMakeLists.txt` shows only these 11 inserted lines. build/windows-x64-release/CMakeCache.txt has no KRATE_DEMO entry. records/SC-030/local.md reads 'Verdict: PASS'. macOS/Linux half needs CI: see PENDING-CI list. |
+| FR-002 | **pending-ci** | Windows side: CMakeLists.txt:1249 `option(VSTWORK_BUILD_KRATE_DEMO_PROBES ... OFF)` and :1251-1253 `if(VSTWORK_BUILD_KRATE_DEMO_PROBES AND WIN32) add_subdirectory(apps/krate-demo/probes/host-spike)`. `git diff main -- CMakeLists.txt` shows only these 11 inserted lines. build/windows-x64-release/CMakeCache.txt has no KRATE_DEMO entry. records/SC-030/local.md reads 'Verdict: PASS'. The `build-windows` CI half is pending: see PENDING-CI list. |
 | FR-003 | pass | `node tools/check-build-warnings.js F:/tmp/krate-demo-probes/build-spike-clean.log` -> 'check-build-warnings: OK (no warnings in ...)' rc=0. The log (Dec 14 23:39) has two 'MSBuild version' lines and compiles all 15 spike TUs once each, plus plugprovider.cpp (:119) and platform.cpp (:122). Last src change was 22774d40 (2026-12-14 21:44), before the log. CMakeLists.txt:25 applies krate_plugin_set_warnings. |
 | FR-004 | pass | plan.md:1143-1170 section 11 'ODR search (FR-004)'. ScheduleEntry is found in dsp tests, so the spike uses TimedEntry. All 50 class/struct/enum names from host-spike/src grepped against plan.md: 0 MISSING. |
 | FR-005 | pass | spike_options.cpp:56-57: kFlags = {--module, --uid, --mode, --transport, --log, --stdout-guard, --probe-version, --title} only. IDs, pitches and preset paths arrive as JSON-RPC params (rpc_methods.cpp:766, :860, :1014). The spike opens no step file. One comment hit only (plugin_session.cpp:249). spike-isolation: clean. |
@@ -121,7 +123,7 @@ Verdicts are pass, or pending-ci. Evidence is condensed from the verification pa
 | CC-contracts | pass | No versioned contract touched (spec.md Contracts). Probe version checked at both ends (rpc_server.cpp:189-194, probe-driver.mjs:102-107, :260). Check-test node run: tests 210, pass 210, fail 0. |
 | CC-state | pass | No plugin changed. `lint-plugin-state-paths: OK - 9 plugins, 0 baseline entries left` rc=0; `lint-plugin-editor-baseline: OK - 9 plugins carry the update check, the version label and the editor zoom` rc=0. |
 | CC-real-setup | pass | 16/16 step files load the build-tree Profundum.vst3 by explicit path. Spike refuses system folders (module_path_guard.cpp:130-140). APPDATA redirected to a marker-guarded temp root (launch-env.mjs:60-67). Tests use fake environments only. P1-01 result.json:15-16 fr013 outcome 'identical'. |
-| CC-warnings | pass | `check-build-warnings: OK (no warnings in F:/tmp/krate-demo-probes/build-spike-clean.log)` rc=0; full compile of all 15 TUs plus SDK glue; log 2026-12-14 23:39 newer than newest spike source 23:20. No TypeScript this phase (FR-081). macOS/Linux build half is SC-030 pending-ci. |
+| CC-warnings | pass | `check-build-warnings: OK (no warnings in F:/tmp/krate-demo-probes/build-spike-clean.log)` rc=0; full compile of all 15 TUs plus SDK glue; log 2026-12-14 23:39 newer than newest spike source 23:20. No TypeScript this phase (FR-081). The `build-windows` CI half is SC-030 pending-ci. |
 | CC-lints | pass | 'lint-serial-test-runs: clean (76 files)'; 'lint-test-scope: OK'; 'lint-tidy-scope: OK'; 'lint-float-bit-goldens: clean (2290 files scanned)'; 'lint-odr: OK - 1121 definitions scanned, no cross-file name collisions.' (does not scan the spike; every spike TU has `namespace KrateDemo::Probe`, no class defined twice); 'check-portability: all clear -- 15 compiled.' (each TU is `#if defined(_WIN32)`-guarded, DS3 makes no portability claim). All rc=0. |
 | CC-tidy | pass | Exempt by user ruling: spec.md:174-178 DS3 'probe code is not tidied or portability-checked ... Phase 1 therefore adds no clang-tidy target'; confirmed in plan-review session 2026-12-13; plan.md:1099; lanes.md:227. |
 | CC-lanes | pass | Every lane in the spec table (L0, L1, L2, L3, L4, L5, CI) has a lanes.md entry with script, user-first and record, plus L3b and L3c. All six lane scripts exist under evidence/. Nits: lanes.md:14-16 still says 'No lane below has run' and several 'Script status' lines read 'Not run' though records exist; close-list item 2 (:263-267) describes a T055 defect while check-records now prints 'check-records: 0 error(s)'. |
@@ -134,9 +136,9 @@ No item is pending-lane. Every lane (L0 not needed, L1, L2, L3, L3b, L3c, L4, L5
 
 The user pushes; nothing here pushed.
 
-- **FR-002 and SC-030**, one CI proof. `.github/workflows/ci.yml` jobs `build-windows` (:468), `build-macos` (:813) and `build-linux` (:1340) must conclude green.
-  - The Configure CMake and Build All Targets logs of all three must hold no `krate_demo_host_spike` line.
-  - Each job's "Compiler warning check" step (:618 Windows, :926 macOS, :1456 Linux) must pass.
+- **FR-002 and SC-030**, one CI proof. `.github/workflows/ci.yml` job `build-windows` (:468) must conclude green.
+  - Its Configure CMake and Build All Targets logs must hold no `krate_demo_host_spike` line.
+  - Its "Compiler warning check" step (:618) must pass.
   - The local half already passes (records/SC-030/local.md).
 
 ## Implementation notes

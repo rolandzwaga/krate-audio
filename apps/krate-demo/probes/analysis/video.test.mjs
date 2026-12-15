@@ -52,7 +52,6 @@ test('firstPacketArgs reads only the first video packet', () => {
 });
 
 test('toolPath uses KRATE_DEMO_FFMPEG as the folder, else the bare name for PATH', () => {
-  assert.equal(toolPath('ffprobe', {}, 'linux'), 'ffprobe');
-  assert.equal(toolPath('ffmpeg', { KRATE_DEMO_FFMPEG: '/opt/ff' }, 'linux'), path.join('/opt/ff', 'ffmpeg'));
-  assert.equal(toolPath('ffmpeg', { KRATE_DEMO_FFMPEG: 'C:/ff/bin' }, 'win32'), path.join('C:/ff/bin', 'ffmpeg.exe'));
+  assert.equal(toolPath('ffprobe', {}), 'ffprobe');
+  assert.equal(toolPath('ffmpeg', { KRATE_DEMO_FFMPEG: 'C:/ff/bin' }), path.join('C:/ff/bin', 'ffmpeg.exe'));
 });

@@ -10,6 +10,8 @@ indented by two spaces; it ends at the next `- **<Field>:**` line or `### ` head
 the task or lane that fills it. `apps/krate-demo/probes/checks/check-records.mjs` (FR-072) parses this layout and exits
 non-zero until every entry is complete.
 
+Platform: Windows only (user ruling 2026-12-15).
+
 ### P1-01 — Load
 - **Question:** R1, R4, R6 (FR-010, FR-011, FR-020); rulings Q1, Q5; assumption D1
 - **Procedure:** job `p1-01-load` (`specs/krate-demo/probes/records/P1-01/p1-01-load/command.txt`):
@@ -738,7 +740,7 @@ non-zero until every entry is complete.
 - **Answer:** Both examined hosts have an in-process extension mechanism. In REAPER the reach runs from the plugin's own controller outward: a Krate controller would take REAPER's extension API through IReaperHostApplication::getReaperApi and read commands a ReaScript or the web remote writes into REAPER's extended state, which needs a second, REAPER-only transport in every plugin. In Carla a program of ours embeds the backend library and reaches the native VST3 path's edit controller through `getExtraStuff()`, which makes that program a GPL-2.0-or-later host that owns the controller, Option A on Carla's engine. Under FR-083 and FR-084 Q1 is therefore "open for the user", and R2 goes to the user with it (`specs/krate-demo/decisions/hosting.md`, Q1).
 
 ### P1-25 — Libraries and frameworks (R3)
-- **Question:** R3 (FR-070, SC-028), plan §20 "VST hosting" item 3: which libraries or frameworks for hosting a VST3 plugin are viable, actively maintained and compatible with the repo's MIT licence and its Windows, macOS and Linux platforms (roadmap R3, `specs/Krate-demo-roadmap.md:449`; source text https://github.com/steinbergmedia/vst3sdk for the baseline)?
+- **Question:** R3 (FR-070, SC-028), plan §20 "VST hosting" item 3: which libraries or frameworks for hosting a VST3 plugin are viable, actively maintained and compatible with the repo's MIT licence (roadmap R3, `specs/Krate-demo-roadmap.md:449`; source text https://github.com/steinbergmedia/vst3sdk for the baseline)?
 - **Procedure:** documentation entry (T036), read on 2026-12-13; the repo files were re-opened this session and each web fact was read from the page named on its line:
   `sed -n 20,35p extern/vst3sdk/pluginterfaces/vst/vsttypes.h`
   `head -5 extern/vst3sdk/LICENSE.txt`

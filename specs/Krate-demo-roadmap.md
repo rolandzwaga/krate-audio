@@ -17,21 +17,21 @@ application exports. The application validates the file, replays it on the **rea
 MIDI, records the actual plugin UI and audio, adds supplied voiceover, subtitles and titles, and exports a finished
 demonstration video. **The application contains no AI**: no model call, no speech service, no MCP server (S1).
 
-The initial target is Profundum; the system is to be reusable across the Krate Audio plugins and, where practical,
-across Windows, macOS and Linux. A plugin update must make it possible to regenerate accurate demonstrations: the
-catalog is exported again, existing files are validated again, and a file that still validates replays on the new
-build.
+The initial target is Profundum; the system is to be reusable across the Krate Audio plugins. A plugin update must
+make it possible to regenerate accurate demonstrations: the catalog is exported again, existing files are validated
+again, and a file that still validates replays on the new build.
+
+Platform: Windows only (user ruling 2026-12-15).
 
 The plan calls itself an initial architecture proposal, written to give a coding model enough context to develop a
 detailed software roadmap, investigate implementation options and plan an initial prototype. This file is that
 roadmap; the investigations are Phases 1 and 3 and the plan stage of every phase.
 
-Six parts, 26 phases. Part A proves the risky assumptions (the plan's Milestone 1 and the addendum's mandatory proof
-of concept). Parts B to D build the first prototype for one plugin on one platform, with the input format first.
-Part E generalises to the other plugins. Part F is production quality. Each phase is sized to become one spec
+Six parts, 25 phases (numbered 1 to 26; number 21 is not used). Part A proves the risky assumptions (the plan's
+Milestone 1 and the addendum's mandatory proof of concept). Parts B to D build the first prototype for one plugin,
+with the input format first. Part E generalises to the other plugins. Part F is production quality. Each phase is sized to become one spec
 (`specs/krate-demo-phase<N>/`) with its own tests and evaluation criteria, and each is buildable and testable on
-Windows; macOS and Linux evidence comes from CI on hosted runners, which only the user can trigger, and closes as
-PENDING-CI.
+Windows; CI evidence, which only the user can trigger, closes as PENDING-CI.
 
 ## Decisions
 
@@ -54,7 +54,7 @@ Q2, Q3, Q5, Q12 or Q15 with a measurement; its decision record says whether each
 - 2026-12-13 **Q2.** *Is the host process embedded in the main application, or does it run separately, and how do they
   talk?* (plan §23 item 2) A separate program; the application starts it and talks to it over stdin and stdout. [D2;
   Phases 1, 5]
-- 2026-12-13 **Q3.** *Which platform is the first development target?* (plan §23 item 3) Windows. [Phases 1, 5, 9, 21]
+- 2026-12-13 **Q3.** *Which platform is the first development target?* (plan §23 item 3) Windows; Windows only by the user's ruling of 2026-12-15. [Phases 1, 5, 9]
 - 2026-12-13 **Q4.** *Is plugin metadata generated from the existing parameter declarations, or maintained
   separately?* (plan §23 item 4) Both, joined: facts read from the running plugin, plus a hand-written file per
   plugin. [D8; Phase 6]
@@ -99,7 +99,7 @@ Q2, Q3, Q5, Q12 or Q15 with a measurement; its decision record says whether each
 | Musical material written into the file as declared MIDI events and named patterns, validated before replay, read by the person who runs it | Automatic invention of musical performances without constraints or review (plan §3) |
 | Independent of the manual: the LLM reads it, the application does not (S3) | A replacement for the plugin manual (plan §3) |
 | A tool whose output a person reviews; it exports a video file and never publishes | A promise of fully hands-off, publication-ready output on the first attempt (plan §3) |
-| VST3, one host, one platform in the first prototype (Q3, Q5) | Support for every VST host or plugin format in the first prototype (plan §3) |
+| VST3 and one host in the first prototype; Windows only (Q3, Q5) | Support for every VST host or plugin format in the first prototype (plan §3) |
 | A semantic input format: parameter IDs, element IDs, high-level actions | Anything that exposes VST parameter indices, GUI geometry, mouse coordinates or plugin internals to the file's author (plan §1) |
 
 **First prototype (Phases 1 to 16):** one instrument plugin (Profundum), one short feature walkthrough (Q8), Windows
@@ -332,13 +332,8 @@ time. OBS Studio is the first candidate (window capture, scene and profile confi
 status and error detection, consistent resolution and frame rate); FFmpeg-based and direct capture are evaluated
 beside it. A pre-roll sync slate the host shows at a known sample time measures the capture latency of every run.
 
-**Platform split (plan §17).** The first prototype targets one platform (Q3: Windows). Platform-specific concerns sit
-behind adapters: the VST host implementation, window management, GUI / presentation automation, audio device and
-capture, and OBS integration where platforms differ. Platform-independent by rule: the plugin metadata schema, the
-demo file schema and validation, the timeline model, the narration representation, and the video assembly
-configuration where possible. (The plan's list also names documentation ingestion and LLM prompts / planning; S1 and
-S3 take both out of the application.) Phase 21 investigates whether one hosting implementation covers all target
-platforms or whether platform-specific host adapters are required.
+**Platform (plan §17).** Windows only (Q3; user ruling 2026-12-15). The orchestrator, the demo host, the fixture
+plugin, the probes and the capture run on Windows.
 
 ### Key design decisions fixed by the plan and the rulings (not open)
 
@@ -372,9 +367,9 @@ platforms or whether platform-specific host adapters are required.
 | # | Proposal | Why | Confirmed by |
 |---|---|---|---|
 | D1 | Dedicated host on the vendored VST3 SDK hosting classes (Q1, ruled) | The addendum's host must discover and invoke a custom plugin interface in-process; SDK 3.8.1 (MIT) and its hosting classes are already in the tree | Phase 1 |
-| D2 | Separate native host process, JSON-RPC over stdio (Q2, ruled) | Crash isolation; no port; the same on three OSes | Phase 1 |
+| D2 | Separate native host process, JSON-RPC over stdio (Q2, ruled) | Crash isolation; no port | Phase 1 |
 | D3 | Sample-clock schedule inside the host for parameters and MIDI | Repeatable timing independent of IPC jitter (plan §19.2 "timing consistency", Milestone 2 exit) | Phases 1, 5 |
-| D4 | Device-free real-time process loop; the host writes the WAV | Known sample rate, channel layout and latency on every platform (plan §7.6) | Phases 1, 5 |
+| D4 | Device-free real-time process loop; the host writes the WAV | Known sample rate, channel layout and latency (plan §7.6) | Phases 1, 5 |
 | D5 | Segment-relative action times; segments in sequence; a known entry state per segment | Makes "re-run a segment from a known state" and partial regeneration possible (plan §15, §18) | Phase 7 |
 | D6 | Pre-roll sync slate to measure and correct capture latency | Plan §20 asks how capture latency is measured and corrected | Phase 9 |
 | D7 | Popups, tooltips and highlights shown through the Presentation API are drawn inside the plugin frame (Q12, ruled) | A native menu or tooltip is its own OS window: a window capture can miss it, and a native menu runs a modal loop | Phase 3 |
@@ -394,7 +389,7 @@ replaces this table with the measured one in `specs/krate-demo/decisions/hosting
 | Criterion (plan §7.1) | Option A: dedicated lightweight host | Option B: existing host controlled externally |
 |---|---|---|
 | VST3 support and licensing | VST3 SDK 3.8.1 vendored, MIT (`extern/vst3sdk/LICENSE.txt`); hosting classes in `public.sdk/source/vst/hosting/` | Per host: verify VST3 support and the licence of the host and of its control interface |
-| Cross-platform support | The SDK's `editorhost` sample carries Windows, macOS and Linux platform layers (`.../editorhost/source/platform/{win32,mac,linux}`) | Per host: verify each OS |
+| Platform support (Windows only) | The SDK's `editorhost` sample carries the Windows platform layer (`.../editorhost/source/platform/win32`) | Per host: verify Windows |
 | Parameter automation / control access | Direct: the host owns `IParameterChanges` and the edit controller | Verify a scripting or remote API that sets any parameter by ID with sample or block accuracy |
 | MIDI injection | Direct: the host owns the `IEventList` | Verify programmatic MIDI input with deterministic timing |
 | Plugin state / preset loading | Direct: `PresetFile` (`public.sdk/source/vst/vstpresetfile.h:92`), `getState` / `setState` | Verify programmatic `.vstpreset` or state loading |
@@ -461,7 +456,7 @@ answers that the rulings change say which ruling.
 | R13 | Can generic coordinate-based GUI automation be avoided entirely in the first version? | Phase 12 (proved: no input-injection code exists) |
 | | **Audio / video capture** | |
 | R14 | Is OBS the best initial capture solution? | Phases 1, 9 (Q12) |
-| R15 | How can audio capture be made deterministic across platforms? | Phases 1, 5 (D4), Phase 21 |
+| R15 | How can audio capture be made deterministic? | Phases 1, 5 (D4) |
 | R16 | How should capture latency be measured and corrected? | Phase 9 (D6) |
 | R17 | What is the most robust rendering / mixing pipeline? | Phase 15 |
 | | **LLM planning** | |
@@ -487,11 +482,11 @@ Verified 2026-12-13. ✅ reused as it is, 🔶 changed, 🆕 new. The plan stage
 |---|---|---|---|
 | VST3 SDK, version 3.8.1, MIT | `extern/vst3sdk/` (`pluginterfaces/vst/vsttypes.h:27`, `LICENSE.txt`) | The plugin format and the host side of it | ✅ |
 | SDK hosting classes | `extern/vst3sdk/public.sdk/source/vst/hosting/` (`module`, `plugprovider`, `hostclasses`, `parameterchanges`, `eventlist`, `processdata`, `connectionproxy`, `hostdataexchangehandler`, `pluginterfacesupport`) | The demo host process is built on them | ✅ |
-| SDK `editorhost` sample and its platform layer | `extern/vst3sdk/public.sdk/samples/vst-hosting/editorhost/source/platform/{win32,mac,linux}`, `iplatform.h`, `iwindow.h`, `iapplication.h`; already built here (root `CMakeLists.txt:271`, `SMTG_ENABLE_VST3_HOSTING_EXAMPLES ON`) | Windowing and run loop for the real editor window on three OSes | ✅ basis |
+| SDK `editorhost` sample and its platform layer | `extern/vst3sdk/public.sdk/samples/vst-hosting/editorhost/source/platform/win32`, `iplatform.h`, `iwindow.h`, `iapplication.h`; already built here (root `CMakeLists.txt:271`, `SMTG_ENABLE_VST3_HOSTING_EXAMPLES ON`) | Windowing and run loop for the real editor window on Windows | ✅ basis |
 | SDK `audiohost`, `inspectorapp`, `validator` samples | `extern/vst3sdk/public.sdk/samples/vst-hosting/` (`audiohost/source/media/jack`: its audio backend is JACK) | Reference for process setup; the demo host needs no audio device (D4) | ✅ reference |
 | Host-side interfaces | `extern/vst3sdk/pluginterfaces/vst/ivsteditcontroller.h` (`IComponentHandler` :217, `beginEdit` :224, `restartComponent` :240, `createView` :538, `ViewType::kEditor` :111); `pluginterfaces/gui/iplugview.h` (`IPlugView` :134, `IPlugFrame` :208); `pluginterfaces/gui/iplugviewcontentscalesupport.h:57`; `pluginterfaces/vst/ivstmessage.h` (`IMessage` :40, `IConnectionPoint` :73) | The host implements the handler and frame; `IMessage` / `IConnectionPoint` are one transport candidate for Phase 3 | ✅ |
 | Preset files | `extern/vst3sdk/public.sdk/source/vst/vstpresetfile.h:92` (`PresetFile`) | `load_preset` loads a `.vstpreset` the way a host does | ✅ |
-| VSTGUI in-frame option menu | `extern/vst3sdk/vstgui4/vstgui/lib/platform/iplatformframe.h:87` (`setupGenericOptionMenu`), implemented in `win32/win32frame.h:62`, `mac/cocoa/nsviewframe.h:94`, `linux/x11frame.h:60` | Candidate route for popups that stay inside the plugin frame (D7) | ✅ candidate |
+| VSTGUI in-frame option menu | `extern/vst3sdk/vstgui4/vstgui/lib/platform/iplatformframe.h:87` (`setupGenericOptionMenu`), implemented in `win32/win32frame.h:62` | Candidate route for popups that stay inside the plugin frame (D7) | ✅ candidate |
 | Option menu rule | `tools/lint-option-menu-popup.js` (a popup's pick arrives in the completion callback; `popup()` blocks only for native menus) | The popup `open` / `close` design must respect it | ✅ |
 | Shared editor base | `plugins/shared/src/ui/krate_vst3_editor.h:38` (`KrateVST3Editor`), editor zoom (`plugins/shared/src/ui/zoom_control_view.h`: five steps, 100 % to 200 %, remembered per computer, never a parameter) | The place the Presentation API attaches; the zoom is the "known UI scale" (plan §8) | 🔶 Phases 11, 17 |
 | Shared presets | `plugins/shared/src/preset/` (`preset_manager.*`, `preset_state_transport.*`), `plugins/shared/src/ui/preset_browser_view.*` | The preset browser is a presentation element (`open` / `close`); preset *loading* stays a host action | ✅ |
@@ -506,8 +501,7 @@ Verified 2026-12-13. ✅ reused as it is, 🔶 changed, 🆕 new. The plan stage
 | Test helpers | `tests/test_helpers/`: `editor_lifecycle_harness.h` (open / close without a platform window), `editor_screenshot.h` (offscreen editor PNG; frame overlays such as popups are never in a shot), `vst_param_changes.h`, `vst_event_list.h`, `shared_editor_views_probe.h`, `editor_zoom_probe.h`, `scoped_settings_dir.h`, `audio_features.h`, `render_fingerprint.h` | Headless conformance tests; tolerance-based render comparison | ✅, 🆕 one probe (Phase 17) |
 | Offline render CLI | `tools/krate-render` (root `CMakeLists.txt:1238`): instantiates the Membrum Processor directly, no host; its CMake comment names generalising through `VST3::Hosting::Module` as a follow-up | Reference only. It bypasses the host parameter path, so it is not the demo host | ✅ not changed |
 | An app under `apps/` | `apps/krate-manager/` (TypeScript: eslint, tsc, vite, vitest; its own lane `.github/workflows/manager-ci.yml`, path-filtered); root `CMakeLists.txt` has no `apps/` entry | The pattern for `apps/krate-demo/` and `demo-ci.yml` | 🆕 |
-| Linux real-editor rig | `.claude/skills/linux-editor-test/` (the SDK `editorhost` on a virtual X screen in WSL, clicks, screenshots) | Linux window capture in Phase 21 | ✅ |
-| Gates | `tools/run-gate.js`, `tools/run-clang-tidy.ps1` / `.sh`, `tools/check-build-warnings.js`, `tools/check-portability.js`, `tools/lint-plugin-editor-baseline.js`, `tools/lint-plugin-state-paths.js`, `tools/lint-audio-thread-allocations.js`, `tools/gen-screenshots.js` | Every phase that touches C++ or a plugin | ✅, 🔶 tidy target list (Phase 5) |
+| Gates | `tools/run-gate.js`, `tools/run-clang-tidy.ps1`, `tools/check-build-warnings.js`, `tools/lint-plugin-editor-baseline.js`, `tools/lint-plugin-state-paths.js`, `tools/lint-audio-thread-allocations.js`, `tools/gen-screenshots.js` | Every phase that touches C++ or a plugin | ✅, 🔶 tidy target list (Phase 5) |
 | Phase workflow | `.claude/workflows/krate-manager-phase.js` (stages `roadmap`, `roadmap-encode`, `specify`, `plan`, `build`) | The script to clone as `krate-demo-phase.js` | 🆕 clone |
 
 Name check (2026-12-13): no file under `plugins`, `dsp`, `tools`, `tests`, `apps/krate-manager/src` or `.github`
@@ -555,7 +549,7 @@ specs/krate-demo/
   contracts/presentation-api.md, presentation-implementers-guide.md
   trials/                      the records of the authoring trials (Phases 8, 18, 22)
 specs/krate-demo-phase<N>/     spec.md, plan.md, tasks.md, compliance.md per phase
-.github/workflows/demo-ci.yml  path-filtered lane for apps/krate-demo/** (three OSes)
+.github/workflows/demo-ci.yml  path-filtered lane for apps/krate-demo/** (Windows)
 .claude/workflows/krate-demo-phase.js   clone of krate-manager-phase.js (not written by this roadmap)
 ```
 
@@ -595,8 +589,8 @@ Against the plan's illustrative layout: `source/manual.html` and `documentation/
 This roadmap is the input of the phase workflow `.claude/workflows/krate-demo-phase.js`, cloned from
 `.claude/workflows/krate-manager-phase.js`.
 
-- `ROADMAP` = `specs/Krate-demo-roadmap.md`; spec slug = `krate-demo-phase<N>`, N an integer from 1 to 26; artifacts in
-  `specs/krate-demo-phase<N>/`; `APP_DIR` = `apps/krate-demo` (Q10).
+- `ROADMAP` = `specs/Krate-demo-roadmap.md`; spec slug = `krate-demo-phase<N>`, N an integer from 1 to 26 other
+  than 21; artifacts in `specs/krate-demo-phase<N>/`; `APP_DIR` = `apps/krate-demo` (Q10).
 - The `roadmap` and `roadmap-encode` stages are done: this file exists and carries the rulings, and "Open Questions"
   is empty. Per phase: `specify` → user grill → `plan` → user review → `build` → the lanes no agent runs → `verify`.
   `build` ends as `AWAITING_MAIN_LOOP_LANES` while such a lane is owed; `verify` runs compliance and the report
@@ -616,7 +610,7 @@ This roadmap is the input of the phase workflow `.claude/workflows/krate-demo-ph
   - *Lanes no agent runs* (the main loop runs them, and asks the user first where an entry says so): a build that
     installs a plugin, pluginval at strictness 5, `tools/gen-screenshots.js` when the default look could have
     changed, a real-window recording on the desktop, an authoring trial (the user runs an LLM outside the
-    application and returns the file), voice files, clang-tidy on the changed files, the CPU lane, a WSL build, and
+    application and returns the file), voice files, clang-tidy on the changed files, the CPU lane, and
     any CI trigger. Each is a script under `specs/krate-demo-phase<N>/evidence/` with an entry in
     `evidence/lanes.md`; its compliance row stays `pending-lane` until its record exists.
 
@@ -688,7 +682,7 @@ Needs from the user: OBS Studio and FFmpeg installed on the dev box before the c
 
 ### Phase 2: Presentation API Contract v0
 
-**Status: ✅ COMPLETE (PENDING-CI: 6 item(s)) (2026-12-15)** — see specs/krate-demo-phase2/compliance.md
+**Status: ✅ COMPLETE (PENDING-CI: 1 item(s)) (2026-12-15)** — see specs/krate-demo-phase2/compliance.md (Windows-only ruling 2026-12-15)
 
 **Spec:** `krate-demo-phase2`
 
@@ -761,7 +755,7 @@ Components:
     persistent highlights, highlight removal, multiple simultaneous highlights if supported, and a
     `clear_all_highlights` operation so no temporary visual state leaks into later scenes. Highlighting is
     presentation only and never alters audio behaviour. The reasons to record: correct positioning at any window
-    size, under display scaling and on every operating system; compatibility with GUI redesigns; styling consistent
+    size and under display scaling; compatibility with GUI redesigns; styling consistent
     with the plugin's visual language; no dependency on screen coordinates.
   - **Relation to parameters** (add. §7): elements may name related parameters so the file's author knows which
     visible control belongs to which parameter. The value is always read and changed through the VST parameter
@@ -791,7 +785,9 @@ Components:
 - 🆕 `plugins/shared/src/presentation/presentation_contract.h`: the framework-independent C++ contract proposal
   (add. §9), including no VST3 and no VSTGUI header. It defines interface identifiers, API version information,
   element types, action types, capability flags, request and response structures, event structures, error codes and
-  the asynchronous operation semantics. Marked "v0 proposal" until Phase 3 freezes it.
+  the asynchronous operation semantics. Marked "v0 proposal" until Phase 3 freezes it. It lives in `plugins/shared` and
+  is compiled with the product plugins, so it stays plain portable C++: the product plugins ship on Windows, macOS and Linux and their own existing
+  CI builds them there; that is the plugins' build, not a Krate Demo requirement.
 - 🆕 `apps/krate-demo/contracts/presentation/*.schema.json`: the JSON wire form of the same structures (what the host
   protocol carries, and what the catalog's element list is built from), with a `node --test` file beside it.
 - 🆕 Contract-only cases in `shared_tests`: identifier grammar, size bounds, version negotiation, the operation status
@@ -803,7 +799,7 @@ Measurable outcomes (for SCs):
   unknown type, an oversize string or an unlisted action is rejected with the named error.
 - The eight element types, ten actions, ten capabilities, six events, five statuses and ten error codes exist by name
   in both the C++ header and the wire schema; a test enumerates both and compares.
-- The header compiles on its own with MSVC, GCC and clang (`tools/check-portability.js`), and a test proves it
+- The header compiles on its own with MSVC, and a test proves it
   includes nothing from `pluginterfaces/`, `public.sdk/` or `vstgui/`.
 - The identifier grammar accepts the eight good examples and rejects an empty segment, an over-length identifier and
   a pointer-like or coordinate-like segment; the rules a machine cannot check (class names, widget hierarchy) are a
@@ -863,8 +859,6 @@ Measurable outcomes (for SCs), the addendum's Phase B list:
 - The three representative operations work end to end from the host: tab selection, popup open and close, highlight
   and clear.
 - The frozen contract v1 header still includes no VST3 or VSTGUI header.
-- PENDING-CI: the fixture and its headless tests build and pass on macOS and Linux. On Linux a bare test harness has
-  no run loop (root `CLAUDE.md`), so timer-driven completion is checked in the real host, not asserted in the harness.
 
 Does NOT: implement the contract in Profundum, or build the shared helper base class.
 
@@ -906,15 +900,13 @@ Components:
   duration, generate a draft plan, review / edit) happen outside the application (S1, S3).
 - 🆕 `apps/krate-demo/contracts/` with a schema for the manifest, and runtime schema validation (the library is
   chosen in the plan stage).
-- 🆕 Platform seams: interfaces for the five platform-specific concerns of plan §17; a check that the
-  platform-independent areas import no platform adapter.
 - 🆕 A check that no orchestrator source file outside tests, fixtures and examples contains a plugin's name
   (plan §5.1: no Profundum-specific assumption is hard-coded into the general pipeline).
 - 🆕 The "no AI inside" check (S1), run in the orchestrator lane and in CI: it fails when `package.json` gains a
   model, speech or MCP dependency, and when a source file opens a network connection other than the recorder's local
   control connection.
 - 🆕 `.github/workflows/demo-ci.yml`, path-filtered to `apps/krate-demo/**`: lint, type check and unit tests on
-  Windows, macOS and Linux.
+  Windows.
 - 🆕 Secrets policy: the only secret the application can need is a recorder control password; it comes from the
   environment, and a project file never stores one.
 
@@ -925,11 +917,9 @@ Measurable outcomes (for SCs):
   (narration text or a voice file changed: narration track, subtitles, assembly and final video stale, recording not
   stale; one segment's actions changed: that segment's recording stale, other segments' recordings not; metadata
   snapshot changed: the validation report stale).
-- A project written on one OS opens on another (relative POSIX paths), proven with a fixture.
-- No platform-independent module imports a platform adapter.
 - The plugin-name check passes on the tree and fails on a planted `profundum` literal in general code.
 - The "no AI inside" check passes on the tree, fails on a planted dependency and fails on a planted outbound call.
-- PENDING-CI: `demo-ci.yml` green on three OSes.
+- PENDING-CI: `demo-ci.yml` green on Windows.
 
 Does NOT: talk to a host, validate a demo file, record or render anything.
 
@@ -938,7 +928,7 @@ Does NOT: talk to a host, validate a demo file, record or render anything.
 **Spec:** `krate-demo-phase5`
 
 The VST host adapter (plan §4, §7.2 to §7.6): "Load plugin, set parameters, send MIDI, manage state". The spike is
-rewritten test-first as the product host. Windows first (Q3); macOS and Linux windows are Phase 21.
+rewritten test-first as the product host. Windows only (Q3).
 
 Components:
 - 🆕 `apps/krate-demo/host/` (C++20, target `krate_demo_host`): loads a plugin module from an explicit path, creates
@@ -975,7 +965,7 @@ Components:
 - 🆕 `krate_demo_host_tests` (against the fixture plugin, and integration cases against a built Profundum), run
   through `tools/run-gate.js`.
 - 🔶 Root `CMakeLists.txt` gains `apps/krate-demo/host` and `apps/krate-demo/fixture-plugin` behind an option;
-  `tools/run-clang-tidy.ps1` and `.sh` gain a `demo-host` target; `demo-ci.yml` gains the native build.
+  `tools/run-clang-tidy.ps1` gains a `demo-host` target; `demo-ci.yml` gains the native build.
 
 Measurable outcomes (for SCs), the plan's §19.1 and §19.2:
 - Plugin control: the target plugin loads; every automatable parameter is set through the host adapter; readback is
@@ -992,8 +982,7 @@ Measurable outcomes (for SCs), the plan's §19.1 and §19.2:
 - `list-parameters` on Profundum returns every parameter the controller exports, hidden ones flagged.
 - Zero warnings; clang-tidy clean on the changed files.
 
-Does NOT: speak the Presentation API (Phase 12), record video (Phase 9), validate demo files (Phase 7), or run on
-macOS or Linux (Phase 21).
+Does NOT: speak the Presentation API (Phase 12), record video (Phase 9), or validate demo files (Phase 7).
 
 ### Phase 6: Plugin Metadata Catalog
 
@@ -1257,7 +1246,7 @@ Measurable outcomes (for SCs), the capture half of plan §19.4:
 - A killed host leaves a failed-run record and preserved logs.
 - Repeated runs produce structurally valid outputs.
 
-Does NOT: assemble, narrate, or run on macOS or Linux (Phase 21).
+Does NOT: assemble or narrate.
 
 Needs from the user: a real desktop session for the recorder cases.
 
@@ -1335,7 +1324,7 @@ Components:
   - state inspection (complete or a subset), `perform_presentation_action`, `set_presentation_state`, the capability
     report, the six events, operation tracking with the five statuses, a reset to a predictable state, and state
     capture / restore.
-- 🆕 The highlight renderer: a plugin-owned overlay in VSTGUI (cross-platform, no native code), drawn in the editor's
+- 🆕 The highlight renderer: a plugin-owned overlay in VSTGUI (no native code), drawn in the editor's
   design coordinates so it is correct at every zoom step and content scale; the named style `demo_focus`; optional
   duration; persistent highlights; several at once; clear one; clear all.
 - 🆕 Popups and tooltips shown through the API are drawn inside the plugin frame (D7, per the Phase 3 finding).
@@ -1706,8 +1695,6 @@ Measurable outcomes (for SCs):
 - add. §14.6 item 10 closes: the API has documented versioning, errors, lifecycle behaviour and conformance tests.
 - Each plugin maintains a presentation schema that reflects the running plugin: the probe compares the schema with
   the live editor.
-- PENDING-CI: the conformance cases pass on macOS and Linux in `ci.yml` (the first compatibility tests across
-  supported operating systems).
 
 Does NOT: implement the contract in further plugins.
 
@@ -1769,7 +1756,6 @@ Measurable outcomes (for SCs):
 - Each plugin's smoke demo file validates and runs to a valid recording.
 - The "nothing else moved" set of Phase 11 holds for each plugin (no parameter, no state byte, `process()`
   untouched, editor baseline, pluginval, screenshots).
-- PENDING-CI: the five plugins' conformance cases on macOS and Linux.
 
 Does NOT: handle effects.
 
@@ -1807,35 +1793,8 @@ Does NOT: add live audio input from a device.
 ## Part F — Production Quality
 
 The plan's Milestone 7: add visual callouts and zooms; add multiple video formats; add project editing and partial
-regeneration; add cross-platform host / capture adapters; add automated quality checks and publishing presets. The
+regeneration; add automated quality checks and publishing presets. The
 phases of this part are independent of each other.
-
-### Phase 21: Cross-Platform Host and Capture Adapters
-
-**Spec:** `krate-demo-phase21`
-
-Plan §17 and the last item of the addendum's Phase E (compatibility tests across supported operating systems). Krate
-Audio plugins run on Windows, macOS and Linux; the system aims for cross-platform operation.
-
-Components:
-- 🆕 macOS and Linux implementations of the platform-specific concerns: the VST host implementation's window and
-  run loop (the `editorhost` platform layers; on Linux the host supplies the run loop a plugin's timers need);
-  window management; GUI / presentation automation (nothing beyond the API is expected); audio device / capture
-  (the host WAV needs none); the recorder integration where the platforms differ.
-- 🆕 The recorded answer to the plan's question: can one hosting implementation cover all target platforms, or are
-  platform-specific host adapters required?
-- 🆕 Linux capture under a virtual X screen, building on `.claude/skills/linux-editor-test/`.
-- 🆕 A check that the platform-independent areas of plan §17 behave identically: the same project fixture
-  validates to the same report and compiles to the same schedule on three OSes.
-
-Measurable outcomes (for SCs):
-- The Phase 10 reference demo file runs to a valid recording on Linux (in WSL, locally) and on macOS.
-- The Phase 12 presentation tests pass against the real host on both.
-- No OS conditional exists outside the adapters.
-- PENDING-CI for macOS. Named risk: a hosted macOS runner may not grant screen-recording permission, in which case
-  the macOS recording evidence needs a real Mac session and is reported as not yet provable, never as passed.
-
-Does NOT: change any contract.
 
 ### Phase 22: Demo Formats and Publishing Presets
 
@@ -1988,7 +1947,6 @@ layer do not depend on each other.
            14  Narration import [4, 7]                    25  Later MIDI actions [5, 7]
  Layer 5   12  Host presentation integration [3, 5, 7, 8, 10, 11]        15  Video assembly [9, 14]
  Layer 6   13  Panel coverage, Seraphis [11, 12]          16  End-to-end acceptance [8, 10, 12, 14, 15]
-           21  Cross-platform adapters [10, 12]
  Layer 7   17  Shared SDK, conformance [11, 13]           22  Formats, publishing presets [8, 16]
            23  Visual emphasis [12, 15, 16]               24  Graphical editor [16]
            26  Quality checks [16]
@@ -2018,7 +1976,6 @@ Edges (the authoritative form):
 | 18 | 16, 17 |
 | 19 | 17, 18 |
 | 20 | 5, 17, 18 |
-| 21 | 10, 12 |
 | 22 | 8, 16 |
 | 23 | 12, 15, 16 |
 | 24 | 16 |
@@ -2042,12 +1999,12 @@ and the files are disjoint; heavy jobs (builds, gates, recordings) still run one
 | Milestone 4, LLM planning | 8, outside the application | An LLM can produce a valid, useful short demonstration plan without inventing controls or unsupported behaviour. The LLM runs outside (S1); the Phase 8 trial shows the exit; "add human approval" is removed (S4) (8) |
 | Milestone 5, voiceover and video assembly | 14, 15, 16 | Produce a complete short demonstration from manual to final MP4. The TTS provider is removed (S2) (16) |
 | Milestone 6, generalisation | 18 (after 17) | A second plugin can be onboarded mostly through metadata and configuration, without rewriting the production pipeline (18) |
-| Milestone 7, production quality | 21, 22, 23, 24, 26 (and 25) | Each phase's own outcomes |
+| Milestone 7, production quality | 22, 23, 24, 26 (and 25) | Each phase's own outcomes |
 | Addendum Phase A, contract design | 2 | Versioned Presentation API specification and C++ interface proposal (2) |
 | Addendum Phase B, VST3 integration proof of concept | 3 | Working VST3 host / plugin proof of concept (3) |
 | Addendum Phase C, reference plugin implementation | 11, 13 | Fully functional reference implementation (11; panel expansion 13) |
 | Addendum Phase D, demo host integration | 12 | Demo host can control plugin presentation without mouse coordinates (12). The MCP item is removed (S1) |
-| Addendum Phase E, SDK rollout | 17, 19, 20, 21 | Consistent Presentation API support across Krate Audio plugins (20) |
+| Addendum Phase E, SDK rollout | 17, 19, 20 | Consistent Presentation API support across Krate Audio plugins (20) |
 
 ## Not in the First Prototype, and Not in This Roadmap
 
@@ -2060,7 +2017,6 @@ and the files are disjoint; heavy jobs (builds, gates, recordings) still run one
 | Animated control highlights by the compositor, cropping / zooming, callout labels, branded intro / outro templates, waveform or spectrum overlays, side-by-side comparisons (plan §14) | 23 | "Later enhancements"; not a prerequisite for the first version |
 | Automatically generated thumbnails, multiple aspect ratios (plan §14) | 22 | "Later enhancements" |
 | A graphical project editor (plan §15) | 24 | A CLI is sufficient for the first prototype |
-| macOS and Linux (plan §17) | 21 | "The first prototype should target one platform to reduce risk" |
 | A second plugin and the rest of the portfolio (plan §21) | 18, 19, 20 | The first version proves the workflow with one instrument |
 | New element types beyond the initial eight (add. §3.2) | a later contract version | "Additional element types can be introduced in later API versions" |
 
@@ -2080,6 +2036,7 @@ and the files are disjoint; heavy jobs (builds, gates, recordings) still run one
 | Accessibility / UI automation and coordinate-based automation (rungs 3 and 4 of plan §8) | The preference order makes them the last resorts; a plugin without the Presentation API is demonstrated with parameters, MIDI and presets |
 | Sound from an audio device while the host runs | Nothing in the plan needs it; the WAV and the preview render carry the sound (D4) |
 | Third-party plugins | Metadata and presentation need the plugin's cooperation |
+| Any platform other than Windows (plan §17) | User ruling 2026-12-15: Krate Demo is a Windows application |
 
 ## Removed or Moved by Ruling
 
@@ -2113,7 +2070,6 @@ it served is met now. A row that says "outside" is done by the user and the LLM 
 | The source manual or manual URL, and the parsed documentation, as artifacts | plan §16 | S3 | The first only as `provenance`; the second is gone |
 | Workflow steps 2 to 5: provide the manual; choose type and duration; generate a draft plan; review / edit | plan §15 | S1, S3 | Outside; described in the user guide (Phase 16). The application supports step 5 with `validate` |
 | Acceptance step 1: ingest the Profundum manual | plan §19.5 | S3 | The LLM is given the manual; the evidence is the trial record (Phase 16) |
-| Documentation ingestion and LLM prompts / planning as platform-independent areas | plan §17 | S1, S3 | Not part of the application; five areas remain |
 | The MCP server and its eight tools; "expose presentation tools through MCP" | add. §10; add. §15 Phase D; Q13 | S1 | The eight operations are demo host API operations and CLI commands (Phase 12). No MCP server |
 | The top layer "AI demo planner / MCP client" | add. §2.1 | S1 | The LLM outside the application; its only channel is the demo file |
 | "Failed presentation actions are surfaced to the demo planner" | add. §14.5 | S1 | Surfaced to the user in the run report, in a form that can be pasted back to the author (Phase 12) |
@@ -2150,9 +2106,6 @@ pack, its exporter and the external-LLM trial (Phase 8); the `references`, `need
   is the author's to give; the report lists the statements that have none.
 - **Deterministic enough to rerun.** A run is defined by the demo file, the plugin build, the host configuration
   and the input files.
-- **Platform-specific code only behind adapters**; the five platform-independent areas (metadata schema, demo file
-  schema and validation, timeline model, narration representation, assembly configuration) stay free of OS
-  conditionals.
 - **Outside facts are verified where they are used.** Each phase's plan stage confirms the current version and API
   of every external tool and library it names (documentation with URL and version), and a probe result overrides a
   claim in this roadmap.
@@ -2165,8 +2118,8 @@ pack, its exporter and the external-LLM trial (Phase 8); the `references`, `need
 - **Processor and controller stay separate.** The Presentation API lives on the controller and the editor.
 - **No parameter, no state byte.** Presentation state is never a parameter and never part of component state
   (`tools/lint-plugin-state-paths.js`, `checkPresetStatePaths`); no parameter type changes at an existing ID.
-- **Cross-platform UI only.** Plugin-side presentation code uses VSTGUI abstractions; no Win32, no Cocoa, no native
-  popup. A popup opened from code takes its pick in the completion callback (`tools/lint-option-menu-popup.js`).
+- **VSTGUI only in plugin code.** Plugin-side presentation code uses VSTGUI abstractions; no native window API, no
+  native popup. A popup opened from code takes its pick in the completion callback (`tools/lint-option-menu-popup.js`).
   Anything sized from the frame uses `frameDesignRect`. A change to an `editor.uidesc` is applied with an XSLT
   transform.
 - **Every editor keeps its baseline** (update check, version label, zoom): `tools/lint-plugin-editor-baseline.js`.
@@ -2180,18 +2133,15 @@ pack, its exporter and the external-LLM trial (Phase 8); the `references`, `need
   depth, `render_fingerprint.h`); stored bytes (state, JSON artifacts) may be pinned by digest.
 - **A new C++ test executable** has exactly one TU including the allocation overrides if it checks allocations, and
   calls `Krate::DSP::pinSimdDispatchForTests()` in `main()` if it links KrateDSP.
-- **Zero warnings on all three OSes; clang-tidy on the changed files.** A new native target is added to both
-  `tools/run-clang-tidy.ps1` and `.sh`.
-- **The macOS leg builds with fast-math.** Plugin-side C++ follows the finiteness, domain-clamp and exact-endpoint
-  rules of the root `CLAUDE.md`.
-- **MSVC accepts what GCC and Clang reject:** `tools/check-portability.js` before a C++ change is called done.
+- **Zero warnings; clang-tidy on the changed files.** A new native target is added to `tools/run-clang-tidy.ps1`.
+- **Plugin-side C++ is the plugins' build.** Code in `plugins/shared` or a plugin that the product plugins compile
+  stays plain portable C++ under the root `CLAUDE.md` rules, because the product plugins ship on Windows, macOS and
+  Linux and their own existing CI builds them there; that is not a Krate Demo requirement.
 - **ODR.** Search the tree before adding any class or struct name.
 - **Helper scripts are Node, not Python.**
-- **A Linux test harness has no run loop**: a check that needs a timer is gated on Linux or run in the real host.
-- **macOS and Linux evidence closes as PENDING-CI.** Only the user triggers CI, commits or pushes; the workflow
-  does none of them.
-- **One heavy job at a time** on the dev box, capped (build `-m:2`, gate `--share 4`, clang-tidy `-Jobs 4`); WSL is
-  never shut down or restarted.
+- **CI evidence closes as PENDING-CI.** Only the user triggers CI, commits or pushes; the workflow does none of
+  them.
+- **One heavy job at a time** on the dev box, capped (build `-m:2`, gate `--share 4`, clang-tidy `-Jobs 4`).
 - **Live runs need the user:** a recording on the desktop, an authoring trial with an LLM, voice files. Unit tests
   use fixtures.
 - **Never touch the user's real setup in a test.** Plugins are loaded from the build tree by explicit path; the
@@ -2258,7 +2208,7 @@ in the roadmap.
 | §14 Video assembly and post-production | Phase 15 (initial features); Phases 22, 23 (later enhancements) |
 | §15 User workflow | Phase 16 (the ten steps: which the application does, which happen outside); Phase 4 (CLI scaffold); Phase 24 (graphical editor) |
 | §16 Project structure and artifacts | Repository Layout; Phase 4 (twelve kinds kept, two through `provenance`, one removed) |
-| §17 Cross-platform strategy | Architecture Overview (platform split); Phase 4 (adapter boundaries); Phase 21; Cross-Cutting Constraints |
+| §17 Platform | Architecture Overview (platform: Windows only); "Not in This Roadmap" (user ruling 2026-12-15) |
 | §18 Reliability, observability and recovery | Phase 10 |
 | §19.1 Plugin control tests | Phases 1, 5 |
 | §19.2 MIDI tests | Phase 5 |
@@ -2303,7 +2253,7 @@ in the roadmap.
 | §14.4 Audio and threading tests | Phase 3; Phase 11 |
 | §14.5 Demo host integration tests | Phase 12 ("surfaced to the demo planner" read under S1) |
 | §14.6 Acceptance criteria (ten) | Phase 12 (items 2, 3, 4, 6, 7, 8, 9); Phase 13 (items 1, 5); Phase 17 (item 10) |
-| §15 Implementation roadmap, Phases A to E | Dependency Graph (milestone map): A = Phase 2, B = Phase 3, C = Phases 11 and 13, D = Phase 12, E = Phases 17, 19, 20, 21. **By ruling** (S1): Phase D's MCP item is removed |
+| §15 Implementation roadmap, Phases A to E | Dependency Graph (milestone map): A = Phase 2, B = Phase 3, C = Phases 11 and 13, D = Phase 12, E = Phases 17, 19, 20. **By ruling** (S1): Phase D's MCP item is removed |
 | §16 Design principles (ten) | Core Philosophy (verbatim list, binding on the named phases; principle 9 read under S1) |
 | Proof of Concept Requirement | Phase 3; Core Philosophy |
 

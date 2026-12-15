@@ -11,11 +11,11 @@ import path from 'node:path';
 
 const BYTES_PER_PIXEL = { rgb24: 3, gray: 1 };
 
-// The executable for `name` ('ffmpeg' or 'ffprobe').
-export function toolPath(name, env = process.env, platform = process.platform) {
+// The executable for `name` ('ffmpeg' or 'ffprobe'). Krate Demo is Windows-only.
+export function toolPath(name, env = process.env) {
   const dir = env.KRATE_DEMO_FFMPEG;
   if (!dir) return name;
-  return path.join(dir, platform === 'win32' ? `${name}.exe` : name);
+  return path.join(dir, `${name}.exe`);
 }
 
 function decodeArgs(file, { rect, pixFmt }) {

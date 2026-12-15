@@ -22,6 +22,10 @@ absent from an OBS window capture, present in the ddagrab capture, results.md:60
 `specs/krate-demo/decisions/hosting.md` row "Addendum: invoke the Presentation API" (line 29) and Q12 (lines 198-202,
 overturned toward FFmpeg ddagrab).
 **Status:** DRAFT. Specification only, no implementation.
+Platform: Windows only (user ruling 2026-12-15).
+The header in `plugins/shared` is compiled into the product plugins, which ship on Windows, macOS and Linux and are
+built there by their own existing CI, so it stays plain portable C++; that is the plugins' build, not a Krate Demo
+requirement.
 **Date:** 2026-12-15. Verified against `feat/krate-demo` at `dec15f20`.
 
 ---
@@ -125,7 +129,7 @@ No plugin changes, no host exists yet (Phase 5), and nothing performs a presenta
 | `plugins/shared/src/ui/editor_zoom.h` and `krate_vst3_editor.h:44-49` (cited by P1-13) | The editor zoom, remembered per computer in `ui_state.json` | R11: zoom is a host-level "known UI scale" (Phase 5), never a presentation action (FR-091) |
 | `tools/feed-contract/package.json:1-8`; `tools/feed-contract/contract.js:12-13`, `:394` | A tool-local package with one devDependency, `"ajv": "8.20.0"`; `require('ajv/dist/2020')`; `new Ajv2020({ strict: true, allErrors: true })` | The precedent for the wire-schema test's validator (DS7) |
 | `.github/workflows/feed-tools.yml:114-118` | A `node --test --test-reporter=tap "tools/feed-contract/tests/*.test.js"` step | The quoted-glob form the node test uses |
-| `tools/check-portability.js:218-280`, `:282-287` | Collects changed and untracked files (the untracked union and its reason at :232-241); `isCheckable` takes every `.cpp`/`.cc` outside `extern/` and `build*` and syntax-checks it with WSL `g++ -std=c++20 -fsyntax-only` (:312) | Runs on the two new TUs (SC-006) |
+| `tools/check-portability.js:218-280`, `:282-287` | Collects changed and untracked files (the untracked union and its reason at :232-241); `isCheckable` takes every `.cpp`/`.cc` outside `extern/` and `build*` and syntax-checks it with `g++ -std=c++20 -fsyntax-only` (:312); `tools/hooks/guard-portability.js` runs it at every commit | Runs on the two new TUs (FR-068) |
 | `tools/check-portability.js:155-169` | For a file under `plugins/<p>/` it passes only `-D<P>_RESOURCES_DIR`, `-D<P>_FIXTURES_DIR`, `-D<P>_SRC_DIR` and `-DKRATE_DSP_INCLUDE_DIR`, each `"/tmp"`; a TU using any other string macro fails the `g++` pass (:324-327 only turns a missing header into `skipped`) | Gains one flag for the wire-schema directory macro (FR-068) |
 | `tools/lint-odr.js:31-37` | Scans `dsp/include` and every `plugins/<p>/src`, `plugins/shared/src` included | Checks the new header (SC-008) |
 | `tools/lint-audio-thread-allocations.js:9-11`, `:45`, `:423-438` | Name-based reach from `process`, `processParameterChanges`, `processEvents` over `dsp/include`, `plugins/shared/src` and every `plugins/<p>/src`; an unresolved call reaches every function of that name; `NOT_AUDIO_DIR` excludes only `controller`, `ui`, `preset`, `update` subtrees (so `plugins/shared/src/presentation/` is scanned as audio-capable); `--why <fn>` prints the chains it finds and otherwise prints nothing and exits 0 | The new header is in its scan; its function names must be unique so that none joins the audio path (FR-025, SC-009) |
@@ -136,7 +140,7 @@ No plugin changes, no host exists yet (Phase 5), and nothing performs a presenta
 | `tools/hooks/guard-test-scope.js:7`, `:86-95` | A `--scope all` run needs a `# gate-all-ok: <reason>` comment on its line; a `run-gate.js` filter without `~[long]` counts as a heavy run | The form of the FR-065 and FR-066 commands |
 | `tools/tidy-changed-files.js:150-152`; `tools/run-clang-tidy.ps1:89`, `:374`, `:386-391` | A changed `.cpp` not in `compile_commands.json` is skipped with a note; `-Base` defaults to `HEAD`; an empty selection prints "Nothing changed ... 0 files to analyze" and reports 0 warnings | Why lane T reconfigures the ninja tree and passes `-Base dec15f20` (SC-017) |
 | `CMakePresets.json:50` | Configure preset `windows-ninja` (binary dir `build/windows-ninja`, :12) | Lane T's reconfigure step |
-| `.github/workflows/ci.yml:6-23`, `:95-124`, `:560-565` | `push` / `pull_request` path filters (`dsp/**`, `plugins/**`, `tests/**`, ...); the `shared` area filter `plugins/shared/**`; `shared_tests` built when `shared` or `infra` changed | PENDING-CI home of the GCC and clang SCs; gains the wire-schema directory (FR-067) |
+| `.github/workflows/ci.yml:6-23`, `:95-124`, `:560-565` | `push` / `pull_request` path filters (`dsp/**`, `plugins/**`, `tests/**`, ...); the `shared` area filter `plugins/shared/**`; `shared_tests` built when `shared` or `infra` changed | PENDING-CI home of SC-012 (`build-windows`, `test-windows`); gains the wire-schema directory (FR-067) |
 | `.gitignore:93` | `node_modules/` | The validator's install stays out of git |
 
 **ODR search (2026-12-15, `grep -rnwE "(class|struct|enum( class)?|using)\s+<Name>"` over `dsp plugins tests tools apps`
@@ -984,11 +988,11 @@ The five operations of add. §4 (lines 1344-1500), plus the six the addendum req
   `plugins/shared/tests/CMakeLists.txt` compiles one TU, `presentation_contract_isolation.cpp`, whose only include is
   the header, with C++20, the warning flags of `shared_tests` (lines 99-115) and exactly one include directory,
   `plugins/shared/src`, and links nothing; `shared_tests` depends on it (`add_dependencies`), so every build of
-  `shared_tests`, CI included, compiles it. A VST3, VSTGUI or KrateDSP include in the header then fails that compile
-  on every OS. The TU instantiates every structure and calls every helper once, so the compiler sees all of the header,
+  `shared_tests`, CI included, compiles it. A VST3, VSTGUI or KrateDSP include in the header then fails that compile.
+  The TU instantiates every structure and calls every helper once, so the compiler sees all of the header,
   and holds one `static_assert(noexcept(std::declval<I&>().<method>(...)))` for each of the thirteen interface methods
   of FR-024 (eleven operations and `setPresentationEventSink` on `IPresentationProvider`, `onPresentationEvent` on
-  `IPresentationEventSink`), so a method that loses `noexcept` fails the build on every OS.
+  `IPresentationEventSink`), so a method that loses `noexcept` fails the build.
 - **FR-063.** One identifier fixture, `apps/krate-demo/contracts/presentation/fixtures/identifiers.json`, read by both
   the C++ case (FR-060) and the node test (FR-061): the eight good examples of add. §3.1; good edge cases (one
   segment, eight segments, a 48-character segment, a 128-character identifier, `osc2`, `env_12_mode`); bad cases, each
@@ -1023,13 +1027,13 @@ The five operations of add. §4 (lines 1344-1500), plus the six the addendum req
   `tools/run-gate.js` requires (read from its source), so a published command the runner refuses fails it.
 - **FR-068.** `tools/check-portability.js` gains one flag in its per-plugin flag list (lines 155-169): for a file under
   `plugins/shared/tests/`, `-DKRATE_PRESENTATION_WIRE_DIR=\"/tmp\"` (the same token-only rule as the other directory
-  macros there, "the value only has to exist as a token, since nothing here opens them"). Without it the WSL
+  macros there, "the value only has to exist as a token, since nothing here opens them"). Without it the commit gate's
   `g++ -fsyntax-only` pass fails on `test_presentation_contract.cpp` with an undeclared identifier and reports
   `failed`, which blocks every commit through `tools/hooks/guard-portability.js`. This is the only change under
   `tools/` in this phase.
 - **FR-067.** `.github/workflows/ci.yml` gains `apps/krate-demo/contracts/presentation/**` in the `push` and
   `pull_request` path filters and in the `shared` area filter (lines 6-23, 97-98), so a wire-schema change runs
-  `shared_tests` on the three OSes. No other CI file changes; no CI run is triggered by the phase (only the user does).
+  `shared_tests` in `build-windows` and `test-windows`. No other CI file changes; no CI run is triggered by the phase (only the user does).
 
 ### J. R11 for Profundum (`presentation-api.md`, section "Profundum: which actions truly require GUI control")
 
@@ -1173,21 +1177,13 @@ The five operations of add. §4 (lines 1344-1500), plus the six the addendum req
   pass (same gate run). The `noexcept` `static_assert`s of FR-062
   compile (SC-006).
 
-**Header isolation and portability**
+**Header isolation**
 
 - **SC-006.** Windows (agent): `"C:/Program Files/CMake/bin/cmake.exe" --build build/windows-x64-release --config Release
   --target shared_tests -- -m:2` builds `presentation_contract_isolation` and `shared_tests`;
   `node tools/check-build-warnings.js <log>` reports 0 warnings on a log that compiled both new TUs.
-  `node tools/check-portability.js` (WSL `g++ -std=c++20 -fsyntax-only`, with the FR-068 flag) lists
-  `plugins/shared/tests/test_presentation_contract.cpp` and `plugins/shared/tests/presentation_contract_isolation.cpp`
-  as `ok`: neither `skipped` nor `failed`.
 - **SC-007.** Node test items 5 (forbidden names), 6 (includes) and 9 (the same checks on planted inputs report the
-  planted violation) pass in every run. One recorded one-off proves that the isolation build has teeth: the build
-  stage copies the header and `presentation_contract_isolation.cpp` to `F:/tmp/krate-demo-phase2/isolation-plant/`,
-  adds `#include "pluginterfaces/base/funknown.h"` to the copied header, and runs
-  `wsl -e bash -c "cd /mnt/f/tmp/krate-demo-phase2/isolation-plant && g++ -std=c++20 -fsyntax-only -I . presentation_contract_isolation.cpp"`
-  (the copied TU's include rewritten to the copied header); the record quotes the non-zero exit and the
-  `fatal error: pluginterfaces/base/funknown.h: No such file or directory` line, and the directory is deleted after.
+  planted violation) pass in every run.
 - **SC-008.** `node tools/lint-odr.js` exits 0 with the new header in its scan.
 - **SC-009.** `node tools/lint-audio-thread-allocations.js` exits 0 and `tools/lint-audio-thread-allocations-baseline.json`
   is unchanged. Because `--why` prints nothing both for "not reached" and for "not found"
@@ -1200,12 +1196,8 @@ The five operations of add. §4 (lines 1344-1500), plus the six the addendum req
   and `plugins/shared/tests/presentation_contract_isolation.cpp`. No audio-path function can then call a name the
   header defines, and FR-041's "not reachable from `process()`" holds for this phase; for an implementation it is
   proved by Phase 11 (roadmap line 1348 on) and Phase 17.
-- **SC-010.** PENDING-CI, Linux (GCC): `ci.yml` job `build-linux` builds `shared_tests` (and with it
-  `presentation_contract_isolation`) with 0 warnings, and `test-linux` passes the `[presentation]` cases.
-- **SC-011.** PENDING-CI, macOS (Apple clang, fast-math): `ci.yml` jobs `build-macos` and `test-macos`, the same two
-  assertions.
-- **SC-012.** PENDING-CI, Windows (MSVC, VS 2022): `ci.yml` jobs `build-windows` and `test-windows`, the same two
-  assertions.
+- **SC-012.** PENDING-CI, Windows (MSVC, VS 2022): `ci.yml` job `build-windows` builds `shared_tests` (and with it
+  `presentation_contract_isolation`) with 0 warnings, and `test-windows` passes the `[presentation]` cases.
 
 **Wire form (agent)**
 
@@ -1274,15 +1266,13 @@ No agent runs it.
 | Lane | SCs | Why it needs the user | What the user does first | What is run | Record |
 |---|---|---|---|---|---|
 | **T** clang-tidy on the changed files | SC-017 | No longer a user lane: since `6cba26e9` the phase gate runs clang-tidy itself (agent-run on 2026-12-15, `records/tidy.md`); the script stays so anyone can re-run it | Confirms no build or gate is running (one heavy job at a time) | `evidence/lane-t-tidy.js`, three steps, stopping at the first failure: (1) reconfigure the ninja tree, `"C:/Program Files/CMake/bin/cmake.exe" --preset windows-ninja` (`CMakePresets.json:50`), so its `compile_commands.json` holds the two new TUs and the new OBJECT target; (2) check that `build/windows-ninja/compile_commands.json` has an entry for `plugins/shared/tests/test_presentation_contract.cpp` and for `plugins/shared/tests/presentation_contract_isolation.cpp`, and fail naming the missing one otherwise (`tools/tidy-changed-files.js:150-152` would otherwise skip it silently); (3) `./tools/run-clang-tidy.ps1 -Target shared -BuildDir build/windows-ninja -Jobs 4 -Base dec15f20` (changed-files scope against the phase base, so a commit made before the lane still selects the phase's files; no `-Full`), and fail if its analysed list lacks either TU | `specs/krate-demo-phase2/evidence/records/tidy.md` with the three commands, the compile-database check, the file list the run analysed and its summary line |
-| **CI** | SC-010, SC-011, SC-012 | Only the user triggers CI | Pushes the branch and opens a pull request to `main` (the `apps/krate-demo/contracts/presentation/**` and `plugins/**` paths trigger `ci.yml`) | `ci.yml` `build-windows`, `build-macos`, `build-linux`, `test-windows`, `test-macos`, `test-linux` | The run's job logs, quoted in `specs/krate-demo-phase2/compliance.md` |
+| **CI** | SC-012 | Only the user triggers CI | Pushes the branch and opens a pull request to `main` (the `apps/krate-demo/contracts/presentation/**` and `plugins/**` paths trigger `ci.yml`) | `ci.yml` `build-windows`, `test-windows` | The run's job logs, quoted in `specs/krate-demo-phase2/compliance.md` |
 
 Lanes the workflow lists that this phase does not need, and why:
 - A build of a plugin bundle target, pluginval at strictness 5, `tools/gen-screenshots.js`: no plugin changes (FR-080).
   `shared_tests` installs nothing and links no plugin.
 - A real-window recording, an authoring trial with an LLM, voice files: nothing is replayed or recorded.
 - The CPU lane: no timing case.
-- A WSL build: no native target is Linux-only; `tools/check-portability.js` (a WSL syntax check, agent-run as in the
-  phase workflow) and CI's `build-linux` cover GCC.
 
 ---
 
@@ -1308,7 +1298,7 @@ this contract (roadmap line 1071).
 - **Files written:** the phase's source files in the repo; `apps/krate-demo/contracts/node_modules/` (git-ignored,
   `.gitignore:93`) by `npm ci`; build output under `build/windows-x64-release`; gate logs under `F:/tmp/gate/`; the
   reconfigured `build/windows-ninja` (lane T, the user's). The planted copies of SC-003 and of node item 9 are
-  in-memory only; the one-off of SC-007 writes to `F:/tmp/krate-demo-phase2/isolation-plant/` and deletes it after.
+  in-memory only.
   SC-013's missing-package check renames `apps/krate-demo/contracts/node_modules` and renames it back.
 - **What a test must never touch:** a system VST3 folder, `%PROGRAMDATA%\Krate Audio`, the real `%APPDATA%\Krate Audio`,
   the user's presets or settings. The new cases read only files in the repo.
