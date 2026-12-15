@@ -1036,7 +1036,8 @@ pass on their numbered entry in `specs/krate-demo/probes/results.md`.
   created in the temp directory), the spike exits non-zero before loading, with the FR-011 message, and its log has no
   `Module::create` line. The commands and outputs are quoted in P1-01.
 - **SC-006.** Both of these hold (FR-080, FR-081):
-  - `git diff --name-only 35e99b85` (the phase's base, modified tracked files) lists no path under `plugins/`, `dsp/`,
+  - `git diff --name-only 033f2e86` (the phase's base, modified tracked files; the branch was rebased after this spec
+    was written against `35e99b85`, which is no longer an ancestor of HEAD) lists no path under `plugins/`, `dsp/`,
     `tests/` or `extern/`;
   - `git status --porcelain --untracked-files=all` (new files too, since nothing in the phase is committed) lists no
     path under `plugins/`, `dsp/`, `tests/` or `extern/`, and no `package.json`, `package-lock.json`, `tsconfig.json`
@@ -1165,7 +1166,7 @@ pass on their numbered entry in `specs/krate-demo/probes/results.md`.
   citing at least one entry.
 - **SC-027.** P1-09 and P1-16 cite a doc URL and version, or a measurement, for every statement about the three
   non-WAV audio routes and about direct capture. SC-004's check fails an uncited line in these entries.
-- **SC-028.** P1-24 (REAPER, Carla and the in-process extension check) and P1-25 exist. P1-25 names the VST3 SDK version 3.8.1 and its MIT licence (`vsttypes.h:26`,
+- **SC-028.** P1-24 (REAPER, Carla and the in-process extension check) and P1-25 exist. P1-25 names the VST3 SDK version 3.8.1 and its MIT licence (`vsttypes.h:27`,
   `LICENSE.txt:1`), and every other library it compares, each with URL, version and licence.
 
 **macOS and Linux (CI, PENDING-CI)**

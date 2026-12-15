@@ -12,8 +12,10 @@ plan §10). Every lane script under `specs/krate-demo-phase1/evidence/`:
 
 Final state (T056, 2026-12-13). Every lane script exists and its `--dry-run` exits 0
 (`specs/krate-demo/probes/records/SC-sweep/T055.md`, item 3). A dry run imports the modules, validates the step files
-and checks the paths; it spawns nothing and writes nothing. No lane below has run: each record is absent until the
-main loop runs the lane, and every SC listed under a lane closes `pending-lane` until then.
+and checks the paths; it spawns nothing and writes nothing.
+
+Status 2026-12-15: every lane below has run and its record is in place (L1 re-run 2026-12-15; L2's re-run dropped by
+the SC-022 ruling; L0 not needed, the bundle was present). Phase 1 verify: COMPLETE (PENDING-CI), `compliance.md`.
 
 Order for the main loop: L1 first (its plan R2 question can stop it and call for the fallback, which changes spike
 sources, see "Close list" item 3); then the installs and L3, L2, L4; L5 last, alone, after this workflow has ended;
@@ -54,7 +56,7 @@ Window round trip: opens Profundum's real editor on the desktop (DS2).
   `specs/krate-demo/probes/records/`; `specs/krate-demo-phase1/evidence/records/l1.md` and
   `specs/krate-demo-phase1/evidence/records/l1-listings.json` (`lane-l1-window-roundtrip.js:554-561`).
 - **Expected duration:** about 5 min (plan §10; `lane-l1-window-roundtrip.js:93`).
-- **Script status:** written (T046); `--dry-run` exit 0 (T055 item 3). Not run. If the user answers "no" to the R2
+- **Script status:** written (T046); `--dry-run` exit 0 (T055 item 3). Ran 2026-12-13 and again 2026-12-15 (`records/l1.md`). If the user answers "no" to the R2
   question, the lane stops (`lane-l1-window-roundtrip.js:256-261`) and records that the R2 fallback is needed (plan
   §12 R2): see close list item 3.
 - **Re-run needed (compliance remediation, 2026-12-15).** The run of 2026-12-13 (`records/l1.md`) left FR-006,
@@ -88,7 +90,7 @@ OBS window capture: a real-window recording on the desktop, and OBS must be inst
 - **Record:** P1-05, P1-14, P1-17, P1-18 under `specs/krate-demo/probes/records/`;
   `specs/krate-demo-phase1/evidence/records/l2.md` and `l2-listings.json` (`lane-l2-obs-capture.js:67-68`).
 - **Expected duration:** about 4 min (plan §10; `lane-l2-obs-capture.js:607`).
-- **Script status:** written (T047); `--dry-run` exit 0 (T055 item 3). Not run. Leaves the `krate-demo-probe` scene
+- **Script status:** written (T047); `--dry-run` exit 0 (T055 item 3). Ran 2026-12-14 (`records/l2.md`). Leaves the `krate-demo-probe` scene
   collection in a non-portable OBS (plan §12 R9); the record and the lane's closing message name it.
 - **Re-run dropped (user ruling 2026-12-15, spec SC-022):** OBS is ruled out by Q12, so no further OBS run; SC-022
   is closed on the run of 2026-12-14 with the gaps below recorded. The script changes stay for reference.
@@ -117,7 +119,7 @@ FFmpeg window capture: a real-window recording on the desktop, and FFmpeg must b
   (`lane-l3-ffmpeg-capture.js:60-61`).
 - **Expected duration:** about 2 min (plan §10; `lane-l3-ffmpeg-capture.js:138`).
 - **Script status:** written (T048); `--dry-run` exit 0 (T055 item 3), reporting `ffmpeg` and `ffprobe` not found
-  (expected: FFmpeg is the user's install before L3). Not run.
+  (expected: FFmpeg is the user's install before L3). Ran 2026-12-13 (`records/l3.md`).
 
 ## L3b (ddagrab, user ruling 2026-12-13)
 
@@ -133,7 +135,7 @@ FFmpeg whole-monitor capture: the gdigrab run of L3 recorded only uniform frames
   media under `F:/tmp/krate-demo-probes/P1-15/ddagrab`.
 - **Expected duration:** about 2 min.
 - **Script status:** `--dry-run --grabber ddagrab` exit 0 (main loop, 2026-12-13); a 4 s ddagrab test of monitor 0
-  at 2560 x 1600 kept up (58 fps, 1 frame dropped). Not run. Runs after L2 and L4.
+  at 2560 x 1600 kept up (58 fps, 1 frame dropped). Ran 2026-12-14 (`records/l3-ddagrab.md`).
 
 ## L3c (ddagrab editor rectangle, user 2026-12-14)
 
@@ -150,7 +152,8 @@ client rectangle, to measure whether the drops shrink (spec FR-083 "Ruling 2026-
 - **Expected duration:** about 2 min.
 - **Script status:** `--dry-run --grabber ddagrab --crop` exit 0 (main loop, 2026-12-15). The rectangle comes from
   `apps/krate-demo/probes/capture/window-rect.mjs` (window found by title, physical pixels, main monitor only; FR-014
-  "Ruling 2026-12-15"), measured again after the capture: a moved or resized window fails the run. Not run.
+  "Ruling 2026-12-15"), measured again after the capture: a moved or resized window fails the run. Ran 2026-12-15
+  (`records/l3-ddagrab-crop.md`).
 
 ## L4
 
@@ -165,7 +168,7 @@ Unattended and locked runs: needs the user away from the machine, and the workst
 - **Record:** P1-19 (`specs/krate-demo/probes/records/P1-19/`); `specs/krate-demo-phase1/evidence/records/l4.md`
   (`lane-l4-unattended.js:35-36`).
 - **Expected duration:** about 6 min (plan §10; `lane-l4-unattended.js:546`).
-- **Script status:** written (T049); `--dry-run` exit 0 (T055 item 3). Not run.
+- **Script status:** written (T049); `--dry-run` exit 0 (T055 item 3). Ran 2026-12-13 (`records/l4.md`).
 
 ## L5
 
@@ -183,8 +186,7 @@ Timing readings, alone: wall-clock measurements need an idle machine, with no bu
 - **Record:** P1-02 lateness and P1-20 times under `specs/krate-demo/probes/records/L5/`;
   `specs/krate-demo-phase1/evidence/records/l5.md` (`lane-l5-timing.js:40-43`).
 - **Expected duration:** about 4 min (plan §10; `lane-l5-timing.js:57`).
-- **Script status:** written (T050); `--dry-run` exit 0 (T055 item 3). Not run. Run it only after this workflow has
-  ended, so that no agent is active.
+- **Script status:** written (T050); `--dry-run` exit 0 (T055 item 3). Ran (`records/l5.md`), with no agent active.
 
 ## CI
 
@@ -212,9 +214,8 @@ Only the user triggers CI.
   `specs/krate-demo/probes/records/SC-001/build.md`
 - **Expected duration:** documents only, no run beyond the checker (and T054's one capped build if a spike source
   changed).
-- **Script status:** no script (main loop). Not run. Today `check-records.mjs` on the real records exits 1 with 112
-  errors, every one a lane-pending item (T055 item 2: rule 1 55, rule 2 48, rule 3 2, rule 6 5, rule 9 2). At the
-  time of writing, `results.md` holds 59 lines with `pending: L` and `hosting.md` 22.
+- **Script status:** no script (main loop). Done 2026-12-14 (commit 7a04714e), updated after the L3c and L1 re-runs;
+  `check-records.mjs` exits 0 with 0 errors.
 
 ---
 
@@ -256,6 +257,9 @@ No other SC makes a macOS or Linux claim: the spike is Windows-only by Q3 and DS
 ---
 
 ## Close list (main loop)
+
+Status 2026-12-15: items 1 to 6 are done (item 1: L0 not needed, the bundle was present; item 2: the defect is fixed
+and `check-records.test.mjs` passes). Item 7, CI, waits for the user.
 
 1. **L0 record.** Run `node specs/krate-demo-phase1/evidence/lane-l0-profundum-bundle.js`. With the bundle present it
    builds nothing and asks nothing; it writes `evidence/records/l0-profundum-bundle.md` "not needed" (SC-025). If the
