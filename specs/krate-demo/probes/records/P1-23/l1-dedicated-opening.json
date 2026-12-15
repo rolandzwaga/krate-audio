@@ -5,32 +5,40 @@
   "ok": true,
   "exitCode": 0,
   "seeded": false,
+  "classInfo": {
+    "category": "Audio Module Class",
+    "cid": "94C64960F7E844BEB439A0F395AF84C9",
+    "name": "Profundum",
+    "sdkVersion": "VST 3.8.1",
+    "vendor": "Krate Audio",
+    "version": "1.1.3.1"
+  },
   "checkStarted": {
     "reading2UpdateState": {
-      "path": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-nAuIVY\\appdata\\Krate Audio\\Profundum\\update_state.json",
+      "path": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-C6B2TJ\\appdata\\Krate Audio\\Profundum\\update_state.json",
       "size": 66,
-      "sha256": "b0eb432fe68a0208b388561663dfb5689c5799f3e57e31e0d5314c897fa44fa8"
+      "sha256": "80aeff4d27cb3f8b5e621d6d7ae5e7800ece674050c95c9e2204f8baa73b68f0"
     },
     "reading3UpdateState": {
       "relPath": "Krate Audio/Profundum/update_state.json",
-      "sha256": "b0eb432fe68a0208b388561663dfb5689c5799f3e57e31e0d5314c897fa44fa8",
+      "sha256": "80aeff4d27cb3f8b5e621d6d7ae5e7800ece674050c95c9e2204f8baa73b68f0",
       "size": 66
     },
     "logLines": [
       {
-        "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-nAuIVY\\appdata",
+        "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-C6B2TJ\\appdata",
         "errors": [],
         "event": "appdata_listing",
         "files": [
           {
             "relPath": "Krate Audio/Profundum/update_state.json",
-            "sha256": "b0eb432fe68a0208b388561663dfb5689c5799f3e57e31e0d5314c897fa44fa8",
+            "sha256": "80aeff4d27cb3f8b5e621d6d7ae5e7800ece674050c95c9e2204f8baa73b68f0",
             "size": 66
           }
         ],
-        "ns": "323054852934300",
+        "ns": "460731579984000",
         "thread": "ui",
-        "tid": 65544
+        "tid": 59360
       }
     ],
     "updateStateAppeared": true
@@ -38,14 +46,14 @@
   "capture": {
     "path": "F:/tmp/krate-demo-probes/P1-23/opening.bmp",
     "size": 2304054,
-    "sha256": "df55c00c0d323be5c2fb7f632fb550ba03f62509b1099d1c393b325f3f4c2b26",
+    "sha256": "46c9fbf27f6a71db65edd1ed85573f8089b82f331ca305a17c54c3d68d4388a6",
     "contentScale": 1,
     "width": 960,
     "height": 600,
     "png": {
       "path": "F:/tmp/krate-demo-probes/P1-23/opening.png",
-      "size": 24548,
-      "sha256": "bd455ecf1889eb616345f1657aecd1b4914ca7a6c1964eb04fb6a67596457af4"
+      "size": 24554,
+      "sha256": "de898d6bc7fc2603d2c1fc68af77a882c6a356ca406a9c4916b6efe3183c0847"
     }
   },
   "bannerAnswer": "n",
@@ -57,23 +65,23 @@
     },
     "2": {
       "updateState": {
-        "path": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-nAuIVY\\appdata\\Krate Audio\\Profundum\\update_state.json",
+        "path": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-C6B2TJ\\appdata\\Krate Audio\\Profundum\\update_state.json",
         "size": 66,
-        "sha256": "b0eb432fe68a0208b388561663dfb5689c5799f3e57e31e0d5314c897fa44fa8"
+        "sha256": "80aeff4d27cb3f8b5e621d6d7ae5e7800ece674050c95c9e2204f8baa73b68f0"
       },
       "uiState": "absent",
       "files": [
         {
           "relPath": "Krate Audio/Profundum/update_state.json",
           "size": 66,
-          "sha256": "b0eb432fe68a0208b388561663dfb5689c5799f3e57e31e0d5314c897fa44fa8"
+          "sha256": "80aeff4d27cb3f8b5e621d6d7ae5e7800ece674050c95c9e2204f8baa73b68f0"
         }
       ]
     },
     "3": [
       {
         "relPath": "Krate Audio/Profundum/update_state.json",
-        "sha256": "b0eb432fe68a0208b388561663dfb5689c5799f3e57e31e0d5314c897fa44fa8",
+        "sha256": "80aeff4d27cb3f8b5e621d6d7ae5e7800ece674050c95c9e2204f8baa73b68f0",
         "size": 66
       }
     ]

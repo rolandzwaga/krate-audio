@@ -30,16 +30,16 @@
       "label": "edittarget-b",
       "png": {
         "path": "specs/krate-demo/probes/records/P1-12/edittarget-b.png",
-        "size": 289,
-        "sha256": "80f49eeab891f72435854dba52ecc08df36cd367c30e550f53c60dfa880c73df"
+        "size": 288,
+        "sha256": "5515987bfe6900ebd2737a737cf54f3118b722253ae994ebd403e71a99d7e9fc"
       }
     },
     {
       "label": "edittarget-a",
       "png": {
         "path": "specs/krate-demo/probes/records/P1-12/edittarget-a.png",
-        "size": 292,
-        "sha256": "66c7f70be79a818b819edd26e97dbbd5976e7e31fccc676d45c3c4fb263b9f4d"
+        "size": 291,
+        "sha256": "cb3b2018034249478468d20ea80a04ca573859d3361e70e49215619a0f9ebaaa"
       }
     }
   ]

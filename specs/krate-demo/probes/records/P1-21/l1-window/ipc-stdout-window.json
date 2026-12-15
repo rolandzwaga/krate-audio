@@ -4,7 +4,8 @@
   "window": true,
   "command": "node F:\\projects\\iterum\\apps\\krate-demo\\probes\\ipc\\ipc-probe.mjs --mode stdout --window --allow-window --record F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-21\\l1-window",
   "exe": "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe",
-  "startedAt": "2026-12-13T22:01:05.761Z",
+  "privateTemp": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-ipc-bPM8q7",
+  "startedAt": "2026-12-15T12:14:52.762Z",
   "stdoutGuard": "off",
   "stepFile": "apps/krate-demo/probes/host-spike/steps/l1-window-stdio.json",
   "session": {
@@ -18,11 +19,11 @@
     "ready": {
       "log": "F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P1-21\\l1-window\\stdout-window\\spike-log.jsonl",
       "mode": "window",
-      "pid": 59912,
+      "pid": 61620,
       "port": null,
       "threads": {
-        "ipc": 68796,
-        "ui": 48860
+        "ipc": 89704,
+        "ui": 72780
       },
       "transport": "stdio"
     },
@@ -42,7 +43,15 @@
       "--probe-version",
       "1"
     ],
+    "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-ipc-bPM8q7\\krate-demo-appdata-PuUtEe\\appdata",
     "result": {
+      "seed": {
+        "path": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-ipc-bPM8q7\\krate-demo-appdata-PuUtEe\\appdata\\Krate Audio\\Profundum\\update_state.json",
+        "content": "{\"last_check_epoch\":1797336892}",
+        "sha256Before": "8a1871772304de29ee2544975a4db3c60a79e2e5c650def76dc8d69926581336",
+        "sha256After": "8a1871772304de29ee2544975a4db3c60a79e2e5c650def76dc8d69926581336",
+        "equal": true
+      },
       "calls": [
         {
           "kind": "call",
@@ -104,10 +113,10 @@
     {
       "from": "specs/krate-demo/probes/records/P1-21/l1-window/stdout-window/spike-log.jsonl",
       "path": "F:\\tmp\\krate-demo-probes\\P1-21\\l1-window\\stdout-window\\spike-log.jsonl",
-      "size": 3334081,
-      "sha256": "b8efa149438847c51db9c4676614f1dc8cfa7031f5643b8b5a48213cf4e33546"
+      "size": 3335755,
+      "sha256": "14b7e4182531bb31177f1baf361184ae65841921401366924f6aa397aaf2b34a"
     }
   ],
-  "finishedAt": "2026-12-13T22:02:06.225Z",
+  "finishedAt": "2026-12-15T12:15:53.185Z",
   "pass": true
 }
