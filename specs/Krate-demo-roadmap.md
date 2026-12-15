@@ -609,9 +609,10 @@ This roadmap is the input of the phase workflow `.claude/workflows/krate-demo-ph
     plugin's bundle, so they are in the next lane.
   - *Lanes no agent runs* (the main loop runs them, and asks the user first where an entry says so): a build that
     installs a plugin, pluginval at strictness 5, `tools/gen-screenshots.js` when the default look could have
-    changed, a real-window recording on the desktop, an authoring trial (the user runs an LLM outside the
-    application and returns the file), voice files, clang-tidy on the changed files, the CPU lane, and
-    any CI trigger. Each is a script under `specs/krate-demo-phase<N>/evidence/` with an entry in
+    changed, an authoring trial (the user runs an LLM outside the
+    application and returns the file), voice files, and any CI trigger. clang-tidy on the changed files runs in the
+    native lane; the CPU lane and a real-window recording on the desktop are main-loop lanes run unattended (ruling
+    2026-12-15). Each is a script under `specs/krate-demo-phase<N>/evidence/` with an entry in
     `evidence/lanes.md`; its compliance row stays `pending-lane` until its record exists.
 
 ## Part A — Prove the Risky Assumptions
