@@ -233,29 +233,29 @@
       }
     },
     "Profundum": {
-      "version": "1.1.2",
+      "version": "1.1.3",
       "download_url": "https://krateaudio.com/profundum/",
       "release_notes": "",
-      "tag": "profundum/v1.1.2",
-      "pub_date": "2026-12-14T00:01:13Z",
+      "tag": "profundum/v1.1.3",
+      "pub_date": "2026-12-15T10:52:22Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/profundum/v1.1.2",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/profundum/v1.1.3",
       "description": "Mass Bass Instrument",
-      "notes_markdown": "### Changed\n\n- **Portamento in constant-time mode takes its displayed time at every sample rate** — long glides at 44.1 kHz change by up to 7 %.\n- **The limiter look-ahead is 1.45 ms at every sample rate**, so the reported latency is the same in milliseconds.\n\n### Fixed\n\n- **Automation, pedal and controller edits no longer depend on the host's buffer size** — stepped values take effect at their exact sample and continuous values on the engine grid; Edit Target changes keep every edit.\n- **The reported tail is an exact number of samples** at every rate.\n- **At 96 kHz and above the harmonic cap, the residual notches, the base-band alignment and the compressor sidechain behave as at 44.1 kHz**; the sidechain runs oversampled at 88.2 and 96 kHz.\n- **Envelope times (Resonant / Poly Swell and similar) hold at 192 kHz.**\n- **The Drop lands the same way at 176.4 and 192 kHz as at 44.1 kHz** — the phase lock could bend the drop the other way at those rates, which gave it more low end.\n- **Excitation is as bright at 48 to 192 kHz as at 44.1 kHz** — it read up to 14 % darker at 192 kHz (Harmonic / Envelope Restart and most driven presets); 44.1 kHz is unchanged.\n- **Harmonic Fold, Shape and Character (Crush most of all) sound the same at 48 to 192 kHz as at 44.1 kHz** — their oversampled paths now keep the 44.1 kHz timing in milliseconds, so Crush's hold points fall on the same part of the waveform and the Anchor lines up with the shaped signal as at 44.1 kHz. Harmonic / Envelope Restart read up to 21 % darker at 96 and 192 kHz; 44.1 kHz is unchanged.",
+      "notes_markdown": "### Fixed\n\n- **Dropdown lists opened away from their control on Linux when the editor was zoomed** *(shared editor)* — At any zoom above 100 % a list opened at the zoom factor times its position, pushed back only by the window edge: at 150 %, a dropdown in the middle of the editor opened its list at the right edge. The GUI library placed its Linux menus in window pixels where the editor's unzoomed coordinates were expected. Lists now open at their control at every zoom level. Windows and macOS were not affected.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/profundum/v1.1.2/Profundum-1.1.2-macOS.pkg",
-          "size": 7266309,
-          "sha256": "19b0bb64b6f634ff9169e9b52eb675746b56ed39d3e311808b4b56bb50b0fdfb",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn+WLBwkPU6cv/9jeOSwGGJ8qGmvQelYnZJnaeWaRDT8wId/JDwGNCfkjJZMf4sLxV3BIw8+qpabIaspmIfF9Cwo=\ntrusted comment: krate:1:Profundum:1.1.2:darwin-universal:Profundum-1.1.2-macOS.pkg\nKlIHamLbLa13+3Hf3ePUpL9vcWjaa0jOQD33KosEhNLBN317BHcGGnSX47H/FNb9zpRDI08y97H3Dqu+F5dYAw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/profundum/v1.1.3/Profundum-1.1.3-macOS.pkg",
+          "size": 7268640,
+          "sha256": "e859acd7bae8fde45eaed52b3c4c0a77d08a082e211df9f3fa1a169dc507f894",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn4gciopLwKeTjAlDK91BEscPEGdWSyADz2W49Lm5RW249vo+vmLOGJKZ4mnrq8P+YuzbvilrvqBUKyzab0PKnwM=\ntrusted comment: krate:1:Profundum:1.1.3:darwin-universal:Profundum-1.1.3-macOS.pkg\nPD4DX6/fEoR/4XwBYQcnS5plemnm4XJxQdaoH5ck9AjWWnPMxHUVdZk5/FDszqGvVt18oXkNfIracz1Ec5RyAg==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/profundum/v1.1.2/Profundum-1.1.2-Linux-x64.tar.gz",
-          "size": 1684588,
-          "sha256": "6f197dee449aa8978afb4870dc37957d61c2c863ef1023e37b10b1fa711aa214",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnxitIHhajWTZuRmGJTVfHyj6re34lQeKNw7roSVAMJ+GlDPmk/fYYcHLH5ueC6jv+MKUfFZvYzUWOveJdVyk7A0=\ntrusted comment: krate:1:Profundum:1.1.2:linux-x86_64:Profundum-1.1.2-Linux-x64.tar.gz\nwlsdLhViopBV0QvwFl8LwJtebnio97ysVdocPWcJTEExqa+AJa0kvOMckmCB85OvkDwqy/yTaI10K/HOML/RCQ==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/profundum/v1.1.3/Profundum-1.1.3-Linux-x64.tar.gz",
+          "size": 1684812,
+          "sha256": "6f7ec3b62677fdb557ba3ece171b45a0dd2fcdeef812a3e98f1eedc4a1290498",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrnw/RVKVrvso282Dn7vcYZ+ocSJn0bgy81eFCuLItJMkQCGVUVxRAGgmhhtgrsGnix9btK4EaYe+PNxCzCEgVBQY=\ntrusted comment: krate:1:Profundum:1.1.3:linux-x86_64:Profundum-1.1.3-Linux-x64.tar.gz\n9GTDaam1gMytoccqVwNOPxYyEqK7JU2Q0jFlPpAkxy/zp6veoqxVmk7/WtgU9gJMaON8ReDXe0MD1zyYHAXgCQ==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -264,10 +264,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/profundum/v1.1.2/Profundum-1.1.2-Windows-x64.exe",
-          "size": 3741180,
-          "sha256": "9220480d31180c6301dd8ac4b0a8fea5d43e7c138f0f1db3e882801e13edd0ce",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrnw4IfptYZ33akaNfaMWhMpWTuU4TZ/tOp4NxkJN2Tn470C3Gyoy9ZB9FMeKpCm8lHdFBPtccABAcvNRYTjKMoQU=\ntrusted comment: krate:1:Profundum:1.1.2:windows-x86_64:Profundum-1.1.2-Windows-x64.exe\n45pF5stpXJq4AEK5R59Wkq4tvtVQRus+r9obqHtadkkeDwQL3s+TPfeqBlfDpSzh2YPpg52WQ8/ah5yNs5p/Cg==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/profundum/v1.1.3/Profundum-1.1.3-Windows-x64.exe",
+          "size": 3743202,
+          "sha256": "1a5782bf91353d52b8f311db0e59e1a5deee068b0784ef3a4a4109b4998b6ec8",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn821iwRg1+vEUlzPhnCONDSp6YKxqLpQO/td/MJnpJpfOpRnACHZpW4Bdisb8NgF9eaNSGk7lw3rl/Eih9XQOgE=\ntrusted comment: krate:1:Profundum:1.1.3:windows-x86_64:Profundum-1.1.3-Windows-x64.exe\nm3k6qN2zJO5tmHzMnt0br6vtEvZerRk36UFvZYFuNlZdeq3xzjWGuSoL/dSXoPkNiVXNvaYMz2HyEe8vj9tHCA==\n",
           "format": "inno-exe"
         }
       },
