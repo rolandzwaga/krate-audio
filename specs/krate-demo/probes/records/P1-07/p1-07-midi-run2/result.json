@@ -8,32 +8,13 @@
   "command": "node apps/krate-demo/probes/driver/probe-driver.mjs --steps apps/krate-demo/probes/host-spike/steps/p1-07-midi.json --record P1-07 --variant run2 --out F:\\tmp\\krate-demo-probes\\P1-07\\p1-07-midi-run2 --exe F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_spike.exe",
   "exitCode": 0,
   "timedOut": false,
-  "wallNsProvisional": "59460711400",
+  "wallNsProvisional": "51294321100",
   "childOutputTail": [
     "P1-07: ok (exit 0)"
   ],
   "fr013": {
     "outcome": "identical",
-    "processesBefore": [
-      {
-        "image": "krate_demo_host_spike.exe",
-        "pid": 64824,
-        "plugin": "profundum",
-        "module": "Profundum.vst3"
-      },
-      {
-        "image": "krate_demo_host_spike.exe",
-        "pid": 64124,
-        "plugin": "profundum",
-        "module": "Profundum.vst3"
-      },
-      {
-        "image": "krate_demo_host_spike.exe",
-        "pid": 44408,
-        "plugin": "profundum",
-        "module": "Profundum.vst3"
-      }
-    ],
+    "processesBefore": [],
     "processesAfter": [],
     "listings": [
       "listings-before.json",
@@ -41,13 +22,13 @@
     ]
   },
   "appData": [
-    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-JgQqoL\\krate-demo-appdata-iwf8qD\\appdata"
+    "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-00MbsI\\krate-demo-appdata-7K0oc5\\appdata"
   ],
   "checkRemoved": true,
   "probeRoots": [
     {
-      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-JgQqoL\\krate-demo-appdata-iwf8qD",
-      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-JgQqoL\\krate-demo-appdata-iwf8qD\\appdata",
+      "probeRoot": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-00MbsI\\krate-demo-appdata-7K0oc5",
+      "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-job-00MbsI\\krate-demo-appdata-7K0oc5\\appdata",
       "removedBySpike": true,
       "removedByLauncher": false,
       "checkRemoved": true,
@@ -60,50 +41,50 @@
     {
       "path": "F:\\tmp\\krate-demo-probes\\P1-07\\p1-07-midi-run2\\child-stderr.txt",
       "size": 0,
-      "mtime": "2026-12-13T20:06:29.721Z",
+      "mtime": "2026-12-15T12:40:43.647Z",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
       "path": "F:\\tmp\\krate-demo-probes\\P1-07\\p1-07-midi-run2\\child-stdout.txt",
       "size": 19,
-      "mtime": "2026-12-13T20:06:29.721Z",
+      "mtime": "2026-12-15T12:40:43.647Z",
       "sha256": "ed51d655dfff58ca881632e2fa1f76c191b32e478386c61d4f3c3b44583b485c"
     },
     {
       "path": "F:\\tmp\\krate-demo-probes\\P1-07\\p1-07-midi-run2\\command.txt",
       "size": 305,
-      "mtime": "2026-12-13T20:05:30.330Z",
+      "mtime": "2026-12-15T12:39:52.433Z",
       "sha256": "be2af6e2c61f210763bcb13a463b5f8055b15aa25d177d5ca90dafbefbcc4a1c"
     },
     {
       "path": "F:\\tmp\\krate-demo-probes\\P1-07\\p1-07-midi-run2\\driver-log.jsonl",
-      "size": 69009,
-      "mtime": "2026-12-13T20:05:51.449Z",
-      "sha256": "1fc0b3ed969e6bc42b0231c3f8dd740f12878d15411536161d3ede46c6802f4f"
+      "size": 68867,
+      "mtime": "2026-12-15T12:40:13.633Z",
+      "sha256": "723084fcc83851ac019e0de789c824020c35c0c4c05e2836f6c4037089404119"
     },
     {
       "path": "F:\\tmp\\krate-demo-probes\\P1-07\\p1-07-midi-run2\\run.json",
-      "size": 8801,
-      "mtime": "2026-12-13T20:05:51.470Z",
-      "sha256": "b7e125492bb25f27354dbf9c374ce2a82d07076a1f1028ae7b114e03312a772e"
+      "size": 9067,
+      "mtime": "2026-12-15T12:40:13.650Z",
+      "sha256": "66a6148ec50cd46737edc9b78b59509612955b987f0e7e84f918e41c5678f838"
     },
     {
       "path": "F:\\tmp\\krate-demo-probes\\P1-07\\p1-07-midi-run2\\spike-log.jsonl",
-      "size": 1039607,
-      "mtime": "2026-12-13T20:05:51.452Z",
-      "sha256": "572829b87b7305638ddf8a3b3353b1576f6109bf6b930e6ff002c36752c3dc7f"
+      "size": 1040141,
+      "mtime": "2026-12-15T12:40:13.635Z",
+      "sha256": "7e5a234539d6aac39b29f958361e58b6f547333208b026ff54e5c87ce289683c"
     },
     {
       "path": "F:\\tmp\\krate-demo-probes\\P1-07\\p1-07-midi-run2\\spike-stderr.txt",
       "size": 0,
-      "mtime": "2026-12-13T20:05:30.349Z",
+      "mtime": "2026-12-15T12:39:52.454Z",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
       "path": "F:/tmp/krate-demo-probes/P1-07/run2.wav",
-      "size": 7993402,
-      "mtime": "2026-12-13T20:05:51.375Z",
-      "sha256": "0b2685df877dab3f47edd6b7b4b412099df85e5b6101209dfa92338792e4cfcf"
+      "size": 7997498,
+      "mtime": "2026-12-15T12:40:13.560Z",
+      "sha256": "0fe259e2e55a6cf226cc4b47afdf7443ba57d2b57f4d9345791f96ad30eda941"
     }
   ],
   "analysis": {
@@ -112,7 +93,9 @@
       "exitCode": 0,
       "error": null,
       "strayStdoutBytes": 0,
-      "probeRootRemoved": true
+      "probeRootRemoved": true,
+      "kills": [],
+      "wavMayBeTruncated": false
     },
     "callCount": 199,
     "renders": [
@@ -130,82 +113,82 @@
     },
     "stopSteps": [
       {
-        "block": 3900,
+        "block": 3902,
         "by": "audio",
         "event": "stop_step",
         "name": "note_offs",
         "noteOffs": 0,
-        "ns": "316195125122100",
+        "ns": "462258310202600",
         "step": 1,
         "thread": "ui",
-        "tid": 69672
+        "tid": 43772
       },
       {
-        "blocks": 3903,
+        "blocks": 3905,
         "by": "audio",
         "event": "stop_step",
         "extraBlocks": 2,
-        "lastBlock": 3902,
+        "lastBlock": 3904,
         "name": "extra_blocks",
-        "ns": "316195125158000",
+        "ns": "462258310239300",
         "step": 2,
         "thread": "ui",
-        "tid": 69672
+        "tid": 43772
       },
       {
-        "blocks": 3903,
+        "blocks": 3905,
         "by": "writer",
         "event": "stop_step",
-        "frames": 999168,
+        "frames": 999680,
         "graceful": true,
         "name": "wav_closed",
-        "ns": "316195126661300",
+        "ns": "462258310512100",
         "step": 3,
         "thread": "writer",
-        "tid": 14492
+        "tid": 71204
       },
       {
         "by": "ui",
         "event": "stop_step",
         "name": "deactivate",
-        "ns": "316195127045700",
+        "ns": "462258310824000",
         "setActive": 0,
         "setProcessing": -2147467263,
         "step": 4,
         "thread": "ui",
-        "tid": 69672
+        "tid": 43772
       },
       {
         "detail": "ns is when the call returned; the loop logs each step with its own thread",
         "event": "stop_step",
         "name": "note_offs",
-        "ns": "316195127578800",
-        "requestedNs": "316195107738500",
+        "ns": "462258311164800",
+        "requestedNs": "462258289432000",
         "step": 1,
         "thread": "ui",
-        "tid": 69672,
+        "tid": 43772,
         "via": "ProcessLoop::requestNoteOffsAndStop"
       },
       {
         "detail": "ns is when the call returned; the loop logs each step with its own thread",
         "event": "stop_step",
         "name": "two_blocks",
-        "ns": "316195127599900",
-        "requestedNs": "316195107738500",
+        "ns": "462258311176800",
+        "requestedNs": "462258289432000",
         "step": 2,
         "thread": "ui",
-        "tid": 69672,
+        "tid": 43772,
         "via": "ProcessLoop::requestNoteOffsAndStop"
       },
       {
         "detail": "ns is when the call returned; the loop logs each step with its own thread",
         "event": "stop_step",
         "name": "wav_closed",
-        "ns": "316195127617200",
-        "requestedNs": "316195107738500",
+        "ns": "462258311186600",
+        "requestedNs": "462258289432000",
         "step": 3,
         "thread": "ui",
-        "tid": 69672,
+        "tid": 43772,
         "via": "ProcessLoop::requestNoteOffsAndStop",
         "wavPath": "F:/tmp/krate-demo-probes/P1-07/run2.wav"
       },
@@ -213,32 +196,44 @@
         "detail": "ns is when the call returned; the loop logs each step with its own thread",
         "event": "stop_step",
         "name": "processing_off_inactive",
-        "ns": "316195127632500",
-        "requestedNs": "316195107738500",
+        "ns": "462258311194100",
+        "requestedNs": "462258289432000",
         "step": 4,
         "thread": "ui",
-        "tid": 69672,
+        "tid": 43772,
         "via": "ProcessLoop::requestNoteOffsAndStop"
       },
       {
         "event": "stop_step",
         "name": "editor_closed",
-        "ns": "316195127649800",
+        "ns": "462258311203500",
         "skipped": "editor not open",
         "step": 5,
         "thread": "ui",
-        "tid": 69672
+        "tid": 43772
       },
       {
         "event": "stop_step",
         "name": "plug_provider_released",
-        "ns": "316195201126300",
+        "ns": "462258383426400",
         "step": 6,
         "thread": "ui",
-        "tid": 69672
+        "tid": 43772
+      }
+    ],
+    "stateTransfers": [
+      {
+        "bytes": 626,
+        "event": "state_transfer",
+        "ns": "462237291352600",
+        "thread": "ui",
+        "tid": 43772,
+        "tresult": 0,
+        "where": "FR-020 step 2 (after initialize)"
       }
     ],
     "runFailedLines": [],
+    "tailSamplesAfterSetup": 64870,
     "tailSamples": 64870,
     "baseSample": 96000,
     "notes": [
@@ -247,6 +242,7 @@
         "scheduledSample": 96000,
         "offset": 0,
         "noteOffSample": 144000,
+        "releaseSample": 208870,
         "onset": 96048,
         "relativeOnset": 48,
         "channels": [
@@ -257,7 +253,7 @@
             "preDb": null,
             "postDb": -9.567156517691263,
             "riseDb": 90.43284348230874,
-            "releaseDb": -18.61256478003753
+            "releaseDb": null
           },
           {
             "channel": 1,
@@ -266,7 +262,7 @@
             "preDb": null,
             "postDb": -9.59626013117039,
             "riseDb": 90.4037398688296,
-            "releaseDb": -18.643508240537688
+            "releaseDb": null
           }
         ],
         "onsetOk": true,
@@ -277,6 +273,7 @@
         "scheduledSample": 232870,
         "offset": 136870,
         "noteOffSample": 280870,
+        "releaseSample": 345740,
         "onset": 232966,
         "relativeOnset": 136966,
         "channels": [
@@ -287,7 +284,7 @@
             "preDb": null,
             "postDb": -10.065874013133113,
             "riseDb": 89.93412598686689,
-            "releaseDb": -18.743892740793946
+            "releaseDb": null
           },
           {
             "channel": 1,
@@ -296,7 +293,7 @@
             "preDb": null,
             "postDb": -9.554749506288598,
             "riseDb": 90.4452504937114,
-            "releaseDb": -18.223839107471207
+            "releaseDb": null
           }
         ],
         "onsetOk": true,
@@ -307,6 +304,7 @@
         "scheduledSample": 369740,
         "offset": 273740,
         "noteOffSample": 417740,
+        "releaseSample": 482610,
         "onset": 369788,
         "relativeOnset": 273788,
         "channels": [
@@ -317,7 +315,7 @@
             "preDb": null,
             "postDb": -10.083695167512396,
             "riseDb": 89.91630483248761,
-            "releaseDb": -18.847972271765943
+            "releaseDb": null
           },
           {
             "channel": 1,
@@ -326,7 +324,7 @@
             "preDb": null,
             "postDb": -9.47098809909497,
             "riseDb": 90.52901190090503,
-            "releaseDb": -18.196507730861853
+            "releaseDb": null
           }
         ],
         "onsetOk": true,
@@ -354,85 +352,85 @@
       }
     ],
     "wavPath": "F:/tmp/krate-demo-probes/P1-07/run2.wav",
-    "wavFrames": 999168,
+    "wavFrames": 999680,
     "quotedStopSteps": [
       {
-        "block": 3900,
+        "block": 3902,
         "by": "audio",
         "event": "stop_step",
         "name": "note_offs",
         "noteOffs": 0,
-        "ns": "316195125122100",
+        "ns": "462258310202600",
         "step": 1,
         "thread": "ui",
-        "tid": 69672
+        "tid": 43772
       },
       {
-        "blocks": 3903,
+        "blocks": 3905,
         "by": "audio",
         "event": "stop_step",
         "extraBlocks": 2,
-        "lastBlock": 3902,
+        "lastBlock": 3904,
         "name": "extra_blocks",
-        "ns": "316195125158000",
+        "ns": "462258310239300",
         "step": 2,
         "thread": "ui",
-        "tid": 69672
+        "tid": 43772
       },
       {
-        "blocks": 3903,
+        "blocks": 3905,
         "by": "writer",
         "event": "stop_step",
-        "frames": 999168,
+        "frames": 999680,
         "graceful": true,
         "name": "wav_closed",
-        "ns": "316195126661300",
+        "ns": "462258310512100",
         "step": 3,
         "thread": "writer",
-        "tid": 14492
+        "tid": 71204
       },
       {
         "by": "ui",
         "event": "stop_step",
         "name": "deactivate",
-        "ns": "316195127045700",
+        "ns": "462258310824000",
         "setActive": 0,
         "setProcessing": -2147467263,
         "step": 4,
         "thread": "ui",
-        "tid": 69672
+        "tid": 43772
       },
       {
         "detail": "ns is when the call returned; the loop logs each step with its own thread",
         "event": "stop_step",
         "name": "note_offs",
-        "ns": "316195127578800",
-        "requestedNs": "316195107738500",
+        "ns": "462258311164800",
+        "requestedNs": "462258289432000",
         "step": 1,
         "thread": "ui",
-        "tid": 69672,
+        "tid": 43772,
         "via": "ProcessLoop::requestNoteOffsAndStop"
       },
       {
         "detail": "ns is when the call returned; the loop logs each step with its own thread",
         "event": "stop_step",
         "name": "two_blocks",
-        "ns": "316195127599900",
-        "requestedNs": "316195107738500",
+        "ns": "462258311176800",
+        "requestedNs": "462258289432000",
         "step": 2,
         "thread": "ui",
-        "tid": 69672,
+        "tid": 43772,
         "via": "ProcessLoop::requestNoteOffsAndStop"
       },
       {
         "detail": "ns is when the call returned; the loop logs each step with its own thread",
         "event": "stop_step",
         "name": "wav_closed",
-        "ns": "316195127617200",
-        "requestedNs": "316195107738500",
+        "ns": "462258311186600",
+        "requestedNs": "462258289432000",
         "step": 3,
         "thread": "ui",
-        "tid": 69672,
+        "tid": 43772,
         "via": "ProcessLoop::requestNoteOffsAndStop",
         "wavPath": "F:/tmp/krate-demo-probes/P1-07/run2.wav"
       },
@@ -440,29 +438,29 @@
         "detail": "ns is when the call returned; the loop logs each step with its own thread",
         "event": "stop_step",
         "name": "processing_off_inactive",
-        "ns": "316195127632500",
-        "requestedNs": "316195107738500",
+        "ns": "462258311194100",
+        "requestedNs": "462258289432000",
         "step": 4,
         "thread": "ui",
-        "tid": 69672,
+        "tid": 43772,
         "via": "ProcessLoop::requestNoteOffsAndStop"
       },
       {
         "event": "stop_step",
         "name": "editor_closed",
-        "ns": "316195127649800",
+        "ns": "462258311203500",
         "skipped": "editor not open",
         "step": 5,
         "thread": "ui",
-        "tid": 69672
+        "tid": 43772
       },
       {
         "event": "stop_step",
         "name": "plug_provider_released",
-        "ns": "316195201126300",
+        "ns": "462258383426400",
         "step": 6,
         "thread": "ui",
-        "tid": 69672
+        "tid": 43772
       }
     ]
   },
@@ -475,7 +473,13 @@
     },
     {
       "sc": "SC-010",
-      "name": "tail read from get_tail_samples",
+      "name": "tail read from get_tail_samples after setupProcessing",
+      "pass": true,
+      "detail": "tailSamples 64870"
+    },
+    {
+      "sc": "SC-010",
+      "name": "tail read again from get_tail_samples after the parameter sets",
       "pass": true,
       "detail": "tailSamples 64870"
     },
@@ -543,7 +547,7 @@
       "sc": "SC-017",
       "name": "every probe root gone after the run",
       "pass": true,
-      "detail": "krate-demo-appdata-iwf8qD: removed by the spike"
+      "detail": "krate-demo-appdata-7K0oc5: removed by the spike"
     }
   ],
   "pass": true

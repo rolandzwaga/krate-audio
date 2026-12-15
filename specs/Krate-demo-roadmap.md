@@ -631,6 +631,8 @@ before the format exists, so it is tested in Phase 8, as soon as the format does
 
 ### Phase 1: Host-Control Spike and Decision Record
 
+**Status: ✅ COMPLETE (PENDING-CI: 2 item(s)) (2026-12-15)** — see specs/krate-demo-phase1/compliance.md
+
 **Spec:** `krate-demo-phase1`
 
 The plan's Milestone 1: the smallest possible host experiment, plus the measured answers to the research questions
