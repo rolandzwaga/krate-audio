@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:presentation:v0:event",
+  "type": "object",
+  "required": ["type", "sequence"],
+  "additionalProperties": false,
+  "properties": {
+    "type": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/eventType" },
+    "sequence": { "type": "integer", "minimum": 1 },
+    "elementId": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/elementId" },
+    "state": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/elementState" },
+    "operationId": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/operationId" },
+    "status": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/operationStatus" },
+    "error": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/error" },
+    "schemaRevision": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/schemaRevision" },
+    "schemaGeneration": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/schemaGeneration" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "const": "presentation_state_changed" } }, "required": ["type"] },
+      "then": { "required": ["elementId", "state"], "properties": { "elementId": true, "state": true } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "selected_tab_changed" } }, "required": ["type"] },
+      "then": { "required": ["elementId", "state"], "properties": { "elementId": true, "state": true } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "element_visibility_changed" } }, "required": ["type"] },
+      "then": { "required": ["elementId", "state"], "properties": { "elementId": true, "state": true } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "action_completed" } }, "required": ["type"] },
+      "then": {
+        "required": ["operationId", "status"],
+        "properties": { "operationId": true, "status": { "const": "completed" } }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "action_failed" } }, "required": ["type"] },
+      "then": {
+        "required": ["operationId", "status", "error"],
+        "properties": { "operationId": true, "status": { "enum": ["failed", "cancelled"] }, "error": true }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "schema_changed" } }, "required": ["type"] },
+      "then": {
+        "required": ["schemaRevision", "schemaGeneration"],
+        "properties": { "schemaRevision": true, "schemaGeneration": true }
+      }
+    }
+  ]
+}

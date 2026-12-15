@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:presentation:v0:common",
+  "$defs": {
+    "elementId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^(?!(?:[^.]*\\.){8})(?!.*[^.]{49})(?!.*[0-9]{3})(?!(?:.*[._])?[xywh][0-9]+(?:[._]|$))(?!.*_[0-9]+_[0-9]+(?:[._]|$))(?!(?:.*\\.)?x?(?=[0-9a-f]*[0-9])[0-9a-f]{6,}(?:\\.|$))[a-z](?:[a-z0-9]|_(?=[a-z0-9]))*(?:\\.[a-z](?:[a-z0-9]|_(?=[a-z0-9]))*)*$"
+    },
+    "segmentId": {
+      "type": "string",
+      "maxLength": 48,
+      "pattern": "^(?!.*[0-9]{3})(?!(?:.*_)?[xywh][0-9]+(?:_|$))(?!.*_[0-9]+_[0-9]+(?:_|$))(?!x?(?=[0-9a-f]*[0-9])[0-9a-f]{6,}$)[a-z](?:[a-z0-9]|_(?=[a-z0-9]))*$"
+    },
+    "apiVersion": {
+      "type": "object",
+      "required": ["major", "minor"],
+      "additionalProperties": false,
+      "properties": {
+        "major": { "type": "integer", "minimum": 0 },
+        "minor": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "apiVersionV0": {
+      "type": "object",
+      "required": ["major", "minor"],
+      "additionalProperties": false,
+      "properties": {
+        "major": { "type": "integer", "const": 0 },
+        "minor": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "elementType": {
+      "enum": ["tab", "popup", "panel", "section", "control", "tooltip", "scroll_container", "region"]
+    },
+    "actionType": {
+      "enum": ["select", "open", "close", "expand", "collapse", "highlight", "clear_highlight", "show_tooltip",
+        "hide_tooltip", "scroll_to"]
+    },
+    "capability": {
+      "enum": ["tab_selection", "popup_control", "panel_expansion", "highlighting", "tooltip_control",
+        "scroll_to_element", "state_inspection", "state_restoration", "async_completion", "event_notifications"]
+    },
+    "eventType": {
+      "enum": ["presentation_state_changed", "selected_tab_changed", "element_visibility_changed", "action_completed",
+        "action_failed", "schema_changed"]
+    },
+    "operationStatus": {
+      "enum": ["accepted", "pending", "completed", "failed", "cancelled"]
+    },
+    "errorCode": {
+      "enum": ["unsupported_api_version", "unknown_element", "unsupported_action", "invalid_action_arguments",
+        "editor_unavailable", "element_unavailable", "action_execution_failed", "operation_timeout",
+        "operation_cancelled", "schema_revision_mismatch"]
+    },
+    "stateProperty": {
+      "enum": ["selected", "open", "expanded", "highlighted", "tooltipVisible"]
+    },
+    "operationKind": {
+      "enum": ["perform_presentation_action", "set_presentation_state", "clear_all_highlights",
+        "reset_presentation_state"]
+    },
+    "changeOutcome": {
+      "enum": ["applied", "not_applied", "failed"]
+    },
+    "operationName": {
+      "enum": ["negotiate_presentation_version", "get_presentation_capabilities", "get_lifecycle_status",
+        "get_presentation_schema", "get_presentation_state", "perform_presentation_action", "set_presentation_state",
+        "get_operation_status", "cancel_operation", "clear_all_highlights", "reset_presentation_state"]
+    },
+    "initialStatus": {
+      "enum": ["accepted", "pending", "completed", "failed"]
+    },
+    "operationId": { "type": "integer", "minimum": 1 },
+    "schemaRevision": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+    "schemaGeneration": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+    "timeoutMs": { "type": "integer", "minimum": 1, "maximum": 60000 },
+    "highlight": {
+      "type": "object",
+      "required": ["style", "persistent"],
+      "additionalProperties": false,
+      "properties": {
+        "style": { "$ref": "#/$defs/segmentId" },
+        "persistent": { "type": "boolean" }
+      }
+    },
+    "scrollFraction": {
+      "type": "object",
+      "required": ["vertical", "horizontal"],
+      "additionalProperties": false,
+      "properties": {
+        "vertical": { "type": "number", "minimum": 0, "maximum": 1 },
+        "horizontal": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "elementState": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "selected": { "type": "boolean" },
+        "open": { "type": "boolean" },
+        "expanded": { "type": "boolean" },
+        "visible": { "type": "boolean" },
+        "available": { "type": "boolean" },
+        "highlighted": { "$ref": "#/$defs/highlight" },
+        "tooltipVisible": { "type": "boolean" },
+        "scrollFraction": { "$ref": "#/$defs/scrollFraction" }
+      }
+    },
+    "error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "$ref": "#/$defs/errorCode" },
+        "message": { "type": "string", "maxLength": 512 },
+        "elementId": { "$ref": "#/$defs/elementId" },
+        "action": { "$ref": "#/$defs/actionType" },
+        "property": { "$ref": "#/$defs/stateProperty" },
+        "operationId": { "$ref": "#/$defs/operationId" },
+        "reason": { "$ref": "#/$defs/segmentId" },
+        "expectedSchemaRevision": { "$ref": "#/$defs/schemaRevision" },
+        "actualSchemaRevision": { "$ref": "#/$defs/schemaRevision" },
+        "expectedSchemaGeneration": { "$ref": "#/$defs/schemaGeneration" },
+        "actualSchemaGeneration": { "$ref": "#/$defs/schemaGeneration" }
+      }
+    },
+    "changeResult": {
+      "type": "object",
+      "required": ["elementId", "property", "outcome"],
+      "additionalProperties": false,
+      "properties": {
+        "elementId": { "$ref": "#/$defs/elementId" },
+        "property": { "$ref": "#/$defs/stateProperty" },
+        "outcome": { "$ref": "#/$defs/changeOutcome" },
+        "error": { "$ref": "#/$defs/error" }
+      },
+      "if": { "properties": { "outcome": { "const": "failed" } }, "required": ["outcome"] },
+      "then": { "required": ["error"], "properties": { "error": true } },
+      "else": { "properties": { "error": false } }
+    },
+    "errorResponseV0": {
+      "type": "object",
+      "required": ["apiVersion", "error"],
+      "additionalProperties": false,
+      "properties": {
+        "apiVersion": { "$ref": "#/$defs/apiVersionV0" },
+        "error": { "$ref": "#/$defs/error" }
+      }
+    }
+  }
+}

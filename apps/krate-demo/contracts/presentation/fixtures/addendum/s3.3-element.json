@@ -1,0 +1,11 @@
+{
+  "id": "oscillator.waveform_popup",
+  "type": "popup",
+  "label": "Waveform",
+  "description": "Selects the oscillator waveform",
+  "parent": "main.oscillator_tab",
+  "actions": ["open", "close"],
+  "relatedParameters": [
+    "oscillator.waveform"
+  ]
+}

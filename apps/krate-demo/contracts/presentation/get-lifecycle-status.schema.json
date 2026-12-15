@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:presentation:v0:get-lifecycle-status",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false
+    },
+    "response": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["apiVersion", "editorExists", "editorVisible", "operationsAvailable", "nonTerminalOperations"],
+          "additionalProperties": false,
+          "properties": {
+            "apiVersion": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/apiVersionV0" },
+            "editorExists": { "type": "boolean" },
+            "editorVisible": { "type": "boolean" },
+            "operationsAvailable": { "type": "boolean" },
+            "nonTerminalOperations": { "type": "integer", "minimum": 0, "maximum": 256 }
+          }
+        },
+        { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/errorResponseV0" }
+      ]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "changes": [
+    {
+      "elementId": "main.oscillator_tab",
+      "property": "selected",
+      "value": true
+    },
+    {
+      "elementId": "oscillator.routing_panel",
+      "property": "expanded",
+      "value": true
+    }
+  ]
+}

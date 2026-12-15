@@ -1,0 +1,24 @@
+{
+  "apiVersion": { "major": 0, "minor": 1 },
+  "operationId": 2,
+  "status": "failed",
+  "error": {
+    "code": "invalid_action_arguments",
+    "message": "The property open does not apply to a panel, so no change of the request was applied."
+  },
+  "results": [
+    { "elementId": "main.filter_tab", "property": "selected", "outcome": "not_applied" },
+    {
+      "elementId": "oscillator.routing_panel",
+      "property": "open",
+      "outcome": "failed",
+      "error": {
+        "code": "invalid_action_arguments",
+        "message": "The property open does not apply to a panel.",
+        "elementId": "oscillator.routing_panel",
+        "property": "open"
+      }
+    },
+    { "elementId": "filter.basic_tab", "property": "selected", "outcome": "not_applied" }
+  ]
+}

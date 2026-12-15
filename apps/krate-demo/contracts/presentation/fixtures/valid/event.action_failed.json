@@ -1,0 +1,10 @@
+{
+  "type": "action_failed",
+  "sequence": 5,
+  "operationId": 4,
+  "status": "failed",
+  "error": {
+    "code": "operation_timeout",
+    "message": "The operation did not finish before its timeout."
+  }
+}

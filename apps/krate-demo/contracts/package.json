@@ -1,0 +1,8 @@
+{
+  "name": "krate-demo-contracts",
+  "private": true,
+  "description": "Ajv for the Presentation API wire-schema test (Krate Demo Phase 2, FR-057).",
+  "devDependencies": {
+    "ajv": "8.20.0"
+  }
+}

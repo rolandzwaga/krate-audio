@@ -1,0 +1,12 @@
+{
+  "apiVersion": { "major": 0, "minor": 1 },
+  "operationId": 4,
+  "operation": "perform_presentation_action",
+  "status": "failed",
+  "elementId": "oscillator.waveform_popup",
+  "action": "open",
+  "error": {
+    "code": "operation_timeout",
+    "message": "The popup did not open before the timeout ran out."
+  }
+}

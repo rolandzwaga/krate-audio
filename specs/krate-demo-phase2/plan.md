@@ -164,7 +164,7 @@ stated in each interface method's comment. Every helper is a pure function, call
 
 // Test reach: tools/affected-tests.js does not scan apps/, so a change to a wire schema or to
 // apps/krate-demo/contracts/presentation/fixtures/identifiers.json alone reaches no case by default. Run
-//   node tools/run-gate.js --scope all --share 4 --filter '[presentation]~[long]~[.]' shared_tests   # gate-all-ok: wire schemas under apps/ are outside affected-tests SCAN_ROOTS
+//   node tools/run-gate.js --scope all --share 4 --filter '[presentation]~[long]~[.]~[performance]~[perf]~[benchmark]~[!benchmark]' shared_tests   # gate-all-ok: wire schemas under apps/ are outside affected-tests SCAN_ROOTS
 // and node --test "apps/krate-demo/contracts/presentation/*.test.mjs" (FR-066).
 
 #include <array>
@@ -576,7 +576,7 @@ static_assert(noexcept(presentationRef<P::IPresentationProvider>().negotiatePres
 static_assert(P::isValidElementId("filter.cutoff_control"));
 static_assert(P::parseWireName<P::ElementType>("tab") == P::ElementType::Tab);   // one per table (11)
 // NOLINTNEXTLINE(misc-use-internal-linkage): compiled in an OBJECT library that is never linked; internal linkage would make it an unused function (-Wunused-function / C4505)
-void presentationContractIsolationProbe() noexcept { /* default-construct every structure, call every non-constexpr helper once */ }
+void presentationContractIsolationProbe() noexcept { /* default-construct every structure, call every helper once (FR-062) */ }
 ```
 
 `presentationRef` replaces `std::declval`, which lives in `<utility>`; the TU's only include is the header, and the
@@ -829,7 +829,7 @@ replaces every `\r\n` with `\n` itself, so a caller that forgot `readText` still
 `headerHeadViolations(text)` (FR-022: the first comment line after `#pragma once` must equal
 `// Presentation API contract, v0 proposal (API 0.1). Frozen as v1 by Krate Demo Phase 3. Specification: specs/krate-demo/contracts/presentation-api.md`
 exactly; a second, separate comment block, after a blank line, must contain the exact FR-066 command line
-`node tools/run-gate.js --scope all --share 4 --filter '[presentation]~[long]~[.]' shared_tests` and the marker
+`node tools/run-gate.js --scope all --share 4 --filter '[presentation]~[long]~[.]~[performance]~[perf]~[benchmark]~[!benchmark]' shared_tests` and the marker
 `gate-all-ok:`), and `methodThreadCommentViolations(text, METHODS)` (FR-024: for each of the thirteen method names,
 the comment line directly above its declaration starts with `// Thread:`; a name with no declaration is itself a
 violation). The test reads every text file through `readText(path)` (`fs.readFileSync(path, 'utf8')` with `\r\n` →
@@ -1103,9 +1103,9 @@ are; the new TU includes `allocation_detector.h` only.
   2. `"C:/Program Files/CMake/bin/cmake.exe" --build build/windows-x64-release --config Release --target shared_tests -- -m:2 2>&1 | tee F:/tmp/krate-demo-phase2/build-shared_tests.log`
   3. `node tools/check-build-warnings.js F:/tmp/krate-demo-phase2/build-shared_tests.log` (0; the log must contain
      both new TUs, else touch them and rebuild once).
-  4. `node tools/run-gate.js --share 4 --filter '[presentation]~[long]~[.]' shared_tests` (FR-065).
+  4. `node tools/run-gate.js --share 4 --filter '[presentation]~[long]~[.]~[performance]~[perf]~[benchmark]~[!benchmark]' shared_tests` (FR-065).
   5. Once, for SC-019 (and after any change that touches only `apps/krate-demo/contracts/presentation/`):
-     `node tools/run-gate.js --scope all --share 4 --filter '[presentation]~[long]~[.]' shared_tests   # gate-all-ok: wire schemas under apps/ are outside affected-tests SCAN_ROOTS`
+     `node tools/run-gate.js --scope all --share 4 --filter '[presentation]~[long]~[.]~[performance]~[perf]~[benchmark]~[!benchmark]' shared_tests   # gate-all-ok: wire schemas under apps/ are outside affected-tests SCAN_ROOTS`
      The guard lets it through: the wire schemas are production files outside a `tests/` path
      (`guard-test-scope.js:209-226`, `:342`).
   6. `node tools/header-consumers.js --tag '[presentation]'`: expected `none` (no modified shared header; the new

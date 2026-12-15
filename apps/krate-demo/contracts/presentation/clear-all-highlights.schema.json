@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:presentation:v0:clear-all-highlights",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "timeoutMs": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/timeoutMs" }
+      }
+    },
+    "response": {
+      "type": "object",
+      "required": ["apiVersion", "operationId", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "apiVersion": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/apiVersionV0" },
+        "operationId": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/operationId" },
+        "status": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/initialStatus" },
+        "error": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/error" }
+      },
+      "if": { "properties": { "status": { "const": "failed" } }, "required": ["status"] },
+      "then": { "required": ["error"], "properties": { "error": true } },
+      "else": { "properties": { "error": false } }
+    }
+  }
+}

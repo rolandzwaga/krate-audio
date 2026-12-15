@@ -1,0 +1,119 @@
+{
+  "apiVersion": { "major": 0, "minor": 1 },
+  "pluginId": "example_plugin",
+  "schemaRevision": 1,
+  "schemaGeneration": 1,
+  "elements": [
+    {
+      "id": "main.oscillator_tab",
+      "type": "tab",
+      "label": "Oscillator",
+      "description": "Shows the oscillator page",
+      "actions": ["select", "highlight", "clear_highlight"],
+      "default": { "selected": true }
+    },
+    {
+      "id": "main.filter_tab",
+      "type": "tab",
+      "label": "Filter",
+      "description": "Shows the filter page",
+      "actions": ["select", "highlight", "clear_highlight"]
+    },
+    {
+      "id": "filter.basic_tab",
+      "type": "tab",
+      "label": "Basic",
+      "parent": "main.filter_tab",
+      "actions": ["select", "highlight", "clear_highlight"],
+      "default": { "selected": true }
+    },
+    {
+      "id": "filter.advanced_tab",
+      "type": "tab",
+      "label": "Advanced",
+      "parent": "main.filter_tab",
+      "actions": ["select"]
+    },
+    {
+      "id": "oscillator.waveform_popup",
+      "type": "popup",
+      "label": "Waveform",
+      "description": "Selects the oscillator waveform",
+      "parent": "main.oscillator_tab",
+      "actions": ["open", "close", "highlight", "clear_highlight"],
+      "relatedParameters": ["oscillator.waveform"]
+    },
+    {
+      "id": "oscillator.routing_panel",
+      "type": "panel",
+      "label": "Routing",
+      "parent": "main.oscillator_tab",
+      "actions": ["open", "close", "expand", "collapse", "highlight", "clear_highlight"],
+      "default": { "expanded": false }
+    },
+    {
+      "id": "filter.envelope_section",
+      "type": "section",
+      "label": "Filter Envelope",
+      "parent": "filter.basic_tab",
+      "actions": ["expand", "collapse", "highlight", "clear_highlight"],
+      "default": { "expanded": true }
+    },
+    {
+      "id": "filter.cutoff_control",
+      "type": "control",
+      "label": "Cutoff",
+      "parent": "filter.envelope_section",
+      "actions": ["highlight", "clear_highlight"],
+      "relatedParameters": ["filter.cutoff"],
+      "tags": ["filter"]
+    },
+    {
+      "id": "filter.cutoff_control.tooltip",
+      "type": "tooltip",
+      "label": "Cutoff help",
+      "parent": "filter.cutoff_control",
+      "actions": ["show_tooltip", "hide_tooltip"]
+    },
+    {
+      "id": "filter.advanced_scroll",
+      "type": "scroll_container",
+      "label": "Advanced settings",
+      "parent": "filter.advanced_tab",
+      "actions": ["highlight", "clear_highlight"]
+    },
+    {
+      "id": "filter.drive_region",
+      "type": "region",
+      "label": "Drive",
+      "description": "The drive and saturation area",
+      "parent": "filter.advanced_scroll",
+      "actions": ["highlight", "clear_highlight", "scroll_to"]
+    }
+  ],
+  "actionTypes": [
+    "select",
+    "open",
+    "close",
+    "expand",
+    "collapse",
+    "highlight",
+    "clear_highlight",
+    "show_tooltip",
+    "hide_tooltip",
+    "scroll_to"
+  ],
+  "capabilities": [
+    "tab_selection",
+    "popup_control",
+    "panel_expansion",
+    "highlighting",
+    "tooltip_control",
+    "scroll_to_element",
+    "state_inspection",
+    "state_restoration",
+    "async_completion",
+    "event_notifications"
+  ],
+  "highlightStyles": ["demo_focus"]
+}

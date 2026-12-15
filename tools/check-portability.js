@@ -188,6 +188,11 @@ function pluginFlagsFor(file) {
         flags.push('-I tools', '-I tests/test_helpers');
         flags.push('-DKRATE_DSP_TESTS_DIR=\\"/tmp\\"', '-DPROFUNDUM_PRESETS_DIR=\\"/tmp\\"');
     }
+    // Krate Demo Phase 2 (FR-068): shared_tests defines the wire-schema directory for
+    // test_presentation_contract.cpp; same token-only rule as the directory macros above.
+    if (file.startsWith('plugins/shared/tests/')) {
+        flags.push('-DKRATE_PRESENTATION_WIRE_DIR=\\"/tmp\\"');
+    }
     return flags;
 }
 

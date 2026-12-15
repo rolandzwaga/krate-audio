@@ -1,0 +1,9 @@
+{
+  "type": "element_visibility_changed",
+  "sequence": 3,
+  "elementId": "filter.cutoff_control",
+  "state": {
+    "visible": false,
+    "available": false
+  }
+}
