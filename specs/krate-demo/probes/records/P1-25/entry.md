@@ -1,5 +1,7 @@
+Platform: Windows only (user ruling 2026-12-15).
+
 ### P1-25 — Libraries and frameworks (R3)
-- **Question:** R3 (FR-070, SC-028), plan §20 "VST hosting" item 3: which libraries or frameworks for hosting a VST3 plugin are viable, actively maintained and compatible with the repo's MIT licence and its Windows, macOS and Linux platforms (roadmap R3, `specs/Krate-demo-roadmap.md:449`; source text https://github.com/steinbergmedia/vst3sdk for the baseline)?
+- **Question:** R3 (FR-070, SC-028), plan §20 "VST hosting" item 3: which libraries or frameworks for hosting a VST3 plugin are viable, actively maintained and compatible with the repo's MIT licence (roadmap R3, `specs/Krate-demo-roadmap.md:449`; source text https://github.com/steinbergmedia/vst3sdk for the baseline)?
 - **Procedure:** documentation entry (T036), read on 2026-12-13; the repo files were re-opened this session and each web fact was read from the page named on its line:
   `sed -n 20,35p extern/vst3sdk/pluginterfaces/vst/vsttypes.h`
   `head -5 extern/vst3sdk/LICENSE.txt`

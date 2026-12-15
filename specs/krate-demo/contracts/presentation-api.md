@@ -2,6 +2,8 @@
 
 **Status:** v0 proposal (API 0.1); frozen as v1 by Phase 3.
 
+Platform: Windows only (user ruling 2026-12-15).
+
 This is the specification of the Plugin Presentation API, written for a plugin implementer and for the host side. The
 C++ contract is `plugins/shared/src/presentation/presentation_contract.h` (namespace `Krate::Plugins::Presentation`);
 the JSON wire form is the 15 schema files under `apps/krate-demo/contracts/presentation/`. Requirement numbers
@@ -56,7 +58,9 @@ contract; an implementation or a later revision that breaks one is a defect:
 7. **Observable state:** the host can query and verify the actual presentation state at any time
    (`get_presentation_state`).
 8. **Framework independence:** the contract is independent of the plugin's GUI framework; the header uses the C++20
-   standard library only.
+   standard library only. The header is compiled into the product plugins, which ship on Windows, macOS and Linux and
+   are built there by their own existing CI, so it stays plain portable C++; that is the plugins' build, not a Krate
+   Demo requirement.
 9. **MCP independence:** in the addendum, MCP is a host-facing integration and not part of the plugin interface. Under
    ruling S1 (roadmap lines 188-189) no MCP server is built at all, and what binds is that the plugin contract carries
    no orchestration protocol of any kind: no model, speech or MCP dependency, and no notion of a demonstration file,

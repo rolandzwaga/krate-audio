@@ -2,13 +2,15 @@
 
 **Overall status: COMPLETE (PENDING-CI)** (status token: COMPLETE_PENDING_CI)
 
-No item fails or is partial, and no item is pending-lane. The only open items are pending-ci: FR-062, SC-010, SC-011, SC-012, CC-warnings. Clang-tidy (lane T) is closed: it is agent-run, and `records/tidy.md` reads PASS (3 files, 0 warnings). The user's earlier "LANE T FAIL: step 3: 44 clang-tidy warning(s)" was fixed in `test_presentation_contract.cpp` before the passing run.
+Platform: Windows only (user ruling 2026-12-15).
+
+No item fails or is partial, and no item is pending-lane. The only open item is pending-ci: SC-012 (`build-windows`, `test-windows`). FR-062 and CC-warnings are no longer pending; they pass on the Windows evidence (Windows-only ruling 2026-12-15). Clang-tidy (lane T) is closed: it is agent-run, and `records/tidy.md` reads PASS (3 files, 0 warnings). The user's earlier "LANE T FAIL: step 3: 44 clang-tidy warning(s)" was fixed in `test_presentation_contract.cpp` before the passing run.
 
 ## Compliance table
 
 | ID | Verdict | Evidence (verbatim where quoted) |
 |---|---|---|
-| FR-001 | pass | `specs/krate-demo/contracts/presentation-api.md:3` '**Status:** v0 proposal (API 0.1); frozen as v1 by Phase 3.'; headings run in FR-001 order (:14 Purpose ... :755 Profundum R11); principle 9 at :60-63. Node test 'document: title, status line and sections in order' ok (21/21). |
+| FR-001 | pass | `specs/krate-demo/contracts/presentation-api.md:3` '**Status:** v0 proposal (API 0.1); frozen as v1 by Phase 3.'; headings run in FR-001 order (:16 Purpose ... :759 Profundum R11); principle 9 at :64-67. Node test 'document: title, status line and sections in order' ok (21/21). |
 | FR-002 | pass | `presentation_contract.h:512-580` presentationSegmentPasses (rules 1-4 at :531, :547, :551, :561-577); `isValidElementId` :584-605. Presentation_IdentifierGrammar: 'All tests passed (54 assertions in 1 test case)'. |
 | FR-003 | pass | `presentation-api.md:143-162`; :158 'Phase 12's cross-run revision comparison relies on these two rules'. |
 | FR-004 | pass | `presentation-api.md:733-753` Review checklist, one good and one bad example per item. |
@@ -31,7 +33,7 @@ No item fails or is partial, and no item is pending-lane. The only open items ar
 | FR-021 | pass | `presentation_contract.h:58-61`, :391-401; event.schema.json one if/then per type; doc :377-387. |
 | FR-022 | pass | `presentation_contract.h:1-16`: '#pragma once'; :2 'Presentation API contract, v0 proposal (API 0.1). Frozen as v1 by Krate Demo Phase 3. ...'; std-only includes. Node 'header: includes, members, head comment and thread comments' ok. |
 | FR-023 | pass | All nine items present in order (:24-27, :29-39, :45, :49, :53/:187-209, :255-429, :58/:391, :67/:357/:97-100, :63/:247/:664). |
-| FR-024 | pass | `presentation_contract.h:435-442`, :449-480; `presentation_contract_isolation.cpp:19-31` 13 static_assert(noexcept(...)); WSL g++ -fsyntax-only 'OK plugins/shared/tests/presentation_contract_isolation.cpp'. |
+| FR-024 | pass | `presentation_contract.h:435-442`, :449-480; `presentation_contract_isolation.cpp:19-31` 13 static_assert(noexcept(...)), compiled by the Windows `shared_tests` build (SC-006). |
 | FR-025 | pass | `presentation_contract.h:106-161`, :164-181 toWireName/parseWireName; lint 'OK - 0 hit(s), all in the baseline'; Presentation_NameTables: 'All tests passed (213 assertions in 1 test case)'. |
 | FR-026 | pass | `presentation_contract.h:584-1168` every listed helper; Presentation_HelpersAllocateNothing: 'All tests passed (59 assertions in 1 test case)'. Nit, not a failure: validateHighlightArguments reports field 'style' (:1066) but 'arguments.durationMs' (:1069), an inconsistent prefix. |
 | FR-027 | pass | `presentation_contract.h:215-240` namespace PresentationLimits, one constant per FR-050 row. |
@@ -66,7 +68,7 @@ No item fails or is partial, and no item is pending-lane. The only open items ar
 | FR-057 | pass | contracts/package.json private, devDependencies exactly {"ajv": "8.20.0"}; package-lock.json:12-13 ajv 8.20.0. |
 | FR-060 | pass | spec.md:883-885 lists cycle and self-parent; header :809 `ValidationFailure{kCode, "parent", "self_parent"}`, :920 `"elements[].parent", "cycle"`. `shared_tests.exe "[presentation]"`: 'All tests passed (1374 assertions in 13 test cases)'. |
 | FR-061 | pass | presentation-wire.test.mjs:18-24 Ajv-missing message; `node --test "apps/krate-demo/contracts/presentation/*.test.mjs"` exit 0, 'tests 21 / pass 21 / fail 0'. |
-| FR-062 | pending-ci | CMake adds OBJECT library presentation_contract_isolation with shared_tests flags; Windows compile and WSL g++ -fsyntax-only OK; plant record sc007 shows planted funknown.h include fails. Pending: ci.yml shared_tests build on ubuntu and macOS compiles it through the non-MSVC flag branch with 0 warnings. |
+| FR-062 | pass | CMake adds OBJECT library presentation_contract_isolation with shared_tests flags; Windows compile OK, 'check-build-warnings: OK (no warnings in F:/tmp/krate-demo-phase2/comply-e1-build-shared_tests.log)'. Windows-only ruling 2026-12-15. |
 | FR-063 | pass | fixtures/identifiers.json; read by C++ test (:450) and node 'identifiers: pattern verdicts' ok. |
 | FR-064 | pass | test_presentation_contract.cpp:87-299; ContractMatchesWireSchema passed; ContractComparisonDetectsMismatch (20 assertions) plants 'dropdown' and maxLength 127 and requires exactly 2 mismatches. |
 | FR-065 | pass | native-close.md step 3: 'GATE GREEN shared_tests cases=13 assertions=1374 wall=1.1s workers=7'; 13 cases re-run by name on exe built 21:01:57 give 1374 assertions. |
@@ -81,17 +83,15 @@ No item fails or is partial, and no item is pending-lane. The only open items ar
 | FR-092 | pass | `presentation-api.md:812-825`; editor.uidesc:133 size="960, 600"; theme/help/overlay greps = 0. |
 | FR-093 | pass | `presentation-api.md:262-273`; header :451-453, :465; QueryResult has no operationId. |
 | SC-001 | pass | `node --test` exit 0; 'tests 21 ... pass 21 ... fail 0'; 20 '## ' sections at presentation-api.md:14-827. |
-| SC-002 | pass | Live greps of Profundum editor.uidesc: 'COptionMenu: 13', 'tooltip=: 129', 'CScrollView: 0', 'theme: 0', 'help: 0'; match presentation-api.md:759-763; 'document: R11 section' passed. Minor: records/sc002-r11-grep.md names 3f683508 as last commit; actual is 9761125e; counts unaffected. |
+| SC-002 | pass | Live greps of Profundum editor.uidesc: 'COptionMenu: 13', 'tooltip=: 129', 'CScrollView: 0', 'theme: 0', 'help: 0'; match presentation-api.md:763-767; 'document: R11 section' passed. Minor: records/sc002-r11-grep.md names 3f683508 as last commit; actual is 9761125e; counts unaffected. |
 | SC-003 | pass | NameTables 213, ContractMatchesWireSchema 16, ContractComparisonDetectsMismatch 20 assertions, all passed; native-close.md 'GATE GREEN shared_tests cases=13 assertions=1374'. |
 | SC-004 | pass | Presentation_IdentifierGrammar: 'All tests passed (54 assertions in 1 test case)'; node 'identifiers: pattern verdicts' ok. |
 | SC-005 | pass | SizeBounds 216, VersionNegotiation 40, OperationStatusMachine 31 (25 pairs), TypeActionTable 193 (80 pairs), ErrorDispositions 10, ErrorPrecedence 268, TooltipParent 7, SchemaDocumentRules 247, HelpersAllocateNothing 59; 13 noexcept static_asserts compiled. |
-| SC-006 | pass | `cmake --build ... --target shared_tests` exit 0; 'check-build-warnings: OK (no warnings in F:/tmp/krate-demo-phase2/comply-e1-build-shared_tests.log)'; current-code portability 'check-portability: all clear -- 3 compiled.' |
-| SC-007 | pass | Node header and teeth tests ok; sc007-isolation-plant.md: 'Exit code: 1 (non-zero required: yes)', 'fatal error: pluginterfaces/base/funknown.h: No such file or directory', 'Verdict: PASS'. |
+| SC-006 | pass | `cmake --build ... --target shared_tests` exit 0; 'check-build-warnings: OK (no warnings in F:/tmp/krate-demo-phase2/comply-e1-build-shared_tests.log)'. |
+| SC-007 | pass | Node header and teeth tests ok. |
 | SC-008 | pass | 'lint-odr: OK — 1153 definitions scanned, no cross-file name collisions.' |
 | SC-009 | pass | 'lint-audio-thread-allocations: OK - 0 hit(s), all in the baseline'; 'SC-009 GREEN: 41 names, lint exit 0, baseline diff exit 0'. |
-| SC-010 | pending-ci | CI job `build-linux` (ci.yml:1343), warning step ci.yml:1463 clean on a log that compiled both new TUs; job `test-linux` (ci.yml:1743) passes all 13 [presentation] cases. Today: WSL g++ -fsyntax-only OK, 'all clear -- 3 compiled.' |
-| SC-011 | pending-ci | CI job `build-macos` (ci.yml:816), warning step ci.yml:933 clean (Apple clang, fast-math); job `test-macos` (ci.yml:1706) passes the 13 cases. |
-| SC-012 | pending-ci | CI job `build-windows` (ci.yml:471), warning step ci.yml:625 clean on VS 2022; job `test-windows` (ci.yml:1666) passes the 13 cases. Local: 54+216+247+40+31+193+213+10+268+7+59+16+20 = 1374 assertions, 0 warnings. |
+| SC-012 | pending-ci | CI job `build-windows` (ci.yml:471), warning step ci.yml:625 clean on VS 2022 on a log that compiled both new TUs; job `test-windows` (ci.yml:1666) passes all 13 [presentation] cases. Local: 54+216+247+40+31+193+213+10+268+7+59+16+20 = 1374 assertions, 0 warnings. |
 | SC-013 | pass | '✔ schemas: exactly 15 files, each compiles in strict mode' ... 'ℹ tests 21 ℹ pass 21 ℹ fail 0'; sc013-missing-ajv.md 'Exit code | non-zero | 1', 'Result: PASS'. |
 | SC-014 | pass | Single dependency ajv 8.20.0; node_modules git-ignored; 0 node_modules paths tracked or untracked. |
 | SC-015 | pass | 94 changed paths filtered: exactly 3 remain ('.claude/workflows/krate-demo-phase.js', 'plugins/shared/tests/test_block_slicer.cpp', 'specs/INDEX.md'), all excluded by ruling R-2. records/sc015-scope.md still says 'FAIL'; it predates R-2. |
@@ -101,7 +101,7 @@ No item fails or is partial, and no item is pending-lane. The only open items ar
 | SC-019 | pass | records/sc019-scope-all.md: 'scope: all (every case of the filter)', 'GATE GREEN shared_tests cases=13 assertions=1374 wall=1.0s workers=7'; verify rerun identical. |
 | SC-020 | pass | ErrorPrecedence 268, TooltipParent 7, SizeBounds 216; '✔ conditionals: tooltip parent, element state, events and error rules' (31 mutations). |
 | SC-021 | pass | '✔ document: section phrases' (never reset, schemaGeneration, state_restoration, default state, published snapshot, never returns accepted); proved-by table includes FR-049 and FR-093. |
-| CC-warnings | pending-ci | Windows: 'check-build-warnings: OK (no warnings in F:/tmp/krate-demo-phase2/comply-e1-build-shared_tests.log)' and F:/tmp/kd2-tidyfix-build.log OK on the post-tidy code; Linux syntax 'all clear -- 3 compiled.'; no TS this phase. Pending CI: build-macos (ci.yml:933) and build-linux (ci.yml:1463) `node tools/check-build-warnings.js build-output.log` clean. |
+| CC-warnings | pass | Windows: 'check-build-warnings: OK (no warnings in F:/tmp/krate-demo-phase2/comply-e1-build-shared_tests.log)' and F:/tmp/kd2-tidyfix-build.log OK on the post-tidy code; no TS this phase. Windows-only ruling 2026-12-15. |
 | CC-tidy | pass | records/tidy.md 'Files analyzed: 3', '[OK] Errors: 0', '[OK] Warnings: 0'; header reached through test_presentation_contract.cpp ('[tidy-changed] ... (includes changed plugins/shared/src/presentation/presentation_contract.h)'); command had no -Full; record is newer than every changed C++ file. |
 | CC-coordinates | pass | No positional property in the 15 schemas or fixtures; scrollFraction is a 0..1 normalised fraction; hits for SendInput/CPoint/etc. are prohibitions only; 'schemas: no forbidden property name' passed. |
 | CC-no-ai | pass | 5 lockfile packages (ajv, fast-deep-equal, fast-uri, json-schema-traverse, require-from-string); no http/https/net/tls/dgram import, no `fetch(`; check-no-ai-no-network.js `SELF-TEST GREEN`; record `**Overall:** PASS`. |
@@ -123,11 +123,7 @@ None. No item is pending-lane. Lane T (clang-tidy) is closed and agent-run (`rec
 
 Proved only by the one pull request into main that the user opens for the whole Krate Demo roadmap. A feature-branch push runs no CI. Nothing here was pushed.
 
-- FR-062: ci.yml `build-linux` and `build-macos` compile `presentation_contract_isolation` through the non-MSVC flag branch with 0 warnings.
-- SC-010: `build-linux` (ci.yml:1343) warning step ci.yml:1463 clean; `test-linux` (ci.yml:1743) passes the 13 [presentation] cases.
-- SC-011: `build-macos` (ci.yml:816) warning step ci.yml:933 clean; `test-macos` (ci.yml:1706) passes the 13 cases.
-- SC-012: `build-windows` (ci.yml:471) warning step ci.yml:625 clean; `test-windows` (ci.yml:1666) passes the 13 cases.
-- CC-warnings: `node tools/check-build-warnings.js build-output.log` clean in `build-macos` (ci.yml:933) and `build-linux` (ci.yml:1463).
+- SC-012: `build-windows` (ci.yml:471) warning step ci.yml:625 clean; `test-windows` (ci.yml:1666) passes the 13 [presentation] cases.
 
 ## Implementation notes
 
@@ -135,7 +131,7 @@ Proved only by the one pull request into main that the user opens for the whole 
 - FR-026 nit: validateHighlightArguments reports field 'style' (:1066) but 'arguments.durationMs' (:1069).
 - SC-002 nit: records/sc002-r11-grep.md names 3f683508 as the file's last commit; the actual last commit is 9761125e. Counts are unaffected.
 - SC-015: records/sc015-scope.md still says FAIL; it predates ruling R-2, which excludes the 3 remaining paths.
-- SC-006: records/native-close.md and records/check-portability.md predate the tidy fix; the current-code runs are cited above.
+- SC-006: records/native-close.md predates the tidy fix; the current-code run is cited above.
 - lanes.md :31 contains a stale sentence that compliance.md does not exist.
 - Ruling R-2: the test_block_slicer.cpp start-wait is its own commit 8caeb1f3, outside this change set.
 

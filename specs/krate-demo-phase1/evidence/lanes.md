@@ -1,5 +1,7 @@
 # Krate Demo Phase 1 — lanes that need the user
 
+Platform: Windows only (user ruling 2026-12-15).
+
 No agent runs these lanes. The main loop runs each one only after asking the user (spec "Lanes that need the user";
 plan §10). Every lane script under `specs/krate-demo-phase1/evidence/`:
 - takes the FR-013 listings before and after;
@@ -194,7 +196,7 @@ Only the user triggers CI.
 
 - **SCs:** SC-030 (CI half). The local half passed (T052, `specs/krate-demo/probes/records/SC-030/local.md`).
 - **The user first:** Pushes a pull request to `main`.
-- **Command:** CI runs `.github/workflows/ci.yml` jobs `build-windows`, `build-macos`, `build-linux`. The pull request
+- **Command:** CI runs `.github/workflows/ci.yml` job `build-windows`. The pull request
   triggers it because the root `CMakeLists.txt` changes (`.github/workflows/ci.yml:14-21`, `pull_request` paths list
   `'CMakeLists.txt'`).
 - **Record:** the run's job logs, quoted in compliance (SC-030); see "PENDING-CI" below.
@@ -226,7 +228,6 @@ With reasons (spec "Lanes that need the user"; plan §10 last paragraph):
 - An authoring trial and voice files: no demo-file format yet (Phase 4).
 - The CPU lane (`tools/run-cpu-tests.js`): no C++ timing test case; the phase's wall-clock readings are lane L5.
 - clang-tidy: DS3.
-- A WSL build: the spike is Windows-only (DS1, Q3).
 
 ## CI workflow additions
 
@@ -241,18 +242,13 @@ None.
 
 ---
 
-## PENDING-CI (macOS and Linux evidence; only the user can trigger it)
+## PENDING-CI (Windows CI evidence; only the user can trigger it)
 
 | SC | CI job (`.github/workflows/ci.yml`) | Assertion that proves it |
 |---|---|---|
 | SC-030 | `build-windows` (`:468`, "Windows (MSVC)") | concludes green; "Configure CMake" (`:545`) and "Build All Targets" (`:553`) logs contain no line with `krate_demo_host_spike`; "Compiler warning check" (`:618`) passes |
-| SC-030 | `build-macos` (`:813`, "macOS (Clang)") | as above for steps `:858`, `:867`, `:926` |
-| SC-030 | `build-linux` (`:1340`, "Linux (GCC)") | as above for steps `:1394`, `:1405`, `:1456` |
 
-Every line number re-read in `.github/workflows/ci.yml` this task (job names `:468-469`, `:813-814`, `:1340-1341`;
-step names at the cited lines).
-
-No other SC makes a macOS or Linux claim: the spike is Windows-only by Q3 and DS1 (plan §7 "macOS / Linux").
+Every line number re-read in `.github/workflows/ci.yml` this task (job name `:468-469`; step names at the cited lines).
 
 ---
 
@@ -277,5 +273,5 @@ and `check-records.test.mjs` passes). Item 7, CI, waits for the user.
 6. **Records close** (section above): fill every `pending: L<n>`, give each ruling its FR-083 verdict, then
    `node apps/krate-demo/probes/checks/check-records.mjs` exits 0. Re-run T054's commands if any lane changed a spike
    source (`specs/krate-demo/probes/records/SC-001/build.md`, "Context").
-7. **CI** (the user's choice): a pull request to `main`; quote the three jobs' logs per the PENDING-CI table into
+7. **CI** (the user's choice): a pull request to `main`; quote the `build-windows` job's logs per the PENDING-CI table into
    compliance (SC-030).

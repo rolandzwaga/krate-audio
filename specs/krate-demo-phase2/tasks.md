@@ -6,6 +6,7 @@
 Constraints (lines 2124-2197).
 **Base:** `feat/krate-demo` at `dec15f20`. Untracked at start: `specs/krate-demo-phase2/`.
 **Status:** DRAFT task list, 2026-12-15. Nothing implemented.
+Platform: Windows only (user ruling 2026-12-15).
 
 ---
 
@@ -68,8 +69,7 @@ Constraints (lines 2124-2197).
    - Build only `shared_tests` (and with it the OBJECT library). Never a plugin bundle target.
    - Never run pluginval, `tools/gen-screenshots.js`, a recorder, clang-tidy, `tools/run-cpu-tests.js` or
      `tools/clean-test-output.js`.
-   - Scratch output goes under `F:/tmp/krate-demo-phase2/` and gate output under `F:/tmp/gate/`. Never shut down or
-     restart WSL.
+   - Scratch output goes under `F:/tmp/krate-demo-phase2/` and gate output under `F:/tmp/gate/`.
 3. **No AI, no network at runtime (FR-082).**
    - Nothing added calls a model, a speech service or an MCP library. The only dependency is Ajv 8.20.0 (FR-057).
    - The node test imports no network module (`node:http`, `node:https`, `node:net`, `node:tls`, `node:dgram`) and
@@ -92,7 +92,7 @@ Constraints (lines 2124-2197).
      written, and the result goes into the task's notes.
 7. **One heavy job at a time.**
    - Build: `-- -m:2 /nr:false`. Gate: `--share 4`.
-   - Never a build and a gate together, never two builds, never a WSL job beside a build.
+   - Never a build and a gate together, never two builds, never a `check-portability.js` run beside a build.
    - A command that can run longer than 270 s runs detached with its output in a log. The task waits in calls of at
      most 270 s and reads only the log's last line between waits.
 8. **C++ test discipline.**
@@ -121,10 +121,11 @@ Constraints (lines 2124-2197).
      `--test-name-pattern="<regex>"`.
 - **Tooling lane** (agent):
   - `node --check` on each changed `tools/*.js` file and each new evidence script.
-  - `node tools/check-portability.js`: WSL `g++ -std=c++20 -fsyntax-only` over the changed TUs.
+  - `node tools/check-portability.js`: the commit gate's `g++ -std=c++20 -fsyntax-only` pass over the changed TUs
+    (FR-068).
   - The repo lints the task names, each quoted by its last line.
 - **User lanes** (main loop only, never an agent): **tidy** (clang-tidy on the changed files, SC-017) and **CI**
-  (SC-010 to SC-012). T021 writes the tidy script. T063 writes `specs/krate-demo-phase2/evidence/lanes.md`.
+  (SC-012). T021 writes the tidy script. T063 writes `specs/krate-demo-phase2/evidence/lanes.md`.
 
 ### The wire pointer table (binding on T010, T031, T040, T041, T050)
 
@@ -182,7 +183,7 @@ G1 (sequential)  T001 contracts package + Ajv ─┐
                        │
 G2 [P]           T010 C++ cases (red) · T011 identifiers.json · T012 addendum fixtures · T013/T014/T015 valid fixtures
                  T016 wire test + wire-checks.mjs + bound-table placeholder · T017 doc-requirements.mjs
-                 T018 sc007 · T019 sc009 · T020 sc013 · T021 lane-t-tidy.js · T022 check scripts
+                 T019 sc009 · T020 sc013 · T021 lane-t-tidy.js · T022 check scripts
                        │
 G3 [P]           T030 header bodies + isolation static_asserts · T031 common/element/state/event schemas · T032 the specification
                        │
@@ -349,9 +350,9 @@ It fails because the target is unknown. Record the line in the notes.
 
 **Files:** `tools/check-portability.js` (edit), `specs/krate-demo-phase2/evidence/records/check-portability.md` (new).
 
-**FR / SC:** FR-068, SC-006 (second half). Plan §3.8.
+**FR / SC:** FR-068. Plan §3.8.
 
-**Failing check first.** Run `node tools/check-portability.js` (WSL `g++`) on the tree T002 left. Quote its line for
+**Failing check first.** Run `node tools/check-portability.js` (the commit gate's `g++` pass) on the tree T002 left. Quote its line for
 `plugins/shared/tests/test_presentation_contract.cpp`: `failed`, on the `#error`.
 
 **Implement.**
@@ -364,7 +365,7 @@ It fails because the target is unknown. Record the line in the notes.
 - `node --check tools/check-portability.js` passes.
 - `node tools/check-portability.js` lists `plugins/shared/tests/test_presentation_contract.cpp` and
   `plugins/shared/tests/presentation_contract_isolation.cpp` as `ok`: neither `skipped` nor `failed`.
-  - If WSL `g++` reports `skipped` for a missing Catch2 or nlohmann header, `build/windows-x64-release/_deps` was not
+  - If it reports `skipped` for a missing Catch2 or nlohmann header, `build/windows-x64-release/_deps` was not
     populated. Plan §12 says it is; stop and report.
 - `git diff --stat tools/check-portability.js` shows one hunk.
 - Write `records/check-portability.md` with the before and after lines. The script has no `--self-test`
@@ -375,7 +376,7 @@ It fails because the target is unknown. Record the line in the notes.
 ## G2 — Failing tests, test data and evidence scripts [P]
 
 Every task here creates only its own new files. T010 is the only task in the group that builds C++. No other task
-runs WSL, a build or a gate.
+runs a build or a gate.
 
 ### T010 [P] — `test_presentation_contract.cpp`: the thirteen `[presentation]` cases (red)
 
@@ -847,25 +848,6 @@ column, the eight added "Proved by" rows).
 **Verify.** `node --check` passes. Then a scratchpad one-off imports the module and asserts the counts: 20 sections,
 11 operations (6 yes, 6 query), 10 error rows, 8 steps, 8 initial-state rows, 27 proved-by rows. Quote it.
 
-### T018 [P] — `evidence/sc007-isolation-plant.js` (SC-007)
-
-**Files:** `specs/krate-demo-phase2/evidence/sc007-isolation-plant.js` (new).
-
-**Write** a CommonJS Node script doing plan §3.10's SC-007 procedure, using built-ins only.
-- It refuses to run if `F:/tmp/krate-demo-phase2/isolation-plant/` exists.
-- It copies the header to `<plant>/presentation/presentation_contract.h` and
-  `plugins/shared/tests/presentation_contract_isolation.cpp` to `<plant>/`.
-- It prepends `#include "pluginterfaces/base/funknown.h"\n` to the copied header, directly after `#pragma once`.
-- It runs, via `child_process.spawnSync`,
-  `wsl -e bash -c "cd /mnt/f/tmp/krate-demo-phase2/isolation-plant && g++ -std=c++20 -fsyntax-only -I . presentation_contract_isolation.cpp"`.
-- It requires a non-zero exit and a line containing
-  `fatal error: pluginterfaces/base/funknown.h: No such file or directory`.
-- It deletes the plant dir in `finally`.
-- It writes `specs/krate-demo-phase2/evidence/records/sc007-isolation-plant.md` with the command, the exit code and
-  the quoted line, and exits 1 if either requirement fails.
-
-**Verify.** `node --check` only. T062 runs it (it needs WSL, kept out of G2).
-
 ### T019 [P] — `evidence/sc009-name-uniqueness.js` (SC-009, FR-041)
 
 **Files:** `specs/krate-demo-phase2/evidence/sc009-name-uniqueness.js` (new).
@@ -892,7 +874,7 @@ column, the eight added "Proved by" rows).
 - It writes `records/sc009-name-uniqueness.md` with every name, its hit count and files, the exclusion and its
   reason, and the lint's last line.
 
-**Verify.** `node --check`, then one run against the frozen header (light, no WSL). The record it writes now is
+**Verify.** `node --check`, then one run against the frozen header (light). The record it writes now is
 rewritten by T062.
 
 ### T020 [P] — `evidence/sc013-missing-ajv.js` (SC-013, second half)
@@ -1211,7 +1193,7 @@ every keyword is "unlisted".
 
 **Files:** `.github/workflows/ci.yml` (edit).
 
-**FR / SC:** FR-067; home of SC-010 to SC-012. Plan §3.9.
+**FR / SC:** FR-067; home of SC-012. Plan §3.9.
 
 **Implement.** Add `      - 'apps/krate-demo/contracts/presentation/**'` in three places:
 - after `- 'tests/**'` in `on.push.paths` (line 9);
@@ -1239,7 +1221,7 @@ Run one at a time, each to its own log under `F:/tmp/krate-demo-phase2/`:
 2. Build `shared_tests` (native lane step 1), then `node tools/check-build-warnings.js <log>`: exit 0.
    - The log must show `presentation_contract_isolation.cpp` and `test_presentation_contract.cpp` compiled. If the
      incremental build skipped them, touch both and build once more.
-   - This is SC-006's Windows half.
+   - This is SC-006.
 3. FR-065: `node tools/run-gate.js --share 4 --filter '[presentation]~[long]~[.]~[performance]~[perf]~[benchmark]~[!benchmark]' --out F:/tmp/gate/krate-demo-phase2-close shared_tests`.
    - The last line is `GATE GREEN`, and the shard logs list all 13 case names as passed (SC-003, SC-005).
    - Add `--base dec15f20` if the phase is already committed.
@@ -1249,7 +1231,7 @@ Run one at a time, each to its own log under `F:/tmp/krate-demo-phase2/`:
    - `records/sc019-scope-all.md` quotes the `scope: all (every case of the filter)` line, notes the absence of
      `nothing to run`, lists the 13 cases from the shard logs, and quotes the `GATE GREEN` line.
    - If the hook blocks it, quote the message and stop: never rephrase to get past a hook.
-5. `node tools/check-portability.js`: both new TUs `ok` (SC-006). Rewrite `records/check-portability.md`.
+5. `node tools/check-portability.js`: both new TUs `ok` (FR-068). Rewrite `records/check-portability.md`.
 6. `node tools/lint-odr.js` (SC-008) and `node tools/lint-apple-globals.js`.
 7. Plugin lints (`plugins/shared/` changed): `node tools/lint-plugin-editor-baseline.js`,
    `node tools/lint-plugin-state-paths.js`, `node tools/lint-audio-thread-allocations.js`,
@@ -1262,11 +1244,11 @@ Run one at a time, each to its own log under `F:/tmp/krate-demo-phase2/`:
 
 ### T062 — Wire lane, tooling lints and the evidence one-offs
 
-**Files:** `specs/krate-demo-phase2/evidence/records/` (`wire-test.md`, `sc007-isolation-plant.md`,
+**Files:** `specs/krate-demo-phase2/evidence/records/` (`wire-test.md`,
 `sc009-name-uniqueness.md`, `sc013-missing-ajv.md`, `sc014-package.md`, `sc015-scope.md`, `odr-search.md` (append),
 `sc002-r11-grep.md`, `no-ai-no-network.md`, `pd17-ascii.md`, `lints.md`).
 
-**FR / SC:** FR-041, FR-057, FR-061, FR-080 to FR-082, FR-090 to FR-092; SC-002, SC-007, SC-009, SC-013 to SC-016.
+**FR / SC:** FR-041, FR-057, FR-061, FR-080 to FR-082, FR-090 to FR-092; SC-002, SC-009, SC-013 to SC-016.
 
 Run one at a time:
 1. `npm ci --prefix apps/krate-demo/contracts` (setup), then the full wire lane: `node --check` on the four `.mjs`
@@ -1275,26 +1257,25 @@ Run one at a time:
    - DS10: this test has no CI home until Phase 4's `demo-ci.yml`; the record says so.
 2. `node specs/krate-demo-phase2/evidence/sc013-missing-ajv.js` (SC-013 second half; no other wire run at the same
    time). Afterwards `apps/krate-demo/contracts/node_modules/ajv/package.json` exists again.
-3. `node specs/krate-demo-phase2/evidence/sc007-isolation-plant.js` (SC-007; WSL, nothing else running).
-4. `node specs/krate-demo-phase2/evidence/sc009-name-uniqueness.js` (SC-009).
-5. `node specs/krate-demo-phase2/evidence/check-no-ai-no-network.js` and
+3. `node specs/krate-demo-phase2/evidence/sc009-name-uniqueness.js` (SC-009).
+4. `node specs/krate-demo-phase2/evidence/check-no-ai-no-network.js` and
    `node specs/krate-demo-phase2/evidence/check-pd17-ascii.js`, each after its `--self-test`.
-6. **SC-014.** Repeat T001's checks and rewrite `records/sc014-package.md`.
-7. **SC-015.** Take `git diff --name-only dec15f20` together with `git ls-files --others --exclude-standard`.
+5. **SC-014.** Repeat T001's checks and rewrite `records/sc014-package.md`.
+6. **SC-015.** Take `git diff --name-only dec15f20` together with `git ls-files --others --exclude-standard`.
    - Every path matches rule 1's list; quote the full list in `records/sc015-scope.md`.
    - A path outside the list is a failure: report it, never delete or revert someone else's file.
-8. **SC-016.** Extract every type and free-function name that the header and the two TUs now define. Re-run rule 6's
+7. **SC-016.** Extract every type and free-function name that the header and the two TUs now define. Re-run rule 6's
    grep for any name not already in `records/odr-search.md`, and append the results.
-9. **SC-002.** Re-run the R11 greps of T032 at the current commit. `records/sc002-r11-grep.md` quotes each count and
+8. **SC-002.** Re-run the R11 greps of T032 at the current commit. `records/sc002-r11-grep.md` quotes each count and
    the document line that states it. The counts must be equal.
-10. Lints, each quoted by its last line in `records/lints.md`: `node tools/lint-serial-test-runs.js`,
-    `node tools/lint-test-scope.js`, `node tools/lint-tidy-scope.js` and `node tools/lint-float-bit-goldens.js`.
+9. Lints, each quoted by its last line in `records/lints.md`: `node tools/lint-serial-test-runs.js`,
+   `node tools/lint-test-scope.js`, `node tools/lint-tidy-scope.js` and `node tools/lint-float-bit-goldens.js`.
 
 ### T063 — `evidence/lanes.md`, the PENDING-CI list, and the coverage check
 
 **Files:** `specs/krate-demo-phase2/evidence/lanes.md` (new).
 
-**FR / SC:** SC-010 to SC-012, SC-017; spec "Lanes that need the user"; plan §10.
+**FR / SC:** SC-012, SC-017; spec "Lanes that need the user"; plan §10.
 
 **Write `lanes.md`** with one entry per lane no agent runs. Each entry has: the SC ids, why it needs the user, what
 the user does first, the exact command, and the record file.
@@ -1304,22 +1285,20 @@ the user does first, the exact command, and the record file.
   - Command: `node specs/krate-demo-phase2/evidence/lane-t-tidy.js`.
   - Record: `specs/krate-demo-phase2/evidence/records/tidy.md`.
   - Pass: both TUs in the analysed list, and 0 warnings.
-- **CI (SC-010, SC-011, SC-012).**
+- **CI (SC-012).**
   - First: the user pushes `feat/krate-demo` and opens a PR to `main`. The `apps/krate-demo/contracts/presentation/**`
     and `plugins/**` paths trigger `ci.yml`, and the `ci.yml` change marks `infra`, so every target builds once.
-  - Jobs: `build-windows`, `build-macos`, `build-linux`, `test-windows`, `test-macos`, `test-linux`.
+  - Jobs: `build-windows`, `test-windows`.
   - Record: the job log lines quoted in `specs/krate-demo-phase2/compliance.md`.
 - **Not needed, with reasons** (spec lines 1234-1240): a plugin bundle build, pluginval, `gen-screenshots.js`, a
-  recording, an LLM authoring trial, voice files, the CPU lane, a WSL build.
+  recording, an LLM authoring trial, voice files, the CPU lane.
 
 **PENDING-CI list** (also a section of `lanes.md`). Each SC closes as PENDING-CI with the job and the assertion that
 proves it.
 
 | SC | Job(s) | Assertion that proves it |
 |---|---|---|
-| SC-010 (Linux, GCC) | `build-linux`, `test-linux` | the "Compiler warning check" step is green on a log that compiled `presentation_contract_isolation.cpp` and `test_presentation_contract.cpp`; the shard logs list all 13 `[presentation]` cases as passed |
-| SC-011 (macOS, Apple clang, fast-math) | `build-macos`, `test-macos` | the same two assertions |
-| SC-012 (Windows, MSVC 2022) | `build-windows`, `test-windows` | the same two assertions |
+| SC-012 (Windows, MSVC 2022) | `build-windows`, `test-windows` | the "Compiler warning check" step is green on a log that compiled `presentation_contract_isolation.cpp` and `test_presentation_contract.cpp`; the shard logs list all 13 `[presentation]` cases as passed |
 | (none: DS10) | the wire test has no CI job in this phase | Phase 4's `demo-ci.yml` carries it; the agent run of T062 is its record |
 
 **Coverage check.**
@@ -1327,7 +1306,7 @@ proves it.
   at the end of `lanes.md` under `## Close-out evidence index`.
 - An SC whose proof is missing is reported, never marked.
 - Return done with the note: "deferred to the main loop at close: run `node specs/krate-demo-phase2/evidence/lane-t-tidy.js`
-  (lane tidy, SC-017); the user opens a pull request into `main` for lane CI (SC-010 to SC-012)".
+  (lane tidy, SC-017); the user opens a pull request into `main` for lane CI (SC-012)".
 
 ---
 
@@ -1354,13 +1333,14 @@ proves it.
 | FR-064, SC-003 | T010, T050, T061 | `Presentation_ContractMatchesWireSchema`, `_ContractComparisonDetectsMismatch` |
 | FR-065, FR-066, SC-019 | T002 (header comment), T061 | `records/native-close.md`, `records/sc019-scope-all.md` |
 | FR-067 | T060 | `git diff --numstat`, the two workflow lints |
-| FR-068, SC-006 | T003, T061 | `records/check-portability.md` |
+| FR-068 | T003, T061 | `records/check-portability.md` |
+| SC-006 | T061 | `records/native-close.md` step 2 |
 | FR-080 to FR-082, SC-015 | rules 1 and 3, T022, T062 | `records/sc015-scope.md`, `records/no-ai-no-network.md` |
 | FR-090 to FR-092, SC-002 | T032, T017, T062 | `document: R11 section`; `records/sc002-r11-grep.md` |
 | SC-005 | T010, T030, T061 | the FR-065 gate; the noexcept `static_assert`s compile |
-| SC-007 | T016, T018, T062 | `teeth:`; `records/sc007-isolation-plant.md` |
+| SC-007 | T016 | `header:`; `teeth:` |
 | SC-008 | T061 | `lint-odr.js` exit 0 |
-| SC-010 to SC-012 | T060, T063 | PENDING-CI (lane CI) |
+| SC-012 | T060, T063 | PENDING-CI (lane CI) |
 | SC-016 | T002, T062 | `records/odr-search.md` |
 | SC-017 | T021, T063 | lane tidy, `records/tidy.md` |
 | SC-020 | T010, T016, T031, T032 | `_ErrorPrecedence`, `_TooltipParent`; `conditionals:`; `document:` |

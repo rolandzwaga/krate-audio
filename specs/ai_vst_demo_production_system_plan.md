@@ -4,7 +4,8 @@
 **Status:** Initial architecture proposal
 **Purpose:** Give a coding model enough context to develop a detailed software roadmap, investigate implementation options, and plan an initial prototype.
 **Initial target:** Krate Audio's Profundum instrument plugin
-**Intended scope:** Reusable across Krate Audio plugins and, where practical, across Windows, macOS and Linux.
+**Intended scope:** Reusable across Krate Audio plugins.
+**Platform:** Windows only (user ruling 2026-12-15).
 
 ---
 
@@ -375,7 +376,7 @@ Investigate two routes:
 
 The implementation roadmap should compare these options based on:
 - VST3 support and licensing constraints.
-- Cross-platform support.
+- Platform support (Windows only).
 - Parameter automation/control access.
 - MIDI injection.
 - Plugin state/preset loading.
@@ -889,27 +890,9 @@ Use a manifest with hashes/version identifiers so that outputs can be traced to 
 
 ---
 
-## 17. Cross-platform strategy
+## 17. Platform
 
-Krate Audio plugins run on Windows, macOS and Linux. The system should aim for cross-platform operation, but the first prototype should target one platform to reduce risk.
-
-Separate platform-specific concerns behind adapters:
-- VST host implementation.
-- Window management.
-- GUI/presentation automation.
-- Audio device/capture.
-- OBS integration where platform differences exist.
-
-Keep the following platform-independent:
-- Documentation ingestion.
-- Plugin metadata schema.
-- LLM prompts/planning.
-- Plan schema and validation.
-- Timeline model.
-- Narration representation.
-- Video assembly configuration where possible.
-
-Investigate whether one hosting implementation can cover all target platforms or whether platform-specific host adapters are required.
+Windows only (user ruling 2026-12-15).
 
 ---
 
@@ -1019,7 +1002,7 @@ The coding model should explicitly investigate these questions before committing
 
 ### Audio/video capture
 - Is OBS the best initial capture solution?
-- How can audio capture be made deterministic across platforms?
+- How can audio capture be made deterministic?
 - How should capture latency be measured and corrected?
 - What is the most robust rendering/mixing pipeline?
 
@@ -1110,7 +1093,6 @@ Build the smallest possible host experiment:
 - Add visual callouts and zooms.
 - Add multiple video formats.
 - Add project editing and partial regeneration.
-- Add cross-platform host/capture adapters.
 - Add automated quality checks and publishing presets.
 
 ---
@@ -1583,7 +1565,6 @@ Benefits include:
 
 - Correct positioning regardless of window size.
 - Correct positioning under display scaling.
-- Consistency across operating systems.
 - Compatibility with GUI redesigns.
 - Consistent styling with the plugin's existing visual language.
 - No dependency on screen coordinates.
@@ -1997,7 +1978,6 @@ The implementation should cover:
 - Add conformance tests.
 - Document implementation requirements.
 - Implement the contract in the remaining plugins intended for automated demonstrations.
-- Add compatibility tests across supported operating systems.
 
 **Deliverable:** Consistent Presentation API support across Krate Audio plugins.
 

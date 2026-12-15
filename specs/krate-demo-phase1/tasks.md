@@ -6,6 +6,7 @@
 S1, Q1, Q2, Q3, Q5, Q7, Q12, Q15.
 **Base:** `feat/krate-demo` at `35e99b85`. Untracked at start: `specs/krate-demo-phase1/`.
 **Status:** DRAFT task list, 2026-12-13. Nothing implemented.
+Platform: Windows only (user ruling 2026-12-15).
 
 ---
 
@@ -370,7 +371,7 @@ the exact layout below, which is binding for T028, T034 to T038, T051, T053 and 
   - `## Criteria (plan §7.1)`: a table with the header `| Criterion | Option A: dedicated host | Option B: REAPER | Option B: Carla |`
     and these rows, in this order, with every cell `pending`:
     1. VST3 support and licensing;
-    2. Cross-platform support;
+    2. Platform support (Windows only);
     3. Parameter automation / control access;
     4. MIDI injection;
     5. Plugin state / preset loading;
@@ -382,8 +383,8 @@ the exact layout below, which is binding for T028, T034 to T038, T051, T053 and 
     11. Addendum: invoke the Presentation API;
     12. In-process extension (FR-084).
 
-    Rows 1 to 11 are the roadmap's comparison table (`Krate-demo-roadmap.md`, section "Phase 1 replaces this table",
-    lines 393-406, read this session).
+    Rows 1 to 11 are the roadmap's comparison table (`Krate-demo-roadmap.md`,
+    section "Phase 1 replaces this table", lines 393-406, read this session).
   - `## Research questions`: one `### R<n>` per R1 to R10, R14, R15, R26, R27, each body `pending`.
   - `## Rulings`: one `### Q<n>` per Q1, Q2, Q3, Q5, Q12, Q15, each with `**Verdict:** pending` and
     `**Evidence:** pending`. Q1 adds `**Mechanism:** pending`, used only for "open for the user".
@@ -1238,8 +1239,7 @@ Layout and rule 7 as T034.
   `extern/vst3sdk/LICENSE.txt:1` (SC-028; re-open both and quote the lines).
 - At least two other hosting candidates, each with URL, version and licence, read from their current pages: the JUCE
   `juce_audio_processors` hosting and Carla's backend library. Add any other the docs show as maintained.
-- One line per candidate on maintenance (last release date from its page) and fit with the repo's licensing and
-  platforms.
+- One line per candidate on maintenance (last release date from its page) and fit with the repo's licensing.
 
 Layout as T034.
 **Lane:** as T034.
@@ -1706,8 +1706,7 @@ Also:
   - pluginval and `tools/gen-screenshots.js`: no plugin change;
   - an authoring trial and voice files: no format yet;
   - the CPU lane: no timing test case;
-  - clang-tidy: DS3;
-  - a WSL build: Windows-only spike.
+  - clang-tidy: DS3.
 - **CI workflow additions:** none.
   - `ci.yml` already triggers on `CMakeLists.txt` (`.github/workflows/ci.yml:3-21`, read this session).
   - The spike is OFF by default, so no CI leg builds it (FR-002).
@@ -1717,15 +1716,11 @@ Also:
 
 ---
 
-## PENDING-CI (macOS and Linux evidence; only the user can trigger it)
+## PENDING-CI (Windows CI evidence; only the user can trigger it)
 
 | SC | CI job (`.github/workflows/ci.yml`) | Assertion that proves it |
 |---|---|---|
 | SC-030 | `build-windows` (`:468`, "Windows (MSVC)") | concludes green; "Configure CMake" (`:545`) and "Build All Targets" (`:553`) logs contain no line with `krate_demo_host_spike`; "Compiler warning check" (`:618`) passes |
-| SC-030 | `build-macos` (`:813`, "macOS (Clang)") | as above for steps `:858`, `:867`, `:926` |
-| SC-030 | `build-linux` (`:1340`, "Linux (GCC)") | as above for steps `:1394`, `:1405`, `:1456` |
-
-No other SC makes a macOS or Linux claim: the spike is Windows-only by Q3 and DS1 (plan §7 "macOS / Linux").
 
 ---
 

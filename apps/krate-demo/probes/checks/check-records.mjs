@@ -419,7 +419,7 @@ function baseHosting() {
     header: ['Criterion', 'Option A: dedicated host', 'Option B: REAPER', 'Option B: Carla'],
     rows: [
       row('VST3 support and licensing', 'P1-01', `${docB('reaper', 'vst3')} (REAPER 7.28)`, `${docB('carla', 'vst3')} (Carla 2.5.9)`),
-      row('Cross-platform support', `${SDK_CITATION}; Phase 5 measures macOS and Linux`,
+      row('Platform support (Windows only)', `${SDK_CITATION}`,
         'not verified: the documentation is silent', `${docB('carla', 'platforms')} (Carla 2.5.9)`),
       row('Parameter automation / control access', 'P1-03', `${docB('reaper', 'reascript')} (REAPER 7.28)`,
         `${docB('carla', 'osc')} (Carla 2.5.9)`),
@@ -541,8 +541,8 @@ export const FIXTURES = [
   { id: 'h', rule: 4, mentions: 'Option B: REAPER', why: 'no `Option B: REAPER` column', hosting: (h) => dropColumn(h, REAPER) },
   { id: 'i', rule: 4, mentions: 'Option B: Carla', why: 'no `Option B: Carla` column', hosting: (h) => dropColumn(h, CARLA) },
   {
-    id: 'j', rule: 4, mentions: 'Cross-platform', why: 'an Option B "not verified" with no reason',
-    hosting: (h) => setCell(h, 'Cross-platform', REAPER, 'not verified'),
+    id: 'j', rule: 4, mentions: 'Platform support', why: 'an Option B "not verified" with no reason',
+    hosting: (h) => setCell(h, 'Platform support', REAPER, 'not verified'),
   },
   {
     id: 'k', rule: 4, mentions: 'Audio routing', why: 'an Option B "not verified: too short" (under 3 words)',
