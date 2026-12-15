@@ -960,6 +960,9 @@ These close points the roadmap names but does not pin down. Each binds unless th
     which OBS window capture does not. Recorded with it, as open for Phase 9: ddagrab's whole-monitor run dropped
     frames above the 0.1 % bar Q12 applies to OBS (P1-15), and the two shares are measured over different content
     (the whole monitor against OBS's canvas) with different noise thresholds (P1-14, P1-15).
+    **Update 2026-12-15 (lane L3c):** cropped to the editor's client rectangle, ddagrab dropped 2 frames of 4036,
+    inside the 0.1 % bar, and still recorded the menu and the tooltip (P1-15 `ddagrab-crop/`). The dropped-frame item
+    is closed for the cropped capture; the share comparison over different content stays open for Phase 9.
   - **Q15 (instant set of a non-automatable parameter)** holds if FR-040 shows the processor, the controller and the UI
     all follow an instant set. Otherwise the ruling is overturned toward "a demo file never sets a non-automatable
     parameter".
