@@ -22,7 +22,7 @@ the Presentation API" (:29, in-process access to `IEditController`), Q12 overtur
 (:198-202), D1 "pending: the user's Q1 decision" (:216).
 **Status:** DRAFT, revised after review round 1 (see Review notes); clarifications encoded 2026-12-15 (see
 Clarifications). Specification only, no implementation. Krate Demo is a Windows-only application (user ruling
-2026-12-15, FR-109).
+2026-12-15, FR-109), and the Presentation API is optional and Windows-only (user ruling R-OPT 2026-12-15, FR-110 to FR-118).
 **Date:** 2026-12-15. Verified against `feat/krate-demo` at `a7bcea25` (working tree clean).
 
 ---
@@ -78,6 +78,8 @@ What exists at the end of the phase:
 - Tooling, CMake and CI wiring for the new executable (FR-079 to FR-088).
 - Added in review: sink re-entry (FR-089, section C), automation during presentation (FR-090, section E), the
   transport's thread rule (FR-091, section C, DS12), and the headless spike check (SC-019).
+- Added by the R-OPT ruling of 2026-12-15 (FR-110 to FR-118, SC-025 to SC-029, DS14): the Presentation API is compiled only
+  when the root option `KRATE_PRESENTATION_API` is ON (Windows only), with the guards that keep it out of every product build.
 - Added by the clarifications of 2026-12-15 (FR-101 to FR-109, section N): the popup and tooltip realisation rule and
   its freeze gate, the probe variant bundle, the transport's operation-name ABI, Lane P in the phase tree, the single
   transport in the fixture, unattended main-loop lanes, and Windows only.
@@ -117,7 +119,7 @@ What exists at the end of the phase:
 | Krate editor base | `plugins/shared/src/ui/krate_vst3_editor.h:38` `KrateVST3Editor`; `enableZoom` :44 writes the remembered zoom | The fixture editor derives from it and never calls `enableZoom` |
 | Generic option menu use | `plugins/iterum/src/controller/controller.cpp:855-871` (`setupGenericOptionMenu(true)` through `getPlatformFrame()`) | Precedent for the popup probe's case (b) |
 | Install helpers | `cmake/KratePlugin.cmake`: `krate_plugin_install_to_system` :370-388 (copies to the user VST3 folder when `VSTWORK_COPY_TO_VST3_FOLDER`), `krate_plugin_install_presets` :407, `krate_plugin_set_warnings` :440 | The fixture calls `krate_plugin_set_warnings` only, never an install helper |
-| Root CMake | `CMakeLists.txt`: `ENABLE_ASAN` :141; Catch2 v3.16.1 :438; nlohmann_json v3.12.0 :545-552; `SMTG_CREATE_PLUGIN_LINK OFF` :274; `SMTG_RUN_VST_VALIDATOR OFF` :275; `VSTWORK_BUILD_KRATE_DEMO_PROBES` OFF, WIN32 only, configured "only in its own tree, `build/krate-demo-probes`" :1243-1252 (Phase 1 configures that tree with `-DVSTWORK_COPY_TO_VST3_FOLDER=OFF -DVSTWORK_INSTALL_PRESETS=OFF`, `specs/krate-demo-phase1/plan.md:31`, :260-266) | New option `VSTWORK_BUILD_KRATE_DEMO` (DS3); the phase's build tree (DS13) |
+| Root CMake | `CMakeLists.txt`: `ENABLE_ASAN` :141; Catch2 v3.16.1 :438; nlohmann_json v3.12.0 :545-552; `SMTG_CREATE_PLUGIN_LINK OFF` :274; `SMTG_RUN_VST_VALIDATOR OFF` :275; `VSTWORK_BUILD_KRATE_DEMO_PROBES` OFF, WIN32 only, configured "only in its own tree, `build/krate-demo-probes`" :1243-1252 (Phase 1 configures that tree with `-DVSTWORK_COPY_TO_VST3_FOLDER=OFF -DVSTWORK_INSTALL_PRESETS=OFF`, `specs/krate-demo-phase1/plan.md:31`, :260-266) | New option `KRATE_PRESENTATION_API` (DS3, DS14); the phase's build tree (DS13) |
 | SDK post-build steps | `extern/vst3sdk/cmake/modules/SMTG_AddVST3Library.cmake:198-205`: `smtg_target_run_vst_validator` only `if(SMTG_RUN_VST_VALIDATOR)`, `smtg_target_create_link_to_plugin` only `if(SMTG_CREATE_PLUGIN_LINK)` | The FR-002 configure-time guard |
 | Phase 1 spike | `apps/krate-demo/probes/host-spike/` (CMake :1-20 of its file: `krate_demo_spike_sdk_glue`, `krate_demo_host_spike`); `spike_plug_provider.cpp:32-40` `LoggingConnectionProxy` over `ConnectionProxy`; `rpc_methods.cpp` (editor open / close, steps; `requireWindowMode` :380-384 refuses editor methods in `--mode headless`); module path guard refusing system VST3 folders (P1-01 `sc005-refusals`, run as `--mode headless --transport stdio`, results.md:18-23) | Gains the host-side adapter and presentation RPC methods (FR-027) |
 | Probe records checker | `apps/krate-demo/probes/checks/check-records.mjs`: entry ids P1-01..P1-25 :33, `P1_RE` :43, `isPending` :51, heading regex :73, rule 1 fails on any pending field :171-182 | Extended to `P3-NN` with a registered-pending contract (FR-078) |
@@ -175,16 +177,16 @@ External tools (version and source confirmed):
   fifteen v1 schemas) and plain `int32` / `char8` / FUnknown types only. No `std::` type crosses the boundary, because
   plugin and host may be built by different compilers and runtimes. Each side converts with one C++ codec
   (`presentation_wire_codec`), checked against the wire fixtures.
-- **DS3, build option.** A new root option `VSTWORK_BUILD_KRATE_DEMO` (default ON, Windows only: added
-  under `if(WIN32)`, like the probes) adds `apps/krate-demo/fixture-plugin/`. Phase 5 later adds the host under the
-  same option. The probes keep their own OFF option (`VSTWORK_BUILD_KRATE_DEMO_PROBES`), which only the tree
-  `build/krate-demo-probes` sets (FR-103).
+- **DS3, build option (superseded by R-OPT, DS14).** The root option is `KRATE_PRESENTATION_API` (default OFF, ON is a
+  `FATAL_ERROR` on any OS but Windows), not `VSTWORK_BUILD_KRATE_DEMO`; no option of that name is created. With it ON,
+  `apps/krate-demo/fixture-plugin/` is added. The probes keep their own OFF option
+  (`VSTWORK_BUILD_KRATE_DEMO_PROBES`), which only the tree `build/krate-demo-probes` sets (FR-103). How Phase 5 adds the
+  host is Phase 5's plan; the host is not presentation code and this phase does not decide its option.
 - **DS4, library placement.** The transport adapters and codec are one new STATIC library, `krate_presentation_vst3`,
   defined in `plugins/shared/CMakeLists.txt` from `plugins/shared/src/presentation/vst3/` and
   `plugins/shared/src/presentation/presentation_wire_codec.*`. It is not part of `KratePluginsShared`, so no product
-  plugin links it. Its tests are `shared_tests` cases tagged `[presentation][vst3]`. Code compiled into the product
-  plugins (`plugins/shared`, including `krate_presentation_vst3`, which later plugins link) stays plain portable C++,
-  because the plugins ship on three OSes and their own CI builds them.
+  plugin links it. Its tests are `shared_tests` cases tagged `[presentation][vst3]`. The library is built only when
+  `KRATE_PRESENTATION_API` is ON (FR-111). It is Windows-only code with no portability requirement (FR-117).
 - **DS5, fixture code split.** The fixture's sources (processor, controller, editor, provider) are a static library,
   `krate_demo_fixture_core`, linked by the bundle `KrateDemoFixture` and by `krate_demo_fixture_tests`.
   - Cases that need the module boundary (discovery, version read, factory) load the bundle from the build tree by
@@ -283,11 +285,30 @@ External tools (version and source confirmed):
   `krate-demo-phase.js:594-599`), and the spike exists only in `build/krate-demo-probes` (`CMakeLists.txt:1243-1252`).
   The phase therefore runs its builds and gates in `build/krate-demo-probes`, configured as Phase 1 configured it
   (`specs/krate-demo-phase1/plan.md:31`, :260-263: `VSTWORK_BUILD_KRATE_DEMO_PROBES=ON`,
-  `VSTWORK_COPY_TO_VST3_FOLDER=OFF`, `VSTWORK_INSTALL_PRESETS=OFF`) plus `VSTWORK_BUILD_KRATE_DEMO=ON`. The plan
+  `VSTWORK_COPY_TO_VST3_FOLDER=OFF`, `VSTWORK_INSTALL_PRESETS=OFF`) plus `KRATE_PRESENTATION_API=ON` (R-OPT). The plan
   passes that tree as `args.build_tree {dir, configure}`. All phase targets (FR-088), the spike included, build
-  there, and every `run-gate.js` command passes `--bin build/krate-demo-probes/bin/Release`. Two other trees are
-  used, each alone: `build-asan` (FR-057) and, in lane T only, `build/windows-x64-release`, because
-  `tools/run-cpu-tests.js` reads its fixed `BIN` (`run-cpu-tests.js:64`).
+  there, and every `run-gate.js` command passes `--bin build/krate-demo-probes/bin/Release`. The tree is configured with
+  `-DKRATE_PRESENTATION_API=ON` instead of `VSTWORK_BUILD_KRATE_DEMO=ON` (FR-112). Other trees, each alone:
+  `build-asan` (FR-057, also configured ON) and an OFF tree for SC-029. `build/windows-x64-release` is never configured
+  ON and never builds the fixture, so lane T times the fixture case from `build/krate-demo-probes` (FR-083, SC-008).
+- **DS14, the Presentation API is optional and Windows-only (user ruling R-OPT, 2026-12-15).** Published plugins carry
+  no presentation code; a special Windows build, used for the demonstrations, does.
+  - One root CMake option, `KRATE_PRESENTATION_API`, default OFF. ON adds the compile definition
+    `KRATE_PRESENTATION_API=1` to the targets that use it. ON on any OS but Windows is a `FATAL_ERROR` (FR-110).
+  - Only with ON are built: `krate_presentation_vst3`, every presentation test TU of `shared_tests` (Phase 2's
+    `[presentation]` cases and `presentation_contract_isolation` included), `KrateDemoFixture`,
+    `KrateDemoFixtureProbe`, `KrateDemoFixtureProbe`'s core, `krate_demo_fixture_tests` and the spike's presentation RPC
+    (FR-111). With OFF (every product build, the main tree `build/windows-x64-release` that installs plugins, every
+    macOS and Linux CI leg) none of that is compiled and `shared_tests` has no presentation case.
+  - Trees: `build/krate-demo-probes` is configured ON; `build/windows-x64-release` is never configured ON (FR-112).
+  - Product plugins (from Phase 11) place presentation code only in controller or editor code inside
+    `#if KRATE_PRESENTATION_API` blocks; processor, DSP and anything `process()` reaches never sit inside one, so the
+    presentation build sounds identical to the published plugin (FR-113). Phase 3 adds the guards: a lint (FR-114) and a
+    bundle check (FR-115).
+  - CI keeps the product build OFF and runs the fixture and presentation tests in a Windows-only ON configuration
+    (FR-116).
+  - The demo host loads the presentation build by explicit path from its build tree. It is never installed and keeps the
+    plugin's real UID (FR-118).
 
 ---
 
@@ -445,7 +466,8 @@ External tools (version and source confirmed):
   It contains no plugin-specific name, element id or schema (Cross-Cutting "No plugin-specific knowledge in the host").
 - **FR-027.** The Phase 1 spike links `krate_presentation_vst3` and gains RPC methods that pass a presentation request
   document to the loaded plugin and return its response document: `presentation_supported`, `presentation_call`, and
-  event notifications on its existing notification channel. They carry no screen coordinate and inject no input.
+  event notifications on its existing notification channel. They carry no screen coordinate and inject no input. They
+  are compiled only with `KRATE_PRESENTATION_API` ON (FR-111).
   Probe code is still not tidied (Phase 1 DS3).
 - **FR-028.** For unmodified Profundum, the spike's `presentation_supported` answers `false`. The plugin keeps working:
   parameters, process and editor open / close behave as in P1-01.
@@ -767,7 +789,8 @@ External tools (version and source confirmed):
   The plan may split entries further.
 - **FR-077.** A value filled by a lane reads `pending: lane <L>` until the main loop has run the lane, where `<L>` is a
   lane registered in `specs/krate-demo-phase3/evidence/lanes.md` (T, P or W). A PENDING-CI value reads
-  `pending: CI <job>`, where `<job>` is a job of `.github/workflows/ci.yml` (`build-windows` or `test-windows`).
+  `pending: CI <job>`, where `<job>` is a job of `.github/workflows/ci.yml` (`build-windows`, `test-windows` or
+  `presentation-windows`, the ON job of FR-116; plan R-2, ruled 2026-12-16).
 - **FR-078.** `apps/krate-demo/probes/checks/check-records.mjs` reads `P3-NN` entries as well as `P1-NN` (:33, :43,
   :73) and checks the same layout. Its exit contract becomes exact; the P1 rules (:171-182) are unchanged:
   - Default mode (SC-012): exit 0 when every P3 field that is not pending is complete, and every pending P3 value is
@@ -799,10 +822,17 @@ External tools (version and source confirmed):
     - a `shared_tests` TU is not reported as a consumer of a fixture header.
 - **FR-082.** `tools/run-clang-tidy.ps1` (`ValidateSet` :84) gains the target `krate-demo` (fixture `src` and
   `tests`). `all` includes it. `tools/run-clang-tidy.sh` is not changed: Krate Demo is Windows-only (FR-109). `shared` covers
-  `plugins/shared/src/presentation/vst3`. Phase 5 adds the host to this same target (see Review notes).
-- **FR-083.** `tools/run-cpu-tests.js` `DEFAULT_TARGETS` (:65-70) gains `krate_demo_fixture_tests`. The agent edits
-  the file (it has no self-test) and may run `--check`, which runs no test (:57); only lane T, run by the main loop,
-  runs the timing case.
+  `plugins/shared/src/presentation/vst3`. Phase 5 adds the host to this same target (see Review notes). The compile
+  database the presentation files are analysed from comes from an ON tree (R-OPT): `build/krate-demo-probes`, or
+  `build/windows-ninja` configured ON only if that tree installs nothing (installs OFF, FR-112). Ruled 2026-12-16 (plan
+  R-1): `build/windows-ninja`, reconfigured once ON with `VSTWORK_COPY_TO_VST3_FOLDER` and `VSTWORK_INSTALL_PRESETS`
+  OFF, configure only (a Visual Studio tree writes no `compile_commands.json`).
+- **FR-083.** `tools/run-cpu-tests.js` can time `krate_demo_fixture_tests` from an ON tree. The fixture is not built in
+  `build/windows-x64-release` (FR-112), so the plan chooses one of: a `--bin build/krate-demo-probes/bin/Release` option
+  on `run-cpu-tests.js`, or one case run by name through `tools/pin-perf-cores.ps1` on `build/krate-demo-probes`. A
+  default run of `run-cpu-tests.js` (no suite named) neither fails nor builds for the fixture's absence from the main
+  tree. The agent edits the file (it has no self-test) and may run `--check`, which runs no test (:57); only lane T, run
+  by the main loop, runs the timing case.
 - **FR-084.** `tools/lint-option-menu-popup.js` also scans `apps/krate-demo/fixture-plugin/src`, with a `--self-test`
   case. The popup probe's code, if any of it lives in the fixture, uses the callback form.
 - **FR-085.** `tools/lint-audio-thread-allocations.js --self-test` and the lint itself pass with no new baseline
@@ -810,20 +840,21 @@ External tools (version and source confirmed):
   unresolved name, it is renamed; it is not marked `rt-alloc-ok`. **Ruling 2026-12-15 (user):** the `IBStream::write` override, whose name cannot change, is handled by the pre-sized response stream. `PresentationResponseStream` also implements `ISizeableStream` (`pluginterfaces/base/ibstream.h:72-84`); the controller adapter queries it on the response stream and calls `setStreamSize(bytes)` once before any `write` (no `ISizeableStream` = transport failure); `setStreamSize` does the one allocation (catches `std::bad_alloc`, returns `kOutOfMemory`); `write` copies into the reserved bytes and returns `kResultFalse` past the end, allocating nothing; `getStreamSize` reports the size. The lint's directory sets and baseline stay unchanged; no `presentation` exclusion.
 - **FR-086.** `.github/workflows/ci.yml`:
   - the path filters (:10, :21 and the shared filter) gain `apps/krate-demo/fixture-plugin/**`;
-  - the `build-windows` `TARGETS` list (:559-596) gains `KrateDemoFixture` and `krate_demo_fixture_tests`;
-  - the manifest step selects the suite when the fixture, shared or infra changed;
-  - the bundle is uploaded beside the test binaries, keeping the relative layout that FR-007's resolution rule expects
-    (the bundle at the same path relative to the test executable as in the build tree; the plan reads the CI tree's
-    layout and names the upload paths). Only `build/bin/*_tests.exe` is uploaded today (:684-690), so without this a
-    shard job would have no bundle. Every fixture case then runs in the `test-windows` shard jobs.
+  - (plan R-2, ruled 2026-12-16) one new job, `presentation-windows` (Windows only), configures the ON tree, builds
+    `KrateDemoFixture`, `krate_demo_fixture_tests`, `krate_presentation_vst3` and `shared_tests` there, checks the
+    build log with `tools/check-build-warnings.js`, and runs the tests in place (`ci-test-shard.js`, one shard), so the
+    fixture bundle sits beside the test executable by construction (FR-007) and no artifact is uploaded;
+  - the job runs when the fixture, `plugins/shared` or infra changed; `build-windows` keeps its OFF target list;
+  - the product legs keep `KRATE_PRESENTATION_API` OFF and the fixture and presentation tests are built and run in a
+    Windows-only ON configuration (FR-116).
   The agent edits the file; only the user triggers CI. This wiring is interim: when Phase 5 adds the native build to
   `demo-ci.yml` (created by Phase 4), the fixture's legs move there and leave `ci.yml` in the same step (Review notes).
 - **FR-087.** `lint-odr.js` (`plugins/*/src`, :31-35, unchanged) and the phase workflow's
   native lane run on the changed files and pass. The ODR search of FR-012 covers `apps/` by hand.
 - **FR-088.** The phase's own native targets for the workflow (`native_targets` / `test_targets`,
   `krate-demo-phase.js:294-295`) are `krate_presentation_vst3`, `KrateDemoFixture`, `krate_demo_fixture_tests`,
-  `shared_tests` and `krate_demo_host_spike`. All five build in the one phase tree, `build/krate-demo-probes` (DS13),
-  passed as `args.build_tree`. None installs anything: the tree has `VSTWORK_COPY_TO_VST3_FOLDER=OFF` and
+  `shared_tests` and `krate_demo_host_spike`. All five build in the one phase tree, `build/krate-demo-probes` (DS13), configured with
+  `KRATE_PRESENTATION_API=ON` (FR-112), passed as `args.build_tree`. None installs anything: the tree has `VSTWORK_COPY_TO_VST3_FOLDER=OFF` and
   `VSTWORK_INSTALL_PRESETS=OFF`, and the fixture calls no install helper (FR-002).
 
 ### N. Requirements from the clarifications (2026-12-15)
@@ -894,6 +925,44 @@ External tools (version and source confirmed):
 - **FR-109.** Krate Demo is a Windows application (user ruling 2026-12-15). Every build, test, lane, CI leg and edge
   case of this phase targets Windows with MSVC: `build-windows` and `test-windows` are the only CI legs it touches, and
   no macOS, Linux, WSL, X11 or run-loop-injection item exists in it.
+- **FR-110.** The root `CMakeLists.txt` has the option `KRATE_PRESENTATION_API`, default OFF.
+  - Configuring it ON on any OS but Windows is a `message(FATAL_ERROR ...)`.
+  - ON adds the compile definition `KRATE_PRESENTATION_API=1` to the targets that use it (FR-111); OFF defines nothing.
+  - The option replaces `VSTWORK_BUILD_KRATE_DEMO` (DS3): no option of that name exists.
+- **FR-111.** Only with `KRATE_PRESENTATION_API` ON are these built: `krate_presentation_vst3`, every presentation test
+  TU of `shared_tests` (Phase 2's `[presentation]` cases included) and the `presentation_contract_isolation` target,
+  `KrateDemoFixture`, `KrateDemoFixtureProbe` (still also needing `VSTWORK_BUILD_KRATE_DEMO_PROBES`, FR-103),
+  `krate_demo_fixture_core`, `krate_demo_fixture_tests` and the spike's presentation RPC methods (FR-027). With it OFF none
+  of that code is compiled, `shared_tests` has no presentation case, and no presentation target exists in the tree.
+- **FR-112.** Configured trees.
+  - `build/krate-demo-probes` is configured with `-DKRATE_PRESENTATION_API=ON` (plus the DS13 flags).
+  - `build/windows-x64-release`, the main tree that installs plugins, is never configured ON.
+  - Every tree that is ON installs nothing: `VSTWORK_COPY_TO_VST3_FOLDER=OFF` and `VSTWORK_INSTALL_PRESETS=OFF`.
+  - The plan states, for lane T, how the fixture case is timed from an ON tree (FR-083), and for clang-tidy, which ON
+    tree supplies the compile database (FR-082).
+- **FR-113.** The rule for product plugins (Phase 11 on), written into the "Threads" or "Packaging" note of
+  `presentation-api.md`: a product plugin puts presentation code only in controller or editor code, inside
+  `#if KRATE_PRESENTATION_API` blocks. Processor, DSP and anything `process()` reaches is never inside such a block, so
+  the presentation build sounds identical to the published plugin. No product plugin changes in this phase.
+- **FR-114.** A lint, `tools/lint-presentation-api-guard.js` (the plan may rename it), with `--self-test`, fails when
+  `KRATE_PRESENTATION_API` appears in a processor, DSP or audio-path file: `dsp/include`, `plugins/*/src/processor` and
+  every file the audio-thread lint treats as audio-capable. It is wired into the commit gate (`tools/hooks/guard-ci-gates.js`)
+  and CI. Its self-test has a passing and a failing case for each of those three file classes.
+- **FR-115.** A check, `tools/check-presentation-absent.js` (the plan may rename it), with `--self-test`, proves that a
+  product bundle built with the option OFF contains no presentation code: the bytes of the presentation interface IID
+  (derived from `kPresentationInterfaceUuid`, FR-073) are absent from the bundle's binary. Its self-test has a positive
+  control (a binary containing the IID bytes fails the check) and a negative one. It runs on the `build-windows`
+  bundles in CI (FR-116).
+- **FR-116.** CI. `build-windows` and `test-windows` keep `KRATE_PRESENTATION_API` OFF for the product build, and
+  FR-115 runs on those bundles. The fixture and presentation tests build and run in a Windows-only configuration with the
+  option ON (a separate configure step or job; the plan chooses). macOS and Linux CI never configure it ON, and
+  `shared_tests` there has no presentation case.
+- **FR-117.** The earlier boundary sentence, that plugin-compiled presentation code stays plain portable C++ because the
+  plugins ship on three OSes, is removed everywhere in this phase (spec, plan, tasks, `presentation-api.md`). Presentation
+  code is Windows-only and has no portability requirement; it still uses VSTGUI abstractions where VSTGUI offers them.
+- **FR-118.** The demo host loads the presentation build of a plugin by explicit path from its build tree. That build is
+  never installed and keeps the plugin's real UID (it is the same plugin, not a variant with new class IDs). The fixture
+  keeps its own class IDs (FR-001), because it is not a product plugin.
 
 ---
 
@@ -901,7 +970,7 @@ External tools (version and source confirmed):
 
 Agent-run (Windows, this machine; one heavy job at a time, capped):
 
-- **SC-001.** `KrateDemoFixture`, `krate_demo_fixture_tests`, `krate_presentation_vst3` and `shared_tests` build in
+- **SC-001.** With the tree configured `KRATE_PRESENTATION_API=ON` (FR-112), `KrateDemoFixture`, `krate_demo_fixture_tests`, `krate_presentation_vst3` and `shared_tests` build in
   the phase tree `build/krate-demo-probes` (DS13), together with `krate_demo_host_spike`, with zero warnings
   (`tools/check-build-warnings.js` on the build log reads 0), and no file is written outside the build tree. Checked
   by a recursive listing (path, size, modification time) of these locations, taken before the build, after the
@@ -981,24 +1050,46 @@ Agent-run (Windows, this machine; one heavy job at a time, capped):
   passes in the SC-004 run with its rule that no fixture source uses `IMessage`, `IConnectionPoint` or a custom
   plug-view interface.
 - **SC-023 (Windows only, FR-109).** `git diff a7bcea25 -- .github/workflows/ci.yml` has hunks only in the path
-  filters, `build-windows` and `test-windows`, and `git diff a7bcea25 --stat` lists no change to
+  filters, `build-windows`, `test-windows` and the ON configuration of FR-116, and `git diff a7bcea25 --stat` lists no change to
   `tools/run-clang-tidy.sh` and no file under `tests/test_helpers/`.
 - **SC-024 (realisation rule text, FR-101).** `presentation-api.md` carries the FR-101 rule: a grep finds
   `setupGenericOptionMenu(true)` and the sentence that an API-opened tooltip is a plugin-drawn in-frame view, in its
   "Popups, tooltips and highlights" note.
+- **SC-025 (option, FR-110, FR-112).** `CMakeLists.txt` declares `option(KRATE_PRESENTATION_API ... OFF)` and a
+  `FATAL_ERROR` when it is ON and `WIN32` is false (a grep finds both; a `cmake -P` script case on a non-Windows
+  `CMAKE_SYSTEM_NAME` sees the error). Configuring `build/krate-demo-probes` shows `KRATE_PRESENTATION_API:BOOL=ON` in its
+  `CMakeCache.txt`, and `build/windows-x64-release`'s cache shows OFF or no entry. No option `VSTWORK_BUILD_KRATE_DEMO`
+  exists (grep returns 0).
+- **SC-026 (nothing compiled when OFF, FR-111).** In a tree configured OFF (the plan names it; it installs nothing),
+  `shared_tests` builds and `shared_tests --list-tests "[presentation]"` lists 0 cases; the targets
+  `krate_presentation_vst3`, `KrateDemoFixture`, `KrateDemoFixtureProbe`, `krate_demo_fixture_tests` and
+  `presentation_contract_isolation` are absent from the generated build system; the compile commands contain no
+  `KRATE_PRESENTATION_API=1`. In the ON tree the same listing shows every Phase 2 and Phase 3 `[presentation]` case.
+- **SC-027 (guard lint, FR-113, FR-114).** `node tools/lint-presentation-api-guard.js` exits 0 on the tree and its
+  `--self-test` passes, including a failing case for each of a processor file, a DSP file and an audio-path file that
+  mentions `KRATE_PRESENTATION_API`. `tools/hooks/guard-ci-gates.js` and `ci.yml` invoke it with `--self-test`.
+- **SC-028 (bundle check, FR-115).** `node tools/check-presentation-absent.js --self-test` passes (positive and negative
+  control). Run on a bundle built with the option OFF it exits 0 (no IID bytes). The same check on
+  `KrateDemoFixture.vst3` built ON fails, which proves it can see the interface. `ci.yml` runs it on the
+  `build-windows` bundles.
+- **SC-029 (CI configuration, FR-116, FR-117, FR-118).** `git diff a7bcea25 -- .github/workflows/ci.yml` shows the product
+  build with no `KRATE_PRESENTATION_API=ON`, one Windows-only ON configuration, and no `KRATE_PRESENTATION_API=ON` in any
+  macOS or Linux job. A grep of the spec, plan, tasks and `presentation-api.md` finds no sentence that plugin-compiled
+  presentation code stays portable or ships on three OSes. The spike and the plan's host-loading text name the
+  presentation build by explicit build-tree path, never an install location, and the real UID.
 
 Lanes (run by the main loop, unattended, one at a time and alone; FR-107):
 
 - **SC-008.** Lane T, timing. `specs/krate-demo-phase3/evidence/lane-t-timing.mjs`:
   1. checks, from the process list, that no build, gate, clang-tidy or other agent run is executing, and ends non-zero
      if one is (it asks nobody);
-  2. runs `node tools/run-cpu-tests.js --check --base a7bcea25 krate_demo_fixture_tests` (stale or not-built check,
-     runs nothing, `run-cpu-tests.js:50-57`). If the executable in `build/windows-x64-release` (the script's fixed
-     `BIN`, :64) is stale or missing, it builds `krate_demo_fixture_tests` there, capped (`-m:2 /nr:false`; the
-     fixture installs nothing), and runs `--check` again;
-  3. runs `node tools/run-cpu-tests.js --no-long --base a7bcea25 krate_demo_fixture_tests` alone. If the timing reach
-     does not select the case (state, controller and editor work never seed it), the script runs that one case by
-     name through `tools/pin-perf-cores.ps1` (ruling 2026-12-15); a case that did not run is a fail, never a pass;
+  2. checks that the executable in the ON tree `build/krate-demo-probes/bin/Release` (FR-112) is fresh (the FR-083 form
+     the plan chose). If it is stale or missing it builds `krate_demo_fixture_tests` there, capped (`-m:2 /nr:false`;
+     installs OFF), and checks again. It never builds the fixture in `build/windows-x64-release`;
+  3. times the case alone from that tree: `node tools/run-cpu-tests.js --no-long --base a7bcea25` with the FR-083
+     `--bin` option, or, if the timing reach does not select the case (state, controller and editor work never seed it),
+     that one case by name through `tools/pin-perf-cores.ps1` (ruling 2026-12-15); a case that did not run is a fail,
+     never a pass;
   4. copies the case's printed numbers (FR-055) into the `P3-06` record.
   Pass: `KrateDemoFixture_PresentationDoesNotDelayProcess` passes: the measured p99.9 is at or below the DS9 bar (1.5 x
   the largest of the three baseline p99.9 values, N = 20,000, K = 64), 1,000 operations completed and 0 rejected. If
@@ -1021,10 +1112,11 @@ Lanes (run by the main loop, unattended, one at a time and alone; FR-107):
 
 Windows CI (closes when the user's CI run is green; the job is named):
 
-- **SC-018.** Windows, `build-windows` (:471) and `test-windows` (:1666): `KrateDemoFixture`,
+- **SC-018.** Windows, the ON configuration of FR-116 (build and test legs): `KrateDemoFixture`,
   `krate_demo_fixture_tests`, `krate_presentation_vst3` and `shared_tests` build with zero warnings, and the fixture
-  and `[presentation]` cases pass in CI's environment. The fixture bundle is uploaded beside the test binaries, keeping
-  the relative layout that FR-007's resolution rule expects (FR-086), so every fixture case runs in the shard jobs.
+  and `[presentation]` cases pass in CI's environment. They build and run in place in the
+  `presentation-windows` job (FR-086, plan R-2 ruled 2026-12-16), where the bundle sits beside the test executable as
+  FR-007's resolution rule expects.
 
 ---
 
@@ -1038,7 +1130,7 @@ every gate by the performance filter (FR-055). Only the CI triggers stay with th
 
 | Lane | Script | Why a lane, not a gate | What it does | Fills |
 |---|---|---|---|---|
-| T, timing | `evidence/lane-t-timing.mjs` | A CPU-budget case needs an idle machine (root `CLAUDE.md`) and the CPU lane is not a build-stage step (`krate-demo-phase.js:419`, :708) | The SC-008 steps: refuse if anything else runs; `node tools/run-cpu-tests.js --check --base a7bcea25 krate_demo_fixture_tests`, a capped rebuild of `krate_demo_fixture_tests` in `build/windows-x64-release` if stale or missing (installs nothing); then `node tools/run-cpu-tests.js --no-long --base a7bcea25 krate_demo_fixture_tests` alone; copies the FR-055 numbers into the record | `P3-06`, SC-008 |
+| T, timing | `evidence/lane-t-timing.mjs` | A CPU-budget case needs an idle machine (root `CLAUDE.md`) and the CPU lane is not a build-stage step (`krate-demo-phase.js:419`, :708) | The SC-008 steps: refuse if anything else runs; the stale-or-missing check of `krate_demo_fixture_tests` in `build/krate-demo-probes/bin/Release` and a capped rebuild there if needed (never in `build/windows-x64-release`, FR-112); then the timing case alone through the FR-083 route (`run-cpu-tests.js` with `--bin build/krate-demo-probes/bin/Release`, or the one case by name through `tools/pin-perf-cores.ps1`), exactly as SC-008 steps 2 and 3 say; copies the FR-055 numbers into the record | `P3-06`, SC-008 |
 | P, Profundum not supported | `evidence/lane-p-profundum.mjs` | The product plugin is built and loaded only here, never in a gate (Safety) | Builds `Profundum` in `build/krate-demo-probes` with installs OFF (FR-105), lists the system locations before and after, then runs the single hidden case by its name, `krate_demo_fixture_tests "KrateDemoFixture_ProfundumNotSupported"` (root `CLAUDE.md`: a direct run only for "a single case by name"), and the spike's `presentation_supported` on the bundle | `P3-07`, SC-014 |
 | W, window, popup and capture | `evidence/lane-w-window.mjs` | A real window on the desktop, and a recording (FR-108) | Builds nothing. Runs the spike from `build/krate-demo-probes` in window mode on the build-tree `KrateDemoFixtureProbe.vst3` and `KrateDemoFixture.vst3`, then the FR-060 and FR-062 to FR-064 steps with FFmpeg 9.1 `ddagrab` (cropped and whole monitor). Writes frames, hashes and timings; the main loop judges each frame | `P3-08`, `P3-09`, SC-015 |
 | CI | none (the user triggers) | Every CI trigger is the user's account | The Windows CI legs | SC-018, `pending: CI <job>` rows |
@@ -1128,6 +1220,10 @@ No demo-file schema exists yet, so `FORMAT.md` is not touched.
 | Lane precondition fails (another job running, no interactive desktop) | The lane script ends non-zero naming the reason; it never prompts (FR-107) |
 | Headless frame with no platform frame | The fixture's popup path never calls `COptionMenu::popup` (`coptionmenu.cpp:540`) (FR-061) |
 | CI shard job without the fixture bundle | Prevented by FR-086 |
+| `KRATE_PRESENTATION_API` ON on macOS or Linux | Configure `FATAL_ERROR` (FR-110) |
+| Product build (option OFF) | No presentation target, no presentation `shared_tests` case, no presentation IID in the bundle (FR-111, FR-115, SC-026, SC-028) |
+| `KRATE_PRESENTATION_API` in a processor, DSP or audio-path file | The guard lint fails (FR-114, SC-027) |
+| `run-cpu-tests.js` default run in a tree without the fixture | No failure for the missing fixture executable (FR-083) |
 | Bundle path resolves outside the build tree | The case fails before loading (FR-007) |
 | Build-tree `Profundum.vst3` absent or stale | Lane P builds it itself in `build/krate-demo-probes` with installs OFF (FR-105); a path outside that tree fails before loading (FR-059) |
 
@@ -1152,7 +1248,8 @@ No demo-file schema exists yet, so `FORMAT.md` is not touched.
 | Transport and codec cases | `plugins/shared/tests/` (`[presentation][vst3]`) | `shared_tests` cases |
 | Spike presentation RPC methods | `apps/krate-demo/probes/host-spike/src/` | Probe code |
 | v1 lock manifest | `apps/krate-demo/contracts/presentation/v1.lock.json` | JSON |
-| Root option `VSTWORK_BUILD_KRATE_DEMO` | `CMakeLists.txt` | CMake |
+| Root option `KRATE_PRESENTATION_API` (replaces `VSTWORK_BUILD_KRATE_DEMO`) | `CMakeLists.txt` | CMake |
+| Guard lint and bundle check (FR-114, FR-115) | `tools/lint-presentation-api-guard.js`, `tools/check-presentation-absent.js` (names may change in the plan), each with `--self-test` | Node |
 | Lane scripts and lane register | `specs/krate-demo-phase3/evidence/lane-t-timing.mjs`, `lane-p-profundum.mjs`, `lane-w-window.mjs`, `lanes.md` | Node, Markdown |
 | P3 probe entries and records | `specs/krate-demo/probes/results.md`, `specs/krate-demo/probes/records/P3-NN/` | Markdown, JSON, PNG |
 
@@ -1167,7 +1264,7 @@ hits each): `IPresentationTransport`, `PresentationControllerAdapter`, `Presenta
 ## Open questions
 
 None. The roadmap defers no decision to this spec. The DS1 to DS13 decisions above are this spec's own; the user ruled
-on DS9 (the audio-bar statistic, margin, N and K) and on every clarification question (see Clarifications). Q1 / D1
+on DS9 (the audio-bar statistic, margin, N and K) and on every clarification question (see Clarifications). The user ruled R-OPT (DS14) on 2026-12-15. Q1 / D1
 is open for the user (hosting.md:216), but it is not deferred to this phase, and nothing here depends on it.
 
 ---
@@ -1191,7 +1288,7 @@ Review round 1 (2026-12-15), the decisions behind the revision:
 - **Phase 3 takes the fixture half of a Phase 5 item (roadmap :977-978).** Phase 5 lists "Root `CMakeLists.txt` gains
   `apps/krate-demo/host` and `apps/krate-demo/fixture-plugin` behind an option; `tools/run-clang-tidy.ps1` and `.sh`
   gain a `demo-host` target; `demo-ci.yml` gains the native build". Phase 3 needs the fixture now, so it takes the
-  fixture half: the option `VSTWORK_BUILD_KRATE_DEMO` (DS3), the clang-tidy target (FR-082) and the CI wiring
+  fixture half: the option `KRATE_PRESENTATION_API` (DS14), the clang-tidy target (FR-082) and the CI wiring
   (FR-086). To prevent a duplicate in Phase 5:
   - Phase 5 adds `apps/krate-demo/host` under the same option, not a second one;
   - the clang-tidy target is named `krate-demo`, not the roadmap's `demo-host`, because it covers the fixture as well
@@ -1263,3 +1360,18 @@ and the enforcing ids.
   account. Lanes P (Profundum not supported) and T (timing through `run-cpu-tests`) are main-loop lanes; lane W (real
   window and `ddagrab` capture on this Windows desktop) is a main-loop lane too, described so that it runs unattended.
   [FR-062, FR-064, FR-077, FR-078, FR-107, FR-108, SC-008, SC-014, SC-015]
+- R-OPT, is the Presentation API optional? A: user ruling 2026-12-15, yes, and Windows-only, so published plugins carry no
+  presentation code. (1) Root option `KRATE_PRESENTATION_API`, default OFF, ON on any OS but Windows is a FATAL_ERROR, ON
+  adds `KRATE_PRESENTATION_API=1`. (2) Only with ON are built `krate_presentation_vst3`, every presentation test TU of
+  `shared_tests` (Phase 2's cases and `presentation_contract_isolation` included), `KrateDemoFixture`,
+  `KrateDemoFixtureProbe`, `krate_demo_fixture_tests` and the spike's presentation RPC; with OFF (every product build, the
+  main tree `build/windows-x64-release`, every macOS and Linux CI leg) none is compiled. (3) `build/krate-demo-probes` is
+  configured ON, `build/windows-x64-release` never; the plan decides how lane T times the fixture case from an ON tree
+  and which ON tree supplies clang-tidy's compile database (`build/windows-ninja` only if it installs nothing). (4) Product
+  plugins (Phase 11 on) put presentation code only in controller or editor code inside `#if KRATE_PRESENTATION_API`; the
+  processor, DSP and the audio path never; Phase 3 adds the guard lint and the bundle-absence check, each with
+  `--self-test`. (5) CI keeps the product build OFF and runs the fixture and presentation tests in a Windows-only ON
+  configuration. (6) The boundary sentence about portable plugin-compiled presentation code is removed everywhere. (7) The
+  demo host loads the presentation build by explicit path from its build tree; never installed; real UID.
+  [FR-110, FR-111, FR-112, FR-113, FR-114, FR-115, FR-116, FR-117, FR-118, FR-082, FR-083, FR-086, FR-088, SC-001, SC-008,
+  SC-018, SC-023, SC-025, SC-026, SC-027, SC-028, SC-029]
