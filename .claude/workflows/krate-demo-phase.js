@@ -363,7 +363,7 @@ const COMPLY_SCHEMA = {
         properties: {
           id: { type: 'string', description: 'FR-xxx, SC-xxx or CC-xxx' },
           verdict: { type: 'string', enum: ['pass', 'fail', 'partial', 'pending-ci', 'pending-lane'] },
-          evidence: { type: 'string', description: 'file:line for FRs; verbatim test/measurement output with real numbers for SCs. "Implemented" without specifics is INVALID. pending-ci ONLY for macOS/Linux-only evidence: name the CI job and the assertion that will prove it, and the Windows-side evidence that exists. pending-lane ONLY when the evidence needs a lane no agent may run (plugin bundle build, pluginval, screenshots, a real-window recording, an authoring trial, voice files, clang-tidy, the CPU lane): name the lane\'s entry in evidence/lanes.md and the record file it will write, and give the evidence of everything that IS automatable for the item.' },
+          evidence: { type: 'string', description: 'file:line for FRs; verbatim test/measurement output with real numbers for SCs. "Implemented" without specifics is INVALID. pending-ci ONLY for macOS/Linux-only evidence: name the CI job and the assertion that will prove it, and the Windows-side evidence that exists. pending-lane ONLY when the evidence needs a lane no agent may run (plugin bundle build, pluginval, screenshots, a real-window recording, an authoring trial, voice files, the CPU lane): name the lane\'s entry in evidence/lanes.md and the record file it will write, and give the evidence of everything that IS automatable for the item.' },
         },
       },
     },
@@ -416,7 +416,7 @@ async function challengeAndRevise(docPath, docKind, skeptics, phaseTitle) {
 }
 
 // The lanes no agent may run, in the words every authoring stage uses.
-const USER_LANES = 'a build of a plugin bundle target (it installs into the system VST3 folder; the user unloads the plugin first), pluginval at strictness 5, node tools/gen-screenshots.js, a real-window recording on the desktop, an authoring trial with an LLM (the user runs the LLM outside the application and returns the file), voice files, clang-tidy, the CPU lane, a WSL build, and every CI trigger'
+const USER_LANES = 'a build of a plugin bundle target (it installs into the system VST3 folder; the user unloads the plugin first), pluginval at strictness 5, node tools/gen-screenshots.js, a real-window recording on the desktop, an authoring trial with an LLM (the user runs the LLM outside the application and returns the file), voice files, the CPU lane, a WSL build, and every CI trigger'
 
 // ===========================================================================
 // STAGE: SPECIFY — specify → challenge spec → clarify scan.
@@ -687,7 +687,8 @@ NATIVE LANE (C++: the demo host, the fixture plugin, probes, plugin-side and sha
        node tools/check-portability.js     (GCC syntax check of the changed TUs through WSL; if WSL is unavailable, say
                                             "WSL unavailable" and count the step red)` : `
      (tools/check-portability.js is NOT run in this phase: its spec rules it out.)`}
-     clang-tidy is NOT run here: it is a main-loop lane listed in ${LANES_DOC}.` : ''}`
+     pwsh -NoProfile -File tools/run-clang-tidy.ps1 -Target <the run-clang-tidy target of each area whose C++ changed, e.g. shared> -BuildDir build/windows-ninja -Jobs 4
+                                           (changed files since HEAD only, never a whole-target sweep; first "cmake --preset windows-ninja" if build/windows-ninja has no compile_commands.json; quote the "Warnings:" line; skip with "no C++ changed" when none did; every warning is red and is fixed in this gate)` : ''}`
 }
 
 const TOOLING_LANE = `
@@ -704,7 +705,7 @@ const EXEC_RULES = `EXECUTION RULES (violating them fails the gate):
 - DISK GUARD: NEVER run find /c, find /, du or any disk-wide walk; only ever tail a log, never cat it whole.
 - NEVER use run_in_background. NEVER use the Monitor tool.
 - A command a hook blocks ("BLOCKED by tools/hooks/...") is a ruling, not an obstacle: never rephrase the command to get past the hook; quote the message in summary. A build or test blocked because the change set holds nothing a compiler sees is "not applicable", not a red.
-- NEVER write outside the repo and F:/tmp. NEVER build a plugin bundle target, NEVER run pluginval, tools/gen-screenshots.js, a recorder, clang-tidy, tools/run-cpu-tests.js or anything that installs into a system folder: those lanes belong to the main loop and are listed in ${LANES_DOC}. NEVER shut down or restart WSL.
+- NEVER write outside the repo and F:/tmp. NEVER build a plugin bundle target, NEVER run pluginval, tools/gen-screenshots.js, a recorder, tools/run-cpu-tests.js or anything that installs into a system folder: those lanes belong to the main loop and are listed in ${LANES_DOC}. NEVER shut down or restart WSL.
 - The moment every lane's last result line is in hand, call StructuredOutput.`
 
 const phaseFiles = dispatch.groups.flatMap(groupFiles)
