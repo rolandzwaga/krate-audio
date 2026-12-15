@@ -186,29 +186,29 @@
       }
     },
     "Membrum": {
-      "version": "1.1.2",
+      "version": "1.1.3",
       "download_url": "https://krateaudio.com/membrum/",
       "release_notes": "",
-      "tag": "membrum/v1.1.2",
-      "pub_date": "2026-12-13T21:28:23Z",
+      "tag": "membrum/v1.1.3",
+      "pub_date": "2026-12-15T09:10:04Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/membrum/v1.1.2",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/membrum/v1.1.3",
       "description": "Synthesized Drum Machine",
-      "notes_markdown": "### Changed\n\n- **Snare Buzz keeps its level at 88.2 to 192 kHz** — at 44.1 kHz it is about 0.4 dB lower (48 kHz is unchanged).\n- **Seven pads of the Unnatural kits are trimmed** so they stay under the bus limiter at 44.1 and 48 kHz.\n- **The bus limiter look-ahead is 1 ms at every sample rate.**\n- **The String body's strike noise has the same spectrum at every sample rate**, and the String body and the kits that use it are about 0.6 dB quieter at every sample rate, because the level calibration now reads the String burst's true peak (T9.60). World Metal's pad 22 is 0.5 dB lower so its loudest hits stay under the bus limiter.\n\n### Fixed\n\n- **Voice stealing, choke, cross-pad coupling, snare-wire noise, the kit-load fade and voice retirement no longer depend on the host's buffer size** — the Quietest steal choice follows a per-sample level, a voice that finished rings out consistently, and the Experimental FX Kit no longer leaves a faint residue.\n- **Parameter automation takes effect at the sample the host places it**, stepped parameters switch exactly, and values pending at a state load are kept.\n- **No crash when the host deactivates the main output**, and unsorted event lists from the host are handled in order.\n- **String-body drums keep their loop level at every sample rate** — Friction and Clap exciters keep their level, and low-pitched string bodies (below 47 Hz) are fully excited at 192 kHz.\n- **No heap corruption when the sample rate or buffer size changes.**\n- **String-body drums keep their high-frequency decay at 88.2 to 192 kHz** — the upper partials rang up to 16 % shorter at 192 kHz than at 44.1 kHz, which made the String body sound slightly darker there (44.1 and 48 kHz are unchanged).\n- **Noise Burst pads keep their level and brightness at 88.2 to 192 kHz** — the burst and the noise layer play the same sound at 176.4 and 192 kHz as at 96 kHz, and the drum bodies keep the top of their spectrum (7.6 to 16 kHz) at every sample rate as at 48 kHz (the Hi Bongo with a Noise Burst read 4 to 7 % darker above 96 kHz before; 48 kHz is unchanged).\n- **The click layer sounds the same at every sample rate** — each hit plays the same click at 44.1 and 88.2 to 192 kHz as at 48 kHz, so the Friction, Noise Burst and coupled kick and tom pads keep their level and tone at high sample rates.\n- **A Friction pad hits as hard on its ninth note as on its first** — a voice that had just played a held Friction note struck the next one 20 to 26 dB too quietly.\n- **A held Friction note sustains at a steady level from hit to hit** — the held bow's level follows the pad's expected strike instead of one random draw of the click noise: the hit-to-hit spread drops from about 10 dB to about 2.5 dB, and the mean held level over 48 hits moves only +0.27 dB.\n- **Snare-wire noise starts the same after the host deactivates and reactivates** — the wire noise no longer carries its running pattern over, so the first snare hits sound as on a freshly loaded kit.",
+      "notes_markdown": "### Fixed\n\n- **Dropdown lists opened away from their control on Linux when the editor was zoomed** *(shared editor)* — At any zoom above 100 % a list opened at the zoom factor times its position, pushed back only by the window edge: at 150 %, a dropdown in the middle of the editor opened its list at the right edge. The GUI library placed its Linux menus in window pixels where the editor's unzoomed coordinates were expected. Lists now open at their control at every zoom level. Windows and macOS were not affected.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/membrum/v1.1.2/Membrum-1.1.2-macOS.pkg",
-          "size": 8034525,
-          "sha256": "83c49751a90f3f009572b3506956f20d0892dffe1c79eb6b9a302d44c2239351",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn3POJ7XxnON2vyR3d9nMmBBDPp+V6PVQ1WZ2Lfgmt70HchCfPvkZDatRen1HBsmI+yUr0LgAx51ySVyxVipnUAk=\ntrusted comment: krate:1:Membrum:1.1.2:darwin-universal:Membrum-1.1.2-macOS.pkg\nf2C9IAFA/DoLflfXPGYE7y1JZfLjaZyv5yrxTic17K1t2ooEpr/W5lzaVPqJTfBBH4JBuTOlTPP3wJFGiFN+Bw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/membrum/v1.1.3/Membrum-1.1.3-macOS.pkg",
+          "size": 8035958,
+          "sha256": "ac949f5813005631c6fc044896385ec65fa4b0fa25aa5ae66ff5876facbf086b",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn/Wnbuu9u7Ykfsdew/PF5Mxv0RlGlflazjxPs6s0qgwbKItU2YyMrhExVr0AIlcUhIvX33s1bVraAlN1BdoUGQA=\ntrusted comment: krate:1:Membrum:1.1.3:darwin-universal:Membrum-1.1.3-macOS.pkg\nG4ij4c8y2GogUKuuUxzNpbi/zrfxA6YiPrZtPN/3l+hd+6PTxqFcawl1obuWXffIlZifODHwDfEVqo+3Vw1eBQ==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/membrum/v1.1.2/Membrum-1.1.2-Linux-x64.tar.gz",
-          "size": 1900414,
-          "sha256": "cb6f6f64cc65540f363da11c94808a30155a1cf0937655e63e8e07402e38a5ea",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn/ZG0uO+KKnDoYRnmD8ND5qUPEyz7EuYbEAMLX3aC19nZdVMubT+uyc0FeqgEdI4h2PXlVMFNyA0iSnkqWnplwg=\ntrusted comment: krate:1:Membrum:1.1.2:linux-x86_64:Membrum-1.1.2-Linux-x64.tar.gz\nerBoVqFRFVONLfIENXvtoRz92L0h1eQW7RzaTpVIWCjau4DJWrXk+dnJU0p7dpQp5GFHAIddZIF/HjkdJJ5dAg==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/membrum/v1.1.3/Membrum-1.1.3-Linux-x64.tar.gz",
+          "size": 1902771,
+          "sha256": "f8702b224695a46ed830b3347623c06d2e02c3c0817a7ab73be0eb3d16fcb520",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn5QjcmsWipXG2pbW+stDtA31wpt67HnWQGVQaYik7IcfKeIq8tHxd1boKUKMTRcSjdGIfoPuqsppx85nId0GoAw=\ntrusted comment: krate:1:Membrum:1.1.3:linux-x86_64:Membrum-1.1.3-Linux-x64.tar.gz\nMmXcVdT2FFY5FGbqoVbmd0RG1yPSNxZFxEyd63ev6Ya6/MZbMn4spjLw2k/eLaDYcRdxRr1HmhGjhS7ixuOMCQ==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -217,10 +217,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/membrum/v1.1.2/Membrum-1.1.2-Windows-x64.exe",
-          "size": 3867165,
-          "sha256": "619f8043f77bbf6ee31c206c159006fa86d0fe926d0dff11469afa344133f9b1",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnwsgDbvVqjVx6LGp74nUUxmZ5je43CerFisV5u7ubX89HAxt6I14EZAxyTq41XWwsbK5ubHs3oSFH6Hcgp+ChA0=\ntrusted comment: krate:1:Membrum:1.1.2:windows-x86_64:Membrum-1.1.2-Windows-x64.exe\nfmo3VmyNh/EY5di/0QbwyuhxFFs6hqLqFxKYVai2156Oad3ykpx2zs1FnJxkmvjTgtmOVl3wuLcN0m/Iub+VDA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/membrum/v1.1.3/Membrum-1.1.3-Windows-x64.exe",
+          "size": 3863300,
+          "sha256": "58bfff552c5b9955da890a47895263a4ffd9569812751204711d082739441ae9",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn89IAUGxI01WhZWRc4DsbWZ9xf+7HxOyzsp3fUr9G/riCjrOSHerWj0wBHsokOrkq/EV3tfyPPE5ZJa0rjK+pAI=\ntrusted comment: krate:1:Membrum:1.1.3:windows-x86_64:Membrum-1.1.3-Windows-x64.exe\nzZmscdYMo/bneuXgWIGh0LGxWFeCAPDL8aIFJtNhMAOmb234cxJtlM12/D4RqJosJ42kFeApWr4m5l2Ze6KWAA==\n",
           "format": "inno-exe"
         }
       },
