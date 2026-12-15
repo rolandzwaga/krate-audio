@@ -1141,6 +1141,10 @@ pass on their numbered entry in `specs/krate-demo/probes/results.md`.
   profile's `GetVideoSettings` and `GetRecordDirectory` responses are equal before and after; the profile and
   collection lists before and after are recorded, with what the probe left behind named (the `krate-demo-probe` scene
   collection, unless OBS ran portable) and the probe profile removed.
+  **Ruling 2026-12-15 (user):** no further OBS run. Q12 is overturned toward ddagrab (FR-083), so SC-022 is closed on
+  the run of 2026-12-14 as recorded: P1-05's delay over 19 of 20 changes (change 6 undetected, changes 1 to 10
+  overlapping the FR-055 interaction) and the profile list read right after RemoveProfile still naming
+  `krate-demo-probe` stay as recorded gaps of a capture path that is not used; the L2 re-run is dropped.
 - **SC-023 (FFmpeg, L3).** P1-15 gives, for a `gdigrab` window capture of at least 60 s: start delay, dropped and
   duplicated frames, frame count, duration, frame rate, the identical-frame share over the same FR-035 change series,
   and whether the editor content is visible (not black).

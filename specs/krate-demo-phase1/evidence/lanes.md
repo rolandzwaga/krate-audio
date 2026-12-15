@@ -90,7 +90,9 @@ OBS window capture: a real-window recording on the desktop, and OBS must be inst
 - **Expected duration:** about 4 min (plan §10; `lane-l2-obs-capture.js:607`).
 - **Script status:** written (T047); `--dry-run` exit 0 (T055 item 3). Not run. Leaves the `krate-demo-probe` scene
   collection in a non-portable OBS (plan §12 R9); the record and the lane's closing message name it.
-- **Re-run needed (compliance remediation, 2026-12-15).** The run of 2026-12-14 (`records/l2.md`) left SC-022 partial:
+- **Re-run dropped (user ruling 2026-12-15, spec SC-022):** OBS is ruled out by Q12, so no further OBS run; SC-022
+  is closed on the run of 2026-12-14 with the gaps below recorded. The script changes stay for reference.
+- **Re-run proposed by the compliance remediation, 2026-12-15 (dropped).** The run of 2026-12-14 (`records/l2.md`) left SC-022 partial:
   (a) P1-05's delay covers 19 of 20 changes (change 6 never detected, changes 1 to 10 overlapped the FR-055 menu and
   tooltip interaction); (b) the profile list read right after RemoveProfile still named `krate-demo-probe`. The script
   now (a) shows the FR-055 prompt 2 s after the LAST change of the series (`fr055TargetSample`,
@@ -99,7 +101,7 @@ OBS window capture: a real-window recording on the desktop, and OBS must be inst
   `isolation.removedProfile` only when confirmed and recording `profileListAfterRemove`. The re-run must show P1-05
   `fr035.delay.count` 20 of 20 with median and maximum, and P1-14 `removedProfile` true with a profile list that no
   longer names `krate-demo-probe`. If a change is still undetected with no interaction overlapping it, that is a
-  detector finding for the main loop, never a lowered count. Until the re-run SC-022 stays `pending-lane`.
+  detector finding for the main loop, never a lowered count.
 
 ## L3
 
