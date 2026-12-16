@@ -37,7 +37,6 @@ add_executable(shared_tests
     test_update_checker.cpp
     test_editor_zoom.cpp             # specs/ui-zoom Phase 0: steps, store, KrateVST3Editor zoom, controls, probe
     test_shared_display_bridge.cpp
-    test_presentation_contract.cpp   # Krate Demo Phase 2: the Presentation API contract (FR-060)
 
     # Seraphis Phase 12 (T013 / FR-028a). This TU is the SINGLE owner of the
     # global allocation-operator replacements in shared_tests (it includes
@@ -95,7 +94,6 @@ endif()
 target_compile_definitions(shared_tests
     PRIVATE
         SHARED_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tools/feed-contract/fixtures"
-        KRATE_PRESENTATION_WIRE_DIR="${CMAKE_SOURCE_DIR}/apps/krate-demo/contracts/presentation"
 )
 
 # Compiler warnings
@@ -116,20 +114,6 @@ else()
     )
 endif()
 
-# Krate Demo Phase 2 (FR-062): the contract header compiles with nothing but the standard library. One TU, one
-# include directory, no link; shared_tests depends on it, so every build of shared_tests (CI included) compiles it.
-add_library(presentation_contract_isolation OBJECT presentation_contract_isolation.cpp)
-target_include_directories(presentation_contract_isolation PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
-target_compile_features(presentation_contract_isolation PRIVATE cxx_std_20)
-# The same flags as shared_tests above (FR-062), so the header sees the warnings it sees there. The suppressions are
-# shared_tests' own: C4100 / -Wunused-parameter (unused parameters), C4458 (a declaration hides a class member).
-if(MSVC)
-    target_compile_options(presentation_contract_isolation PRIVATE /W4 /permissive- /Zc:__cplusplus /wd4100 /wd4458)
-else()
-    target_compile_options(presentation_contract_isolation PRIVATE -Wall -Wextra -Wpedantic -Wno-unused-parameter)
-endif()
-add_dependencies(shared_tests presentation_contract_isolation)
-
 # Linux: the update checker's libcurl fetch, tested against a loopback httplib server
 if(UNIX AND NOT APPLE)
     target_sources(shared_tests PRIVATE
@@ -148,6 +132,23 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
         test_lfo_shape_selector.cpp
         PROPERTIES COMPILE_FLAGS "-fno-fast-math -fno-finite-math-only -ffp-contract=off"
     )
+endif()
+
+# Krate Demo (FR-111, user ruling R-OPT): presentation cases exist only in a Windows presentation build.
+if(KRATE_PRESENTATION_API)
+    target_sources(shared_tests PRIVATE
+        test_presentation_contract.cpp   # Krate Demo Phase 2 (FR-060)
+        test_presentation_vst3.cpp)      # Phase 3 (7.2)
+    target_link_libraries(shared_tests PRIVATE krate_presentation_vst3)
+    target_compile_definitions(shared_tests PRIVATE
+        KRATE_PRESENTATION_WIRE_DIR="${CMAKE_SOURCE_DIR}/apps/krate-demo/contracts/presentation")
+    foreach(_iso presentation_contract_isolation presentation_wire_codec_isolation)   # SC-011
+        add_library(${_iso} OBJECT ${_iso}.cpp)
+        target_include_directories(${_iso} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+        target_compile_features(${_iso} PRIVATE cxx_std_20)
+        target_compile_options(${_iso} PRIVATE /W4 /permissive- /Zc:__cplusplus /wd4100 /wd4458)   # shared_tests' flags
+        add_dependencies(shared_tests ${_iso})
+    endforeach()
 endif()
 
 # CTest Integration

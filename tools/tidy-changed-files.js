@@ -35,7 +35,8 @@ const { execFileSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const SRC_EXT = /\.(cpp|cc|cxx)$/i;
 const HDR_EXT = /\.(h|hpp|hh|inl)$/i;
-const SCAN_ROOTS = ['dsp', 'plugins', 'tests', 'tools/membrum-fit'];
+// apps/krate-demo/fixture-plugin: the Krate Demo fixture plugin (phase 3); apps/krate-demo/probes stays out (spike code).
+const SCAN_ROOTS = ['dsp', 'plugins', 'tests', 'tools/membrum-fit', 'apps/krate-demo/fixture-plugin'];
 const SKIP_DIR = /^(build|_deps|extern|node_modules|\.git)$/;
 
 const rel = (p) => path.relative(ROOT, p).replace(/\\/g, '/');
@@ -54,20 +55,21 @@ function walk(dir, out) {
 function includeCandidates(file, inc) {
     const out = [path.posix.normalize(path.posix.join(path.posix.dirname(file), inc))];
     out.push('dsp/include/' + inc);
-    const pm = file.match(/^(plugins\/[^/]+|tools\/membrum-fit)\//);
+    const pm = file.match(/^(plugins\/[^/]+|tools\/membrum-fit|apps\/krate-demo\/fixture-plugin)\//);
     if (pm) { out.push(`${pm[1]}/src/${inc}`, `${pm[1]}/tests/${inc}`, `${pm[1]}/${inc}`); }
     out.push('plugins/shared/src/' + inc, 'plugins/shared/tests/' + inc, 'tests/' + inc, 'plugins/' + inc);
     return out;
 }
 
-function buildGraph(files) {
+// `read` gives a file's text (the self-test passes an in-memory tree).
+function buildGraph(files, read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8')) {
     const exists = new Set(files);
     const includers = new Map();     // header -> Set(files that include it directly)
     const includeCount = new Map();  // file -> number of resolved direct includes
     const incRe = /^\s*#\s*include\s*[<"]([^>"]+)[>"]/gm;
     for (const f of files) {
         let txt;
-        try { txt = fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch { continue; }
+        try { txt = read(f); } catch { continue; }
         let n = 0;
         for (const m of txt.matchAll(incRe)) {
             const hit = includeCandidates(f, m[1]).find((c) => exists.has(c));
@@ -180,15 +182,42 @@ function selfTest() {
         ['orphan header -> nothing', ['plugins/p/src/orphan.h'], ['plugins/p/src'], []],
         ['non-source change -> nothing', ['plugins/p/CHANGELOG.md'], ['plugins/p/src'], []],
     ];
+    // The Krate Demo fixture (FR-080): its sources are scanned, and a fixture include resolves under the fixture's own
+    // src/ and tests/, never to a product file with the same tail. The fixture's tests include "fixture_snapshot.h"
+    // through the fixture's src/ include directory.
+    const FIX = 'apps/krate-demo/fixture-plugin';
+    const fixtureTree = {
+        [`${FIX}/src/fixture_provider.cpp`]: '#include "fixture_provider.h"\n',
+        [`${FIX}/src/fixture_provider.h`]: '#pragma once\n',
+        [`${FIX}/src/fixture_snapshot.h`]: '#pragma once\n',
+        [`${FIX}/tests/fixture_state_test.cpp`]: '#include "fixture_snapshot.h"\n',
+        'plugins/p/src/fixture_snapshot.h': '#pragma once\n',
+        'plugins/p/src/proc.cpp': '#include "fixture_snapshot.h"\n',
+    };
+    const fixtureGraph = buildGraph(Object.keys(fixtureTree), (f) => fixtureTree[f]);
+    const fixtureRoots = [`${FIX}/src`, `${FIX}/tests`, 'plugins'];
+    cases.push(
+        ['fixture .cpp -> itself', [`${FIX}/src/fixture_provider.cpp`], fixtureRoots, [`${FIX}/src/fixture_provider.cpp`], fixtureGraph],
+        ['fixture header -> its one fixture includer, not a product TU with the same include', [`${FIX}/src/fixture_snapshot.h`], fixtureRoots,
+            [`${FIX}/tests/fixture_state_test.cpp`], fixtureGraph],
+    );
     let failed = 0;
-    for (const [name, changed, roots, want] of cases) {
-        const got = [...select({ changed, roots, compiled: null, graph }).picked.keys()].sort();
+    for (const [name, changed, roots, want, g = graph] of cases) {
+        const got = [...select({ changed, roots, compiled: null, graph: g }).picked.keys()].sort();
         if (JSON.stringify(got) !== JSON.stringify([...want].sort())) {
             failed++;
             console.log(`FAIL ${name}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
         }
     }
-    console.log(failed ? `tidy-changed-files self-test: ${failed} FAILED` : `tidy-changed-files self-test: ${cases.length} cases OK`);
+    const scanned = [];
+    for (const r of SCAN_ROOTS) walk(path.join(ROOT, r), scanned);
+    const scanChecks = [
+        ['the fixture sources are scanned', scanned.includes(`${FIX}/src/fixture_provider.cpp`)],
+        ['apps/krate-demo/probes is not scanned', !scanned.some((f) => f.startsWith('apps/krate-demo/probes/'))],
+    ];
+    for (const [name, ok] of scanChecks) if (!ok) { failed++; console.log(`FAIL ${name}`); }
+    const total = cases.length + scanChecks.length;
+    console.log(failed ? `tidy-changed-files self-test: ${failed} FAILED` : `tidy-changed-files self-test: ${total} cases OK`);
     process.exit(failed ? 1 : 0);
 }
 

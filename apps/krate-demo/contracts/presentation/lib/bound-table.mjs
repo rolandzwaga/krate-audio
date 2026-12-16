@@ -67,7 +67,7 @@ export const BOUND_ROWS = [
     fixture: NEGOTIATE_REQUEST, pointer: '/min/major', atLimit: 0, pastLimit: -1 },
   { file: 'common', schemaPath: '/$defs/apiVersion/properties/minor/minimum', keyword: 'minimum',
     fixture: NEGOTIATE_REQUEST, pointer: '/min/minor', atLimit: 0, pastLimit: -1 },
-  { file: 'common', schemaPath: '/$defs/apiVersionV0/properties/minor/minimum', keyword: 'minimum',
+  { file: 'common', schemaPath: '/$defs/apiVersionV1/properties/minor/minimum', keyword: 'minimum',
     fixture: LIFECYCLE_RESPONSE, pointer: '/apiVersion/minor', atLimit: 0, pastLimit: -1 },
   { file: 'common', schemaPath: '/$defs/operationId/minimum', keyword: 'minimum', fixture: OPERATION_STATUS_REQUEST,
     pointer: '/operationId', atLimit: 1, pastLimit: 0 },

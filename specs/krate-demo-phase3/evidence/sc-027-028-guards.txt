@@ -1,0 +1,97 @@
+SC-027 / SC-028 guards: local record (T041, stage-1 half; T122 and T161 append)
+Date: 2026-12-16. Tree: feat/krate-demo at 45f567b0 plus the phase's uncommitted work.
+Plan §3.14 "Wiring", §3.15 "Wiring", §7.4 "SC-027, SC-028". Each command, its last line, its exit code.
+
+== Failing check first (before the edit) ==
+$ node tools/hooks/guard-ci-gates.js --list < /dev/null
+(no output)
+[exit 0]   the hook has no --list flag: empty stdin fails JSON.parse and it exits 0 (guard-ci-gates.js:380-385);
+           it exports nothing, so LINTS (:39) is read from the file text instead of by require.
+$ node -e "<scan tools/hooks/guard-ci-gates.js for every script: '...' field>"
+LINTS+GENERATORS scripts: 64 presentation guard present: false bundle check present: false
+[exit 0]   RED as required: no lint-presentation-api-guard.js, no check-presentation-absent.js.
+
+== Edit ==
+tools/hooks/guard-ci-gates.js LINTS gains, after the lint-option-menu-popup.js pair:
+  { script: 'lint-presentation-api-guard.js', args: ['--self-test'], what: 'presentation guard lint self-test' }
+  { script: 'lint-presentation-api-guard.js', what: 'KRATE_PRESENTATION_API outside controller or editor code (FR-113)' }
+and, after the check-build-warnings.js self-test:
+  { script: 'check-presentation-absent.js', args: ['--self-test'], what: 'presentation bundle check self-test (ci.yml runs it on the build-windows bundles)' }
+
+$ node -e "<same scan, after the edit>"
+scripts: 67 guard entries: 2 bundle-check entries: 1
+[exit 0]
+
+== Runs ==
+$ node --check tools/hooks/guard-ci-gates.js
+(no output)
+[exit 0]
+
+$ node tools/lint-presentation-api-guard.js --self-test
+lint-presentation-api-guard --self-test: OK - 15 cases
+[exit 0]
+
+$ node tools/lint-presentation-api-guard.js
+lint-presentation-api-guard: OK - 879 files, no KRATE_PRESENTATION_API outside controller or editor code
+[exit 0]
+
+$ node tools/check-presentation-absent.js --self-test
+check-presentation-absent self-test: 8 cases OK
+[exit 0]
+
+$ node tools/check-presentation-absent.js build/windows-x64-release/VST3/Release/*.vst3
+  (read only, nothing built; the glob expands to Disrumpo, Gradus, Innexus, Iterum, Membrum, Profundum, Ruinae,
+   Seraphis, Vorago .vst3: 9 OFF bundles)
+check-presentation-absent: no presentation interface IID in 9 bundle(s)
+[exit 0]   SC-028 negative half (local): the existing OFF bundles carry no presentation IID.
+           The positive control (KrateDemoFixture.vst3 in build/krate-demo-probes, exit 1) is not in T041's
+           scope; it is recorded once the fixture bundle carries the shipped interface (T122 / T161).
+
+$ node tools/lint-gate-mirrors-ci.js
+lint-gate-mirrors-ci: OK (62 workflow checks, all mirrored)
+[exit 0]   DEVIATION FROM THE TASK'S EXPECTATION. T041 expected this lint RED until T160. It is GREEN, and it
+           stays green after T160. The lint compares one direction only: every lint-/gen- check that a workflow runs
+           must be in the gate (workflowChecks :37-61, gateMirrors :66-77, missing :79-88). A gate entry that CI
+           does not run yet is never flagged. ci.yml does not run the guard lint yet, so there is nothing to find
+           missing. When T160 adds both forms to ci.yml build-windows, the gate already holds them, so the lint
+           stays green. check-presentation-absent.js is a check- script, which the lint never reads
+           (regex :41 matches lint|gen only), as plan §3.15 says. Nothing is left open for T160 on this lint
+           except re-running it after the ci.yml edit.
+
+== T122: SC-028 positive control, SC-027 re-run (2026-12-16, feat/krate-demo at 45f567b0 plus the phase's uncommitted work) ==
+Bundle under test: build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3 (ON tree; binary
+Contents/x86_64-win/KrateDemoFixture.vst3, 4766208 bytes, built 2026-12-16 02:47:01 +0100). Read only, nothing built.
+
+$ node tools/check-presentation-absent.js build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3
+build\krate-demo-probes\VST3\Release\KrateDemoFixture.vst3\Contents\x86_64-win\KrateDemoFixture.vst3: presentation interface IID (COM order) at offset 3657160
+[exit 1]   SC-028 positive control PASS: the check sees the interface as MSVC emits it (COM_COMPATIBLE byte
+           order, funknown.h:36-47). Risk R15 / PD18 not realised; no STOP.
+
+$ node tools/lint-presentation-api-guard.js
+lint-presentation-api-guard: OK - 889 files, no KRATE_PRESENTATION_API outside controller or editor code
+[exit 0]   SC-027 re-run PASS (T041's run read 879 files; the phase has written files since).
+
+$ node specs/krate-demo-phase3/evidence/check-case-list-and-hashes.mjs --cases
+[2026-12-16T02:08:17.222Z] --cases (SC-002): PASS
+  41 of 41 FR-053 case names listed
+[exit 0]   SC-002 case list PASS; the script appended the same lines to sc-002-022-checks.txt.
+
+== T161: SC-028 positive control at the integration close (2026-12-16, feat/krate-demo at 45f567b0 plus the phase's uncommitted work) ==
+Bundle under test: build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3 (ON tree, v1; binary
+Contents/x86_64-win/KrateDemoFixture.vst3, 4766208 bytes, built 2026-12-16 13:55:38 +0100). Read only, nothing built.
+
+$ node tools/check-presentation-absent.js build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3
+build\krate-demo-probes\VST3\Release\KrateDemoFixture.vst3\Contents\x86_64-win\KrateDemoFixture.vst3: presentation interface IID (COM order) at offset 3657160
+[exit 1]   SC-028 positive control PASS on the v1 bundle.
+
+$ node tools/lint-presentation-api-guard.js
+lint-presentation-api-guard: OK - 889 files, no KRATE_PRESENTATION_API outside controller or editor code
+[exit 0]   SC-027 PASS.
+
+$ node tools/lint-presentation-api-guard.js --self-test
+lint-presentation-api-guard --self-test: OK - 15 cases
+[exit 0]
+
+$ node tools/check-presentation-absent.js --self-test
+check-presentation-absent self-test: 8 cases OK
+[exit 0]

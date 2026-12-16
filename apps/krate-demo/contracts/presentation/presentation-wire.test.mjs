@@ -35,7 +35,7 @@ const { BOUND_ROWS } = await import('./lib/bound-table.mjs');
 // Helpers
 // ---------------------------------------------------------------------------------------------------------------
 
-const URN = 'urn:krate-demo:presentation:v0:';
+const URN = 'urn:krate-demo:presentation:v1:';
 const DRAFT_2020_12 = 'https://json-schema.org/draft/2020-12/schema';
 const HEADER_PATH = path.join(REPO_ROOT, 'plugins', 'shared', 'src', 'presentation', 'presentation_contract.h');
 const SOURCE_PLAN_PATH = path.join(REPO_ROOT, 'specs', 'ai_vst_demo_production_system_plan.md');
@@ -522,11 +522,11 @@ test('teeth: planted inputs are reported', () => {
     'struct Planted {\n    std::string id;\n    std::size_t length() const noexcept {\n        return id.size();\n' +
     '    }\n};\n', FORBIDDEN_NAMES), []);
 
-  // FR-022: the version comment removed, and changed to (API 0.2).
+  // FR-022: the version comment removed, and changed to (API 1.1).
   assert.ok(headerHeadViolations(plantedHeader({ firstComment: null })).length > 0, 'version comment removed');
   assert.ok(headerHeadViolations(plantedHeader({
-    firstComment: HEADER_FIRST_COMMENT.replace('(API 0.1)', '(API 0.2)'),
-  })).length > 0, 'version comment changed to (API 0.2)');
+    firstComment: HEADER_FIRST_COMMENT.replace('(API 1.0)', '(API 1.1)'),
+  })).length > 0, 'version comment changed to (API 1.1)');
 
   // FR-066: a second comment without the command, and one without gate-all-ok:.
   assert.ok(headerHeadViolations(plantedHeader({ secondComment: ['// Test reach: run the gate.'] }))
@@ -687,6 +687,16 @@ test('document: proved-by table', async () => {
     if (!/roadmap line/i.test(last)) failures.push(`${fr}: "Proved by" cites no roadmap line: ${JSON.stringify(last)}`);
   }
   assert.deepEqual(failures, []);
+});
+
+// Phase 3 FR-104 / SC-021 (plan specs/krate-demo-phase3/plan.md §3.10): the transport dispatches by operation name,
+// so the v0 sentence is scoped to the C++ provider. A phrase list cannot say "absent", hence its own case.
+test('document: the dispatch sentence is scoped to the C++ provider', async () => {
+  const { req, text } = await loadDocument();
+  const whole = plain(text);
+  const count = (sentence) => whole.split(plain(sentence)).length - 1;
+  assert.equal(count(req.UNSCOPED_DISPATCH_SENTENCE), 0, `${JSON.stringify(req.UNSCOPED_DISPATCH_SENTENCE)} occurs`);
+  assert.equal(count(req.SCOPED_DISPATCH_SENTENCE), 1, `${JSON.stringify(req.SCOPED_DISPATCH_SENTENCE)} count`);
 });
 
 test('document: R11 section', async () => {

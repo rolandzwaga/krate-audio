@@ -263,7 +263,7 @@ std::vector<WireMismatch> compareContractWithWireSchema(const WireSchemaSet& set
             {.file = "common", .pointer = "/$defs/schemaRevision/maximum", .value = L::kMaxSchemaNumber},
             {.file = "common", .pointer = "/$defs/schemaGeneration/minimum", .value = L::kMinSchemaNumber},
             {.file = "common", .pointer = "/$defs/schemaGeneration/maximum", .value = L::kMaxSchemaNumber},
-            {.file = "common", .pointer = "/$defs/apiVersionV0/properties/major/const", .value = static_cast<std::int64_t>(kApiVersion.major)},
+            {.file = "common", .pointer = "/$defs/apiVersionV1/properties/major/const", .value = static_cast<std::int64_t>(kApiVersion.major)},
         }};
         const auto documentFor = [&set](const std::string& file) -> const json* {
             if (file == "common") {
@@ -1057,6 +1057,15 @@ TEST_CASE("Presentation_VersionNegotiation", "[presentation]")
     expectUnsupported(range(version(0, 3), version(1, 2)), version(0, 1));
     expectUnsupported(range(version(1, 0), version(1, 3)), version(0, 1));              // different major
 
+    // v1 (FR-071): the four examples of presentation-api.md "Versioning" restated for the 1.0 plugin, and a host that
+    // offers major 0 only.
+    CHECK(kApiVersion == version(1, 0));
+    expectUnsupported(range(version(1, 2), version(1, 5)), kApiVersion);             // P minor below host minimum
+    expectAgreed(range(version(0, 3), version(2, 2)), kApiVersion, version(1, 0));   // P major inside the range
+    expectAgreed(range(version(0, 3), version(1, 2)), kApiVersion, version(1, 0));   // P major the host's maximum
+    expectUnsupported(range(version(1, 3), version(2, 2)), kApiVersion);             // P major the host's minimum
+    expectUnsupported(range(version(0, 1), version(0, 9)), kApiVersion);             // FR-071: major 0 only
+
     {
         INFO("host {0,5}..{0,2} (inverted) -> invalid_action_arguments");
         const NegotiationOutcome o = negotiateVersion(range(version(0, 5), version(0, 2)), version(0, 1));
@@ -1299,8 +1308,8 @@ TEST_CASE("Presentation_HelpersAllocateNothing", "[presentation]")
         return v;
     };
     VersionRange rangeValid;
-    rangeValid.min = version(0, 0);
-    rangeValid.max = version(0, 5);
+    rangeValid.min = version(1, 0);
+    rangeValid.max = version(1, 5);
     VersionRange rangeInvalid;
     rangeInvalid.min = version(0, 5);
     rangeInvalid.max = version(0, 2);
@@ -1471,8 +1480,8 @@ TEST_CASE("Presentation_HelpersAllocateNothing", "[presentation]")
     CHECK_FALSE(steps[1].has_value());
     REQUIRE(outcomes[0].agreed.has_value());
     const ApiVersion agreed0 = outcomes[0].agreed.value_or(ApiVersion{});
-    CHECK(agreed0.major == 0u);
-    CHECK(agreed0.minor == 1u);
+    CHECK(agreed0.major == 1u);
+    CHECK(agreed0.minor == 0u);
     CHECK_FALSE(outcomes[0].error.has_value());
     CHECK_FALSE(outcomes[1].agreed.has_value());
     CHECK(outcomes[1].error == std::optional<ErrorCode>(ErrorCode::InvalidActionArguments));

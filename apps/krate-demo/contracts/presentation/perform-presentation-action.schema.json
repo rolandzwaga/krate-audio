@@ -1,25 +1,25 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:krate-demo:presentation:v0:perform-presentation-action",
+  "$id": "urn:krate-demo:presentation:v1:perform-presentation-action",
   "$defs": {
     "request": {
       "type": "object",
       "required": ["elementId", "action"],
       "additionalProperties": false,
       "properties": {
-        "elementId": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/elementId" },
-        "action": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/actionType" },
+        "elementId": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementId" },
+        "action": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/actionType" },
         "arguments": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "style": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/segmentId" },
+            "style": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/segmentId" },
             "durationMs": { "type": "integer", "minimum": 1, "maximum": 600000 }
           }
         },
-        "schemaRevision": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/schemaRevision" },
-        "schemaGeneration": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/schemaGeneration" },
-        "timeoutMs": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/timeoutMs" }
+        "schemaRevision": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/schemaRevision" },
+        "schemaGeneration": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/schemaGeneration" },
+        "timeoutMs": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/timeoutMs" }
       },
       "allOf": [
         {
@@ -33,10 +33,10 @@
       "required": ["apiVersion", "operationId", "status"],
       "additionalProperties": false,
       "properties": {
-        "apiVersion": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/apiVersionV0" },
-        "operationId": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/operationId" },
-        "status": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/initialStatus" },
-        "error": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/error" }
+        "apiVersion": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/apiVersionV1" },
+        "operationId": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/operationId" },
+        "status": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/initialStatus" },
+        "error": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/error" }
       },
       "if": { "properties": { "status": { "const": "failed" } }, "required": ["status"] },
       "then": { "required": ["error"], "properties": { "error": true } },

@@ -24,3 +24,10 @@ target_link_libraries(krate_demo_host_spike PRIVATE
 target_compile_features(krate_demo_host_spike PRIVATE cxx_std_20)
 krate_plugin_set_warnings(krate_demo_host_spike)
 set_target_properties(krate_demo_host_spike PROPERTIES LINK_FLAGS "/SUBSYSTEM:windows")   # as editorhost/CMakeLists.txt
+
+# Krate Demo Phase 3 (specs/krate-demo-phase3 plan 3.6; FR-027, FR-111): the presentation RPC methods exist only in a
+# presentation build. With KRATE_PRESENTATION_API OFF the spike builds exactly as Phase 1 left it.
+if(KRATE_PRESENTATION_API)
+    target_sources(krate_demo_host_spike PRIVATE src/presentation_methods.cpp)
+    target_link_libraries(krate_demo_host_spike PRIVATE krate_presentation_vst3)   # brings KRATE_PRESENTATION_API=1
+endif()

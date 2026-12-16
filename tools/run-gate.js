@@ -233,9 +233,11 @@ async function planShards(exe, pass, passFilter, count) {
 function totals(text) {
     let m = /All tests passed \((\d+) assertions? in (\d+) test cases?\)/.exec(text);
     if (m) return { cases: +m[2], assertions: +m[1], failedCases: 0 };
-    m = /test cases:\s*(\d+)\s*\|[^\n]*?(?:(\d+) failed)?\s*$/m.exec(text);
+    m = /test cases:\s*(\d+)\s*\|([^\n]*)$/m.exec(text);
     const a = /assertions:\s*(\d+)/.exec(text);
-    if (m) return { cases: +m[1], assertions: a ? +a[1] : 0, failedCases: m[2] ? +m[2] : 0 };
+    // "| F failed | E failed as expected": only F counts.
+    const f = m && /(\d+) failed(?! as expected)/.exec(m[2]);
+    if (m) return { cases: +m[1], assertions: a ? +a[1] : 0, failedCases: f ? +f[1] : 0 };
     if (/No tests ran/.test(text)) return { cases: 0, assertions: 0, failedCases: 0 };
     return null;
 }
@@ -301,6 +303,13 @@ function startHeartbeat(total) {
         console.log(`GATE GREEN nothing to run: no case of the named executables is affected by the change since ${BASE} (${[...skippedExes].join(', ')} skipped)`);
         process.exit(0);
     }
+    // Cases Catch2 is told may or should fail ([!mayfail], [!shouldfail]): their failed assertions are printed in the
+    // shard log and counted "failed as expected", so they are never problem lines, even in a shard that is red for
+    // another case (Krate Demo Phase 3 G7, 2026-12-16: four [!shouldfail] probe self-tests were listed as reds).
+    const expectedFail = new Map(await Promise.all(exes.map(async (exe) => {
+        const listed = await capture(exe, ['[!shouldfail],[!mayfail]', ...LIST]);
+        return [exe, new Set(listed.rc === 0 ? parseList(listed.text).map((n) => n.trim()) : [])];
+    })));
     const plans = await Promise.all([
         ...exes.map((exe) => planShards(exe, 1, PASS1, SHARDS)),
         ...(TWO_PASS ? exes.map((exe) => planShards(exe, 2, PASS2, WALL_SHARDS)) : []),
@@ -329,7 +338,7 @@ function startHeartbeat(total) {
             if (!t) { problems.push(`${exe} shard ${r.k}: no Catch2 summary (exit ${r.rc}, crash or abort) -> ${r.log}`); continue; }
             cases += t.cases; assertions += t.assertions; failedCases += t.failedCases;
             if (r.rc !== 0) {
-                const fails = parseCatch2Failures(r.text);
+                const fails = parseCatch2Failures(r.text).filter((f) => !expectedFail.get(exe).has(f.testCase.trim()));
                 if (fails.length === 0) problems.push(`${exe} shard ${r.k}: exit ${r.rc} with no parsed assertion -> ${r.log}`);
                 for (const f of fails) problems.push(`${exe} FAILED "${f.testCase}" ${f.file}:${f.line} ${f.detail}`);
             }

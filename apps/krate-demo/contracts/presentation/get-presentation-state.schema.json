@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:krate-demo:presentation:v0:get-presentation-state",
+  "$id": "urn:krate-demo:presentation:v1:get-presentation-state",
   "$defs": {
     "request": {
       "type": "object",
@@ -9,7 +9,7 @@
         "elementIds": {
           "type": "array",
           "maxItems": 4096,
-          "items": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/elementId" }
+          "items": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementId" }
         }
       }
     },
@@ -20,13 +20,13 @@
           "required": ["apiVersion", "schemaRevision", "schemaGeneration", "state"],
           "additionalProperties": false,
           "properties": {
-            "apiVersion": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/apiVersionV0" },
-            "schemaRevision": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/schemaRevision" },
-            "schemaGeneration": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/schemaGeneration" },
-            "state": { "$ref": "urn:krate-demo:presentation:v0:state" }
+            "apiVersion": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/apiVersionV1" },
+            "schemaRevision": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/schemaRevision" },
+            "schemaGeneration": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/schemaGeneration" },
+            "state": { "$ref": "urn:krate-demo:presentation:v1:state" }
           }
         },
-        { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/errorResponseV0" }
+        { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/errorResponseV1" }
       ]
     }
   }

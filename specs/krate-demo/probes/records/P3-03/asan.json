@@ -1,0 +1,172 @@
+{
+  "script": "specs/krate-demo-phase3/evidence/asan-lifecycle.mjs",
+  "task": "T121",
+  "probe": "P3-03",
+  "covers": [
+    "FR-044",
+    "FR-057",
+    "SC-007"
+  ],
+  "startedAt": "2026-12-16T12:10:48.141Z",
+  "tree": "build-asan",
+  "config": "Release",
+  "pass": true,
+  "failedStep": null,
+  "reason": null,
+  "steps": {
+    "configure": {
+      "command": [
+        "C:/Program Files/CMake/bin/cmake.exe",
+        "-S",
+        ".",
+        "-B",
+        "build-asan",
+        "-G",
+        "Visual Studio 17 2022",
+        "-A",
+        "x64",
+        "-DENABLE_ASAN=ON",
+        "-DKRATE_PRESENTATION_API=ON",
+        "-DVSTWORK_COPY_TO_VST3_FOLDER=OFF",
+        "-DVSTWORK_INSTALL_PRESETS=OFF",
+        "-DVSTWORK_BUILD_TESTS=ON"
+      ],
+      "log": "F:/tmp/gate/krate-demo-phase3-asan-configure.log",
+      "exit": 0,
+      "lastLine": "-- Build files have been written to: F:/projects/iterum/build-asan",
+      "cache": {
+        "file": "build-asan/CMakeCache.txt",
+        "required": [
+          {
+            "want": "ENABLE_ASAN:BOOL=ON",
+            "line": 603
+          },
+          {
+            "want": "KRATE_PRESENTATION_API:BOOL=ON",
+            "line": 876
+          },
+          {
+            "want": "VSTWORK_COPY_TO_VST3_FOLDER:BOOL=OFF",
+            "line": 1136
+          },
+          {
+            "want": "VSTWORK_INSTALL_PRESETS:BOOL=OFF",
+            "line": 1139
+          },
+          {
+            "want": "VSTWORK_BUILD_TESTS:BOOL=ON",
+            "line": 1133
+          }
+        ],
+        "smtgEnableAddressSanitizer": {
+          "line": 1052,
+          "text": "SMTG_ENABLE_ADDRESS_SANITIZER:BOOL=ON"
+        }
+      }
+    },
+    "configurations": {
+      "project": "build-asan/apps/krate-demo/fixture-plugin/tests/krate_demo_fixture_tests.vcxproj",
+      "offered": [
+        "Debug",
+        "Release"
+      ],
+      "releaseDebugInfo": true
+    },
+    "asanRuntime": {
+      "compiler": "C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe",
+      "dll": "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Tools\\MSVC\\14.44.35207\\bin\\Hostx64\\x64\\clang_rt.asan_dynamic-x86_64.dll",
+      "exists": true
+    },
+    "build": {
+      "command": [
+        "C:/Program Files/CMake/bin/cmake.exe",
+        "--build",
+        "build-asan",
+        "--config",
+        "Release",
+        "--target",
+        "krate_demo_fixture_tests",
+        "--",
+        "-m:2",
+        "/nr:false"
+      ],
+      "log": "F:/tmp/gate/krate-demo-phase3-asan-build.log",
+      "exit": 0,
+      "lastLine": "krate_demo_fixture_tests.vcxproj -> F:\\projects\\iterum\\build-asan\\bin\\Release\\krate_demo_fixture_tests.exe",
+      "bundle": {
+        "configPath": "build-asan/VST3/Release/KrateDemoFixture.vst3",
+        "configPathExists": true,
+        "required": false,
+        "found": [
+          "build-asan/VST3/Release/KrateDemoFixture.vst3"
+        ]
+      }
+    },
+    "listing": {
+      "filter": "[krate-demo][lifecycle]~[.]~[performance]~[perf]~[benchmark]~[!benchmark]",
+      "exit": 0,
+      "cases": [
+        "KrateDemoFixture_EditorUnavailable",
+        "KrateDemoFixture_EditorDestructionCancels",
+        "KrateDemoFixture_OperationIdsAcrossEditors",
+        "KrateDemoFixture_ShutdownResolves",
+        "KrateDemoFixture_StateRestorationRoundTrip",
+        "KrateDemoFixture_DestroyDuringRequests"
+      ]
+    },
+    "gate": {
+      "command": [
+        "node",
+        "tools/run-gate.js",
+        "--share",
+        "4",
+        "--base",
+        "a7bcea25",
+        "--bin",
+        "build-asan/bin/Release",
+        "--filter",
+        "[krate-demo][lifecycle]~[.]~[performance]~[perf]~[benchmark]~[!benchmark]",
+        "--out",
+        "F:/tmp/gate/krate-demo-phase3-asan",
+        "krate_demo_fixture_tests"
+      ],
+      "log": "F:/tmp/gate/krate-demo-phase3-asan-gate.log",
+      "out": "F:/tmp/gate/krate-demo-phase3-asan",
+      "exit": 0,
+      "gateLine": "GATE GREEN krate_demo_fixture_tests cases=6 assertions=14213 wall=37.1s workers=7 logs=F:\\tmp\\gate\\krate-demo-phase3-asan",
+      "cases": 6
+    },
+    "greps": {
+      "shardLogs": [
+        "krate_demo_fixture_tests-0.log",
+        "krate_demo_fixture_tests-1.log",
+        "krate_demo_fixture_tests-2.log",
+        "krate_demo_fixture_tests-3.log",
+        "krate_demo_fixture_tests-4.log",
+        "krate_demo_fixture_tests-5.log"
+      ],
+      "asan": {
+        "pattern": "ERROR: AddressSanitizer",
+        "lines": 0,
+        "hits": []
+      },
+      "fixtureBundle": {
+        "pattern": "FIXTURE-BUNDLE",
+        "required": "every line names a path containing \\VST3\\Release\\",
+        "expected": "0 lines: the [lifecycle] cases build the fixture in process and print no FIXTURE-BUNDLE line",
+        "lines": 0,
+        "result": "0 lines (expected)",
+        "outside": 0,
+        "resolved": [],
+        "hits": []
+      }
+    }
+  },
+  "wallClockS": {
+    "configure": 11.17,
+    "build": 3.112,
+    "gate": 37.541,
+    "total": 76.46
+  },
+  "finishedAt": "2026-12-16T12:12:04.607Z"
+}

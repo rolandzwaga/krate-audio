@@ -1,17 +1,21 @@
 # Krate Presentation API
 
-**Status:** v0 proposal (API 0.1); frozen as v1 by Phase 3.
+**Status:** v1 (API 1.0), frozen by Krate Demo Phase 3.
 
 Platform: Windows only (user ruling 2026-12-15).
 
 This is the specification of the Plugin Presentation API, written for a plugin implementer and for the host side. The
 C++ contract is `plugins/shared/src/presentation/presentation_contract.h` (namespace `Krate::Plugins::Presentation`);
 the JSON wire form is the 15 schema files under `apps/krate-demo/contracts/presentation/`. Requirement numbers
-(FR-nnn, DSn, Qn) refer to `specs/krate-demo-phase2/spec.md`; "add. §N" is the addendum of
+(FR-nnn, DSn, Qn) refer to `specs/krate-demo-phase2/spec.md`, except where a sentence says "Phase 3 FR-nnn" or
+"Phase 3 DSn" and in the four sections after "Proved by", where they refer to `specs/krate-demo-phase3/spec.md`;
+`P3-NN` is an entry of `specs/krate-demo/probes/results.md`. "add. §N" is the addendum of
 `specs/ai_vst_demo_production_system_plan.md`, "plan §N" its main part; roadmap lines are those of
-`specs/Krate-demo-roadmap.md`. Phase 3 revises this document with its findings and freezes it as contract v1 (roadmap
-line 842). Every rule below is a contract rule; where a rule can only be proved by a running implementation, the
-"Proved by" section names the phase that proves it.
+`specs/Krate-demo-roadmap.md`. Phase 3 revised this document with its findings and froze it as contract v1 (roadmap
+line 842); "Changes from v0" lists every change. After the freeze a change to the header, the transport header or a
+wire schema is a minor-version step (Phase 3 DS11: change, raise `kApiVersion.minor`, regenerate the lock manifest
+`apps/krate-demo/contracts/presentation/v1.lock.json` in the same commit). Every rule below is a contract rule; where a
+rule can only be proved by a running implementation, the "Proved by" section names the phase that proves it.
 
 ## Purpose and the three control domains
 
@@ -36,8 +40,9 @@ associated audio parameter, the parameter interface stays the source of truth fo
 Presentation API must not become an alternative parameter automation mechanism (see "Relation to parameters").
 
 The contract is framework-independent: a plugin can use VSTGUI, JUCE, a custom GUI or another framework without
-changing the externally visible API (add. §3). It is also transport-independent: how it crosses the VST3 boundary is
-Phase 3's decision (add. §9, line 1711; roadmap lines 832-838), and the header includes no VST3 or VSTGUI header.
+changing the externally visible API (add. §3). It is also transport-independent: how it crosses the VST3 boundary was
+Phase 3's decision (add. §9, line 1711; roadmap lines 832-838), recorded in the informative section "VST3 transport";
+the header includes no VST3 or VSTGUI header.
 
 ## Design principles
 
@@ -58,9 +63,8 @@ contract; an implementation or a later revision that breaks one is a defect:
 7. **Observable state:** the host can query and verify the actual presentation state at any time
    (`get_presentation_state`).
 8. **Framework independence:** the contract is independent of the plugin's GUI framework; the header uses the C++20
-   standard library only. The header is compiled into the product plugins, which ship on Windows, macOS and Linux and
-   are built there by their own existing CI, so it stays plain portable C++; that is the plugins' build, not a Krate
-   Demo requirement.
+   standard library only. It is compiled only in a Windows presentation build (`KRATE_PRESENTATION_API` ON, see
+   Packaging).
 9. **MCP independence:** in the addendum, MCP is a host-facing integration and not part of the plugin interface. Under
    ruling S1 (roadmap lines 188-189) no MCP server is built at all, and what binds is that the plugin contract carries
    no orchestration protocol of any kind: no model, speech or MCP dependency, and no notion of a demonstration file,
@@ -73,11 +77,17 @@ awkward GUI controls (add. §16).
 
 ## Versioning
 
-The API version is `{major, minor}` (DS3). This proposal is version 0.1 (`kApiVersion = {0, 1}` in the header); Phase 3
-freezes 1.0. A major must match exactly; a minor only adds (an optional field, an element type, an action, a
-capability, an event, an error code). The interface identifiers `kPresentationInterfaceName = "krate.presentation"` and
-the 16-byte `kPresentationInterfaceUuid` are fixed for API major 0 only, and every incompatible (major) change takes a
-new interface identifier.
+The API version is `{major, minor}` (DS3). This contract is version 1.0 (`kApiVersion = {1, 0}`,
+`presentation_contract.h:39`), frozen by Phase 3. The v0 proposal (API 0.1) never shipped and has no reader, so its
+schemas were replaced, not kept beside v1 (Phase 3 DS10). A major must match exactly; a minor only adds (an optional
+field, an element type, an action, a capability, an event, an error code, an operation name).
+
+**Interface identifiers (Phase 3 DS10).** `kPresentationInterfaceName = "krate.presentation"` is the family name: it
+names the API across every major and never changes. The 16-byte `kPresentationInterfaceUuid` together with the major
+identifies one interface: the UUID is fixed for API major 1, and every incompatible (major) change takes a new UUID,
+and with it a new interface identifier. A minor step keeps the UUID. The VST3 IIDs of the transport are derived from
+this UUID and from `kPresentationEventReceiverUuid` (see "VST3 transport"), so a VST3 caller of another major finds no
+interface at all.
 
 Every plugin session starts with `negotiate_presentation_version` (FR-013). The host offers the range it supports,
 `min` and `max`, each `{major, minor}`, ordered by major then minor; the plugin supports one version P and every lower
@@ -92,22 +102,25 @@ minor of that major. The plugin answers by these five steps, in order:
 5. if the agreed minor is below the host's lowest minor for `P.major`, the answer is `unsupported_api_version` carrying
    P.
 
-The four examples (each is a row of the C++ case `Presentation_VersionNegotiation`):
+The examples, restated for a 1.0 plugin, and the row Phase 3 FR-071 adds (each is a row of the C++ case
+`Presentation_VersionNegotiation`, `plugins/shared/tests/test_presentation_contract.cpp:1063-1067`):
 
-- host `{0,2}`..`{0,5}`, plugin `{0,1}`: `unsupported_api_version`;
-- host `{0,3}`..`{1,2}`, plugin `{0,7}`: agreed `{0,7}`;
-- host `{0,3}`..`{1,2}`, plugin `{1,5}`: agreed `{1,2}`;
-- host `{0,3}`..`{1,2}`, plugin `{0,1}`: `unsupported_api_version`.
+- host `{1,2}`..`{1,5}`, plugin `{1,0}`: `unsupported_api_version` (the plugin's minor is below the host's lowest);
+- host `{0,3}`..`{2,2}`, plugin `{1,0}`: agreed `{1,0}` (the plugin's major lies inside the range);
+- host `{0,3}`..`{1,2}`, plugin `{1,0}`: agreed `{1,0}` (the plugin's major is the host's highest);
+- host `{1,3}`..`{2,2}`, plugin `{1,0}`: `unsupported_api_version` (the plugin's major is the host's lowest, and
+  its minor is below `min.minor`);
+- host `{0,1}`..`{0,9}`, plugin `{1,0}`: `unsupported_api_version` (a host of major 0 only; Phase 3 FR-071).
 
 After agreement the plugin emits nothing the agreed minor does not define. Every response document of every operation
 carries the plugin's `apiVersion` (required on the wire), so a reader checks the version of each response it reads;
 the `negotiate_presentation_version` response accepts any major, so that a host can read the `unsupported_api_version`
-answer of a plugin of another major, and every other v0 response requires major 0.
+answer of a plugin of another major, and every other response requires major 1.
 
 Under PD19, requests and events carry no `apiVersion`: their version is the session's agreed version. The host sends
-requests only inside a plugin session whose `negotiate_presentation_version` agreed major 0, and the negotiation
+requests only inside a plugin session whose `negotiate_presentation_version` agreed major 1, and the negotiation
 request is the one request read before it. The host drops an event that arrives before a successful negotiation, and
-validates every later event against the v0 schema. A host that receives `unsupported_api_version` stops using the
+validates every later event against the v1 schema. A host that receives `unsupported_api_version` stops using the
 presentation API for that plugin and continues with parameters, MIDI and host operations only (see "Errors").
 
 ## Identifiers
@@ -244,8 +257,9 @@ editor-independent: exactly six of the eleven (see "Operations").
 
 The operation set is eleven named, fixed operations (FR-019): the five of add. §4 and `negotiate_presentation_version`,
 `get_operation_status`, `cancel_operation`, `clear_all_highlights`, `reset_presentation_state` and
-`get_lifecycle_status`. There is no generic dispatch by method name. Six are queries and five are mutating; six work
-without an editor:
+`get_lifecycle_status`. The C++ provider has no generic dispatch by method name: `IPresentationProvider` has one typed
+method per operation. The VST3 transport dispatches by operation name over this closed set of eleven (see VST3
+transport). Six are queries and five are mutating; six work without an editor:
 
 | Operation | Editor-independent | Kind |
 |---|---|---|
@@ -293,10 +307,10 @@ An operation that is not editor-independent fails with `editor_unavailable` when
 - `negotiate_presentation_version` (FR-013): see "Versioning".
 - `perform_presentation_action` (FR-014) performs one action on one element, with optional `arguments`, the optional
   guards `schemaRevision` and `schemaGeneration`, and an optional `timeoutMs`; it returns an operation identifier and
-  an initial status. Only `highlight` takes arguments in v0: an optional `style` (a declared highlight style, default
+  an initial status. Only `highlight` takes arguments in v1: an optional `style` (a declared highlight style, default
   `demo_focus`) and an optional `durationMs`. An unknown argument key, or arguments on any other action, is
   `invalid_action_arguments`. `show_tooltip` shows the plugin's own tooltip content; host-supplied text is not part of
-  v0.
+  v1.
 - `set_presentation_state` (FR-015) takes 1 to 64 changes `{elementId, property, value}` with boolean values, plus the
   same optional guards and `timeoutMs`. Properties and the types they apply to: `selected` (tab; only `true`, since a
   tab is deselected by selecting another), `open` (popup only), `expanded` (panel, section), `highlighted` (any type
@@ -409,8 +423,9 @@ on the plugin's UI thread. Events are never the only way to learn state: every s
    operation it cancels emits its terminal event as rule 5 says.
 
 **Events and the version (PD19).** An event carries no `apiVersion`; its version is the session's. The plugin emits
-events only inside a session whose negotiation agreed major 0, and the host drops an event that arrives before a
-successful negotiation.
+events only inside a session whose negotiation agreed major 1, and the host drops an event that arrives before a
+successful negotiation. Over VST3 the event path's version check is the receiver interface's IID (see "VST3
+transport").
 
 ## Operations and statuses
 
@@ -463,19 +478,48 @@ A host calls the VST3 edit controller on the UI thread: `IEditController`
 example `createView`, `ivsteditcontroller.h:537`) or `[UI-thread & Initialized]` (`setComponentHandler`, `:530`);
 `IPlugView` (`extern/vst3sdk/pluginterfaces/gui/iplugview.h`) carries no threading note. The Phase 1 host made every
 controller call on the UI thread (P1-03, `specs/krate-demo/probes/results.md:73`: "6 controller calls, 0 off the ui
-thread"). The reply rules of DS9 ("Operations") are for calls off the UI thread, which a transport other than the edit
-controller may produce.
+thread"). The VST3 transport is a documented extension of that rule (Phase 3 DS12): `IPresentationTransport` sits on
+the edit controller and may be called from any non-audio thread, and the reply rules of DS9 ("Operations") are what
+make such a call safe: the call touches no view, answers a query from the published snapshot and queues a mutation for
+the UI thread (see "VST3 transport").
 
 No contract operation is reachable from `process()`, `processParameterChanges()` or `processEvents()` of any plugin,
 and no type of the contract is part of component state or a parameter (FR-041).
 
-**What Phase 3 must prove (FR-042; roadmap lines 851-860).** On the fixture plugin and the chosen transport, Phase 3
-proves that every GUI mutation runs on the UI thread, including when the request entered the host on another thread;
-that a delayed operation reports `accepted` or `pending` first and `completed` only after the state is applied, with a
-query after completion reporting the applied state (the published snapshot); that the failure, timeout and
-cancellation paths each behave as specified; and that no presentation operation blocks audio processing (1,000
-operations issued during a run, no `process()` call over its baseline bar, no lock shared with the processor). The
-proof may revise DS9 with a measured reason, and the revision goes into the frozen v1 text.
+**What Phase 3 measured (FR-042, Phase 3 FR-069; roadmap lines 851-860).** On the fixture plugin and the chosen
+transport, DS9 is kept as v0 stated it: no measurement below gives a reason to revise it.
+
+- **GUI mutations on the UI thread** (`P3-04`): every DS7 line of the Phase 3 gate (`records/P3-04/ds7.jsonl`, under
+  `specs/krate-demo/probes/`) has `violationDelta` 0, including the cases whose requests entered on another thread;
+  the one violation is the one `KrateDemoFixture_UiThreadCheckDetectsViolation` seeds, and the check caught it.
+- **Events on the UI thread** (`P3-02`): across seven operations covering completion, cancellation, timeout and reset,
+  all 29 events reached the host's receiver on thread `ui`, and none before the UI-thread drain.
+- **Replies first, completion after the views** (`P3-05`, `P3-01` check 5): a delayed operation reports `accepted`
+  or `pending` first and `completed` only after the view changed; the failure, timeout and cancellation paths each end
+  in one terminal status with one terminal event. With the UI thread held, a `select` sent from a request thread was
+  answered `accepted` and `get_presentation_state` was answered from the snapshot.
+- **The real timer** (`P3-10`): with no drain seam, the editor's own VSTGUI timer completed a delayed operation in 58 ms,
+  draining on the UI thread, and ended an expired one with `operation_timeout`.
+- **No presentation lock on the audio thread** (Phase 3 FR-054): `KrateDemoFixture_AudioThreadTakesNoPresentationLock`
+  runs the fixture's process loop on its own thread while a non-UI thread issues 1,000 `select` operations (at most 64
+  in flight) and the UI thread drains them. It requires zero acquisitions of the snapshot lock and of the dispatcher
+  lock by the audio thread, at least 1,000 of each by the other threads, 1,000 operations completed and 0 rejected,
+  failed or `too_many_pending_operations` (`apps/krate-demo/fixture-plugin/tests/fixture_threads_test.cpp:600-609`). It
+  passed in the Phase 3 gate (`records/P3-04/ds7.jsonl:43`). Its negative control,
+  `KrateDemoFixture_LockSeamDetectsAudioThreadAcquisition`, takes each lock once from inside the audio loop and the
+  seam reports it, so the zero is not vacuous; `apps/krate-demo/fixture-plugin/tests/fixture-isolation.test.mjs` finds
+  no presentation header and no `<mutex>` or `<shared_mutex>` in any fixture processor source.
+
+<!-- pending: lane T -->
+**The audio bar** (Phase 3 DS9, FR-055): `KrateDemoFixture_PresentationDoesNotDelayProcess` gates the measured
+`process()` p99.9, while 1,000 operations are issued, at 1.5 times the largest of three baseline p99.9 values
+(N = 20,000 calls, K = 64 in flight). Its result is `P3-06`, from lane T; DS9 stays as written unless that result
+gives a measured reason to revise it.
+
+<!-- pending: lane W -->
+**The transport off the host's UI thread in a real window** (Phase 3 DS12, `P3-11`): calls entered on the host's
+request thread, every GUI mutation and every event on the plugin's UI thread. The headless half of `P3-11` is SC-019's
+run of record; the window half is lane W's.
 
 ## Highlighting
 
@@ -540,7 +584,7 @@ state (`available`). The six editor-independent operations are `negotiate_presen
 **Editor destruction (FR-044).** When the editor is destroyed, every non-terminal operation ends `cancelled` with the
 error `operation_cancelled` and the reason `editor_closed`; no `action_failed` event is sent for it (the one exception
 to the terminal-event rule, since the editor's sink may be gone), and the record is kept for `get_operation_status`.
-Presentation state never survives editor destruction in v0: a new editor always starts in the default state that
+Presentation state never survives editor destruction in v1: a new editor always starts in the default state that
 `reset_presentation_state` produces, whatever capabilities the plugin declares.
 
 **Plugin shutdown (FR-045).** Every non-terminal operation is resolved as on editor destruction before the provider is
@@ -573,7 +617,7 @@ The capability `state_restoration` has exactly one meaning: for every state the 
 a capture, applied to the same schema (same `schemaRevision` and `schemaGeneration`) in the same or a later editor of
 the same plugin instance, completes and leaves a `get_presentation_state` whose `selected` and `expanded` values equal
 the captured ones. A plugin that does not declare it may still answer these operations, but the host must not rely on
-the round trip. A new editor always starts in the default state, and v0 defines no second capability for plugin-side
+the round trip. A new editor always starts in the default state, and v1 defines no second capability for plugin-side
 survival of presentation state across editor destruction (OQ5): `selected` and `expanded` return only through the
 host-driven round trip.
 
@@ -606,6 +650,17 @@ not silently ignore a failure.
 
 A request carrying `schemaRevision` or `schemaGeneration` that differs from the current value fails with
 `schema_revision_mismatch` and the expected and actual value of each guard that differs.
+
+**Re-entry from the event sink (Phase 3 FR-089): reason `reentrant_call`.** The sink must not call back into a mutating
+operation (`presentation_contract.h:443`). While an event is being delivered on the UI thread, a mutating operation
+(`perform_presentation_action`, `set_presentation_state`, `cancel_operation`, `clear_all_highlights`,
+`reset_presentation_state`) called on that thread, from inside `onPresentationEvent`, is not passed to the provider: it
+is answered with the error `action_execution_failed`, reason `reentrant_call`, and the presentation state is unchanged.
+It is a contract-level failure, so over VST3 it is an error document with `kResultOk`, never a transport `tresult`.
+The rule is applied after check step 1 (a request that fails to decode gets its step-1 error) and before any provider
+check, and no lock is held while the sink runs, so the rejected call cannot deadlock. A query from inside the sink is
+answered normally from the snapshot, and a call on any other thread is unaffected (case
+`KrateDemoFixture_SinkReentryRejected`).
 
 **Error precedence (Q5, FR-029).** A request that breaks several rules is answered with exactly one error, that of the
 lowest-numbered of these eight steps that fails; the wire error shape is unchanged (one `error`, never a list):
@@ -656,13 +711,15 @@ where the identifier is well-formed but not in the schema). The header holds the
 | `durationMs` | 1 to 600000 | `validateHighlightArguments` |
 | `timeoutMs` | 1 to 60000 | `validateActionRequest`, `validateStateChangeRequest`, `validateOperationOptions` |
 | `schemaRevision`, `schemaGeneration` | 1 to 2^31 − 1 | `validateSchemaDocument`, `validateActionRequest`, `validateStateChangeRequest` |
+| Request document over the VST3 transport (`kMaxRequestBytes`) | 1048576 bytes | the plugin-side adapter, before the decode (see "VST3 transport") |
 
 Lengths of `label`, `description` and `message` are counted in Unicode code points. The helpers allocate nothing on
 any input.
 
 **A closed operation set (FR-051).** The operation set is closed: only the eleven named operations exist, there is no
-arbitrary code execution and no method invocation by name, and no request names a function, a class, a view, a tag
-number or a file.
+arbitrary code execution, the C++ provider offers no method invocation by name (one typed method per operation), the
+VST3 transport's operation name selects one of the eleven by exact comparison and nothing else (see "VST3
+transport"), and no request names a function, a class, a view, a tag number or a file.
 
 **Nothing internal is exposed (FR-052).** No structure exposes an internal pointer, an address, a handle, a view tag,
 a widget class name or a screen coordinate. No field of the header or of the wire schemas is named `x`, `y`, `width`,
@@ -677,7 +734,7 @@ unrelated plugin state ("Relation to parameters").
 ## Wire form
 
 The wire form is JSON Schema draft 2020-12, 15 files under `apps/krate-demo/contracts/presentation/`, each with an `$id`
-of the form `urn:krate-demo:presentation:v0:<stem>` (no network address) and `additionalProperties: false` on every
+of the form `urn:krate-demo:presentation:v1:<stem>` (no network address) and `additionalProperties: false` on every
 object with fixed properties (FR-055). The one map, the state's `elements`, instead has `propertyNames` with the
 identifier pattern and `additionalProperties` set to the element-state schema. Four files define shared documents;
 one file per operation defines that operation's request and response as `$defs/request` and `$defs/response`, so
@@ -722,17 +779,21 @@ does not reach that value (PD16).
 node --test "apps/krate-demo/contracts/presentation/*.test.mjs"
 ```
 
-The C++ cases in `shared_tests` compare the header with the wire schemas. `tools/affected-tests.js` does not scan
-`apps/`, so a change that touches only a wire schema or the identifier fixture reaches no C++ case under the default
-`--scope affected`, and `run-gate.js` would print a vacuous `GATE GREEN nothing to run` (FR-066). For such a change the
-covering run is the following command, together with the node test above:
+The C++ cases in `shared_tests` compare the header with the wire schemas. `tools/affected-tests.js` scans the Krate
+Demo fixture but not the wire schemas or the identifier fixture, so a change that touches only those reaches no C++
+case under the default `--scope affected`, and `run-gate.js` would print a vacuous `GATE GREEN nothing to run`
+(FR-066). The `[presentation]` cases exist only in a tree configured with `KRATE_PRESENTATION_API` ON (Phase 3 FR-111):
+the default tree `build/windows-x64-release` is OFF and its `shared_tests` has none, so the command names the ON tree
+`build/krate-demo-probes`. For such a change the covering run is the following command, together with the node test
+above:
 
 ```
-node tools/run-gate.js --scope all --share 4 --filter '[presentation]~[long]~[.]~[performance]~[perf]~[benchmark]~[!benchmark]' shared_tests   # gate-all-ok: wire schemas under apps/ are outside affected-tests SCAN_ROOTS
+node tools/run-gate.js --scope all --share 4 --bin build/krate-demo-probes/bin/Release --filter '[presentation]~[long]~[.]~[performance]~[perf]~[benchmark]~[!benchmark]' shared_tests   # gate-all-ok: wire schemas under apps/ are outside affected-tests SCAN_ROOTS
 ```
 
-The header's second comment names the same command. The C++ side runs in CI (`.github/workflows/ci.yml`) from Phase 2
-on; the node test has no CI home until Phase 4 creates `demo-ci.yml` (DS10), and until then it runs locally.
+The header's second comment names the same command. In CI the C++ side runs in the Windows job that configures the
+option ON (Phase 3 FR-116), never in a product build; the node test has no CI home until Phase 4 creates
+`demo-ci.yml` (DS10), and until then it runs locally.
 
 ## Review checklist
 
@@ -783,7 +844,8 @@ route serves it:
   Q12 outcome (FFmpeg ddagrab, `specs/krate-demo/decisions/hosting.md:198-202`) a whole-monitor capture records the
   menu, while a capture cropped to the editor rectangle can cut off a menu that reaches past the editor's edge (P1-15,
   P1-18); whether menus are drawn inside the frame (`setupGenericOptionMenu`,
-  `extern/vst3sdk/vstgui4/vstgui/lib/platform/iplatformframe.h:87`) is decision D7, Phase 3's. No input route other than
+  `extern/vst3sdk/vstgui4/vstgui/lib/platform/iplatformframe.h:87`) is decision D7, ruled for v1 in "Popups, tooltips
+  and highlights". No input route other than
   this action opens them, since the project injects no input.
 - The 129 tooltips: `tooltip`, `show_tooltip` / `hide_tooltip`. VSTGUI's Win32 tooltip is a separate `WS_POPUP` window
   (P1-18), with the same capture finding and the same D7 owner.
@@ -830,36 +892,246 @@ implemented).
 
 ## Proved by
 
-This phase specifies the behaviours below; it implements none of them. Each is proved by the phase and the roadmap
+Phase 2 specified the behaviours below and implemented none of them. Each is proved by the phase and the roadmap
 outcome named in the last column (Phase 3, roadmap lines 845-862, the fixture plugin; Phase 11, roadmap line 1348 on,
-Profundum; Phase 17, roadmap lines 1684-1686 and 1697 on, the conformance probe).
+Profundum; Phase 17, roadmap lines 1684-1686 and 1697 on, the conformance probe). Phase 3 proved its rows on the
+fixture plugin through the chosen transport: each of them names its case in `krate_demo_fixture_tests` (Phase 3
+FR-053) and its evidence line. `ds7.jsonl:N` is line N of `specs/krate-demo/probes/records/P3-04/ds7.jsonl`, the
+case's own DS7 line (0 UI-thread violations) from the Phase 3 gate in which every non-hidden fixture case passed
+(`P3-04`); a `P3-NN` named beside it is the entry that records the case's measured result.
 
 | FR | Behaviour stated now, proved later | Proved by |
 |---|---|---|
-| FR-011 | two calls with equal `schemaRevision` and `schemaGeneration` return equal documents; answered with or without an editor | Phase 3 (roadmap lines 849-851, requests before editor creation, on the fixture), Phase 11 (roadmap lines 1349-1352, "the host can retrieve the presentation schema", "schema revisions are detectable"), Phase 17 (roadmap lines 1684-1686) |
-| FR-012 | an unknown identifier in the subset is `unknown_element`; the state reports what the views show | Phase 3 (roadmap lines 856-858, "the state the plugin reports equals the state of the actual views"), Phase 11 (roadmap lines 1349-1355, "invalid identifiers are rejected", "presentation state queries return the actual UI state"), Phase 17 (roadmap lines 1684-1686) |
+| FR-011 | two calls with equal `schemaRevision` and `schemaGeneration` return equal documents; answered with or without an editor | Phase 3 (roadmap lines 849-851, requests before editor creation, on the fixture), Phase 11 (roadmap lines 1349-1352, "the host can retrieve the presentation schema", "schema revisions are detectable"), Phase 17 (roadmap lines 1684-1686); case `KrateDemoFixture_SchemaStableWithAndWithoutEditor`, evidence `ds7.jsonl:5` |
+| FR-012 | an unknown identifier in the subset is `unknown_element`; the state reports what the views show | Phase 3 (roadmap lines 856-858, "the state the plugin reports equals the state of the actual views"), Phase 11 (roadmap lines 1349-1355, "invalid identifiers are rejected", "presentation state queries return the actual UI state"), Phase 17 (roadmap lines 1684-1686); case `KrateDemoFixture_StateEqualsViews` (with `unknown_element`), evidence `ds7.jsonl:9-10` |
 | FR-014 | `highlight` without `style` uses `demo_focus`; `show_tooltip` shows the plugin's own content | Phase 11 (roadmap lines 1353-1356, "highlights appear on the correct controls"), Phase 17 (roadmap lines 1684-1686) |
-| FR-015 | DS4: all-or-nothing validation, then non-atomic in-order execution, one result per change | Phase 3 (roadmap lines 855-858, the failure paths), Phase 17 (roadmap lines 1684-1686) |
-| FR-016 | the record of every operation, kept for the last 256 terminal operations | Phase 3 (roadmap lines 856-858, the asynchronous and failure paths), Phase 17 (roadmap lines 1684-1686) |
-| FR-017 | `cancel_operation` ends a non-terminal operation `cancelled` or reports `alreadyTerminal` | Phase 3 (roadmap lines 856-858, the cancellation path), Phase 17 (roadmap lines 1684-1686) |
+| FR-015 | DS4: all-or-nothing validation, then non-atomic in-order execution, one result per change | Phase 3 (roadmap lines 855-858, the failure paths), Phase 17 (roadmap lines 1684-1686); case `KrateDemoFixture_SetStateAllOrNothing`, evidence `ds7.jsonl:14` |
+| FR-016 | the record of every operation, kept for the last 256 terminal operations | Phase 3 (roadmap lines 856-858, the asynchronous and failure paths), Phase 17 (roadmap lines 1684-1686); case `KrateDemoFixture_OperationRecords` (256 terminal records, the oldest dropped), evidence `ds7.jsonl:37` |
+| FR-017 | `cancel_operation` ends a non-terminal operation `cancelled` or reports `alreadyTerminal` | Phase 3 (roadmap lines 856-858, the cancellation path), Phase 17 (roadmap lines 1684-1686); case `KrateDemoFixture_CancelPath`, evidence `ds7.jsonl:35` and `P3-05` (cancellation) |
 | FR-018 | `clear_all_highlights` completes only when no highlight is drawn | Phase 11 (roadmap lines 1353-1356, "highlights can be removed reliably"), Phase 17 (roadmap lines 1684-1686) |
-| FR-019 | the DS5 reset returns every element to its declared default and completes only after all of it is applied | Phase 3 (roadmap lines 856-858, on the fixture), Phase 17 (roadmap lines 1681-1686, the helper's reset and the conformance probe) |
-| FR-020 | the conformance rule: a complete state lists every element with `visible`, `available` and every property of its type | Phase 3 (roadmap lines 856-858), Phase 17 (roadmap lines 1684-1686) |
-| FR-028 | the event emission rules, exactly one terminal event per operation | Phase 3 (roadmap lines 856-858), Phase 11 (roadmap lines 1353-1356, "state notifications reflect successful changes"), Phase 17 (roadmap lines 1684-1686) |
-| FR-029 | one error per request, the lowest failed step of the eight steps | Phase 3 (roadmap lines 856-858, the failure paths), Phase 11 (roadmap lines 1349-1352, "invalid identifiers are rejected", "unsupported operations are reported correctly"), Phase 17 (roadmap lines 1684-1686) |
-| FR-031 | `completed` only after the state is applied in the views | Phase 3 (roadmap lines 856-858, "`completed` only after the state is applied"), Phase 17 (roadmap lines 1684-1686) |
-| FR-032 | operation identifiers strictly increasing per plugin instance, not per editor, never reused | Phase 3 (roadmap lines 850-853, "recreation leaves no stale operation state"), Phase 17 (roadmap lines 1684-1686) |
-| FR-033 | `timeoutMs` ends an unfinished operation `failed` with `operation_timeout` | Phase 3 (roadmap lines 856-858, the timeout path), Phase 17 (roadmap lines 1684-1686) |
-| FR-034 | at most 256 non-terminal operations; beyond that `too_many_pending_operations` | Phase 3 (roadmap lines 856-858), Phase 17 (roadmap lines 1684-1686) |
+| FR-019 | the DS5 reset returns every element to its declared default and completes only after all of it is applied | Phase 3 (roadmap lines 856-858, on the fixture), Phase 17 (roadmap lines 1681-1686, the helper's reset and the conformance probe); case `KrateDemoFixture_ResetToDefaults`, evidence `ds7.jsonl:16-17` |
+| FR-020 | the conformance rule: a complete state lists every element with `visible`, `available` and every property of its type | Phase 3 (roadmap lines 856-858), Phase 17 (roadmap lines 1684-1686); case `KrateDemoFixture_CompleteState`, evidence `ds7.jsonl:12` |
+| FR-028 | the event emission rules, exactly one terminal event per operation | Phase 3 (roadmap lines 856-858), Phase 11 (roadmap lines 1353-1356, "state notifications reflect successful changes"), Phase 17 (roadmap lines 1684-1686); case `KrateDemoFixture_EventEmission`, evidence `ds7.jsonl:30`; events on the UI thread only: `P3-02` |
+| FR-029 | one error per request, the lowest failed step of the eight steps | Phase 3 (roadmap lines 856-858, the failure paths), Phase 11 (roadmap lines 1349-1352, "invalid identifiers are rejected", "unsupported operations are reported correctly"), Phase 17 (roadmap lines 1684-1686); case `KrateDemoFixture_ErrorPrecedence` (one row per check step the fixture reaches), evidence `ds7.jsonl:32` |
+| FR-031 | `completed` only after the state is applied in the views | Phase 3 (roadmap lines 856-858, "`completed` only after the state is applied"), Phase 17 (roadmap lines 1684-1686); case `KrateDemoFixture_CompletedAfterApplied`, evidence `ds7.jsonl:33` and `P3-05` (completion) |
+| FR-032 | operation identifiers strictly increasing per plugin instance, not per editor, never reused | Phase 3 (roadmap lines 850-853, "recreation leaves no stale operation state"), Phase 17 (roadmap lines 1684-1686); case `KrateDemoFixture_OperationIdsAcrossEditors`, evidence `ds7.jsonl:4` and `P3-03` (under AddressSanitizer) |
+| FR-033 | `timeoutMs` ends an unfinished operation `failed` with `operation_timeout` | Phase 3 (roadmap lines 856-858, the timeout path), Phase 17 (roadmap lines 1684-1686); case `KrateDemoFixture_TimeoutPath`, evidence `ds7.jsonl:34` and `P3-05` (timeout); the timer path: `P3-10` |
+| FR-034 | at most 256 non-terminal operations; beyond that `too_many_pending_operations` | Phase 3 (roadmap lines 856-858), Phase 17 (roadmap lines 1684-1686); case `KrateDemoFixture_PendingLimit` (the 257th is `too_many_pending_operations`), evidence `ds7.jsonl:38` |
 | FR-035 | `too_many_highlights` beyond the declared maximum; highlighting again replaces style and duration; `durationMs` expiry ends as a state change | Phase 11 (roadmap lines 1353-1356), Phase 17 (roadmap lines 1684-1686) |
 | FR-036 | no presentation request modifies unrelated plugin state or any parameter; a parameter-backed page is never a `tab` (PD20) | Phase 11 (roadmap lines 1361-1365, "every parameter value is equal before and after a sweep of all actions"), Phase 17 (roadmap lines 1684-1686) |
-| FR-037 | strict visibility and availability; a tab switch clears the hidden subtree | Phase 3 (roadmap lines 856-858), Phase 11 (roadmap lines 1353-1356, "selecting a tab updates the visible page"), Phase 17 (roadmap lines 1684-1686) |
+| FR-037 | strict visibility and availability; a tab switch clears the hidden subtree | Phase 3 (roadmap lines 856-858), Phase 11 (roadmap lines 1353-1356, "selecting a tab updates the visible page"), Phase 17 (roadmap lines 1684-1686); case `KrateDemoFixture_VisibilityAndTabSwitch`, evidence `ds7.jsonl:19` |
 | FR-038 | at most one popup open and one tooltip visible | Phase 11 (roadmap lines 1353-1356, "opening and closing a popup works"), Phase 17 (roadmap lines 1684-1686) |
-| FR-039 | no-op success, no state event, the terminal event still fires | Phase 3 (roadmap lines 856-858), Phase 17 (roadmap lines 1684-1686) |
-| FR-040 | GUI mutations on the UI thread; nothing on or blocking the audio thread | Phase 3 (roadmap lines 854-860, UI-thread dispatch and 1,000 operations during a run), Phase 11 (roadmap lines 1361-1365), Phase 17 (roadmap lines 1684-1686) |
-| FR-043 | the lifecycle status; the five editor-dependent operations fail with `editor_unavailable` without an editor | Phase 3 (roadmap lines 850-853, "a request before editor creation fails with the editor-unavailable error"), Phase 11 (roadmap lines 1357-1360), Phase 17 (roadmap lines 1684-1686) |
-| FR-044 | editor destruction cancels every non-terminal operation with `editor_closed`; a new editor starts in the default state | Phase 3 (roadmap lines 850-853, "recreation leaves no stale operation state"), Phase 11 (roadmap lines 1357-1360), Phase 17 (roadmap lines 1684-1686) |
-| FR-045 | plugin shutdown resolves every non-terminal operation; no sink call after it is unregistered | Phase 3 (roadmap lines 850-853, "plugin shutdown cancels or resolves pending operations"), Phase 11 (roadmap lines 1357-1360), Phase 17 (roadmap lines 1684-1686) |
+| FR-039 | no-op success, no state event, the terminal event still fires | Phase 3 (roadmap lines 856-858), Phase 17 (roadmap lines 1684-1686); case `KrateDemoFixture_NoOpSuccess`, evidence `ds7.jsonl:21` |
+| FR-040 | GUI mutations on the UI thread; nothing on or blocking the audio thread | Phase 3 (roadmap lines 854-860, UI-thread dispatch and 1,000 operations during a run), Phase 11 (roadmap lines 1361-1365), Phase 17 (roadmap lines 1684-1686); cases `KrateDemoFixture_UiThreadDispatch` and `KrateDemoFixture_AudioThreadTakesNoPresentationLock` (the non-timing half), evidence `ds7.jsonl:41` and `:43`, `P3-04`; the timing half is `KrateDemoFixture_PresentationDoesNotDelayProcess`, `P3-06` (lane T) |
+| FR-043 | the lifecycle status; the five editor-dependent operations fail with `editor_unavailable` without an editor | Phase 3 (roadmap lines 850-853, "a request before editor creation fails with the editor-unavailable error"), Phase 11 (roadmap lines 1357-1360), Phase 17 (roadmap lines 1684-1686); case `KrateDemoFixture_EditorUnavailable`, evidence `ds7.jsonl:1` and `P3-03` |
+| FR-044 | editor destruction cancels every non-terminal operation with `editor_closed`; a new editor starts in the default state | Phase 3 (roadmap lines 850-853, "recreation leaves no stale operation state"), Phase 11 (roadmap lines 1357-1360), Phase 17 (roadmap lines 1684-1686); cases `KrateDemoFixture_EditorDestructionCancels` and `KrateDemoFixture_DestroyDuringRequests`, evidence `ds7.jsonl:2` and `:11`, `P3-03` and `P3-13` |
+| FR-045 | plugin shutdown resolves every non-terminal operation; no sink call after it is unregistered | Phase 3 (roadmap lines 850-853, "plugin shutdown cancels or resolves pending operations"), Phase 11 (roadmap lines 1357-1360), Phase 17 (roadmap lines 1684-1686); case `KrateDemoFixture_ShutdownResolves`, evidence `ds7.jsonl:6` and `P3-03` |
 | FR-048 | a guard mismatch fails with `schema_revision_mismatch` carrying the expected and actual values | Phase 11 (roadmap lines 1349-1352, "schema revisions are detectable"), Phase 17 (roadmap lines 1684-1686) |
-| FR-049 | the capture-and-restore round trip of `selected` and `expanded` (`state_restoration`) | Phase 3 (roadmap lines 850-853, "recreation leaves no stale operation state"), Phase 17 (roadmap lines 1684-1686) |
-| FR-093 | queries answered at once from the published snapshot; mutating requests return an operation identifier | Phase 3 (roadmap lines 851-860, asynchronous completion and UI-thread dispatch over the chosen transport), Phase 17 (roadmap lines 1684-1686) |
+| FR-049 | the capture-and-restore round trip of `selected` and `expanded` (`state_restoration`) | Phase 3 (roadmap lines 850-853, "recreation leaves no stale operation state"), Phase 17 (roadmap lines 1684-1686); case `KrateDemoFixture_StateRestorationRoundTrip`, evidence `ds7.jsonl:8` and `P3-03` |
+| FR-093 | queries answered at once from the published snapshot; mutating requests return an operation identifier | Phase 3 (roadmap lines 851-860, asynchronous completion and UI-thread dispatch over the chosen transport), Phase 17 (roadmap lines 1684-1686); case `KrateDemoFixture_QueriesFromSnapshot`, evidence `ds7.jsonl:39`; off the UI thread: `P3-01` check 5 |
+
+## Changes from v0
+
+Every change Phase 3 made to the v0 proposal (API 0.1), each with the `P3-NN` entry of
+`specs/krate-demo/probes/results.md` that gives its reason. A change made by a user ruling, not by a finding, names the
+ruling and the entry that proves it. This section is history: it keeps the v0 names, and the v0-remnant check
+(`apps/krate-demo/contracts/presentation/lib/v0-remnants.mjs`) skips it.
+
+| Change | v0 | v1 | Entry and reason |
+|---|---|---|---|
+| `kApiVersion` | `{0, 1}` | `{1, 0}` (`presentation_contract.h:39`) | `P3-14`, which measured the transport IIDs of the v1 identity; the freeze itself (Phase 3 DS10, FR-067) |
+| `kPresentationInterfaceUuid` | the v0 bytes | 16 new random bytes, fixed for API major 1 (`presentation_contract.h:26-27`; ODR record `specs/krate-demo-phase3/evidence/records/odr-search.md`) | `P3-14`: the `IPresentationTransport` IID is derived from it by the PD4 rule and held in the `COM_COMPATIBLE` byte order on Windows |
+| `kPresentationEventReceiverUuid` | none | a second 16-byte constant, the UUID of `IPresentationEventReceiver`, fixed for API major 1 (`presentation_contract.h:31-32`) | `P3-01` (check 6: the event route needs a host-implemented receiver interface with its own IID, the event path's version check) and `P3-14` (its IID byte order) |
+| `PresentationLimits::kMaxRequestBytes` | none | 1048576 bytes (`presentation_contract.h:245`), a step-1 bound of the VST3 transport | `P3-01`: the chosen transport carries a request as a byte buffer, so an oversized one needs a contract answer; derivation in "VST3 transport" |
+| reason `reentrant_call` | none | a mutating call from inside the event sink is answered `action_execution_failed`, reason `reentrant_call` ("Errors") | `P3-02`: the sink is called on the plugin's UI thread only, so a call from inside it re-enters the provider on that thread (Phase 3 FR-089) |
+| Wire `$id` and shared defs | `urn:krate-demo:presentation:v0:<stem>`; `apiVersionV0`, `errorResponseV0` requiring major 0 | `urn:krate-demo:presentation:v1:<stem>`; `apiVersionV1`, `errorResponseV1` requiring major 1; the negotiate response still accepts any major | `P3-14`: the wire major follows `kApiVersion` (Phase 3 FR-070) |
+| "Versioning" | the version 0.1 text and four examples for 0.x plugins | the identifier rule of Phase 3 DS10 (name = family; UUID with the major = interface); the examples restated for a 1.0 plugin, plus the row of Phase 3 FR-071 | `P3-14` (the UUID and its IIDs) |
+| The dispatch sentence in "Operations" and "Security and bounds" | stated for the whole API | scoped to the C++ provider; the VST3 transport dispatches by operation name over the closed set of eleven | `P3-01`: transport (a) passes the operation name (Phase 3 FR-104) |
+| Design principle 8 | its second sentence described the header's place in the product plugins' builds | the sentence is removed; the header is compiled only in a Windows presentation build | user ruling R-OPT, 2026-12-15 (Phase 3 DS14); proved in CI by `P3-12` |
+| "Wire form" covering command | the gate over the default tree | the same gate with `--bin build/krate-demo-probes/bin/Release`, the ON tree | user ruling R-OPT: `[presentation]` cases exist only in an ON tree (Phase 3 FR-111); `P3-12` |
+| "Threads" | what Phase 3 had to prove | what it measured; DS9 kept | `P3-02`, `P3-04`, `P3-05`, `P3-10`; `P3-06` (lane T) and `P3-11` complete it |
+| "Proved by" | the phases only | each Phase 3 row names its case and its evidence line | `P3-04` (the gate's per-case DS7 lines), with `P3-02`, `P3-03`, `P3-05`, `P3-10`, `P3-13` |
+| New section "VST3 transport" | none | the transport choice, its ABI and its rules | `P3-01`, `P3-02`, `P3-13`, `P3-14`; `P3-11` confirms DS12 |
+| New section "Popups, tooltips and highlights" | decision D7 open | the realisation rule for popups and tooltips the API opens | `P3-08`, `P3-09` (lane W) |
+| New section "Packaging" | none | the build option, the placement rule for product plugins, how a presentation build is loaded | user ruling R-OPT (Phase 3 DS14, FR-113, FR-118); `P3-12` |
+
+## VST3 transport
+
+This section is informative for the contract, which stays transport-independent (Phase 3 FR-018); it is the rule set
+of the VST3 transport in `plugins/shared/src/presentation/vst3/`, built only when `KRATE_PRESENTATION_API` is ON (see
+"Packaging").
+
+**The choice (`P3-01`).** Three candidates ran the same eight checks (Phase 3 FR-014):
+
+- **Chosen: (a), a custom FUnknown interface on the edit controller**, found through `queryInterface`. It passed all
+  eight checks, including check 5 (called from a request thread while the UI thread is held) and check 8 (with the
+  SDK's `PlugProvider` connection proxies in place), and the six editor-independent operations answer with no editor.
+- **Rejected: (b), `IMessage` / `IConnectionPoint`.** The controller has one peer, its component: a host `connect` to
+  a connected controller returns `kResultFalse` (`extern/vst3sdk/public.sdk/source/vst/vstcomponentbase.cpp:71-73`),
+  under the proxies no event reaches the host (check 6) and a reply goes to the component proxy (check 8), and a
+  message sent off the proxy's thread is discarded (`extern/vst3sdk/public.sdk/source/vst/hosting/connectionproxy.cpp:75-79`).
+- **Rejected: (c), a custom interface on the plug view.** It exists only while an editor exists, so the six
+  editor-independent operations have no route without one (check 4).
+
+The rows are `specs/krate-demo/probes/records/P3-01/rows.jsonl` (the shipped interface) and `rows-stage2.jsonl` (the
+evaluation). The fixture carries transport (a) only.
+
+**The ABI (Phase 3 FR-020, FR-104; `presentation/vst3/presentation_transport.h`).** Two FUnknown interfaces; only
+`char8`, `int32`, `IBStream` and `FUnknown` cross the module boundary, never a `std::` type (Phase 3 DS2), and each
+side converts with the one codec `presentation_wire_codec`:
+
+- `IPresentationTransport`, implemented by the plugin on its edit controller:
+  `invokePresentationOperation(const char8* operationName, const char8* request, int32 requestBytes, IBStream* response)`
+  and `setPresentationEventReceiver(FUnknown* receiver)`.
+- `IPresentationEventReceiver`, implemented by the host: `onPresentationEventDocument(const char8* json, int32 bytes)`.
+
+The request and response are the wire documents of "Wire form" (UTF-8 JSON); the request is `requestBytes` long and not
+NUL-terminated, and the response is written from position 0.
+
+**Dispatch by operation name.** `operationName` is a NUL-terminated UTF-8 string compared exactly against the closed
+set of eleven wire operation names of "Operations". A name outside it (unknown, empty, null, another case, a trailing
+space) is a transport failure: `kInvalidArgument`, no provider method is called and the response stream is not touched
+(`Presentation_TransportOperationNames`). A later minor version may add a name to the set and keeps the IID.
+
+**Results.** `kResultOk` means a response document was written; it may be a contract error document, because every
+contract-level failure (a malformed request, an oversized one, a re-entrant call, any of the eight check steps) is a
+document (`Presentation_TransportMalformedRequestIsDocument`). A `tresult` other than `kResultOk` means only a
+transport failure:
+
+- `kInvalidArgument`: a null or unknown name, a null request with `requestBytes` above 0, a negative length, a null
+  response, or a response stream that does not implement `ISizeableStream`; all checked before the provider is called,
+  and the stream is not touched (`Presentation_TransportArgumentFailures`).
+- `kInternalError`: the response cannot be written: `setStreamSize` failed, `write` refused or wrote fewer bytes, or
+  `std::bad_alloc` was thrown while the response was encoded. The last is not recast as a contract error document: the
+  ten codes have no resource-failure code, `action_execution_failed` would misreport a change that may have been
+  applied, and writing any document needs the same allocation (`setStreamSize`) that has just failed. No exception
+  crosses the boundary.
+
+**The response stream.** The host's `IBStream` must also implement `ISizeableStream`. Per request the plugin-side
+adapter calls `setStreamSize` once with the document's size and then one `write` of the whole document, so the
+stream's one allocation happens before any byte is written and `write` itself allocates nothing; the library's
+`PresentationResponseStream` is such a stream (`Presentation_ResponseStreamPreSized`). The order per request is: the
+name, the arguments, the `ISizeableStream` query, the byte bound, the decode (check step 1), the re-entry rule, the
+provider method, the encode, `setStreamSize`, `write`.
+
+**The request bound, `PresentationLimits::kMaxRequestBytes` = 1048576 (1 MiB).** The largest schema-valid request in
+compact encoding is `get_presentation_state` with `kMaxStateQueryElements` (4096) identifiers of `kMaxElementIdLength`
+(128) ASCII characters: 4096 × (128 + 3 bytes for the quotes and the comma) = 536,576 bytes, plus an envelope under 64
+bytes, about 537 KB; every other request is smaller (`set_presentation_state` carries at most 64 changes). 1 MiB is that
+maximum with a margin of almost 2, so no compact schema-valid request is refused; only one padded with more than about
+500 KB of insignificant whitespace is. The bound is checked before parsing, as check step 1 (`invalid_action_arguments`,
+`Presentation_TransportRejectsOversize`); a maximal valid request is answered (`Presentation_TransportAnswersMaximalRequest`).
+A byte length is not a JSON Schema keyword, so the wire schemas carry no counterpart; the constant sits in the locked
+header.
+
+**The event path and its version check.** Event documents carry no `apiVersion`, so the version check where an event
+is read is the receiver's IID: `setPresentationEventReceiver` queries the host's `FUnknown*` for
+`IPresentationEventReceiver::iid`, and an object that lacks it (another major's receiver) gets `kNoInterface` with the
+receiver unchanged. The call must be made on the plugin's UI thread; from any other thread it returns `kResultFalse` and
+changes nothing. `nullptr` clears the receiver, and a cleared receiver is never called again
+(`Presentation_EventReceiverClearedNeverCalled`). Each event is delivered on the plugin's UI thread only (`P3-02`). The
+adapter holds exactly one reference to the receiver while it is registered and releases it on clear or at `terminate`;
+`queryInterface` for `IPresentationTransport` adds the one reference the host releases, so the controller's count
+returns to its pre-query value (`P3-13`).
+
+**IIDs (Phase 3 DS10, PD4).** Each IID's four longs are the 16 UUID bytes read big-endian in groups of four:
+`IPresentationTransport` from `kPresentationInterfaceUuid`, `IPresentationEventReceiver` from
+`kPresentationEventReceiverUuid` (`Presentation_TransportIidMatchesUuid`, `Presentation_EventReceiverIidMatchesUuid`).
+The longs are independent of the FUID byte order; the Windows build holds them in the `COM_COMPATIBLE` order
+(`extern/vst3sdk/pluginterfaces/base/funknown.h:36`, `P3-14`). A host that finds neither interface (`kNoInterface`,
+`funknown.h:165`) reports "not supported" as a value, never as an exception or a crash
+(`Presentation_HostAdapterNotSupported`).
+
+**Thread rule (Phase 3 DS12, FR-091).** `IPresentationTransport` is a deliberate, documented extension of the
+UI-thread rule of `IEditController` ("Threads"). `invokePresentationOperation` is callable from any non-audio thread
+and never from the audio thread. On the calling thread it touches no view and no controller state the UI thread owns:
+it checks the request, answers a query from the published snapshot, and queues a mutation for the UI thread, where
+every GUI change is made later. That is the only reason an off-thread call is safe. `setPresentationEventReceiver` and
+the event bridge run on the UI thread only. Only Krate's own host calls this interface; a third-party host never sees
+it.
+
+<!-- pending: lane W -->
+**Confirmation of the thread rule.** In process, check 5 of `P3-01` called the transport from a request thread while
+the UI thread was held: the `select` was answered `accepted` and `get_presentation_state` from the snapshot, before the
+UI thread was free. Through the spike, `P3-11` holds the run of record of SC-019 (the six editor-independent operations
+answered from the RPC thread while the host's UI thread is held) and lane W's window run (calls entered on the RPC
+thread, every GUI mutation and event on thread `ui`).
+
+**Re-entry rule (Phase 3 FR-089).** While the adapter delivers an event on the UI thread, a mutating operation called
+on that thread from inside the receiver is not passed to the provider: it is answered `kResultOk` with the error
+document `action_execution_failed`, reason `reentrant_call`, and the presentation state is unchanged. The flag that
+marks a delivery is read on the UI thread only, so the rule needs no lock and none is held while the receiver runs; a
+query from inside the receiver is answered normally (`KrateDemoFixture_SinkReentryRejected`; "Errors").
+
+**Version step (Phase 3 DS11).** The transport header `presentation/vst3/presentation_transport.h` (both interfaces'
+method signatures and both IID literals) and the two UUIDs in `presentation_contract.h` are covered by the lock
+manifest. A change to `presentation/vst3/presentation_transport.h` or to either UUID is a version step under DS11: a
+new UUID is a new major (a new interface, "Versioning"), and any other change raises `kApiVersion.minor` and
+regenerates the lock in the same commit.
+
+## Popups, tooltips and highlights
+
+Decision D7 (roadmap lines 841-843): how a popup, a tooltip and a highlight that the Presentation API opens are
+realised, so that they do not block the host and the recording captures them.
+
+**What was measured.** The fixture realises all three inside the plugin frame as plugin-drawn overlay views, never a
+platform window (Phase 3 DS8), so they work in a headless editor. A native `COptionMenu` cannot be popped up there:
+`COptionMenu::popup` dereferences the frame's platform frame without a null check
+(`extern/vst3sdk/vstgui4/vstgui/lib/controls/coptionmenu.cpp:539`), and a headless frame has none;
+`KrateDemoFixture_PopupRealisations` proves that the fixture's popup path never reaches it and that the overlay popup
+opens and closes from a request made off the UI thread, with the state equal to the views. On the desktop, lane W
+opens three popup realisations through the contract's own `open` on the probe variant `KrateDemoFixtureProbe`: (a) a
+native option menu (`TrackPopupMenu`, `extern/vst3sdk/vstgui4/vstgui/lib/platform/win32/win32optionmenu.cpp:81`, a
+separate top-level window), (b) VSTGUI's generic in-frame menu after `setupGenericOptionMenu(true)`
+(`extern/vst3sdk/vstgui4/vstgui/lib/platform/iplatformframe.h:87`) and (c) the fixture's overlay popup; it records the
+platform tooltip (`IPlatformFrame::showTooltip`, `iplatformframe.h:45`), the fixture's in-frame tooltip view and the
+highlight overlay, each captured cropped and whole-monitor. The verdicts per realisation are `P3-08` (does the popup
+block the host) and the frames `P3-09` (is it captured).
+
+<!-- pending: lane W -->
+**The v1 realisation rule (Phase 3 FR-101).** For every plugin that implements the Presentation API:
+
+- every popup the API opens uses VSTGUI's generic in-frame menu: the plugin calls `setupGenericOptionMenu(true)` when
+  its editor opens, as Iterum does (`plugins/iterum/src/controller/controller.cpp:855-871`), and does so for every
+  menu, mouse use included, so there is no second widget per menu;
+- every tooltip the API shows is a plugin-drawn in-frame view, shown on `show_tooltip` and hidden on `hide_tooltip`:
+  an API-opened tooltip is a plugin-drawn in-frame view;
+- a native option menu and a platform tooltip are never the realisation of an API-opened popup or tooltip;
+- a highlight is a plugin-drawn overlay in the frame ("Highlighting").
+
+The fixture's own `controls.mode_popup` stays the plugin-drawn in-frame overlay (DS8), because its cases run in a
+headless frame that has no platform frame; the generic menu itself is measured on the probe variant. The fixture's
+tooltip is the plugin-drawn view the rule names. The rule is frozen into v1 only when lane W's verdict for the generic
+menu, realisation (b), is "does not block" and its frame shows the menu (Phase 3 FR-102, `P3-08`, `P3-09`); otherwise
+the user rules first (Phase 3 FR-066).
+
+## Packaging
+
+How the Presentation API is built, where a product plugin may put presentation code, and how a presentation build is
+loaded (Phase 3 DS14, FR-110 to FR-118; user ruling R-OPT, 2026-12-15).
+
+- **The option.** One root CMake option, `KRATE_PRESENTATION_API`, default OFF (root `CMakeLists.txt:145`). It is
+  Windows-only: ON on any other operating system stops the configure with a `FATAL_ERROR`
+  (`cmake/KratePresentationApi.cmake`). ON adds the compile definition `KRATE_PRESENTATION_API=1` as a PUBLIC
+  definition of `krate_presentation_vst3` (`plugins/shared/CMakeLists.txt:198`), so exactly the targets that link the
+  library see it; OFF defines it nowhere.
+- **What ON builds.** Only with the option ON are built: `krate_presentation_vst3`, every presentation test of
+  `shared_tests` and `presentation_contract_isolation`, the fixture plugin and its tests, and the spike's presentation
+  RPC methods. With it OFF none of that code is compiled and `shared_tests` has no presentation case. The tree
+  `build/krate-demo-probes` is configured ON, with `VSTWORK_COPY_TO_VST3_FOLDER` and `VSTWORK_INSTALL_PRESETS` OFF; the
+  main tree `build/windows-x64-release` is never configured ON.
+- **Published plugins carry no presentation code.** Every product build, and every macOS and Linux build, is OFF.
+  `tools/check-presentation-absent.js` proves it on the CI bundles: the bytes of the interface IID are absent from
+  each product binary, and the same check fails on `KrateDemoFixture.vst3` built ON (its positive control). Presentation
+  code is Windows-only and has no portability requirement; it still uses VSTGUI abstractions where VSTGUI offers them.
+- **Where a product plugin puts it (Phase 11 on).** A product plugin puts presentation code only in controller or
+  editor code, inside `#if KRATE_PRESENTATION_API` blocks: never in the processor, the DSP, the preset and update code
+  that processors include, or anything `process()` reaches, so the presentation build sounds identical to the published
+  plugin. It adds no parameter and no state byte. `tools/lint-presentation-api-guard.js` enforces the placement: the
+  token `KRATE_PRESENTATION_API` is allowed only under `plugins/<p>/src/controller/` and `plugins/<p>/src/ui/`, and
+  anywhere else under `dsp/include` or `plugins/<p>/src` it fails (Phase 3 FR-114, PD17). No product plugin changed in
+  Phase 3.
+- **Loading a presentation build.** The presentation build of a plugin is never installed. The demo host loads it by
+  explicit path from its build tree, never from a system VST3 folder, and it keeps the plugin's real UID: it is the same
+  plugin, not a variant with new class IDs. The fixture plugin keeps its own class IDs (Phase 3 FR-001), because it is
+  not a product plugin.

@@ -1,8 +1,11 @@
 // No input injection under the probes and the Phase 1 lane scripts (specs/krate-demo-phase1 FR-014, SC-002; plan
-// §3.8; task T025). Usage: node no-input-injection.mjs [--self-test] [--repo <root>]
+// §3.8; task T025), and under the Phase 3 fixture, Presentation API and lane scripts (specs/krate-demo-phase3 plan §6,
+// task T014). Usage: node no-input-injection.mjs [--self-test] [--repo <root>]
 // Prints each hit as `relPath:line: pattern` and exits 1 on any hit. Node built-ins only.
 // The pattern table and the self-test fixtures are written so they do not match themselves (tasks.md rule 5): names
 // sit inside regex alternations, and fixture texts are joined from fragments.
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,6 +15,11 @@ import { stripComments, scanFiles } from './lib/scan.mjs';
 export const ROOTS = [
   { root: 'apps/krate-demo/probes', exts: ['.mjs', '.js', '.cjs', '.cpp', '.h', '.hpp', '.json', 'CMakeLists.txt'] },
   { root: 'specs/krate-demo-phase1/evidence', exts: ['.js', '.mjs', '.json'] },
+  // Phase 3 (specs/krate-demo-phase3 plan §6 "Both Phase 1 checkers cover the new code"): the fixture plugin, the
+  // Presentation API's shared code and the Phase 3 lane scripts and records.
+  { root: 'apps/krate-demo/fixture-plugin', exts: ['.cpp', '.h', '.mjs', 'CMakeLists.txt'] },
+  { root: 'plugins/shared/src/presentation', exts: ['.cpp', '.h'] },
+  { root: 'specs/krate-demo-phase3/evidence', exts: ['.js', '.mjs', '.json'] },
 ];
 
 const WIN32_MESSAGE_CALL = String.raw`\b(?:PostMessage[AW]?|SendMessage[AW]?|SendNotifyMessage[AW]?)\s*\([^;]*`;
@@ -28,6 +36,13 @@ export const PATTERNS = [
   { id: 'win32-message-syskey', re: message(String.raw`\bWM_SYSKEY\w*`) },
   { id: 'vstgui-view-event-call', re: /(?:\.|->)\s*(?:onMouseDown|onMouseMoved|onMouseUp|onKeyDown|onKeyUp)\s*\(/g },
   { id: 'vstgui-platform-mouse-call', re: /\bplatformOnMouse\w*\s*\(/g },
+  // VSTGUI's current event API (specs/krate-demo-phase3 plan §6): a member call of a dispatch entry point or an
+  // event handler, and the platform frame callback. A qualified base call and an override definition stay clean.
+  {
+    id: 'vstgui-event-dispatch-call',
+    re: /(?:\.|->)\s*(?:dispatchEvent|dispatchEventToChildren|dispatchEventToSubViews|onMouseDownEvent|onMouseUpEvent|onMouseMoveEvent|onMouseWheelEvent|onKeyboardEvent|onMouseEvent)\s*\(/g,
+  },
+  { id: 'vstgui-platform-event-call', re: /\bplatformOnEvent\s*\(/g },
   {
     id: 'node-input-package',
     langs: ['js'],
@@ -56,7 +71,7 @@ export function findHits(code, lang) {
   return hits.sort((a, b) => a.index - b.index).map(({ line, pattern }) => ({ line, pattern }));
 }
 
-/** Every hit under both roots of `repoRoot`, as [{ relPath, line, pattern }] in root, file and text order. */
+/** Every hit under the ROOTS of `repoRoot`, as [{ relPath, line, pattern }] in root, file and text order. */
 export function scan({ repoRoot }) {
   const hits = [];
   for (const { root, exts } of ROOTS) {
@@ -94,9 +109,56 @@ export const SELF_TEST_CASES = [
   { lang: 'cpp', expect: null, text: j('/* ::', sendInput, '(1, &in,\n sizeof(in)); */ int b;') },
   { lang: 'js', expect: null, text: j('// import robot from \'', 'robot', 'js\';') },
   { lang: 'cpp', expect: null, text: j('const char* s = "', 'user', '32.dll";') },
+  // VSTGUI's current event API (specs/krate-demo-phase3 plan §6): member calls caught, a qualified base call and an
+  // override declaration clean.
+  { lang: 'cpp', expect: 'vstgui-event-dispatch-call', text: j('frame->getModalView ()->', 'onKeyboard', 'Event (e);') },
+  { lang: 'cpp', expect: 'vstgui-event-dispatch-call', text: j('frame->', 'dispatch', 'Event (ev);') },
+  { lang: 'cpp', expect: 'vstgui-event-dispatch-call', text: j('view.', 'onMouseDown', 'Event (down);') },
+  { lang: 'cpp', expect: 'vstgui-event-dispatch-call', text: j('container->', 'dispatchEventTo', 'Children (ev);') },
+  { lang: 'cpp', expect: 'vstgui-event-dispatch-call', text: j('frame->', 'onMouse', 'Event (ev, frame);') },
+  { lang: 'cpp', expect: 'vstgui-platform-event-call', text: j('callback->', 'platformOn', 'Event (ev);') },
+  { lang: 'cpp', expect: null, text: j('CViewContainer::', 'onMouseDown', 'Event (event);') },
+  { lang: 'cpp', expect: null, text: j('void ', 'onKeyboard', 'Event (KeyboardEvent& event) override;') },
 ];
 
-/** Runs SELF_TEST_CASES through the same table; returns the failures as strings (empty = pass). */
+// Per Phase 3 root, one caught and one clean file (specs/krate-demo-phase3 plan §6): scanned from a temporary repo,
+// so a root missing from ROOTS fails its caught case.
+export const ROOT_CASES = [
+  { relPath: 'apps/krate-demo/fixture-plugin/src/caught.cpp', expect: 'win32-input-call',
+    text: j('UINT n = ::', sendInput, '(1, &in, sizeof(in));') },
+  { relPath: 'apps/krate-demo/fixture-plugin/src/clean.cpp', expect: null,
+    text: j('CViewContainer::', 'onMouse', 'Down (where, buttons);') },
+  { relPath: 'plugins/shared/src/presentation/caught.cpp', expect: 'vstgui-view-event-call',
+    text: j('owner->', 'onMouse', 'Down (where, buttons);') },
+  { relPath: 'plugins/shared/src/presentation/clean.h', expect: null,
+    text: j('CMouseEventResult ', 'onMouse', 'Down (CPoint& where, const CButtonState& buttons) override;') },
+  { relPath: 'specs/krate-demo-phase3/evidence/caught.mjs', expect: 'node-user32-ffi',
+    text: j('const lib = koffi.load(\'', 'user', '32\');') },
+  { relPath: 'specs/krate-demo-phase3/evidence/clean.mjs', expect: null,
+    text: 'import * as rect from \'../../../apps/krate-demo/probes/capture/window-rect.mjs\';' },
+];
+
+function selfTestRoots() {
+  const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'krate-demo-noinj-self-'));
+  try {
+    for (const { root } of ROOTS) fs.mkdirSync(path.join(repoRoot, ...root.split('/')), { recursive: true });
+    for (const { relPath, text } of ROOT_CASES) {
+      const full = path.join(repoRoot, ...relPath.split('/'));
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.writeFileSync(full, `${text}\n`);
+    }
+    const hits = scan({ repoRoot });
+    return ROOT_CASES.flatMap(({ relPath, expect }) => {
+      const got = hits.filter((h) => h.relPath === relPath).map((h) => h.pattern);
+      const want = expect === null ? [] : [expect];
+      return got.join() === want.join() ? [] : [`root case ${relPath}: want [${want}] got [${got}]`];
+    });
+  } finally {
+    fs.rmSync(repoRoot, { recursive: true, force: true });
+  }
+}
+
+/** Runs SELF_TEST_CASES through the same table and ROOT_CASES through scan(); returns the failures (empty = pass). */
 export function selfTest() {
   const failures = [];
   SELF_TEST_CASES.forEach(({ lang, expect, text }, i) => {
@@ -104,6 +166,7 @@ export function selfTest() {
     const want = expect === null ? [] : [expect];
     if (got.join() !== want.join()) failures.push(`case ${i} (${lang}): want [${want}] got [${got}]`);
   });
+  failures.push(...selfTestRoots());
   return failures;
 }
 
@@ -121,7 +184,8 @@ function main(argv) {
   if (runSelfTest) {
     const failures = selfTest();
     for (const f of failures) console.log(`self-test FAIL ${f}`);
-    console.log(`no-input-injection self-test: ${SELF_TEST_CASES.length - failures.length}/${SELF_TEST_CASES.length} ok`);
+    const total = SELF_TEST_CASES.length + ROOT_CASES.length;
+    console.log(`no-input-injection self-test: ${total - failures.length}/${total} ok`);
     return failures.length === 0 ? 0 : 1;
   }
   const hits = scan({ repoRoot });

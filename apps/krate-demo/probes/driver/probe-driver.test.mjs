@@ -56,10 +56,13 @@ const base = (steps, extra = {}) => ({
   steps,
 });
 
-test('KNOWN_METHODS is the 26 methods of plan 3.3', () => {
-  assert.equal(KNOWN_METHODS.length, 26);
-  assert.equal(new Set(KNOWN_METHODS).size, 26);
+test('KNOWN_METHODS is the 26 methods of plan 3.3 and the four of Phase 3 plan 3.6', () => {
+  assert.equal(KNOWN_METHODS.length, 30);
+  assert.equal(new Set(KNOWN_METHODS).size, 30);
   for (const m of ['load', 'upload_schedule', 'clock_sync', 'echo_ui', 'simulate_crash', 'stop']) {
+    assert.ok(KNOWN_METHODS.includes(m), m);
+  }
+  for (const m of ['presentation_supported', 'presentation_call', 'popup_close_timer', 'hold_ui']) {
     assert.ok(KNOWN_METHODS.includes(m), m);
   }
   assert.ok(Object.isFrozen(KNOWN_METHODS));

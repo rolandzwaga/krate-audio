@@ -1,0 +1,8 @@
+{
+  "elementId": "filter.cutoff_control",
+  "action": "highlight",
+  "arguments": {
+    "style": "demo_focus",
+    "durationMs": 600001
+  }
+}

@@ -16,7 +16,8 @@
 //   - a changed X.cpp also seeds its X.h / X.hpp (a test exercises a compiled source through its header);
 //   - a changed non-source file (preset, golden, doc, data) seeds every TEST source whose string literals name its
 //     basename or two consecutive directories of its path (e.g. "resources/presets"): tests that read files are
-//     consumers too. A file under plugins/<p>/ only reaches plugins/<p>/ tests and the shared test areas;
+//     consumers too. A file under plugins/<p>/ only reaches plugins/<p>/ tests and the shared test areas (the same for
+//     the Krate Demo fixture, apps/krate-demo/fixture-plugin);
 //   - then every file that (transitively) #includes something reached (include strings resolved by path suffix, only
 //     inside the includer's own plugin or the shared areas, as tools/header-consumers.js does).
 // A changed CMakeLists.txt / *.cmake / CMakePresets.json counts only through the lines it changed: a line that sets
@@ -43,7 +44,11 @@ const { execFileSync, spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const SRC = /\.(cpp|cc|cxx|h|hpp|hh|inl)$/i;
-const SCAN_ROOTS = ['dsp', 'plugins', 'tests', 'tools/membrum-fit'];
+// apps/krate-demo/fixture-plugin: the Krate Demo fixture plugin (phase 3); apps/krate-demo/probes stays out (spike code).
+const SCAN_ROOTS = ['dsp', 'plugins', 'tests', 'tools/membrum-fit', 'apps/krate-demo/fixture-plugin'];
+// The non-shared code areas: a product plugin's tree, or the Krate Demo fixture (plan PD6). An include resolves only
+// inside the includer's own area or the shared ones (dsp/, plugins/shared/, tests/, tools/membrum-fit/).
+const OWN_AREA = /^(plugins\/(?!shared\/)[^/]+|apps\/krate-demo\/fixture-plugin)\//;
 const SKIP_DIR = /^(build|_deps|extern|node_modules|\.git|\..*)$/;
 const CMAKE_FILE = /(^|\/)CMakeLists\.txt$|\.cmake$|^CMakePresets\.json$/;
 const GLOBAL_CMAKE = /^(CMakeLists\.txt|CMakePresets\.json)$|^cmake\//;
@@ -195,14 +200,20 @@ function graph() {
         }
     };
     for (const r of SCAN_ROOTS) walk(path.join(ROOT, r));
-    const area = (f) => { const m = /^plugins\/([^/]+)\//.exec(f); return m && m[1] !== 'shared' ? `plugins/${m[1]}` : 'shared'; };
+    graphCache = includeGraph(files, (f) => fs.readFileSync(path.join(ROOT, f), 'utf8'));
+    return graphCache;
+}
+
+// The reverse include graph of `files`, each read through `read` (the self-test passes an in-memory tree).
+function includeGraph(files, read) {
+    const area = (f) => { const m = OWN_AREA.exec(f); return m ? m[1] : 'shared'; };
     const byTail = new Map();
     for (const f of files) { const b = path.posix.basename(f); if (!byTail.has(b)) byTail.set(b, []); byTail.get(b).push(f); }
     const includers = new Map();
     const text = new Map();
     for (const f of files) {
         let s;
-        try { s = fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch { continue; }
+        try { s = read(f); } catch { continue; }
         text.set(f, s);
         for (const m of s.matchAll(/^\s*#\s*include\s*[<"]([^>"]+)[>"]/gm)) {
             const inc = norm(m[1]);
@@ -212,8 +223,17 @@ function graph() {
             }
         }
     }
-    graphCache = { files, includers, text };
-    return graphCache;
+    return { files, includers, text };
+}
+
+// The test executable a test TU is compiled into, or null (the dry run's "suites in reach").
+function suiteOf(tu) {
+    if (/^apps\/krate-demo\/fixture-plugin\/tests\//.test(tu)) return 'krate_demo_fixture_tests';
+    const d = /^dsp\/tests\/unit\/(core|primitives|processors|systems|effects)\//.exec(tu);
+    if (d) return `dsp_${d[1]}_tests (or dsp_ieee_tests if listed there)`;
+    const p = /^plugins\/([^/]+)\/tests\//.exec(tu);
+    if (p) return p[1] !== 'iterum' ? `${p[1]}_tests` : tu.startsWith('plugins/iterum/tests/approval/') ? 'approval_tests' : 'plugin_tests';
+    return null;
 }
 
 // Strings a test that reads a non-source file would contain: its basename, and each pair of consecutive directories
@@ -228,6 +248,7 @@ function dataTokens(file) {
 
 // { changed, buildWide: <file>|null, reached: Set<repo-relative file>, verdicts }
 // opts.head: judge commit `head` against base instead of the working tree.
+// opts.graph: an includeGraph() to use instead of the working tree's (the self-test).
 // opts.timing: the timing reach (run-cpu-tests.js): only the changed files timingVerdict() keeps seed it; `verdicts`
 // lists { file, timing, reason } for every changed file.
 function reach(base = 'HEAD', changedOverride = null, opts = {}) {
@@ -259,7 +280,7 @@ function reach(base = 'HEAD', changedOverride = null, opts = {}) {
         if (GLOBAL_CMAKE.test(f)) return { changed, buildWide: f, reached: null, verdicts };
         cmakeScopes.push(dir);
     }
-    const g = graph();
+    const g = opts.graph || graph();
     const seeds = new Set();
     for (const d of cmakeScopes) for (const file of g.text.keys()) if (file.startsWith(d)) seeds.add(file);
     for (const [d, b] of namedByCmake) for (const file of g.text.keys()) if (file.startsWith(d) && path.posix.basename(file) === b) seeds.add(file);
@@ -275,10 +296,10 @@ function reach(base = 'HEAD', changedOverride = null, opts = {}) {
             }
         } else {
             // Only test sources read data files, and they name them in string literals. A plugin's file is read by
-            // that plugin's tests (or the shared test helpers), never another plugin's.
-            const owner = /^plugins\/([^/]+)\//.exec(f);
+            // that plugin's tests (or the shared test helpers), never another plugin's; the same for the fixture (PD6).
+            const owner = OWN_AREA.exec(f);
             const inScope = (file) => /(^|\/)tests\//.test(file)
-                && (!owner || owner[1] === 'shared' || file.startsWith(`plugins/${owner[1]}/`) || !/^plugins\/(?!shared\/)/.test(file));
+                && (!owner || file.startsWith(`${owner[1]}/`) || !OWN_AREA.test(file));
             const literals = dataTokens(f).map((t) => new RegExp(`"[^"\\n]*${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^"\\n]*"`));
             for (const [file, s] of g.text) if (inScope(file) && literals.some((re) => re.test(s))) seeds.add(file);
         }
@@ -526,13 +547,14 @@ function cmakeTimingVerdict(lines) {
         : { timing: false, reason: 'CMake source lists / test registrations only' };
 }
 
-// { timing, reason } for one changed file: does it seed the timing reach?
-function timingVerdict(file, base, head) {
+// { timing, reason } for one changed file: does it seed the timing reach? `read` gives a test file's text (the
+// self-test passes one).
+function timingVerdict(file, base, head, read = (f) => fileAt(head, f)) {
     const exempt = TIMING_EXEMPT.find(([re]) => re.test(file));
     if (exempt) return { timing: false, reason: exempt[1] };
     if (CMAKE_FILE.test(file)) return cmakeTimingVerdict(cmakeChanges(file, base, head).lines);
     if (TEST_PATH.test(file) && SRC.test(file)) {
-        return /\.(cpp|cc|cxx)$/i.test(file) && TIMING_TAG.test(fileAt(head, file))
+        return /\.(cpp|cc|cxx)$/i.test(file) && TIMING_TAG.test(read(file))
             ? { timing: true, reason: 'a timing TU' } : { timing: false, reason: 'a test file, not a timing TU' };
     }
     if (/^plugins\/[^/]+\/src\//.test(file) && SRC.test(file)) {
@@ -615,6 +637,46 @@ function selfTest() {
         check(reach('HEAD', [perf], { timing: true }).reached.has(perf), '(c) a changed timing TU does not reach itself');
         const r = reach('HEAD', ['plugins/profundum/tests/unit/state_v3_test.cpp'], { timing: true });
         check(timingTUs('profundum').every((f) => !r.reached.has(f)), '(c) a non-timing test TU reaches a timing TU');
+    });
+
+    // (d) The Krate Demo fixture (apps/krate-demo/fixture-plugin) is scanned and is its own code area (FR-079, plan
+    // PD6): a fixture change reaches krate_demo_fixture_tests, and a fixture header never matches a product TU's
+    // include of the same tail ("src/fixture_snapshot.h", "controller/controller.h"). apps/krate-demo/probes stays out.
+    const FIX = 'apps/krate-demo/fixture-plugin';
+    attempt('(d) the fixture is scanned', () => {
+        const files = graph().files;
+        check(files.includes(`${FIX}/src/fixture_provider.cpp`), '(d) the fixture sources are not scanned');
+        check(!files.some((f) => f.startsWith('apps/krate-demo/probes/')), '(d) apps/krate-demo/probes is scanned');
+    });
+    const FIXTURE_TREE = {
+        [`${FIX}/src/fixture_provider.h`]: '#pragma once\n',
+        [`${FIX}/src/fixture_provider.cpp`]: '#include "fixture_provider.h"\n',
+        [`${FIX}/src/fixture_snapshot.h`]: '#pragma once\n',
+        // The worst case PD6 guards against: a fixture header whose path tail a product TU includes.
+        [`${FIX}/src/controller/controller.h`]: '#include "fixture_snapshot.h"\n',
+        [`${FIX}/tests/fixture_state_test.cpp`]: '#include "fixture_provider.h"\n#include "fixture_snapshot.h"\n#include "presentation/presentation_contract.h"\n',
+        'plugins/shared/src/presentation/presentation_contract.h': '#pragma once\n',
+        'plugins/p/src/fixture_snapshot.h': '#pragma once\n',
+        'plugins/p/src/controller/controller.h': '#pragma once\n',
+        'plugins/p/tests/snapshot_test.cpp': '#include "src/fixture_snapshot.h"\n',
+        'plugins/p/tests/controller_test.cpp': '#include "controller/controller.h"\n',
+    };
+    const fixtureGraph = includeGraph(Object.keys(FIXTURE_TREE), (f) => FIXTURE_TREE[f]);
+    attempt('(d) fixture reach', () => {
+        const suites = (changed) => new Set([...reach('HEAD', changed, { graph: fixtureGraph }).reached].map(suiteOf).filter(Boolean));
+        const s = suites([`${FIX}/src/fixture_provider.cpp`]);
+        check(s.has('krate_demo_fixture_tests'), `(d) a fixture source change does not reach krate_demo_fixture_tests (${[...s].join(', ') || 'no suite'})`);
+        const r = reach('HEAD', [`${FIX}/src/fixture_snapshot.h`], { graph: fixtureGraph }).reached;
+        check(r.has(`${FIX}/tests/fixture_state_test.cpp`), '(d) a fixture header change does not reach the fixture test TU');
+        check(!r.has('plugins/p/tests/snapshot_test.cpp'), '(d) a fixture header reaches a product TU including another "src/fixture_snapshot.h"');
+        check(!r.has('plugins/p/tests/controller_test.cpp'), '(d) a fixture header reaches a product TU including "controller/controller.h"');
+        const shared = reach('HEAD', ['plugins/shared/src/presentation/presentation_contract.h'], { graph: fixtureGraph }).reached;
+        check(shared.has(`${FIX}/tests/fixture_state_test.cpp`), '(d) a shared presentation header change does not reach the fixture test TU');
+    });
+    attempt('(d) fixture timing TU', () => {
+        const v = timingVerdict(`${FIX}/tests/fixture_timing_test.cpp`, 'HEAD', null,
+            () => 'TEST_CASE("Fixture presentation timing", "[fixture][performance]") {}\n');
+        check(v.timing === true, `(d) a fixture [performance] TU: timing ${v.timing}, want true (${v.reason})`);
     });
 
     // (b) Synthetic hunks in a plugin source: which changed lines are on the state path.
@@ -723,4 +785,6 @@ if (require.main === module) {
     const tus = [...r.reached].filter((f) => /(^|\/)tests\//.test(f) && /\.(cpp|cc|cxx)$/i.test(f)).sort();
     console.log(`test TUs in reach: ${tus.length}`);
     for (const t of tus) console.log(`  ${t}`);
+    const suites = [...new Set(tus.map(suiteOf).filter(Boolean))].sort();
+    console.log(`suites in reach: ${suites.length ? suites.join(', ') : 'none'}`);
 }

@@ -38,6 +38,24 @@ test('plugin target names are read from the plugins/ tree at run time', () => {
   assert.ok(!names.includes('shared'), 'the shared directory name is not a plugin target');
 });
 
+// Phase 3 plan 3.6: the allowance's clean cases are not vacuous. The fixture declares the Presentation API target and
+// header, so the scan sees them and lets them through by name, not because they are missing.
+test('the Presentation API allowance is named and narrow', () => {
+  assert.ok(targetNames(fixtureRoot).includes('krate_presentation_vst3'), 'targetNames collects krate_presentation_vst3');
+  assert.ok(
+    fs.existsSync(path.join(fixtureRoot, 'plugins', 'shared', 'src', 'presentation', 'vst3', 'presentation_host_adapter.h')),
+    'the fixture holds the presentation header',
+  );
+  for (const name of [
+    'caught include of a plugins/shared/src/preset header (Presentation API allowance)',
+    'clean include of the Presentation API host adapter',
+    'caught link of KratePluginsShared (Presentation API allowance)',
+    'clean link of krate_presentation_vst3',
+  ]) {
+    assert.ok(CASES.some((c) => c.name === name), `case '${name}' missing`);
+  }
+});
+
 for (const c of CASES) {
   test(`${c.rule}: ${c.name}`, () => {
     const hits = runCase(fixtureRoot, c);

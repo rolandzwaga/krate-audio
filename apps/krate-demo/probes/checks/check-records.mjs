@@ -1,9 +1,14 @@
 // Record check for the Phase 1 probe results and the hosting decision record (specs/krate-demo-phase1 FR-072, SC-004,
-// SC-026, SC-027; plan §3.8 rules 1 to 9; task T028), against the layout of task T004.
-// Usage: node check-records.mjs [--self-test] [--results <file>] [--hosting <file>] [--repo <root>]
-// Defaults: <repo>/specs/krate-demo/probes/results.md, <repo>/specs/krate-demo/decisions/hosting.md, and the repo root
-// four levels above this directory. Prints each error as `rule N: message`; exits 0 when there is none, 1 when there
-// is one, 2 on a usage or read error. Until the lanes have run, the real records fail (their fields read `pending`).
+// SC-026, SC-027; plan §3.8 rules 1 to 9; task T028), against the layout of task T004; and for the Phase 3 entries
+// P3-01 .. P3-15 (specs/krate-demo-phase3 FR-076 to FR-078, SC-012; plan §3.12; task T140), rules 10 to 12.
+// Usage: node check-records.mjs [--self-test] [--final] [--results <file>] [--hosting <file>] [--lanes <file>]
+//        [--ci <file>] [--repo <root>]
+// Defaults: <repo>/specs/krate-demo/probes/results.md, <repo>/specs/krate-demo/decisions/hosting.md,
+// <repo>/specs/krate-demo-phase3/evidence/lanes.md, <repo>/.github/workflows/ci.yml, and the repo root four levels
+// above this directory. Prints each error as `rule N: message` and each accepted P3 pending value as
+// `ACCEPTED-PENDING <id> <field> <value>`; exits 0 when there is no error, 1 when there is one, 2 on a usage or read
+// error. A P1 field never accepts `pending`; a P3 field accepts `pending: lane <T|P|W>` (lane registered in lanes.md)
+// and, on a CI row, `pending: CI <job>` (job of ci.yml), except under `--final`, which accepts no pending value.
 // Node built-ins only. Fixture URLs are joined from fragments (tasks.md rule 5).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,6 +18,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_REPO = path.resolve(HERE, '..', '..', '..', '..');
 const RESULTS_REL = ['specs', 'krate-demo', 'probes', 'results.md'];
 const HOSTING_REL = ['specs', 'krate-demo', 'decisions', 'hosting.md'];
+const LANES_REL = ['specs', 'krate-demo-phase3', 'evidence', 'lanes.md'];
+const CI_REL = ['.github', 'workflows', 'ci.yml'];
 
 export const FIELDS = ['Question', 'Procedure', 'Environment', 'Records', 'Result', 'Answer'];
 // FR-006: a class ID is the 32 hex digits the plugin reported, a plugin version a dotted number; a documentation-only
@@ -30,7 +37,15 @@ const ENV_VALUE_FORMS = {
 export const ENV_LABELS = ['commit SHA', 'module', 'class ID', 'plugin version', 'Windows build', 'tools'];
 export const REQUIRED_IDS = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R14', 'R15', 'R26', 'R27',
   'Q1', 'Q2', 'Q3', 'Q5', 'Q12', 'Q15'];
-const ENTRY_IDS = Array.from({ length: 25 }, (_, i) => `P1-${String(i + 1).padStart(2, '0')}`);
+const P1_IDS = Array.from({ length: 25 }, (_, i) => `P1-${String(i + 1).padStart(2, '0')}`);
+// Phase 3 (plan §3.12): FR-076's eleven entries and the plan's four splits P3-12 .. P3-15. A further split id is
+// registered here.
+const P3_IDS = Array.from({ length: 15 }, (_, i) => `P3-${String(i + 1).padStart(2, '0')}`);
+export const ENTRY_IDS = [...P1_IDS, ...P3_IDS];
+// FR-078: the fields that record Windows CI evidence (SC-018), the only ones that may read `pending: CI <job>`.
+export const CI_ROWS = { 'P3-12': ['Records', 'Result'] };
+const LANE_PENDING_RE = /^pending: lane ([TPW])$/;
+const CI_PENDING_RE = /^pending: CI ([a-z][a-z0-9-]*)$/;
 const RULINGS = ['Q1', 'Q2', 'Q3', 'Q5', 'Q12', 'Q15'];
 export const Q1_VERDICTS = ['held', 'overturned', 'open for the user'];
 const OTHER_VERDICTS = ['held', 'overturned'];
@@ -55,10 +70,11 @@ const err = (rule, message) => ({ rule, message });
 // Parsers
 
 /**
- * results.md → { entries: Map<'P1-NN', { id, title, fields: Map<label, value>, lines: string[] }>, duplicates }.
- * An entry is a `### P1-NN — <title>` heading and the lines up to the next heading. A field is a `- **<Label>:**`
- * line; it continues on lines indented by two spaces (joined with one space) and ends at the next field line or
- * heading. `lines` holds the entry's field and continuation lines as written. Duplicate fields are listed.
+ * results.md → { entries: Map<'P1-NN' | 'P3-NN', { id, title, fields: Map<label, value>, lines: string[] }>,
+ * duplicates }, the map in file order.
+ * An entry is a `### P1-NN — <title>` or `### P3-NN — <title>` heading and the lines up to the next heading. A field
+ * is a `- **<Label>:**` line; it continues on lines indented by two spaces (joined with one space) and ends at the next
+ * field line or heading. `lines` holds the entry's field and continuation lines as written. Duplicate fields are listed.
  */
 export function parseResults(text) {
   const entries = new Map();
@@ -70,7 +86,7 @@ export function parseResults(text) {
     if (heading) {
       field = null;
       entry = null;
-      const m = /^###\s+(P1-\d{2})\s*[—–-]\s*(.*?)\s*$/.exec(raw);
+      const m = /^###\s+(P[13]-\d{2})\s*[—–-]\s*(.*?)\s*$/.exec(raw);
       if (m) {
         if (entries.has(m[1])) duplicates.push(`entry ${m[1]}`);
         entry = { id: m[1], title: m[2], fields: new Map(), lines: [] };
@@ -146,6 +162,29 @@ export function parseHosting(text) {
   return { table, sections };
 }
 
+/** lanes.md → the Set of lane names <L> of its `## Lane <L>:` headings (plan §3.13, T133's register). */
+export function parseLanes(text) {
+  return new Set([...text.matchAll(/^## Lane (\S+?):/gm)].map((m) => m[1]));
+}
+
+/**
+ * ci.yml → the Set of its top-level jobs: the `^  <job>:` keys of the column-0 `jobs:` block, which ends at the next
+ * column-0 key (a column-0 comment does not end it). Keys under `on:` or `env:` are not jobs.
+ */
+export function parseCiJobs(text) {
+  const jobs = new Set();
+  let inJobs = false;
+  for (const raw of text.split(/\r?\n/)) {
+    if (/^jobs:\s*(?:#.*)?$/.test(raw)) inJobs = true;
+    else if (/^[^\s#]/.test(raw)) inJobs = false;
+    else if (inJobs) {
+      const m = /^ {2}([A-Za-z0-9_-]+):/.exec(raw);
+      if (m) jobs.add(m[1]);
+    }
+  }
+  return jobs;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Rules
 
@@ -165,12 +204,28 @@ function envValues(env) {
   return values;
 }
 
+// Rule 2's check of one Environment value (FR-006 sub-fields), also applied to P3 entries as rule 11.
+function envErrors(rule, id, env) {
+  const errors = [];
+  const values = envValues(env);
+  for (const label of ENV_LABELS) {
+    if (!values.has(label)) errors.push(err(rule, `${id}: Environment lacks \`${label}:\``));
+    else if (values.get(label) === '') errors.push(err(rule, `${id}: Environment \`${label}:\` has no value`));
+    else if (isPending(values.get(label))) errors.push(err(rule, `${id}: Environment \`${label}:\` is pending`));
+    else if (ENV_VALUE_FORMS[label] && !ENV_VALUE_FORMS[label].test(values.get(label))) {
+      const shown = values.get(label).slice(0, 80);
+      errors.push(err(rule, `${id}: Environment \`${label}:\` is not a recorded value: "${shown}"`));
+    }
+  }
+  return errors;
+}
+
 function checkResults(results) {
   const errors = [];
   const { entries, duplicates } = results;
   // Rule 1: P1-01 to P1-25 exist, each with the six fields, filled (not `pending`).
   for (const d of duplicates) errors.push(err(1, `results.md: duplicate ${d}`));
-  for (const id of ENTRY_IDS) {
+  for (const id of P1_IDS) {
     const e = entries.get(id);
     if (!e) {
       errors.push(err(1, `results.md: entry ${id} is missing`));
@@ -183,18 +238,9 @@ function checkResults(results) {
     }
   }
   // Rule 2: each Environment names the six FR-006 sub-fields, each with a value.
-  for (const id of ENTRY_IDS) {
+  for (const id of P1_IDS) {
     const env = entries.get(id)?.fields.get('Environment');
-    if (env === undefined) continue;
-    const values = envValues(env);
-    for (const label of ENV_LABELS) {
-      if (!values.has(label)) errors.push(err(2, `${id}: Environment lacks \`${label}:\``));
-      else if (values.get(label) === '') errors.push(err(2, `${id}: Environment \`${label}:\` has no value`));
-      else if (isPending(values.get(label))) errors.push(err(2, `${id}: Environment \`${label}:\` is pending`));
-      else if (ENV_VALUE_FORMS[label] && !ENV_VALUE_FORMS[label].test(values.get(label))) {
-        errors.push(err(2, `${id}: Environment \`${label}:\` is not a recorded value: "${values.get(label).slice(0, 80)}"`));
-      }
-    }
+    if (env !== undefined) errors.push(...envErrors(2, id, env));
   }
   // Rule 7 (SC-027): every line of P1-09 and P1-16 that ends a sentence carries a URL or a P1-NN.
   for (const id of ['P1-09', 'P1-16']) {
@@ -213,6 +259,66 @@ function checkResults(results) {
     if (records !== undefined && !isPending(records) && !L5_RECORD_RE.test(records)) {
       errors.push(err(8, `${id}: Records names no path under records/L5/`));
     }
+  }
+  return errors;
+}
+
+/** Why a pending P3 value is not accepted, or null when it is (FR-077, FR-078). */
+function pendingError(id, field, value, { lanes, jobs, final }) {
+  const at = `${id}: **${field}:** "${value}"`;
+  if (final) return `${id}: **${field}:** is pending (--final accepts no pending value): "${value}"`;
+  const lane = LANE_PENDING_RE.exec(value);
+  if (lane) {
+    return lanes.has(lane[1]) ? null : `${at} names lane ${lane[1]}, which has no \`## Lane ${lane[1]}:\` in lanes.md`;
+  }
+  const ci = CI_PENDING_RE.exec(value);
+  if (ci) {
+    if (!jobs.has(ci[1])) return `${at} names CI job ${ci[1]}, which is not a job of ci.yml`;
+    if ((CI_ROWS[id] ?? []).includes(field)) return null;
+    const rows = Object.entries(CI_ROWS).map(([e, f]) => `${e} ${f.join(', ')}`).join('; ');
+    return `${at} is a CI pending on a non-CI row (CI rows: ${rows})`;
+  }
+  return `${at} is pending but is neither \`pending: lane <T|P|W>\` nor \`pending: CI <job>\``;
+}
+
+function checkP3(results, ctx, accepted) {
+  const errors = [];
+  const { entries } = results;
+  // Rule 10 (FR-076, FR-078): P3-01 .. P3-15 exist, each with the six fields, filled or an accepted pending value;
+  // no unregistered P1 / P3 id.
+  for (const id of entries.keys()) {
+    if (!ENTRY_IDS.includes(id)) errors.push(err(10, `results.md: entry ${id} is not a registered id (ENTRY_IDS)`));
+  }
+  for (const id of P3_IDS) {
+    const e = entries.get(id);
+    if (!e) {
+      errors.push(err(10, `results.md: entry ${id} is missing`));
+      continue;
+    }
+    for (const field of FIELDS) {
+      const value = e.fields.get(field);
+      if (value === undefined) errors.push(err(10, `${id}: no **${field}:** field`));
+      else if (value.trim() === '') errors.push(err(10, `${id}: **${field}:** is empty`));
+      else if (isPending(value)) {
+        const why = pendingError(id, field, value.trim(), ctx);
+        if (why) errors.push(err(10, why));
+        else accepted.push({ id, field, value: value.trim() });
+      }
+    }
+    // Rule 11: rule 2's Environment sub-fields, for an Environment that is not pending.
+    const env = e.fields.get('Environment');
+    if (env !== undefined && env.trim() !== '' && !isPending(env)) errors.push(...envErrors(11, id, env));
+  }
+  // Rule 12: the P3 entries appear in id order, after every P1 entry.
+  let last = null;
+  for (const id of entries.keys()) {
+    const idx = ENTRY_IDS.indexOf(id);
+    if (idx < 0) continue;
+    if (last && idx < ENTRY_IDS.indexOf(last) && (id.startsWith('P3-') || last.startsWith('P3-'))) {
+      errors.push(err(12, `results.md: entry ${id} appears after ${last} (P3 entries follow P1-25, in id order)`));
+      continue;
+    }
+    last = id;
   }
   return errors;
 }
@@ -349,19 +455,33 @@ function checkHosting(hosting, results, repoRoot) {
   return errors;
 }
 
-/** All errors of the record pair, as [{ rule, message }] ordered by rule. */
-export function checkRecords({ resultsText, hostingText, repoRoot = DEFAULT_REPO }) {
+/**
+ * All errors of the records, as [{ rule, message }] ordered by rule. Each accepted P3 pending value is pushed to
+ * `accepted` as { id, field, value }; with `final` no pending value is accepted.
+ */
+export function checkRecords({
+  resultsText, hostingText, lanesText = '', ciText = '', repoRoot = DEFAULT_REPO, final = false, accepted = [],
+}) {
   const results = parseResults(resultsText);
   const hosting = parseHosting(hostingText);
-  const errors = [...checkResults(results), ...checkHosting(hosting, results, repoRoot)];
+  const ctx = { lanes: parseLanes(lanesText), jobs: parseCiJobs(ciText), final };
+  const errors = [
+    ...checkResults(results), ...checkHosting(hosting, results, repoRoot), ...checkP3(results, ctx, accepted),
+  ];
   return errors.sort((a, b) => a.rule - b.rule);
 }
 
-export function checkRecordFiles({ resultsPath, hostingPath, repoRoot = DEFAULT_REPO }) {
+export function checkRecordFiles({
+  resultsPath, hostingPath, lanesPath, ciPath, repoRoot = DEFAULT_REPO, final = false, accepted = [],
+}) {
   return checkRecords({
     resultsText: fs.readFileSync(resultsPath, 'utf8'),
     hostingText: fs.readFileSync(hostingPath, 'utf8'),
+    lanesText: fs.readFileSync(lanesPath ?? path.join(repoRoot, ...LANES_REL), 'utf8'),
+    ciText: fs.readFileSync(ciPath ?? path.join(repoRoot, ...CI_REL), 'utf8'),
     repoRoot,
+    final,
+    accepted,
   });
 }
 
@@ -397,10 +517,21 @@ function baseEntry(id) {
   return fields;
 }
 
-function renderResults(edit = {}) {
+function baseP3Entry(id) {
+  return {
+    Question: 'FR-019 (specs/krate-demo-phase3/spec.md)',
+    Procedure: `build/krate-demo-probes/bin/Release/krate_demo_fixture_tests.exe "KrateDemoFixture_Case${id.slice(3)}"`,
+    Environment: ENV,
+    Records: `specs/krate-demo/probes/records/${id}/result.json`,
+    Result: '2 of 2 rows met',
+    Answer: `Met by the run recorded in ${id}.`,
+  };
+}
+
+function renderResults(edit = {}, order = ENTRY_IDS) {
   const out = ['# Krate Demo probe results', '', 'Fixture of the T004 layout.', ''];
-  for (const id of ENTRY_IDS) {
-    let fields = baseEntry(id);
+  for (const id of order) {
+    let fields = id.startsWith('P3-') ? baseP3Entry(id) : baseEntry(id);
     if (edit[id] !== undefined) fields = edit[id] === null ? null : edit[id](fields);
     if (fields === null) continue;
     out.push(`### ${id} — Subject ${id.slice(3)}`);
@@ -410,7 +541,14 @@ function renderResults(edit = {}) {
   return out.join('\n');
 }
 
-const RESEARCH_IDS = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R14', 'R15', 'R26', 'R27'];
+// The lane register's headings (T133) and ci.yml's shape, with the Windows jobs FR-077 names.
+const BASE_LANES = ['# Phase 3 lanes', '', '## Lane W: window', '', '## Lane T: timing', '', '## Lane P: Profundum', '',
+  '## Lane CI: Windows CI', '', '## Order and stop rule', ''].join('\n');
+const BASE_CI = ['name: CI', 'on:', '  push:', '    branches: [main]', 'jobs:', '  build-windows:',
+  '    runs-on: windows-2022', '  test-windows:', '    runs-on: windows-2022', '  presentation-windows:',
+  '    runs-on: windows-2022', ''].join('\n');
+
+const RESEARCH_IDS = ['R1','R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R14', 'R15', 'R26', 'R27'];
 
 function baseHosting() {
   const docB = (host, topic) => url(`${host}/${topic}`);
@@ -641,14 +779,89 @@ export const FIXTURES = [
     id: 'q1-held-but-has', rule: 6, mentions: 'in-process extension', why: 'Q1 held while an Option B host has an in-process extension',
     hosting: (h) => setCell(h, 'In-process', CARLA, `has, ${url('carla/plugin-api')} (Carla 2.5.9)`),
   },
+  // Phase 3, FR-078's eight self-test cases (plan §3.12, task T140): rules 10 to 12. `accepts` lists the accepted
+  // pending values a passing fixture prints; `final` runs the check as `--final`.
+  {
+    id: 'p3-valid', rule: null, why: 'a valid P3 entry (a Result continued on indented lines)',
+    results: { 'P3-04': withField('Result', 'checkedDelta 3, violationDelta 0\n  over 12 DS7 cases, all in mode default') },
+  },
+  {
+    id: 'p3-missing-field', rule: 10, mentions: '**Records:**', why: 'a P3 entry without **Records:**',
+    results: { 'P3-05': (f) => { const { Records: _, ...rest } = f; return rest; } },
+  },
+  {
+    id: 'p3-out-of-order', rule: 12, mentions: 'P3-02', why: 'P3-02 written after P3-03',
+    order: ENTRY_IDS.map((id) => (id === 'P3-02' ? 'P3-03' : id === 'P3-03' ? 'P3-02' : id)),
+  },
+  {
+    id: 'p3-lane-pending', rule: null, why: 'a `pending: lane T` value with lane T registered in lanes.md is accepted',
+    results: { 'P3-06': withField('Result', 'pending: lane T') }, accepts: ['P3-06 Result pending: lane T'],
+  },
+  {
+    id: 'p3-unknown-lane', rule: 10, mentions: 'lane W', why: 'a `pending: lane W` value with no lane W in lanes.md',
+    results: { 'P3-08': withField('Answer', 'pending: lane W') },
+    lanes: (text) => text.replace('## Lane W: window\n', ''),
+  },
+  {
+    id: 'p3-ci-non-ci-row', rule: 10, mentions: 'non-CI row', why: 'a `pending: CI <job>` value on a field that is no CI row',
+    results: { 'P3-05': withField('Result', 'pending: CI build-windows') },
+  },
+  {
+    id: 'p3-ci-unknown-job', rule: 10, mentions: 'imaginary-legs', why: 'a `pending: CI <job>` naming a job not in ci.yml',
+    results: { 'P3-12': withField('Records', 'pending: CI imaginary-legs') },
+  },
+  {
+    id: 'p3-final-rejects-pending', rule: 10, mentions: '--final', final: true,
+    why: '`--final` rejects the `pending: lane T` value the default mode accepts',
+    results: { 'P3-06': withField('Result', 'pending: lane T') },
+  },
+  // Extra P3 cases.
+  {
+    id: 'p3-ci-pending', rule: null, why: 'P3-12 Records and Result pending on ci.yml jobs (the CI rows) are accepted',
+    results: { 'P3-12': (f) => ({ ...f, Records: 'pending: CI presentation-windows', Result: 'pending: CI build-windows' }) },
+    accepts: ['P3-12 Records pending: CI presentation-windows', 'P3-12 Result pending: CI build-windows'],
+  },
+  {
+    id: 'p3-ci-on-key', rule: 10, mentions: 'push', why: 'a `pending: CI push` names a key under `on:`, not a job',
+    results: { 'P3-12': withField('Result', 'pending: CI push') },
+  },
+  {
+    id: 'p3-lane-not-tpw', rule: 10, mentions: 'neither', why: 'a `pending: lane CI` value (lanes T, P, W only)',
+    results: { 'P3-07': withField('Result', 'pending: lane CI') },
+  },
+  {
+    id: 'p3-free-pending', rule: 10, mentions: 'neither', why: 'a `pending: T141` value names no lane and no CI job',
+    results: { 'P3-02': withField('Answer', 'pending: T141') },
+  },
+  {
+    id: 'p3-missing-entry', rule: 10, mentions: 'P3-09', why: 'P3-09 missing', results: { 'P3-09': null },
+  },
+  {
+    id: 'p3-unregistered', rule: 10, mentions: 'P3-16', why: 'an entry P3-16 not registered in ENTRY_IDS',
+    order: [...ENTRY_IDS, 'P3-16'],
+  },
+  {
+    id: 'p3-before-p1', rule: 12, mentions: 'P1-25', why: 'P3-01 written before P1-25',
+    order: ENTRY_IDS.map((id) => (id === 'P1-25' ? 'P3-01' : id === 'P3-01' ? 'P1-25' : id)),
+  },
+  {
+    id: 'p3-env', rule: 11, mentions: 'class ID', why: 'a filled P3 Environment without `class ID:`',
+    results: { 'P3-10': withField('Environment', ENV.replace(/class ID: [0-9A-F]+; /, '')) },
+  },
+  {
+    id: 'p3-env-pending', rule: null, why: 'a P3 Environment reading `pending: lane W` skips the sub-field rule',
+    results: { 'P3-11': withField('Environment', 'pending: lane W') }, accepts: ['P3-11 Environment pending: lane W'],
+  },
 ];
 
-/** The { resultsText, hostingText } of a fixture. */
+/** The { resultsText, hostingText, lanesText, ciText } of a fixture. */
 export function fixtureTexts(fixture) {
   const h = baseHosting();
   return {
-    resultsText: renderResults(fixture.results ?? {}),
+    resultsText: renderResults(fixture.results ?? {}, fixture.order),
     hostingText: renderHosting(fixture.hosting ? fixture.hosting(h) : h),
+    lanesText: fixture.lanes ? fixture.lanes(BASE_LANES) : BASE_LANES,
+    ciText: BASE_CI,
   };
 }
 
@@ -656,11 +869,13 @@ export function fixtureTexts(fixture) {
 export function selfTest({ repoRoot = DEFAULT_REPO } = {}) {
   const failures = [];
   for (const fixture of FIXTURES) {
-    const errors = checkRecords({ ...fixtureTexts(fixture), repoRoot });
+    const accepted = [];
+    const errors = checkRecords({ ...fixtureTexts(fixture), repoRoot, final: Boolean(fixture.final), accepted });
+    const shown = accepted.map((a) => `${a.id} ${a.field} ${a.value}`);
     const ok = fixture.rule === null
-      ? errors.length === 0
+      ? errors.length === 0 && JSON.stringify(shown) === JSON.stringify(fixture.accepts ?? [])
       : errors.length === 1 && errors[0].rule === fixture.rule && errors[0].message.includes(fixture.mentions);
-    if (!ok) failures.push(`fixture ${fixture.id} (${fixture.why}): got ${JSON.stringify(errors)}`);
+    if (!ok) failures.push(`fixture ${fixture.id} (${fixture.why}): got ${JSON.stringify({ errors, accepted: shown })}`);
   }
   return failures;
 }
@@ -672,14 +887,20 @@ export function parseArgs(argv) {
   let repoRoot = DEFAULT_REPO;
   let resultsPath = null;
   let hostingPath = null;
+  let lanesPath = null;
+  let ciPath = null;
   let runSelfTest = false;
+  let final = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--self-test') runSelfTest = true;
-    else if (['--results', '--hosting', '--repo'].includes(a) && i + 1 < argv.length) {
+    else if (a === '--final') final = true;
+    else if (['--results', '--hosting', '--lanes', '--ci', '--repo'].includes(a) && i + 1 < argv.length) {
       const value = path.resolve(argv[++i]);
       if (a === '--results') resultsPath = value;
       else if (a === '--hosting') hostingPath = value;
+      else if (a === '--lanes') lanesPath = value;
+      else if (a === '--ci') ciPath = value;
       else repoRoot = value;
     } else return { error: `unknown or incomplete argument: ${a}` };
   }
@@ -687,14 +908,20 @@ export function parseArgs(argv) {
     repoRoot,
     resultsPath: resultsPath ?? path.join(repoRoot, ...RESULTS_REL),
     hostingPath: hostingPath ?? path.join(repoRoot, ...HOSTING_REL),
+    lanesPath: lanesPath ?? path.join(repoRoot, ...LANES_REL),
+    ciPath: ciPath ?? path.join(repoRoot, ...CI_REL),
     selfTest: runSelfTest,
+    final,
   };
 }
+
+const USAGE = 'usage: node check-records.mjs [--self-test] [--final] [--results <file>] [--hosting <file>] '
+  + '[--lanes <file>] [--ci <file>] [--repo <root>]';
 
 function main(argv) {
   const args = parseArgs(argv);
   if (args.error) {
-    console.error(`usage: node check-records.mjs [--self-test] [--results <file>] [--hosting <file>] [--repo <root>] (${args.error})`);
+    console.error(`${USAGE} (${args.error})`);
     return 2;
   }
   if (args.selfTest) {
@@ -704,14 +931,16 @@ function main(argv) {
     return failures.length === 0 ? 0 : 1;
   }
   let errors;
+  const accepted = [];
   try {
-    errors = checkRecordFiles(args);
+    errors = checkRecordFiles({ ...args, accepted });
   } catch (e) {
     console.error(`check-records: cannot read the records: ${e.message}`);
     return 2;
   }
+  for (const a of accepted) console.log(`ACCEPTED-PENDING ${a.id} ${a.field} ${a.value}`);
   for (const e of errors) console.log(`rule ${e.rule}: ${e.message}`);
-  console.log(`check-records: ${errors.length} error(s)`);
+  console.log(`check-records: ${errors.length} error(s), ${accepted.length} accepted pending`);
   return errors.length === 0 ? 0 : 1;
 }
 

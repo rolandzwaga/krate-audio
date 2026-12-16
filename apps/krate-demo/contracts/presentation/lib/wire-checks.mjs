@@ -23,12 +23,12 @@ export const INTERFACE_METHODS = [
 
 // FR-022: the header's first comment line, exactly.
 export const HEADER_FIRST_COMMENT =
-  '// Presentation API contract, v0 proposal (API 0.1). Frozen as v1 by Krate Demo Phase 3. ' +
+  '// Presentation API contract v1 (API 1.0), frozen by Krate Demo Phase 3. ' +
   'Specification: specs/krate-demo/contracts/presentation-api.md';
 
 // FR-066: the covering run, without its `# gate-all-ok:` comment.
 export const FR066_COMMAND =
-  "node tools/run-gate.js --scope all --share 4 --filter '[presentation]~[long]~[.]~[performance]~[perf]~[benchmark]~[!benchmark]' shared_tests";
+  "node tools/run-gate.js --scope all --share 4 --bin build/krate-demo-probes/bin/Release --filter '[presentation]~[long]~[.]~[performance]~[perf]~[benchmark]~[!benchmark]' shared_tests";
 
 const GATE_ALL_OK_MARKER = 'gate-all-ok:';
 
@@ -352,7 +352,7 @@ export function parseMarkdownTables(text) {
 // Fixtures and JSON Pointers
 // ---------------------------------------------------------------------------------------------------------------
 
-const URN = 'urn:krate-demo:presentation:v0:';
+const URN = 'urn:krate-demo:presentation:v1:';
 
 // plan §3.5.3: the seven addendum fixtures and the schema each validates against.
 const ADDENDUM_SCHEMA = {

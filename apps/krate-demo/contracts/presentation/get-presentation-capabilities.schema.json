@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:krate-demo:presentation:v0:get-presentation-capabilities",
+  "$id": "urn:krate-demo:presentation:v1:get-presentation-capabilities",
   "$defs": {
     "request": {
       "type": "object",
@@ -14,28 +14,28 @@
             "editorIndependentOperations"],
           "additionalProperties": false,
           "properties": {
-            "apiVersion": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/apiVersionV0" },
-            "pluginId": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/segmentId" },
+            "apiVersion": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/apiVersionV1" },
+            "pluginId": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/segmentId" },
             "capabilities": {
               "type": "array",
               "uniqueItems": true,
-              "items": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/capability" }
+              "items": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/capability" }
             },
             "highlightStyles": {
               "type": "array",
               "maxItems": 16,
               "uniqueItems": true,
-              "items": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/segmentId" }
+              "items": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/segmentId" }
             },
             "maxHighlights": { "type": "integer", "minimum": 1, "maximum": 32 },
             "editorIndependentOperations": {
               "type": "array",
               "uniqueItems": true,
-              "items": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/operationName" }
+              "items": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/operationName" }
             }
           }
         },
-        { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/errorResponseV0" }
+        { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/errorResponseV1" }
       ]
     }
   }

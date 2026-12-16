@@ -1,6 +1,9 @@
 // The specification document's required content, as data (T017; FR-001, FR-061 item 10, SC-001, SC-002, SC-018,
 // SC-021). Source: specs/krate-demo-phase2/plan.md §3.7 (the 20 sections, the phrase column, the eight added
 // "Proved by" rows) and the spec rows it cites. Plain data, no I/O; presentation-wire.test.mjs reads it.
+// Contract v1 (Krate Demo Phase 3, T153; FR-068, FR-104, SC-021): specs/krate-demo-phase3/plan.md §3.10 and PD12
+// (the status line, the covering command with --bin, the four sections appended after "Proved by", the two
+// dispatch sentences).
 //
 // Row shapes:
 // - DOC_SECTIONS[i]: { heading, phrases }; every phrase is a literal that must occur in that section's body.
@@ -15,11 +18,16 @@ export const DOC_RELATIVE_PATH = 'specs/krate-demo/contracts/presentation-api.md
 
 export const DOC_TITLE = '# Krate Presentation API';
 
-export const DOC_STATUS_LINE = '**Status:** v0 proposal (API 0.1); frozen as v1 by Phase 3.';
+export const DOC_STATUS_LINE = '**Status:** v1 (API 1.0), frozen by Krate Demo Phase 3.';
 
-// FR-066's command, without its `# gate-all-ok:` comment (spec.md FR-066).
+// FR-066's command, without its `# gate-all-ok:` comment (spec.md FR-066). `--bin`: the default tree is OFF and its
+// shared_tests has no [presentation] case (Phase 3 FR-111); the same text as FR066_COMMAND in lib/wire-checks.mjs.
 const FR066_COMMAND_TEXT =
-  "node tools/run-gate.js --scope all --share 4 --filter '[presentation]~[long]~[.]~[performance]~[perf]~[benchmark]~[!benchmark]' shared_tests";
+  "node tools/run-gate.js --scope all --share 4 --bin build/krate-demo-probes/bin/Release --filter '[presentation]~[long]~[.]~[performance]~[perf]~[benchmark]~[!benchmark]' shared_tests";
+
+// Phase 3 FR-104 / SC-021: the v0 sentence must be gone, and its scoped form present exactly once.
+export const UNSCOPED_DISPATCH_SENTENCE = 'There is no generic dispatch by method name.';
+export const SCOPED_DISPATCH_SENTENCE = 'The C++ provider has no generic dispatch by method name';
 
 export const DOC_SECTIONS = [
   {
@@ -200,6 +208,40 @@ export const DOC_SECTIONS = [
   {
     heading: 'Proved by',
     phrases: [], // checked as a table through PROVED_BY_TABLE
+  },
+  // Appended by Phase 3 (PD12), in this order, so the indexes above do not move.
+  {
+    heading: 'Changes from v0',
+    phrases: ['P3-01', 'kApiVersion', 'reentrant_call', 'kMaxRequestBytes', 'kPresentationEventReceiverUuid'],
+  },
+  {
+    heading: 'VST3 transport',
+    phrases: [
+      'IPresentationTransport',
+      'IPresentationEventReceiver',
+      'invokePresentationOperation',
+      'closed set of eleven',
+      'ISizeableStream',
+      'kMaxRequestBytes',
+      'reentrant_call',
+      'any non-audio thread',
+      'version step',
+    ],
+  },
+  {
+    heading: 'Popups, tooltips and highlights',
+    phrases: [
+      'setupGenericOptionMenu(true)',
+      'an API-opened tooltip is a plugin-drawn in-frame view',
+      'native option menu',
+      'platform tooltip',
+      'mouse use included',
+    ],
+  },
+  {
+    heading: 'Packaging',
+    phrases: ['KRATE_PRESENTATION_API', '#if KRATE_PRESENTATION_API', 'controller or editor', 'by explicit path',
+      'real UID'],
   },
 ];
 
