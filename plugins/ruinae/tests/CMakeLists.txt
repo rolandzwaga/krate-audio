@@ -176,7 +176,8 @@ add_executable(ruinae_tests
     # Block-rate audit T3.15: process() on the shared HostBlockSlicer (adoption step 1)
     unit/processor/slicer_wiring_test.cpp
 
-    # The plugin's own TUs (and the SDK MemoryStream) come from ruinae_core, linked below.
+    # The plugin's own TUs come from ruinae_core, linked below; the SDK MemoryStream is a source, as in the plugin.
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
 
     # SDK hosting helpers (HostMessage, HostAttributeList) for IMessage tests
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp

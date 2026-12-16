@@ -66,7 +66,8 @@ add_executable(profundum_tests
     integration/morph_mod_processor_test.cpp
     integration/morph_mod_preset_test.cpp
 
-    # The plugin's own TUs (and the SDK MemoryStream) come from profundum_core, linked below.
+    # The plugin's own TUs come from profundum_core, linked below; the SDK MemoryStream is a source, as in the plugin.
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
 
     # SDK hosting helpers (HostApplication, HostMessage, HostAttributeList)
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp

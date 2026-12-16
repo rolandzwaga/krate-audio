@@ -66,7 +66,8 @@ add_executable(vorago_tests
     integration/preset_load_rt_test.cpp
     integration/preset_cpu_test.cpp
 
-    # The plugin's own TUs (and the SDK MemoryStream) come from vorago_core, linked below.
+    # The plugin's own TUs come from vorago_core, linked below; the SDK MemoryStream is a source, as in the plugin.
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
 
     # SDK hosting helpers (HostApplication, HostMessage, HostAttributeList)
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp

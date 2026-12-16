@@ -110,7 +110,8 @@ add_executable(plugin_tests
     # ([iterum][ui][tap-editor]; specs/iterum-tap-editor/design.md row 6).
     unit/vst/tap_editor_controller_test.cpp
 
-    # The plugin's own TUs (and the SDK MemoryStream) come from iterum_core, linked below.
+    # The plugin's own TUs come from iterum_core, linked below; the SDK MemoryStream is a source, as in the plugin.
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
 
     # Source files needed for linking
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/processdata.cpp

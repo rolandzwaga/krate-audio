@@ -78,9 +78,6 @@ krate_plugin_core(disrumpo_core
     src/dsp/morph_engine.cpp
     src/dsp/morph_node.h
 
-    # VST3 SDK Common Sources (for MemoryStream used by preset saving)
-    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
-
     # Shared
     src/plugin_ids.h
     src/version.h
@@ -90,6 +87,9 @@ smtg_add_vst3plugin(${PLUGIN_NAME}
     # Plugin Entry (defines the VST3 factory); every other TU comes from disrumpo_core.
     src/entry.cpp
     src/version.h
+    # The SDK MemoryStream is a source here, not a core member: GNU ld pulls an archive member only for a
+    # symbol needed before it, and the reference comes from libsdk.a, which links after the core.
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
 )
 
 # Link SDK, VSTGUI, and KrateDSP

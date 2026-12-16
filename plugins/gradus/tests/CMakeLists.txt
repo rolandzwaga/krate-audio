@@ -120,7 +120,8 @@ add_executable(gradus_tests
     # Playhead advance must repaint the ring (step animation)
     unit/ui/ring_playhead_invalidation_test.cpp
 
-    # The plugin's own TUs (and the SDK MemoryStream) come from gradus_core, linked below.
+    # The plugin's own TUs come from gradus_core, linked below; the SDK MemoryStream is a source, as in the plugin.
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
 
     # SDK hosting helpers (HostMessage, HostAttributeList) for IMessage tests
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp

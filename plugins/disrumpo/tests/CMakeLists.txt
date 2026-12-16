@@ -130,7 +130,8 @@ add_executable(disrumpo_tests
     # MANUAL.md names every user-facing parameter, distortion type and factory preset ([disrumpo][docs]).
     unit/manual_coverage_test.cpp
 
-    # The plugin's own TUs (and the SDK MemoryStream) come from disrumpo_core, linked below.
+    # The plugin's own TUs come from disrumpo_core, linked below; the SDK MemoryStream is a source, as in the plugin.
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
 
     # Integration tests - Preset Browser (010-preset-system)
     integration/preset/preset_browser_e2e_test.cpp

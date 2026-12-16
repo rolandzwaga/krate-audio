@@ -152,7 +152,8 @@ add_executable(innexus_tests
     # Block-rate T6.11 (BR-129): a state load hands the analysis-dependent work to the audio thread
     integration/state_load_threading_tests.cpp
 
-    # The plugin's own TUs (and the SDK MemoryStream) come from innexus_core, linked below.
+    # The plugin's own TUs come from innexus_core, linked below; the SDK MemoryStream is a source, as in the plugin.
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
 
     # SDK hosting helpers (HostMessage, HostAttributeList) for IMessage tests
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp

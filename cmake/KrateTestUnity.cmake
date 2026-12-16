@@ -37,6 +37,13 @@ function(krate_test_unity target)
         # Several Catch2 files in one object exceed the default section limit (C1128).
         target_compile_options(${target} PRIVATE /bigobj)
     endif()
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        # GCC 13 false positive (GCC bug 105651 family): with the larger inlining budget of a batch, libstdc++'s
+        # std::string move / operator+ and a std::vector fill read as a memcpy or memset past a 16-byte
+        # small-string buffer. Six test sites tripped it on the first Linux CI run, none a real overflow
+        # (2026-12-16). Test executables only: plugin and DSP code keep the warning.
+        target_compile_options(${target} PRIVATE -Wno-stringop-overflow)
+    endif()
     get_target_property(_sources ${target} SOURCES)
     get_target_property(_dir ${target} SOURCE_DIR)
     set(_batched 0)

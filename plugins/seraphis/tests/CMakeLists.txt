@@ -74,7 +74,8 @@ add_executable(seraphis_tests
     unit/tail_samples_test.cpp         # block-rate T6.12: getTailSamples (BR-136)
     integration/automation_reconfigure_attribution_test.cpp  # block-rate T9.18: the reconfigure leftover (BR-213)
 
-    # The plugin's own TUs (and the SDK MemoryStream) come from seraphis_core, linked below.
+    # The plugin's own TUs come from seraphis_core, linked below; the SDK MemoryStream is a source, as in the plugin.
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
 
     # SDK hosting helpers (HostApplication, HostMessage, HostAttributeList)
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp
