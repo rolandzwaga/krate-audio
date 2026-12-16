@@ -24,10 +24,13 @@ export const RULE_IDS = ['include', 'cmake-target', 'class-id', 'param-id-arg', 
 // Plan §3.8 resolves lexically from the file's directory, extern/vst3sdk and the repo root. A header that exists in
 // KrateDSP's or KratePluginsShared's public include directory (dsp/CMakeLists.txt:23-26, plugins/shared/CMakeLists.txt
 // :104-107) is a hit too, unless the file's own directory has it (the compiler finds a quoted local header first):
-// otherwise `#include <krate/dsp/...>`, the canonical DSP include form, would slip through.
+// otherwise `#include <krate/dsp/...>`, the canonical DSP include form, would slip through. One named allowance
+// (specs/krate-demo-phase3 plan 3.6): an include resolving under plugins/shared/src/presentation/ is not a hit.
 // ---------------------------------------------------------------------------------------------------------------
 const LEXICAL_ROOTS = ['extern/vst3sdk', '.'];
 const LIBRARY_INCLUDE_ROOTS = ['dsp/include', 'plugins/shared/src'];
+// Allowance: the plugin-neutral Presentation API contract and its VST3 transport (Phase 3 FR-026); no plugin knowledge.
+const ALLOWED_INCLUDE_PREFIX = 'plugins/shared/src/presentation/';
 const INCLUDE_RE = /^[ \t]*#[ \t]*include[ \t]*(?:"([^"\n]+)"|<([^>\n]+)>)/gm;
 
 const toSlashes = (p) => p.split(path.sep).join('/');
@@ -38,6 +41,11 @@ function underPluginsOrDsp(repoRoot, abs) {
 }
 
 function resolveIncludeHit(repoRoot, relPath, header) {
+  const rel = resolveInclude(repoRoot, relPath, header);
+  return rel && !rel.startsWith(ALLOWED_INCLUDE_PREFIX) ? rel : null;
+}
+
+function resolveInclude(repoRoot, relPath, header) {
   const fileDir = path.dirname(path.join(repoRoot, relPath));
   for (const base of [fileDir, ...LEXICAL_ROOTS.map((r) => path.join(repoRoot, r))]) {
     const rel = underPluginsOrDsp(repoRoot, path.resolve(base, header));
@@ -55,8 +63,11 @@ function resolveIncludeHit(repoRoot, relPath, header) {
 // Rule 2 (cmake-target): host-spike CMake names KrateDSP, a plugins/shared target or a plugin target in
 // target_link_libraries, add_dependencies or target_include_directories. The plugin names are read at run time: the
 // directory names under plugins/ (except shared) and every add_library( name of each plugins/<x>/CMakeLists.txt.
+// One named allowance (specs/krate-demo-phase3 plan 3.6): scan() drops krate_presentation_vst3 after targetNames.
 // ---------------------------------------------------------------------------------------------------------------
 const FIXED_TARGETS = ['KrateDSP', 'KratePluginsShared'];
+// Allowance: the plugin-neutral Presentation API contract and its VST3 transport (Phase 3 FR-026); no plugin knowledge.
+const ALLOWED_TARGET = 'krate_presentation_vst3';
 const CMAKE_COMMAND_RE = /\b(target_link_libraries|add_dependencies|target_include_directories)\s*\(/gi;
 const ADD_LIBRARY_RE = /\badd_library\s*\(\s*([A-Za-z0-9_.+-]+)/gi;
 
@@ -156,7 +167,7 @@ function checkFile(repoRoot, file, names) {
 
 /** Every hit under apps/krate-demo/probes/ of `repoRoot`, as { relPath, line, pattern }, in file then line order. */
 export function scan({ repoRoot }) {
-  const names = targetNames(repoRoot);
+  const names = targetNames(repoRoot).filter((n) => n !== ALLOWED_TARGET);
   const hits = [];
   for (const file of scanFiles({ repoRoot, roots: [SCAN_ROOT], exts: EXTS })) hits.push(...checkFile(repoRoot, file, names));
   return hits.sort((a, b) => (a.relPath === b.relPath ? a.line - b.line : a.relPath < b.relPath ? -1 : 1));
@@ -172,8 +183,11 @@ const FIXTURE_FILES = {
     'add_library(fakeplug_core STATIC core.cpp)\nadd_library(fakeplug_dsp INTERFACE)\n'
     + '# add_library(fakeplug_commented STATIC x.cpp)\n',
   'plugins/fakeplug/y.h': '#pragma once\n',
-  'plugins/shared/CMakeLists.txt': 'add_library(KratePluginsShared STATIC a.cpp)\n',
+  'plugins/shared/CMakeLists.txt':
+    'add_library(KratePluginsShared STATIC a.cpp)\nadd_library(krate_presentation_vst3 STATIC t.cpp)\n',
   'plugins/shared/src/preset/p.h': '#pragma once\n',
+  'plugins/shared/src/preset/preset_manager.h': '#pragma once\n',
+  'plugins/shared/src/presentation/vst3/presentation_host_adapter.h': '#pragma once\n',
   'plugins/shared/src/local.h': '#pragma once\n',
   'dsp/include/krate/dsp/core/z.h': '#pragma once\n',
   'extern/vst3sdk/pluginterfaces/base/ftypes.h': '#pragma once\n',
@@ -199,6 +213,8 @@ export const CASES = [
   { rule: 'include', name: 'standard header', file: 'src', text: '#include <vector>\n', hits: 0 },
   { rule: 'include', name: 'plugins/ include in a line comment', file: 'top', text: '// #include "../../../../plugins/fakeplug/y.h"\n', hits: 0 },
   { rule: 'include', name: 'plugins/ include in a block comment', file: 'top', text: '/* #include "../../../../plugins/fakeplug/y.h" */\n', hits: 0 },
+  { rule: 'include', name: 'caught include of a plugins/shared/src/preset header (Presentation API allowance)', file: 'src', text: '#include "preset/preset_manager.h"\n', hits: 1 },
+  { rule: 'include', name: 'clean include of the Presentation API host adapter', file: 'src', text: '#include "presentation/vst3/presentation_host_adapter.h"\n', hits: 0 },
   // cmake-target
   { rule: 'cmake-target', name: 'links KrateDSP', file: 'cmake', text: `${TLL} KrateDSP)\n`, hits: 1, line: 1 },
   { rule: 'cmake-target', name: 'links KratePluginsShared', file: 'cmake', text: `${TLL} KratePluginsShared)\n`, hits: 1 },
@@ -211,6 +227,8 @@ export const CASES = [
   { rule: 'cmake-target', name: 'KrateDSP outside a link command', file: 'cmake', text: 'message(STATUS "KrateDSP")\n', hits: 0 },
   { rule: 'cmake-target', name: 'link in a line comment', file: 'cmake', text: `# ${TLL} KrateDSP)\n`, hits: 0 },
   { rule: 'cmake-target', name: 'link in a bracket comment', file: 'cmake', text: `#[[ ${TLL} KrateDSP) ]]\n`, hits: 0 },
+  { rule: 'cmake-target', name: 'caught link of KratePluginsShared (Presentation API allowance)', file: 'cmake', text: `${TLL} krate_presentation_vst3 KratePluginsShared)\n`, hits: 1 },
+  { rule: 'cmake-target', name: 'clean link of krate_presentation_vst3', file: 'cmake', text: `${TLL} krate_presentation_vst3)\n`, hits: 0 },
   // class-id
   { rule: 'class-id', name: 'processor ID with dashes, upper case', file: 'src', text: 'auto u = "94C64960-F7E8-44BE-B439-A0F395AF84C9";\n', hits: 1 },
   { rule: 'class-id', name: 'processor ID without dashes, lower case', file: 'src', text: 'auto u = "94c64960f7e844beb439a0f395af84c9";\n', hits: 1 },

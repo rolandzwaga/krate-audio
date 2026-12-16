@@ -472,7 +472,7 @@ function main() {
     return 0;
 }
 
-module.exports = { scan, compare };
+module.exports = { scan, compare, repoFiles, NOT_AUDIO_DIR };
 
 if (require.main === module) {
     try { process.exit(main()); } catch (e) { console.error(`lint-audio-thread-allocations: internal error: ${e.stack}`); process.exit(2); }

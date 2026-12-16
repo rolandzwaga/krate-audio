@@ -1,0 +1,6893 @@
+{
+  "script": "specs/krate-demo-phase3/evidence/spike-headless.mjs",
+  "command": "node specs/krate-demo-phase3/evidence/spike-headless.mjs --of-record --out specs/krate-demo/probes/records/P3-11/headless.json",
+  "task": "T154 (SC-019 run of record)",
+  "ofRecord": true,
+  "startedAt": "2026-12-16T12:57:47.315Z",
+  "apiVersion": {
+    "major": 1,
+    "minor": 0
+  },
+  "schemaIdPrefix": "urn:krate-demo:presentation:v1:",
+  "exe": "build/krate-demo-probes/bin/Release/krate_demo_host_spike.exe",
+  "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3",
+  "checks": [
+    {
+      "check": 1,
+      "title": "load, then presentation_supported answers true",
+      "pass": true,
+      "detail": {
+        "load": "result",
+        "supported": {
+          "supported": true
+        }
+      }
+    },
+    {
+      "check": 2,
+      "title": "DS12 discriminator: six presentation_call answers before hold_ui {ms: 3000}'s",
+      "pass": true,
+      "detail": {
+        "hold": {
+          "outcome": "result",
+          "result": {
+            "held": 3000,
+            "thread": "ui"
+          },
+          "rxSeq": 8,
+          "rxMs": 32939.262,
+          "latencyMs": 3010.696
+        },
+        "rows": [
+          {
+            "operation": "negotiate_presentation_version",
+            "outcome": "result",
+            "rxSeq": 2,
+            "rxMs": 29929.368,
+            "latencyMs": 0.704,
+            "beforeHold": true,
+            "schemaValid": true,
+            "entryThread": "ipc",
+            "agreedVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "negotiatedEqualsHeader": true
+          },
+          {
+            "operation": "get_presentation_capabilities",
+            "outcome": "result",
+            "rxSeq": 3,
+            "rxMs": 29929.406,
+            "latencyMs": 0.717,
+            "beforeHold": true,
+            "schemaValid": true,
+            "entryThread": "ipc"
+          },
+          {
+            "operation": "get_lifecycle_status",
+            "outcome": "result",
+            "rxSeq": 4,
+            "rxMs": 29929.425,
+            "latencyMs": 0.723,
+            "beforeHold": true,
+            "schemaValid": true,
+            "entryThread": "ipc"
+          },
+          {
+            "operation": "get_presentation_schema",
+            "outcome": "result",
+            "rxSeq": 5,
+            "rxMs": 29929.514,
+            "latencyMs": 0.787,
+            "beforeHold": true,
+            "schemaValid": true,
+            "entryThread": "ipc"
+          },
+          {
+            "operation": "get_operation_status",
+            "outcome": "result",
+            "rxSeq": 6,
+            "rxMs": 29929.533,
+            "latencyMs": 0.774,
+            "beforeHold": true,
+            "schemaValid": true,
+            "entryThread": "ipc"
+          },
+          {
+            "operation": "cancel_operation",
+            "outcome": "result",
+            "rxSeq": 7,
+            "rxMs": 29929.544,
+            "latencyMs": 0.768,
+            "beforeHold": true,
+            "schemaValid": true,
+            "entryThread": "ipc"
+          }
+        ],
+        "lastOfSixBeforeHoldMs": 3009.718,
+        "requestErrors": [],
+        "ds12": {
+          "refuted": false,
+          "reasons": []
+        }
+      }
+    },
+    {
+      "check": 3,
+      "title": "perform_presentation_action select answers editor_unavailable",
+      "pass": true,
+      "detail": {
+        "request": {
+          "elementId": "main.controls_tab",
+          "action": "select"
+        },
+        "outcome": "result",
+        "response": {
+          "apiVersion": {
+            "major": 1,
+            "minor": 0
+          },
+          "error": {
+            "code": "editor_unavailable",
+            "message": "no editor is open"
+          },
+          "operationId": 1,
+          "status": "failed"
+        },
+        "schemaValid": true,
+        "schemaErrors": null
+      }
+    },
+    {
+      "check": 4,
+      "title": "every presentation_call_entered on the RPC thread, which differs from the UI thread",
+      "pass": true,
+      "detail": {
+        "threads": {
+          "ipc": 14880,
+          "ui": 20964
+        },
+        "threadsDiffer": true,
+        "atCheck4": {
+          "entered": 7,
+          "offIpc": []
+        },
+        "wholeLog": {
+          "entered": 57,
+          "offIpc": []
+        }
+      }
+    },
+    {
+      "check": 5,
+      "title": "argument rows of popup_close_timer, editor_open {topmost} and hold_ui",
+      "pass": true,
+      "detail": {
+        "rows": [
+          {
+            "method": "popup_close_timer",
+            "params": {
+              "afterMs": 0,
+              "close": "end_menu"
+            },
+            "expected": -32602,
+            "outcome": "error",
+            "code": -32602,
+            "pass": true
+          },
+          {
+            "method": "popup_close_timer",
+            "params": {
+              "afterMs": 60001,
+              "close": "end_menu"
+            },
+            "expected": -32602,
+            "outcome": "error",
+            "code": -32602,
+            "pass": true
+          },
+          {
+            "method": "popup_close_timer",
+            "params": {
+              "afterMs": 1000,
+              "close": "other"
+            },
+            "expected": -32602,
+            "outcome": "error",
+            "code": -32602,
+            "pass": true
+          },
+          {
+            "method": "popup_close_timer",
+            "params": {
+              "afterMs": 1000,
+              "close": "end_menu"
+            },
+            "expected": -32013,
+            "outcome": "error",
+            "code": -32013,
+            "pass": true
+          },
+          {
+            "method": "editor_open",
+            "params": {
+              "topmost": true
+            },
+            "expected": -32013,
+            "outcome": "error",
+            "code": -32013,
+            "pass": true
+          },
+          {
+            "method": "editor_open",
+            "params": {
+              "topmost": "yes"
+            },
+            "expected": -32013,
+            "outcome": "error",
+            "code": -32013,
+            "pass": true
+          },
+          {
+            "method": "hold_ui",
+            "params": {
+              "ms": 0
+            },
+            "expected": -32602,
+            "outcome": "error",
+            "code": -32602,
+            "pass": true
+          }
+        ]
+      }
+    },
+    {
+      "check": 6,
+      "title": "stop during 50 presentation_call requests (plan §3.6 teardown)",
+      "pass": true,
+      "detail": {
+        "exit": {
+          "code": 0,
+          "signal": null,
+          "tMs": 33076.009
+        },
+        "newDumps": [],
+        "stop": {
+          "outcome": "result",
+          "rxSeq": 67,
+          "rxMs": 33062.535,
+          "error": null
+        },
+        "answered": {
+          "documents": 50,
+          "wrongState": 0,
+          "closedAfterStop": 0,
+          "bad": []
+        },
+        "log": {
+          "presentationStoppedIndex": 94,
+          "firstStopStepIndex": 95,
+          "presentationStopTimeouts": 0,
+          "presentationStopped": {
+            "index": 94,
+            "adapter": "destroyed",
+            "event": "presentation_stopped",
+            "inFlight": 0,
+            "ns": "8635079842800",
+            "thread": "ui",
+            "tid": 20964,
+            "timedOut": false
+          },
+          "enteredAfterStopped": 0
+        }
+      }
+    },
+    {
+      "check": 7,
+      "title": "no crash, and a clean exit on stop",
+      "pass": true,
+      "detail": {
+        "exit": {
+          "code": 0,
+          "signal": null,
+          "tMs": 33076.009
+        },
+        "kills": [],
+        "newDumps": []
+      }
+    }
+  ],
+  "workDir": "F:\\tmp\\krate-demo-phase3\\spike-headless\\2026-12-16T12-58-17-063Z",
+  "ready": {
+    "log": "F:\\tmp\\krate-demo-phase3\\spike-headless\\2026-12-16T12-58-17-063Z\\spike-log.jsonl",
+    "mode": "headless",
+    "pid": 13080,
+    "port": null,
+    "threads": {
+      "ipc": 14880,
+      "ui": 20964
+    },
+    "transport": "stdio"
+  },
+  "args": [
+    "--module",
+    "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3",
+    "--mode",
+    "headless",
+    "--transport",
+    "stdio",
+    "--log",
+    "F:\\tmp\\krate-demo-phase3\\spike-headless\\2026-12-16T12-58-17-063Z\\spike-log.jsonl",
+    "--stdout-guard",
+    "on",
+    "--probe-version",
+    "1"
+  ],
+  "finishedAt": "2026-12-16T12:58:20.331Z",
+  "spikeLog": "specs/krate-demo/probes/records/P3-11/headless.log",
+  "spikeStderr": "",
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "tMs": 33076.009
+  },
+  "kills": [],
+  "dumpFolders": {
+    "before": [
+      {
+        "dir": "f:/tmp/crashdumps",
+        "state": "absent",
+        "files": []
+      },
+      {
+        "dir": "C:\\Users\\scab\\AppData\\Local\\CrashDumps",
+        "state": "present",
+        "files": []
+      }
+    ],
+    "after": [
+      {
+        "dir": "f:/tmp/crashdumps",
+        "state": "absent",
+        "files": []
+      },
+      {
+        "dir": "C:\\Users\\scab\\AppData\\Local\\CrashDumps",
+        "state": "present",
+        "files": []
+      }
+    ],
+    "newDumps": []
+  },
+  "probeRootRemovedBySpike": true,
+  "strayStdout": {
+    "bytes": 0,
+    "lines": 0
+  },
+  "streamErrors": [],
+  "ds12": {
+    "refuted": false,
+    "reasons": []
+  },
+  "calls": [
+    {
+      "label": "1.load",
+      "method": "load",
+      "params": {
+        "modulePath": "F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\KrateDemoFixture.vst3"
+      },
+      "id": 1,
+      "sentMs": 29865.497,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "classInfo": {
+            "category": "Audio Module Class",
+            "cid": "E6E4FE57C136AA06A827A45704697E0B",
+            "name": "KrateDemoFixture",
+            "sdkVersion": "VST 3.8.1",
+            "vendor": "Krate Audio",
+            "version": "0.1.0"
+          },
+          "controllerCid": "DB324AFEF51EC578CDAF77B05D1334DE",
+          "loadNs": 55938300,
+          "moduleInfoPath": "F:/projects/iterum/build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/Resources/moduleinfo.json",
+          "paramCount": 2,
+          "setupCalls": [
+            {
+              "call": "SpikePlugProvider::initializeWithLogging",
+              "ns": "8631998969600",
+              "thread": "ui",
+              "tresult": 0
+            },
+            {
+              "call": "IEditController::setComponentHandler",
+              "ns": "8631999003700",
+              "thread": "ui",
+              "tresult": 0
+            },
+            {
+              "call": "IComponent::getState",
+              "ns": "8631999032000",
+              "thread": "ui",
+              "tresult": 0
+            },
+            {
+              "call": "IEditController::setComponentState",
+              "ns": "8631999049500",
+              "thread": "ui",
+              "tresult": 0
+            },
+            {
+              "call": "IComponent::activateBus(kEvent, kInput, 0) skipped: no event input bus",
+              "ns": "8631999056600",
+              "thread": "ui",
+              "tresult": 0
+            },
+            {
+              "call": "IComponent::activateBus(kAudio, kOutput, 0, true)",
+              "ns": "8631999064200",
+              "thread": "ui",
+              "tresult": 0
+            },
+            {
+              "call": "IAudioProcessor::setupProcessing",
+              "ns": "8631999070300",
+              "thread": "ui",
+              "tresult": 0
+            },
+            {
+              "call": "IComponent::setActive(true)",
+              "ns": "8631999076500",
+              "thread": "ui",
+              "tresult": 0
+            },
+            {
+              "call": "IAudioProcessor::setProcessing(true)",
+              "ns": "8631999082300",
+              "thread": "ui",
+              "tresult": -2147467263
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "1.presentation_supported",
+      "method": "presentation_supported",
+      "params": {},
+      "id": 2,
+      "sentMs": 29922.517,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "supported": true
+        }
+      }
+    },
+    {
+      "label": "2.hold_ui",
+      "method": "hold_ui",
+      "params": {
+        "ms": 3000
+      },
+      "id": 3,
+      "sentMs": 29928.566,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "held": 3000,
+          "thread": "ui"
+        }
+      }
+    },
+    {
+      "label": "2.negotiate_presentation_version",
+      "method": "presentation_call",
+      "params": {
+        "operation": "negotiate_presentation_version",
+        "request": {
+          "min": {
+            "major": 1,
+            "minor": 0
+          },
+          "max": {
+            "major": 1,
+            "minor": 0
+          }
+        }
+      },
+      "id": 4,
+      "sentMs": 29928.664,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "agreedVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "2.get_presentation_capabilities",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_capabilities",
+        "request": {}
+      },
+      "id": 5,
+      "sentMs": 29928.689,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "editorIndependentOperations": [
+              "negotiate_presentation_version",
+              "get_presentation_capabilities",
+              "get_lifecycle_status",
+              "get_presentation_schema",
+              "get_operation_status",
+              "cancel_operation"
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "maxHighlights": 4,
+            "pluginId": "krate_demo_fixture"
+          }
+        }
+      }
+    },
+    {
+      "label": "2.get_lifecycle_status",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_lifecycle_status",
+        "request": {}
+      },
+      "id": 6,
+      "sentMs": 29928.702,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "editorExists": false,
+            "editorVisible": false,
+            "nonTerminalOperations": 0,
+            "operationsAvailable": false
+          }
+        }
+      }
+    },
+    {
+      "label": "2.get_presentation_schema",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 7,
+      "sentMs": 29928.727,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "2.get_operation_status",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_operation_status",
+        "request": {
+          "operationId": 1
+        }
+      },
+      "id": 8,
+      "sentMs": 29928.759,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "error": {
+              "code": "invalid_action_arguments",
+              "message": "no operation with this identifier is kept",
+              "operationId": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "2.cancel_operation",
+      "method": "presentation_call",
+      "params": {
+        "operation": "cancel_operation",
+        "request": {
+          "operationId": 1
+        }
+      },
+      "id": 9,
+      "sentMs": 29928.776,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "error": {
+              "code": "invalid_action_arguments",
+              "message": "no operation with this identifier is kept",
+              "operationId": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "3.select",
+      "method": "presentation_call",
+      "params": {
+        "operation": "perform_presentation_action",
+        "request": {
+          "elementId": "main.controls_tab",
+          "action": "select"
+        }
+      },
+      "id": 10,
+      "sentMs": 32989.416,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "error": {
+              "code": "editor_unavailable",
+              "message": "no editor is open"
+            },
+            "operationId": 1,
+            "status": "failed"
+          }
+        }
+      }
+    },
+    {
+      "label": "5.popup_close_timer",
+      "method": "popup_close_timer",
+      "params": {
+        "afterMs": 0,
+        "close": "end_menu"
+      },
+      "id": 11,
+      "sentMs": 32995.633,
+      "outcome": {
+        "kind": "error",
+        "error": {
+          "name": "Error",
+          "message": "rpc error -32602: invalid params: 'afterMs' must be in [1, 60000]",
+          "code": -32602,
+          "data": {}
+        }
+      }
+    },
+    {
+      "label": "5.popup_close_timer",
+      "method": "popup_close_timer",
+      "params": {
+        "afterMs": 60001,
+        "close": "end_menu"
+      },
+      "id": 12,
+      "sentMs": 32997.167,
+      "outcome": {
+        "kind": "error",
+        "error": {
+          "name": "Error",
+          "message": "rpc error -32602: invalid params: 'afterMs' must be in [1, 60000]",
+          "code": -32602,
+          "data": {}
+        }
+      }
+    },
+    {
+      "label": "5.popup_close_timer",
+      "method": "popup_close_timer",
+      "params": {
+        "afterMs": 1000,
+        "close": "other"
+      },
+      "id": 13,
+      "sentMs": 32997.386,
+      "outcome": {
+        "kind": "error",
+        "error": {
+          "name": "Error",
+          "message": "rpc error -32602: invalid params: 'close' must be end_menu or close_editor",
+          "code": -32602,
+          "data": {}
+        }
+      }
+    },
+    {
+      "label": "5.popup_close_timer",
+      "method": "popup_close_timer",
+      "params": {
+        "afterMs": 1000,
+        "close": "end_menu"
+      },
+      "id": 14,
+      "sentMs": 32997.593,
+      "outcome": {
+        "kind": "error",
+        "error": {
+          "name": "Error",
+          "message": "rpc error -32013: needs window mode",
+          "code": -32013,
+          "data": {}
+        }
+      }
+    },
+    {
+      "label": "5.editor_open",
+      "method": "editor_open",
+      "params": {
+        "topmost": true
+      },
+      "id": 15,
+      "sentMs": 32997.889,
+      "outcome": {
+        "kind": "error",
+        "error": {
+          "name": "Error",
+          "message": "rpc error -32013: needs window mode",
+          "code": -32013,
+          "data": {}
+        }
+      }
+    },
+    {
+      "label": "5.editor_open",
+      "method": "editor_open",
+      "params": {
+        "topmost": "yes"
+      },
+      "id": 16,
+      "sentMs": 32998.202,
+      "outcome": {
+        "kind": "error",
+        "error": {
+          "name": "Error",
+          "message": "rpc error -32013: needs window mode",
+          "code": -32013,
+          "data": {}
+        }
+      }
+    },
+    {
+      "label": "5.hold_ui",
+      "method": "hold_ui",
+      "params": {
+        "ms": 0
+      },
+      "id": 17,
+      "sentMs": 32998.476,
+      "outcome": {
+        "kind": "error",
+        "error": {
+          "name": "Error",
+          "message": "rpc error -32602: invalid params: 'ms' must be in [1, 10000]",
+          "code": -32602,
+          "data": {}
+        }
+      }
+    },
+    {
+      "label": "6.burst1",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 18,
+      "sentMs": 32998.823,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst2",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 19,
+      "sentMs": 32998.847,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst3",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 20,
+      "sentMs": 32998.857,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst4",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 21,
+      "sentMs": 32998.86,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst5",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 22,
+      "sentMs": 32998.862,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst6",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 23,
+      "sentMs": 32998.865,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst7",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 24,
+      "sentMs": 32998.867,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst8",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 25,
+      "sentMs": 32998.869,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst9",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 26,
+      "sentMs": 32998.872,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst10",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 27,
+      "sentMs": 32998.874,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst11",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 28,
+      "sentMs": 32998.878,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst12",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 29,
+      "sentMs": 32998.88,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst13",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 30,
+      "sentMs": 32998.882,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst14",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 31,
+      "sentMs": 32998.885,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst15",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 32,
+      "sentMs": 32998.887,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst16",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 33,
+      "sentMs": 32998.889,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst17",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 34,
+      "sentMs": 32998.891,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst18",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 35,
+      "sentMs": 32998.893,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst19",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 36,
+      "sentMs": 32998.896,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst20",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 37,
+      "sentMs": 32998.898,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst21",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 38,
+      "sentMs": 32998.9,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst22",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 39,
+      "sentMs": 32998.902,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst23",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 40,
+      "sentMs": 32998.904,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst24",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 41,
+      "sentMs": 32998.906,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst25",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 42,
+      "sentMs": 32998.909,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst26",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 43,
+      "sentMs": 32998.911,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst27",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 44,
+      "sentMs": 32998.913,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst28",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 45,
+      "sentMs": 32998.915,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst29",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 46,
+      "sentMs": 32998.917,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst30",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 47,
+      "sentMs": 32998.919,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst31",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 48,
+      "sentMs": 32998.921,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst32",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 49,
+      "sentMs": 32998.923,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst33",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 50,
+      "sentMs": 32998.926,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst34",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 51,
+      "sentMs": 32998.928,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst35",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 52,
+      "sentMs": 32998.93,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst36",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 53,
+      "sentMs": 32998.933,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst37",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 54,
+      "sentMs": 32998.935,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst38",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 55,
+      "sentMs": 32998.937,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst39",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 56,
+      "sentMs": 32998.939,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst40",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 57,
+      "sentMs": 32998.941,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst41",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 58,
+      "sentMs": 32998.943,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst42",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 59,
+      "sentMs": 32998.945,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst43",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 60,
+      "sentMs": 32998.948,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst44",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 61,
+      "sentMs": 32998.95,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst45",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 62,
+      "sentMs": 32998.952,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst46",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 63,
+      "sentMs": 32998.954,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst47",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 64,
+      "sentMs": 32998.956,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst48",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 65,
+      "sentMs": 32998.958,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst49",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 66,
+      "sentMs": 32998.96,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.burst50",
+      "method": "presentation_call",
+      "params": {
+        "operation": "get_presentation_schema",
+        "request": {}
+      },
+      "id": 67,
+      "sentMs": 32998.962,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "entryThread": "ipc",
+          "response": {
+            "actionTypes": [
+              "select",
+              "open",
+              "close",
+              "highlight",
+              "clear_highlight",
+              "show_tooltip",
+              "hide_tooltip"
+            ],
+            "apiVersion": {
+              "major": 1,
+              "minor": 0
+            },
+            "capabilities": [
+              "tab_selection",
+              "popup_control",
+              "highlighting",
+              "tooltip_control",
+              "state_inspection",
+              "state_restoration",
+              "async_completion",
+              "event_notifications"
+            ],
+            "elements": [
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": true
+                },
+                "id": "main.controls_tab",
+                "label": "Controls",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "select",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "default": {
+                  "selected": false
+                },
+                "id": "main.about_tab",
+                "label": "About",
+                "type": "tab"
+              },
+              {
+                "actions": [
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.mode_popup",
+                "label": "Mode",
+                "parent": "main.controls_tab",
+                "type": "popup"
+              },
+              {
+                "actions": [
+                  "highlight",
+                  "clear_highlight"
+                ],
+                "id": "controls.gain_control",
+                "label": "Gain",
+                "parent": "main.controls_tab",
+                "relatedParameters": [
+                  "gain"
+                ],
+                "type": "control"
+              },
+              {
+                "actions": [
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "id": "controls.gain_control.tooltip",
+                "label": "Gain tooltip",
+                "parent": "controls.gain_control",
+                "type": "tooltip"
+              }
+            ],
+            "highlightStyles": [
+              "demo_focus"
+            ],
+            "pluginId": "krate_demo_fixture",
+            "schemaGeneration": 1,
+            "schemaRevision": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "6.stop",
+      "method": "stop",
+      "params": {},
+      "id": 68,
+      "sentMs": 32998.965,
+      "outcome": {
+        "kind": "result",
+        "result": {
+          "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-tUzRGD\\appdata",
+          "appDataListing": [],
+          "errors": [],
+          "steps": [
+            {
+              "name": "note_offs",
+              "ns": "8635079882700",
+              "skipped": "no process loop ran: no note sent, no block, no WAV",
+              "step": 1,
+              "thread": "ui"
+            },
+            {
+              "name": "two_blocks",
+              "ns": "8635079894900",
+              "skipped": "no process loop ran: no note sent, no block, no WAV",
+              "step": 2,
+              "thread": "ui"
+            },
+            {
+              "name": "wav_closed",
+              "ns": "8635079905000",
+              "skipped": "no process loop ran: no note sent, no block, no WAV",
+              "step": 3,
+              "thread": "ui"
+            },
+            {
+              "name": "processing_off_inactive",
+              "ns": "8635079917900",
+              "setActive": 0,
+              "setProcessing": -2147467263,
+              "step": 4,
+              "thread": "ui"
+            },
+            {
+              "name": "editor_closed",
+              "ns": "8635079932400",
+              "skipped": "editor not open",
+              "step": 5,
+              "thread": "ui"
+            },
+            {
+              "name": "plug_provider_released",
+              "ns": "8635139304600",
+              "step": 6,
+              "thread": "ui"
+            }
+          ],
+          "strayStdoutBytes": 0
+        }
+      }
+    }
+  ],
+  "received": [
+    {
+      "seq": 0,
+      "tMs": 29922.33,
+      "id": 1,
+      "method": null
+    },
+    {
+      "seq": 1,
+      "tMs": 29922.79,
+      "id": 2,
+      "method": null
+    },
+    {
+      "seq": 2,
+      "tMs": 29929.368,
+      "id": 4,
+      "method": null
+    },
+    {
+      "seq": 3,
+      "tMs": 29929.406,
+      "id": 5,
+      "method": null
+    },
+    {
+      "seq": 4,
+      "tMs": 29929.425,
+      "id": 6,
+      "method": null
+    },
+    {
+      "seq": 5,
+      "tMs": 29929.514,
+      "id": 7,
+      "method": null
+    },
+    {
+      "seq": 6,
+      "tMs": 29929.533,
+      "id": 8,
+      "method": null
+    },
+    {
+      "seq": 7,
+      "tMs": 29929.544,
+      "id": 9,
+      "method": null
+    },
+    {
+      "seq": 8,
+      "tMs": 32939.262,
+      "id": 3,
+      "method": null
+    },
+    {
+      "seq": 9,
+      "tMs": 32989.876,
+      "id": 10,
+      "method": null
+    },
+    {
+      "seq": 10,
+      "tMs": 32997.031,
+      "id": 11,
+      "method": null
+    },
+    {
+      "seq": 11,
+      "tMs": 32997.349,
+      "id": 12,
+      "method": null
+    },
+    {
+      "seq": 12,
+      "tMs": 32997.562,
+      "id": 13,
+      "method": null
+    },
+    {
+      "seq": 13,
+      "tMs": 32997.837,
+      "id": 14,
+      "method": null
+    },
+    {
+      "seq": 14,
+      "tMs": 32998.153,
+      "id": 15,
+      "method": null
+    },
+    {
+      "seq": 15,
+      "tMs": 32998.432,
+      "id": 16,
+      "method": null
+    },
+    {
+      "seq": 16,
+      "tMs": 32998.706,
+      "id": 17,
+      "method": null
+    },
+    {
+      "seq": 17,
+      "tMs": 32999.123,
+      "id": 18,
+      "method": null
+    },
+    {
+      "seq": 18,
+      "tMs": 32999.216,
+      "id": 19,
+      "method": null
+    },
+    {
+      "seq": 19,
+      "tMs": 32999.292,
+      "id": 20,
+      "method": null
+    },
+    {
+      "seq": 20,
+      "tMs": 32999.367,
+      "id": 21,
+      "method": null
+    },
+    {
+      "seq": 21,
+      "tMs": 32999.435,
+      "id": 22,
+      "method": null
+    },
+    {
+      "seq": 22,
+      "tMs": 32999.504,
+      "id": 23,
+      "method": null
+    },
+    {
+      "seq": 23,
+      "tMs": 32999.574,
+      "id": 24,
+      "method": null
+    },
+    {
+      "seq": 24,
+      "tMs": 32999.649,
+      "id": 25,
+      "method": null
+    },
+    {
+      "seq": 25,
+      "tMs": 32999.713,
+      "id": 26,
+      "method": null
+    },
+    {
+      "seq": 26,
+      "tMs": 32999.779,
+      "id": 27,
+      "method": null
+    },
+    {
+      "seq": 27,
+      "tMs": 32999.848,
+      "id": 28,
+      "method": null
+    },
+    {
+      "seq": 28,
+      "tMs": 32999.923,
+      "id": 29,
+      "method": null
+    },
+    {
+      "seq": 29,
+      "tMs": 32999.984,
+      "id": 30,
+      "method": null
+    },
+    {
+      "seq": 30,
+      "tMs": 33000.049,
+      "id": 31,
+      "method": null
+    },
+    {
+      "seq": 31,
+      "tMs": 33000.117,
+      "id": 32,
+      "method": null
+    },
+    {
+      "seq": 32,
+      "tMs": 33000.269,
+      "id": 33,
+      "method": null
+    },
+    {
+      "seq": 33,
+      "tMs": 33000.404,
+      "id": 34,
+      "method": null
+    },
+    {
+      "seq": 34,
+      "tMs": 33000.513,
+      "id": 35,
+      "method": null
+    },
+    {
+      "seq": 35,
+      "tMs": 33000.563,
+      "id": 36,
+      "method": null
+    },
+    {
+      "seq": 36,
+      "tMs": 33000.647,
+      "id": 37,
+      "method": null
+    },
+    {
+      "seq": 37,
+      "tMs": 33000.74,
+      "id": 38,
+      "method": null
+    },
+    {
+      "seq": 38,
+      "tMs": 33000.783,
+      "id": 39,
+      "method": null
+    },
+    {
+      "seq": 39,
+      "tMs": 33000.941,
+      "id": 40,
+      "method": null
+    },
+    {
+      "seq": 40,
+      "tMs": 33000.959,
+      "id": 41,
+      "method": null
+    },
+    {
+      "seq": 41,
+      "tMs": 33000.993,
+      "id": 42,
+      "method": null
+    },
+    {
+      "seq": 42,
+      "tMs": 33001.147,
+      "id": 43,
+      "method": null
+    },
+    {
+      "seq": 43,
+      "tMs": 33001.165,
+      "id": 44,
+      "method": null
+    },
+    {
+      "seq": 44,
+      "tMs": 33001.199,
+      "id": 45,
+      "method": null
+    },
+    {
+      "seq": 45,
+      "tMs": 33001.24,
+      "id": 46,
+      "method": null
+    },
+    {
+      "seq": 46,
+      "tMs": 33001.404,
+      "id": 47,
+      "method": null
+    },
+    {
+      "seq": 47,
+      "tMs": 33001.422,
+      "id": 48,
+      "method": null
+    },
+    {
+      "seq": 48,
+      "tMs": 33001.456,
+      "id": 49,
+      "method": null
+    },
+    {
+      "seq": 49,
+      "tMs": 33001.517,
+      "id": 50,
+      "method": null
+    },
+    {
+      "seq": 50,
+      "tMs": 33001.717,
+      "id": 51,
+      "method": null
+    },
+    {
+      "seq": 51,
+      "tMs": 33001.735,
+      "id": 52,
+      "method": null
+    },
+    {
+      "seq": 52,
+      "tMs": 33001.773,
+      "id": 53,
+      "method": null
+    },
+    {
+      "seq": 53,
+      "tMs": 33001.785,
+      "id": 54,
+      "method": null
+    },
+    {
+      "seq": 54,
+      "tMs": 33001.831,
+      "id": 55,
+      "method": null
+    },
+    {
+      "seq": 55,
+      "tMs": 33001.901,
+      "id": 56,
+      "method": null
+    },
+    {
+      "seq": 56,
+      "tMs": 33001.965,
+      "id": 57,
+      "method": null
+    },
+    {
+      "seq": 57,
+      "tMs": 33002.032,
+      "id": 58,
+      "method": null
+    },
+    {
+      "seq": 58,
+      "tMs": 33002.108,
+      "id": 59,
+      "method": null
+    },
+    {
+      "seq": 59,
+      "tMs": 33002.177,
+      "id": 60,
+      "method": null
+    },
+    {
+      "seq": 60,
+      "tMs": 33002.275,
+      "id": 61,
+      "method": null
+    },
+    {
+      "seq": 61,
+      "tMs": 33002.318,
+      "id": 62,
+      "method": null
+    },
+    {
+      "seq": 62,
+      "tMs": 33002.379,
+      "id": 63,
+      "method": null
+    },
+    {
+      "seq": 63,
+      "tMs": 33002.443,
+      "id": 64,
+      "method": null
+    },
+    {
+      "seq": 64,
+      "tMs": 33002.509,
+      "id": 65,
+      "method": null
+    },
+    {
+      "seq": 65,
+      "tMs": 33002.587,
+      "id": 66,
+      "method": null
+    },
+    {
+      "seq": 66,
+      "tMs": 33002.647,
+      "id": 67,
+      "method": null
+    },
+    {
+      "seq": 67,
+      "tMs": 33062.535,
+      "id": 68,
+      "method": null
+    }
+  ],
+  "notifications": [],
+  "lastLine": "spike-headless: PASS 7/7 checks (apiVersion 1.0, schemas urn:krate-demo:presentation:v1:; DS12 holds)"
+}

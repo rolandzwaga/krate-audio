@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:krate-demo:presentation:v0:common",
+  "$id": "urn:krate-demo:presentation:v1:common",
   "$defs": {
     "elementId": {
       "type": "string",
@@ -21,12 +21,12 @@
         "minor": { "type": "integer", "minimum": 0 }
       }
     },
-    "apiVersionV0": {
+    "apiVersionV1": {
       "type": "object",
       "required": ["major", "minor"],
       "additionalProperties": false,
       "properties": {
-        "major": { "type": "integer", "const": 0 },
+        "major": { "type": "integer", "const": 1 },
         "minor": { "type": "integer", "minimum": 0 }
       }
     },
@@ -139,12 +139,12 @@
       "then": { "required": ["error"], "properties": { "error": true } },
       "else": { "properties": { "error": false } }
     },
-    "errorResponseV0": {
+    "errorResponseV1": {
       "type": "object",
       "required": ["apiVersion", "error"],
       "additionalProperties": false,
       "properties": {
-        "apiVersion": { "$ref": "#/$defs/apiVersionV0" },
+        "apiVersion": { "$ref": "#/$defs/apiVersionV1" },
         "error": { "$ref": "#/$defs/error" }
       }
     }

@@ -104,3 +104,5 @@ node_modules/
 /specs/profundum-phase13-presets-release/evidence/run-log/close/tidy/compile_commands.norm
 # Serena's compile database: regenerated per machine and build tree, so it is local state, not source
 /.serena/compile_commands.json
+# Krate Demo SC-001 system listings: real paths on this machine (user folder, installed plugins/presets), kept local (user, 2026-12-16)
+/specs/krate-demo*/evidence/records/sc001-listing-*.json

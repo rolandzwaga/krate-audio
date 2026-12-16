@@ -1,0 +1,113 @@
+SC-026 (OFF half) record, task T005, 2026-12-16
+==================================================
+FR-111, SC-026; plan PD16 (plan.md:252-261), decision R-3. Nothing else was building or running (tasklist: no
+MSBuild.exe, cl.exe or cmake.exe before the configure).
+
+1. Configure (plan PD16 command, verbatim)
+   "C:/Program Files/CMake/bin/cmake.exe" -S . -B build/krate-demo-off -G "Visual Studio 17 2022" -A x64 -DCMAKE_BUILD_TYPE=Release -DSMTG_CXX_STANDARD=20 -DVSTWORK_BUILD_TESTS=ON -DKRATE_PRESENTATION_API=OFF -DVSTWORK_COPY_TO_VST3_FOLDER=OFF -DVSTWORK_INSTALL_PRESETS=OFF
+   log F:/tmp/gate/krate-demo-phase3-T005-off-configure.log, last line: "CONFIGURE EXIT=0"
+   build/krate-demo-off/CMakeCache.txt:878   KRATE_PRESENTATION_API:BOOL=OFF
+   build/krate-demo-off/CMakeCache.txt:1138  VSTWORK_COPY_TO_VST3_FOLDER:BOOL=OFF
+   build/krate-demo-off/CMakeCache.txt:1141  VSTWORK_INSTALL_PRESETS:BOOL=OFF   (FR-112)
+
+2. Build, shared_tests only
+   "C:/Program Files/CMake/bin/cmake.exe" --build build/krate-demo-off --config Release --target shared_tests -- -m:2 /nr:false
+   log F:/tmp/gate/krate-demo-phase3-T005-off-build.log (459 lines), last line: "BUILD EXIT=0"
+     (the line before it: "shared_tests.vcxproj -> F:\projects\iterum\build\krate-demo-off\bin\Release\shared_tests.exe")
+   node tools/check-build-warnings.js F:/tmp/gate/krate-demo-phase3-T005-off-build.log
+     -> "check-build-warnings: OK (no warnings in F:/tmp/gate/krate-demo-phase3-T005-off-build.log)", exit 0
+   The only log line containing "presentation" is the SDK's vstrepresentation.cpp (log line 315); no
+   presentation_contract_isolation.cpp or test_presentation_contract.cpp was compiled.
+
+3. Listing (a listing, no case runs)
+   build/krate-demo-off/bin/Release/shared_tests.exe --list-tests "[presentation]"
+     Matching test cases:
+     0 matching test cases
+   exit 0
+
+4. Searches, over build/krate-demo-off only (311 *.vcxproj files in the tree, shared_tests.vcxproj among them)
+   a. Glob **/{krate_presentation_vst3,KrateDemoFixture,KrateDemoFixtureProbe,krate_demo_fixture_core,
+      krate_demo_fixture_tests,presentation_contract_isolation}.vcxproj  -> 0 files ("No files found")
+   b. Grep "KRATE_PRESENTATION_API", glob *.vcxproj                     -> 0 lines across 0 files
+   Controls (read only, ON tree build/krate-demo-probes, same queries):
+   - the Glob of 4a finds 5 files there (presentation_contract_isolation, krate_demo_fixture_core, KrateDemoFixture,
+     KrateDemoFixtureProbe, krate_demo_fixture_tests; krate_presentation_vst3 is created later, T050), so 4a
+     discriminates;
+   - "presentation" occurs 7 times in the ON tree's plugins/shared/tests/shared_tests.vcxproj and 0 times in the OFF
+     tree's;
+   - the Grep of 4b also returns 0 lines in the ON tree at this point of the phase: no generated project carries a
+     KRATE_PRESENTATION_API define yet. 4b is therefore not yet discriminating; T161's final listing is taken after
+     T050 and is the point where an ON-tree hit would first exist.
+
+5. ON half
+   specs/krate-demo-phase3/evidence/records/sc-025-option.txt (T002): the ON tree's listing, 13 [presentation] cases.
+   T161 appends the final ON listing with the Phase 3 cases.
+
+6. Tree deleted
+   rm -rf build/krate-demo-off; ls -d build/krate-demo-off -> "No such file or directory" (exit 2);
+   build/ now holds krate-demo-probes, windows-ninja, windows-x64-release.
+
+7. Final ON listing (T161, 2026-12-16, feat/krate-demo at 45f567b0 plus the phase's uncommitted work)
+   ON tree build/krate-demo-probes, shared_tests.exe built 2026-12-16 13:46:38 +0100 (current: no file under
+   plugins/shared/src or plugins/shared/tests is newer). A listing, no case runs.
+   build/krate-demo-probes/bin/Release/shared_tests.exe --list-tests "[presentation]"   (exit 0)
+     Matching test cases:
+       Presentation_IdentifierGrammar
+           [presentation]
+       Presentation_TransportOperationNames
+           [presentation][vst3]
+       Presentation_SizeBounds
+           [presentation]
+       Presentation_TransportIidMatchesUuid
+           [presentation][vst3]
+       Presentation_ResponseStreamPreSized
+           [presentation][vst3]
+       Presentation_TransportRejectsOversize
+           [presentation][vst3]
+       Presentation_EventReceiverIidMatchesUuid
+           [presentation][vst3]
+       Presentation_OperationStatusMachine
+           [presentation]
+       Presentation_ContractMatchesWireSchema
+           [presentation]
+       Presentation_SchemaDocumentRules
+           [presentation]
+       Presentation_ContractComparisonDetectsMismatch
+           [presentation]
+       Presentation_EventReceiverClearedNeverCalled
+           [presentation][vst3]
+       Presentation_TransportArgumentFailures
+           [presentation][vst3]
+       Presentation_TransportMalformedRequestIsDocument
+           [presentation][vst3]
+       Presentation_TransportAnswersMaximalRequest
+           [presentation][vst3]
+       Presentation_CodecRoundTripsValidFixtures
+           [presentation][vst3]
+       Presentation_VersionNegotiation
+           [presentation]
+       Presentation_NameTables
+           [presentation]
+       Presentation_ErrorDispositions
+           [presentation]
+       Presentation_CodecRejectsInvalidFixtures
+           [presentation][vst3]
+       Presentation_TooltipParent
+           [presentation]
+       Presentation_HostAdapterNotSupported
+           [presentation][vst3]
+       Presentation_ErrorPrecedence
+           [presentation]
+       Presentation_HelpersAllocateNothing
+           [presentation]
+       Presentation_TypeActionTable
+           [presentation]
+       Presentation_CodecRejectsOtherMajor
+           [presentation][vst3]
+     26 matching test cases
+   26 cases: the 13 Phase 2 cases (tag [presentation] only; sc-025-option.txt recorded 13) and the 13 Phase 3
+   cases (tag [presentation][vst3], plugins/shared/tests/test_presentation_vst3.cpp). The OFF tree listed 0 (step 3).
+   Search 4b repeated on the ON tree now that T050 created the shared library: grep -rl KRATE_PRESENTATION_API
+   build/krate-demo-probes --include=*.vcxproj -> 8 files (KrateDemoFixture, KrateDemoFixtureProbe,
+   krate_demo_fixture_core, krate_demo_fixture_probe_core, krate_demo_fixture_tests, krate_demo_host_spike,
+   krate_presentation_vst3, shared_tests), so 4b discriminates: the OFF tree had 0.

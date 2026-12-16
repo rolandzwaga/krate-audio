@@ -1,5 +1,5 @@
 {
-  "apiVersion": { "major": 0, "minor": 1 },
+  "apiVersion": { "major": 1, "minor": 0 },
   "error": {
     "code": "unsupported_api_version",
     "message": "The host's version range does not include the API version this plugin supports."

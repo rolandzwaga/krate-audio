@@ -1,0 +1,29 @@
+[2026-12-16T00:22:53.604Z] --hashes (SC-022): PASS
+  EQUAL fixture_candidate_message.h 78bf29bd785d4fbe5a34ca735be50e175df5d2c9d1a963caadb8f44ee2938254
+  EQUAL fixture_candidate_message.cpp 6a2e04a7f14a135136430a31ecd736b2d8115b2c89e506fe81181b7af7d7c61f
+  EQUAL fixture_candidate_view.h c66b2c304b895e298da51d72b6b00feeb20db5eeccae7226251ea1f8da03c7c7
+  EQUAL fixture_candidate_view.cpp a2295daf3834a0f6187e4a0fd1555c173fecdff704dfcc4a78030ae26d1b835a
+  EQUAL fixture_candidate_b_test.cpp e6a95757edfa1bbaa81458c678b76b644417a0f0c48fa4777b30a93f2cc2cf6d
+  EQUAL fixture_candidate_c_test.cpp 00b67a1938f7a99ef2c668d8b621971410a777c76a9be6ff2aca9fb869d1f9e8
+[2026-12-16T01:48:18.729Z] --cases (SC-002): PASS
+  41 of 41 FR-053 case names listed
+[2026-12-16T02:08:17.222Z] --cases (SC-002): PASS
+  41 of 41 FR-053 case names listed
+[2026-12-16T13:05:33.241Z] --cases (SC-002): PASS
+  41 of 41 FR-053 case names listed
+[2026-12-16T13:05:33.249Z] --hashes (SC-022): PASS
+  EQUAL fixture_candidate_message.h 78bf29bd785d4fbe5a34ca735be50e175df5d2c9d1a963caadb8f44ee2938254
+  EQUAL fixture_candidate_message.cpp 6a2e04a7f14a135136430a31ecd736b2d8115b2c89e506fe81181b7af7d7c61f
+  EQUAL fixture_candidate_view.h c66b2c304b895e298da51d72b6b00feeb20db5eeccae7226251ea1f8da03c7c7
+  EQUAL fixture_candidate_view.cpp a2295daf3834a0f6187e4a0fd1555c173fecdff704dfcc4a78030ae26d1b835a
+  EQUAL fixture_candidate_b_test.cpp e6a95757edfa1bbaa81458c678b76b644417a0f0c48fa4777b30a93f2cc2cf6d
+  EQUAL fixture_candidate_c_test.cpp 00b67a1938f7a99ef2c668d8b621971410a777c76a9be6ff2aca9fb869d1f9e8
+[2026-12-16T13:05:45.342Z] --cases (SC-002): PASS
+  41 of 41 FR-053 case names listed
+[2026-12-16T13:05:45.349Z] --hashes (SC-022): PASS
+  EQUAL fixture_candidate_message.h 78bf29bd785d4fbe5a34ca735be50e175df5d2c9d1a963caadb8f44ee2938254
+  EQUAL fixture_candidate_message.cpp 6a2e04a7f14a135136430a31ecd736b2d8115b2c89e506fe81181b7af7d7c61f
+  EQUAL fixture_candidate_view.h c66b2c304b895e298da51d72b6b00feeb20db5eeccae7226251ea1f8da03c7c7
+  EQUAL fixture_candidate_view.cpp a2295daf3834a0f6187e4a0fd1555c173fecdff704dfcc4a78030ae26d1b835a
+  EQUAL fixture_candidate_b_test.cpp e6a95757edfa1bbaa81458c678b76b644417a0f0c48fa4777b30a93f2cc2cf6d
+  EQUAL fixture_candidate_c_test.cpp 00b67a1938f7a99ef2c668d8b621971410a777c76a9be6ff2aca9fb869d1f9e8

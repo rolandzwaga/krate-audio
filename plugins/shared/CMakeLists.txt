@@ -180,6 +180,26 @@ else()
 endif()
 
 # ==============================================================================
+# Krate Demo: the Presentation API's VST3 transport (specs/krate-demo-phase3 plan §3.2, DS4; FR-111, FR-113)
+# ==============================================================================
+# Its own STATIC target, only in a Windows presentation build (cmake/KratePresentationApi.cmake); not part of
+# KratePluginsShared and linked by no product plugin. MSVC flags inline: the option is Windows-only, and
+# krate_plugin_set_warnings does not exist yet here (include(KratePlugin) follows add_subdirectory(plugins/shared)).
+if(KRATE_PRESENTATION_API)
+    add_library(krate_presentation_vst3 STATIC
+        src/presentation/presentation_wire_codec.cpp
+        src/presentation/vst3/presentation_transport.cpp
+        src/presentation/vst3/presentation_controller_adapter.cpp
+        src/presentation/vst3/presentation_host_adapter.cpp
+        src/presentation/vst3/presentation_response_stream.cpp)
+    target_include_directories(krate_presentation_vst3 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(krate_presentation_vst3 PUBLIC sdk PRIVATE nlohmann_json::nlohmann_json)
+    target_compile_features(krate_presentation_vst3 PUBLIC cxx_std_20)
+    target_compile_definitions(krate_presentation_vst3 PUBLIC KRATE_PRESENTATION_API=1)   # PD13
+    target_compile_options(krate_presentation_vst3 PRIVATE /W4 /permissive- /Zc:__cplusplus /wd4100 /wd4458)
+endif()
+
+# ==============================================================================
 # Tests
 # ==============================================================================
 if(VSTWORK_BUILD_TESTS)

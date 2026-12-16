@@ -535,6 +535,13 @@ json listAppData(const std::filesystem::path& appData, json& errors)
 
 } // namespace
 
+#if KRATE_PRESENTATION_API
+// Krate Demo Phase 3 (specs/krate-demo-phase3 plan 3.6): implemented in presentation_methods.cpp, which only a
+// presentation build compiles.
+void registerPresentationMethods(RpcServer& server, SpikeContext& context);
+void presentationStop(SpikeContext& context);
+#endif
+
 // ---- the stop sequence (FR-015, PD16) -----------------------------------------------------------------------------
 
 json runStopSequence(SpikeContext& c)
@@ -543,6 +550,12 @@ json runStopSequence(SpikeContext& c)
     if (st.stopRan)
         return st.stopResult;
     st.stopRan = true;
+
+#if KRATE_PRESENTATION_API
+    // Phase 3 plan 3.6 "Teardown": before step 1, so before the editor close (step 5) and the controller's terminate
+    // (step 6). It logs its own lines; Phase 1's stop_step entries are unchanged.
+    presentationStop(c);
+#endif
 
     json steps = json::array();
     auto record = [&](int step, const char* name, json fields) {
@@ -1070,9 +1083,11 @@ void registerRpcMethods(RpcServer& server, SpikeContext& context)
                       {"handlerCalls", handlerCalls(*ctx->handler)}});
     });
 
-    // 16. editor_open (ui): FR-044, FR-047. The monitor scale is never forwarded (SpikeWindowController).
+    // 16. editor_open (ui): FR-044, FR-047. The monitor scale is never forwarded (SpikeWindowController). Phase 3 PD11
+    // (FR-108): an optional boolean `topmost` keeps the window above others for lane W's recording; no coordinate.
     server.addMethod("editor_open", On::Ui, [ctx](const json& p, Reply reply) {
         requireWindowMode(*ctx);
+        const bool topmost = p.contains("topmost") && getBool(p, "topmost"); // null too is -32602
         requireLoaded(*ctx);
         if (ctx->editor->isOpen())
             fail(kWrongState, "editor already open");
@@ -1086,6 +1101,15 @@ void registerRpcMethods(RpcServer& server, SpikeContext& context)
         json result = ctx->editor->open(*ctx->session->controller(), title);
         if (result.is_object())
             result["title"] = title;
+        if (topmost) {
+            // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos: z-order only.
+            const BOOL placed = ::SetWindowPos(static_cast<HWND>(ctx->editor->hwnd()), HWND_TOPMOST, 0, 0, 0, 0,
+                                               SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            const DWORD error = placed ? 0 : ::GetLastError();
+            ctx->log->line("editor_topmost", {{"ok", placed != FALSE}, {"lastError", error}});
+            if (result.is_object())
+                result["topmost"] = placed != FALSE;
+        }
         reply.result(result);
     });
 
@@ -1177,6 +1201,11 @@ void registerRpcMethods(RpcServer& server, SpikeContext& context)
         ctx->rpc->stopReading();
         Steinberg::Vst::EditorHost::IPlatform::instance().quit();
     });
+
+#if KRATE_PRESENTATION_API
+    // Phase 3 plan 3.6: presentation_supported, presentation_call, popup_close_timer, hold_ui.
+    registerPresentationMethods(server, context);
+#endif
 }
 
 } // namespace KrateDemo::Probe

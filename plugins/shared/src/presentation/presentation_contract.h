@@ -1,9 +1,9 @@
 #pragma once
-// Presentation API contract, v0 proposal (API 0.1). Frozen as v1 by Krate Demo Phase 3. Specification: specs/krate-demo/contracts/presentation-api.md
+// Presentation API contract v1 (API 1.0), frozen by Krate Demo Phase 3. Specification: specs/krate-demo/contracts/presentation-api.md
 
-// Test reach: tools/affected-tests.js does not scan apps/, so a change to a wire schema or to
-// apps/krate-demo/contracts/presentation/fixtures/identifiers.json alone reaches no case by default. Run
-//   node tools/run-gate.js --scope all --share 4 --filter '[presentation]~[long]~[.]~[performance]~[perf]~[benchmark]~[!benchmark]' shared_tests   # gate-all-ok: wire schemas under apps/ are outside affected-tests SCAN_ROOTS
+// Test reach: tools/affected-tests.js scans the Krate Demo fixture, not the wire schemas or fixtures/identifiers.json,
+// so a change to those alone reaches no case; [presentation] cases exist only in the ON tree (FR-111). Run
+//   node tools/run-gate.js --scope all --share 4 --bin build/krate-demo-probes/bin/Release --filter '[presentation]~[long]~[.]~[performance]~[perf]~[benchmark]~[!benchmark]' shared_tests   # gate-all-ok: wire schemas under apps/ are outside affected-tests SCAN_ROOTS
 // and node --test "apps/krate-demo/contracts/presentation/*.test.mjs" (FR-066).
 
 #include <array>
@@ -22,16 +22,21 @@ namespace Krate::Plugins::Presentation {
 // ==============================================================================
 
 inline constexpr std::string_view kPresentationInterfaceName = "krate.presentation";
-// Generated once in the build stage (16 random bytes, recorded in the ODR record); fixed for API major 0 only.
+// Generated once in the build stage (16 random bytes, recorded in the ODR record); fixed for API major 1.
 inline constexpr std::array<std::uint8_t, 16> kPresentationInterfaceUuid = {
-    0xad, 0xf8, 0x62, 0xa8, 0xf9, 0x0a, 0x00, 0x1f, 0x1f, 0xab, 0x80, 0x47, 0x9e, 0xdf, 0x63, 0x57};
+    0xbf, 0x80, 0x99, 0x38, 0xa3, 0x24, 0xae, 0x7d, 0x68, 0x89, 0xed, 0x13, 0x17, 0xe6, 0xae, 0xc7};
+// The event path's version: fixed for API major 1; changes with the major exactly as kPresentationInterfaceUuid (DS10).
+// Krate Demo P3-01 (check 6, the event route: the host-implemented receiver interface and its IID); IID byte order
+// P3-14.
+inline constexpr std::array<std::uint8_t, 16> kPresentationEventReceiverUuid = {
+    0x33, 0x08, 0x54, 0xd8, 0x8d, 0xcc, 0x67, 0x83, 0x02, 0xc7, 0xc2, 0x42, 0xe4, 0x25, 0xc4, 0x04};
 
 struct ApiVersion {
     std::uint32_t major = 0;   // wire "major"; glibc's major()/minor() are function-like macros and never expand here
     std::uint32_t minor = 0;
     friend constexpr auto operator<=>(const ApiVersion&, const ApiVersion&) = default;
 };
-inline constexpr ApiVersion kApiVersion{0, 1};
+inline constexpr ApiVersion kApiVersion{1, 0};
 
 struct VersionRange {          // wire {"min", "max"} (FR-013); min/max are never followed by '(' here
     ApiVersion min;
@@ -237,6 +242,7 @@ inline constexpr std::int64_t kMinTimeoutMs = 1;
 inline constexpr std::int64_t kMaxTimeoutMs = 60000;
 inline constexpr std::int64_t kMinSchemaNumber = 1;           // schemaRevision and schemaGeneration (DS11)
 inline constexpr std::int64_t kMaxSchemaNumber = 2147483647;
+inline constexpr std::size_t kMaxRequestBytes = 1048576;   // P3-01: transport request bound; derivation in presentation-api.md "VST3 transport"
 } // namespace PresentationLimits
 
 // ==============================================================================

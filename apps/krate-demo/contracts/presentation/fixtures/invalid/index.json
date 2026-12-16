@@ -1,0 +1,77 @@
+[
+  {
+    "file": "perform-presentation-action.request.unknown-key.json",
+    "schema": "perform-presentation-action#/$defs/request",
+    "codecError": "invalid_action_arguments"
+  },
+  {
+    "file": "perform-presentation-action.request.missing-action.json",
+    "schema": "perform-presentation-action#/$defs/request",
+    "codecError": "invalid_action_arguments"
+  },
+  {
+    "file": "perform-presentation-action.request.bad-element-id.json",
+    "schema": "perform-presentation-action#/$defs/request",
+    "codecError": "invalid_action_arguments"
+  },
+  {
+    "file": "perform-presentation-action.request.element-id-too-long.json",
+    "schema": "perform-presentation-action#/$defs/request",
+    "codecError": "invalid_action_arguments"
+  },
+  {
+    "file": "perform-presentation-action.request.duration-too-large.json",
+    "schema": "perform-presentation-action#/$defs/request",
+    "codecError": "invalid_action_arguments"
+  },
+  {
+    "file": "perform-presentation-action.request.timeout-zero.json",
+    "schema": "perform-presentation-action#/$defs/request",
+    "codecError": "invalid_action_arguments"
+  },
+  {
+    "file": "set-presentation-state.request.no-changes.json",
+    "schema": "set-presentation-state#/$defs/request",
+    "codecError": "invalid_action_arguments"
+  },
+  {
+    "file": "set-presentation-state.request.too-many-changes.json",
+    "schema": "set-presentation-state#/$defs/request",
+    "codecError": "invalid_action_arguments"
+  },
+  {
+    "file": "get-presentation-state.request.too-many-elements.json",
+    "schema": "get-presentation-state#/$defs/request",
+    "codecError": "invalid_action_arguments"
+  },
+  {
+    "file": "get-operation-status.request.negative-id.json",
+    "schema": "get-operation-status#/$defs/request",
+    "codecError": "invalid_action_arguments"
+  },
+  {
+    "file": "negotiate-presentation-version.request.min-above-max.json",
+    "schema": "negotiate-presentation-version#/$defs/request",
+    "codecError": "invalid_action_arguments"
+  },
+  {
+    "file": "not-json.request.json",
+    "schema": "perform-presentation-action#/$defs/request",
+    "codecError": "invalid_action_arguments"
+  },
+  {
+    "file": "get-presentation-state.response.scroll-above-one.json",
+    "schema": "get-presentation-state#/$defs/response",
+    "codecError": "decode"
+  },
+  {
+    "file": "get-presentation-state.response.scroll-below-zero.json",
+    "schema": "get-presentation-state#/$defs/response",
+    "codecError": "decode"
+  },
+  {
+    "file": "get-presentation-state.response.scroll-overflow.json",
+    "schema": "get-presentation-state#/$defs/response",
+    "codecError": "decode"
+  }
+]

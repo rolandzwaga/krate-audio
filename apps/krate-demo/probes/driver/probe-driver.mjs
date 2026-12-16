@@ -32,12 +32,13 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(HERE, '..', '..', '..', '..');
 
-// The 26 methods of plan 3.3's method table, in table order.
+// The 26 methods of plan 3.3's method table, in table order, then the four of specs/krate-demo-phase3 plan 3.6.
 export const KNOWN_METHODS = Object.freeze([
   'load', 'param_info', 'process_start', 'process_stats', 'set_parameter', 'get_parameter', 'readback',
   'param_string', 'note', 'upload_schedule', 'get_tail_samples', 'get_state', 'reset', 'load_preset',
   'thread_check', 'editor_open', 'editor_close', 'window_info', 'capture', 'content_scale', 'clock_sync', 'echo',
   'echo_ui', 'simulate_hang', 'simulate_crash', 'stop',
+  'presentation_supported', 'presentation_call', 'popup_close_timer', 'hold_ui',
 ]);
 
 const SCHEDULE_GRID = 256;

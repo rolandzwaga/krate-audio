@@ -8,13 +8,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { PATTERNS, SELF_TEST_CASES, findHits, selfTest, scan } from './no-input-injection.mjs';
+import { PATTERNS, ROOTS, ROOT_CASES, SELF_TEST_CASES, findHits, selfTest, scan } from './no-input-injection.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT = path.join(HERE, 'no-input-injection.mjs');
 const REAL_REPO = path.resolve(HERE, '..', '..', '..', '..');
 const PROBES = 'apps/krate-demo/probes';
 const EVIDENCE = 'specs/krate-demo-phase1/evidence';
+// The three roots Phase 3 adds (specs/krate-demo-phase3 plan §6 "Both Phase 1 checkers cover the new code").
+const FIXTURE = 'apps/krate-demo/fixture-plugin';
+const PRESENTATION = 'plugins/shared/src/presentation';
+const EVIDENCE3 = 'specs/krate-demo-phase3/evidence';
+const ALL_ROOTS = [PROBES, EVIDENCE, FIXTURE, PRESENTATION, EVIDENCE3];
 
 const WIN32_CALLS = ['Send' + 'Input', 'mouse' + '_event', 'keybd' + '_event', 'SetCursor' + 'Pos'];
 const MESSAGE_FNS = ['Post', 'Send', 'SendNotify']
@@ -31,10 +36,16 @@ const VIEW_EVENTS = ['onMouse' + 'Down', 'onMouse' + 'Moved', 'onMouse' + 'Up', 
 const NODE_PACKAGES = ['robot' + 'js', '@nut' + '-tree/nut-js', 'nut' + '-js', 'node-key' + '-sender', 'io' + 'hook',
   'node-window' + '-manager', 'ffi' + '-napi'];
 const USER32 = 'user' + '32';
+// VSTGUI's current event API (plan §6 "VSTGUI's current event API"): every name of the new member-call rule.
+const EVENT_API = ['dispatch' + 'Event', 'dispatchEventTo' + 'Children', 'dispatchEventTo' + 'SubViews',
+  'onMouseDown' + 'Event', 'onMouseUp' + 'Event', 'onMouseMove' + 'Event', 'onMouseWheel' + 'Event',
+  'onKeyboard' + 'Event', 'onMouse' + 'Event'];
+const [DISPATCH_EVENT, TO_CHILDREN, , MOUSE_DOWN_EVENT, , , , KEYBOARD_EVENT, MOUSE_EVENT] = EVENT_API;
+const PLATFORM_ON_EVENT = 'platformOn' + 'Event';
 
-// Each caught case is one fixture file whose forbidden text sits on line 2 (line 1 is a header line).
+// Each caught case is one fixture file whose forbidden text sits on line 2 (line 1 is a header line), under `dir`.
 const CAUGHT = [];
-const addCaught = (name, ext, line, id) => CAUGHT.push({ name, ext, text: `// fixture\n${line}\n`, id });
+const addCaught = (name, ext, line, id, dir = PROBES) => CAUGHT.push({ name, ext, text: `// fixture\n${line}\n`, id, dir });
 
 for (const fn of WIN32_CALLS) addCaught(`win32 call ${fn}`, 'cpp', `UINT n = ::${fn}(1, &in, sizeof(in));`, 'win32-input-call');
 for (const fn of MESSAGE_FNS) {
@@ -56,6 +67,27 @@ for (const pkg of NODE_PACKAGES) {
 addCaught('user32 FFI', 'mjs', `const lib = ffi.Library('${USER32}', { GetCursorPos: ['bool', ['pointer']] });`,
   'node-user32-ffi');
 addCaught('user32.dll FFI', 'js', `const lib = koffi.load("${USER32}.dll");`, 'node-user32-ffi');
+for (const ev of EVENT_API) {
+  addCaught(`.${ev}( call`, 'cpp', `view.${ev} (event);`, 'vstgui-event-dispatch-call');
+  addCaught(`->${ev}( call`, 'cpp', `view->${ev} (event);`, 'vstgui-event-dispatch-call');
+}
+addCaught(`${PLATFORM_ON_EVENT}( call`, 'cpp', `frame->${PLATFORM_ON_EVENT}(event);`, 'vstgui-platform-event-call');
+// The plan §6 cases, in the root each names.
+addCaught('fixture: Escape through the modal view', 'cpp', `frame->getModalView ()->${KEYBOARD_EVENT} (e);`,
+  'vstgui-event-dispatch-call', FIXTURE);
+addCaught('presentation: frame dispatch', 'cpp', `frame->${DISPATCH_EVENT} (ev);`, 'vstgui-event-dispatch-call',
+  PRESENTATION);
+addCaught('view mouse-down event', 'cpp', `view.${MOUSE_DOWN_EVENT} (down);`, 'vstgui-event-dispatch-call');
+addCaught('dispatch to children', 'cpp', `container->${TO_CHILDREN} (ev);`, 'vstgui-event-dispatch-call');
+addCaught('frame mouse hook', 'cpp', `frame->${MOUSE_EVENT} (ev, frame);`, 'vstgui-event-dispatch-call');
+addCaught('platform frame callback', 'cpp', `callback->${PLATFORM_ON_EVENT} (ev);`, 'vstgui-platform-event-call');
+// Per new root, the plan §6 caught file.
+addCaught('fixture: Win32 input call', 'cpp', `UINT n = ::${WIN32_CALLS[0]}(1, &in, sizeof(in));`, 'win32-input-call',
+  FIXTURE);
+addCaught(`presentation: ->${VIEW_EVENTS[0]}( call`, 'cpp', `owner->${VIEW_EVENTS[0]}(where, buttons);`,
+  'vstgui-view-event-call', PRESENTATION);
+addCaught('phase 3 evidence: user32 FFI string', 'mjs', `const lib = koffi.load('${USER32}');`, 'node-user32-ffi',
+  EVIDENCE3);
 
 const fnPost = MESSAGE_FNS[0];
 const callFn = WIN32_CALLS[0];
@@ -65,6 +97,22 @@ const CLEAN = [
   { name: 'forbidden call inside a /* */ comment', ext: 'cpp', text: `/* ::${callFn}(1, &in,\n sizeof(in)); */ int b;\n` },
   { name: 'forbidden import inside a js // comment', ext: 'mjs', text: `// import auto from '${NODE_PACKAGES[0]}';\n` },
   { name: 'forbidden import inside a js /* */ comment', ext: 'mjs', text: `/* require('${NODE_PACKAGES[4]}') */\n` },
+  // VSTGUI's current event API: a qualified base call and an override declaration (plan §6).
+  { name: 'qualified base call of the mouse-down event', ext: 'cpp', dir: FIXTURE,
+    text: `CViewContainer::${MOUSE_DOWN_EVENT} (event);\n` },
+  { name: 'keyboard event override declaration', ext: 'h', dir: PRESENTATION,
+    text: `void ${KEYBOARD_EVENT} (KeyboardEvent& event) override;\n` },
+  // Per new root, the plan §6 clean file.
+  { name: 'fixture: qualified legacy base call', ext: 'cpp', dir: FIXTURE,
+    text: `CViewContainer::${VIEW_EVENTS[0]} (where, buttons);\n` },
+  { name: 'presentation: legacy override declaration', ext: 'h', dir: PRESENTATION,
+    text: `CMouseEventResult ${VIEW_EVENTS[0]} (CPoint& where, const CButtonState& buttons) override;\n` },
+  { name: 'phase 3 evidence: import of the exempt window-rect module', ext: 'mjs', dir: EVIDENCE3,
+    text: `import * as rect from '../../../${PROBES}/capture/window-rect.mjs';\n` },
+  // Each new root reads only its own file kinds.
+  { name: 'presentation root ignores .mjs', ext: 'mjs', dir: PRESENTATION, text: `const s = "${USER32}.dll";\n` },
+  { name: 'fixture root ignores .uidesc', ext: 'uidesc', dir: FIXTURE, text: `::${callFn}(1, &in, sizeof(in));\n` },
+  { name: 'phase 3 evidence root ignores .cpp', ext: 'cpp', dir: EVIDENCE3, text: `::${callFn}(1, &in, sizeof(in));\n` },
 ];
 
 function writeFile(root, rel, text) {
@@ -75,8 +123,7 @@ function writeFile(root, rel, text) {
 
 function makeRepo(files) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'krate-demo-noinj-'));
-  fs.mkdirSync(path.join(root, ...PROBES.split('/')), { recursive: true });
-  fs.mkdirSync(path.join(root, ...EVIDENCE.split('/')), { recursive: true });
+  for (const dir of ALL_ROOTS) fs.mkdirSync(path.join(root, ...dir.split('/')), { recursive: true });
   for (const [rel, text] of Object.entries(files)) writeFile(root, rel, text);
   return root;
 }
@@ -87,8 +134,8 @@ const tempRepo = (files) => { const root = makeRepo(files); tempRoots.push(root)
 
 // One repo holds every caught and clean fixture; one scan covers them all.
 const fixtureFiles = {};
-CAUGHT.forEach((c, i) => { c.relPath = `${PROBES}/fx/caught-${String(i).padStart(3, '0')}.${c.ext}`; fixtureFiles[c.relPath] = c.text; });
-CLEAN.forEach((c, i) => { c.relPath = `${PROBES}/fx/clean-${i}.${c.ext}`; fixtureFiles[c.relPath] = c.text; });
+CAUGHT.forEach((c, i) => { c.relPath = `${c.dir}/fx/caught-${String(i).padStart(3, '0')}.${c.ext}`; fixtureFiles[c.relPath] = c.text; });
+CLEAN.forEach((c, i) => { c.relPath = `${c.dir ?? PROBES}/fx/clean-${i}.${c.ext}`; fixtureFiles[c.relPath] = c.text; });
 const fixtureRepo = tempRepo(fixtureFiles);
 const fixtureHits = scan({ repoRoot: fixtureRepo });
 const hitsOf = (relPath) => fixtureHits.filter((h) => h.relPath === relPath);
@@ -109,6 +156,24 @@ test('every pattern of the table has a caught fixture here and in the self-test'
   const ids = PATTERNS.map((p) => p.id);
   assert.deepEqual([...new Set(CAUGHT.map((c) => c.id))].sort(), [...ids].sort());
   for (const id of ids) assert.ok(SELF_TEST_CASES.some((c) => c.expect === id), `self-test has no caught case for ${id}`);
+});
+
+test('ROOTS are the Phase 1 roots and the three Phase 3 roots of plan §6, with their file kinds', () => {
+  assert.deepEqual(ROOTS, [
+    { root: PROBES, exts: ['.mjs', '.js', '.cjs', '.cpp', '.h', '.hpp', '.json', 'CMakeLists.txt'] },
+    { root: EVIDENCE, exts: ['.js', '.mjs', '.json'] },
+    { root: FIXTURE, exts: ['.cpp', '.h', '.mjs', 'CMakeLists.txt'] },
+    { root: PRESENTATION, exts: ['.cpp', '.h'] },
+    { root: EVIDENCE3, exts: ['.js', '.mjs', '.json'] },
+  ]);
+});
+
+test('the self-test has a caught and a clean file in each Phase 3 root', () => {
+  for (const root of [FIXTURE, PRESENTATION, EVIDENCE3]) {
+    const own = ROOT_CASES.filter((c) => c.relPath.startsWith(`${root}/`));
+    assert.ok(own.some((c) => c.expect !== null), `no caught root case in ${root}`);
+    assert.ok(own.some((c) => c.expect === null), `no clean root case in ${root}`);
+  }
 });
 
 test('Node package patterns apply to js files only', () => {

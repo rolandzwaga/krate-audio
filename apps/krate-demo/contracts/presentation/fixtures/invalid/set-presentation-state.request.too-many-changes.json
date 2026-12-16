@@ -1,0 +1,329 @@
+{
+  "changes": [
+    {
+      "elementId": "main.a_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.b_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.c_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.d_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.e_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.f_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.g_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.h_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.i_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.j_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.k_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.l_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.m_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.n_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.o_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.p_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.q_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.r_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.s_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.t_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.u_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.v_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.w_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.x_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.y_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.z_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.aa_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.ab_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.ac_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.ad_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.ae_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.af_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.ag_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.ah_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.ai_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.aj_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.ak_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.al_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.am_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.an_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.ao_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.ap_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.aq_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.ar_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.as_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.at_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.au_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.av_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.aw_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.ax_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.ay_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.az_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.ba_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.bb_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.bc_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.bd_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.be_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.bf_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.bg_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.bh_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.bi_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.bj_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.bk_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.bl_panel",
+      "property": "expanded",
+      "value": true
+    },
+    {
+      "elementId": "main.bm_panel",
+      "property": "expanded",
+      "value": true
+    }
+  ]
+}

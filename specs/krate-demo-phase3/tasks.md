@@ -1579,6 +1579,11 @@ mutation first calling `uiCheck_.checkMutation("<site>")`; `openProbePopup` call
 (none with `Explicit`), callback `controller->onUiTick()`; `close`: stop and release the timer first, then the base.
 Never calls `enableZoom`.
 
+**Ruling (main loop, 2026-12-16).** The editor reads the trigger through two private-access lines:
+`friend class FixtureEditor;` in `fixture_controller.h` and `fixture_provider.h`, beside `friend struct
+FixtureTestAccess;` (no public declaration changes). `open` reads `controller->provider_->seams_.drain` after the base
+succeeds. Implemented by the main loop; the build resumed with `unblock: ["T092"]`.
+
 ### T093 [P] — Probe popups (probe variant only)
 
 **Files:** `apps/krate-demo/fixture-plugin/src/fixture_probe_popups.{h,cpp}`.
@@ -1765,6 +1770,25 @@ grep results, the resolved bundle paths, wall clocks); exits 0 only when all hol
 
 **Run** it once, alone (detached, waits of at most 270 s, the log's last line only). A red here is a real red: fix the
 defect in the owning file, rebuild, and re-run only this script.
+
+**Ruling (main loop, 2026-12-16, option A).** The VST3 SDK limited a Visual Studio tree to Debug;Release, so the first
+run stopped at its configuration check. The root `CMakeLists.txt` now appends RelWithDebInfo to
+`CMAKE_CONFIGURATION_TYPES` after `smtg_enable_vst3_sdk()` when `ENABLE_ASAN` is ON (verified: `build-asan` reconfigured,
+exit 0; `krate_demo_fixture_tests.vcxproj` offers `RelWithDebInfo|x64`). SC-007, FR-057 and PD7 stand as written. Two
+clarifications: the `[lifecycle]` cases build the fixture in process and print no `FIXTURE-BUNDLE` line, so zero lines is
+the expected result of that grep (record it as such); and the SDK's VST3 bundle paths name only Debug and Release, so
+the script does NOT require `build-asan/VST3/RelWithDebInfo/KrateDemoFixture.vst3` to exist. Re-run the existing script
+with those two changes; `build-asan` is already configured.
+
+**Ruling 2 (main loop, 2026-12-16; replaces option A).** Option A reached only the directories after the SDK: the VST3
+SDK and VSTGUI reset the configurations to Debug;Release inside their own directories, so `base`, `pluginterfaces` and
+`vstgui` still lacked RelWithDebInfo (MSB8013). The append is removed. Under `ENABLE_ASAN` (MSVC) the root
+`CMakeLists.txt` now adds `/Zi` to Release (`add_compile_options($<$<CONFIG:Release>:/Zi>)`, before the SDK, so every
+project gets it), and the ASan run builds and runs **Release** (`build-asan/bin/Release`): optimised, with symbols, no
+`/RTC` or checked iterators, the intent of CLAUDE.md's RelWithDebInfo rule. The build is capped with `_CL_=/MP6` beside
+`-m:2`: the SDK adds an unbounded `/MP`, and two projects at 32 compilers each ran `hwy_contrib` out of heap (C1002).
+`asan-lifecycle.mjs` is patched to match (CONFIG `Release`, step 3 requires Release debug info, `_CL_` in the build env);
+the main loop built `krate_demo_fixture_tests` in `build-asan` Release before the resume. Re-run the script only.
 
 ### T122 — SC-028 positive control, SC-027 re-run, SC-002 case list
 

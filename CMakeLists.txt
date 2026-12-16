@@ -139,6 +139,11 @@ endif()
 # NOTE: ASan adds ~2x runtime overhead. Use for debugging, not release.
 # ==============================================================================
 option(ENABLE_ASAN "Enable AddressSanitizer for memory error detection" OFF)
+# Krate Demo (user ruling R-OPT, 2026-12-15): the Presentation API, its VST3 transport, the Krate Demo fixture and
+# their tests are built only in a Windows presentation build. Every product build, the main tree and every macOS and
+# Linux CI leg keep it OFF, so a published plugin carries no presentation code.
+option(KRATE_PRESENTATION_API "Build the Krate Presentation API and the Krate Demo fixture (Windows only; never a product build)" OFF)
+include(${CMAKE_SOURCE_DIR}/cmake/KratePresentationApi.cmake)
 
 if(ENABLE_ASAN)
     message(STATUS "[KRATE] AddressSanitizer ENABLED - memory errors will be detected at runtime")
@@ -169,6 +174,12 @@ if(ENABLE_ASAN)
         # Tell the VST SDK to use ASan mode (prevents it from adding /ZI)
         # The SDK uses SMTG_ENABLE_ADDRESS_SANITIZER
         set(SMTG_ENABLE_ADDRESS_SANITIZER ON CACHE BOOL "" FORCE)
+
+        # Release carries debug info under ASan, so its stacks stay readable. A Visual Studio tree of this repo has no
+        # RelWithDebInfo: the VST3 SDK and VSTGUI reset the configurations to Debug;Release in their own directories
+        # (SMTG_ConfigureCmakeGenerator.cmake, vstgui_init.cmake), so their projects never offer it (Krate Demo Phase 3
+        # T121, 2026-12-16).
+        add_compile_options($<$<CONFIG:Release>:/Zi>)
 
         # Disable incremental linking (incompatible with ASan)
         add_link_options(/INCREMENTAL:NO)
@@ -671,6 +682,11 @@ add_subdirectory(plugins/membrum)
 add_subdirectory(plugins/seraphis)
 add_subdirectory(plugins/vorago)
 add_subdirectory(plugins/profundum)
+
+# Krate Demo fixture plugin (FR-111): exists only in a Windows presentation build.
+if(KRATE_PRESENTATION_API)
+    add_subdirectory(apps/krate-demo/fixture-plugin)
+endif()
 
 # ==============================================================================
 # Tools (Shared development tools)

@@ -9,13 +9,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { NAMES, PATTERNS, SELF_TEST_CASES, checkText, selfTest, scan } from './no-ai-no-network.mjs';
+import { NAMES, PATTERNS, ROOTS, ROOT_CASES, SELF_TEST_CASES, checkText, selfTest, scan } from './no-ai-no-network.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT = path.join(HERE, 'no-ai-no-network.mjs');
 const REAL_REPO = path.resolve(HERE, '..', '..', '..', '..');
 const PROBES = 'apps/krate-demo/probes';
 const EVIDENCE = 'specs/krate-demo-phase1/evidence';
+// The three roots Phase 3 adds (specs/krate-demo-phase3 plan §6 "Both Phase 1 checkers cover the new code").
+const FIXTURE = 'apps/krate-demo/fixture-plugin';
+const PRESENTATION = 'plugins/shared/src/presentation';
+const EVIDENCE3 = 'specs/krate-demo-phase3/evidence';
+const ALL_ROOTS = [PROBES, EVIDENCE, FIXTURE, PRESENTATION, EVIDENCE3];
 
 // The names of plan §3.8 "no-ai-no-network.mjs", in fragments.
 const PLAN_NAMES = ['@anthrop' + 'ic-ai', 'anthrop' + 'ic', 'open' + 'ai', '@modelcontext' + 'protocol',
@@ -43,8 +48,7 @@ function writeFile(root, rel, text) {
 function makeRepo(t, files) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'krate-demo-noai-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  fs.mkdirSync(path.join(root, ...PROBES.split('/')), { recursive: true });
-  fs.mkdirSync(path.join(root, ...EVIDENCE.split('/')), { recursive: true });
+  for (const dir of ALL_ROOTS) fs.mkdirSync(path.join(root, ...dir.split('/')), { recursive: true });
   for (const [rel, text] of Object.entries(files)) writeFile(root, rel, text);
   return root;
 }
@@ -196,6 +200,62 @@ test('the probes root scans .h and CMakeLists.txt', (t) => {
   assert.ok(caughtOn(hits, `${PROBES}/host-spike/src/a.h`, 2, 'url-non-local'));
 });
 
+test('ROOTS are the Phase 1 roots and the three Phase 3 roots of plan §6, with their file kinds', () => {
+  assert.deepEqual(ROOTS, [
+    { root: PROBES, exts: ['.mjs', '.js', '.cpp', '.h', '.json', 'CMakeLists.txt'] },
+    { root: EVIDENCE, exts: ['.js', '.mjs', '.json'] },
+    { root: FIXTURE, exts: ['.cpp', '.h', '.mjs', 'CMakeLists.txt'] },
+    { root: PRESENTATION, exts: ['.cpp', '.h'] },
+    { root: EVIDENCE3, exts: ['.js', '.mjs', '.json'] },
+  ]);
+});
+
+// Per new root, the plan §6 caught file and one clean file.
+const MODEL_PACKAGE = 'open' + 'ai';
+const NEW_ROOT_CAUGHT = [
+  { name: 'phase 3 evidence: a model package import', rel: `${EVIDENCE3}/lane-x.mjs`,
+    line: `import sdk from '${MODEL_PACKAGE}';`, pattern: `name:${MODEL_PACKAGE}` },
+  { name: 'fixture: a non-local URL string', rel: `${FIXTURE}/tests/x.test.mjs`,
+    line: `const u = '${SCHEME_HTTPS}${FAR_HOST}/v1';`, pattern: 'url-non-local' },
+  { name: 'presentation: an any-address v4 bind string', rel: `${PRESENTATION}/x.cpp`,
+    line: `inet_pton(AF_INET, "${ANY_V4}", &a);`, pattern: 'bind-any-v4' },
+  { name: 'fixture: a non-local URL in a header', rel: `${FIXTURE}/src/x.h`,
+    line: `constexpr const char* kU = "${SCHEME_HTTPS}${FAR_HOST}";`, pattern: 'url-non-local' },
+  { name: 'fixture: a non-local URL in CMakeLists.txt', rel: `${FIXTURE}/CMakeLists.txt`,
+    line: `set(U "${SCHEME_HTTPS}${FAR_HOST}")`, pattern: 'url-non-local' },
+  { name: 'phase 3 evidence: a non-local host in a record', rel: `${EVIDENCE3}/records/r.json`,
+    line: `{ "${HOST_KEY}": "192.168.` + '1.2" }', pattern: 'host-non-local' },
+];
+for (const c of NEW_ROOT_CAUGHT) {
+  test(`new root: ${c.name} is caught`, (t) => {
+    const hits = scanOne(t, c.rel, `// fixture\n${c.line}\n`);
+    assert.ok(caughtOn(hits, c.rel, 2, c.pattern), JSON.stringify(hits));
+  });
+}
+
+const NEW_ROOT_CLEAN = [
+  { name: 'phase 3 evidence: a node built-in import', rel: `${EVIDENCE3}/lane-x.mjs`, line: "import fs from 'node:fs';" },
+  { name: 'fixture: a doc URL in a comment', rel: `${FIXTURE}/tests/x.test.mjs`,
+    line: `// Docs: ${SCHEME_HTTPS}${FAR_HOST}/doc\nconst a = 1;` },
+  { name: 'presentation: a version string', rel: `${PRESENTATION}/x.cpp`, line: 'const char* kVersion = "1.0.0.0";' },
+  { name: 'presentation root ignores .mjs', rel: `${PRESENTATION}/x.mjs`, line: `const u = '${SCHEME_HTTPS}${FAR_HOST}';` },
+  { name: 'fixture root ignores .json', rel: `${FIXTURE}/x.json`, line: `{ "u": "${SCHEME_HTTPS}${FAR_HOST}" }` },
+  { name: 'phase 3 evidence root ignores .cpp', rel: `${EVIDENCE3}/x.cpp`, line: `const char* u = "${SCHEME_HTTPS}${FAR_HOST}";` },
+];
+for (const c of NEW_ROOT_CLEAN) {
+  test(`new root: ${c.name} is clean`, (t) => {
+    assert.deepEqual(scanOne(t, c.rel, `// fixture\n${c.line}\n`), []);
+  });
+}
+
+test('the self-test has a caught and a clean file in each Phase 3 root', () => {
+  for (const root of [FIXTURE, PRESENTATION, EVIDENCE3]) {
+    const own = ROOT_CASES.filter((c) => c.relPath.startsWith(`${root}/`));
+    assert.ok(own.some((c) => c.expect !== null), `no caught root case in ${root}`);
+    assert.ok(own.some((c) => c.expect === null), `no clean root case in ${root}`);
+  }
+});
+
 test('every pattern of the table has a caught case in the self-test', () => {
   for (const p of PATTERNS) {
     assert.ok(SELF_TEST_CASES.some((c) => c.expect === p.id), `self-test has no caught case for ${p.id}`);
@@ -231,6 +291,6 @@ test('--self-test exits 0', () => {
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
-test('real tree scans clean (both roots)', () => {
+test('real tree scans clean (all five roots)', () => {
   assert.deepEqual(scan({ repoRoot: REAL_REPO }), []);
 });

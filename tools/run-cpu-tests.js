@@ -38,6 +38,8 @@
 //        SETTLE_MS=30000 node tools/run-cpu-tests.js  (longer cooldown)
 //        node tools/run-cpu-tests.js [--scope affected|all] [--base <ref>] [--no-long] [target ...]
 //        --no-long leaves out the [long] renders (minutes each, run strictly one at a time here).
+//        node tools/run-cpu-tests.js --bin <dir> [target ...]  (executables from <dir>, default
+//        build/windows-x64-release/bin/Release; e.g. --bin build/krate-demo-probes/bin/Release krate_demo_fixture_tests)
 //
 // ONLY AFFECTED CASES BY DEFAULT (--scope affected): each suite runs only the timing cases whose defining source
 // file the change reaches (tools/affected-tests.js; changed vs --base, default HEAD). A suite with none is skipped.
@@ -61,7 +63,8 @@ const fs = require('fs');
 const path = require('path');
 const affectedTests = require('./affected-tests.js');
 
-const BIN = 'build/windows-x64-release/bin/Release';
+// Never add krate_demo_fixture_tests here: it exists only in a KRATE_PRESENTATION_API=ON tree, never in the default BIN,
+// so a default run would report it NOT BUILT (specs/krate-demo-phase3 FR-083, PD14). Name it with --bin.
 const DEFAULT_TARGETS = [
   'dsp_core_tests', 'dsp_primitives_tests', 'dsp_processors_tests',
   'dsp_systems_tests', 'dsp_effects_tests', 'shared_tests',
@@ -85,6 +88,7 @@ const optFlag = (name) => { const i = argv.indexOf(name); if (i < 0) return fals
 const NO_LONG = optFlag('--no-long');
 const FILTER = NO_LONG ? NO_LONG_FILTER : ALL_TIMING_FILTER;
 const CHECK_ONLY = optFlag('--check');
+const BIN = optVal('--bin') || 'build/windows-x64-release/bin/Release';
 const SCOPE = optVal('--scope') || (process.env.CI ? 'all' : 'affected');
 const BASE = optVal('--base') || 'HEAD';
 if (!['affected', 'all'].includes(SCOPE)) { console.log(`usage: --scope must be affected or all, got ${SCOPE}`); process.exit(2); }
@@ -108,6 +112,7 @@ const SUITE_DIRS = {
   dsp_processors_tests: ['dsp/tests/unit/processors/'], dsp_systems_tests: ['dsp/tests/unit/systems/'],
   dsp_effects_tests: ['dsp/tests/unit/effects/'], shared_tests: ['plugins/shared/tests/'],
   plugin_tests: ['plugins/iterum/tests/'], approval_tests: ['plugins/iterum/tests/approval/'],
+  krate_demo_fixture_tests: ['apps/krate-demo/fixture-plugin/tests/'],
 };
 const suiteDirs = (t) => SUITE_DIRS[t] || [`plugins/${t.replace(/_tests$/, '')}/tests/`];
 const inSuite = (t, f) => suiteDirs(t).some((d) => f.startsWith(d))

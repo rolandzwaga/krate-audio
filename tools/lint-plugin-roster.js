@@ -180,10 +180,11 @@ function testTargets(plugin) {
       }
     }
 
-    // -- three FetchContent hashFiles(...) cache keys --------------------------
+    // -- four FetchContent hashFiles(...) cache keys ---------------------------
+    // Windows, Linux, macOS, and the Krate Demo presentation-windows job (Phase 3 T160).
     const hashLists = [...text.matchAll(/hashFiles\(([^)]*)\)/g)];
-    if (hashLists.length !== 3) {
-      structural.push(`${file}: expected 3 hashFiles(...) cache keys, found ${hashLists.length} — anchor changed`);
+    if (hashLists.length !== 4) {
+      structural.push(`${file}: expected 4 hashFiles(...) cache keys, found ${hashLists.length} — anchor changed`);
     }
     for (const m of hashLists) {
       const line = lineOf(text, m.index);

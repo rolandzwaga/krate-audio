@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:krate-demo:presentation:v0:negotiate-presentation-version",
+  "$id": "urn:krate-demo:presentation:v1:negotiate-presentation-version",
   "$defs": {
     "request": {
       "type": "object",
       "required": ["min", "max"],
       "additionalProperties": false,
       "properties": {
-        "min": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/apiVersion" },
-        "max": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/apiVersion" }
+        "min": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/apiVersion" },
+        "max": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/apiVersion" }
       }
     },
     "response": {
@@ -18,8 +18,8 @@
           "required": ["apiVersion", "agreedVersion"],
           "additionalProperties": false,
           "properties": {
-            "apiVersion": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/apiVersion" },
-            "agreedVersion": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/apiVersion" }
+            "apiVersion": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/apiVersion" },
+            "agreedVersion": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/apiVersion" }
           }
         },
         {
@@ -27,8 +27,8 @@
           "required": ["apiVersion", "error"],
           "additionalProperties": false,
           "properties": {
-            "apiVersion": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/apiVersion" },
-            "error": { "$ref": "urn:krate-demo:presentation:v0:common#/$defs/error" }
+            "apiVersion": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/apiVersion" },
+            "error": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/error" }
           }
         }
       ]
