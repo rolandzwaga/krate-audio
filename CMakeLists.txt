@@ -280,6 +280,15 @@ set(CMAKE_CXX_CLANG_TIDY "")
 
 add_subdirectory(${vst3sdk_SOURCE_DIR} ${PROJECT_BINARY_DIR}/vst3sdk)
 
+# Not in a default build (2026-12-16): the SDK always adds VSTGUI's standalone library (SMTG_VstGuiSupport.cmake) and,
+# with the hosting examples (kept ON for validator and editorhost), VST3Inspector on top of it. Nothing here uses the
+# inspector; the standalone library is built only as a dependency of the control testbench when that is switched on.
+foreach(_krate_tool_target vstgui_standalone VST3Inspector)
+    if(TARGET ${_krate_tool_target})
+        set_target_properties(${_krate_tool_target} PROPERTIES EXCLUDE_FROM_ALL ON EXCLUDE_FROM_DEFAULT_BUILD ON)
+    endif()
+endforeach()
+
 # One VSTGUI file is compiled from a corrected copy: an option menu's list in a zoomed editor on Linux.
 include(${CMAKE_SOURCE_DIR}/cmake/KrateVstguiPatch.cmake)
 
@@ -561,7 +570,9 @@ smtg_mark_includes_as_system(nlohmann_json)
 # ==============================================================================
 # Header-only. Imported as an INTERFACE target to skip Eigen's own CMake
 # machinery (tests, docs, install rules). Provides Eigen3::Eigen.
-option(VSTWORK_BUILD_MEMBRUM_FIT "Build the tools/membrum-fit offline drum-sample fitter" ON)
+# OFF by default (2026-12-16): nothing in CI or the tests uses it, and it fetches Eigen, CLI11 and NLopt. The
+# windows-ninja preset turns it on so clang-tidy's membrum-fit target has its compile commands.
+option(VSTWORK_BUILD_MEMBRUM_FIT "Build the tools/membrum-fit offline drum-sample fitter" OFF)
 
 if(VSTWORK_BUILD_MEMBRUM_FIT)
     FetchContent_Declare(
@@ -1214,8 +1225,9 @@ endif()
 # the full plugin in a DAW. Provides fast iteration for UI development.
 #
 # Build with: cmake --build build --target control_testbench
+# OFF by default (2026-12-16): configure with -DBUILD_CONTROL_TESTBENCH=ON to use it.
 # ==============================================================================
-option(BUILD_CONTROL_TESTBENCH "Build the control testbench tool" ON)
+option(BUILD_CONTROL_TESTBENCH "Build the control testbench tool" OFF)
 
 if(BUILD_CONTROL_TESTBENCH)
     add_subdirectory(tools/control_testbench)

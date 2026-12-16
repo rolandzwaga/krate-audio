@@ -150,7 +150,7 @@ preset bytes are guaranteed identical regardless of the producer
 
 CMake options that gate the tool (root `CMakeLists.txt`):
 
-- `VSTWORK_BUILD_MEMBRUM_FIT` (default ON) — builds the tool + Eigen + CLI11 + (gated) NLopt
+- `VSTWORK_BUILD_MEMBRUM_FIT` (default OFF since 2026-12-16; ON in the windows-ninja preset) — builds the tool + Eigen + CLI11 + (gated) NLopt
 - `MEMBRUM_FIT_ENABLE_NLOPT` (default ON) — fetches NLopt for the BOBYQA / CRS paths
 - `MEMBRUM_FIT_ENABLE_CMAES` (default OFF) — kept available for future libcmaes (LGPL); CRS via NLopt is the default global path
 
@@ -230,7 +230,7 @@ writeKitJson / writePadJson (optional)
 Standard preset-driven flow:
 
 ```bash
-"/c/Program Files/CMake/bin/cmake.exe" --preset windows-x64-release
+"/c/Program Files/CMake/bin/cmake.exe" --preset windows-x64-release -DVSTWORK_BUILD_MEMBRUM_FIT=ON
 "/c/Program Files/CMake/bin/cmake.exe" --build build/windows-x64-release --config Release --target membrum_fit
 "/c/Program Files/CMake/bin/cmake.exe" --build build/windows-x64-release --config Release --target membrum_fit_tests
 build/windows-x64-release/bin/Release/membrum_fit_tests.exe 2>&1 | tail -3

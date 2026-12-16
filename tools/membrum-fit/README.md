@@ -12,13 +12,13 @@ full design rationale, references, and phase plan.
 ## Build
 
 ```bash
-cmake --preset windows-x64-release
+cmake --preset windows-x64-release -DVSTWORK_BUILD_MEMBRUM_FIT=ON
 cmake --build build/windows-x64-release --config Release --target membrum_fit
 ```
 
 External deps fetched at configure time: Eigen 5 (MPL-2), CLI11 v2.7.2
-(BSD-3), NLopt v2.11.0 (BSD/MIT for the algorithms used). All gated by
-`-DVSTWORK_BUILD_MEMBRUM_FIT=OFF` if you want to skip the tool entirely.
+(BSD-3), NLopt v2.11.0 (BSD/MIT for the algorithms used). The tool builds only with
+`-DVSTWORK_BUILD_MEMBRUM_FIT=ON` (default OFF).
 
 NLopt can be disabled separately with `-DMEMBRUM_FIT_ENABLE_NLOPT=OFF`;
 the deterministic fit pipeline still works without BOBYQA refinement.

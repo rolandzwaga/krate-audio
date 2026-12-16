@@ -55,7 +55,8 @@
             "generator": "Ninja",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release",
-                "KRATE_TEST_PCH": "OFF"
+                "KRATE_TEST_PCH": "OFF",
+                "VSTWORK_BUILD_MEMBRUM_FIT": "ON"
             },
             "condition": {
                 "type": "equals",
