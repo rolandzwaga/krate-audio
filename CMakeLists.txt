@@ -897,9 +897,8 @@ add_custom_target(generate_membrum_presets
 # release.yml itself needs NO edit.
 add_executable(seraphis_preset_generator
     tools/seraphis_preset_generator.cpp
-    # Seraphis has no static core library - plugins/seraphis/CMakeLists.txt:18-67 puts every .cpp inside
-    # one smtg_add_vst3plugin MODULE - so the processor is compiled as an executable source, exactly as
-    # gen_v2_fixtures does for Gradus/Ruinae (root CMakeLists.txt:689-720).
+    # seraphis_core carries the controller and UI too, which pull in VSTGUI (FR-015 below), so the
+    # processor is compiled as an executable source here, exactly as gen_v2_fixtures does for Gradus/Ruinae.
     plugins/seraphis/src/processor/processor.cpp
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp

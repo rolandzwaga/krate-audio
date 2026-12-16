@@ -15,10 +15,9 @@ krate_plugin_configure_generated_files()
 # ==============================================================================
 set(PLUGIN_NAME "${SERAPHIS_NAME}")
 
-smtg_add_vst3plugin(${PLUGIN_NAME}
-    # Plugin Entry
-    src/entry.cpp
-
+# Every translation unit but entry.cpp lives in seraphis_core, linked by the
+# bundle and by seraphis_tests, so each compiles once (cmake/KratePlugin.cmake).
+krate_plugin_core(seraphis_core SOURCES
     # Shared
     src/plugin_ids.h
     src/version.h
@@ -33,10 +32,7 @@ smtg_add_vst3plugin(${PLUGIN_NAME}
     src/controller/controller.cpp
 
     # Custom Views (UI Thread) — Seraphis Phase 11 (specs/seraphis-phase11-ui).
-    # This list is ENUMERATED, never globbed: a plugin .cpp that is missing here
-    # still compiles inside seraphis_tests (which lists them a second time) and
-    # fails ONLY at the plugin link step, as unresolved externals from
-    # controller.obj. Every new .cpp must appear in BOTH lists.
+    # This list is ENUMERATED, never globbed.
     #
     # T027 audit (the phase's single authoritative CMake pass): the nine Phase 11
     # entries — src/processor/cloud_frame.h above, plus the eight below — are each
@@ -66,9 +62,16 @@ smtg_add_vst3plugin(${PLUGIN_NAME}
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
 )
 
-# Link SDK, VSTGUI, and KrateDSP
+smtg_add_vst3plugin(${PLUGIN_NAME}
+    # Plugin Entry (defines the VST3 factory); every other TU comes from seraphis_core.
+    src/entry.cpp
+    src/version.h
+)
+
+# Link the plugin's core, SDK, VSTGUI, and KrateDSP
 target_link_libraries(${PLUGIN_NAME}
     PRIVATE
+        seraphis_core
         sdk
         vstgui_support
         KrateDSP
@@ -132,6 +135,7 @@ krate_plugin_set_warnings(${PLUGIN_NAME})
 # (drop the local `kPi` and use the math_constants.h one) in its own change.
 if(MSVC)
     target_compile_options(${PLUGIN_NAME} PRIVATE /wd4459)
+    target_compile_options(seraphis_core PRIVATE /wd4459)
 endif()
 
 # ==============================================================================

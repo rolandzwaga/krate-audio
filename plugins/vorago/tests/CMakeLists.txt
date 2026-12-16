@@ -66,15 +66,7 @@ add_executable(vorago_tests
     integration/preset_load_rt_test.cpp
     integration/preset_cpu_test.cpp
 
-    # SECOND compilation of every plugin .cpp (needed by the plugin-shell tests).
-    # A new plugin .cpp must appear here AND in plugins/vorago/CMakeLists.txt.
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/ecosystem_view.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/panel_sub_controller.cpp
-
-    # VST3 SDK sources
-    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
+    # The plugin's own TUs (and the SDK MemoryStream) come from vorago_core, linked below.
 
     # SDK hosting helpers (HostApplication, HostMessage, HostAttributeList)
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp
@@ -89,6 +81,7 @@ add_executable(vorago_tests
 # `sdk` AFTER `vstgui_support` - see the comment in vstgui_test_stubs.cpp.
 target_link_libraries(vorago_tests
     PRIVATE
+        vorago_core
         KrateDSP
         KratePluginsShared
         Catch2::Catch2

@@ -130,23 +130,7 @@ add_executable(disrumpo_tests
     # MANUAL.md names every user-facing parameter, distortion type and factory preset ([disrumpo][docs]).
     unit/manual_coverage_test.cpp
 
-    # DSP sources (needed for tests)
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/dsp/distortion_adapter.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/dsp/morph_engine.cpp
-
-    # Processor source (needed for serialization tests) -- split into
-    # core/state/params/messaging (D2)
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor_state.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/state/component_state.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor_params.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor_messaging.cpp
-
-    # VST3 SDK sources (needed for serialization round-trip tests)
-    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
-
-    # UI sources (needed for MorphPad tests)
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/views/morph_pad.cpp
+    # The plugin's own TUs (and the SDK MemoryStream) come from disrumpo_core, linked below.
 
     # Integration tests - Preset Browser (010-preset-system)
     integration/preset/preset_browser_e2e_test.cpp
@@ -202,19 +186,6 @@ add_executable(disrumpo_tests
     # Displays keep receiving audio across reactivations; teardown in any order is safe
     integration/display_delivery_test.cpp
 
-    # Controller sources (needed for DataExchange integration tests)
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/parameter_registration.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/visibility_controllers.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/animated_expand_controller.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/keyboard_shortcut_handler.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/views/spectrum_display.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/views/sweep_indicator.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/views/custom_curve_editor.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/views/dynamic_node_selector.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/views/node_editor_border.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/views/level_meter_view.cpp
-
     # Stubs for GetPluginFactory/moduleHandle + SDK symbols (needed by vstgui_support on Linux)
     vstgui_test_stubs.cpp
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/moduleinit.cpp
@@ -223,6 +194,7 @@ add_executable(disrumpo_tests
 
 target_link_libraries(disrumpo_tests
     PRIVATE
+        disrumpo_core
         KrateDSP
         KratePluginsShared
         Catch2::Catch2

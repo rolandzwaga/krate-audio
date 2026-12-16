@@ -17,13 +17,10 @@ krate_plugin_configure_generated_files()
 # ==============================================================================
 set(PLUGIN_NAME "${VORAGO_NAME}")
 
-# This list is ENUMERATED, never globbed (FR-003): a plugin .cpp that is missing
-# here still compiles inside vorago_tests (which lists them a second time) and
-# fails ONLY at the plugin link step. Every new .cpp must appear in BOTH lists.
-smtg_add_vst3plugin(${PLUGIN_NAME}
-    # Plugin Entry
-    src/entry.cpp
-
+# Every translation unit but entry.cpp lives in vorago_core, linked by the bundle
+# and by vorago_tests, so each compiles once (cmake/KratePlugin.cmake). This list
+# is ENUMERATED, never globbed (FR-003).
+krate_plugin_core(vorago_core SOURCES
     # Shared
     src/plugin_ids.h
     src/version.h
@@ -77,9 +74,16 @@ smtg_add_vst3plugin(${PLUGIN_NAME}
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
 )
 
-# Link SDK, VSTGUI, and KrateDSP
+smtg_add_vst3plugin(${PLUGIN_NAME}
+    # Plugin Entry (defines the VST3 factory); every other TU comes from vorago_core.
+    src/entry.cpp
+    src/version.h
+)
+
+# Link the plugin's core, SDK, VSTGUI, and KrateDSP
 target_link_libraries(${PLUGIN_NAME}
     PRIVATE
+        vorago_core
         sdk
         vstgui_support
         KrateDSP
@@ -139,6 +143,7 @@ krate_plugin_set_warnings(${PLUGIN_NAME})
 # and use the math_constants.h one) in its own change.
 if(MSVC)
     target_compile_options(${PLUGIN_NAME} PRIVATE /wd4459)
+    target_compile_options(vorago_core PRIVATE /wd4459)
 endif()
 
 # ==============================================================================

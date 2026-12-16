@@ -120,14 +120,7 @@ add_executable(gradus_tests
     # Playhead advance must repaint the ring (step animation)
     unit/ui/ring_playhead_invalidation_test.cpp
 
-    # Processor/Controller implementation (needed by plugin shell tests)
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller_arp.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller_verify_view.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller_view_sync.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller_presets.cpp
-    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
+    # The plugin's own TUs (and the SDK MemoryStream) come from gradus_core, linked below.
 
     # SDK hosting helpers (HostMessage, HostAttributeList) for IMessage tests
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp
@@ -141,6 +134,7 @@ add_executable(gradus_tests
 
 target_link_libraries(gradus_tests
     PRIVATE
+        gradus_core
         KrateDSP
         KratePluginsShared
         Catch2::Catch2

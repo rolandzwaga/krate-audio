@@ -176,22 +176,7 @@ add_executable(ruinae_tests
     # Block-rate audit T3.15: process() on the shared HostBlockSlicer (adoption step 1)
     unit/processor/slicer_wiring_test.cpp
 
-    # Processor/Controller implementation (needed by plugin shell tests)
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor_state.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor_params.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor_midi.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor_messaging.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller_adsr.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller_arp.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller_mod_matrix.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller_param_display.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller_presets.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller_settings.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller_verify_view.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller_view_sync.cpp
-    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
+    # The plugin's own TUs (and the SDK MemoryStream) come from ruinae_core, linked below.
 
     # SDK hosting helpers (HostMessage, HostAttributeList) for IMessage tests
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp
@@ -205,6 +190,7 @@ add_executable(ruinae_tests
 
 target_link_libraries(ruinae_tests
     PRIVATE
+        ruinae_core
         KrateDSP
         KratePluginsShared
         Catch2::Catch2

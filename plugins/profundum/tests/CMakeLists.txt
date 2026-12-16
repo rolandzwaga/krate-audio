@@ -66,19 +66,7 @@ add_executable(profundum_tests
     integration/morph_mod_processor_test.cpp
     integration/morph_mod_preset_test.cpp
 
-    # SECOND compilation of every plugin .cpp (needed by the plugin-shell tests).
-    # A new plugin .cpp must appear here AND in plugins/profundum/CMakeLists.txt.
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/goertzel_bank_simd.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/harmonic_bar_view.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/spread_curve_view.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/offset_ring_knob.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/morph_indicator_slider.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/panel_sub_controller.cpp
-
-    # VST3 SDK sources
-    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
+    # The plugin's own TUs (and the SDK MemoryStream) come from profundum_core, linked below.
 
     # SDK hosting helpers (HostApplication, HostMessage, HostAttributeList)
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp
@@ -93,6 +81,7 @@ add_executable(profundum_tests
 # `sdk` AFTER `vstgui_support` - see the comment in vstgui_test_stubs.cpp.
 target_link_libraries(profundum_tests
     PRIVATE
+        profundum_core
         KrateDSP
         hwy  # T040: goertzel_bank_simd.cpp
         KratePluginsShared

@@ -15,9 +15,10 @@ krate_plugin_configure_generated_files()
 # ==============================================================================
 set(PLUGIN_NAME "${INNEXUS_NAME}")
 
-smtg_add_vst3plugin(${PLUGIN_NAME}
-    # Plugin Entry
-    src/entry.cpp
+# Every translation unit but entry.cpp lives in innexus_core, linked by the bundle and
+# by innexus_tests, so each compiles once (cmake/KratePlugin.cmake).
+krate_plugin_core(innexus_core
+    SOURCES
 
     # Processor (Audio Thread)
     src/processor/processor.h
@@ -69,9 +70,16 @@ smtg_add_vst3plugin(${PLUGIN_NAME}
     src/version.h
 )
 
+smtg_add_vst3plugin(${PLUGIN_NAME}
+    # Plugin Entry (defines the VST3 factory); every other TU comes from innexus_core.
+    src/entry.cpp
+    src/version.h
+)
+
 # Link SDK, VSTGUI, and KrateDSP
 target_link_libraries(${PLUGIN_NAME}
     PRIVATE
+        innexus_core
         sdk
         vstgui_support
         KrateDSP
@@ -84,6 +92,8 @@ target_include_directories(${PLUGIN_NAME}
         ${CMAKE_CURRENT_SOURCE_DIR}/src
         ${CMAKE_SOURCE_DIR}/extern/dr_libs
 )
+# dr_wav for src/dsp/sample_analyzer.cpp
+target_include_directories(innexus_core PRIVATE ${CMAKE_SOURCE_DIR}/extern/dr_libs)
 
 # Configure version file
 smtg_target_configure_version_file(${PLUGIN_NAME})

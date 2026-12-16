@@ -13,9 +13,10 @@ krate_plugin_configure_generated_files()
 # ==============================================================================
 set(PLUGIN_NAME "${GRADUS_NAME}")
 
-smtg_add_vst3plugin(${PLUGIN_NAME}
-    # Plugin Entry
-    src/entry.cpp
+# Every translation unit but entry.cpp lives in gradus_core, linked by the bundle and
+# by gradus_tests, so each compiles once (cmake/KratePlugin.cmake).
+krate_plugin_core(gradus_core
+    SOURCES
 
     # Processor (Audio Thread)
     src/processor/processor.h
@@ -51,9 +52,16 @@ smtg_add_vst3plugin(${PLUGIN_NAME}
     src/version.h
 )
 
+smtg_add_vst3plugin(${PLUGIN_NAME}
+    # Plugin Entry (defines the VST3 factory); every other TU comes from gradus_core.
+    src/entry.cpp
+    src/version.h
+)
+
 # Link SDK, VSTGUI, and KrateDSP
 target_link_libraries(${PLUGIN_NAME}
     PRIVATE
+        gradus_core
         sdk
         vstgui_support
         KrateDSP
