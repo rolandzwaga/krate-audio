@@ -79,6 +79,10 @@ for (let i = 0; i < args.length; ++i) {
 const usage = (msg) => { console.log(`GATE RED usage: ${msg}`); process.exit(2); };
 const filter = opts.filter;
 if (!filter) usage('--filter is required');
+// A filter that arrives still wrapped in shell quotes (PowerShell Start-Process passes them through) names no case:
+// Catch2 then lists nothing and the gate reads "matched no case" (Krate Demo Phase 3 G4, 2026-12-16).
+// Only single quotes: a double-quoted test name is valid Catch2 syntax.
+if (/^'|'$/.test(filter)) usage(`the filter arrived with its shell quotes (${filter}); run the command from Bash, or pass the filter unquoted`);
 if (exes.length === 0) usage('name at least one test executable');
 // Catch2 ORs comma-separated terms, and tag terms AND only within their own term, so every per-term rule below
 // applies to EACH term: '[a],[b]~[wallclock]' would exclude [wallclock] from [b] only (a quiet pass that re-ran
