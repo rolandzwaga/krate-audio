@@ -33,6 +33,12 @@ function(krate_test_pch target)
         <catch2/catch_all.hpp>
         <algorithm> <array> <chrono> <cmath> <cstddef> <cstdint> <cstring>
         <iomanip> <limits> <memory> <numeric> <span> <sstream> <string> <vector>)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        # Clang stamps the header's mtime into the PCH and rejects the PCH when it differs. A ccache hit restores a
+        # .gch built in an earlier run, whose cmake_pch.hxx was written at another time: the macOS leg failed with
+        # "has been modified since the precompiled header ... was built" (2026-12-16). ccache's documented fix.
+        target_compile_options(${target} PRIVATE "SHELL:-Xclang -fno-pch-timestamp")
+    endif()
     get_target_property(_sources ${target} SOURCES)
     foreach(_source IN LISTS _sources)
         get_source_file_property(_flags "${_source}" COMPILE_FLAGS)
