@@ -25,6 +25,8 @@ description: One-time clang-tidy environment setup (LLVM/Ninja install, compile_
    cd F:\projects\iterum
    cmake --preset windows-ninja
    ```
+   The preset keeps `KRATE_TEST_PCH` OFF (ON everywhere else): clang-tidy cannot read MSVC's `.pch`, and both
+   tidy scripts refuse a database that carries one.
 
 **Re-run setup when:** CMakeLists.txt changes, new source files added, or compile flags change.
 
@@ -52,7 +54,7 @@ sweep needs `-Full` / `--full` AND a `# tidy-full-ok: <reason>` comment on the s
 
 **Linux/macOS:**
 ```bash
-cmake --preset linux-release   # or macos-release (generates compile_commands.json)
+cmake --preset linux-release -DKRATE_TEST_PCH=OFF   # or macos-release; clang-tidy cannot read the test .gch
 ./tools/run-clang-tidy.sh --target dsp
 ./tools/run-clang-tidy.sh --target dsp --fix
 ./tools/run-clang-tidy.sh --target all --full   # tidy-full-ok: LLVM upgrade check

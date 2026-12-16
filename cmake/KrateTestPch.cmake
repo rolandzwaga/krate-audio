@@ -15,10 +15,15 @@
 # (C2855) and silently unused by GCC, so those files keep the plain path.
 #
 # Usage: krate_test_pch(<test target>) AFTER every set_source_files_properties()
-# call for that target's sources. A no-op unless KRATE_TEST_PCH is ON; the CI
-# Windows configure turns it on.
+# call for that target's sources. A no-op unless KRATE_TEST_PCH is ON.
+#
+# ON by default (2026-12-16): every local preset and every CI leg builds tests
+# with it. Only a clang-tidy tree turns it OFF (the windows-ninja preset), since
+# clang-tidy cannot read the compiler's .pch / .gch files; both run-clang-tidy
+# scripts refuse a compile database that carries them. ccache caches these
+# compiles only with sloppiness pch_defines,time_macros (ci.yml env).
 
-option(KRATE_TEST_PCH "Precompile Catch2 + the standard library for every test executable" OFF)
+option(KRATE_TEST_PCH "Precompile Catch2 + the standard library for every test executable" ON)
 
 function(krate_test_pch target)
     if(NOT KRATE_TEST_PCH)
