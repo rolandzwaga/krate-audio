@@ -35,6 +35,12 @@
 #include <krate/dsp/core/note_value.h>
 #include <krate/dsp/primitives/polyblep_oscillator.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 // =============================================================================
@@ -723,3 +729,5 @@ TEST_CASE("Live edit and state load give the same view state", "[controller][vie
         CHECK(r.editorOpen == Approx(r.liveEdit).margin(1e-6));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

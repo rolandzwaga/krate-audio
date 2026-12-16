@@ -19,6 +19,12 @@
 #include <krate/dsp/effects/shimmer_delay.h>
 #include <krate/dsp/effects/multi_tap_delay.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -111,3 +117,5 @@ TEST_CASE("setDryWetMix API contract: SpectralDelay uses 0-1, others use 0-100",
         REQUIRE(delay.getDryWetMix() == Approx(50.0f).margin(0.1f));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

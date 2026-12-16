@@ -36,6 +36,12 @@
 #include <memory>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 namespace Dis = Disrumpo;
@@ -268,3 +274,5 @@ TEST_CASE("Disrumpo_SlicerHoldsEveryParameterQueue", "[disrumpo][block-rate]") {
     CHECK(static_cast<std::size_t>(count) <= Dis::Processor::kMaxParamQueues);
     controller->terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

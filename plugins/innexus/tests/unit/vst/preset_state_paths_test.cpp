@@ -28,6 +28,12 @@
 #include <string>
 #include <system_error>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("Innexus_PresetStatePaths", "[innexus][presets][state][state-paths]") {
     Krate::TestSupport::PresetStatePathsHooks<Innexus::Controller, Innexus::Processor> hooks;
     hooks.presetManager = [](Innexus::Controller& c, const std::filesystem::path& user,
@@ -204,3 +210,5 @@ TEST_CASE("Innexus: a state just under the preset cap round-trips through the br
         CHECK(manager->scanPresets().empty());
     }
 }
+
+}} // namespace KRATE_UNITY_ID

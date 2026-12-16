@@ -168,3 +168,4 @@ catch_discover_tests(profundum_tests REPORTER console)
 
 # Precompiled Catch2 + STL when KRATE_TEST_PCH is ON (cmake/KrateTestPch.cmake); after the per-source flag blocks above (P-9).
 krate_test_pch(profundum_tests)
+krate_test_unity(profundum_tests)

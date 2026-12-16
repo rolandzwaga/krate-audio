@@ -17,6 +17,12 @@
 #include <algorithm>
 #include <array>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using membrum_exciter_tests::isFiniteSample;
 using membrum_exciter_tests::runBurst;
 using membrum_exciter_tests::spectralCentroidDFT;
@@ -27,7 +33,7 @@ TEST_CASE("NoiseBurstExciter: trigger + process is allocation-free",
     Membrum::NoiseBurstExciter exc;
     exc.prepare(44100.0, 0);
     {
-        TestHelpers::AllocationScope scope;
+        ::TestHelpers::AllocationScope scope;
         exc.trigger(0.8f);
         for (int i = 0; i < 256; ++i)
             (void)exc.process(0.0f);
@@ -153,3 +159,5 @@ TEST_CASE("NoiseBurstExciter vs Impulse: first-20-ms centroid > 2x (US1-3)",
     REQUIRE(cNb  > 0.0f);
     CHECK(cNb > 2.0f * cImp);
 }
+
+}} // namespace KRATE_UNITY_ID

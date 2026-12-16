@@ -20,6 +20,12 @@
 #include <numbers>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -1853,3 +1859,5 @@ TEST_CASE("LFO: a long fade-in at 192 kHz keeps its time and level", "[lfo][bloc
     CHECK(std::abs(static_cast<double>(n) - samples) <= 1e-3 * samples);
     CHECK(worstDb < 0.05);
 }
+
+}} // namespace KRATE_UNITY_ID

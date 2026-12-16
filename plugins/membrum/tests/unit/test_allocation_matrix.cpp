@@ -9,7 +9,7 @@
 //     exception-free.
 //
 // This translation unit overrides global operator new / delete so that any
-// heap allocation made inside a TestHelpers::AllocationScope is counted.
+// heap allocation made inside a ::TestHelpers::AllocationScope is counted.
 // No other membrum test TU overrides these (verified by
 // `rg "operator new" plugins/membrum/tests` returning nothing before this
 // file was added), so there is no ODR collision in the membrum_tests binary.
@@ -32,6 +32,12 @@
 // matched set and its visibility cannot drift per-TU. See that header for the
 // two broken shapes this repo already shipped and the ASan numbers behind them.
 #include <allocation_operator_overrides.h>
+
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
 
 namespace {
 
@@ -76,8 +82,8 @@ constexpr const char* bodyName(Membrum::BodyModelType t) noexcept
 // ==============================================================================
 TEST_CASE("AllocationScope counts inside an open scope in membrum_tests", "[allocation]")
 {
-    const TestHelpers::AllocationScope scope;
-    TestHelpers::allocateObservably();
+    const ::TestHelpers::AllocationScope scope;
+    ::TestHelpers::allocateObservably();
     REQUIRE(scope.getAllocationCount() >= 1);
     REQUIRE(scope.hadAllocations());
 }
@@ -138,7 +144,7 @@ TEST_CASE("AllocationMatrix: zero heap allocs on audio-thread entries for all 36
 
             // --- noteOn() must not allocate ---------------------------------
             {
-                TestHelpers::AllocationScope scope;
+                ::TestHelpers::AllocationScope scope;
                 voice.noteOn(kVelocity);
                 const size_t count = scope.getAllocationCount();
                 INFO("noteOn() alloc count for " << label << " = " << count);
@@ -148,7 +154,7 @@ TEST_CASE("AllocationMatrix: zero heap allocs on audio-thread entries for all 36
             // --- process() block must not allocate --------------------------
             {
                 std::array<float, 512> block{};
-                TestHelpers::AllocationScope scope;
+                ::TestHelpers::AllocationScope scope;
                 voice.processBlock(block.data(), 512);
                 const size_t count = scope.getAllocationCount();
                 INFO("processBlock() alloc count for " << label << " = " << count);
@@ -157,7 +163,7 @@ TEST_CASE("AllocationMatrix: zero heap allocs on audio-thread entries for all 36
 
             // --- noteOff() must not allocate --------------------------------
             {
-                TestHelpers::AllocationScope scope;
+                ::TestHelpers::AllocationScope scope;
                 voice.noteOff();
                 const size_t count = scope.getAllocationCount();
                 INFO("noteOff() alloc count for " << label << " = " << count);
@@ -167,7 +173,7 @@ TEST_CASE("AllocationMatrix: zero heap allocs on audio-thread entries for all 36
             // --- per-sample process() path must not allocate either --------
             {
                 voice.noteOn(kVelocity);
-                TestHelpers::AllocationScope scope;
+                ::TestHelpers::AllocationScope scope;
                 for (int i = 0; i < 256; ++i)
                     (void) voice.process();
                 const size_t count = scope.getAllocationCount();
@@ -213,7 +219,7 @@ size_t allocationsOfSwap(Membrum::ExciterType exA, Membrum::BodyModelType bodyA,
     voice.setBodyModel(bodyB);
 
     std::array<float, 512> block{};
-    TestHelpers::AllocationScope scope;
+    ::TestHelpers::AllocationScope scope;
     voice.noteOn(kVelocity);
     voice.processBlock(block.data(), 512);
     return scope.getAllocationCount();
@@ -266,3 +272,5 @@ TEST_CASE("AllocationMatrix: a noteOn that swaps the exciter or body type alloca
     CHECK(exciterPairs == 42);
     CHECK(bodyPairs == 30);
 }
+
+}} // namespace KRATE_UNITY_ID

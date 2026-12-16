@@ -15,6 +15,12 @@
 
 #include <cstddef>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 constexpr std::size_t kStackLocalCeiling = 512 * 1024;  // half of Windows' 1 MB thread stack
 }
@@ -26,3 +32,5 @@ TEST_CASE("Types tests build as locals stay under half the Windows thread stack"
     CHECK(sizeof(Disrumpo::DistortionAdapter) < kStackLocalCeiling);
     CHECK(sizeof(Disrumpo::BandProcessor) < kStackLocalCeiling);
 }
+
+}} // namespace KRATE_UNITY_ID

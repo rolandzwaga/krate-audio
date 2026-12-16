@@ -46,6 +46,12 @@
 #include <span>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 
 namespace {
@@ -548,3 +554,5 @@ TEST_CASE("IterumEngine_MultiTap_PartitionInvariant", "[effects][iterum][block-r
     SECTION("prepared 2048") { iteCheckPartitions(make, process, kItePreparedLarge, morphs); }
     SECTION("prepared size does not matter") { iteCheckPreparedSize(make, process, morphs); }
 }
+
+}} // namespace KRATE_UNITY_ID

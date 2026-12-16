@@ -33,6 +33,12 @@
 #include <vector>
 #include <krate/dsp/core/db_utils.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 namespace {
@@ -275,7 +281,7 @@ TEST_CASE("UnnaturalZone Mode Stretch -- zero heap allocations on audio thread",
     voice.noteOff();
 
     {
-        TestHelpers::AllocationScope scope;
+        ::TestHelpers::AllocationScope scope;
         voice.unnaturalZone().setModeStretch(1.5f);
         voice.noteOn(0.8f);
         std::array<float, 512> block{};
@@ -604,3 +610,5 @@ TEST_CASE("Mode Stretch 1.0 renders Shell and Bell partials on their published s
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

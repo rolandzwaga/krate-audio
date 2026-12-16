@@ -39,6 +39,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Disrumpo;
 
 namespace {
@@ -217,3 +223,5 @@ TEST_CASE("Fresh Temporal nodes start in Envelope Follow mode", "[disrumpo][ui][
                 temporal.dynamicMode);
     CHECK(temporal.dynamicMode == 0);
 }
+
+}} // namespace KRATE_UNITY_ID

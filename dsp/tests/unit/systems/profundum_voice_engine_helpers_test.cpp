@@ -28,6 +28,12 @@
 #include <type_traits>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 
 // ------------------------------------------------------------------------------
@@ -482,3 +488,5 @@ TEST_CASE("VoiceEngineHelpers_DeltaBoundOnKnownSignal", "[systems][profundum][vo
     CHECK(win.end == n1 + static_cast<std::size_t>(std::llround(period)));
     CHECK(VE::voiceEngineDeltaRatio(hard, dip, win) > 1.0);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -50,6 +50,12 @@
 #include <thread>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
@@ -633,3 +639,5 @@ TEST_CASE("Kit switch: message thread and audio thread run concurrently", "[kit_
     CHECK(r.finite);
     CHECK(maxStep <= prePeak * kKsStepRatio);
 }
+
+}} // namespace KRATE_UNITY_ID

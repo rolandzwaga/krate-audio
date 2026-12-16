@@ -85,6 +85,12 @@
 // tools/lint-platform-type-literals.js).
 #include <editor_lifecycle_harness.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 // =============================================================================
 // T014 - the compile-time half of SC-004 arm 1 (FR-020)
 // =============================================================================
@@ -2213,3 +2219,5 @@ TEST_CASE("Seraphis_MacroRing_DoesNotAnimateTheCloudViewLocally", "[ui][phase11]
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

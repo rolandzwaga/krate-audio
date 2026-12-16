@@ -28,6 +28,12 @@
 #include "vst_event_list.h"
 #include "test_helpers/reverb_metrics.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 // =============================================================================
@@ -1053,3 +1059,5 @@ TEST_CASE("Processor_ReportedLatency_MatchesMeasuredDryPath", "[integration][fx]
     processor.setActive(false);
     processor.terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

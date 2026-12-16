@@ -5,6 +5,12 @@
 
 #include "uidesc_reachability.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 // Minimal uidesc: 4 control-tag defs; a template binds Gain and Mix (via
@@ -67,3 +73,5 @@ TEST_CASE("uidesc reachability: unreachable diff + allowlist", "[test_helpers][r
         CHECK(missing[0] == 999);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

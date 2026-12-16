@@ -55,6 +55,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
@@ -873,3 +879,5 @@ TEST_CASE("Body damping: getState(setState(kit)) is idempotent for the 20 factor
         CHECK(differing == 0);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

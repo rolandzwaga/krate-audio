@@ -36,6 +36,12 @@
 #include "../bodies/body_test_helpers.h"
 #include "coupling_integration_fixture.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using Catch::Approx;
@@ -1018,3 +1024,5 @@ TEST_CASE("Coupling integration: Coupling Delay sets the onset of the sympatheti
     CAPTURE(onset0, onset1, shift, expected);
     CHECK(std::abs(shift - expected) <= 1);
 }
+
+}} // namespace KRATE_UNITY_ID

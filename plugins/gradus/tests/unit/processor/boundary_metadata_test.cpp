@@ -42,6 +42,12 @@
 #include "vst_param_changes.h"
 #include "vst_event_list.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
@@ -381,3 +387,5 @@ TEST_CASE("GMF-016: delay-lane step is sampled per block (post-advance) -- pins 
         CHECK(offs[static_cast<size_t>(p)] >= ons[static_cast<size_t>(p)]);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

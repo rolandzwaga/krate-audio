@@ -7,6 +7,12 @@
 #include <atomic>
 #include <thread>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 
 
 // =============================================================================
@@ -1889,3 +1895,5 @@ TEST_CASE("ArpeggiatorCore: a sustained full chord does not overflow the pending
         CHECK_FALSE(lastWasNoteOn[pitch]);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

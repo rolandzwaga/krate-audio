@@ -28,6 +28,12 @@
 
 #include <string>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("Membrum editor open/close cycle is UAF- and leak-free",
           "[membrum][controller][ui][lifecycle]")
 {
@@ -174,3 +180,5 @@ TEST_CASE("Membrum editor survives Simple/Advanced toggles while open",
     view->release();
     REQUIRE(controller->terminate() == Steinberg::kResultOk);
 }
+
+}} // namespace KRATE_UNITY_ID

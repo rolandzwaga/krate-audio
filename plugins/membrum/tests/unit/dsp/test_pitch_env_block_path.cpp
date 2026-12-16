@@ -40,6 +40,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Membrum::BodyModelType;
@@ -577,3 +583,5 @@ TEST_CASE("Material Morph keeps the pitch envelope and tension scaling",
         CHECK(d <= 3.0e-5);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

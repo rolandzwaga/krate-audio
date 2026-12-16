@@ -75,6 +75,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Krate::DSP::EcosystemEngine;
@@ -1503,3 +1509,5 @@ TEST_CASE("Vorago_EcosystemFrame_HandlerLifecycle", "[vorago][integration][ecosy
         CHECK(cf.skipped() == s0);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

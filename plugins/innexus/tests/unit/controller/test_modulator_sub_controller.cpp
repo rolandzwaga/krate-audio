@@ -9,6 +9,12 @@
 #include "controller/modulator_sub_controller.h"
 #include "plugin_ids.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("ModulatorSubController index 0 resolves Mod.Enable to kMod1EnableId",
           "[innexus][ui][sub-controller]")
 {
@@ -131,3 +137,5 @@ TEST_CASE("ModulatorSubController returns registeredTag for unrecognized name",
     int32_t tag = sc.getTagForName("UnknownTag", 42);
     REQUIRE(tag == 42);
 }
+
+}} // namespace KRATE_UNITY_ID

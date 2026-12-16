@@ -15,6 +15,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 std::string readUidesc() {
@@ -75,3 +81,5 @@ TEST_CASE("Every automatable sweep parameter and Band.NodeBias has an editor con
     INFO("tags without an interactive control: " << list);
     REQUIRE(missing.empty());
 }
+
+}} // namespace KRATE_UNITY_ID

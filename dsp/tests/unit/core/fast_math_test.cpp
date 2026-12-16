@@ -21,6 +21,12 @@
 
 #include <krate/dsp/core/fast_math.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP::FastMath;
 using Catch::Approx;
 
@@ -150,3 +156,5 @@ TEST_CASE("fastTanh monotonically increasing", "[fast_math][tanh]") {
         prev = curr;
     }
 }
+
+}} // namespace KRATE_UNITY_ID

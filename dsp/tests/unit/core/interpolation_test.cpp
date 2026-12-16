@@ -17,6 +17,12 @@
 
 #include <krate/dsp/core/interpolation.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP::Interpolation;
 using Catch::Approx;
 
@@ -351,3 +357,5 @@ TEST_CASE("Practical use case: fractional delay", "[interpolation][US3]") {
         REQUIRE(lagrange <= 0.9f);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

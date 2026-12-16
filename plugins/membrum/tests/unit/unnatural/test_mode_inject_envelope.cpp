@@ -28,6 +28,12 @@
 #include <cmath>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr double kSampleRate = 44100.0;
@@ -141,3 +147,5 @@ TEST_CASE("DrumVoice with heavy modeInject reaches silence after its note-off", 
     // Pre-D2 this sat at a flat ~-20..-30 dBFS plateau forever.
     REQUIRE(tailDb < -60.0);
 }
+
+}} // namespace KRATE_UNITY_ID

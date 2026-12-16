@@ -28,6 +28,12 @@
 #include <cstdio>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 
 namespace {
@@ -197,3 +203,5 @@ TEST_CASE("AnchorOscillator_CpuBudget", "[systems][profundum][anchor][.perf]") {
     REQUIRE(detail::isFinite(checksum));   // keeps the render from being elided
     REQUIRE(worst <= kBudgetFraction);     // SC-018: never relaxed, never a shrunk workload (FR-064)
 }
+
+}} // namespace KRATE_UNITY_ID

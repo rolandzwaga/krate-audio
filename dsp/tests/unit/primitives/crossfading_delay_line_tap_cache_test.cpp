@@ -31,6 +31,12 @@
 #include <random>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::CrossfadingDelayLine;
 using Krate::DSP::DelayLine;
 
@@ -377,3 +383,5 @@ TEST_CASE("CrossfadingDelayLine tap cache: every read is the frozen read bit for
         CHECK(c.writeOnlySpans > 50u);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

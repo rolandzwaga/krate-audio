@@ -41,6 +41,12 @@
 #include <cstdio>
 #include <utility>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Disrumpo;
 namespace fs = std::filesystem;
 
@@ -1894,3 +1900,5 @@ TEST_CASE("Probe: morph travel and level of the re-designed morph presets", "[.]
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

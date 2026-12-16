@@ -15,8 +15,16 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("Vorago_ProcessAllocatesNothing", "[vorago][rt][process-alloc]") {
     Krate::TestSupport::ProcessAllocationHooks<Vorago::Controller, Vorago::Processor> hooks;
     hooks.factoryPresetDir = VORAGO_RESOURCES_DIR "/presets";
     Krate::TestSupport::checkProcessAllocatesNothing(hooks);
 }
+
+}} // namespace KRATE_UNITY_ID

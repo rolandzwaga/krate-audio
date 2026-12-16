@@ -16,6 +16,12 @@
 
 #include <filesystem>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("Ruinae_PresetStatePaths", "[ruinae][presets][state][state-paths]") {
     Krate::TestSupport::PresetStatePathsHooks<Ruinae::Controller, Ruinae::Processor> hooks;
     hooks.presetManager = [](Ruinae::Controller& c, const std::filesystem::path& user,
@@ -27,3 +33,5 @@ TEST_CASE("Ruinae_PresetStatePaths", "[ruinae][presets][state][state-paths]") {
     hooks.blockAutomationMoves = true;
     Krate::TestSupport::checkPresetStatePaths(hooks);
 }
+
+}} // namespace KRATE_UNITY_ID

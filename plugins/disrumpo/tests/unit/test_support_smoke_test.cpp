@@ -11,6 +11,12 @@
 #include <cstdio>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Disrumpo::TestSupport;
 
 TEST_CASE("DisrumpoRig renders a block and reports level", "[disrumpo][test-support]") {
@@ -36,3 +42,5 @@ TEST_CASE("DisrumpoRig renders a block and reports level", "[disrumpo][test-supp
     REQUIRE(Krate::DSP::detail::isFinite(rmsDb));
     REQUIRE(rmsDb > -60.0);
 }
+
+}} // namespace KRATE_UNITY_ID

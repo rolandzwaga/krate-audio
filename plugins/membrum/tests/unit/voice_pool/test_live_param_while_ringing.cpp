@@ -26,6 +26,12 @@
 #include <cstddef>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Membrum;
 using namespace Membrum::TestRig;
 
@@ -220,7 +226,7 @@ TEST_CASE("Live per-pad edit: a Level step on a ringing voice is smoothed and qu
         if (b == changeBlock)
         {
             rig.params.addChange(padId(kCrash, kPadLevel), 0.2);
-            TestHelpers::AllocationScope scope;
+            ::TestHelpers::AllocationScope scope;
             rig.proc->process(rig.data);
             allocs = scope.getAllocationCount();
         }
@@ -309,3 +315,5 @@ TEST_CASE("Live per-pad edit: the Tone Shaper edits reach only the edited pad's 
     CHECK(snareTs.getDriveAmount() == snareDrive);
     CHECK(snareTs.getFoldAmount() == snareFold);
 }
+
+}} // namespace KRATE_UNITY_ID

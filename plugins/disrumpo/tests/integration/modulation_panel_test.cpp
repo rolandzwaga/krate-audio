@@ -8,6 +8,12 @@
 
 #include "plugin_ids.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Disrumpo;
 
 // =============================================================================
@@ -57,3 +63,5 @@ TEST_CASE("Modulation panel visibility persists as controller state (FR-009)", "
     float restoredValue = savedValue;  // After load
     REQUIRE(restoredValue == 1.0f);
 }
+
+}} // namespace KRATE_UNITY_ID

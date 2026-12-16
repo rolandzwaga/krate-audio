@@ -96,6 +96,12 @@
 #include <cstring>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 // =============================================================================
 // SC-012 sub-case 6, duplicated here ON PURPOSE (plan S15.7, task T003)
 // =============================================================================
@@ -4549,3 +4555,5 @@ TEST_CASE("AtmosphereEngine_DriftWalkIsEqualInSeconds", "[atmosphere][block-rate
         REQUIRE(maxDiff <= 1e-3f * maxAbsReference);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

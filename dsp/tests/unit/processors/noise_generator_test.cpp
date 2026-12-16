@@ -32,6 +32,12 @@
 #include <vector>
 #include <numeric>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -3048,3 +3054,5 @@ TEST_CASE("NoiseGenerator: RadioStatic at 44.1 kHz is the 5 kHz RBJ low-pass, sa
     INFO("first mismatch at sample " << firstMismatch);
     CHECK(mismatches == 0);
 }
+
+}} // namespace KRATE_UNITY_ID

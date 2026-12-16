@@ -19,6 +19,12 @@
 #include <string_view>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 struct FieldPair
@@ -152,3 +158,5 @@ TEST_CASE("Generator Pad defaults equal PadConfig defaults except the documented
         CHECK(f.generator == Catch::Approx(f.padConfig).margin(1e-6));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -17,6 +17,12 @@
 #include <cmath>
 #include <numeric>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 static constexpr double kTestSR = 44100.0;
@@ -384,3 +390,5 @@ TEST_CASE("SpectralDecayEnvelope: different sample rates produce similar decay t
     INFO("At ~100ms: 44.1kHz amp=" << amp44 << ", 96kHz amp=" << amp96);
     CHECK(amp44 == Approx(amp96).margin(std::max(amp44, amp96) * 0.3f));
 }
+
+}} // namespace KRATE_UNITY_ID

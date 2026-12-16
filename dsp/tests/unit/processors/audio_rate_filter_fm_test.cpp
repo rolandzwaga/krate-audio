@@ -20,6 +20,12 @@
 #include <chrono>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -1450,3 +1456,5 @@ TEST_CASE("processBlock convenience overload for Internal/Self modes (FR-019)", 
     REQUIRE_FALSE(containsNaN(buffer.data(), kBlockSize));
     REQUIRE(calculateRMS(buffer.data(), kBlockSize) > 0.001f);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -34,6 +34,12 @@
 #include <numbers>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Membrum;
 using Krate::DSP::ModalResonatorBank;
 
@@ -320,3 +326,5 @@ TEST_CASE("N-1 spike: F_strike across material/size/strikePos", "[.diagnose_n1_a
 
     SUCCEED("diagnostic only");
 }
+
+}} // namespace KRATE_UNITY_ID

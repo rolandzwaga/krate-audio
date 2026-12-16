@@ -27,6 +27,12 @@
 #include <krate/dsp/core/db_utils.h>
 #include <krate/dsp/primitives/fft.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr double kSampleRate = 44100.0;
@@ -548,7 +554,7 @@ TEST_CASE("UnnaturalZone NonlinearCoupling -- zero heap allocations on audio thr
     for (int i = 0; i < 256; ++i) (void) coupling.processSample(0.5f);
 
     {
-        TestHelpers::AllocationScope scope;
+        ::TestHelpers::AllocationScope scope;
         for (int i = 0; i < 2048; ++i)
             (void) coupling.processSample(0.5f + 0.1f * std::sin(0.01f * i));
         const size_t count = scope.getAllocationCount();
@@ -556,3 +562,5 @@ TEST_CASE("UnnaturalZone NonlinearCoupling -- zero heap allocations on audio thr
         CHECK(count == 0u);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -24,6 +24,12 @@
 #include <numeric>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -1370,3 +1376,5 @@ TEST_CASE("SC-008: Sample rate range 44100-192000 Hz works correctly",
         REQUIRE(peak <= 2.0f);  // Should be bounded
     }
 }
+
+}} // namespace KRATE_UNITY_ID

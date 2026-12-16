@@ -37,6 +37,12 @@
 #include <string>
 #include <utility>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 std::string toAsciiString(const Steinberg::Vst::String128 s) {
@@ -288,3 +294,5 @@ TEST_CASE("Vorago_ParamDenormRoundTrip", "[vorago][params]") {
         REQUIRE(controller->terminate() == Steinberg::kResultOk);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

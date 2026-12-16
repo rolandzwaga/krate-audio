@@ -33,6 +33,12 @@
 // omitted the nothrow forms and default visibility).
 #include <allocation_operator_overrides.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 
 using Catch::Approx;
 
@@ -917,3 +923,5 @@ TEST_CASE("LiveAnalysisPipeline gate decision does not depend on the push size",
         checkGatePartitionsAgree(gappedTone(100.0f, 0.01f, 1.5, 0.55, 0.95), {32, 64});
     }
 }
+
+}} // namespace KRATE_UNITY_ID

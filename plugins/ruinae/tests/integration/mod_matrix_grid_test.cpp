@@ -40,6 +40,12 @@
 #include <cstring>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::Plugins;
 
@@ -1730,3 +1736,5 @@ TEST_CASE("ModMatrix_AmountDrag_OneGesture", "[modmatrix][controller]") {
     CHECK(rig.param(modSlotAmountId(0)) == Approx(amountNorm).margin(1e-6));
     CHECK(rig.host.lastPerformed(amountId) == Approx(amountNorm).margin(1e-6));
 }
+
+}} // namespace KRATE_UNITY_ID

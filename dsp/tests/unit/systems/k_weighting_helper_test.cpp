@@ -26,6 +26,12 @@
 #include <iostream>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Krate::DSP::TestUtils::KWeightingCoefficients;
@@ -102,3 +108,5 @@ TEST_CASE("KWeighting_ReferenceLevels", "[systems][profundum][k-weighting]") {
         CHECK(std::abs(r - ref48) <= 0.1);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

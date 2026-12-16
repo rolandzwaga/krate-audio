@@ -25,6 +25,12 @@
 #include <cstdio>
 #include <utility>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 
 namespace {
@@ -85,3 +91,5 @@ TEST_CASE("DCBlocker recovers after one NaN / +Inf sample", "[dc_blocker][nonfin
         REQUIRE(std::abs(y) <= 1.0f);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

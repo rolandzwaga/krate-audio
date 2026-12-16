@@ -18,6 +18,12 @@
 #include <vector>
 #include <numeric>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -1143,3 +1149,5 @@ TEST_CASE("DiodeClipper performance benchmark (SC-005)", "[diode_clipper][!bench
     // Note: Actual CPU measurement requires profiling tools
     // This benchmark provides timing data for manual verification
 }
+
+}} // namespace KRATE_UNITY_ID

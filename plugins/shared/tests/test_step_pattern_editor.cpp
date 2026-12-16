@@ -7,6 +7,12 @@
 
 #include "ui/step_pattern_editor.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::Plugins;
 using namespace VSTGUI;
 using Catch::Approx;
@@ -537,3 +543,5 @@ TEST_CASE("barAreaTopOffset default 0.0 preserves existing bar area (backward-co
     float expectedTop = static_cast<float>(vs.top) + StepPatternEditor::kPhaseOffsetHeight;
     REQUIRE(static_cast<float>(barArea.top) == Approx(expectedTop).margin(0.01f));
 }
+
+}} // namespace KRATE_UNITY_ID

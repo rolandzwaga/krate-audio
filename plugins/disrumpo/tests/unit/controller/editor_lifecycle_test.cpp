@@ -49,6 +49,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 /// Records the address of every view it is registered on when that view is deleted.
@@ -924,3 +930,5 @@ TEST_CASE("Note value lists are the shared dropdown with its default", "[disrump
     CHECK(wrong == 0);
     c.terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

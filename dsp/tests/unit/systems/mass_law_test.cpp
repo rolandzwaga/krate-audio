@@ -33,6 +33,12 @@
 #include <random>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 
 namespace {
@@ -576,3 +582,5 @@ TEST_CASE("MassLaw_NoAllocation", "[systems][profundum][mass-law]") {
                 static_cast<double>(sink));
     REQUIRE(count == 0);
 }
+
+}} // namespace KRATE_UNITY_ID

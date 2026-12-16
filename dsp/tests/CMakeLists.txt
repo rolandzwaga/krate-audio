@@ -1541,4 +1541,5 @@ catch_discover_tests(dsp_ieee_tests REPORTER console)
 # above, so the -fno-fast-math sources are excluded from the PCH.
 foreach(_t dsp_core_tests dsp_primitives_tests dsp_processors_tests dsp_systems_tests dsp_effects_tests)
     krate_test_pch(${_t})
+    krate_test_unity(${_t})
 endforeach()

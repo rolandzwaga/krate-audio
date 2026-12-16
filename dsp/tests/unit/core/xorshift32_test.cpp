@@ -14,6 +14,12 @@
 #include <cstdint>
 #include <set>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 // =============================================================================
@@ -188,3 +194,5 @@ TEST_CASE("XorShift32 default state is non-zero", "[xorshift32][core]")
     uint32_t val = rng.next();
     REQUIRE(val != 0);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -37,6 +37,12 @@
 #include <cstring>
 #include <string>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 // NaN/Inf check that survives -ffast-math: the shared detail::isFinite reads the bits through db_utils.h's
@@ -441,7 +447,7 @@ TEST_CASE("ExciterBodyMatrix144: all 168 combos audible finite bounded alloc-fre
                     BlockStats stats{};
                     std::size_t allocCount = 0;
                     {
-                        TestHelpers::AllocationScope scope;
+                        ::TestHelpers::AllocationScope scope;
                         voice.noteOn(kVelocity100);
                         stats = processAndCollect(voice, kProcessSamples);
                         allocCount = scope.getAllocationCount();
@@ -478,3 +484,5 @@ TEST_CASE("ExciterBodyMatrix144: all 168 combos audible finite bounded alloc-fre
     CHECK(tested == kNumExciters * kNumBodies * 4);
     CHECK(passed == kNumExciters * kNumBodies * 4);
 }
+
+}} // namespace KRATE_UNITY_ID

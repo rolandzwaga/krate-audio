@@ -58,6 +58,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Membrum::TestRig::FactoryKit;
@@ -427,3 +433,6 @@ MEMBRUM_FACTORY_TAIL(16)
 MEMBRUM_FACTORY_TAIL(17)
 MEMBRUM_FACTORY_TAIL(18)
 MEMBRUM_FACTORY_TAIL(19)
+
+}} // namespace KRATE_UNITY_ID
+#undef MEMBRUM_FACTORY_TAIL

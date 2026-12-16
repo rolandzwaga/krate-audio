@@ -46,6 +46,12 @@
 #include <typeinfo>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using VSTGUI::CControl;
@@ -789,3 +795,5 @@ TEST_CASE("Iterum mode panels with a Sync sub-controller rebuild and close witho
         REQUIRE(controller->terminate() == Steinberg::kResultOk);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

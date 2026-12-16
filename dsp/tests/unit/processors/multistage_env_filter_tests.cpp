@@ -21,6 +21,12 @@
 #include <cmath>
 #include <numbers>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -2035,3 +2041,5 @@ TEST_CASE("MultiStageEnvelopeFilter: a long stage at 192 kHz keeps its time",
         CHECK(std::abs(static_cast<double>(n) - expected) <= 1e-3 * expected);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -24,6 +24,12 @@
 #include <cstdint>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::KeytrackedTilt;
 
 namespace {
@@ -191,3 +197,5 @@ TEST_CASE("KeytrackedTilt_ClampAndReset", "[processors][profundum][shape-charact
     t.reset();
     CHECK(t.process(0.0f) == 0.0f);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -14,6 +14,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 const VSTGUI::CColor kSliderFrame(58, 58, 70);
@@ -61,3 +67,5 @@ TEST_CASE("MultiTap Copy and Reset pattern buttons use the dark-theme colours", 
         checkStyle(*button);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

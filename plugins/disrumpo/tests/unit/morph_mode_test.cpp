@@ -18,6 +18,12 @@
 #include "dsp/morph_node.h"
 #include "dsp/distortion_types.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 // =============================================================================
@@ -458,3 +464,5 @@ TEST_CASE("MorphEngine mode switching produces different weights", "[morph][mode
     REQUIRE(sum2DP == Approx(1.0f).margin(0.001f));
     REQUIRE(sum2DR == Approx(1.0f).margin(0.001f));
 }
+
+}} // namespace KRATE_UNITY_ID

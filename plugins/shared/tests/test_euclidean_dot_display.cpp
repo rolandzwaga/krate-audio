@@ -14,6 +14,12 @@
 #include "ui/euclidean_dot_display.h"
 #include <krate/dsp/core/euclidean_pattern.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::Plugins;
 using Krate::DSP::EuclideanPattern;
 
@@ -218,3 +224,5 @@ TEST_CASE("Euclidean pattern consistency across parameter orderings",
         display2.getHits(), display2.getSteps(), display2.getRotation());
     REQUIRE(pattern1 == pattern2);
 }
+
+}} // namespace KRATE_UNITY_ID

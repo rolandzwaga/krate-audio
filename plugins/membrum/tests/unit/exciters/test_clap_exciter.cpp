@@ -21,6 +21,12 @@
 #include <cmath>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using membrum_exciter_tests::isFiniteSample;
 
 namespace {
@@ -127,10 +133,12 @@ TEST_CASE("ClapExciter: trigger + process is allocation-free",
     Membrum::ClapExciter exc;
     exc.prepare(48000.0, 0);
     {
-        TestHelpers::AllocationScope scope;
+        ::TestHelpers::AllocationScope scope;
         exc.trigger(0.8f);
         for (int i = 0; i < 2400; ++i)
             (void)exc.process(0.0f);
         CHECK(scope.getAllocationCount() == 0);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

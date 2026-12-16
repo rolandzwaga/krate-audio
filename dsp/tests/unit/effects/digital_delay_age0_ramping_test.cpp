@@ -18,6 +18,12 @@
 #include <cmath>
 #include <algorithm>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -189,3 +195,5 @@ TEST_CASE("DigitalDelay Age 0% early samples show ramping pattern",
     // Should be stable (no ramping)
     REQUIRE(std::abs(mean_450_460 - mean_1000_1010) < 0.01f);
 }
+
+}} // namespace KRATE_UNITY_ID

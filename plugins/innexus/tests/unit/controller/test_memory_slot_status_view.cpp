@@ -9,6 +9,12 @@
 #include "controller/views/memory_slot_status_view.h"
 #include "controller/display_data.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Innexus::MemorySlotStatusView;
 using Innexus::DisplayData;
 
@@ -91,3 +97,5 @@ TEST_CASE("MemorySlotStatusView isSlotOccupied out-of-range returns false", "[in
     REQUIRE(view.isSlotOccupied(8) == false);
     REQUIRE(view.isSlotOccupied(100) == false);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -8,6 +8,12 @@
 
 #include <krate/dsp/core/pitch_utils.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -544,3 +550,5 @@ TEST_CASE("CentsToPitchRatioFast_MatchesExp2OnItsDomain", "[pitch_utils][seraphi
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

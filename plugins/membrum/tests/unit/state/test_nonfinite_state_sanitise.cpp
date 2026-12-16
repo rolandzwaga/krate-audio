@@ -48,6 +48,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using Krate::DSP::detail::isFinite;
@@ -638,3 +644,5 @@ TEST_CASE("NaN barrier: one NaN voice does not latch the coupling limiter or the
     CHECK(std::abs(peakGot - peakRef) <= 0.1);
     CHECK(std::abs(rmsGot - rmsRef) <= 0.1);
 }
+
+}} // namespace KRATE_UNITY_ID

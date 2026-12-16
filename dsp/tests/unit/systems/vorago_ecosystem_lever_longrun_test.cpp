@@ -43,6 +43,12 @@
 #include <memory>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Krate::DSP::VoragoEngine;
@@ -205,3 +211,5 @@ TEST_CASE("VoragoVoice_EcosystemLeverClickFreeNatural", "[systems][vorago][long]
     REQUIRE(onBoundaryL == 0u);
     REQUIRE(onBoundaryR == 0u);
 }
+
+}} // namespace KRATE_UNITY_ID

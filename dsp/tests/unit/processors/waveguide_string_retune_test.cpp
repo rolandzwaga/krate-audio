@@ -44,6 +44,12 @@
 #include <numbers>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 
 namespace {
@@ -616,3 +622,5 @@ TEST_CASE("WaveguideString_AllpassLoop_GlideOfALosslessBrightStringIsClickFree",
          << (clicks.empty() ? std::size_t{0} : clicks.front().sampleIndex));
     CHECK(clicks.empty());
 }
+
+}} // namespace KRATE_UNITY_ID

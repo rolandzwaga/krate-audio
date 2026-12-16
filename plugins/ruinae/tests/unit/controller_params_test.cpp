@@ -37,6 +37,12 @@
 #include <fstream>
 #include <sstream>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
@@ -823,3 +829,5 @@ TEST_CASE("Gain Compensation is a hidden legacy parameter", "[controller][params
     CHECK(uidesc.find("control-tag=\"SettingsGainCompensation\"") == std::string::npos);
     CHECK(uidesc.find("title=\"Gain Compensation\"") == std::string::npos);
 }
+
+}} // namespace KRATE_UNITY_ID

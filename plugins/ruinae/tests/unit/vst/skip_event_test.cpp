@@ -31,6 +31,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 // -----------------------------------------------------------------------------
@@ -350,3 +356,5 @@ TEST_CASE("Skip highlight uses each lane's own step and covers all eight lanes",
     REQUIRE(skipsWhereGateDiffersFromVelocity > 0);
     REQUIRE(skipsWhereRatchetDiffersFromModifier > 0);
 }
+
+}} // namespace KRATE_UNITY_ID

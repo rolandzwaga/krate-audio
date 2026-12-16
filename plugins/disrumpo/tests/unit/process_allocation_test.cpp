@@ -27,6 +27,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("Disrumpo_ProcessAllocatesNothing", "[disrumpo][rt][process-alloc]") {
     Krate::TestSupport::ProcessAllocationHooks<Disrumpo::Controller, Disrumpo::Processor> hooks;
     hooks.factoryPresetDir = DISRUMPO_RESOURCES_DIR "/presets";
@@ -188,3 +194,5 @@ TEST_CASE("Disrumpo: DistortionAdapter::setProcessingRate allocates nothing for 
     INFO(switches << " rate switches; allocating:" << report.str());
     CHECK(allocating.empty());
 }
+
+}} // namespace KRATE_UNITY_ID

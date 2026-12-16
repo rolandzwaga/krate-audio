@@ -12,6 +12,12 @@
 #include "parameters/digital_params.h"
 #include "public.sdk/source/vst/vstparameters.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Iterum;
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -185,3 +191,5 @@ TEST_CASE("Width parameter is thread-safe", "[vst][parameter][digital][width][at
         REQUIRE(params.width.load() == Approx(150.0f));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

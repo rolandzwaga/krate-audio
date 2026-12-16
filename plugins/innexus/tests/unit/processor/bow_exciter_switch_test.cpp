@@ -19,6 +19,12 @@
 #include <memory>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("Switching Impact to Bow mid-note does not crash",
           "[innexus][voice][bow][exciter_switch]")
 {
@@ -190,3 +196,5 @@ TEST_CASE("Bow Oversampling saved in state reaches every voice's bow exciter",
             REQUIRE_FALSE(loader->testVoiceBowOversampling(v));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

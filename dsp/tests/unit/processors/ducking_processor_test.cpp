@@ -19,6 +19,12 @@
 #include <cmath>
 #include <numbers>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -1021,3 +1027,5 @@ TEST_CASE("SC-008: Zero latency", "[ducking][SC]") {
 
     REQUIRE(ducker.getLatency() == 0);
 }
+
+}} // namespace KRATE_UNITY_ID

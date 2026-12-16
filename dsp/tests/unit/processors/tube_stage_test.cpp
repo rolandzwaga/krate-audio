@@ -30,6 +30,12 @@
 #include <chrono>
 #include <limits>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -1081,3 +1087,5 @@ TEST_CASE("TubeStage maximum drive produces heavy saturation without overflow", 
     INFO("THD at +24dB drive: " << (thd * 100.0f) << "%");
     REQUIRE(thd > 0.05f);  // > 5% THD indicates heavy saturation
 }
+
+}} // namespace KRATE_UNITY_ID

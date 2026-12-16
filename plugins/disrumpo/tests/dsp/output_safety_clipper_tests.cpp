@@ -14,6 +14,12 @@
 #include <numbers>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Disrumpo::OutputSafetyClipper;
 
 namespace {
@@ -126,3 +132,5 @@ TEST_CASE("Output safety clipper is bit-exact again once a clipped burst has pas
     for (size_t i = x.size() - static_cast<size_t>(kSr); i < x.size(); ++i) differing += (y[i] == x[i]) ? 0u : 1u;
     CHECK(differing == 0u);
 }
+
+}} // namespace KRATE_UNITY_ID

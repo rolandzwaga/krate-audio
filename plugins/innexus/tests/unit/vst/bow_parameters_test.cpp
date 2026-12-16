@@ -8,6 +8,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("Bow parameter IDs are correctly defined", "[vst][innexus][bow]")
 {
     SECTION("kBowPressureId is defined and in 820-829 range")
@@ -58,3 +64,5 @@ TEST_CASE("Bow parameter IDs are correctly defined", "[vst][innexus][bow]")
         REQUIRE(Innexus::kBowPressureId != Innexus::kWaveguidePickPositionId);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

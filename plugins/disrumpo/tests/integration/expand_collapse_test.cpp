@@ -9,6 +9,12 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 // Note: Full integration testing requires VSTGUI infrastructure which is
 // difficult to unit test. These tests verify the underlying parameter and
 // state logic that drives the expand/collapse behavior.
@@ -294,3 +300,5 @@ TEST_CASE("Rapid expand/collapse sequence maintains state consistency", "[integr
         REQUIRE(animationStartHeight < animationEndHeight);  // Moving upward
     }
 }
+
+}} // namespace KRATE_UNITY_ID

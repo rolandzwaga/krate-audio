@@ -23,6 +23,12 @@
 #include <numeric>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -1763,3 +1769,5 @@ TEST_CASE("MultiTap keeps the dry signal exact in a block longer than 8192 sampl
     }
     CHECK(worst < 1e-6f);
 }
+
+}} // namespace KRATE_UNITY_ID

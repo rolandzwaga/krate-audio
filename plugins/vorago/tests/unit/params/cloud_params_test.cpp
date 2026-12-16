@@ -37,6 +37,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Catch::Approx;
@@ -363,3 +369,5 @@ TEST_CASE("Vorago_CloudParamsContract", "[vorago][params]") {
         REQUIRE(V::formatCloudParam(299, 0.5, text) == Steinberg::kResultFalse);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

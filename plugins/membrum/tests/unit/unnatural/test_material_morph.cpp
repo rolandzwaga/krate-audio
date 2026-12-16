@@ -22,6 +22,12 @@
 #include <vector>
 #include <krate/dsp/core/db_utils.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 namespace {
@@ -185,7 +191,7 @@ TEST_CASE("UnnaturalZone MaterialMorph -- zero heap allocations on audio thread"
     for (int i = 0; i < 128; ++i) (void) morph.process();
 
     {
-        TestHelpers::AllocationScope scope;
+        ::TestHelpers::AllocationScope scope;
         morph.trigger();
         for (int i = 0; i < 4096; ++i) (void) morph.process();
         const size_t count = scope.getAllocationCount();
@@ -193,3 +199,5 @@ TEST_CASE("UnnaturalZone MaterialMorph -- zero heap allocations on audio thread"
         CHECK(count == 0u);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

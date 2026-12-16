@@ -32,6 +32,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::Plugins::kEditorZoomSteps;
 using Krate::TestSupport::ScopedSettingsDirRedirect;
 
@@ -431,3 +437,5 @@ TEST_CASE("EditorZoom probe: the whole contract holds for an editor with two zoo
     Krate::TestSupport::exerciseEditorZoom(controller, writeZoomUidesc(),
                                            {.pluginName = kPluginName, .templateName = "editor", .controls = 2});
 }
+
+}} // namespace KRATE_UNITY_ID

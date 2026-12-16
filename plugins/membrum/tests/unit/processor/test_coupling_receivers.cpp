@@ -46,6 +46,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
@@ -494,8 +500,8 @@ TEST_CASE("Receiver coupling allocates nothing on the audio thread",
 
     // The detector counts in this binary.
     {
-        TestHelpers::ThreadScopedAllocationScope probe;
-        TestHelpers::allocateObservably();
+        ::TestHelpers::ThreadScopedAllocationScope probe;
+        ::TestHelpers::allocateObservably();
         REQUIRE(probe.getAllocationCount() > 0);
     }
 
@@ -506,7 +512,7 @@ TEST_CASE("Receiver coupling allocates nothing on the audio thread",
     REQUIRE(fix.processor.receiversForTest().isRinging());
 
     {
-        TestHelpers::ThreadScopedAllocationScope scope;
+        ::TestHelpers::ThreadScopedAllocationScope scope;
         for (int b = 0; b < 50; ++b)
             fix.processBlock();
         CHECK(scope.getAllocationCount() == 0);
@@ -526,7 +532,7 @@ TEST_CASE("Receiver coupling allocates nothing on the audio thread",
     REQUIRE(fix.processor.notify(msg) == kResultOk);
     fix.events.addNoteOn(36, 1.0f);
     {
-        TestHelpers::ThreadScopedAllocationScope scope;
+        ::TestHelpers::ThreadScopedAllocationScope scope;
         for (int b = 0; b < 20; ++b)
         {
             fix.processBlock();
@@ -767,3 +773,5 @@ TEST_CASE("Snare-wire band keeps its level at every sample rate in the processor
         CHECK(std::abs(db) <= 0.5);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

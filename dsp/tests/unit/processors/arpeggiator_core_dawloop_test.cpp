@@ -7,6 +7,12 @@
 #include <cstdlib>
 #include <string>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 
 
 TEST_CASE("ArpeggiatorCore: ratchet on step 0 stays aligned after DAW loop",
@@ -544,3 +550,5 @@ TEST_CASE("syncToMusicalPosition keeps swing timing at every block size",
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

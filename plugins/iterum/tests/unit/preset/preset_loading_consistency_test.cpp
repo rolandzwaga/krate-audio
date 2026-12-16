@@ -28,6 +28,12 @@
 #include "parameters/multitap_params.h"
 #include "parameters/note_value_ui.h"  // For kNoteValueDropdownCount
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using Catch::Approx;
 
@@ -465,3 +471,5 @@ TEST_CASE("A state saved before Tape had sync loads Tape on free time", "[preset
     { Iterum::TapeState state49; Iterum::readTapeSyncState(state49, controllerReader); Iterum::tapeSyncStateToController(state49, [&](Steinberg::Vst::ParamID id, double value) { controller.setParamNormalized(id, value); }); }
     REQUIRE(controller.paramValues[Iterum::kTapeTimeModeId] == Approx(0.0));
 }
+
+}} // namespace KRATE_UNITY_ID

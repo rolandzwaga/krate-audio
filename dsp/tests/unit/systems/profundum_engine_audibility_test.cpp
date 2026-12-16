@@ -47,6 +47,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using namespace Krate::DSP::ProfundumAudibility;
 
@@ -203,3 +209,5 @@ TEST_CASE("VoiceEngine_MotionMassSwellSmoke", "[systems][profundum][voice-engine
     REQUIRE(auFinite(w.dNlP2p));
     REQUIRE(w.dNlP2p >= kAuBarDb);
 }
+
+}} // namespace KRATE_UNITY_ID

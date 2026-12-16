@@ -36,6 +36,12 @@
 #include <filesystem>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using Catch::Approx;
@@ -374,3 +380,5 @@ TEST_CASE("State: macro-driven couplingAmount survives save-load",
 
 // (The version-5 migration, its sound and its macro positions, is pinned in
 // test_macro_offsets.cpp.)
+
+}} // namespace KRATE_UNITY_ID

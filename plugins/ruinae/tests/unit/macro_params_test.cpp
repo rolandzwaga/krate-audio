@@ -17,6 +17,12 @@
 #include "base/source/fstreamer.h"
 #include <memory>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 // =============================================================================
@@ -149,3 +155,5 @@ TEST_CASE("Macro params controller load maps values correctly", "[macro_params][
     REQUIRE(calls[3].id == Ruinae::kMacro4ValueId);
     REQUIRE(calls[3].value == Approx(0.01).margin(0.001));
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -38,6 +38,12 @@
 #include <memory>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr double kSr = 48000.0;
@@ -502,3 +508,5 @@ TEST_CASE("Held Mode Inject: a Membrane pad with modeInject 0.5 holds until the 
         CHECK(std::abs(t60 / kT60 - 1.0) <= 0.10);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

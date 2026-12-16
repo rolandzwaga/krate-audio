@@ -13,6 +13,12 @@
 
 #include <cmath>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -205,3 +211,5 @@ TEST_CASE("Round-trip for negative curve amount", "[curve_table][core]") {
     REQUIRE(recovered == Approx(-0.5f).margin(0.2f));
     REQUIRE(recovered < 0.0f);  // Same sign preserved
 }
+
+}} // namespace KRATE_UNITY_ID

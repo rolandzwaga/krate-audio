@@ -18,6 +18,12 @@
 #include <cstdint>
 #include <type_traits>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::NoteMemory;
 
 namespace {
@@ -235,3 +241,5 @@ TEST_CASE("NoteMemory_ResolverTable", "[processors][profundum][note-memory]")
         CHECK(fresh.retrigger() == Retrigger::Reset);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

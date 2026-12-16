@@ -33,6 +33,12 @@
 #include "vst_param_changes.h"
 #include "vst_event_list.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using Catch::Approx;
@@ -614,3 +620,5 @@ TEST_CASE("Memory Slot ADSR: evolution engine smooth ADSR interpolation across s
     REQUIRE(interp.adsrAttackMs == Approx(1000.0f).margin(1.0f));
     REQUIRE(interp.adsrSustainLevel == Approx(0.8f).margin(0.01f));
 }
+
+}} // namespace KRATE_UNITY_ID

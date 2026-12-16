@@ -5,6 +5,12 @@
 #include "arpeggiator_core_test_helpers.h"
 #include <algorithm>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 
 
 // =============================================================================
@@ -2408,3 +2414,5 @@ TEST_CASE("GMF-009: gate NoteOff never precedes its own humanized NoteOn (short 
     INFO("gate NoteOffs sorting before their own NoteOn: " << inverted);
     CHECK(inverted == 0);
 }
+
+}} // namespace KRATE_UNITY_ID

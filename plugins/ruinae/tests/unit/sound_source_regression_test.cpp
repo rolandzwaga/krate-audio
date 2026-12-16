@@ -20,6 +20,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace RuinaeAuditRig;
 
 namespace {
@@ -398,3 +404,8 @@ TEST_CASE("SoundSource comb delay glides to a stepped cutoff and lands within 5 
         CHECK(delay.back() == delay[at5ms]);
     }
 }
+
+}} // namespace KRATE_UNITY_ID
+#undef OSC_REGRESSION_CASE
+#undef FILTER_REGRESSION_CASE
+#undef DIST_REGRESSION_CASE

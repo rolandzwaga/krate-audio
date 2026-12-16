@@ -36,6 +36,12 @@
 #include <numeric>
 #include <algorithm>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using Catch::Approx;
@@ -929,3 +935,5 @@ TEST_CASE("Innexus_FirstNoteAfterActivationPlaysLoadedLevels", "[innexus][proces
         CHECK(harmonic < 1.5f);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

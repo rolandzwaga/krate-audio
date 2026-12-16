@@ -21,6 +21,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Disrumpo;
 
 // ==============================================================================
@@ -113,3 +119,5 @@ TEST_CASE("Global control parameter IDs are correctly encoded", "[global][encodi
         REQUIRE(paramId == 3844);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

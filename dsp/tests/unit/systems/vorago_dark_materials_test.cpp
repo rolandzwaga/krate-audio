@@ -52,6 +52,12 @@
 #include <sstream>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using CB = Krate::DSP::ContinuousBody;
@@ -509,3 +515,5 @@ TEST_CASE("ContinuousBody_DarkMaterialsSpectral", "[systems][vorago][long]")
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

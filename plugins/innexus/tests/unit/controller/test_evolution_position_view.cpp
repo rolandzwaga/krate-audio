@@ -11,6 +11,12 @@
 #include "controller/views/evolution_position_view.h"
 #include "controller/display_data.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 TEST_CASE("EvolutionPositionView construction does not crash",
@@ -74,3 +80,5 @@ TEST_CASE("EvolutionPositionView showGhost tracks evolutionActive parameter",
     view.updateData(data, false);
     REQUIRE(view.getShowGhost() == false);
 }
+
+}} // namespace KRATE_UNITY_ID

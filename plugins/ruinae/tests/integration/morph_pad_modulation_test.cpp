@@ -35,6 +35,12 @@
 #include "vst_param_changes.h"
 #include "vst_event_list.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using Krate::DSP::RuinaeModDest;
 using Krate::DSP::ModSource;
@@ -395,3 +401,5 @@ TEST_CASE("Engine getGlobalModOffset persists after processBlock returns",
     // The modulated position should differ from base
     REQUIRE(std::abs(modulatedX - baseX) > 0.001f);
 }
+
+}} // namespace KRATE_UNITY_ID

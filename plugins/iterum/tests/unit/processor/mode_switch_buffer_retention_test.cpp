@@ -32,6 +32,12 @@
 #include <numeric>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -395,3 +401,5 @@ TEST_CASE("Continuous drum loop with mode switching - clean reset",
     REQUIRE(returnPeak < 0.001f);
     REQUIRE(returnRms < 0.001f);
 }
+
+}} // namespace KRATE_UNITY_ID

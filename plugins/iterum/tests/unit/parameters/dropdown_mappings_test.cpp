@@ -13,6 +13,12 @@
 #include <catch2/catch_approx.hpp>
 #include "parameters/dropdown_mappings.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;         // For enum types (BBDChipModel, LRRatio, etc.)
 using namespace Iterum::Parameters;  // For mapping functions (getBBDEraFromDropdown, etc.)
 
@@ -294,3 +300,5 @@ TEST_CASE("All dropdown mappings are exhaustive and consistent", "[dsp][core]") 
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

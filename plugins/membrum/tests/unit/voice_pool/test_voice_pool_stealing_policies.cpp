@@ -18,6 +18,12 @@
 #include <cstdint>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr double kSampleRate = 44100.0;
@@ -357,3 +363,5 @@ TEST_CASE("VoicePool stealing: Quietest victim does not depend on the render-cal
         CHECK(maxDiff <= 1.0e-4f * peak);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -27,6 +27,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Membrum::KitTest;
 
 namespace {
@@ -215,3 +221,5 @@ TEST_CASE("Factory kicks: 808, 909 and Trap are distinct", "[preset][kick_pitch]
     CHECK_FALSE(isNearDuplicate(k808.feat, kTrap.feat));
     CHECK_FALSE(isNearDuplicate(k909.feat, kTrap.feat));
 }
+
+}} // namespace KRATE_UNITY_ID

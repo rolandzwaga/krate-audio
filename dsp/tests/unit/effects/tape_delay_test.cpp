@@ -22,6 +22,12 @@
 #include <memory>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -1610,3 +1616,5 @@ TEST_CASE("BR-166 tape splice click keeps its 44.1 kHz level and spectrum at eve
         CHECK(std::abs(c.centroidHz / ref.centroidHz - 1.0) <= 0.05);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

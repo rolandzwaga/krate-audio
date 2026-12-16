@@ -36,6 +36,12 @@
 #include <cmath>
 #include <cstring>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Membrum;
 
 namespace {
@@ -48,9 +54,9 @@ double renderHitEnergy(float morphEnabled, float morphStart, float morphEnd)
     VoicePool pool;
     pool.prepare(44100.0, kBlockSize);
     pool.setMaxPolyphony(1);
-    TestHelpers::setAllPadsBodyModel(pool, BodyModelType::Membrane);
-    TestHelpers::setAllPadsExciterType(pool, ExciterType::Impulse);
-    TestHelpers::setAllPadsVoiceParams(pool,
+    Membrum::TestHelpers::setAllPadsBodyModel(pool, BodyModelType::Membrane);
+    Membrum::TestHelpers::setAllPadsExciterType(pool, ExciterType::Impulse);
+    Membrum::TestHelpers::setAllPadsVoiceParams(pool,
         /*material*/0.5f, /*size*/0.5f, /*decay*/0.5f,
         /*strikePos*/0.3f, /*level*/0.8f);
 
@@ -120,9 +126,9 @@ TEST_CASE("Material parameter (Phase 11): static material 0 vs 1 produce audibly
         VoicePool pool;
         pool.prepare(44100.0, kBlockSize);
         pool.setMaxPolyphony(1);
-        TestHelpers::setAllPadsBodyModel(pool, BodyModelType::Membrane);
-        TestHelpers::setAllPadsExciterType(pool, ExciterType::Impulse);
-        TestHelpers::setAllPadsVoiceParams(pool,
+        Membrum::TestHelpers::setAllPadsBodyModel(pool, BodyModelType::Membrane);
+        Membrum::TestHelpers::setAllPadsExciterType(pool, ExciterType::Impulse);
+        Membrum::TestHelpers::setAllPadsVoiceParams(pool,
             material, /*size*/0.5f, /*decay*/0.5f,
             /*strikePos*/0.3f, /*level*/0.8f);
         pool.setPadConfigField(0, kPadMorphEnabled, 0.0f);
@@ -155,3 +161,5 @@ TEST_CASE("Material parameter (Phase 11): static material 0 vs 1 produce audibly
     REQUIRE(larger > 0.0);
     CHECK(diff / larger > 0.05);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -17,6 +17,12 @@
 #include <limits>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -1505,3 +1511,5 @@ TEST_CASE("FilterFeedbackMatrix impulse decay verification", "[FilterFeedbackMat
         REQUIRE(time_90 >= time_00);  // At minimum, should not be shorter
     }
 }
+
+}} // namespace KRATE_UNITY_ID

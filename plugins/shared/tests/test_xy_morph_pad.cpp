@@ -15,6 +15,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::Plugins;
 using namespace VSTGUI;
 using Catch::Approx;
@@ -320,3 +326,5 @@ TEST_CASE("Coordinate round-trip with non-zero origin", "[xy_morph_pad][coord][r
     REQUIRE(normX == Approx(0.6f).margin(0.01f));
     REQUIRE(normY == Approx(0.4f).margin(0.01f));
 }
+
+}} // namespace KRATE_UNITY_ID

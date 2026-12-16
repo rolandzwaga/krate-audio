@@ -19,6 +19,12 @@
 #include <numbers>
 #include <chrono>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -1140,3 +1146,5 @@ TEST_CASE("EnvelopeFilter performance - less than 100ns per sample (SC-015)", "[
     // Informational: Report actual performance
     INFO("Performance: " << nsPerSample << " ns/sample");
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -35,6 +35,12 @@
 #include <unistd.h>  // getpid
 #endif
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("Gradus editor open/close cycle is UAF- and leak-free",
           "[gradus][controller][ui][lifecycle]")
 {
@@ -257,3 +263,5 @@ TEST_CASE("Gradus footer captions sit clear of their audition controls", "[gradu
     }
     controller.terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

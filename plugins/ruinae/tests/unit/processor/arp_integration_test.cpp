@@ -40,6 +40,12 @@
 #include "vst_event_list.h"
 #include <memory>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 /// The controller's load of one arp pack: the one reader (loadArpParams, which
 /// readComponentState runs), then the one mapping (applyArpParamsToController).
@@ -4648,3 +4654,5 @@ TEST_CASE("ArpIntegration_RetriggerBeat_WithoutPpq_StillWalksThePattern",
         CHECK(pitches[i] == kUp[i % 3]);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

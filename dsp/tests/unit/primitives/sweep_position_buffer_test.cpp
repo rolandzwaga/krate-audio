@@ -11,6 +11,12 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -318,3 +324,5 @@ TEST_CASE("SweepPositionData: default values", "[sweep][buffer][primitives]") {
         REQUIRE(data.falloff == 1);  // Smooth by default
     }
 }
+
+}} // namespace KRATE_UNITY_ID

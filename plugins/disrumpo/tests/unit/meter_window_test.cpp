@@ -22,6 +22,12 @@
 #include <limits>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 namespace ts = Disrumpo::TestSupport;
@@ -184,3 +190,5 @@ TEST_CASE("A NaN input sample costs the input meter one window", "[disrumpo][met
     CHECK(std::fabs(10.0 * std::log10(static_cast<double>(after.inMeanSq[0])) - -9.03) < 0.05);
     CHECK(std::fabs(linDb(after.inPeak[1]) - -6.02) < 0.05);
 }
+
+}} // namespace KRATE_UNITY_ID

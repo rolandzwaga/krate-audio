@@ -19,6 +19,12 @@
 #include <numeric>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -1583,3 +1589,5 @@ TEST_CASE("FuzzPedal end-to-end signal flow", "[fuzz_pedal][layer3][integration]
         REQUIRE(thd > 1.0f);  // Has harmonic content from fuzz
     }
 }
+
+}} // namespace KRATE_UNITY_ID

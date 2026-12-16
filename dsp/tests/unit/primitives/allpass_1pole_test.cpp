@@ -20,6 +20,12 @@
 #include <vector>
 #include <chrono>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -1047,3 +1053,5 @@ TEST_CASE("OnePoleAllpass methods are noexcept", "[allpass_1pole][FR-019][safety
     STATIC_REQUIRE(noexcept(OnePoleAllpass::coeffFromFrequency(1000.0f, 44100.0)));
     STATIC_REQUIRE(noexcept(OnePoleAllpass::frequencyFromCoeff(0.5f, 44100.0)));
 }
+
+}} // namespace KRATE_UNITY_ID

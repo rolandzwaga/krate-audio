@@ -24,6 +24,12 @@
 #include <cstdint>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::Plugins;
 using namespace Disrumpo;
 using Steinberg::Vst::ParamID;
@@ -487,3 +493,5 @@ TEST_CASE("Dropdown item count matches kTotalDestinations",
 
     REQUIRE(expectedTotal == static_cast<int>(Disrumpo::ModDest::kTotalDestinations));
 }
+
+}} // namespace KRATE_UNITY_ID

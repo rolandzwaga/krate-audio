@@ -43,6 +43,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Disrumpo;
 using namespace Disrumpo::TestSupport;
 using namespace Steinberg;
@@ -420,3 +426,5 @@ TEST_CASE("Browser save after a browser load writes the processor's state", "[di
                          << differences(saved, processor) << "; fields: " << fieldDifferences(saved, processor, 0.0));
     CHECK(saved == processor);
 }
+
+}} // namespace KRATE_UNITY_ID

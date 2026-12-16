@@ -33,6 +33,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("Innexus_ProcessAllocatesNothing", "[innexus][rt][process-alloc]") {
     Krate::TestSupport::ProcessAllocationHooks<Innexus::Controller, Innexus::Processor> hooks;
     hooks.factoryPresetDir = INNEXUS_RESOURCES_DIR "/presets";
@@ -396,3 +402,5 @@ TEST_CASE("Innexus: a memory recall's ADSR message leaves process() and arrives 
     proc->disconnect(&controller);
     proc->terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

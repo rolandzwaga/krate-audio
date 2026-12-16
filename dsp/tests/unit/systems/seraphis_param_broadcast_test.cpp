@@ -46,6 +46,12 @@
 #include <memory>
 #include <type_traits>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::ContinuousBody;
 using Krate::DSP::GrainEnvelopeType;
 using Krate::DSP::makeFactoryState;
@@ -1540,3 +1546,5 @@ TEST_CASE("SeraphisMacroMatrix_DefaultBases_Unchanged")
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

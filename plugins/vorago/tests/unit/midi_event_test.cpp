@@ -36,6 +36,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Krate::DSP::VoiceState;
@@ -506,3 +512,5 @@ TEST_CASE("Vorago_MidiEventTranslation", "[vorago][processor][midi]") {
         WARN("SC-008 (1) BlockSizeInvariance wall time = " << wall << " s");
     }
 }
+
+}} // namespace KRATE_UNITY_ID

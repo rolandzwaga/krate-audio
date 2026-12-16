@@ -47,6 +47,12 @@
 #include <optional>
 #include <string>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Vorago;
 
 // T014 / FR-010 / spec C-5: every Phase 12 ID value and every band range end.
@@ -987,3 +993,5 @@ TEST_CASE("Vorago_ParamInputHygiene", "[vorago][params]") {
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

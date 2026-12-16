@@ -36,6 +36,12 @@
 #include <numbers>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -1241,3 +1247,5 @@ TEST_CASE("FrequencyShifter negative shift below input frequency", "[FrequencySh
     REQUIRE(outputRMS >= 0.0f);  // May be very low but should be valid
     REQUIRE_FALSE(std::isnan(outputRMS));
 }
+
+}} // namespace KRATE_UNITY_ID

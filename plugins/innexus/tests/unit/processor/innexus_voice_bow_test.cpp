@@ -8,6 +8,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("InnexusVoice has bowExciter field", "[innexus][voice][bow]")
 {
     Innexus::InnexusVoice voice;
@@ -42,3 +48,5 @@ TEST_CASE("InnexusVoice reset propagates to bowExciter", "[innexus][voice][bow]"
     voice.reset();
     REQUIRE_FALSE(voice.bowExciter.isActive());
 }
+
+}} // namespace KRATE_UNITY_ID

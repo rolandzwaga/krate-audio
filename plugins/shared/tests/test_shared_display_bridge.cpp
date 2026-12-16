@@ -5,6 +5,12 @@
 #include <catch2/catch_test_macros.hpp>
 #include "display/shared_display_bridge.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::Plugins;
 
 // ==============================================================================
@@ -172,3 +178,5 @@ TEST_CASE("SharedDisplayBridge unregister with data removes only a matching entr
     bridge.unregisterInstance(0xFFFF'FFFF'FFFF'FFFE, &owner);  // unknown id: harmless
     REQUIRE(bridge.lookupInstance(0xFFFF'FFFF'FFFF'FFFE) == nullptr);
 }
+
+}} // namespace KRATE_UNITY_ID

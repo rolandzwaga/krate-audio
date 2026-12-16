@@ -19,6 +19,12 @@
 #include <cmath>
 #include <numeric>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -739,3 +745,5 @@ TEST_CASE("DelayEngine handles tempo=0 (clamps to 20 BPM)", "[delay][systems][ed
     REQUIRE(currentMs <= 10000.0f);
     REQUIRE(currentMs == Approx(3000.0f).margin(10.0f));
 }
+
+}} // namespace KRATE_UNITY_ID

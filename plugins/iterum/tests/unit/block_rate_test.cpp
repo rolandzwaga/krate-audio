@@ -41,6 +41,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 namespace I = Iterum;
@@ -939,3 +945,8 @@ TEST_CASE("Iterum_BlockRate_ReferenceFingerprint", "[.][block-rate][fingerprint]
     for (auto& s : T::factoryPresetScenarios(hooks, 0, 1)) all.push_back(std::move(s));
     T::writeReferenceFingerprint(hooks, all);
 }
+
+}} // namespace KRATE_UNITY_ID
+#undef ITERUM_BLOCK_RATE_BASELINE
+#undef BR_CASE
+#undef BR_LONG

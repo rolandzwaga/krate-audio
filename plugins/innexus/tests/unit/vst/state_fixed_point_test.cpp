@@ -22,6 +22,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 /// One processor, reused: setState(bytes), then getState.
@@ -99,3 +105,5 @@ TEST_CASE("Innexus stored brightness reloads to itself (0 to 0.5)", "[innexus][v
 TEST_CASE("Innexus stored brightness reloads to itself (0.5 to 1)", "[innexus][vst][state]") {
     checkStoredBrightnessReloadsToItself(75001, kSteps);
 }
+
+}} // namespace KRATE_UNITY_ID

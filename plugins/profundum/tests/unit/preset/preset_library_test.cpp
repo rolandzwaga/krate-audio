@@ -45,6 +45,12 @@
 #include <unistd.h>    // getpid
 #endif
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 std::string presetAsciiOf(const Steinberg::Vst::TChar* s) {
@@ -2111,3 +2117,5 @@ TEST_CASE("Profundum_PresetLibraryBreadth", "[profundum][preset]") {
     static_assert(static_cast<std::size_t>(Alg::Fracture) == 5 && static_cast<std::size_t>(Img::Wide) == 2 &&
                   static_cast<std::size_t>(AW::OctaveDownSine) == 4);
 }
+
+}} // namespace KRATE_UNITY_ID

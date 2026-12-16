@@ -50,6 +50,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 namespace mdx = Krate::DSP::MassDynamicsTest;
 namespace mtx = Krate::DSP::TransientShaperTest;
@@ -585,3 +591,5 @@ TEST_CASE("MassCompressor_AmountTableHarvest", "[mass-dynamics-harvest][.calibra
     std::printf("MassCompressor_AmountTableHarvest: wrote %s (%zu unmet targets)\n", path.c_str(), stops);
     CHECK(stops == 0);
 }
+
+}} // namespace KRATE_UNITY_ID

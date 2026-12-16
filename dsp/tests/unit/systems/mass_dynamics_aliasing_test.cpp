@@ -54,6 +54,12 @@
 #include <memory>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 
 namespace {
@@ -310,3 +316,5 @@ TEST_CASE("MassDynamics_AliasingE0E2_48k", "[systems][profundum][mass-dynamics][
 
 // SC-010 (FR-042; plan S1 C-3): one shard per rate.
 TEST_CASE("MassDynamics_AliasingE0E2_96k", "[systems][profundum][mass-dynamics][long]") { mdaRunGrid(96000.0); }
+
+}} // namespace KRATE_UNITY_ID

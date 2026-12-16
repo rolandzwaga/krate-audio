@@ -3,6 +3,12 @@
 
 #include "ui/ring_geometry.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Gradus;
 
@@ -362,3 +368,5 @@ TEST_CASE("RingGeometry: polarToCartesian",
         CHECK(y == Approx(330.0f).margin(0.01f));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

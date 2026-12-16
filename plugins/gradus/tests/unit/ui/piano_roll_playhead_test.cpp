@@ -10,6 +10,12 @@
 
 #include "ui/piano_roll_view_logic.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 namespace Logic = Gradus::PianoRollViewLogic;
 
@@ -69,3 +75,5 @@ TEST_CASE("PianoRollView: FR-034a playhead clamps negative / >1 normalized value
     CHECK(Logic::playheadStepFromParam(-0.5, 16) == 0);
     CHECK(Logic::playheadStepFromParam(2.0,  16) == 15);
 }
+
+}} // namespace KRATE_UNITY_ID

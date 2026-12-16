@@ -36,6 +36,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using Membrum::State::KitSnapshot;
@@ -1128,3 +1134,5 @@ TEST_CASE("Factory kits: PadCategory matches each pad's role", "[preset][pad_cat
 
 // Factory kits are generated only by tools/membrum_preset_generator.cpp (CMake target
 // generate_membrum_presets); there is no test that rewrites them.
+
+}} // namespace KRATE_UNITY_ID

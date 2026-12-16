@@ -28,6 +28,12 @@
 #include <cstddef>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr double kSampleRate = 44100.0;
@@ -274,3 +280,5 @@ TEST_CASE("Hard small bodies get short contacts for Impulse and Mallet (MB-249)"
         CHECK(impulseMs < 2.0);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -26,6 +26,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 namespace ts = Disrumpo::TestSupport;
@@ -215,3 +221,5 @@ TEST_CASE("Disrumpo_ModulatedMorphLaneSwitchIsBlockInvariant", "[disrumpo][block
         requireBlockInvariant("modulated morph lane switch", sr, p, in);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

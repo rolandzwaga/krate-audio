@@ -31,6 +31,12 @@
 #include <ios>
 #include <type_traits>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 // Qualified calls into the helper namespace (tasks.md rule 5); no using-directive.
 namespace BassMorphTest = Krate::DSP::BassMorphTest;
 
@@ -433,3 +439,5 @@ TEST_CASE("BassMorph_NonFinite", "[systems][profundum][bass-morph][nonfinite][sc
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

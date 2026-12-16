@@ -9,6 +9,12 @@
 #include <catch2/catch_approx.hpp>
 #include <krate/dsp/core/note_value.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 
 TEST_CASE("NoteValue dropdown mapping produces correct values", "[dsp][core]") {
@@ -355,3 +361,5 @@ TEST_CASE("dropdownToDelayMs convenience function works correctly", "[dsp][core]
         REQUIRE(delayMs == Catch::Approx(300.0f).margin(0.1f));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

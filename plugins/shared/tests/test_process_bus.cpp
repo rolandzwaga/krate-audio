@@ -31,6 +31,12 @@
 #include <cstring>
 #include <iomanip>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::Plugins::resolveInputOrSilence;
 using Krate::Plugins::resolveMainOut;
 using Krate::Plugins::StereoOut;
@@ -573,3 +579,5 @@ TEST_CASE("ProcessBus_ResolveMainOutAnyWidthAcceptsMono", "[shared][process-bus]
         for (std::size_t i = 0; i < kN; ++i) CHECK(f.left[i] == 0.25f);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

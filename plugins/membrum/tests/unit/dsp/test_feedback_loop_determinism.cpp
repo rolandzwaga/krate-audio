@@ -44,6 +44,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr double kSR      = 48000.0;
@@ -256,3 +262,5 @@ TEST_CASE("Feedback exciter: a one-ulp velocity change leaves every Feedback fac
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

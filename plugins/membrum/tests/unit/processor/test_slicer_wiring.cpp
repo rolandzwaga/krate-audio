@@ -23,6 +23,12 @@
 #include <cstddef>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Membrum;
 using namespace Membrum::TestRig;
 using Steinberg::Vst::ParamID;
@@ -232,3 +238,5 @@ TEST_CASE("Membrum_CouplingCoversHostBlocksAboveTheCap", "[membrum][block-rate][
     // At the coupling return's own scale too: the second half carries the same coupling as the two-call render.
     REQUIRE(secondHalfDiff <= 1e-4 * returnPeak);
 }
+
+}} // namespace KRATE_UNITY_ID

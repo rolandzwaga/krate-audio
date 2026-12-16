@@ -30,6 +30,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Steinberg::Vst::ParamID;
@@ -267,3 +273,5 @@ TEST_CASE("Vorago_EventsParamsContract", "[vorago][params]") {
         CHECK(Vorago::formatEventsParam(801u, 0.5, text) == kResultFalse);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -36,6 +36,12 @@
 #include <cstdint>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
@@ -477,3 +483,5 @@ TEST_CASE("Tone-shaper filter sounds the same on a fresh and a warm voice slot",
         CHECK(std::abs(rmAfter - rmFresh) <= 0.5);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

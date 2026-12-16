@@ -9,6 +9,12 @@
 #include <string>
 #include <thread>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::Plugins::detail::fetchWithLibcurl;
 using Krate::Plugins::detail::libcurlSupportsHttps;
 
@@ -90,3 +96,5 @@ TEST_CASE("libcurl fetch - a refused connection returns empty", "[update]") {
     }
     CHECK(fetchWithLibcurl("http://127.0.0.1:" + std::to_string(closedPort) + "/versions.json").empty());
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -16,6 +16,12 @@
 #include <atomic>
 #include <cstdint>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 // Belt-and-braces: redeclare the invariant at test-TU scope so a caller can
 // see the failure in grep output even before linking the publisher header.
 static_assert(std::atomic<std::uint32_t>::is_always_lock_free,
@@ -32,3 +38,5 @@ TEST_CASE("PadGlowPublisher is lock-free",
     glow.reset();
     REQUIRE(glow.readPadBucket(0) == 0);
 }
+
+}} // namespace KRATE_UNITY_ID

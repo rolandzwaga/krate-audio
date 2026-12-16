@@ -11,6 +11,12 @@
 #include "plugin_ids.h"
 #include "dsp/pad_config.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using namespace Membrum;
@@ -102,3 +108,5 @@ TEST_CASE("Controller bus activation: out-of-range bus index is safe", "[control
     CHECK(ctrl.isBusActive(0) == true);
     CHECK(ctrl.isBusActive(1) == false);
 }
+
+}} // namespace KRATE_UNITY_ID

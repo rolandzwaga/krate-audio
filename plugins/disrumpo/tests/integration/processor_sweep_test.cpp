@@ -32,6 +32,12 @@
 #include <numbers>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 namespace ts = Disrumpo::TestSupport;
@@ -788,3 +794,5 @@ TEST_CASE("Probe: Processor render cost with sweep LFO and envelope on", "[.][t1
     const double secs = std::chrono::duration<double>(t1 - t0).count();
     WARN("PROBE sweep cpu: " << secs << " s for 10 s of audio = " << (secs / 10.0 * 100.0) << " % of real time");
 }
+
+}} // namespace KRATE_UNITY_ID

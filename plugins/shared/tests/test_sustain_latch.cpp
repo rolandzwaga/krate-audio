@@ -25,6 +25,12 @@
 #include <cstdint>
 #include <random>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 /// Fixed-capacity release collector (no allocation).
@@ -176,3 +182,5 @@ TEST_CASE("SustainLatch_SharedSemantics", "[profundum][shared][midi]")
         REQUIRE(maxReleasesPerPass <= 128u);  // no pass released a key twice
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -22,6 +22,12 @@
 #include <numeric>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -1925,3 +1931,5 @@ TEST_CASE("BR-068 bow: setRateReferencedNoise takes its reference and is exact t
         CHECK(render(48000.0, 1, 44100.0) != render(48000.0, 0, 0.0));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

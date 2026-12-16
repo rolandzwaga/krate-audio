@@ -43,6 +43,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 // The whole phase measures at 48 kHz; kLowFrequencyFftSize is specified against
@@ -2036,3 +2042,5 @@ TEST_CASE("SubharmonicEngine_LongRenderStationarity_GateFalsification",
         REQUIRE(std::fabs(floored.trendDbPerMinute) <= kStationarityTrendDbPerMinute);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

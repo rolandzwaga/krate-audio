@@ -15,6 +15,12 @@
 #include <cstdint>
 #include <random>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Membrum;
 using Catch::Approx;
 
@@ -541,3 +547,5 @@ TEST_CASE("SC-007: zero allocations with heterogeneous exciter/body pads",
     INFO("Allocations during 10s heterogeneous-pad stress test: " << allocCount);
     REQUIRE(allocCount == 0);
 }
+
+}} // namespace KRATE_UNITY_ID

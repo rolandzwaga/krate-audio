@@ -35,6 +35,12 @@
 #include "vst_event_list.h"
 #include "vst_param_changes.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr double kRate = 44100.0;
@@ -209,3 +215,5 @@ TEST_CASE("Ruinae_ArpDestinationModulation_IsBlockSizeInvariant", "[ruinae][inte
         CHECK(worst <= 1e-4f * peak);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

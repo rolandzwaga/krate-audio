@@ -32,6 +32,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr double kPartFs = 44100.0;
@@ -252,3 +258,5 @@ TEST_CASE("Membrum coupling idle skip leaves the output unchanged",
         CHECK(maxDiff <= 1.0e-4f * pk);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

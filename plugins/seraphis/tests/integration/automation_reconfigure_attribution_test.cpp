@@ -40,6 +40,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 namespace S = Seraphis;
@@ -303,3 +309,5 @@ TEST_CASE("Seraphis_AutomationReconfigure_EveryMove", "[seraphis][block-rate]") 
         CHECK_FALSE(overBar(rows[i].second));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

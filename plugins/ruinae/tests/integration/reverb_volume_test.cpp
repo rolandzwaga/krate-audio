@@ -25,6 +25,12 @@
 #include "vst_param_changes.h"
 #include "vst_event_list.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 // =============================================================================
@@ -175,3 +181,5 @@ TEST_CASE("Reverb enabled does not cause significant volume drop",
     float peakRatio = peakOn / peakOff;
     REQUIRE(peakRatio > 0.6f);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -26,6 +26,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -535,3 +541,5 @@ TEST_CASE("PatternScheduler processFromPosition fires only its own block's bound
     CHECK(fired[0].second == 2205);
     CHECK(scheduler.getLastFiredIndex() == 2000);
 }
+
+}} // namespace KRATE_UNITY_ID

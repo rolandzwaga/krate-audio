@@ -27,6 +27,12 @@
 #include <span>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 
 // ============================================================================
@@ -752,3 +758,5 @@ TEST_CASE("ResidualSynthesizer: processBlock is partition-invariant with frames 
     const std::vector<float> input(static_cast<size_t>(fs), 0.0f);
     Krate::TestSupport::checkPartitionInvariant(factory, render, std::span<const float>(input));
 }
+
+}} // namespace KRATE_UNITY_ID

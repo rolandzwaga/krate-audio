@@ -20,6 +20,12 @@
 #include <cstddef>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 namespace {
@@ -50,7 +56,7 @@ TEST_CASE("ClickLayer: allocation-free after prepare", "[membrum][dsp][click_lay
     // The output buffer is the test's own allocation: made before the scope opens.
     std::vector<float> out(512, 0.0f);
     {
-        TestHelpers::AllocationScope scope;
+        ::TestHelpers::AllocationScope scope;
         layer.configure(p);
         layer.trigger(1.0f);
         layer.processBlock(out.data(), static_cast<int>(out.size()));
@@ -197,3 +203,5 @@ TEST_CASE("ClickLayer: envelope peaks inside rise region",
     CHECK(peakAbs > 0.0f);
     CHECK(peakIdx < 150);
 }
+
+}} // namespace KRATE_UNITY_ID

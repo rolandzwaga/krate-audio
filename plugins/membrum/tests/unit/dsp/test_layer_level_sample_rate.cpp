@@ -39,6 +39,12 @@
 #include <memory>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr double kRefRate = 48000.0;
@@ -249,3 +255,5 @@ TEST_CASE("Sample-rate invariance: default-kit crash RMS(1 s) at 48 vs 192 kHz",
                                << " dB");
     CHECK(std::fabs(dB) <= 1.0);
 }
+
+}} // namespace KRATE_UNITY_ID

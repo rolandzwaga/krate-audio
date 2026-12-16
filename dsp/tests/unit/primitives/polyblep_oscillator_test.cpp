@@ -31,6 +31,12 @@
 #include <numeric>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -1088,3 +1094,5 @@ TEST_CASE("PolyBlepOscillator performance benchmark", "[PolyBlepOscillator][benc
         REQUIRE(nsPerSample < 10000.0); // Generous upper bound: 10 us/sample
     }
 }
+
+}} // namespace KRATE_UNITY_ID

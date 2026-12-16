@@ -42,6 +42,12 @@
 #include <set>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using Membrum::State::KitSnapshot;
@@ -2239,3 +2245,5 @@ TEST_CASE("Repeated kit switches with hits between decays to silence within 5 s"
     INFO("final-block peak after 4 kit switches + 5s quiet: " << peak);
     CHECK(peak < kSilenceThreshold);
 }
+
+}} // namespace KRATE_UNITY_ID

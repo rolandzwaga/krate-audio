@@ -38,6 +38,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using Catch::Approx;
@@ -810,3 +816,5 @@ TEST_CASE("MIDI-delay block truncated before its active flags keeps lane metadat
     CHECK(loaded.midiDelayLaneLength.load(std::memory_order_relaxed) == 11);
     CHECK(loaded.midiDelayLaneSwing.load(std::memory_order_relaxed) == Approx(33.0f));
 }
+
+}} // namespace KRATE_UNITY_ID

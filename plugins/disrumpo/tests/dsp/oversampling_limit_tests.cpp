@@ -25,6 +25,12 @@
 #include <numbers>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Disrumpo;
 
 // =============================================================================
@@ -397,3 +403,5 @@ TEST_CASE("BandProcessor T9.43: a capped or 1x band folds back at 88.2 - 192 kHz
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

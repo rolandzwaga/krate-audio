@@ -58,6 +58,12 @@
 #include <tuple>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using Membrum::PadConfig;
@@ -825,3 +831,5 @@ TEST_CASE("Body Trim: kit and pad presets saved before setupProcessing keep the 
         CHECK(std::equal(preset.sound.begin(), preset.sound.end(), pad.sound.begin()));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

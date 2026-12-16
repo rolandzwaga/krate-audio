@@ -17,6 +17,12 @@
 #include <cstdint>
 #include <krate/dsp/core/db_utils.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 namespace {
@@ -117,7 +123,7 @@ TEST_CASE("BodyBank: configureForNoteOn + processSample does not allocate",
     bank.prepare(44100.0, 0);
 
     {
-        TestHelpers::AllocationScope scope;
+        ::TestHelpers::AllocationScope scope;
         bank.configureForNoteOn(defaultParams(), 160.0f);
         for (int i = 0; i < 256; ++i)
             (void)bank.processSample(0.0f);
@@ -226,3 +232,5 @@ TEST_CASE("BodyBank: a re-selected body renders like a freshly prepared one",
         CHECK(maxDiff <= 1e-6f);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

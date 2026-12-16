@@ -33,6 +33,12 @@
 #include <numbers>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Steinberg::int32;
@@ -339,3 +345,5 @@ TEST_CASE("Innexus_MasterGainStepIsSmoothed", "[innexus][block-rate][cell]") {
     INFO("gain 150 ms after the step: " << gain);
     CHECK(std::abs(gain - 0.2) <= 0.002);
 }
+
+}} // namespace KRATE_UNITY_ID

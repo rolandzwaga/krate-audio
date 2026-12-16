@@ -21,6 +21,12 @@
 #include <array>
 #include <cmath>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Disrumpo;
 
 // Helper: Create a 2-node morph setup on a BandProcessor
@@ -333,3 +339,5 @@ TEST_CASE("BandProcessor: morph transition threshold between factors",
         CHECK(foundTransition);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

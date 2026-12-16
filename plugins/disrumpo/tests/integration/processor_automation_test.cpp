@@ -36,6 +36,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Disrumpo;
 using namespace Disrumpo::TestSupport;
 
@@ -300,3 +306,5 @@ TEST_CASE("Probe: T6.07 full automation jump reference", "[.][p6b-auto]") {
     }
     std::printf("largest step %.4f at %.4f s (block offset %zu)\n", m, static_cast<double>(at) / kSr, at % kBlock);
 }
+
+}} // namespace KRATE_UNITY_ID

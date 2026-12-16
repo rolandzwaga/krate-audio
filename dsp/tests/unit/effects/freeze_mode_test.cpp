@@ -21,6 +21,12 @@
 #include <numeric>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -1749,3 +1755,5 @@ TEST_CASE("FreezeMode CPU usage is reasonable", "[freeze-mode][edge-case][SC-008
     // and test environment may have overhead
     REQUIRE(cpuPercent < 10.0);  // 10% max in debug (1% in release expected)
 }
+
+}} // namespace KRATE_UNITY_ID

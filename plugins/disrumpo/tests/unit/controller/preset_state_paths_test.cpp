@@ -20,6 +20,12 @@
 #include <filesystem>
 #include <string>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 /// Zeroes the instance ID: the stream's last 8 bytes, after the "KRAT" marker (Processor::getState).
@@ -47,3 +53,5 @@ TEST_CASE("Disrumpo_PresetStatePaths", "[disrumpo][presets][state][state-paths]"
     hooks.blockAutomationMoves = true;
     Krate::TestSupport::checkPresetStatePaths(hooks);
 }
+
+}} // namespace KRATE_UNITY_ID

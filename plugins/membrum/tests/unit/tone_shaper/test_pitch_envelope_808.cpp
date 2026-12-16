@@ -34,6 +34,12 @@
 #include <cmath>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 namespace {
@@ -233,3 +239,5 @@ TEST_CASE("808Kick: zero-duration edge case produces no NaN/Inf",
     CHECK(minHz >= 30.0f);
     CHECK(maxHz <= 200.0f);
 }
+
+}} // namespace KRATE_UNITY_ID

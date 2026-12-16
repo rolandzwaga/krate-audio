@@ -31,6 +31,12 @@
 #include <cstring>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 namespace hft = Krate::DSP::HarmonicFoldTest;
 namespace sct = Krate::DSP::ShapeCharacterTest;
@@ -201,3 +207,5 @@ TEST_CASE("Rectifier_NonFiniteSetter", "[processors][profundum][rectifier][nonfi
     CHECK(std::memcmp(L.data(), refL.data(), L.size() * sizeof(float)) == 0);
     CHECK(std::memcmp(R.data(), refR.data(), R.size() * sizeof(float)) == 0);
 }
+
+}} // namespace KRATE_UNITY_ID

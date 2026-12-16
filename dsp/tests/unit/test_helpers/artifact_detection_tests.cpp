@@ -25,6 +25,12 @@
 #include <vector>
 #include <chrono>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP::TestUtils;
 using Catch::Approx;
 
@@ -485,3 +491,5 @@ TEST_CASE("ClickDetector - SC-002: Zero false positives across entire audible ra
 
     REQUIRE(totalFalsePositives == 0);
 }
+
+}} // namespace KRATE_UNITY_ID

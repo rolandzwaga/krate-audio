@@ -31,6 +31,12 @@
 #include <cmath>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP::TestUtils;
 using Catch::Approx;
 
@@ -549,3 +555,5 @@ TEST_CASE("Integration - end-to-end DSP validation workflow", "[integration][wor
         REQUIRE(comparison.passed);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

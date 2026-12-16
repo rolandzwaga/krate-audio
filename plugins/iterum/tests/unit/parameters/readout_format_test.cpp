@@ -26,6 +26,12 @@
 #include <map>
 #include <string>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Iterum;
 using Steinberg::Vst::ParamID;
 using Steinberg::Vst::ParamValue;
@@ -302,3 +308,5 @@ TEST_CASE("Tape head Level readout and state load follow the processor's dB mapp
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

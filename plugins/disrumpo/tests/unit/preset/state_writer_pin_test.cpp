@@ -21,6 +21,12 @@
 #include <cstdint>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr std::size_t kInstanceIdTrailerBytes = 12;
@@ -71,3 +77,5 @@ TEST_CASE("Disrumpo component state bytes are pinned for a non-default state", "
     REQUIRE(defaults.size() == bytes.size());
     CHECK(fnv1a64(defaults, pinned) != fnv1a64(bytes, pinned));
 }
+
+}} // namespace KRATE_UNITY_ID

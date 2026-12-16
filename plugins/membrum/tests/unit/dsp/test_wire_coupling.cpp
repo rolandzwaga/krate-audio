@@ -30,6 +30,12 @@
 #include <cstdint>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using Membrum::DrumVoice;
 using Membrum::PadConfig;
@@ -450,3 +456,5 @@ TEST_CASE("Wire coupling: soft hits rattle proportionally less than hard hits (M
          << " dB (difference " << (soft - hard) << " dB)");
     CHECK(soft <= hard - 3.0);
 }
+
+}} // namespace KRATE_UNITY_ID

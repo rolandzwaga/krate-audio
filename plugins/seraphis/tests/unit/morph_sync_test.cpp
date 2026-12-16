@@ -60,6 +60,12 @@
 #include <memory>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Steinberg::Vst::ParamID;
@@ -375,3 +381,5 @@ TEST_CASE("Seraphis_MorphSync_DerivesAndFallsBack", "[seraphis][morph][sync]") {
         REQUIRE(fx->checkCanaries());
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -17,6 +17,12 @@
 #include <cstdint>
 #include <random>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 // Global operator new/delete overrides required by AllocationDetector live in
 // plugins/membrum/tests/unit/test_allocation_matrix.cpp. See the comment there.
 
@@ -220,7 +226,7 @@ TEST_CASE("Macro offsets: applyMacroOffsets() makes zero allocations in 1000 ite
     cfg.tsPitchEnvTime = 0.2f;
     float sink = 0.0f;
 
-    auto& detector = TestHelpers::AllocationDetector::instance();
+    auto& detector = ::TestHelpers::AllocationDetector::instance();
     detector.startTracking();
 
     for (int i = 0; i < 1000; ++i)
@@ -237,3 +243,5 @@ TEST_CASE("Macro offsets: applyMacroOffsets() makes zero allocations in 1000 ite
     REQUIRE(allocations == 0);
     REQUIRE(sink > 0.0f);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -33,6 +33,12 @@
 #include <vector>
 #include <algorithm>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP::TestUtils;
 
 // =============================================================================
@@ -620,3 +626,5 @@ TEST_CASE("Probe: AP-003 same-family max derivative sources", "[.][t106-ap003-pr
     report("cross-family static pos 0", bandRender(false, 0.0f, 10.0f));
     report("cross-family static pos 1", bandRender(false, 1.0f, 10.0f));
 }
+
+}} // namespace KRATE_UNITY_ID

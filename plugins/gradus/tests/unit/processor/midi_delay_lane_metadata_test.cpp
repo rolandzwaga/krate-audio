@@ -35,6 +35,12 @@
 #include "vst_param_changes.h"
 #include "vst_event_list.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using namespace Gradus;
@@ -268,3 +274,5 @@ TEST_CASE("MIDI-delay lane swing and jitter reach the engine",
     INFO("swing must change the delay lane's step timing");
     REQUIRE(plainSteps != swungSteps);
 }
+
+}} // namespace KRATE_UNITY_ID

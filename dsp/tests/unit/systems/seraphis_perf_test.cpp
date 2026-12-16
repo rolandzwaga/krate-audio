@@ -297,6 +297,12 @@
 #include <sstream>
 #include <string>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::AetherReverb;
 using Krate::DSP::AtmosphereEngine;
 using Krate::DSP::ContinuousBody;
@@ -1650,3 +1656,5 @@ TEST_CASE("SeraphisEngine_PerfObservables", "[.perf][systems][seraphis]")
         WARN(os.str());
     }
 }
+
+}} // namespace KRATE_UNITY_ID

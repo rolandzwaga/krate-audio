@@ -25,6 +25,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 
 namespace {
@@ -144,3 +150,5 @@ TEST_CASE("ProfundumCore_SpectrumPreservedAcrossDrop", "[systems][profundum][not
     std::printf("SC-028 spectrum across Drop: %d cells, worst partial %+.4f dB (bar 0.1 within 40 dB of h1, 0.5 dB below) at %s, worst |energy| %.4f dB (bar 0.05)\n",
                 cells, worstPartialDb, worstCell.c_str(), worstEnergyDb);
 }
+
+}} // namespace KRATE_UNITY_ID

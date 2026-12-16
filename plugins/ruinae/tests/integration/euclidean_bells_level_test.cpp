@@ -25,6 +25,12 @@
 #include "vst_param_changes.h"
 #include "vst_event_list.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 // IEventList mock consolidated into tests/test_helpers/vst_event_list.h
@@ -367,3 +373,5 @@ TEST_CASE("Default processor level baseline",
     processor.setActive(false);
     processor.terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

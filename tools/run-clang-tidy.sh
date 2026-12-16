@@ -135,6 +135,12 @@ if grep -qE '_tests\.dir/[^" ]*cmake_pch' "$BUILD_DIR/compile_commands.json"; th
     info "Reconfigure it with -DKRATE_TEST_PCH=OFF"
     exit 1
 fi
+# A unity build (KRATE_TEST_UNITY, ON by default) lists batch files, not the test files clang-tidy must analyse.
+if grep -qE '_tests\.dir/[^" ]*unity_[0-9]+_cxx' "$BUILD_DIR/compile_commands.json"; then
+    error "$BUILD_DIR was configured with unity test builds; its compile database names batch files, not test files."
+    info "Reconfigure it with -DKRATE_TEST_UNITY=OFF"
+    exit 1
+fi
 
 # Find clang-tidy
 CLANG_TIDY=$(command -v clang-tidy || true)

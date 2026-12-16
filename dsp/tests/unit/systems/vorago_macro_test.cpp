@@ -59,6 +59,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::VoragoCavernTargets;
 using Krate::DSP::VoragoEngine;
 using Krate::DSP::VoragoMacro;
@@ -1668,3 +1674,5 @@ TEST_CASE("VoragoMacro_ApplyIsIdempotent", "[systems][vorago]") {
     REQUIRE(std::memcmp(onceL.data(), everyL.data(), onceL.size() * sizeof(float)) == 0);
     REQUIRE(std::memcmp(onceR.data(), everyR.data(), onceR.size() * sizeof(float)) == 0);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -16,6 +16,12 @@
 #include <cmath>
 #include <algorithm>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -151,3 +157,5 @@ TEST_CASE("CharacterProcessor DigitalVintage early samples behavior",
     // All should be stable
     REQUIRE(std::abs(mean_0_10 - mean_1000_1010) < 0.01f);
 }
+
+}} // namespace KRATE_UNITY_ID

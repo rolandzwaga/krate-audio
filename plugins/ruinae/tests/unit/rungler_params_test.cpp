@@ -18,6 +18,12 @@
 #include "base/source/fstreamer.h"
 #include <memory>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 // =============================================================================
@@ -280,3 +286,5 @@ TEST_CASE("Rungler bits mapping round-trip", "[rungler_params]") {
         REQUIRE(bits == 12);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

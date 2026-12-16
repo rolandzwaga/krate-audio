@@ -225,4 +225,6 @@ catch_discover_tests(approval_tests
 
 # Precompiled Catch2 + STL when KRATE_TEST_PCH is ON (cmake/KrateTestPch.cmake); after the per-source flag blocks above.
 krate_test_pch(plugin_tests)
+krate_test_unity(plugin_tests)
 krate_test_pch(approval_tests)
+krate_test_unity(approval_tests)

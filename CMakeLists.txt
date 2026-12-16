@@ -460,6 +460,8 @@ if(VSTWORK_BUILD_TESTS)
     # their test directories.
     list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
     include(KrateTestPch)
+    # krate_test_unity(): wrapped test files compile in unity batches (cmake/KrateTestUnity.cmake).
+    include(KrateTestUnity)
 
     # Fetch ApprovalTests for approval testing
     FetchContent_Declare(

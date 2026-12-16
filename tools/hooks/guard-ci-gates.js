@@ -48,6 +48,7 @@ const LINTS = [
     { script: 'lint-plugin-roster.js', what: 'plugin missing from a CI/tooling roster' },
     { script: 'lint-serial-test-runs.js', what: 'serial test run in agent instructions (use tools/run-gate.js)' },
     { script: 'lint-wallclock-tags.js', what: 'wall-clock-asserting test case without [wallclock]' },
+    { script: 'wrap-test-unity.js', args: ['--check', 'dsp/tests', 'plugins'], what: 'test file not wrapped for the unity build (node tools/wrap-test-unity.js --write <file>)' },
     { script: 'lint-tidy-scope.js', args: ['--self-test'], what: 'clang-tidy scope lint self-test' },
     { script: 'lint-tidy-scope.js', what: 'whole-target clang-tidy (-Full) in agent instructions without a tidy-full-ok reason' },
     { script: 'tidy-changed-files.js', args: ['--self-test'], what: 'clang-tidy changed-file selector self-test' },

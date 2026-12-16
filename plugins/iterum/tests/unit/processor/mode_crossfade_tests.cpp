@@ -25,6 +25,12 @@
 #include <cmath>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 using namespace Krate::DSP::TestUtils;
@@ -760,7 +766,7 @@ TEST_CASE("Dry signal unaffected during crossfade (FR-005)", "[processor][crossf
             float wetPath = (oldWetOutput * fadeOut + newWetOutput * fadeIn) * wetLevel;
 
             // Combined output
-            float output = dryPath + wetPath;
+            [[maybe_unused]] float output = dryPath + wetPath;
 
             // Verify dry contribution is always exactly inputSignal * dryLevel
             // We can check this by verifying dryPath hasn't changed
@@ -808,7 +814,7 @@ TEST_CASE("Dry signal unaffected during crossfade (FR-005)", "[processor][crossf
             REQUIRE(currentDry == prevDry);
 
             // Wet path - changes during crossfade
-            float currentWet = wetOld * fadeOut + wetNew * fadeIn;
+            [[maybe_unused]] float currentWet = wetOld * fadeOut + wetNew * fadeIn;
             // Wet can range from wetOld to wetNew, which is fine
 
             // The key assertion: dry is isolated from wet crossfade
@@ -1216,3 +1222,5 @@ TEST_CASE("ClickDetector regression: crossfade at multiple sample rates",
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

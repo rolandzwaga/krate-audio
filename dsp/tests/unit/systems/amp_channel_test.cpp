@@ -19,6 +19,12 @@
 #include <numeric>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -1389,3 +1395,5 @@ TEST_CASE("AmpChannel performance", "[amp_channel][layer3][performance]") {
         REQUIRE(medianMs < 0.5);  // Under 0.5ms
     }
 }
+
+}} // namespace KRATE_UNITY_ID

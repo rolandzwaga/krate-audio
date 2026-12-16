@@ -29,6 +29,12 @@
 #include <cstdint>
 #include <cstdio>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Steinberg::Vst::ParamID;
 using Steinberg::Vst::ParamValue;
 
@@ -178,3 +184,5 @@ TEST_CASE("Iterum_SlicerQueuesHoldEveryRegisteredParameter", "[iterum][block-rat
     CHECK(registered <= Iterum::Processor::kMaxQueues);
     controller->terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -35,6 +35,12 @@
 
 #include <string>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 namespace Shots = ::Krate::TestSupport::Screenshots;
@@ -308,3 +314,5 @@ TEST_CASE("XYMorphPad: a wheel nudge after a pad switch edits from the new pad's
     controller->setComponentHandler(nullptr);
     REQUIRE(controller->terminate() == Steinberg::kResultOk);
 }
+
+}} // namespace KRATE_UNITY_ID

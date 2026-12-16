@@ -21,6 +21,12 @@
 #include "vstgui/lib/controls/cknob.h"
 #include "vstgui/lib/controls/ctextedit.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Disrumpo;
 
 // =============================================================================
@@ -316,3 +322,5 @@ TEST_CASE("Band bypass parameter ID is correctly encoded", "[keyboard][params]")
         REQUIRE(extractBandParamType(paramId) == BandParamType::kBandBypass);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

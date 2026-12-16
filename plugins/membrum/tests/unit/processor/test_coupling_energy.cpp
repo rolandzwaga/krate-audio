@@ -28,6 +28,12 @@
 #include "vst_event_list.h"
 
 #include <krate/dsp/core/db_utils.h>
+
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using Catch::Approx;
@@ -517,3 +523,5 @@ TEST_CASE("Coupling global: setAmount called with raw normalized value",
     }
     CHECK(fix.processor.receiversForTest().isBypassed());
 }
+
+}} // namespace KRATE_UNITY_ID

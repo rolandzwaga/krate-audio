@@ -139,3 +139,4 @@ catch_discover_tests(shared_tests REPORTER console)
 
 # Precompiled Catch2 + STL when KRATE_TEST_PCH is ON (cmake/KrateTestPch.cmake); after the per-source flag blocks above.
 krate_test_pch(shared_tests)
+krate_test_unity(shared_tests)

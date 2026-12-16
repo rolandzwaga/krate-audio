@@ -20,6 +20,12 @@
 #include <cstdint>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 
 TEST_CASE("Step durations round to the nearest sample", "[processors][arp][trance-gate][timing]") {
@@ -82,3 +88,5 @@ TEST_CASE("Step durations round to the nearest sample", "[processors][arp][tranc
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -13,6 +13,12 @@
 #include <set>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::HeldNoteBuffer;
 using Krate::DSP::HeldNote;
 using Krate::DSP::NoteSelector;
@@ -1467,3 +1473,5 @@ TEST_CASE("NoteSelector: reseed restarts the random sequence", "[primitives][hel
     fresh.setOctaveRange(1);
     CHECK(picks(fresh) == first);
 }
+
+}} // namespace KRATE_UNITY_ID

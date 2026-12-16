@@ -28,6 +28,12 @@
 #include <ios>
 #include <memory>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::ProfundumCore;
 using Krate::DSP::SpectralShapeRecipe;
 namespace PT = Krate::DSP::ProfundumTest;
@@ -169,3 +175,5 @@ TEST_CASE("ProfundumCore_ExcitationTableLookupAtCorners", "[systems][profundum][
     REQUIRE(sameBits(KD::bilinearExcitationTable(s.t, 5.0f, 2.0f), s.t[48 * kCols + 8]));
     REQUIRE(sameBits(KD::bilinearExcitationTable(s.t, -9.0f, -1.0f), s.t[0]));
 }
+
+}} // namespace KRATE_UNITY_ID

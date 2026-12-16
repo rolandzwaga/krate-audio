@@ -14,6 +14,12 @@
 
 #include "ui/adsr_display.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::Plugins;
 using namespace VSTGUI;
 using Catch::Approx;
@@ -777,3 +783,5 @@ TEST_CASE("Programmatic parameter updates (host automation)",
     REQUIRE(display.getAttackMs() == Approx(200.0f).margin(0.1f));
     REQUIRE(display.getSustainLevel() == Approx(0.3f).margin(0.01f));
 }
+
+}} // namespace KRATE_UNITY_ID

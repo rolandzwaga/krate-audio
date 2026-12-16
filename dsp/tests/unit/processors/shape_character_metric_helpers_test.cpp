@@ -20,6 +20,12 @@
 #include <cstdint>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 namespace SCT = Krate::DSP::ShapeCharacterTest;
 namespace HFT = Krate::DSP::HarmonicFoldTest;
@@ -172,3 +178,5 @@ TEST_CASE("ShapeCharacterMetrics_NoiseAndLevel", "[processors][profundum][shape-
     const double sineDb = SCT::levelDb(s.data(), n, kMetricFs, kMetricC2Hz);
     CHECK(std::abs(sineDb - 20.0 * std::log10(0.5 / std::sqrt(2.0))) <= 0.01);
 }
+
+}} // namespace KRATE_UNITY_ID

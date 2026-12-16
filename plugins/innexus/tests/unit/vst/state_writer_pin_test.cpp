@@ -20,6 +20,12 @@
 #include <cstdint>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr Steinberg::int32 kBlock = 256;
@@ -104,3 +110,5 @@ TEST_CASE("Innexus component state bytes are pinned for a non-default state", "[
     CHECK(fnv1a64(defaults, pinned) != fnv1a64(bytes, pinned));
     fresh.terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

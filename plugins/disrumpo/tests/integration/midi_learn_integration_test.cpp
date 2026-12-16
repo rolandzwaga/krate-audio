@@ -10,6 +10,12 @@
 #include "midi/midi_cc_manager.h"
 #include "plugin_ids.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::Plugins;
 using namespace Disrumpo;
 using Steinberg::Vst::ParamID;
@@ -156,3 +162,5 @@ TEST_CASE("Global mappings persist across preset changes", "[integration][midi_l
     REQUIRE(manager.getMapping(74, mapping));
     REQUIRE(mapping.paramId == globalParam);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -29,6 +29,12 @@
 #include <chrono>
 #include <thread>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -1953,3 +1959,5 @@ TEST_CASE("MultibandCrossover FFT flat sum across full spectrum", "[crossover][m
         CHECK(err4 < 7.0f);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

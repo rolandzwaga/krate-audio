@@ -17,6 +17,12 @@
 
 #include "dsp/sweep_morph_link.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Disrumpo;
 
@@ -117,3 +123,5 @@ TEST_CASE("Sweep frequency to normalized conversion", "[morph_link][US8]") {
         REQUIRE(normalizeSweepFrequency(25000.0f) == Approx(1.0f).margin(1e-6f));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

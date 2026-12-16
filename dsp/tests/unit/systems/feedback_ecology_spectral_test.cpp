@@ -62,6 +62,12 @@
 #include <utility>  // std::cmp_greater
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 // Cases land here from T017 onward. This TU is registered in
 // dsp/tests/CMakeLists.txt's dsp_systems_tests source list (the list is
 // ENUMERATED, not globbed - an unregistered TU silently drops out of the build
@@ -2396,4 +2402,4 @@ TEST_CASE("FeedbackEcology_LongEvolution", "[feedback_ecology][long]") {
     }
 }
 
-
+}} // namespace KRATE_UNITY_ID

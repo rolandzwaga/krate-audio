@@ -33,6 +33,12 @@
 #include <objbase.h>   // CoInitializeEx: Direct2D offscreen bitmaps are WIC bitmaps, which need COM (a host has it)
 #endif
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 namespace fs = std::filesystem;
@@ -484,3 +490,5 @@ TEST_CASE("Krate_PresetBrowserDescriptionShots", "[.][screenshots]") {
     shoot(VSTGUI::CRect(0, 0, 520, 600), "Alpha", "narrow-truncated.png");
     std::cout << "preset browser shots written to " << dir.string() << '\n';
 }
+
+}} // namespace KRATE_UNITY_ID

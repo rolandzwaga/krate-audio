@@ -161,6 +161,12 @@ if ($UseCompileCommands) {
         Write-Err "Reconfigure it with -DKRATE_TEST_PCH=OFF (the windows-ninja preset does)."
         exit 1
     }
+    # A unity build (KRATE_TEST_UNITY, ON by default) lists batch files, not the test files clang-tidy must analyse.
+    if (Select-String -Path $CompileCommands -Pattern '_tests\.dir[\\/][^" ]*unity_[0-9]+_cxx' -Quiet) {
+        Write-Err "$BuildDir was configured with unity test builds; its compile database names batch files, not test files."
+        Write-Err "Reconfigure it with -DKRATE_TEST_UNITY=OFF (the windows-ninja preset does)."
+        exit 1
+    }
 } else {
     if (-not $Quiet) {
         Write-Warn "compile_commands.json not found. Using fallback include paths."

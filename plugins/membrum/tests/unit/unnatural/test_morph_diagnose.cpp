@@ -19,6 +19,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Membrum;
 
 namespace {
@@ -33,9 +39,9 @@ std::vector<float> renderHit(float morphStart, float morphEnd,
     VoicePool pool;
     pool.prepare(kSR, kBlock);
     pool.setMaxPolyphony(1);
-    TestHelpers::setAllPadsBodyModel(pool, BodyModelType::Membrane);
-    TestHelpers::setAllPadsExciterType(pool, ExciterType::Impulse);
-    TestHelpers::setAllPadsVoiceParams(pool, 0.5f, 0.5f, 0.5f, 0.3f, 0.8f);
+    Membrum::TestHelpers::setAllPadsBodyModel(pool, BodyModelType::Membrane);
+    Membrum::TestHelpers::setAllPadsExciterType(pool, ExciterType::Impulse);
+    Membrum::TestHelpers::setAllPadsVoiceParams(pool, 0.5f, 0.5f, 0.5f, 0.3f, 0.8f);
 
     pool.setPadConfigField(0, kPadMorphEnabled,  1.0f);
     pool.setPadConfigField(0, kPadMorphStart,    morphStart);
@@ -328,3 +334,5 @@ TEST_CASE("MorphDiagnose: print and dump XY pad audibility data",
     writeWav("F:/tmp/morphB_metalToWood.wav", b);
     std::fprintf(stderr, "\nWrote F:/tmp/morphA_woodToMetal.wav and morphB_metalToWood.wav\n");
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -22,6 +22,12 @@
 #include <cmath>
 #include <random>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::Plugins;
 using namespace VSTGUI;
 using Catch::Approx;
@@ -745,3 +751,5 @@ TEST_CASE("SC-003: All 4 transforms complete within 16ms on 32-step lane", "[tra
         REQUIRE(ms < kMaxMs);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

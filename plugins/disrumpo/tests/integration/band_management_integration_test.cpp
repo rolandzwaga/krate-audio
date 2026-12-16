@@ -19,6 +19,12 @@
 #include <memory>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Matchers::WithinAbs;
 
 // =============================================================================
@@ -278,3 +284,5 @@ TEST_CASE("IT-006: Full stereo signal path", "[integration][band-management]") {
     float ratio = outputLRMS / outputRRMS;
     REQUIRE_THAT(ratio, WithinAbs(1.0f, 0.2f));
 }
+
+}} // namespace KRATE_UNITY_ID

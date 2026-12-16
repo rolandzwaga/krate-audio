@@ -18,6 +18,12 @@
 
 #include <string>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
@@ -110,3 +116,5 @@ TEST_CASE("Stepped parameters: processor and controller decode every normalized 
         CHECK(ctl.selectedPadIndexForTest() == pad);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

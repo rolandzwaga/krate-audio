@@ -16,6 +16,12 @@
 #include "controller/views/morph_pad.h"
 #include "dsp/distortion_types.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Disrumpo;
 
@@ -293,3 +299,5 @@ TEST_CASE("MorphPad listener receives node selection events", "[integration][nod
         REQUIRE(listener.nodeSelectedCount == 0);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

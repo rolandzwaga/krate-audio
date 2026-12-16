@@ -20,6 +20,12 @@
 #include <numbers>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -628,3 +634,5 @@ TEST_CASE("Full STFT -> modify spectrum -> OLA pipeline", "[stft][ola][integrati
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

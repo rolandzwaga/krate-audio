@@ -17,6 +17,12 @@
 #include <cmath>
 #include <limits>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -540,3 +546,5 @@ TEST_CASE("VoiceModRouter performance: 16 routes, 8 voices, 512-sample blocks",
     // SC-001: per-voice modulation < 0.5% CPU
     REQUIRE(cpuPercent < 0.5);
 }
+
+}} // namespace KRATE_UNITY_ID

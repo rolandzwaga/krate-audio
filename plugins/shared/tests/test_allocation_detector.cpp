@@ -46,6 +46,12 @@
 // Global allocation-operator replacements - exactly one TU per test binary.
 #include <allocation_operator_overrides.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr std::size_t kProbeBytes = 1024;
@@ -171,3 +177,5 @@ TEST_CASE("TestHelpers_AllocationScope_CountsWhileOpen", "[test_helpers]")
         REQUIRE(scope.hadAllocations());
     }
 }
+
+}} // namespace KRATE_UNITY_ID

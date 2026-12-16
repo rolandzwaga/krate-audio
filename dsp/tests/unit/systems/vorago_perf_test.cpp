@@ -116,6 +116,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::AtmosphereEngine;
 using Krate::DSP::Biquad;
 using Krate::DSP::BiquadCoefficients;
@@ -1833,3 +1839,5 @@ TEST_CASE("VoragoVoice_CloudFloorCpuProbe", "[systems][vorago][.perf]") {
         WARN(os.str());
     }
 }
+
+}} // namespace KRATE_UNITY_ID

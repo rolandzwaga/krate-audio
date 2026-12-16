@@ -21,6 +21,12 @@
 #include <memory>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using Catch::Approx;
@@ -432,3 +438,4 @@ TEST_CASE("M6 State: Controller setComponentState reads M6 parameters",
     REQUIRE(controller.terminate() == kResultOk);
 }
 
+}} // namespace KRATE_UNITY_ID

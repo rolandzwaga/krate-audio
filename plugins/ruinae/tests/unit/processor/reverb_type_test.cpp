@@ -33,6 +33,12 @@
 #include "vst_event_list.h"
 #include <artifact_detection.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 // =============================================================================
@@ -860,3 +866,5 @@ TEST_CASE("Reverb type toggle back mid-fade keeps the active tail", "[processor]
     SECTION("block 256") { checkReverbToggleBackKeepsTail(256); }
     SECTION("block 512") { checkReverbToggleBackKeepsTail(512); }
 }
+
+}} // namespace KRATE_UNITY_ID

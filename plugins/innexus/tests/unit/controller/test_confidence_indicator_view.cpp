@@ -13,6 +13,12 @@
 
 #include <string>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using Innexus::ConfidenceIndicatorView;
 using Innexus::DisplayData;
@@ -201,3 +207,5 @@ TEST_CASE("ConfidenceIndicatorView single voice non-poly uses mono layout", "[in
     REQUIRE(view.getIsPolyphonic() == false);
     REQUIRE(view.getAnalysisMode() == 2);
 }
+
+}} // namespace KRATE_UNITY_ID

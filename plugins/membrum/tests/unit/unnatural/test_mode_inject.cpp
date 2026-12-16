@@ -30,6 +30,12 @@
 #include <vector>
 #include <krate/dsp/core/db_utils.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr double kSampleRate = 44100.0;
@@ -183,7 +189,7 @@ TEST_CASE("UnnaturalZone ModeInject -- zero heap allocations on audio thread",
     for (int i = 0; i < 128; ++i) (void) inject.process();
 
     {
-        TestHelpers::AllocationScope scope;
+        ::TestHelpers::AllocationScope scope;
         inject.setFundamentalHz(330.0f);
         inject.trigger();
         for (int i = 0; i < 512; ++i) (void) inject.process();
@@ -359,3 +365,5 @@ TEST_CASE("UnnaturalZone ModeInject -- default-kit closed hat level steps stay u
         REQUIRE(std::abs(step) < 6.0);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

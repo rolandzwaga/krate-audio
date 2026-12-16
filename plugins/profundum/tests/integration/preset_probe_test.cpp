@@ -65,6 +65,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace ProfundumPluginTest;
 
 namespace {
@@ -1308,3 +1314,5 @@ TEST_CASE("Profundum_MorphModProbe_28of32", "[profundum][morphmod][probe][.probe
 TEST_CASE("Profundum_MorphModProbe_29of32", "[profundum][morphmod][probe][.probe]") { mmpRunShard(29); }
 TEST_CASE("Profundum_MorphModProbe_30of32", "[profundum][morphmod][probe][.probe]") { mmpRunShard(30); }
 TEST_CASE("Profundum_MorphModProbe_31of32", "[profundum][morphmod][probe][.probe]") { mmpRunShard(31); }
+
+}} // namespace KRATE_UNITY_ID

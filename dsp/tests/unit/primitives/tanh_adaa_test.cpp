@@ -24,6 +24,12 @@
 #include <numeric>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using Krate::DSP::TanhADAA;
 using Krate::DSP::FastMath::fastTanh;
@@ -805,3 +811,5 @@ TEST_CASE("TanhADAA processFast is as close to exact ADAA as process", "[tanh_ad
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

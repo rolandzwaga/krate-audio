@@ -28,6 +28,12 @@
 #include <atomic>
 #include <thread>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("GMF-012: concurrent curve-table publish never yields a torn active table",
           "[ArpeggiatorCore][rtsafety][curve]")
 {
@@ -109,3 +115,5 @@ TEST_CASE("GMF-012: staged curve table reaches the active table",
         REQUIRE(active[i] == ramp[i]);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

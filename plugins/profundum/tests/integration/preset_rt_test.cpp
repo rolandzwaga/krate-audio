@@ -57,6 +57,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace ProfundumPluginTest;
 
 namespace {
@@ -603,3 +609,5 @@ TEST_CASE("Profundum_PresetLoadUnderHeldNote_AlignmentFree", "[profundum][preset
     CHECK(sineReference[1] / sineReference[0] <= 1.03);
     CHECK(edgeTransient[1] / edgeTransient[0] <= 1.03);
 }
+
+}} // namespace KRATE_UNITY_ID

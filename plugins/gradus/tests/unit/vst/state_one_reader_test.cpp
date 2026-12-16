@@ -26,6 +26,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using ParamValues = std::vector<std::pair<Steinberg::Vst::ParamID, double>>;
@@ -149,3 +155,5 @@ TEST_CASE("Gradus every state version reaches the controller as the processor re
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

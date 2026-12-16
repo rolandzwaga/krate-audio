@@ -20,6 +20,12 @@
 #include <random>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 struct Frozen {
@@ -245,3 +251,5 @@ TEST_CASE("findRingSpliceMatch on a periodic buffer lands a period away, as the 
     CHECK(got.offset % 100 == 0);
     CHECK(got.score > 0.999);
 }
+
+}} // namespace KRATE_UNITY_ID

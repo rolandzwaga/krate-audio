@@ -32,6 +32,12 @@
 #include <random>
 #include <span>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr double kSampleRate = 48000.0;
@@ -149,3 +155,5 @@ TEST_CASE("Vorago_FullSurfaceAutomationAllocFree", "[vorago][integration]") {
     REQUIRE(engine->getSeed() ==
             ::Vorago::kVoragoSeedValues[static_cast<std::size_t>(lastSeedIndex)]);
 }
+
+}} // namespace KRATE_UNITY_ID

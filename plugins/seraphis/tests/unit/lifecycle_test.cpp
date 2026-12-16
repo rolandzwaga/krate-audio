@@ -40,6 +40,12 @@
 #include <memory>
 #include <span>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 /// FR-033 / plan §1.3 C-1. The LITERAL expected value, deliberately NOT
@@ -976,3 +982,5 @@ TEST_CASE("Seraphis_SetActiveEffectsLifecycle", "[seraphis][processor][lifecycle
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -35,6 +35,12 @@
 #include "vst_event_list.h"
 #include "vst_param_changes.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr double kRate = 48000.0;
@@ -123,3 +129,5 @@ TEST_CASE("Arp Pitch source returns to zero when the arp leaves a Mod mode", "[i
     CHECK(std::abs(after) <= 1e-6f);
     tearDown(proc);
 }
+
+}} // namespace KRATE_UNITY_ID

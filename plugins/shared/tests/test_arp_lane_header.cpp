@@ -7,6 +7,12 @@
 
 #include "ui/arp_lane_header.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::Plugins;
 using namespace VSTGUI;
 using Catch::Approx;
@@ -207,3 +213,5 @@ TEST_CASE("arpSpeedLabel names every Speed dropdown value exactly", "[arp_lane_h
     CHECK(arpSpeedLabel(3.0f) == "3x");
     CHECK(arpSpeedLabel(4.0f) == "4x");
 }
+
+}} // namespace KRATE_UNITY_ID

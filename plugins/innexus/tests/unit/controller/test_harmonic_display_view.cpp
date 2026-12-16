@@ -10,6 +10,12 @@
 #include "controller/views/harmonic_display_view.h"
 #include "controller/display_data.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using Innexus::HarmonicDisplayView;
 using Innexus::DisplayData;
@@ -172,3 +178,5 @@ TEST_CASE("HarmonicDisplayView duplicate frameCounter dedup prevents overwrite",
     REQUIRE(view.getAmplitude(0) == Approx(0.8f));
     REQUIRE(view.isActive(0) == true);
 }
+
+}} // namespace KRATE_UNITY_ID

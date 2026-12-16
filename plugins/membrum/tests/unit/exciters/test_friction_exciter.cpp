@@ -19,6 +19,12 @@
 #include <cmath>
 #include <cstddef>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using membrum_exciter_tests::isFiniteSample;
 using membrum_exciter_tests::runBurst;
 using membrum_exciter_tests::spectralCentroidDFT;
@@ -29,7 +35,7 @@ TEST_CASE("FrictionExciter: trigger + process is allocation-free",
     Membrum::FrictionExciter exc;
     exc.prepare(44100.0, 0);
     {
-        TestHelpers::AllocationScope scope;
+        ::TestHelpers::AllocationScope scope;
         exc.trigger(0.8f);
         for (int i = 0; i < 2048; ++i)
             (void)exc.process(0.0f);
@@ -236,3 +242,5 @@ TEST_CASE("FrictionExciter: bow auto-releases within 50 ms (transient mode)",
 
     CHECK_FALSE(exc.isActive());
 }
+
+}} // namespace KRATE_UNITY_ID

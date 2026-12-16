@@ -39,6 +39,12 @@
 #include <span>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::CavernVerb;
 
 namespace TestUtils = Krate::DSP::TestUtils;
@@ -446,3 +452,5 @@ TEST_CASE("CavernVerb_Soak", "[effects][cavern][long]") {
         REQUIRE(worstDeviationDb <= kFreezeConservationDb);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

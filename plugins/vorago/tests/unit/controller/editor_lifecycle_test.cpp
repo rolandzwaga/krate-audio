@@ -77,6 +77,12 @@
 #include <unistd.h>  // getpid
 #endif
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 /// Per-run counter for unique temp directory names. Seeded from the clock so two
@@ -416,3 +422,5 @@ TEST_CASE("Vorago: opening the preset browser after the controller terminates wi
             CHECK(controller.presetManagerForTest() != nullptr);
         });
 }
+
+}} // namespace KRATE_UNITY_ID

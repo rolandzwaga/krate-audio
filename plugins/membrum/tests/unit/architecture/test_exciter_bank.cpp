@@ -18,6 +18,12 @@
 #include <string>
 #include <krate/dsp/core/db_utils.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 namespace {
@@ -105,7 +111,7 @@ TEST_CASE("ExciterBank: trigger + process does not allocate",
     bank.prepare(44100.0, 0);
 
     {
-        TestHelpers::AllocationScope scope;
+        ::TestHelpers::AllocationScope scope;
         bank.trigger(0.8f);
         for (int i = 0; i < 256; ++i)
             (void)bank.process(0.0f);
@@ -299,3 +305,5 @@ TEST_CASE("ExciterBank: a re-selected exciter renders like a freshly prepared on
         CHECK(maxDiff <= 1e-6f);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

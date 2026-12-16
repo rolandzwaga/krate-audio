@@ -16,6 +16,12 @@
 #include "parameters/lfo_params.h"
 #include "parameters/pitch_follower_params.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 // ==============================================================================
@@ -332,3 +338,5 @@ TEST_CASE("Logarithmic parameter mappings hit their documented anchors",
         CHECK(lfoRateFromNormalized(0.75) == Approx(5.9460354f).margin(1e-5f));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

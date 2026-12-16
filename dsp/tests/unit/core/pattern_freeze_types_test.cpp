@@ -13,6 +13,12 @@
 
 #include <krate/dsp/core/pattern_freeze_types.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -272,3 +278,5 @@ TEST_CASE("Dry mode defaults to Insert", "[core][pattern_freeze][layer0]") {
     REQUIRE(static_cast<uint8_t>(DryMode::Insert) == 1);
     REQUIRE(kDefaultDryMode == DryMode::Insert);
 }
+
+}} // namespace KRATE_UNITY_ID

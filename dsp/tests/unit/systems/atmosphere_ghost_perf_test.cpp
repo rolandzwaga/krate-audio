@@ -69,6 +69,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Krate::DSP::AtmosphereEngine;
@@ -578,3 +584,5 @@ TEST_CASE("AtmosphereGhost_CpuDelta", "[systems][atmosphere][ghost][.perf]") {
                             << " (kSaturatedDrainFactor transcribed and FROZEN 2026-09-24)");
     REQUIRE(arm5.nsPerBlock <= arm1.nsPerBlock * kSaturatedDrainFactor);
 }
+
+}} // namespace KRATE_UNITY_ID

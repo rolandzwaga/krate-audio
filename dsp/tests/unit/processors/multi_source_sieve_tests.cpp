@@ -15,6 +15,12 @@
 #include <array>
 #include <cmath>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -199,3 +205,5 @@ TEST_CASE("MultiSourceSieve: conflict resolution - peak assigned to best fit",
     // Both score 0, first wins
     CHECK(partials[0].sourceId >= 1); // Assigned to some source
 }
+
+}} // namespace KRATE_UNITY_ID

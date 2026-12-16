@@ -58,6 +58,12 @@
 #include <cstdint>
 #include <cstring>  // std::memcmp - SC-001's pre-spawn prefix identity
 #include <vector>   // SC-002 (c)(ii)'s one bounded analysis window, and
+
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
                     // SC-001's two render buffers, which the click detector
                     // has to see whole
 
@@ -2821,3 +2827,5 @@ TEST_CASE("BloomEngine_EightHourAcceleratedSoak", "[bloom_engine][long]") {
                                          << kLifetimeSeconds << " s lifetime)");
     REQUIRE(slotLimitedSeeds + offerLimitedSeeds == kSeeds.size());
 }
+
+}} // namespace KRATE_UNITY_ID

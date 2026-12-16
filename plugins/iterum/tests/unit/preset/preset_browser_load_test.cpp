@@ -45,6 +45,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
@@ -371,3 +377,5 @@ TEST_CASE("Browser load sends the preset bytes to the processor", "[iterum][pres
         CHECK(fieldDifferences(pair.proc->state(), expected, 1e-6) == std::string());
     }
 }
+
+}} // namespace KRATE_UNITY_ID

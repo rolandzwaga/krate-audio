@@ -94,6 +94,12 @@
 #include <unistd.h>  // getpid
 #endif
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 // Local recursive helper - deliberately NOT shared infrastructure; only this
@@ -642,3 +648,5 @@ TEST_CASE("Seraphis: loading a preset from an open browser after the controller 
             CHECK_FALSE(controller.presetManagerForTest()->getLastError().empty());
         });
 }
+
+}} // namespace KRATE_UNITY_ID

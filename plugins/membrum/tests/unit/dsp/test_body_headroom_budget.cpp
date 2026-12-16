@@ -25,6 +25,12 @@
 #include <memory>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Membrum;
 
 namespace {
@@ -156,3 +162,5 @@ TEST_CASE("N-1: every body, String included, strikes at the -6 dBFS budget",
         CHECK(std::abs(peakDb - budgetDb) <= 1.0);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

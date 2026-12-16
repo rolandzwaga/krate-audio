@@ -77,6 +77,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::HarmonicFold;
 using Krate::DSP::ProfundumCore;
 using Krate::DSP::SpectralShapeRecipe;
@@ -1272,3 +1278,5 @@ TEST_CASE("ProfundumEdgeFold_ListeningRenders", "[systems][profundum][edge-fold]
     std::printf("ProfundumEdgeFold_ListeningRenders: %zu WAVs written to %s\n", written,
                 std::filesystem::absolute(phase2ListenDir()).string().c_str());
 }
+
+}} // namespace KRATE_UNITY_ID

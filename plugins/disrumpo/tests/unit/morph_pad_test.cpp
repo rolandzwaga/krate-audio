@@ -25,6 +25,12 @@
 #include <cstdio>
 #include <iterator>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Disrumpo;
 
@@ -1100,3 +1106,5 @@ TEST_CASE("Clicking a MorphPad node selects it for editing", "[disrumpo][morph_p
     pad->forget();
     c.terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

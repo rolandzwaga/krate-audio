@@ -55,6 +55,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 namespace mpsSft = Krate::DSP::StereoFieldTest;
@@ -647,3 +653,5 @@ TEST_CASE("Profundum_MainPageSanity", "[profundum][ui][render]") {
         CHECK_FALSE(broken.pass);  // the checker can fail
     }
 }
+
+}} // namespace KRATE_UNITY_ID
