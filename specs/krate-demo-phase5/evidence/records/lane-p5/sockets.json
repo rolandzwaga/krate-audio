@@ -1,0 +1,2607 @@
+{
+  "periodMs": 100,
+  "method": "Get-NetTCPConnection / Get-NetUDPEndpoint -OwningProcess",
+  "runs": [
+    {
+      "case": "KrateDemoHostProfundum_LoadsByExplicitPath",
+      "pid": 44872,
+      "periodMs": 100,
+      "samples": [
+        {
+          "t": 1797546322166,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546322536,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546322845,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        }
+      ],
+      "samplesWhileAlive": 3,
+      "firstSampleAfterSpawnMs": 3,
+      "measuredIntervalMs": {
+        "mean": 339.5,
+        "max": 370
+      },
+      "nonLoopbackRows": 0,
+      "nonLoopback": [],
+      "errors": []
+    },
+    {
+      "case": "KrateDemoHostProfundum_DumpMatchesEnum",
+      "pid": 33520,
+      "periodMs": 100,
+      "samples": [
+        {
+          "t": 1797546324808,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546325219,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546325515,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        }
+      ],
+      "samplesWhileAlive": 3,
+      "firstSampleAfterSpawnMs": 6,
+      "measuredIntervalMs": {
+        "mean": 353.5,
+        "max": 411
+      },
+      "nonLoopbackRows": 0,
+      "nonLoopback": [],
+      "errors": []
+    },
+    {
+      "case": "KrateDemoHostProfundum_SetsEveryAutomatableParameter",
+      "pid": 42544,
+      "periodMs": 100,
+      "samples": [
+        {
+          "t": 1797546327429,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546327803,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546328129,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546328473,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546328783,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546329107,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546329418,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546329776,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546330085,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546330397,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546330736,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546331090,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546331449,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546331835,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546332178,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546332519,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546332875,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546333219,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546333571,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546333942,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546334285,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546334613,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546335001,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546335358,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546335671,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546336024,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546336379,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546336708,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546337033,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546337360,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546337687,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546338013,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546338356,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546338695,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546339019,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546339360,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546339702,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546339999,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546340311,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546340637,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546340964,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546341321,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546341632,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546341973,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546342282,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546342610,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546342919,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546343243,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546343554,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546343864,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546344191,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546344501,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546344842,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546345169,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546345505,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546345831,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546346139,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546346463,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546346773,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546347098,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546347422,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546347781,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546348092,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546348415,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546348756,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546349109,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546349418,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546349757,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546350067,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546350394,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546350733,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546351059,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546351415,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546351786,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546352140,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546352448,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546352774,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546353113,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546353456,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546353782,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546354137,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546354461,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546354786,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546355107,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546355462,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546355787,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546356111,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546356453,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546356777,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546357119,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546357490,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546357846,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546358263,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546358679,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546359051,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546359448,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546359860,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546360204,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546360572,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546360972,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546361330,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546361718,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546362076,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546362416,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546362803,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546363173,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546363515,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546363888,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546364243,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546364571,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546364929,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546365299,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546365656,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546366013,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546366368,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546366711,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546367067,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546367409,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546367747,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546368123,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546368467,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546368822,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546369181,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546369538,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546369910,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546370300,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546370670,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546371040,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546371425,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546371782,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546372169,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546372572,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546372931,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546373346,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546373734,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546374089,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546374469,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546374887,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546375247,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546375589,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546375962,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546376317,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546376688,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546377047,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546377391,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546377760,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546378120,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546378465,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546378807,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546379149,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546379508,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546379850,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546380194,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546380535,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546380888,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546381247,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546381603,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546382068,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546382504,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546382955,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546383358,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546383793,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546384209,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546384522,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546384880,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546385282,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546385669,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546386075,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546386506,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546386899,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546387243,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546387634,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546388053,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546388473,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546388866,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546389254,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546389656,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546390029,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546390429,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546390853,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546391226,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546391582,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546392016,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546392408,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546392780,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546393205,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546393594,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546394013,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546394402,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546394791,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546395195,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546395493,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546395878,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546396280,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546396667,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546396993,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546397379,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546397723,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546398079,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546398436,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546398827,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546399212,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546399583,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546399973,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546400345,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546400747,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546401138,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546401495,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546401839,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546402197,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546402551,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546402909,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546403252,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546403576,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546403886,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546404260,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546404616,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546404999,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546405359,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546405713,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546406026,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546406337,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546406678,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546407078,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546407439,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546407812,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546408171,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546408530,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546408874,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546409218,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546409561,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546409885,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546410225,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546410549,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546410892,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546411281,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546411608,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546411922,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546412308,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546412649,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546412989,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546413360,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546413718,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546414107,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546414484,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546414799,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546415106,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546415493,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546415868,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546416209,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546416612,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546416907,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546417232,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546417619,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546417978,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546418304,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546418673,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546419016,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546419390,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546419854,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546420195,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546420566,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546420940,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546421298,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546421593,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546421978,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546422352,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546422680,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546423039,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546423393,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546423748,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546424118,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546424397,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546424738,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        }
+      ],
+      "samplesWhileAlive": 274,
+      "firstSampleAfterSpawnMs": 2,
+      "measuredIntervalMs": {
+        "mean": 356.4432234432234,
+        "max": 465
+      },
+      "nonLoopbackRows": 0,
+      "nonLoopback": [],
+      "errors": []
+    },
+    {
+      "case": "KrateDemoHostProfundum_Q15On1001",
+      "pid": 40240,
+      "periodMs": 100,
+      "samples": [
+        {
+          "t": 1797546426470,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546426867,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        }
+      ],
+      "samplesWhileAlive": 2,
+      "firstSampleAfterSpawnMs": 2,
+      "measuredIntervalMs": {
+        "mean": 397,
+        "max": 397
+      },
+      "nonLoopbackRows": 0,
+      "nonLoopback": [],
+      "errors": []
+    },
+    {
+      "case": "KrateDemoHostProfundum_RendersRepeatably",
+      "pid": 12628,
+      "periodMs": 100,
+      "samples": [
+        {
+          "t": 1797546428673,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546429135,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546429554,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546429957,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546430285,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546430707,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546431068,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546431439,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546431813,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546432157,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546432513,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546432901,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546433257,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546433626,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546433956,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546434312,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546434716,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546435091,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546435420,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546435762,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        }
+      ],
+      "samplesWhileAlive": 20,
+      "firstSampleAfterSpawnMs": 2,
+      "measuredIntervalMs": {
+        "mean": 373.10526315789474,
+        "max": 462
+      },
+      "nonLoopbackRows": 0,
+      "nonLoopback": [],
+      "errors": []
+    },
+    {
+      "case": "KrateDemoHostProfundum_PanicLeavesSilence",
+      "pid": 18772,
+      "periodMs": 100,
+      "samples": [
+        {
+          "t": 1797546437156,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546437572,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546437973,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546438348,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546438677,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546439032,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546439357,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546439701,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        }
+      ],
+      "samplesWhileAlive": 8,
+      "firstSampleAfterSpawnMs": 1,
+      "measuredIntervalMs": {
+        "mean": 363.57142857142856,
+        "max": 416
+      },
+      "nonLoopbackRows": 0,
+      "nonLoopback": [],
+      "errors": []
+    },
+    {
+      "case": "KrateDemoHostProfundum_PresetsAndForeignRefusal",
+      "pid": 4036,
+      "periodMs": 100,
+      "samples": [
+        {
+          "t": 1797546441540,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546441939,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546442358,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546442669,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        }
+      ],
+      "samplesWhileAlive": 4,
+      "firstSampleAfterSpawnMs": 2,
+      "measuredIntervalMs": {
+        "mean": 376.3333333333333,
+        "max": 419
+      },
+      "nonLoopbackRows": 0,
+      "nonLoopback": [],
+      "errors": []
+    },
+    {
+      "case": "KrateDemoHostProfundum_ResetRestoresDefaults",
+      "pid": 45548,
+      "periodMs": 100,
+      "samples": [
+        {
+          "t": 1797546444207,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546444605,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546444997,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546445309,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546445678,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546446010,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546446338,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546446680,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546447039,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546447395,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546447797,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546448157,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546448516,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546448903,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546449291,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546449676,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546450080,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546450453,
+          "alive": false,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        }
+      ],
+      "samplesWhileAlive": 17,
+      "firstSampleAfterSpawnMs": 1,
+      "measuredIntervalMs": {
+        "mean": 367.4117647058824,
+        "max": 404
+      },
+      "nonLoopbackRows": 0,
+      "nonLoopback": [],
+      "errors": []
+    },
+    {
+      "case": "KrateDemoHostProfundum_ApplyRestoresState",
+      "pid": 28560,
+      "periodMs": 100,
+      "samples": [
+        {
+          "t": 1797546451822,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546452230,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546452542,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546452947,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546453317,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546453673,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546454043,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546454383,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546454715,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546455041,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546455428,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546455815,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546456221,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546456606,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546456946,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546457316,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546457673,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546458075,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        },
+        {
+          "t": 1797546458506,
+          "alive": true,
+          "tcp": [],
+          "udp": [],
+          "errors": []
+        }
+      ],
+      "samplesWhileAlive": 19,
+      "firstSampleAfterSpawnMs": 2,
+      "measuredIntervalMs": {
+        "mean": 371.3333333333333,
+        "max": 431
+      },
+      "nonLoopbackRows": 0,
+      "nonLoopback": [],
+      "errors": []
+    }
+  ]
+}

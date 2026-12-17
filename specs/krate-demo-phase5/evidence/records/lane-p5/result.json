@@ -1,0 +1,818 @@
+{
+  "script": "specs/krate-demo-phase5/evidence/lane-p5-profundum.mjs",
+  "command": "node specs/krate-demo-phase5/evidence/lane-p5-profundum.mjs",
+  "task": "T019 (lane P5; plan §10 row P5)",
+  "startedAt": "2026-12-17T22:25:11.179Z",
+  "head": "004535ae81b845fdeadaf54dfba51c1fe89912ce",
+  "phaseBase": "9ce9b9df6ef1d4247c0d0d6151a64906d8b8e98c",
+  "environment": {
+    "trackedChanges": false,
+    "windowsBuild": "10.0.26200",
+    "node": "v24.23.0",
+    "cmake": "cmake version 3.31.3",
+    "installLines": {
+      "VSTWORK_COPY_TO_VST3_FOLDER:BOOL=OFF": 988,
+      "VSTWORK_INSTALL_PRESETS:BOOL=OFF": 991
+    }
+  },
+  "binaries": {
+    "profundum": {
+      "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
+      "present": true,
+      "size": 5229056,
+      "mtime": "2026-12-17T21:26:47.986Z",
+      "sha256": "cfd5e5202b0e85310a581bbad8eb7a36388e1e00b76f5641803dbda3e805f156"
+    },
+    "krateDemoHost": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+      "present": true,
+      "size": 861696,
+      "mtime": "2026-12-17T22:19:57.633Z",
+      "sha256": "55f879cb13f3bb6ba185fad62b0f9a612c72f84b2f9622ce9bbb3d8a0943640a"
+    },
+    "krateDemoHostTests": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe",
+      "present": true,
+      "size": 6550528,
+      "mtime": "2026-12-17T22:20:02.200Z",
+      "sha256": "669e94038eaac3bfffebc1e65e1c220d80cab65219ae2f0e6f73c544d26542f7"
+    }
+  },
+  "checks": [
+    {
+      "id": "listing.before",
+      "title": "SC-027 listing of the system locations taken before the build",
+      "pass": true,
+      "scs": [
+        "SC-027"
+      ],
+      "detail": {
+        "code": 0,
+        "error": null,
+        "stdout": "C:\\Users\\scab\\AppData\\Local\\Programs\\Common\\VST3: 36 dirs, 45 files\nC:\\Program Files\\Common Files\\VST3: 4 dirs, 11 files\nC:\\Program Files (x86)\\Common Files\\VST3: absent\nC:\\ProgramData\\Krate Audio: 90 dirs, 681 files\nC:\\Users\\scab\\AppData\\Roaming\\Krate Audio: 9 dirs, 16 files\nC:\\Users\\scab\\Documents\\Krate Audio: 13 dirs, 2 files\n",
+        "stderr": ""
+      }
+    },
+    {
+      "id": "build",
+      "title": "Profundum, krate_demo_host and krate_demo_host_tests built in build/krate-demo-probes (exit 0, all three present)",
+      "pass": true,
+      "scs": [],
+      "detail": {
+        "exitCode": 0,
+        "timedOut": false,
+        "wallMs": 8852,
+        "binaries": {
+          "profundum": {
+            "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
+            "present": true,
+            "size": 5229056,
+            "mtime": "2026-12-17T21:26:47.986Z",
+            "sha256": "cfd5e5202b0e85310a581bbad8eb7a36388e1e00b76f5641803dbda3e805f156"
+          },
+          "krateDemoHost": {
+            "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+            "present": true,
+            "size": 861696,
+            "mtime": "2026-12-17T22:19:57.633Z",
+            "sha256": "55f879cb13f3bb6ba185fad62b0f9a612c72f84b2f9622ce9bbb3d8a0943640a"
+          },
+          "krateDemoHostTests": {
+            "path": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe",
+            "present": true,
+            "size": 6550528,
+            "mtime": "2026-12-17T22:20:02.200Z",
+            "sha256": "669e94038eaac3bfffebc1e65e1c220d80cab65219ae2f0e6f73c544d26542f7"
+          }
+        }
+      }
+    },
+    {
+      "id": "build.warnings",
+      "title": "tools/check-build-warnings.js on the build log exits 0",
+      "pass": true,
+      "scs": [],
+      "detail": {
+        "exitCode": 0,
+        "output": [
+          "check-build-warnings: OK (no warnings in F:\\projects\\iterum\\specs\\krate-demo-phase5\\evidence\\records\\lane-p5\\build.log)"
+        ]
+      }
+    },
+    {
+      "id": "case.KrateDemoHostProfundum_LoadsByExplicitPath",
+      "title": "KrateDemoHostProfundum_LoadsByExplicitPath: exit 0, exactly one test case run and passed",
+      "pass": true,
+      "scs": [
+        "SC-001"
+      ],
+      "detail": {
+        "exitCode": 0,
+        "timedOut": false,
+        "summary": [
+          "Randomness seeded to: 1464612999",
+          "===============================================================================",
+          "All tests passed (71 assertions in 1 test case)"
+        ]
+      }
+    },
+    {
+      "id": "sockets.KrateDemoHostProfundum_LoadsByExplicitPath",
+      "title": "KrateDemoHostProfundum_LoadsByExplicitPath: 0 non-loopback TCP connections or UDP endpoints, sampler without errors",
+      "pass": true,
+      "scs": [
+        "SC-001"
+      ],
+      "detail": {
+        "nonLoopback": [],
+        "errors": [],
+        "samplesWhileAlive": 3,
+        "periodMs": 100,
+        "measuredIntervalMs": {
+          "mean": 339.5,
+          "max": 370
+        }
+      }
+    },
+    {
+      "id": "case.KrateDemoHostProfundum_DumpMatchesEnum",
+      "title": "KrateDemoHostProfundum_DumpMatchesEnum: exit 0, exactly one test case run and passed",
+      "pass": true,
+      "scs": [
+        "SC-003"
+      ],
+      "detail": {
+        "exitCode": 0,
+        "timedOut": false,
+        "summary": [
+          "Randomness seeded to: 1785814696",
+          "===============================================================================",
+          "All tests passed (885 assertions in 1 test case)"
+        ]
+      }
+    },
+    {
+      "id": "sockets.KrateDemoHostProfundum_DumpMatchesEnum",
+      "title": "KrateDemoHostProfundum_DumpMatchesEnum: 0 non-loopback TCP connections or UDP endpoints, sampler without errors",
+      "pass": true,
+      "scs": [
+        "SC-003"
+      ],
+      "detail": {
+        "nonLoopback": [],
+        "errors": [],
+        "samplesWhileAlive": 3,
+        "periodMs": 100,
+        "measuredIntervalMs": {
+          "mean": 353.5,
+          "max": 411
+        }
+      }
+    },
+    {
+      "id": "case.KrateDemoHostProfundum_SetsEveryAutomatableParameter",
+      "title": "KrateDemoHostProfundum_SetsEveryAutomatableParameter: exit 0, exactly one test case run and passed",
+      "pass": true,
+      "scs": [
+        "SC-004"
+      ],
+      "detail": {
+        "exitCode": 0,
+        "timedOut": false,
+        "summary": [
+          "Randomness seeded to: 1528583848",
+          "===============================================================================",
+          "All tests passed (1849 assertions in 1 test case)"
+        ]
+      }
+    },
+    {
+      "id": "sockets.KrateDemoHostProfundum_SetsEveryAutomatableParameter",
+      "title": "KrateDemoHostProfundum_SetsEveryAutomatableParameter: 0 non-loopback TCP connections or UDP endpoints, sampler without errors",
+      "pass": true,
+      "scs": [
+        "SC-004"
+      ],
+      "detail": {
+        "nonLoopback": [],
+        "errors": [],
+        "samplesWhileAlive": 274,
+        "periodMs": 100,
+        "measuredIntervalMs": {
+          "mean": 356.4432234432234,
+          "max": 465
+        }
+      }
+    },
+    {
+      "id": "case.KrateDemoHostProfundum_Q15On1001",
+      "title": "KrateDemoHostProfundum_Q15On1001: exit 0, exactly one test case run and passed",
+      "pass": true,
+      "scs": [
+        "SC-005"
+      ],
+      "detail": {
+        "exitCode": 0,
+        "timedOut": false,
+        "summary": [
+          "Randomness seeded to: 3241315983",
+          "===============================================================================",
+          "All tests passed (46 assertions in 1 test case)"
+        ]
+      }
+    },
+    {
+      "id": "sockets.KrateDemoHostProfundum_Q15On1001",
+      "title": "KrateDemoHostProfundum_Q15On1001: 0 non-loopback TCP connections or UDP endpoints, sampler without errors",
+      "pass": true,
+      "scs": [
+        "SC-005"
+      ],
+      "detail": {
+        "nonLoopback": [],
+        "errors": [],
+        "samplesWhileAlive": 2,
+        "periodMs": 100,
+        "measuredIntervalMs": {
+          "mean": 397,
+          "max": 397
+        }
+      }
+    },
+    {
+      "id": "case.KrateDemoHostProfundum_RendersRepeatably",
+      "title": "KrateDemoHostProfundum_RendersRepeatably: exit 0, exactly one test case run and passed",
+      "pass": true,
+      "scs": [
+        "SC-010"
+      ],
+      "detail": {
+        "exitCode": 0,
+        "timedOut": false,
+        "summary": [
+          "Randomness seeded to: 571349195",
+          "===============================================================================",
+          "All tests passed (425 assertions in 1 test case)"
+        ]
+      }
+    },
+    {
+      "id": "sockets.KrateDemoHostProfundum_RendersRepeatably",
+      "title": "KrateDemoHostProfundum_RendersRepeatably: 0 non-loopback TCP connections or UDP endpoints, sampler without errors",
+      "pass": true,
+      "scs": [
+        "SC-010"
+      ],
+      "detail": {
+        "nonLoopback": [],
+        "errors": [],
+        "samplesWhileAlive": 20,
+        "periodMs": 100,
+        "measuredIntervalMs": {
+          "mean": 373.10526315789474,
+          "max": 462
+        }
+      }
+    },
+    {
+      "id": "case.KrateDemoHostProfundum_PanicLeavesSilence",
+      "title": "KrateDemoHostProfundum_PanicLeavesSilence: exit 0, exactly one test case run and passed",
+      "pass": true,
+      "scs": [
+        "SC-011"
+      ],
+      "detail": {
+        "exitCode": 0,
+        "timedOut": false,
+        "summary": [
+          "Randomness seeded to: 2452406909",
+          "===============================================================================",
+          "All tests passed (27 assertions in 1 test case)"
+        ]
+      }
+    },
+    {
+      "id": "sockets.KrateDemoHostProfundum_PanicLeavesSilence",
+      "title": "KrateDemoHostProfundum_PanicLeavesSilence: 0 non-loopback TCP connections or UDP endpoints, sampler without errors",
+      "pass": true,
+      "scs": [
+        "SC-011"
+      ],
+      "detail": {
+        "nonLoopback": [],
+        "errors": [],
+        "samplesWhileAlive": 8,
+        "periodMs": 100,
+        "measuredIntervalMs": {
+          "mean": 363.57142857142856,
+          "max": 416
+        }
+      }
+    },
+    {
+      "id": "case.KrateDemoHostProfundum_PresetsAndForeignRefusal",
+      "title": "KrateDemoHostProfundum_PresetsAndForeignRefusal: exit 0, exactly one test case run and passed",
+      "pass": true,
+      "scs": [
+        "SC-012"
+      ],
+      "detail": {
+        "exitCode": 0,
+        "timedOut": false,
+        "summary": [
+          "Randomness seeded to: 3793906853",
+          "===============================================================================",
+          "All tests passed (616 assertions in 1 test case)"
+        ]
+      }
+    },
+    {
+      "id": "sockets.KrateDemoHostProfundum_PresetsAndForeignRefusal",
+      "title": "KrateDemoHostProfundum_PresetsAndForeignRefusal: 0 non-loopback TCP connections or UDP endpoints, sampler without errors",
+      "pass": true,
+      "scs": [
+        "SC-012"
+      ],
+      "detail": {
+        "nonLoopback": [],
+        "errors": [],
+        "samplesWhileAlive": 4,
+        "periodMs": 100,
+        "measuredIntervalMs": {
+          "mean": 376.3333333333333,
+          "max": 419
+        }
+      }
+    },
+    {
+      "id": "case.KrateDemoHostProfundum_ResetRestoresDefaults",
+      "title": "KrateDemoHostProfundum_ResetRestoresDefaults: exit 0, exactly one test case run and passed",
+      "pass": true,
+      "scs": [
+        "SC-013"
+      ],
+      "detail": {
+        "exitCode": 0,
+        "timedOut": false,
+        "summary": [
+          "Randomness seeded to: 2249646534",
+          "===============================================================================",
+          "All tests passed (49 assertions in 1 test case)"
+        ]
+      }
+    },
+    {
+      "id": "sockets.KrateDemoHostProfundum_ResetRestoresDefaults",
+      "title": "KrateDemoHostProfundum_ResetRestoresDefaults: 0 non-loopback TCP connections or UDP endpoints, sampler without errors",
+      "pass": true,
+      "scs": [
+        "SC-013"
+      ],
+      "detail": {
+        "nonLoopback": [],
+        "errors": [],
+        "samplesWhileAlive": 17,
+        "periodMs": 100,
+        "measuredIntervalMs": {
+          "mean": 367.4117647058824,
+          "max": 404
+        }
+      }
+    },
+    {
+      "id": "case.KrateDemoHostProfundum_ApplyRestoresState",
+      "title": "KrateDemoHostProfundum_ApplyRestoresState: exit 0, exactly one test case run and passed",
+      "pass": true,
+      "scs": [
+        "SC-014"
+      ],
+      "detail": {
+        "exitCode": 0,
+        "timedOut": false,
+        "summary": [
+          "Randomness seeded to: 2730401582",
+          "===============================================================================",
+          "All tests passed (63 assertions in 1 test case)"
+        ]
+      }
+    },
+    {
+      "id": "sockets.KrateDemoHostProfundum_ApplyRestoresState",
+      "title": "KrateDemoHostProfundum_ApplyRestoresState: 0 non-loopback TCP connections or UDP endpoints, sampler without errors",
+      "pass": true,
+      "scs": [
+        "SC-014"
+      ],
+      "detail": {
+        "nonLoopback": [],
+        "errors": [],
+        "samplesWhileAlive": 19,
+        "periodMs": 100,
+        "measuredIntervalMs": {
+          "mean": 371.3333333333333,
+          "max": 431
+        }
+      }
+    },
+    {
+      "id": "vitest.adapter",
+      "title": "tests/host-real/host-profundum.adapter.test.ts: exit 0, every case passed, none skipped",
+      "pass": true,
+      "scs": [
+        "SC-004",
+        "SC-006",
+        "SC-012",
+        "SC-047"
+      ],
+      "detail": {
+        "exitCode": 0,
+        "timedOut": false,
+        "testsLine": "Tests  8 passed (8)"
+      }
+    },
+    {
+      "id": "listing",
+      "title": "the system locations are identical before and after the lane (compareListings identical)",
+      "pass": true,
+      "scs": [
+        "SC-027"
+      ],
+      "detail": {
+        "after": {
+          "code": 0,
+          "stdout": "C:\\Users\\scab\\AppData\\Local\\Programs\\Common\\VST3: 36 dirs, 45 files\nC:\\Program Files\\Common Files\\VST3: 4 dirs, 11 files\nC:\\Program Files (x86)\\Common Files\\VST3: absent\nC:\\ProgramData\\Krate Audio: 90 dirs, 681 files\nC:\\Users\\scab\\AppData\\Roaming\\Krate Audio: 9 dirs, 16 files\nC:\\Users\\scab\\Documents\\Krate Audio: 13 dirs, 2 files\n",
+          "stderr": ""
+        },
+        "compare": [
+          "identical"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "case": "KrateDemoHostProfundum_LoadsByExplicitPath",
+      "scs": [
+        "SC-001"
+      ],
+      "command": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe \"KrateDemoHostProfundum_LoadsByExplicitPath\"",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "wallMs": 1177,
+      "log": "specs/krate-demo-phase5/evidence/records/lane-p5/cases/KrateDemoHostProfundum_LoadsByExplicitPath.log",
+      "summary": [
+        "Randomness seeded to: 1464612999",
+        "===============================================================================",
+        "All tests passed (71 assertions in 1 test case)"
+      ],
+      "nullDepths": [],
+      "sockets": {
+        "periodMs": 100,
+        "samples": 3,
+        "samplesWhileAlive": 3,
+        "firstSampleAfterSpawnMs": 3,
+        "measuredIntervalMs": {
+          "mean": 339.5,
+          "max": 370
+        },
+        "nonLoopbackRows": 0,
+        "errors": []
+      }
+    },
+    {
+      "case": "KrateDemoHostProfundum_DumpMatchesEnum",
+      "scs": [
+        "SC-003"
+      ],
+      "command": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe \"KrateDemoHostProfundum_DumpMatchesEnum\"",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "wallMs": 1121,
+      "log": "specs/krate-demo-phase5/evidence/records/lane-p5/cases/KrateDemoHostProfundum_DumpMatchesEnum.log",
+      "summary": [
+        "Randomness seeded to: 1785814696",
+        "===============================================================================",
+        "All tests passed (885 assertions in 1 test case)"
+      ],
+      "nullDepths": [],
+      "sockets": {
+        "periodMs": 100,
+        "samples": 3,
+        "samplesWhileAlive": 3,
+        "firstSampleAfterSpawnMs": 6,
+        "measuredIntervalMs": {
+          "mean": 353.5,
+          "max": 411
+        },
+        "nonLoopbackRows": 0,
+        "errors": []
+      }
+    },
+    {
+      "case": "KrateDemoHostProfundum_SetsEveryAutomatableParameter",
+      "scs": [
+        "SC-004"
+      ],
+      "command": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe \"KrateDemoHostProfundum_SetsEveryAutomatableParameter\"",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "wallMs": 97715,
+      "log": "specs/krate-demo-phase5/evidence/records/lane-p5/cases/KrateDemoHostProfundum_SetsEveryAutomatableParameter.log",
+      "summary": [
+        "Randomness seeded to: 1528583848",
+        "===============================================================================",
+        "All tests passed (1849 assertions in 1 test case)"
+      ],
+      "nullDepths": [],
+      "sockets": {
+        "periodMs": 100,
+        "samples": 274,
+        "samplesWhileAlive": 274,
+        "firstSampleAfterSpawnMs": 2,
+        "measuredIntervalMs": {
+          "mean": 356.4432234432234,
+          "max": 465
+        },
+        "nonLoopbackRows": 0,
+        "errors": []
+      }
+    },
+    {
+      "case": "KrateDemoHostProfundum_Q15On1001",
+      "scs": [
+        "SC-005"
+      ],
+      "command": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe \"KrateDemoHostProfundum_Q15On1001\"",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "wallMs": 1082,
+      "log": "specs/krate-demo-phase5/evidence/records/lane-p5/cases/KrateDemoHostProfundum_Q15On1001.log",
+      "summary": [
+        "Randomness seeded to: 3241315983",
+        "===============================================================================",
+        "All tests passed (46 assertions in 1 test case)"
+      ],
+      "nullDepths": [],
+      "sockets": {
+        "periodMs": 100,
+        "samples": 2,
+        "samplesWhileAlive": 2,
+        "firstSampleAfterSpawnMs": 2,
+        "measuredIntervalMs": {
+          "mean": 397,
+          "max": 397
+        },
+        "nonLoopbackRows": 0,
+        "errors": []
+      }
+    },
+    {
+      "case": "KrateDemoHostProfundum_RendersRepeatably",
+      "scs": [
+        "SC-010"
+      ],
+      "command": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe \"KrateDemoHostProfundum_RendersRepeatably\"",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "wallMs": 7515,
+      "log": "specs/krate-demo-phase5/evidence/records/lane-p5/cases/KrateDemoHostProfundum_RendersRepeatably.log",
+      "summary": [
+        "Randomness seeded to: 571349195",
+        "===============================================================================",
+        "All tests passed (425 assertions in 1 test case)"
+      ],
+      "nullDepths": [],
+      "sockets": {
+        "periodMs": 100,
+        "samples": 20,
+        "samplesWhileAlive": 20,
+        "firstSampleAfterSpawnMs": 2,
+        "measuredIntervalMs": {
+          "mean": 373.10526315789474,
+          "max": 462
+        },
+        "nonLoopbackRows": 0,
+        "errors": []
+      }
+    },
+    {
+      "case": "KrateDemoHostProfundum_PanicLeavesSilence",
+      "scs": [
+        "SC-011"
+      ],
+      "command": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe \"KrateDemoHostProfundum_PanicLeavesSilence\"",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "wallMs": 3207,
+      "log": "specs/krate-demo-phase5/evidence/records/lane-p5/cases/KrateDemoHostProfundum_PanicLeavesSilence.log",
+      "summary": [
+        "Randomness seeded to: 2452406909",
+        "===============================================================================",
+        "All tests passed (27 assertions in 1 test case)"
+      ],
+      "nullDepths": [],
+      "sockets": {
+        "periodMs": 100,
+        "samples": 8,
+        "samplesWhileAlive": 8,
+        "firstSampleAfterSpawnMs": 1,
+        "measuredIntervalMs": {
+          "mean": 363.57142857142856,
+          "max": 416
+        },
+        "nonLoopbackRows": 0,
+        "errors": []
+      }
+    },
+    {
+      "case": "KrateDemoHostProfundum_PresetsAndForeignRefusal",
+      "scs": [
+        "SC-012"
+      ],
+      "command": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe \"KrateDemoHostProfundum_PresetsAndForeignRefusal\"",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "wallMs": 1709,
+      "log": "specs/krate-demo-phase5/evidence/records/lane-p5/cases/KrateDemoHostProfundum_PresetsAndForeignRefusal.log",
+      "summary": [
+        "Randomness seeded to: 3793906853",
+        "===============================================================================",
+        "All tests passed (616 assertions in 1 test case)"
+      ],
+      "nullDepths": [],
+      "sockets": {
+        "periodMs": 100,
+        "samples": 4,
+        "samplesWhileAlive": 4,
+        "firstSampleAfterSpawnMs": 2,
+        "measuredIntervalMs": {
+          "mean": 376.3333333333333,
+          "max": 419
+        },
+        "nonLoopbackRows": 0,
+        "errors": []
+      }
+    },
+    {
+      "case": "KrateDemoHostProfundum_ResetRestoresDefaults",
+      "scs": [
+        "SC-013"
+      ],
+      "command": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe \"KrateDemoHostProfundum_ResetRestoresDefaults\"",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "wallMs": 6577,
+      "log": "specs/krate-demo-phase5/evidence/records/lane-p5/cases/KrateDemoHostProfundum_ResetRestoresDefaults.log",
+      "summary": [
+        "Randomness seeded to: 2249646534",
+        "===============================================================================",
+        "All tests passed (49 assertions in 1 test case)"
+      ],
+      "nullDepths": [],
+      "sockets": {
+        "periodMs": 100,
+        "samples": 18,
+        "samplesWhileAlive": 17,
+        "firstSampleAfterSpawnMs": 1,
+        "measuredIntervalMs": {
+          "mean": 367.4117647058824,
+          "max": 404
+        },
+        "nonLoopbackRows": 0,
+        "errors": []
+      }
+    },
+    {
+      "case": "KrateDemoHostProfundum_ApplyRestoresState",
+      "scs": [
+        "SC-014"
+      ],
+      "command": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe \"KrateDemoHostProfundum_ApplyRestoresState\"",
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "wallMs": 7011,
+      "log": "specs/krate-demo-phase5/evidence/records/lane-p5/cases/KrateDemoHostProfundum_ApplyRestoresState.log",
+      "summary": [
+        "Randomness seeded to: 2730401582",
+        "===============================================================================",
+        "All tests passed (63 assertions in 1 test case)"
+      ],
+      "nullDepths": [],
+      "sockets": {
+        "periodMs": 100,
+        "samples": 19,
+        "samplesWhileAlive": 19,
+        "firstSampleAfterSpawnMs": 2,
+        "measuredIntervalMs": {
+          "mean": 371.3333333333333,
+          "max": 431
+        },
+        "nonLoopbackRows": 0,
+        "errors": []
+      }
+    }
+  ],
+  "build": {
+    "command": "\"C:/Program Files/CMake/bin/cmake.exe\" --build build/krate-demo-probes --config Release --target Profundum krate_demo_host krate_demo_host_tests -- -m:2 /nr:false",
+    "exitCode": 0,
+    "signal": null,
+    "error": null,
+    "wallMs": 8852,
+    "timedOut": false,
+    "log": "specs/krate-demo-phase5/evidence/records/lane-p5/build.log",
+    "logTail": [
+      "  KratePluginsShared.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\KratePluginsShared.lib",
+      "  vstgui_support.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\vstgui_support.lib",
+      "  profundum_core.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\profundum_core.lib",
+      "  Profundum.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3\\Contents\\x86_64-win\\Profundum.vst3",
+      "  [SMTG] Copy PlugIn.ico and desktop.ini and change their attributes.\t",
+      "MSBuild version 17.14.60+43b635718 for .NET Framework",
+      "  Checking File Globs",
+      "  pluginterfaces.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\pluginterfaces.lib",
+      "  base.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\base.lib",
+      "  sdk_common.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk_common.lib",
+      "  sdk_hosting.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk_hosting.lib",
+      "  krate_demo_host_sdk_glue.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\krate_demo_host_sdk_glue.lib",
+      "  krate_demo_host_platform_glue.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\apps\\krate-demo\\host\\krate_demo_host_platform_glue.dir\\Release\\krate_demo_host_platform_glue.lib",
+      "  krate_demo_host_core.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\krate_demo_host_core.lib",
+      "  krate_demo_host.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+      "MSBuild version 17.14.60+43b635718 for .NET Framework",
+      "  Checking File Globs",
+      "  PFFFT.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\pffft.lib",
+      "  hwy.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\hwy.lib",
+      "  base.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\base.lib",
+      "  pluginterfaces.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\pluginterfaces.lib",
+      "  vstgui.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\vstgui.lib",
+      "  KrateDSP.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\KrateDSP.lib",
+      "  sdk_common.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk_common.lib",
+      "  sdk_hosting.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk_hosting.lib",
+      "  sdk.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk.lib",
+      "  vstgui_uidescription.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\vstgui_uidescription.lib",
+      "  krate_presentation_vst3.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\krate_presentation_vst3.lib",
+      "  KratePluginsShared.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\KratePluginsShared.lib",
+      "  moduleinfotool.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\moduleinfotool.exe",
+      "  vstgui_support.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\vstgui_support.lib",
+      "  krate_demo_fixture_core.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\krate_demo_fixture_core.lib",
+      "  KrateDemoFixture.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\KrateDemoFixture.vst3\\Contents\\x86_64-win\\KrateDemoFixture.vst3",
+      "  [SMTG] Copy PlugIn.ico and desktop.ini and change their attributes.\t",
+      "  krate_demo_host_sdk_glue.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\krate_demo_host_sdk_glue.lib",
+      "  krate_demo_host_platform_glue.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\apps\\krate-demo\\host\\krate_demo_host_platform_glue.dir\\Release\\krate_demo_host_platform_glue.lib",
+      "  Catch2.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\Catch2.lib",
+      "  krate_demo_host_core.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\krate_demo_host_core.lib",
+      "  krate_demo_host.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+      "  krate_demo_host_tests.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_tests.exe"
+    ]
+  },
+  "vitest": {
+    "command": "npm run test:host -- tests/host-real/host-profundum.adapter.test.ts",
+    "cwd": "apps/krate-demo",
+    "exitCode": 0,
+    "signal": null,
+    "error": null,
+    "wallMs": 33798,
+    "timedOut": false,
+    "log": "specs/krate-demo-phase5/evidence/records/lane-p5/vitest-adapter.log",
+    "testsLine": "Tests  8 passed (8)",
+    "logTail": [
+      "npm notice run krate-demo@0.1.0 test:host",
+      "npm notice run vitest run --config vitest.host.config.ts tests/host-real/host-profundum.adapter.test.ts",
+      " RUN  v5.1.2 F:/projects/iterum/apps/krate-demo",
+      " Test Files  1 passed (1)",
+      "      Tests  8 passed (8)",
+      "   Start at  23:27:39",
+      "   Duration  33.13s (tests 100%)"
+    ]
+  },
+  "listingCompare": {
+    "identical": true,
+    "lines": [
+      "identical"
+    ]
+  },
+  "finishedAt": "2026-12-17T22:28:13.020Z",
+  "sc": {
+    "SC-001": "pass",
+    "SC-003": "pass",
+    "SC-004": "pass",
+    "SC-005": "pass",
+    "SC-006": "pass",
+    "SC-010": "pass",
+    "SC-011": "pass",
+    "SC-012": "pass",
+    "SC-013": "pass",
+    "SC-014": "pass",
+    "SC-047": "pass",
+    "SC-027": "pass"
+  },
+  "pass": true,
+  "lastLine": "lane-p5-profundum: PASS 23/23 checks (9 cases, adapter, no non-loopback socket, listings identical)"
+}
