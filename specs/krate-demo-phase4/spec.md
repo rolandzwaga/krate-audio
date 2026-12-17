@@ -129,19 +129,22 @@ Each is a proposal for the user's grill. None is an "open question": the roadmap
   `presentation-wire.test.mjs:18`, "Phase 2 PD14"), so folding would edit Phase 2 and Phase 3 tests for no Phase 4
   need. `demo-ci.yml` installs both packages (FR-085). The orchestrator may depend on the same Ajv version; that is the
   plan's call under DS2.
-- **DS4, the twelve kinds, their names and default paths** (FR-020): the plan §16 list as roadmap :895-902 leaves it,
+- **DS4, the twelve kinds, their names and paths** (FR-020): the plan §16 list as roadmap :895-902 leaves it,
   with one layout addition: `metadata/plugin-build.json`, a small JSON file that carries the plugin version / build
   identity, so that kind is hashed like every other. The roadmap's layout (:582-592) has no file for it. Because it
   is a new file contract, it gets a minimal versioned schema in this phase (FR-039), so the cross-cutting rule "Every
   contract is a versioned schema ... with a version check where it is read" (roadmap :2116-2117) holds from its first
   day. Phase 6 writes it from the running plugin and stamps the same identity into `plugin-metadata.json`
   (roadmap :1031-1032, :1052); FR-039 hands Phase 6 the rule that the two agree.
-- **DS5, per-segment recordings.** The staleness case "one segment's actions changed: that segment's recording stale,
-  other segments' recordings not" (roadmap :930-931) needs one recording artifact per demo segment. The raw screen
-  recording and the raw plugin audio are therefore recorded per demo segment, keyed by its ID, at
-  `media/segments/<segmentId>/screen-recording.mkv` and `.../plugin-audio.wav`, instead of the roadmap layout's single
-  `media/screen-recording.mkv` and `media/plugin-audio.wav` (:590). Supplied voice files are keyed by narration segment
-  ID at `voice/<narrationSegmentId>.wav`, as the layout already has them (:585).
+- **DS5, per-segment recordings and execution logs (decided, user ruling 2026-12-17, Q1 and Q8).** The staleness case
+  "one segment's actions changed: that segment's recording stale, other segments' recordings not" (roadmap :930-931)
+  needs one recording artifact per demo segment, and "execute one segment" / "re-run a segment" (Phase 10) needs one
+  execution log per demo segment. The raw screen recording, the raw plugin audio and the execution log are therefore
+  recorded per demo segment, keyed by its ID, at `media/segments/<segmentId>/screen-recording.mkv`,
+  `.../plugin-audio.wav` and `execution/segments/<segmentId>/execution-log.json`, instead of the roadmap layout's
+  single `media/screen-recording.mkv` and `media/plugin-audio.wav` (:590) and one `execution/execution-log.json`.
+  Phase 9 starts and stops capture per segment; Phase 15 concatenates the per-segment files. Supplied voice files are
+  keyed by narration segment ID at `voice/<narrationSegmentId>.wav`, as the layout already has them (:585) (FR-097).
 - **DS6, demo-file parts.** Staleness below whole-file granularity reads a few members of `demo.json` whose names the
   roadmap already fixes for demo-file version 1 (Phase 7 component list, :1068-1087): top level `title`, `segments`,
   `narration`, `provenance`; per segment `id`, `title`, `startTimeMs`, `actions`; per narration segment `id`,
@@ -174,15 +177,15 @@ Each is a proposal for the user's grill. None is an "open question": the roadmap
   C++ (:5-6, :27), which this phase's job does not, but Phase 5 adds the native build to this workflow (roadmap :980),
   so the job is pinned from the start. Node 24 matches `manager-ci.yml:47-49` and the dev box (`node v24.23.0`,
   results.md P1-14 "tools").
-- **DS11, the replay kinds depend on the metadata snapshot.** FR-046 gives `execution-log`, `screen-recording` and
-  `plugin-audio` a `plugin-metadata` input, so a changed snapshot makes every replay artifact stale (FR-048 case 4,
-  SC-005 case 4), a wider set than the roadmap's case, which names only the validation report (:931). The reason: the
-  snapshot's adapter view maps each semantic ID to a VST parameter ID (roadmap :1033-1034); a replay resolved through
-  a different map may have set different parameters, so its recording is no longer known to match the file. The
-  cost: regenerating the catalog after, say, a sidecar description fix asks for every segment to be re-recorded on
-  the plugin. The narrower alternative for the grill: make the input a part of the snapshot (the adapter view's
-  semantic-ID map only), which Phase 6 can define once the snapshot's format exists; until then this phase uses the
-  whole snapshot.
+- **DS11, the replay kinds depend on the metadata snapshot (decided, user ruling 2026-12-17, Q3).** FR-046 gives
+  `execution-log`, `screen-recording` and `plugin-audio` a `plugin-metadata` input (the whole snapshot), so a changed
+  snapshot makes every replay artifact stale (FR-048 case 4, SC-005 case 4), a wider set than the roadmap's case, which
+  names only the validation report (:931). The reason: the snapshot's adapter view maps each semantic ID to a VST
+  parameter ID (roadmap :1033-1034); a replay resolved through a different map may have set different parameters, so
+  its recording is no longer known to match the file. The cost: regenerating the catalog after, say, a sidecar
+  description fix asks for every segment to be re-recorded on the plugin. The three rows are marked in the rules table
+  for Phase 6 to narrow the input to a named part of the snapshot (the adapter view's semantic-ID map) once the
+  snapshot's format exists (FR-099).
 
 ---
 
@@ -290,8 +293,8 @@ External facts used (each read 2026-12-17):
 - **FR-013.** A demo project is a directory the user names. The CLI has no default project location, and nothing
   writes a project inside the repository by default. Source: roadmap :580 "never inside the repo tree by default".
 - **FR-014.** `krate-demo init <projectDir> --module <bundlePath>` creates `<projectDir>` if it does not exist, creates
-  the layout directories `metadata/`, `validation/`, `execution/`, `media/`, `media/segments/`, `voice/`, `render/`,
-  and writes `project.json` (FR-021). It creates no other file; `demo.json` is supplied by the user (S1). Source:
+  the layout directories `metadata/`, `validation/`, `execution/`, `execution/segments/`, `media/`, `media/segments/`,
+  `voice/`, `render/`, and writes `project.json` (FR-021). It creates no other file; `demo.json` is supplied by the user (S1). Source:
   roadmap :582-592, :895, :909-910, :926; DS4, DS5.
 - **FR-015.** `init` refuses, with exit code 1, a message naming the reason, and no file or directory created or
   changed: a `<projectDir>` that already holds `project.json`; a `<projectDir>` that exists and is not a directory.
@@ -317,16 +320,17 @@ External facts used (each read 2026-12-17):
 
 ### C. The manifest and the artifact kinds
 
-- **FR-020.** Exactly twelve artifact kinds exist, with these names, keys and default paths (DS4, DS5). The default
-  path is the one each producing phase uses; a phase that needs another file name changes this table in the same step.
+- **FR-020.** Exactly twelve artifact kinds exist, with these names, keys and paths (DS4, DS5). The path is fixed:
+  recording a kind at any path other than this table's, with the key substituted, is refused (FR-102); a phase that
+  needs another file name changes this table in the same step.
 
-  | # | Kind | Plan §16 item (roadmap :896-902) | Key | Default path |
+  | # | Kind | Plan §16 item (roadmap :896-902) | Key | Path |
   |---|---|---|---|---|
   | 1 | `demo-file` | the demo file as supplied (the plan's "generated plan", which also holds the narration text) | none | `demo.json` |
   | 2 | `plugin-metadata` | the plugin metadata snapshot | none | `metadata/plugin-metadata.json` |
   | 3 | `plugin-build` | the plugin version / build identity | none | `metadata/plugin-build.json` |
   | 4 | `validation-report` | the validation report (stands for the "approved execution plan", S4) | none | `validation/validation-report.json` |
-  | 5 | `execution-log` | the execution logs | none | `execution/execution-log.json` |
+  | 5 | `execution-log` | the execution logs | demo segment ID | `execution/segments/<key>/execution-log.json` |
   | 6 | `screen-recording` | the raw screen recording | demo segment ID | `media/segments/<key>/screen-recording.mkv` |
   | 7 | `plugin-audio` | the raw plugin audio | demo segment ID | `media/segments/<key>/plugin-audio.wav` |
   | 8 | `voice-audio` | the supplied voiceover audio | narration segment ID | `voice/<key>.wav` |
@@ -355,9 +359,11 @@ External facts used (each read 2026-12-17):
   artifact kinds can be recorded".
 - **FR-024.** Recording is refused, with an error naming the cause and the manifest unchanged, when: the kind is not
   one of the twelve; a keyed kind has no key or an unkeyed kind has one; the key fails FR-019; the path fails FR-018;
-  the file does not exist; the file fails its kind's own check (FR-039 for `plugin-build`, FR-040's bounds for
-  `demo-file`); or an input the rules table requires is not recorded, or is itself modified, missing or stale
-  (FR-049), naming that input. For a part input (FR-037) the input checked is the `demo-file` entry: it must be
+  the file does not exist; the path is not the kind's FR-020 path with the key substituted (FR-102); the file fails its
+  kind's own check (FR-039 for `plugin-build`, including its `module` check, FR-103; FR-040's bounds for `demo-file`);
+  an input the rules table requires is not recorded, or is itself modified, missing or stale (FR-049), naming that
+  input; or, after the input checks, the kind is a replay kind and no current `validation-report` gates it (FR-100),
+  naming `validation-report`. For a part input (FR-037) the input checked is the `demo-file` entry: it must be
   recorded and current at record time, so the part is fingerprinted from the recorded bytes. Source: roadmap :926
   "an unknown kind is rejected".
 - **FR-025.** The manifest is written in one stable form: UTF-8, LF line ends, two-space indentation, a final newline,
@@ -372,9 +378,10 @@ External facts used (each read 2026-12-17):
   error naming the file and the reason; for a version mismatch the error names the version found and the version this
   build reads ("written by a newer krate-demo" when higher). No command acts on a refused manifest. Source:
   cross-cutting "Every contract is a versioned schema ... with a version check where it is read" (:2116-2117).
-- **FR-028.** `ProjectManager` exposes: create (FR-014), open (FR-027), record (FR-023), status (FR-049), trace
-  (FR-041), and a read of the current entries. Nothing else in the application writes `project.json`. Source: roadmap
-  :264 "Project manager | Store plans, assets, logs, versions and exports".
+- **FR-028.** `ProjectManager` exposes: create (FR-014), open (FR-027), record (FR-023), forget (FR-098), status
+  (FR-049), trace (FR-041), and a read of the current entries. Nothing else in the application writes `project.json`.
+  No operation changes `plugin.module` after create (FR-103). Source: roadmap :264 "Project manager | Store plans,
+  assets, logs, versions and exports".
 - **FR-029.** Every write the Project manager makes lies inside the project directory. Source: cross-cutting "Never
   touch the user's real setup".
 - **FR-030.** A project file never holds a secret (FR-080). Source: roadmap :922-923.
@@ -413,10 +420,10 @@ External facts used (each read 2026-12-17):
   `[key, sha256]` list of that kind's entries at the time; an empty set is allowed); or a part of the demo file
   (`kind` `demo-file`, `part` name, fingerprint, and `demoFileSha256`, the `sha256` of the `demo-file` entry at record
   time, which FR-024 requires to be current then). An entry of a replay kind (`execution-log`, `screen-recording`,
-  `plugin-audio`) also stores `gatedBy`: the `sha256` of the `validation-report` entry current at record time, or
-  `null` when none is recorded or it is not current (the validation report stands for the plan's "approved execution
-  plan", S4, roadmap :897-898, :2076). `demoFileSha256` and `gatedBy` are informational: the staleness evaluation
-  never reads them (FR-044); the trace does (FR-041). Source: roadmap :903-905; plan §16 :889.
+  `plugin-audio`) also stores `gatedBy`: the `sha256` of the `validation-report` entry current at record time. It is
+  never `null`: recording a replay kind without a current validation report is refused (FR-100). The validation report
+  stands for the plan's "approved execution plan", S4, roadmap :897-898, :2076. `demoFileSha256` and `gatedBy` are
+  informational: the staleness evaluation never reads them (FR-044); the trace does (FR-041). Source: roadmap :903-905; plan §16 :889.
 - **FR-038.** Version identifiers per artifact are `recordedBy` (the tool version), `formatVersion` (FR-022) and, for
   `plugin-build`, the content of the file itself. Source: roadmap :903 "version identifiers per artifact".
 - **FR-039.** `contracts/project/plugin-build.schema.json` (draft 2020-12, `$id` `urn:krate-demo:plugin-build:v1`)
@@ -424,7 +431,8 @@ External facts used (each read 2026-12-17):
   absolute path, a non-empty string), `pluginVersion` (a non-empty string) and `bundleSha256` (`^[0-9a-f]{64}$`),
   `additionalProperties: false`. Recording the kind validates the file against it and refuses it, naming the reason,
   when it fails; a `schemaVersion` other than 1 is refused naming the version found and the version this build reads
-  (the version check where it is read, roadmap :2116-2117). The entry's `formatVersion` is that `schemaVersion`.
+  (the version check where it is read, roadmap :2116-2117). The entry's `formatVersion` is that `schemaVersion`. The
+  file's `module` must equal the manifest's `plugin.module` (FR-103).
   Hand-off to Phase 6, which first writes this file from the running plugin: it defines how `bundleSha256` is
   computed, may revise this schema only together with its version check, and its generator stamps into
   `plugin-metadata.json` the same plugin version and bundle hash as the recorded `plugin-build` (roadmap :1031-1032,
@@ -449,7 +457,7 @@ External facts used (each read 2026-12-17):
   metadata and plan").
 - **FR-042.** The trace of a current `final-video` reaches `demo-file` (through the `demoFileSha256` of its part
   inputs and the recordings' part inputs), `plugin-build` and `plugin-metadata`, and reports each replay artifact's
-  `gatedBy` (the `validation-report` hash, or `null`). Source: roadmap :904; S4.
+  `gatedBy` (the `validation-report` hash). Source: roadmap :904; S4.
 
 ### E. Staleness and `status`
 
@@ -468,7 +476,9 @@ External facts used (each read 2026-12-17):
     parts did not change stay current. `demoFileSha256` and `gatedBy` (FR-037) are never read here.
   Source: roadmap :906 "an artifact is stale when an input hash changed"; plan §15 :836.
 - **FR-045.** Otherwise it is **current**. Every recorded artifact has exactly one of the four states, and a modified
-  or missing artifact is reported as such even if its inputs also changed. Source: roadmap :906-908.
+  or missing artifact is reported as such even if its inputs also changed. A fifth state, **not-recorded**, belongs to
+  no recorded artifact: `status` reports it only for a keyed (kind, key) the current `demo.json` implies and that has
+  no entry (FR-101). Source: roadmap :906-908.
 - **FR-046.** The inputs of each kind are a table in code (data, one row per kind), and the staleness evaluation reads
   only this table. A set input counts each of its members as an input artifact (FR-044). A change of a row is a spec
   change. The table:
@@ -479,25 +489,25 @@ External facts used (each read 2026-12-17):
   | `plugin-build` | none (recorded identity) |
   | `plugin-metadata` | `plugin-build` |
   | `validation-report` | `demo-file` (whole bytes), `plugin-metadata`, `plugin-build` |
-  | `execution-log` | part `replay` (all segments, in file order), `plugin-metadata`, `plugin-build` |
-  | `screen-recording` [segment] | part `segment-replay:<key>`, `plugin-metadata`, `plugin-build` |
-  | `plugin-audio` [segment] | part `segment-replay:<key>`, `plugin-metadata`, `plugin-build` |
+  | `execution-log` [segment] † | part `segment-replay:<key>`, `plugin-metadata`, `plugin-build` |
+  | `screen-recording` [segment] † | part `segment-replay:<key>`, `plugin-metadata`, `plugin-build` |
+  | `plugin-audio` [segment] † | part `segment-replay:<key>`, `plugin-metadata`, `plugin-build` |
   | `voice-audio` [narration segment] | part `narration-text:<key>` |
-  | `narration-track` | set `voice-audio`, part `narration`, part `timeline`, `execution-log` |
+  | `narration-track` | set `voice-audio`, part `narration`, part `timeline`, set `execution-log` |
   | `subtitles` | part `narration`, part `timeline`, `narration-track` |
-  | `assembly-config` | part `titles`, part `timeline`, `execution-log`, set `screen-recording`, set `plugin-audio`, `narration-track`, `subtitles` |
+  | `assembly-config` | part `titles`, part `timeline`, set `execution-log`, set `screen-recording`, set `plugin-audio`, `narration-track`, `subtitles` |
   | `final-video` | `assembly-config`, set `screen-recording`, set `plugin-audio`, `narration-track`, `subtitles` |
 
   Source: roadmap :906-908, :928-931; plan §15 :836; Phase 14 :1517-1521 (a voice file carries "the hash of the
   narration text it was recorded for"), :1549; D5 (:383, segment-relative action times and a known entry state per
   segment, so a segment's recording depends on its own actions and not on its start time; DS6). `narration-track`
   and `subtitles` take `timeline` because both place voice and text at segment start times on the video timeline;
-  DS11 explains the `plugin-metadata` input of the replay kinds.
+  DS11 explains the `plugin-metadata` input of the replay kinds; a row marked † takes the whole snapshot now and is
+  marked for Phase 6 to narrow (FR-099). The execution log is keyed per demo segment like the recordings (DS5, FR-097).
 - **FR-047.** The demo-file parts (DS6), read from the bytes of `demo.json` as they are on disk when a part is
   fingerprinted (at record time the `demo-file` entry must be current, FR-024, so those bytes are the recorded ones):
   - `segment-replay:<id>`: of the `segments` element whose `id` is `<id>`, the members `id` and `actions` (not
     `startTimeMs`, DS6);
-  - `replay`: the ordered list of every segment's `segment-replay` part;
   - `narration-text:<id>`: the `text` of the `narration` element whose `id` is `<id>`;
   - `narration`: the whole `narration` array;
   - `titles`: the top-level `title` and, per segment in order, its `id` and `title`;
@@ -508,16 +518,17 @@ External facts used (each read 2026-12-17):
 - **FR-048.** The staleness cases of roadmap :929-931 hold, read with FR-046:
   1. a narration text changed: `voice-audio` of that narration segment, `narration-track`, `subtitles`,
      `assembly-config`, `final-video` stale, and `validation-report` stale because the demo file's bytes changed
-     (FR-046); every `screen-recording`, `plugin-audio` and the `execution-log` current;
+     (FR-046); every `screen-recording`, `plugin-audio` and `execution-log` current;
   2. a voice file changed: that `voice-audio` modified; `narration-track`, `subtitles`, `assembly-config`,
      `final-video` stale; no recording, no other voice file stale;
   3. one segment's actions changed (whether or not that shifts later segments' start times): that segment's
-     `screen-recording` and `plugin-audio` stale; every other segment's recordings current; `execution-log` and
-     everything downstream stale; `validation-report` stale;
-  4. the metadata snapshot changed: `plugin-metadata` modified; stale = `validation-report`, `execution-log`, every
-     `screen-recording` and `plugin-audio`, `narration-track`, `subtitles`, `assembly-config`, `final-video`; every
-     `voice-audio` and `demo-file` current. The roadmap names only the validation report (:931); the replay artifacts
-     are stale too because of DS11, which the grill may narrow.
+     `screen-recording`, `plugin-audio` and `execution-log` stale; every other segment's three replay artifacts
+     current; everything downstream (`narration-track`, `subtitles`, `assembly-config`, `final-video`) stale;
+     `validation-report` stale;
+  4. the metadata snapshot changed: `plugin-metadata` modified; stale = `validation-report`, every `execution-log`,
+     every `screen-recording` and `plugin-audio`, `narration-track`, `subtitles`, `assembly-config`, `final-video`;
+     every `voice-audio` and `demo-file` current. The roadmap names only the validation report (:931); the replay
+     artifacts are stale too because of DS11 (decided; Phase 6 may narrow it, FR-099).
   Source: roadmap :929-931; DS6, DS11.
 - **FR-049.** `status` (CLI, FR-058) and `ProjectManager.status()` evaluate every recorded entry and report, per entry,
   its kind, key, path, state, and for a stale entry the first input (in FR-046 order; a set's members in key order)
@@ -526,11 +537,14 @@ External facts used (each read 2026-12-17):
   - `<kind>[:<key>] changed`: a whole input whose current entry's hash differs from the recorded one;
   - `set <kind> changed`: a set whose fingerprint differs (a member added, removed or re-recorded);
   - `part <name> changed`, `part <name> absent` or `part <name> unreadable` (FR-047).
+  A (kind, key) reported `not-recorded` (FR-101) has no entry, so it has no path, no input and no reason.
   The reason names the input that is stale, not the root cause further up: when `plugin-build` changes,
   `plugin-metadata` reports `plugin-build modified` and `validation-report` reports `plugin-metadata stale`
   (its `demo-file` input is current, its next input is `plugin-metadata`). Source: roadmap :928, :909-911.
-- **FR-050.** `status` prints one line per entry in manifest order, in a fixed plain-text format the plan defines and
-  a test pins, followed by one summary line with the count per state. Source: roadmap :928.
+- **FR-050.** `status` prints one line per entry in manifest order (kind in FR-020 order, then key in code-unit
+  order; a `not-recorded` line, FR-101, sits at the position its entry would have), in a fixed plain-text format the
+  plan defines and a test pins, followed by one summary line with the count per state (the four states of FR-045 and
+  `not-recorded`). Source: roadmap :928.
 - **FR-051.** `status` writes nothing: the project directory's listing and every file's bytes and modification time are
   the same before and after. Source: plan §16 (the manifest records; reading it changes nothing).
 - **FR-052.** `status` exits 0 when it evaluated the project (whatever the states), 1 when the manifest is refused
@@ -538,7 +552,8 @@ External facts used (each read 2026-12-17):
 - **FR-053.** Staleness is decided by content, never by modification time: a byte change that keeps size and mtime is
   reported modified. Source: roadmap :928 "one byte".
 - **FR-054.** A recorded entry whose keyed part is `absent` (its segment or narration segment was removed from the
-  demo file) is stale with the reason "part ... absent"; it is not removed by `status`. Source: FR-047.
+  demo file) is stale with the reason "part ... absent"; it is not removed by `status`, and it stays in the manifest
+  until `ProjectManager.forget` removes it (FR-098). Source: FR-047.
 - **FR-055.** Re-recording an artifact makes it current again and re-evaluates its dependents (which stay stale until
   they are re-recorded themselves). Source: roadmap :906-908.
 - **FR-056.** The staleness model names no plugin and reads nothing plugin-specific. Source: roadmap :182-184.
@@ -741,6 +756,53 @@ External facts used (each read 2026-12-17):
 - **FR-095.** No test loads a plugin, starts a host, opens a window or needs the desktop, a recorder or the network.
   Every test of this phase runs in an agent gate. Source: roadmap :936; cross-cutting "LANES THAT NEED THE USER".
 
+### L. Rulings of the 2026-12-17 clarification session
+
+Each FR carries the behavioural clauses of one user ruling (see Clarifications); the rows they change elsewhere
+(FR-014, FR-020, FR-024, FR-028, FR-037, FR-039, FR-045, FR-046, FR-047, FR-048, FR-050, FR-054) point back here.
+
+- **FR-097 (Q1, Q8).** `execution-log`, `screen-recording` and `plugin-audio` are each one entry per demo segment,
+  keyed by the demo segment ID, at the FR-020 paths. No kind holds a whole-run execution log or a whole-run recording,
+  and no entry spans several segments. The three kinds of one segment take the same input part
+  `segment-replay:<key>` (FR-046), so regenerating one segment (re-recording those three entries for its key) makes
+  them current while every other segment's entries and the demo-file-wide kinds are untouched; the downstream kinds
+  (`narration-track`, `assembly-config`) read the kind as a set (`set execution-log`, FR-046), so they can be recorded
+  once every member is current, with no full run needed (FR-024, FR-044).
+  Hand-off: Phase 9 starts and stops capture per segment, Phase 10 writes one execution log per segment it runs,
+  Phase 15 concatenates the per-segment recordings; none of them changes this layout without editing FR-020.
+- **FR-098 (Q2).** `ProjectManager.forget(kind, key)` removes the one entry of (kind, key) from the manifest and
+  leaves the file on disk. It is atomic in the way of FR-026 (a failure leaves the previous `project.json` complete and
+  no temporary file behind) and writes nothing outside the project (FR-029). It is refused, naming the cause and with
+  the manifest unchanged, for: an unknown kind; a keyed kind without a key or an unkeyed kind with a key; a (kind, key)
+  with no entry; and the unkeyed roots `demo-file` and `plugin-build`. After it, an entry of a set kind is no longer a
+  member of that set, so a dependent reads `set <kind> changed` (FR-049) until it is re-recorded; an orphan entry
+  (FR-054) therefore stops blocking its dependents (FR-024). Phases 10 and 14 call it.
+- **FR-099 (Q3).** The rules table (FR-046) marks the three replay rows (`execution-log`, `screen-recording`,
+  `plugin-audio`) as taking the whole `plugin-metadata` snapshot provisionally: the rows are marked in the table's data
+  (a field naming Phase 6 as the phase to narrow the input), and the mark is the only difference from the other rows.
+  Hand-off to Phase 6: once the snapshot's format exists, it narrows that input to a named part of the snapshot (the
+  adapter view's semantic-ID map) in the step that adds the part, editing FR-046 and FR-047 and clearing the mark.
+- **FR-100 (Q4).** Recording a replay kind (`execution-log`, `screen-recording`, `plugin-audio`) is refused, naming
+  `validation-report`, unless a `validation-report` entry exists, is **current** (FR-045), and its recorded `demo-file`
+  input hash equals the `sha256` of the current `demo-file` entry. The check runs after the input checks of FR-024, so
+  a modified or stale `demo-file` input is named first. The entry's `gatedBy` (FR-037) is that report's `sha256`.
+  The manifest is unchanged by a refusal.
+- **FR-101 (Q5).** `status` reports state `not-recorded` for a keyed (kind, key) that the current `demo.json` implies and
+  that has no entry: for every `segments` element with a string `id` (a `screen-recording`, a `plugin-audio` and an
+  `execution-log` of that key) and every `narration` element with a string `id` (a `voice-audio` of that key). The
+  `demo.json` read is the file on disk now (not the recorded bytes); if it is missing, not JSON, or lacks those
+  members, nothing is implied. An `id` that fails FR-019 is not reported (it cannot be recorded; judging it is Phase
+  7's). An unkeyed kind with no entry is never reported, and a `not-recorded` pair makes nothing stale and does not
+  change the exit code (FR-052).
+- **FR-102 (Q6).** Recording refuses any `path` other than the kind's FR-020 path with the key substituted (compared
+  as the project-relative, forward-slash string), naming the expected path; the CLI never takes a path. The manifest is
+  unchanged by a refusal.
+- **FR-103 (Q7).** Recording `plugin-build` is refused, naming both paths, when the file's `module` differs from the
+  manifest's `plugin.module` (both absolute and normalised, compared case-insensitively as on Windows). The plugin
+  selection is fixed for the project's life: no `ProjectManager` operation changes `plugin.module` after create, and
+  another bundle needs a new project. Re-recording `plugin-build` for the same `module` with another `pluginVersion` or
+  `bundleSha256` is allowed; the rebuild is tracked by the entry's new hash, and every dependent goes stale (FR-044).
+
 ---
 
 ## Success criteria
@@ -760,7 +822,7 @@ All on Windows. Each SC names who runs it:
 - "lane CI" = SC-020 only (Lanes that need the user).
 
 - **SC-001 (init).** vitest: `init` on a fresh temp directory with a stub `X.vst3` directory exits 0, creates exactly
-  the seven layout directories of FR-014 and `project.json`, and nothing else (listing compared); the manifest passes
+  the eight layout directories of FR-014 and `project.json`, and nothing else (listing compared); the manifest passes
   the schema, has `schemaVersion` 1, no artifacts, and `plugin.module` equal to the stub's absolute path. A second
   `init` on the same directory exits 1 and leaves `project.json` byte-identical. [FR-013 to FR-016, FR-021]
 - **SC-002 (round trip).** vitest: a manifest holding one entry of each of the twelve kinds (two keys for each keyed
@@ -772,8 +834,9 @@ All on Windows. Each SC names who runs it:
   after; node --test (`npm run test:contracts`): the unknown-kind invalid fixture fails the schema at `/artifacts/0/kind`
   with keyword `enum`. Recording `plugin-build` from a JSON array, from an object missing `bundleSha256`, and from an
   object with `schemaVersion` 2 is refused (the last naming versions 2 and 1), with `project.json` byte-identical.
-  Recording a `demo.json` whose `provenance` has 33 members, or a depth of 5, is refused naming the bound.
-  [FR-020, FR-024, FR-033, FR-034, FR-039, FR-040; roadmap :926]
+  Recording a `demo.json` whose `provenance` has 33 members, or a depth of 5, is refused naming the bound. The three
+  replay-kind cases record the `validation-report` first (FR-100) and their keyed cases use keys `s1` and `s2`.
+  [FR-020, FR-024, FR-033, FR-034, FR-039, FR-040, FR-100; roadmap :926]
 - **SC-004 (one byte).** vitest, in the SC-005 fixture: for each of the twelve kinds, one byte of the recorded file
   (for the keyed kinds, of key `s1` or `n1`) is changed in place (size kept, modification time restored with
   `fs.utimesSync`). `status` then reports that entry `modified`, and every entry that depends on it directly or
@@ -783,13 +846,15 @@ All on Windows. Each SC names who runs it:
   `plugin-build modified` and `validation-report` reports `plugin-metadata stale`; for `voice-audio:n1`,
   `narration-track` reports `voice-audio:n1 modified` and `subtitles` reports `narration-track stale`; for
   `screen-recording:s1`, `assembly-config` reports `screen-recording:s1 modified` and `final-video` reports
-  `assembly-config stale` although it also has the set input. Every other entry is current. For `demo-file` the byte is one digit inside `segments[s1].actions` (the fixture holds a numeric
+  `assembly-config stale` although it also has the set input; for `execution-log:s1`, `narration-track` and
+  `assembly-config` each report `execution-log:s1 modified` and `final-video` reports `assembly-config stale`. Every other entry is current. For `demo-file` the byte is one digit inside `segments[s1].actions` (the fixture holds a numeric
   action value there), so the expected set is SC-005 case 3. The expected states and reasons of all twelve cases
   are written out in the test as a table derived by hand from FR-046 and FR-049, not computed by the code under
   test. Twelve cases, 12 of 12 pass. [FR-043, FR-044, FR-049, FR-053; roadmap :928]
 - **SC-005 (staleness table).** vitest, a table of cases over one fixture project with two demo segments `s1`, `s2`
   (`s2.startTimeMs` after `s1`'s end) and two narration segments `n1`, `n2`, every kind recorded and current at the
-  start. Each case asserts the exact sets of `modified`, `missing` and `stale` entries (expected set equals actual set
+  start (the keyed kinds `execution-log`, `screen-recording` and `plugin-audio` once per segment, recorded after the
+  `validation-report`, FR-100). Every case except 11 has no `not-recorded` entry in `status`. Each case asserts the exact sets of `modified`, `missing` and `stale` entries (expected set equals actual set
   for each); every entry not listed is current. Every case except 2 and 4 edits `demo.json` and so lists `demo-file`
   as modified and `validation-report` as stale (`validation-report stale` reason: `demo-file modified`).
   1. `narration[n1].text` changed: modified = {`demo-file`}; stale = {`validation-report`, `voice-audio:n1`,
@@ -797,38 +862,44 @@ All on Windows. Each SC names who runs it:
   2. `voice/n1.wav` changed: modified = {`voice-audio:n1`}; stale = {`narration-track`, `subtitles`,
      `assembly-config`, `final-video`}.
   3. `segments[s1].actions` changed (no start time moved): modified = {`demo-file`}; stale = {`validation-report`,
-     `screen-recording:s1`, `plugin-audio:s1`, `execution-log`, `narration-track`, `subtitles`, `assembly-config`,
-     `final-video`}.
+     `screen-recording:s1`, `plugin-audio:s1`, `execution-log:s1`, `narration-track`, `subtitles`, `assembly-config`,
+     `final-video`}; `execution-log:s2`, `screen-recording:s2` and `plugin-audio:s2` current.
   4. `metadata/plugin-metadata.json` changed: modified = {`plugin-metadata`}; stale = {`validation-report`,
-     `execution-log`, `screen-recording:s1`, `screen-recording:s2`, `plugin-audio:s1`, `plugin-audio:s2`,
-     `narration-track`, `subtitles`, `assembly-config`, `final-video`} (DS11).
+     `execution-log:s1`, `execution-log:s2`, `screen-recording:s1`, `screen-recording:s2`, `plugin-audio:s1`,
+     `plugin-audio:s2`, `narration-track`, `subtitles`, `assembly-config`, `final-video`} (DS11).
   5. `demo.json` re-indented only: modified = {`demo-file`}; stale = {`validation-report`} (FR-036, FR-044).
   6. `segments[s1].title` changed only: modified = {`demo-file`}; stale = {`validation-report`, `assembly-config`,
      `final-video`}.
   7. segment `s2` removed (its `narration` element untouched): modified = {`demo-file`}; stale = {`validation-report`,
-     `screen-recording:s2`, `plugin-audio:s2`, `execution-log`, `narration-track`, `subtitles`, `assembly-config`,
-     `final-video`}, with the reasons: `screen-recording:s2` and `plugin-audio:s2` `part segment-replay:s2 absent`;
-     `execution-log` `part replay changed`; `narration-track` and `subtitles` `part timeline changed`;
+     `screen-recording:s2`, `plugin-audio:s2`, `execution-log:s2`, `narration-track`, `subtitles`, `assembly-config`,
+     `final-video`}, with the reasons: `screen-recording:s2`, `plugin-audio:s2` and `execution-log:s2`
+     `part segment-replay:s2 absent`; `execution-log:s1` current; `narration-track` and `subtitles` `part timeline changed`;
      `assembly-config` `part titles changed`; `final-video` `assembly-config stale`.
   8. `demo.json` made invalid JSON: modified = {`demo-file`}; stale = every other entry except `plugin-build` and
-     `plugin-metadata`, with the reasons: `validation-report` `demo-file modified`; `execution-log`
-     `part replay unreadable`; each `screen-recording` and `plugin-audio` `part segment-replay:<key> unreadable`;
+     `plugin-metadata`, with the reasons: `validation-report` `demo-file modified`; each `execution-log`,
+     `screen-recording` and `plugin-audio` `part segment-replay:<key> unreadable`;
      each `voice-audio` `part narration-text:<key> unreadable`; `narration-track` `voice-audio:n1 stale`;
      `subtitles` `part narration unreadable`; `assembly-config` `part titles unreadable`; `final-video`
      `assembly-config stale`.
   9. `segments[s1].actions` lengthened and `segments[s2].startTimeMs` moved later by the same amount: modified =
-     {`demo-file`}; stale = {`validation-report`, `screen-recording:s1`, `plugin-audio:s1`, `execution-log`,
-     `narration-track`, `subtitles`, `assembly-config`, `final-video`}; `screen-recording:s2` and `plugin-audio:s2`
-     current (DS6).
+     {`demo-file`}; stale = {`validation-report`, `screen-recording:s1`, `plugin-audio:s1`, `execution-log:s1`,
+     `narration-track`, `subtitles`, `assembly-config`, `final-video`}; `screen-recording:s2`, `plugin-audio:s2` and
+     `execution-log:s2` current (DS6).
   10. `segments[s2].startTimeMs` moved only: modified = {`demo-file`}; stale = {`validation-report`,
      `narration-track`, `subtitles`, `assembly-config`, `final-video`}, `narration-track` with the reason
      `part timeline changed`; every recording and `execution-log` current.
-  Cases 1 to 4 are roadmap :929-931 (case 4 as widened by DS11); 5 to 10 are FR-036, FR-044, FR-047, FR-054 and DS6.
-  [FR-044 to FR-049, FR-054]
-- **SC-006 (re-record).** vitest: after case 3 of SC-005, re-recording `demo-file` and then `screen-recording:s1` and
-  `plugin-audio:s1` makes those three current while `validation-report`, `execution-log` and the narration and render
-  kinds stay stale until each is re-recorded; recording `screen-recording:s1` before re-recording `demo-file` is
-  refused, naming `demo-file` (FR-024). [FR-024, FR-055]
+  11. a third demo segment `s3` added to `demo.json` (with its `title`, `startTimeMs` and `actions`; no narration
+     change, nothing recorded for it): modified = {`demo-file`}; stale = {`validation-report`, `narration-track`
+     (`part timeline changed`), `subtitles`, `assembly-config` (`part titles changed`), `final-video`}; every existing
+     recording and `execution-log` current; `status` additionally reports `not-recorded` exactly for
+     `screen-recording:s3`, `plugin-audio:s3` and `execution-log:s3` (FR-101), and no unkeyed kind.
+  Cases 1 to 4 are roadmap :929-931 (case 4 as widened by DS11); 5 to 10 are FR-036, FR-044, FR-047, FR-054 and DS6;
+  11 is FR-101.
+  [FR-044 to FR-049, FR-054, FR-097, FR-101]
+- **SC-006 (re-record).** vitest: after case 3 of SC-005, re-recording `demo-file`, then `validation-report`, then
+  `screen-recording:s1`, `plugin-audio:s1` and `execution-log:s1` makes those five current while the narration and
+  render kinds stay stale until each is re-recorded; recording `screen-recording:s1` before re-recording `demo-file` is
+  refused, naming `demo-file` (FR-024). [FR-024, FR-055, FR-100]
 - **SC-007 (version check).** vitest: a `project.json` with `schemaVersion` 2 makes `status` exit 1 with a message
   naming version 2 and version 1; a non-JSON `project.json` and one with an unknown member each exit 1 naming the file;
   `status` on a project with no `project.json` exits 1. [FR-027, FR-052]
@@ -839,13 +910,13 @@ All on Windows. Each SC names who runs it:
   project directory. [FR-026]
 - **SC-010 (trace and provenance).** vitest, in the SC-005 fixture with a `provenance` block in `demo.json` (members
   the schema does not name, e.g. `manualUrl`, `model`, `note`) and `validation-report` recorded before the replay
-  kinds:
+  kinds (FR-100):
   1. the trace of `final-video` contains `demo-file` (as the `demoFileSha256` of the part inputs), `plugin-build` and
      `plugin-metadata` with their recorded hashes, and each replay artifact's `gatedBy` equals the
      `validation-report` hash; the manifest's `provenance` deep-equals the demo file's block;
   2. then `narration[n1].text` is changed and `demo-file` re-recorded (hash H1 replacing the original H0): the trace
-     of `final-video` still names H0 as the `demoFileSha256` of every recording's part input and of the
-     `execution-log`, never H1 there; the `assembly-config` node is not superseded (its entry is unchanged) and the
+     of `final-video` still names H0 as the `demoFileSha256` of every recording's and every `execution-log`'s part
+     input, never H1 there; the `assembly-config` node is not superseded (its entry is unchanged) and the
      walk reaches the recordings through it;
   3. a demo file without the block leaves the manifest without `provenance`.
   [FR-037, FR-040 to FR-042]
@@ -903,7 +974,9 @@ All on Windows. Each SC names who runs it:
   (lane CI). [FR-083 to FR-086; roadmap :934]
 - **SC-021 (status format).** vitest: `status` on the SC-005 fixture after case 7 prints output equal to a pinned
   expected text in the test (one line per entry in manifest order in the plan's format, then the summary line with
-  the count per state), with the temp project path replaced by a placeholder before the comparison. [FR-049, FR-050]
+  the count per state), with the temp project path replaced by a placeholder before the comparison; and on the fixture after case 11, whose
+  pinned text holds the three `not-recorded` lines at their manifest positions and a summary line with all five counts.
+  [FR-049, FR-050, FR-101]
 - **SC-022 (streamed hash).** vitest: the hashing function reads through a stream whose chunk size the test sets
   (a seam the plan names); a file of 3 chunks plus 1 byte is hashed with 4 reads, no read larger than one chunk, and
   the digest equals `node:crypto`'s digest of the whole bytes. [FR-023, FR-035]
@@ -921,6 +994,51 @@ All on Windows. Each SC names who runs it:
   command lists exactly those starting lines plus the files the phase's tasks created or changed (the New components
   table, the spec folder's own files and `evidence/`), and no other path: nothing a test, lint self-test or script
   wrote. The git-ignored locations of FR-092 do not appear in it. [FR-091, FR-092]
+- **SC-026 (one-segment regeneration).** vitest, in the SC-005 fixture: after case 3 (`s1`'s actions changed), the
+  test re-records `demo-file`, `validation-report`, then `execution-log:s1`, `screen-recording:s1` and
+  `plugin-audio:s1` only (no `s2` entry touched, no whole-run entry exists); `narration-track` and `assembly-config`
+  then record without refusal (no full run needed), and after `subtitles` and `final-video` are re-recorded every entry
+  is current. Recording an `execution-log`, `screen-recording` or `plugin-audio` with no key is refused, and the
+  manifest never holds an entry of those kinds without a key. [FR-020, FR-024, FR-046, FR-097]
+- **SC-027 (forget).** vitest, in the SC-005 fixture after case 7 (`s2` removed): `final-video` and `assembly-config`
+  cannot be re-recorded (FR-024 names `screen-recording:s2` stale); after `forget` of `screen-recording:s2`,
+  `plugin-audio:s2` and `execution-log:s2` the same calls succeed in dependency order, the files of those three
+  entries are still on disk byte-identical, and `status` lists no `:s2` entry. `forget` is refused, `project.json`
+  byte-identical, for `demo-file`, `plugin-build`, an unknown kind, a keyed kind without a key, an unkeyed kind with a
+  key, and a (kind, key) with no entry. With the rename step made to fail (the injected fault of SC-009), `forget`
+  reports the error, leaves `project.json` byte-identical and no temporary file. [FR-024, FR-026, FR-054, FR-098]
+- **SC-028 (replay gate).** vitest: with `demo-file`, `plugin-build` and `plugin-metadata` recorded, recording
+  `screen-recording:s1` (and the same for `plugin-audio:s1` and `execution-log:s1`) is refused naming
+  `validation-report` with `project.json` byte-identical, in each of: no `validation-report` entry; a
+  `validation-report` that is stale (the metadata snapshot re-recorded after it); a `validation-report` that is
+  modified; a `validation-report` recorded for an earlier demo-file hash (the demo file re-recorded after it, so its
+  recorded `demo-file` input hash differs from the current entry's). With a current report each of the three records
+  and its `gatedBy` equals the report's `sha256`, never `null`. When both a stale `demo-file` input and a missing
+  report apply, the refusal names `demo-file` (FR-024 order). [FR-024, FR-037, FR-100]
+- **SC-029 (not-recorded).** vitest: on a project whose `demo.json` names segments `s1`, `s2` and narration
+  segments `n1`, `n2` with only `demo-file`, `plugin-build` and `plugin-metadata` recorded, `status` reports
+  `not-recorded` for exactly `execution-log`, `screen-recording` and `plugin-audio` of `s1` and `s2` and `voice-audio`
+  of `n1` and `n2` (eight lines, in manifest order), and no line for the absent unkeyed kinds (`validation-report`,
+  `narration-track`, `subtitles`, `assembly-config`, `final-video`); the summary line counts them under
+  `not-recorded`; the exit code is 0. With `demo.json` missing, not JSON, or without `segments` and `narration`,
+  no `not-recorded` line appears. A segment `id` that fails FR-019 (`con`) produces no line. `status` still writes
+  nothing (SC-008). [FR-045, FR-050, FR-052, FR-101]
+- **SC-030 (fixed path).** vitest: recording `screen-recording` key `s1` at `media/segments/s2/screen-recording.mkv`,
+  at `media/screen-recording.mkv`, at `media/segments/s1/other.mkv`, and at the right path with a different case or a
+  backslash, each file existing on disk, is refused naming the expected path
+  `media/segments/s1/screen-recording.mkv`, with `project.json` byte-identical; the same refusal for one unkeyed kind
+  (`narration-track` at `media/narration2.wav`) and for `execution-log` key `s1` at `execution/execution-log.json`.
+  Recording each of the twelve kinds at its FR-020 path succeeds (SC-003). [FR-020, FR-024, FR-102]
+- **SC-031 (plugin selection fixed).** vitest: with a project initialised with module `A.vst3`, recording a
+  `plugin-build` file whose `module` is `B.vst3` is refused naming both paths and `project.json` is byte-identical; a
+  file whose `module` is `A.vst3` in another letter case records; re-recording it with another `bundleSha256` replaces
+  the entry and makes `plugin-metadata`, `validation-report` and every replay artifact stale; after all of these
+  `plugin.module` still equals the `init` value, and `ProjectManager` exposes no operation that sets it. [FR-028,
+  FR-039, FR-103]
+- **SC-032 (provisional metadata input).** vitest: the rules table's data marks exactly the rows `execution-log`,
+  `screen-recording` and `plugin-audio` as narrowable by Phase 6 and lists the whole `plugin-metadata` entry as their
+  input; no other row carries the mark; a changed snapshot stales those three kinds for every key (SC-005 case 4).
+  [FR-046, FR-048, FR-099]
 
 ---
 
@@ -976,7 +1094,7 @@ FR-046's table in the step that adds `demo-file.schema.json` and `FORMAT.md`.
 | Stale demo file (changed after its validation report was recorded) | `validation-report` stale (FR-046); Phase 7's gate refuses to replay it, Phase 16's `export` refuses to export it |
 | Invalid demo file (not JSON) | Recordable as `demo-file` (it is supplied, not judged); every part fingerprint `unreadable`, so every part-based entry is stale (FR-047, SC-005 case 8); no `provenance` copied (FR-040) |
 | Demo file without `segments` / `narration` members | The parts read those members as absent (FR-047); judging the file is Phase 7's |
-| Segment or narration segment removed | Its keyed entries stale with reason "absent"; they stay in the manifest (FR-054). Removing an entry belongs to the phase that re-records (10, 14) |
+| Segment or narration segment removed | Its keyed entries stale with reason "absent"; they stay in the manifest (FR-054) until `ProjectManager.forget` removes them (FR-098); Phases 10 and 14 call it |
 | A segment moved on the timeline (its `startTimeMs` only), or shifted because an earlier segment got longer | No recording stale; the narration track, subtitles, assembly and final video stale through the `timeline` part (DS6, FR-047, SC-005 cases 9 and 10) |
 | Artifact file deleted | `missing`; its dependents stale (FR-043, FR-044) |
 | Artifact edited in place with the same size and mtime | `modified` (FR-053) |
@@ -986,6 +1104,9 @@ FR-046's table in the step that adds `demo-file.schema.json` and `FORMAT.md`.
 | A crash during a manifest write | The previous `project.json` stays complete (FR-026) |
 | Two `krate-demo` processes writing one project at once | Not handled in this phase: each write is atomic, the later one wins, and an entry the other recorded can be lost. Jobs and their locking are Phase 10's (R28) |
 | Recording an artifact before its inputs | Refused, naming the missing input (FR-024) |
+| Recording a replay kind with no current validation report for the current demo file | Refused, naming `validation-report` (FR-100) |
+| A demo segment added to `demo.json` and not yet recorded | `status` reports its three keyed replay kinds `not-recorded`; nothing goes stale because of them (FR-101, SC-005 case 11) |
+| Recording at a path other than the kind's, or `plugin-build` for another bundle than `init` named | Refused (FR-102, FR-103) |
 | Unsafe key (`con`, `a/b`, `..`) or a path that escapes the project | Refused (FR-018, FR-019) |
 | `--module` under a system VST3 folder (any spelling, a junction) | Refused (FR-017, SC-012) |
 | A plugin directory added to `plugins/` | Covered by the plugin-name check without editing it (FR-066) |
@@ -1003,7 +1124,7 @@ FR-046's table in the step that adds `demo-file.schema.json` and `FORMAT.md`.
 | `apps/krate-demo/src/project/` | `ProjectManager`: layout, manifest read / write, kinds, recording, hashes, part fingerprints, rules table, staleness, trace (FR-013 to FR-056) |
 | `apps/krate-demo/src/{metadata,validator,authoring,engine,host,presentation,capture,narration,assembly}/` | One entry module each, exporting the component interface (FR-009, FR-010) |
 | `apps/krate-demo/contracts/project/project.schema.json`, `plugin-build.schema.json`, `fixtures/valid/`, `fixtures/invalid/`, `*.test.mjs` | The manifest contract v1, the `plugin-build` file contract v1, and their fixture test (FR-033, FR-034, FR-039) |
-| `apps/krate-demo/tests/` (or `*.test.ts` beside the sources, as the plan chooses) | The Vitest cases of SC-001 to SC-016 and SC-021 to SC-024 |
+| `apps/krate-demo/tests/` (or `*.test.ts` beside the sources, as the plan chooses) | The Vitest cases of SC-001 to SC-016, SC-021 to SC-024 and SC-026 to SC-032 |
 | `tools/lint-demo-plugin-names.js` | The plugin-name check with `--self-test` (FR-065 to FR-070) |
 | `tools/lint-demo-no-ai.js` | The "no AI inside" check with `--self-test` (FR-071 to FR-079) |
 | `tools/hooks/guard-ci-gates.js` (changed) | The two lints and the demo-ci node suites in the commit gate (FR-089) |
@@ -1022,13 +1143,14 @@ plan stage records a grep for each over `apps/` before adding it.
 ## Open questions
 
 None. The roadmap defers no decision to this spec. The validator library (DS2) and the run route (DS1) are deferred by
-the roadmap to the plan stage (:913-914, :424), and DS3 to DS11 are proposals for the user's grill.
+the roadmap to the plan stage (:913-914, :424); DS3 to DS11 are proposals, of which DS5 and DS11 were decided in the
+clarification session of 2026-12-17 (see Clarifications).
 
 ## Review notes
 
 - DS5 departs from the roadmap's layout (`media/screen-recording.mkv`, :590) because the roadmap's own staleness case
-  (:930-931) cannot hold with one recording file. If the grill prefers one file per kind, case 3 of SC-005 needs
-  per-segment spans inside one artifact instead, and FR-020, FR-046 and FR-047 change with it.
+  (:930-931) cannot hold with one recording file. Decided 2026-12-17 (Q1, Q8): one file per demo segment for the
+  recordings, and one execution log per demo segment.
 - FR-048 case 1 lists `validation-report` as stale on a narration change. The roadmap's case lists only the narration
   track, subtitles, assembly and final video (:929-930); the validation report is stale too because the gate binds the
   report to the demo file's exact bytes (S4, :1127-1129), and a narration change changes those bytes.
@@ -1043,7 +1165,7 @@ the roadmap to the plan stage (:913-914, :424), and DS3 to DS11 are proposals fo
   - `provenance` is the one open, bounded object (FR-021, FR-033, FR-040, FR-081); the alternative, a closed list of
     the member names of roadmap :1090-1091, was not taken because Phase 7 has not fixed those names and a closed list
     would refuse every real block until it does.
-  - The metadata-snapshot case is widened on purpose and raised for the grill as DS11; FR-048 case 4 and SC-005
+  - The metadata-snapshot case is widened on purpose and raised as DS11 and decided 2026-12-17 (Q3); FR-048 case 4 and SC-005
     case 4 now list the same set.
   - `plugin-build.json` got a minimal v1 schema now (FR-039) rather than waiting for Phase 6, because the cross-cutting
     rule (roadmap :2116-2117) applies to every contract the moment it exists; Phase 6's hand-off is stated in FR-039.
@@ -1062,78 +1184,37 @@ the roadmap to the plan stage (:913-914, :424), and DS3 to DS11 are proposals fo
   `node --test` step (and its FR-089 gate entry) would be cheap; this spec leaves it out because it is Phase 3's test
   and no Phase 4 requirement asks for it.
 
-## Open Clarifications
+## Clarifications
 
-Raised by the clarification scan of 2026-12-17. Each changes what this phase builds; the grill answers them, and the
-answer goes into the FR / SC row it names before the plan stage.
+### Session 2026-12-17
 
-- **Q1 (data-and-state). Is `execution-log` one unkeyed artifact for the whole file, or keyed per demo segment like
-  the recordings?** FR-020 / FR-046 make it unkeyed with input part `replay` (all segments). Phase 10 runs "execute one
-  segment" and "re-run a segment" (roadmap :1282-1283), Phase 9 writes each run's capture latency into the execution
-  log for the compositor (:1244), and Phase 16 requires "changing one segment re-records that segment only" (:1645).
-  With one unkeyed log, re-recording s1 alone leaves `execution-log` stale, and FR-024 then refuses `narration-track`
-  and `assembly-config` until a full run or a merged log exists.
-  - (a) Keyed per demo segment (`execution/segments/<key>/execution-log.json`, input part `segment-replay:<key>`,
-    downstream kinds take `set execution-log`): one-segment regeneration works through the manifest; FR-020, FR-046,
-    FR-048 case 3, SC-004, SC-005 change.
-  - (b) Unkeyed, and Phase 10 must write a merged log (the new segment's records plus the kept ones) whose input is
-    `replay`: Phase 4 unchanged; Phase 10 carries the merge and its correctness.
-  - (c) Unkeyed with input `plugin-metadata` / `plugin-build` only (no part): a segment change never stales the log,
-    but the log no longer traces to the actions it recorded.
-- **Q2 (data-and-state). How does a keyed entry whose segment or narration segment was removed from `demo.json` stop
-  blocking its dependents?** FR-054 keeps such an entry (stale, "absent"); FR-044 makes a set input stale when any
-  member is stale; FR-024 refuses recording an artifact with a stale input. So after a segment is deleted,
-  `assembly-config` and `final-video` can never be recorded again, and FR-028's API (create, open, record, status,
-  trace, read) has no operation that removes an entry, while FR-010 calls `ProjectManager` complete in this phase.
-  - (a) Add `ProjectManager.forget(kind, key)` now (atomic like FR-026, refuses unkeyed demo-file / plugin-build),
-    with a test; the edge-case row then says Phases 10 / 14 call it.
-  - (b) Scope every set input to the keys the current `demo.json` names: an orphan entry drops out of the set's
-    fingerprint and out of FR-024's check without a removal; status still reports it "absent".
-  - (c) Leave it to Phases 10 / 14 to extend `ProjectManager`; FR-010's "complete in this phase" is reworded.
-- **Q3 (behaviour-contract). DS11: does a changed `plugin-metadata` snapshot make every replay artifact stale, or only
-  the validation report as the roadmap's case reads (:931)?**
-  - (a) Whole snapshot is an input of `execution-log`, `screen-recording`, `plugin-audio` (as drafted): safe, but a
-    sidecar description fix asks for every segment to be re-recorded on the plugin.
-  - (b) Only `validation-report` takes `plugin-metadata` (the roadmap's literal case); replay kinds keep
-    `plugin-build`: a changed semantic-ID map is caught only by the gate re-validating, not by staleness.
-  - (c) Replay kinds take a named part of the snapshot (the adapter view's semantic-ID map) that Phase 6 defines;
-    Phase 4 ships (a) with the row marked for Phase 6 to narrow.
-- **Q4 (safety). May a replay kind (`execution-log`, `screen-recording`, `plugin-audio`) be recorded when no current
-  `validation-report` exists?** FR-037 makes `gatedBy` informational (`null` allowed); the cross-cutting rule is "an
-  unvalidated file is never replayed".
-  - (a) Allowed, `gatedBy: null` (as drafted): the engine's gate (Phases 7, 10) is the only enforcement; SC-006 stays.
-  - (b) Refused, naming `validation-report`, unless a current report exists whose recorded demo-file hash equals the
-    current `demo-file` entry: defence in depth at the manifest; SC-006 and SC-010 fixtures record the report first.
-  - (c) Allowed, but a replay entry with `gatedBy: null` is reported by `status` with a warning flag.
-- **Q5 (behaviour-contract). Does `status` report segments and narration segments that the current `demo.json` names
-  but that have no entry (a newly added `s3`, a narration segment with no voice file)?** FR-049 evaluates recorded
-  entries only, so adding a segment shows no `screen-recording:s3` line at all; Phase 14 later needs "status names
-  every narration segment with no voice file" (:1539).
-  - (a) Recorded entries only (as drafted); Phases 10 and 14 add "not recorded" reporting for their kinds.
-  - (b) Phase 4 adds a fifth reported state `not-recorded` for every keyed (kind, key) the current demo file's parts
-    imply and every unkeyed kind absent from the manifest; SC-005 gains an "added segment" case and SC-021's pinned
-    text changes.
-  - (c) Only keyed kinds implied by `demo.json` are reported `not-recorded`; absent unkeyed kinds stay silent.
-- **Q6 (file-format). Is an artifact's path fixed to its FR-020 default path, or any in-project path?** FR-020 calls
-  the table "default paths", FR-023 records by (kind, key, path), and FR-018 only requires the path to stay inside the
-  project.
-  - (a) Fixed: `record` refuses any path other than the kind's default (with the key substituted); a producing phase
-    that needs another name edits FR-020. Layout stays predictable; the CLI never asks for a path.
-  - (b) Any in-project path, but no two entries may share a path (refused).
-  - (c) Any in-project path, no uniqueness rule (as literally drafted).
-- **Q7 (data-and-state). Must the recorded `plugin-build.json`'s `module` equal the manifest's `plugin.module` from
-  `init`, and can the plugin selection change after `init`?**
-  - (a) Recording `plugin-build` refuses a `module` that differs from `plugin.module`; the selection is fixed for the
-    project's life (a new project for another bundle).
-  - (b) No relation enforced: `plugin.module` is `init`'s selection, `plugin-build` is what was actually loaded.
-  - (c) Recording `plugin-build` with a different `module` updates `plugin.module` (the build moved), and the trace
-    shows the change.
-- **Q8 (integration). DS5: one recording file per demo segment, or one continuous recording with per-segment
-  spans?** The roadmap layout has one `media/screen-recording.mkv` and `plugin-audio.wav` (:590); its staleness case
-  (:930-931) needs per-segment staleness. Phase 9 owns the recorder and Phase 15 the compositor.
-  - (a) Per-segment files `media/segments/<key>/...` (as drafted): staleness and one-segment re-recording are per
-    file; Phase 9 starts / stops capture per segment, Phase 15 concatenates.
-  - (b) One continuous file plus a per-segment span index inside `execution-log`; staleness tracks spans, re-recording
-    one segment needs splicing; FR-020, FR-046, FR-047 change.
-  - (c) Per-segment files now, with Phase 9 allowed to replace the layout in the same step if its recorder cannot
-    start / stop per segment cheaply.
+All eight decisions are user rulings of 2026-12-17. Each line ends with the FR / SC ids that enforce it.
+
+- Q1: Is `execution-log` one unkeyed artifact or keyed per demo segment? Decision (a): keyed per demo segment, path
+  `execution/segments/KEY/execution-log.json`, input part `segment-replay:KEY`; the downstream kinds
+  (`narration-track`, `assembly-config`) take `set execution-log`; one-segment regeneration works through the
+  manifest; `init` also creates `execution/segments/`. [FR-014, FR-020, FR-046, FR-047, FR-048, FR-097, SC-001, SC-004,
+  SC-005, SC-026]
+- Q2: How does a keyed entry whose segment was removed from `demo.json` stop blocking its dependents? Decision (a):
+  add `ProjectManager.forget(kind, key)` in this phase: atomic, refuses the unkeyed roots (`demo-file`,
+  `plugin-build`), tested; Phases 10 and 14 call it. [FR-028, FR-054, FR-098, SC-027]
+- Q3: Does a changed `plugin-metadata` snapshot stale the replay kinds (DS11)? Decision (c): the whole snapshot is an
+  input of `execution-log`, `screen-recording` and `plugin-audio` now, the rows marked for Phase 6 to narrow to a named
+  part (the adapter view's semantic-ID map) once the snapshot format exists. [FR-046, FR-048, FR-099, SC-005, SC-032]
+- Q4: May a replay kind be recorded with no current `validation-report`? Decision (b): refused, naming
+  `validation-report`, unless a current report exists whose recorded demo-file hash equals the current `demo-file`
+  entry; `gatedBy` is therefore never `null`; the SC-006 and SC-010 fixtures record the report first. [FR-024, FR-037,
+  FR-100, SC-003, SC-005, SC-006, SC-010, SC-028]
+- Q5: Does `status` report segments the current `demo.json` names that have no entry? Decision (c): a state
+  `not-recorded` only for keyed kinds implied by the current `demo.json` (segments, narration segments) with no entry;
+  absent unkeyed kinds stay silent; SC-005 gains an added-segment case. [FR-045, FR-049, FR-050, FR-101, SC-005
+  case 11, SC-021, SC-029]
+- Q6: Is an artifact's path fixed to its FR-020 path? Decision (a): fixed; `record` refuses any path other than the
+  kind's FR-020 path with the key substituted; a phase that needs another name edits FR-020. [FR-020, FR-024, FR-102,
+  SC-030]
+- Q7: Must `plugin-build`'s `module` equal the manifest's `plugin.module`? Decision (a): recording `plugin-build`
+  refuses a different module; the plugin selection is fixed for the project's life; rebuilds at the same path are
+  tracked by hash. [FR-028, FR-039, FR-103, SC-031]
+- Q8: One recording file per demo segment, or one continuous recording? Decision (a): one recording file per demo
+  segment under `media/segments/KEY/` (DS5); Phase 9 starts and stops capture per segment, Phase 15 concatenates.
+  [FR-020, FR-097, SC-005 case 3, SC-026]
