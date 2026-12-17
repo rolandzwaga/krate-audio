@@ -2,11 +2,11 @@
   "script": "specs/krate-demo-phase5/evidence/lane-p5-profundum.mjs",
   "command": "node specs/krate-demo-phase5/evidence/lane-p5-profundum.mjs",
   "task": "T019 (lane P5; plan §10 row P5)",
-  "startedAt": "2026-12-17T22:25:11.179Z",
-  "head": "004535ae81b845fdeadaf54dfba51c1fe89912ce",
+  "startedAt": "2026-12-17T22:34:34.536Z",
+  "head": "0721b64de49ea096273104dbf1ef8e15cf32f112",
   "phaseBase": "9ce9b9df6ef1d4247c0d0d6151a64906d8b8e98c",
   "environment": {
-    "trackedChanges": false,
+    "trackedChanges": true,
     "windowsBuild": "10.0.26200",
     "node": "v24.23.0",
     "cmake": "cmake version 3.31.3",
@@ -61,7 +61,7 @@
       "detail": {
         "exitCode": 0,
         "timedOut": false,
-        "wallMs": 8852,
+        "wallMs": 7795,
         "binaries": {
           "profundum": {
             "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
@@ -110,7 +110,7 @@
         "exitCode": 0,
         "timedOut": false,
         "summary": [
-          "Randomness seeded to: 1464612999",
+          "Randomness seeded to: 1057532277",
           "===============================================================================",
           "All tests passed (71 assertions in 1 test case)"
         ]
@@ -126,11 +126,11 @@
       "detail": {
         "nonLoopback": [],
         "errors": [],
-        "samplesWhileAlive": 3,
+        "samplesWhileAlive": 1,
         "periodMs": 100,
         "measuredIntervalMs": {
-          "mean": 339.5,
-          "max": 370
+          "mean": 425,
+          "max": 425
         }
       }
     },
@@ -145,7 +145,7 @@
         "exitCode": 0,
         "timedOut": false,
         "summary": [
-          "Randomness seeded to: 1785814696",
+          "Randomness seeded to: 3197212373",
           "===============================================================================",
           "All tests passed (885 assertions in 1 test case)"
         ]
@@ -164,8 +164,8 @@
         "samplesWhileAlive": 3,
         "periodMs": 100,
         "measuredIntervalMs": {
-          "mean": 353.5,
-          "max": 411
+          "mean": 368.6666666666667,
+          "max": 451
         }
       }
     },
@@ -180,7 +180,7 @@
         "exitCode": 0,
         "timedOut": false,
         "summary": [
-          "Randomness seeded to: 1528583848",
+          "Randomness seeded to: 3777933685",
           "===============================================================================",
           "All tests passed (1849 assertions in 1 test case)"
         ]
@@ -196,11 +196,11 @@
       "detail": {
         "nonLoopback": [],
         "errors": [],
-        "samplesWhileAlive": 274,
+        "samplesWhileAlive": 201,
         "periodMs": 100,
         "measuredIntervalMs": {
-          "mean": 356.4432234432234,
-          "max": 465
+          "mean": 347.865,
+          "max": 446
         }
       }
     },
@@ -215,7 +215,7 @@
         "exitCode": 0,
         "timedOut": false,
         "summary": [
-          "Randomness seeded to: 3241315983",
+          "Randomness seeded to: 3850495589",
           "===============================================================================",
           "All tests passed (46 assertions in 1 test case)"
         ]
@@ -231,11 +231,11 @@
       "detail": {
         "nonLoopback": [],
         "errors": [],
-        "samplesWhileAlive": 2,
+        "samplesWhileAlive": 3,
         "periodMs": 100,
         "measuredIntervalMs": {
-          "mean": 397,
-          "max": 397
+          "mean": 348.5,
+          "max": 402
         }
       }
     },
@@ -250,7 +250,7 @@
         "exitCode": 0,
         "timedOut": false,
         "summary": [
-          "Randomness seeded to: 571349195",
+          "Randomness seeded to: 1952899573",
           "===============================================================================",
           "All tests passed (425 assertions in 1 test case)"
         ]
@@ -266,11 +266,11 @@
       "detail": {
         "nonLoopback": [],
         "errors": [],
-        "samplesWhileAlive": 20,
+        "samplesWhileAlive": 21,
         "periodMs": 100,
         "measuredIntervalMs": {
-          "mean": 373.10526315789474,
-          "max": 462
+          "mean": 344.85714285714283,
+          "max": 418
         }
       }
     },
@@ -285,7 +285,7 @@
         "exitCode": 0,
         "timedOut": false,
         "summary": [
-          "Randomness seeded to: 2452406909",
+          "Randomness seeded to: 1335573138",
           "===============================================================================",
           "All tests passed (27 assertions in 1 test case)"
         ]
@@ -301,11 +301,11 @@
       "detail": {
         "nonLoopback": [],
         "errors": [],
-        "samplesWhileAlive": 8,
+        "samplesWhileAlive": 9,
         "periodMs": 100,
         "measuredIntervalMs": {
-          "mean": 363.57142857142856,
-          "max": 416
+          "mean": 340,
+          "max": 425
         }
       }
     },
@@ -320,7 +320,7 @@
         "exitCode": 0,
         "timedOut": false,
         "summary": [
-          "Randomness seeded to: 3793906853",
+          "Randomness seeded to: 3815913159",
           "===============================================================================",
           "All tests passed (616 assertions in 1 test case)"
         ]
@@ -339,8 +339,8 @@
         "samplesWhileAlive": 4,
         "periodMs": 100,
         "measuredIntervalMs": {
-          "mean": 376.3333333333333,
-          "max": 419
+          "mean": 361.5,
+          "max": 392
         }
       }
     },
@@ -355,7 +355,7 @@
         "exitCode": 0,
         "timedOut": false,
         "summary": [
-          "Randomness seeded to: 2249646534",
+          "Randomness seeded to: 529917653",
           "===============================================================================",
           "All tests passed (49 assertions in 1 test case)"
         ]
@@ -371,11 +371,11 @@
       "detail": {
         "nonLoopback": [],
         "errors": [],
-        "samplesWhileAlive": 17,
+        "samplesWhileAlive": 19,
         "periodMs": 100,
         "measuredIntervalMs": {
-          "mean": 367.4117647058824,
-          "max": 404
+          "mean": 348.22222222222223,
+          "max": 448
         }
       }
     },
@@ -390,7 +390,7 @@
         "exitCode": 0,
         "timedOut": false,
         "summary": [
-          "Randomness seeded to: 2730401582",
+          "Randomness seeded to: 1321243641",
           "===============================================================================",
           "All tests passed (63 assertions in 1 test case)"
         ]
@@ -406,11 +406,11 @@
       "detail": {
         "nonLoopback": [],
         "errors": [],
-        "samplesWhileAlive": 19,
+        "samplesWhileAlive": 21,
         "periodMs": 100,
         "measuredIntervalMs": {
-          "mean": 371.3333333333333,
-          "max": 431
+          "mean": 337.65,
+          "max": 407
         }
       }
     },
@@ -459,22 +459,22 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "wallMs": 1177,
+      "wallMs": 771,
       "log": "specs/krate-demo-phase5/evidence/records/lane-p5/cases/KrateDemoHostProfundum_LoadsByExplicitPath.log",
       "summary": [
-        "Randomness seeded to: 1464612999",
+        "Randomness seeded to: 1057532277",
         "===============================================================================",
         "All tests passed (71 assertions in 1 test case)"
       ],
       "nullDepths": [],
       "sockets": {
         "periodMs": 100,
-        "samples": 3,
-        "samplesWhileAlive": 3,
-        "firstSampleAfterSpawnMs": 3,
+        "samples": 2,
+        "samplesWhileAlive": 1,
+        "firstSampleAfterSpawnMs": 1,
         "measuredIntervalMs": {
-          "mean": 339.5,
-          "max": 370
+          "mean": 425,
+          "max": 425
         },
         "nonLoopbackRows": 0,
         "errors": []
@@ -489,22 +489,22 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "wallMs": 1121,
+      "wallMs": 1453,
       "log": "specs/krate-demo-phase5/evidence/records/lane-p5/cases/KrateDemoHostProfundum_DumpMatchesEnum.log",
       "summary": [
-        "Randomness seeded to: 1785814696",
+        "Randomness seeded to: 3197212373",
         "===============================================================================",
         "All tests passed (885 assertions in 1 test case)"
       ],
       "nullDepths": [],
       "sockets": {
         "periodMs": 100,
-        "samples": 3,
+        "samples": 4,
         "samplesWhileAlive": 3,
-        "firstSampleAfterSpawnMs": 6,
+        "firstSampleAfterSpawnMs": 2,
         "measuredIntervalMs": {
-          "mean": 353.5,
-          "max": 411
+          "mean": 368.6666666666667,
+          "max": 451
         },
         "nonLoopbackRows": 0,
         "errors": []
@@ -519,22 +519,22 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "wallMs": 97715,
+      "wallMs": 69936,
       "log": "specs/krate-demo-phase5/evidence/records/lane-p5/cases/KrateDemoHostProfundum_SetsEveryAutomatableParameter.log",
       "summary": [
-        "Randomness seeded to: 1528583848",
+        "Randomness seeded to: 3777933685",
         "===============================================================================",
         "All tests passed (1849 assertions in 1 test case)"
       ],
       "nullDepths": [],
       "sockets": {
         "periodMs": 100,
-        "samples": 274,
-        "samplesWhileAlive": 274,
-        "firstSampleAfterSpawnMs": 2,
+        "samples": 201,
+        "samplesWhileAlive": 201,
+        "firstSampleAfterSpawnMs": 1,
         "measuredIntervalMs": {
-          "mean": 356.4432234432234,
-          "max": 465
+          "mean": 347.865,
+          "max": 446
         },
         "nonLoopbackRows": 0,
         "errors": []
@@ -549,22 +549,22 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "wallMs": 1082,
+      "wallMs": 1149,
       "log": "specs/krate-demo-phase5/evidence/records/lane-p5/cases/KrateDemoHostProfundum_Q15On1001.log",
       "summary": [
-        "Randomness seeded to: 3241315983",
+        "Randomness seeded to: 3850495589",
         "===============================================================================",
         "All tests passed (46 assertions in 1 test case)"
       ],
       "nullDepths": [],
       "sockets": {
         "periodMs": 100,
-        "samples": 2,
-        "samplesWhileAlive": 2,
-        "firstSampleAfterSpawnMs": 2,
+        "samples": 3,
+        "samplesWhileAlive": 3,
+        "firstSampleAfterSpawnMs": 1,
         "measuredIntervalMs": {
-          "mean": 397,
-          "max": 397
+          "mean": 348.5,
+          "max": 402
         },
         "nonLoopbackRows": 0,
         "errors": []
@@ -579,22 +579,22 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "wallMs": 7515,
+      "wallMs": 7518,
       "log": "specs/krate-demo-phase5/evidence/records/lane-p5/cases/KrateDemoHostProfundum_RendersRepeatably.log",
       "summary": [
-        "Randomness seeded to: 571349195",
+        "Randomness seeded to: 1952899573",
         "===============================================================================",
         "All tests passed (425 assertions in 1 test case)"
       ],
       "nullDepths": [],
       "sockets": {
         "periodMs": 100,
-        "samples": 20,
-        "samplesWhileAlive": 20,
+        "samples": 22,
+        "samplesWhileAlive": 21,
         "firstSampleAfterSpawnMs": 2,
         "measuredIntervalMs": {
-          "mean": 373.10526315789474,
-          "max": 462
+          "mean": 344.85714285714283,
+          "max": 418
         },
         "nonLoopbackRows": 0,
         "errors": []
@@ -609,22 +609,22 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "wallMs": 3207,
+      "wallMs": 3302,
       "log": "specs/krate-demo-phase5/evidence/records/lane-p5/cases/KrateDemoHostProfundum_PanicLeavesSilence.log",
       "summary": [
-        "Randomness seeded to: 2452406909",
+        "Randomness seeded to: 1335573138",
         "===============================================================================",
         "All tests passed (27 assertions in 1 test case)"
       ],
       "nullDepths": [],
       "sockets": {
         "periodMs": 100,
-        "samples": 8,
-        "samplesWhileAlive": 8,
-        "firstSampleAfterSpawnMs": 1,
+        "samples": 9,
+        "samplesWhileAlive": 9,
+        "firstSampleAfterSpawnMs": 2,
         "measuredIntervalMs": {
-          "mean": 363.57142857142856,
-          "max": 416
+          "mean": 340,
+          "max": 425
         },
         "nonLoopbackRows": 0,
         "errors": []
@@ -639,22 +639,22 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "wallMs": 1709,
+      "wallMs": 1773,
       "log": "specs/krate-demo-phase5/evidence/records/lane-p5/cases/KrateDemoHostProfundum_PresetsAndForeignRefusal.log",
       "summary": [
-        "Randomness seeded to: 3793906853",
+        "Randomness seeded to: 3815913159",
         "===============================================================================",
         "All tests passed (616 assertions in 1 test case)"
       ],
       "nullDepths": [],
       "sockets": {
         "periodMs": 100,
-        "samples": 4,
+        "samples": 5,
         "samplesWhileAlive": 4,
         "firstSampleAfterSpawnMs": 2,
         "measuredIntervalMs": {
-          "mean": 376.3333333333333,
-          "max": 419
+          "mean": 361.5,
+          "max": 392
         },
         "nonLoopbackRows": 0,
         "errors": []
@@ -669,22 +669,22 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "wallMs": 6577,
+      "wallMs": 6891,
       "log": "specs/krate-demo-phase5/evidence/records/lane-p5/cases/KrateDemoHostProfundum_ResetRestoresDefaults.log",
       "summary": [
-        "Randomness seeded to: 2249646534",
+        "Randomness seeded to: 529917653",
         "===============================================================================",
         "All tests passed (49 assertions in 1 test case)"
       ],
       "nullDepths": [],
       "sockets": {
         "periodMs": 100,
-        "samples": 18,
-        "samplesWhileAlive": 17,
+        "samples": 19,
+        "samplesWhileAlive": 19,
         "firstSampleAfterSpawnMs": 1,
         "measuredIntervalMs": {
-          "mean": 367.4117647058824,
-          "max": 404
+          "mean": 348.22222222222223,
+          "max": 448
         },
         "nonLoopbackRows": 0,
         "errors": []
@@ -699,22 +699,22 @@
       "exitCode": 0,
       "signal": null,
       "timedOut": false,
-      "wallMs": 7011,
+      "wallMs": 7070,
       "log": "specs/krate-demo-phase5/evidence/records/lane-p5/cases/KrateDemoHostProfundum_ApplyRestoresState.log",
       "summary": [
-        "Randomness seeded to: 2730401582",
+        "Randomness seeded to: 1321243641",
         "===============================================================================",
         "All tests passed (63 assertions in 1 test case)"
       ],
       "nullDepths": [],
       "sockets": {
         "periodMs": 100,
-        "samples": 19,
-        "samplesWhileAlive": 19,
-        "firstSampleAfterSpawnMs": 2,
+        "samples": 21,
+        "samplesWhileAlive": 21,
+        "firstSampleAfterSpawnMs": 1,
         "measuredIntervalMs": {
-          "mean": 371.3333333333333,
-          "max": 431
+          "mean": 337.65,
+          "max": 407
         },
         "nonLoopbackRows": 0,
         "errors": []
@@ -726,12 +726,12 @@
     "exitCode": 0,
     "signal": null,
     "error": null,
-    "wallMs": 8852,
+    "wallMs": 7795,
     "timedOut": false,
     "log": "specs/krate-demo-phase5/evidence/records/lane-p5/build.log",
     "logTail": [
+      "  moduleinfotool.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\moduleinfotool.exe",
       "  KratePluginsShared.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\KratePluginsShared.lib",
-      "  vstgui_support.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\vstgui_support.lib",
       "  profundum_core.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\profundum_core.lib",
       "  Profundum.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3\\Contents\\x86_64-win\\Profundum.vst3",
       "  [SMTG] Copy PlugIn.ico and desktop.ini and change their attributes.\t",
@@ -748,19 +748,19 @@
       "MSBuild version 17.14.60+43b635718 for .NET Framework",
       "  Checking File Globs",
       "  PFFFT.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\pffft.lib",
-      "  hwy.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\hwy.lib",
-      "  base.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\base.lib",
       "  pluginterfaces.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\pluginterfaces.lib",
+      "  base.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\base.lib",
+      "  hwy.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\hwy.lib",
       "  vstgui.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\vstgui.lib",
-      "  KrateDSP.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\KrateDSP.lib",
       "  sdk_common.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk_common.lib",
-      "  sdk_hosting.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk_hosting.lib",
+      "  KrateDSP.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\KrateDSP.lib",
       "  sdk.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk.lib",
+      "  sdk_hosting.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk_hosting.lib",
       "  vstgui_uidescription.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\vstgui_uidescription.lib",
       "  krate_presentation_vst3.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\krate_presentation_vst3.lib",
-      "  KratePluginsShared.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\KratePluginsShared.lib",
       "  moduleinfotool.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\moduleinfotool.exe",
       "  vstgui_support.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\vstgui_support.lib",
+      "  KratePluginsShared.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\KratePluginsShared.lib",
       "  krate_demo_fixture_core.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\krate_demo_fixture_core.lib",
       "  KrateDemoFixture.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\KrateDemoFixture.vst3\\Contents\\x86_64-win\\KrateDemoFixture.vst3",
       "  [SMTG] Copy PlugIn.ico and desktop.ini and change their attributes.\t",
@@ -778,7 +778,7 @@
     "exitCode": 0,
     "signal": null,
     "error": null,
-    "wallMs": 33798,
+    "wallMs": 36267,
     "timedOut": false,
     "log": "specs/krate-demo-phase5/evidence/records/lane-p5/vitest-adapter.log",
     "testsLine": "Tests  8 passed (8)",
@@ -788,8 +788,8 @@
       " RUN  v5.1.2 F:/projects/iterum/apps/krate-demo",
       " Test Files  1 passed (1)",
       "      Tests  8 passed (8)",
-      "   Start at  23:27:39",
-      "   Duration  33.13s (tests 100%)"
+      "   Start at  23:36:41",
+      "   Duration  33.20s (tests 100%)"
     ]
   },
   "listingCompare": {
@@ -798,7 +798,7 @@
       "identical"
     ]
   },
-  "finishedAt": "2026-12-17T22:28:13.020Z",
+  "finishedAt": "2026-12-17T22:37:15.327Z",
   "sc": {
     "SC-001": "pass",
     "SC-003": "pass",
