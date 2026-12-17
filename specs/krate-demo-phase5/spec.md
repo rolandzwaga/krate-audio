@@ -103,18 +103,17 @@ contains no AI (S1): the host opens no network connection, the orchestrator only
 
 ## Preconditions
 
-- **Q1 / D1.** The Decisions log rules the dedicated host (Q1, roadmap :62-63), and that ruling binds this spec. The
-  Phase 1 decision record leaves Q1 "open for the user" because REAPER and Carla each have an in-process extension
-  route (`hosting.md:141-168`, P1-24) and records D1 as "pending: the user's Q1 decision" (`hosting.md:217`). Phases
-  3 and 4 proceeded on the ruling (Phase 3 spec :101, Phase 4 spec :27). Phase 5 productises the dedicated host, so the
-  grill confirms that the user's Q1 decision is "held" before the plan stage starts. If the user overturns Q1, this
-  spec is withdrawn, not adapted.
+- **Q1 / D1 (held, 2026-12-17).** The Decisions log rules the dedicated host (Q1, roadmap :62-63) and that ruling binds
+  this spec; the user held it in the clarification session of 2026-12-17. Phases 3 and 4 already proceeded on it
+  (Phase 3 spec :101, Phase 4 spec :27). `hosting.md` Q1 and D1, which had read "open for the user" and "pending"
+  because REAPER and Carla each have an in-process extension route (P1-24), are closed as decided: the dedicated host,
+  citing the roadmap Decisions log (FR-149, SC-051). Those two routes were weighed and not taken.
 
 ---
 
 ## Decisions this spec makes (DS)
 
-Each is a proposal for the user's grill, with its source. None is an open question in the roadmap's sense.
+Each carries its source. The user ruled on them in the clarification session of 2026-12-17 (section "Clarifications"); none is an open question.
 
 - **DS1, build home.** `apps/krate-demo/host/` is added under the existing root option `KRATE_PRESENTATION_API`
   (`CMakeLists.txt:145`), beside the fixture (`CMakeLists.txt:674-676`), not under a second option (Phase 3 spec
@@ -141,7 +140,7 @@ Each is a proposal for the user's grill, with its source. None is an open questi
   (marked provisional there).
 - **DS5, the fixture gains what the gate needs to hear.** The Phase 3 fixture has one stereo audio input, one stereo
   output, no event input and a per-block gain on its input (`fixture_processor.cpp:44-45`, :67-105), so a gate run
-  produces silence and receives no MIDI. Proposed: its processor gains one event input bus and a deterministic voice
+  produces silence and receives no MIDI. Ruled in (Q4, 2026-12-17): its processor gains one event input bus and a deterministic voice
   (one oscillator per held note, gated by note on / off, scaled by the gain parameter), and a lock-free record of the
   parameter points and events each `process()` call received, read by host tests through the existing
   `FixtureTestAccess` seam (`fixture_test_seams.h:1-5`). Its controller, editor, presentation code, parameter list,
@@ -149,26 +148,29 @@ Each is a proposal for the user's grill, with its source. None is an open questi
   `apps/krate-demo/fixture-plugin/tests/fixture-isolation.test.mjs` (no `presentation/`, transport or `<mutex>` /
   `<shared_mutex>` include in a processor source, Phase 3 spec :635-637) passes on the changed processor (FR-128).
   The fixture keeps its two parameters, both `kCanAutomate` (`fixture_controller.cpp:234-237`), so the parameter
-  flags the fixture cannot show (non-automatable, read-only) come from the test double of DS15. Alternative for the grill:
-  keep the fixture as it is, prove host-side delivery from the host's own log in the gate, and prove sound-level MIDI
-  and the -80 dB null on Profundum only (lane P5).
+  flags the fixture cannot show (non-automatable, read-only) come from the test double of DS15. The gate's sound-level checks (SC-008, SC-010, SC-013, SC-014, SC-018) run end to
+  end through `Module::create` on the fixture bundle (FR-128).
 - **DS6, two pacing modes.** `realtime` (the default, every block due at `t0 + k · blockSize / sampleRate`, the P1-02
   absolute schedule, `process_loop.cpp:592-600`) and `unpaced` (blocks run back to back, for tests and offline
   renders). The plugin sees `ProcessModes::kRealtime` in both (`ivstaudioprocessor.h:149`), so it cannot tell them
   apart. A gate test that ran 60 s of audio in real time would hold a shard for 60 s; the unpaced mode keeps gate
-  cases short. SC-018 proves the two modes render the same.
+  cases short. SC-018 requires both modes to render the same. Ruled 2026-12-17: the unpaced mode exists for tests and offline renders; the plugin sees `kRealtime` in both.
 - **DS7, the pacing bound** (roadmap :994 "inside a stated bound"). Measured alone on the idle dev box, 60 s at 48 kHz /
-  256 (P1-02: median 369767 ns, p99 7974034 ns, max 18759367 ns, 169 late blocks, nothing skipped): proposed bars,
+  256 (P1-02: median 369767 ns, p99 7974034 ns, max 18759367 ns, 169 late blocks, nothing skipped): the bars (ruled as proposed, 2026-12-17),
   about 2.5 times those figures, block-start lateness median ≤ 1 ms, p99 ≤ 20 ms, maximum ≤ 50 ms, no cumulative drift
   (the last block's lateness also ≤ 50 ms), and no block skipped. Timing bar: the CPU lane only (SC-019). P1-02
   measured these figures on Profundum (results.md P1-02 "Environment: module ... Profundum.vst3"), whose per-block cost
   is far above the fixture's, so lane T5 measures both: the fixture case in the gate executable's own tree, and the same
   60 s run on the build-tree Profundum after lane P5 has built it, against the same bars; both figures go into `P5-01`.
 - **DS8, a settings directory per host session, seeded from data.** The orchestrator starts every host with `APPDATA`
-  pointing at a fresh, marked temporary directory it owns, writes the seed files it is given into it before the
-  host starts, and removes it afterwards; the host refuses to start when `APPDATA` is not such a directory (the Phase 1
-  marker rule, `spike_app.cpp:94-160`, exit 6). This is the one route that keeps the user's real settings untouched
-  (`getAppSettingsDirectory` reads `APPDATA`, `preset_paths.cpp:54-58`). Seeds are data, never code: P1-23's
+  and `USERPROFILE` both pointing at one fresh, marked temporary directory it owns (ruled 2026-12-17, Q5), writes the
+  seed files it is given into it before the host starts, and removes it afterwards; the host refuses to start when
+  either variable is not such a directory (the Phase 1 marker rule, `spike_app.cpp:94-160`, exit 6; FR-148). `APPDATA`
+  keeps the user's real settings untouched (`getAppSettingsDirectory` reads `APPDATA`, `preset_paths.cpp:54-58`);
+  `USERPROFILE` isolates the user-preset folder `%USERPROFILE%\Documents\Krate Audio\<plugin>`, which
+  `PresetManager::scanPresets` creates and lists whenever a preset browser refreshes (`preset_manager.cpp:127`,
+  :597-604, `preset_paths.cpp:12`, `preset_browser_view.cpp:588`): it is empty unless the caller seeds it. `PROGRAMDATA`
+  stays the real one and is only read, for factory presets, never written. Seeds are data, never code: P1-23's
   `update_state.json` seed suppresses the plugin's update check, which otherwise opens a network connection from the
   editor (results.md:721, :728). The seed's `last_check_epoch` is never a stored constant: the plugin reads the epoch
   as given (`update_checker.cpp:265-267`) and checks again once `now - lastCheckTime_` reaches the 24 h cooldown
@@ -188,7 +190,7 @@ Each is a proposal for the user's grill, with its source. None is an open questi
   OS-offered scale to `IPlugViewContentScaleSupport::setContentScaleFactor` (`iplugviewcontentscalesupport.h:68`); only
   `window.setContentScale` does. When the window's monitor scale changes, the host keeps the content scale it set,
   resizes its own window so the client area equals the view's `getSize`, and logs the offer. P1-13 showed the route
-  that keeps a known size (content scale 1.0 at monitor scale 1.25, every capture 960 × 600).
+  that keeps a known size (content scale 1.0 at monitor scale 1.25, every capture 960 × 600). Ruled 2026-12-17: the host never forwards a monitor scale change and resizes its own window back to the view's `getSize`; this closes the P1-13 deferral (FR-150, SC-050).
 - **DS10, MIDI value conventions on the API.** `note` 0..127; `velocity` 1..127 for `noteOn` (0 is refused: in MIDI
   it means note off), 0..127 for `noteOff`, default 0; `channel` 0..15, default 0. The host passes `velocity / 127` as
   the VST3 float velocity (`ivstevents.h:48`, :61) and `noteId` -1. Milliseconds become samples by round-to-nearest
@@ -212,7 +214,9 @@ Each is a proposal for the user's grill, with its source. None is an open questi
 - **DS14, one clang-tidy target.** The host's `src` and `tests` join Phase 3's `krate-demo` target in
   `tools/run-clang-tidy.ps1` (:87, :294-302), not a new `demo-host` target (Phase 3 spec :1303-1304).
   `tools/run-clang-tidy.sh` is not changed: Krate Demo is Windows-only and Phase 3 left the `.sh` untouched for the
-  same reason (Phase 3 spec :824).
+  same reason (Phase 3 spec :824). Ruled by the main loop on 2026-12-17 from the standing Windows-only ruling
+  (2026-12-15): the host joins the existing `krate-demo` target in `tools/run-clang-tidy.ps1` only and
+  `run-clang-tidy.sh` gets no case; this is the spec's chosen deviation from the workflow brief (FR-133, SC-032).
 - **DS15, an in-process test-double plugin, loaded through the same session code.** Some host behaviour needs a
   plugin state the fixture cannot be in: a parameter without `kCanAutomate`, a `kIsReadOnly` parameter (the fixture's
   two are both `kCanAutomate`, `fixture_controller.cpp:234-237`), no event input bus, a recorded `ProcessContext` and
@@ -333,15 +337,15 @@ External references (read 2026-12-17):
   and channel layout"); plan §7.6.
 - **FR-021.** The process loop is device-free: no audio device, driver or audio API is opened. Source: D4; roadmap
   :335-338, :2052; plan §7.6 "Prefer a deterministic capture route with known sample rate, channel layout and latency".
-- **FR-022.** In `realtime` mode (DS6) block `k` is due at `t0 + k · blockSize · 1e9 / sampleRate` ns, computed in
+- **FR-022.** `process.configure` selects the pacing mode (`pacing`: `realtime`, the default, or `unpaced`; DS6). In `realtime` mode block `k` of a run (counted from 0 at each `process.start`, FR-141) is due at `t0 + k · blockSize · 1e9 / sampleRate` ns, where `t0` is that start's own time origin, computed in
   integers so lateness never accumulates; a late block runs at once and no block is skipped. `unpaced` mode runs
   blocks back to back. Both pass `kRealtime` as the process mode. Source: roadmap :965; P1-02 (`process_loop.cpp:592-600`).
 - **FR-023.** Every block passes a `ProcessContext` with the configured sample rate, tempo and time signature (default
-  120 BPM, 4/4, configurable in `process.configure`), `kPlaying`, `projectTimeSamples = k · blockSize` and the matching
+  120 BPM, 4/4, configurable in `process.configure`), `kPlaying`, `projectTimeSamples = startSample + k · blockSize` (FR-142) and the matching
   `projectTimeMusic`. Source: P1-02 (results.md:56-57); plugins such as Profundum read tempo.
 - **FR-024.** A plugin with audio input buses receives zero-filled input buffers with their silence flags set (no
   input source before Phase 20). Source: roadmap :1780-1806 (Phase 20 owns the input source).
-- **FR-025.** `process.start` names an absolute WAV path; the host writes every output sample of every block to it:
+- **FR-025.** `process.start` names an absolute WAV path (a new file at every start, FR-141); the host writes every output sample of every block to it:
   RIFF/WAVE, format tag 3 (IEEE float), 32 bit, the configured sample rate and channel count (P1-02, results.md:55).
   The audio thread hands samples to the writer thread through a bounded lock-free ring; an overflow is counted,
   reported in `process.stats` and in the stop reply (`wavRingOverflows`), and the adapter then writes the session
@@ -354,12 +358,33 @@ External references (read 2026-12-17):
   else 2 blocks), the WAV closed with its header finalised, `setProcessing(false)`, `setActive(false)`. The reply lists
   the steps with their thread and the final frame count. Source: P1-07 stop steps (results.md:211-217); plan §18
   "Cleanup that releases all MIDI notes" (:913).
-- **FR-028.** `process.stats` reports blocks, samples, WAV frames, late blocks, last lateness, WAV ring overflows,
+- **FR-028.** `process.stats` reports, for the current or last run (reset at each `process.start`, FR-141), blocks, samples, WAV frames, late blocks, last lateness, WAV ring overflows,
   mirror overflows (FR-039) and dropped log records. Source: P1-02 (`process_stats`, results.md:51).
 - **FR-029.** The audio thread takes no lock shared with another thread, waits on no other thread, and allocates no
   memory in the host's own code after `process.start`; all per-block capacity (parameter queues, event list, log and
   audio rings) is reserved at `process.configure` / `process.start`. Source: roadmap :993 ("the process loop never
   waits on the protocol"); `process_loop.cpp:374-375` (the spike's capacity rule); root `CLAUDE.md` real-time rules.
+- **FR-141.** A host session may run several start / stop cycles (Q1, ruled 2026-12-17). `process.start` after a
+  `process.stop` opens a new WAV at the path it names, restarts the run's block counter and statistics (FR-028) at 0 and
+  paces from a new `t0` (FR-022); start and stop leave the plugin instance, the open editor and the dump untouched.
+  `process.start` while a run is processing is refused `processing_active`. Each run's WAV holds exactly that run's
+  `blocks · blockSize` frames (FR-026). The `host-session` record lists the WAV path and frame count of every start
+  (FR-090). Source: Q1 ruling; roadmap Phase 10's re-run of one segment.
+- **FR-142.** `process.start {wavPath, startSample?}`: `startSample` is an optional non-negative integer, default 0,
+  that sets the transport origin of the run: block `k` carries `projectTimeSamples = startSample + k · blockSize` and
+  the matching `projectTimeMusic` (FR-023). Schedule samples (FR-033), `param.set` replies and `schedule.applied`
+  positions are absolute transport samples, so one entry lands on the same absolute sample whatever `startSample` the
+  run used, and a later phase can re-run segment N at its original transport position. A negative or non-integer
+  `startSample` is refused `invalid_configuration`. Source: Q1 ruling.
+- **FR-143.** While no run is processing, `param.set` validates as FR-031 and queues one point at offset 0 of the first
+  block of the next `process.start`, and `schedule.upload` validates as FR-033 and queues its entries for that start's
+  blocks (the host answers neither `not_processing`); `transport.panic` and `schedule.clear` drop the queued entries
+  and release no note (an empty list); `process.stats` reports the last run. A queued entry whose absolute sample is
+  below the next start's `startSample` makes `process.start` fail with `schedule_in_past`, starting nothing. When a
+  run ends (`process.stop`, after its tail blocks), every entry still unapplied is dropped (as FR-038). Source: Q1 ruling.
+- **FR-144.** `state.capture` is allowed at any time, processing or stopped; its reply names the last processed block,
+  as the run's block index and that block's `projectTimeSamples` (both null before the session's first block). Source:
+  Q1 ruling.
 
 ### C. Parameters: the dump, live sets, the schedule and the mirror
 
@@ -370,16 +395,18 @@ External references (read 2026-12-17):
   `1 ≤ stepCount ≤ 256` the display string of every step `i / stepCount` from `getParamStringByValue` (DS13). Hidden
   parameters are listed and flagged, never dropped. Called on the UI thread. Source: roadmap :975-976 ("ID, title,
   units, step count, default, flags and the value strings of discrete steps"), :996 ("hidden ones flagged").
-- **FR-031.** `param.set {id, value}` (a live set) validates `id` against the dump and `0 ≤ value ≤ 1`, then queues one
-  point at sample offset 0 of the next block and, on the UI thread, calls `setParamNormalized`. The reply carries the
-  block and sample that will carry it. Source: P1-03 (results.md:77, `hosting.md:75-76`); plan §7.3.
+- **FR-031.** `param.set {id, value}` (a live set) validates `id` against the dump and `0 ≤ value ≤ 1`, then, on the UI
+  thread, calls `setParamNormalized` and queues one point at sample offset 0 of the next block (while stopped, of the
+  first block of the next `process.start`, FR-143). The reply is sent after both, so it resolves when the controller
+  already holds the value (FR-147), and it carries the block and absolute sample that will carry the point (null while
+  stopped). Source: P1-03 (results.md:77, `hosting.md:75-76`); plan §7.3.
 - **FR-032.** `param.get {id}` returns `getParamNormalized` and its display string, read on the UI thread. Source: plan
   §7.2 `getParameter` (:405-407); roadmap :951.
 - **FR-033.** `schedule.upload {baseSample, entries}` accepts a list of entries, each `{sample, kind}` with kind
   `param` (`id`, `value`, `transition`), `noteOn` (`channel`, `note`, `velocity`) or `noteOff` (`channel`, `note`,
   `velocity`), where `transition` is a required non-negative integer naming the transition the entry belongs to (an
   immediate set is a transition of one entry; FR-036, FR-104); an upload with a `param` entry lacking it is refused
-  whole with the JSON-RPC parameter error -32602 and that entry's path (FR-084), `sample` relative to `baseSample`, `baseSample` at least one block ahead of the loop's current sample. The host
+  whole with the JSON-RPC parameter error -32602 and that entry's path (FR-084), `baseSample` and `sample` in absolute transport samples (FR-142), an entry landing at `baseSample + sample`, and while processing `baseSample` at least one block ahead of the loop's current transport sample (while stopped the upload is queued for the next start, FR-143). The host
   validates the whole list on the IPC thread before any entry reaches the audio thread (IDs in the dump, values in
   range, notes and channels in range, per-block capacity of FR-029) and refuses the whole upload with the first
   offending entry's index on a violation; a refused upload changes nothing. A valid upload reaches the audio thread
@@ -393,7 +420,7 @@ External references (read 2026-12-17):
 - **FR-035.** Every applied `param` entry is mirrored to the edit controller with `setParamNormalized` on the UI
   thread, in sample order, after the block that carried it has been processed; the mirror never makes the audio
   thread wait. The mirror log records, per entry, the block, the UI-thread time of the call and its `tresult`. The
-  hand-off is FR-039's queue. Source: roadmap :958 ("the same values mirrored to the edit controller on the UI
+  hand-off is FR-039's queue. When the UI thread has applied the last `param` entry of a transition to the controller, that transition is complete and is reported (FR-085, FR-147). Source: roadmap :958 ("the same values mirrored to the edit controller on the UI
   thread"); plan §6.6 path steps 2 to 4 (roadmap :286-290).
 - **FR-036.** The host refuses, with named errors: a value outside [0, 1]; an ID absent from the dump; any set of a
   parameter flagged `kIsReadOnly`; a schedule that gives a parameter without `kCanAutomate` more than one `param`
@@ -435,7 +462,7 @@ External references (read 2026-12-17):
   that is not sounding is delivered and logged as unmatched. Source: plan §19.2 "Note-on/note-off correctness"
   (:941); P1-04's finding that a plugin may treat events by voice state (results.md:137).
 - **FR-054.** `transport.panic` delivers, in the next block at offset 0, a `noteOff` for every sounding note, drops
-  every unapplied schedule entry (FR-038) and replies with the list of released notes. It is also run by `process.stop`
+  every unapplied schedule entry (FR-038) and replies with the list of released notes (while stopped: the queued entries are dropped and the list is empty, FR-143). It is also run by `process.stop`
   (FR-027), by `plugin.unload`, when stdin reaches end of file, and on a protocol framing error before the host exits.
   Source: roadmap :977-978 ("a panic path that releases all notes"); plan §18 (:913, :924); plan §19.2 "No stuck
   notes after abort/failure" (:945).
@@ -470,13 +497,13 @@ External references (read 2026-12-17):
   the state unchanged. Source: roadmap :971-972; plan §7.2 `loadPreset`; D-decision 6 "Preset loading is
   a validated host / plugin action" (roadmap :359).
 - **FR-063.** `state.capture` returns the component state bytes (`IComponent::getState`) and the controller state
-  bytes (`IEditController::getState`), base64 on the wire, with their SHA-256 and byte counts. Source: roadmap :973.
+  bytes (`IEditController::getState`), base64 on the wire, with their SHA-256 and byte counts. It is allowed at any time and names the last processed block (FR-144). Source: roadmap :973.
 - **FR-064.** `state.apply {component, controller}` recreates the instance (DS4), then calls component `setState`,
   controller `setComponentState` with the same component bytes and controller `setState`, all before processing
   resumes, and replies with the state read back. Source: roadmap :973 ("capture and re-apply a state blob, used for
   the known initial state and for segment entry states"); P1-11; `hosting.md:77-82` (the three state-transfer places).
 - **FR-065.** `state.reset` recreates the instance with its default state (DS4) and moves its state to the controller
-  after initialize. It is the `resetToKnownState` of plan §7.2 (:411). The reply carries the state read back. Source:
+  after initialize. It is the host half of the `resetToKnownState` of plan §7.2 (:411); the adapter's `resetToKnownState` restores its baseline state, by default the state captured right after `plugin.load`, which equals these defaults (FR-145). The reply carries the state read back. Source:
   roadmap :951, :988-989; P1-11.
 - **FR-066.** `state.apply` and `state.reset` are refused while processing; the caller stops (FR-027) first. The open
   editor, if any, is closed before and reopened after the recreation at the same content scale, and the reply says so.
@@ -518,9 +545,13 @@ External references (read 2026-12-17):
 - **FR-077.** The host's executable manifest declares the Common Controls v6 dependency so plugin tooltips work as in a
   DAW (`spike_app.cpp:32`; P1-18, `hosting.md:188-189`). Source: Q3 evidence.
 - **FR-078.** A test-only hook, compiled only into `krate_demo_host_tests` and into no `krate_demo_host` build, can
-  post `WM_CLOSE` to the host's own editor window from the UI thread. `WM_CLOSE` is a window-manager request, not a
-  mouse or keyboard message, so FR-088 allows it; it exercises the same path a user's close takes (FR-070). Source:
+  post `WM_CLOSE`, or a `WM_DPICHANGED` carrying a chosen monitor scale (FR-150), to the host's own editor window from the UI thread. `WM_CLOSE` is a window-manager request, not a
+  mouse or keyboard message, so FR-088 allows it; it exercises the same path a user's close takes (FR-070). `WM_DPICHANGED` is likewise a window-manager message, not input, so FR-088 allows it. Source:
   FR-070; roadmap "Semantic, never positional" (:2101-2102).
+- **FR-150.** The host never passes an OS-offered monitor scale to `setContentScaleFactor`. When the window's monitor
+  scale changes (`WM_DPICHANGED`), the host ignores the suggested window rectangle, resizes its own window so the client
+  area equals the view's `getSize` at the content scale it set (FR-072), and logs the offer with the offered scale;
+  `window.info` reports it (FR-074). Source: DS9 (ruled 2026-12-17; closes the P1-13 deferral, results.md:401).
 
 ### G. The host control protocol (Q2)
 
@@ -543,11 +574,10 @@ External references (read 2026-12-17):
   `module_path_refused`, `module_load_failed`, `class_not_found`, `no_plugin_loaded`, `plugin_already_loaded`,
   `unknown_parameter`, `value_out_of_range`, `parameter_read_only`, `ramp_not_automatable`, `unsupported_event_type`,
   `no_event_bus`, `schedule_in_past`, `block_capacity_exceeded`, `not_processing`, `processing_active`,
-  `preset_refused`, `editor_unavailable`, `unsupported`, `invalid_configuration`) and the offending field's path. The
-  orchestrator maps every name to a typed error. Source: roadmap :975-976 ("errors"); plan §18 "Clear error
+  `preset_refused`, `editor_unavailable`, `unsupported`, `invalid_configuration`) and the offending field's path. The orchestrator maps every name to a typed error. No host method answers `not_processing` (FR-143: the host queues while stopped); the adapter raises it for a ramp requested while no run is processing (FR-147). Source: roadmap :975-976 ("errors"); plan §18 "Clear error
   categories" (:911).
 - **FR-085.** Notifications: `host.ready`, `host.heartbeat` (DS11), `host.log` (lifecycle lines the orchestrator keeps),
-  `schedule.applied` (a batched summary per uploaded schedule: entries applied, first and last sample, mismatches),
+  `schedule.applied` (a batched summary per uploaded schedule: entries applied, first and last sample, mismatches, and the transitions, by index, whose last `param` entry has been applied and mirrored on the UI thread, FR-147),
   `plugin.edit`, `plugin.restart`, `editor.closed`, `host.error` (an error not tied to a request), `host.exiting`
   (the reason, before a graceful exit). Source: roadmap :975 ("notifications (lifecycle, action log, errors)").
 - **FR-086.** Requests that touch the controller or the view run on the UI thread; the IPC thread answers
@@ -574,8 +604,7 @@ External references (read 2026-12-17):
   record's schema version, the host executable path and SHA-256, the module path, the protocol version, start and end
   times, the outcome (`stopped`, `crashed`, `hung`, `killed`, `refused`, `version_mismatch`, defined in FR-091), the
   exit code or signal, `ok` (true only for outcome `stopped` with an empty `failures`), `failures` (a list of named
-  run failures, at least `wav_ring_overflow` from FR-025 and `mirror_overflow` from FR-039, each with its count), the
-  path of the host log and of the adapter's own protocol log (every line sent and received), the last stats, the
+  run failures, at least `wav_ring_overflow` from FR-025 and `mirror_overflow` from FR-039, each with its count), the path of the host log and of the adapter's own protocol log (every line sent and received), the WAV path and frame count of every start (FR-141), the last stats, the
   released-note list of the last panic, the seed hashes of FR-108, and `wavMayBeTruncated`. It is written when the
   session ends, whatever the cause. Source: roadmap :977-978, :995 ("Killing the host mid-run leaves a failed-run record with its logs");
   plan §18 (:903-914).
@@ -583,7 +612,8 @@ External references (read 2026-12-17):
   file that exited 0 (FR-087). `crashed`: any exit, or stdout closing, that the adapter did not request, whatever its
   cause (a plugin crash, an external `taskkill`, a kill from another process); the adapter rejects every pending call
   with a `host_crashed` error. `hung`: the adapter killed the child on a DS11 condition; pending calls are rejected with
-  `host_hung`. `version_mismatch`: the adapter killed the child on FR-082. `killed`: the adapter killed the child
+  `host_hung`. `version_mismatch`: the adapter killed the child on FR-082, or on a host message that fails its protocol schema; the
+  record's `endReason` then reads `protocol_violation: <detail>` (plan D-6; no seventh outcome). `killed`: the adapter killed the child
   because its caller asked it to through `abort(reason)` (FR-106), e.g. a user abort in Phase 10; pending calls are
   rejected with `host_aborted`. `refused`: the host exited non-zero before `host.ready` with its one-line stderr
   refusal (FR-083). In every case the record carries the logs, and the orchestrator process survives. Source: roadmap
@@ -595,7 +625,7 @@ External references (read 2026-12-17):
 ### I. The TypeScript `HostAdapter` and the host-level `PresentationAdapter`
 
 - **FR-100.** `HostAdapter` (in `apps/krate-demo/src/host/`) starts `krate_demo_host.exe` with `child_process.spawn`
-  (three pipes, `windowsHide: true`), with `APPDATA` set to the session's settings directory (DS8) and the host's
+  (three pipes, `windowsHide: true`), with `APPDATA` and `USERPROFILE` both set to the session's marked directory (DS8) and `PROGRAMDATA` left as it is (read only) and the host's
   command line naming its log path, waits for `host.ready`, checks its version (FR-082) and is the protocol's only
   client. It refuses a module path under a system VST3 folder before spawning, with Phase 4's check
   (`src/project/module-path.ts`). Source: roadmap :976 ("the TypeScript `HostAdapter` client"); Q2.
@@ -603,7 +633,7 @@ External references (read 2026-12-17):
   normalizedValue, { rampDurationMs? })`, `getParameter(semanticParameterId)`, `loadPreset(presetId)`,
   `resetToKnownState()`, all promise-returning. The parameter and preset IDs it accepts are semantic strings resolved
   through the `ParameterIdMap` / `PresetPathMap` it was constructed with (DS2); an ID absent from the map is rejected
-  with `UnknownParameter` / `UnknownPreset` before any message is sent. Its exported types expose no VST `ParamID`.
+  with `UnknownParameter` / `UnknownPreset` before any message is sent. Its exported types expose no VST `ParamID`. `setParameter` resolves as FR-147 says; `resetToKnownState` restores the adapter's baseline (FR-145).
   Source: roadmap :950-953.
 - **FR-102.** The adapter checks the map against the host's dump on load: every mapped `ParamID` must exist; a missing
   one fails the load with `ParameterMapMismatch` listing every missing semantic ID with its `ParamID`, and the adapter
@@ -614,8 +644,8 @@ External references (read 2026-12-17):
   at the start sample and then at least one per block up to the end sample, the last entry at exactly
   `start + round(N ms)` with exactly the target value), hold for a duration (no entry; the duration advances the
   cursor), sweep between two values for a duration and a number of half-cycles (consecutive ramps), several parameters
-  together (their entries share sample positions). "Current value" is the last value the schedule or a live set gave
-  that parameter, else `getParameter`. The plan stage fixes the point density above "one per block". Source: roadmap
+  together (their entries share sample positions). "Current value" is the adapter's cached last value of that parameter (the target of the last transition or live set it
+  gave), else `getParameter`; the cache is dropped on the events of FR-146, so the next ramp reads `getParameter`. The plan stage fixes the point density above "one per block". Source: roadmap
   :954-956; plan §7.4 (:435-440).
 - **FR-104.** Each expanded transition carries a transition index into the upload, so the host can apply FR-036; the
   adapter also rejects a ramp or sweep on a parameter whose dump entry lacks `canAutomate` before sending. Source: Q15.
@@ -625,8 +655,8 @@ External references (read 2026-12-17):
   `noteOff` entries in samples (DS10). It rejects `controlChange` and `pitchBend` with the host's capability reason
   (FR-051), a note with no note-off when the form requires one, and a value outside DS10's ranges. Source: roadmap
   :959-964; plan §7.5.
-- **FR-106.** The adapter offers process control: `configure`, `start(wavPath)`, `stop()`, `stats()`, `uploadSchedule`,
-  `clearSchedule`, `panic`, `captureState`, `applyState`, `listParameters`, `capabilities`, `shutdown`, and
+- **FR-106.** The adapter offers process control: `configure`, `start(wavPath, { startSample? })`, `stop()`, `stats()`, `uploadSchedule`,
+  `clearSchedule`, `panic`, `captureState`, `applyState`, `registerBaseline(state)`, `listParameters`, `capabilities`, `shutdown`, and
   `abort(reason)`, mapping each host error to a typed error carrying the host's `data.name`. `abort(reason)` runs the
   panic path when the host answers within 500 ms (FR-111), then kills the child and records outcome `killed` with the
   reason (FR-091). Source: roadmap :957-978, :995.
@@ -642,7 +672,7 @@ External references (read 2026-12-17):
   plan §8 (:507-517); `src/presentation/index.ts:2-3`.
 - **FR-108.** The adapter seeds the session's settings directory with the files it is given (relative path inside the
   directory and content), refuses a relative path that leaves the directory (`..`, an absolute path, a drive or UNC
-  prefix) with `SeedPathRefused` before writing anything, and removes the directory after the host exits. A seed field
+  prefix) with `SeedPathRefused` before writing anything, and removes the directory after the host exits (it is both `APPDATA` and `USERPROFILE` of the session, DS8, FR-100, so the user-preset folder inside it is empty unless a seed fills it). A seed field
   the caller marks as the session start time is written as the epoch seconds of the directory's creation, computed at
   run time (DS8); no seed content in code or test data holds a fixed epoch. It records the seeds' SHA-256 before start
   and after exit in the session record. Source: DS8; P1-23 (seed SHA-256 before and after equal).
@@ -658,6 +688,29 @@ External references (read 2026-12-17):
   its timeout is a hang (DS11 rule 3, FR-091). The adapter measures every timeout, the heartbeat gap and the UI-pump
   gap on an injectable clock and timer source (production: the Node clock and timers; tests: vitest fake timers).
   Source: P1-22; DS11; plan §18 retry rules are Phase 10's.
+- **FR-145.** The adapter holds a baseline state (Q3, ruled 2026-12-17): the state it captures with `state.capture` right
+  after `plugin.load` completes (after FR-102's check), or, when the caller calls `registerBaseline(state)`, that blob
+  instead (a later call replaces it). `resetToKnownState()` recreates the instance and applies the baseline: it sends
+  one `state.apply` with the baseline's bytes, which itself recreates the instance and sets component and controller
+  state before processing resumes (FR-064), then drops the cached current values (FR-146). It is refused
+  `processing_active` while a run is processing (FR-066). With the default baseline the result equals the plugin's
+  defaults (SC-013); a later phase registers its own baseline. Source: Q3 ruling; plan §7.2 (:411); roadmap :988-989.
+- **FR-146.** The adapter's cached current value of a parameter (FR-103) is dropped for every parameter on `preset.load`,
+  `state.apply`, `state.reset` and a `plugin.restart` notification carrying `kParamValuesChanged`, and for one parameter
+  on a plugin-originated `plugin.edit` of it; the next ramp of a dropped parameter reads `getParameter`. The cache and
+  these rules live in `transitions.ts`, the one module Phase 7's schedule compiler reuses (DS3). Source: Q6 ruling.
+- **FR-147.** `PluginControl.setParameter` (Q2, ruled 2026-12-17): without `rampDurationMs` it goes through `param.set`
+  and its promise resolves on the host's reply (the controller already holds the value, FR-031); with `rampDurationMs`
+  it goes through `schedule.upload` and its promise resolves when the host reports that transition complete, its last
+  point applied and mirrored on the UI thread (FR-035, FR-085), not on the upload's acknowledgement. A ramp requested
+  while no run is processing is refused `not_processing` with no message sent; a run that stops, or a host that ends,
+  before the transition completes rejects the promise (`not_processing`, or the host error of FR-091). `getParameter`
+  after the awaited promise equals the target. Source: Q2 ruling; roadmap :951.
+- **FR-148.** The host starts only when both `APPDATA` and `USERPROFILE` resolve to a directory carrying the session
+  marker (DS8, the Phase 1 marker rule, exit 6, one line on stderr, nothing on stdout). It reads `PROGRAMDATA` (factory
+  presets) and never writes under it. Source: Q5 ruling.
+- **FR-149.** `specs/krate-demo/decisions/hosting.md` records Q1 as ruled (the dedicated host, citing the roadmap
+  Decisions log, Q1) and D1 as decided, with no "open for the user" or "pending" left on either. Source: Q8 ruling.
 
 ### J. Tests
 
@@ -669,7 +722,7 @@ External references (read 2026-12-17):
   performance filter keeps both out of every gate and only lane T5 runs them. Source: roadmap :979-980, :994.
 - **FR-121.** The gate cases cover the fixture: load and setup calls; the module-path refusals (FR-002); the dump
   (FR-030) against the fixture's two parameters; live set / get; schedule upload, validation and delivery (FR-033 to
-  FR-036) read from the host's delivery log and, under DS5, from the fixture's received-point record; MIDI delivery
+  FR-036) read from the host's delivery log and from the fixture's received-point record; MIDI delivery
   (FR-050 to FR-054) likewise; the mirror on the UI thread (FR-035); the handler (FR-060, FR-061) by calling the host's
   handler as the plugin would; state capture / apply / reset (FR-063 to FR-066); the protocol (FR-080 to FR-089); the
   thread rules (FR-004, FR-029). The parameter flags, the missing event bus, the `ProcessContext` and the input buffers
@@ -686,7 +739,7 @@ External references (read 2026-12-17):
   continuous and one stepped parameter, and loads two presets through `loadPreset(presetId)` (SC-004, SC-006, SC-012).
   Source: roadmap :979-980, :985-996; plan §19.1, §19.2; plan :417.
 - **FR-123.** Window cases are hidden `[.][krate-demo-host-window]` and run only in lane W5: editor open / close,
-  focus, content scale 1 and 2, the five zoom steps, editor closed by the user (FR-078's `WM_CLOSE` hook, the
+  focus, content scale 1 and 2, the five zoom steps, a monitor-scale change offered by the OS (FR-150), editor closed by the user (FR-078's `WM_CLOSE` hook, the
   window-manager path a user's close takes, not input; and, separately, the host's own `editor.close`), and the
   host-originated round trip of four Profundum controls
   (a knob, a segment control, a custom-drawn view, a value read-out). Source: roadmap :986-987 ("the UI reflects
@@ -731,8 +784,9 @@ External references (read 2026-12-17):
   `KRATE_DEMO_PROFUNDUM_VST3` and runs only in lane P5. Source: roadmap :976, :995.
 - **FR-127.** No case writes outside a temporary directory it removes: WAVs, logs, session records and settings
   directories live under the OS temp directory; an in-process C++ case that opens an editor uses
-  `ScopedSettingsDirRedirect` (`scoped_settings_dir.h`). Source: cross-cutting (:2166-2168).
-- **FR-128.** The fixture changes of DS5, if ruled in, come with their own fixture cases in `krate_demo_fixture_tests`
+  `ScopedSettingsDirRedirect` (`scoped_settings_dir.h`, which redirects `APPDATA`) and points `USERPROFILE` into the same
+  directory (DS8, FR-148). Source: cross-cutting (:2166-2168).
+- **FR-128.** The fixture changes of DS5 (ruled in, 2026-12-17; the gate's sound-level checks SC-008, SC-010, SC-013, SC-014 and SC-018 run end to end through `Module::create` on the fixture bundle) come with their own fixture cases in `krate_demo_fixture_tests`
   (event bus present, tone gated by notes, received-point record), the existing fixture cases stay green, and
   `node --test apps/krate-demo/fixture-plugin/tests/fixture-isolation.test.mjs` passes after the change: Phase 5 is
   the first phase to edit the processor source that check guards (Phase 3 spec :635-637), and no workflow ran it so far
@@ -752,7 +806,7 @@ External references (read 2026-12-17):
   `apps/krate-demo/probes` stays out. Source: the task's repo facts; Phase 3 FR-079 to FR-081 pattern
   (`affected-tests.js:642-649`).
 - **FR-133.** `tools/run-clang-tidy.ps1` target `krate-demo` gains `apps/krate-demo/host/src` and
-  `apps/krate-demo/host/tests` (DS14) and its warning filter (:480-484) includes them. Source: roadmap :982; DS14.
+  `apps/krate-demo/host/tests` (DS14) and its warning filter (:480-484) includes them. `tools/run-clang-tidy.sh` gets no case (DS14, ruled 2026-12-17: the spec's chosen deviation from the workflow brief). Source: roadmap :982; DS14.
 - **FR-134.** `tools/run-cpu-tests.js` can run the host's timing case from the phase tree (`--bin`, Phase 3 FR-083) so
   lane T5 has a route. Its timing reach covers the host once FR-132 adds `apps/krate-demo/host` to `SCAN_ROOTS`: a
   changed `apps/krate-demo/host/src` file is no kind known to stay off the audio path, so `timingVerdict` answers
@@ -821,7 +875,7 @@ Gate cases run through `node tools/run-gate.js --share 4 --filter '<filter>' kra
   ("every automatable parameter is set through the host adapter") asks: lane P5's opt-in vitest case
   `host-profundum.adapter.test.ts` (FR-122) passes FR-102's map check against the real dump (0 missing IDs), then for
   every mapped parameter with `canAutomate` true and `isReadOnly` false calls `PluginControl.setParameter(semanticId,
-  0.25)` and `0.75` (stepped: the nearest step) and reads each back with `getParameter(semanticId)` within 1e-6
+  0.25)` and `0.75` (stepped: the nearest step) and, directly after each awaited promise (FR-147), reads it back with `getParameter(semanticId)` within 1e-6
   (stepped: the exact step); a `ParameterIdMap` with one `ParamID` absent from the dump fails the load with
   `ParameterMapMismatch` naming that ID. Gate: the Catch2 half on the fixture's two parameters. Native lane: the
   vitest half on the fixture through the opt-in real-host cases. [FR-031, FR-032, FR-063, FR-101, FR-102; plan §19.1 items 2, 3, 6]
@@ -841,7 +895,7 @@ Gate cases run through `node tools/run-gate.js --share 4 --filter '<filter>' kra
   requested duration within one block. Lane P5 on Profundum, through the adapter (`host-profundum.adapter.test.ts`,
   FR-122): a 500 ms ramp on one continuous automatable parameter and one on a stepped automatable parameter; in the
   host's delivery log every point is applied at its scheduled sample, the last applied value equals the target
-  exactly, the first-to-last applied span is within one block of the request, and `getParameter` after the ramp
+  exactly, the first-to-last applied span is within one block of the request, and `getParameter` directly after the awaited ramp promise (FR-147)
   equals the target (stepped: the target step). [FR-034, FR-035, FR-037, FR-103]
 - **SC-007 (hold, sweep, several together).** vitest: a hold emits no entry and advances by its duration; a sweep of
   n half-cycles has n monotonic runs alternating in direction, ending on the stated value; three parameters changed
@@ -870,7 +924,7 @@ Gate cases run through `node tools/run-gate.js --share 4 --filter '<filter>' kra
   worst channel reported, computed with the probes' `render-pair.mjs` method or a C++ equivalent with a tolerance,
   never a digest of float samples. Lane P5: two `realtime` runs (DS6, the mode recorded runs use) of one schedule on
   Profundum (preset, notes, ramps), each in a fresh host session, null at ≤ -80 dB, and their delivery logs list every
-  entry at identical sample positions. Gate (if DS5 is ruled in): the same on the fixture, `unpaced`. [roadmap
+  entry at identical sample positions. Gate: the same on the fixture, end to end through `Module::create`, `unpaced`. [roadmap
   :990-992]
 - **SC-011 (no stuck notes).** Gate: after `transport.panic`, `process.stop`, `schedule.clear` + stop, stdin end of file,
   and a protocol framing error, each with three notes sounding, the delivery log shows a note-off for each in the
@@ -891,7 +945,7 @@ Gate cases run through `node tools/run-gate.js --share 4 --filter '<filter>' kra
   against a fresh session's render of the same schedule. [FR-065; roadmap :988-989; P1-11]
 - **SC-014 (state apply).** Gate and lane P5: capture a state S after changes; `state.apply S` in a second session; the
   state read back equals S byte for byte; renders of one schedule after `state.apply S` in two sessions null at
-  ≤ -80 dB (on Profundum; on the fixture under DS5). [FR-063, FR-064]
+  ≤ -80 dB (on Profundum; on the fixture). [FR-063, FR-064]
 - **SC-015 (UI thread).** Gate: every gate case that creates a host session ends with `HostSessionFixture`'s teardown
   check (FR-124) reading 0 controller / view calls off the UI thread and 0 audio-thread waits for that case, in every
   shard process; `KrateDemoHost_ThreadSeamCatchesViolation` seeds one off-thread controller call and the off-thread
@@ -917,16 +971,16 @@ Gate cases run through `node tools/run-gate.js --share 4 --filter '<filter>' kra
 - **SC-018 (WAV format and modes).** Gate: for (44100, 32, stereo), (48000, 256, stereo), (96000, 4096, stereo) and
   (48000, 256, mono where the fixture offers it, else refused by name): the WAV's format tag is 3, 32 bit, the rate
   and channel count as configured, and frames = blocks · blockSize exactly. The same schedule rendered `realtime`
-  (2 s) and `unpaced` nulls at ≤ -80 dB (DS5) or, without DS5, gives identical delivery logs. [FR-020 to FR-026]
+  (2 s) and `unpaced` nulls at ≤ -80 dB and gives identical delivery logs (DS6: both modes render the same, the plugin sees `kRealtime` in both). [FR-020 to FR-026]
 - **SC-019 (pacing bound, CPU lane T5).** Lane T5, alone on the idle machine: `KrateDemoHost_RealtimePacingBound`, a
   60 s `realtime` run of the fixture at 48 kHz / 256, and `KrateDemoHostProfundum_RealtimePacingBound`, the same run on
-  the build-tree Profundum (by explicit path, after lane P5's build), each meet DS7 (median lateness ≤ 1 ms,
+  the build-tree Profundum (by explicit path, after lane P5's build), each meet DS7's bars, ruled as proposed on 2026-12-17 (median lateness ≤ 1 ms,
   p99 ≤ 20 ms, maximum ≤ 50 ms, last-block lateness ≤ 50 ms, 0 blocks skipped); both sets of figures are written to
   `specs/krate-demo/probes/results.md` as `P5-01`. The lane fails unless its output names each case among the cases
   run; a case that did not run is a fail. [FR-022, FR-120, FR-134; roadmap :994]
 - **SC-020 (component handler).** Gate: calling the host's handler as the plugin would (`beginEdit`, five
   `performEdit`, `endEdit`) logs six calls plus `endEdit` with `origin: plugin`, emits `plugin.edit` notifications,
-  and the five values reach the processor (DS5 record, or the delivery log) at offset 0 of the following blocks;
+  and the five values reach the processor (DS5 record and the delivery log) at offset 0 of the following blocks;
   `restartComponent(kParamValuesChanged | kLatencyChanged | 1 << 30)` emits one `plugin.restart` naming the two known
   flags and `unhandled` for the third. [FR-060, FR-061]
 - **SC-021 (window operations, lane W5).** Lane W5 on Profundum with a seeded settings directory: `editor.open` reports
@@ -971,11 +1025,11 @@ Gate cases run through `node tools/run-gate.js --share 4 --filter '<filter>' kra
   (1) the native lane, opt-in vitest on the real host with the fixture and no editor: every stdout byte belongs to a
   line that parses as a schema-valid protocol message (0 non-protocol bytes), and stderr carries 0 bytes; (2) lane W5,
   the real host with Profundum's editor open for the whole session: the same two counts. A third, refusal case (native
-  lane): a host started with `APPDATA` pointing at an unmarked directory (DS8) writes nothing to stdout and exactly one
+  lane): a host started with `APPDATA` or `USERPROFILE` pointing at an unmarked directory (DS8, FR-148) writes nothing to stdout and exactly one
   line to stderr before exiting non-zero, and the record's outcome is `refused`. [FR-083, FR-091]
 - **SC-026 (contracts).** `node --test` over `apps/krate-demo/contracts/host-protocol/` and `host-session.schema.json`:
   every valid fixture validates, every invalid fixture (unknown method, missing `protocol`, a field holding a screen
-  position, `controlChange`, a value of 1.5, a `param` schedule entry without `transition`, a session record whose
+  position, `controlChange`, a value of 1.5, a `param` schedule entry without `transition`, a negative `startSample`, a session record whose
   outcome is not one of FR-091's six or that lacks `ok` / `failures`) is rejected; every message the gate's host sessions and the opt-in vitest
   sessions wrote validates against the schemas. [FR-080 to FR-089, FR-139]
 - **SC-027 (the user's setup untouched).** The native lane, lane P5 and lane W5 each record a listing (path, size,
@@ -1000,11 +1054,13 @@ Gate cases run through `node tools/run-gate.js --share 4 --filter '<filter>' kra
   proves a planted `profundum` literal in `apps/krate-demo/host/src` is a hit. [FR-136]
 - **SC-031 (semantic API only).** vitest with `expectTypeOf`: every `PluginControl` method's ID parameter is `string`;
   no exported type of `src/host/` or `src/presentation/` has a member typed as a VST `ParamID`; an unknown semantic ID
-  sends no message. [FR-101]
+  sends no message. Reading (plan D-3): VST IDs carry the branded type `VstParamId`; no operation of `PluginControl`,
+  `PresentationAdapter` or `HostAdapter` except `listParameters` takes or returns it, and `ParameterIdMap` (DS2) and
+  `ParameterDumpEntry` (FR-030) are the only exported types with a `VstParamId` member. [FR-101]
 - **SC-032 (build and tools).** Native lane: the phase targets build with `check-build-warnings.js` at 0;
   `tools/run-clang-tidy.ps1 -Target krate-demo` on the changed files reports 0 warnings; `node tools/affected-tests.js
   --self-test`, `node tools/tidy-changed-files.js --self-test` and `node tools/header-consumers.js --self-test` pass
-  with their new host cases; `npm run typecheck`, `npm run lint` (`--max-warnings 0`) and `npm test` pass. [FR-131 to
+  with their new host cases; `tools/run-clang-tidy.sh` is unchanged (`git diff <phase base> -- tools/run-clang-tidy.sh` is empty, DS14); `npm run typecheck`, `npm run lint` (`--max-warnings 0`) and `npm test` pass. [FR-131 to
   FR-134]
 - **SC-033 (CI, PENDING-CI).** `demo-ci.yml`'s new native job (the plan names it) and `orchestrator-windows` green on
   the roadmap-wide pull request; `ci.yml` no longer holds `presentation-windows` or the fixture path filters, and its
@@ -1043,6 +1099,61 @@ Gate cases run through `node tools/run-gate.js --share 4 --filter '<filter>' kra
 - **SC-043 (fixture isolation).** Orchestrator lane and `demo-ci.yml`: `node --test
   apps/krate-demo/fixture-plugin/tests/fixture-isolation.test.mjs` passes on the tree with DS5's processor change.
   [FR-128, FR-138]
+- **SC-044 (several start / stop cycles).** Gate on the fixture, one host session, three `process.start` / `process.stop`
+  cycles: each writes its own WAV with frames = that run's blocks · blockSize; `process.stats` restarts its block count
+  and lateness at 0 at each start; a `param.set` and a `schedule.upload` made while stopped before cycle 2 are applied at
+  their samples in cycle 2's first blocks (delivery log) and in no other cycle; entries still unapplied when cycle 2 ends
+  appear in no later cycle's log; `process.start` during a run is refused `processing_active`; `transport.panic` while
+  stopped replies with an empty list; `state.capture` succeeds while stopped and while processing and names the last
+  processed block (index and `projectTimeSamples`, null before the first block); the host log shows one component
+  creation for the session. vitest on the fake host: `start`, `stop`, `start` works and the session record lists both
+  WAVs with their frame counts. [FR-141, FR-143, FR-144, FR-090]
+- **SC-045 (start sample and absolute positions).** Gate on the test double (DS15) and the fixture, 48 kHz / 256, `unpaced`:
+  `process.start` with no `startSample` records `projectTimeSamples == k · 256`; with `startSample` 96000 block `k` records
+  `96000 + k · 256` and a matching `projectTimeMusic` within 1e-9; a `param` entry and a `noteOn` uploaded at absolute
+  sample 96000 + 1000 land in run block 3 at offset 232 (delivery log); one schedule run in full from 0 and its tail
+  re-run from `startSample` = a block boundary N list every entry at or after N at identical absolute samples; an
+  entry queued below the next `startSample` makes `process.start` fail `schedule_in_past` with nothing started; a
+  negative `startSample` is refused `invalid_configuration`. [FR-023, FR-033, FR-142, FR-143]
+- **SC-046 (`setParameter` resolution).** vitest on the fake host: an immediate `setParameter` sends exactly one `param.set`
+  and resolves on its reply; a ramp sends exactly one `schedule.upload`, no `param.set`, and its promise stays pending
+  after the upload's acknowledgement until the host reports that transition complete; a ramp while no run is processing
+  rejects with `not_processing` and 0 messages sent; a stop before completion rejects the pending ramp. Catch2 on the
+  fixture: the `param.set` reply is sent after `setParamNormalized` ran (the controller already holds the value at the
+  reply), and the completion report of a ramp follows the UI thread's mirror of its last point. Native lane, opt-in
+  vitest on the real host with the fixture: after the awaited promise, `getParameter` equals the target (immediate:
+  within 1e-6; ramp: exactly the target). [FR-031, FR-035, FR-085, FR-101, FR-147]
+- **SC-047 (baseline and `resetToKnownState`).** vitest on the fake host: after `plugin.load` the adapter has sent one
+  `state.capture` and holds the blob; `resetToKnownState()` sends one `state.apply` carrying that blob's bytes and drops
+  the cached current values; after `registerBaseline(blob)` it carries the registered blob instead; it is refused
+  `processing_active` during a run. Native lane (fixture) and lane P5 (Profundum), through the adapter: change
+  parameters, load a preset, play notes, then `resetToKnownState()`: with the default baseline the component state bytes
+  equal the state captured after load (the defaults, SC-013) and a 2 s render after it nulls at ≤ -80 dB against a fresh
+  session's render of one schedule; with a registered baseline (a state S captured after changes) the state read back
+  equals S byte for byte and the renders null at ≤ -80 dB. [FR-064, FR-065, FR-106, FR-145]
+- **SC-048 (current-value cache).** vitest on the fake host, over `transitions.ts`: a ramp after a live set of 0.2 starts
+  at 0.2 with 0 `param.get` messages; after each of `preset.load`, `state.apply`, `state.reset` and a `plugin.restart` with
+  `kParamValuesChanged` the next ramp of every parameter sends one `param.get` for it and starts at the value the fake
+  host returned (different from the cached one); a `plugin.edit` of parameter X drops X only (the next ramp of X reads,
+  the next ramp of Y sends 0 reads); a `plugin.restart` with only `kLatencyChanged` drops nothing;
+  `resetToKnownState()` drops every parameter. [FR-103, FR-146]
+- **SC-049 (user profile isolated).** vitest: the spawn environment of the fake host holds `APPDATA` and `USERPROFILE`
+  both equal to the marked session directory and `PROGRAMDATA` equal to the orchestrator's own. Native lane, opt-in vitest
+  on the real host: a host started with `USERPROFILE` unmarked and `APPDATA` marked, and the reverse, each writes nothing
+  to stdout and one line to stderr, exits non-zero and is recorded `refused`; with both marked, a session on the fixture
+  leaves `<session directory>\Documents\Krate Audio` absent or empty and the real
+  `%USERPROFILE%\Documents\Krate Audio` listing of SC-027 unchanged. Lane W5, Profundum with its editor open, no
+  preset browser opened: the session's user-preset folder is empty after the run, and a preset file a seed placed there
+  has the same SHA-256 before and after; `%PROGRAMDATA%\Krate Audio` is unchanged (SC-027). Gate: an in-process editor
+  case holds `USERPROFILE` inside its temporary directory for its duration. [FR-100, FR-108, FR-127, FR-148]
+- **SC-050 (monitor scale never forwarded, lane W5).** Hidden `[.][krate-demo-host-window]` case on Profundum: FR-078's hook
+  posts `WM_DPICHANGED` offering a monitor scale of 1.25, then 1.5, to the open editor window; the call counter on
+  `setContentScaleFactor` stays 0; `window.info` reports the editor client size equal to the view's `getSize` (960 × 600
+  at content scale 1; 1920 × 1200 after `window.setContentScale` 2), the content scale the host set and the offered
+  monitor scale; the host log holds one offer line per offer; no input is synthesised. [FR-074, FR-078, FR-150]
+- **SC-051 (Q1 / D1 closed).** The compliance record quotes `specs/krate-demo/decisions/hosting.md`: Q1's verdict reads as
+  ruled and cites the roadmap Decisions log, D1 reads as decided, and a search of the file for "open for the user" and
+  "pending: the user's Q1" finds neither. [FR-149]
 
 ---
 
@@ -1055,8 +1166,7 @@ No agent runs these. Each is a script under `specs/krate-demo-phase5/evidence/` 
 `lanes.md` lists the lanes in the order they run: P5, then W5, then T5. W5 and T5's Profundum half use the bundle P5
 builds.
 
-- **Lane P5, Profundum integration (main loop, unattended).** SC-001, SC-003 to SC-006, SC-010 to SC-014 on
-  Profundum. First: nothing else running (the Phase 3 `busyMachine()` rule). Runs: the SC-027 listing before; a build
+- **Lane P5, Profundum integration (main loop, unattended).** SC-001, SC-003 to SC-006, SC-010 to SC-014 and SC-047 on Profundum. First: nothing else running (the Phase 3 `busyMachine()` rule). Runs: the SC-027 listing before; a build
   of the `Profundum` target and of `krate_demo_host` / `krate_demo_host_tests` in the phase tree, which has
   `VSTWORK_COPY_TO_VST3_FOLDER=OFF` and `VSTWORK_INSTALL_PRESETS=OFF`, so it installs nothing and the user unloads
   nothing (Phase 3 lane P precedent, `evidence/lanes.md` of Phase 3, "Lane P"); the hidden
@@ -1066,7 +1176,7 @@ builds.
   `specs/krate-demo-phase5/evidence/records/lane-p5/` (case output, null depths, listings, the HEAD commit, and the
   SHA-256 of the build-tree `Profundum.vst3` binary, `krate_demo_host.exe` and `krate_demo_host_tests.exe`).
 - **Lane W5, window (main loop, unattended; ruling 2026-12-15, roadmap :623-625).** SC-021, SC-022, SC-025 (window
-  half), SC-028. First: (1) an unlocked interactive desktop; (2) nothing else running; (3) `<phase tree>/VST3/Release/
+  half), SC-028, SC-049 (the preset-folder half), SC-050. First: (1) an unlocked interactive desktop; (2) nothing else running; (3) `<phase tree>/VST3/Release/
   Profundum.vst3`, `<phase tree>/bin/Release/krate_demo_host.exe` and `krate_demo_host_tests.exe` exist and lane P5's
   record names the current HEAD and the same SHA-256 for each (otherwise the lane stops with "run lane P5 first"; it
   builds nothing). Runs: the hidden `[.][krate-demo-host-window]` cases and the window script on Profundum from the
@@ -1116,9 +1226,11 @@ The Presentation API wire schemas (`apps/krate-demo/contracts/presentation/`, v1
 
 - **Where plugins come from.** Only an absolute `.vst3` path from the build tree, named by the caller; refused before
   loading when it resolves into a system VST3 folder (FR-002, FR-100). No search of any plugin folder exists.
-- **Which settings locations are redirected.** Every host session runs with `APPDATA` set to a fresh, marked
-  temporary settings directory the adapter creates and removes (DS8, FR-108); the host refuses to start otherwise. The
-  user's real `%APPDATA%\Krate Audio` (remembered zoom `ui_state.json`, `update_state.json`) is never read or written.
+- **Which settings locations are redirected.** Every host session runs with `APPDATA` and `USERPROFILE` set to one fresh, marked
+  temporary directory the adapter creates and removes (DS8, FR-108); the host refuses to start otherwise (FR-148). The
+  user's real `%APPDATA%\Krate Audio` (remembered zoom `ui_state.json`, `update_state.json`) and real
+  `%USERPROFILE%\Documents\Krate Audio` (user presets) are never read or written; `%PROGRAMDATA%\Krate Audio` stays
+  real, is read only for factory presets and is never written.
   In-process C++ cases use `ScopedSettingsDirRedirect`.
 - **Where files are written.** WAVs, host logs, protocol logs, session records and settings directories go only to
   paths the caller names, which every test places under the OS temp directory and removes. No test writes to a system
@@ -1192,8 +1304,7 @@ The Presentation API wire schemas (`apps/krate-demo/contracts/presentation/`, v1
 
 ## Open questions
 
-None deferred to this spec by the roadmap. The decisions it makes are the DS list, for the grill. The one item that
-waits for the user is the Q1 / D1 precondition above, which `hosting.md:141-168`, :217 leaves open, not the roadmap.
+None. The roadmap defers none to this spec; the DS list and the clarification session of 2026-12-17 decided the rest.
 
 ---
 
@@ -1201,14 +1312,20 @@ waits for the user is the Q1 / D1 precondition above, which `hosting.md:141-168`
 
 - **Deviation from the workflow brief, clang-tidy.** The brief says a native target goes into `run-clang-tidy.ps1` and
   `run-clang-tidy.sh`. The roadmap names only the `.ps1` (:982), and Phase 3 left the `.sh` untouched because Krate
-  Demo is Windows-only (Phase 3 spec :824). This spec follows the roadmap and Phase 3 (DS14).
+  Demo is Windows-only (Phase 3 spec :824). This spec follows the roadmap and Phase 3 (DS14); the main loop ruled it on 2026-12-17 from the standing Windows-only ruling (2026-12-15), and it is this spec's chosen deviation (FR-133, SC-032).
 - **Lane P5 builds a product bundle without the user.** The brief lists "a build of a plugin bundle target" among the
   lanes that need the user because it installs into the system VST3 folder. In the phase tree both install options
   are OFF, so the build installs nothing, as Phase 3's lane P did; it is still never an agent's step and never a gate.
 - **The roadmap's Phase 5 item "`apps/krate-demo/fixture-plugin` behind an option"** (:981) was done by Phase 3
   (`CMakeLists.txt:674-676`); this phase adds only the host under the same option (Phase 3 spec :1297-1306).
-- **The fixture is touched only under DS5.** If the grill rejects DS5, the gate proves delivery from the host's own
-  log and every sound-level SC moves to lane P5; SC-010, SC-013, SC-014 and SC-018 then name Profundum only.
+- **The fixture is touched only under DS5**, which the user ruled in (Q4, 2026-12-17): the sound-level SCs run end to end
+  through `Module::create` on the fixture in the gate.
+- **`resetToKnownState` is one `state.apply`** (FR-145): the user's wording is "recreate the instance + `state.apply(baseline)`",
+  and `state.apply` already recreates the instance (FR-064), so one call does both; a separate `state.reset` first would
+  recreate twice (183 ms each, DS4) for no different result.
+- **Q1 gaps filled by the FRs, not by the user's words:** `transport.panic` and `schedule.clear` while stopped drop the
+  queue and answer an empty list (FR-143); entries unapplied at a run's end are dropped (FR-143); the host never answers
+  `not_processing` (the adapter does, for a ramp, FR-147). `APPDATA` and `USERPROFILE` point at the same directory (FR-148).
 - **Review round 1 (2026-12-17), how the issues were resolved.** All were accepted; none was rejected and no threshold
   was relaxed.
   - *Non-automatable and read-only parameters in the gate (SC-005):* route (b), the in-process test double of DS15,
@@ -1236,73 +1353,67 @@ waits for the user is the Q1 / D1 precondition above, which `hosting.md:141-168`
 
 ---
 
-## Open Clarifications
+## Clarifications
 
-Clarification scan of 2026-12-17. Each question is for the grill; its answer goes into the FR / SC rows it names
-before the plan stage starts.
+### Session 2026-12-17
 
-- **CQ1 (data-and-state).** When no processing is running, what do `param.set`, `schedule.upload`, `transport.panic`
-  and `state.capture` do, and does the sample clock (`projectTimeSamples`, the schedule's `baseSample`, the block
-  counter) restart at 0 at every `process.start`? (`not_processing` is listed in FR-084 but no FR says which method
-  answers it; FR-025 / FR-027 do not say whether one session may start and stop several times.)
-  - A: Several start / stop cycles per session; each `process.start` opens a new WAV and restarts the clock at 0;
-    `param.set` and `schedule.upload` before a start queue for that start's blocks; `state.capture` is allowed any
-    time and names the last processed block. A segment re-run alone sees its transport from 0, so tempo-synced sound
-    can differ from the same segment inside the full run.
-  - B: As A, plus `process.start {startSample}` (default 0) sets the transport origin and schedule samples are
-    absolute transport samples, so Phase 10 can re-run segment N at its original transport position (its "same
-    audio as in the full run" outcome).
-  - C: One `process.start` per host session; `param.set`, `schedule.upload` after stop and `transport.panic` while
-    stopped answer `not_processing`; Phase 10 starts a new host per segment.
-- **CQ2 (integration).** When does `PluginControl.setParameter` (FR-101) resolve, and through which method does it go?
-  (SC-004 and SC-006 read `getParameter` "after" a set or a ramp; Phase 10 awaits these promises.)
-  - A: Both forms resolve on the host's acknowledgement (queued, not applied); a caller that needs the applied value
-    waits for `schedule.applied` itself.
-  - B: An immediate set goes through `param.set` and resolves on its reply (the controller already holds the value);
-    a ramp goes through `schedule.upload` and resolves when the transition's last point has been applied and
-    mirrored to the controller; a ramp while stopped is refused `not_processing`.
-  - C: Every set, immediate or ramped, is a `schedule.upload` transition and resolves when applied and mirrored; no
-    `PluginControl` method uses `param.set` (it stays for tests and the CLI only, roadmap :329-333).
-- **CQ3 (behaviour-contract).** What is the "known state" of `resetToKnownState()` (plan §7.2, roadmap :988 "the
-  state after reset equals the captured known state")? FR-065 makes it the fresh instance's defaults.
-  - A: Defaults only: `state.reset` recreates the instance; a preset-based starting point is `loadPreset` or
-    `applyState` after the reset.
-  - B: A baseline the adapter holds: the state captured right after `plugin.load` unless the caller registers another
-    blob; `resetToKnownState()` = recreate + `state.apply(baseline)`. SC-013 is unchanged (the default baseline is the
-    defaults); Phase 10 registers its own.
-  - C: `resetToKnownState(state?)`: no argument = defaults, an argument = that blob.
-- **CQ4 (functional-scope).** DS5: where do the gate's sound-level checks (SC-010, SC-013, SC-014, SC-018 nulls,
-  MIDI heard) run?
-  - A: DS5 as written: the fixture processor gains an event bus, a note-gated voice and a received-point record;
-    end to end through `Module::create` in the gate; Phase 3's isolation check guards the edit (FR-128, SC-043).
-  - B: Fixture unchanged: the gate proves delivery from the host's log and the test double; every sound-level SC
-    runs on Profundum in lane P5 only.
-  - C: Fixture unchanged; the voice and event bus go into the in-process test double (DS15), so the nulls run in the
-    gate on the double, never through a loaded module.
-- **CQ5 (safety).** Which environment locations does a host session redirect? DS8 redirects `APPDATA` only;
-  `PresetManager::scanPresets` creates and lists `%USERPROFILE%\Documents\Krate Audio\<plugin>`
-  (`preset_manager.cpp:127`, :597-604, `preset_paths.cpp:12`) whenever a preset browser refreshes
-  (`preset_browser_view.cpp:588`), which a later phase opens on camera.
-  - A: `APPDATA` only, as DS8; no Phase 5 path scans presets; a later phase that opens a preset browser decides then.
-  - B: `APPDATA` and `USERPROFILE` both point into the session's marked directory (the user-preset folder is
-    isolated and empty unless seeded); `PROGRAMDATA` stays real, read-only, for factory presets.
-  - C: `APPDATA`, `USERPROFILE` and `PROGRAMDATA` all redirected; factory presets are seeded as data.
-- **CQ6 (data-and-state).** FR-103's ramp start "current value" is "the last value the schedule or a live set gave
-  that parameter, else `getParameter`". Which events invalidate that cached value?
-  - A: The cache is dropped for every parameter on `preset.load`, `state.apply`, `state.reset`, a
-    `restartComponent(kParamValuesChanged)` and for one parameter on its `plugin.edit`; the next ramp reads
-    `getParameter`.
-  - B: No cache: every ramp reads `getParameter` at expansion time, except a ramp in the same upload as an earlier
-    transition of that parameter, which starts from that transition's target.
-  - C: No implicit current value: the caller passes `from` explicitly for every ramp and sweep.
-- **CQ7 (non-functional).** DS7's pacing bars for SC-019 (block-start lateness; it also bounds how far the UI mirror,
-  and so the video, can trail the audio).
-  - A: As proposed, about 2.5 x P1-02: median ≤ 1 ms, p99 ≤ 20 ms, maximum ≤ 50 ms, last block ≤ 50 ms, 0 skipped.
-  - B: Tighter, about 1.5 x P1-02: median ≤ 0.6 ms, p99 ≤ 12 ms, maximum ≤ 30 ms (under two video frames at 60 fps).
-  - C: One block: maximum ≤ `blockSize / sampleRate` (5.33 ms at 48 kHz / 256); P1-02's 18.76 ms maximum fails it,
-    so the loop would need a higher-priority thread or timer work first.
-- **CQ8 (integration).** The Q1 / D1 precondition: is the user's Q1 ruling (dedicated host) held, given
-  `hosting.md:141-168` leaves it open because REAPER and Carla have in-process extension routes (P1-24)?
-  - A: Held: the dedicated host; Phase 5 proceeds as specified (Phases 3 and 4 already proceeded on it).
-  - B: Overturned to REAPER's extension route: this spec is withdrawn, not adapted.
-  - C: Overturned to Carla's engine: this spec is withdrawn; the linking program becomes GPL-2.0-or-later.
+The user was interviewed on the clarification scan's questions and the open DS items; each decision is in the spec body
+and each line ends with the FR / SC ids that enforce it.
+
+- Q1: Several start / stop cycles per host session; `process.start` takes an optional `startSample` (default 0) that sets
+  the transport origin; schedule samples are absolute transport samples; each `process.start` opens a new WAV;
+  `param.set` and `schedule.upload` before a start queue for that start's blocks; `state.capture` is allowed at any time
+  and names the last processed block; a later phase can re-run segment N at its original transport position.
+  [FR-141, FR-142, FR-143, FR-144, FR-023, FR-033, FR-090, SC-044, SC-045]
+- Q2: An immediate set goes through `param.set` and resolves on its reply (the controller already holds the value); a
+  ramp goes through `schedule.upload` and resolves when the transition's last point has been applied and mirrored on the
+  UI thread; a ramp while stopped is refused `not_processing`; `getParameter` after the awaited promise equals the target.
+  [FR-031, FR-035, FR-085, FR-084, FR-101, FR-147, SC-046, SC-004, SC-006]
+- Q3: The adapter holds a baseline: the state captured right after `plugin.load`, unless the caller registers another
+  blob; `resetToKnownState()` recreates the instance and applies the baseline; SC-013 is unchanged (the default baseline
+  equals the defaults); Phase 10 registers its own baseline. [FR-064, FR-065, FR-106, FR-145, SC-047, SC-013]
+- Q4: DS5 as written: the fixture's processor gains an event input bus, a deterministic note-gated voice and a
+  received-point record (controller, editor, parameters and state unchanged); sound-level SCs run end to end through
+  `Module::create` in the gate; Phase 3's fixture isolation check guards the edit. [FR-121, FR-128, SC-008, SC-010, SC-013, SC-014, SC-018, SC-043]
+- Q5: A host session points both `APPDATA` and `USERPROFILE` into its marked temporary directory (the user-preset folder
+  isolated and empty unless seeded); `PROGRAMDATA` stays real and is only read, for factory presets.
+  [FR-100, FR-108, FR-127, FR-148, SC-025, SC-027, SC-049]
+- Q6: The adapter's cached current value is dropped for every parameter on `preset.load`, `state.apply`, `state.reset` and
+  `restartComponent(kParamValuesChanged)`, and for one parameter on its plugin-originated edit; the next ramp reads
+  `getParameter`; the rules are shared by `transitions.ts` and Phase 7's compiler. [FR-103, FR-146, SC-048]
+- Q7: SC-019 bars as proposed: block-start lateness median ≤ 1 ms, p99 ≤ 20 ms, maximum ≤ 50 ms, last block ≤ 50 ms,
+  0 skipped blocks, no cumulative drift. [DS7, SC-019]
+- Q8: Held: the user ruled Q1 (the dedicated host) in the roadmap Decisions log and Phases 3 and 4 build on it; D1 is closed
+  as decided and Q1 marked ruled in `specs/krate-demo/decisions/hosting.md`, citing that log. [FR-149, SC-051]
+- DS6: Accepted. An unpaced mode exists for tests and offline renders; the plugin sees `kRealtime` in both modes; both
+  modes render the same. [FR-022, SC-018]
+- DS9: Accepted. The host never forwards a monitor scale change; it resizes its own window back to the view's `getSize`;
+  this closes the P1-13 deferral. [FR-072, FR-078, FR-123, FR-150, SC-050]
+- DS14: Ruled by the main loop from the standing Windows-only ruling (2026-12-15): the host joins the existing `krate-demo`
+  clang-tidy target in `tools/run-clang-tidy.ps1` only; `run-clang-tidy.sh` gets no case; recorded as the spec's chosen
+  deviation from the workflow brief. [FR-133, SC-032]
+
+### Session 2026-12-17 (plan rulings)
+
+Plan §13 D-1 to D-6 and the plan stage's three corrections. D-2, D-3 and D-6 were ruled by the user; D-1, D-4, D-5 and
+the corrections were ruled by the main loop on the plan's recommendation (CI plumbing and records).
+
+- D-1: `apps/krate-demo/probes/checks/check-records.mjs` stays untouched as Phase 1 / 3 history (FR-001); `hosting.md`
+  and `results.md` P3-12 record that the checker predates these rulings, and P3-12's Records line becomes `pending: CI
+  native-windows (demo-ci.yml)`. [FR-149, FR-138]
+- D-2 (user): the host tests link the fixture's test-access sources and read the bundle's received record through a
+  cast guarded by a magic number and a layout version (plan PD13); the fixture's interface list is unchanged; the reach
+  tools gain a one-way host-to-fixture include allowance. [FR-121, FR-128, SC-043]
+- D-3 (user): SC-031 is read with a branded `VstParamId` and the two named exceptions `ParameterIdMap` and
+  `ParameterDumpEntry`, written into SC-031's row. [FR-101, SC-031]
+- D-4: `apps/krate-demo/contracts/presentation/**` and `apps/krate-demo/fixture-plugin/**` leave `ci.yml`'s `shared`
+  paths-filter as well as its top-level triggers; `demo-ci.yml` covers fixture-only changes. [FR-138, SC-033]
+- D-5: `tools/lint-plugin-roster.js` also checks `demo-ci.yml`'s FetchContent cache key, so the moved key keeps its
+  plugin-roster guard. [FR-138, SC-032]
+- D-6 (user): a schema-invalid host message ends the session as `version_mismatch` with `endReason`
+  `protocol_violation: <detail>`; no seventh outcome, written into FR-091. [FR-082, FR-091, SC-026]
+- Correction 1: Phase 4's `interfaces.test.ts` drops the host and presentation rows from its stub-only assertions,
+  because this phase replaces those stubs (task T005). [FR-101, SC-031]
+- Correction 2: `demo-ci.yml`'s path filters gain `dsp/**`, `cmake/**`, `CMakeLists.txt`, `CMakePresets.json` and
+  `extern/**`, so the moved native job still runs on DSP- or CMake-only changes. [FR-138, SC-033]
+- Correction 3: `results.md` gets no P5-01 placeholder before lane T5 writes the row (plan §3.24). [SC-019]

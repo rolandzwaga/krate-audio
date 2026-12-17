@@ -140,7 +140,7 @@ comparison of the two transports, from the L5 run made alone: stdio was the fast
 
 ### Q1
 
-**Verdict:** open for the user
+**Verdict:** ruled: the dedicated host (user ruling 2026-12-13, `specs/Krate-demo-roadmap.md` Decisions log Q1; held again in the Phase 5 clarification session of 2026-12-17)
 
 **Evidence:** P1-24: the in-process extension row reads `has` for REAPER and for Carla, so under FR-083 and FR-084 Q1
 is not recorded as held. The headless half of SC-010 is in P1-01, P1-02, P1-03, P1-07 and P1-08; FR-031 check 2 in
@@ -214,7 +214,7 @@ each time (P1-12).
 
 ## Assumptions D1 to D4
 
-- **D1:** pending: the user's Q1 decision (P1-24, Q1 above).
+- **D1:** decided: the dedicated host on the VST3 SDK hosting classes, per the user's Q1 ruling in the roadmap Decisions log (2026-12-13); REAPER's and Carla's in-process extension routes (P1-24, Q1 above) were weighed and not taken.
 - **D2:** confirmed: Q2 holds; stdio carried every round trip, stdout stayed clean headless and in window mode, and the client survived a crash and a hang of the spike (P1-20, P1-21, P1-22).
 - **D3:** confirmed by the headless runs: the onsets of two runs are equal for all three notes (P1-08: 48/48, 136966/136966, 273788/273788), and 26 of 26 scheduled entries were applied on their scheduled sample (P1-07, record p1-32-schedule).
 - **D4:** confirmed for the host-written WAV: the device-free loop processed every block of a 60 s run with a WAV of exactly blocks x 256 frames (P1-02), and two runs null at >= 300 dB (P1-08). Paced alone, its blocks started a median 369767 ns, p99 7974034 ns and at most 18759367 ns after their due time, with 169 late blocks, each still processed and written (P1-02). OBS had no audio of the spike to capture (P1-14), and the WAV-to-video offset is a per-run origin gap that Phase 9 measures or replaces with a slate (P1-17); the other routes are documented in P1-09.
