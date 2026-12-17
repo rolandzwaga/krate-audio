@@ -1,0 +1,219 @@
+{
+  "file": "specs/krate-demo-phase5/evidence/lane-w5-control-rects.json",
+  "rects": {
+    "schemaVersion": 1,
+    "source": "plugins/profundum/resources/editor.uidesc",
+    "controls": [
+      {
+        "name": "MacroWeight knob",
+        "parameterId": 100,
+        "changeValue": 0.8,
+        "rect": {
+          "x": 648,
+          "y": 110,
+          "width": 40,
+          "height": 40
+        },
+        "uidescLines": [
+          {
+            "line": 148,
+            "text": "origin=\"0, 56\" size=\"960, 544\""
+          },
+          {
+            "line": 149,
+            "text": "origin=\"8, 8\" size=\"944, 316\""
+          },
+          {
+            "line": 166,
+            "text": "origin=\"640, 46\" size=\"40, 40\""
+          }
+        ]
+      },
+      {
+        "name": "VoiceMode segment control",
+        "parameterId": 1,
+        "changeValue": 1,
+        "rect": {
+          "x": 170,
+          "y": 24,
+          "width": 120,
+          "height": 24
+        },
+        "uidescLines": [
+          {
+            "line": 135,
+            "text": "origin=\"0, 0\" size=\"960, 56\""
+          },
+          {
+            "line": 138,
+            "text": "origin=\"170, 24\" size=\"120, 24\""
+          }
+        ]
+      },
+      {
+        "name": "MorphIndicatorSlider",
+        "parameterId": 105,
+        "changeValue": 0.6,
+        "rect": {
+          "x": 344,
+          "y": 458,
+          "width": 476,
+          "height": 24
+        },
+        "uidescLines": [
+          {
+            "line": 148,
+            "text": "origin=\"0, 56\" size=\"960, 544\""
+          },
+          {
+            "line": 174,
+            "text": "origin=\"8, 332\" size=\"944, 204\""
+          },
+          {
+            "line": 184,
+            "text": "origin=\"308, 0\" size=\"636, 204\""
+          },
+          {
+            "line": 191,
+            "text": "origin=\"28, 70\" size=\"476, 24\""
+          }
+        ]
+      },
+      {
+        "name": "MorphPosition read-out",
+        "parameterId": 105,
+        "changeValue": 0.6,
+        "rect": {
+          "x": 848,
+          "y": 460,
+          "width": 96,
+          "height": 20
+        },
+        "uidescLines": [
+          {
+            "line": 148,
+            "text": "origin=\"0, 56\" size=\"960, 544\""
+          },
+          {
+            "line": 174,
+            "text": "origin=\"8, 332\" size=\"944, 204\""
+          },
+          {
+            "line": 184,
+            "text": "origin=\"308, 0\" size=\"636, 204\""
+          },
+          {
+            "line": 193,
+            "text": "origin=\"532, 72\" size=\"96, 20\""
+          }
+        ]
+      }
+    ]
+  },
+  "checkedLines": [
+    {
+      "control": "MacroWeight knob",
+      "line": 148,
+      "text": "origin=\"0, 56\" size=\"960, 544\"",
+      "workingTree": "<view class=\"CViewContainer\" uidesc-label=\"page-main\" origin=\"0, 56\" size=\"960, 544\" background-color=\"bg\" background-color-draw-style=\"filled\" transparent=\"false\">",
+      "head": "<view class=\"CViewContainer\" uidesc-label=\"page-main\" origin=\"0, 56\" size=\"960, 544\" background-color=\"bg\" background-color-draw-style=\"filled\" transparent=\"false\">",
+      "ok": true
+    },
+    {
+      "control": "MacroWeight knob",
+      "line": 149,
+      "text": "origin=\"8, 8\" size=\"944, 316\"",
+      "workingTree": "<view class=\"CViewContainer\" uidesc-label=\"mass-group\" origin=\"8, 8\" size=\"944, 316\" background-color=\"panel\" background-color-draw-style=\"filled\" transparent=\"false\">",
+      "head": "<view class=\"CViewContainer\" uidesc-label=\"mass-group\" origin=\"8, 8\" size=\"944, 316\" background-color=\"panel\" background-color-draw-style=\"filled\" transparent=\"false\">",
+      "ok": true
+    },
+    {
+      "control": "MacroWeight knob",
+      "line": 166,
+      "text": "origin=\"640, 46\" size=\"40, 40\"",
+      "workingTree": "<view class=\"ArcKnob\" control-tag=\"MacroWeight\" origin=\"640, 46\" size=\"40, 40\" arc-color=\"accent\" guide-color=\"track\" mod-color=\"highlight\" tooltip=\"Weight: more depth, more body and a louder anchor together. Centre is neutral.\"/>",
+      "head": "<view class=\"ArcKnob\" control-tag=\"MacroWeight\" origin=\"640, 46\" size=\"40, 40\" arc-color=\"accent\" guide-color=\"track\" mod-color=\"highlight\" tooltip=\"Weight: more depth, more body and a louder anchor together. Centre is neutral.\"/>",
+      "ok": true
+    },
+    {
+      "control": "VoiceMode segment control",
+      "line": 135,
+      "text": "origin=\"0, 0\" size=\"960, 56\"",
+      "workingTree": "<view class=\"CViewContainer\" uidesc-label=\"header\" origin=\"0, 0\" size=\"960, 56\" background-color=\"bg\" background-color-draw-style=\"filled\" transparent=\"false\">",
+      "head": "<view class=\"CViewContainer\" uidesc-label=\"header\" origin=\"0, 0\" size=\"960, 56\" background-color=\"bg\" background-color-draw-style=\"filled\" transparent=\"false\">",
+      "ok": true
+    },
+    {
+      "control": "VoiceMode segment control",
+      "line": 138,
+      "text": "origin=\"170, 24\" size=\"120, 24\"",
+      "workingTree": "<view class=\"CSegmentButton\" control-tag=\"VoiceMode\" origin=\"170, 24\" size=\"120, 24\" style=\"horizontal\" selection-mode=\"Single\" font=\"small-font\" text-color=\"text\" text-color-highlighted=\"bg\" frame-color=\"track\" frame-width=\"1\" round-radius=\"0\" gradient=\"segment-off\" gradient-highlighted=\"segment-on\" tooltip=\"Mono plays one note at a time, with glide and legato. Poly plays chords; the voice count is on the Advanced page.\"/>",
+      "head": "<view class=\"CSegmentButton\" control-tag=\"VoiceMode\" origin=\"170, 24\" size=\"120, 24\" style=\"horizontal\" selection-mode=\"Single\" font=\"small-font\" text-color=\"text\" text-color-highlighted=\"bg\" frame-color=\"track\" frame-width=\"1\" round-radius=\"0\" gradient=\"segment-off\" gradient-highlighted=\"segment-on\" tooltip=\"Mono plays one note at a time, with glide and legato. Poly plays chords; the voice count is on the Advanced page.\"/>",
+      "ok": true
+    },
+    {
+      "control": "MorphIndicatorSlider",
+      "line": 148,
+      "text": "origin=\"0, 56\" size=\"960, 544\"",
+      "workingTree": "<view class=\"CViewContainer\" uidesc-label=\"page-main\" origin=\"0, 56\" size=\"960, 544\" background-color=\"bg\" background-color-draw-style=\"filled\" transparent=\"false\">",
+      "head": "<view class=\"CViewContainer\" uidesc-label=\"page-main\" origin=\"0, 56\" size=\"960, 544\" background-color=\"bg\" background-color-draw-style=\"filled\" transparent=\"false\">",
+      "ok": true
+    },
+    {
+      "control": "MorphIndicatorSlider",
+      "line": 174,
+      "text": "origin=\"8, 332\" size=\"944, 204\"",
+      "workingTree": "<view class=\"CViewContainer\" uidesc-label=\"morph-anchor\" origin=\"8, 332\" size=\"944, 204\" background-color=\"bg\" background-color-draw-style=\"filled\" transparent=\"false\">",
+      "head": "<view class=\"CViewContainer\" uidesc-label=\"morph-anchor\" origin=\"8, 332\" size=\"944, 204\" background-color=\"bg\" background-color-draw-style=\"filled\" transparent=\"false\">",
+      "ok": true
+    },
+    {
+      "control": "MorphIndicatorSlider",
+      "line": 184,
+      "text": "origin=\"308, 0\" size=\"636, 204\"",
+      "workingTree": "<view class=\"CViewContainer\" uidesc-label=\"morph-band\" origin=\"308, 0\" size=\"636, 204\" background-color=\"panel\" background-color-draw-style=\"filled\" transparent=\"false\">",
+      "head": "<view class=\"CViewContainer\" uidesc-label=\"morph-band\" origin=\"308, 0\" size=\"636, 204\" background-color=\"panel\" background-color-draw-style=\"filled\" transparent=\"false\">",
+      "ok": true
+    },
+    {
+      "control": "MorphIndicatorSlider",
+      "line": 191,
+      "text": "origin=\"28, 70\" size=\"476, 24\"",
+      "workingTree": "<view class=\"MorphIndicatorSlider\" control-tag=\"MorphPosition\" origin=\"28, 70\" size=\"476, 24\" orientation=\"horizontal\" draw-frame=\"true\" draw-back=\"true\" draw-value=\"true\" draw-frame-color=\"accent\" draw-back-color=\"track\" draw-value-color=\"accent\" tooltip=\"Bass Morph: moves the sound from endpoint A (0 %) to endpoint B (100 %). Automate it to travel between two complete sounds.\"/>",
+      "head": "<view class=\"MorphIndicatorSlider\" control-tag=\"MorphPosition\" origin=\"28, 70\" size=\"476, 24\" orientation=\"horizontal\" draw-frame=\"true\" draw-back=\"true\" draw-value=\"true\" draw-frame-color=\"accent\" draw-back-color=\"track\" draw-value-color=\"accent\" tooltip=\"Bass Morph: moves the sound from endpoint A (0 %) to endpoint B (100 %). Automate it to travel between two complete sounds.\"/>",
+      "ok": true
+    },
+    {
+      "control": "MorphPosition read-out",
+      "line": 148,
+      "text": "origin=\"0, 56\" size=\"960, 544\"",
+      "workingTree": "<view class=\"CViewContainer\" uidesc-label=\"page-main\" origin=\"0, 56\" size=\"960, 544\" background-color=\"bg\" background-color-draw-style=\"filled\" transparent=\"false\">",
+      "head": "<view class=\"CViewContainer\" uidesc-label=\"page-main\" origin=\"0, 56\" size=\"960, 544\" background-color=\"bg\" background-color-draw-style=\"filled\" transparent=\"false\">",
+      "ok": true
+    },
+    {
+      "control": "MorphPosition read-out",
+      "line": 174,
+      "text": "origin=\"8, 332\" size=\"944, 204\"",
+      "workingTree": "<view class=\"CViewContainer\" uidesc-label=\"morph-anchor\" origin=\"8, 332\" size=\"944, 204\" background-color=\"bg\" background-color-draw-style=\"filled\" transparent=\"false\">",
+      "head": "<view class=\"CViewContainer\" uidesc-label=\"morph-anchor\" origin=\"8, 332\" size=\"944, 204\" background-color=\"bg\" background-color-draw-style=\"filled\" transparent=\"false\">",
+      "ok": true
+    },
+    {
+      "control": "MorphPosition read-out",
+      "line": 184,
+      "text": "origin=\"308, 0\" size=\"636, 204\"",
+      "workingTree": "<view class=\"CViewContainer\" uidesc-label=\"morph-band\" origin=\"308, 0\" size=\"636, 204\" background-color=\"panel\" background-color-draw-style=\"filled\" transparent=\"false\">",
+      "head": "<view class=\"CViewContainer\" uidesc-label=\"morph-band\" origin=\"308, 0\" size=\"636, 204\" background-color=\"panel\" background-color-draw-style=\"filled\" transparent=\"false\">",
+      "ok": true
+    },
+    {
+      "control": "MorphPosition read-out",
+      "line": 193,
+      "text": "origin=\"532, 72\" size=\"96, 20\"",
+      "workingTree": "<view class=\"CParamDisplay\" control-tag=\"MorphPosition\" origin=\"532, 72\" size=\"96, 20\" font=\"label-font\" font-color=\"text\" transparent=\"true\" text-alignment=\"right\" tooltip=\"Bass Morph: moves the sound from endpoint A (0 %) to endpoint B (100 %). Automate it to travel between two complete sounds.\"/>",
+      "head": "<view class=\"CParamDisplay\" control-tag=\"MorphPosition\" origin=\"532, 72\" size=\"96, 20\" font=\"label-font\" font-color=\"text\" transparent=\"true\" text-alignment=\"right\" tooltip=\"Bass Morph: moves the sound from endpoint A (0 %) to endpoint B (100 %). Automate it to travel between two complete sounds.\"/>",
+      "ok": true
+    }
+  ]
+}

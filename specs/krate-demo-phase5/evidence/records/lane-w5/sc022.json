@@ -1,0 +1,449 @@
+{
+  "title": "krate-demo-w5-35872",
+  "hostExe": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+  "modulePath": "build/krate-demo-probes/VST3/Release/Profundum.vst3",
+  "parameterMap": [
+    {
+      "semanticId": "macroWeight",
+      "vstId": 100
+    },
+    {
+      "semanticId": "voiceMode",
+      "vstId": 1
+    },
+    {
+      "semanticId": "morphPosition",
+      "vstId": 105
+    }
+  ],
+  "seeds": [
+    {
+      "relativePath": "Krate Audio/Profundum/update_state.json",
+      "content": "{\"last_check_epoch\":0}\n",
+      "sessionStartKeys": [
+        "last_check_epoch"
+      ]
+    },
+    {
+      "relativePath": "Krate Audio/Profundum/ui_state.json",
+      "content": "{\"zoom_percent\":100}\n"
+    }
+  ],
+  "zoomDescriptor": {
+    "relativePath": "Krate Audio/Profundum/ui_state.json",
+    "key": "zoom_percent",
+    "steps": [
+      1,
+      1.25,
+      1.5,
+      1.75,
+      2
+    ]
+  },
+  "tolerance": 8,
+  "groups": [
+    {
+      "semanticId": "macroWeight",
+      "vstId": 100,
+      "value": 0.8,
+      "controls": [
+        "MacroWeight knob"
+      ],
+      "before": 0.5,
+      "upload": {
+        "accepted": 1,
+        "firstSample": 159104,
+        "lastSample": 159104,
+        "transitions": [
+          0
+        ],
+        "uploadId": 1
+      },
+      "atSample": 159104,
+      "applied": {
+        "applied": 1,
+        "completedTransitions": [
+          0
+        ],
+        "dropped": 0,
+        "final": true,
+        "firstAppliedSample": 159104,
+        "lastAppliedSample": 159104,
+        "mismatches": 0,
+        "uploadId": 1
+      },
+      "after": 0.8
+    },
+    {
+      "semanticId": "voiceMode",
+      "vstId": 1,
+      "value": 1,
+      "controls": [
+        "VoiceMode segment control"
+      ],
+      "before": 0,
+      "upload": {
+        "accepted": 1,
+        "firstSample": 259712,
+        "lastSample": 259712,
+        "transitions": [
+          1
+        ],
+        "uploadId": 2
+      },
+      "atSample": 259712,
+      "applied": {
+        "applied": 1,
+        "completedTransitions": [
+          1
+        ],
+        "dropped": 0,
+        "final": true,
+        "firstAppliedSample": 259712,
+        "lastAppliedSample": 259712,
+        "mismatches": 0,
+        "uploadId": 2
+      },
+      "after": 1
+    },
+    {
+      "semanticId": "morphPosition",
+      "vstId": 105,
+      "value": 0.6,
+      "controls": [
+        "MorphIndicatorSlider",
+        "MorphPosition read-out"
+      ],
+      "before": 0,
+      "upload": {
+        "accepted": 1,
+        "firstSample": 393856,
+        "lastSample": 393856,
+        "transitions": [
+          2
+        ],
+        "uploadId": 3
+      },
+      "atSample": 393856,
+      "applied": {
+        "applied": 1,
+        "completedTransitions": [
+          2
+        ],
+        "dropped": 0,
+        "final": true,
+        "firstAppliedSample": 393856,
+        "lastAppliedSample": 393856,
+        "mismatches": 0,
+        "uploadId": 3
+      },
+      "after": 0.6
+    }
+  ],
+  "controls": [
+    {
+      "name": "MacroWeight knob",
+      "parameter": "macroWeight",
+      "vstId": 100,
+      "value": 0.8,
+      "rect": {
+        "x": 648,
+        "y": 110,
+        "width": 40,
+        "height": 40
+      },
+      "region": {
+        "x": 657,
+        "y": 148,
+        "w": 40,
+        "h": 40
+      },
+      "captureArgs": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=40x40:offset_x=657:offset_y=148 -vf hwdownload,format=bgra -frames:v 6 -f rawvideo -y C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-w5-1VHSih\\macroweight-knob.raw",
+      "framesInCapture": {
+        "nc1": 6,
+        "nc2": 6,
+        "after": 6
+      },
+      "crops": {
+        "nc1": {
+          "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/macroweight-knob-nc1.png",
+          "bytes": 730,
+          "sha256": "d612e21e1cdc5964643f8ffebccb5f450636a22d61882a76a5c1f69cc6e8490a"
+        },
+        "nc2": {
+          "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/macroweight-knob-nc2.png",
+          "bytes": 730,
+          "sha256": "d612e21e1cdc5964643f8ffebccb5f450636a22d61882a76a5c1f69cc6e8490a"
+        },
+        "after": {
+          "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/macroweight-knob-after.png",
+          "bytes": 779,
+          "sha256": "a32972a2e70597e279958e3ac6c46bd5aedb816b1a4d18c8b66f55ed46037b64"
+        }
+      },
+      "noChangePixels": 0,
+      "changePixels": 105,
+      "exactPixels": {
+        "noChange": 0,
+        "change": 154
+      },
+      "pass": true
+    },
+    {
+      "name": "VoiceMode segment control",
+      "parameter": "voiceMode",
+      "vstId": 1,
+      "value": 1,
+      "rect": {
+        "x": 170,
+        "y": 24,
+        "width": 120,
+        "height": 24
+      },
+      "region": {
+        "x": 179,
+        "y": 62,
+        "w": 120,
+        "h": 24
+      },
+      "captureArgs": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=120x24:offset_x=179:offset_y=62 -vf hwdownload,format=bgra -frames:v 6 -f rawvideo -y C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-w5-1VHSih\\voicemode-segment-control.raw",
+      "framesInCapture": {
+        "nc1": 6,
+        "nc2": 6,
+        "after": 6
+      },
+      "crops": {
+        "nc1": {
+          "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/voicemode-segment-control-nc1.png",
+          "bytes": 466,
+          "sha256": "fabf43a93ab120635acdbb81c985bfa8ed5577ac1d857ba3c42f9c23ce9139cb"
+        },
+        "nc2": {
+          "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/voicemode-segment-control-nc2.png",
+          "bytes": 466,
+          "sha256": "fabf43a93ab120635acdbb81c985bfa8ed5577ac1d857ba3c42f9c23ce9139cb"
+        },
+        "after": {
+          "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/voicemode-segment-control-after.png",
+          "bytes": 468,
+          "sha256": "25590d159fd2409d035a69d63c22919cae6e6e650c4bc4cb28063db9a090aa08"
+        }
+      },
+      "noChangePixels": 0,
+      "changePixels": 2597,
+      "exactPixels": {
+        "noChange": 0,
+        "change": 2597
+      },
+      "pass": true
+    },
+    {
+      "name": "MorphIndicatorSlider",
+      "parameter": "morphPosition",
+      "vstId": 105,
+      "value": 0.6,
+      "rect": {
+        "x": 344,
+        "y": 458,
+        "width": 476,
+        "height": 24
+      },
+      "region": {
+        "x": 353,
+        "y": 496,
+        "w": 476,
+        "h": 24
+      },
+      "captureArgs": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=476x24:offset_x=353:offset_y=496 -vf hwdownload,format=bgra -frames:v 6 -f rawvideo -y C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-w5-1VHSih\\morphindicatorslider.raw",
+      "framesInCapture": {
+        "nc1": 6,
+        "nc2": 6,
+        "after": 6
+      },
+      "crops": {
+        "nc1": {
+          "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/morphindicatorslider-nc1.png",
+          "bytes": 217,
+          "sha256": "ca34e62487e45ec37ab383682a4ea1563a715c1435b2bf738950b26554045d19"
+        },
+        "nc2": {
+          "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/morphindicatorslider-nc2.png",
+          "bytes": 217,
+          "sha256": "ca34e62487e45ec37ab383682a4ea1563a715c1435b2bf738950b26554045d19"
+        },
+        "after": {
+          "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/morphindicatorslider-after.png",
+          "bytes": 297,
+          "sha256": "f620bc0cfbf26615b2b55382530a0d13410b803d73b9990db9840e7fa58c2568"
+        }
+      },
+      "noChangePixels": 0,
+      "changePixels": 6324,
+      "exactPixels": {
+        "noChange": 0,
+        "change": 6324
+      },
+      "pass": true
+    },
+    {
+      "name": "MorphPosition read-out",
+      "parameter": "morphPosition",
+      "vstId": 105,
+      "value": 0.6,
+      "rect": {
+        "x": 848,
+        "y": 460,
+        "width": 96,
+        "height": 20
+      },
+      "region": {
+        "x": 857,
+        "y": 498,
+        "w": 96,
+        "h": 20
+      },
+      "captureArgs": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=96x20:offset_x=857:offset_y=498 -vf hwdownload,format=bgra -frames:v 6 -f rawvideo -y C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-w5-1VHSih\\morphposition-read-out.raw",
+      "framesInCapture": {
+        "nc1": 6,
+        "nc2": 6,
+        "after": 6
+      },
+      "crops": {
+        "nc1": {
+          "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/morphposition-read-out-nc1.png",
+          "bytes": 269,
+          "sha256": "90d107acb0019ebcfcc8bda5f83f81b03cc0e4e50a99a8ef704d5d57d97a551c"
+        },
+        "nc2": {
+          "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/morphposition-read-out-nc2.png",
+          "bytes": 269,
+          "sha256": "90d107acb0019ebcfcc8bda5f83f81b03cc0e4e50a99a8ef704d5d57d97a551c"
+        },
+        "after": {
+          "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/morphposition-read-out-after.png",
+          "bytes": 304,
+          "sha256": "e4b495dd744245fcbffb283e029470e8112e2c529f8b23a1771827110b957bfc"
+        }
+      },
+      "noChangePixels": 0,
+      "changePixels": 101,
+      "exactPixels": {
+        "noChange": 0,
+        "change": 101
+      },
+      "pass": true
+    }
+  ],
+  "inputSynthesised": false,
+  "errors": [],
+  "sessionDir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-session-zIFa1M",
+  "configuration": {
+    "blockSize": 256,
+    "channels": "stereo",
+    "maxEventsPerBlock": 512,
+    "maxPointsPerBlock": 32,
+    "mirrorCapacity": 4096,
+    "pacing": "realtime",
+    "sampleRate": 48000,
+    "tailBlocks": 254,
+    "tempo": 120,
+    "timeSignature": {
+      "denominator": 4,
+      "numerator": 4
+    },
+    "wavRingBlocks": 375
+  },
+  "editorOpen": {
+    "contentScale": 1,
+    "height": 600,
+    "width": 960
+  },
+  "focus": {
+    "foreground": false,
+    "visible": true
+  },
+  "windowInfo": {
+    "canResize": true,
+    "contentScale": 1,
+    "contentScaleSupported": true,
+    "height": 600,
+    "offeredMonitorScale": 1.25,
+    "open": true,
+    "visible": true,
+    "width": 960
+  },
+  "window": {
+    "measurement": {
+      "found": true,
+      "client": {
+        "x": 9,
+        "y": 38,
+        "w": 960,
+        "h": 600
+      },
+      "monitor": {
+        "left": 0,
+        "top": 0,
+        "right": 2560,
+        "bottom": 1600,
+        "primary": true
+      },
+      "dpi": 120
+    },
+    "client": {
+      "x": 9,
+      "y": 38,
+      "w": 960,
+      "h": 600
+    }
+  },
+  "stop": {
+    "blocks": 1963,
+    "frames": 502528,
+    "mirrorOverflows": 0,
+    "releasedNotes": [],
+    "steps": [
+      {
+        "step": "note_offs",
+        "thread": "audio"
+      },
+      {
+        "step": "tail_blocks",
+        "thread": "audio"
+      },
+      {
+        "step": "wav_closed",
+        "thread": "writer"
+      },
+      {
+        "step": "setProcessing(false)",
+        "thread": "ui"
+      },
+      {
+        "step": "setActive(false)",
+        "thread": "ui"
+      }
+    ],
+    "tailBlocks": 254,
+    "wavFrames": 502528,
+    "wavRingOverflows": 0
+  },
+  "hostPid": 46760,
+  "hostNonLoopback": 0,
+  "outcome": "stopped",
+  "sessionRecord": "F:\\projects\\iterum\\specs\\krate-demo-phase5\\evidence\\records\\lane-w5\\session\\host-session.json",
+  "sessionOk": true,
+  "updateSeed": {
+    "relativePath": "Krate Audio/Profundum/update_state.json",
+    "sha256Before": "139bb80861e623f0e01be43c1f5f3be63c7b7cac3ff0addd54ccebff0a76c780",
+    "sha256After": "139bb80861e623f0e01be43c1f5f3be63c7b7cac3ff0addd54ccebff0a76c780"
+  },
+  "updateSeedKept": true,
+  "sessionStartEpochSeconds": 1797546628,
+  "epochWithinWindow": true,
+  "readyPid": 46760,
+  "readyPidMatchesSampled": true,
+  "sessionDirRemoved": true,
+  "pass": true,
+  "sc028Pass": true
+}

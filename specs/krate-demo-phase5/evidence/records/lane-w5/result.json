@@ -1,0 +1,174 @@
+{
+  "lane": "W5",
+  "script": "specs/krate-demo-phase5/evidence/lane-w5-window.mjs",
+  "startedAt": "2026-12-17T22:30:15.339Z",
+  "finishedAt": "2026-12-17T22:30:40.430Z",
+  "head": "004535ae81b845fdeadaf54dfba51c1fe89912ce",
+  "binaries": [
+    {
+      "label": "Profundum.vst3 binary",
+      "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
+      "sha256": "cfd5e5202b0e85310a581bbad8eb7a36388e1e00b76f5641803dbda3e805f156"
+    },
+    {
+      "label": "krate_demo_host.exe",
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+      "sha256": "55f879cb13f3bb6ba185fad62b0f9a612c72f84b2f9622ce9bbb3d8a0943640a"
+    },
+    {
+      "label": "krate_demo_host_tests.exe",
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe",
+      "sha256": "669e94038eaac3bfffebc1e65e1c220d80cab65219ae2f0e6f73c544d26542f7"
+    }
+  ],
+  "desktop": {
+    "queryUserLine": ">scab                  console             2  Active    1+11:33  16/12/2026 12:22",
+    "queryUserError": null,
+    "probe": {
+      "foreground": true,
+      "inputDesktop": "Default"
+    },
+    "sessionActive": true,
+    "unlocked": true
+  },
+  "environment": {
+    "windows": "Windows_NT 10.0.26200",
+    "node": "v24.23.0"
+  },
+  "cases": [
+    {
+      "name": "KrateDemoHostWindow_ProfundumSizesAndScales",
+      "sc": "SC-021",
+      "command": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe \"KrateDemoHostWindow_ProfundumSizesAndScales\"",
+      "code": 0,
+      "killed": false,
+      "spawnError": null,
+      "summary": "All tests passed (51 assertions in 1 test case)",
+      "pid": 34612,
+      "nonLoopback": 0,
+      "samplingError": null,
+      "pass": true
+    },
+    {
+      "name": "KrateDemoHostWindow_UserCloseKeepsProcessing",
+      "sc": "SC-021",
+      "command": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe \"KrateDemoHostWindow_UserCloseKeepsProcessing\"",
+      "code": 0,
+      "killed": false,
+      "spawnError": null,
+      "summary": "All tests passed (35 assertions in 1 test case)",
+      "pid": 39648,
+      "nonLoopback": 0,
+      "samplingError": null,
+      "pass": true
+    },
+    {
+      "name": "KrateDemoHostWindow_ResetReopensAtScale",
+      "sc": "SC-021",
+      "command": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe \"KrateDemoHostWindow_ResetReopensAtScale\"",
+      "code": 0,
+      "killed": false,
+      "spawnError": null,
+      "summary": "All tests passed (30 assertions in 1 test case)",
+      "pid": 46388,
+      "nonLoopback": 0,
+      "samplingError": null,
+      "pass": true
+    },
+    {
+      "name": "KrateDemoHostWindow_MonitorScaleNeverForwarded",
+      "sc": "SC-050",
+      "command": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe \"KrateDemoHostWindow_MonitorScaleNeverForwarded\"",
+      "code": 0,
+      "killed": false,
+      "spawnError": null,
+      "summary": "All tests passed (47 assertions in 1 test case)",
+      "pid": 42324,
+      "nonLoopback": 0,
+      "samplingError": null,
+      "pass": true
+    },
+    {
+      "name": "KrateDemoHostWindow_PluginResizeHonoured",
+      "sc": "SC-021",
+      "command": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe \"KrateDemoHostWindow_PluginResizeHonoured\"",
+      "code": 0,
+      "killed": false,
+      "spawnError": null,
+      "summary": "All tests passed (38 assertions in 1 test case)",
+      "pid": 40856,
+      "nonLoopback": 0,
+      "samplingError": null,
+      "pass": true
+    }
+  ],
+  "vitest": {
+    "command": "npm run test:host -- tests/host-real/host-window.test.ts (KRATE_DEMO_WINDOW_LANE=1)",
+    "code": 0,
+    "killed": false,
+    "spawnError": null,
+    "pass": true
+  },
+  "sc": {
+    "SC-021": {
+      "pass": true,
+      "by": [
+        "KrateDemoHostWindow_ProfundumSizesAndScales",
+        "KrateDemoHostWindow_UserCloseKeepsProcessing",
+        "KrateDemoHostWindow_ResetReopensAtScale",
+        "KrateDemoHostWindow_PluginResizeHonoured",
+        "host-window.test.ts"
+      ]
+    },
+    "SC-022": {
+      "pass": true,
+      "by": "sc022HostOriginatedChanges",
+      "judgement": "pending: the main loop fills judgement.md"
+    },
+    "SC-025 (2)": {
+      "pass": true,
+      "by": "host-window.test.ts"
+    },
+    "SC-027 (W5)": {
+      "pass": true,
+      "identical": true,
+      "lines": [
+        "identical"
+      ],
+      "sessionDirRemoved": true
+    },
+    "SC-028": {
+      "pass": true,
+      "periodMs": 100,
+      "hostPid": 46760,
+      "readyPid": 46760,
+      "hostNonLoopback": 0,
+      "testsExeNonLoopback": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "updateSeed": {
+        "relativePath": "Krate Audio/Profundum/update_state.json",
+        "sha256Before": "139bb80861e623f0e01be43c1f5f3be63c7b7cac3ff0addd54ccebff0a76c780",
+        "sha256After": "139bb80861e623f0e01be43c1f5f3be63c7b7cac3ff0addd54ccebff0a76c780"
+      },
+      "sessionStartEpochSeconds": 1797546628,
+      "epochWithinWindow": true
+    },
+    "SC-049 (preset-folder half)": {
+      "pass": true,
+      "by": "host-window.test.ts"
+    },
+    "SC-050": {
+      "pass": true,
+      "by": [
+        "KrateDemoHostWindow_MonitorScaleNeverForwarded"
+      ]
+    }
+  },
+  "pass": true,
+  "lastLine": "lane-w5-window: PASS (crops to judge in judgement.md)"
+}

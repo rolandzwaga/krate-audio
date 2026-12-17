@@ -1,0 +1,98 @@
+{
+  "periodMs": 100,
+  "cases": [
+    {
+      "name": "KrateDemoHostWindow_ProfundumSizesAndScales",
+      "pid": 34612,
+      "nonLoopback": 0,
+      "samplingError": null,
+      "sockets": {
+        "pid": 34612,
+        "periodMs": 100,
+        "samples": [],
+        "samplesWhileAlive": 0,
+        "firstSampleAfterSpawnMs": null,
+        "measuredIntervalMs": null,
+        "nonLoopbackRows": 0,
+        "nonLoopback": [],
+        "errors": []
+      }
+    },
+    {
+      "name": "KrateDemoHostWindow_UserCloseKeepsProcessing",
+      "pid": 39648,
+      "nonLoopback": 0,
+      "samplingError": null,
+      "sockets": {
+        "pid": 39648,
+        "periodMs": 100,
+        "samples": [
+          {
+            "t": 1797546618381,
+            "alive": true,
+            "tcp": [],
+            "udp": [],
+            "errors": []
+          }
+        ],
+        "samplesWhileAlive": 1,
+        "firstSampleAfterSpawnMs": 5,
+        "measuredIntervalMs": null,
+        "nonLoopbackRows": 0,
+        "nonLoopback": [],
+        "errors": []
+      }
+    },
+    {
+      "name": "KrateDemoHostWindow_ResetReopensAtScale",
+      "pid": 46388,
+      "nonLoopback": 0,
+      "samplingError": null,
+      "sockets": {
+        "pid": 46388,
+        "periodMs": 100,
+        "samples": [],
+        "samplesWhileAlive": 0,
+        "firstSampleAfterSpawnMs": null,
+        "measuredIntervalMs": null,
+        "nonLoopbackRows": 0,
+        "nonLoopback": [],
+        "errors": []
+      }
+    },
+    {
+      "name": "KrateDemoHostWindow_MonitorScaleNeverForwarded",
+      "pid": 42324,
+      "nonLoopback": 0,
+      "samplingError": null,
+      "sockets": {
+        "pid": 42324,
+        "periodMs": 100,
+        "samples": [],
+        "samplesWhileAlive": 0,
+        "firstSampleAfterSpawnMs": null,
+        "measuredIntervalMs": null,
+        "nonLoopbackRows": 0,
+        "nonLoopback": [],
+        "errors": []
+      }
+    },
+    {
+      "name": "KrateDemoHostWindow_PluginResizeHonoured",
+      "pid": 40856,
+      "nonLoopback": 0,
+      "samplingError": null,
+      "sockets": {
+        "pid": 40856,
+        "periodMs": 100,
+        "samples": [],
+        "samplesWhileAlive": 0,
+        "firstSampleAfterSpawnMs": null,
+        "measuredIntervalMs": null,
+        "nonLoopbackRows": 0,
+        "nonLoopback": [],
+        "errors": []
+      }
+    }
+  ]
+}
