@@ -1,9 +1,9 @@
 {
   "lane": "W5",
   "script": "specs/krate-demo-phase5/evidence/lane-w5-window.mjs",
-  "startedAt": "2026-12-17T22:30:15.339Z",
-  "finishedAt": "2026-12-17T22:30:40.430Z",
-  "head": "004535ae81b845fdeadaf54dfba51c1fe89912ce",
+  "startedAt": "2026-12-17T23:42:01.549Z",
+  "finishedAt": "2026-12-17T23:42:31.839Z",
+  "head": "bae5a83d84c898da21e78ec0da6b2ba68df7f113",
   "binaries": [
     {
       "label": "Profundum.vst3 binary",
@@ -13,16 +13,16 @@
     {
       "label": "krate_demo_host.exe",
       "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
-      "sha256": "55f879cb13f3bb6ba185fad62b0f9a612c72f84b2f9622ce9bbb3d8a0943640a"
+      "sha256": "cd787de2dfbd74acd1f455869be074909e80d8fc8a45e09e0f76923fd7adebfc"
     },
     {
       "label": "krate_demo_host_tests.exe",
       "path": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe",
-      "sha256": "669e94038eaac3bfffebc1e65e1c220d80cab65219ae2f0e6f73c544d26542f7"
+      "sha256": "679cf88dfb7f55c4bfbcf467edf43b57939503a04650e8bfb0bd5247b5ff61bf"
     }
   ],
   "desktop": {
-    "queryUserLine": ">scab                  console             2  Active    1+11:33  16/12/2026 12:22",
+    "queryUserLine": ">scab                  console             2  Active    1+12:46  16/12/2026 12:22",
     "queryUserError": null,
     "probe": {
       "foreground": true,
@@ -44,10 +44,25 @@
       "killed": false,
       "spawnError": null,
       "summary": "All tests passed (51 assertions in 1 test case)",
-      "pid": 34612,
+      "pid": 36244,
       "nonLoopback": 0,
       "samplingError": null,
-      "pass": true
+      "pass": true,
+      "sampling": {
+        "periodMs": 100,
+        "scheduleMs": 50,
+        "samplers": 1,
+        "samplesWhileAlive": 13,
+        "measuredIntervalMs": {
+          "min": 37,
+          "median": 48,
+          "mean": 50,
+          "max": 64
+        },
+        "intervalsOverPeriod": 0,
+        "errors": 0
+      },
+      "samplingHeld": true
     },
     {
       "name": "KrateDemoHostWindow_UserCloseKeepsProcessing",
@@ -57,10 +72,25 @@
       "killed": false,
       "spawnError": null,
       "summary": "All tests passed (35 assertions in 1 test case)",
-      "pid": 39648,
+      "pid": 40228,
       "nonLoopback": 0,
       "samplingError": null,
-      "pass": true
+      "pass": true,
+      "sampling": {
+        "periodMs": 100,
+        "scheduleMs": 50,
+        "samplers": 1,
+        "samplesWhileAlive": 42,
+        "measuredIntervalMs": {
+          "min": 38,
+          "median": 47,
+          "mean": 49.78048780487805,
+          "max": 65
+        },
+        "intervalsOverPeriod": 0,
+        "errors": 0
+      },
+      "samplingHeld": true
     },
     {
       "name": "KrateDemoHostWindow_ResetReopensAtScale",
@@ -70,10 +100,25 @@
       "killed": false,
       "spawnError": null,
       "summary": "All tests passed (30 assertions in 1 test case)",
-      "pid": 46388,
+      "pid": 44448,
       "nonLoopback": 0,
       "samplingError": null,
-      "pass": true
+      "pass": true,
+      "sampling": {
+        "periodMs": 100,
+        "scheduleMs": 50,
+        "samplers": 1,
+        "samplesWhileAlive": 30,
+        "measuredIntervalMs": {
+          "min": 44,
+          "median": 47,
+          "mean": 49.827586206896555,
+          "max": 63
+        },
+        "intervalsOverPeriod": 0,
+        "errors": 0
+      },
+      "samplingHeld": true
     },
     {
       "name": "KrateDemoHostWindow_MonitorScaleNeverForwarded",
@@ -83,10 +128,25 @@
       "killed": false,
       "spawnError": null,
       "summary": "All tests passed (47 assertions in 1 test case)",
-      "pid": 42324,
+      "pid": 28116,
       "nonLoopback": 0,
       "samplingError": null,
-      "pass": true
+      "pass": true,
+      "sampling": {
+        "periodMs": 100,
+        "scheduleMs": 50,
+        "samplers": 1,
+        "samplesWhileAlive": 11,
+        "measuredIntervalMs": {
+          "min": 46,
+          "median": 47,
+          "mean": 49.8,
+          "max": 63
+        },
+        "intervalsOverPeriod": 0,
+        "errors": 0
+      },
+      "samplingHeld": true
     },
     {
       "name": "KrateDemoHostWindow_PluginResizeHonoured",
@@ -96,10 +156,25 @@
       "killed": false,
       "spawnError": null,
       "summary": "All tests passed (38 assertions in 1 test case)",
-      "pid": 40856,
+      "pid": 17432,
       "nonLoopback": 0,
       "samplingError": null,
-      "pass": true
+      "pass": true,
+      "sampling": {
+        "periodMs": 100,
+        "scheduleMs": 50,
+        "samplers": 1,
+        "samplesWhileAlive": 12,
+        "measuredIntervalMs": {
+          "min": 43,
+          "median": 47,
+          "mean": 49.27272727272727,
+          "max": 63
+        },
+        "intervalsOverPeriod": 0,
+        "errors": 0
+      },
+      "samplingHeld": true
     }
   ],
   "vitest": {
@@ -140,8 +215,99 @@
     "SC-028": {
       "pass": true,
       "periodMs": 100,
-      "hostPid": 46760,
-      "readyPid": 46760,
+      "hostSampling": {
+        "periodMs": 100,
+        "scheduleMs": 50,
+        "samplers": 1,
+        "samplesWhileAlive": 245,
+        "measuredIntervalMs": {
+          "min": 31,
+          "median": 47,
+          "mean": 49.959016393442624,
+          "max": 76
+        },
+        "intervalsOverPeriod": 0,
+        "errors": 0
+      },
+      "testsExeSampling": [
+        {
+          "name": "KrateDemoHostWindow_ProfundumSizesAndScales",
+          "periodMs": 100,
+          "scheduleMs": 50,
+          "samplers": 1,
+          "samplesWhileAlive": 13,
+          "measuredIntervalMs": {
+            "min": 37,
+            "median": 48,
+            "mean": 50,
+            "max": 64
+          },
+          "intervalsOverPeriod": 0,
+          "errors": 0
+        },
+        {
+          "name": "KrateDemoHostWindow_UserCloseKeepsProcessing",
+          "periodMs": 100,
+          "scheduleMs": 50,
+          "samplers": 1,
+          "samplesWhileAlive": 42,
+          "measuredIntervalMs": {
+            "min": 38,
+            "median": 47,
+            "mean": 49.78048780487805,
+            "max": 65
+          },
+          "intervalsOverPeriod": 0,
+          "errors": 0
+        },
+        {
+          "name": "KrateDemoHostWindow_ResetReopensAtScale",
+          "periodMs": 100,
+          "scheduleMs": 50,
+          "samplers": 1,
+          "samplesWhileAlive": 30,
+          "measuredIntervalMs": {
+            "min": 44,
+            "median": 47,
+            "mean": 49.827586206896555,
+            "max": 63
+          },
+          "intervalsOverPeriod": 0,
+          "errors": 0
+        },
+        {
+          "name": "KrateDemoHostWindow_MonitorScaleNeverForwarded",
+          "periodMs": 100,
+          "scheduleMs": 50,
+          "samplers": 1,
+          "samplesWhileAlive": 11,
+          "measuredIntervalMs": {
+            "min": 46,
+            "median": 47,
+            "mean": 49.8,
+            "max": 63
+          },
+          "intervalsOverPeriod": 0,
+          "errors": 0
+        },
+        {
+          "name": "KrateDemoHostWindow_PluginResizeHonoured",
+          "periodMs": 100,
+          "scheduleMs": 50,
+          "samplers": 1,
+          "samplesWhileAlive": 12,
+          "measuredIntervalMs": {
+            "min": 43,
+            "median": 47,
+            "mean": 49.27272727272727,
+            "max": 63
+          },
+          "intervalsOverPeriod": 0,
+          "errors": 0
+        }
+      ],
+      "hostPid": 46524,
+      "readyPid": 46524,
       "hostNonLoopback": 0,
       "testsExeNonLoopback": [
         0,
@@ -152,10 +318,10 @@
       ],
       "updateSeed": {
         "relativePath": "Krate Audio/Profundum/update_state.json",
-        "sha256Before": "139bb80861e623f0e01be43c1f5f3be63c7b7cac3ff0addd54ccebff0a76c780",
-        "sha256After": "139bb80861e623f0e01be43c1f5f3be63c7b7cac3ff0addd54ccebff0a76c780"
+        "sha256Before": "7e8a768423cd3cdec2da31eb2aa0bfb8ef41155b8bee0b9dca9acfc39acdc204",
+        "sha256After": "7e8a768423cd3cdec2da31eb2aa0bfb8ef41155b8bee0b9dca9acfc39acdc204"
       },
-      "sessionStartEpochSeconds": 1797546628,
+      "sessionStartEpochSeconds": 1797550938,
       "epochWithinWindow": true
     },
     "SC-049 (preset-folder half)": {

@@ -400,6 +400,7 @@
   specs/krate-demo-phase5/evidence/records/lane-p5/result.json: timing: no (specs)
   specs/krate-demo-phase5/evidence/records/lane-p5/sockets.json: timing: no (specs)
   specs/krate-demo-phase5/evidence/records/lane-p5/vitest-adapter.log: timing: no (specs)
+  specs/krate-demo-phase5/evidence/records/lane-t5/lane-t5-check-1.log: timing: no (specs)
   specs/krate-demo-phase5/evidence/records/lane-w5/binaries.json: timing: no (specs)
   specs/krate-demo-phase5/evidence/records/lane-w5/cases/KrateDemoHostWindow_MonitorScaleNeverForwarded.log: timing: no (specs)
   specs/krate-demo-phase5/evidence/records/lane-w5/cases/KrateDemoHostWindow_PluginResizeHonoured.log: timing: no (specs)
@@ -433,6 +434,7 @@
   specs/krate-demo-phase5/evidence/records/native/listing-after.json: timing: no (specs)
   specs/krate-demo-phase5/evidence/records/native/listing-before.json: timing: no (specs)
   specs/krate-demo-phase5/evidence/records/remediate-e1.md: timing: no (specs)
+  specs/krate-demo-phase5/evidence/records/remediate-e2.md: timing: no (specs)
   specs/krate-demo-phase5/evidence/records/start.md: timing: no (specs)
   specs/krate-demo-phase5/plan.md: timing: no (specs)
   specs/krate-demo-phase5/spec.md: timing: no (specs)
@@ -447,9 +449,8 @@
   tools/lint-plugin-roster.js: timing: yes (not a kind known to stay off the audio path)
   tools/run-clang-tidy.ps1: timing: yes (not a kind known to stay off the audio path)
   tools/tidy-changed-files.js: timing: yes (not a kind known to stay off the audio path)
-  specs/krate-demo-phase5/evidence/records/lane-t5/lane-t5-check-1.log: timing: no (specs)
-scope: timing reach of 341 of 449 changed file(s) since 9ce9b9df6ef1d4247c0d0d6151a64906d8b8e98c
+scope: timing reach of 341 of 450 changed file(s) since 9ce9b9df6ef1d4247c0d0d6151a64906d8b8e98c
 scope: krate_demo_host_tests: 2 of 2 timing case(s) affected
-READY krate_demo_host_tests (built 2026-12-17 22:20, newest source 2026-12-17 22:19)
+READY krate_demo_host_tests (built 2026-12-17 23:03, newest source 2026-12-17 23:03)
 
 EXIT=0
