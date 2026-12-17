@@ -6,6 +6,7 @@
 // Catch2 assertions are not thread-safe in this build: FixtureSession::call and the issuer thread of
 // runIssuerWhileDraining use no Catch2 macro, so a request thread may call them. The typed calls REQUIRE.
 
+#include "fixture_test_optional.h"
 #include "fixture_test_support.h"
 
 #include "editor_lifecycle_harness.h"
@@ -92,7 +93,7 @@ std::string utf8(const fs::path& path) {
 }
 
 FixtureBundleLocation refuse(std::string reason) {
-    return {{}, std::move(reason)};
+    return {.path = {}, .refusal = std::move(reason)};
 }
 
 // An environment variable as a path; empty when unset. _wgetenv_s, not std::getenv (C4996); the size it reports counts
@@ -105,7 +106,7 @@ fs::path environmentPath(const wchar_t* name) {
     if (_wgetenv_s(&needed, value.data(), value.size(), name) != 0 || needed == 0)
         return {};
     value.resize(needed - 1);
-    return fs::path(value);
+    return {value};
 }
 
 // Canonical where the path exists, lexically normal beyond (std::filesystem::weakly_canonical); empty on error.
@@ -152,9 +153,9 @@ std::vector<fs::path> systemVst3Roots() {
         fs::path relative;
     };
     const std::array<Root, 3> roots{{
-        {L"LOCALAPPDATA", fs::path("Programs") / "Common" / "VST3"},
-        {L"CommonProgramFiles", fs::path("VST3")},
-        {L"CommonProgramFiles(x86)", fs::path("VST3")},
+        {.variable = L"LOCALAPPDATA", .relative = fs::path("Programs") / "Common" / "VST3"},
+        {.variable = L"CommonProgramFiles", .relative = fs::path("VST3")},
+        {.variable = L"CommonProgramFiles(x86)", .relative = fs::path("VST3")},
     }};
     std::vector<fs::path> result;
     for (const Root& root : roots) {
@@ -421,7 +422,7 @@ FixtureBundleLocation checkBundlePath(const fs::path& candidate, const fs::path&
                       ", the bundle directory of this configuration");
     if (folded(bundle.extension()) != L".vst3")
         return refuse(utf8(bundle) + " is not a .vst3 bundle");
-    return {bundle, {}};
+    return {.path = bundle, .refusal = {}};
 }
 
 // ------------------------------------------------------------------------------
@@ -456,15 +457,15 @@ void PLUGIN_API FixtureRecordingReceiver::onPresentationEventDocument(const char
     std::string document;
     if (json != nullptr && bytes > 0)
         document.assign(json, static_cast<std::size_t>(bytes));
-    record(std::move(document));
+    record(document);
 }
 
 // Decoded outside the lock; a document that does not decode is recorded with no event.
-void FixtureRecordingReceiver::record(std::string document) {
+void FixtureRecordingReceiver::record(const std::string& document) {
     Wire::Decoded<Presentation::PresentationEvent> decoded = Wire::decodePresentationEvent(document);
     {
         const std::scoped_lock lock(mutex_);
-        records_.push_back(Record{document, std::this_thread::get_id(), std::move(decoded.value)});
+        records_.push_back(Record{.document = document, .thread = std::this_thread::get_id(), .event = std::move(decoded.value)});
     }
     if (onEvent)
         onEvent(document);
@@ -558,7 +559,7 @@ FixtureTransportReply FixtureSession::call(std::string_view operation, std::stri
     void* object = nullptr;
     const tresult queried = controller_->queryInterface(Presentation::IPresentationTransport::iid, &object);
     if (queried != kResultOk || object == nullptr)
-        return {queried == kResultOk ? kNoInterface : queried, {}};
+        return {.result = queried == kResultOk ? kNoInterface : queried, .document = {}};
     const IPtr<Presentation::IPresentationTransport> transport =
         Steinberg::owned(static_cast<Presentation::IPresentationTransport*>(object));
 
@@ -567,7 +568,7 @@ FixtureTransportReply FixtureSession::call(std::string_view operation, std::stri
     const std::string name(operation);
     const tresult result = transport->invokePresentationOperation(
         name.c_str(), requestJson.data(), static_cast<int32>(requestJson.size()), static_cast<IBStream*>(stream.get()));
-    return {result, stream->bytes()};
+    return {.result = result, .document = stream->bytes()};
 }
 
 Presentation::NegotiateResponse FixtureSession::negotiate(Presentation::VersionRange offered) {
@@ -646,11 +647,11 @@ Presentation::OperationRecord FixtureSession::waitTerminal(OperationId operation
             FAIL("get_operation_status answered " << Presentation::toWireName(response.error->code) << ": "
                                                   << response.error->message);
         REQUIRE(response.result.has_value());
-        if (isTerminal(response.result->status))
+        if (isTerminal(requireValue(response.result).status))
             return *response.result;
         if (std::chrono::steady_clock::now() >= deadline)
             FAIL("not terminal within the " << guard.count() << " s guard; last status "
-                                            << Presentation::toWireName(response.result->status));
+                                            << Presentation::toWireName(requireValue(response.result).status));
         drain();
     }
 }
@@ -679,10 +680,10 @@ void FixtureDs7DeltaGuard::requireClean() {
     const std::uint64_t violationDelta = FixtureTestAccess::uiThreadViolations() - violationsAtStart_;
     const std::uint64_t checkedDelta = FixtureTestAccess::checkedMutations() - checkedAtStart_;
     std::ostringstream line;
-    line << "P3-04-RESULT {\"case\":\"" << jsonEscaped(Catch::getResultCapture().getCurrentTestName())
-         << "\",\"checkedDelta\":" << checkedDelta << ",\"violationDelta\":" << violationDelta << ",\"mode\":\""
+    line << R"(P3-04-RESULT {"case":")" << jsonEscaped(Catch::getResultCapture().getCurrentTestName())
+         << R"(","checkedDelta":)" << checkedDelta << ",\"violationDelta\":" << violationDelta << R"(,"mode":")"
          << (mode_ == Ds7Mode::Default ? "default" : "violationsOnly") << "\"}";
-    std::cout << line.str() << std::endl;
+    std::cout << line.str() << '\n';
     clean_ = true;   // the checks below run here; the destructor never repeats them
     REQUIRE(violationDelta == 0u);
     if (mode_ == Ds7Mode::Default)
@@ -708,7 +709,7 @@ void requireStateEqualsViews(FixtureSession& session) {
         FAIL("get_presentation_state answered " << Presentation::toWireName(response.error->code) << ": "
                                                 << response.error->message);
     REQUIRE(response.result.has_value());
-    const Presentation::PresentationState& state = response.result->state;
+    const Presentation::PresentationState& state = requireValue(response.result).state;
     REQUIRE_FALSE(state.elements.empty());
 
     if (state.selectedTab)
@@ -769,7 +770,7 @@ void requireStateEqualsViews(FixtureSession& session) {
 // the hang guard; this thread (the UI thread) drains until the issuer is done. If this thread unwinds (an assertion in
 // onEachDrain), the issuer is aborted and joined before the session can be touched again.
 FixtureIssuerResult runIssuerWhileDraining(FixtureSession& session, FixtureIssuerOptions options,
-                                           std::function<void()> onEachDrain) {
+                                           const std::function<void()>& onEachDrain) {
     REQUIRE(options.operations >= 0);
     REQUIRE(options.maxInFlight >= 1);
     REQUIRE(std::this_thread::get_id() == FixtureTestAccess::uiThread(session.controller()));

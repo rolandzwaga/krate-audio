@@ -8,6 +8,7 @@
 // specs/krate-demo/probes/records/P3-05/results.jsonl (plan §3.12 row P3-05).
 // EXPECTED RED until T090 (provider) and T091 (controller) land.
 
+#include "fixture_test_optional.h"
 #include "fixture_test_support.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -18,6 +19,7 @@
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <iostream>
 #include <mutex>
@@ -74,12 +76,17 @@ public:
     AsyncHangWatchdog& operator=(const AsyncHangWatchdog&) = delete;
 
 private:
-    void watch() {
-        std::unique_lock lock(mutex_);
-        if (wake_.wait_for(lock, kAsyncHangGuard, [this] { return done_; }))
-            return;
-        std::cerr << "HANG-GUARD " << what_ << " did not return within " << kAsyncHangGuard.count() << " s"
-                  << std::endl;
+    // noexcept: the watcher thread's body; a watchdog that cannot wait stops the run instead of std::terminate.
+    void watch() noexcept {
+        try {
+            std::unique_lock lock(mutex_);
+            if (wake_.wait_for(lock, kAsyncHangGuard, [this] { return done_; }))
+                return;
+            std::cerr << "HANG-GUARD " << what_ << " did not return within " << kAsyncHangGuard.count() << " s"
+                      << '\n';
+        } catch (...) {
+            std::fputs("HANG-GUARD: the watchdog failed\n", stderr);
+        }
         std::_Exit(EXIT_FAILURE);
     }
 
@@ -124,8 +131,8 @@ Presentation::OperationRecord asyncObserve(FixtureSession& session, AsyncTrace& 
     const Presentation::OperationStatusResponse response = session.status(trace.id);
     REQUIRE_FALSE(response.error.has_value());
     REQUIRE(response.result.has_value());
-    REQUIRE(response.result->operationId == trace.id);
-    trace.see(response.result->status);
+    REQUIRE(requireValue(response.result).operationId == trace.id);
+    trace.see(requireValue(response.result).status);
     return *response.result;
 }
 
@@ -189,7 +196,7 @@ void printAsyncResult(std::string_view caseName, std::string_view operation, con
     row["terminalReason"] = error.has_value() && error->reason.has_value() ? nlohmann::ordered_json(*error->reason)
                                                                           : nlohmann::ordered_json(nullptr);
     row["terminalEvents"] = terminalEvents;
-    std::cout << "P3-05-RESULT " << row.dump() << std::endl;
+    std::cout << "P3-05-RESULT " << row.dump() << '\n';
 }
 
 // Selects main.about_tab and drains it to completion: the applied select that keeps the Δ bar non-vacuous in a case
@@ -202,7 +209,7 @@ void applyOneSelect(FixtureSession& session) {
         const AsyncHangWatchdog watchdog("drain of the closing select");
         session.drain();
     }
-    AsyncTrace trace{response.operationId, {}};
+    AsyncTrace trace{.id = response.operationId, .statuses = {}};
     REQUIRE(asyncObserve(session, trace).status == OperationStatus::Completed);
     REQUIRE(FixtureTestAccess::views(session.controller()).selectedTab == kAsyncAboutTab);
     requireStateEqualsViews(session);
@@ -228,7 +235,7 @@ TEST_CASE("KrateDemoFixture_CompletedAfterApplied", "[krate-demo][fixture][async
     const Presentation::ActionResponse response = session.perform(asyncAction(kAsyncAboutTab, ActionType::Select));
     REQUIRE_FALSE(response.error.has_value());
     REQUIRE(response.operationId >= 1u);
-    AsyncTrace trace{response.operationId, {}};
+    AsyncTrace trace{.id = response.operationId, .statuses = {}};
     trace.see(response.status);
     REQUIRE(isQueuedStatus(response.status));   // through its response (FR-050)
 
@@ -302,7 +309,7 @@ TEST_CASE("KrateDemoFixture_TimeoutPath", "[krate-demo][fixture][async]") {
     const Presentation::ActionResponse response =
         session.perform(asyncAction(kAsyncAboutTab, ActionType::Select, kTimeoutMs));
     REQUIRE_FALSE(response.error.has_value());
-    AsyncTrace trace{response.operationId, {}};
+    AsyncTrace trace{.id = response.operationId, .statuses = {}};
     trace.see(response.status);
     REQUIRE(isQueuedStatus(response.status));
     REQUIRE(isQueuedStatus(asyncObserve(session, trace).status));
@@ -320,13 +327,13 @@ TEST_CASE("KrateDemoFixture_TimeoutPath", "[krate-demo][fixture][async]") {
 
     REQUIRE(terminal.status == OperationStatus::Failed);
     REQUIRE(terminal.error.has_value());
-    REQUIRE(terminal.error->code == ErrorCode::OperationTimeout);
+    REQUIRE(requireValue(terminal.error).code == ErrorCode::OperationTimeout);
     REQUIRE(FixtureTestAccess::views(controller).selectedTab == kAsyncControlsTab);   // never applied
     REQUIRE(terminalEvents.size() == 1u);
     REQUIRE(terminalEvents.front().type == EventType::ActionFailed);
     REQUIRE(terminalEvents.front().status == std::optional<OperationStatus>(OperationStatus::Failed));
     REQUIRE(terminalEvents.front().error.has_value());
-    REQUIRE(terminalEvents.front().error->code == ErrorCode::OperationTimeout);
+    REQUIRE(requireValue(terminalEvents.front().error).code == ErrorCode::OperationTimeout);
     REQUIRE(asyncEventsOf(events, trace.id, false).empty());   // nothing applied, no state event
     requireStateEqualsViews(session);
 
@@ -360,20 +367,20 @@ TEST_CASE("KrateDemoFixture_CancelPath", "[krate-demo][fixture][async]") {
     // A pending operation: queued, and no drain has run, so it has not started applying.
     const Presentation::ActionResponse queued = session.perform(asyncAction(kAsyncAboutTab, ActionType::Select));
     REQUIRE_FALSE(queued.error.has_value());
-    AsyncTrace cancelled{queued.operationId, {}};
+    AsyncTrace cancelled{.id = queued.operationId, .statuses = {}};
     cancelled.see(queued.status);
     REQUIRE(isQueuedStatus(queued.status));
 
     const Presentation::CancelResponse cancel = session.cancel(cancelled.id);
     REQUIRE_FALSE(cancel.error.has_value());
     REQUIRE(cancel.result.has_value());
-    REQUIRE(cancel.result->operationId == cancelled.id);
-    REQUIRE(cancel.result->status == OperationStatus::Cancelled);
-    REQUIRE_FALSE(cancel.result->alreadyTerminal);
+    REQUIRE(requireValue(cancel.result).operationId == cancelled.id);
+    REQUIRE(requireValue(cancel.result).status == OperationStatus::Cancelled);
+    REQUIRE_FALSE(requireValue(cancel.result).alreadyTerminal);
     const Presentation::OperationRecord afterCancel = asyncObserve(session, cancelled);
     REQUIRE(afterCancel.status == OperationStatus::Cancelled);
     REQUIRE(afterCancel.error.has_value());
-    REQUIRE(afterCancel.error->code == ErrorCode::OperationCancelled);
+    REQUIRE(requireValue(afterCancel.error).code == ErrorCode::OperationCancelled);
     // cancel_operation emits nothing itself; the cancelled operation's terminal event comes from the next drain.
     REQUIRE(asyncTerminalEventsOf(session, cancelled.id).empty());
 
@@ -393,20 +400,20 @@ TEST_CASE("KrateDemoFixture_CancelPath", "[krate-demo][fixture][async]") {
     REQUIRE(cancelledEvents.front().type == EventType::ActionFailed);
     REQUIRE(cancelledEvents.front().status == std::optional<OperationStatus>(OperationStatus::Cancelled));
     REQUIRE(cancelledEvents.front().error.has_value());
-    REQUIRE(cancelledEvents.front().error->code == ErrorCode::OperationCancelled);
+    REQUIRE(requireValue(cancelledEvents.front().error).code == ErrorCode::OperationCancelled);
     REQUIRE(asyncEventsOf(events, cancelled.id, false).empty());
     requireStateEqualsViews(session);
 
     // Cancelling it again reports the terminal status it already has.
     const Presentation::CancelResponse again = session.cancel(cancelled.id);
     REQUIRE(again.result.has_value());
-    REQUIRE(again.result->alreadyTerminal);
-    REQUIRE(again.result->status == OperationStatus::Cancelled);
+    REQUIRE(requireValue(again.result).alreadyTerminal);
+    REQUIRE(requireValue(again.result).status == OperationStatus::Cancelled);
 
     // A finished operation: the applied select, then cancel_operation reports alreadyTerminal and completed.
     const Presentation::ActionResponse finished = session.perform(asyncAction(kAsyncAboutTab, ActionType::Select));
     REQUIRE_FALSE(finished.error.has_value());
-    AsyncTrace completed{finished.operationId, {}};
+    AsyncTrace completed{.id = finished.operationId, .statuses = {}};
     completed.see(finished.status);
     {
         const AsyncHangWatchdog watchdog("drain of the operation cancelled after it finished");
@@ -423,9 +430,9 @@ TEST_CASE("KrateDemoFixture_CancelPath", "[krate-demo][fixture][async]") {
                      completedTerminalEvents);
     REQUIRE_FALSE(late.error.has_value());
     REQUIRE(late.result.has_value());
-    REQUIRE(late.result->operationId == completed.id);
-    REQUIRE(late.result->alreadyTerminal);
-    REQUIRE(late.result->status == OperationStatus::Completed);
+    REQUIRE(requireValue(late.result).operationId == completed.id);
+    REQUIRE(requireValue(late.result).alreadyTerminal);
+    REQUIRE(requireValue(late.result).status == OperationStatus::Completed);
     REQUIRE(asyncObserve(session, completed).status == OperationStatus::Completed);   // the cancel changed nothing
     REQUIRE(completedTerminalEvents == 1u);
     REQUIRE(FixtureTestAccess::views(controller).selectedTab == kAsyncAboutTab);
@@ -435,7 +442,7 @@ TEST_CASE("KrateDemoFixture_CancelPath", "[krate-demo][fixture][async]") {
     const Presentation::CancelResponse unknown = session.cancel(completed.id + 1000u);
     REQUIRE_FALSE(unknown.result.has_value());
     REQUIRE(unknown.error.has_value());
-    REQUIRE(unknown.error->code == ErrorCode::InvalidActionArguments);
+    REQUIRE(requireValue(unknown.error).code == ErrorCode::InvalidActionArguments);
 
     guard.requireClean();
 }
@@ -455,7 +462,7 @@ TEST_CASE("KrateDemoFixture_FailurePaths", "[krate-demo][fixture][async]") {
     seams.failApplyOn = std::string(kAsyncAboutTab);
     const Presentation::ActionResponse failing = session.perform(asyncAction(kAsyncAboutTab, ActionType::Select));
     REQUIRE_FALSE(failing.error.has_value());
-    AsyncTrace failed{failing.operationId, {}};
+    AsyncTrace failed{.id = failing.operationId, .statuses = {}};
     failed.see(failing.status);
     REQUIRE(isQueuedStatus(failing.status));
     {
@@ -470,13 +477,13 @@ TEST_CASE("KrateDemoFixture_FailurePaths", "[krate-demo][fixture][async]") {
 
     REQUIRE(failedRecord.status == OperationStatus::Failed);
     REQUIRE(failedRecord.error.has_value());
-    REQUIRE(failedRecord.error->code == ErrorCode::ActionExecutionFailed);
+    REQUIRE(requireValue(failedRecord.error).code == ErrorCode::ActionExecutionFailed);
     REQUIRE(FixtureTestAccess::views(controller).selectedTab == kAsyncControlsTab);
     REQUIRE(failedEvents.size() == 1u);
     REQUIRE(failedEvents.front().type == EventType::ActionFailed);
     REQUIRE(failedEvents.front().status == std::optional<OperationStatus>(OperationStatus::Failed));
     REQUIRE(failedEvents.front().error.has_value());
-    REQUIRE(failedEvents.front().error->code == ErrorCode::ActionExecutionFailed);
+    REQUIRE(requireValue(failedEvents.front().error).code == ErrorCode::ActionExecutionFailed);
     REQUIRE(asyncEventsOf(events, failed.id, false).empty());
     requireStateEqualsViews(session);
 
@@ -485,7 +492,7 @@ TEST_CASE("KrateDemoFixture_FailurePaths", "[krate-demo][fixture][async]") {
     applyOneSelect(session);
     const Presentation::ActionResponse hidden =
         session.perform(asyncAction(kAsyncGainControl, ActionType::Highlight));
-    AsyncTrace unavailable{hidden.operationId, {}};
+    AsyncTrace unavailable{.id = hidden.operationId, .statuses = {}};
     unavailable.see(hidden.status);
     {
         const AsyncHangWatchdog watchdog("drain after the element_unavailable request");
@@ -499,7 +506,7 @@ TEST_CASE("KrateDemoFixture_FailurePaths", "[krate-demo][fixture][async]") {
 
     REQUIRE(hidden.status == OperationStatus::Failed);   // returned at once from the snapshot (FR-031 step 7)
     REQUIRE(hidden.error.has_value());
-    REQUIRE(hidden.error->code == ErrorCode::ElementUnavailable);
+    REQUIRE(requireValue(hidden.error).code == ErrorCode::ElementUnavailable);
     const FixtureViewState views = FixtureTestAccess::views(controller);
     REQUIRE(views.selectedTab == kAsyncAboutTab);
     REQUIRE(views.highlighted.empty());
@@ -546,14 +553,14 @@ TEST_CASE("KrateDemoFixture_OperationRecords", "[krate-demo][fixture][async]") {
     const Presentation::OperationStatusResponse oldest = session.status(ids.front());
     REQUIRE_FALSE(oldest.result.has_value());
     REQUIRE(oldest.error.has_value());
-    REQUIRE(oldest.error->code == ErrorCode::InvalidActionArguments);
+    REQUIRE(requireValue(oldest.error).code == ErrorCode::InvalidActionArguments);
     for (std::size_t i = 1; i < ids.size(); ++i) {
         const Presentation::OperationStatusResponse kept = session.status(ids[i]);
         INFO("operation " << ids[i]);
         REQUIRE_FALSE(kept.error.has_value());
         REQUIRE(kept.result.has_value());
-        REQUIRE(kept.result->operationId == ids[i]);
-        REQUIRE(kept.result->status == OperationStatus::Completed);
+        REQUIRE(requireValue(kept.result).operationId == ids[i]);
+        REQUIRE(requireValue(kept.result).status == OperationStatus::Completed);
     }
     requireStateEqualsViews(session);
 
@@ -586,13 +593,13 @@ TEST_CASE("KrateDemoFixture_PendingLimit", "[krate-demo][fixture][async]") {
     const Presentation::ActionResponse rejected = session.perform(asyncAction(kAsyncAboutTab, ActionType::Select));
     REQUIRE(rejected.status == OperationStatus::Failed);
     REQUIRE(rejected.error.has_value());
-    REQUIRE(rejected.error->code == ErrorCode::ActionExecutionFailed);
-    REQUIRE(rejected.error->reason.has_value());
-    REQUIRE(*rejected.error->reason == "too_many_pending_operations");
+    REQUIRE(requireValue(rejected.error).code == ErrorCode::ActionExecutionFailed);
+    REQUIRE(requireValue(rejected.error).reason.has_value());
+    REQUIRE(*requireValue(rejected.error).reason == "too_many_pending_operations");
 
     const Presentation::LifecycleResponse lifecycle = session.lifecycle();
     REQUIRE(lifecycle.result.has_value());
-    REQUIRE(lifecycle.result->nonTerminalOperations == static_cast<std::int64_t>(kLimit));
+    REQUIRE(std::cmp_equal(requireValue(lifecycle.result).nonTerminalOperations, kLimit));
     // Nothing applied: the snapshot still equals the unchanged views.
     REQUIRE(FixtureTestAccess::views(controller).selectedTab == kAsyncControlsTab);
     requireStateEqualsViews(session);
@@ -601,8 +608,8 @@ TEST_CASE("KrateDemoFixture_PendingLimit", "[krate-demo][fixture][async]") {
         const AsyncHangWatchdog watchdog("drain of the 256 queued operations");
         session.drain();
     }
-    AsyncTrace first{ids.front(), {}};
-    AsyncTrace last{ids.back(), {}};
+    AsyncTrace first{.id = ids.front(), .statuses = {}};
+    AsyncTrace last{.id = ids.back(), .statuses = {}};
     REQUIRE(asyncObserve(session, first).status == OperationStatus::Completed);
     REQUIRE(asyncObserve(session, last).status == OperationStatus::Completed);
     REQUIRE(FixtureTestAccess::views(controller).selectedTab == kAsyncControlsTab);   // the 256th selected it
@@ -616,7 +623,7 @@ TEST_CASE("KrateDemoFixture_PendingLimit", "[krate-demo][fixture][async]") {
         const AsyncHangWatchdog watchdog("final drain of the pending-limit case");
         session.drain();
     }
-    AsyncTrace after{accepted.operationId, {}};
+    AsyncTrace after{.id = accepted.operationId, .statuses = {}};
     REQUIRE(asyncObserve(session, after).status == OperationStatus::Completed);
     REQUIRE(FixtureTestAccess::views(controller).selectedTab == kAsyncAboutTab);
     requireStateEqualsViews(session);
@@ -637,7 +644,7 @@ TEST_CASE("KrateDemoFixture_QueriesFromSnapshot", "[krate-demo][fixture][async]"
     const Presentation::ActionResponse queued = session.perform(asyncAction(kAsyncAboutTab, ActionType::Select));
     REQUIRE_FALSE(queued.error.has_value());
     REQUIRE(isQueuedStatus(queued.status));
-    AsyncTrace trace{queued.operationId, {}};
+    AsyncTrace trace{.id = queued.operationId, .statuses = {}};
 
     // The test thread is the UI thread and no drain runs: a query that waited for the queue would never return.
     Presentation::StateReport before;
@@ -758,7 +765,7 @@ TEST_CASE("KrateDemoFixture_NestedDrainDuringApply", "[krate-demo][fixture][asyn
 
     const std::array<OperationId, 3> ids = {a.operationId, b.operationId, nested.c.operationId};
     for (const OperationId id : ids) {
-        AsyncTrace trace{id, {}};
+        AsyncTrace trace{.id = id, .statuses = {}};
         INFO("operation " << id);
         REQUIRE(asyncObserve(session, trace).status == OperationStatus::Completed);
     }

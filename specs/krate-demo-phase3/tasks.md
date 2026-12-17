@@ -2126,8 +2126,10 @@ before this task returns):
    `"C:/Program Files/CMake/bin/cmake.exe" --preset windows-ninja -DKRATE_PRESENTATION_API=ON -DVSTWORK_COPY_TO_VST3_FOLDER=OFF -DVSTWORK_INSTALL_PRESETS=OFF`
    (if it reports no compiler, return "blocked" naming the missing environment); then
    `node specs/krate-demo-phase3/evidence/tidy-vacuity-check.mjs --db build/windows-ninja/compile_commands.json` exits 0.
-   Then `pwsh -NoProfile -File tools/run-clang-tidy.ps1 -Target krate-demo -BuildDir build/windows-ninja -Jobs 4` and
-   `-Target shared` (changed files, no `-Quiet`, no `-Full`), each to a log; `tidy-vacuity-check.mjs --log <log>`
+   Then `pwsh -NoProfile -File tools/run-clang-tidy.ps1 -Target krate-demo -BuildDir build/windows-ninja -Jobs 4 -Base 45f567b0`
+   and `-Target shared` with the same `-Base` (changed files, no `-Quiet`, no `-Full`), each to a log. `-Base 45f567b0`,
+   the phase base: groups 1 to 16 were committed at 3498ba8d (the user's pause, 2026-12-16), so "since HEAD" no longer
+   holds the phase's files; `tidy-vacuity-check.mjs --log <log>`
    exits 0 on both; each "Warnings:" line reads 0 (SC-010). Write `records/tidy.md`.
 2. Lints: `node tools/lint-serial-test-runs.js`, `node tools/lint-test-scope.js`, `node tools/lint-tidy-scope.js`,
    `node tools/lint-odr.js`, `node tools/lint-plugin-editor-baseline.js`, `node tools/lint-plugin-state-paths.js`,
@@ -2140,8 +2142,8 @@ before this task returns):
    (SC-012), `node specs/krate-demo-phase3/evidence/check-case-list-and-hashes.mjs --cases --hashes` (SC-002, SC-022),
    `node specs/krate-demo-phase3/evidence/fr117-sentence-check.mjs` (SC-029).
 4. Gates of record, exactly as the spec writes them, one after the other: SC-002
-   `node tools/run-gate.js --share 4 --bin build/krate-demo-probes/bin/Release --filter '[krate-demo]~[.]~[performance]~[long]' krate_demo_fixture_tests`
-   and SC-003 `node tools/run-gate.js --share 4 --bin build/krate-demo-probes/bin/Release --filter '[presentation]~[.]~[long]~[performance]' shared_tests`;
+   `node tools/run-gate.js --share 4 --bin build/krate-demo-probes/bin/Release --base 45f567b0 --filter '[krate-demo]~[.]~[performance]~[long]~[perf]~[benchmark]~[!benchmark]' krate_demo_fixture_tests`
+   and SC-003 `node tools/run-gate.js --share 4 --bin build/krate-demo-probes/bin/Release --base 45f567b0 --filter '[presentation]~[.]~[long]~[performance]~[perf]~[benchmark]~[!benchmark]' shared_tests`;
    each `GATE GREEN` line quoted. `shared_tests.exe --list-tests "[presentation]"` in the phase tree appended to
    `sc-026-off-tree.txt` (every Phase 2 and Phase 3 case).
 5. SC-028 positive control on the v1 bundle: `node tools/check-presentation-absent.js build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3`

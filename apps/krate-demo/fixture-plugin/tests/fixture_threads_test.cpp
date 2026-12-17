@@ -8,6 +8,7 @@
 // their results back to the test thread, which asserts. The test thread is the plugin's UI thread (DS7: the thread that
 // called initialize) and drains explicitly (DS6).
 
+#include "fixture_test_optional.h"
 #include "fixture_test_support.h"
 
 #include "fixture_ids.h"
@@ -256,8 +257,8 @@ bool elementVisible(FixtureSession& session, const std::string& elementId) {
     query.elementIds = std::vector<std::string>{elementId};
     const Presentation::StateResponse response = session.state(query);
     REQUIRE(response.result.has_value());
-    REQUIRE(response.result->state.elements.size() == 1u);
-    return response.result->state.elements.front().state.visible.value_or(false);
+    REQUIRE(requireValue(response.result).state.elements.size() == 1u);
+    return requireValue(response.result).state.elements.front().state.visible.value_or(false);
 }
 
 // A controls-page element is hidden while the about page is shown; the controls tab is always visible.
@@ -278,8 +279,8 @@ void makeVisible(FixtureSession& session, const std::string& elementId) {
 class ThreadsProcessHost {
 public:
     explicit ThreadsProcessHost(FixtureProcessor& processor) : processor_(processor), changes_(2) {
-        Steinberg::Vst::ProcessSetup setup{Steinberg::Vst::kRealtime, Steinberg::Vst::kSample32, kBlockSamples,
-                                           kSampleRate};
+        Steinberg::Vst::ProcessSetup setup{.processMode = Steinberg::Vst::kRealtime, .symbolicSampleSize = Steinberg::Vst::kSample32, .maxSamplesPerBlock = kBlockSamples,
+                                           .sampleRate = kSampleRate};
         REQUIRE(processor_.setupProcessing(setup) == kResultOk);
         REQUIRE(processor_.setActive(true) == kResultOk);
         active_ = true;
@@ -291,12 +292,12 @@ public:
         data_.inputParameterChanges = &changes_;
         for (int32 c = 0; c < data_.inputs[0].numChannels; ++c)
             std::fill_n(data_.inputs[0].channelBuffers32[c], kBlockSamples, 0.25f);
-        static_cast<void>(processor_.setProcessing(true));   // AudioEffect answers kNotImplemented; not a precondition
+        static_cast<void>(processor_.setProcessing(1u));   // AudioEffect answers kNotImplemented; not a precondition
     }
     ~ThreadsProcessHost() {
-        static_cast<void>(processor_.setProcessing(false));
+        static_cast<void>(processor_.setProcessing(0u));
         if (active_)
-            static_cast<void>(processor_.setActive(false));
+            static_cast<void>(processor_.setActive(0u));
     }
     ThreadsProcessHost(const ThreadsProcessHost&) = delete;
     ThreadsProcessHost& operator=(const ThreadsProcessHost&) = delete;
@@ -373,7 +374,7 @@ public:
                 return {};
             std::this_thread::yield();
         }
-        return {true, callsBefore_, callsAfter_};
+        return {.carried = true, .callsBefore = callsBefore_, .callsAfter = callsAfter_};
     }
 
 private:
@@ -450,27 +451,27 @@ ProcessorStateValues decodeProcessorState(std::string bytes) {
 }
 
 void printOwnDs7Line(std::string_view caseName, std::uint64_t checkedDelta, std::uint64_t violationDelta) {
-    std::cout << "P3-04-RESULT {\"case\":\"" << caseName << "\",\"checkedDelta\":" << checkedDelta
-              << ",\"violationDelta\":" << violationDelta << ",\"mode\":\"own\"}" << std::endl;
+    std::cout << R"(P3-04-RESULT {"case":")" << caseName << R"(","checkedDelta":)" << checkedDelta
+              << ",\"violationDelta\":" << violationDelta << R"(,"mode":"own"})" << '\n';
 }
 
 constexpr std::array<IssueStep, 2> kAlternatingSelects{{
-    {"main.about_tab", ActionType::Select, false},
-    {"main.controls_tab", ActionType::Select, false},
+    {.elementId = "main.about_tab", .action = ActionType::Select, .settleAfter = false},
+    {.elementId = "main.controls_tab", .action = ActionType::Select, .settleAfter = false},
 }};
 
 // FR-090's mutating operations. The controls-page operations are checked against the snapshot when they are issued
 // (step 7, element available), so the cycle settles after selecting the controls tab: the selection is applied and
 // published before the first controls-page request. Every other operation is pipelined (at most K in flight).
 constexpr std::array<IssueStep, 8> kFr090Cycle{{
-    {"main.controls_tab", ActionType::Select, true},
-    {"controls.mode_popup", ActionType::Open, false},
-    {"controls.gain_control", ActionType::Highlight, false},
-    {"controls.gain_control.tooltip", ActionType::ShowTooltip, false},
-    {"controls.gain_control.tooltip", ActionType::HideTooltip, false},
-    {"controls.gain_control", ActionType::ClearHighlight, false},
-    {"controls.mode_popup", ActionType::Close, false},
-    {"main.about_tab", ActionType::Select, false},
+    {.elementId = "main.controls_tab", .action = ActionType::Select, .settleAfter = true},
+    {.elementId = "controls.mode_popup", .action = ActionType::Open, .settleAfter = false},
+    {.elementId = "controls.gain_control", .action = ActionType::Highlight, .settleAfter = false},
+    {.elementId = "controls.gain_control.tooltip", .action = ActionType::ShowTooltip, .settleAfter = false},
+    {.elementId = "controls.gain_control.tooltip", .action = ActionType::HideTooltip, .settleAfter = false},
+    {.elementId = "controls.gain_control", .action = ActionType::ClearHighlight, .settleAfter = false},
+    {.elementId = "controls.mode_popup", .action = ActionType::Close, .settleAfter = false},
+    {.elementId = "main.about_tab", .action = ActionType::Select, .settleAfter = false},
 }};
 
 } // namespace
@@ -580,7 +581,7 @@ TEST_CASE("KrateDemoFixture_AudioThreadTakesNoPresentationLock", "[krate-demo][f
         REQUIRE(audio.audioThread() != std::this_thread::get_id());
         const std::uint64_t blocksAtStart = audio.blocks();
         result = runIssuerWhileDraining(
-            session, FixtureIssuerOptions{kIssuerOperations, static_cast<int>(kIssuerMaxInFlight), kHangGuard});
+            session, FixtureIssuerOptions{.operations = kIssuerOperations, .maxInFlight = static_cast<int>(kIssuerMaxInFlight), .hangGuard = kHangGuard});
         blocksDuringRun = audio.blocks() - blocksAtStart;
         audio.stop();
         REQUIRE_FALSE(audio.processFailed());
@@ -772,18 +773,18 @@ TEST_CASE("KrateDemoFixture_PresentationDoesNotChangeParameters", "[krate-demo][
     const Presentation::SchemaResponse schema = session.schema();
     REQUIRE(schema.result.has_value());
     std::optional<std::string> style;
-    if (!schema.result->highlightStyles.empty())
-        style = schema.result->highlightStyles.front();
+    if (!requireValue(schema.result).highlightStyles.empty())
+        style = requireValue(schema.result).highlightStyles.front();
 
     int swept = 0;
-    for (const Presentation::ElementDefinition& element : schema.result->elements) {
+    for (const Presentation::ElementDefinition& element : requireValue(schema.result).elements) {
         for (const ActionType action : element.actions) {
             makeVisible(session, element.elementId);
             Presentation::ActionRequest request;
             request.elementId = element.elementId;
             request.action = action;
             if (action == ActionType::Highlight && style)
-                request.arguments = Presentation::HighlightArguments{style, std::nullopt};
+                request.arguments = Presentation::HighlightArguments{.style = style, .durationMs = std::nullopt};
             performAndComplete(session, request);
             requireUnchanged();
             ++swept;

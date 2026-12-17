@@ -96,8 +96,8 @@ private:
 
     // Any thread.
     [[nodiscard]] std::chrono::steady_clock::time_point now() const;
-    [[nodiscard]] std::chrono::steady_clock::time_point deadlineFor(std::chrono::steady_clock::time_point enqueued,
-                                                                    std::optional<std::int64_t> timeoutMs) const;
+    [[nodiscard]] static std::chrono::steady_clock::time_point deadlineFor(std::chrono::steady_clock::time_point enqueued,
+                                                                           std::optional<std::int64_t> timeoutMs);
     Presentation::OperationId failAtOnce(Presentation::OperationKind kind, const Presentation::PresentationError& error,
                                          OperationNote note);
     void storeNote(OperationNote note);

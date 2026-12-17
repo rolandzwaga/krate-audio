@@ -36,7 +36,7 @@ struct ApiVersion {
     std::uint32_t minor = 0;
     friend constexpr auto operator<=>(const ApiVersion&, const ApiVersion&) = default;
 };
-inline constexpr ApiVersion kApiVersion{1, 0};
+inline constexpr ApiVersion kApiVersion{.major = 1, .minor = 0};
 
 struct VersionRange {          // wire {"min", "max"} (FR-013); min/max are never followed by '(' here
     ApiVersion min;
@@ -502,15 +502,7 @@ namespace detail {
 }
 // True for a non-empty token of '0' to '9' only.
 [[nodiscard]] constexpr bool presentationTokenIsDigits(std::string_view token) noexcept {
-    if (token.empty()) {
-        return false;
-    }
-    for (const char c : token) {
-        if (c < '0' || c > '9') {
-            return false;
-        }
-    }
-    return true;
+    return !token.empty() && token.find_first_not_of("0123456789") == std::string_view::npos;
 }
 // FR-002 for one segment: 1 to 48 of [a-z0-9_], first a-z, no "__", no trailing '_'; rule 1 no run of three digits;
 // over the '_'-separated tokens, rule 2 no token [xywh][0-9]+ and rule 3 no two consecutive all-digit tokens; rule 4
@@ -757,7 +749,7 @@ struct NegotiationOutcome {
 // min <= max
 [[nodiscard]] constexpr std::optional<ValidationFailure> validateVersionRange(const VersionRange& range) noexcept {
     if (range.min > range.max) {
-        return ValidationFailure{ErrorCode::InvalidActionArguments, "min", "above_max"};
+        return ValidationFailure{.code = ErrorCode::InvalidActionArguments, .field = "min", .reason = "above_max"};
     }
     return std::nullopt;
 }
@@ -792,68 +784,68 @@ struct NegotiationOutcome {
     namespace L = PresentationLimits;
     constexpr ErrorCode kCode = ErrorCode::InvalidActionArguments;
     if (!isValidElementId(d.elementId)) {
-        return ValidationFailure{kCode, "elementId", "bad_grammar"};
+        return ValidationFailure{.code = kCode, .field = "elementId", .reason = "bad_grammar"};
     }
     if (toWireName(d.type).empty()) {
-        return ValidationFailure{kCode, "type", "out_of_range"};
+        return ValidationFailure{.code = kCode, .field = "type", .reason = "out_of_range"};
     }
     const std::size_t labelLength = detail::presentationCodePointCount(d.label);
     if (labelLength < L::kMinLabelLength) {
-        return ValidationFailure{kCode, "label", "too_short"};
+        return ValidationFailure{.code = kCode, .field = "label", .reason = "too_short"};
     }
     if (labelLength > L::kMaxLabelLength) {
-        return ValidationFailure{kCode, "label", "too_long"};
+        return ValidationFailure{.code = kCode, .field = "label", .reason = "too_long"};
     }
     if (d.description.has_value() && detail::presentationCodePointCount(*d.description) > L::kMaxDescriptionLength) {
-        return ValidationFailure{kCode, "description", "too_long"};
+        return ValidationFailure{.code = kCode, .field = "description", .reason = "too_long"};
     }
     if (d.parent.has_value()) {
         if (!isValidElementId(*d.parent)) {
-            return ValidationFailure{kCode, "parent", "bad_grammar"};
+            return ValidationFailure{.code = kCode, .field = "parent", .reason = "bad_grammar"};
         }
         if (*d.parent == d.elementId) {
-            return ValidationFailure{kCode, "parent", "self_parent"};
+            return ValidationFailure{.code = kCode, .field = "parent", .reason = "self_parent"};
         }
     } else if (d.type == ElementType::Tooltip) {
-        return ValidationFailure{kCode, "parent", "missing"};
+        return ValidationFailure{.code = kCode, .field = "parent", .reason = "missing"};
     }
     unsigned seenActions = 0;
     for (const ActionType action : d.actions) {
         if (toWireName(action).empty()) {
-            return ValidationFailure{kCode, "actions[]", "out_of_range"};
+            return ValidationFailure{.code = kCode, .field = "actions[]", .reason = "out_of_range"};
         }
         const unsigned bit = 1u << static_cast<unsigned>(action);
         if ((seenActions & bit) != 0u) {
-            return ValidationFailure{kCode, "actions[]", "duplicate"};
+            return ValidationFailure{.code = kCode, .field = "actions[]", .reason = "duplicate"};
         }
         seenActions |= bit;
         if (!isActionAllowedForType(d.type, action)) {
-            return ValidationFailure{kCode, "actions[]", "not_allowed_for_type"};
+            return ValidationFailure{.code = kCode, .field = "actions[]", .reason = "not_allowed_for_type"};
         }
     }
     if (d.relatedParameters.size() > L::kMaxRelatedParameters) {
-        return ValidationFailure{kCode, "relatedParameters", "too_many"};
+        return ValidationFailure{.code = kCode, .field = "relatedParameters", .reason = "too_many"};
     }
     for (const std::string& parameter : d.relatedParameters) {
         if (!isValidElementId(parameter)) {
-            return ValidationFailure{kCode, "relatedParameters[]", "bad_grammar"};
+            return ValidationFailure{.code = kCode, .field = "relatedParameters[]", .reason = "bad_grammar"};
         }
     }
     if (d.tags.size() > L::kMaxTags) {
-        return ValidationFailure{kCode, "tags", "too_many"};
+        return ValidationFailure{.code = kCode, .field = "tags", .reason = "too_many"};
     }
     for (const std::string& tag : d.tags) {
         if (!isValidSegmentId(tag)) {
-            return ValidationFailure{kCode, "tags[]", "bad_grammar"};
+            return ValidationFailure{.code = kCode, .field = "tags[]", .reason = "bad_grammar"};
         }
     }
     if (d.defaultState.has_value()) {
         if (d.defaultState->selected.has_value() && d.type != ElementType::Tab) {
-            return ValidationFailure{kCode, "default.selected", "wrong_type"};
+            return ValidationFailure{.code = kCode, .field = "default.selected", .reason = "wrong_type"};
         }
         if (d.defaultState->expanded.has_value() && d.type != ElementType::Panel &&
             d.type != ElementType::Section) {
-            return ValidationFailure{kCode, "default.expanded", "wrong_type"};
+            return ValidationFailure{.code = kCode, .field = "default.expanded", .reason = "wrong_type"};
         }
     }
     return std::nullopt;
@@ -869,17 +861,17 @@ struct NegotiationOutcome {
     namespace L = PresentationLimits;
     constexpr ErrorCode kCode = ErrorCode::InvalidActionArguments;
     if (!isValidSegmentId(s.pluginId)) {
-        return ValidationFailure{kCode, "pluginId", "bad_grammar"};
+        return ValidationFailure{.code = kCode, .field = "pluginId", .reason = "bad_grammar"};
     }
     if (s.schemaRevision < L::kMinSchemaNumber || s.schemaRevision > L::kMaxSchemaNumber) {
-        return ValidationFailure{kCode, "schemaRevision", "out_of_range"};
+        return ValidationFailure{.code = kCode, .field = "schemaRevision", .reason = "out_of_range"};
     }
     if (s.schemaGeneration < L::kMinSchemaNumber || s.schemaGeneration > L::kMaxSchemaNumber) {
-        return ValidationFailure{kCode, "schemaGeneration", "out_of_range"};
+        return ValidationFailure{.code = kCode, .field = "schemaGeneration", .reason = "out_of_range"};
     }
     const std::size_t count = s.elements.size();
     if (count > L::kMaxSchemaElements) {
-        return ValidationFailure{kCode, "elements", "too_many"};
+        return ValidationFailure{.code = kCode, .field = "elements", .reason = "too_many"};
     }
     for (const ElementDefinition& element : s.elements) {
         if (auto failure = validateElementDefinition(element)) {
@@ -889,7 +881,7 @@ struct NegotiationOutcome {
     for (std::size_t i = 0; i < count; ++i) {
         for (std::size_t j = i + 1; j < count; ++j) {
             if (s.elements[i].elementId == s.elements[j].elementId) {
-                return ValidationFailure{kCode, "elements[].id", "duplicate"};
+                return ValidationFailure{.code = kCode, .field = "elements[].id", .reason = "duplicate"};
             }
         }
     }
@@ -908,7 +900,7 @@ struct NegotiationOutcome {
             ++j;
         }
         if (j == count) {
-            return ValidationFailure{kCode, "elements[].parent", "unknown_parent"};
+            return ValidationFailure{.code = kCode, .field = "elements[].parent", .reason = "unknown_parent"};
         }
         parentIndex[i] = static_cast<std::uint16_t>(j);
     }
@@ -923,7 +915,7 @@ struct NegotiationOutcome {
             j = parentIndex[j];
         }
         if (j != kNoParent && visitMark[j] == 1u) {
-            return ValidationFailure{kCode, "elements[].parent", "cycle"};
+            return ValidationFailure{.code = kCode, .field = "elements[].parent", .reason = "cycle"};
         }
         j = static_cast<std::uint16_t>(i);
         while (j != kNoParent && visitMark[j] == 1u) {
@@ -955,30 +947,30 @@ struct NegotiationOutcome {
         const std::size_t defaults =
             parentIndex[i] == kNoParent ? topLevelDefaults : static_cast<std::size_t>(groupDefaults[parentIndex[i]]);
         if (defaults == 0) {
-            return ValidationFailure{kCode, "elements[].default.selected", "no_group_default"};
+            return ValidationFailure{.code = kCode, .field = "elements[].default.selected", .reason = "no_group_default"};
         }
         if (defaults > 1) {
-            return ValidationFailure{kCode, "elements[].default.selected", "multiple_group_defaults"};
+            return ValidationFailure{.code = kCode, .field = "elements[].default.selected", .reason = "multiple_group_defaults"};
         }
     }
 
     if (s.highlightStyles.size() > L::kMaxHighlightStyles) {
-        return ValidationFailure{kCode, "highlightStyles", "too_many"};
+        return ValidationFailure{.code = kCode, .field = "highlightStyles", .reason = "too_many"};
     }
     bool hasDemoFocus = false;
     for (std::size_t i = 0; i < s.highlightStyles.size(); ++i) {
         if (!isValidSegmentId(s.highlightStyles[i])) {
-            return ValidationFailure{kCode, "highlightStyles[]", "bad_grammar"};
+            return ValidationFailure{.code = kCode, .field = "highlightStyles[]", .reason = "bad_grammar"};
         }
         for (std::size_t j = 0; j < i; ++j) {
             if (s.highlightStyles[j] == s.highlightStyles[i]) {
-                return ValidationFailure{kCode, "highlightStyles[]", "duplicate"};
+                return ValidationFailure{.code = kCode, .field = "highlightStyles[]", .reason = "duplicate"};
             }
         }
         hasDemoFocus = hasDemoFocus || s.highlightStyles[i] == "demo_focus";
     }
     if (s.capabilities.hasCapability(Capability::Highlighting) && !hasDemoFocus) {
-        return ValidationFailure{kCode, "highlightStyles", "missing_demo_focus"};
+        return ValidationFailure{.code = kCode, .field = "highlightStyles", .reason = "missing_demo_focus"};
     }
 
     unsigned elementActions = 0;
@@ -986,7 +978,7 @@ struct NegotiationOutcome {
         for (const ActionType action : element.actions) {
             const std::optional<Capability> capability = capabilityForAction(element.type, action);
             if (!capability.has_value() || !s.capabilities.hasCapability(*capability)) {
-                return ValidationFailure{kCode, "capabilities", "missing_for_action"};
+                return ValidationFailure{.code = kCode, .field = "capabilities", .reason = "missing_for_action"};
             }
             elementActions |= 1u << static_cast<unsigned>(action);
         }
@@ -994,12 +986,12 @@ struct NegotiationOutcome {
     unsigned advertisedActions = 0;
     for (const ActionType action : s.actionTypes) {
         if (toWireName(action).empty()) {
-            return ValidationFailure{kCode, "actionTypes[]", "out_of_range"};
+            return ValidationFailure{.code = kCode, .field = "actionTypes[]", .reason = "out_of_range"};
         }
         advertisedActions |= 1u << static_cast<unsigned>(action);
     }
     if (advertisedActions != elementActions) {
-        return ValidationFailure{kCode, "actionTypes", "not_union"};
+        return ValidationFailure{.code = kCode, .field = "actionTypes", .reason = "not_union"};
     }
     return std::nullopt;
 }
@@ -1009,37 +1001,37 @@ struct NegotiationOutcome {
     namespace L = PresentationLimits;
     constexpr ErrorCode kCode = ErrorCode::InvalidActionArguments;
     if (!isValidSegmentId(c.pluginId)) {
-        return ValidationFailure{kCode, "pluginId", "bad_grammar"};
+        return ValidationFailure{.code = kCode, .field = "pluginId", .reason = "bad_grammar"};
     }
     if (c.highlightStyles.size() > L::kMaxHighlightStyles) {
-        return ValidationFailure{kCode, "highlightStyles", "too_many"};
+        return ValidationFailure{.code = kCode, .field = "highlightStyles", .reason = "too_many"};
     }
     bool hasDemoFocus = false;
     for (std::size_t i = 0; i < c.highlightStyles.size(); ++i) {
         if (!isValidSegmentId(c.highlightStyles[i])) {
-            return ValidationFailure{kCode, "highlightStyles[]", "bad_grammar"};
+            return ValidationFailure{.code = kCode, .field = "highlightStyles[]", .reason = "bad_grammar"};
         }
         for (std::size_t j = 0; j < i; ++j) {
             if (c.highlightStyles[j] == c.highlightStyles[i]) {
-                return ValidationFailure{kCode, "highlightStyles[]", "duplicate"};
+                return ValidationFailure{.code = kCode, .field = "highlightStyles[]", .reason = "duplicate"};
             }
         }
         hasDemoFocus = hasDemoFocus || c.highlightStyles[i] == "demo_focus";
     }
     if (c.capabilities.hasCapability(Capability::Highlighting) && !hasDemoFocus) {
-        return ValidationFailure{kCode, "highlightStyles", "missing_demo_focus"};
+        return ValidationFailure{.code = kCode, .field = "highlightStyles", .reason = "missing_demo_focus"};
     }
     if (c.maxHighlights < L::kMinSimultaneousHighlights || c.maxHighlights > L::kMaxSimultaneousHighlights) {
-        return ValidationFailure{kCode, "maxHighlights", "out_of_range"};
+        return ValidationFailure{.code = kCode, .field = "maxHighlights", .reason = "out_of_range"};
     }
     unsigned seenOperations = 0;
     for (const PresentationOperation operation : c.editorIndependentOperations) {
         if (toWireName(operation).empty()) {
-            return ValidationFailure{kCode, "editorIndependentOperations[]", "out_of_range"};
+            return ValidationFailure{.code = kCode, .field = "editorIndependentOperations[]", .reason = "out_of_range"};
         }
         const unsigned bit = 1u << static_cast<unsigned>(operation);
         if ((seenOperations & bit) != 0u) {
-            return ValidationFailure{kCode, "editorIndependentOperations[]", "duplicate"};
+            return ValidationFailure{.code = kCode, .field = "editorIndependentOperations[]", .reason = "duplicate"};
         }
         seenOperations |= bit;
     }
@@ -1053,11 +1045,11 @@ struct NegotiationOutcome {
         return std::nullopt;
     }
     if (q.elementIds->size() > PresentationLimits::kMaxStateQueryElements) {
-        return ValidationFailure{kCode, "elementIds", "too_many"};
+        return ValidationFailure{.code = kCode, .field = "elementIds", .reason = "too_many"};
     }
     for (const std::string& elementId : *q.elementIds) {
         if (!isValidElementId(elementId)) {
-            return ValidationFailure{kCode, "elementIds[]", "bad_grammar"};
+            return ValidationFailure{.code = kCode, .field = "elementIds[]", .reason = "bad_grammar"};
         }
     }
     return std::nullopt;
@@ -1069,10 +1061,10 @@ struct NegotiationOutcome {
     namespace L = PresentationLimits;
     constexpr ErrorCode kCode = ErrorCode::InvalidActionArguments;
     if (a.style.has_value() && !isValidSegmentId(*a.style)) {
-        return ValidationFailure{kCode, "arguments.style", "bad_grammar"};
+        return ValidationFailure{.code = kCode, .field = "arguments.style", .reason = "bad_grammar"};
     }
     if (a.durationMs.has_value() && (*a.durationMs < L::kMinDurationMs || *a.durationMs > L::kMaxDurationMs)) {
-        return ValidationFailure{kCode, "arguments.durationMs", "out_of_range"};
+        return ValidationFailure{.code = kCode, .field = "arguments.durationMs", .reason = "out_of_range"};
     }
     return std::nullopt;
 }
@@ -1083,14 +1075,14 @@ struct NegotiationOutcome {
     namespace L = PresentationLimits;
     constexpr ErrorCode kCode = ErrorCode::InvalidActionArguments;
     if (!isValidElementId(r.elementId)) {
-        return ValidationFailure{kCode, "elementId", "bad_grammar"};
+        return ValidationFailure{.code = kCode, .field = "elementId", .reason = "bad_grammar"};
     }
     if (toWireName(r.action).empty()) {
-        return ValidationFailure{kCode, "action", "out_of_range"};
+        return ValidationFailure{.code = kCode, .field = "action", .reason = "out_of_range"};
     }
     if (r.arguments.has_value()) {
         if (r.action != ActionType::Highlight) {
-            return ValidationFailure{kCode, "arguments", "not_allowed"};
+            return ValidationFailure{.code = kCode, .field = "arguments", .reason = "not_allowed"};
         }
         if (auto failure = validateHighlightArguments(*r.arguments)) {
             return failure;
@@ -1098,14 +1090,14 @@ struct NegotiationOutcome {
     }
     if (r.schemaRevision.has_value() &&
         (*r.schemaRevision < L::kMinSchemaNumber || *r.schemaRevision > L::kMaxSchemaNumber)) {
-        return ValidationFailure{kCode, "schemaRevision", "out_of_range"};
+        return ValidationFailure{.code = kCode, .field = "schemaRevision", .reason = "out_of_range"};
     }
     if (r.schemaGeneration.has_value() &&
         (*r.schemaGeneration < L::kMinSchemaNumber || *r.schemaGeneration > L::kMaxSchemaNumber)) {
-        return ValidationFailure{kCode, "schemaGeneration", "out_of_range"};
+        return ValidationFailure{.code = kCode, .field = "schemaGeneration", .reason = "out_of_range"};
     }
     if (r.timeoutMs.has_value() && (*r.timeoutMs < L::kMinTimeoutMs || *r.timeoutMs > L::kMaxTimeoutMs)) {
-        return ValidationFailure{kCode, "timeoutMs", "out_of_range"};
+        return ValidationFailure{.code = kCode, .field = "timeoutMs", .reason = "out_of_range"};
     }
     return std::nullopt;
 }
@@ -1116,32 +1108,32 @@ struct NegotiationOutcome {
     namespace L = PresentationLimits;
     constexpr ErrorCode kCode = ErrorCode::InvalidActionArguments;
     if (r.changes.size() < L::kMinChangesPerRequest) {
-        return ValidationFailure{kCode, "changes", "too_few"};
+        return ValidationFailure{.code = kCode, .field = "changes", .reason = "too_few"};
     }
     if (r.changes.size() > L::kMaxChangesPerRequest) {
-        return ValidationFailure{kCode, "changes", "too_many"};
+        return ValidationFailure{.code = kCode, .field = "changes", .reason = "too_many"};
     }
     for (const StateChange& change : r.changes) {
         if (!isValidElementId(change.elementId)) {
-            return ValidationFailure{kCode, "changes[].elementId", "bad_grammar"};
+            return ValidationFailure{.code = kCode, .field = "changes[].elementId", .reason = "bad_grammar"};
         }
         if (toWireName(change.property).empty()) {
-            return ValidationFailure{kCode, "changes[].property", "out_of_range"};
+            return ValidationFailure{.code = kCode, .field = "changes[].property", .reason = "out_of_range"};
         }
         if (change.property == StateProperty::Selected && !change.value) {
-            return ValidationFailure{kCode, "changes[].value", "selected_only_true"};
+            return ValidationFailure{.code = kCode, .field = "changes[].value", .reason = "selected_only_true"};
         }
     }
     if (r.schemaRevision.has_value() &&
         (*r.schemaRevision < L::kMinSchemaNumber || *r.schemaRevision > L::kMaxSchemaNumber)) {
-        return ValidationFailure{kCode, "schemaRevision", "out_of_range"};
+        return ValidationFailure{.code = kCode, .field = "schemaRevision", .reason = "out_of_range"};
     }
     if (r.schemaGeneration.has_value() &&
         (*r.schemaGeneration < L::kMinSchemaNumber || *r.schemaGeneration > L::kMaxSchemaNumber)) {
-        return ValidationFailure{kCode, "schemaGeneration", "out_of_range"};
+        return ValidationFailure{.code = kCode, .field = "schemaGeneration", .reason = "out_of_range"};
     }
     if (r.timeoutMs.has_value() && (*r.timeoutMs < L::kMinTimeoutMs || *r.timeoutMs > L::kMaxTimeoutMs)) {
-        return ValidationFailure{kCode, "timeoutMs", "out_of_range"};
+        return ValidationFailure{.code = kCode, .field = "timeoutMs", .reason = "out_of_range"};
     }
     return std::nullopt;
 }
@@ -1150,7 +1142,7 @@ struct NegotiationOutcome {
 [[nodiscard]] inline std::optional<ValidationFailure> validateOperationOptions(const OperationOptions& o) noexcept {
     namespace L = PresentationLimits;
     if (o.timeoutMs.has_value() && (*o.timeoutMs < L::kMinTimeoutMs || *o.timeoutMs > L::kMaxTimeoutMs)) {
-        return ValidationFailure{ErrorCode::InvalidActionArguments, "timeoutMs", "out_of_range"};
+        return ValidationFailure{.code = ErrorCode::InvalidActionArguments, .field = "timeoutMs", .reason = "out_of_range"};
     }
     return std::nullopt;
 }
@@ -1159,16 +1151,16 @@ struct NegotiationOutcome {
 [[nodiscard]] inline std::optional<ValidationFailure> validatePresentationError(const PresentationError& e) noexcept {
     constexpr ErrorCode kCode = ErrorCode::InvalidActionArguments;
     if (toWireName(e.code).empty()) {
-        return ValidationFailure{kCode, "code", "out_of_range"};
+        return ValidationFailure{.code = kCode, .field = "code", .reason = "out_of_range"};
     }
     if (detail::presentationCodePointCount(e.message) > PresentationLimits::kMaxErrorMessageLength) {
-        return ValidationFailure{kCode, "message", "too_long"};
+        return ValidationFailure{.code = kCode, .field = "message", .reason = "too_long"};
     }
     if (e.reason.has_value() && !isValidSegmentId(*e.reason)) {
-        return ValidationFailure{kCode, "reason", "bad_grammar"};
+        return ValidationFailure{.code = kCode, .field = "reason", .reason = "bad_grammar"};
     }
     if (e.elementId.has_value() && !isValidElementId(*e.elementId)) {
-        return ValidationFailure{kCode, "elementId", "bad_grammar"};
+        return ValidationFailure{.code = kCode, .field = "elementId", .reason = "bad_grammar"};
     }
     return std::nullopt;
 }

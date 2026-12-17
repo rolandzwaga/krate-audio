@@ -43,7 +43,7 @@ struct CodecFailure {
 };
 
 [[noreturn]] void codecFail(std::string_view field, std::string_view reason) {
-    throw CodecFailure{field, reason};
+    throw CodecFailure{.field = field, .reason = reason};
 }
 
 template <typename T>
@@ -128,7 +128,7 @@ bool codecBool(const Json& value, std::string_view field) {
 std::int64_t codecInteger(const Json& value, std::string_view field, std::int64_t lo, std::int64_t hi) {
     if (value.is_number_unsigned()) {
         const auto unsignedValue = value.get<std::uint64_t>();
-        if (unsignedValue > static_cast<std::uint64_t>(hi) || static_cast<std::int64_t>(unsignedValue) < lo) {
+        if (std::cmp_greater(unsignedValue, hi) || std::cmp_less(unsignedValue, lo)) {
             codecFail(field, "out_of_range");
         }
         return static_cast<std::int64_t>(unsignedValue);
@@ -168,7 +168,7 @@ double codecFraction(const Json& value, std::string_view field) {
         codecFail(field, "not_number");
     }
     const auto fraction = value.get<double>();
-    if (!(fraction >= 0.0 && fraction <= 1.0)) {
+    if (fraction < 0.0 || fraction > 1.0) {
         codecFail(field, "out_of_range");
     }
     return fraction;
@@ -219,7 +219,8 @@ Enum codecEnum(const Json& value, std::string_view field) {
     return *parsed;
 }
 
-const Json& codecArray(const Json& value, std::string_view field, std::size_t minItems, std::size_t maxItems) {
+// Checks only: a reference returned from a const-reference parameter could outlive a temporary argument.
+void codecCheckArray(const Json& value, std::string_view field, std::size_t minItems, std::size_t maxItems) {
     if (!value.is_array()) {
         codecFail(field, "not_array");
     }
@@ -229,7 +230,6 @@ const Json& codecArray(const Json& value, std::string_view field, std::size_t mi
     if (value.size() > maxItems) {
         codecFail(field, "too_many");
     }
-    return value;
 }
 
 ApiVersion codecVersion(const Json& value, std::string_view field) {
@@ -256,7 +256,8 @@ std::int64_t codecSchemaNumber(const Json& value, std::string_view field) {
 
 // uniqueItems arrays of enum names.
 std::vector<ActionType> codecActions(const Json& value, std::string_view field) {
-    const Json& array = codecArray(value, field, 0, WireNameTable<ActionType>::kNames.size());
+    const Json& array = value;
+    codecCheckArray(array, field, 0, WireNameTable<ActionType>::kNames.size());
     std::vector<ActionType> actions;
     actions.reserve(array.size());
     unsigned seen = 0;
@@ -273,7 +274,8 @@ std::vector<ActionType> codecActions(const Json& value, std::string_view field) 
 }
 
 CapabilitySet codecCapabilities(const Json& value, std::string_view field) {
-    const Json& array = codecArray(value, field, 0, WireNameTable<Capability>::kNames.size());
+    const Json& array = value;
+    codecCheckArray(array, field, 0, WireNameTable<Capability>::kNames.size());
     CapabilitySet set;
     for (const Json& item : array) {
         const auto capability = codecEnum<Capability>(item, field);
@@ -286,7 +288,8 @@ CapabilitySet codecCapabilities(const Json& value, std::string_view field) {
 }
 
 std::vector<std::string> codecHighlightStyles(const Json& value, std::string_view field) {
-    const Json& array = codecArray(value, field, 0, L::kMaxHighlightStyles);
+    const Json& array = value;
+    codecCheckArray(array, field, 0, L::kMaxHighlightStyles);
     std::vector<std::string> styles;
     styles.reserve(array.size());
     for (const Json& item : array) {
@@ -388,7 +391,8 @@ ElementState codecElementState(const Json& value) {
 
 // common#/$defs/changeResult; error present exactly when outcome is failed.
 std::vector<ChangeResult> codecChangeResults(const Json& value) {
-    const Json& array = codecArray(value, "results", 0, L::kMaxChangesPerRequest);
+    const Json& array = value;
+    codecCheckArray(array, "results", 0, L::kMaxChangesPerRequest);
     std::vector<ChangeResult> results;
     results.reserve(array.size());
     for (const Json& item : array) {
@@ -453,14 +457,16 @@ ElementDefinition codecElement(const Json& value) {
         }
     }
     if (const Json* member = codecMember(value, "relatedParameters")) {
-        const Json& array = codecArray(*member, "elements[].relatedParameters", 0, L::kMaxRelatedParameters);
+        const Json& array = *member;
+        codecCheckArray(array, "elements[].relatedParameters", 0, L::kMaxRelatedParameters);
         element.relatedParameters.reserve(array.size());
         for (const Json& item : array) {
             element.relatedParameters.push_back(codecElementId(item, "elements[].relatedParameters"));
         }
     }
     if (const Json* member = codecMember(value, "tags")) {
-        const Json& array = codecArray(*member, "elements[].tags", 0, L::kMaxTags);
+        const Json& array = *member;
+        codecCheckArray(array, "elements[].tags", 0, L::kMaxTags);
         element.tags.reserve(array.size());
         for (const Json& item : array) {
             element.tags.push_back(codecSegment(item, "elements[].tags"));
@@ -807,7 +813,8 @@ Decoded<StateQuery> decodeStateQueryRequest(std::string_view json) noexcept {
         codecObject(document, "document", {"elementIds"});
         StateQuery query;
         if (const Json* member = codecMember(document, "elementIds")) {
-            const Json& array = codecArray(*member, "elementIds", 0, L::kMaxStateQueryElements);
+            const Json& array = *member;
+            codecCheckArray(array, "elementIds", 0, L::kMaxStateQueryElements);
             std::vector<std::string> ids;
             ids.reserve(array.size());
             for (const Json& item : array) {
@@ -848,8 +855,8 @@ Decoded<StateChangeRequest> decodeStateChangeRequest(std::string_view json) noex
     return codecDecode<StateChangeRequest>(json, [](const Json& document) {
         codecObject(document, "document", {"changes", "schemaRevision", "schemaGeneration", "timeoutMs"});
         StateChangeRequest request;
-        const Json& changes = codecArray(codecRequired(document, "changes", "changes"), "changes",
-                                         L::kMinChangesPerRequest, L::kMaxChangesPerRequest);
+        const Json& changes = codecRequired(document, "changes", "changes");
+        codecCheckArray(changes, "changes", L::kMinChangesPerRequest, L::kMaxChangesPerRequest);
         request.changes.reserve(changes.size());
         for (const Json& item : changes) {
             codecObject(item, "changes[]", {"elementId", "property", "value"});
@@ -1072,8 +1079,9 @@ Decoded<CapabilitiesResponse> decodeCapabilitiesResponse(std::string_view json) 
                     codecInteger(codecRequired(payload, "maxHighlights", "maxHighlights"), "maxHighlights",
                                  L::kMinSimultaneousHighlights, L::kMaxSimultaneousHighlights);
                 const Json& operations =
-                    codecArray(codecRequired(payload, "editorIndependentOperations", "editorIndependentOperations"),
-                               "editorIndependentOperations", 0, WireNameTable<PresentationOperation>::kNames.size());
+                    codecRequired(payload, "editorIndependentOperations", "editorIndependentOperations");
+                codecCheckArray(operations, "editorIndependentOperations", 0,
+                                WireNameTable<PresentationOperation>::kNames.size());
                 unsigned seen = 0;
                 for (const Json& item : operations) {
                     const auto operation = codecEnum<PresentationOperation>(item, "editorIndependentOperations");
@@ -1123,8 +1131,8 @@ Decoded<SchemaResponse> decodeSchemaResponse(std::string_view json) noexcept {
                     codecSchemaNumber(codecRequired(payload, "schemaRevision", "schemaRevision"), "schemaRevision");
                 schema.schemaGeneration = codecSchemaNumber(
                     codecRequired(payload, "schemaGeneration", "schemaGeneration"), "schemaGeneration");
-                const Json& elements = codecArray(codecRequired(payload, "elements", "elements"), "elements", 0,
-                                                  L::kMaxSchemaElements);
+                const Json& elements = codecRequired(payload, "elements", "elements");
+                codecCheckArray(elements, "elements", 0, L::kMaxSchemaElements);
                 schema.elements.reserve(elements.size());
                 for (const Json& item : elements) {
                     schema.elements.push_back(codecElement(item));
@@ -1169,7 +1177,7 @@ Decoded<StateResponse> decodeStateResponse(std::string_view json) noexcept {
                     if (!isValidElementId(it.key())) {
                         codecFail("state.elements", "bad_grammar");
                     }
-                    report.state.elements.push_back(ElementStateEntry{it.key(), codecElementState(it.value())});
+                    report.state.elements.push_back(ElementStateEntry{.elementId = it.key(), .state = codecElementState(it.value())});
                 }
                 return report;
             });

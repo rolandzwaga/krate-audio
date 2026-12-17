@@ -7,7 +7,9 @@
 // highest step, so it is never the lowest of two; it is the higher step of the step-7 row.
 // EXPECTED RED until T090, T091, T092 (and T087 underneath).
 
+#include "fixture_test_optional.h"
 #include "fixture_test_support.h"
+#include "fixture_test_thread.h"
 
 #include "presentation/presentation_wire_codec.h"
 
@@ -53,10 +55,14 @@ std::vector<FixtureTransportReply> performWhileUiThreadHeld(FixtureSession& sess
     const std::string operation(
         Presentation::toWireName(Presentation::PresentationOperation::PerformPresentationAction));
     std::thread request([calls, operation, &session] {
-        for (const std::string& document : calls->requests)
-            calls->replies.push_back(session.call(operation, document));
-        calls->latchHeldOnReturn = !calls->released.try_wait();
-        calls->returned.set_value();
+        try {
+            for (const std::string& document : calls->requests)
+                calls->replies.push_back(session.call(operation, document));
+            calls->latchHeldOnReturn = !calls->released.try_wait();
+            calls->returned.set_value();
+        } catch (...) {
+            passExceptionTo(calls->returned);
+        }
     });
 
     // The UI thread is held here: no drain can run until the request thread has returned.
@@ -67,6 +73,7 @@ std::vector<FixtureTransportReply> performWhileUiThreadHeld(FixtureSession& sess
     }
     calls->released.count_down();
     request.join();
+    returned.get();   // rethrows what the request thread threw
     heldOnReturn = calls->latchHeldOnReturn;
     return calls->replies;
 }
@@ -149,44 +156,44 @@ TEST_CASE("KrateDemoFixture_ErrorPrecedence", "[krate-demo][fixture][errors]") {
     // The schema revision for the guard row and the declared styles for the undeclared-style rows (editor-independent).
     const Presentation::SchemaResponse schema = session.schema();
     REQUIRE(schema.result.has_value());
-    const std::int64_t otherRevision = schema.result->schemaRevision + 1;
+    const std::int64_t otherRevision = requireValue(schema.result).schemaRevision + 1;
     REQUIRE(otherRevision <= Presentation::PresentationLimits::kMaxSchemaNumber);
     const Presentation::CapabilitiesResponse capabilities = session.capabilities();
     REQUIRE(capabilities.result.has_value());
-    const std::vector<std::string>& styles = capabilities.result->highlightStyles;
+    const std::vector<std::string>& styles = requireValue(capabilities.result).highlightStyles;
     REQUIRE(std::find(styles.begin(), styles.end(), kUndeclaredStyle) == styles.end());
 
     const std::string undeclaredStyleArgs = R"("arguments":{"style":")" + std::string(kUndeclaredStyle) + R"("})";
 
     // Step 2: no editor exists, and the element is not in the schema (step 4).
     REQUIRE_FALSE(session.editorOpen());
-    checkRow(session, {CheckStep::EditorExists, CheckStep::ElementKnown,
-                       R"({"elementId":"main.missing_tab","action":"select"})", ""});
+    checkRow(session, {.lowest = CheckStep::EditorExists, .higher = CheckStep::ElementKnown,
+                       .request = R"({"elementId":"main.missing_tab","action":"select"})", .controlRequest = ""});
 
     // Editor open, default state: the controls page is shown, nothing is applied by these rows.
     session.openEditor();
 
     // Step 1: an unknown argument key, on an element that is not in the schema (step 4).
-    checkRow(session, {CheckStep::ShapeAndBounds, CheckStep::ElementKnown,
-                       R"({"elementId":"main.missing_tab","action":"highlight","arguments":{"colour":"red"}})",
-                       R"({"elementId":"main.missing_tab","action":"highlight"})"});
+    checkRow(session, {.lowest = CheckStep::ShapeAndBounds, .higher = CheckStep::ElementKnown,
+                       .request = R"({"elementId":"main.missing_tab","action":"highlight","arguments":{"colour":"red"}})",
+                       .controlRequest = R"({"elementId":"main.missing_tab","action":"highlight"})"});
 
     // Step 3: a schemaRevision guard that differs, on an element that is not in the schema (step 4).
-    checkRow(session, {CheckStep::SchemaGuards, CheckStep::ElementKnown,
-                       R"({"elementId":"main.missing_tab","action":"select","schemaRevision":)" +
+    checkRow(session, {.lowest = CheckStep::SchemaGuards, .higher = CheckStep::ElementKnown,
+                       .request = R"({"elementId":"main.missing_tab","action":"select","schemaRevision":)" +
                            std::to_string(otherRevision) + "}",
-                       R"({"elementId":"main.missing_tab","action":"select"})"});
+                       .controlRequest = R"({"elementId":"main.missing_tab","action":"select"})"});
 
     // Step 4: an element that is not in the schema, with an undeclared highlight style (step 6).
-    checkRow(session, {CheckStep::ElementKnown, CheckStep::ArgumentValues,
-                       R"({"elementId":"controls.missing_control","action":"highlight",)" + undeclaredStyleArgs + "}",
-                       R"({"elementId":"controls.gain_control","action":"highlight",)" + undeclaredStyleArgs + "}"});
+    checkRow(session, {.lowest = CheckStep::ElementKnown, .higher = CheckStep::ArgumentValues,
+                       .request = R"({"elementId":"controls.missing_control","action":"highlight",)" + undeclaredStyleArgs + "}",
+                       .controlRequest = R"({"elementId":"controls.gain_control","action":"highlight",)" + undeclaredStyleArgs + "}"});
 
     // Step 5: the tooltip does not advertise highlight, and the style is undeclared (step 6).
-    checkRow(session, {CheckStep::ActionAdvertised, CheckStep::ArgumentValues,
-                       R"({"elementId":"controls.gain_control.tooltip","action":"highlight",)" + undeclaredStyleArgs +
+    checkRow(session, {.lowest = CheckStep::ActionAdvertised, .higher = CheckStep::ArgumentValues,
+                       .request = R"({"elementId":"controls.gain_control.tooltip","action":"highlight",)" + undeclaredStyleArgs +
                            "}",
-                       R"({"elementId":"main.controls_tab","action":"highlight",)" + undeclaredStyleArgs + "}"});
+                       .controlRequest = R"({"elementId":"main.controls_tab","action":"highlight",)" + undeclaredStyleArgs + "}"});
 
     // The about page hides the controls page, so its elements are unavailable (step 7).
     Presentation::ActionRequest selectAbout;
@@ -197,9 +204,9 @@ TEST_CASE("KrateDemoFixture_ErrorPrecedence", "[krate-demo][fixture][errors]") {
     REQUIRE(session.waitTerminal(selected.operationId).status == Presentation::OperationStatus::Completed);
 
     // Step 6: an undeclared style on an element that is not available (step 7).
-    checkRow(session, {CheckStep::ArgumentValues, CheckStep::ElementAvailable,
-                       R"({"elementId":"controls.gain_control","action":"highlight",)" + undeclaredStyleArgs + "}",
-                       R"({"elementId":"controls.gain_control","action":"highlight"})"});
+    checkRow(session, {.lowest = CheckStep::ArgumentValues, .higher = CheckStep::ElementAvailable,
+                       .request = R"({"elementId":"controls.gain_control","action":"highlight",)" + undeclaredStyleArgs + "}",
+                       .controlRequest = R"({"elementId":"controls.gain_control","action":"highlight"})"});
 
     // Fill the non-terminal capacity from a request thread (no drain runs until the rows are done): no-op selects of
     // the selected tab, each queued.
@@ -212,15 +219,15 @@ TEST_CASE("KrateDemoFixture_ErrorPrecedence", "[krate-demo][fixture][errors]") {
     for (const FixtureTransportReply& reply : filled) {
         const auto decoded = Presentation::Wire::decodeActionResponse(reply.document);
         REQUIRE(decoded.value.has_value());
-        REQUIRE((decoded.value->status == Presentation::OperationStatus::Accepted ||
-                 decoded.value->status == Presentation::OperationStatus::Pending));
-        lastFilled = decoded.value->operationId;
+        REQUIRE((requireValue(decoded.value).status == Presentation::OperationStatus::Accepted ||
+                 requireValue(decoded.value).status == Presentation::OperationStatus::Pending));
+        lastFilled = requireValue(decoded.value).operationId;
     }
 
     // Step 7: an unavailable element while the capacity is full (step 8). The control fails capacity alone.
-    checkRow(session, {CheckStep::ElementAvailable, CheckStep::Capacity,
-                       R"({"elementId":"controls.gain_control","action":"highlight"})",
-                       R"({"elementId":"main.controls_tab","action":"highlight"})", "too_many_pending_operations"});
+    checkRow(session, {.lowest = CheckStep::ElementAvailable, .higher = CheckStep::Capacity,
+                       .request = R"({"elementId":"controls.gain_control","action":"highlight"})",
+                       .controlRequest = R"({"elementId":"main.controls_tab","action":"highlight"})", .controlReason = "too_many_pending_operations"});
 
     // Release the queued operations.
     REQUIRE(lastFilled != 0u);

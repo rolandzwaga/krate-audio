@@ -5,6 +5,7 @@
 // created it, so the test thread (the UI thread) pumps its own message queue. The 10 s deadline is a hang guard, not a
 // timing bar.
 
+#include "fixture_test_optional.h"
 #include "fixture_test_support.h"
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -120,15 +121,15 @@ TEST_CASE("KrateDemoFixture_TimerDrivenCompletionWin32", "[krate-demo][fixture][
     if (!completedInTime)
         FAIL("the delayed select did not reach a terminal status within the 10 s deadline (FR-058 hang guard)");
     const auto completionMs = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - issuedAt).count();
-    REQUIRE(completion->status == Presentation::OperationStatus::Completed);
-    REQUIRE_FALSE(completion->error.has_value());
+    REQUIRE(requireValue(completion).status == Presentation::OperationStatus::Completed);
+    REQUIRE_FALSE(requireValue(completion).error.has_value());
 
     const std::thread::id drainThread = FixtureTestAccess::lastDrainThread(controller);
     REQUIRE(drainThread == uiThread);
 
     const Presentation::StateResponse afterSelect = session.state();
     REQUIRE(afterSelect.result.has_value());
-    REQUIRE(afterSelect.result->state.selectedTab == std::optional<std::string>{"main.about_tab"});
+    REQUIRE(requireValue(afterSelect.result).state.selectedTab == std::optional<std::string>{"main.about_tab"});
     requireStateEqualsViews(session);
 
     // Row 2 (FR-041, "and by the editor's timer"): timeoutMs 50 under a longer apply delay; the injected clock is
@@ -159,25 +160,27 @@ TEST_CASE("KrateDemoFixture_TimerDrivenCompletionWin32", "[krate-demo][fixture][
     if (!timedOutInTime)
         FAIL("the timed-out select and its terminal event did not arrive within the 10 s deadline (FR-058 hang guard)");
 
-    REQUIRE(timedOut->status == Presentation::OperationStatus::Failed);
-    REQUIRE(timedOut->error.has_value());
-    REQUIRE(timedOut->error->code == Presentation::ErrorCode::OperationTimeout);
-    REQUIRE(timeoutEvent->thread == uiThread);
-    REQUIRE(timeoutEvent->event->type == Presentation::EventType::ActionFailed);
-    REQUIRE(timeoutEvent->event->error.has_value());
-    REQUIRE(timeoutEvent->event->error->code == Presentation::ErrorCode::OperationTimeout);
+    const auto& timedOutRecord = requireValue(timedOut);
+    REQUIRE(timedOutRecord.status == Presentation::OperationStatus::Failed);
+    const auto& timedOutError = requireValue(timedOutRecord.error);
+    REQUIRE(timedOutError.code == Presentation::ErrorCode::OperationTimeout);
+    const auto& timeoutRecord = requireValue(timeoutEvent);
+    REQUIRE(timeoutRecord.thread == uiThread);
+    const auto& timeoutPayload = requireValue(timeoutRecord.event);
+    REQUIRE(timeoutPayload.type == Presentation::EventType::ActionFailed);
+    REQUIRE(requireValue(timeoutPayload.error).code == Presentation::ErrorCode::OperationTimeout);
     requireStateEqualsViews(session);
 
     std::ostringstream line;
-    line << "P3-10-RESULT {\"case\":\"KrateDemoFixture_TimerDrivenCompletionWin32\",\"completedWithinDeadline\":true"
+    line << R"(P3-10-RESULT {"case":"KrateDemoFixture_TimerDrivenCompletionWin32","completedWithinDeadline":true)"
          << ",\"completionMs\":" << completionMs
          << ",\"deadlineMs\":" << std::chrono::duration_cast<std::chrono::milliseconds>(kDeadline).count()
-         << ",\"completionStatus\":\"" << Presentation::toWireName(completion->status) << "\""
+         << R"(,"completionStatus":")" << Presentation::toWireName(requireValue(completion).status) << "\""
          << ",\"drainThreadIsUi\":" << (drainThread == uiThread ? "true" : "false")
-         << ",\"timeoutRow\":{\"status\":\"" << Presentation::toWireName(timedOut->status) << "\""
-         << ",\"reason\":\"" << Presentation::toWireName(timedOut->error->code) << "\""
-         << ",\"terminalEventOnUiThread\":" << (timeoutEvent->thread == uiThread ? "true" : "false") << "}}";
-    std::cout << line.str() << std::endl;
+         << R"(,"timeoutRow":{"status":")" << Presentation::toWireName(timedOutRecord.status) << "\""
+         << R"(,"reason":")" << Presentation::toWireName(timedOutError.code) << "\""
+         << ",\"terminalEventOnUiThread\":" << (timeoutRecord.thread == uiThread ? "true" : "false") << "}}";
+    std::cout << line.str() << '\n';
 
     ds7.requireClean();
 }

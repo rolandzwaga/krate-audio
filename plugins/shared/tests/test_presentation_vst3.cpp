@@ -36,6 +36,7 @@
 #include <optional>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -55,6 +56,18 @@ using Steinberg::tresult;
 using Steinberg::uint32;
 
 namespace {
+
+// A std::optional the case requires. bugprone-unchecked-optional-access cannot see that a failed REQUIRE ends the case
+// (the throw comes from a handler the analysis does not follow); the second check is one it follows and never fires.
+template <class T>
+[[nodiscard]] const T& requireValue(const std::optional<T>& value) {
+    REQUIRE(value.has_value());
+    if (!value.has_value())
+        throw std::logic_error("requireValue: REQUIRE did not end the case");
+    return *value;
+}
+template <class T>
+void requireValue(const std::optional<T>&& value) = delete;   // a temporary would leave the reference dangling
 
 // ------------------------------------------------------------------------------
 // Files
@@ -154,7 +167,7 @@ const std::map<std::string, CodecFn>& wireCodecs() {
 
 // "event.<type>.json" -> "event"; "<stem>.request[.<variant>].json" -> "<stem>/request" (and so for responses).
 std::string codecKeyForFileName(const std::string& name) {
-    if (name.rfind("event.", 0) == 0) {
+    if (name.starts_with("event.")) {
         return "event";
     }
     const std::size_t first = name.find('.');
@@ -178,7 +191,7 @@ std::string codecKeyForSchemaRef(const std::string& schemaRef) {
 
 bool isResponseKey(const std::string& key) {
     const std::string_view suffix = "/response";
-    return key.size() > suffix.size() && key.compare(key.size() - suffix.size(), suffix.size(), suffix) == 0;
+    return key.size() > suffix.size() && key.ends_with(suffix);
 }
 
 // ------------------------------------------------------------------------------
@@ -191,19 +204,19 @@ struct OperationRequest {
 };
 
 constexpr std::array<OperationRequest, 11> kOperationRequests{{
-    {PresentationOperation::NegotiatePresentationVersion,
-     R"({"min":{"major":0,"minor":0},"max":{"major":9,"minor":9}})"},
-    {PresentationOperation::GetPresentationCapabilities, "{}"},
-    {PresentationOperation::GetLifecycleStatus, "{}"},
-    {PresentationOperation::GetPresentationSchema, "{}"},
-    {PresentationOperation::GetPresentationState, R"({"elementIds":["main.oscillator_tab"]})"},
-    {PresentationOperation::PerformPresentationAction, R"({"elementId":"main.oscillator_tab","action":"select"})"},
-    {PresentationOperation::SetPresentationState,
-     R"({"changes":[{"elementId":"main.oscillator_tab","property":"selected","value":true}]})"},
-    {PresentationOperation::GetOperationStatus, R"({"operationId":1})"},
-    {PresentationOperation::CancelOperation, R"({"operationId":1})"},
-    {PresentationOperation::ClearAllHighlights, "{}"},
-    {PresentationOperation::ResetPresentationState, "{}"},
+    {.operation = PresentationOperation::NegotiatePresentationVersion,
+     .request = R"({"min":{"major":0,"minor":0},"max":{"major":9,"minor":9}})"},
+    {.operation = PresentationOperation::GetPresentationCapabilities, .request = "{}"},
+    {.operation = PresentationOperation::GetLifecycleStatus, .request = "{}"},
+    {.operation = PresentationOperation::GetPresentationSchema, .request = "{}"},
+    {.operation = PresentationOperation::GetPresentationState, .request = R"({"elementIds":["main.oscillator_tab"]})"},
+    {.operation = PresentationOperation::PerformPresentationAction, .request = R"({"elementId":"main.oscillator_tab","action":"select"})"},
+    {.operation = PresentationOperation::SetPresentationState,
+     .request = R"({"changes":[{"elementId":"main.oscillator_tab","property":"selected","value":true}]})"},
+    {.operation = PresentationOperation::GetOperationStatus, .request = R"({"operationId":1})"},
+    {.operation = PresentationOperation::CancelOperation, .request = R"({"operationId":1})"},
+    {.operation = PresentationOperation::ClearAllHighlights, .request = "{}"},
+    {.operation = PresentationOperation::ResetPresentationState, .request = "{}"},
 }};
 
 // "negotiate_presentation_version" -> "negotiate-presentation-version".
@@ -536,7 +549,7 @@ public:
     [[nodiscard]] std::vector<std::string> sizeAndWriteCalls() const {
         std::vector<std::string> filtered;
         for (const auto& call : calls_) {
-            if (call.rfind("setStreamSize:", 0) == 0 || call.rfind("write:", 0) == 0) {
+            if (call.starts_with("setStreamSize:") || call.starts_with("write:")) {
                 filtered.push_back(call);
             }
         }
@@ -810,7 +823,7 @@ TEST_CASE("Presentation_CodecRejectsInvalidFixtures", "[presentation][vst3]") {
         REQUIRE(outcome.error.has_value());
         if (codecError == "invalid_action_arguments") {
             CHECK_FALSE(isResponseKey(key));   // the plugin decodes requests (plan 3.8)
-            CHECK(outcome.error->code == ErrorCode::InvalidActionArguments);
+            CHECK(requireValue(outcome.error).code == ErrorCode::InvalidActionArguments);
         } else {
             CHECK(codecError == "decode");      // the host decodes responses: the decoder's error is enough
             CHECK(isResponseKey(key));
@@ -834,7 +847,7 @@ TEST_CASE("Presentation_CodecRejectsInvalidFixtures", "[presentation][vst3]") {
         if (isResponseKey(key)) {
             const std::string prefix = key.substr(0, key.find('/')) + ".response";
             for (const auto& path : regularFiles(wirePath("fixtures/valid"))) {
-                if (path.filename().string().rfind(prefix, 0) == 0) {
+                if (path.filename().string().starts_with(prefix)) {
                     validText = readText(path);
                     break;
                 }
@@ -940,7 +953,7 @@ TEST_CASE("Presentation_TransportOperationNames", "[presentation][vst3]") {
 
 TEST_CASE("Presentation_TransportArgumentFailures", "[presentation][vst3]") {
     const std::string lifecycle(toWireName(PresentationOperation::GetLifecycleStatus));
-    const std::string_view request = "{}";
+    const std::string request = "{}";   // NUL-terminated: data() goes to a char pointer below
 
     SECTION("a null response stream") {
         AdapterRig rig;
@@ -997,8 +1010,8 @@ TEST_CASE("Presentation_TransportArgumentFailures", "[presentation][vst3]") {
         if (earlier.documents().size() == 2) {
             const auto event = eventTypeAndSequence(earlier.documents()[1]);
             REQUIRE(event.has_value());
-            CHECK(event->first == "selected_tab_changed");
-            CHECK(event->second == 2);
+            CHECK(requireValue(event).first == "selected_tab_changed");
+            CHECK(requireValue(event).second == 2);
         }
 
         CHECK(rig.adapter.setPresentationEventReceiver(nullptr) == Steinberg::kResultOk);
@@ -1113,8 +1126,8 @@ TEST_CASE("Presentation_TransportAnswersMaximalRequest", "[presentation][vst3]")
     CHECK(rig.provider.callsOf(PresentationOperation::GetPresentationState) == 1);
     CHECK(rig.provider.totalCalls() == 1);
     REQUIRE(rig.provider.lastStateQuery().has_value());
-    REQUIRE(rig.provider.lastStateQuery()->elementIds.has_value());
-    const std::vector<std::string>& received = *rig.provider.lastStateQuery()->elementIds;
+    REQUIRE(requireValue(rig.provider.lastStateQuery()).elementIds.has_value());
+    const std::vector<std::string>& received = *requireValue(rig.provider.lastStateQuery()).elementIds;
     REQUIRE(received.size() == kIds);
     CHECK(received.front() == ids.front());
     CHECK(received.back() == ids.back());
@@ -1161,7 +1174,7 @@ TEST_CASE("Presentation_HostAdapterNotSupported", "[presentation][vst3]") {
         REQUIRE(result.failure.has_value());
         CHECK(*result.failure == PresentationHostAdapter::HostCallError::NotSupported);
     };
-    expectNotSupported(host.negotiatePresentationVersion(VersionRange{{0, 0}, {9, 9}}));
+    expectNotSupported(host.negotiatePresentationVersion(VersionRange{.min = {.major = 0, .minor = 0}, .max = {.major = 9, .minor = 9}}));
     expectNotSupported(host.getPresentationCapabilities());
     expectNotSupported(host.getLifecycleStatus());
     expectNotSupported(host.getPresentationSchema());
@@ -1170,7 +1183,7 @@ TEST_CASE("Presentation_HostAdapterNotSupported", "[presentation][vst3]") {
     action.elementId = "main.oscillator_tab";
     expectNotSupported(host.performPresentationAction(action));
     StateChangeRequest change;
-    change.changes.push_back(StateChange{"main.oscillator_tab", StateProperty::Selected, true});
+    change.changes.push_back(StateChange{.elementId = "main.oscillator_tab", .property = StateProperty::Selected, .value = true});
     expectNotSupported(host.setPresentationState(change));
     expectNotSupported(host.getOperationStatus(1));
     expectNotSupported(host.cancelOperation(1));
@@ -1197,8 +1210,8 @@ TEST_CASE("Presentation_EventReceiverClearedNeverCalled", "[presentation][vst3]"
     REQUIRE(receiver.documents().size() == 1);
     const auto event = eventTypeAndSequence(receiver.documents().front());
     REQUIRE(event.has_value());
-    CHECK(event->first == "selected_tab_changed");
-    CHECK(event->second == 1);
+    CHECK(requireValue(event).first == "selected_tab_changed");
+    CHECK(requireValue(event).second == 1);
 
     REQUIRE(rig.adapter.setPresentationEventReceiver(nullptr) == Steinberg::kResultOk);
     CHECK(receiver.refCount() == 1);   // released on clear

@@ -7,7 +7,9 @@
 // shutdown ends is never drained, so its comparison is the last one before the close / terminate (plan §7.1, column S).
 // EXPECTED RED until T090, T091, T092, T094 (and T087 underneath).
 
+#include "fixture_test_optional.h"
 #include "fixture_test_support.h"
+#include "fixture_test_thread.h"
 
 #include "fixture_overlays.h"
 
@@ -21,6 +23,8 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <future>
 #include <iostream>
 #include <memory>
@@ -69,7 +73,7 @@ Presentation::ActionRequest actionOn(std::string_view elementId, ActionType acti
 
 Presentation::StateChangeRequest selectionChange(std::string_view tab) {
     Presentation::StateChangeRequest request;
-    request.changes.push_back(Presentation::StateChange{std::string(tab), Presentation::StateProperty::Selected, true});
+    request.changes.push_back(Presentation::StateChange{.elementId = std::string(tab), .property = Presentation::StateProperty::Selected, .value = true});
     return request;
 }
 
@@ -81,8 +85,8 @@ void requireNegotiated(FixtureSession& session) {
     const Presentation::NegotiateResponse response = session.negotiate();
     REQUIRE_FALSE(response.error.has_value());
     REQUIRE(response.result.has_value());
-    REQUIRE(response.result->major == Presentation::kApiVersion.major);
-    REQUIRE(response.result->minor == Presentation::kApiVersion.minor);
+    REQUIRE(requireValue(response.result).major == Presentation::kApiVersion.major);
+    REQUIRE(requireValue(response.result).minor == Presentation::kApiVersion.minor);
 }
 
 Presentation::StateReport queryState(FixtureSession& session) {
@@ -103,7 +107,7 @@ Presentation::OperationRecord requireRecord(FixtureSession& session, OperationId
     const Presentation::OperationStatusResponse response = session.status(operationId);
     REQUIRE_FALSE(response.error.has_value());
     REQUIRE(response.result.has_value());
-    REQUIRE(response.result->operationId == operationId);
+    REQUIRE(requireValue(response.result).operationId == operationId);
     return *response.result;
 }
 
@@ -147,16 +151,16 @@ Presentation::OperationRecord applyAction(FixtureSession& session, std::string_v
 void requireEditorUnavailable(const std::optional<Presentation::PresentationError>& error, std::string_view what) {
     INFO(what << " before the editor exists");
     REQUIRE(error.has_value());
-    REQUIRE(error->code == ErrorCode::EditorUnavailable);
+    REQUIRE(requireValue(error).code == ErrorCode::EditorUnavailable);
 }
 
 void requireCancelledByEditorClose(const Presentation::OperationRecord& record) {
     INFO("operation " << record.operationId);
     REQUIRE(record.status == OperationStatus::Cancelled);
     REQUIRE(record.error.has_value());
-    REQUIRE(record.error->code == ErrorCode::OperationCancelled);
-    REQUIRE(record.error->reason.has_value());
-    REQUIRE(*record.error->reason == "editor_closed");
+    REQUIRE(requireValue(record.error).code == ErrorCode::OperationCancelled);
+    REQUIRE(requireValue(record.error).reason.has_value());
+    REQUIRE(*requireValue(record.error).reason == "editor_closed");
 }
 
 // perform_presentation_action issued on a non-UI request thread through the transport. The calling thread (the UI
@@ -172,14 +176,19 @@ Presentation::ActionResponse performFromRequestThread(FixtureSession& session,
     const std::string operation(Presentation::toWireName(PresentationOperation::PerformPresentationAction));
     const std::string document = Wire::encodePresentationRequest(request);
     std::thread thread([call, operation, document, &session] {
-        call->reply = session.call(operation, document);
-        call->returned.set_value();
+        try {
+            call->reply = session.call(operation, document);
+            call->returned.set_value();
+        } catch (...) {
+            passExceptionTo(call->returned);
+        }
     });
     if (returned.wait_for(kHangGuard) != std::future_status::ready) {
         thread.detach();
         FAIL("perform_presentation_action from a request thread did not return within the 10 s hang guard");
     }
     thread.join();
+    returned.get();   // rethrows what the request thread threw
     REQUIRE(call->reply.result == kResultOk);
     const Wire::Decoded<Presentation::ActionResponse> decoded = Wire::decodeActionResponse(call->reply.document);
     REQUIRE(decoded.value.has_value());
@@ -252,37 +261,37 @@ struct WireRequest {
 std::vector<WireRequest> mixedRequests() {
     const auto name = [](PresentationOperation operation) { return std::string(Presentation::toWireName(operation)); };
     const auto perform = [&name](std::string_view elementId, ActionType action) {
-        return WireRequest{name(PresentationOperation::PerformPresentationAction),
-                           Wire::encodePresentationRequest(actionOn(elementId, action)), true};
+        return WireRequest{.operation = name(PresentationOperation::PerformPresentationAction),
+                           .document = Wire::encodePresentationRequest(actionOn(elementId, action)), .mutating = true};
     };
     const std::string empty = Wire::encodeEmptyRequest();
-    const Presentation::VersionRange offered{Presentation::kApiVersion, Presentation::kApiVersion};
+    const Presentation::VersionRange offered{.min = Presentation::kApiVersion, .max = Presentation::kApiVersion};
     return {
         perform(kAboutTab, ActionType::Select),
-        {name(PresentationOperation::GetPresentationState), Wire::encodePresentationRequest(Presentation::StateQuery{}),
-         false},
+        {.operation = name(PresentationOperation::GetPresentationState), .document = Wire::encodePresentationRequest(Presentation::StateQuery{}),
+         .mutating = false},
         perform(kModePopup, ActionType::Open),
-        {name(PresentationOperation::GetLifecycleStatus), empty, false},
+        {.operation = name(PresentationOperation::GetLifecycleStatus), .document = empty, .mutating = false},
         perform(kGainControl, ActionType::Highlight),
-        {name(PresentationOperation::GetOperationStatus), Wire::encodeOperationIdRequest(1), false},
+        {.operation = name(PresentationOperation::GetOperationStatus), .document = Wire::encodeOperationIdRequest(1), .mutating = false},
         perform(kGainTooltip, ActionType::ShowTooltip),
-        {name(PresentationOperation::GetPresentationSchema), empty, false},
+        {.operation = name(PresentationOperation::GetPresentationSchema), .document = empty, .mutating = false},
         perform(kControlsTab, ActionType::Select),
-        {name(PresentationOperation::GetPresentationCapabilities), empty, false},
+        {.operation = name(PresentationOperation::GetPresentationCapabilities), .document = empty, .mutating = false},
         perform(kModePopup, ActionType::Close),
-        {name(PresentationOperation::NegotiatePresentationVersion), Wire::encodePresentationRequest(offered), false},
-        {name(PresentationOperation::SetPresentationState), Wire::encodePresentationRequest(selectionChange(kAboutTab)),
-         true},
-        {name(PresentationOperation::GetPresentationState), Wire::encodePresentationRequest(Presentation::StateQuery{}),
-         false},
-        {name(PresentationOperation::ClearAllHighlights),
-         Wire::encodePresentationRequest(Presentation::OperationOptions{}), true},
-        {name(PresentationOperation::GetLifecycleStatus), empty, false},
+        {.operation = name(PresentationOperation::NegotiatePresentationVersion), .document = Wire::encodePresentationRequest(offered), .mutating = false},
+        {.operation = name(PresentationOperation::SetPresentationState), .document = Wire::encodePresentationRequest(selectionChange(kAboutTab)),
+         .mutating = true},
+        {.operation = name(PresentationOperation::GetPresentationState), .document = Wire::encodePresentationRequest(Presentation::StateQuery{}),
+         .mutating = false},
+        {.operation = name(PresentationOperation::ClearAllHighlights),
+         .document = Wire::encodePresentationRequest(Presentation::OperationOptions{}), .mutating = true},
+        {.operation = name(PresentationOperation::GetLifecycleStatus), .document = empty, .mutating = false},
         perform(kGainTooltip, ActionType::HideTooltip),
-        {name(PresentationOperation::CancelOperation), Wire::encodeOperationIdRequest(1), true},
-        {name(PresentationOperation::ResetPresentationState),
-         Wire::encodePresentationRequest(Presentation::OperationOptions{}), true},
-        {name(PresentationOperation::GetOperationStatus), Wire::encodeOperationIdRequest(1), false},
+        {.operation = name(PresentationOperation::CancelOperation), .document = Wire::encodeOperationIdRequest(1), .mutating = true},
+        {.operation = name(PresentationOperation::ResetPresentationState),
+         .document = Wire::encodePresentationRequest(Presentation::OperationOptions{}), .mutating = true},
+        {.operation = name(PresentationOperation::GetOperationStatus), .document = Wire::encodeOperationIdRequest(1), .mutating = false},
     };
 }
 
@@ -345,7 +354,7 @@ void runWorker(FixtureSession& session, const std::vector<WireRequest>& requests
 // leaves a joinable std::thread behind (which would call std::terminate).
 class RoundWorkers {
 public:
-    RoundWorkers(FixtureSession& session, std::shared_ptr<const std::vector<WireRequest>> requests)
+    RoundWorkers(FixtureSession& session, const std::shared_ptr<const std::vector<WireRequest>>& requests)
         : control_(std::make_shared<RoundControl>()) {
         for (std::size_t i = 0; i < workers_.size(); ++i) {
             Worker& worker = workers_[i];
@@ -353,31 +362,43 @@ public:
             worker.finished = worker.state->finished.get_future();
             const std::size_t first = i * (requests->size() / 2);
             worker.thread = std::thread([&session, requests, first, control = control_, state = worker.state] {
-                runWorker(session, *requests, first, *control, *state);
+                try {
+                    runWorker(session, *requests, first, *control, *state);
+                } catch (...) {
+                    passExceptionTo(state->finished);
+                }
             });
         }
     }
-    ~RoundWorkers() { static_cast<void>(stopAndJoin()); }
+    ~RoundWorkers() {
+        try {
+            static_cast<void>(stopAndJoin());
+        } catch (...) {
+            // A failed join leaves a joinable std::thread, whose destructor would call std::terminate: stop loudly.
+            std::fputs("RoundWorkers: stopping the request threads failed\n", stderr);
+            std::_Exit(EXIT_FAILURE);
+        }
+    }
     RoundWorkers(const RoundWorkers&) = delete;
     RoundWorkers& operator=(const RoundWorkers&) = delete;
 
     // True once each worker has issued at least one request, so the editor's destruction overlaps live requests.
     [[nodiscard]] bool waitUntilEachIssued() const {
         const auto deadline = std::chrono::steady_clock::now() + kHangGuard;
-        for (const Worker& worker : workers_) {
+        return std::ranges::all_of(workers_, [deadline](const Worker& worker) {
             while (worker.state->issued.load(std::memory_order_acquire) < 1) {
                 if (std::chrono::steady_clock::now() >= deadline)
                     return false;
                 std::this_thread::yield();
             }
-        }
-        return true;
+            return true;
+        });
     }
 
     void markTerminating() { control_->terminating.store(true, std::memory_order_release); }
 
     // Stops both workers and joins each under its own 10 s hang guard. False when one did not return (it is detached:
-    // the case has failed, and the thread keeps its own references to the round's state).
+    // the case has failed, and the thread keeps its own references to the round's state) or threw.
     [[nodiscard]] bool stopAndJoin() {
         control_->stop.store(true, std::memory_order_release);
         bool allReturned = true;
@@ -386,6 +407,11 @@ public:
                 continue;
             if (worker.finished.wait_for(kHangGuard) == std::future_status::ready) {
                 worker.thread.join();
+                try {
+                    worker.finished.get();
+                } catch (...) {
+                    allReturned = false;   // the worker threw (fixture_test_thread.h)
+                }
             } else {
                 worker.thread.detach();
                 allReturned = false;
@@ -433,7 +459,7 @@ TEST_CASE("KrateDemoFixture_EditorUnavailable", "[krate-demo][fixture][lifecycle
         const Presentation::CapabilitiesResponse capabilities = session.capabilities();
         REQUIRE_FALSE(capabilities.error.has_value());
         REQUIRE(capabilities.result.has_value());
-        const std::vector<PresentationOperation>& independent = capabilities.result->editorIndependentOperations;
+        const std::vector<PresentationOperation>& independent = requireValue(capabilities.result).editorIndependentOperations;
         REQUIRE(independent.size() == 6u);
         for (const PresentationOperation operation :
              {PresentationOperation::NegotiatePresentationVersion, PresentationOperation::GetPresentationCapabilities,
@@ -453,7 +479,7 @@ TEST_CASE("KrateDemoFixture_EditorUnavailable", "[krate-demo][fixture][lifecycle
         const Presentation::SchemaResponse schema = session.schema();
         REQUIRE_FALSE(schema.error.has_value());
         REQUIRE(schema.result.has_value());
-        REQUIRE_FALSE(schema.result->elements.empty());
+        REQUIRE_FALSE(requireValue(schema.result).elements.empty());
     }
     {
         // An identifier it never issued is invalid_action_arguments (presentation-api.md "Records"), not
@@ -461,7 +487,7 @@ TEST_CASE("KrateDemoFixture_EditorUnavailable", "[krate-demo][fixture][lifecycle
         const Presentation::OperationStatusResponse status = session.status(kNeverIssued);
         REQUIRE_FALSE(status.result.has_value());
         REQUIRE(status.error.has_value());
-        REQUIRE(status.error->code == ErrorCode::InvalidActionArguments);
+        REQUIRE(requireValue(status.error).code == ErrorCode::InvalidActionArguments);
     }
     {
         const Presentation::CancelResponse cancel = session.cancel(kNeverIssued);
@@ -525,8 +551,8 @@ TEST_CASE("KrateDemoFixture_EditorUnavailable", "[krate-demo][fixture][lifecycle
         const Presentation::CancelResponse cancel = session.cancel(selected.operationId);
         REQUIRE_FALSE(cancel.error.has_value());
         REQUIRE(cancel.result.has_value());
-        REQUIRE(cancel.result->alreadyTerminal);
-        REQUIRE(cancel.result->status == OperationStatus::Completed);
+        REQUIRE(requireValue(cancel.result).alreadyTerminal);
+        REQUIRE(requireValue(cancel.result).status == OperationStatus::Completed);
     }
     requireNegotiated(session);
     {
@@ -797,7 +823,7 @@ TEST_CASE("KrateDemoFixture_StateRestorationRoundTrip", "[krate-demo][fixture][l
     for (const Presentation::ElementStateEntry& entry : captured.state.elements) {
         if (entry.state.selected == std::optional<bool>{true})
             restore.changes.push_back(
-                Presentation::StateChange{entry.elementId, Presentation::StateProperty::Selected, true});
+                Presentation::StateChange{.elementId = entry.elementId, .property = Presentation::StateProperty::Selected, .value = true});
     }
     REQUIRE(restore.changes.size() == 1u);
     const Presentation::OperationRecord restored =
@@ -918,21 +944,21 @@ TEST_CASE("KrateDemoFixture_DestroyDuringRequests", "[krate-demo][fixture][lifec
     }
 
     std::ostringstream row;
-    row << "P3-13-ROW {\"case\":\"KrateDemoFixture_DestroyDuringRequests\",\"rounds\":" << kRounds
-        << ",\"controllerRef\":{\"preQuery\":" << controllerRefPreQuery << ",\"afterRounds\":"
+    row << R"(P3-13-ROW {"case":"KrateDemoFixture_DestroyDuringRequests","rounds":)" << kRounds
+        << R"(,"controllerRef":{"preQuery":)" << controllerRefPreQuery << ",\"afterRounds\":"
         << controllerRefAfterRounds << ",\"afterTerminate\":" << controllerRefAfterTerminate << "}"
-        << ",\"sinkRef\":{\"preQuery\":" << sinkRefPreQuery << ",\"registered\":" << sinkRefRegistered
+        << R"(,"sinkRef":{"preQuery":)" << sinkRefPreQuery << ",\"registered\":" << sinkRefRegistered
         << ",\"afterRounds\":" << sinkRefAfterRounds << ",\"afterTerminate\":" << sinkRefAfterTerminate << "}"
-        << ",\"sinkCallsAfterTerminate\":" << sinkCallsAfterTerminate << ",\"requests\":{\"issued\":" << totals.issued
+        << ",\"sinkCallsAfterTerminate\":" << sinkCallsAfterTerminate << R"(,"requests":{"issued":)" << totals.issued
         << ",\"mutating\":" << totals.mutating << ",\"answered\":" << totals.answered
         << ",\"unansweredWhileLive\":" << totals.unansweredWhileLive << "},\"live\":{";
     for (std::size_t i = 0; i < kLiveKindCount; ++i) {
-        row << (i == 0 ? "" : ",") << '"' << kLiveKindNames[i] << "\":{\"beforeSession\":" << liveBeforeSession[i]
+        row << (i == 0 ? "" : ",") << '"' << kLiveKindNames[i] << R"(":{"beforeSession":)" << liveBeforeSession[i]
             << ",\"preRound\":" << livePreRound[i] << ",\"afterRounds\":" << liveAfterRounds[i]
             << ",\"afterTerminate\":" << liveAfterTerminate[i] << ",\"afterRelease\":" << liveAfterRelease[i] << '}';
     }
     row << "}}";
-    std::cout << row.str() << std::endl;
+    std::cout << row.str() << '\n';
 
     // Every request was answered with a document while the controller was alive (FR-044: the request ends cancelled /
     // editor_closed or fails editor_unavailable, never without an answer).

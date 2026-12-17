@@ -30,6 +30,7 @@
 #include <algorithm>
 #include <functional>
 #include <mutex>
+#include <new>
 #include <shared_mutex>
 #include <string>
 #include <utility>
@@ -449,7 +450,11 @@ void FixtureController::openModePopup() noexcept {
     const VSTGUI::CRect rect(anchor.left, anchor.bottom, anchor.right,
                              anchor.bottom + kPopupRowHeight * static_cast<VSTGUI::CCoord>(options.size()));
     // A picked row closes the popup; the mode is presentation only (FR-040).
-    modePopup_ = new FixtureOverlayPopup(rect, std::move(options), [this](int /*row*/) { closeModePopup(); });
+    // nothrow: out of memory in this noexcept function leaves the popup closed.
+    modePopup_ =
+        new (std::nothrow) FixtureOverlayPopup(rect, std::move(options), [this](int /*row*/) { closeModePopup(); });
+    if (modePopup_ == nullptr)
+        return;
     addOverlay(*frame, modePopup_);
 }
 
@@ -476,7 +481,9 @@ void FixtureController::showHighlight(std::string_view elementId, std::string_vi
         highlights_.erase(it);
         removeOverlay(frame, old);
     }
-    auto* overlay = new FixtureHighlightOverlay(frameRectOf(*frame, *target), std::string(style));
+    auto* overlay = new (std::nothrow) FixtureHighlightOverlay(frameRectOf(*frame, *target), std::string(style));
+    if (overlay == nullptr)
+        return;   // out of memory: the element is left without a highlight
     addOverlay(*frame, overlay);
     highlights_.emplace(std::string(elementId), FixtureHighlight{.style = std::string(style), .view = overlay});
 }
@@ -510,7 +517,9 @@ void FixtureController::showTooltip() noexcept {
         return;
     const VSTGUI::CRect rect(anchorRect.left, anchorRect.bottom + kTooltipGap, anchorRect.left + kTooltipWidth,
                              anchorRect.bottom + kTooltipGap + kTooltipHeight);
-    tooltipView_ = new FixtureTooltipView(rect, kGainTooltipText);
+    tooltipView_ = new (std::nothrow) FixtureTooltipView(rect, kGainTooltipText);
+    if (tooltipView_ == nullptr)
+        return;   // out of memory: no tooltip
     addOverlay(*frame, tooltipView_);
 #endif
 }

@@ -23,6 +23,11 @@ class IPresentationEventReceiver : public Steinberg::FUnknown {
 public:
     virtual void PLUGIN_API onPresentationEventDocument(const Steinberg::char8* json, Steinberg::int32 bytes) = 0;
     static const Steinberg::FUID iid;
+
+protected:
+    // No virtual destructor: FUnknown interfaces keep the COM vtable layout, and an object is destroyed by its own
+    // release(). Protected, so no caller deletes through the interface (cppcoreguidelines-virtual-class-destructor).
+    ~IPresentationEventReceiver() = default;
 };
 DECLARE_CLASS_IID(IPresentationEventReceiver, 0x330854d8, 0x8dcc6783, 0x02c7c242, 0xe425c404)
 
@@ -46,6 +51,11 @@ public:
     // IPresentationEventReceiver::iid (another major's receiver) returns kNoInterface and changes nothing.
     virtual Steinberg::tresult PLUGIN_API setPresentationEventReceiver(Steinberg::FUnknown* receiver) = 0;
     static const Steinberg::FUID iid;
+
+protected:
+    // No virtual destructor: FUnknown interfaces keep the COM vtable layout, and an object is destroyed by its own
+    // release(). Protected, so no caller deletes through the interface (cppcoreguidelines-virtual-class-destructor).
+    ~IPresentationTransport() = default;
 };
 DECLARE_CLASS_IID(IPresentationTransport, 0xbf809938, 0xa324ae7d, 0x6889ed13, 0x17e6aec7)
 

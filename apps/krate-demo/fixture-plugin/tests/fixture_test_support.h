@@ -136,7 +136,7 @@ public:
 private:
     ~FixtureRecordingReceiver() = default;   // destroyed by release() only
 
-    void record(std::string document);
+    void record(const std::string& document);
 
     std::atomic<Steinberg::uint32> refCount_{1};
     mutable std::mutex mutex_;
@@ -179,7 +179,7 @@ public:
 
     // Typed calls: encode, call, REQUIRE the decode succeeded (from T087).
     Presentation::NegotiateResponse
-    negotiate(Presentation::VersionRange offered = {Presentation::kApiVersion, Presentation::kApiVersion});
+    negotiate(Presentation::VersionRange offered = {.min = Presentation::kApiVersion, .max = Presentation::kApiVersion});
     Presentation::CapabilitiesResponse capabilities();
     Presentation::LifecycleResponse lifecycle();
     Presentation::SchemaResponse schema();
@@ -258,6 +258,6 @@ struct FixtureIssuerResult {
 // FR-054 issuer protocol: a non-UI thread issues select, alternating between the two tabs; the calling thread is the
 // UI thread and drains, calling onEachDrain after each drain.
 FixtureIssuerResult runIssuerWhileDraining(FixtureSession& session, FixtureIssuerOptions options,
-                                           std::function<void()> onEachDrain = {});
+                                           const std::function<void()>& onEachDrain = {});
 
 } // namespace Krate::DemoFixture::Test

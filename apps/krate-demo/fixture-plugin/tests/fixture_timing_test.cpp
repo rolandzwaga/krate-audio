@@ -102,8 +102,8 @@ std::int64_t percentileNs(const std::vector<nanoseconds>& sorted, std::size_t pe
 
 RunStats statsOf(std::vector<nanoseconds> durations) {
     std::sort(durations.begin(), durations.end());
-    return RunStats{percentileNs(durations, 5000), percentileNs(durations, 9900), percentileNs(durations, 9990),
-                    durations.back().count()};
+    return RunStats{.p50Ns = percentileNs(durations, 5000), .p99Ns = percentileNs(durations, 9900), .p999Ns = percentileNs(durations, 9990),
+                    .maxNs = durations.back().count()};
 }
 
 nlohmann::ordered_json statsJson(const RunStats& stats) {
@@ -144,12 +144,12 @@ public:
         data_.inputParameterChanges = &inputChanges_;
         data_.outputParameterChanges = &outputChanges_;
         REQUIRE(processor_.setActive(true) == kResultOk);
-        static_cast<void>(processor_.setProcessing(true));   // AudioEffect answers kNotImplemented; not a precondition
+        static_cast<void>(processor_.setProcessing(1u));   // AudioEffect answers kNotImplemented; not a precondition
     }
 
     ~AudioRig() {
-        static_cast<void>(processor_.setProcessing(false));
-        static_cast<void>(processor_.setActive(false));
+        static_cast<void>(processor_.setProcessing(0u));
+        static_cast<void>(processor_.setActive(0u));
     }
 
     AudioRig(const AudioRig&) = delete;
@@ -394,7 +394,7 @@ TEST_CASE("KrateDemoFixture_PresentationDoesNotDelayProcess", "[krate-demo][fixt
     record["badProcessResults"] = baselineBadResults + measuredRun.badProcessResults;
     record["overallGuardExpired"] = measuredRun.overallGuardExpired;
     record["pass"] = pass;
-    std::cout << "P3-06-RESULT " << record.dump() << std::endl;
+    std::cout << "P3-06-RESULT " << record.dump() << '\n';
 
     REQUIRE(baselineBadResults == 0);
     REQUIRE(measuredRun.badProcessResults == 0);
