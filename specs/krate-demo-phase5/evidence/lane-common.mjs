@@ -109,48 +109,118 @@ function nonLoopbackRows(sample) {
   return rows;
 }
 
-// SC-028: no two samples of a process's tables more than periodMs (100 ms) apart. One Get-NetTCPConnection +
-// Get-NetUDPEndpoint pair costs about 190 ms in one warm pwsh and about 275 ms in each of six pwsh processes reading at
-// once (measured on the dev box, 2026-12-18, records/remediate-e2.md), so one sampler read only every 310 to 433 ms
-// (lane W5's first record, sockets-host.json). SAMPLERS processes therefore take turns on absolute deadlines
-// SCHEDULE_FRACTION * periodMs apart (50 ms for 100): sampler k reads at t0 + k * schedule + j * SAMPLERS * schedule
-// (every 400 ms for its ~275 ms read), and a late read never moves a later deadline. Six samplers on 60 ms read a 99 ms
-// worst interval against a 6 s process; eight on 50 ms read 63 and 64 ms in two runs (records/remediate-e2.md). The
-// result states the bar, the schedule and the measured intervals between consecutive samples while the process was
-// alive.
-const SAMPLERS = 8;
+// SC-028: no two samples of a process's tables more than periodMs (100 ms) apart. The Get-NetTCPConnection +
+// Get-NetUDPEndpoint pair (CIM) cost about 190 ms in one warm pwsh, about 275 ms in each of six at once and about
+// 850 ms in each of eight while a lane case ran (records/remediate-e2.md; lane W5's 2026-12-18 record read 449 and
+// 462 ms intervals, and its load stretched two ddagrab captures past the adapter's 2 s heartbeat bar). Spec B-16:
+// the lane reads the same tables through the Win32 owner-PID API the cmdlets and netstat -ano sit on,
+// GetExtendedTcpTable (TCP_TABLE_OWNER_PID_ALL) and GetExtendedUdpTable (UDP_TABLE_OWNER_PID), IPv4 and IPv6, in one
+// pwsh process: one read of all four tables costs well under 1 ms, so one sampler keeps absolute deadlines
+// SCHEDULE_FRACTION * periodMs apart (50 ms for 100) and a late read never moves a later deadline. The result states
+// the bar, the schedule and the measured intervals between consecutive samples while the process was alive.
+const SAMPLERS = 1;
 const SCHEDULE_FRACTION = 0.5;
 
-// One pwsh process that warms the NetTCPIP cmdlets, prints READY, reads "<pid> <t0 ms since the epoch>" from stdin,
-// then prints one JSON line per deadline: { t, alive, tcp: [...], udp: [...], errors: [...] }. "No matching object"
-// (ObjectNotFound) is an empty table; any other error is reported, so a sampler that cannot read the tables never reads
-// as "no sockets".
+// The C# reader (Add-Type): Run(pid, t0, scheduleMs) prints one JSON line per deadline:
+// { t, alive, tcp: [{ localAddress, localPort, remoteAddress, remotePort, state }], udp: [{ localAddress, localPort }],
+// errors: [...] }. A table read that fails is an error, never an empty table. Row layouts: iphlpapi MIB_TCPROW_OWNER_PID
+// (24 bytes), MIB_TCP6ROW_OWNER_PID (56), MIB_UDPROW_OWNER_PID (12), MIB_UDP6ROW_OWNER_PID (28), each table led by a
+// DWORD count; ports are in network byte order in the low 16 bits.
+const SAMPLER_CSHARP = `
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Net;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+public static class KrateLaneSockets {
+  [DllImport("iphlpapi.dll")] static extern uint GetExtendedTcpTable(IntPtr table, ref int size, bool order, int af, int cls, uint reserved);
+  [DllImport("iphlpapi.dll")] static extern uint GetExtendedUdpTable(IntPtr table, ref int size, bool order, int af, int cls, uint reserved);
+  static readonly string[] States = { "", "Closed", "Listen", "SynSent", "SynReceived", "Established", "FinWait1",
+    "FinWait2", "CloseWait", "Closing", "LastAck", "TimeWait", "DeleteTCB" };
+  static byte[] Read(bool tcp, int af, List<string> errors) {
+    int size = 0;
+    for (int attempt = 0; attempt < 8; ++attempt) {
+      IntPtr buf = size > 0 ? Marshal.AllocHGlobal(size) : IntPtr.Zero;
+      try {
+        uint rc = tcp ? GetExtendedTcpTable(buf, ref size, false, af, 5, 0) : GetExtendedUdpTable(buf, ref size, false, af, 1, 0);
+        if (rc == 0 && buf != IntPtr.Zero) { byte[] data = new byte[size]; Marshal.Copy(buf, data, 0, size); return data; }
+        if (rc != 122 && rc != 0) { errors.Add((tcp ? "GetExtendedTcpTable" : "GetExtendedUdpTable") + " af " + af + ": error " + rc); return null; }
+      } finally { if (buf != IntPtr.Zero) Marshal.FreeHGlobal(buf); }
+    }
+    errors.Add((tcp ? "GetExtendedTcpTable" : "GetExtendedUdpTable") + " af " + af + ": buffer kept growing");
+    return null;
+  }
+  static uint U32(byte[] d, int o) { return BitConverter.ToUInt32(d, o); }
+  static int Port(byte[] d, int o) { return (d[o] << 8) | d[o + 1]; }
+  static string V4(byte[] d, int o) { return new IPAddress(new byte[] { d[o], d[o + 1], d[o + 2], d[o + 3] }).ToString(); }
+  static string V6(byte[] d, int o) { byte[] a = new byte[16]; Array.Copy(d, o, a, 0, 16); return new IPAddress(a).ToString(); }
+  static string State(uint s) { return s < States.Length ? States[s] : s.ToString(); }
+  static void Tcp(StringBuilder sb, ref bool first, string local, int lport, string remote, int rport, string state) {
+    if (!first) sb.Append(','); first = false;
+    sb.Append("{\\"localAddress\\":\\"").Append(local).Append("\\",\\"localPort\\":").Append(lport)
+      .Append(",\\"remoteAddress\\":\\"").Append(remote).Append("\\",\\"remotePort\\":").Append(rport)
+      .Append(",\\"state\\":\\"").Append(state).Append("\\"}");
+  }
+  static void Udp(StringBuilder sb, ref bool first, string local, int lport) {
+    if (!first) sb.Append(','); first = false;
+    sb.Append("{\\"localAddress\\":\\"").Append(local).Append("\\",\\"localPort\\":").Append(lport).Append('}');
+  }
+  public static string Sample(uint pid, bool alive, long t) {
+    var errors = new List<string>();
+    var sb = new StringBuilder();
+    sb.Append("{\\"t\\":").Append(t).Append(",\\"alive\\":").Append(alive ? "true" : "false").Append(",\\"tcp\\":[");
+    bool first = true;
+    byte[] d = Read(true, 2, errors);
+    if (d != null) for (int i = 0, n = (int)U32(d, 0); i < n; ++i) { int o = 4 + i * 24; if (U32(d, o + 20) == pid)
+      Tcp(sb, ref first, V4(d, o + 4), Port(d, o + 8), V4(d, o + 12), Port(d, o + 16), State(U32(d, o))); }
+    d = Read(true, 23, errors);
+    if (d != null) for (int i = 0, n = (int)U32(d, 0); i < n; ++i) { int o = 4 + i * 56; if (U32(d, o + 52) == pid)
+      Tcp(sb, ref first, V6(d, o), Port(d, o + 20), V6(d, o + 24), Port(d, o + 44), State(U32(d, o + 48))); }
+    sb.Append("],\\"udp\\":[");
+    first = true;
+    d = Read(false, 2, errors);
+    if (d != null) for (int i = 0, n = (int)U32(d, 0); i < n; ++i) { int o = 4 + i * 12; if (U32(d, o + 8) == pid)
+      Udp(sb, ref first, V4(d, o), Port(d, o + 4)); }
+    d = Read(false, 23, errors);
+    if (d != null) for (int i = 0, n = (int)U32(d, 0); i < n; ++i) { int o = 4 + i * 28; if (U32(d, o + 24) == pid)
+      Udp(sb, ref first, V6(d, o), Port(d, o + 20)); }
+    sb.Append("],\\"errors\\":[");
+    for (int i = 0; i < errors.Count; ++i) { if (i > 0) sb.Append(','); sb.Append('"').Append(errors[i]).Append('"'); }
+    sb.Append("]}");
+    return sb.ToString();
+  }
+  public static void Run(uint pid, long t0, int scheduleMs) {
+    Process proc = null;
+    try { proc = Process.GetProcessById((int)pid); } catch (ArgumentException) { }
+    long next = t0;
+    while (true) {
+      long wait = next - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+      if (wait > 0) Thread.Sleep((int)wait);
+      next += scheduleMs;
+      long t = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+      bool alive = proc != null && !proc.HasExited;
+      Console.Out.WriteLine(Sample(pid, alive, t));
+      Console.Out.Flush();
+    }
+  }
+}
+`;
+
+// One pwsh process that compiles the reader, warms it with one read of every table, prints READY, reads
+// "<pid> <t0 ms since the epoch>" from stdin, then samples on deadlines t0 + phase * scheduleMs + j * SAMPLERS *
+// scheduleMs until it is killed.
 function samplerScript(phase, scheduleMs) {
+  const csharp = Buffer.from(SAMPLER_CSHARP, 'utf8').toString('base64');
   return `
-$ErrorActionPreference = 'Continue'
+$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-Get-NetTCPConnection -OwningProcess 0 -ErrorAction SilentlyContinue | Out-Null
-Get-NetUDPEndpoint -OwningProcess 0 -ErrorAction SilentlyContinue | Out-Null
+Add-Type -TypeDefinition ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${csharp}')))
+[KrateLaneSockets]::Sample(0, $false, 0) | Out-Null
 [Console]::Out.WriteLine('READY'); [Console]::Out.Flush()
 $start = ([Console]::In.ReadLine()).Trim().Split(' ')
-$target = [int]$start[0]
-$next = [long]$start[1] + ${phase * scheduleMs}
-while ($true) {
-  $wait = $next - [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
-  if ($wait -gt 0) { Start-Sleep -Milliseconds $wait }
-  $next += ${SAMPLERS * scheduleMs}
-  $t = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
-  $errs = @()
-  $tcpErr = $null; $udpErr = $null
-  $tcp = @(Get-NetTCPConnection -OwningProcess $target -ErrorAction SilentlyContinue -ErrorVariable tcpErr | ForEach-Object {
-    [ordered]@{ localAddress = [string]$_.LocalAddress; localPort = [int]$_.LocalPort; remoteAddress = [string]$_.RemoteAddress; remotePort = [int]$_.RemotePort; state = [string]$_.State } })
-  $udp = @(Get-NetUDPEndpoint -OwningProcess $target -ErrorAction SilentlyContinue -ErrorVariable udpErr | ForEach-Object {
-    [ordered]@{ localAddress = [string]$_.LocalAddress; localPort = [int]$_.LocalPort } })
-  foreach ($e in @($tcpErr) + @($udpErr)) { if ($e -and [string]$e.CategoryInfo.Category -ne 'ObjectNotFound') { $errs += [string]$e } }
-  $alive = [bool](Get-Process -Id $target -ErrorAction SilentlyContinue)
-  $line = ConvertTo-Json -Compress -Depth 5 ([ordered]@{ t = $t; alive = $alive; tcp = $tcp; udp = $udp; errors = $errs })
-  [Console]::Out.WriteLine($line); [Console]::Out.Flush()
-}
+[KrateLaneSockets]::Run([uint32]$start[0], [long]$start[1] + ${phase * scheduleMs}, ${SAMPLERS * scheduleMs})
 `;
 }
 
