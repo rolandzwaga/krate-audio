@@ -351,7 +351,8 @@ External facts used (each read 2026-12-17):
   (FR-018); `sha256` (lower-case hex of the file's bytes); `bytes` (its size); `recordedAt` (ISO 8601 UTC);
   `recordedBy` (`tool` name and version); `formatVersion` (the version of the artifact's own contract when its producer
   states one, else `null`); `inputs` (FR-037); `gatedBy` (FR-037; present exactly on the three replay kinds). There
-  is at most one entry per (kind, key). Source: roadmap :903-905
+  is at most one entry per (kind, key), and no two entries of one kind whose keys differ only in letter case
+  (one directory on NTFS; ruling R-4). Source: roadmap :903-905
   "Hashes and version identifiers per artifact, plus the inputs each artifact was made from".
 - **FR-023.** `ProjectManager` records an artifact by (kind, key, path): it hashes the file (streamed, never read
   whole into memory, so a multi-gigabyte recording is fine), derives its inputs from the rules table (FR-046), and
@@ -359,12 +360,15 @@ External facts used (each read 2026-12-17):
   artifact kinds can be recorded".
 - **FR-024.** Recording is refused, with an error naming the cause and the manifest unchanged, when: the kind is not
   one of the twelve; a keyed kind has no key or an unkeyed kind has one; the key fails FR-019; the path fails FR-018;
-  the file does not exist; the path is not the kind's FR-020 path with the key substituted (FR-102); the file fails its
+  another entry of the kind has a key that differs from this one only in letter case (`E_KEY_COLLIDES`, R-4); the
+  file does not exist; the path is not the kind's FR-020 path with the key substituted (FR-102); the file fails its
   kind's own check (FR-039 for `plugin-build`, including its `module` check, FR-103; FR-040's bounds for `demo-file`);
   an input the rules table requires is not recorded, or is itself modified, missing or stale (FR-049), naming that
   input; or, after the input checks, the kind is a replay kind and no current `validation-report` gates it (FR-100),
   naming `validation-report`. For a part input (FR-037) the input checked is the `demo-file` entry: it must be
-  recorded and current at record time, so the part is fingerprinted from the recorded bytes. Source: roadmap :926
+  recorded and current at record time, so the part is fingerprinted from the recorded bytes; a part that is `absent`
+  (its segment or narration segment is not in `demo.json`) or `unreadable` (`demo.json` is not JSON) refuses the
+  record, `E_PART_UNUSABLE`, naming `part <name> absent` or `part <name> unreadable` (ruling R-1). Source: roadmap :926
   "an unknown kind is rejected".
 - **FR-025.** The manifest is written in one stable form: UTF-8, LF line ends, two-space indentation, a final newline,
   members in a fixed order, artifact entries sorted by kind (FR-020 order) then key (code-unit order), inputs sorted the
@@ -664,7 +668,9 @@ External facts used (each read 2026-12-17):
   every other object, FR-033), and the writer emits only schema members. `provenance` is copied only from the user's
   own demo file (FR-040), bounded, and never filled with a value the application obtained (an environment variable,
   an argument, a recorder response). Source: roadmap :923.
-- **FR-082.** No output of `init` or `status` echoes environment variables. Source: roadmap :922-923.
+- **FR-082.** No output of `init` or `status` echoes environment variables. The one exception: FR-017's refusal
+  names the matched system VST3 root as resolved from `LOCALAPPDATA`, `CommonProgramFiles` or
+  `CommonProgramFiles(x86)` (ruling R-5). No other variable's value is ever printed. Source: roadmap :922-923.
 
 ### J. CI and the commit gate
 
@@ -1001,7 +1007,7 @@ All on Windows. Each SC names who runs it:
   is current. Recording an `execution-log`, `screen-recording` or `plugin-audio` with no key is refused, and the
   manifest never holds an entry of those kinds without a key. [FR-020, FR-024, FR-046, FR-097]
 - **SC-027 (forget).** vitest, in the SC-005 fixture after case 7 (`s2` removed): `final-video` and `assembly-config`
-  cannot be re-recorded (FR-024 names `screen-recording:s2` stale); after `forget` of `screen-recording:s2`,
+  cannot be re-recorded (FR-024 names the first stale input in FR-046 order, `execution-log:s2`, ruling R-2); after `forget` of `screen-recording:s2`,
   `plugin-audio:s2` and `execution-log:s2` the same calls succeed in dependency order, the files of those three
   entries are still on disk byte-identical, and `status` lists no `:s2` entry. `forget` is refused, `project.json`
   byte-identical, for `demo-file`, `plugin-build`, an unknown kind, a keyed kind without a key, an unkeyed kind with a
@@ -1218,3 +1224,22 @@ All eight decisions are user rulings of 2026-12-17. Each line ends with the FR /
 - Q8: One recording file per demo segment, or one continuous recording? Decision (a): one recording file per demo
   segment under `media/segments/KEY/` (DS5); Phase 9 starts and stops capture per segment, Phase 15 concatenates.
   [FR-020, FR-097, SC-005 case 3, SC-026]
+
+### Session 2026-12-17 (plan rulings)
+
+The plan's decisions (plan §13) and two task-list questions, each ruled by the user as recommended.
+
+- R-1: Recording an artifact whose part input is `absent` or `unreadable`? Decision: refused, `E_PART_UNUSABLE`,
+  naming the part and its state. [FR-024]
+- R-2: Which input does `assembly-config`'s refusal name after `s2` goes stale? Decision: the first stale input in
+  FR-046 order, `execution-log:s2`; after the three `forget`s its reason reads `part titles changed` (FR-049), and
+  FR-098's set change is proved in a separate all-current case. [SC-027, FR-049, FR-098]
+- R-3: Do the stub subcommands judge their arguments? Decision: no; a stub accepts any arguments and exits 3 without
+  reading them; FR-062's unknown-option rule applies to the top level, `init` and `status`. [FR-062]
+- R-4: Keys of one kind that differ only in letter case? Decision: the second is refused, `E_KEY_COLLIDES`.
+  [FR-022, FR-024]
+- R-5: May FR-017's refusal name the resolved system VST3 root despite FR-082? Decision: yes, as FR-082's one stated
+  exception, for the three VST3 root variables only. [FR-017, FR-082, SC-012]
+- Env substitution: if Windows re-creates a removed VST3 variable in a child process, that variable keeps its
+  in-process proof (T010) instead of a fail-closed child-process row, and the child test records the measurement in
+  a comment. Decision: accepted. [SC-012]
