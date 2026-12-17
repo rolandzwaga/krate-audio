@@ -173,3 +173,35 @@ MSBuild.exe, cl.exe or cmake.exe before the configure).
    The same 26 names as step 7 (sorted name lists compared: no difference); only the listing order changed, Catch2
    lists in registration order and the rebuilt executable registers them in another order. 13 carry
    [presentation][vst3] (Phase 3), 13 [presentation] only (Phase 2). Search 4b on the ON tree: still 8 .vcxproj files.
+
+9. OFF half re-measured on the final CMake (compliance remediation, 2026-12-17, feat/krate-demo at 9910d671 plus the
+   uncommitted remediation tree; every presentation target, the KRATE_PRESENTATION_API=1 define and the Phase 3 tests
+   exist by now, so search 4b discriminates). Nothing else was building or running (one heavy job at a time).
+   a. Configure, the PD16 command verbatim (plan.md:252-261):
+      "C:/Program Files/CMake/bin/cmake.exe" -S . -B build/krate-demo-off -G "Visual Studio 17 2022" -A x64 -DCMAKE_BUILD_TYPE=Release -DSMTG_CXX_STANDARD=20 -DVSTWORK_BUILD_TESTS=ON -DKRATE_PRESENTATION_API=OFF -DVSTWORK_COPY_TO_VST3_FOLDER=OFF -DVSTWORK_INSTALL_PRESETS=OFF
+      log F:/tmp/gate/kd3-e1-off-configure.log, exit 0, last line "-- Build files have been written to:
+      F:/projects/iterum/build/krate-demo-off"; build/krate-demo-off/CMakeCache.txt:878 KRATE_PRESENTATION_API:BOOL=OFF
+   b. Build, shared_tests only:
+      "C:/Program Files/CMake/bin/cmake.exe" --build build/krate-demo-off --config Release --target shared_tests -- -m:2 /nr:false
+      log F:/tmp/gate/kd3-e1-off-build.log (428 lines), exit 0, last line
+      "shared_tests.vcxproj -> F:\projects\iterum\build\krate-demo-off\bin\Release\shared_tests.exe"
+      node tools/check-build-warnings.js F:/tmp/gate/kd3-e1-off-build.log
+        -> "check-build-warnings: OK (no warnings in F:/tmp/gate/kd3-e1-off-build.log)", exit 0
+      The only log line containing "presentation" (case-insensitive) is the SDK's vstrepresentation.cpp (log line 270).
+   c. Listing (no case runs): build/krate-demo-off/bin/Release/shared_tests.exe --list-tests "[presentation]"
+        Matching test cases:
+        0 matching test cases
+      exit 0
+   d. Searches over build/krate-demo-off (310 *.vcxproj files):
+      - none of krate_presentation_vst3, KrateDemoFixture, KrateDemoFixtureProbe, krate_demo_fixture_core,
+        krate_demo_fixture_probe_core, krate_demo_fixture_tests, presentation_contract_isolation,
+        krate_demo_host_spike .vcxproj exists: 0 files;
+      - grep -rl KRATE_PRESENTATION_API --include=*.vcxproj: 0 files;
+      - "presentation" (case-insensitive) in plugins/shared/tests/shared_tests.vcxproj: 0 lines.
+      Controls, same queries on the ON tree build/krate-demo-probes at the same moment: all 8 of those .vcxproj files
+      exist; KRATE_PRESENTATION_API in 8 .vcxproj files (shared_tests.vcxproj carries "KRATE_PRESENTATION_API=1");
+      "presentation" 14 times in its shared_tests.vcxproj; its shared_tests.exe (rebuilt 2026-12-17 in the remediation
+      build) lists "26 matching test cases" for "[presentation]", the 26 of step 8. Every search discriminates.
+   e. Tree deleted: rm -rf build/krate-demo-off; ls -d build/krate-demo-off -> "No such file or directory" (exit 2).
+   SC-026 holds on the final CMake: OFF builds shared_tests with zero warnings and 0 [presentation] cases, has none of
+   the presentation targets and no KRATE_PRESENTATION_API define; ON lists all 26 Phase 2 and Phase 3 cases.

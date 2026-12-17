@@ -19,8 +19,10 @@ struct FixtureViewState {
     std::vector<std::string> highlighted;
     bool tooltipShown = false;
     double gainSliderValue = 0.0;
+#ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS   // the probe variant only (FR-103)
     bool probeNativePopupOpen = false;
     bool probeGenericPopupOpen = false;
+#endif
 };
 
 class FixtureViewHost {
@@ -33,9 +35,10 @@ public:
     virtual void clearHighlight(std::string_view elementId) noexcept = 0;
     virtual void showTooltip() noexcept = 0;
     virtual void hideTooltip() noexcept = 0;
-    // false in the standard build; in the probe build it may block inside popup() (plan §3.4).
+#ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS   // the probe variant only (FR-103); it may block inside popup() (plan §3.4)
     virtual bool openProbePopup(std::string_view elementId) noexcept = 0;
     virtual void closeProbePopup(std::string_view elementId) noexcept = 0;
+#endif
     [[nodiscard]] virtual FixtureViewState readViews() const noexcept = 0;
 
 protected:

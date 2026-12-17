@@ -822,6 +822,8 @@ Does NOT: choose the VST3 transport, touch a plugin, or implement any presentati
 
 ### Phase 3: VST3 Integration Proof of Concept and Contract v1 Freeze
 
+**Status: ✅ COMPLETE (PENDING-CI: 2 item(s)) (2026-12-17)** — see specs/krate-demo-phase3/compliance.md
+
 **Spec:** `krate-demo-phase3`
 
 The addendum's Phase B and its mandatory proof of concept. It must establish how a custom plugin interface can be

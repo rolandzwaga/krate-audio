@@ -48,10 +48,10 @@ constexpr std::string_view kAboutTab = "main.about_tab";
 constexpr std::string_view kModePopup = "controls.mode_popup";
 constexpr std::string_view kGainControl = "controls.gain_control";
 constexpr std::string_view kGainTooltip = "controls.gain_control.tooltip";
+
+#ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS   // the probe variant only (FR-103)
 constexpr std::string_view kProbeNativePopup = "probe.native_popup";
 constexpr std::string_view kProbeGenericPopup = "probe.generic_popup";
-
-#ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS
 constexpr std::string_view kPluginId = "krate_demo_fixture_probe";
 #else
 constexpr std::string_view kPluginId = "krate_demo_fixture";
@@ -159,18 +159,22 @@ constexpr std::size_t kDefaultTab = 0;   // main.controls_tab
     const std::string_view id = kElements[index].id;
     if (id == kModePopup)
         return views.modePopupOpen;
+#ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS
     if (id == kProbeNativePopup)
         return views.probeNativePopupOpen;
     if (id == kProbeGenericPopup)
         return views.probeGenericPopupOpen;
+#endif
     return false;
 }
 
 void closePopupIn(FixtureViewHost& host, std::size_t index) {
     if (kElements[index].id == kModePopup)
         host.closeModePopup();
+#ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS
     else
         host.closeProbePopup(kElements[index].id);
+#endif
 }
 
 // Does a set_presentation_state property apply to the type (presentation-api.md "State")?
@@ -1378,10 +1382,13 @@ FixtureProvider::setPopupOpen(std::size_t index, bool open, EventList& events,
     }
     if (kElements[index].id == kModePopup) {
         views_.openModePopup();
-    } else if (!views_.openProbePopup(kElements[index].id)) {   // probe build: returns once popup() has returned
+    }
+#ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS   // the standard build's only popup is controls.mode_popup (FR-103)
+    else if (!views_.openProbePopup(kElements[index].id)) {   // returns once popup() has returned
         step(events, id);
         return makeError(ErrorCode::ActionExecutionFailed, "the popup could not be opened");
     }
+#endif
     step(events, id);
     return std::nullopt;
 }

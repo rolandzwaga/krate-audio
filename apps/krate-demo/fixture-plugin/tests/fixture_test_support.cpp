@@ -53,14 +53,13 @@ using Presentation::OperationStatus;
 constexpr std::string_view kConfig = KRATE_DEMO_FIXTURE_CONFIG;   // the test executable's own configuration (PD7)
 constexpr int kMaxWalkLevels = 3;                                  // PD7: 1 to 3 levels up from the executable
 
-// The fixture's elements (FR-004; the probe build's two, plan §3.4). Fixture test support knows its own fixture.
+// The fixture's elements (FR-004). Fixture test support knows its own fixture: the gated bundle, which has no probe
+// element (FR-103).
 constexpr std::string_view kControlsTab = "main.controls_tab";
 constexpr std::string_view kAboutTab = "main.about_tab";
 constexpr std::string_view kModePopup = "controls.mode_popup";
 constexpr std::string_view kGainControl = "controls.gain_control";
 constexpr std::string_view kGainTooltip = "controls.gain_control.tooltip";
-constexpr std::string_view kProbeNativePopup = "probe.native_popup";
-constexpr std::string_view kProbeGenericPopup = "probe.generic_popup";
 
 // FR-054 issuer: alternating between the two tabs, starting away from the default (main.controls_tab, FR-004), so every
 // select is a real change.
@@ -729,21 +728,15 @@ void requireStateEqualsViews(FixtureSession& session) {
             REQUIRE(element.visible == std::optional<bool>{views.editorOpen});
             REQUIRE(element.selected.has_value());
             REQUIRE(*element.selected == (views.selectedTab == id));
-        } else if (id == kModePopup || id == kGainControl || id == kGainTooltip || id == kProbeNativePopup ||
-                   id == kProbeGenericPopup) {
-            // On the controls page (FR-004, plan §3.4): visible exactly while that page is shown.
+        } else if (id == kModePopup || id == kGainControl || id == kGainTooltip) {
+            // On the controls page (FR-004): visible exactly while that page is shown.
             REQUIRE(element.visible == std::optional<bool>{views.controlsPageVisible});
         } else {
             FAIL("get_presentation_state names an element the fixture does not have");
         }
 
-        if (id == kModePopup) {
+        if (id == kModePopup)
             REQUIRE(element.open == std::optional<bool>{views.modePopupOpen});
-        } else if (id == kProbeNativePopup) {
-            REQUIRE(element.open == std::optional<bool>{views.probeNativePopupOpen});
-        } else if (id == kProbeGenericPopup) {
-            REQUIRE(element.open == std::optional<bool>{views.probeGenericPopupOpen});
-        }
 
         REQUIRE(element.highlighted.has_value() == highlightedInViews(id));
 

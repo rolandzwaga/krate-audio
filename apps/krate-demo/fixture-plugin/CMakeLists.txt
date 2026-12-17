@@ -31,7 +31,8 @@ if(VSTWORK_BUILD_KRATE_DEMO_PROBES)
     target_compile_definitions(krate_demo_fixture_probe_core PUBLIC KRATE_DEMO_FIXTURE_PROBE_POPUPS)
     smtg_add_vst3plugin(KrateDemoFixtureProbe src/fixture_entry.cpp)
     target_link_libraries(KrateDemoFixtureProbe PRIVATE krate_demo_fixture_probe_core)
-    smtg_target_add_plugin_resources(KrateDemoFixtureProbe RESOURCES resources/editor.uidesc)
+    # The probe bundle's own editor.uidesc: the standard one plus the two probe.* views (FR-103).
+    smtg_target_add_plugin_resources(KrateDemoFixtureProbe RESOURCES resources/probe/editor.uidesc)
     krate_plugin_set_warnings(KrateDemoFixtureProbe)
 endif()
 

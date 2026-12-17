@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<vstgui-ui-description version="1">
+  <!-- Krate Demo fixture editor, PROBE VARIANT (KrateDemoFixtureProbe only, FR-103; plan §3.4). It is
+       ../editor.uidesc (the standard KrateDemoFixture bundle's editor) plus the two probe.* views, which the probe
+       core builds in createCustomView; fixture-isolation.test.mjs rule 16 holds the two files to exactly that
+       difference. Change the shared views in both files. Every view the Presentation API names is a custom view found
+       by its custom-view-name, which is its semantic id (FR-004). The tooltip element controls.gain_control.tooltip and
+       the popup / highlight overlays are added to the frame at run time (DS8). No version label, update banner or
+       zoom view (FR-010). -->
+  <colors>
+    <color name="bg" rgba="#18181Cff"/>
+    <color name="text" rgba="#D8D8E0ff"/>
+    <color name="track" rgba="#2A2A32ff"/>
+    <color name="accent" rgba="#7A8CA8ff"/>
+  </colors>
+  <fonts>
+    <font name="label-font" font-name="Arial" size="12"/>
+  </fonts>
+  <control-tags>
+    <control-tag name="Gain" tag="0"/>
+  </control-tags>
+  <template name="editor" class="CViewContainer" size="600, 400" minSize="600, 400" maxSize="600, 400"
+            background-color="bg">
+    <view class="CView" custom-view-name="main.controls_tab" origin="10, 10" size="120, 24"/>
+    <view class="CView" custom-view-name="main.about_tab" origin="140, 10" size="120, 24"/>
+    <view class="CViewContainer" custom-view-name="fixture.pages" origin="10, 44" size="580, 346"
+          background-color="bg">
+      <view class="CSlider" custom-view-name="controls.gain_control" control-tag="Gain" origin="20, 20"
+            size="240, 24" orientation="horizontal" min-value="0" max-value="1" default-value="1"
+            draw-frame="true" draw-back="true" draw-value="true" draw-frame-color="accent"
+            draw-back-color="track" draw-value-color="accent"/>
+      <view class="CView" custom-view-name="controls.mode_popup" origin="20, 64" size="160, 24"/>
+      <view class="CView" custom-view-name="probe.native_popup" origin="20, 120" size="160, 24"/>
+      <view class="CView" custom-view-name="probe.generic_popup" origin="200, 120" size="160, 24"/>
+    </view>
+  </template>
+</vstgui-ui-description>

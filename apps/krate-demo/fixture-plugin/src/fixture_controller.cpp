@@ -287,7 +287,7 @@ IPlugView* PLUGIN_API FixtureController::createView(FIDString name) {
 
 // UI thread, while the editor builds its template. Every view the Presentation API names is found by its semantic id
 // (the custom-view-name), never by coordinate (FR-004). A name the fixture does not build answers nullptr, and the view
-// factory builds the uidesc's class (the probe triggers in the standard build).
+// factory builds the uidesc's class. The probe triggers exist only in the probe bundle's uidesc (FR-103).
 VSTGUI::CView* FixtureController::createCustomView(VSTGUI::UTF8StringPtr name,
                                                    const VSTGUI::UIAttributes& /*attributes*/,
                                                    const VSTGUI::IUIDescription* /*description*/,
@@ -401,8 +401,10 @@ void FixtureController::removeEditorOverlays() noexcept {
         const std::string elementId = highlights_.begin()->first;
         clearHighlight(elementId);
     }
+#ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS
     probeNativeOpen_ = false;
     probeGenericOpen_ = false;
+#endif
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -527,13 +529,13 @@ void FixtureController::showTooltip() noexcept {
 // Idempotent: with nothing shown it touches no view (FixtureTestAccess::mutateFromThisThread relies on it).
 void FixtureController::hideTooltip() noexcept {
     uiCheck_.checkMutation("FixtureController::hideTooltip");
-    if (platformTooltipShown_) {
 #ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS
+    if (platformTooltipShown_) {
         if (VSTGUI::CFrame* frame = editorFrame())
             FixtureProbePopups::hidePlatformTooltip(frame);
-#endif
         platformTooltipShown_ = false;
     }
+#endif
     if (tooltipView_ == nullptr)
         return;
     FixtureTooltipView* tooltip = tooltipView_;
@@ -541,12 +543,12 @@ void FixtureController::hideTooltip() noexcept {
     removeOverlay(editorFrame(), tooltip);
 }
 
-// Probe build only (plan §3.4). The native menu's popup() returns when the menu has closed (TrackPopupMenu's modal
-// loop), so it is open only inside the call; the generic menu returns at once and stays open until close. Standard
-// build: false, nothing changes.
+#ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS
+// Probe build only (plan §3.4; the standard build has neither function, FR-103). The native menu's popup() returns
+// when the menu has closed (TrackPopupMenu's modal loop), so it is open only inside the call; the generic menu returns
+// at once and stays open until close.
 bool FixtureController::openProbePopup(std::string_view elementId) noexcept {
     uiCheck_.checkMutation("FixtureController::openProbePopup");
-#ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS
     VSTGUI::CFrame* frame = editorFrame();
     const VSTGUI::CView* button = viewOf(elementId);
     if (frame == nullptr || button == nullptr)
@@ -564,24 +566,17 @@ bool FixtureController::openProbePopup(std::string_view elementId) noexcept {
         return opened;
     }
     return false;
-#else
-    static_cast<void>(elementId);
-    return false;
-#endif
 }
 
 // Completes at once; the menus themselves close only by the lane-W close timer (plan §3.4).
 void FixtureController::closeProbePopup(std::string_view elementId) noexcept {
     uiCheck_.checkMutation("FixtureController::closeProbePopup");
-#ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS
     if (elementId == kProbeNativePopupId)
         probeNativeOpen_ = false;
     else if (elementId == kProbeGenericPopupId)
         probeGenericOpen_ = false;
-#else
-    static_cast<void>(elementId);
-#endif
 }
+#endif
 
 // What the views show right now. Without an editor: the defaults, editorOpen false.
 FixtureViewState FixtureController::readViews() const noexcept {
@@ -595,11 +590,14 @@ FixtureViewState FixtureController::readViews() const noexcept {
     state.highlighted.reserve(highlights_.size());
     for (const auto& entry : highlights_)
         state.highlighted.push_back(entry.first);
-    state.tooltipShown = tooltipView_ != nullptr || platformTooltipShown_;
+    state.tooltipShown = tooltipView_ != nullptr;
     if (const auto* slider = dynamic_cast<const VSTGUI::CControl*>(viewOf(kGainControlId)))
         state.gainSliderValue = static_cast<double>(slider->getValueNormalized());
+#ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS
+    state.tooltipShown = state.tooltipShown || platformTooltipShown_;
     state.probeNativePopupOpen = probeNativeOpen_;
     state.probeGenericPopupOpen = probeGenericOpen_;
+#endif
     return state;
 }
 

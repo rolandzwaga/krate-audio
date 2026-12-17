@@ -843,7 +843,9 @@ External tools (version and source confirmed):
   - (plan R-2, ruled 2026-12-16) one new job, `presentation-windows` (Windows only), configures the ON tree, builds
     `KrateDemoFixture`, `krate_demo_fixture_tests`, `krate_presentation_vst3` and `shared_tests` there, checks the
     build log with `tools/check-build-warnings.js`, and runs the tests in place (`ci-test-shard.js`, one shard), so the
-    fixture bundle sits beside the test executable by construction (FR-007) and no artifact is uploaded;
+    fixture bundle sits beside the test executable by construction (FR-007) and no build artifact (no executable, no
+    bundle) is uploaded; the job's only upload is its shard log (`build/test-logs/`, `if: always()`), as `test-windows`
+    does (plan §3.17, R-2 as ruled: "no artifact" names the alternative's binary hand-off, plan §13 R-2);
   - the job runs when the fixture, `plugins/shared` or infra changed; `build-windows` keeps its OFF target list;
   - the product legs keep `KRATE_PRESENTATION_API` OFF and the fixture and presentation tests are built and run in a
     Windows-only ON configuration (FR-116).
@@ -923,8 +925,9 @@ External tools (version and source confirmed):
   - the capture, the heartbeat, the requests and the judgement of frames (FR-064) need no input from a person, and no
     input event is synthesised (Safety).
 - **FR-109.** Krate Demo is a Windows application (user ruling 2026-12-15). Every build, test, lane, CI leg and edge
-  case of this phase targets Windows with MSVC: `build-windows` and `test-windows` are the only CI legs it touches, and
-  no macOS, Linux, WSL, X11 or run-loop-injection item exists in it.
+  case of this phase targets Windows with MSVC: `build-windows`, `test-windows` and the ON job `presentation-windows`
+  (ruling R-2, FR-077, FR-086) are the only CI legs it touches, and no macOS, Linux, WSL, X11 or run-loop-injection
+  item exists in it.
 - **FR-110.** The root `CMakeLists.txt` has the option `KRATE_PRESENTATION_API`, default OFF.
   - Configuring it ON on any OS but Windows is a `message(FATAL_ERROR ...)`.
   - ON adds the compile definition `KRATE_PRESENTATION_API=1` to the targets that use it (FR-111); OFF defines nothing.
@@ -1004,8 +1007,10 @@ Agent-run (Windows, this machine; one heavy job at a time, capped):
   1,000 on the others, 1,000 operations completed and 0 rejected (FR-054 issuer protocol). Its negative control,
   `KrateDemoFixture_LockSeamDetectsAudioThreadAcquisition`, reports at least 1 audio-thread acquisition per lock.
   Both pass in the SC-002 gate.
-- **SC-007.** ASan lane, agent-run, alone: `node tools/run-gate.js --bin build-asan/bin/RelWithDebInfo --filter
-  '[krate-demo][lifecycle]~[.]' krate_demo_fixture_tests` (the (L) cases of FR-053) prints `GATE GREEN`, and a grep
+- **SC-007.** ASan lane, agent-run, alone: `node tools/run-gate.js --bin build-asan/bin/Release --filter
+  '[krate-demo][lifecycle]~[.]' krate_demo_fixture_tests` (the (L) cases of FR-053; Release with `/Zi` under
+  `ENABLE_ASAN`, `tasks.md` T121 ruling 2 of 2026-12-16, because the SDK's and VSTGUI's directories offer no
+  RelWithDebInfo; run by `specs/krate-demo-phase3/evidence/asan-lifecycle.mjs`) prints `GATE GREEN`, and a grep
   of its shard logs for `ERROR: AddressSanitizer` returns 0 lines. This proves no crash and no use-after-free. The
   leak half of FR-044 is the live-object and reference-count assertions of `KrateDemoFixture_DestroyDuringRequests`,
   which pass in this run and in the SC-002 gate. Ruling 2026-12-15: it stays agent-run (T091); the ASan build is a

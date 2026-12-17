@@ -510,16 +510,22 @@ transport, DS9 is kept as v0 stated it: no measurement below gives a reason to r
   seam reports it, so the zero is not vacuous; `apps/krate-demo/fixture-plugin/tests/fixture-isolation.test.mjs` finds
   no presentation header and no `<mutex>` or `<shared_mutex>` in any fixture processor source.
 
-<!-- pending: lane T -->
-**The audio bar** (Phase 3 DS9, FR-055): `KrateDemoFixture_PresentationDoesNotDelayProcess` gates the measured
-`process()` p99.9, while 1,000 operations are issued, at 1.5 times the largest of three baseline p99.9 values
-(N = 20,000 calls, K = 64 in flight). Its result is `P3-06`, from lane T; DS9 stays as written unless that result
-gives a measured reason to revise it.
+**The audio bar** (`P3-06`, Phase 3 DS9, FR-055): `KrateDemoFixture_PresentationDoesNotDelayProcess` gates the
+measured `process()` p99.9, while 1,000 operations are issued, at 1.5 times the largest of three baseline p99.9 values
+(N = 20,000 paced 128-sample calls at 48 kHz, K = 64 in flight). Lane T timed it alone on an idle machine: the baseline
+p99.9 values were 4.7, 3.9 and 4.4 µs, so the bar was 7.05 µs; with presentation running the p99.9 was 3.4 µs (p50
+0.3 µs, p99 2.0 µs), no call took longer than the slowest baseline call, and 1,000 operations completed with 0 rejected
+and 0 failed. Presentation work does not delay `process()`, so the result gives no reason to revise DS9.
 
-<!-- pending: lane W -->
-**The transport off the host's UI thread in a real window** (Phase 3 DS12, `P3-11`): calls entered on the host's
-request thread, every GUI mutation and every event on the plugin's UI thread. The headless half of `P3-11` is SC-019's
-run of record; the window half is lane W's.
+**The transport off the host's UI thread** (`P3-11`, Phase 3 DS12): headless, SC-019's run of record held the host's
+UI thread for 3 s and the six editor-independent operations, called from the spike's RPC thread, answered within
+1 ms, schema-valid, before the UI thread was free; the spike stopped cleanly while calls were in flight. In a real
+window (lane W), on the probe and the standard fixture bundles, every transport call was entered on the RPC thread and
+every event was delivered on the plugin's UI thread, with no crash, no deadlock and no wait on the host's UI thread.
+GUI mutations on the UI thread are proved in process by the DS7 lines above (`P3-04`).
+
+DS9 of v0 is therefore kept unchanged in v1 (Phase 3 FR-069): no measurement of `P3-02`, `P3-04`, `P3-05`, `P3-06`,
+`P3-10` or `P3-11` gives a reason to revise it.
 
 ## Highlighting
 
@@ -1050,12 +1056,14 @@ every GUI change is made later. That is the only reason an off-thread call is sa
 the event bridge run on the UI thread only. Only Krate's own host calls this interface; a third-party host never sees
 it.
 
-<!-- pending: lane W -->
-**Confirmation of the thread rule.** In process, check 5 of `P3-01` called the transport from a request thread while
-the UI thread was held: the `select` was answered `accepted` and `get_presentation_state` from the snapshot, before the
-UI thread was free. Through the spike, `P3-11` holds the run of record of SC-019 (the six editor-independent operations
-answered from the RPC thread while the host's UI thread is held) and lane W's window run (calls entered on the RPC
-thread, every GUI mutation and event on thread `ui`).
+**Confirmation of the thread rule (`P3-01`, `P3-11`).** DS12 holds; the rule above is the v1 rule. In process, check
+5 of `P3-01` called the transport from a request thread while the UI thread was held: the `select` was answered
+`accepted` and `get_presentation_state` from the snapshot, before the UI thread was free. Through the spike, SC-019's
+run of record (`P3-11`, headless half) held the host's UI thread for 3 s: the six editor-independent operations,
+called from the RPC thread, answered within 1 ms and schema-valid, the held call answered about 3 s later, and a
+`stop` sent during 50 calls ended with the adapter destroyed, nothing in flight and no timeout. In a real window
+(`P3-11`, lane W), on the probe and the standard fixture bundles, every `presentation_call_entered` was on the RPC
+thread and every event on thread `ui`, with no crash, no deadlock and no answer that waited for the host's UI thread.
 
 **Re-entry rule (Phase 3 FR-089).** While the adapter delivers an event on the UI thread, a mutating operation called
 on that thread from inside the receiver is not passed to the provider: it is answered `kResultOk` with the error
@@ -1088,7 +1096,24 @@ platform tooltip (`IPlatformFrame::showTooltip`, `iplatformframe.h:45`), the fix
 highlight overlay, each captured cropped and whole-monitor. The verdicts per realisation are `P3-08` (does the popup
 block the host) and the frames `P3-09` (is it captured).
 
-<!-- pending: lane W -->
+**The verdicts (`P3-08`, `P3-09`).** By the FR-062 rule (has `popup()` returned at the end of the 5 s window while the
+menu is shown):
+
+- (a) the native option menu **blocks**: `popup()` stayed inside its modal loop until the close timer's `EndMenu()`
+  ended it at 5004.8 ms. The UI thread still answered `echo_ui` (p95 0.613 ms), because the modal loop pumps
+  messages, but the opening call does not return while the menu is up.
+- (b) VSTGUI's generic in-frame menu **does not block**: `popup()` returned at 16.5 ms, `echo_ui` p95 0.600 ms, and
+  the highlight passed while the menu was shown. Its frame shows the menu (Probe option 1 to 3, VSTGUI style), cropped
+  and whole-monitor.
+- (c) the fixture's overlay popup **does not block**: `popup()` returned at 3.4 ms, `echo_ui` p95 0.546 ms; it closed
+  through the contract's `close`.
+- Every plugin-drawn overlay is captured, cropped and whole-monitor: the mode popup, the highlight outline and the
+  in-frame tooltip (DS8 holds). The whole-desktop capture also shows the native menu (a).
+- The platform tooltip is not shown: `show_tooltip` completed, but no tooltip window appears anywhere on the monitor,
+  because VSTGUI's only Windows path (`Win32Frame::showTooltip`,
+  `extern/vst3sdk/vstgui4/vstgui/lib/platform/win32/win32frame.cpp:468-495`, `TTM_POPUP` at :492) pops the tip at the last mouse position
+  and nothing moves the mouse (the API injects no input). A platform tooltip cannot be shown on request.
+
 **The v1 realisation rule (Phase 3 FR-101).** For every plugin that implements the Presentation API:
 
 - every popup the API opens uses VSTGUI's generic in-frame menu: the plugin calls `setupGenericOptionMenu(true)` when
@@ -1101,9 +1126,10 @@ block the host) and the frames `P3-09` (is it captured).
 
 The fixture's own `controls.mode_popup` stays the plugin-drawn in-frame overlay (DS8), because its cases run in a
 headless frame that has no platform frame; the generic menu itself is measured on the probe variant. The fixture's
-tooltip is the plugin-drawn view the rule names. The rule is frozen into v1 only when lane W's verdict for the generic
-menu, realisation (b), is "does not block" and its frame shows the menu (Phase 3 FR-102, `P3-08`, `P3-09`); otherwise
-the user rules first (Phase 3 FR-066).
+tooltip is the plugin-drawn view the rule names. The rule is frozen into v1 because lane W's verdict for the generic
+menu, realisation (b), is "does not block" and its frame shows the menu (Phase 3 FR-102, `P3-08`, `P3-09`). The native
+menu is excluded because it blocks the opening call (a), and the platform tooltip because it cannot be shown without
+input.
 
 ## Packaging
 

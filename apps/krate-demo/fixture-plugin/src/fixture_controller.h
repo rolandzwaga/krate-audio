@@ -92,8 +92,10 @@ private:
     void clearHighlight(std::string_view elementId) noexcept override;
     void showTooltip() noexcept override;
     void hideTooltip() noexcept override;
+#ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS   // the probe variant only (FR-103)
     bool openProbePopup(std::string_view elementId) noexcept override;
     void closeProbePopup(std::string_view elementId) noexcept override;
+#endif
     [[nodiscard]] FixtureViewState readViews() const noexcept override;
 
     // T091 (UI thread): the views by semantic id, the overlays in the frame, and their removal on close.
@@ -121,9 +123,11 @@ private:
     FixtureOverlayPopup* modePopup_ = nullptr;
     FixtureTooltipView* tooltipView_ = nullptr;
     std::map<std::string, FixtureHighlight, std::less<>> highlights_;   // element id order (readViews)
-    bool platformTooltipShown_ = false;   // probe build: the platform tooltip (plan §3.4)
-    bool probeNativeOpen_ = false;        // probe build: inside the native menu's popup()
-    bool probeGenericOpen_ = false;       // probe build: the generic menu, until close (plan §3.4)
+#ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS   // the probe variant only (FR-103)
+    bool platformTooltipShown_ = false;   // the platform tooltip (plan §3.4)
+    bool probeNativeOpen_ = false;        // inside the native menu's popup()
+    bool probeGenericOpen_ = false;       // the generic menu, until close (plan §3.4)
+#endif
     FixtureLiveToken<FixtureLiveKind::Transport> live_;
 
     // The arrival thread of every IPresentationTransport call since the last read-out (plan §3.5 "Per-call fields",
