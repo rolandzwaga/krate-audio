@@ -825,9 +825,12 @@ External references (read 2026-12-17):
   timing "yes" (`affected-tests.js:565`), and the TU holding `KrateDemoHost_RealtimePacingBound` carries a timing tag,
   so it is "a timing TU" (:556-558). Run after the phase commit, `--base HEAD` (the default, `run-cpu-tests.js:93`)
   sees nothing changed and stops with a usage error (:100-103), so lane T5 always passes `--base <phase base>` (the
-  parent of Phase 5's first commit, recorded in `lanes.md`). The hidden Profundum timing case is never selected by the
-  runner's filter; lane T5 runs it through the Phase 3 PD14 route (`pin-perf-cores.ps1` with the case name in an input
-  file, `specs/krate-demo-phase3/evidence/lanes.md:40`). A self-test case of `affected-tests.js` proves a changed host
+  parent of Phase 5's first commit, recorded in `lanes.md`). The runner's filter selects the hidden Profundum timing
+  case too (B-15: Catch2 selects a hidden case a required tag pattern matches, so the `[performance]` alternative takes
+  it), so the runner never times a case of `krate_demo_host_tests`: lane T5 uses `--check` for freshness and the
+  timing reach, and times each case alone through the Phase 3 PD14 route (`pin-perf-cores.ps1` with the one case name
+  in an input file, `specs/krate-demo-phase3/evidence/lanes.md:40`), the Profundum case with
+  `KRATE_DEMO_PROFUNDUM_VST3` set. A self-test case of `affected-tests.js` proves a changed host
   source reaches `krate_demo_host_tests` in the timing reach. Source: roadmap :620-626 (the CPU lane is a main-loop
   lane run unattended); Phase 3 FR-083; lane T5.
 - **FR-135.** `tools/lint-demo-no-ai.js` passes on the tree with the host present, its native rules (Phase 4 FR-073)
@@ -1501,3 +1504,10 @@ the corrections were ruled by the main loop on the plan's recommendation (CI plu
   `editor.open` until it closes (`SetWindowPos(HWND_TOPMOST, SWP_NOACTIVATE)`), for the lane and the later recordings;
   no input is synthesised (FR-088). Red first: `KrateDemoHostWindow_ProfundumSizesAndScales` checks `WS_EX_TOPMOST`.
   [FR-071, SC-021, SC-022]
+- B-15 (remediation e2, from the lane T5 record; confirmed by the main loop 2026-12-18): FR-134 said the runner's filter never
+  selects the hidden Profundum timing case. It does: Catch2 selects a hidden case when a required tag pattern matches
+  it (`catch_test_spec.cpp:62-75`, `should_use = true` for any required pattern), and FR-120 gives the case the
+  `[performance]` tag the runner's filter requires (`run-cpu-tests.js:82-83`). Lane T5's `--check` selection named both
+  cases (`records/lane-t5/result.json`, `runnerSelectsProfundum: true`), so the lane timed both through the PD14 route
+  (`pin-perf-cores.ps1`, one case per input file), as its header records (`lane-t5-cpu.mjs:36-45`), and passed. FR-134
+  now states that route; FR-120's tags are unchanged. [FR-134, SC-019]

@@ -212,6 +212,13 @@ struct ProcessLoop::Impl {
         }
     };
 
+    // FR-035: one applied param entry of the block, held until the block's process() has returned.
+    struct AppliedParam {
+        MirrorEntry entry{};
+        ScheduleBatch* batch = nullptr;
+        std::int32_t completes = -1; // the position of the transition whose last entry this is, or -1
+    };
+
     // Everything one run uses, allocated on the UI thread at start (FR-029), read-only for the audio and writer threads
     // except the fields each of them owns, freed at the next start.
     struct RunResources {
@@ -247,6 +254,10 @@ struct ProcessLoop::Impl {
         std::vector<std::uint8_t> foldOrigin;
         std::vector<std::int32_t> foldOrder;
         std::uint64_t foldStamp = 0;
+        // FR-035: the block's applied param entries, handed to the mirror after its process() (audio). Sized to every
+        // point the block's parameter queues can take, so an applied entry always has a place.
+        std::vector<AppliedParam> appliedParams;
+        std::size_t appliedParamCount = 0;
         // Audio thread.
         std::uint32_t adopted = 0;  // run slots handed to the cursor
         std::uint32_t slotHint = 0; // the slot the last applied entry came from
@@ -586,6 +597,7 @@ struct ProcessLoop::Impl {
         r->data.inputEvents = &r->events;
         r->data.outputEvents = nullptr;
         r->params.configure(std::max<std::int32_t>(dumpCount, 1), static_cast<std::int32_t>(config.maxPointsPerBlock));
+        r->appliedParams.resize(static_cast<std::size_t>(std::max<std::int32_t>(dumpCount, 1)) * config.maxPointsPerBlock);
         r->events.setMaxSize(static_cast<Steinberg::int32>(config.maxEventsPerBlock));
         r->cursor.configure(kMaxBatchesPerRun);
         const bool hasOutput = r->data.numOutputs > 0 && r->data.outputs[0].numChannels > 0;
@@ -1348,6 +1360,24 @@ struct ProcessLoop::Impl {
         static_cast<void>(owner.log_.pushAudio(record)); // a full ring counts the drop (droppedLogRecords)
     }
 
+    // FR-035: the mirror push, then the transition's completion flag (release, after the push), then the applied count
+    // (release: drainOnUi reads the counts before it drains, so every counted entry is in the mirror).
+    void handToMirror(const AppliedParam& held) noexcept
+    {
+        mirror.pushFromAudio(held.entry);
+        if (held.completes >= 0)
+            held.batch->transitionApplied[static_cast<std::size_t>(held.completes)].store(1, std::memory_order_release);
+        held.batch->appliedCount.fetch_add(1, std::memory_order_release);
+    }
+
+    // FR-035: after the block's process() has returned, its applied param entries in the order they were applied.
+    void handHeldParamsToMirror(RunResources& r) noexcept
+    {
+        for (std::size_t i = 0; i < r.appliedParamCount; ++i)
+            handToMirror(r.appliedParams[i]);
+        r.appliedParamCount = 0;
+    }
+
     void applyEntry(RunResources& r, ScheduleBatch& batch, const ScheduleEntry& entry, std::int32_t offset,
                     std::int64_t blockStart, std::int64_t block, std::int64_t startNs) noexcept
     {
@@ -1361,6 +1391,9 @@ struct ProcessLoop::Impl {
         record.offset = offset;
         record.uploadId = batch.uploadId;
         bool ok = false;
+        // FR-035: an applied param entry's mirror push, completion flag and applied count wait for the block's process().
+        AppliedParam held{};
+        bool heldForProcess = false;
 
         switch (entry.kind) {
         case ScheduleEntry::Kind::Param: {
@@ -1369,15 +1402,15 @@ struct ProcessLoop::Impl {
             ok = queue != nullptr && queue->addPoint(offset, entry.value, index) == Steinberg::kResultTrue;
             if (!ok)
                 break;
-            mirror.pushFromAudio(MirrorEntry{.sample = applied, .block = block, .dumpIndex = entry.dumpIndex,
-                                             .id = entry.id, .value = entry.value, .uploadId = batch.uploadId,
-                                             .transition = entry.transition});
             record.kind = kAudioLogApplyParam;
             record.id = entry.id;
             record.v = entry.value;
             record.transition = entry.transition;
             pushRecord(record);
-            // FR-037: the transition's applied samples, then its completion flag (release, after the mirror push).
+            held.entry = MirrorEntry{.sample = applied, .block = block, .dumpIndex = entry.dumpIndex, .id = entry.id,
+                                     .value = entry.value, .uploadId = batch.uploadId, .transition = entry.transition};
+            held.batch = &batch;
+            // FR-037: the transition's applied samples.
             const std::vector<std::uint32_t>& indices = batch.transitionIndices;
             const auto at = std::lower_bound(indices.begin(), indices.end(), entry.transition);
             if (at != indices.end() && *at == entry.transition) {
@@ -1386,8 +1419,9 @@ struct ProcessLoop::Impl {
                     batch.firstAppliedSample[position] = applied;
                 batch.lastAppliedSample[position] = applied;
                 if (entry.lastOfTransition)
-                    batch.transitionApplied[position].store(1, std::memory_order_release);
+                    held.completes = static_cast<std::int32_t>(position);
             }
+            heldForProcess = true;
             break;
         }
         case ScheduleEntry::Kind::NoteOn: {
@@ -1441,7 +1475,12 @@ struct ProcessLoop::Impl {
                     extra->firstApplied.store(applied, std::memory_order_relaxed);
                 extra->lastApplied.store(applied, std::memory_order_relaxed);
             }
-            batch.appliedCount.fetch_add(1, std::memory_order_release);
+            if (!heldForProcess)
+                batch.appliedCount.fetch_add(1, std::memory_order_release);
+            else if (r.appliedParamCount < r.appliedParams.size())
+                r.appliedParams[r.appliedParamCount++] = held;
+            else
+                handToMirror(held); // unreachable: sized to every point the block's queues can take
         } else {
             // The queue or the event list refused it (capacity): reported as a mismatch, counted as dropped.
             if (extra != nullptr)
@@ -1677,10 +1716,12 @@ struct ProcessLoop::Impl {
                                             progressed = true;
                                         });
             }
-            if (progressed)
-                progress.fetch_add(1, std::memory_order_release);
 
             runProcess(r, blockStart);
+            handHeldParamsToMirror(r); // FR-035: after the block that carried them has been processed
+            // After the hand-off, so a drain that read the counts before it posts another one (PD8).
+            if (progressed)
+                progress.fetch_add(1, std::memory_order_release);
             pushOutput(r, timer, paced);
 
             AudioLogRecord record{};

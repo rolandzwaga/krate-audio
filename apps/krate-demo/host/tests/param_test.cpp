@@ -2,8 +2,8 @@
 // (specs/krate-demo-phase5 tasks.md T025; plan §7.1 rows SC-004, SC-005, SC-046 C++; spec FR-031, FR-032, FR-036,
 // FR-147, Q15). Red until G6 (T058 fills the fixture support and the test double, the host core answers), by assertion.
 //
-// Two cases need the fixture controller object itself, to log the order of the host's controller call against the
-// reply or the completion report (SC-046 "call order log"). They load the fixture's own classes, compiled into this
+// Three cases need the fixture controller object itself, to log the order of the host's controller call against the
+// reply or the completion report (SC-046 "call order log"; FR-035's case also watches the processor's process()). They load the fixture's own classes, compiled into this
 // executable from krate_demo_fixture_core, through an in-process factory and HostTestAccess::loadFromFactory (DS15's
 // seam, the same session code as plugin.load), with a controller derived from FixtureController whose
 // setParamNormalized holds the UI thread for kHoldOnUi on the one call the case watches. A host that answered before
@@ -22,6 +22,7 @@
 #include "pluginterfaces/base/smartpointer.h"
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
+#include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "pluginterfaces/vst/vsttypes.h"
 #include "public.sdk/source/common/memorystream.h"
 #include "public.sdk/source/main/pluginfactory.h"
@@ -71,6 +72,9 @@ constexpr double kReadbackTolerance = 1e-6; // SC-004
 constexpr auto kGuard = std::chrono::seconds{10}; // a safety guard against a hang, never a time bar
 // Long enough that a reply (or a notification) written before the held call reaches the test thread inside the hold.
 constexpr auto kHoldOnUi = std::chrono::milliseconds{300};
+// FR-035: the watched process() call's hold, longer than kHoldOnUi, so a mirror drain the UI thread made during it
+// (setParamNormalized held kHoldOnUi, then the completion report) is logged before the call returns.
+constexpr auto kHoldInProcess = std::chrono::milliseconds{900};
 
 // plan §3.3's table (errors.h)
 constexpr int kUnknownParameterCode = -32007;
@@ -278,6 +282,19 @@ struct ParamOrderProbe {
         armed.store(true, std::memory_order_release);
     }
 
+    // FR-035: the process() call whose input carries this (id, value) point is watched. Armed by the test thread
+    // before the run starts; read on the audio thread after the acquire.
+    std::atomic<bool> processArmed{false};
+    Steinberg::Vst::ParamID processArmedId = 0;
+    double processArmedValue = 0.0;
+
+    void armProcess(Steinberg::Vst::ParamID id, double value)
+    {
+        processArmedId = id;
+        processArmedValue = value;
+        processArmed.store(true, std::memory_order_release);
+    }
+
     void note(std::string what)
     {
         const std::scoped_lock lock(mutex);
@@ -315,9 +332,52 @@ private:
     ParamOrderProbe* probe_;
 };
 
+// The fixture processor with one watched process(): the call whose input carries the armed (id, value) point holds
+// the audio thread for kHoldInProcess, runs the fixture's process(), then logs "process returned".
+class ParamOrderProbeProcessor final : public FixtureProcessor {
+public:
+    explicit ParamOrderProbeProcessor(ParamOrderProbe& probe) : probe_(&probe) {}
+
+    Steinberg::tresult PLUGIN_API process(Steinberg::Vst::ProcessData& data) override
+    {
+        const bool watched = probe_->processArmed.load(std::memory_order_acquire) && carriesArmedPoint(data);
+        if (watched) {
+            probe_->processArmed.store(false, std::memory_order_relaxed);
+            std::this_thread::sleep_for(kHoldInProcess);
+        }
+        const Steinberg::tresult result = FixtureProcessor::process(data);
+        if (watched)
+            probe_->note("process returned");
+        return result;
+    }
+
+private:
+    [[nodiscard]] bool carriesArmedPoint(const Steinberg::Vst::ProcessData& data) const
+    {
+        Steinberg::Vst::IParameterChanges* changes = data.inputParameterChanges;
+        if (changes == nullptr)
+            return false;
+        for (Steinberg::int32 i = 0; i < changes->getParameterCount(); ++i) {
+            Steinberg::Vst::IParamValueQueue* queue = changes->getParameterData(i);
+            if (queue == nullptr || queue->getParameterId() != probe_->processArmedId)
+                continue;
+            for (Steinberg::int32 k = 0; k < queue->getPointCount(); ++k) {
+                Steinberg::int32 offset = 0;
+                Steinberg::Vst::ParamValue value = 0.0;
+                if (queue->getPoint(k, offset, value) == Steinberg::kResultTrue && value == probe_->processArmedValue)
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    ParamOrderProbe* probe_;
+};
+
 Steinberg::FUnknown* createProbeProcessor(void* context)
 {
-    auto* processor = new FixtureProcessor(); // the SDK factory pattern: the caller adopts the one reference
+    // The SDK factory pattern: the caller adopts the one reference.
+    auto* processor = new ParamOrderProbeProcessor(*static_cast<ParamOrderProbe*>(context));
     static_cast<ParamOrderProbe*>(context)->processor.store(processor, std::memory_order_release);
     return static_cast<Steinberg::Vst::IAudioProcessor*>(processor);
 }
@@ -604,6 +664,52 @@ TEST_CASE("KrateDemoHost_RampCompletionFollowsMirror", "[krate-demo][host][param
         if (record.at("uploadId").get<std::uint32_t>() == uploadId && record.at("transition").get<std::uint32_t>() == 0)
             ++records;
     CHECK(records == 1u);
+
+    fx.call("process.stop");
+}
+
+// FR-035: a scheduled param entry reaches the controller, and its transition is reported complete, only after the
+// process() call of the block that carried it has returned. That call holds the audio thread for kHoldInProcess; a
+// mirror push made before process() is drained by the UI thread during the hold (setParamNormalized, then the
+// completion report) and logged before "process returned".
+TEST_CASE("KrateDemoHost_MirrorFollowsCarryingProcess", "[krate-demo][host][param]")
+{
+    ParamOrderProbe probe;
+    const VST3::Hosting::PluginFactory factory = makeProbeFixtureFactory(probe);
+    HostSessionFixture fx("KrateDemoHost_MirrorFollowsCarryingProcess");
+    loadProbeFixture(fx, factory, probe);
+
+    // One instant param entry in block 2 (offset 64), uploaded while stopped and queued for the run (FR-143).
+    constexpr std::int64_t kEntrySample = (2 * kBlockSize) + 64;
+    constexpr double kValue = 0.35;
+    const json config = fx.call("process.configure",
+                                {{"sampleRate", kSampleRate}, {"blockSize", kBlockSize}, {"pacing", "realtime"}});
+    REQUIRE(config.at("blockSize").get<int>() == kBlockSize);
+    const json entries = json::array({paramEntry(kEntrySample, kGainId, kValue, 0)});
+    const json upload = fx.call("schedule.upload", {{"baseSample", 0}, {"entries", entries}});
+    REQUIRE(upload.contains("uploadId"));
+    const auto uploadId = upload.at("uploadId").get<std::uint32_t>();
+
+    probe.armProcess(kGainId, kValue);
+    probe.arm(kGainId, kValue, "setParamNormalized");
+    const json started = fx.call("process.start", {{"wavPath", utf8(fx.path("run.wav"))}, {"startSample", 0}});
+    REQUIRE(started.contains("run"));
+
+    REQUIRE(waitUntil([&fx, uploadId] {
+        for (const json& applied : fx.notifications("schedule.applied")) {
+            if (applied.at("uploadId").get<std::uint32_t>() != uploadId)
+                continue;
+            for (const json& transition : applied.at("completedTransitions"))
+                if (transition.get<std::uint32_t>() == 0)
+                    return true;
+        }
+        return false;
+    }));
+    probe.note("completed");
+    REQUIRE(waitUntil([&probe] { return probe.orderLog().size() >= 3; }));
+
+    CHECK(probe.orderLog() == std::vector<std::string>{"process returned", "setParamNormalized", "completed"});
+    CHECK(getValue(fx, kGainId) == kValue);
 
     fx.call("process.stop");
 }
