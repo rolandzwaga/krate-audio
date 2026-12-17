@@ -1482,3 +1482,8 @@ the corrections were ruled by the main loop on the plan's recommendation (CI plu
   controller's `setComponentState` resets them to their defaults), so they cannot survive `state.capture` /
   `state.apply`. SC-004's state readback covers the parameters not flagged `isHidden`; `param.get` still covers every
   automatable, writable one. [SC-004]
+- B-12 (main loop, lane W5, defect fixed): Profundum's editor opened at 0 x 0 (the window shrank to 148 x 0).
+  VSTGUI sizes its frame inside `attached()` through `IPlugFrame::resizeView`, and the host's `resizeView` refused a
+  view it did not hold yet (the view was stored after `attached()` returned). The host now stores the view before
+  `attached()`, as the SDK's editorhost does, and clears it when attaching fails. Red first: the lane W5 cases
+  (`KrateDemoHostWindow_ProfundumSizesAndScales`: "0 == 960"). [FR-070, FR-073, SC-021]

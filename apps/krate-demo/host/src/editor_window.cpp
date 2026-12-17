@@ -131,13 +131,17 @@ Outcome<json> EditorWindow::open(const std::string& title)
         return openFailed("the editor window could not be subclassed");
     }
 
+    // view_ is set before attached(), as editorhost.cpp's plugView is: VSTGUI sizes its frame inside attached() through
+    // IPlugFrame::resizeView (vst3editor.cpp beforeSizeChange -> requestResize), and resizeView refuses a view it does
+    // not know, which left a VSTGUI editor's frame at 0 x 0 (spec B-12).
+    view_ = view;
     (void)ui_.setFrame(view.get(), static_cast<Steinberg::IPlugFrame*>(this));
     if (ui_.attached(view.get(), hwnd_, Steinberg::kPlatformTypeHWND) != Steinberg::kResultTrue) {
         (void)ui_.setFrame(view.get(), nullptr); // not attached, so removed() is never called
-        closeWindow();                           // onClose sees no view: no editor.closed for an editor never opened
+        view_ = nullptr;
+        closeWindow(); // onClose sees no view: no editor.closed for an editor never opened
         return openFailed("the editor view could not be attached");
     }
-    view_ = view;
 
     // window.cpp:255-261: offers the monitor scale to onContentScaleFactorChanged (logged, not forwarded), calls onShow,
     // shows the window.
