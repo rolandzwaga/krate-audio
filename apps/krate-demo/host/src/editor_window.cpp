@@ -143,6 +143,12 @@ Outcome<json> EditorWindow::open(const std::string& title)
         return openFailed("the editor view could not be attached");
     }
 
+    // Spec B-13: a host started hidden (the launcher's windowsHide puts SW_HIDE in its STARTUPINFO) has its first
+    // ShowWindow call replaced by that command, whatever it asks for (ShowWindow, "nCmdShow": "ignored the first time
+    // ShowWindow is called, if the program that launched the application provides a STARTUPINFO structure"). The
+    // window is still hidden here, so this hide is a no-op that uses it up; window.focus's ShowWindow then shows.
+    (void)ShowWindow(hwnd_, SW_HIDE);
+
     // window.cpp:255-261: offers the monitor scale to onContentScaleFactorChanged (logged, not forwarded), calls onShow,
     // shows the window.
     window_->show();
