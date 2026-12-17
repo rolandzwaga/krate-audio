@@ -882,6 +882,8 @@ the authoring pack (S1).
 
 ### Phase 4: Scaffold, Project Format, Manifest and CI
 
+**Status: ✅ COMPLETE (PENDING-CI: 1 item(s)) (2026-12-17)** — see specs/krate-demo-phase4/compliance.md
+
 **Spec:** `krate-demo-phase4`
 
 The Project manager (plan §4, §16), the CLI shell (plan §15: "A command-line interface is sufficient for the first

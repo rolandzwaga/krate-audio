@@ -1,0 +1,279 @@
+// Source scans: specs/krate-demo-phase4/spec.md FR-007, FR-011 (SC-013 names), FR-063 (SC-024) and the local cover of
+// SC-014 "none skipped"; plan section 7 rows "SC-013", "SC-024" and "SC-014 none skipped"; tasks.md T005.
+// Every forbidden text this file's own cases need is built from fragments, so the scans of this file find nothing.
+
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const PACKAGE_DIR = fileURLToPath(new URL('../..', import.meta.url));
+const SRC_DIR = path.join(PACKAGE_DIR, 'src');
+
+// ---- The shared comment stripper ------------------------------------------------------------------------------------
+
+/** Characters after which a `/` starts a regular expression literal rather than a division. */
+const REGEX_PREFIX = new Set(['', '(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '}', ';', '+', '-', '*', '%', '<', '>', '~', '^']);
+
+/**
+ * Removes `//` and block comments from TypeScript or JavaScript text, keeping string, template and regular expression
+ * literals (a `//` inside a string is not a comment). Each removed comment becomes one space; newlines are kept.
+ */
+function stripComments(text: string): string {
+  let out = '';
+  let i = 0;
+  let previous = ''; // the last non-blank character emitted, for the regular-expression heuristic
+  const emit = (s: string): void => {
+    out += s;
+    const trimmed = s.trimEnd();
+    if (trimmed !== '') previous = trimmed.slice(-1);
+  };
+  while (i < text.length) {
+    const c = text.charAt(i);
+    const next = text.charAt(i + 1);
+    if (c === '/' && next === '/') {
+      const end = text.indexOf('\n', i);
+      i = end === -1 ? text.length : end;
+      out += ' ';
+    } else if (c === '/' && next === '*') {
+      const end = text.indexOf('*/', i + 2);
+      const comment = end === -1 ? text.slice(i) : text.slice(i, end + 2);
+      out += ' ' + comment.replace(/[^\n]/g, '');
+      i += comment.length;
+    } else if (c === "'" || c === '"' || c === '`') {
+      let j = i + 1;
+      while (j < text.length && text.charAt(j) !== c) {
+        if (text.charAt(j) === '\\') j += 1;
+        if (c !== '`' && text.charAt(j) === '\n') break;
+        j += 1;
+      }
+      emit(text.slice(i, j + 1));
+      i = j + 1;
+    } else if (c === '/' && (REGEX_PREFIX.has(previous) || /\b(?:return|typeof|case|in|of)$/.test(out.trimEnd()))) {
+      let j = i + 1;
+      let inClass = false;
+      while (j < text.length && text.charAt(j) !== '\n') {
+        const d = text.charAt(j);
+        if (d === '\\') j += 1;
+        else if (d === '[') inClass = true;
+        else if (d === ']') inClass = false;
+        else if (d === '/' && !inClass) break;
+        j += 1;
+      }
+      emit(text.slice(i, j + 1));
+      i = j + 1;
+    } else {
+      emit(c);
+      i += 1;
+    }
+  }
+  return out;
+}
+
+function listFiles(dir: string, accept: (name: string) => boolean): string[] {
+  if (!fs.existsSync(dir)) return [];
+  const files: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name !== 'node_modules') files.push(...listFiles(full, accept));
+    } else if (entry.isFile() && accept(entry.name)) {
+      files.push(full);
+    }
+  }
+  return files;
+}
+
+function listDirectories(dir: string): string[] {
+  const dirs: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name === 'node_modules') continue;
+    const full = path.join(dir, entry.name);
+    dirs.push(full, ...listDirectories(full));
+  }
+  return dirs;
+}
+
+function relative(file: string): string {
+  return path.relative(PACKAGE_DIR, file).split(path.sep).join('/');
+}
+
+const srcTsFiles = (): string[] => listFiles(SRC_DIR, (name) => name.endsWith('.ts'));
+
+describe('the comment stripper', () => {
+  it('removes line and block comments and keeps strings, templates and regular expressions', () => {
+    const slash2 = '/' + '/';
+    expect(stripComments('a(); ' + slash2 + ' gone\nb();')).toBe('a();  \nb();');
+    expect(stripComments('a(/' + '* gone *' + '/);')).toBe('a( );');
+    expect(stripComments('/' + '* one\ntwo *' + '/x')).toBe(' \nx');
+    expect(stripComments("const u = 'https:" + slash2 + "x';")).toBe("const u = 'https:" + slash2 + "x';");
+    expect(stripComments('const t = `a' + slash2 + 'b`;')).toBe('const t = `a' + slash2 + 'b`;');
+    const regexLiteral = "const r = /['\"]\\/\\//; x();"; // a regular expression holding a quote and an escaped `//`
+    expect(stripComments(regexLiteral)).toBe(regexLiteral);
+    expect(stripComments('const q = a / b; ' + slash2 + ' c')).toBe('const q = a / b;  ');
+  });
+});
+
+// ---- SC-013 names (FR-007, FR-011) ----------------------------------------------------------------------------------
+
+const FORBIDDEN_TOKENS = ['ingest', 'planner', 'prompt', 'llm', 'tts', 'speech', 'approval', 'approve', 'mcp'] as const;
+const FORBIDDEN_DIRECTORIES = ['ingest', 'planner', 'prompts', 'mcp', 'tts', 'speech'] as const;
+const FR007_DIRECTORIES = [
+  'assembly',
+  'authoring',
+  'capture',
+  'cli',
+  'engine',
+  'host',
+  'metadata',
+  'narration',
+  'presentation',
+  'project',
+  'validator',
+] as const;
+
+/** Splits a name into words at camelCase / PascalCase boundaries and at `_`, `-`, `.` (FR-011). */
+function wordsOf(name: string): string[] {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .split(/[\s_.-]+/)
+    .filter((w) => w !== '');
+}
+
+/** The words of `name` that start, case-insensitively, with a forbidden token. */
+function forbiddenWords(name: string): string[] {
+  return wordsOf(name).filter((w) => FORBIDDEN_TOKENS.some((t) => w.toLowerCase().startsWith(t)));
+}
+
+const DECLARED_EXPORT = /\bexport\s+(?:declare\s+)?(?:interface|type|class|function|const|let|async\s+function)\s+([A-Za-z_$][\w$]*)/g;
+const LIST_EXPORT = /\bexport\s+(?:type\s+)?\{([^}]*)\}/g;
+
+/** Every exported name of a module's text: the declared ones and every name inside `export { ... }`. */
+function exportedNames(text: string): string[] {
+  const names: string[] = [];
+  for (const match of text.matchAll(DECLARED_EXPORT)) names.push(match[1] ?? '');
+  for (const match of text.matchAll(LIST_EXPORT)) {
+    for (const word of (match[1] ?? '').split(/[\s,]+/)) {
+      if (word !== '' && word !== 'as' && word !== 'type') names.push(word);
+    }
+  }
+  return names;
+}
+
+describe('SC-013 names', () => {
+  it('no forbidden word in src', () => {
+    const hits: string[] = [];
+    let nameCount = 0;
+    for (const file of srcTsFiles()) {
+      for (const name of exportedNames(stripComments(fs.readFileSync(file, 'utf8')))) {
+        nameCount += 1;
+        if (forbiddenWords(name).length > 0) hits.push(`${relative(file)}: export ${name}`);
+      }
+    }
+    const entries = [...listDirectories(SRC_DIR), ...srcTsFiles()];
+    for (const entry of entries) {
+      if (forbiddenWords(path.basename(entry)).length > 0) hits.push(`path ${relative(entry)}`);
+    }
+    expect(nameCount).toBeGreaterThan(0);
+    expect(entries.length).toBeGreaterThan(FR007_DIRECTORIES.length);
+    expect(hits).toEqual([]);
+  });
+
+  it('no forbidden directory', () => {
+    const forbidden: readonly string[] = FORBIDDEN_DIRECTORIES;
+    const hits = listDirectories(PACKAGE_DIR)
+      .filter((dir) => forbidden.includes(path.basename(dir).toLowerCase()))
+      .map(relative);
+    expect(hits).toEqual([]);
+
+    const srcDirectories = fs
+      .readdirSync(SRC_DIR, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort();
+    expect(srcDirectories).toEqual([...FR007_DIRECTORIES]);
+  });
+
+  it("the word rule's own cases", () => {
+    expect(forbiddenWords('Tts' + 'Provider')).toEqual(['Tts']);
+    expect(forbiddenWords('approved' + 'Plan')).toEqual(['approved']);
+    expect(forbiddenWords('mcp' + '-server')).toEqual(['mcp']);
+    expect(forbiddenWords('LLM' + 'Planner')).toEqual(['LLM', 'Planner']);
+    expect(forbiddenWords('doc_' + 'ingester.ts')).toEqual(['ingester']);
+    expect(forbiddenWords('fullMatch')).toEqual([]);
+    expect(forbiddenWords('ARTIFACT_KINDS')).toEqual([]);
+    expect(exportedNames('export interface A {}\nexport async function b() {}\nexport { c, d as e } from "./x.ts";\nexport type { F } from "./y.ts";')).toEqual(['A', 'b', 'c', 'd', 'e', 'F']);
+  });
+});
+
+// ---- SC-024 no process start in src (FR-063) ------------------------------------------------------------------------
+
+const PROCESS_MODULE = String.raw`(?:node:)?(?:child_process|worker_threads)`;
+const PROCESS_IMPORT = new RegExp(
+  String.raw`(?:\bfrom\s*|\bimport\s*|\bimport\s*\(\s*|\brequire\s*\(\s*)(['"\x60])` + PROCESS_MODULE + String.raw`\1`,
+);
+
+function startsProcesses(text: string): boolean {
+  return PROCESS_IMPORT.test(stripComments(text));
+}
+
+describe('SC-024 no process start in src', () => {
+  it('no child_process or worker_threads import or require in any src module', () => {
+    const files = srcTsFiles();
+    expect(files.length).toBeGreaterThan(0);
+    const hits = files.filter((file) => startsProcesses(fs.readFileSync(file, 'utf8'))).map(relative);
+    expect(hits).toEqual([]);
+  });
+
+  it("the scan's own cases", () => {
+    const child = 'child' + '_process';
+    const worker = 'worker' + '_threads';
+    expect(startsProcesses(`import { spawn } from 'node:${child}';`)).toBe(true);
+    expect(startsProcesses(`import * as cp from "${child}";`)).toBe(true);
+    expect(startsProcesses(`import '${worker}';`)).toBe(true);
+    expect(startsProcesses(`const w = await import('node:${worker}');`)).toBe(true);
+    expect(startsProcesses(`const cp = require("${child}");`)).toBe(true);
+    expect(startsProcesses(`// import { spawn } from 'node:${child}';`)).toBe(false);
+    expect(startsProcesses(`const note = 'no ${child} here';`)).toBe(false);
+  });
+});
+
+// ---- SC-014 none skipped (local cover of FR-086) --------------------------------------------------------------------
+
+const SKIP_MARKER = new RegExp(String.raw`\.(?:skip|only|todo|skipIf|runIf)\(|\{\s*(?:skip|todo)\s*:`);
+
+function skipMarkers(text: string): string[] {
+  return stripComments(text)
+    .split('\n')
+    .filter((line) => SKIP_MARKER.test(line))
+    .map((line) => line.trim());
+}
+
+describe('no skipped, focused or todo test', () => {
+  it('finds none in tests and contracts/project', () => {
+    const files = [
+      ...listFiles(path.join(PACKAGE_DIR, 'tests'), (name) => name.endsWith('.ts')),
+      ...listFiles(path.join(PACKAGE_DIR, 'contracts', 'project'), (name) => name.endsWith('.test.mjs')).filter(
+        (file) => path.dirname(file) === path.join(PACKAGE_DIR, 'contracts', 'project'),
+      ),
+    ];
+    expect(files.length).toBeGreaterThan(0);
+    const hits: string[] = [];
+    for (const file of files) {
+      for (const line of skipMarkers(fs.readFileSync(file, 'utf8'))) hits.push(`${relative(file)}: ${line}`);
+    }
+    expect(hits).toEqual([]);
+  });
+
+  it("the scan's own cases", () => {
+    const itSkip = 'it.' + 'skip(';
+    expect(skipMarkers(itSkip + "'x', () => {});")).toHaveLength(1);
+    expect(skipMarkers("test('x', { " + 'skip: true }, () => {});')).toHaveLength(1);
+    expect(skipMarkers('describe.' + "only('x', () => {});")).toHaveLength(1);
+    expect(skipMarkers('it.' + "todo('x');")).toHaveLength(1);
+    expect(skipMarkers('it.' + "skipIf(true)('x', () => {});")).toHaveLength(1);
+    expect(skipMarkers('// ' + itSkip + "'x', () => {});")).toEqual([]);
+    expect(skipMarkers("it('x', () => {});")).toEqual([]);
+  });
+});

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "tool": {
+    "name": "krate-demo",
+    "version": "0.1.0"
+  },
+  "createdAt": "2026-12-17T00:00:00.000Z",
+  "plugin": {
+    "module": "C:\\krate-demo-fixture\\bundles\\A.vst3"
+  },
+  "artifacts": [
+    {
+      "kind": "voice-audio",
+      "path": "voice/n1.wav",
+      "sha256": "8888888888888888888888888888888888888888888888888888888888888888",
+      "bytes": 128,
+      "recordedAt": "2026-12-17T00:00:00.000Z",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "part": "narration-text:n1",
+          "fingerprint": "0000000000000000000000000000000000000000000000000000000000000000",
+          "demoFileSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      ]
+    }
+  ]
+}

@@ -71,6 +71,10 @@ const LINTS = [
     { script: 'lint-option-menu-popup.js', what: 'COptionMenu popup that reads its pick after popup() returns (lost on Linux)' },
     { script: 'lint-presentation-api-guard.js', args: ['--self-test'], what: 'presentation guard lint self-test' },
     { script: 'lint-presentation-api-guard.js', what: 'KRATE_PRESENTATION_API outside controller or editor code (FR-113)' },
+    { script: 'lint-demo-no-ai.js', args: ['--self-test'], what: 'Krate Demo "no AI inside" check self-test (demo-ci.yml)' },
+    { script: 'lint-demo-no-ai.js', what: 'Krate Demo model, speech or MCP dependency, or a network call in the application' },
+    { script: 'lint-demo-plugin-names.js', args: ['--self-test'], what: 'Krate Demo plugin-name check self-test (demo-ci.yml)' },
+    { script: 'lint-demo-plugin-names.js', what: 'a plugin name in a general Krate Demo orchestrator file' },
     { script: 'lint-actions-cache-budget.js', args: ['--self-test'], what: 'actions cache budget lint self-test' },
     { script: 'lint-actions-cache-budget.js', what: 'Actions cache step without a cache-budget note, or Rust target dirs cached (one shared 10 GB pool)' },
     { script: 'check-au-plist.js', what: 'AUv2 plist template missing or its version not version.json (a bump needs a CMake configure to regenerate it)' },
@@ -117,6 +121,10 @@ const NODE_SUITES = [
       args: ['--test', '--test-reporter=dot', 'scripts/*.test.js'] },
     { workflow: 'site.yml', cwd: '.', deps: [],
       args: ['--test', '--test-reporter=dot', 'tools/site/tests/*.test.js'] },
+    { workflow: 'demo-ci.yml', cwd: 'apps/krate-demo', deps: ['apps/krate-demo'],
+      args: ['--test', '--test-reporter=dot', 'contracts/project/*.test.mjs'] },
+    { workflow: 'demo-ci.yml', cwd: '.', deps: ['apps/krate-demo/contracts'],
+      args: ['--test', '--test-reporter=dot', 'apps/krate-demo/contracts/presentation/*.test.mjs'] },
 ];
 
 // rustfmt checks of the workflows (2026-11-14: a harness edit passed clippy and every test locally, then manager-ci.yml's

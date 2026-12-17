@@ -1,0 +1,161 @@
+name: Demo CI
+
+# Krate Demo orchestrator lane: specs/krate-demo-phase4/spec.md FR-083 to FR-088; plan section 3.15.
+# Every run step prints exactly one ::notice (pass) or ::error (fail) titled for the step; compliance reads annotations.
+# The path filters cover everything a step reads, including the v0-remnant scan's trees (FR-084).
+on:
+  # push runs on main only: a branch commit is already tested by its pull_request run (tools/lint-workflow-triggers.js).
+  push:
+    branches: [main]
+    paths:
+      - 'apps/krate-demo/**'
+      - '.github/workflows/demo-ci.yml'
+      - 'plugins/**'
+      - 'tests/**'
+      - 'tools/**'
+      - 'specs/krate-demo/contracts/**'
+      - 'specs/ai_vst_demo_production_system_plan.md'
+  pull_request:
+    paths:
+      - 'apps/krate-demo/**'
+      - '.github/workflows/demo-ci.yml'
+      - 'plugins/**'
+      - 'tests/**'
+      - 'tools/**'
+      - 'specs/krate-demo/contracts/**'
+      - 'specs/ai_vst_demo_production_system_plan.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  orchestrator-windows:
+    name: orchestrator-windows
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+
+      - name: npm ci (orchestrator)
+        working-directory: apps/krate-demo
+        run: npm ci
+
+      - name: npm ci (contracts)
+        run: npm ci --prefix apps/krate-demo/contracts
+
+      - name: typecheck
+        working-directory: apps/krate-demo
+        run: |
+          set -euo pipefail
+          if npm run typecheck; then
+            echo "::notice title=typecheck::tsc --noEmit passed"
+          else
+            echo "::error title=typecheck::tsc --noEmit failed"; exit 1
+          fi
+
+      - name: lint
+        working-directory: apps/krate-demo
+        run: |
+          set -euo pipefail
+          if npm run lint; then
+            echo "::notice title=lint::eslint with --max-warnings 0 passed"
+          else
+            echo "::error title=lint::eslint failed"; exit 1
+          fi
+
+      - name: vitest
+        working-directory: apps/krate-demo
+        run: |
+          set -euo pipefail
+          if ! npm test -- --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/vitest.json"; then
+            echo "::error title=vitest::vitest run failed"; exit 1
+          fi
+          node - "$RUNNER_TEMP/vitest.json" <<'COUNT'
+          const r = JSON.parse(require("fs").readFileSync(process.argv[2], "utf8"));
+          const skipped = r.numPendingTests + r.numTodoTests;
+          const bad = r.numTotalTests === 0 ? "no test ran"
+            : skipped > 0 ? `${skipped} test(s) skipped or todo`
+            : r.numPassedTests !== r.numTotalTests ? `${r.numPassedTests} of ${r.numTotalTests} passed` : "";
+          if (bad) { console.log(`::error title=vitest::${bad}`); process.exit(1); }
+          console.log(`::notice title=vitest::vitest run passed (${r.numPassedTests} tests, none skipped)`);
+          COUNT
+
+      - name: contract tests
+        working-directory: apps/krate-demo
+        run: |
+          set -euo pipefail
+          if ! node --test --test-reporter=tap "contracts/project/*.test.mjs" | tee "$RUNNER_TEMP/contract-tap.txt"; then
+            echo "::error title=contract tests::project and plugin-build schema fixtures failed"; exit 1
+          fi
+          node - "$RUNNER_TEMP/contract-tap.txt" "contract tests" "project and plugin-build schema fixtures" <<'COUNT'
+          const [file, title, what] = process.argv.slice(2);
+          const tap = require("fs").readFileSync(file, "utf8");
+          const n = (k) => { const m = new RegExp(`^# ${k} (\\d+)$`, "m").exec(tap); return m ? Number(m[1]) : -1; };
+          const bad = n("tests") <= 0 ? "no test ran" : n("skipped") !== 0 || n("todo") !== 0 ? "a test was skipped or todo"
+            : n("pass") !== n("tests") ? `${n("pass")} of ${n("tests")} passed` : "";
+          if (bad) { console.log(`::error title=${title}::${what}: ${bad}`); process.exit(1); }
+          console.log(`::notice title=${title}::${what} passed (${n("tests")} tests, none skipped)`);
+          COUNT
+
+      - name: presentation wire tests
+        run: |
+          set -euo pipefail
+          if ! node --test --test-reporter=tap "apps/krate-demo/contracts/presentation/*.test.mjs" | tee "$RUNNER_TEMP/wire-tap.txt"; then
+            echo "::error title=presentation wire tests::Presentation API wire tests failed"; exit 1
+          fi
+          node - "$RUNNER_TEMP/wire-tap.txt" "presentation wire tests" "Presentation API wire, fixture, lock and v0 tests" <<'COUNT'
+          const [file, title, what] = process.argv.slice(2);
+          const tap = require("fs").readFileSync(file, "utf8");
+          const n = (k) => { const m = new RegExp(`^# ${k} (\\d+)$`, "m").exec(tap); return m ? Number(m[1]) : -1; };
+          const bad = n("tests") <= 0 ? "no test ran" : n("skipped") !== 0 || n("todo") !== 0 ? "a test was skipped or todo"
+            : n("pass") !== n("tests") ? `${n("pass")} of ${n("tests")} passed` : "";
+          if (bad) { console.log(`::error title=${title}::${what}: ${bad}`); process.exit(1); }
+          console.log(`::notice title=${title}::${what} passed (${n("tests")} tests, none skipped)`);
+          COUNT
+
+      - name: no-ai self-test
+        run: |
+          set -euo pipefail
+          if node tools/lint-demo-no-ai.js --self-test; then
+            echo "::notice title=no-ai self-test::every planted model, speech, MCP and network case caught"
+          else
+            echo "::error title=no-ai self-test::self-test failed"; exit 1
+          fi
+
+      - name: no-ai check
+        run: |
+          set -euo pipefail
+          if node tools/lint-demo-no-ai.js; then
+            echo "::notice title=no-ai check::no model, speech or MCP dependency and no network call"
+          else
+            echo "::error title=no-ai check::the application gained a model, speech or MCP dependency or a network call"; exit 1
+          fi
+
+      - name: plugin-names self-test
+        run: |
+          set -euo pipefail
+          if node tools/lint-demo-plugin-names.js --self-test; then
+            echo "::notice title=plugin-names self-test::every planted plugin name caught"
+          else
+            echo "::error title=plugin-names self-test::self-test failed"; exit 1
+          fi
+
+      - name: plugin-names check
+        run: |
+          set -euo pipefail
+          if node tools/lint-demo-plugin-names.js; then
+            echo "::notice title=plugin-names check::no plugin name in a general orchestrator file"
+          else
+            echo "::error title=plugin-names check::a general orchestrator file names a plugin"; exit 1
+          fi
