@@ -1487,3 +1487,9 @@ the corrections were ruled by the main loop on the plan's recommendation (CI plu
   view it did not hold yet (the view was stored after `attached()` returned). The host now stores the view before
   `attached()`, as the SDK's editorhost does, and clears it when attaching fails. Red first: the lane W5 cases
   (`KrateDemoHostWindow_ProfundumSizesAndScales`: "0 == 960"). [FR-070, FR-073, SC-021]
+- B-13 (main loop, lane W5, defect fixed): `window.focus` hid the editor. The launcher starts the host with
+  `windowsHide` (no console window), so the host's STARTUPINFO carries `SW_HIDE`, which Windows applies to the
+  process's first `ShowWindow` call whatever it asks; that call was `window.focus`'s `ShowWindow(SW_SHOW)`.
+  `editor.open` now spends that first call on a `ShowWindow(SW_HIDE)` of the still-hidden window. Red first: the
+  real-host case "FR-071 (spec B-13)" (`visible` false); the lane W5 crops showed the desktop behind the window.
+  [FR-071, SC-021, SC-022]

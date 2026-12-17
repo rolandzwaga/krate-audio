@@ -549,6 +549,18 @@ describe('the real demo host on the fixture (opt-in)', () => {
     await shutdownClean(session);
   });
 
+  it('FR-071 (spec B-13): launched hidden by spawnHost, the editor stays visible through window.focus', async () => {
+    // spawnHost passes windowsHide, so the host's STARTUPINFO says SW_HIDE, which Windows applies to the process's first
+    // ShowWindow call whatever it asks for; window.focus's ShowWindow must not be that call.
+    const session = await openSession(temp.path, 'b13');
+    await session.adapter.presentation.openEditor('krate-demo-b13');
+    const focused = await session.adapter.presentation.focus();
+    expect(focused.visible).toBe(true);
+    expect((await session.adapter.presentation.info()).visible).toBe(true);
+    await session.adapter.presentation.closeEditor();
+    await shutdownClean(session);
+  });
+
   it('SC-004: a map naming a ParamID absent from the dump fails ParameterMapMismatch naming it', async () => {
     const absent = 4242 as VstParamId;
     const setup = sessionSetup(temp.path, 'sc004-mismatch', {
