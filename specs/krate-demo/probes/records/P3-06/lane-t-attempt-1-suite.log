@@ -1,0 +1,12 @@
+pin-perf-cores: performance-core mask 0xFFFF
+Filters: [performance] ~[long] ~[vorago-sweep],[perf] ~[long] ~[vorago-sweep],[.perf] [.perf] ~[long] ~[vorago-sweep],[benchmark] ~[long] ~[vorago-sweep],[!benchmark] ~[long] ~[vorago-sweep]
+Randomness seeded to: 1297404034
+P3-06-RESULT {"case":"KrateDemoFixture_PresentationDoesNotDelayProcess","workload":{"sampleRate":48000.0,"blockSize":128,"channels":2,"calls":20000,"maxInFlight":64,"operationsPlanned":1000,"operationsIssued":1000,"spreadOverCalls":16000,"drainIntervalMs":10},"baseline":[{"p50Ns":300,"p99Ns":2100,"p999Ns":4700,"maxNs":28200},{"p50Ns":300,"p99Ns":2100,"p999Ns":3900,"maxNs":68300},{"p50Ns":300,"p99Ns":2100,"p999Ns":4400,"maxNs":144100}],"baselineP999Spread":1.205128205128205,"barNs":7050.0,"measured":{"p50Ns":300,"p99Ns":2000,"p999Ns":3400,"maxNs":38100,"callsAboveLargestBaselineMax":0,"largestBaselineMaxNs":144100},"operations":{"completed":1000,"rejected":0,"failed":0,"tooManyPending":0,"hungWaits":0},"badProcessResults":0,"overallGuardExpired":false,"pass":true}
+P3-04-RESULT {"case":"KrateDemoFixture_PresentationDoesNotDelayProcess","checkedDelta":2000,"violationDelta":0,"mode":"default"}
+No test cases matched '[perf] ~[long] ~[vorago-sweep]'
+No test cases matched '[.perf] [.perf] ~[long] ~[vorago-sweep]'
+No test cases matched '[benchmark] ~[long] ~[vorago-sweep]'
+No test cases matched '[!benchmark] ~[long] ~[vorago-sweep]'
+===============================================================================
+All tests passed (4030 assertions in 1 test case)
+

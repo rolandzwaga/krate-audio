@@ -1,0 +1,868 @@
+{
+  "entry": "P3-08",
+  "subject": "popup realisations (FR-062, FR-102, SC-015, SC-020)",
+  "lastLine": "lane-w-window: PASS ((b) does not block; DS12 holds; thread rule holds; FR-060 completed; 12 frames to judge)",
+  "environment": {
+    "commit": {
+      "sha": "23aee2af42e327f05d2c15f45b2a3a2e088e532f",
+      "trackedChanges": true
+    },
+    "windows": "Windows_NT 10.0.26200",
+    "node": "v24.23.0",
+    "ffmpegVersionLine": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+    "ffmpegVersionExpected": "9.1 (P1-15)",
+    "ffmpegVersionMatches": true,
+    "apiVersion": {
+      "major": 1,
+      "minor": 0
+    },
+    "spikeExe": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host_spike.exe",
+      "bytes": 887296,
+      "mtime": "2026-12-17T01:24:24.211Z"
+    },
+    "probeBundle": {
+      "path": "build/krate-demo-probes/VST3/Release/KrateDemoFixtureProbe.vst3",
+      "bytes": null,
+      "mtime": "2026-12-17T01:24:26.836Z"
+    },
+    "standardBundle": {
+      "path": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3",
+      "bytes": null,
+      "mtime": "2026-12-17T01:24:29.853Z"
+    }
+  },
+  "thresholds": {
+    "windowMs": 5000,
+    "heartbeatPeriodMs": 100,
+    "beats": 50,
+    "p95LimitMs": 100,
+    "highlightAtMs": 2000,
+    "terminalLimitMs": 2000,
+    "closeLimitMs": 60000,
+    "captureAtMs": 1000,
+    "captureFrames": 6,
+    "outputIdx": 0
+  },
+  "probeSchema": {
+    "elementIds": [
+      "main.controls_tab",
+      "main.about_tab",
+      "controls.mode_popup",
+      "controls.gain_control",
+      "controls.gain_control.tooltip",
+      "probe.native_popup",
+      "probe.generic_popup"
+    ],
+    "count": 7,
+    "sevenWithProbeIds": true
+  },
+  "wrongStateRow": {
+    "params": {
+      "afterMs": 5000,
+      "close": "close_editor"
+    },
+    "expected": -32010,
+    "outcome": "error",
+    "code": -32010,
+    "pass": true
+  },
+  "summary": {
+    "a": {
+      "verdict": "blocks",
+      "reasons": [
+        "popup() had not returned at the end of the 5 s window"
+      ],
+      "popupReturn": {
+        "returned": "after the window",
+        "atMsFromWindowStart": 5004.832,
+        "terminalEvent": {
+          "type": "action_completed",
+          "status": "completed",
+          "thread": "ui",
+          "tNs": 53556239261500
+        }
+      },
+      "echoUiP95Ms": 0.613,
+      "echoUiP95Unanswered": false,
+      "echoUiMaxMs": 0.671,
+      "highlightPass": true,
+      "closed": "EndMenu() from the close timer (endMenu true), popup() returned"
+    },
+    "b": {
+      "verdict": "does not block",
+      "reasons": [],
+      "popupReturn": {
+        "returned": "within the window",
+        "atMsFromWindowStart": 16.525,
+        "terminalEvent": {
+          "type": "action_completed",
+          "status": "completed",
+          "thread": "ui",
+          "tNs": 53557080061200
+        }
+      },
+      "echoUiP95Ms": 0.6,
+      "echoUiP95Unanswered": false,
+      "echoUiMaxMs": 0.919,
+      "highlightPass": true,
+      "closed": "EditorSession::close from the close timer (CFrame::close ends the modal session); editor_close logged, get_lifecycle_status editorExists false"
+    },
+    "c": {
+      "verdict": "does not block",
+      "reasons": [],
+      "popupReturn": {
+        "returned": "within the window",
+        "atMsFromWindowStart": 3.413,
+        "terminalEvent": {
+          "type": "action_completed",
+          "status": "completed",
+          "thread": "ui",
+          "tNs": 53562787691100
+        }
+      },
+      "echoUiP95Ms": 0.546,
+      "echoUiP95Unanswered": false,
+      "echoUiMaxMs": 0.776,
+      "highlightPass": true,
+      "closed": "the contract's close, completed within 2 s"
+    }
+  },
+  "realisations": {
+    "a": {
+      "key": "a",
+      "elementId": "probe.native_popup",
+      "realisation": "native COptionMenu (TrackPopupMenu)",
+      "closeBy": "end_menu",
+      "spikeSession": "probe-1",
+      "region": {
+        "x": 9,
+        "y": 38,
+        "w": 600,
+        "h": 400
+      },
+      "closeTimer": {
+        "outcome": "result",
+        "result": {
+          "armed": true
+        },
+        "error": null
+      },
+      "windowStartMs": 59011.949,
+      "open": {
+        "sentMs": 59012.004,
+        "rxMs": 59012.444,
+        "outcome": "result",
+        "response": {
+          "apiVersion": {
+            "major": 1,
+            "minor": 0
+          },
+          "operationId": 1,
+          "status": "accepted"
+        },
+        "error": null
+      },
+      "openOk": true,
+      "requests": {
+        "highlight": {
+          "operationId": 2,
+          "initialStatus": "accepted",
+          "statusesSeen": [
+            "accepted",
+            "completed"
+          ],
+          "polls": 1,
+          "status": "completed",
+          "terminal": true,
+          "completed": true,
+          "afterMs": 62.027
+        },
+        "clearHighlight": {
+          "operationId": 3,
+          "initialStatus": "accepted",
+          "statusesSeen": [
+            "accepted",
+            "completed"
+          ],
+          "polls": 1,
+          "status": "completed",
+          "terminal": true,
+          "completed": true,
+          "afterMs": 63.739
+        },
+        "pass": true
+      },
+      "frames": [
+        {
+          "file": "specs/krate-demo/probes/records/P3-09/frames/a-popup-cropped.png",
+          "kind": "cropped",
+          "startedInWindowMs": 1014.785,
+          "endedInWindowMs": 1432.825,
+          "written": true
+        },
+        {
+          "file": "specs/krate-demo/probes/records/P3-09/frames/a-popup-whole.png",
+          "kind": "whole",
+          "startedInWindowMs": 1433.482,
+          "endedInWindowMs": 2894.302,
+          "written": true
+        }
+      ],
+      "close": {
+        "how": "EndMenu() from the close timer (endMenu true), popup() returned",
+        "closed": true,
+        "timerFired": {
+          "index": 51,
+          "close": "end_menu",
+          "event": "popup_close_timer_fired",
+          "ns": "53556237684200",
+          "openOperationId": 0,
+          "popupReturned": false,
+          "result": {
+            "endMenu": true,
+            "lastError": 0
+          },
+          "thread": "ui",
+          "tid": 23688
+        },
+        "spikePopupReturnedField": {
+          "popupReturned": false,
+          "keyedOnOperationId": 0,
+          "openOperationId": 1,
+          "note": "keyed on the operationId the spike knew when the timer was armed; not used"
+        }
+      },
+      "heartbeat": {
+        "count": 50,
+        "answered": 50,
+        "unanswered": 0,
+        "p95Ms": 0.613,
+        "p95Unanswered": false,
+        "maxMs": 0.671,
+        "maxUnanswered": false,
+        "latenciesMs": [
+          0.429,
+          0.214,
+          0.326,
+          0.236,
+          0.171,
+          0.189,
+          0.247,
+          0.212,
+          0.286,
+          0.265,
+          0.183,
+          0.324,
+          0.346,
+          0.29,
+          0.316,
+          0.315,
+          0.372,
+          0.234,
+          0.361,
+          0.4,
+          0.671,
+          0.307,
+          0.336,
+          0.376,
+          0.472,
+          0.613,
+          0.618,
+          0.462,
+          0.531,
+          0.517,
+          0.413,
+          0.264,
+          0.325,
+          0.593,
+          0.233,
+          0.386,
+          0.265,
+          0.261,
+          0.525,
+          0.225,
+          0.296,
+          0.33,
+          0.355,
+          0.379,
+          0.423,
+          0.48,
+          0.423,
+          0.363,
+          0.39,
+          0.444
+        ],
+        "sentInWindowMs": [
+          0.573,
+          113.657,
+          207.832,
+          314.757,
+          407.105,
+          500.676,
+          609.056,
+          703.323,
+          810.596,
+          904.257,
+          1026.104,
+          1107.74,
+          1214.8,
+          1308.8,
+          1401.979,
+          1510.448,
+          1603.554,
+          1699.45,
+          1807.045,
+          1899.38,
+          2007.062,
+          2100.587,
+          2209.141,
+          2301.789,
+          2410.933,
+          2503.522,
+          2614.206,
+          2709.208,
+          2804.391,
+          2905.885,
+          3007.088,
+          3101.143,
+          3208.473,
+          3303.91,
+          3414.143,
+          3507.637,
+          3602.408,
+          3711.524,
+          3804.107,
+          3914.215,
+          4009.683,
+          4102.274,
+          4208.469,
+          4301.27,
+          4411.194,
+          4503.119,
+          4599.74,
+          4704.89,
+          4799.685,
+          4909.994
+        ]
+      },
+      "popupReturn": {
+        "returned": "after the window",
+        "atMsFromWindowStart": 5004.832,
+        "terminalEvent": {
+          "type": "action_completed",
+          "status": "completed",
+          "thread": "ui",
+          "tNs": 53556239261500
+        }
+      },
+      "returnedInWindow": false,
+      "verdict": "blocks",
+      "reasons": [
+        "popup() had not returned at the end of the 5 s window"
+      ],
+      "menuStillShown": "pending: the main loop's frame judgement (P3-09 judgement.md)"
+    },
+    "b": {
+      "key": "b",
+      "elementId": "probe.generic_popup",
+      "realisation": "generic in-frame menu (setupGenericOptionMenu)",
+      "closeBy": "close_editor",
+      "spikeSession": "probe-1",
+      "region": {
+        "x": 9,
+        "y": 38,
+        "w": 600,
+        "h": 400
+      },
+      "closeTimer": {
+        "outcome": "result",
+        "result": {
+          "armed": true
+        },
+        "error": null
+      },
+      "windowStartMs": 64841.195,
+      "open": {
+        "sentMs": 64841.204,
+        "rxMs": 64841.542,
+        "outcome": "result",
+        "response": {
+          "apiVersion": {
+            "major": 1,
+            "minor": 0
+          },
+          "operationId": 4,
+          "status": "accepted"
+        },
+        "error": null
+      },
+      "openOk": true,
+      "requests": {
+        "highlight": {
+          "operationId": 5,
+          "initialStatus": "accepted",
+          "statusesSeen": [
+            "accepted",
+            "completed"
+          ],
+          "polls": 1,
+          "status": "completed",
+          "terminal": true,
+          "completed": true,
+          "afterMs": 64.024
+        },
+        "clearHighlight": {
+          "operationId": 6,
+          "initialStatus": "accepted",
+          "statusesSeen": [
+            "accepted",
+            "completed"
+          ],
+          "polls": 1,
+          "status": "completed",
+          "terminal": true,
+          "completed": true,
+          "afterMs": 62.612
+        },
+        "pass": true
+      },
+      "frames": [
+        {
+          "file": "specs/krate-demo/probes/records/P3-09/frames/b-popup-cropped.png",
+          "kind": "cropped",
+          "startedInWindowMs": 1010.951,
+          "endedInWindowMs": 1414.32,
+          "written": true
+        },
+        {
+          "file": "specs/krate-demo/probes/records/P3-09/frames/b-popup-whole.png",
+          "kind": "whole",
+          "startedInWindowMs": 1414.684,
+          "endedInWindowMs": 2804.248,
+          "written": true
+        }
+      ],
+      "close": {
+        "how": "EditorSession::close from the close timer (CFrame::close ends the modal session); editor_close logged, get_lifecycle_status editorExists false",
+        "closed": true,
+        "timerFired": {
+          "index": 69,
+          "close": "close_editor",
+          "event": "popup_close_timer_fired",
+          "ns": "53562063451700",
+          "openOperationId": 3,
+          "popupReturned": true,
+          "result": {
+            "closed": true,
+            "closedByWindowBefore": false
+          },
+          "thread": "ui",
+          "tid": 23688
+        },
+        "spikePopupReturnedField": {
+          "popupReturned": true,
+          "keyedOnOperationId": 3,
+          "openOperationId": 4,
+          "note": "keyed on the operationId the spike knew when the timer was armed; not used"
+        },
+        "editorCloseLine": {
+          "index": 68,
+          "closedByWindowBefore": false,
+          "event": "editor_close",
+          "ns": "53562063401400",
+          "thread": "ui",
+          "tid": 23688
+        },
+        "lifecycle": {
+          "apiVersion": {
+            "major": 1,
+            "minor": 0
+          },
+          "editorExists": false,
+          "editorVisible": false,
+          "nonTerminalOperations": 0,
+          "operationsAvailable": false
+        }
+      },
+      "heartbeat": {
+        "count": 50,
+        "answered": 50,
+        "unanswered": 0,
+        "p95Ms": 0.6,
+        "p95Unanswered": false,
+        "maxMs": 0.919,
+        "maxUnanswered": false,
+        "latenciesMs": [
+          0.3,
+          0.6,
+          0.36,
+          0.306,
+          0.328,
+          0.417,
+          0.244,
+          0.368,
+          0.292,
+          0.415,
+          0.375,
+          0.302,
+          0.376,
+          0.39,
+          0.217,
+          0.42,
+          0.239,
+          0.428,
+          0.378,
+          0.484,
+          0.493,
+          0.375,
+          0.377,
+          0.475,
+          0.444,
+          0.395,
+          0.562,
+          0.375,
+          0.919,
+          0.418,
+          0.349,
+          0.28,
+          0.358,
+          0.276,
+          0.343,
+          0.408,
+          0.306,
+          0.402,
+          0.328,
+          0.367,
+          0.325,
+          0.416,
+          0.647,
+          0.392,
+          0.356,
+          0.273,
+          0.341,
+          0.193,
+          0.353,
+          0.346
+        ],
+        "sentInWindowMs": [
+          0.265,
+          109.277,
+          203.447,
+          311.929,
+          405.826,
+          512.515,
+          604.518,
+          699.599,
+          807.155,
+          900.437,
+          1024.665,
+          1104.737,
+          1200.481,
+          1307.472,
+          1400.912,
+          1511.894,
+          1605.214,
+          1713.594,
+          1807.69,
+          1901.289,
+          2010.536,
+          2105.356,
+          2213.773,
+          2308.377,
+          2400.149,
+          2510.824,
+          2603.57,
+          2712.682,
+          2799.853,
+          2915.114,
+          3008.2,
+          3101.051,
+          3208.406,
+          3303.068,
+          3413.832,
+          3507.56,
+          3601.406,
+          3710.659,
+          3804.07,
+          3911.207,
+          4004.311,
+          4099.607,
+          4208.924,
+          4303.473,
+          4414.192,
+          4507.73,
+          4601.943,
+          4712.345,
+          4805.46,
+          4913.439
+        ]
+      },
+      "popupReturn": {
+        "returned": "within the window",
+        "atMsFromWindowStart": 16.525,
+        "terminalEvent": {
+          "type": "action_completed",
+          "status": "completed",
+          "thread": "ui",
+          "tNs": 53557080061200
+        }
+      },
+      "returnedInWindow": true,
+      "verdict": "does not block",
+      "reasons": [],
+      "menuStillShown": "pending: the main loop's frame judgement (P3-09 judgement.md)"
+    },
+    "c": {
+      "key": "c",
+      "elementId": "controls.mode_popup",
+      "realisation": "the fixture's in-frame overlay popup",
+      "closeBy": "contract",
+      "spikeSession": "probe-1",
+      "region": {
+        "x": 9,
+        "y": 38,
+        "w": 600,
+        "h": 400
+      },
+      "windowStartMs": 70561.727,
+      "open": {
+        "sentMs": 70561.739,
+        "rxMs": 70562.135,
+        "outcome": "result",
+        "response": {
+          "apiVersion": {
+            "major": 1,
+            "minor": 0
+          },
+          "operationId": 7,
+          "status": "accepted"
+        },
+        "error": null
+      },
+      "openOk": true,
+      "requests": {
+        "highlight": {
+          "operationId": 8,
+          "initialStatus": "accepted",
+          "statusesSeen": [
+            "accepted",
+            "completed"
+          ],
+          "polls": 1,
+          "status": "completed",
+          "terminal": true,
+          "completed": true,
+          "afterMs": 62.253
+        },
+        "clearHighlight": {
+          "operationId": 9,
+          "initialStatus": "accepted",
+          "statusesSeen": [
+            "accepted",
+            "completed"
+          ],
+          "polls": 1,
+          "status": "completed",
+          "terminal": true,
+          "completed": true,
+          "afterMs": 63.555
+        },
+        "pass": true
+      },
+      "frames": [
+        {
+          "file": "specs/krate-demo/probes/records/P3-09/frames/c-popup-cropped.png",
+          "kind": "cropped",
+          "startedInWindowMs": 1003.32,
+          "endedInWindowMs": 1391.075,
+          "written": true
+        },
+        {
+          "file": "specs/krate-demo/probes/records/P3-09/frames/c-popup-whole.png",
+          "kind": "whole",
+          "startedInWindowMs": 1391.725,
+          "endedInWindowMs": 2855.722,
+          "written": true
+        }
+      ],
+      "close": {
+        "how": "the contract's close, completed within 2 s",
+        "closed": true,
+        "request": {
+          "operationId": 10,
+          "initialStatus": "accepted",
+          "statusesSeen": [
+            "accepted",
+            "completed"
+          ],
+          "polls": 1,
+          "status": "completed",
+          "terminal": true,
+          "completed": true,
+          "afterMs": 63.438
+        }
+      },
+      "heartbeat": {
+        "count": 50,
+        "answered": 50,
+        "unanswered": 0,
+        "p95Ms": 0.546,
+        "p95Unanswered": false,
+        "maxMs": 0.776,
+        "maxUnanswered": false,
+        "latenciesMs": [
+          0.319,
+          0.383,
+          0.269,
+          0.318,
+          0.293,
+          0.316,
+          0.776,
+          0.435,
+          0.302,
+          0.44,
+          0.318,
+          0.546,
+          0.271,
+          0.247,
+          0.352,
+          0.428,
+          0.414,
+          0.441,
+          0.44,
+          0.372,
+          0.417,
+          0.473,
+          0.594,
+          0.373,
+          0.338,
+          0.303,
+          0.401,
+          0.398,
+          0.514,
+          0.36,
+          0.502,
+          0.477,
+          0.344,
+          0.276,
+          0.371,
+          0.275,
+          0.224,
+          0.379,
+          0.347,
+          0.334,
+          0.239,
+          0.265,
+          0.453,
+          0.495,
+          0.261,
+          0.323,
+          0.264,
+          0.301,
+          0.331,
+          0.313
+        ],
+        "sentInWindowMs": [
+          3.118,
+          112.931,
+          206.464,
+          301.069,
+          407.84,
+          501.721,
+          630.396,
+          704.048,
+          813.277,
+          908.492,
+          1015.594,
+          1112.398,
+          1206.505,
+          1299.636,
+          1409.692,
+          1502.434,
+          1613.047,
+          1704.263,
+          1814.196,
+          1909.933,
+          2003.148,
+          2112.324,
+          2206.422,
+          2299.789,
+          2407.54,
+          2500.251,
+          2608.035,
+          2700.494,
+          2808.103,
+          2903.634,
+          3013.612,
+          3107.242,
+          3201.738,
+          3312.242,
+          3405.259,
+          3512.688,
+          3606.164,
+          3713.061,
+          3805.579,
+          3900.7,
+          4010.117,
+          4104.889,
+          4214.351,
+          4307.86,
+          4401.526,
+          4511.678,
+          4605.164,
+          4714.613,
+          4807.033,
+          4899.803
+        ]
+      },
+      "popupReturn": {
+        "returned": "within the window",
+        "atMsFromWindowStart": 3.413,
+        "terminalEvent": {
+          "type": "action_completed",
+          "status": "completed",
+          "thread": "ui",
+          "tNs": 53562787691100
+        }
+      },
+      "returnedInWindow": true,
+      "verdict": "does not block",
+      "reasons": [],
+      "menuStillShown": "pending: the main loop's frame judgement (P3-09 judgement.md)"
+    }
+  },
+  "platformTooltip": {
+    "show": {
+      "operationId": 11,
+      "initialStatus": "accepted",
+      "statusesSeen": [
+        "accepted",
+        "completed"
+      ],
+      "polls": 1,
+      "status": "completed",
+      "terminal": true,
+      "completed": true,
+      "afterMs": 57.888
+    },
+    "hide": {
+      "operationId": 12,
+      "initialStatus": "accepted",
+      "statusesSeen": [
+        "accepted",
+        "completed"
+      ],
+      "polls": 1,
+      "status": "completed",
+      "terminal": true,
+      "completed": true,
+      "afterMs": 63.252
+    },
+    "pass": true
+  },
+  "sessions": [
+    "probe-1"
+  ],
+  "detail": "specs/krate-demo/probes/records/P3-11/lane-w.json"
+}
