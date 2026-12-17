@@ -111,3 +111,65 @@ MSBuild.exe, cl.exe or cmake.exe before the configure).
    build/krate-demo-probes --include=*.vcxproj -> 8 files (KrateDemoFixture, KrateDemoFixtureProbe,
    krate_demo_fixture_core, krate_demo_fixture_probe_core, krate_demo_fixture_tests, krate_demo_host_spike,
    krate_presentation_vst3, shared_tests), so 4b discriminates: the OFF tree had 0.
+
+8. Final ON listing, repeated (T161 retry epoch 1, 2026-12-17, feat/krate-demo at 4fb0814a, after the clang-tidy fixes)
+   ON tree build/krate-demo-probes, shared_tests.exe built 2026-12-17 01:46:26 +0100 (current: no file under
+   plugins/shared/src or plugins/shared/tests is newer). A listing, no case runs.
+   build/krate-demo-probes/bin/Release/shared_tests.exe --list-tests "[presentation]"   (exit 0)
+     Matching test cases:
+       Presentation_TransportArgumentFailures
+           [presentation][vst3]
+       Presentation_TransportMalformedRequestIsDocument
+           [presentation][vst3]
+       Presentation_CodecRejectsOtherMajor
+           [presentation][vst3]
+       Presentation_VersionNegotiation
+           [presentation]
+       Presentation_ContractComparisonDetectsMismatch
+           [presentation]
+       Presentation_ErrorDispositions
+           [presentation]
+       Presentation_OperationStatusMachine
+           [presentation]
+       Presentation_TransportRejectsOversize
+           [presentation][vst3]
+       Presentation_SchemaDocumentRules
+           [presentation]
+       Presentation_TransportOperationNames
+           [presentation][vst3]
+       Presentation_CodecRejectsInvalidFixtures
+           [presentation][vst3]
+       Presentation_TypeActionTable
+           [presentation]
+       Presentation_HostAdapterNotSupported
+           [presentation][vst3]
+       Presentation_ContractMatchesWireSchema
+           [presentation]
+       Presentation_ErrorPrecedence
+           [presentation]
+       Presentation_NameTables
+           [presentation]
+       Presentation_TooltipParent
+           [presentation]
+       Presentation_TransportAnswersMaximalRequest
+           [presentation][vst3]
+       Presentation_TransportIidMatchesUuid
+           [presentation][vst3]
+       Presentation_IdentifierGrammar
+           [presentation]
+       Presentation_EventReceiverIidMatchesUuid
+           [presentation][vst3]
+       Presentation_ResponseStreamPreSized
+           [presentation][vst3]
+       Presentation_HelpersAllocateNothing
+           [presentation]
+       Presentation_CodecRoundTripsValidFixtures
+           [presentation][vst3]
+       Presentation_EventReceiverClearedNeverCalled
+           [presentation][vst3]
+       Presentation_SizeBounds
+           [presentation]
+     26 matching test cases
+   The same 26 names as step 7 (sorted name lists compared: no difference); only the listing order changed, Catch2
+   lists in registration order and the rebuilt executable registers them in another order. 13 carry
+   [presentation][vst3] (Phase 3), 13 [presentation] only (Phase 2). Search 4b on the ON tree: still 8 .vcxproj files.

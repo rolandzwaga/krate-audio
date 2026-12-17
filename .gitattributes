@@ -38,3 +38,7 @@ tools/feed-contract/keys/** -text
 apps/krate-manager/tests/fixtures/helper/inno-locked/** -text
 # The rsign-format fixture of the Krate Manager Phase 11 refusal harness: its signature covers the raw bytes.
 apps/krate-manager/tests/fixtures/updater-refusals/fixtures/** -text
+
+# Hashed byte-for-byte by specs/krate-demo-phase3/evidence/check-case-list-and-hashes.mjs (SC-022): a CRLF checkout
+# (core.autocrlf=true, a branch switch) changed every hash with no content change (Krate Demo Phase 3, T161).
+specs/krate-demo/probes/records/P3-01/candidates/** text eol=lf

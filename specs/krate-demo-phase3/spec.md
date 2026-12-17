@@ -976,7 +976,9 @@ Agent-run (Windows, this machine; one heavy job at a time, capped):
   by a recursive listing (path, size, modification time) of these locations, taken before the build, after the
   build, and after the SC-002 and SC-003 gate runs (where the editors open): the user VST3 folder
   (`%LOCALAPPDATA%\Programs\Common\VST3`), `%CommonProgramFiles%\VST3`, `%ProgramData%\Krate Audio` and
-  `%APPDATA%\Krate Audio` (the settings location, `preset_paths.h:30`). All three listings are identical.
+  `%APPDATA%\Krate Audio` (the settings location, `preset_paths.h:30`). All three listings are identical. A listing
+  disturbed by other work on the machine (an install from another branch's build) is retaken as a fresh triple, the
+  disturbance attributed in the record (T161 epoch 1: listings 4 to 6, `records/integration-close.md`).
 - **SC-002.** `node tools/run-gate.js --share 4 --bin build/krate-demo-probes/bin/Release --base 45f567b0 --filter
   '[krate-demo]~[.]~[performance]~[long]~[perf]~[benchmark]~[!benchmark]' krate_demo_fixture_tests` prints `GATE GREEN`
   (`run-gate.js:91-92` refuses a filter without the four timing exclusions; `--base` is the phase base once the phase

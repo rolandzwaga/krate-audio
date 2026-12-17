@@ -95,3 +95,24 @@ lint-presentation-api-guard --self-test: OK - 15 cases
 $ node tools/check-presentation-absent.js --self-test
 check-presentation-absent self-test: 8 cases OK
 [exit 0]
+
+== T161 retry epoch 1: SC-028 positive control repeated (2026-12-17, feat/krate-demo at 4fb0814a, after the clang-tidy fixes) ==
+Bundle under test: build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3 (ON tree, v1, kApiVersion{.major = 1,
+.minor = 0} at presentation_contract.h:39; binary Contents/x86_64-win/KrateDemoFixture.vst3, 4767232 bytes, built
+2026-12-17 01:44:44 +0100). Read only, nothing built.
+
+$ node tools/check-presentation-absent.js build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3
+build\krate-demo-probes\VST3\Release\KrateDemoFixture.vst3\Contents\x86_64-win\KrateDemoFixture.vst3: presentation interface IID (COM order) at offset 3657688
+[exit 1]   SC-028 positive control PASS on the v1 bundle.
+
+$ node tools/lint-presentation-api-guard.js
+lint-presentation-api-guard: OK - 889 files, no KRATE_PRESENTATION_API outside controller or editor code
+[exit 0]   SC-027 PASS.
+
+$ node tools/lint-presentation-api-guard.js --self-test
+lint-presentation-api-guard --self-test: OK - 15 cases
+[exit 0]
+
+$ node tools/check-presentation-absent.js --self-test
+check-presentation-absent self-test: 8 cases OK
+[exit 0]
