@@ -1,0 +1,10 @@
+> "pwsh" -NoProfile -File tools/pin-perf-cores.ps1 -Exe build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe -InputFile C:\Users\scab\AppData\Local\Temp\lane-t5-AewLKN\cases.txt
+pin-perf-cores: performance-core mask 0xFFFF
+Filters: ""KrateDemoHostProfundum_RealtimePacingBound""
+Randomness seeded to: 2955627842
+P5-01-RESULT {"bars":{"blocks":11250,"lastBlockLatenessMs":50.0,"maxLatenessMs":50.0,"medianLatenessMs":1.0,"p99LatenessMs":20.0,"skippedBlocks":0},"blockSize":256,"blocks":11250,"case":"KrateDemoHostProfundum_RealtimePacingBound","droppedLogRecords":0,"lastBlockLatenessMs":0.49413399999999996,"lastBlockLatenessNs":494134,"lateBlocks":10,"maxLatenessMs":10.957934,"maxLatenessNs":10957934,"medianLatenessMs":0.31255,"medianLatenessNs":312550,"p99LatenessMs":0.9217,"p99LatenessNs":921700,"pacing":"realtime","pass":true,"reached":true,"sampleRate":48000,"seconds":60,"skippedBlocks":0,"transportMismatches":0}
+===============================================================================
+All tests passed (24 assertions in 1 test case)
+
+
+EXIT=0
