@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:plugin-restart",
+  "$comment": "plugin.restart, the plugin's IComponentHandler::restartComponent(int32 flags) (specs/krate-demo-phase5/spec.md FR-060, FR-061, FR-085, SC-020; plan.md sections 3.5 and 3.17). named lists the set bits of the RestartFlags enum (extern/vst3sdk/pluginterfaces/vst/ivsteditcontroller.h:121-202); every set bit the host does not handle is in unhandled, as its value.",
+  "$defs": {
+    "flags": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 },
+    "flagName": {
+      "enum": [
+        "kReloadComponent", "kIoChanged", "kParamValuesChanged", "kLatencyChanged", "kParamTitlesChanged",
+        "kMidiCCAssignmentChanged", "kNoteExpressionChanged", "kIoTitlesChanged", "kPrefetchableSupportChanged",
+        "kRoutingInfoChanged", "kKeyswitchChanged", "kParamIDMappingChanged"
+      ]
+    },
+    "named": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/flagName" } },
+    "notification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "method", "params"],
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "protocol": { "const": 1 },
+        "method": { "const": "plugin.restart" },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["flags", "named", "unhandled"],
+          "properties": {
+            "flags": { "$ref": "#/$defs/flags" },
+            "named": { "$ref": "#/$defs/named" },
+            "unhandled": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/flags" } }
+          }
+        }
+      }
+    }
+  }
+}

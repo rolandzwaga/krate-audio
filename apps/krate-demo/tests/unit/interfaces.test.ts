@@ -40,6 +40,7 @@ const NINE: readonly Expected[] = [
 ];
 
 const TEN: readonly Expected[] = [...NINE, { dir: 'project', name: 'ProjectManager' }];
+const MARKER_ONLY = NINE.filter((e) => e.dir !== 'host' && e.dir !== 'presentation');
 
 function readEntry(dir: string): string {
   return fs.readFileSync(path.join(SRC_DIR, dir, 'index.ts'), 'utf8');
@@ -58,7 +59,7 @@ describe('SC-013 interfaces', () => {
     expect(readEntry(dir)).toMatch(new RegExp(String.raw`^export interface ` + name + String.raw`\b`, 'm'));
   });
 
-  it.each(NINE.map((e) => [e.name, e.dir] as const))('%s is the only export of src/%s/index.ts', (_name, dir) => {
+  it.each(MARKER_ONLY.map((e) => [e.name, e.dir] as const))('%s is the only export of src/%s/index.ts', (_name, dir) => {
     const exports = readEntry(dir).match(/^export\b/gm) ?? [];
     expect(exports).toHaveLength(1);
   });
@@ -72,16 +73,14 @@ describe('SC-013 interfaces', () => {
     expect(lower).toContain('defines its operations');
   });
 
-  it('the nine have exactly the component member', () => {
+  it('the marker-only interfaces have exactly the component member', () => {
     expectTypeOf<keyof MetadataProvider>().toEqualTypeOf<'component'>();
     expectTypeOf<MetadataProvider['component']>().toEqualTypeOf<'metadata'>();
     expectTypeOf<keyof DemoFileValidator>().toEqualTypeOf<'component'>();
     expectTypeOf<DemoFileValidator['component']>().toEqualTypeOf<'validator'>();
     expectTypeOf<keyof ExecutionEngine>().toEqualTypeOf<'component'>();
     expectTypeOf<ExecutionEngine['component']>().toEqualTypeOf<'engine'>();
-    expectTypeOf<keyof HostAdapter>().toEqualTypeOf<'component'>();
     expectTypeOf<HostAdapter['component']>().toEqualTypeOf<'host'>();
-    expectTypeOf<keyof PresentationAdapter>().toEqualTypeOf<'component'>();
     expectTypeOf<PresentationAdapter['component']>().toEqualTypeOf<'presentation'>();
     expectTypeOf<keyof CaptureController>().toEqualTypeOf<'component'>();
     expectTypeOf<CaptureController['component']>().toEqualTypeOf<'capture'>();

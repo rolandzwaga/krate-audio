@@ -686,6 +686,7 @@ add_subdirectory(plugins/profundum)
 # Krate Demo fixture plugin (FR-111): exists only in a Windows presentation build.
 if(KRATE_PRESENTATION_API)
     add_subdirectory(apps/krate-demo/fixture-plugin)
+    add_subdirectory(apps/krate-demo/host)          # Krate Demo host (specs/krate-demo-phase5 FR-130)
 endif()
 
 # ==============================================================================

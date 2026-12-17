@@ -30,7 +30,8 @@
       'innexus'   - Innexus plugin source
       'generators' - the factory-preset generators (the .cpp files directly in tools/); part of 'all'
       'membrum-fit' - tools/membrum-fit offline fitter (src + tests); not part of 'all'
-      'krate-demo' - Krate Demo fixture plugin (apps/krate-demo/fixture-plugin src + tests); part of 'all'.
+      'krate-demo' - Krate Demo fixture plugin (apps/krate-demo/fixture-plugin src + tests) and demo host
+                     (apps/krate-demo/host src + tests); part of 'all'.
                      Windows only, so run-clang-tidy.sh has no such target. Its TUs exist only in a
                      KRATE_PRESENTATION_API=ON compile database (specs/krate-demo-phase3 PD15)
       'all'       - Everything
@@ -309,10 +310,15 @@ switch ($Target) {
         # (user ruling 2026-12-15), so run-clang-tidy.sh deliberately has no such case. Part of 'all'.
         $SourceDirs += "apps/krate-demo/fixture-plugin/src"
         $SourceDirs += "apps/krate-demo/fixture-plugin/tests"
+        $SourceDirs += "apps/krate-demo/host/src"       # the demo host (specs/krate-demo-phase5 FR-133)
+        $SourceDirs += "apps/krate-demo/host/tests"
         $IncludeDirs += "dsp/include"
         $IncludeDirs += "plugins/shared/src"
         $IncludeDirs += "apps/krate-demo/fixture-plugin/src"
         $IncludeDirs += "apps/krate-demo/fixture-plugin/tests"
+        $IncludeDirs += "apps/krate-demo/host/src"
+        $IncludeDirs += "apps/krate-demo/host/tests"
+        $IncludeDirs += "extern/vst3sdk/public.sdk/samples/vst-hosting/editorhost/source"
         $IncludeDirs += "tests"
         $IncludeDirs += "tests/test_helpers"
         $IncludeDirs += "extern/vst3sdk"
@@ -336,6 +342,8 @@ switch ($Target) {
         $SourceDirs += "plugins/profundum/tests"
         $SourceDirs += "apps/krate-demo/fixture-plugin/src"     # the krate-demo target
         $SourceDirs += "apps/krate-demo/fixture-plugin/tests"
+        $SourceDirs += "apps/krate-demo/host/src"
+        $SourceDirs += "apps/krate-demo/host/tests"
         $IncludeDirs += "dsp/include"
         $IncludeDirs += "plugins/shared/src"
         $IncludeDirs += "plugins/iterum/src"
@@ -351,6 +359,9 @@ switch ($Target) {
         $IncludeDirs += "plugins/profundum/tests"
         $IncludeDirs += "apps/krate-demo/fixture-plugin/src"
         $IncludeDirs += "apps/krate-demo/fixture-plugin/tests"
+        $IncludeDirs += "apps/krate-demo/host/src"
+        $IncludeDirs += "apps/krate-demo/host/tests"
+        $IncludeDirs += "extern/vst3sdk/public.sdk/samples/vst-hosting/editorhost/source"
         $IncludeDirs += "tests"
         $IncludeDirs += "tests/test_helpers"
         $IncludeDirs += "extern/vst3sdk"
@@ -489,12 +500,13 @@ function Process-TidyOutput {
         return @{ Warnings = 0; Errors = 0; Lines = @() }
     }
 
-    # Filter to only our code paths (plugins/, dsp/, tools/membrum-fit/, the files directly in tools/ and the Krate Demo
-    # fixture plugin; without the last three, the membrum-fit, generators and krate-demo targets would report 0 warnings
-    # while clang-tidy printed them)
+    # Filter to only our code paths (plugins/, dsp/, tools/membrum-fit/, the files directly in tools/, the Krate Demo
+    # fixture plugin and the Krate Demo host; without the last four, the membrum-fit, generators and krate-demo targets
+    # would report 0 warnings while clang-tidy printed them)
     $OurLines = $Output -split "`n" | Where-Object {
         ($_ -match "plugins[/\\]" -or $_ -match "dsp[/\\]" -or $_ -match "tools[/\\]membrum-fit[/\\]" -or
-         $_ -match "tools[/\\][^/\\]+\.(cpp|h|hpp):" -or $_ -match "apps[/\\]krate-demo[/\\]fixture-plugin[/\\]") -and
+         $_ -match "tools[/\\][^/\\]+\.(cpp|h|hpp):" -or $_ -match "apps[/\\]krate-demo[/\\]fixture-plugin[/\\]" -or
+         $_ -match "apps[/\\]krate-demo[/\\]host[/\\]") -and
         $_ -notmatch "Processing file" -and
         $_ -notmatch "Error while processing"
     }

@@ -1,0 +1,7 @@
+{
+  "$target": "response",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 11,
+  "result": { "id": 1, "value": 1, "valueString": "On" }
+}

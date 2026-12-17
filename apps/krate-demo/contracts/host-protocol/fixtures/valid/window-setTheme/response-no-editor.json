@@ -1,0 +1,11 @@
+{
+  "$target": "response",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 26,
+  "error": {
+    "code": -32018,
+    "message": "no editor is open",
+    "data": { "name": "editor_unavailable", "path": "/method" }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "$target": "notification",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "host.log",
+  "params": {
+    "event": "unload",
+    "thread": "ui",
+    "fields": {
+      "steps": [
+        {
+          "step": "setProcessing(false)",
+          "thread": "ui"
+        },
+        {
+          "step": "terminate",
+          "thread": "ui"
+        }
+      ]
+    }
+  }
+}

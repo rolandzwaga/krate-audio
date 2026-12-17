@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:host-error",
+  "$comment": "host.error, an error not tied to a request (specs/krate-demo-phase5/spec.md FR-085; plan.md section 3.5, section 3.17 handler_call_on_audio_thread, section 4: {name, message} closed).",
+  "$defs": {
+    "notification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "method", "params"],
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "protocol": { "const": 1 },
+        "method": { "const": "host.error" },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "message"],
+          "properties": {
+            "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+            "message": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}

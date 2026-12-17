@@ -1,0 +1,9 @@
+{
+  "$target": "request",
+  "$rejectedAt": "/params/baseSample",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "method": "schedule.upload",
+  "params": { "baseSample": "-48000", "entries": [] }
+}

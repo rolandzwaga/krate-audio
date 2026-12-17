@@ -1,0 +1,9 @@
+{
+  "$target": "notification",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "host.exiting",
+  "params": {
+    "reason": "shutdown"
+  }
+}

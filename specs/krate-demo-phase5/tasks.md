@@ -215,7 +215,7 @@ field list) that the main loop makes after the ruling; no task edits the spec.
 | G3 | none | |
 | G4 | every case of `apps/krate-demo/host/tests/*.cpp` (except the hidden and `[performance]` ones, which no gate runs); `KrateDemoFixture_HasEventInput`, `KrateDemoFixture_NoteGatesTone`, `KrateDemoFixture_RecordsReceivedPoints`; every case of `tests/unit/host-transitions.test.ts`, `host-midi.test.ts`, `host-adapter.test.ts`, `host-session-dir.test.ts`, `host-module-path.test.ts`, `presentation-adapter.test.ts`, `host-fake-spawn.test.ts`; the runtime cases of `host-api-types.test.ts` (its `expectTypeOf` lines type-check green) | see the next two rows |
 | G5 | every host session case (anything through `HostSessionFixture`), and `host-adapter.test.ts`, `host-module-path.test.ts`, `presentation-adapter.test.ts`, the `openHostSession` cases of `host-session-dir.test.ts` | G6 |
-| G5 green | `sync_test.cpp` (T050); `KrateDemoHost_ProtocolLineCodec` (T051); `pipe_transport_test.cpp` (T052); `KrateDemoHost_PathGuardResolvesSevenCases`, `session_env_test.cpp` (T053); `KrateDemoHost_WavWriterFormat` (T054); `KrateDemoHost_CapacityLedgerWindows` (T056); `mirror_test.cpp` (T057); the three fixture voice cases (T059); `host-transitions.test.ts` (T060); `host-midi.test.ts` (T061); `host-fake-spawn.test.ts` and the `createSessionDir` / `checkSeedPath` / marker cases of `host-session-dir.test.ts` (T063); `host-api-types.test.ts` | |
+| G5 green | `sync_test.cpp` (T050); `KrateDemoHost_ProtocolLineCodec` (T051); `pipe_transport_test.cpp` (T052); `KrateDemoHost_PathGuardResolvesSevenCases`, `session_env_test.cpp` (T053); `KrateDemoHost_WavWriterFormat` (T054); `KrateDemoHost_CapacityLedgerWindows` (T056); `mirror_test.cpp` (T057); the three fixture voice cases (T059); `host-transitions.test.ts` (T060); `host-midi.test.ts` (T061); `host-fake-spawn.test.ts` and the `createSessionDir` / `checkSeedPath` / marker cases of `host-session-dir.test.ts` (T063); `host-api-types.test.ts` except its runtime unknown-ID case (`openHostSession`, T078: green from G6) | |
 | G6 and G7 | none | |
 
 `host-source-rules.test.mjs` (T032) and the contract tests are green from the group that writes them. Any other red is
@@ -426,6 +426,7 @@ PD12, PD13, §6 rules 1 to 3.
      `Outcome<nlohmann::json> loadFromFactory(HostApp&, const VST3::Hosting::PluginFactory&, std::optional<std::string> classId)`
      (runs on the UI thread, waits); `Steinberg::Vst::IComponent* component(HostApp&)`;
      `PluginUiCalls* uiCalls(HostApp&)`; `PluginUiCalls::ScaleCalls scaleCalls(HostApp&)`; `HWND editorHwnd(HostApp&)`;
+     `Steinberg::IPlugFrame* editorFrame(HostApp&)`; `Steinberg::IPlugView* editorView(HostApp&)` (spec B-2, added after T031);
      `std::size_t pendingCount(HostApp&)`; `void postToUi(HostApp&, std::function<void()>)`;
      `bool start(HostApp&, const StartOptions&)`.
    - `class InMemoryTransport final : public LineTransport` (plan §3.6): test side `pushLine(std::string)`,
@@ -943,7 +944,8 @@ holds `ScopedSettingsDirRedirect` and `ScopedUserProfile` on one temp dir, opens
 §7.1 rows SC-004, SC-005, SC-020, SC-046 C++, FR-061/PD6; §3.17.
 
 Cases (all G6): `KrateDemoHost_SetsAndReadsFixtureParameters`, `KrateDemoHost_RefusesQ15AndBadSets`,
-`KrateDemoHost_SetReplyFollowsController`, `KrateDemoHost_RampCompletionFollowsMirror` `[param]`;
+`KrateDemoHost_SetReplyFollowsController`, `KrateDemoHost_RampCompletionFollowsMirror`,
+`KrateDemoHost_SetReplyNamesTheCarryingBlock` (spec B-7) `[param]`;
 `KrateDemoHost_ForwardsPluginEdits`, `KrateDemoHost_ReportsRestartFlags`, `KrateDemoHost_HandlerCallsFromOtherThreads`
 `[handler]`. Each row binds. `RefusesQ15AndBadSets` uses the default test double (DS15; IDs 11 not automatable, 12
 read-only): an instant `param.set` of 11 to 0.6 is applied (delivery record) and `param.get` reads 0.6; a
@@ -1213,7 +1215,7 @@ count stays 1.
   `PluginControl` and `PresentationAdapter` is `string`; a type-level `ContainsVstParamId<T>` is `false` for every
   method signature of `PluginControl`, `PresentationAdapter` and `HostAdapter` except `listParameters`; a text scan of
   the exports of `src/host/*.ts` and `src/presentation/*.ts` finds `VstParamId` only in `ParameterIdMap`,
-  `ParameterDumpEntry` and `protocol.ts` (not re-exported by `index.ts`); an unknown semantic ID sends no message
+  `ParameterDumpEntry` and the internal `protocol.ts` and `transitions.ts` (neither re-exported by an entry module; spec B-1); an unknown semantic ID sends no message
   (runtime, G6).
 - `presentation-adapter.test.ts` (G6): `setZoomStep` without a descriptor rejects `unsupported`; `requestRung(3)` and
   `(4)` reject naming the rung, `requestRung(2)` rejects `not_available`; `setTheme` rejects `unsupported`; with a
@@ -1379,7 +1381,9 @@ the transition-completion read (acquire of `transitionApplied` before the drain)
 
 **Files:** `apps/krate-demo/host/tests/{host_test_support.cpp,host_test_access.cpp,test_double_plugin.cpp}`
 **FR / SC:** FR-121, FR-124, FR-127, DS15, PD12, PD13, R13; plan §7.1 "Executable rules", §6.
-**Implement.** The frozen API of T003 items 4 and 5 (binding). `HostSessionFixture` teardown order: request
+**Implement.** The frozen API of T003 items 4 and 5 (binding), including spec B-2's `editorFrame` (the open
+`HostApp::editor_` as `IPlugFrame*`, else nullptr) and `editorView` (`EditorWindow::view()`, T075); both run on the UI
+thread. `HostSessionFixture` teardown order: request
 `host.shutdown` when alive, wait for `TestUiThread::loopReturned()` (guard 30 s, `FAIL_CHECK` on expiry), then the
 `CHECK`s of FR-124 and `pendingCount == 0`, then remove the temp dir. `InMemoryTransport` writes the message log only
 when `KRATE_DEMO_HOST_MESSAGE_DIR` is set (test code reads it, never the core, PD12). The test double: `TestDoubleProcessor`
@@ -1502,7 +1506,8 @@ to the UI thread and never run it on the IPC thread, an exception in a handler a
 **FR / SC:** FR-070 to FR-076, FR-150, DS9, DS12, PD11; plan §3.19 (binding: `Window::make`, `attached`, the
 `SetWindowSubclass` guard for `WM_GETDPISCALEDSIZE` / `WM_DPICHANGED` with `AdjustWindowRectExForDpi` and `SetWindowPos`,
 `hostClosePending_`, exactly one `editor.closed` per close, `IPlugFrame::resizeView` handling and logging, no position
-anywhere). Link `comctl32` (already in the core's `target_link_libraries`).
+anywhere). Spec B-2: keep the attached `IPlugView` in a private member and return it from the private `view()`
+(nullptr when no editor is open), for `HostTestAccess::editorView`. Link `comctl32` (already in the core's `target_link_libraries`).
 **Gate:** native lane (G6).
 
 ### T076 [P] — `host_methods`, `host_app`, `app_main`
@@ -1647,7 +1652,8 @@ Run from the repository root, ONE at a time, each command's output to its own lo
    `node --test --test-reporter=tap "apps/krate-demo/fixture-plugin/tests/fixture-isolation.test.mjs"` (SC-043).
 3. `"C:/Program Files/CMake/bin/cmake.exe" --preset windows-ninja` (configure only; never a build) so
    `build/windows-ninja/compile_commands.json` holds the host TUs; confirm with
-   `grep -c "apps/krate-demo/host" build/windows-ninja/compile_commands.json` > 0.
+   `grep -c -E "apps[/\\\\]+krate-demo[/\\\\]+host" build/windows-ninja/compile_commands.json` > 0 (Ninja writes escaped
+   backslash paths; the forward-slash literal reads 0).
 4. SC-026 gate half: create `<os temp>/krate-demo-host-messages-<timestamp>`; with `KRATE_DEMO_HOST_MESSAGE_DIR` set to it,
    `node tools/run-gate.js --share 4 --bin build/krate-demo-probes/bin/Release --filter
    '[krate-demo][host]~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.]' krate_demo_host_tests` (detached,
@@ -1679,4 +1685,43 @@ build / gate of the whole phase are the workflow's closing gate after this task 
 
 ## Defects found
 
-None yet.
+- **G5 gate, fixed: C4388 in `host/tests/host_test_support.cpp`.** The FR-124 teardown CHECKs compared
+  `std::uint64_t` / `std::size_t` counters with the `int` literal `0`, so Catch2 instantiated
+  `BinaryExpr<uint64_t,int>`. The literals are now `0U`. The build log has no warning.
+- **G5 gate, fixed: `KrateDemoHost_PipeTransportReadsLines` (exit 5, expected 2).** The G5-green row lists
+  `pipe_transport_test.cpp`, and correction 4 makes that file prove the startup checks. Its last section calls
+  `HostApp::checkStartup`, which was still the T002 stub returning `kExitInternal`. `checkStartup` is now implemented in
+  G5 to T076's text: only `--log <abs path>`, else 2; stdin a pipe, else 2; `checkSessionDirectories()`, else 6; one
+  stderr line through `WriteFile`. **T076 keeps this body** and implements the rest of `host_app.cpp`.
+- **G5 gate, expected red until G6: `host-api-types.test.ts` "SC-031 runtime: an unknown semantic ID sends no
+  message".** The G5-green row lists the whole file, but T039 marks this case as runtime G6: it calls `openHostSession`
+  (T078). It fails with `not implemented yet (T078)`. It is not a code defect, and it is green from G6.
+- **Ruled (spec B-3), fixed: `host-source-rules.test.mjs` was red on the real tree.** Its
+  output is `src/mirror.cpp:91: FR-124 controller / view call outside plugin_ui_calls.cpp: setParamNormalized`, and
+  every plant self-test then counts two hits. Plan §7.5's rule matches `.name(` whatever the receiver, but plan §3.14 /
+  §3.16 give the `PluginUiCalls` / `PluginComponentCalls` wrappers the same method names, and their callers sit outside
+  `plugin_ui_calls.cpp`. T032 and T057 both raised this conflict. The fix is either a rule that exempts a
+  `PluginUiCalls` / `PluginComponentCalls` receiver, or renamed wrapper methods. Ruled by the main loop (spec B-3): the
+  rule exempts a receiver declared with a wrapper type and never with a raw controller / view / component type; five new
+  plants prove it (three wrapper calls no hit, a raw receiver and a name declared both ways one hit each). `node --test
+  host/tests/host-source-rules.test.mjs`: 8 pass, 0 fail.
+- **G7 gate, fixed: clang-tidy red on the host and fixture C++ (316 warnings, 2 clang errors).** The errors:
+  `handler_test.cpp` captured the local `constexpr std::array kValues` implicitly in two lambdas, which MSVC accepts and
+  clang refuses; it is now `static constexpr`. The warnings were fixed at their sites (designated initializers,
+  `std::scoped_lock`, `std::cmp_*`, braced returns, static methods, const-ref parameters, `requireValue` from
+  `fixture_test_optional.h` after a REQUIRE, the three host-side optional reads made checked). Two fix-it hazards were
+  caught and undone by hand: readability-simplify-boolean-expr had turned the NaN-refusing `!(v >= lo && v <= hi)` tests
+  (param.set value, content scale, tempo, schedule entry value) into `v < lo || v > hi`, which NaN passes (now
+  `!inClosedRange(...)`), and prefer-member-initializer had moved `PacingSettingsScope::seedEpoch_` ahead of the seed
+  being written (the seed is now written by the initializer of `seedFile_`). Suppressions, each with its reason: the Win32
+  integer-to-pointer casts (`GWLP_USERDATA`, `LPARAM`, `DWORD_PTR`), the fixture-processor downcast after the class
+  check, and two empty catch-alls in a destructor and a thread body. Tidy (`-Target krate-demo`): 62 files, 0 warnings;
+  the capped build has no warning; the gate is green (66 + 42 cases).
+- **Build comply, fixed (spec B-7): FR-031 reply block one too early.** The reply predicted `lastBlock + 1`; a point
+  pushed between a block's fold and its publish landed one block later. Red first:
+  `KrateDemoHost_SetReplyNamesTheCarryingBlock` "3 == 2". Fix: a per-set token the fold answers with its block
+  (`ProcessLoop::enqueueHostLivePointForReply`, seam `TestSeams::onAfterLiveFold`). Host gate 70 cases green,
+  real-host vitest 14/14, source rules 8/8, tidy 0 warnings, capped build no warning.
+- **Build comply, ruled (spec B-8, B-9, B-10):** FR-029's unpaced back-pressure is the recorded exception; FR-062
+  runs `loadPreset`'s steps through the PD10 wrapper; FR-027's finite tail over 10 s covers 10 s. Spec rows amended;
+  no code change.

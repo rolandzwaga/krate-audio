@@ -1,0 +1,576 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:common",
+  "$comment": "Host control protocol v1, the shared definitions (specs/krate-demo-phase5/plan.md sections 3.3, 3.5, 4; spec FR-080 to FR-089). Every message carries jsonrpc \"2.0\" and protocol 1; no object is open and none carries a screen position.",
+  "$defs": {
+    "jsonrpc": { "type": "string", "const": "2.0" },
+    "protocol": { "type": "integer", "const": 1 },
+    "requestId": {
+      "$comment": "The adapter numbers its requests; 2^53 - 1 keeps every id exact in JavaScript.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "methodName": {
+      "$comment": "Plan PD3's 26 methods (FR-089: no method outside them).",
+      "enum": [
+        "host.capabilities",
+        "host.ping",
+        "plugin.load",
+        "plugin.unload",
+        "plugin.listParameters",
+        "process.configure",
+        "process.start",
+        "process.stop",
+        "process.stats",
+        "param.set",
+        "param.get",
+        "schedule.upload",
+        "schedule.clear",
+        "transport.panic",
+        "preset.load",
+        "state.capture",
+        "state.apply",
+        "state.reset",
+        "editor.open",
+        "editor.close",
+        "window.focus",
+        "window.setContentScale",
+        "window.setSize",
+        "window.info",
+        "window.setTheme",
+        "host.shutdown"
+      ]
+    },
+    "sampleCount": {
+      "$comment": "A transport sample: a non-negative integer, or a decimal string of one so values above 2^53 stay exact.",
+      "oneOf": [{ "type": "integer", "minimum": 0 }, { "type": "string", "pattern": "^[0-9]{1,19}$" }]
+    },
+    "decimalString": {
+      "$comment": "A 64-bit unsigned counter or a nanosecond time as a decimal string (plan section 3.5).",
+      "type": "string",
+      "pattern": "^[0-9]{1,20}$"
+    },
+    "count": { "type": "integer", "minimum": 0 },
+    "paramId": {
+      "$comment": "A VST3 ParamID (uint32).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "normalizedValue": { "type": "number", "minimum": 0, "maximum": 1 },
+    "absolutePath": {
+      "$comment": "A Windows absolute path: a drive letter and a separator, or a UNC prefix.",
+      "type": "string",
+      "pattern": "^(?:[A-Za-z]:[\\\\/]|\\\\\\\\)"
+    },
+    "classId": {
+      "$comment": "A VST3 class ID, 32 hexadecimal digits.",
+      "type": "string",
+      "pattern": "^[0-9A-Fa-f]{32}$"
+    },
+    "thread": {
+      "$comment": "sync::roleName (plan section 3.2).",
+      "enum": ["ui", "audio", "ipc", "writer", "other"]
+    },
+    "hostStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["step", "thread"],
+      "properties": { "step": { "type": "string", "minLength": 1 }, "thread": { "$ref": "#/$defs/thread" } }
+    },
+    "noteRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["channel", "note"],
+      "properties": {
+        "channel": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "note": { "type": "integer", "minimum": 0, "maximum": 127 }
+      }
+    },
+    "editorSize": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height", "contentScale"],
+      "properties": {
+        "width": { "$ref": "#/$defs/count" },
+        "height": { "$ref": "#/$defs/count" },
+        "contentScale": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "base64": { "type": "string", "pattern": "^[A-Za-z0-9+/]*={0,2}$" },
+    "stateBytes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base64", "sha256", "bytes"],
+      "properties": {
+        "base64": { "$ref": "#/$defs/base64" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "bytes": { "$ref": "#/$defs/count" }
+      }
+    },
+    "jsonPointer": {
+      "$comment": "An RFC 6901 JSON pointer into the request, e.g. /params/entries/3/value.",
+      "type": "string",
+      "pattern": "^(?:/(?:[^~/]|~[01])*)*$"
+    },
+    "request": {
+      "$comment": "Any v1 request, dispatched on `method` over the 26 method files (a request naming no method fails).",
+      "oneOf": [
+        { "$ref": "urn:krate-demo:host-protocol:v1:host-capabilities#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:host-ping#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:plugin-load#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:plugin-unload#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:plugin-listParameters#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:process-configure#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:process-start#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:process-stop#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:process-stats#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:param-set#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:param-get#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:schedule-upload#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:schedule-clear#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:transport-panic#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:preset-load#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:state-capture#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:state-apply#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:state-reset#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:editor-open#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:editor-close#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:window-focus#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:window-setContentScale#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:window-setSize#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:window-info#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:window-setTheme#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:host-shutdown#/$defs/request" }
+      ]
+    },
+    "error": {
+      "$comment": "An error response (plan section 3.3). A method's `$defs.response` holds its success reply only.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "error"],
+      "properties": {
+        "jsonrpc": { "$ref": "#/$defs/jsonrpc" },
+        "protocol": { "$ref": "#/$defs/protocol" },
+        "id": {
+          "$comment": "null when the request's id could not be read (JSON-RPC 2.0).",
+          "anyOf": [{ "$ref": "#/$defs/requestId" }, { "type": "null" }]
+        },
+        "error": { "$ref": "#/$defs/errorObject" }
+      }
+    },
+    "errorObject": {
+      "$comment": "The JSON-RPC reserved codes, or one host error whose code and data.name match (plan section 3.3).",
+      "oneOf": [
+        { "$ref": "#/$defs/error_reserved" },
+        { "$ref": "#/$defs/error_protocol_version_mismatch" },
+        { "$ref": "#/$defs/error_module_path_refused" },
+        { "$ref": "#/$defs/error_module_load_failed" },
+        { "$ref": "#/$defs/error_class_not_found" },
+        { "$ref": "#/$defs/error_no_plugin_loaded" },
+        { "$ref": "#/$defs/error_plugin_already_loaded" },
+        { "$ref": "#/$defs/error_unknown_parameter" },
+        { "$ref": "#/$defs/error_value_out_of_range" },
+        { "$ref": "#/$defs/error_parameter_read_only" },
+        { "$ref": "#/$defs/error_ramp_not_automatable" },
+        { "$ref": "#/$defs/error_unsupported_event_type" },
+        { "$ref": "#/$defs/error_no_event_bus" },
+        { "$ref": "#/$defs/error_schedule_in_past" },
+        { "$ref": "#/$defs/error_block_capacity_exceeded" },
+        { "$ref": "#/$defs/error_not_processing" },
+        { "$ref": "#/$defs/error_processing_active" },
+        { "$ref": "#/$defs/error_preset_refused" },
+        { "$ref": "#/$defs/error_editor_unavailable" },
+        { "$ref": "#/$defs/error_unsupported" },
+        { "$ref": "#/$defs/error_invalid_configuration" }
+      ]
+    },
+    "error_reserved": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "enum": [-32700, -32600, -32601, -32602, -32603] },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path"],
+          "properties": { "path": { "$ref": "#/$defs/jsonPointer" } }
+        }
+      }
+    },
+    "error_protocol_version_mismatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32001 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path", "expected", "got"],
+          "properties": {
+            "name": { "const": "protocol_version_mismatch" },
+            "path": { "$ref": "#/$defs/jsonPointer" },
+            "expected": { "type": "integer", "const": 1 },
+            "got": {
+              "$comment": "The request's `protocol` member when it is a scalar; null when absent or not a scalar.",
+              "anyOf": [
+                { "type": "number" },
+                { "type": "string" },
+                { "type": "boolean" },
+                { "type": "null" }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "error_module_path_refused": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32002 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path", "root"],
+          "properties": {
+            "name": { "const": "module_path_refused" },
+            "path": { "$ref": "#/$defs/jsonPointer" },
+            "root": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "error_module_load_failed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32003 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path", "reason"],
+          "properties": {
+            "name": { "const": "module_load_failed" },
+            "path": { "$ref": "#/$defs/jsonPointer" },
+            "reason": { "$comment": "Module::create's error text.", "type": "string" }
+          }
+        }
+      }
+    },
+    "error_class_not_found": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32004 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path"],
+          "properties": { "name": { "const": "class_not_found" }, "path": { "$ref": "#/$defs/jsonPointer" } }
+        }
+      }
+    },
+    "error_no_plugin_loaded": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32005 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path"],
+          "properties": { "name": { "const": "no_plugin_loaded" }, "path": { "$ref": "#/$defs/jsonPointer" } }
+        }
+      }
+    },
+    "error_plugin_already_loaded": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32006 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path"],
+          "properties": {
+            "name": { "const": "plugin_already_loaded" },
+            "path": { "$ref": "#/$defs/jsonPointer" }
+          }
+        }
+      }
+    },
+    "error_unknown_parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32007 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path", "id"],
+          "properties": {
+            "name": { "const": "unknown_parameter" },
+            "path": { "$ref": "#/$defs/jsonPointer" },
+            "id": { "$ref": "#/$defs/paramId" }
+          }
+        }
+      }
+    },
+    "error_value_out_of_range": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32008 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path"],
+          "properties": {
+            "name": { "const": "value_out_of_range" },
+            "path": { "$ref": "#/$defs/jsonPointer" }
+          }
+        }
+      }
+    },
+    "error_parameter_read_only": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32009 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path"],
+          "properties": {
+            "name": { "const": "parameter_read_only" },
+            "path": { "$ref": "#/$defs/jsonPointer" }
+          }
+        }
+      }
+    },
+    "error_ramp_not_automatable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32010 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path", "transition"],
+          "properties": {
+            "name": { "const": "ramp_not_automatable" },
+            "path": { "$ref": "#/$defs/jsonPointer" },
+            "transition": { "$ref": "#/$defs/count" }
+          }
+        }
+      }
+    },
+    "error_unsupported_event_type": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32011 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path"],
+          "properties": {
+            "name": { "const": "unsupported_event_type" },
+            "path": { "$ref": "#/$defs/jsonPointer" }
+          }
+        }
+      }
+    },
+    "error_no_event_bus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32012 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path"],
+          "properties": { "name": { "const": "no_event_bus" }, "path": { "$ref": "#/$defs/jsonPointer" } }
+        }
+      }
+    },
+    "error_schedule_in_past": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32013 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path", "index", "sample", "loopSample"],
+          "properties": {
+            "name": { "const": "schedule_in_past" },
+            "path": { "$ref": "#/$defs/jsonPointer" },
+            "index": { "$ref": "#/$defs/count" },
+            "sample": { "$ref": "#/$defs/sampleCount" },
+            "loopSample": { "$ref": "#/$defs/sampleCount" }
+          }
+        }
+      }
+    },
+    "error_block_capacity_exceeded": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32014 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path", "index", "limit"],
+          "properties": {
+            "name": { "const": "block_capacity_exceeded" },
+            "path": { "$ref": "#/$defs/jsonPointer" },
+            "index": { "$ref": "#/$defs/count" },
+            "limit": { "$ref": "#/$defs/count" },
+            "uploadId": {
+              "$comment": "Present when process.configure refuses because a queued upload no longer fits (plan PD5).",
+              "$ref": "#/$defs/count"
+            }
+          }
+        }
+      }
+    },
+    "error_not_processing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32015 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path"],
+          "properties": { "name": { "const": "not_processing" }, "path": { "$ref": "#/$defs/jsonPointer" } }
+        }
+      }
+    },
+    "error_processing_active": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32016 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path"],
+          "properties": {
+            "name": { "const": "processing_active" },
+            "path": { "$ref": "#/$defs/jsonPointer" }
+          }
+        }
+      }
+    },
+    "error_preset_refused": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32017 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path", "reason"],
+          "properties": {
+            "name": { "const": "preset_refused" },
+            "path": { "$ref": "#/$defs/jsonPointer" },
+            "reason": {
+              "enum": ["missing", "unreadable", "foreign_class", "not_vstpreset", "load_failed"]
+            }
+          }
+        }
+      }
+    },
+    "error_editor_unavailable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32018 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path"],
+          "properties": {
+            "name": { "const": "editor_unavailable" },
+            "path": { "$ref": "#/$defs/jsonPointer" }
+          }
+        }
+      }
+    },
+    "error_unsupported": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32019 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path"],
+          "properties": { "name": { "const": "unsupported" }, "path": { "$ref": "#/$defs/jsonPointer" } }
+        }
+      }
+    },
+    "error_invalid_configuration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32020 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path"],
+          "properties": {
+            "name": { "const": "invalid_configuration" },
+            "path": { "$ref": "#/$defs/jsonPointer" }
+          }
+        }
+      }
+    }
+  }
+}

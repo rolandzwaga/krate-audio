@@ -6,10 +6,11 @@
 // plugins/ other than `shared`, read when the check runs, so a plugin added later is covered without editing this file.
 // Matching is case-insensitive and by substring (`ProfundumParams` is a hit), comments included.
 //
-// Scanned: every file under apps/krate-demo/src/, apps/krate-demo/authoring/ and apps/krate-demo/patterns/; the
-// *.schema.json files under apps/krate-demo/contracts/; apps/krate-demo/package.json. Skipped anywhere below them: a
-// file named *.test.*, and any directory named tests, fixtures, examples or node_modules. A missing root is skipped.
-// Not scanned: apps/krate-demo/probes/, fixture-plugin/ and host/.
+// Scanned: every file under apps/krate-demo/src/, apps/krate-demo/authoring/, apps/krate-demo/patterns/ and
+// apps/krate-demo/host/src/; the *.schema.json files under apps/krate-demo/contracts/; apps/krate-demo/package.json.
+// Skipped anywhere below them: a file named *.test.*, and any directory named tests, fixtures, examples or
+// node_modules. A missing root is skipped.
+// Not scanned: apps/krate-demo/probes/, fixture-plugin/ and host/ outside host/src/ (host/tests/ is not scanned).
 //
 // WHY. Everything plugin-specific in Krate Demo is data (the per-plugin sidecar plugins/<p>/demo/metadata.json); the
 // general pipeline must never hard-code one plugin's assumptions (specs/krate-demo-phase4/spec.md FR-065 to FR-070).
@@ -61,6 +62,7 @@ function targetFiles(repoRoot) {
   walk(repoRoot, `${APP}/src`, any, out);
   walk(repoRoot, `${APP}/authoring`, any, out);
   walk(repoRoot, `${APP}/patterns`, any, out);
+  walk(repoRoot, `${APP}/host/src`, any, out);
   walk(repoRoot, `${APP}/contracts`, (name) => name.endsWith('.schema.json'), out);
   if (fs.existsSync(path.join(repoRoot, APP, 'package.json'))) out.push(`${APP}/package.json`);
   return out.sort();
@@ -102,9 +104,11 @@ function selfTest() {
       { [planted]: '', [`${APP}/contracts/project/a.schema.json`]: '{ "title": "profundum" }\n' }, 1],
     ['mixed case', { [planted]: '', [`${src}/m.ts`]: 'export interface ProfundumParams {}\n' }, 1],
     ['missing authoring/ root', { [planted]: '', [`${src}/ok.ts`]: 'export const ok = 1;\n' }, 0],
+    ['literal in host/src', { [planted]: '', [`${APP}/host/src/x.cpp`]: '// profundum\n' }, 1, 'profundum'],
+    ['literal in host/tests', { [planted]: '', [`${APP}/host/tests/x.cpp`]: '// profundum\n' }, 0],
   ];
   let failed = 0;
-  for (const [description, files, wantHits] of cases) {
+  for (const [description, files, wantHits, wantHitName] of cases) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lint-demo-plugin-names-'));
     try {
       fs.mkdirSync(path.join(root, 'plugins', 'alpha'), { recursive: true });
@@ -125,6 +129,10 @@ function selfTest() {
         ++failed;
         console.log(`self-test FAIL: ${description}: want ${wantHits} hits and names [${wantNames}], ` +
           `got ${result.hits.length} hits and names [${result.names.join(',')}]`);
+      } else if (wantHitName && result.hits.some((h) => h.name !== wantHitName)) {
+        ++failed;
+        console.log(`self-test FAIL: ${description}: want every hit to name ${wantHitName}, ` +
+          `got [${result.hits.map((h) => h.name).join(',')}]`);
       }
     } catch (err) {
       ++failed;

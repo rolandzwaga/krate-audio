@@ -47,6 +47,9 @@ struct FixtureTestAccess {
     static std::thread::id lastDrainThread(FixtureController& controller);
     static float appliedGain(FixtureProcessor& processor);
     static std::uint64_t processCalls(FixtureProcessor& processor);
+    // DS5 (specs/krate-demo-phase5 plan §3.23): what process() received. clearReceived only while not processing.
+    static const FixtureReceivedRecord& received(FixtureProcessor& processor);
+    static void clearReceived(FixtureProcessor& processor);
     static std::uint64_t uiThreadViolations();
     static std::uint64_t checkedMutations();
     // One view mutation on the calling thread (the DS7 negative case calls it from a second thread).

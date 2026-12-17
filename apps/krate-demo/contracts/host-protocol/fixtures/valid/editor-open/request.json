@@ -1,0 +1,8 @@
+{
+  "$target": "request",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 19,
+  "method": "editor.open",
+  "params": { "title": "Krate Demo" }
+}

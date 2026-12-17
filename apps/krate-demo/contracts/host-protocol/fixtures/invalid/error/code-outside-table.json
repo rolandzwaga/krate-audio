@@ -1,0 +1,8 @@
+{
+  "$target": "error",
+  "$rejectedAt": "/error/code",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "error": { "code": -32099, "message": "x", "data": { "name": "unsupported", "path": "" } }
+}

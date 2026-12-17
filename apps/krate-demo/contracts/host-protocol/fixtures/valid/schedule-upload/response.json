@@ -1,0 +1,13 @@
+{
+  "$target": "response",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 12,
+  "result": {
+    "uploadId": 1,
+    "accepted": 5,
+    "firstSample": 48000,
+    "lastSample": "96000",
+    "transitions": [0]
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:process-stop",
+  "$comment": "process.stop (FR-026, FR-027). Plan specs/krate-demo-phase5/plan.md section 3.5.",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "method": { "const": "process.stop" },
+        "params": { "type": "object", "additionalProperties": false }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "result"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "steps",
+            "tailBlocks",
+            "blocks",
+            "frames",
+            "wavFrames",
+            "wavRingOverflows",
+            "mirrorOverflows",
+            "releasedNotes"
+          ],
+          "properties": {
+            "steps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["step", "thread"],
+                "properties": {
+                  "step": {
+                    "enum": [
+                      "note_offs",
+                      "tail_blocks",
+                      "wav_closed",
+                      "setProcessing(false)",
+                      "setActive(false)"
+                    ]
+                  },
+                  "thread": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/thread" }
+                }
+              }
+            },
+            "tailBlocks": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "blocks": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "frames": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "wavFrames": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "wavRingOverflows": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "mirrorOverflows": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "releasedNotes": {
+              "type": "array",
+              "items": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/noteRef" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

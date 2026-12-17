@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:plugin-listParameters",
+  "$comment": "plugin.listParameters (FR-030, DS13): every dump entry; value strings only for 1 <= stepCount <= 256. Plan specs/krate-demo-phase5/plan.md section 3.5.",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "method": { "const": "plugin.listParameters" },
+        "params": { "type": "object", "additionalProperties": false }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "result"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["parameters"],
+          "properties": { "parameters": { "type": "array", "items": { "$ref": "#/$defs/parameter" } } }
+        }
+      }
+    },
+    "parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "id",
+        "title",
+        "shortTitle",
+        "units",
+        "stepCount",
+        "defaultNormalizedValue",
+        "unitId",
+        "flags",
+        "canAutomate",
+        "isReadOnly",
+        "isWrapAround",
+        "isList",
+        "isHidden",
+        "isProgramChange",
+        "isBypass",
+        "value",
+        "valueString"
+      ],
+      "properties": {
+        "index": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/paramId" },
+        "title": { "type": "string" },
+        "shortTitle": { "type": "string" },
+        "units": { "type": "string" },
+        "stepCount": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+        "defaultNormalizedValue": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/normalizedValue" },
+        "unitId": { "type": "integer" },
+        "flags": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+        "canAutomate": { "type": "boolean" },
+        "isReadOnly": { "type": "boolean" },
+        "isWrapAround": { "type": "boolean" },
+        "isList": { "type": "boolean" },
+        "isHidden": { "type": "boolean" },
+        "isProgramChange": { "type": "boolean" },
+        "isBypass": { "type": "boolean" },
+        "value": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/normalizedValue" },
+        "valueString": { "type": "string" },
+        "valueStrings": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 257 },
+        "valueStringsOmitted": { "type": "boolean", "const": true }
+      }
+    }
+  }
+}

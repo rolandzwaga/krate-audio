@@ -354,15 +354,17 @@ External references (read 2026-12-17):
 - **FR-026.** The WAV frame count equals `blocks · blockSize` exactly for every run that stops gracefully. Source:
   P1-02 ("WAV frames = blocks x 256 exactly", results.md:59).
 - **FR-027.** `process.stop` runs, in order: note-offs for every sounding note in the next block (FR-053), a
-  configured number of further blocks (default: enough to cover `getTailSamples()` when it is finite and at most 10 s,
-  else 2 blocks), the WAV closed with its header finalised, `setProcessing(false)`, `setActive(false)`. The reply lists
+  configured number of further blocks (default: enough to cover `getTailSamples()` when it is finite, at most 10 s of
+  it; 2 blocks for `kInfiniteTail`; spec B-10), the WAV closed with its header finalised, `setProcessing(false)`, `setActive(false)`. The reply lists
   the steps with their thread and the final frame count. Source: P1-07 stop steps (results.md:211-217); plan §18
   "Cleanup that releases all MIDI notes" (:913).
 - **FR-028.** `process.stats` reports, for the current or last run (reset at each `process.start`, FR-141), blocks, samples, WAV frames, late blocks, last lateness, WAV ring overflows,
   mirror overflows (FR-039) and dropped log records. Source: P1-02 (`process_stats`, results.md:51).
 - **FR-029.** The audio thread takes no lock shared with another thread, waits on no other thread, and allocates no
   memory in the host's own code after `process.start`; all per-block capacity (parameter queues, event list, log and
-  audio rings) is reserved at `process.configure` / `process.start`. Source: roadmap :993 ("the process loop never
+  audio rings) is reserved at `process.configure` / `process.start`. One exception, `unpaced` mode only (spec B-8):
+  while the WAV ring is full the audio thread steps its own timer, polling one atomic (no lock, no signal), at most
+  50 ms per block, then pushes and counts an overflow (FR-025). Source: roadmap :993 ("the process loop never
   waits on the protocol"); `process_loop.cpp:374-375` (the spike's capacity rule); root `CLAUDE.md` real-time rules.
 - **FR-141.** A host session may run several start / stop cycles (Q1, ruled 2026-12-17). `process.start` after a
   `process.stop` opens a new WAV at the path it names, restarts the run's block counter and statistics (FR-028) at 0 and
@@ -383,8 +385,11 @@ External references (read 2026-12-17):
   below the next start's `startSample` makes `process.start` fail with `schedule_in_past`, starting nothing. When a
   run ends (`process.stop`, after its tail blocks), every entry still unapplied is dropped (as FR-038). Source: Q1 ruling.
 - **FR-144.** `state.capture` is allowed at any time, processing or stopped; its reply names the last processed block,
-  as the run's block index and that block's `projectTimeSamples` (both null before the session's first block). Source:
-  Q1 ruling.
+  as the run's block index and that block's `projectTimeSamples` (both null before the session's first block). While
+  stopped, it first delivers the values `param.set` queued since the last run (FR-143) to the processor through the
+  SDK's parameter flush (`process` with `numSamples` 0 and no audio buses), so the captured component state holds them;
+  they stay queued for the next start. `state.apply`, `state.reset` and `preset.load` drop the queued values, which
+  the new state supersedes (spec B-4). Source: Q1 ruling; B-4 user ruling 2026-12-17.
 
 ### C. Parameters: the dump, live sets, the schedule and the mirror
 
@@ -399,7 +404,8 @@ External references (read 2026-12-17):
   thread, calls `setParamNormalized` and queues one point at sample offset 0 of the next block (while stopped, of the
   first block of the next `process.start`, FR-143). The reply is sent after both, so it resolves when the controller
   already holds the value (FR-147), and it carries the block and absolute sample that will carry the point (null while
-  stopped). Source: P1-03 (results.md:77, `hosting.md:75-76`); plan §7.3.
+  stopped). The block is the one the audio thread reports when its fold takes the point; the UI thread waits for that
+  report, at most one block period, and the audio thread waits on nothing (spec B-7). Source: P1-03 (results.md:77, `hosting.md:75-76`); plan §7.3.
 - **FR-032.** `param.get {id}` returns `getParamNormalized` and its display string, read on the UI thread. Source: plan
   §7.2 `getParameter` (:405-407); roadmap :951.
 - **FR-033.** `schedule.upload {baseSample, entries}` accepts a list of entries, each `{sample, kind}` with kind
@@ -494,7 +500,10 @@ External references (read 2026-12-17):
   `loadPreset`. A missing or unreadable file, a file of
   another class (refused before either state call, P1-10) and a path that is not a `.vstpreset` are refused with
   `preset_refused` and a reason (`missing`, `unreadable`, `foreign_class`, `not_vstpreset`, `load_failed`) and leave
-  the state unchanged. Source: roadmap :971-972; plan §7.2 `loadPreset`; D-decision 6 "Preset loading is
+  the state unchanged. Spec B-9: the host runs `loadPreset`'s steps itself rather than calling it, because
+  `loadPreset` calls the raw component and controller past the PD10 call wrapper: in `loadPreset`'s order and with
+  its acceptance, each state call through the wrapper, and with the state captured before the first call re-applied
+  when a later one refuses. Source: roadmap :971-972; plan §7.2 `loadPreset`; D-decision 6 "Preset loading is
   a validated host / plugin action" (roadmap :359).
 - **FR-063.** `state.capture` returns the component state bytes (`IComponent::getState`) and the controller state
   bytes (`IEditController::getState`), base64 on the wire, with their SHA-256 and byte counts. It is allowed at any time and names the last processed block (FR-144). Source: roadmap :973.
@@ -537,7 +546,8 @@ External references (read 2026-12-17):
 - **FR-074.** `window.info` reports the editor's client size, the content scale the host set, whether the view offers
   content-scale support, `canResize`, whether the editor is open and visible, and the monitor scale the OS offered
   (logged, not applied). It reports no screen position (DS12). Source: roadmap :971 ("report the editor size").
-- **FR-075.** `window.setTheme` is answered `unsupported` for every plugin. Source: roadmap :971-972 ("'theme' reported
+- **FR-075.** `window.setTheme` is answered `unsupported` for every plugin; without an open editor FR-076's
+  `editor_unavailable` is answered first, and the response schema accepts both (spec B-5). Source: roadmap :971-972 ("'theme' reported
   as unsupported").
 - **FR-076.** Every window operation without an open editor is answered with the named error `editor_unavailable`;
   none creates an editor implicitly. Source: add. §8 lifecycle rule carried by roadmap :776-779 (operations need an
@@ -1056,7 +1066,9 @@ Gate cases run through `node tools/run-gate.js --share 4 --filter '<filter>' kra
   no exported type of `src/host/` or `src/presentation/` has a member typed as a VST `ParamID`; an unknown semantic ID
   sends no message. Reading (plan D-3): VST IDs carry the branded type `VstParamId`; no operation of `PluginControl`,
   `PresentationAdapter` or `HostAdapter` except `listParameters` takes or returns it, and `ParameterIdMap` (DS2) and
-  `ParameterDumpEntry` (FR-030) are the only exported types with a `VstParamId` member. [FR-101]
+  `ParameterDumpEntry` (FR-030) are the only exported types with a `VstParamId` member. `protocol.ts` and `transitions.ts`
+  are internal modules: the scan skips them, and no entry module (`src/host/index.ts`, `src/presentation/index.ts`)
+  re-exports anything from either (user ruling 2026-12-17, build blocker T039). [FR-101]
 - **SC-032 (build and tools).** Native lane: the phase targets build with `check-build-warnings.js` at 0;
   `tools/run-clang-tidy.ps1 -Target krate-demo` on the changed files reports 0 warnings; `node tools/affected-tests.js
   --self-test`, `node tools/tidy-changed-files.js --self-test` and `node tools/header-consumers.js --self-test` pass
@@ -1130,7 +1142,9 @@ Gate cases run through `node tools/run-gate.js --share 4 --filter '<filter>' kra
   parameters, load a preset, play notes, then `resetToKnownState()`: with the default baseline the component state bytes
   equal the state captured after load (the defaults, SC-013) and a 2 s render after it nulls at ≤ -80 dB against a fresh
   session's render of one schedule; with a registered baseline (a state S captured after changes) the state read back
-  equals S byte for byte and the renders null at ≤ -80 dB. [FR-064, FR-065, FR-106, FR-145]
+  equals S byte for byte and the renders null at ≤ -80 dB. A parameter set while stopped is in the next
+  `state.capture`'s component state (FR-144, spec B-4), and a `state.apply` after a stopped set restores the applied
+  state byte for byte. [FR-064, FR-065, FR-106, FR-144, FR-145]
 - **SC-048 (current-value cache).** vitest on the fake host, over `transitions.ts`: a ramp after a live set of 0.2 starts
   at 0.2 with 0 `param.get` messages; after each of `preset.load`, `state.apply`, `state.reset` and a `plugin.restart` with
   `kParamValuesChanged` the next ramp of every parameter sends one `param.get` for it and starts at the value the fake
@@ -1417,3 +1431,48 @@ the corrections were ruled by the main loop on the plan's recommendation (CI plu
 - Correction 2: `demo-ci.yml`'s path filters gain `dsp/**`, `cmake/**`, `CMakeLists.txt`, `CMakePresets.json` and
   `extern/**`, so the moved native job still runs on DSP- or CMake-only changes. [FR-138, SC-033]
 - Correction 3: `results.md` gets no P5-01 placeholder before lane T5 writes the row (plan §3.24). [SC-019]
+
+### Session 2026-12-17 (build blockers)
+
+- B-1 (user, T039): plan §3.21's `ExpandContext.resolve` returns a `VstParamId`, which D-3's two exceptions do not
+  cover. `transitions.ts` becomes an internal module like `protocol.ts`: `src/host/index.ts` drops its re-export of
+  `expandTransitions`, `rampPointStep`, `msToSamples` and `CurrentValueCache`, the SC-031 scan skips the file, and a
+  test asserts no entry module re-exports from it. Phase 7's schedule compiler imports `transitions.ts` directly.
+  [FR-101, FR-103, SC-031]
+- B-2 (main loop, T031): `KrateDemoHostWindow_PluginResizeHonoured` reaches the editor frame and view through two
+  test-only accessors, `HostTestAccess::editorFrame(HostApp&)` and `HostTestAccess::editorView(HostApp&)`, declared in
+  `host_test_support.h`, defined in `host_test_access.cpp` (T058) against a private view member `EditorWindow` keeps
+  (T075). Test plumbing only; no shipped behaviour changes. [FR-073, FR-078, SC-021]
+- B-3 (main loop, G5 fixer): FR-124's source rule (plan §7.5) matched `.name(` on any receiver, but the wrappers of plan
+  §3.14 / §3.16 carry the interface method names. A call whose receiver is declared with a wrapper type
+  (`PluginUiCalls` / `PluginComponentCalls`) and never with a raw controller / view / component type is the sanctioned
+  route and no hit; a raw or undeclared receiver stays a hit (plants in `host-source-rules.test.mjs`). [FR-124, SC-015]
+- B-4 (user, T082 step 5): a parameter set while stopped and then captured was missing from the captured state (the
+  value waited for the next start). `state.capture` while stopped now flushes the queued values to the processor first
+  (SDK parameter flush); `state.apply`, `state.reset` and `preset.load` drop them, since the new state supersedes
+  them (found when the flush re-sent a stale value after a `state.apply`, FR-087's round trip). [FR-143, FR-144, SC-047]
+- B-5 (main loop, T082 step 4): `window.setTheme` without an editor answers `editor_unavailable` (FR-076 is checked
+  before FR-075's `unsupported`); its response schema accepts both errors, a valid fixture shows the no-editor answer
+  and the invalid fixture now carries `processing_active`. [FR-075, FR-076, SC-026]
+- B-6 (main loop, T082 step 5): two opt-in host test readings. SC-039's manifest check accepts single- or
+  double-quoted attributes (the linker writes single quotes). SC-049's location check asserts the session's
+  `Documents\Krate Audio` is not inside the real one; the session directory itself sits under `os.tmpdir()`, which is
+  inside USERPROFILE on Windows, and SC-049 never asked it to be outside. [SC-039, SC-049]
+- B-7 (main loop, build comply): the `param.set` reply predicted its block as the last published block + 1, so a
+  point pushed after a block's live-point fold and before that block was published was reported one block early
+  (reproduced by `KrateDemoHost_SetReplyNamesTheCarryingBlock`: reply 2, carried 3). Each set while processing now
+  carries a token; the audio thread, when its fold takes the point, writes the block index for that token, and the
+  UI thread waits for it (at most one block period) before replying. The audio thread never waits. [FR-031]
+- B-8 (main loop, build comply): FR-029's "waits on no other thread" holds in `realtime` mode. In `unpaced` mode the
+  blocks run faster than the writer drains, and the only lossless choice is back-pressure: while the WAV ring is
+  full the audio thread steps its own timer, polling one atomic (no lock, no signal), at most 50 ms per block, then
+  pushes and counts an overflow (FR-025). Dropping blocks would break the render that unpaced mode exists for (DS6).
+  [FR-022, FR-025, FR-029]
+- B-9 (main loop, build comply): the host does not call `PresetFile::loadPreset` itself. That function calls the raw
+  component and controller, past the one call wrapper every state call goes through (PD10). The host runs
+  `loadPreset`'s own steps over the chunk list it has read and checked, in its order and with its acceptance
+  (`kResultOk` or `kNotImplemented`), each through the wrapper, and re-applies the state captured before the first
+  call when a later one refuses (`loadPreset` does not roll back). [FR-062, SC-012]
+- B-10 (main loop, build comply): FR-027's default tail for a finite `getTailSamples()` longer than 10 s covers 10 s
+  (plan §3.15, `ceil(min(tail, 10 s) / blockSize)`); only `kInfiniteTail` (or no plugin to ask) gets 2 blocks.
+  [FR-027]

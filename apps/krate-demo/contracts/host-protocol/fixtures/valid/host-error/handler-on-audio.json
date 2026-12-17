@@ -1,0 +1,10 @@
+{
+  "$target": "notification",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "host.error",
+  "params": {
+    "name": "handler_call_on_audio_thread",
+    "message": "performEdit(1001) called from process()"
+  }
+}

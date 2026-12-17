@@ -1,0 +1,11 @@
+{
+  "$target": "request",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 3,
+  "method": "plugin.load",
+  "params": {
+    "path": "D:/build/VST3/Release/KrateDemoFixture.vst3",
+    "classId": "0123456789ABCDEF0123456789ABCDEF"
+  }
+}

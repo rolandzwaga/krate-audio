@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:process-stats",
+  "$comment": "process.stats (FR-028, FR-143): the current or the last run; answered on the IPC thread. Plan specs/krate-demo-phase5/plan.md section 3.5.",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "method": { "const": "process.stats" },
+        "params": { "type": "object", "additionalProperties": false }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "result"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "run",
+            "processing",
+            "blocks",
+            "samples",
+            "wavFrames",
+            "lateBlocks",
+            "lastLatenessNs",
+            "maxLatenessNs",
+            "wavRingOverflows",
+            "mirrorOverflows",
+            "droppedLogRecords",
+            "latencySamples",
+            "lastBlock"
+          ],
+          "properties": {
+            "run": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "processing": { "type": "boolean" },
+            "blocks": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "samples": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/sampleCount" },
+            "wavFrames": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "lateBlocks": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "lastLatenessNs": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/decimalString" },
+            "maxLatenessNs": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/decimalString" },
+            "wavRingOverflows": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "mirrorOverflows": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "droppedLogRecords": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "latencySamples": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "lastBlock": {
+              "type": ["object", "null"],
+              "additionalProperties": false,
+              "required": ["index", "projectTimeSamples"],
+              "properties": {
+                "index": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+                "projectTimeSamples": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/sampleCount" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

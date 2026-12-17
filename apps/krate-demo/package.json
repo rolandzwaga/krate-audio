@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
-    "test:contracts": "node --test --test-reporter=tap \"contracts/project/*.test.mjs\"",
+    "test:contracts": "node --test --test-reporter=tap \"contracts/project/*.test.mjs\" \"contracts/host-protocol/*.test.mjs\" \"contracts/host-session/*.test.mjs\"",
+    "test:host": "vitest run --config vitest.host.config.ts",
     "check:no-ai": "node ../../tools/lint-demo-no-ai.js",
     "check:plugin-names": "node ../../tools/lint-demo-plugin-names.js"
   },

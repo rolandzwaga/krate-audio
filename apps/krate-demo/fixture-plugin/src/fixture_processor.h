@@ -3,8 +3,11 @@
 // and bypass, applied to the audio only. Includes no presentation header, no transport library and no mutex header
 // (FR-003, checked by fixture-isolation.test.mjs).
 
+#include "fixture_received_record.h"
+
 #include "public.sdk/source/vst/vstaudioeffect.h"
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 
@@ -34,6 +37,17 @@ private:
     std::atomic<std::uint64_t> processCalls_{0};
     float gain_ = 1.0f;
     bool bypass_ = false;
+
+    // DS5 (specs/krate-demo-phase5 plan §3.23): what process() received, and the 16-voice sine bank it renders.
+    struct FixtureVoice {
+        std::int16_t channel = -1;
+        std::int16_t pitch = -1;
+        double phase = 0.0;
+        float velocity = 0.0f;
+    };
+    FixtureReceivedRecord received_;
+    std::array<FixtureVoice, 16> voices_{};
+    double sampleRate_ = 48000.0;
 };
 
 } // namespace Krate::DemoFixture

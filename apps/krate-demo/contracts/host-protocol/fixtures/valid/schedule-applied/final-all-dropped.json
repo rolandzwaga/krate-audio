@@ -1,0 +1,16 @@
+{
+  "$target": "notification",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "schedule.applied",
+  "params": {
+    "uploadId": 3,
+    "applied": 0,
+    "dropped": 4,
+    "firstAppliedSample": null,
+    "lastAppliedSample": null,
+    "mismatches": 0,
+    "completedTransitions": [],
+    "final": true
+  }
+}

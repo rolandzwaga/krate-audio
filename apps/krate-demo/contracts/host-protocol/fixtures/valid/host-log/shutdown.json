@@ -1,0 +1,13 @@
+{
+  "$target": "notification",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "host.log",
+  "params": {
+    "event": "shutdown",
+    "thread": "ui",
+    "fields": {
+      "reason": "stdin_closed"
+    }
+  }
+}

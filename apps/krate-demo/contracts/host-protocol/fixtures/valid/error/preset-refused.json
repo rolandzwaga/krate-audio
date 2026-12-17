@@ -1,0 +1,11 @@
+{
+  "$target": "error",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "error": {
+    "code": -32017,
+    "message": "preset_refused test",
+    "data": { "name": "preset_refused", "path": "/params/path", "reason": "foreign_class" }
+  }
+}

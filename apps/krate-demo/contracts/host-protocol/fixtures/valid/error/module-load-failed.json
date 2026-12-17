@@ -1,0 +1,11 @@
+{
+  "$target": "error",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "error": {
+    "code": -32003,
+    "message": "module_load_failed test",
+    "data": { "name": "module_load_failed", "path": "/params/path", "reason": "LoadLibraryW failed" }
+  }
+}
