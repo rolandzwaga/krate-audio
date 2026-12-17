@@ -127,7 +127,8 @@ export function ajvForSchemasInTree(root = REPO_ROOT) {
 export function readApiVersionFromHeader(root = REPO_ROOT) {
   const header = path.join(root, 'plugins', 'shared', 'src', 'presentation', 'presentation_contract.h');
   const text = fs.readFileSync(header, 'utf8');
-  const all = [...text.matchAll(/\bconstexpr\s+ApiVersion\s+kApiVersion\s*\{\s*(\d+)\s*,\s*(\d+)\s*\}/g)];
+  // Positional {1, 0} or designated {.major = 1, .minor = 0} (the form clang-tidy's modernize-use-designated-initializers wants).
+  const all = [...text.matchAll(/\bconstexpr\s+ApiVersion\s+kApiVersion\s*\{\s*(?:\.major\s*=\s*)?(\d+)\s*,\s*(?:\.minor\s*=\s*)?(\d+)\s*\}/g)];
   if (all.length !== 1) throw new Error(`${header}: expected one kApiVersion{M, m} definition, found ${all.length}`);
   return { major: Number(all[0][1]), minor: Number(all[0][2]) };
 }

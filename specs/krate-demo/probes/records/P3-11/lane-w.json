@@ -1,0 +1,6536 @@
+{
+  "script": "specs/krate-demo-phase3/evidence/lane-w-window.mjs",
+  "command": "node specs/krate-demo-phase3/evidence/lane-w-window.mjs",
+  "startedAt": "2026-12-17T01:26:54.776Z",
+  "environment": {
+    "commit": {
+      "sha": "23aee2af42e327f05d2c15f45b2a3a2e088e532f",
+      "trackedChanges": true
+    },
+    "windows": "Windows_NT 10.0.26200",
+    "node": "v24.23.0",
+    "ffmpegVersionLine": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+    "ffmpegVersionExpected": "9.1 (P1-15)",
+    "ffmpegVersionMatches": true,
+    "apiVersion": {
+      "major": 1,
+      "minor": 0
+    },
+    "spikeExe": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host_spike.exe",
+      "bytes": 887296,
+      "mtime": "2026-12-17T01:24:24.211Z"
+    },
+    "probeBundle": {
+      "path": "build/krate-demo-probes/VST3/Release/KrateDemoFixtureProbe.vst3",
+      "bytes": null,
+      "mtime": "2026-12-17T01:24:26.836Z"
+    },
+    "standardBundle": {
+      "path": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3",
+      "bytes": null,
+      "mtime": "2026-12-17T01:24:29.853Z"
+    }
+  },
+  "thresholds": {
+    "windowMs": 5000,
+    "heartbeatPeriodMs": 100,
+    "beats": 50,
+    "p95LimitMs": 100,
+    "highlightAtMs": 2000,
+    "terminalLimitMs": 2000,
+    "closeLimitMs": 60000,
+    "captureAtMs": 1000,
+    "captureFrames": 6,
+    "outputIdx": 0
+  },
+  "workRoot": "F:\\tmp\\krate-demo-phase3\\lane-w\\2026-12-17T01-26-54-775Z",
+  "realisations": {
+    "a": {
+      "key": "a",
+      "elementId": "probe.native_popup",
+      "realisation": "native COptionMenu (TrackPopupMenu)",
+      "closeBy": "end_menu",
+      "spikeSession": "probe-1",
+      "region": {
+        "x": 9,
+        "y": 38,
+        "w": 600,
+        "h": 400
+      },
+      "closeTimer": {
+        "outcome": "result",
+        "result": {
+          "armed": true
+        },
+        "error": null
+      },
+      "windowStartMs": 59011.949,
+      "open": {
+        "sentMs": 59012.004,
+        "rxMs": 59012.444,
+        "outcome": "result",
+        "response": {
+          "apiVersion": {
+            "major": 1,
+            "minor": 0
+          },
+          "operationId": 1,
+          "status": "accepted"
+        },
+        "error": null
+      },
+      "openOk": true,
+      "requests": {
+        "highlight": {
+          "operationId": 2,
+          "initialStatus": "accepted",
+          "statusesSeen": [
+            "accepted",
+            "completed"
+          ],
+          "polls": 1,
+          "status": "completed",
+          "terminal": true,
+          "completed": true,
+          "afterMs": 62.027
+        },
+        "clearHighlight": {
+          "operationId": 3,
+          "initialStatus": "accepted",
+          "statusesSeen": [
+            "accepted",
+            "completed"
+          ],
+          "polls": 1,
+          "status": "completed",
+          "terminal": true,
+          "completed": true,
+          "afterMs": 63.739
+        },
+        "pass": true
+      },
+      "frames": [
+        {
+          "file": "specs/krate-demo/probes/records/P3-09/frames/a-popup-cropped.png",
+          "kind": "cropped",
+          "startedInWindowMs": 1014.785,
+          "endedInWindowMs": 1432.825,
+          "written": true
+        },
+        {
+          "file": "specs/krate-demo/probes/records/P3-09/frames/a-popup-whole.png",
+          "kind": "whole",
+          "startedInWindowMs": 1433.482,
+          "endedInWindowMs": 2894.302,
+          "written": true
+        }
+      ],
+      "close": {
+        "how": "EndMenu() from the close timer (endMenu true), popup() returned",
+        "closed": true,
+        "timerFired": {
+          "index": 51,
+          "close": "end_menu",
+          "event": "popup_close_timer_fired",
+          "ns": "53556237684200",
+          "openOperationId": 0,
+          "popupReturned": false,
+          "result": {
+            "endMenu": true,
+            "lastError": 0
+          },
+          "thread": "ui",
+          "tid": 23688
+        },
+        "spikePopupReturnedField": {
+          "popupReturned": false,
+          "keyedOnOperationId": 0,
+          "openOperationId": 1,
+          "note": "keyed on the operationId the spike knew when the timer was armed; not used"
+        }
+      },
+      "heartbeat": {
+        "count": 50,
+        "answered": 50,
+        "unanswered": 0,
+        "p95Ms": 0.613,
+        "p95Unanswered": false,
+        "maxMs": 0.671,
+        "maxUnanswered": false,
+        "latenciesMs": [
+          0.429,
+          0.214,
+          0.326,
+          0.236,
+          0.171,
+          0.189,
+          0.247,
+          0.212,
+          0.286,
+          0.265,
+          0.183,
+          0.324,
+          0.346,
+          0.29,
+          0.316,
+          0.315,
+          0.372,
+          0.234,
+          0.361,
+          0.4,
+          0.671,
+          0.307,
+          0.336,
+          0.376,
+          0.472,
+          0.613,
+          0.618,
+          0.462,
+          0.531,
+          0.517,
+          0.413,
+          0.264,
+          0.325,
+          0.593,
+          0.233,
+          0.386,
+          0.265,
+          0.261,
+          0.525,
+          0.225,
+          0.296,
+          0.33,
+          0.355,
+          0.379,
+          0.423,
+          0.48,
+          0.423,
+          0.363,
+          0.39,
+          0.444
+        ],
+        "sentInWindowMs": [
+          0.573,
+          113.657,
+          207.832,
+          314.757,
+          407.105,
+          500.676,
+          609.056,
+          703.323,
+          810.596,
+          904.257,
+          1026.104,
+          1107.74,
+          1214.8,
+          1308.8,
+          1401.979,
+          1510.448,
+          1603.554,
+          1699.45,
+          1807.045,
+          1899.38,
+          2007.062,
+          2100.587,
+          2209.141,
+          2301.789,
+          2410.933,
+          2503.522,
+          2614.206,
+          2709.208,
+          2804.391,
+          2905.885,
+          3007.088,
+          3101.143,
+          3208.473,
+          3303.91,
+          3414.143,
+          3507.637,
+          3602.408,
+          3711.524,
+          3804.107,
+          3914.215,
+          4009.683,
+          4102.274,
+          4208.469,
+          4301.27,
+          4411.194,
+          4503.119,
+          4599.74,
+          4704.89,
+          4799.685,
+          4909.994
+        ]
+      },
+      "popupReturn": {
+        "returned": "after the window",
+        "atMsFromWindowStart": 5004.832,
+        "terminalEvent": {
+          "type": "action_completed",
+          "status": "completed",
+          "thread": "ui",
+          "tNs": 53556239261500
+        }
+      },
+      "returnedInWindow": false,
+      "verdict": "blocks",
+      "reasons": [
+        "popup() had not returned at the end of the 5 s window"
+      ],
+      "menuStillShown": "pending: the main loop's frame judgement (P3-09 judgement.md)"
+    },
+    "b": {
+      "key": "b",
+      "elementId": "probe.generic_popup",
+      "realisation": "generic in-frame menu (setupGenericOptionMenu)",
+      "closeBy": "close_editor",
+      "spikeSession": "probe-1",
+      "region": {
+        "x": 9,
+        "y": 38,
+        "w": 600,
+        "h": 400
+      },
+      "closeTimer": {
+        "outcome": "result",
+        "result": {
+          "armed": true
+        },
+        "error": null
+      },
+      "windowStartMs": 64841.195,
+      "open": {
+        "sentMs": 64841.204,
+        "rxMs": 64841.542,
+        "outcome": "result",
+        "response": {
+          "apiVersion": {
+            "major": 1,
+            "minor": 0
+          },
+          "operationId": 4,
+          "status": "accepted"
+        },
+        "error": null
+      },
+      "openOk": true,
+      "requests": {
+        "highlight": {
+          "operationId": 5,
+          "initialStatus": "accepted",
+          "statusesSeen": [
+            "accepted",
+            "completed"
+          ],
+          "polls": 1,
+          "status": "completed",
+          "terminal": true,
+          "completed": true,
+          "afterMs": 64.024
+        },
+        "clearHighlight": {
+          "operationId": 6,
+          "initialStatus": "accepted",
+          "statusesSeen": [
+            "accepted",
+            "completed"
+          ],
+          "polls": 1,
+          "status": "completed",
+          "terminal": true,
+          "completed": true,
+          "afterMs": 62.612
+        },
+        "pass": true
+      },
+      "frames": [
+        {
+          "file": "specs/krate-demo/probes/records/P3-09/frames/b-popup-cropped.png",
+          "kind": "cropped",
+          "startedInWindowMs": 1010.951,
+          "endedInWindowMs": 1414.32,
+          "written": true
+        },
+        {
+          "file": "specs/krate-demo/probes/records/P3-09/frames/b-popup-whole.png",
+          "kind": "whole",
+          "startedInWindowMs": 1414.684,
+          "endedInWindowMs": 2804.248,
+          "written": true
+        }
+      ],
+      "close": {
+        "how": "EditorSession::close from the close timer (CFrame::close ends the modal session); editor_close logged, get_lifecycle_status editorExists false",
+        "closed": true,
+        "timerFired": {
+          "index": 69,
+          "close": "close_editor",
+          "event": "popup_close_timer_fired",
+          "ns": "53562063451700",
+          "openOperationId": 3,
+          "popupReturned": true,
+          "result": {
+            "closed": true,
+            "closedByWindowBefore": false
+          },
+          "thread": "ui",
+          "tid": 23688
+        },
+        "spikePopupReturnedField": {
+          "popupReturned": true,
+          "keyedOnOperationId": 3,
+          "openOperationId": 4,
+          "note": "keyed on the operationId the spike knew when the timer was armed; not used"
+        },
+        "editorCloseLine": {
+          "index": 68,
+          "closedByWindowBefore": false,
+          "event": "editor_close",
+          "ns": "53562063401400",
+          "thread": "ui",
+          "tid": 23688
+        },
+        "lifecycle": {
+          "apiVersion": {
+            "major": 1,
+            "minor": 0
+          },
+          "editorExists": false,
+          "editorVisible": false,
+          "nonTerminalOperations": 0,
+          "operationsAvailable": false
+        }
+      },
+      "heartbeat": {
+        "count": 50,
+        "answered": 50,
+        "unanswered": 0,
+        "p95Ms": 0.6,
+        "p95Unanswered": false,
+        "maxMs": 0.919,
+        "maxUnanswered": false,
+        "latenciesMs": [
+          0.3,
+          0.6,
+          0.36,
+          0.306,
+          0.328,
+          0.417,
+          0.244,
+          0.368,
+          0.292,
+          0.415,
+          0.375,
+          0.302,
+          0.376,
+          0.39,
+          0.217,
+          0.42,
+          0.239,
+          0.428,
+          0.378,
+          0.484,
+          0.493,
+          0.375,
+          0.377,
+          0.475,
+          0.444,
+          0.395,
+          0.562,
+          0.375,
+          0.919,
+          0.418,
+          0.349,
+          0.28,
+          0.358,
+          0.276,
+          0.343,
+          0.408,
+          0.306,
+          0.402,
+          0.328,
+          0.367,
+          0.325,
+          0.416,
+          0.647,
+          0.392,
+          0.356,
+          0.273,
+          0.341,
+          0.193,
+          0.353,
+          0.346
+        ],
+        "sentInWindowMs": [
+          0.265,
+          109.277,
+          203.447,
+          311.929,
+          405.826,
+          512.515,
+          604.518,
+          699.599,
+          807.155,
+          900.437,
+          1024.665,
+          1104.737,
+          1200.481,
+          1307.472,
+          1400.912,
+          1511.894,
+          1605.214,
+          1713.594,
+          1807.69,
+          1901.289,
+          2010.536,
+          2105.356,
+          2213.773,
+          2308.377,
+          2400.149,
+          2510.824,
+          2603.57,
+          2712.682,
+          2799.853,
+          2915.114,
+          3008.2,
+          3101.051,
+          3208.406,
+          3303.068,
+          3413.832,
+          3507.56,
+          3601.406,
+          3710.659,
+          3804.07,
+          3911.207,
+          4004.311,
+          4099.607,
+          4208.924,
+          4303.473,
+          4414.192,
+          4507.73,
+          4601.943,
+          4712.345,
+          4805.46,
+          4913.439
+        ]
+      },
+      "popupReturn": {
+        "returned": "within the window",
+        "atMsFromWindowStart": 16.525,
+        "terminalEvent": {
+          "type": "action_completed",
+          "status": "completed",
+          "thread": "ui",
+          "tNs": 53557080061200
+        }
+      },
+      "returnedInWindow": true,
+      "verdict": "does not block",
+      "reasons": [],
+      "menuStillShown": "pending: the main loop's frame judgement (P3-09 judgement.md)"
+    },
+    "c": {
+      "key": "c",
+      "elementId": "controls.mode_popup",
+      "realisation": "the fixture's in-frame overlay popup",
+      "closeBy": "contract",
+      "spikeSession": "probe-1",
+      "region": {
+        "x": 9,
+        "y": 38,
+        "w": 600,
+        "h": 400
+      },
+      "windowStartMs": 70561.727,
+      "open": {
+        "sentMs": 70561.739,
+        "rxMs": 70562.135,
+        "outcome": "result",
+        "response": {
+          "apiVersion": {
+            "major": 1,
+            "minor": 0
+          },
+          "operationId": 7,
+          "status": "accepted"
+        },
+        "error": null
+      },
+      "openOk": true,
+      "requests": {
+        "highlight": {
+          "operationId": 8,
+          "initialStatus": "accepted",
+          "statusesSeen": [
+            "accepted",
+            "completed"
+          ],
+          "polls": 1,
+          "status": "completed",
+          "terminal": true,
+          "completed": true,
+          "afterMs": 62.253
+        },
+        "clearHighlight": {
+          "operationId": 9,
+          "initialStatus": "accepted",
+          "statusesSeen": [
+            "accepted",
+            "completed"
+          ],
+          "polls": 1,
+          "status": "completed",
+          "terminal": true,
+          "completed": true,
+          "afterMs": 63.555
+        },
+        "pass": true
+      },
+      "frames": [
+        {
+          "file": "specs/krate-demo/probes/records/P3-09/frames/c-popup-cropped.png",
+          "kind": "cropped",
+          "startedInWindowMs": 1003.32,
+          "endedInWindowMs": 1391.075,
+          "written": true
+        },
+        {
+          "file": "specs/krate-demo/probes/records/P3-09/frames/c-popup-whole.png",
+          "kind": "whole",
+          "startedInWindowMs": 1391.725,
+          "endedInWindowMs": 2855.722,
+          "written": true
+        }
+      ],
+      "close": {
+        "how": "the contract's close, completed within 2 s",
+        "closed": true,
+        "request": {
+          "operationId": 10,
+          "initialStatus": "accepted",
+          "statusesSeen": [
+            "accepted",
+            "completed"
+          ],
+          "polls": 1,
+          "status": "completed",
+          "terminal": true,
+          "completed": true,
+          "afterMs": 63.438
+        }
+      },
+      "heartbeat": {
+        "count": 50,
+        "answered": 50,
+        "unanswered": 0,
+        "p95Ms": 0.546,
+        "p95Unanswered": false,
+        "maxMs": 0.776,
+        "maxUnanswered": false,
+        "latenciesMs": [
+          0.319,
+          0.383,
+          0.269,
+          0.318,
+          0.293,
+          0.316,
+          0.776,
+          0.435,
+          0.302,
+          0.44,
+          0.318,
+          0.546,
+          0.271,
+          0.247,
+          0.352,
+          0.428,
+          0.414,
+          0.441,
+          0.44,
+          0.372,
+          0.417,
+          0.473,
+          0.594,
+          0.373,
+          0.338,
+          0.303,
+          0.401,
+          0.398,
+          0.514,
+          0.36,
+          0.502,
+          0.477,
+          0.344,
+          0.276,
+          0.371,
+          0.275,
+          0.224,
+          0.379,
+          0.347,
+          0.334,
+          0.239,
+          0.265,
+          0.453,
+          0.495,
+          0.261,
+          0.323,
+          0.264,
+          0.301,
+          0.331,
+          0.313
+        ],
+        "sentInWindowMs": [
+          3.118,
+          112.931,
+          206.464,
+          301.069,
+          407.84,
+          501.721,
+          630.396,
+          704.048,
+          813.277,
+          908.492,
+          1015.594,
+          1112.398,
+          1206.505,
+          1299.636,
+          1409.692,
+          1502.434,
+          1613.047,
+          1704.263,
+          1814.196,
+          1909.933,
+          2003.148,
+          2112.324,
+          2206.422,
+          2299.789,
+          2407.54,
+          2500.251,
+          2608.035,
+          2700.494,
+          2808.103,
+          2903.634,
+          3013.612,
+          3107.242,
+          3201.738,
+          3312.242,
+          3405.259,
+          3512.688,
+          3606.164,
+          3713.061,
+          3805.579,
+          3900.7,
+          4010.117,
+          4104.889,
+          4214.351,
+          4307.86,
+          4401.526,
+          4511.678,
+          4605.164,
+          4714.613,
+          4807.033,
+          4899.803
+        ]
+      },
+      "popupReturn": {
+        "returned": "within the window",
+        "atMsFromWindowStart": 3.413,
+        "terminalEvent": {
+          "type": "action_completed",
+          "status": "completed",
+          "thread": "ui",
+          "tNs": 53562787691100
+        }
+      },
+      "returnedInWindow": true,
+      "verdict": "does not block",
+      "reasons": [],
+      "menuStillShown": "pending: the main loop's frame judgement (P3-09 judgement.md)"
+    }
+  },
+  "frames": [
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/a-popup-cropped.png",
+      "kind": "cropped",
+      "outputIdx": 0,
+      "region": {
+        "x": 9,
+        "y": 38,
+        "w": 600,
+        "h": 400
+      },
+      "realisation": "a",
+      "subject": "native COptionMenu (TrackPopupMenu) (probe.native_popup) open",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixtureProbe.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\a-popup-cropped.png",
+      "startedMs": 60026.733,
+      "endedMs": 60444.774,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 11543,
+      "sha256": "6725281a137ab2234b4c75f2ce51b8c07ff87a370b5b9764b75b13b6b56de40d",
+      "size": {
+        "width": 600,
+        "height": 400
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38':\r\n  Duration: N/A, start: 0.000000, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 600x400 [SAR 1:1 DAR 3:2], 60 fps, 60 tbr, 1000k tbn\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\a-popup-cropped.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 600x400 [SAR 1:1 DAR 3:2], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\n[out#0/image2 @ 000001c4dddafa80] video:68KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=0.0 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A speed=0.535x elapsed=0:00:00.18    \r\n"
+    },
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/a-popup-whole.png",
+      "kind": "whole",
+      "outputIdx": 0,
+      "region": null,
+      "realisation": "a",
+      "subject": "native COptionMenu (TrackPopupMenu) (probe.native_popup) open",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixtureProbe.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\a-popup-whole.png",
+      "startedMs": 60445.43,
+      "endedMs": 61906.25,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 5225944,
+      "sha256": "f25a13fa48b6273d6b040fb8b489df8f4b9e264cb30444c31168e3def9202580",
+      "size": {
+        "width": 2560,
+        "height": 1600
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0':\r\n  Duration: N/A, start: 0.000000, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 2560x1600 [SAR 1:1 DAR 8:5], 60 fps, 60 tbr, 1000k tbn\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\a-popup-whole.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 2560x1600 [SAR 1:1 DAR 8:5], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\nframe=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A dup=2 drop=0 speed=N/A elapsed=0:00:00.51    \rframe=    2 fps=2.0 q=-0.0 size=N/A time=N/A bitrate=N/A dup=2 drop=0 speed=N/A elapsed=0:00:01.02    \r[out#0/image2 @ 00000159072edb00] video:30621KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=5.0 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A dup=2 drop=0 speed=0.0834x elapsed=0:00:01.19    \r\n"
+    },
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/b-popup-cropped.png",
+      "kind": "cropped",
+      "outputIdx": 0,
+      "region": {
+        "x": 9,
+        "y": 38,
+        "w": 600,
+        "h": 400
+      },
+      "realisation": "b",
+      "subject": "generic in-frame menu (setupGenericOptionMenu) (probe.generic_popup) open",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixtureProbe.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\b-popup-cropped.png",
+      "startedMs": 65852.146,
+      "endedMs": 66255.515,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 10829,
+      "sha256": "4ab38b3c6f819f7a2b7e817d2bda65b026357e33ab9ff0d467c3d372d8e1ff8a",
+      "size": {
+        "width": 600,
+        "height": 400
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38':\r\n  Duration: N/A, start: 0.000001, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 600x400 [SAR 1:1 DAR 3:2], 60 fps, 60 tbr, 1000k tbn, start 0.000001\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\b-popup-cropped.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 600x400 [SAR 1:1 DAR 3:2], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\n[out#0/image2 @ 0000022aa3228c40] video:63KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=0.0 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A speed=0.494x elapsed=0:00:00.20    \r\n"
+    },
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/b-popup-whole.png",
+      "kind": "whole",
+      "outputIdx": 0,
+      "region": null,
+      "realisation": "b",
+      "subject": "generic in-frame menu (setupGenericOptionMenu) (probe.generic_popup) open",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixtureProbe.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\b-popup-whole.png",
+      "startedMs": 66255.879,
+      "endedMs": 67645.443,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 5225342,
+      "sha256": "e088c8b68e3ffecd5f5bb83a5ff8d1056a96a17607ec6ec074cd5b69391938c3",
+      "size": {
+        "width": 2560,
+        "height": 1600
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0':\r\n  Duration: N/A, start: 0.000000, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 2560x1600 [SAR 1:1 DAR 8:5], 60 fps, 60 tbr, 1000k tbn\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\b-popup-whole.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 2560x1600 [SAR 1:1 DAR 8:5], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\nframe=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A dup=2 drop=0 speed=N/A elapsed=0:00:00.51    \rframe=    1 fps=1.0 q=-0.0 size=N/A time=N/A bitrate=N/A dup=2 drop=0 speed=N/A elapsed=0:00:01.02    \r[out#0/image2 @ 000002d7bf326b40] video:30617KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=5.2 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A dup=2 drop=0 speed=0.0869x elapsed=0:00:01.15    \r\n"
+    },
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/c-popup-cropped.png",
+      "kind": "cropped",
+      "outputIdx": 0,
+      "region": {
+        "x": 9,
+        "y": 38,
+        "w": 600,
+        "h": 400
+      },
+      "realisation": "c",
+      "subject": "the fixture's in-frame overlay popup (controls.mode_popup) open",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixtureProbe.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\c-popup-cropped.png",
+      "startedMs": 71565.047,
+      "endedMs": 71952.802,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 9184,
+      "sha256": "bd437441aeaafd99addd1f18b529a789b2956042c3c091aa5398ccd15fa31f22",
+      "size": {
+        "width": 600,
+        "height": 400
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38':\r\n  Duration: N/A, start: 0.000000, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 600x400 [SAR 1:1 DAR 3:2], 60 fps, 60 tbr, 1000k tbn\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\c-popup-cropped.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 600x400 [SAR 1:1 DAR 3:2], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\n[out#0/image2 @ 0000011aee698700] video:54KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=0.0 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A speed=0.654x elapsed=0:00:00.15    \r\n"
+    },
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/c-popup-whole.png",
+      "kind": "whole",
+      "outputIdx": 0,
+      "region": null,
+      "realisation": "c",
+      "subject": "the fixture's in-frame overlay popup (controls.mode_popup) open",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixtureProbe.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\c-popup-whole.png",
+      "startedMs": 71953.452,
+      "endedMs": 73417.449,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 5223561,
+      "sha256": "60d92db75243c935f22f9d008f6c67f87ce90b7543c1db14ff4bd71af3bedb43",
+      "size": {
+        "width": 2560,
+        "height": 1600
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0':\r\n  Duration: N/A, start: 0.000001, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 2560x1600 [SAR 1:1 DAR 8:5], 60 fps, 60 tbr, 1000k tbn, start 0.000001\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\c-popup-whole.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 2560x1600 [SAR 1:1 DAR 8:5], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\nframe=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A dup=2 drop=0 speed=N/A elapsed=0:00:00.51    \rframe=    1 fps=1.0 q=-0.0 size=N/A time=N/A bitrate=N/A dup=2 drop=0 speed=N/A elapsed=0:00:01.02    \r[out#0/image2 @ 000001e8b4162500] video:30607KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=5.1 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A dup=2 drop=0 speed=0.085x elapsed=0:00:01.17    \r\n"
+    },
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/probe-platform-tooltip-cropped.png",
+      "kind": "cropped",
+      "outputIdx": 0,
+      "region": {
+        "x": 9,
+        "y": 38,
+        "w": 600,
+        "h": 400
+      },
+      "realisation": "platform tooltip",
+      "subject": "platform tooltip (IPlatformFrame::showTooltip) of controls.gain_control",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixtureProbe.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\probe-platform-tooltip-cropped.png",
+      "startedMs": 76787.712,
+      "endedMs": 77180.151,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 8784,
+      "sha256": "25554ee5cf4f04001be53ae946bd2519d4b1c1f286df0727268f2d6f02ccc7e9",
+      "size": {
+        "width": 600,
+        "height": 400
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38':\r\n  Duration: N/A, start: 0.000000, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 600x400 [SAR 1:1 DAR 3:2], 60 fps, 60 tbr, 1000k tbn\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\probe-platform-tooltip-cropped.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 600x400 [SAR 1:1 DAR 3:2], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\n[out#0/image2 @ 000001d490926b00] video:51KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=0.0 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A speed=0.528x elapsed=0:00:00.18    \r\n"
+    },
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/probe-platform-tooltip-whole.png",
+      "kind": "whole",
+      "outputIdx": 0,
+      "region": null,
+      "realisation": "platform tooltip",
+      "subject": "platform tooltip (IPlatformFrame::showTooltip) of controls.gain_control",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixtureProbe.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\probe-platform-tooltip-whole.png",
+      "startedMs": 77180.822,
+      "endedMs": 78487.364,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 5222613,
+      "sha256": "b59ad3f7b40965485adc2db4f4c31e51333e863bb69cb88317e57f86fc1fc53e",
+      "size": {
+        "width": 2560,
+        "height": 1600
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0':\r\n  Duration: N/A, start: 0.000000, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 2560x1600 [SAR 1:1 DAR 8:5], 60 fps, 60 tbr, 1000k tbn\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\probe-platform-tooltip-whole.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 2560x1600 [SAR 1:1 DAR 8:5], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\nframe=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A dup=1 drop=0 speed=N/A elapsed=0:00:00.51    \rframe=    3 fps=2.9 q=-0.0 size=N/A time=N/A bitrate=N/A dup=1 drop=0 speed=N/A elapsed=0:00:01.02    \r[out#0/image2 @ 00000237373d1b40] video:30601KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=5.5 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A dup=1 drop=0 speed=0.0917x elapsed=0:00:01.09    \r\n"
+    },
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/std-highlight-cropped.png",
+      "kind": "cropped",
+      "outputIdx": 0,
+      "region": {
+        "x": 9,
+        "y": 38,
+        "w": 600,
+        "h": 400
+      },
+      "realisation": "FR-060 sequence",
+      "subject": "highlight overlay on controls.gain_control",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\std-highlight-cropped.png",
+      "startedMs": 80251.199,
+      "endedMs": 80593.617,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 7525,
+      "sha256": "fa2198ba10413047536b15a592f6758712d66f788d109e6a5d843ccc83692a36",
+      "size": {
+        "width": 600,
+        "height": 400
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38':\r\n  Duration: N/A, start: 0.000000, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 600x400 [SAR 1:1 DAR 3:2], 60 fps, 60 tbr, 1000k tbn\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\std-highlight-cropped.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 600x400 [SAR 1:1 DAR 3:2], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\n[out#0/image2 @ 00000219a393e2c0] video:44KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=0.0 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A speed=0.817x elapsed=0:00:00.12    \r\n"
+    },
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/std-highlight-whole.png",
+      "kind": "whole",
+      "outputIdx": 0,
+      "region": null,
+      "realisation": "FR-060 sequence",
+      "subject": "highlight overlay on controls.gain_control",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\std-highlight-whole.png",
+      "startedMs": 80593.907,
+      "endedMs": 81943.888,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 5221107,
+      "sha256": "6959d85655d3977f0a0a4f1da761cdf663d01771bfc1e5ddca5a9e10d8bdea9d",
+      "size": {
+        "width": 2560,
+        "height": 1600
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0':\r\n  Duration: N/A, start: 0.000001, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 2560x1600 [SAR 1:1 DAR 8:5], 60 fps, 60 tbr, 1000k tbn, start 0.000001\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\std-highlight-whole.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 2560x1600 [SAR 1:1 DAR 8:5], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\nframe=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A dup=1 drop=0 speed=N/A elapsed=0:00:00.51    \rframe=    2 fps=1.9 q=-0.0 size=N/A time=N/A bitrate=N/A dup=1 drop=0 speed=N/A elapsed=0:00:01.02    \r[out#0/image2 @ 00000283e86181c0] video:30592KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=5.3 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A dup=1 drop=0 speed=0.0886x elapsed=0:00:01.12    \r\n"
+    },
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/std-inframe-tooltip-cropped.png",
+      "kind": "cropped",
+      "outputIdx": 0,
+      "region": {
+        "x": 9,
+        "y": 38,
+        "w": 600,
+        "h": 400
+      },
+      "realisation": "FR-060 sequence",
+      "subject": "in-frame tooltip view of controls.gain_control",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\std-inframe-tooltip-cropped.png",
+      "startedMs": 82382.848,
+      "endedMs": 82748.35,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 8453,
+      "sha256": "031071de961f72a9b317129895f6a4a407742c777f077424c64f9872c44b81cf",
+      "size": {
+        "width": 600,
+        "height": 400
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=600x400:offset_x=9:offset_y=38':\r\n  Duration: N/A, start: 0.000001, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 600x400 [SAR 1:1 DAR 3:2], 60 fps, 60 tbr, 1000k tbn, start 0.000001\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\std-inframe-tooltip-cropped.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 600x400 [SAR 1:1 DAR 3:2], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\n[out#0/image2 @ 000002b711d9bd40] video:50KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=0.0 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A speed=0.792x elapsed=0:00:00.12    \r\n"
+    },
+    {
+      "file": "specs/krate-demo/probes/records/P3-09/frames/std-inframe-tooltip-whole.png",
+      "kind": "whole",
+      "outputIdx": 0,
+      "region": null,
+      "realisation": "FR-060 sequence",
+      "subject": "in-frame tooltip view of controls.gain_control",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3",
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\std-inframe-tooltip-whole.png",
+      "startedMs": 82748.638,
+      "endedMs": 84061.268,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 5222353,
+      "sha256": "0a7661d159ed43da2e0c848c362f6c1f97c881a81fc3858e97c984f69fee32ef",
+      "size": {
+        "width": 2560,
+        "height": 1600
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0':\r\n  Duration: N/A, start: 0.000000, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 2560x1600 [SAR 1:1 DAR 8:5], 60 fps, 60 tbr, 1000k tbn\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\projects\\iterum\\specs\\krate-demo\\probes\\records\\P3-09\\frames\\std-inframe-tooltip-whole.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 2560x1600 [SAR 1:1 DAR 8:5], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\nframe=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A dup=1 drop=0 speed=N/A elapsed=0:00:00.51    \rframe=    1 fps=1.0 q=-0.0 size=N/A time=N/A bitrate=N/A dup=1 drop=0 speed=N/A elapsed=0:00:01.02    \r[out#0/image2 @ 000002ce93e2ab40] video:30600KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=5.4 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A dup=1 drop=0 speed=0.0906x elapsed=0:00:01.10    \r\n"
+    }
+  ],
+  "threadRules": [
+    {
+      "session": "probe-1",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixtureProbe.vst3",
+      "spikeLog": "specs/krate-demo/probes/records/P3-08/spike-log-probe-1.jsonl",
+      "threads": {
+        "ipc": 19224,
+        "ui": 23688
+      },
+      "threadsDiffer": true,
+      "callsEntered": 23,
+      "eventLines": 25,
+      "notifications": 25,
+      "offIpc": [],
+      "offUiLog": [],
+      "offUiNotifications": [],
+      "pass": true
+    },
+    {
+      "session": "standard-2",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3",
+      "spikeLog": "specs/krate-demo/probes/records/P3-11/spike-log-standard-2.jsonl",
+      "threads": {
+        "ipc": 18824,
+        "ui": 43048
+      },
+      "threadsDiffer": true,
+      "callsEntered": 17,
+      "eventLines": 32,
+      "notifications": 32,
+      "offIpc": [],
+      "offUiLog": [],
+      "offUiNotifications": [],
+      "pass": true
+    }
+  ],
+  "sessions": [
+    {
+      "name": "probe-1",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixtureProbe.vst3",
+      "workDir": "F:\\tmp\\krate-demo-phase3\\lane-w\\2026-12-17T01-26-54-775Z\\probe-1",
+      "launchError": null,
+      "ready": {
+        "log": "F:\\tmp\\krate-demo-phase3\\lane-w\\2026-12-17T01-26-54-775Z\\probe-1\\spike-log.jsonl",
+        "mode": "window",
+        "pid": 29036,
+        "port": null,
+        "threads": {
+          "ipc": 19224,
+          "ui": 23688
+        },
+        "transport": "stdio"
+      },
+      "title": "KrateDemoProbe-29036",
+      "windowMeasurements": [
+        {
+          "when": "interactive-desktop check",
+          "tMs": 56948.724,
+          "info": {
+            "found": true,
+            "client": {
+              "x": 9,
+              "y": 38,
+              "w": 600,
+              "h": 400
+            },
+            "monitor": {
+              "left": 0,
+              "top": 0,
+              "right": 2560,
+              "bottom": 1600,
+              "primary": true
+            },
+            "dpi": 120
+          },
+          "region": {
+            "x": 9,
+            "y": 38,
+            "w": 600,
+            "h": 400
+          }
+        },
+        {
+          "when": "before (a)",
+          "tMs": 59010.618,
+          "info": {
+            "found": true,
+            "client": {
+              "x": 9,
+              "y": 38,
+              "w": 600,
+              "h": 400
+            },
+            "monitor": {
+              "left": 0,
+              "top": 0,
+              "right": 2560,
+              "bottom": 1600,
+              "primary": true
+            },
+            "dpi": 120
+          },
+          "region": {
+            "x": 9,
+            "y": 38,
+            "w": 600,
+            "h": 400
+          }
+        },
+        {
+          "when": "before (b)",
+          "tMs": 64840.045,
+          "info": {
+            "found": true,
+            "client": {
+              "x": 9,
+              "y": 38,
+              "w": 600,
+              "h": 400
+            },
+            "monitor": {
+              "left": 0,
+              "top": 0,
+              "right": 2560,
+              "bottom": 1600,
+              "primary": true
+            },
+            "dpi": 120
+          },
+          "region": {
+            "x": 9,
+            "y": 38,
+            "w": 600,
+            "h": 400
+          }
+        },
+        {
+          "when": "before (c)",
+          "tMs": 70561.135,
+          "info": {
+            "found": true,
+            "client": {
+              "x": 9,
+              "y": 38,
+              "w": 600,
+              "h": 400
+            },
+            "monitor": {
+              "left": 0,
+              "top": 0,
+              "right": 2560,
+              "bottom": 1600,
+              "primary": true
+            },
+            "dpi": 120
+          },
+          "region": {
+            "x": 9,
+            "y": 38,
+            "w": 600,
+            "h": 400
+          }
+        },
+        {
+          "when": "platform tooltip",
+          "tMs": 76418.354,
+          "info": {
+            "found": true,
+            "client": {
+              "x": 9,
+              "y": 38,
+              "w": 600,
+              "h": 400
+            },
+            "monitor": {
+              "left": 0,
+              "top": 0,
+              "right": 2560,
+              "bottom": 1600,
+              "primary": true
+            },
+            "dpi": 120
+          },
+          "region": {
+            "x": 9,
+            "y": 38,
+            "w": 600,
+            "h": 400
+          }
+        }
+      ],
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "tMs": 78703.585
+      },
+      "stopSent": true,
+      "kills": [],
+      "crashed": false,
+      "waitedForUi": [],
+      "strayStdout": {
+        "bytes": 0,
+        "lines": 0
+      },
+      "probeRootRemovedBySpike": true,
+      "spikeStderr": "",
+      "calls": [
+        {
+          "label": "load",
+          "method": "load",
+          "params": {
+            "modulePath": "F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\KrateDemoFixtureProbe.vst3"
+          },
+          "sentMs": 55527.306,
+          "rxMs": 55607.648,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "classInfo": {
+                "category": "Audio Module Class",
+                "cid": "8249E92849A38FA1DDD1CBBC1E2D1B17",
+                "name": "KrateDemoFixtureProbe",
+                "sdkVersion": "VST 3.8.1",
+                "vendor": "Krate Audio",
+                "version": "0.1.0"
+              },
+              "controllerCid": "19CCA6F528AB5A101C640F36CA6FF9B9",
+              "loadNs": 78605900,
+              "moduleInfoPath": "F:/projects/iterum/build/krate-demo-probes/VST3/Release/KrateDemoFixtureProbe.vst3/Contents/Resources/moduleinfo.json",
+              "paramCount": 2,
+              "setupCalls": [
+                {
+                  "call": "SpikePlugProvider::initializeWithLogging",
+                  "ns": "53547829451700",
+                  "thread": "ui",
+                  "tresult": 0
+                },
+                {
+                  "call": "IEditController::setComponentHandler",
+                  "ns": "53547829486500",
+                  "thread": "ui",
+                  "tresult": 0
+                },
+                {
+                  "call": "IComponent::getState",
+                  "ns": "53547829508200",
+                  "thread": "ui",
+                  "tresult": 0
+                },
+                {
+                  "call": "IEditController::setComponentState",
+                  "ns": "53547829523000",
+                  "thread": "ui",
+                  "tresult": 0
+                },
+                {
+                  "call": "IComponent::activateBus(kEvent, kInput, 0) skipped: no event input bus",
+                  "ns": "53547829529400",
+                  "thread": "ui",
+                  "tresult": 0
+                },
+                {
+                  "call": "IComponent::activateBus(kAudio, kOutput, 0, true)",
+                  "ns": "53547829536500",
+                  "thread": "ui",
+                  "tresult": 0
+                },
+                {
+                  "call": "IAudioProcessor::setupProcessing",
+                  "ns": "53547829542400",
+                  "thread": "ui",
+                  "tresult": 0
+                },
+                {
+                  "call": "IComponent::setActive(true)",
+                  "ns": "53547829548500",
+                  "thread": "ui",
+                  "tresult": 0
+                },
+                {
+                  "call": "IAudioProcessor::setProcessing(true)",
+                  "ns": "53547829554700",
+                  "thread": "ui",
+                  "tresult": -2147467263
+                }
+              ]
+            }
+          }
+        },
+        {
+          "label": "presentation_supported",
+          "method": "presentation_supported",
+          "params": {},
+          "sentMs": 55607.669,
+          "rxMs": 55608.072,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "supported": true
+            }
+          }
+        },
+        {
+          "label": "probe.get_presentation_schema",
+          "method": "presentation_call",
+          "params": {
+            "operation": "get_presentation_schema",
+            "request": {}
+          },
+          "sentMs": 55608.129,
+          "rxMs": 55608.886,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "actionTypes": [
+                  "select",
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight",
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "capabilities": [
+                  "tab_selection",
+                  "popup_control",
+                  "highlighting",
+                  "tooltip_control",
+                  "state_inspection",
+                  "state_restoration",
+                  "async_completion",
+                  "event_notifications"
+                ],
+                "elements": [
+                  {
+                    "actions": [
+                      "select",
+                      "highlight",
+                      "clear_highlight"
+                    ],
+                    "default": {
+                      "selected": true
+                    },
+                    "id": "main.controls_tab",
+                    "label": "Controls",
+                    "type": "tab"
+                  },
+                  {
+                    "actions": [
+                      "select",
+                      "highlight",
+                      "clear_highlight"
+                    ],
+                    "default": {
+                      "selected": false
+                    },
+                    "id": "main.about_tab",
+                    "label": "About",
+                    "type": "tab"
+                  },
+                  {
+                    "actions": [
+                      "open",
+                      "close",
+                      "highlight",
+                      "clear_highlight"
+                    ],
+                    "id": "controls.mode_popup",
+                    "label": "Mode",
+                    "parent": "main.controls_tab",
+                    "type": "popup"
+                  },
+                  {
+                    "actions": [
+                      "highlight",
+                      "clear_highlight"
+                    ],
+                    "id": "controls.gain_control",
+                    "label": "Gain",
+                    "parent": "main.controls_tab",
+                    "relatedParameters": [
+                      "gain"
+                    ],
+                    "type": "control"
+                  },
+                  {
+                    "actions": [
+                      "show_tooltip",
+                      "hide_tooltip"
+                    ],
+                    "id": "controls.gain_control.tooltip",
+                    "label": "Gain tooltip",
+                    "parent": "controls.gain_control",
+                    "type": "tooltip"
+                  },
+                  {
+                    "actions": [
+                      "open",
+                      "close",
+                      "highlight",
+                      "clear_highlight"
+                    ],
+                    "id": "probe.native_popup",
+                    "label": "Native menu probe",
+                    "parent": "main.controls_tab",
+                    "type": "popup"
+                  },
+                  {
+                    "actions": [
+                      "open",
+                      "close",
+                      "highlight",
+                      "clear_highlight"
+                    ],
+                    "id": "probe.generic_popup",
+                    "label": "Generic menu probe",
+                    "parent": "main.controls_tab",
+                    "type": "popup"
+                  }
+                ],
+                "highlightStyles": [
+                  "demo_focus"
+                ],
+                "pluginId": "krate_demo_fixture_probe",
+                "schemaGeneration": 1,
+                "schemaRevision": 1
+              }
+            }
+          }
+        },
+        {
+          "label": "wrong-state row",
+          "method": "popup_close_timer",
+          "params": {
+            "afterMs": 5000,
+            "close": "close_editor"
+          },
+          "sentMs": 55608.976,
+          "rxMs": 55609.509,
+          "outcome": {
+            "kind": "error",
+            "error": {
+              "name": "Error",
+              "message": "rpc error -32010: editor not open",
+              "code": -32010,
+              "data": {}
+            }
+          }
+        },
+        {
+          "label": "editor_open",
+          "method": "editor_open",
+          "params": {
+            "topmost": true
+          },
+          "sentMs": 55609.595,
+          "rxMs": 55631.245,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "contentScaleOffered": true,
+              "forwardedScale": null,
+              "monitorScale": 1.25,
+              "size": {
+                "h": 400,
+                "w": 600
+              },
+              "title": "KrateDemoProbe-29036",
+              "topmost": true
+            }
+          }
+        },
+        {
+          "label": "a.popup_close_timer",
+          "method": "popup_close_timer",
+          "params": {
+            "afterMs": 5000,
+            "close": "end_menu"
+          },
+          "sentMs": 59011.392,
+          "rxMs": 59011.929,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "armed": true
+            }
+          }
+        },
+        {
+          "label": "a.open",
+          "method": "presentation_call",
+          "params": {
+            "operation": "perform_presentation_action",
+            "request": {
+              "elementId": "probe.native_popup",
+              "action": "open"
+            }
+          },
+          "sentMs": 59012.004,
+          "rxMs": 59012.444,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "operationId": 1,
+                "status": "accepted"
+              }
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#0",
+          "method": "echo_ui",
+          "params": {
+            "payload": 0
+          },
+          "sentMs": 59012.521,
+          "rxMs": 59012.95,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 0,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#1",
+          "method": "echo_ui",
+          "params": {
+            "payload": 1
+          },
+          "sentMs": 59125.605,
+          "rxMs": 59125.819,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 1,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#2",
+          "method": "echo_ui",
+          "params": {
+            "payload": 2
+          },
+          "sentMs": 59219.78,
+          "rxMs": 59220.106,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 2,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#3",
+          "method": "echo_ui",
+          "params": {
+            "payload": 3
+          },
+          "sentMs": 59326.706,
+          "rxMs": 59326.942,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 3,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#4",
+          "method": "echo_ui",
+          "params": {
+            "payload": 4
+          },
+          "sentMs": 59419.053,
+          "rxMs": 59419.224,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 4,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#5",
+          "method": "echo_ui",
+          "params": {
+            "payload": 5
+          },
+          "sentMs": 59512.624,
+          "rxMs": 59512.813,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 5,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#6",
+          "method": "echo_ui",
+          "params": {
+            "payload": 6
+          },
+          "sentMs": 59621.005,
+          "rxMs": 59621.252,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 6,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#7",
+          "method": "echo_ui",
+          "params": {
+            "payload": 7
+          },
+          "sentMs": 59715.271,
+          "rxMs": 59715.483,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 7,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#8",
+          "method": "echo_ui",
+          "params": {
+            "payload": 8
+          },
+          "sentMs": 59822.545,
+          "rxMs": 59822.831,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 8,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#9",
+          "method": "echo_ui",
+          "params": {
+            "payload": 9
+          },
+          "sentMs": 59916.206,
+          "rxMs": 59916.471,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 9,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#10",
+          "method": "echo_ui",
+          "params": {
+            "payload": 10
+          },
+          "sentMs": 60038.052,
+          "rxMs": 60038.235,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 10,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#11",
+          "method": "echo_ui",
+          "params": {
+            "payload": 11
+          },
+          "sentMs": 60119.688,
+          "rxMs": 60120.012,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 11,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#12",
+          "method": "echo_ui",
+          "params": {
+            "payload": 12
+          },
+          "sentMs": 60226.748,
+          "rxMs": 60227.094,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 12,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#13",
+          "method": "echo_ui",
+          "params": {
+            "payload": 13
+          },
+          "sentMs": 60320.748,
+          "rxMs": 60321.038,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 13,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#14",
+          "method": "echo_ui",
+          "params": {
+            "payload": 14
+          },
+          "sentMs": 60413.927,
+          "rxMs": 60414.243,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 14,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#15",
+          "method": "echo_ui",
+          "params": {
+            "payload": 15
+          },
+          "sentMs": 60522.396,
+          "rxMs": 60522.711,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 15,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#16",
+          "method": "echo_ui",
+          "params": {
+            "payload": 16
+          },
+          "sentMs": 60615.502,
+          "rxMs": 60615.874,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 16,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#17",
+          "method": "echo_ui",
+          "params": {
+            "payload": 17
+          },
+          "sentMs": 60711.398,
+          "rxMs": 60711.632,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 17,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#18",
+          "method": "echo_ui",
+          "params": {
+            "payload": 18
+          },
+          "sentMs": 60818.993,
+          "rxMs": 60819.354,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 18,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#19",
+          "method": "echo_ui",
+          "params": {
+            "payload": 19
+          },
+          "sentMs": 60911.329,
+          "rxMs": 60911.729,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 19,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.highlight",
+          "method": "presentation_call",
+          "params": {
+            "operation": "perform_presentation_action",
+            "request": {
+              "elementId": "controls.gain_control",
+              "action": "highlight"
+            }
+          },
+          "sentMs": 61018.897,
+          "rxMs": 61019.355,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "operationId": 2,
+                "status": "accepted"
+              }
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#20",
+          "method": "echo_ui",
+          "params": {
+            "payload": 20
+          },
+          "sentMs": 61019.01,
+          "rxMs": 61019.681,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 20,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.highlight.status",
+          "method": "presentation_call",
+          "params": {
+            "operation": "get_operation_status",
+            "request": {
+              "operationId": 2
+            }
+          },
+          "sentMs": 61080.517,
+          "rxMs": 61080.924,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "action": "highlight",
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "elementId": "controls.gain_control",
+                "operation": "perform_presentation_action",
+                "operationId": 2,
+                "status": "completed"
+              }
+            }
+          }
+        },
+        {
+          "label": "a.clear_highlight",
+          "method": "presentation_call",
+          "params": {
+            "operation": "perform_presentation_action",
+            "request": {
+              "elementId": "controls.gain_control",
+              "action": "clear_highlight"
+            }
+          },
+          "sentMs": 61080.964,
+          "rxMs": 61081.224,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "operationId": 3,
+                "status": "accepted"
+              }
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#21",
+          "method": "echo_ui",
+          "params": {
+            "payload": 21
+          },
+          "sentMs": 61112.535,
+          "rxMs": 61112.842,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 21,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.clear_highlight.status",
+          "method": "presentation_call",
+          "params": {
+            "operation": "get_operation_status",
+            "request": {
+              "operationId": 3
+            }
+          },
+          "sentMs": 61144.163,
+          "rxMs": 61144.703,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "action": "clear_highlight",
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "elementId": "controls.gain_control",
+                "operation": "perform_presentation_action",
+                "operationId": 3,
+                "status": "completed"
+              }
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#22",
+          "method": "echo_ui",
+          "params": {
+            "payload": 22
+          },
+          "sentMs": 61221.089,
+          "rxMs": 61221.425,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 22,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#23",
+          "method": "echo_ui",
+          "params": {
+            "payload": 23
+          },
+          "sentMs": 61313.737,
+          "rxMs": 61314.113,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 23,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#24",
+          "method": "echo_ui",
+          "params": {
+            "payload": 24
+          },
+          "sentMs": 61422.881,
+          "rxMs": 61423.353,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 24,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#25",
+          "method": "echo_ui",
+          "params": {
+            "payload": 25
+          },
+          "sentMs": 61515.47,
+          "rxMs": 61516.083,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 25,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#26",
+          "method": "echo_ui",
+          "params": {
+            "payload": 26
+          },
+          "sentMs": 61626.154,
+          "rxMs": 61626.772,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 26,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#27",
+          "method": "echo_ui",
+          "params": {
+            "payload": 27
+          },
+          "sentMs": 61721.156,
+          "rxMs": 61721.618,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 27,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#28",
+          "method": "echo_ui",
+          "params": {
+            "payload": 28
+          },
+          "sentMs": 61816.34,
+          "rxMs": 61816.871,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 28,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#29",
+          "method": "echo_ui",
+          "params": {
+            "payload": 29
+          },
+          "sentMs": 61917.833,
+          "rxMs": 61918.35,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 29,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#30",
+          "method": "echo_ui",
+          "params": {
+            "payload": 30
+          },
+          "sentMs": 62019.036,
+          "rxMs": 62019.449,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 30,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#31",
+          "method": "echo_ui",
+          "params": {
+            "payload": 31
+          },
+          "sentMs": 62113.092,
+          "rxMs": 62113.356,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 31,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#32",
+          "method": "echo_ui",
+          "params": {
+            "payload": 32
+          },
+          "sentMs": 62220.421,
+          "rxMs": 62220.746,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 32,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#33",
+          "method": "echo_ui",
+          "params": {
+            "payload": 33
+          },
+          "sentMs": 62315.858,
+          "rxMs": 62316.451,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 33,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#34",
+          "method": "echo_ui",
+          "params": {
+            "payload": 34
+          },
+          "sentMs": 62426.092,
+          "rxMs": 62426.325,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 34,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#35",
+          "method": "echo_ui",
+          "params": {
+            "payload": 35
+          },
+          "sentMs": 62519.585,
+          "rxMs": 62519.971,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 35,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#36",
+          "method": "echo_ui",
+          "params": {
+            "payload": 36
+          },
+          "sentMs": 62614.356,
+          "rxMs": 62614.621,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 36,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#37",
+          "method": "echo_ui",
+          "params": {
+            "payload": 37
+          },
+          "sentMs": 62723.473,
+          "rxMs": 62723.734,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 37,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#38",
+          "method": "echo_ui",
+          "params": {
+            "payload": 38
+          },
+          "sentMs": 62816.056,
+          "rxMs": 62816.581,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 38,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#39",
+          "method": "echo_ui",
+          "params": {
+            "payload": 39
+          },
+          "sentMs": 62926.164,
+          "rxMs": 62926.389,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 39,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#40",
+          "method": "echo_ui",
+          "params": {
+            "payload": 40
+          },
+          "sentMs": 63021.632,
+          "rxMs": 63021.928,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 40,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#41",
+          "method": "echo_ui",
+          "params": {
+            "payload": 41
+          },
+          "sentMs": 63114.222,
+          "rxMs": 63114.552,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 41,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#42",
+          "method": "echo_ui",
+          "params": {
+            "payload": 42
+          },
+          "sentMs": 63220.418,
+          "rxMs": 63220.773,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 42,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#43",
+          "method": "echo_ui",
+          "params": {
+            "payload": 43
+          },
+          "sentMs": 63313.218,
+          "rxMs": 63313.597,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 43,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#44",
+          "method": "echo_ui",
+          "params": {
+            "payload": 44
+          },
+          "sentMs": 63423.143,
+          "rxMs": 63423.566,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 44,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#45",
+          "method": "echo_ui",
+          "params": {
+            "payload": 45
+          },
+          "sentMs": 63515.067,
+          "rxMs": 63515.547,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 45,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#46",
+          "method": "echo_ui",
+          "params": {
+            "payload": 46
+          },
+          "sentMs": 63611.688,
+          "rxMs": 63612.111,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 46,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#47",
+          "method": "echo_ui",
+          "params": {
+            "payload": 47
+          },
+          "sentMs": 63716.838,
+          "rxMs": 63717.201,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 47,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#48",
+          "method": "echo_ui",
+          "params": {
+            "payload": 48
+          },
+          "sentMs": 63811.633,
+          "rxMs": 63812.023,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 48,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "a.echo_ui#49",
+          "method": "echo_ui",
+          "params": {
+            "payload": 49
+          },
+          "sentMs": 63921.942,
+          "rxMs": 63922.386,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 49,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.popup_close_timer",
+          "method": "popup_close_timer",
+          "params": {
+            "afterMs": 5000,
+            "close": "close_editor"
+          },
+          "sentMs": 64840.527,
+          "rxMs": 64841.179,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "armed": true
+            }
+          }
+        },
+        {
+          "label": "b.open",
+          "method": "presentation_call",
+          "params": {
+            "operation": "perform_presentation_action",
+            "request": {
+              "elementId": "probe.generic_popup",
+              "action": "open"
+            }
+          },
+          "sentMs": 64841.204,
+          "rxMs": 64841.542,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "operationId": 4,
+                "status": "accepted"
+              }
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#0",
+          "method": "echo_ui",
+          "params": {
+            "payload": 0
+          },
+          "sentMs": 64841.46,
+          "rxMs": 64841.76,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 0,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#1",
+          "method": "echo_ui",
+          "params": {
+            "payload": 1
+          },
+          "sentMs": 64950.472,
+          "rxMs": 64951.072,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 1,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#2",
+          "method": "echo_ui",
+          "params": {
+            "payload": 2
+          },
+          "sentMs": 65044.642,
+          "rxMs": 65045.002,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 2,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#3",
+          "method": "echo_ui",
+          "params": {
+            "payload": 3
+          },
+          "sentMs": 65153.124,
+          "rxMs": 65153.43,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 3,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#4",
+          "method": "echo_ui",
+          "params": {
+            "payload": 4
+          },
+          "sentMs": 65247.021,
+          "rxMs": 65247.349,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 4,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#5",
+          "method": "echo_ui",
+          "params": {
+            "payload": 5
+          },
+          "sentMs": 65353.71,
+          "rxMs": 65354.127,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 5,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#6",
+          "method": "echo_ui",
+          "params": {
+            "payload": 6
+          },
+          "sentMs": 65445.713,
+          "rxMs": 65445.957,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 6,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#7",
+          "method": "echo_ui",
+          "params": {
+            "payload": 7
+          },
+          "sentMs": 65540.794,
+          "rxMs": 65541.162,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 7,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#8",
+          "method": "echo_ui",
+          "params": {
+            "payload": 8
+          },
+          "sentMs": 65648.35,
+          "rxMs": 65648.642,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 8,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#9",
+          "method": "echo_ui",
+          "params": {
+            "payload": 9
+          },
+          "sentMs": 65741.632,
+          "rxMs": 65742.047,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 9,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#10",
+          "method": "echo_ui",
+          "params": {
+            "payload": 10
+          },
+          "sentMs": 65865.86,
+          "rxMs": 65866.235,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 10,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#11",
+          "method": "echo_ui",
+          "params": {
+            "payload": 11
+          },
+          "sentMs": 65945.932,
+          "rxMs": 65946.234,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 11,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#12",
+          "method": "echo_ui",
+          "params": {
+            "payload": 12
+          },
+          "sentMs": 66041.676,
+          "rxMs": 66042.052,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 12,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#13",
+          "method": "echo_ui",
+          "params": {
+            "payload": 13
+          },
+          "sentMs": 66148.667,
+          "rxMs": 66149.057,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 13,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#14",
+          "method": "echo_ui",
+          "params": {
+            "payload": 14
+          },
+          "sentMs": 66242.107,
+          "rxMs": 66242.324,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 14,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#15",
+          "method": "echo_ui",
+          "params": {
+            "payload": 15
+          },
+          "sentMs": 66353.089,
+          "rxMs": 66353.509,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 15,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#16",
+          "method": "echo_ui",
+          "params": {
+            "payload": 16
+          },
+          "sentMs": 66446.409,
+          "rxMs": 66446.648,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 16,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#17",
+          "method": "echo_ui",
+          "params": {
+            "payload": 17
+          },
+          "sentMs": 66554.789,
+          "rxMs": 66555.217,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 17,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#18",
+          "method": "echo_ui",
+          "params": {
+            "payload": 18
+          },
+          "sentMs": 66648.885,
+          "rxMs": 66649.263,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 18,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#19",
+          "method": "echo_ui",
+          "params": {
+            "payload": 19
+          },
+          "sentMs": 66742.484,
+          "rxMs": 66742.968,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 19,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.highlight",
+          "method": "presentation_call",
+          "params": {
+            "operation": "perform_presentation_action",
+            "request": {
+              "elementId": "controls.gain_control",
+              "action": "highlight"
+            }
+          },
+          "sentMs": 66851.588,
+          "rxMs": 66852.11,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "operationId": 5,
+                "status": "accepted"
+              }
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#20",
+          "method": "echo_ui",
+          "params": {
+            "payload": 20
+          },
+          "sentMs": 66851.731,
+          "rxMs": 66852.224,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 20,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.highlight.status",
+          "method": "presentation_call",
+          "params": {
+            "operation": "get_operation_status",
+            "request": {
+              "operationId": 5
+            }
+          },
+          "sentMs": 66915.108,
+          "rxMs": 66915.612,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "action": "highlight",
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "elementId": "controls.gain_control",
+                "operation": "perform_presentation_action",
+                "operationId": 5,
+                "status": "completed"
+              }
+            }
+          }
+        },
+        {
+          "label": "b.clear_highlight",
+          "method": "presentation_call",
+          "params": {
+            "operation": "perform_presentation_action",
+            "request": {
+              "elementId": "controls.gain_control",
+              "action": "clear_highlight"
+            }
+          },
+          "sentMs": 66915.66,
+          "rxMs": 66915.994,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "operationId": 6,
+                "status": "accepted"
+              }
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#21",
+          "method": "echo_ui",
+          "params": {
+            "payload": 21
+          },
+          "sentMs": 66946.551,
+          "rxMs": 66946.926,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 21,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.clear_highlight.status",
+          "method": "presentation_call",
+          "params": {
+            "operation": "get_operation_status",
+            "request": {
+              "operationId": 6
+            }
+          },
+          "sentMs": 66977.794,
+          "rxMs": 66978.272,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "action": "clear_highlight",
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "elementId": "controls.gain_control",
+                "operation": "perform_presentation_action",
+                "operationId": 6,
+                "status": "completed"
+              }
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#22",
+          "method": "echo_ui",
+          "params": {
+            "payload": 22
+          },
+          "sentMs": 67054.968,
+          "rxMs": 67055.345,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 22,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#23",
+          "method": "echo_ui",
+          "params": {
+            "payload": 23
+          },
+          "sentMs": 67149.572,
+          "rxMs": 67150.047,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 23,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#24",
+          "method": "echo_ui",
+          "params": {
+            "payload": 24
+          },
+          "sentMs": 67241.344,
+          "rxMs": 67241.788,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 24,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#25",
+          "method": "echo_ui",
+          "params": {
+            "payload": 25
+          },
+          "sentMs": 67352.019,
+          "rxMs": 67352.414,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 25,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#26",
+          "method": "echo_ui",
+          "params": {
+            "payload": 26
+          },
+          "sentMs": 67444.765,
+          "rxMs": 67445.327,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 26,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#27",
+          "method": "echo_ui",
+          "params": {
+            "payload": 27
+          },
+          "sentMs": 67553.877,
+          "rxMs": 67554.252,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 27,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#28",
+          "method": "echo_ui",
+          "params": {
+            "payload": 28
+          },
+          "sentMs": 67641.048,
+          "rxMs": 67641.967,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 28,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#29",
+          "method": "echo_ui",
+          "params": {
+            "payload": 29
+          },
+          "sentMs": 67756.309,
+          "rxMs": 67756.727,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 29,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#30",
+          "method": "echo_ui",
+          "params": {
+            "payload": 30
+          },
+          "sentMs": 67849.395,
+          "rxMs": 67849.744,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 30,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#31",
+          "method": "echo_ui",
+          "params": {
+            "payload": 31
+          },
+          "sentMs": 67942.246,
+          "rxMs": 67942.526,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 31,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#32",
+          "method": "echo_ui",
+          "params": {
+            "payload": 32
+          },
+          "sentMs": 68049.601,
+          "rxMs": 68049.959,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 32,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#33",
+          "method": "echo_ui",
+          "params": {
+            "payload": 33
+          },
+          "sentMs": 68144.263,
+          "rxMs": 68144.539,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 33,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#34",
+          "method": "echo_ui",
+          "params": {
+            "payload": 34
+          },
+          "sentMs": 68255.027,
+          "rxMs": 68255.37,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 34,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#35",
+          "method": "echo_ui",
+          "params": {
+            "payload": 35
+          },
+          "sentMs": 68348.755,
+          "rxMs": 68349.163,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 35,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#36",
+          "method": "echo_ui",
+          "params": {
+            "payload": 36
+          },
+          "sentMs": 68442.601,
+          "rxMs": 68442.907,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 36,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#37",
+          "method": "echo_ui",
+          "params": {
+            "payload": 37
+          },
+          "sentMs": 68551.854,
+          "rxMs": 68552.256,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 37,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#38",
+          "method": "echo_ui",
+          "params": {
+            "payload": 38
+          },
+          "sentMs": 68645.265,
+          "rxMs": 68645.593,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 38,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#39",
+          "method": "echo_ui",
+          "params": {
+            "payload": 39
+          },
+          "sentMs": 68752.402,
+          "rxMs": 68752.769,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 39,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#40",
+          "method": "echo_ui",
+          "params": {
+            "payload": 40
+          },
+          "sentMs": 68845.506,
+          "rxMs": 68845.831,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 40,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#41",
+          "method": "echo_ui",
+          "params": {
+            "payload": 41
+          },
+          "sentMs": 68940.802,
+          "rxMs": 68941.218,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 41,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#42",
+          "method": "echo_ui",
+          "params": {
+            "payload": 42
+          },
+          "sentMs": 69050.119,
+          "rxMs": 69050.766,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 42,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#43",
+          "method": "echo_ui",
+          "params": {
+            "payload": 43
+          },
+          "sentMs": 69144.668,
+          "rxMs": 69145.06,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 43,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#44",
+          "method": "echo_ui",
+          "params": {
+            "payload": 44
+          },
+          "sentMs": 69255.387,
+          "rxMs": 69255.743,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 44,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#45",
+          "method": "echo_ui",
+          "params": {
+            "payload": 45
+          },
+          "sentMs": 69348.925,
+          "rxMs": 69349.198,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 45,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#46",
+          "method": "echo_ui",
+          "params": {
+            "payload": 46
+          },
+          "sentMs": 69443.138,
+          "rxMs": 69443.479,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 46,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#47",
+          "method": "echo_ui",
+          "params": {
+            "payload": 47
+          },
+          "sentMs": 69553.54,
+          "rxMs": 69553.733,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 47,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#48",
+          "method": "echo_ui",
+          "params": {
+            "payload": 48
+          },
+          "sentMs": 69646.655,
+          "rxMs": 69647.008,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 48,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.echo_ui#49",
+          "method": "echo_ui",
+          "params": {
+            "payload": 49
+          },
+          "sentMs": 69754.634,
+          "rxMs": 69754.98,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 49,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "b.get_lifecycle_status",
+          "method": "presentation_call",
+          "params": {
+            "operation": "get_lifecycle_status",
+            "request": {}
+          },
+          "sentMs": 69849.088,
+          "rxMs": 69849.448,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "editorExists": false,
+                "editorVisible": false,
+                "nonTerminalOperations": 0,
+                "operationsAvailable": false
+              }
+            }
+          }
+        },
+        {
+          "label": "editor_open",
+          "method": "editor_open",
+          "params": {
+            "topmost": true
+          },
+          "sentMs": 69850.104,
+          "rxMs": 69859.435,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "contentScaleOffered": true,
+              "forwardedScale": null,
+              "monitorScale": 1.25,
+              "size": {
+                "h": 400,
+                "w": 600
+              },
+              "title": "KrateDemoProbe-29036",
+              "topmost": true
+            }
+          }
+        },
+        {
+          "label": "c.open",
+          "method": "presentation_call",
+          "params": {
+            "operation": "perform_presentation_action",
+            "request": {
+              "elementId": "controls.mode_popup",
+              "action": "open"
+            }
+          },
+          "sentMs": 70561.739,
+          "rxMs": 70562.135,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "operationId": 7,
+                "status": "accepted"
+              }
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#0",
+          "method": "echo_ui",
+          "params": {
+            "payload": 0
+          },
+          "sentMs": 70564.845,
+          "rxMs": 70565.164,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 0,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#1",
+          "method": "echo_ui",
+          "params": {
+            "payload": 1
+          },
+          "sentMs": 70674.658,
+          "rxMs": 70675.041,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 1,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#2",
+          "method": "echo_ui",
+          "params": {
+            "payload": 2
+          },
+          "sentMs": 70768.191,
+          "rxMs": 70768.46,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 2,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#3",
+          "method": "echo_ui",
+          "params": {
+            "payload": 3
+          },
+          "sentMs": 70862.796,
+          "rxMs": 70863.114,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 3,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#4",
+          "method": "echo_ui",
+          "params": {
+            "payload": 4
+          },
+          "sentMs": 70969.567,
+          "rxMs": 70969.86,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 4,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#5",
+          "method": "echo_ui",
+          "params": {
+            "payload": 5
+          },
+          "sentMs": 71063.448,
+          "rxMs": 71063.764,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 5,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#6",
+          "method": "echo_ui",
+          "params": {
+            "payload": 6
+          },
+          "sentMs": 71192.123,
+          "rxMs": 71192.899,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 6,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#7",
+          "method": "echo_ui",
+          "params": {
+            "payload": 7
+          },
+          "sentMs": 71265.775,
+          "rxMs": 71266.21,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 7,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#8",
+          "method": "echo_ui",
+          "params": {
+            "payload": 8
+          },
+          "sentMs": 71375.004,
+          "rxMs": 71375.306,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 8,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#9",
+          "method": "echo_ui",
+          "params": {
+            "payload": 9
+          },
+          "sentMs": 71470.219,
+          "rxMs": 71470.659,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 9,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#10",
+          "method": "echo_ui",
+          "params": {
+            "payload": 10
+          },
+          "sentMs": 71577.321,
+          "rxMs": 71577.639,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 10,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#11",
+          "method": "echo_ui",
+          "params": {
+            "payload": 11
+          },
+          "sentMs": 71674.125,
+          "rxMs": 71674.671,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 11,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#12",
+          "method": "echo_ui",
+          "params": {
+            "payload": 12
+          },
+          "sentMs": 71768.232,
+          "rxMs": 71768.503,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 12,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#13",
+          "method": "echo_ui",
+          "params": {
+            "payload": 13
+          },
+          "sentMs": 71861.363,
+          "rxMs": 71861.61,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 13,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#14",
+          "method": "echo_ui",
+          "params": {
+            "payload": 14
+          },
+          "sentMs": 71971.419,
+          "rxMs": 71971.771,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 14,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#15",
+          "method": "echo_ui",
+          "params": {
+            "payload": 15
+          },
+          "sentMs": 72064.161,
+          "rxMs": 72064.589,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 15,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#16",
+          "method": "echo_ui",
+          "params": {
+            "payload": 16
+          },
+          "sentMs": 72174.774,
+          "rxMs": 72175.188,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 16,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#17",
+          "method": "echo_ui",
+          "params": {
+            "payload": 17
+          },
+          "sentMs": 72265.99,
+          "rxMs": 72266.431,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 17,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#18",
+          "method": "echo_ui",
+          "params": {
+            "payload": 18
+          },
+          "sentMs": 72375.923,
+          "rxMs": 72376.363,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 18,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#19",
+          "method": "echo_ui",
+          "params": {
+            "payload": 19
+          },
+          "sentMs": 72471.66,
+          "rxMs": 72472.032,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 19,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.highlight",
+          "method": "presentation_call",
+          "params": {
+            "operation": "perform_presentation_action",
+            "request": {
+              "elementId": "controls.gain_control",
+              "action": "highlight"
+            }
+          },
+          "sentMs": 72564.727,
+          "rxMs": 72565.158,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "operationId": 8,
+                "status": "accepted"
+              }
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#20",
+          "method": "echo_ui",
+          "params": {
+            "payload": 20
+          },
+          "sentMs": 72564.875,
+          "rxMs": 72565.292,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 20,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.highlight.status",
+          "method": "presentation_call",
+          "params": {
+            "operation": "get_operation_status",
+            "request": {
+              "operationId": 8
+            }
+          },
+          "sentMs": 72626.563,
+          "rxMs": 72626.98,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "action": "highlight",
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "elementId": "controls.gain_control",
+                "operation": "perform_presentation_action",
+                "operationId": 8,
+                "status": "completed"
+              }
+            }
+          }
+        },
+        {
+          "label": "c.clear_highlight",
+          "method": "presentation_call",
+          "params": {
+            "operation": "perform_presentation_action",
+            "request": {
+              "elementId": "controls.gain_control",
+              "action": "clear_highlight"
+            }
+          },
+          "sentMs": 72627.006,
+          "rxMs": 72627.237,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "operationId": 9,
+                "status": "accepted"
+              }
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#21",
+          "method": "echo_ui",
+          "params": {
+            "payload": 21
+          },
+          "sentMs": 72674.051,
+          "rxMs": 72674.524,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 21,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.clear_highlight.status",
+          "method": "presentation_call",
+          "params": {
+            "operation": "get_operation_status",
+            "request": {
+              "operationId": 9
+            }
+          },
+          "sentMs": 72690.097,
+          "rxMs": 72690.561,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "action": "clear_highlight",
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "elementId": "controls.gain_control",
+                "operation": "perform_presentation_action",
+                "operationId": 9,
+                "status": "completed"
+              }
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#22",
+          "method": "echo_ui",
+          "params": {
+            "payload": 22
+          },
+          "sentMs": 72768.149,
+          "rxMs": 72768.743,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 22,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#23",
+          "method": "echo_ui",
+          "params": {
+            "payload": 23
+          },
+          "sentMs": 72861.516,
+          "rxMs": 72861.889,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 23,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#24",
+          "method": "echo_ui",
+          "params": {
+            "payload": 24
+          },
+          "sentMs": 72969.267,
+          "rxMs": 72969.605,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 24,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#25",
+          "method": "echo_ui",
+          "params": {
+            "payload": 25
+          },
+          "sentMs": 73061.978,
+          "rxMs": 73062.281,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 25,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#26",
+          "method": "echo_ui",
+          "params": {
+            "payload": 26
+          },
+          "sentMs": 73169.762,
+          "rxMs": 73170.163,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 26,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#27",
+          "method": "echo_ui",
+          "params": {
+            "payload": 27
+          },
+          "sentMs": 73262.221,
+          "rxMs": 73262.619,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 27,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#28",
+          "method": "echo_ui",
+          "params": {
+            "payload": 28
+          },
+          "sentMs": 73369.83,
+          "rxMs": 73370.344,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 28,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#29",
+          "method": "echo_ui",
+          "params": {
+            "payload": 29
+          },
+          "sentMs": 73465.361,
+          "rxMs": 73465.721,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 29,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#30",
+          "method": "echo_ui",
+          "params": {
+            "payload": 30
+          },
+          "sentMs": 73575.339,
+          "rxMs": 73575.841,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 30,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#31",
+          "method": "echo_ui",
+          "params": {
+            "payload": 31
+          },
+          "sentMs": 73668.969,
+          "rxMs": 73669.446,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 31,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#32",
+          "method": "echo_ui",
+          "params": {
+            "payload": 32
+          },
+          "sentMs": 73763.465,
+          "rxMs": 73763.809,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 32,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#33",
+          "method": "echo_ui",
+          "params": {
+            "payload": 33
+          },
+          "sentMs": 73873.969,
+          "rxMs": 73874.245,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 33,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#34",
+          "method": "echo_ui",
+          "params": {
+            "payload": 34
+          },
+          "sentMs": 73966.986,
+          "rxMs": 73967.357,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 34,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#35",
+          "method": "echo_ui",
+          "params": {
+            "payload": 35
+          },
+          "sentMs": 74074.415,
+          "rxMs": 74074.69,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 35,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#36",
+          "method": "echo_ui",
+          "params": {
+            "payload": 36
+          },
+          "sentMs": 74167.891,
+          "rxMs": 74168.115,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 36,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#37",
+          "method": "echo_ui",
+          "params": {
+            "payload": 37
+          },
+          "sentMs": 74274.788,
+          "rxMs": 74275.167,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 37,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#38",
+          "method": "echo_ui",
+          "params": {
+            "payload": 38
+          },
+          "sentMs": 74367.306,
+          "rxMs": 74367.653,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 38,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#39",
+          "method": "echo_ui",
+          "params": {
+            "payload": 39
+          },
+          "sentMs": 74462.427,
+          "rxMs": 74462.761,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 39,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#40",
+          "method": "echo_ui",
+          "params": {
+            "payload": 40
+          },
+          "sentMs": 74571.844,
+          "rxMs": 74572.083,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 40,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#41",
+          "method": "echo_ui",
+          "params": {
+            "payload": 41
+          },
+          "sentMs": 74666.616,
+          "rxMs": 74666.881,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 41,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#42",
+          "method": "echo_ui",
+          "params": {
+            "payload": 42
+          },
+          "sentMs": 74776.078,
+          "rxMs": 74776.531,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 42,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#43",
+          "method": "echo_ui",
+          "params": {
+            "payload": 43
+          },
+          "sentMs": 74869.587,
+          "rxMs": 74870.082,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 43,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#44",
+          "method": "echo_ui",
+          "params": {
+            "payload": 44
+          },
+          "sentMs": 74963.253,
+          "rxMs": 74963.514,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 44,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#45",
+          "method": "echo_ui",
+          "params": {
+            "payload": 45
+          },
+          "sentMs": 75073.405,
+          "rxMs": 75073.728,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 45,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#46",
+          "method": "echo_ui",
+          "params": {
+            "payload": 46
+          },
+          "sentMs": 75166.891,
+          "rxMs": 75167.155,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 46,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#47",
+          "method": "echo_ui",
+          "params": {
+            "payload": 47
+          },
+          "sentMs": 75276.34,
+          "rxMs": 75276.641,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 47,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#48",
+          "method": "echo_ui",
+          "params": {
+            "payload": 48
+          },
+          "sentMs": 75368.76,
+          "rxMs": 75369.091,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 48,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.echo_ui#49",
+          "method": "echo_ui",
+          "params": {
+            "payload": 49
+          },
+          "sentMs": 75461.53,
+          "rxMs": 75461.843,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "payload": 49,
+              "thread": "ui"
+            }
+          }
+        },
+        {
+          "label": "c.close",
+          "method": "presentation_call",
+          "params": {
+            "operation": "perform_presentation_action",
+            "request": {
+              "elementId": "controls.mode_popup",
+              "action": "close"
+            }
+          },
+          "sentMs": 75569.89,
+          "rxMs": 75570.27,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "operationId": 10,
+                "status": "accepted"
+              }
+            }
+          }
+        },
+        {
+          "label": "c.close.status",
+          "method": "presentation_call",
+          "params": {
+            "operation": "get_operation_status",
+            "request": {
+              "operationId": 10
+            }
+          },
+          "sentMs": 75632.934,
+          "rxMs": 75633.328,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "action": "close",
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "elementId": "controls.mode_popup",
+                "operation": "perform_presentation_action",
+                "operationId": 10,
+                "status": "completed"
+              }
+            }
+          }
+        },
+        {
+          "label": "tooltip.show",
+          "method": "presentation_call",
+          "params": {
+            "operation": "perform_presentation_action",
+            "request": {
+              "elementId": "controls.gain_control.tooltip",
+              "action": "show_tooltip"
+            }
+          },
+          "sentMs": 76418.379,
+          "rxMs": 76418.751,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "operationId": 11,
+                "status": "accepted"
+              }
+            }
+          }
+        },
+        {
+          "label": "tooltip.show.status",
+          "method": "presentation_call",
+          "params": {
+            "operation": "get_operation_status",
+            "request": {
+              "operationId": 11
+            }
+          },
+          "sentMs": 76475.791,
+          "rxMs": 76476.267,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "action": "show_tooltip",
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "elementId": "controls.gain_control.tooltip",
+                "operation": "perform_presentation_action",
+                "operationId": 11,
+                "status": "completed"
+              }
+            }
+          }
+        },
+        {
+          "label": "tooltip.hide",
+          "method": "presentation_call",
+          "params": {
+            "operation": "perform_presentation_action",
+            "request": {
+              "elementId": "controls.gain_control.tooltip",
+              "action": "hide_tooltip"
+            }
+          },
+          "sentMs": 78497.757,
+          "rxMs": 78498.155,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "operationId": 12,
+                "status": "accepted"
+              }
+            }
+          }
+        },
+        {
+          "label": "tooltip.hide.status",
+          "method": "presentation_call",
+          "params": {
+            "operation": "get_operation_status",
+            "request": {
+              "operationId": 12
+            }
+          },
+          "sentMs": 78560.58,
+          "rxMs": 78561.009,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "action": "hide_tooltip",
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "elementId": "controls.gain_control.tooltip",
+                "operation": "perform_presentation_action",
+                "operationId": 12,
+                "status": "completed"
+              }
+            }
+          }
+        },
+        {
+          "label": "stop",
+          "method": "stop",
+          "params": {},
+          "sentMs": 78561.182,
+          "rxMs": 78671.576,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-ZmKfa6\\appdata",
+              "appDataListing": [],
+              "errors": [],
+              "steps": [
+                {
+                  "name": "note_offs",
+                  "ns": "53570784121500",
+                  "skipped": "no process loop ran: no note sent, no block, no WAV",
+                  "step": 1,
+                  "thread": "ui"
+                },
+                {
+                  "name": "two_blocks",
+                  "ns": "53570784141900",
+                  "skipped": "no process loop ran: no note sent, no block, no WAV",
+                  "step": 2,
+                  "thread": "ui"
+                },
+                {
+                  "name": "wav_closed",
+                  "ns": "53570784154300",
+                  "skipped": "no process loop ran: no note sent, no block, no WAV",
+                  "step": 3,
+                  "thread": "ui"
+                },
+                {
+                  "name": "processing_off_inactive",
+                  "ns": "53570784171000",
+                  "setActive": 0,
+                  "setProcessing": -2147467263,
+                  "step": 4,
+                  "thread": "ui"
+                },
+                {
+                  "name": "editor_closed",
+                  "ns": "53570794403400",
+                  "result": {
+                    "closed": true,
+                    "closedByWindowBefore": false
+                  },
+                  "step": 5,
+                  "thread": "ui"
+                },
+                {
+                  "name": "plug_provider_released",
+                  "ns": "53570893395400",
+                  "step": 6,
+                  "thread": "ui"
+                }
+              ],
+              "strayStdoutBytes": 0
+            }
+          }
+        }
+      ],
+      "notifications": [
+        {
+          "tMs": 61035.154,
+          "event": {
+            "elementId": "controls.gain_control",
+            "operationId": 2,
+            "sequence": 1,
+            "state": {
+              "available": true,
+              "highlighted": {
+                "persistent": true,
+                "style": "demo_focus"
+              },
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53553257442800,
+          "thread": "ui"
+        },
+        {
+          "tMs": 61035.274,
+          "event": {
+            "elementId": "probe.native_popup",
+            "operationId": 2,
+            "sequence": 2,
+            "state": {
+              "available": true,
+              "open": true,
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53553257564500,
+          "thread": "ui"
+        },
+        {
+          "tMs": 61035.294,
+          "event": {
+            "operationId": 2,
+            "sequence": 3,
+            "status": "completed",
+            "type": "action_completed"
+          },
+          "tNs": 53553257603700,
+          "thread": "ui"
+        },
+        {
+          "tMs": 61096.851,
+          "event": {
+            "elementId": "controls.gain_control",
+            "operationId": 3,
+            "sequence": 4,
+            "state": {
+              "available": true,
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53553319260400,
+          "thread": "ui"
+        },
+        {
+          "tMs": 61096.947,
+          "event": {
+            "operationId": 3,
+            "sequence": 5,
+            "status": "completed",
+            "type": "action_completed"
+          },
+          "tNs": 53553319365500,
+          "thread": "ui"
+        },
+        {
+          "tMs": 64016.696,
+          "event": {
+            "elementId": "probe.native_popup",
+            "operationId": 1,
+            "sequence": 6,
+            "state": {
+              "available": true,
+              "open": false,
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53556239189500,
+          "thread": "ui"
+        },
+        {
+          "tMs": 64016.78,
+          "event": {
+            "operationId": 1,
+            "sequence": 7,
+            "status": "completed",
+            "type": "action_completed"
+          },
+          "tNs": 53556239261500,
+          "thread": "ui"
+        },
+        {
+          "tMs": 64857.62,
+          "event": {
+            "elementId": "probe.generic_popup",
+            "operationId": 4,
+            "sequence": 8,
+            "state": {
+              "available": true,
+              "open": true,
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53557079981100,
+          "thread": "ui"
+        },
+        {
+          "tMs": 64857.72,
+          "event": {
+            "operationId": 4,
+            "sequence": 9,
+            "status": "completed",
+            "type": "action_completed"
+          },
+          "tNs": 53557080061200,
+          "thread": "ui"
+        },
+        {
+          "tMs": 66867.605,
+          "event": {
+            "elementId": "controls.gain_control",
+            "operationId": 5,
+            "sequence": 10,
+            "state": {
+              "available": true,
+              "highlighted": {
+                "persistent": true,
+                "style": "demo_focus"
+              },
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53559090041500,
+          "thread": "ui"
+        },
+        {
+          "tMs": 66867.68,
+          "event": {
+            "operationId": 5,
+            "sequence": 11,
+            "status": "completed",
+            "type": "action_completed"
+          },
+          "tNs": 53559090152500,
+          "thread": "ui"
+        },
+        {
+          "tMs": 66930.981,
+          "event": {
+            "elementId": "controls.gain_control",
+            "operationId": 6,
+            "sequence": 12,
+            "state": {
+              "available": true,
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53559153465500,
+          "thread": "ui"
+        },
+        {
+          "tMs": 66931.06,
+          "event": {
+            "operationId": 6,
+            "sequence": 13,
+            "status": "completed",
+            "type": "action_completed"
+          },
+          "tNs": 53559153580400,
+          "thread": "ui"
+        },
+        {
+          "tMs": 70565.085,
+          "event": {
+            "elementId": "controls.mode_popup",
+            "operationId": 7,
+            "sequence": 14,
+            "state": {
+              "available": true,
+              "open": true,
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53562787632600,
+          "thread": "ui"
+        },
+        {
+          "tMs": 70565.14,
+          "event": {
+            "operationId": 7,
+            "sequence": 15,
+            "status": "completed",
+            "type": "action_completed"
+          },
+          "tNs": 53562787691100,
+          "thread": "ui"
+        },
+        {
+          "tMs": 72580.256,
+          "event": {
+            "elementId": "controls.gain_control",
+            "operationId": 8,
+            "sequence": 16,
+            "state": {
+              "available": true,
+              "highlighted": {
+                "persistent": true,
+                "style": "demo_focus"
+              },
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53564802732800,
+          "thread": "ui"
+        },
+        {
+          "tMs": 72580.314,
+          "event": {
+            "operationId": 8,
+            "sequence": 17,
+            "status": "completed",
+            "type": "action_completed"
+          },
+          "tNs": 53564802845800,
+          "thread": "ui"
+        },
+        {
+          "tMs": 72642.858,
+          "event": {
+            "elementId": "controls.gain_control",
+            "operationId": 9,
+            "sequence": 18,
+            "state": {
+              "available": true,
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53564865294500,
+          "thread": "ui"
+        },
+        {
+          "tMs": 72642.936,
+          "event": {
+            "operationId": 9,
+            "sequence": 19,
+            "status": "completed",
+            "type": "action_completed"
+          },
+          "tNs": 53564865402400,
+          "thread": "ui"
+        },
+        {
+          "tMs": 75586.28,
+          "event": {
+            "elementId": "controls.mode_popup",
+            "operationId": 10,
+            "sequence": 20,
+            "state": {
+              "available": true,
+              "open": false,
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53567808568400,
+          "thread": "ui"
+        },
+        {
+          "tMs": 75586.295,
+          "event": {
+            "operationId": 10,
+            "sequence": 21,
+            "status": "completed",
+            "type": "action_completed"
+          },
+          "tNs": 53567808660400,
+          "thread": "ui"
+        },
+        {
+          "tMs": 76431.985,
+          "event": {
+            "elementId": "controls.gain_control.tooltip",
+            "operationId": 11,
+            "sequence": 22,
+            "state": {
+              "available": true,
+              "tooltipVisible": true,
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53568654391700,
+          "thread": "ui"
+        },
+        {
+          "tMs": 76432,
+          "event": {
+            "operationId": 11,
+            "sequence": 23,
+            "status": "completed",
+            "type": "action_completed"
+          },
+          "tNs": 53568654473900,
+          "thread": "ui"
+        },
+        {
+          "tMs": 78499.553,
+          "event": {
+            "elementId": "controls.gain_control.tooltip",
+            "operationId": 12,
+            "sequence": 24,
+            "state": {
+              "available": true,
+              "tooltipVisible": false,
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53570722007000,
+          "thread": "ui"
+        },
+        {
+          "tMs": 78499.643,
+          "event": {
+            "operationId": 12,
+            "sequence": 25,
+            "status": "completed",
+            "type": "action_completed"
+          },
+          "tNs": 53570722088200,
+          "thread": "ui"
+        }
+      ]
+    },
+    {
+      "name": "standard-2",
+      "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3",
+      "workDir": "F:\\tmp\\krate-demo-phase3\\lane-w\\2026-12-17T01-26-54-775Z\\standard-2",
+      "launchError": null,
+      "ready": {
+        "log": "F:\\tmp\\krate-demo-phase3\\lane-w\\2026-12-17T01-26-54-775Z\\standard-2\\spike-log.jsonl",
+        "mode": "window",
+        "pid": 15940,
+        "port": null,
+        "threads": {
+          "ipc": 18824,
+          "ui": 43048
+        },
+        "transport": "stdio"
+      },
+      "title": "KrateDemoProbe-15940",
+      "windowMeasurements": [
+        {
+          "when": "FR-060 sequence",
+          "tMs": 79629.314,
+          "info": {
+            "found": true,
+            "client": {
+              "x": 9,
+              "y": 38,
+              "w": 600,
+              "h": 400
+            },
+            "monitor": {
+              "left": 0,
+              "top": 0,
+              "right": 2560,
+              "bottom": 1600,
+              "primary": true
+            },
+            "dpi": 120
+          },
+          "region": {
+            "x": 9,
+            "y": 38,
+            "w": 600,
+            "h": 400
+          }
+        }
+      ],
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "tMs": 84235.486
+      },
+      "stopSent": true,
+      "kills": [],
+      "crashed": false,
+      "waitedForUi": [],
+      "strayStdout": {
+        "bytes": 0,
+        "lines": 0
+      },
+      "probeRootRemovedBySpike": true,
+      "spikeStderr": "",
+      "calls": [
+        {
+          "label": "load",
+          "method": "load",
+          "params": {
+            "modulePath": "F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\KrateDemoFixture.vst3"
+          },
+          "sentMs": 78743.464,
+          "rxMs": 78843.098,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "classInfo": {
+                "category": "Audio Module Class",
+                "cid": "E6E4FE57C136AA06A827A45704697E0B",
+                "name": "KrateDemoFixture",
+                "sdkVersion": "VST 3.8.1",
+                "vendor": "Krate Audio",
+                "version": "0.1.0"
+              },
+              "controllerCid": "DB324AFEF51EC578CDAF77B05D1334DE",
+              "loadNs": 98437900,
+              "moduleInfoPath": "F:/projects/iterum/build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/Resources/moduleinfo.json",
+              "paramCount": 2,
+              "setupCalls": [
+                {
+                  "call": "SpikePlugProvider::initializeWithLogging",
+                  "ns": "53571064886900",
+                  "thread": "ui",
+                  "tresult": 0
+                },
+                {
+                  "call": "IEditController::setComponentHandler",
+                  "ns": "53571064958500",
+                  "thread": "ui",
+                  "tresult": 0
+                },
+                {
+                  "call": "IComponent::getState",
+                  "ns": "53571065006600",
+                  "thread": "ui",
+                  "tresult": 0
+                },
+                {
+                  "call": "IEditController::setComponentState",
+                  "ns": "53571065047500",
+                  "thread": "ui",
+                  "tresult": 0
+                },
+                {
+                  "call": "IComponent::activateBus(kEvent, kInput, 0) skipped: no event input bus",
+                  "ns": "53571065064900",
+                  "thread": "ui",
+                  "tresult": 0
+                },
+                {
+                  "call": "IComponent::activateBus(kAudio, kOutput, 0, true)",
+                  "ns": "53571065083400",
+                  "thread": "ui",
+                  "tresult": 0
+                },
+                {
+                  "call": "IAudioProcessor::setupProcessing",
+                  "ns": "53571065100300",
+                  "thread": "ui",
+                  "tresult": 0
+                },
+                {
+                  "call": "IComponent::setActive(true)",
+                  "ns": "53571065116400",
+                  "thread": "ui",
+                  "tresult": 0
+                },
+                {
+                  "call": "IAudioProcessor::setProcessing(true)",
+                  "ns": "53571065132000",
+                  "thread": "ui",
+                  "tresult": -2147467263
+                }
+              ]
+            }
+          }
+        },
+        {
+          "label": "presentation_supported",
+          "method": "presentation_supported",
+          "params": {},
+          "sentMs": 78843.112,
+          "rxMs": 78843.495,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "supported": true
+            }
+          }
+        },
+        {
+          "label": "standard.get_presentation_schema",
+          "method": "presentation_call",
+          "params": {
+            "operation": "get_presentation_schema",
+            "request": {}
+          },
+          "sentMs": 78843.542,
+          "rxMs": 78844.154,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "actionTypes": [
+                  "select",
+                  "open",
+                  "close",
+                  "highlight",
+                  "clear_highlight",
+                  "show_tooltip",
+                  "hide_tooltip"
+                ],
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "capabilities": [
+                  "tab_selection",
+                  "popup_control",
+                  "highlighting",
+                  "tooltip_control",
+                  "state_inspection",
+                  "state_restoration",
+                  "async_completion",
+                  "event_notifications"
+                ],
+                "elements": [
+                  {
+                    "actions": [
+                      "select",
+                      "highlight",
+                      "clear_highlight"
+                    ],
+                    "default": {
+                      "selected": true
+                    },
+                    "id": "main.controls_tab",
+                    "label": "Controls",
+                    "type": "tab"
+                  },
+                  {
+                    "actions": [
+                      "select",
+                      "highlight",
+                      "clear_highlight"
+                    ],
+                    "default": {
+                      "selected": false
+                    },
+                    "id": "main.about_tab",
+                    "label": "About",
+                    "type": "tab"
+                  },
+                  {
+                    "actions": [
+                      "open",
+                      "close",
+                      "highlight",
+                      "clear_highlight"
+                    ],
+                    "id": "controls.mode_popup",
+                    "label": "Mode",
+                    "parent": "main.controls_tab",
+                    "type": "popup"
+                  },
+                  {
+                    "actions": [
+                      "highlight",
+                      "clear_highlight"
+                    ],
+                    "id": "controls.gain_control",
+                    "label": "Gain",
+                    "parent": "main.controls_tab",
+                    "relatedParameters": [
+                      "gain"
+                    ],
+                    "type": "control"
+                  },
+                  {
+                    "actions": [
+                      "show_tooltip",
+                      "hide_tooltip"
+                    ],
+                    "id": "controls.gain_control.tooltip",
+                    "label": "Gain tooltip",
+                    "parent": "controls.gain_control",
+                    "type": "tooltip"
+                  }
+                ],
+                "highlightStyles": [
+                  "demo_focus"
+                ],
+                "pluginId": "krate_demo_fixture",
+                "schemaGeneration": 1,
+                "schemaRevision": 1
+              }
+            }
+          }
+        },
+        {
+          "label": "editor_open",
+          "method": "editor_open",
+          "params": {
+            "topmost": true
+          },
+          "sentMs": 78844.226,
+          "rxMs": 78871.595,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "contentScaleOffered": true,
+              "forwardedScale": null,
+              "monitorScale": 1.25,
+              "size": {
+                "h": 400,
+                "w": 600
+              },
+              "title": "KrateDemoProbe-15940",
+              "topmost": true
+            }
+          }
+        },
+        {
+          "label": "fr060.select.main.about_tab",
+          "method": "presentation_call",
+          "params": {
+            "operation": "perform_presentation_action",
+            "request": {
+              "elementId": "main.about_tab",
+              "action": "select"
+            }
+          },
+          "sentMs": 79629.341,
+          "rxMs": 79629.69,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "operationId": 1,
+                "status": "accepted"
+              }
+            }
+          }
+        },
+        {
+          "label": "fr060.select.main.about_tab.status",
+          "method": "presentation_call",
+          "params": {
+            "operation": "get_operation_status",
+            "request": {
+              "operationId": 1
+            }
+          },
+          "sentMs": 79692.893,
+          "rxMs": 79693.372,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "action": "select",
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "elementId": "main.about_tab",
+                "operation": "perform_presentation_action",
+                "operationId": 1,
+                "status": "completed"
+              }
+            }
+          }
+        },
+        {
+          "label": "fr060.select.main.controls_tab",
+          "method": "presentation_call",
+          "params": {
+            "operation": "perform_presentation_action",
+            "request": {
+              "elementId": "main.controls_tab",
+              "action": "select"
+            }
+          },
+          "sentMs": 79693.424,
+          "rxMs": 79693.564,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "operationId": 2,
+                "status": "accepted"
+              }
+            }
+          }
+        },
+        {
+          "label": "fr060.select.main.controls_tab.status",
+          "method": "presentation_call",
+          "params": {
+            "operation": "get_operation_status",
+            "request": {
+              "operationId": 2
+            }
+          },
+          "sentMs": 79755.779,
+          "rxMs": 79756.075,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "action": "select",
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "elementId": "main.controls_tab",
+                "operation": "perform_presentation_action",
+                "operationId": 2,
+                "status": "completed"
+              }
+            }
+          }
+        },
+        {
+          "label": "fr060.open.controls.mode_popup",
+          "method": "presentation_call",
+          "params": {
+            "operation": "perform_presentation_action",
+            "request": {
+              "elementId": "controls.mode_popup",
+              "action": "open"
+            }
+          },
+          "sentMs": 79756.109,
+          "rxMs": 79756.254,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "operationId": 3,
+                "status": "accepted"
+              }
+            }
+          }
+        },
+        {
+          "label": "fr060.open.controls.mode_popup.status",
+          "method": "presentation_call",
+          "params": {
+            "operation": "get_operation_status",
+            "request": {
+              "operationId": 3
+            }
+          },
+          "sentMs": 79816.356,
+          "rxMs": 79816.664,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "action": "open",
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "elementId": "controls.mode_popup",
+                "operation": "perform_presentation_action",
+                "operationId": 3,
+                "status": "completed"
+              }
+            }
+          }
+        },
+        {
+          "label": "fr060.close.controls.mode_popup",
+          "method": "presentation_call",
+          "params": {
+            "operation": "perform_presentation_action",
+            "request": {
+              "elementId": "controls.mode_popup",
+              "action": "close"
+            }
+          },
+          "sentMs": 79816.699,
+          "rxMs": 79816.951,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "operationId": 4,
+                "status": "accepted"
+              }
+            }
+          }
+        },
+        {
+          "label": "fr060.close.controls.mode_popup.status",
+          "method": "presentation_call",
+          "params": {
+            "operation": "get_operation_status",
+            "request": {
+              "operationId": 4
+            }
+          },
+          "sentMs": 79879.308,
+          "rxMs": 79879.69,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "action": "close",
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "elementId": "controls.mode_popup",
+                "operation": "perform_presentation_action",
+                "operationId": 4,
+                "status": "completed"
+              }
+            }
+          }
+        },
+        {
+          "label": "fr060.highlight.controls.gain_control",
+          "method": "presentation_call",
+          "params": {
+            "operation": "perform_presentation_action",
+            "request": {
+              "elementId": "controls.gain_control",
+              "action": "highlight"
+            }
+          },
+          "sentMs": 79879.731,
+          "rxMs": 79879.934,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "operationId": 5,
+                "status": "accepted"
+              }
+            }
+          }
+        },
+        {
+          "label": "fr060.highlight.controls.gain_control.status",
+          "method": "presentation_call",
+          "params": {
+            "operation": "get_operation_status",
+            "request": {
+              "operationId": 5
+            }
+          },
+          "sentMs": 79940.371,
+          "rxMs": 79940.784,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "action": "highlight",
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "elementId": "controls.gain_control",
+                "operation": "perform_presentation_action",
+                "operationId": 5,
+                "status": "completed"
+              }
+            }
+          }
+        },
+        {
+          "label": "fr060.clear_highlight.controls.gain_control",
+          "method": "presentation_call",
+          "params": {
+            "operation": "perform_presentation_action",
+            "request": {
+              "elementId": "controls.gain_control",
+              "action": "clear_highlight"
+            }
+          },
+          "sentMs": 81954.646,
+          "rxMs": 81955.055,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "operationId": 6,
+                "status": "accepted"
+              }
+            }
+          }
+        },
+        {
+          "label": "fr060.clear_highlight.controls.gain_control.status",
+          "method": "presentation_call",
+          "params": {
+            "operation": "get_operation_status",
+            "request": {
+              "operationId": 6
+            }
+          },
+          "sentMs": 82009.484,
+          "rxMs": 82009.861,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "action": "clear_highlight",
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "elementId": "controls.gain_control",
+                "operation": "perform_presentation_action",
+                "operationId": 6,
+                "status": "completed"
+              }
+            }
+          }
+        },
+        {
+          "label": "fr060.show_tooltip.controls.gain_control.tooltip",
+          "method": "presentation_call",
+          "params": {
+            "operation": "perform_presentation_action",
+            "request": {
+              "elementId": "controls.gain_control.tooltip",
+              "action": "show_tooltip"
+            }
+          },
+          "sentMs": 82009.901,
+          "rxMs": 82010.075,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "operationId": 7,
+                "status": "accepted"
+              }
+            }
+          }
+        },
+        {
+          "label": "fr060.show_tooltip.controls.gain_control.tooltip.status",
+          "method": "presentation_call",
+          "params": {
+            "operation": "get_operation_status",
+            "request": {
+              "operationId": 7
+            }
+          },
+          "sentMs": 82071.599,
+          "rxMs": 82071.99,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "action": "show_tooltip",
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "elementId": "controls.gain_control.tooltip",
+                "operation": "perform_presentation_action",
+                "operationId": 7,
+                "status": "completed"
+              }
+            }
+          }
+        },
+        {
+          "label": "fr060.hide_tooltip.controls.gain_control.tooltip",
+          "method": "presentation_call",
+          "params": {
+            "operation": "perform_presentation_action",
+            "request": {
+              "elementId": "controls.gain_control.tooltip",
+              "action": "hide_tooltip"
+            }
+          },
+          "sentMs": 84070.901,
+          "rxMs": 84071.398,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "operationId": 8,
+                "status": "accepted"
+              }
+            }
+          }
+        },
+        {
+          "label": "fr060.hide_tooltip.controls.gain_control.tooltip.status",
+          "method": "presentation_call",
+          "params": {
+            "operation": "get_operation_status",
+            "request": {
+              "operationId": 8
+            }
+          },
+          "sentMs": 84129.503,
+          "rxMs": 84129.966,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "entryThread": "ipc",
+              "response": {
+                "action": "hide_tooltip",
+                "apiVersion": {
+                  "major": 1,
+                  "minor": 0
+                },
+                "elementId": "controls.gain_control.tooltip",
+                "operation": "perform_presentation_action",
+                "operationId": 8,
+                "status": "completed"
+              }
+            }
+          }
+        },
+        {
+          "label": "stop",
+          "method": "stop",
+          "params": {},
+          "sentMs": 84130.066,
+          "rxMs": 84209.051,
+          "outcome": {
+            "kind": "result",
+            "result": {
+              "appData": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-appdata-8WSTEv\\appdata",
+              "appDataListing": [],
+              "errors": [],
+              "steps": [
+                {
+                  "name": "note_offs",
+                  "ns": "53576352878900",
+                  "skipped": "no process loop ran: no note sent, no block, no WAV",
+                  "step": 1,
+                  "thread": "ui"
+                },
+                {
+                  "name": "two_blocks",
+                  "ns": "53576352894800",
+                  "skipped": "no process loop ran: no note sent, no block, no WAV",
+                  "step": 2,
+                  "thread": "ui"
+                },
+                {
+                  "name": "wav_closed",
+                  "ns": "53576352905700",
+                  "skipped": "no process loop ran: no note sent, no block, no WAV",
+                  "step": 3,
+                  "thread": "ui"
+                },
+                {
+                  "name": "processing_off_inactive",
+                  "ns": "53576352918300",
+                  "setActive": 0,
+                  "setProcessing": -2147467263,
+                  "step": 4,
+                  "thread": "ui"
+                },
+                {
+                  "name": "editor_closed",
+                  "ns": "53576360123100",
+                  "result": {
+                    "closed": true,
+                    "closedByWindowBefore": false
+                  },
+                  "step": 5,
+                  "thread": "ui"
+                },
+                {
+                  "name": "plug_provider_released",
+                  "ns": "53576431037900",
+                  "step": 6,
+                  "thread": "ui"
+                }
+              ],
+              "strayStdoutBytes": 0
+            }
+          }
+        }
+      ],
+      "notifications": [
+        {
+          "tMs": 79631.568,
+          "event": {
+            "elementId": "main.controls_tab",
+            "operationId": 1,
+            "sequence": 1,
+            "state": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53571854103500,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79631.619,
+          "event": {
+            "elementId": "main.about_tab",
+            "operationId": 1,
+            "sequence": 2,
+            "state": {
+              "available": true,
+              "selected": true,
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53571854173800,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79631.626,
+          "event": {
+            "elementId": "main.about_tab",
+            "operationId": 1,
+            "sequence": 3,
+            "state": {
+              "available": true,
+              "selected": true,
+              "visible": true
+            },
+            "type": "selected_tab_changed"
+          },
+          "tNs": 53571854201500,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79631.631,
+          "event": {
+            "elementId": "controls.mode_popup",
+            "operationId": 1,
+            "sequence": 4,
+            "state": {
+              "available": false,
+              "open": false,
+              "visible": false
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53571854225000,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79631.659,
+          "event": {
+            "elementId": "controls.mode_popup",
+            "operationId": 1,
+            "sequence": 5,
+            "state": {
+              "available": false,
+              "open": false,
+              "visible": false
+            },
+            "type": "element_visibility_changed"
+          },
+          "tNs": 53571854246000,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79631.664,
+          "event": {
+            "elementId": "controls.gain_control",
+            "operationId": 1,
+            "sequence": 6,
+            "state": {
+              "available": false,
+              "visible": false
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53571854267200,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79631.669,
+          "event": {
+            "elementId": "controls.gain_control",
+            "operationId": 1,
+            "sequence": 7,
+            "state": {
+              "available": false,
+              "visible": false
+            },
+            "type": "element_visibility_changed"
+          },
+          "tNs": 53571854287800,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79631.692,
+          "event": {
+            "elementId": "controls.gain_control.tooltip",
+            "operationId": 1,
+            "sequence": 8,
+            "state": {
+              "available": false,
+              "tooltipVisible": false,
+              "visible": false
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53571854308800,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79631.714,
+          "event": {
+            "elementId": "controls.gain_control.tooltip",
+            "operationId": 1,
+            "sequence": 9,
+            "state": {
+              "available": false,
+              "tooltipVisible": false,
+              "visible": false
+            },
+            "type": "element_visibility_changed"
+          },
+          "tNs": 53571854339300,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79631.739,
+          "event": {
+            "operationId": 1,
+            "sequence": 10,
+            "status": "completed",
+            "type": "action_completed"
+          },
+          "tNs": 53571854364900,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79708.188,
+          "event": {
+            "elementId": "main.controls_tab",
+            "operationId": 2,
+            "sequence": 11,
+            "state": {
+              "available": true,
+              "selected": true,
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53571930600400,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79708.292,
+          "event": {
+            "elementId": "main.controls_tab",
+            "operationId": 2,
+            "sequence": 12,
+            "state": {
+              "available": true,
+              "selected": true,
+              "visible": true
+            },
+            "type": "selected_tab_changed"
+          },
+          "tNs": 53571930681600,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79708.3,
+          "event": {
+            "elementId": "main.about_tab",
+            "operationId": 2,
+            "sequence": 13,
+            "state": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53571930710500,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79708.306,
+          "event": {
+            "elementId": "controls.mode_popup",
+            "operationId": 2,
+            "sequence": 14,
+            "state": {
+              "available": true,
+              "open": false,
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53571930734400,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79708.311,
+          "event": {
+            "elementId": "controls.mode_popup",
+            "operationId": 2,
+            "sequence": 15,
+            "state": {
+              "available": true,
+              "open": false,
+              "visible": true
+            },
+            "type": "element_visibility_changed"
+          },
+          "tNs": 53571930757600,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79708.318,
+          "event": {
+            "elementId": "controls.gain_control",
+            "operationId": 2,
+            "sequence": 16,
+            "state": {
+              "available": true,
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53571930779400,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79708.323,
+          "event": {
+            "elementId": "controls.gain_control",
+            "operationId": 2,
+            "sequence": 17,
+            "state": {
+              "available": true,
+              "visible": true
+            },
+            "type": "element_visibility_changed"
+          },
+          "tNs": 53571930800900,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79708.328,
+          "event": {
+            "elementId": "controls.gain_control.tooltip",
+            "operationId": 2,
+            "sequence": 18,
+            "state": {
+              "available": true,
+              "tooltipVisible": false,
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53571930822600,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79708.333,
+          "event": {
+            "elementId": "controls.gain_control.tooltip",
+            "operationId": 2,
+            "sequence": 19,
+            "state": {
+              "available": true,
+              "tooltipVisible": false,
+              "visible": true
+            },
+            "type": "element_visibility_changed"
+          },
+          "tNs": 53571930847900,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79708.339,
+          "event": {
+            "operationId": 2,
+            "sequence": 20,
+            "status": "completed",
+            "type": "action_completed"
+          },
+          "tNs": 53571930870600,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79770.965,
+          "event": {
+            "elementId": "controls.mode_popup",
+            "operationId": 3,
+            "sequence": 21,
+            "state": {
+              "available": true,
+              "open": true,
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53571993422100,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79771.026,
+          "event": {
+            "operationId": 3,
+            "sequence": 22,
+            "status": "completed",
+            "type": "action_completed"
+          },
+          "tNs": 53571993506600,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79832.403,
+          "event": {
+            "elementId": "controls.mode_popup",
+            "operationId": 4,
+            "sequence": 23,
+            "state": {
+              "available": true,
+              "open": false,
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53572054848800,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79832.465,
+          "event": {
+            "operationId": 4,
+            "sequence": 24,
+            "status": "completed",
+            "type": "action_completed"
+          },
+          "tNs": 53572054939300,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79894.697,
+          "event": {
+            "elementId": "controls.gain_control",
+            "operationId": 5,
+            "sequence": 25,
+            "state": {
+              "available": true,
+              "highlighted": {
+                "persistent": true,
+                "style": "demo_focus"
+              },
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53572117137800,
+          "thread": "ui"
+        },
+        {
+          "tMs": 79894.761,
+          "event": {
+            "operationId": 5,
+            "sequence": 26,
+            "status": "completed",
+            "type": "action_completed"
+          },
+          "tNs": 53572117234100,
+          "thread": "ui"
+        },
+        {
+          "tMs": 81963.613,
+          "event": {
+            "elementId": "controls.gain_control",
+            "operationId": 6,
+            "sequence": 27,
+            "state": {
+              "available": true,
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53574185997700,
+          "thread": "ui"
+        },
+        {
+          "tMs": 81963.693,
+          "event": {
+            "operationId": 6,
+            "sequence": 28,
+            "status": "completed",
+            "type": "action_completed"
+          },
+          "tNs": 53574186112800,
+          "thread": "ui"
+        },
+        {
+          "tMs": 82025.004,
+          "event": {
+            "elementId": "controls.gain_control.tooltip",
+            "operationId": 7,
+            "sequence": 29,
+            "state": {
+              "available": true,
+              "tooltipVisible": true,
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53574247400700,
+          "thread": "ui"
+        },
+        {
+          "tMs": 82025.093,
+          "event": {
+            "operationId": 7,
+            "sequence": 30,
+            "status": "completed",
+            "type": "action_completed"
+          },
+          "tNs": 53574247511600,
+          "thread": "ui"
+        },
+        {
+          "tMs": 84083.75,
+          "event": {
+            "elementId": "controls.gain_control.tooltip",
+            "operationId": 8,
+            "sequence": 31,
+            "state": {
+              "available": true,
+              "tooltipVisible": false,
+              "visible": true
+            },
+            "type": "presentation_state_changed"
+          },
+          "tNs": 53576306137600,
+          "thread": "ui"
+        },
+        {
+          "tMs": 84083.826,
+          "event": {
+            "operationId": 8,
+            "sequence": 32,
+            "status": "completed",
+            "type": "action_completed"
+          },
+          "tNs": 53576306240700,
+          "thread": "ui"
+        }
+      ]
+    }
+  ],
+  "probeSchema": {
+    "elementIds": [
+      "main.controls_tab",
+      "main.about_tab",
+      "controls.mode_popup",
+      "controls.gain_control",
+      "controls.gain_control.tooltip",
+      "probe.native_popup",
+      "probe.generic_popup"
+    ],
+    "count": 7,
+    "sevenWithProbeIds": true
+  },
+  "wrongStateRow": {
+    "params": {
+      "afterMs": 5000,
+      "close": "close_editor"
+    },
+    "expected": -32010,
+    "outcome": "error",
+    "code": -32010,
+    "pass": true
+  },
+  "firstEditorOpen": {
+    "outcome": "result",
+    "result": {
+      "contentScaleOffered": true,
+      "forwardedScale": null,
+      "monitorScale": 1.25,
+      "size": {
+        "h": 400,
+        "w": 600
+      },
+      "title": "KrateDemoProbe-29036",
+      "topmost": true
+    },
+    "error": null
+  },
+  "desktopCheck": {
+    "region": {
+      "x": 9,
+      "y": 38,
+      "w": 600,
+      "h": 400
+    },
+    "frame": {
+      "args": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0 -vf hwdownload,format=bgra -frames:v 6 -update 1 -y F:\\tmp\\krate-demo-phase3\\lane-w\\2026-12-17T01-26-54-775Z\\desktop-check.png",
+      "startedMs": 56949.399,
+      "endedMs": 58369.641,
+      "exitCode": 0,
+      "killed": false,
+      "spawnError": null,
+      "written": true,
+      "bytes": 5222680,
+      "sha256": "e6d9db9871ac025ebf0df95a14b9184995ce682482d35ba0163fd79f34443dd7",
+      "size": {
+        "width": 2560,
+        "height": 1600
+      },
+      "stderrTail": "Input #0, lavfi, from 'ddagrab=output_idx=0:framerate=60:draw_mouse=0':\r\n  Duration: N/A, start: 0.000000, bitrate: N/A\r\n  Stream #0:0: Video: wrapped_avframe, d3d11, 2560x1600 [SAR 1:1 DAR 8:5], 60 fps, 60 tbr, 1000k tbn\r\nStream mapping:\r\n  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> png (native))\r\nOutput #0, image2, to 'F:\\tmp\\krate-demo-phase3\\lane-w\\2026-12-17T01-26-54-775Z\\desktop-check.png':\r\n  Metadata:\r\n    encoder         : Lavf63.16.100\r\n  Stream #0:0: Video: png, rgba(pc, gbr/bt709/iec61966-2-1, progressive), 2560x1600 [SAR 1:1 DAR 8:5], q=2-31, 200 kb/s, 60 fps, 60 tbn\r\n    Metadata:\r\n      encoder         : Lavc63.24.100 png\r\nframe=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A speed=N/A elapsed=0:00:00.51    \rframe=    2 fps=2.0 q=-0.0 size=N/A time=N/A bitrate=N/A speed=N/A elapsed=0:00:01.02    \r[out#0/image2 @ 00000178db6033c0] video:30602KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\r\nframe=    6 fps=5.2 q=-0.0 Lsize=N/A time=00:00:00.10 bitrate=N/A speed=0.0873x elapsed=0:00:01.14    \r\n"
+    }
+  },
+  "platformTooltip": {
+    "show": {
+      "operationId": 11,
+      "initialStatus": "accepted",
+      "statusesSeen": [
+        "accepted",
+        "completed"
+      ],
+      "polls": 1,
+      "status": "completed",
+      "terminal": true,
+      "completed": true,
+      "afterMs": 57.888
+    },
+    "hide": {
+      "operationId": 12,
+      "initialStatus": "accepted",
+      "statusesSeen": [
+        "accepted",
+        "completed"
+      ],
+      "polls": 1,
+      "status": "completed",
+      "terminal": true,
+      "completed": true,
+      "afterMs": 63.252
+    },
+    "pass": true
+  },
+  "fr060": {
+    "bundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3",
+    "steps": [
+      {
+        "elementId": "main.about_tab",
+        "action": "select",
+        "operationId": 1,
+        "initialStatus": "accepted",
+        "statusesSeen": [
+          "accepted",
+          "completed"
+        ],
+        "polls": 1,
+        "status": "completed",
+        "terminal": true,
+        "completed": true,
+        "afterMs": 64.031
+      },
+      {
+        "elementId": "main.controls_tab",
+        "action": "select",
+        "operationId": 2,
+        "initialStatus": "accepted",
+        "statusesSeen": [
+          "accepted",
+          "completed"
+        ],
+        "polls": 1,
+        "status": "completed",
+        "terminal": true,
+        "completed": true,
+        "afterMs": 62.651
+      },
+      {
+        "elementId": "controls.mode_popup",
+        "action": "open",
+        "operationId": 3,
+        "initialStatus": "accepted",
+        "statusesSeen": [
+          "accepted",
+          "completed"
+        ],
+        "polls": 1,
+        "status": "completed",
+        "terminal": true,
+        "completed": true,
+        "afterMs": 60.555
+      },
+      {
+        "elementId": "controls.mode_popup",
+        "action": "close",
+        "operationId": 4,
+        "initialStatus": "accepted",
+        "statusesSeen": [
+          "accepted",
+          "completed"
+        ],
+        "polls": 1,
+        "status": "completed",
+        "terminal": true,
+        "completed": true,
+        "afterMs": 62.991
+      },
+      {
+        "elementId": "controls.gain_control",
+        "action": "highlight",
+        "operationId": 5,
+        "initialStatus": "accepted",
+        "statusesSeen": [
+          "accepted",
+          "completed"
+        ],
+        "polls": 1,
+        "status": "completed",
+        "terminal": true,
+        "completed": true,
+        "afterMs": 61.053,
+        "frames": [
+          "specs/krate-demo/probes/records/P3-09/frames/std-highlight-cropped.png",
+          "specs/krate-demo/probes/records/P3-09/frames/std-highlight-whole.png"
+        ]
+      },
+      {
+        "elementId": "controls.gain_control",
+        "action": "clear_highlight",
+        "operationId": 6,
+        "initialStatus": "accepted",
+        "statusesSeen": [
+          "accepted",
+          "completed"
+        ],
+        "polls": 1,
+        "status": "completed",
+        "terminal": true,
+        "completed": true,
+        "afterMs": 55.215
+      },
+      {
+        "elementId": "controls.gain_control.tooltip",
+        "action": "show_tooltip",
+        "operationId": 7,
+        "initialStatus": "accepted",
+        "statusesSeen": [
+          "accepted",
+          "completed"
+        ],
+        "polls": 1,
+        "status": "completed",
+        "terminal": true,
+        "completed": true,
+        "afterMs": 62.089,
+        "frames": [
+          "specs/krate-demo/probes/records/P3-09/frames/std-inframe-tooltip-cropped.png",
+          "specs/krate-demo/probes/records/P3-09/frames/std-inframe-tooltip-whole.png"
+        ]
+      },
+      {
+        "elementId": "controls.gain_control.tooltip",
+        "action": "hide_tooltip",
+        "operationId": 8,
+        "initialStatus": "accepted",
+        "statusesSeen": [
+          "accepted",
+          "completed"
+        ],
+        "polls": 1,
+        "status": "completed",
+        "terminal": true,
+        "completed": true,
+        "afterMs": 59.065
+      }
+    ],
+    "schemaElementIds": [
+      "main.controls_tab",
+      "main.about_tab",
+      "controls.mode_popup",
+      "controls.gain_control",
+      "controls.gain_control.tooltip"
+    ],
+    "completed": true
+  },
+  "ds12": {
+    "refuted": false,
+    "reasons": []
+  },
+  "threadPass": true,
+  "threadSubstitution": "GUI-mutation threads: proved in-process by the FR-048 gate cases (Δ guard); the spike log shows call entry and event threads only",
+  "ds8": "pending: the main loop's frame judgement (P3-09 judgement.md): an overlay not captured refutes DS8",
+  "missing": [],
+  "pass": true,
+  "finishedAt": "2026-12-17T01:27:24.030Z",
+  "lastLine": "lane-w-window: PASS ((b) does not block; DS12 holds; thread rule holds; FR-060 completed; 12 frames to judge)"
+}

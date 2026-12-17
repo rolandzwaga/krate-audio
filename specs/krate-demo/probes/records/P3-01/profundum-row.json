@@ -1,0 +1,21 @@
+{
+  "entry": "P3-01",
+  "row": "FR-017 Profundum: transport (a) on unmodified Profundum",
+  "candidate": "a",
+  "pass": true,
+  "measured": "queryInterface(IEditController, IPresentationTransport::iid)=0x80004002 (kNoInterface); refcount before=1 after release=1; PresentationHostAdapter supported=false; spike presentation_supported=false",
+  "arrivalThread": {
+    "fixtureCase": "test main thread (the UI thread of this process)",
+    "spike": "ui"
+  },
+  "bundle": "build/krate-demo-probes/VST3/Release/Profundum.vst3",
+  "sources": [
+    "specs/krate-demo/probes/records/P3-15/row.json",
+    "specs/krate-demo/probes/records/P3-07/lane-p.json"
+  ],
+  "run": {
+    "script": "specs/krate-demo-phase3/evidence/lane-p-profundum.mjs",
+    "startedAt": "2026-12-17T01:34:37.578Z",
+    "commit": "23aee2af42e327f05d2c15f45b2a3a2e088e532f"
+  }
+}

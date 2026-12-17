@@ -1,0 +1,137 @@
+{
+  "script": "specs/krate-demo-phase3/evidence/lane-t-timing.mjs",
+  "task": "T131",
+  "probe": "P3-06",
+  "covers": [
+    "FR-055",
+    "FR-083",
+    "FR-112",
+    "SC-008"
+  ],
+  "case": "KrateDemoFixture_PresentationDoesNotDelayProcess",
+  "tree": "build/krate-demo-probes",
+  "startedAt": "2026-12-17T01:28:45.352Z",
+  "pass": true,
+  "failedStep": null,
+  "reason": null,
+  "environment": {
+    "cmake": "cmake version 3.31.3",
+    "pwsh": "PowerShell 7.6.11",
+    "head": "23aee2af42e327f05d2c15f45b2a3a2e088e532f",
+    "cpu": "13th Gen Intel(R) Core(TM) i9-13900HX",
+    "node": "v24.23.0",
+    "logicalCpus": 32,
+    "exe": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_fixture_tests.exe",
+      "mtime": "2026-12-17T00:52:57.665Z",
+      "bytes": 5323264
+    }
+  },
+  "checks": [
+    {
+      "name": "check-1",
+      "command": [
+        "node",
+        "tools/run-cpu-tests.js",
+        "--check",
+        "--no-long",
+        "--bin",
+        "build/krate-demo-probes/bin/Release",
+        "--base",
+        "a7bcea25",
+        "krate_demo_fixture_tests"
+      ],
+      "exit": 0,
+      "verdict": "READY",
+      "log": "specs/krate-demo/probes/records/P3-06/lane-t-check-1.log",
+      "wallS": 7.128
+    }
+  ],
+  "builds": [],
+  "idleWaits": [],
+  "attempts": [
+    {
+      "attempt": 1,
+      "startedAt": "2026-12-17T01:29:49.849Z",
+      "runCpuTests": {
+        "command": [
+          "node",
+          "tools/run-cpu-tests.js",
+          "--no-long",
+          "--bin",
+          "build/krate-demo-probes/bin/Release",
+          "--base",
+          "a7bcea25",
+          "krate_demo_fixture_tests"
+        ],
+        "exit": 0,
+        "log": "specs/krate-demo/probes/records/P3-06/lane-t-attempt-1-run-cpu-tests.log",
+        "wallS": 222.715,
+        "suiteLog": "specs/krate-demo/probes/records/P3-06/lane-t-attempt-1-suite.log"
+      },
+      "route": "run-cpu-tests.js",
+      "exit": 0,
+      "pinLine": "pin-perf-cores: performance-core mask 0xFFFF",
+      "record": {
+        "case": "KrateDemoFixture_PresentationDoesNotDelayProcess",
+        "workload": {
+          "sampleRate": 48000,
+          "blockSize": 128,
+          "channels": 2,
+          "calls": 20000,
+          "maxInFlight": 64,
+          "operationsPlanned": 1000,
+          "operationsIssued": 1000,
+          "spreadOverCalls": 16000,
+          "drainIntervalMs": 10
+        },
+        "baseline": [
+          {
+            "p50Ns": 300,
+            "p99Ns": 2100,
+            "p999Ns": 4700,
+            "maxNs": 28200
+          },
+          {
+            "p50Ns": 300,
+            "p99Ns": 2100,
+            "p999Ns": 3900,
+            "maxNs": 68300
+          },
+          {
+            "p50Ns": 300,
+            "p99Ns": 2100,
+            "p999Ns": 4400,
+            "maxNs": 144100
+          }
+        ],
+        "baselineP999Spread": 1.205128205128205,
+        "barNs": 7050,
+        "measured": {
+          "p50Ns": 300,
+          "p99Ns": 2000,
+          "p999Ns": 3400,
+          "maxNs": 38100,
+          "callsAboveLargestBaselineMax": 0,
+          "largestBaselineMaxNs": 144100
+        },
+        "operations": {
+          "completed": 1000,
+          "rejected": 0,
+          "failed": 0,
+          "tooManyPending": 0,
+          "hungWaits": 0
+        },
+        "badProcessResults": 0,
+        "overallGuardExpired": false,
+        "pass": true
+      },
+      "caseRan": true,
+      "failures": [],
+      "pass": true,
+      "finishedAt": "2026-12-17T01:33:32.568Z"
+    }
+  ],
+  "wallClockS": 287.216,
+  "finishedAt": "2026-12-17T01:33:32.569Z"
+}
