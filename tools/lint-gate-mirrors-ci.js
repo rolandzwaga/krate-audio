@@ -8,7 +8,7 @@
 // Mirrored kinds, read from every .github/workflows/*.yml `run:` command:
 //   node [../]*tools/lint-*.js [--self-test]  ->  a guard LINTS entry with that script (and args)
 //   node [../]*tools/gen-*.js --check         ->  a guard GENERATORS entry with that script
-//   node --test ... "<glob>"                  ->  a guard NODE_SUITES entry whose args hold that glob
+//   node --test ... "<glob>" (`.test.js` or `.test.mjs`)  ->  a guard NODE_SUITES entry whose args hold that glob
 //   cargo fmt ... --check ...                 ->  a guard CARGO_FMT entry with the same arguments (any order)
 //
 // WHY. Every CI red on this branch's PR came from a check that ran in CI and not before the commit: six ci.yml lints
@@ -70,7 +70,7 @@ function gateMirrors(src) {
     lints.add([m[1], ...args].join(' '));
   }
   const gens = new Set([...src.matchAll(/\{\s*script:\s*'(gen-[\w-]+\.js)'/g)].map((m) => m[1]));
-  const globs = new Set([...src.matchAll(/'([\w./-]*\*[\w./*-]*\.test\.js)'/g)].map((m) => m[1]));
+  const globs = new Set([...src.matchAll(/'([\w./-]*\*[\w./*-]*\.test\.m?js)'/g)].map((m) => m[1]));
   const fmts = new Set([...src.matchAll(/args:\s*\[\s*'fmt',([^\]]*)\]/g)].map((m) =>
     fmtKey(m[1].split(',').map((s) => s.trim().replace(/^'|'$/g, '')).filter(Boolean))));
   return { lints, gens, globs, fmts };
@@ -96,7 +96,7 @@ const describe = (c) => {
 function selfTest() {
   const gate = "const GENERATORS = [{ script: 'gen-repo-map.js', artifact: 'x' }];\n" +
     "const LINTS = [{ script: 'lint-odr.js', what: 'x' }, { script: 'lint-x.js', args: ['--self-test'], what: 'y' }];\n" +
-    "const NODE_SUITES = [{ workflow: 'feed-tools.yml', args: ['--test', 'tools/feed-contract/tests/*.test.js'] }];\n" +
+    "const NODE_SUITES = [{ workflow: 'feed-tools.yml', args: ['--test', 'tools/feed-contract/tests/*.test.js'] }, { workflow: 'd.yml', cwd: 'a', args: ['--test', 'contracts/project/*.test.mjs'] }];\n" +
     "const CARGO_FMT = [{ workflow: 'm.yml', cwd: 'a', args: ['fmt', '--all', '--check'] },\n" +
     "    { workflow: 'm.yml', cwd: 'a', args: ['fmt', '--check', '--manifest-path', 'f/Cargo.toml'] }];\n";
   const cases = [
@@ -117,6 +117,8 @@ function selfTest() {
     ['            echo "::notice title=x::clippy and cargo fmt --check --x clean"\n', 0],
     ['        run: cargo fmt --check --y\n', 1],
     ['          cargo clippy --workspace -- -D warnings\n', 0],
+    ['          if node --test --test-reporter=tap "contracts/project/*.test.mjs"; then\n', 0],
+    ['          node --test --test-reporter=tap "contracts/other/*.test.mjs"\n', 1],
   ];
   const mirrors = gateMirrors(gate);
   let failed = 0;

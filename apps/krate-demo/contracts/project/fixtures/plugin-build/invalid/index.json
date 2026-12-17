@@ -1,0 +1,22 @@
+{
+  "schema-version-2.json": [
+    "const",
+    "/schemaVersion"
+  ],
+  "missing-bundle-sha256.json": [
+    "required",
+    ""
+  ],
+  "unknown-member.json": [
+    "additionalProperties",
+    ""
+  ],
+  "array.json": [
+    "type",
+    ""
+  ],
+  "relative-module.json": [
+    "pattern",
+    "/module"
+  ]
+}

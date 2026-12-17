@@ -1,0 +1,311 @@
+// Recording (plan §3.3; FR-022 to FR-024, FR-039, FR-040, FR-100, FR-102, FR-103): PD6's nine checks in their fixed
+// order, then the entry, and the atomic manifest write. Every refusal is thrown before any write.
+
+import * as fs from 'node:fs';
+import * as fsp from 'node:fs/promises';
+import * as path from 'node:path';
+
+import { setFingerprint } from './canonical.ts';
+import { ProjectError } from './errors.ts';
+import type { FsOps } from './fs-ops.ts';
+import { hashFile } from './hash.ts';
+import type { HashOptions } from './hash.ts';
+import type { ArtifactRef, RecordRequest } from './index.ts';
+import { isSafeKey, sameKeyOnDisk } from './keys.ts';
+import { expectedPath, isArtifactKind, ruleOf } from './kinds.ts';
+import type { ArtifactKind, KindRule } from './kinds.ts';
+import { writeManifestAtomic } from './manifest.ts';
+import type { ArtifactEntry, InputRecord, Manifest, ToolId } from './manifest.ts';
+import { canonicalModule } from './module-path.ts';
+import { extractProvenance, partFingerprint, readDemoDocument } from './parts.ts';
+import type { DemoDocument, ProvenanceResult } from './parts.ts';
+import { validatePluginBuildShape } from './schema.ts';
+import { evaluate, firstProblem } from './staleness.ts';
+import type { EntryVerdict, EvaluationContext } from './staleness.ts';
+import { absolutePath, evaluationContext, verdictLookup } from './status.ts';
+
+export interface RecordContext {
+  readonly projectDir: string;
+  readonly manifest: Manifest;
+  readonly tool: ToolId;
+  readonly fsOps: FsOps;
+  readonly hash: HashOptions | undefined;
+  readonly now: () => Date;
+}
+
+const PLUGIN_BUILD_SCHEMA_VERSION = 1;
+
+function idOf(kind: ArtifactKind, key: string | undefined): string {
+  return key === undefined ? kind : `${kind}:${key}`;
+}
+
+/** PD6 checks 1 and 2, shared with forget (FR-098): the kind is one of the twelve, the key present exactly when keyed. */
+export function checkRef(ref: ArtifactRef): KindRule {
+  const kind: string = ref.kind;
+  if (!isArtifactKind(kind)) throw new ProjectError('E_KIND_UNKNOWN', `unknown artifact kind ${kind}`, kind);
+  const rule = ruleOf(kind);
+  if (rule.keyedBy !== null && ref.key === undefined) {
+    throw new ProjectError('E_KEY_REQUIRED', `${kind} is keyed by ${rule.keyedBy} and needs a key`, kind);
+  }
+  if (rule.keyedBy === null && ref.key !== undefined) {
+    throw new ProjectError('E_KEY_FORBIDDEN', `${kind} takes no key (given ${ref.key})`, idOf(kind, ref.key));
+  }
+  return rule;
+}
+
+/** PD6 check 3: FR-019's grammar, then no other entry of the kind whose key differs only in letter case (PD13). */
+function checkKey(manifest: Manifest, kind: ArtifactKind, key: string | undefined): void {
+  if (key === undefined) return;
+  if (!isSafeKey(key)) throw new ProjectError('E_KEY_UNSAFE', `${kind} key ${key} is not a safe key`, idOf(kind, key));
+  const other = manifest.artifacts.find(
+    (e) => e.kind === kind && e.key !== undefined && e.key !== key && sameKeyOnDisk(e.key, key),
+  );
+  if (other?.key !== undefined) {
+    throw new ProjectError(
+      'E_KEY_COLLIDES',
+      `${kind} key ${key} collides with the recorded key ${other.key} (keys differ only in case)`,
+      idOf(kind, key),
+    );
+  }
+}
+
+function isNotFound(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && (error.code === 'ENOENT' || error.code === 'ENOTDIR');
+}
+
+/** True when `candidate` is `root` or lies below it (path.relative compares without letter case on Windows). */
+function isInside(root: string, candidate: string): boolean {
+  const relative = path.relative(root, candidate);
+  return relative === '' || (relative.split(path.sep)[0] !== '..' && !path.isAbsolute(relative));
+}
+
+/**
+ * PD6 check 5 (FR-018): the real path of every directory on the way and of the file lies inside the project's real
+ * path, so a junction out is refused. The walk stops at the first step that does not exist (check 6 names it).
+ */
+function checkContained(projectDir: string, relative: string, id: string): void {
+  const projectReal = fs.realpathSync.native(projectDir);
+  const segments = relative.split('/');
+  for (let i = 1; i <= segments.length; i += 1) {
+    let real: string;
+    try {
+      real = fs.realpathSync.native(path.join(projectDir, ...segments.slice(0, i)));
+    } catch (error) {
+      if (isNotFound(error)) return;
+      throw error;
+    }
+    if (!isInside(projectReal, real)) {
+      throw new ProjectError('E_PATH_ESCAPES', `${id}: ${relative} leads outside the project directory`, id);
+    }
+  }
+}
+
+/** PD6 check 6: the file exists and is a regular file. */
+async function checkRegularFile(file: string, relative: string, id: string): Promise<void> {
+  let isFile = false;
+  try {
+    isFile = (await fsp.stat(file)).isFile();
+  } catch (error) {
+    if (!isNotFound(error)) throw error;
+  }
+  if (!isFile) throw new ProjectError('E_FILE_MISSING', `${id}: ${relative} does not exist or is not a regular file`, id);
+}
+
+/** PD6 check 7 for plugin-build (FR-039, FR-103): JSON, version, schema, then the module; returns its schemaVersion. */
+async function checkPluginBuild(file: string, manifest: Manifest): Promise<number> {
+  let value: unknown;
+  try {
+    value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await fsp.readFile(file)));
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new ProjectError('E_PLUGIN_BUILD_INVALID', `plugin-build is not JSON: ${reason}`, 'plugin-build');
+  }
+  if (typeof value === 'object' && value !== null && !Array.isArray(value) && 'schemaVersion' in value) {
+    const found = value.schemaVersion;
+    if (typeof found === 'number' && found !== PLUGIN_BUILD_SCHEMA_VERSION) {
+      throw new ProjectError(
+        'E_PLUGIN_BUILD_VERSION',
+        `plugin-build schemaVersion: found ${String(found)}, this build reads ${String(PLUGIN_BUILD_SCHEMA_VERSION)}`,
+        'plugin-build',
+      );
+    }
+  }
+  const issue = validatePluginBuildShape(value)[0];
+  if (issue !== undefined) {
+    const at = issue.instancePath === '' ? '/' : issue.instancePath;
+    throw new ProjectError(
+      'E_PLUGIN_BUILD_INVALID',
+      `plugin-build fails its schema at ${at}: ${issue.keyword} (${issue.message})`,
+      'plugin-build',
+    );
+  }
+  // The schema has passed: an object with a string module.
+  const build = value as { readonly module: string };
+  if (canonicalModule(build.module) !== canonicalModule(manifest.plugin.module)) {
+    throw new ProjectError(
+      'E_MODULE_MISMATCH',
+      `plugin-build names module ${build.module}, but the project's plugin is ${manifest.plugin.module}`,
+      'plugin-build',
+    );
+  }
+  return PLUGIN_BUILD_SCHEMA_VERSION;
+}
+
+/** PD6 check 7 for demo-file (FR-040): the provenance bounds. A demo file that is not JSON records, with none. */
+async function checkDemoFile(file: string): Promise<ProvenanceResult> {
+  const result = extractProvenance(readDemoDocument(await fsp.readFile(file)));
+  if (result.kind === 'out-of-bounds') {
+    throw new ProjectError(
+      'E_PROVENANCE_BOUNDS',
+      `demo-file provenance ${result.bound} bound: ${result.detail}`,
+      'demo-file',
+    );
+  }
+  return result;
+}
+
+/** The code a record-time reason carries (plan §3.6); the subject is the input it names. */
+function inputRefusal(id: string, reason: string): ProjectError {
+  const subject = reason.slice(0, reason.lastIndexOf(' '));
+  const code = reason.endsWith(' not recorded')
+    ? 'E_INPUT_NOT_RECORDED'
+    : /^part \S+ (?:absent|unreadable)$/.test(reason)
+      ? 'E_PART_UNUSABLE'
+      : 'E_INPUT_NOT_CURRENT';
+  return new ProjectError(code, `cannot record ${id}: ${reason}`, subject);
+}
+
+function unkeyedEntry(manifest: Manifest, kind: ArtifactKind): ArtifactEntry | undefined {
+  return manifest.artifacts.find((e) => e.kind === kind && e.key === undefined);
+}
+
+/** The whole demo-file input a validation report recorded (plan §3.3: the record-time snapshot only). */
+function judgedDemoSha256(report: ArtifactEntry): string | undefined {
+  for (const input of report.inputs) {
+    if (input.kind === 'demo-file' && 'sha256' in input) return input.sha256;
+  }
+  return undefined;
+}
+
+/** PD6 check 9 (FR-100): a current validation report whose recorded demo-file input is the current demo-file. */
+function checkGate(ctx: EvaluationContext, verdictOf: (id: string) => EntryVerdict, id: string): string {
+  const report = unkeyedEntry(ctx.manifest, 'validation-report');
+  const demo = unkeyedEntry(ctx.manifest, 'demo-file');
+  const problem =
+    report === undefined
+      ? 'not recorded'
+      : verdictOf('validation-report').state !== 'current'
+        ? verdictOf('validation-report').state
+        : demo === undefined || judgedDemoSha256(report) !== demo.sha256
+          ? 'recorded for another demo-file'
+          : undefined;
+  if (report === undefined || problem !== undefined) {
+    throw new ProjectError(
+      'E_NOT_GATED',
+      `cannot record ${id}: not gated by a current validation-report (validation-report ${problem ?? 'not recorded'})`,
+      'validation-report',
+    );
+  }
+  return report.sha256;
+}
+
+/** The input records of the rule, in table order, from the current entries and the demo.json on disk (FR-047). */
+function inputRecords(rule: KindRule, key: string | undefined, ctx: EvaluationContext): InputRecord[] {
+  const demo: DemoDocument = ctx.demo ?? { readable: false };
+  return rule.inputs.map((input): InputRecord => {
+    if (input.type === 'whole') {
+      const current = unkeyedEntry(ctx.manifest, input.kind);
+      if (current === undefined) throw new Error(`record: input ${input.kind} has no entry after the input check`);
+      return { kind: input.kind, sha256: current.sha256 };
+    }
+    if (input.type === 'set') {
+      const members = ctx.manifest.artifacts.filter((e) => e.kind === input.kind);
+      return {
+        kind: input.kind,
+        set: true,
+        fingerprint: setFingerprint(members.map((m) => ({ key: m.key ?? '', sha256: m.sha256 }))),
+      };
+    }
+    const part = key === undefined ? input.part : `${input.part}:${key}`;
+    const demoEntry = unkeyedEntry(ctx.manifest, 'demo-file');
+    if (demoEntry === undefined) throw new Error('record: a part input has no demo-file entry after the input check');
+    return { kind: 'demo-file', part, fingerprint: partFingerprint(demo, part), demoFileSha256: demoEntry.sha256 };
+  });
+}
+
+/**
+ * Runs PD6's nine checks, then writes the manifest with the new entry. Returns the manifest written and the entry as
+ * written; the caller replaces its in-memory manifest only after this resolves (PD11).
+ */
+export async function record(
+  ctx: RecordContext,
+  request: RecordRequest,
+): Promise<{ readonly manifest: Manifest; readonly entry: ArtifactEntry }> {
+  const { projectDir, manifest } = ctx;
+  const rule = checkRef(request); // 1, 2
+  const kind = rule.kind;
+  const key = request.key;
+  const id = idOf(kind, key);
+  checkKey(manifest, kind, key); // 3
+
+  const expected = expectedPath(kind, key); // 4
+  if (request.path !== expected) {
+    throw new ProjectError('E_PATH_NOT_KIND_PATH', `${id}: path ${request.path}, expected ${expected}`, id);
+  }
+  checkContained(projectDir, expected, id); // 5
+  const file = absolutePath(projectDir, expected);
+  await checkRegularFile(file, expected, id); // 6
+
+  // 7: the kind's own check.
+  let formatVersion = request.formatVersion ?? null;
+  let provenance: ProvenanceResult | undefined;
+  if (kind === 'plugin-build') formatVersion = await checkPluginBuild(file, manifest);
+  if (kind === 'demo-file') provenance = await checkDemoFile(file);
+
+  // 8 and 9: the inputs through the same function status uses, then the replay gate.
+  let inputs: InputRecord[] = [];
+  let gatedBy: string | undefined;
+  if (rule.inputs.length > 0 || rule.replay) {
+    const evaluation = await evaluationContext(projectDir, manifest, ctx.hash);
+    const verdictOf = verdictLookup(evaluate(evaluation));
+    const reason = firstProblem(rule, key, null, evaluation, verdictOf);
+    if (reason !== undefined) throw inputRefusal(id, reason);
+    if (rule.replay) gatedBy = checkGate(evaluation, verdictOf, id);
+    inputs = inputRecords(rule, key, evaluation);
+  }
+
+  const { sha256, bytes } = await hashFile(file, ctx.hash);
+  const entry: ArtifactEntry = {
+    kind,
+    ...(key === undefined ? {} : { key }),
+    path: expected,
+    sha256,
+    bytes,
+    recordedAt: ctx.now().toISOString(),
+    recordedBy: ctx.tool,
+    formatVersion,
+    inputs,
+    ...(gatedBy === undefined ? {} : { gatedBy }),
+  };
+
+  // The new entry replaces any of the same (kind, key); a demo-file record copies or removes the provenance (FR-040).
+  const artifacts = [...manifest.artifacts.filter((e) => !(e.kind === kind && e.key === key)), entry];
+  const kept =
+    provenance === undefined
+      ? manifest.provenance
+      : provenance.kind === 'copy'
+        ? provenance.provenance
+        : undefined;
+  const next: Manifest = {
+    schemaVersion: manifest.schemaVersion,
+    tool: manifest.tool,
+    createdAt: manifest.createdAt,
+    plugin: manifest.plugin,
+    ...(kept === undefined ? {} : { provenance: kept }),
+    artifacts,
+  };
+  const written = await writeManifestAtomic(projectDir, next, ctx.fsOps);
+  const writtenEntry = written.artifacts.find((e) => e.kind === kind && e.key === key);
+  if (writtenEntry === undefined) throw new Error(`record: ${id} is not in the manifest written`);
+  return { manifest: written, entry: writtenEntry };
+}

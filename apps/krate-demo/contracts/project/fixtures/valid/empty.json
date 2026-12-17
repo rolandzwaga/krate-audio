@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "tool": {
+    "name": "krate-demo",
+    "version": "0.1.0"
+  },
+  "createdAt": "2026-12-17T00:00:00.000Z",
+  "plugin": {
+    "module": "C:\\krate-demo-fixture\\bundles\\A.vst3"
+  },
+  "artifacts": []
+}

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:plugin-build:v1",
+  "title": "Krate Demo plugin build identity, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "module", "pluginVersion", "bundleSha256"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "module": { "type": "string", "minLength": 1, "pattern": "^(?:[A-Za-z]:[\\\\/]|[\\\\/]{2}[^\\\\/])" },
+    "pluginVersion": { "type": "string", "minLength": 1 },
+    "bundleSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

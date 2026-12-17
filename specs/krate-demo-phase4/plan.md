@@ -1302,9 +1302,9 @@ schema move together"). Phase 4 has no demo-file version to check, which is why 
       },
       "allOf": [
         { "if": { "required": ["kind"], "properties": { "kind": { "$ref": "#/$defs/keyedKind" } } },
-          "then": { "required": ["key"] }, "else": { "properties": { "key": false } } },
+          "then": { "required": ["key"], "properties": { "key": true } }, "else": { "properties": { "key": false } } },
         { "if": { "required": ["kind"], "properties": { "kind": { "$ref": "#/$defs/replayKind" } } },
-          "then": { "required": ["gatedBy"] }, "else": { "properties": { "gatedBy": false } } }
+          "then": { "required": ["gatedBy"], "properties": { "gatedBy": true } }, "else": { "properties": { "gatedBy": false } } }
       ]
     }
   }
@@ -1323,12 +1323,19 @@ schema move together"). Phase 4 has no demo-file version to check, which is why 
   "required": ["schemaVersion", "module", "pluginVersion", "bundleSha256"],
   "properties": {
     "schemaVersion": { "const": 1 },
-    "module": { "type": "string", "minLength": 1 },
+    "module": { "type": "string", "minLength": 1, "pattern": "^(?:[A-Za-z]:[\\\\/]|[\\\\/]{2}[^\\\\/])" },
     "pluginVersion": { "type": "string", "minLength": 1 },
     "bundleSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
   }
 }
 ```
+
+The two `then` branches declare their required property (`"key": true`, `"gatedBy": true`): Ajv 8.20.0's
+strictRequired refuses a `required` name that the same subschema does not declare (found in T006).
+
+The `module` pattern is FR-039's "absolute path" on Windows: a drive letter and a separator, or a UNC (`\\`) prefix.
+A relative, drive-relative (`C:A.vst3`) or root-relative (`\A.vst3`) path is refused, since `canonicalModule` would
+resolve it against the working directory or its drive.
 
 Ajv's strict mode (`strictTypes`, `strictRequired`) is the risk in these texts (R8 in §11): G2's contract test compiles
 both with `{ strict: true, allErrors: true }` first, so any strict-mode objection is found before G3 uses them. Ajv

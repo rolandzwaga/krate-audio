@@ -1,0 +1,42 @@
+{
+  "unknown-kind.json": [
+    "enum",
+    "/artifacts/0/kind"
+  ],
+  "unknown-top-member.json": [
+    "additionalProperties",
+    ""
+  ],
+  "password-entry-member.json": [
+    "additionalProperties",
+    "/artifacts/0"
+  ],
+  "keyed-kind-without-key.json": [
+    "required",
+    "/artifacts/0"
+  ],
+  "unkeyed-kind-with-key.json": [
+    "false schema",
+    "/artifacts/0/key"
+  ],
+  "key-with-separator.json": [
+    "pattern",
+    "/artifacts/0/key"
+  ],
+  "schema-version-2.json": [
+    "const",
+    "/schemaVersion"
+  ],
+  "missing-sha256.json": [
+    "required",
+    "/artifacts/0"
+  ],
+  "upper-case-sha256.json": [
+    "pattern",
+    "/artifacts/0/sha256"
+  ],
+  "provenance-string.json": [
+    "type",
+    "/provenance"
+  ]
+}
