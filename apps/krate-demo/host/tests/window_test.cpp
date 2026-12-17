@@ -337,6 +337,14 @@ TEST_CASE("KrateDemoHostWindow_ProfundumSizesAndScales", "[.][krate-demo-host-wi
     windowCheckScale(info, 1.0);
     CHECK(info.at("open").get<bool>());
 
+    // FR-071 (spec B-14): the editor is topmost while open, so nothing covers it whether or not it gets the foreground.
+    bool topmost = false;
+    REQUIRE(windowRunOnUi(host.app(), [&host, &topmost] {
+        const auto exStyle = GetWindowLongPtrW(HostTestAccess::editorHwnd(host.app()), GWL_EXSTYLE);
+        topmost = (static_cast<std::uint64_t>(exStyle) & WS_EX_TOPMOST) != 0;
+    }));
+    CHECK(topmost);
+
     // window.focus reports what it observed (FR-071): the foreground window right after the call.
     const json focus = host.call("window.focus");
     CHECK(focus.at("visible").get<bool>());

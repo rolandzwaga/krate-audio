@@ -152,6 +152,10 @@ Outcome<json> EditorWindow::open(const std::string& title)
     // window.cpp:255-261: offers the monitor scale to onContentScaleFactorChanged (logged, not forwarded), calls onShow,
     // shows the window.
     window_->show();
+    // Spec B-14 (user ruling): topmost while open, so no window covers the editor during a capture. Windows refuses the
+    // foreground to a background process while the user is active (ForegroundLockTimeout), so window.focus alone
+    // cannot keep it in front. SWP_NOACTIVATE: the z-order only, never a focus change.
+    (void)SetWindowPos(hwnd_, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 
     const Steinberg::ViewRect shown = viewSize();
     fitClientTo(shown.getWidth(), shown.getHeight());
