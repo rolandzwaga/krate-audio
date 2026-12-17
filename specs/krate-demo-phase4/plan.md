@@ -1543,6 +1543,8 @@ Presentation::PresentationHostAdapter;`, a C++ alias local to one test TU): no c
 
 ## 13. Decisions needed
 
+**Ruled 2026-12-17 by the user: R-1 to R-5 each as recommended** (spec Clarifications, "Session 2026-12-17 (plan rulings)"; FR-022, FR-024, FR-082 and SC-027 carry them). The task list's substitution for a VST3 variable Windows re-creates in a child process (T018) is accepted too.
+
 | # | Decision | Recommendation (the plan is written to it) | Alternatives |
 |---|---|---|---|
 | R-1 | Recording an artifact whose part input is `absent` (its segment or narration segment is not in `demo.json`) or `unreadable` (`demo.json` not JSON) | Refuse, `E_PART_UNUSABLE`, naming `part <name> absent|unreadable` (PD9): FR-024 refuses an input that is not usable, and a recording "of segment s9" that the file does not have cannot be current in any meaningful sense | Allow it with the fingerprint `absent` / `unreadable` recorded; the entry would then be `current` while the part stays absent, and the schema's `fingerprint` would need the two words |
