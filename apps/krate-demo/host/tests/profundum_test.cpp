@@ -626,9 +626,13 @@ TEST_CASE("KrateDemoHostProfundum_SetsEveryAutomatableParameter", "[.][krate-dem
             std::filesystem::remove(wavPath, ec);
 
             CHECK(profundumMatches(profundumGet(host, id), target, steps));
-            // A fresh controller's readback of state.capture: state.apply recreates the instance (DS4).
+            // A fresh controller's readback of state.capture: state.apply recreates the instance (DS4). Hidden
+            // parameters are not part of the state: Profundum's performance controllers (4 to 7) are never persisted
+            // and read their defaults after a state load (Profundum FR-046, controller.cpp setComponentState), so the
+            // state half covers the visible parameters (spec B-11).
             (void)profundumApply(host, profundumCapture(host));
-            CHECK(profundumMatches(profundumGet(host, id), target, steps));
+            if (!entry.at("isHidden").get<bool>())
+                CHECK(profundumMatches(profundumGet(host, id), target, steps));
         }
         ++covered;
     }
