@@ -977,15 +977,17 @@ Agent-run (Windows, this machine; one heavy job at a time, capped):
   build, and after the SC-002 and SC-003 gate runs (where the editors open): the user VST3 folder
   (`%LOCALAPPDATA%\Programs\Common\VST3`), `%CommonProgramFiles%\VST3`, `%ProgramData%\Krate Audio` and
   `%APPDATA%\Krate Audio` (the settings location, `preset_paths.h:30`). All three listings are identical.
-- **SC-002.** `node tools/run-gate.js --share 4 --bin build/krate-demo-probes/bin/Release --filter
-  '[krate-demo]~[.]~[performance]~[long]' krate_demo_fixture_tests` prints `GATE GREEN`. Every FR-053 case is listed
+- **SC-002.** `node tools/run-gate.js --share 4 --bin build/krate-demo-probes/bin/Release --base 45f567b0 --filter
+  '[krate-demo]~[.]~[performance]~[long]~[perf]~[benchmark]~[!benchmark]' krate_demo_fixture_tests` prints `GATE GREEN`
+  (`run-gate.js:91-92` refuses a filter without the four timing exclusions; `--base` is the phase base once the phase
+  is committed). Every FR-053 case is listed
   by `--list-tests`, `KrateDemoFixture_AutomationDuringPresentation` and `KrateDemoFixture_SinkReentryRejected`
   included. "Each case ran at least one assertion" is enforced by the executable itself: its own `main` builds a
   `Catch::Session` and turns on `WarnAbout::NoAssertions` in `ConfigData::warnings` (`catch_config.hpp:79`,
   `catch_interfaces_config.hpp:29`), so a case with no assertion fails its shard and the gate cannot print
   `GATE GREEN`. (`run-gate.js` passes no extra Catch2 arguments, so the setting lives in the executable.)
-- **SC-003.** `node tools/run-gate.js --share 4 --bin build/krate-demo-probes/bin/Release --filter
-  '[presentation]~[.]~[long]~[performance]' shared_tests` prints `GATE GREEN`, including:
+- **SC-003.** `node tools/run-gate.js --share 4 --bin build/krate-demo-probes/bin/Release --base 45f567b0 --filter
+  '[presentation]~[.]~[long]~[performance]~[perf]~[benchmark]~[!benchmark]' shared_tests` prints `GATE GREEN`, including:
   - the codec round trip over every valid fixture (count equal to the fixture file count);
   - the IID case;
   - the Phase 2 cases on v1.

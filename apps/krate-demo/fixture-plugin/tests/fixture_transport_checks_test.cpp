@@ -5,7 +5,9 @@
 // SECTION is one check and prints one P3-01-ROW line; T100 wrote them into
 // specs/krate-demo/probes/records/P3-01/rows.jsonl.
 
+#include "fixture_test_optional.h"
 #include "fixture_test_support.h"
+#include "fixture_test_thread.h"
 
 #include "presentation/vst3/presentation_host_adapter.h"
 
@@ -46,7 +48,7 @@ using HostAdapter = Presentation::PresentationHostAdapter;
 template <typename R>
 using HostResult = HostAdapter::HostResult<R>;
 
-constexpr Presentation::VersionRange kOfferedRange{{0, 0}, {9, 9}};
+constexpr Presentation::VersionRange kOfferedRange{.min = {.major = 0, .minor = 0}, .max = {.major = 9, .minor = 9}};
 constexpr std::string_view kAboutTab = "main.about_tab";
 constexpr std::string_view kControlsTab = "main.controls_tab";
 constexpr std::chrono::seconds kHangGuard{10};   // FR-014 item 5: a hang guard, not a timing bar
@@ -110,10 +112,10 @@ std::string errorText(const std::optional<Presentation::PresentationError>& erro
 std::uint64_t acceptedOperationId(const HostResult<Presentation::ActionResponse>& call) {
     if (!answered(call))
         return 0;
-    const Presentation::OperationStatus status = call.response->status;
+    const Presentation::OperationStatus status = requireValue(call.response).status;
     if (status != Presentation::OperationStatus::Accepted && status != Presentation::OperationStatus::Pending)
         return 0;
-    return call.response->operationId;
+    return requireValue(call.response).operationId;
 }
 
 std::string describeAction(const HostResult<Presentation::ActionResponse>& call) {
@@ -164,7 +166,7 @@ void printRow(int check, bool pass, const std::string& measured, const std::vect
     row["pass"] = pass;
     row["measured"] = measured;
     row["arrivalThread"] = arrivalThreads;
-    std::cout << "P3-01-ROW " << row.dump() << std::endl;
+    std::cout << "P3-01-ROW " << row.dump() << '\n';
 }
 
 template <class I>
@@ -329,11 +331,15 @@ TEST_CASE("KrateDemoFixture_TransportChecks", "[krate-demo][fixture][transport]"
         auto calls = std::make_shared<OffThreadCalls>();
         std::future<void> returned = calls->returned.get_future();
         std::thread request([calls, adapter] {
-            calls->perform = adapter->performPresentationAction(selectRequest(kAboutTab));
-            calls->query = adapter->getPresentationState(Presentation::StateQuery{});
-            calls->latchHeldOnReturn = !calls->released.try_wait();
-            calls->returned.set_value();
-            calls->released.count_down();
+            try {
+                calls->perform = adapter->performPresentationAction(selectRequest(kAboutTab));
+                calls->query = adapter->getPresentationState(Presentation::StateQuery{});
+                calls->latchHeldOnReturn = !calls->released.try_wait();
+                calls->returned.set_value();
+            } catch (...) {
+                passExceptionTo(calls->returned);
+            }
+            calls->released.count_down();   // after a throw too: the UI thread waits on it below
         });
         const std::thread::id requestThread = request.get_id();
 
@@ -345,9 +351,10 @@ TEST_CASE("KrateDemoFixture_TransportChecks", "[krate-demo][fixture][transport]"
         }
         calls->released.wait();
         request.join();
+        returned.get();   // rethrows what the request thread threw
 
         const std::uint64_t operationId = acceptedOperationId(calls->perform);
-        const bool queryAnswered = answered(calls->query) && calls->query.response->result.has_value();
+        const bool queryAnswered = answered(calls->query) && requireValue(calls->query.response).result.has_value();
         std::string queryText = outcome(calls->query);
         if (calls->query.response) {
             queryText += " apiVersion=" + versionText(calls->query.response->apiVersion);
@@ -437,9 +444,9 @@ TEST_CASE("KrateDemoFixture_TransportChecks", "[krate-demo][fixture][transport]"
         const std::uint64_t secondId = acceptedOperationId(again);
 
         const bool closedAnswered =
-            answered(closed) && closed.response->result.has_value() && !closed.response->result->editorExists;
+            answered(closed) && requireValue(closed.response).result.has_value() && !requireValue(requireValue(closed.response).result).editorExists;
         const bool reopenedOpen =
-            answered(reopened) && reopened.response->result.has_value() && reopened.response->result->editorExists;
+            answered(reopened) && requireValue(reopened.response).result.has_value() && requireValue(requireValue(reopened.response).result).editorExists;
         const bool pass = firstId != 0 && closedAnswered && reopenedOpen && secondId > firstId;
         printRow(7, pass,
                  "queued select id=" + std::to_string(firstId) + "; after close get_lifecycle_status=" +

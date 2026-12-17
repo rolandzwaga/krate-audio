@@ -3,6 +3,7 @@
 // FR-005, FR-039, FR-103, SC-020). Every case reads the schema through FixtureSession's typed calls and applies no view
 // mutation, so each holds FixtureDs7DeltaGuard in Ds7Mode::ViolationsOnly (plan §7.1 column DS7 = 0).
 
+#include "fixture_test_optional.h"
 #include "fixture_test_support.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -41,13 +42,13 @@ struct ExpectedElement {
 
 std::vector<ExpectedElement> expectedElements() {
     return {
-        {"main.controls_tab", ElementType::Tab, {ActionType::Select, ActionType::Highlight, ActionType::ClearHighlight}},
-        {"main.about_tab", ElementType::Tab, {ActionType::Select, ActionType::Highlight, ActionType::ClearHighlight}},
-        {"controls.mode_popup",
-         ElementType::Popup,
-         {ActionType::Open, ActionType::Close, ActionType::Highlight, ActionType::ClearHighlight}},
-        {"controls.gain_control", ElementType::Control, {ActionType::Highlight, ActionType::ClearHighlight}},
-        {"controls.gain_control.tooltip", ElementType::Tooltip, {ActionType::ShowTooltip, ActionType::HideTooltip}},
+        {.elementId = "main.controls_tab", .type = ElementType::Tab, .actions = {ActionType::Select, ActionType::Highlight, ActionType::ClearHighlight}},
+        {.elementId = "main.about_tab", .type = ElementType::Tab, .actions = {ActionType::Select, ActionType::Highlight, ActionType::ClearHighlight}},
+        {.elementId = "controls.mode_popup",
+         .type = ElementType::Popup,
+         .actions = {ActionType::Open, ActionType::Close, ActionType::Highlight, ActionType::ClearHighlight}},
+        {.elementId = "controls.gain_control", .type = ElementType::Control, .actions = {ActionType::Highlight, ActionType::ClearHighlight}},
+        {.elementId = "controls.gain_control.tooltip", .type = ElementType::Tooltip, .actions = {ActionType::ShowTooltip, ActionType::HideTooltip}},
     };
 }
 
@@ -109,8 +110,8 @@ void requireSameElement(const ElementDefinition& a, const ElementDefinition& b) 
     CHECK(a.tags == b.tags);
     REQUIRE(a.defaultState.has_value() == b.defaultState.has_value());
     if (a.defaultState.has_value()) {
-        CHECK(a.defaultState->selected == b.defaultState->selected);
-        CHECK(a.defaultState->expanded == b.defaultState->expanded);
+        CHECK(a.defaultState->selected == requireValue(b.defaultState).selected);
+        CHECK(a.defaultState->expanded == requireValue(b.defaultState).expanded);
     }
 }
 

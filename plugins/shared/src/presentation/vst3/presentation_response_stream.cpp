@@ -4,6 +4,7 @@
 
 #include "presentation/vst3/presentation_response_stream.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -48,7 +49,7 @@ tresult PLUGIN_API PresentationResponseStream::read(void* buffer, int32 numBytes
     if (numBytes < 0 || (buffer == nullptr && numBytes > 0))
         return kInvalidArgument;
     const int64 available = static_cast<int64>(bytes_.size()) - position_;
-    const int32 count = available <= 0 ? 0 : (available < numBytes ? static_cast<int32>(available) : numBytes);
+    const auto count = static_cast<int32>(std::clamp<int64>(available, 0, numBytes));   // numBytes >= 0 (above)
     if (count > 0) {
         std::memcpy(buffer, bytes_.data() + position_, static_cast<std::size_t>(count));
         position_ += count;

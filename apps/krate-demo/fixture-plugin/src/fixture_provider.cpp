@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <array>
+#include <ranges>
 #include <utility>
 #include <variant>
 
@@ -87,11 +88,11 @@ constexpr std::array<ActionType, 4> kTooltipActions{ActionType::ShowTooltip, Act
 
 // Schema order (PD6); a parent always precedes its children.
 constexpr std::array kElements{
-    ElementSpec{kControlsTab, ElementType::Tab, "Controls", {}, kTabActions, 3, true, {}},
-    ElementSpec{kAboutTab, ElementType::Tab, "About", {}, kTabActions, 3, false, {}},
-    ElementSpec{kModePopup, ElementType::Popup, "Mode", kControlsTab, kPopupActions, 4, false, {}},
-    ElementSpec{kGainControl, ElementType::Control, "Gain", kControlsTab, kControlActions, 2, false, "gain"},
-    ElementSpec{kGainTooltip, ElementType::Tooltip, "Gain tooltip", kGainControl, kTooltipActions, 2, false, {}},
+    ElementSpec{.id = kControlsTab, .type = ElementType::Tab, .label = "Controls", .parent = {}, .actions = kTabActions, .actionCount = 3, .defaultSelected = true, .relatedParameter = {}},
+    ElementSpec{.id = kAboutTab, .type = ElementType::Tab, .label = "About", .parent = {}, .actions = kTabActions, .actionCount = 3, .defaultSelected = false, .relatedParameter = {}},
+    ElementSpec{.id = kModePopup, .type = ElementType::Popup, .label = "Mode", .parent = kControlsTab, .actions = kPopupActions, .actionCount = 4, .defaultSelected = false, .relatedParameter = {}},
+    ElementSpec{.id = kGainControl, .type = ElementType::Control, .label = "Gain", .parent = kControlsTab, .actions = kControlActions, .actionCount = 2, .defaultSelected = false, .relatedParameter = "gain"},
+    ElementSpec{.id = kGainTooltip, .type = ElementType::Tooltip, .label = "Gain tooltip", .parent = kGainControl, .actions = kTooltipActions, .actionCount = 2, .defaultSelected = false, .relatedParameter = {}},
 #ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS
     ElementSpec{kProbeNativePopup, ElementType::Popup, "Native menu probe", kControlsTab, kPopupActions, 4, false, {}},
     ElementSpec{kProbeGenericPopup, ElementType::Popup, "Generic menu probe", kControlsTab, kPopupActions, 4, false,
@@ -421,7 +422,7 @@ Clock::time_point FixtureProvider::now() const {
 }
 
 Clock::time_point FixtureProvider::deadlineFor(Clock::time_point enqueued,
-                                               std::optional<std::int64_t> timeoutMs) const {
+                                               std::optional<std::int64_t> timeoutMs) {
     if (!timeoutMs.has_value())
         return Clock::time_point::max();   // no timeout: the host owns its waiting (FR-041)
     return enqueued + std::chrono::milliseconds{*timeoutMs};
@@ -438,14 +439,14 @@ Presentation::OperationId FixtureProvider::failAtOnce(Presentation::OperationKin
     note.id = *id;
     note.error = error;
     storeNote(std::move(note));
-    const std::lock_guard lock(notesMutex_);
+    const std::scoped_lock lock(notesMutex_);
     if (deferredTerminal_.size() < kMaxDeferredTerminal)
         deferredTerminal_.push_back(*id);
     return *id;
 }
 
 void FixtureProvider::storeNote(OperationNote note) {
-    const std::lock_guard lock(notesMutex_);
+    const std::scoped_lock lock(notesMutex_);
     if (notes_.size() >= kNotesPruneAt) {
         notes_.erase(std::remove_if(notes_.begin(), notes_.end(),
                                     [this](const OperationNote& kept) { return !tracker_.find(kept.id).has_value(); }),
@@ -455,19 +456,19 @@ void FixtureProvider::storeNote(OperationNote note) {
 }
 
 std::optional<FixtureProvider::OperationNote> FixtureProvider::findNote(Presentation::OperationId id) const {
-    const std::lock_guard lock(notesMutex_);
-    for (auto it = notes_.rbegin(); it != notes_.rend(); ++it) {
-        if (it->id == id)
-            return *it;
+    const std::scoped_lock lock(notesMutex_);
+    for (const auto& note : std::ranges::reverse_view(notes_)) {
+        if (note.id == id)
+            return note;
     }
     return std::nullopt;
 }
 
 void FixtureProvider::setNoteResults(Presentation::OperationId id, std::vector<ChangeResult> results) {
-    const std::lock_guard lock(notesMutex_);
-    for (auto it = notes_.rbegin(); it != notes_.rend(); ++it) {
-        if (it->id == id) {
-            it->results = std::move(results);
+    const std::scoped_lock lock(notesMutex_);
+    for (auto& note : std::ranges::reverse_view(notes_)) {
+        if (note.id == id) {
+            note.results = std::move(results);
             return;
         }
     }
@@ -626,7 +627,7 @@ FixtureProvider::performPresentationAction(const Presentation::ActionRequest& re
     static constexpr Presentation::OperationKind kKind = Presentation::OperationKind::PerformPresentationAction;
     Presentation::ActionResponse response;
     try {
-        const std::lock_guard admission(admissionMutex_);
+        const std::scoped_lock admission(admissionMutex_);
         OperationNote note;
         const auto fail = [this, &response, &note](const Presentation::PresentationError& error) {
             response.operationId = failAtOnce(kKind, error, note);
@@ -696,7 +697,7 @@ FixtureProvider::performPresentationAction(const Presentation::ActionRequest& re
             const Presentation::PresentationError error = capacityError("too_many_pending_operations");
             tracker_.setStatus(*id, Presentation::OperationStatus::Failed, error);
             {
-                const std::lock_guard lock(notesMutex_);
+                const std::scoped_lock lock(notesMutex_);
                 if (deferredTerminal_.size() < kMaxDeferredTerminal)
                     deferredTerminal_.push_back(*id);
             }
@@ -718,7 +719,7 @@ FixtureProvider::setPresentationState(const Presentation::StateChangeRequest& re
     static constexpr Presentation::OperationKind kKind = Presentation::OperationKind::SetPresentationState;
     Presentation::StateChangeResponse response;
     try {
-        const std::lock_guard admission(admissionMutex_);
+        const std::scoped_lock admission(admissionMutex_);
         const std::size_t count = request.changes.size();
 
         // R-1: outside 1 to 64 changes the error is the whole answer (no results).
@@ -757,12 +758,12 @@ FixtureProvider::setPresentationState(const Presentation::StateChangeRequest& re
 
         // Per-change steps 1, 4, 5 and 6; steps 7 and 8 per change are checked at apply time, in turn.
         std::vector<std::optional<std::pair<CheckStep, Presentation::PresentationError>>> changeFailures(count);
-        std::optional<std::size_t> lowest;
+        const std::pair<CheckStep, Presentation::PresentationError>* lowest = nullptr;   // the first lowest step
         for (std::size_t i = 0; i < count; ++i) {
             const Presentation::StateChange& change = request.changes[i];
             const bool shapeOk = Presentation::isValidElementId(change.elementId) &&
                                  !Presentation::toWireName(change.property).empty() &&
-                                 !(change.property == StateProperty::Selected && !change.value);
+                                 (change.property != StateProperty::Selected || change.value);
             if (!shapeOk) {
                 Presentation::PresentationError error =
                     makeError(ErrorCode::InvalidActionArguments, "the change is malformed");
@@ -789,24 +790,25 @@ FixtureProvider::setPresentationState(const Presentation::StateChangeRequest& re
                 error.property = change.property;
                 changeFailures[i].emplace(CheckStep::ActionAdvertised, std::move(error));
             }
-            if (changeFailures[i].has_value() &&
-                (!lowest.has_value() || changeFailures[i]->first < changeFailures[*lowest]->first))
-                lowest = i;
+            if (const auto& failure = changeFailures[i];
+                failure.has_value() && (lowest == nullptr || failure->first < lowest->first))
+                lowest = &*failure;
         }
 
-        if (requestFailure.has_value() || lowest.has_value()) {
+        if (requestFailure.has_value() || lowest != nullptr) {
             Presentation::PresentationError error;
             if (requestFailure.has_value() &&
-                (!lowest.has_value() || requestFailure->first <= changeFailures[*lowest]->first)) {
+                (lowest == nullptr || requestFailure->first <= lowest->first)) {
                 error = requestFailure->second;   // a request-level failure: every change not_applied
             } else {
                 for (std::size_t i = 0; i < count; ++i) {
-                    if (!changeFailures[i].has_value())
+                    const auto& failure = changeFailures[i];
+                    if (!failure.has_value())
                         continue;
                     results[i].outcome = ChangeOutcome::Failed;
-                    results[i].error = changeFailures[i]->second;
+                    results[i].error = failure->second;
                 }
-                error = changeFailures[*lowest]->second;
+                error = lowest->second;   // no request-level failure ranks first, so a change failure exists
             }
             OperationNote note;
             note.results = results;
@@ -846,7 +848,7 @@ FixtureProvider::setPresentationState(const Presentation::StateChangeRequest& re
             const Presentation::PresentationError error = capacityError("too_many_pending_operations");
             tracker_.setStatus(*id, Presentation::OperationStatus::Failed, error);
             {
-                const std::lock_guard lock(notesMutex_);
+                const std::scoped_lock lock(notesMutex_);
                 if (deferredTerminal_.size() < kMaxDeferredTerminal)
                     deferredTerminal_.push_back(*id);
             }
@@ -868,7 +870,7 @@ FixtureProvider::setPresentationState(const Presentation::StateChangeRequest& re
 Presentation::ActionResponse FixtureProvider::enqueueSimple(Presentation::OperationKind kind,
                                                             PresentationOperation operation,
                                                             const Presentation::OperationOptions& options) {
-    const std::lock_guard admission(admissionMutex_);
+    const std::scoped_lock admission(admissionMutex_);
     Presentation::ActionResponse response;
     const auto fail = [this, kind, &response](const Presentation::PresentationError& error) {
         response.operationId = failAtOnce(kind, error, OperationNote{});
@@ -902,7 +904,7 @@ Presentation::ActionResponse FixtureProvider::enqueueSimple(Presentation::Operat
         const Presentation::PresentationError error = capacityError("too_many_pending_operations");
         tracker_.setStatus(*id, Presentation::OperationStatus::Failed, error);
         {
-            const std::lock_guard lock(notesMutex_);
+            const std::scoped_lock lock(notesMutex_);
             if (deferredTerminal_.size() < kMaxDeferredTerminal)
                 deferredTerminal_.push_back(*id);
         }
@@ -945,7 +947,7 @@ FixtureProvider::resetPresentationState(const Presentation::OperationOptions& op
 Presentation::CancelResponse FixtureProvider::cancelOperation(Presentation::OperationId operationId) noexcept {
     Presentation::CancelResponse response;
     try {
-        const std::lock_guard admission(admissionMutex_);
+        const std::scoped_lock admission(admissionMutex_);
         std::optional<Presentation::OperationRecord> record = tracker_.find(operationId);
         if (!record.has_value()) {
             Presentation::PresentationError error =
@@ -1028,7 +1030,7 @@ Presentation::PresentationState FixtureProvider::buildState(const FixtureViewSta
             }
             element.highlighted = std::move(highlight);
         }
-        state.elements.push_back(Presentation::ElementStateEntry{std::string(spec.id), std::move(element)});
+        state.elements.push_back(Presentation::ElementStateEntry{.elementId = std::string(spec.id), .state = std::move(element)});
     }
     if (!views.selectedTab.empty())
         state.selectedTab = views.selectedTab;
@@ -1081,7 +1083,7 @@ void FixtureProvider::sendTerminal(Presentation::OperationId id) noexcept {
             event.error = record->error;
         }
         send(std::move(event));
-    } catch (...) {
+    } catch (...) {   // NOLINT(bugprone-empty-catch): a noexcept function; the comment below says why nothing is lost
         // An event that cannot be built is not sent; the record still answers get_operation_status.
     }
 }
@@ -1113,7 +1115,7 @@ void FixtureProvider::onUiTick() noexcept {
         if (outer) {
             std::vector<Presentation::OperationId> deferred;
             {
-                const std::lock_guard lock(notesMutex_);
+                const std::scoped_lock lock(notesMutex_);
                 deferred.swap(deferredTerminal_);
             }
             for (const Presentation::OperationId id : deferred)
@@ -1147,7 +1149,7 @@ void FixtureProvider::onUiTick() noexcept {
             expireHighlights();
             syncExternal();
         }
-    } catch (...) {
+    } catch (...) {   // NOLINT(bugprone-empty-catch): a noexcept function; the comment below says why nothing is lost
         // Nothing escapes a noexcept tick; the next tick drains what is left.
     }
     --inDrain_;
@@ -1417,7 +1419,7 @@ FixtureProvider::setHighlight(std::size_t index, const std::string& style, bool 
     } else if (static_cast<std::int64_t>(views.highlighted.size()) >= kMaxHighlights) {
         return capacityError("too_many_highlights");
     }
-    highlights_.insert_or_assign(std::string(elementId), HighlightRecord{style, persistent, expiry});
+    highlights_.insert_or_assign(std::string(elementId), HighlightRecord{.style = style, .persistent = persistent, .expiry = expiry});
     views_.showHighlight(elementId, style);
     step(events, id);
     return std::nullopt;
@@ -1493,14 +1495,14 @@ void FixtureProvider::onEditorOpened() noexcept {
             views_.selectTab(kElements[kDefaultTab].id);
         lastSeen_ = buildState(views_.readViews());
         publishCurrent();
-    } catch (...) {
+    } catch (...) {   // NOLINT(bugprone-empty-catch): a noexcept function; the comment below says why nothing is lost
         // A failed publish leaves the previous snapshot; the next drain publishes again.
     }
 }
 
 void FixtureProvider::onEditorClosing() noexcept {
     try {
-        const std::lock_guard admission(admissionMutex_);
+        const std::scoped_lock admission(admissionMutex_);
         editorOpen_ = false;
         FixtureSnapshotData closed;
         closed.editorOpen = false;
@@ -1510,7 +1512,7 @@ void FixtureProvider::onEditorClosing() noexcept {
         resolveAllCancelled();
         highlights_.clear();
         lastSeen_.reset();
-    } catch (...) {
+    } catch (...) {   // NOLINT(bugprone-empty-catch): a noexcept function; the comment below says why nothing is lost
         // std::mutex::lock can throw only on a system error; nothing is left half-closed that a reopen does not reset.
     }
 }
@@ -1520,9 +1522,9 @@ void FixtureProvider::shutdown() noexcept {
     onEditorClosing();
     sink_ = nullptr;   // never called again (FR-045)
     try {
-        const std::lock_guard lock(notesMutex_);
+        const std::scoped_lock lock(notesMutex_);
         deferredTerminal_.clear();
-    } catch (...) {
+    } catch (...) {   // NOLINT(bugprone-empty-catch): shutdown is noexcept and the provider is never called again (FR-045), so an uncleared list is harmless
     }
 }
 

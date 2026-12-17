@@ -5,13 +5,16 @@
 // terminal event; a no-op emits no state event and still its terminal event; events reach the sink on the UI thread.
 // EXPECTED RED until T090, T091, T092 (and T087 underneath).
 
+#include "fixture_test_optional.h"
 #include "fixture_test_support.h"
+#include "fixture_test_thread.h"
 
 #include "presentation/presentation_wire_codec.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -48,7 +51,7 @@ constexpr std::string_view kGainTooltip = "controls.gain_control.tooltip";
 void negotiate(FixtureSession& session) {
     const Presentation::NegotiateResponse negotiated = session.negotiate();
     REQUIRE(negotiated.result.has_value());
-    REQUIRE(negotiated.result->major == Presentation::kApiVersion.major);
+    REQUIRE(requireValue(negotiated.result).major == Presentation::kApiVersion.major);
 }
 
 Presentation::ActionRequest action(std::string_view elementId, ActionType type) {
@@ -153,8 +156,8 @@ void requireConsecutiveSequences(const FixtureRecordingReceiver& receiver) {
         const std::optional<Presentation::PresentationEvent> event = decodedEvent(record);
         REQUIRE(event.has_value());
         if (previous.has_value())
-            REQUIRE(event->sequence == *previous + 1u);
-        previous = event->sequence;
+            REQUIRE(requireValue(event).sequence == *previous + 1u);
+        previous = requireValue(event).sequence;
     }
 }
 
@@ -178,14 +181,19 @@ FixtureTransportReply callOnRequestThread(FixtureSession& session, Presentation:
     call->request = std::move(request);
     std::future<void> returned = call->returned.get_future();
     std::thread thread([call, &session] {
-        call->reply = session.call(call->operation, call->request);
-        call->returned.set_value();
+        try {
+            call->reply = session.call(call->operation, call->request);
+            call->returned.set_value();
+        } catch (...) {
+            passExceptionTo(call->returned);
+        }
     });
     if (returned.wait_for(kHangGuard) != std::future_status::ready) {
         thread.detach();   // it holds its own reference to the shared state
         FAIL("a request from the request thread did not return within the 10 s hang guard");
     }
     thread.join();
+    returned.get();   // rethrows what the request thread threw
     INFO(call->operation << " " << call->request << " -> " << call->reply.document);
     REQUIRE(call->reply.result == Steinberg::kResultOk);
     return call->reply;
@@ -200,9 +208,9 @@ OperationId performOnRequestThread(FixtureSession& session, const Presentation::
     const auto decoded = Presentation::Wire::decodeActionResponse(reply.document);
     INFO("perform reply " << reply.document);
     REQUIRE(decoded.value.has_value());
-    REQUIRE((decoded.value->status == OperationStatus::Accepted || decoded.value->status == OperationStatus::Pending));
-    REQUIRE(decoded.value->operationId != 0u);
-    return decoded.value->operationId;
+    REQUIRE((requireValue(decoded.value).status == OperationStatus::Accepted || requireValue(decoded.value).status == OperationStatus::Pending));
+    REQUIRE(requireValue(decoded.value).operationId != 0u);
+    return requireValue(decoded.value).operationId;
 }
 
 OperationId resetOnRequestThread(FixtureSession& session) {
@@ -212,8 +220,8 @@ OperationId resetOnRequestThread(FixtureSession& session) {
     const auto decoded = Presentation::Wire::decodeActionResponse(reply.document);
     INFO("reset reply " << reply.document);
     REQUIRE(decoded.value.has_value());
-    REQUIRE((decoded.value->status == OperationStatus::Accepted || decoded.value->status == OperationStatus::Pending));
-    return decoded.value->operationId;
+    REQUIRE((requireValue(decoded.value).status == OperationStatus::Accepted || requireValue(decoded.value).status == OperationStatus::Pending));
+    return requireValue(decoded.value).operationId;
 }
 
 // One row of the P3-02 record: the events one operation produced and the threads they arrived on.
@@ -240,10 +248,7 @@ UiThreadRow collectRow(FixtureSession& session, std::string operation, Operation
 }
 
 bool allOnUiThread(const UiThreadRow& row) {
-    for (const std::string& thread : row.threads)
-        if (thread != "ui")
-            return false;
-    return true;
+    return std::ranges::all_of(row.threads, [](const std::string& thread) { return thread == "ui"; });
 }
 
 } // namespace
@@ -288,63 +293,63 @@ TEST_CASE("KrateDemoFixture_EventEmission", "[krate-demo][fixture][events]") {
         bool changes;
     };
     const Presentation::StateChangeRequest selectAboutByState{
-        {Presentation::StateChange{std::string(kAboutTab), Presentation::StateProperty::Selected, true}},
-        std::nullopt,
-        std::nullopt,
-        std::nullopt};
+        .changes = {Presentation::StateChange{.elementId = std::string(kAboutTab), .property = Presentation::StateProperty::Selected, .value = true}},
+        .schemaRevision = std::nullopt,
+        .schemaGeneration = std::nullopt,
+        .timeoutMs = std::nullopt};
     const std::vector<Step> steps{
-        {"select main.about_tab", [&] { return performId(session, action(kAboutTab, ActionType::Select)); }, true},
-        {"select main.about_tab (no-op)", [&] { return performId(session, action(kAboutTab, ActionType::Select)); },
-         false},
-        {"select main.controls_tab", [&] { return performId(session, action(kControlsTab, ActionType::Select)); },
-         true},
-        {"highlight controls.gain_control",
-         [&] { return performId(session, action(kGainControl, ActionType::Highlight)); }, true},
-        {"highlight controls.gain_control (no-op: same style and persistence)",
-         [&] { return performId(session, action(kGainControl, ActionType::Highlight)); }, false},
-        {"clear_highlight controls.gain_control",
-         [&] { return performId(session, action(kGainControl, ActionType::ClearHighlight)); }, true},
-        {"clear_highlight controls.gain_control (no-op)",
-         [&] { return performId(session, action(kGainControl, ActionType::ClearHighlight)); }, false},
-        {"open controls.mode_popup", [&] { return performId(session, action(kModePopup, ActionType::Open)); }, true},
-        {"open controls.mode_popup (no-op)", [&] { return performId(session, action(kModePopup, ActionType::Open)); },
-         false},
-        {"close controls.mode_popup", [&] { return performId(session, action(kModePopup, ActionType::Close)); },
-         true},
-        {"show_tooltip controls.gain_control.tooltip",
-         [&] { return performId(session, action(kGainTooltip, ActionType::ShowTooltip)); }, true},
-        {"hide_tooltip controls.gain_control.tooltip",
-         [&] { return performId(session, action(kGainTooltip, ActionType::HideTooltip)); }, true},
-        {"hide_tooltip controls.gain_control.tooltip (no-op)",
-         [&] { return performId(session, action(kGainTooltip, ActionType::HideTooltip)); }, false},
-        {"set_presentation_state main.about_tab selected",
-         [&] {
+        {.what = "select main.about_tab", .issue = [&] { return performId(session, action(kAboutTab, ActionType::Select)); }, .changes = true},
+        {.what = "select main.about_tab (no-op)", .issue = [&] { return performId(session, action(kAboutTab, ActionType::Select)); },
+         .changes = false},
+        {.what = "select main.controls_tab", .issue = [&] { return performId(session, action(kControlsTab, ActionType::Select)); },
+         .changes = true},
+        {.what = "highlight controls.gain_control",
+         .issue = [&] { return performId(session, action(kGainControl, ActionType::Highlight)); }, .changes = true},
+        {.what = "highlight controls.gain_control (no-op: same style and persistence)",
+         .issue = [&] { return performId(session, action(kGainControl, ActionType::Highlight)); }, .changes = false},
+        {.what = "clear_highlight controls.gain_control",
+         .issue = [&] { return performId(session, action(kGainControl, ActionType::ClearHighlight)); }, .changes = true},
+        {.what = "clear_highlight controls.gain_control (no-op)",
+         .issue = [&] { return performId(session, action(kGainControl, ActionType::ClearHighlight)); }, .changes = false},
+        {.what = "open controls.mode_popup", .issue = [&] { return performId(session, action(kModePopup, ActionType::Open)); }, .changes = true},
+        {.what = "open controls.mode_popup (no-op)", .issue = [&] { return performId(session, action(kModePopup, ActionType::Open)); },
+         .changes = false},
+        {.what = "close controls.mode_popup", .issue = [&] { return performId(session, action(kModePopup, ActionType::Close)); },
+         .changes = true},
+        {.what = "show_tooltip controls.gain_control.tooltip",
+         .issue = [&] { return performId(session, action(kGainTooltip, ActionType::ShowTooltip)); }, .changes = true},
+        {.what = "hide_tooltip controls.gain_control.tooltip",
+         .issue = [&] { return performId(session, action(kGainTooltip, ActionType::HideTooltip)); }, .changes = true},
+        {.what = "hide_tooltip controls.gain_control.tooltip (no-op)",
+         .issue = [&] { return performId(session, action(kGainTooltip, ActionType::HideTooltip)); }, .changes = false},
+        {.what = "set_presentation_state main.about_tab selected",
+         .issue = [&] {
              const Presentation::StateChangeResponse response = session.setState(selectAboutByState);
              REQUIRE(response.status != OperationStatus::Failed);
              return response.operationId;
          },
-         true},
-        {"clear_all_highlights (no-op: none drawn)",
-         [&] {
+         .changes = true},
+        {.what = "clear_all_highlights (no-op: none drawn)",
+         .issue = [&] {
              const Presentation::ActionResponse response = session.clearAll();
              REQUIRE(response.status != OperationStatus::Failed);
              return response.operationId;
          },
-         false},
-        {"reset_presentation_state",
-         [&] {
+         .changes = false},
+        {.what = "reset_presentation_state",
+         .issue = [&] {
              const Presentation::ActionResponse response = session.reset();
              REQUIRE(response.status != OperationStatus::Failed);
              return response.operationId;
          },
-         true},
-        {"reset_presentation_state (no-op: already default)",
-         [&] {
+         .changes = true},
+        {.what = "reset_presentation_state (no-op: already default)",
+         .issue = [&] {
              const Presentation::ActionResponse response = session.reset();
              REQUIRE(response.status != OperationStatus::Failed);
              return response.operationId;
          },
-         false},
+         .changes = false},
     };
     for (const Step& step : steps)
         requireEventsOfOperation(runOperation(session, step.issue), step.changes, OperationStatus::Completed,
@@ -357,7 +362,7 @@ TEST_CASE("KrateDemoFixture_EventEmission", "[krate-demo][fixture][events]") {
     FixtureTestAccess::seams(session.controller()).failApplyOn.reset();
     requireEventsOfOperation(failed, false, OperationStatus::Failed, "highlight controls.gain_control (apply fails)");
     REQUIRE(failed.events.back().error.has_value());
-    REQUIRE(failed.events.back().error->code == Presentation::ErrorCode::ActionExecutionFailed);
+    REQUIRE(requireValue(failed.events.back().error).code == Presentation::ErrorCode::ActionExecutionFailed);
 
     requireConsecutiveSequences(session.receiver());
 
@@ -411,9 +416,9 @@ TEST_CASE("KrateDemoFixture_EventsOnUiThreadOnly", "[krate-demo][fixture][events
         const auto cancelled = Presentation::Wire::decodeCancelResponse(reply.document);
         INFO("cancel reply " << reply.document);
         REQUIRE(cancelled.value.has_value());
-        REQUIRE(cancelled.value->result.has_value());
-        REQUIRE(cancelled.value->result->status == OperationStatus::Cancelled);
-        REQUIRE_FALSE(cancelled.value->result->alreadyTerminal);
+        REQUIRE(requireValue(cancelled.value).result.has_value());
+        REQUIRE(requireValue(requireValue(cancelled.value).result).status == OperationStatus::Cancelled);
+        REQUIRE_FALSE(requireValue(requireValue(cancelled.value).result).alreadyTerminal);
         const std::size_t beforeDrain = receiver.count() - first;
         REQUIRE(beforeDrain == 0u);
 
@@ -424,11 +429,11 @@ TEST_CASE("KrateDemoFixture_EventsOnUiThreadOnly", "[krate-demo][fixture][events
         REQUIRE(records.size() == 1u);
         const std::optional<Presentation::PresentationEvent> terminal = decodedEvent(records.front());
         REQUIRE(terminal.has_value());
-        REQUIRE(terminal->type == EventType::ActionFailed);
-        REQUIRE(terminal->operationId == pending);
-        REQUIRE(terminal->status == OperationStatus::Cancelled);
-        REQUIRE(terminal->error.has_value());
-        REQUIRE(terminal->error->code == Presentation::ErrorCode::OperationCancelled);
+        REQUIRE(requireValue(terminal).type == EventType::ActionFailed);
+        REQUIRE(requireValue(terminal).operationId == pending);
+        REQUIRE(requireValue(terminal).status == OperationStatus::Cancelled);
+        REQUIRE(requireValue(terminal).error.has_value());
+        REQUIRE(requireValue(requireValue(terminal).error).code == Presentation::ErrorCode::OperationCancelled);
         cancelTerminalAfterDrain = true;
         requireStateEqualsViews(session);
         rows.push_back(std::move(row));
@@ -452,9 +457,9 @@ TEST_CASE("KrateDemoFixture_EventsOnUiThreadOnly", "[krate-demo][fixture][events
 
         const Presentation::OperationStatusResponse status = session.status(id);
         REQUIRE(status.result.has_value());
-        REQUIRE(status.result->status == OperationStatus::Failed);
-        REQUIRE(status.result->error.has_value());
-        REQUIRE(status.result->error->code == Presentation::ErrorCode::OperationTimeout);
+        REQUIRE(requireValue(status.result).status == OperationStatus::Failed);
+        REQUIRE(requireValue(status.result).error.has_value());
+        REQUIRE(requireValue(requireValue(status.result).error).code == Presentation::ErrorCode::OperationTimeout);
         requireStateEqualsViews(session);
         UiThreadRow row = collectRow(session, "timeout (close controls.mode_popup, timeoutMs 50)", id, first,
                                      beforeDrain, uiThread);
@@ -507,7 +512,7 @@ TEST_CASE("KrateDemoFixture_EventsOnUiThreadOnly", "[krate-demo][fixture][events
         operations.push_back(std::move(entry));
     }
     result["operations"] = std::move(operations);
-    std::cout << "P3-02-RESULT " << result.dump() << std::endl;
+    std::cout << "P3-02-RESULT " << result.dump() << '\n';
 
     for (const UiThreadRow& row : rows) {
         INFO("operation " << row.operation);

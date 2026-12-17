@@ -4,6 +4,7 @@
 // its open / close counter, with the state equal to the views after each drain. The negative half (the fixture's popup
 // path never reaches COptionMenu::popup) is static: fixture-isolation.test.mjs (T072, plan §7.3).
 
+#include "fixture_test_optional.h"
 #include "fixture_test_support.h"
 
 #include "fixture_overlays.h"
@@ -26,7 +27,7 @@ struct RequestThreadReply {
 // the typed call's own assertions never run beside another assertion, and a failed one is rethrown here by get().
 RequestThreadReply performOnRequestThread(FixtureSession& session, const Presentation::ActionRequest& request) {
     auto future = std::async(std::launch::async, [&session, &request] {
-        return RequestThreadReply{session.perform(request), std::this_thread::get_id()};
+        return RequestThreadReply{.response = session.perform(request), .thread = std::this_thread::get_id()};
     });
     return future.get();
 }
@@ -48,7 +49,7 @@ void requireAcceptedFromRequestThread(const RequestThreadReply& reply, std::thre
 void requireCompleted(FixtureSession& session, Presentation::OperationId operationId) {
     const Presentation::OperationStatusResponse status = session.status(operationId);
     REQUIRE(status.result.has_value());
-    REQUIRE(status.result->status == Presentation::OperationStatus::Completed);
+    REQUIRE(requireValue(status.result).status == Presentation::OperationStatus::Completed);
 }
 
 } // namespace

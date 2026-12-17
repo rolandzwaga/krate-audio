@@ -10,14 +10,14 @@
 namespace Krate::DemoFixture {
 
 std::shared_ptr<const FixtureSnapshotData> FixturePresentationSnapshot::current() const noexcept {
-    const std::lock_guard lock(mutex_);
+    const std::scoped_lock lock(mutex_);
     return data_;
 }
 
 void FixturePresentationSnapshot::publish(FixtureSnapshotData data) noexcept {
     std::shared_ptr<const FixtureSnapshotData> next = std::make_shared<FixtureSnapshotData>(std::move(data));
     {
-        const std::lock_guard lock(mutex_);
+        const std::scoped_lock lock(mutex_);
         data_.swap(next);
     }
     // next now holds the previous snapshot; it is released here, outside the lock.

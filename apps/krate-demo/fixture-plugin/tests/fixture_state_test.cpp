@@ -5,6 +5,7 @@
 // one tooltip"). Every operation goes through FixtureSession's typed calls on the test thread, which is the session's
 // UI thread; the session drains explicitly (DrainTrigger::Explicit). EXPECTED RED until T090, T091, T092.
 
+#include "fixture_test_optional.h"
 #include "fixture_test_support.h"
 
 #include "fixture_overlays.h"
@@ -76,7 +77,7 @@ ActionRequest action(std::string_view elementId, ActionType type) {
 }
 
 StateChange change(std::string_view elementId, StateProperty property, bool value) {
-    return StateChange{std::string(elementId), property, value};
+    return StateChange{.elementId = std::string(elementId), .property = property, .value = value};
 }
 
 void negotiate(FixtureSession& session) {
@@ -226,7 +227,7 @@ void requireRejectedWhole(FixtureSession& session, const StateChangeRequest& req
     INFO("set_presentation_state: " << errorText(response.error));
     REQUIRE(response.status == OperationStatus::Failed);
     REQUIRE(response.error.has_value());
-    REQUIRE(response.error->code == badCode);
+    REQUIRE(requireValue(response.error).code == badCode);
     REQUIRE(response.results.size() == request.changes.size());
     for (std::size_t i = 0; i < request.changes.size(); ++i) {
         const auto& result = response.results[i];
@@ -236,7 +237,7 @@ void requireRejectedWhole(FixtureSession& session, const StateChangeRequest& req
         if (i == badIndex) {
             REQUIRE(result.outcome == ChangeOutcome::Failed);
             REQUIRE(result.error.has_value());
-            REQUIRE(result.error->code == badCode);
+            REQUIRE(requireValue(result.error).code == badCode);
         } else {
             REQUIRE(result.outcome == ChangeOutcome::NotApplied);
             REQUIRE_FALSE(result.error.has_value());
@@ -333,14 +334,14 @@ TEST_CASE("KrateDemoFixture_StateEqualsViews", "[krate-demo][fixture][state]") {
         const auto unknownResponse = session.state(unknownOnly);
         REQUIRE_FALSE(unknownResponse.result.has_value());
         REQUIRE(unknownResponse.error.has_value());
-        REQUIRE(unknownResponse.error->code == ErrorCode::UnknownElement);
+        REQUIRE(requireValue(unknownResponse.error).code == ErrorCode::UnknownElement);
 
         StateQuery mixed;
         mixed.elementIds = std::vector<std::string>{std::string(kControlsTab), std::string(kUnknownElement)};
         const auto mixedResponse = session.state(mixed);
         REQUIRE_FALSE(mixedResponse.result.has_value());
         REQUIRE(mixedResponse.error.has_value());
-        REQUIRE(mixedResponse.error->code == ErrorCode::UnknownElement);
+        REQUIRE(requireValue(mixedResponse.error).code == ErrorCode::UnknownElement);
 
         // A list of known ids answers those elements only.
         StateQuery subset;
@@ -349,7 +350,7 @@ TEST_CASE("KrateDemoFixture_StateEqualsViews", "[krate-demo][fixture][state]") {
         INFO("subset: " << errorText(subsetResponse.error));
         REQUIRE(subsetResponse.result.has_value());
         std::vector<std::string> answered;
-        for (const auto& entry : subsetResponse.result->state.elements)
+        for (const auto& entry : requireValue(subsetResponse.result).state.elements)
             answered.push_back(entry.elementId);
         std::sort(answered.begin(), answered.end());
         REQUIRE(answered == std::vector<std::string>{std::string(kGainControl), std::string(kAboutTab)});
@@ -458,8 +459,8 @@ TEST_CASE("KrateDemoFixture_SetStateAllOrNothing", "[krate-demo][fixture][state]
     REQUIRE(stateOf(report, kGainTooltip).tooltipVisible == std::optional<bool>{true});
     const ElementState& gain = stateOf(report, kGainControl);
     REQUIRE(gain.highlighted.has_value());
-    REQUIRE(gain.highlighted->style == kDefaultHighlightStyle);
-    REQUIRE(gain.highlighted->persistent);
+    REQUIRE(requireValue(gain.highlighted).style == kDefaultHighlightStyle);
+    REQUIRE(requireValue(gain.highlighted).persistent);
     requireStateEqualsViews(session);
 
     ds7.requireClean();
@@ -488,12 +489,12 @@ void resetAndRequireDefaults(FixtureSession& session) {
         const auto status = session.status(response.operationId);
         INFO("get_operation_status: " << errorText(status.error));
         REQUIRE(status.result.has_value());
-        REQUIRE(status.result->operation == OperationKind::ResetPresentationState);
-        INFO("status " << Presentation::toWireName(status.result->status) << ", "
-                       << errorText(status.result->error));
-        REQUIRE(status.result->status != OperationStatus::Failed);
-        REQUIRE(status.result->status != OperationStatus::Cancelled);
-        if (status.result->status == OperationStatus::Completed) {
+        REQUIRE(requireValue(status.result).operation == OperationKind::ResetPresentationState);
+        INFO("status " << Presentation::toWireName(requireValue(status.result).status) << ", "
+                       << errorText(requireValue(status.result).error));
+        REQUIRE(requireValue(status.result).status != OperationStatus::Failed);
+        REQUIRE(requireValue(status.result).status != OperationStatus::Cancelled);
+        if (requireValue(status.result).status == OperationStatus::Completed) {
             completed = true;
             requireDefaults(session);
         }

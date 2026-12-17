@@ -2,6 +2,7 @@
 // rows KrateDemoFixture_SinkReentryRejected and KrateDemoFixture_EndToEndThroughTransport; FR-089, FR-056, FR-052,
 // FR-048). The eight transport checks are in fixture_transport_checks_test.cpp (tasks.md "Case files").
 
+#include "fixture_test_optional.h"
 #include "fixture_test_support.h"
 
 #include "presentation/presentation_wire_codec.h"
@@ -15,6 +16,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <iostream>
 #include <mutex>
@@ -58,13 +60,18 @@ public:
     HangGuard& operator=(HangGuard&&) = delete;
 
 private:
-    void watch() {
-        std::unique_lock lock(mutex_);
-        if (wake_.wait_for(lock, kHangGuard, [this] { return done_; }))
-            return;
-        std::cout.flush();
-        std::cerr << "HANG GUARD: " << what_ << " did not finish within 10 s\n";
-        std::cerr.flush();
+    // noexcept: the watchdog thread's body; a watchdog that cannot wait stops the run instead of std::terminate.
+    void watch() noexcept {
+        try {
+            std::unique_lock lock(mutex_);
+            if (wake_.wait_for(lock, kHangGuard, [this] { return done_; }))
+                return;
+            std::cout.flush();
+            std::cerr << "HANG GUARD: " << what_ << " did not finish within 10 s\n";
+            std::cerr.flush();
+        } catch (...) {
+            std::fputs("HANG GUARD: the watchdog failed\n", stderr);
+        }
         std::_Exit(EXIT_FAILURE);
     }
 
@@ -126,16 +133,16 @@ bool isTerminalEventOf(std::string_view document, Presentation::OperationId oper
 
 // A normal query answer: decodes as its response, carries a result and no error, never names reentrant_call.
 template <class Response>
-std::optional<Response> requireNormalQueryAnswer(const FixtureTransportReply& reply,
+Response requireNormalQueryAnswer(const FixtureTransportReply& reply,
                                                  Wire::Decoded<Response> (*decode)(std::string_view) noexcept) {
     INFO("document: " << reply.document);
     REQUIRE(reply.result == Steinberg::kResultOk);
     REQUIRE(reply.document.find("reentrant_call") == std::string::npos);
     Wire::Decoded<Response> decoded = decode(reply.document);
-    REQUIRE(decoded.value.has_value());
-    REQUIRE(decoded.value->result.has_value());
-    REQUIRE_FALSE(decoded.value->error.has_value());
-    return std::move(decoded.value);
+    Response& response = requireValue(decoded.value);
+    REQUIRE(response.result.has_value());
+    REQUIRE_FALSE(response.error.has_value());
+    return std::move(response);
 }
 
 // ------------------------------------------------------------------------------
@@ -259,9 +266,9 @@ TEST_CASE("KrateDemoFixture_SinkReentryRejected", "[krate-demo][fixture][transpo
     }
 
     // The queries from inside the sink answer normally, from the snapshot, and the state did not change.
-    const std::optional<Presentation::StateResponse> before =
+    const Presentation::StateResponse before =
         requireNormalQueryAnswer(sink.stateBefore, &Wire::decodeStateResponse);
-    const std::optional<Presentation::StateResponse> after =
+    const Presentation::StateResponse after =
         requireNormalQueryAnswer(sink.stateAfter, &Wire::decodeStateResponse);
     const nlohmann::json stateBefore = parseDocument(sink.stateBefore.document);
     const nlohmann::json stateAfter = parseDocument(sink.stateAfter.document);
@@ -269,21 +276,21 @@ TEST_CASE("KrateDemoFixture_SinkReentryRejected", "[krate-demo][fixture][transpo
     // schemaGeneration, state); the whole document is compared.
     REQUIRE(stateBefore.contains("state"));
     REQUIRE(stateBefore == stateAfter);
-    REQUIRE(after->result->state.selectedTab == std::optional<std::string>{"main.about_tab"});
+    REQUIRE(requireValue(after.result).state.selectedTab == std::optional<std::string>{"main.about_tab"});
 
-    const std::optional<Presentation::OperationStatusResponse> status =
+    const Presentation::OperationStatusResponse status =
         requireNormalQueryAnswer(sink.status, &Wire::decodeOperationStatusResponse);
-    REQUIRE(status->result->operationId == sink.outerId);
-    REQUIRE(status->result->status == Presentation::OperationStatus::Completed);
+    const auto& statusResult = requireValue(status.result);
+    REQUIRE(statusResult.operationId == sink.outerId);
+    REQUIRE(statusResult.status == Presentation::OperationStatus::Completed);
 
     // Nothing was queued by the rejected call: no operation pending, the about page still selected.
     const Presentation::LifecycleResponse lifecycle = session.lifecycle();
-    REQUIRE(lifecycle.result.has_value());
-    REQUIRE(lifecycle.result->nonTerminalOperations == 0);
+    REQUIRE(requireValue(lifecycle.result).nonTerminalOperations == 0);
     const Presentation::StateResponse state = session.state();
-    REQUIRE(state.result.has_value());
-    REQUIRE(state.result->state.selectedTab == std::optional<std::string>{"main.about_tab"});
-    REQUIRE(before->result->state.selectedTab == state.result->state.selectedTab);
+    const auto& stateResult = requireValue(state.result);
+    REQUIRE(stateResult.state.selectedTab == std::optional<std::string>{"main.about_tab"});
+    REQUIRE(requireValue(before.result).state.selectedTab == stateResult.state.selectedTab);
 
     requireStateEqualsViews(session);
     guard.requireClean();
@@ -318,11 +325,11 @@ TEST_CASE("KrateDemoFixture_EndToEndThroughTransport", "[krate-demo][fixture][tr
             onRequestThread([&adapter, &request] { return adapter.performPresentationAction(request); });
         REQUIRE_FALSE(reply.failure.has_value());
         REQUIRE(reply.transportResult == Steinberg::kResultOk);
-        REQUIRE(reply.response.has_value());
-        REQUIRE_FALSE(reply.response->error.has_value());
-        REQUIRE((reply.response->status == Presentation::OperationStatus::Accepted ||
-                 reply.response->status == Presentation::OperationStatus::Pending));
-        const Presentation::OperationId operationId = reply.response->operationId;
+        const Presentation::ActionResponse& response = requireValue(reply.response);
+        REQUIRE_FALSE(response.error.has_value());
+        REQUIRE((response.status == Presentation::OperationStatus::Accepted ||
+                 response.status == Presentation::OperationStatus::Pending));
+        const Presentation::OperationId operationId = response.operationId;
         REQUIRE(operationId != 0u);
 
         // The UI thread applies it.
@@ -334,9 +341,7 @@ TEST_CASE("KrateDemoFixture_EndToEndThroughTransport", "[krate-demo][fixture][tr
         const Adapter::HostResult<Presentation::OperationStatusResponse> status =
             onRequestThread([&adapter, operationId] { return adapter.getOperationStatus(operationId); });
         REQUIRE_FALSE(status.failure.has_value());
-        REQUIRE(status.response.has_value());
-        REQUIRE(status.response->result.has_value());
-        REQUIRE(status.response->result->status == Presentation::OperationStatus::Completed);
+        REQUIRE(requireValue(requireValue(status.response).result).status == Presentation::OperationStatus::Completed);
 
         int terminalEvents = 0;
         for (const ReceivedEvent& event : events) {
@@ -351,9 +356,8 @@ TEST_CASE("KrateDemoFixture_EndToEndThroughTransport", "[krate-demo][fixture][tr
         const Adapter::HostResult<Presentation::StateResponse> state =
             onRequestThread([&adapter, &query] { return adapter.getPresentationState(query); });
         REQUIRE_FALSE(state.failure.has_value());
-        REQUIRE(state.response.has_value());
-        REQUIRE(state.response->result.has_value());
-        const std::vector<Presentation::ElementStateEntry>& elements = state.response->result->state.elements;
+        const std::vector<Presentation::ElementStateEntry>& elements =
+            requireValue(requireValue(state.response).result).state.elements;
         REQUIRE(elements.size() == 1u);
         REQUIRE(elements.front().elementId == step.elementId);
         REQUIRE(step.applied(elements.front().state));

@@ -31,7 +31,7 @@ std::optional<OperationId> FixtureOperationTracker::begin(OperationKind kind, Op
     record.operation = kind;
     record.status = initial;
 
-    const std::lock_guard lock(mutex_);
+    const std::scoped_lock lock(mutex_);
     if (isTerminal(initial)) {
         record.operationId = ++lastId_;
         keepTerminal(std::move(record));
@@ -48,7 +48,7 @@ std::optional<OperationId> FixtureOperationTracker::begin(OperationKind kind, Op
 
 void FixtureOperationTracker::setStatus(OperationId id, OperationStatus status,
                                         std::optional<PresentationError> error) noexcept {
-    const std::lock_guard lock(mutex_);
+    const std::scoped_lock lock(mutex_);
     const auto it = std::find_if(nonTerminal_.begin(), nonTerminal_.end(),
                                  [id](const OperationRecord& r) { return r.operationId == id; });
     // An unknown id, a terminal record (every transition out of a terminal status is invalid) or an invalid
@@ -65,7 +65,7 @@ void FixtureOperationTracker::setStatus(OperationId id, OperationStatus status,
 
 std::optional<OperationRecord> FixtureOperationTracker::find(OperationId id) const noexcept {
     const auto matches = [id](const OperationRecord& r) { return r.operationId == id; };
-    const std::lock_guard lock(mutex_);
+    const std::scoped_lock lock(mutex_);
     if (const auto it = std::find_if(nonTerminal_.begin(), nonTerminal_.end(), matches); it != nonTerminal_.end())
         return *it;
     if (const auto it = std::find_if(terminal_.begin(), terminal_.end(), matches); it != terminal_.end())
@@ -74,14 +74,14 @@ std::optional<OperationRecord> FixtureOperationTracker::find(OperationId id) con
 }
 
 std::size_t FixtureOperationTracker::nonTerminalCount() const noexcept {
-    const std::lock_guard lock(mutex_);
+    const std::scoped_lock lock(mutex_);
     return nonTerminal_.size();
 }
 
 std::vector<OperationId> FixtureOperationTracker::nonTerminalIds() const noexcept {
     std::vector<OperationId> ids;
     ids.reserve(Limits::kMaxNonTerminalOperations);   // outside the lock: the lock is held for the copy only
-    const std::lock_guard lock(mutex_);
+    const std::scoped_lock lock(mutex_);
     for (const OperationRecord& record : nonTerminal_)
         ids.push_back(record.operationId);
     return ids;   // issue order: records are appended as begun and erased in place

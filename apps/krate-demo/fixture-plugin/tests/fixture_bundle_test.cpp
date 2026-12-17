@@ -6,6 +6,7 @@
 // from a system VST3 folder. KrateDemoFixture_ProfundumNotSupported is hidden ([.]) and runs only in lane P
 // (evidence/lane-p-profundum.mjs), by its case name; an agent never runs it.
 
+#include "fixture_test_optional.h"
 #include "fixture_test_support.h"
 
 #include "presentation/presentation_contract.h"
@@ -64,7 +65,7 @@ fs::path environmentPath(const wchar_t* name) {
     if (_wgetenv_s(&needed, value.data(), value.size(), name) != 0 || needed == 0)
         return {};
     value.resize(needed - 1);
-    return fs::path(value);
+    return {value};
 }
 
 // The FR-019 reference count, read without changing it: addRef() and release() return the new count
@@ -154,12 +155,12 @@ TEST_CASE("KrateDemoFixture_DiscoverAndNegotiateThroughBundle", "[krate-demo][fi
         Plugins::Presentation::PresentationHostAdapter adapter(loaded.controller);
         REQUIRE(adapter.supported());
         const auto negotiated = adapter.negotiatePresentationVersion(
-            Plugins::Presentation::VersionRange{.min = {0, 0}, .max = {9, 9}});
+            Plugins::Presentation::VersionRange{.min = {.major = 0, .minor = 0}, .max = {.major = 9, .minor = 9}});
         REQUIRE_FALSE(negotiated.failure.has_value());
         REQUIRE(negotiated.response.has_value());
-        REQUIRE_FALSE(negotiated.response->error.has_value());
-        REQUIRE(negotiated.response->result.has_value());
-        agreed = *negotiated.response->result;
+        REQUIRE_FALSE(requireValue(negotiated.response).error.has_value());
+        REQUIRE(requireValue(negotiated.response).result.has_value());
+        agreed = *requireValue(negotiated.response).result;
         // Symbolic: 0.1 until T151 moves the contract to 1.0, then 1.0 (FR-007's {1, 0}).
         REQUIRE(*agreed == Plugins::Presentation::kApiVersion);
     }   // the adapter releases what it holds here
@@ -206,9 +207,9 @@ TEST_CASE("KrateDemoFixture_BundleLocatorRefusesSystemRoots", "[krate-demo][fixt
         fs::path relative;
     };
     const std::array<SystemRoot, 3> systemRoots{{
-        {L"LOCALAPPDATA", fs::path("Programs") / "Common" / "VST3"},
-        {L"CommonProgramFiles", fs::path("VST3")},
-        {L"CommonProgramFiles(x86)", fs::path("VST3")},
+        {.variable = L"LOCALAPPDATA", .relative = fs::path("Programs") / "Common" / "VST3"},
+        {.variable = L"CommonProgramFiles", .relative = fs::path("VST3")},
+        {.variable = L"CommonProgramFiles(x86)", .relative = fs::path("VST3")},
     }};
     for (const SystemRoot& systemRoot : systemRoots) {
         const fs::path base = environmentPath(systemRoot.variable);
@@ -287,7 +288,7 @@ TEST_CASE("KrateDemoFixture_ProfundumNotSupported", "[.][krate-demo-profundum]")
         supported = adapter.supported();
         REQUIRE_FALSE(supported);
         const auto negotiated = adapter.negotiatePresentationVersion(
-            Plugins::Presentation::VersionRange{.min = {0, 0}, .max = {9, 9}});
+            Plugins::Presentation::VersionRange{.min = {.major = 0, .minor = 0}, .max = {.major = 9, .minor = 9}});
         REQUIRE_FALSE(negotiated.response.has_value());
         REQUIRE(negotiated.failure == Plugins::Presentation::PresentationHostAdapter::HostCallError::NotSupported);
     }
