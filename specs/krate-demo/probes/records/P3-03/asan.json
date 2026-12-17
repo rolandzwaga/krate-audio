@@ -7,7 +7,7 @@
     "FR-057",
     "SC-007"
   ],
-  "startedAt": "2026-12-16T12:10:48.141Z",
+  "startedAt": "2026-12-17T02:13:25.787Z",
   "tree": "build-asan",
   "config": "Release",
   "pass": true,
@@ -133,7 +133,7 @@
       "log": "F:/tmp/gate/krate-demo-phase3-asan-gate.log",
       "out": "F:/tmp/gate/krate-demo-phase3-asan",
       "exit": 0,
-      "gateLine": "GATE GREEN krate_demo_fixture_tests cases=6 assertions=14213 wall=37.1s workers=7 logs=F:\\tmp\\gate\\krate-demo-phase3-asan",
+      "gateLine": "GATE GREEN krate_demo_fixture_tests cases=6 assertions=15119 wall=52.1s workers=7 logs=F:\\tmp\\gate\\krate-demo-phase3-asan",
       "cases": 6
     },
     "greps": {
@@ -163,10 +163,10 @@
     }
   },
   "wallClockS": {
-    "configure": 11.17,
-    "build": 3.112,
-    "gate": 37.541,
-    "total": 76.46
+    "configure": 17.937,
+    "build": 44.83,
+    "gate": 53.039,
+    "total": 174.372
   },
-  "finishedAt": "2026-12-16T12:12:04.607Z"
+  "finishedAt": "2026-12-17T02:16:20.160Z"
 }

@@ -1,4 +1,4 @@
-// Fixture isolation rules (Krate Demo Phase 3, T072; FR-002, FR-003, FR-054 static half, FR-061 negative half, FR-106,
+// Fixture isolation rules (Krate Demo Phase 3, T072; FR-002, FR-003, FR-054 static half, FR-061 negative half, FR-103, FR-106,
 // SC-004, SC-020 CMake grep, SC-022; plan specs/krate-demo-phase3/plan.md §7.3, its last paragraphs bind every rule and
 // every self-check seed). Run, no network:
 //   node --test apps/krate-demo/fixture-plugin/tests/*.test.mjs
@@ -301,6 +301,81 @@ function probeDefineCheck(root) {
   return { violations, occurrences };
 }
 
+// FR-103: the gated KrateDemoFixture bundle and krate_demo_fixture_tests hold no probe element and no probe code
+// path. In src/ and tests/ (fixture_probe_popups.{h,cpp} aside: only the probe core compiles them, rule 8), every
+// probe identifier or probe.* id sits in a preprocessor region that exists only with KRATE_DEMO_FIXTURE_PROBE_POPUPS
+// (#ifdef, #if defined(...), or the #else of #ifndef); the standard bundle's resources/editor.uidesc names no probe.*
+// view, and resources/probe/editor.uidesc (the probe bundle's) is that file plus exactly the two probe views.
+const PROBE_CODE_RE = /probe\.\w|\b\w*Probe(?:Native|Generic|Popup)\w*|\bprobe(?:Native|Generic)\w*|\bplatformTooltipShown_\b/;
+const STANDARD_UIDESC = 'resources/editor.uidesc';
+const PROBE_UIDESC = 'resources/probe/editor.uidesc';
+const PROBE_VIEW_IDS = ['probe.native_popup', 'probe.generic_popup'];
+
+function probeRegionKind(directive) {
+  const m = /^[ \t]*#[ \t]*(ifdef|ifndef|if|elif|else|endif)\b(.*)$/.exec(directive);
+  if (!m) return null;
+  const [, word, rest] = m;
+  const names = new RegExp(`\\b${PROBE_DEFINE}\\b`).test(rest);
+  if (word === 'ifdef') return { op: 'push', kind: names ? 'pos' : 'other' };
+  if (word === 'ifndef') return { op: 'push', kind: names ? 'neg' : 'other' };
+  if (word === 'if') {
+    if (!names) return { op: 'push', kind: 'other' };
+    const negated = new RegExp(`!\\s*(?:defined\\s*\\(?\\s*)?${PROBE_DEFINE}\\b`).test(rest);
+    const compound = /&&|\|\|/.test(rest);
+    return { op: 'push', kind: compound ? 'other' : negated ? 'neg' : 'pos' };
+  }
+  return { op: word };
+}
+
+function probeCodeViolations(root) {
+  const violations = [];
+  for (const file of [...cppFiles(root, 'src'), ...cppFiles(root, 'tests')]) {
+    if (path.dirname(file) === path.join(root, 'src') && PROBE_POPUP_FILES.has(path.basename(file))) continue;
+    const lines = readStripped(file).split(/\r?\n/);
+    const stack = [];
+    lines.forEach((line, index) => {
+      const directive = probeRegionKind(line);
+      if (directive) {
+        if (directive.op === 'push') stack.push(directive.kind);
+        else if (directive.op === 'endif') stack.pop();
+        else if (stack.length > 0) {
+          const top = stack.length - 1;
+          stack[top] = directive.op === 'else' ? ({ pos: 'neg', neg: 'pos' }[stack[top]] ?? 'other') : 'other';
+        }
+      }
+      if (stack.includes('pos')) return;
+      const m = PROBE_CODE_RE.exec(line);
+      if (m) violations.push(`${rel(root, file)}:${index + 1}: probe code outside a ${PROBE_DEFINE} region (${m[0]})`);
+    });
+  }
+  return violations;
+}
+
+const uidescViews = (text) => text.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+
+function probeUidescViolations(root) {
+  const violations = [];
+  const standardFile = path.join(root, ...STANDARD_UIDESC.split('/'));
+  const probeFile = path.join(root, ...PROBE_UIDESC.split('/'));
+  const standard = uidescViews(fs.readFileSync(standardFile, 'utf8'));
+  standard.forEach((line) => {
+    if (/probe\./.test(line)) violations.push(`${STANDARD_UIDESC}: names a probe view (${line})`);
+  });
+  if (!fs.existsSync(probeFile)) {
+    violations.push(`${PROBE_UIDESC}: missing (the probe bundle's editor)`);
+    return violations;
+  }
+  const probe = uidescViews(fs.readFileSync(probeFile, 'utf8'));
+  for (const id of PROBE_VIEW_IDS) {
+    if (probe.filter((line) => line.includes(`custom-view-name="${id}"`)).length !== 1) violations.push(`${PROBE_UIDESC}: ${id} must appear exactly once`);
+  }
+  const probeWithout = probe.filter((line) => !PROBE_VIEW_IDS.some((id) => line.includes(`custom-view-name="${id}"`)));
+  if (JSON.stringify(probeWithout) !== JSON.stringify(standard)) {
+    violations.push(`${PROBE_UIDESC}: differs from ${STANDARD_UIDESC} by more than the two probe views`);
+  }
+  return violations;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Seeding: a temporary copy of the fixture tree with one edit applied.
 
@@ -440,4 +515,33 @@ test('14: self-check, probe define rule', () => {
     probeDefineRule, 'krate_demo_fixture_core');
   assertSeedFails([{ file: 'CMakeLists.txt', append: `target_compile_definitions(KrateDemoFixture PRIVATE ${PROBE_DEFINE})` }],
     probeDefineRule, 'KrateDemoFixture');
+});
+
+test('15: no probe code path in the gated bundle or its tests (FR-103)', () => {
+  assert.deepEqual(probeCodeViolations(FIXTURE_ROOT), []);
+});
+
+test('16: the standard editor.uidesc names no probe view; the probe bundle\'s adds exactly the two (FR-103)', () => {
+  assert.deepEqual(probeUidescViolations(FIXTURE_ROOT), []);
+});
+
+test('17: self-check, probe code and uidesc rules', () => {
+  const line = 'constexpr std::string_view kSeededProbe = "probe.native_popup";';
+  assertSeedFails([{ file: 'src/fixture_provider.cpp', append: line }], probeCodeViolations, 'fixture_provider.cpp');
+  assertSeedFails([{ file: 'tests/fixture_test_support.cpp', append: 'static bool seeded(const Krate::DemoFixture::FixtureViewState& v) { return v.probeNativePopupOpen; }' }],
+    probeCodeViolations, 'probeNativePopupOpen');
+  assertSeedFails([{ file: 'src/fixture_view_host.h', append: `#ifndef ${PROBE_DEFINE}\nbool seededOpenProbePopup();\n#endif` }],
+    probeCodeViolations, 'seededOpenProbePopup');
+  assertSeedFails([{ file: 'src/fixture_controller.h', append: `#ifdef ${PROBE_DEFINE}\n#else\nbool platformTooltipShown_ = false;\n#endif` }],
+    probeCodeViolations, 'platformTooltipShown_');
+  assertSeedPasses([{ file: 'src/fixture_provider.cpp', append: `#ifdef ${PROBE_DEFINE}\n${line}\n#endif` }], probeCodeViolations);
+  assertSeedPasses([{ file: 'src/fixture_provider.cpp', append: `#if defined(${PROBE_DEFINE})\n${line}\n#endif` }], probeCodeViolations);
+  assertSeedPasses([{ file: 'src/fixture_provider.cpp', append: `#ifndef ${PROBE_DEFINE}\n#else\n${line}\n#endif` }], probeCodeViolations);
+  assertSeedPasses([{ file: 'src/fixture_provider.cpp', append: `// ${line}` }], probeCodeViolations);
+  const probeView = '<view class="CView" custom-view-name="probe.native_popup" origin="20, 120" size="160, 24"/>';
+  assertSeedFails([{ file: STANDARD_UIDESC, replace: ['</template>', `  ${probeView}\n  </template>`] }],
+    probeUidescViolations, STANDARD_UIDESC);
+  assertSeedFails([{ file: PROBE_UIDESC, replace: ['</template>', '  <view class="CView" custom-view-name="seeded.extra" origin="0, 0" size="1, 1"/>\n  </template>'] }],
+    probeUidescViolations, 'more than the two probe views');
+  assertSeedPasses([{ file: STANDARD_UIDESC, append: `<!-- ${probeView} -->` }], probeUidescViolations);
 });

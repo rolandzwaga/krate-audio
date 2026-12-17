@@ -3,8 +3,9 @@
   <!-- Krate Demo fixture editor (specs/krate-demo-phase3 tasks.md T003 step 8; plan §3.3 "Editor"). A new file
        written whole. One template, 600 x 400. Every view the Presentation API names is a custom view found by its
        custom-view-name, which is its semantic id (FR-004); the controller builds them in createCustomView (T091).
-       fixture.pages is the page host; the views inside it belong to the controls page. The two probe.* views are
-       built only by the probe variant (FR-103); the standard build answers nullptr for them. The tooltip element
+       fixture.pages is the page host; the views inside it belong to the controls page. The probe variant
+       (KrateDemoFixtureProbe, FR-103) ships probe/editor.uidesc, this file plus its two probe.* views; this file names
+       no probe view. The tooltip element
        controls.gain_control.tooltip and the popup / highlight overlays are added to the frame at run time (DS8).
        No version label, update banner or zoom view (FR-010). -->
   <colors>
@@ -30,8 +31,6 @@
             draw-frame="true" draw-back="true" draw-value="true" draw-frame-color="accent"
             draw-back-color="track" draw-value-color="accent"/>
       <view class="CView" custom-view-name="controls.mode_popup" origin="20, 64" size="160, 24"/>
-      <view class="CView" custom-view-name="probe.native_popup" origin="20, 120" size="160, 24"/>
-      <view class="CView" custom-view-name="probe.generic_popup" origin="200, 120" size="160, 24"/>
     </view>
   </template>
 </vstgui-ui-description>

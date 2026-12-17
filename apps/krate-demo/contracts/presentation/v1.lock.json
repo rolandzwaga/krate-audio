@@ -1,0 +1,76 @@
+{
+  "apiVersion": {
+    "major": 1,
+    "minor": 0
+  },
+  "files": [
+    {
+      "path": "apps/krate-demo/contracts/presentation/cancel-operation.schema.json",
+      "sha256": "a425f550daafd93dc66f98335a2be81b7ca3b4e8f5ff3cea787a53f631faf068"
+    },
+    {
+      "path": "apps/krate-demo/contracts/presentation/clear-all-highlights.schema.json",
+      "sha256": "e214783e981b67276a238cf15a8acbb545e8c3d2de46b111971d22b5aa73bd45"
+    },
+    {
+      "path": "apps/krate-demo/contracts/presentation/common.schema.json",
+      "sha256": "e6528732170a2e0d2bbb3e11a488aa5de060023747c24fff1c3a3860f04ebef1"
+    },
+    {
+      "path": "apps/krate-demo/contracts/presentation/element.schema.json",
+      "sha256": "9314d0eef76743fa397f9de12c4059d48d584a66a40c7edd21ebcba65acceaa1"
+    },
+    {
+      "path": "apps/krate-demo/contracts/presentation/event.schema.json",
+      "sha256": "9e718545de29fee2ba11461fef1761933d3a0498d71a47e199c6a5e92095644d"
+    },
+    {
+      "path": "apps/krate-demo/contracts/presentation/get-lifecycle-status.schema.json",
+      "sha256": "b73deee5f5c167ab86ef7e45442243772c6ff9cba53eb75673874160a64d5243"
+    },
+    {
+      "path": "apps/krate-demo/contracts/presentation/get-operation-status.schema.json",
+      "sha256": "977c31ae069a4209598b41395a49a38bea219f72f7783e4d544fbd8ea15c5698"
+    },
+    {
+      "path": "apps/krate-demo/contracts/presentation/get-presentation-capabilities.schema.json",
+      "sha256": "c8a785fa4787e1b991efac0773c36a1628406581d30e9595ea5feab95c4f777b"
+    },
+    {
+      "path": "apps/krate-demo/contracts/presentation/get-presentation-schema.schema.json",
+      "sha256": "1a0613bce1e06549d47034a6ea80f1f7267028a24c557856fe0fcab382211822"
+    },
+    {
+      "path": "apps/krate-demo/contracts/presentation/get-presentation-state.schema.json",
+      "sha256": "356e15b3584ff96f28c8a1ae0624cd519d04b573ec12b2dbbbe772e02c51b8b4"
+    },
+    {
+      "path": "apps/krate-demo/contracts/presentation/negotiate-presentation-version.schema.json",
+      "sha256": "b620e5abd8f5d5f02253b88caf2588f49be4e0aa2383d2b27f0a77c6c8d84d3c"
+    },
+    {
+      "path": "apps/krate-demo/contracts/presentation/perform-presentation-action.schema.json",
+      "sha256": "51c425d7ccdb7e66dc87f0a7232577a60c86c4f11de05816c81bea879fe8c8ff"
+    },
+    {
+      "path": "apps/krate-demo/contracts/presentation/reset-presentation-state.schema.json",
+      "sha256": "3f7269b9ed26732cf0ae53b2187338ea99e805a740ba95060d30f9bab0d66714"
+    },
+    {
+      "path": "apps/krate-demo/contracts/presentation/set-presentation-state.schema.json",
+      "sha256": "260e031d0826d6dded2e0e0e39e377507d375711dfc6323d6bc662411376d6de"
+    },
+    {
+      "path": "apps/krate-demo/contracts/presentation/state.schema.json",
+      "sha256": "fb81cb3866c9a4f76c5a1ee38b96574604a1279225cc176c15399613fc35516a"
+    },
+    {
+      "path": "plugins/shared/src/presentation/presentation_contract.h",
+      "sha256": "b56a37d63ea77db5ea16d735247fcfea6d2e143d78c76d756ff3ce2e5428d661"
+    },
+    {
+      "path": "plugins/shared/src/presentation/vst3/presentation_transport.h",
+      "sha256": "5655159f7984c9456c194b5f87fbc9642af5db1d84b79577235683c492ce3290"
+    }
+  ]
+}
