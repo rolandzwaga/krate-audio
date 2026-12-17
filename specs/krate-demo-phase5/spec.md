@@ -532,7 +532,9 @@ External references (read 2026-12-17):
   real editor in a real window"); P1-04 (window session), P1-19 (runs unattended and on a locked workstation).
 - **FR-071.** `window.focus` shows the window, raises it and requests the foreground; the reply states whether the
   window is the foreground window afterwards (`GetForegroundWindow`) and never claims success it did not observe
-  (`SetForegroundWindow` may be denied, external reference above). Source: roadmap :969 ("focus the plugin window");
+  (`SetForegroundWindow` may be denied, external reference above). The editor window is topmost (`HWND_TOPMOST`,
+  without activation) from `editor.open` until it closes, so no window covers it whether or not it holds the
+  foreground (spec B-14). Source: roadmap :969 ("focus the plugin window");
   plan §8 (:504).
 - **FR-072.** `window.setContentScale {factor}` (0.5 to 4.0) calls `setContentScaleFactor` when the view offers
   `IPlugViewContentScaleSupport` and resizes the window to the view's new `getSize`; with no support it replies
@@ -1492,4 +1494,10 @@ the corrections were ruled by the main loop on the plan's recommendation (CI plu
   process's first `ShowWindow` call whatever it asks; that call was `window.focus`'s `ShowWindow(SW_SHOW)`.
   `editor.open` now spends that first call on a `ShowWindow(SW_HIDE)` of the still-hidden window. Red first: the
   real-host case "FR-071 (spec B-13)" (`visible` false); the lane W5 crops showed the desktop behind the window.
+  [FR-071, SC-021, SC-022]
+- B-14 (user, lane W5): "Topmost while open". SC-022's crops showed the windows in front of the editor:
+  `window.focus` answered `foreground: false`, since Windows refuses the foreground to a background process unless
+  the user has been idle for `ForegroundLockTimeout` (200 s here). The editor window is now topmost from
+  `editor.open` until it closes (`SetWindowPos(HWND_TOPMOST, SWP_NOACTIVATE)`), for the lane and the later recordings;
+  no input is synthesised (FR-088). Red first: `KrateDemoHostWindow_ProfundumSizesAndScales` checks `WS_EX_TOPMOST`.
   [FR-071, SC-021, SC-022]
