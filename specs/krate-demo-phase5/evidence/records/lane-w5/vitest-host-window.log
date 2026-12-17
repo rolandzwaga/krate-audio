@@ -6,6 +6,6 @@ npm notice run vitest run --config vitest.host.config.ts tests/host-real/host-wi
 
  Test Files  1 passed (1)
       Tests  2 passed (2)
-   Start at  23:30:23
-   Duration  4.67s (tests 97%, import 2%, transform 1%)
+   Start at  00:42:13
+   Duration  4.69s (tests 97%, import 2%, transform 1%)
 

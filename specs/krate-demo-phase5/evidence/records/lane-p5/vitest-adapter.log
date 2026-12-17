@@ -6,6 +6,6 @@ npm notice run vitest run --config vitest.host.config.ts tests/host-real/host-pr
 
  Test Files  1 passed (1)
       Tests  8 passed (8)
-   Start at  23:36:41
-   Duration  33.20s (tests 100%)
+   Start at  00:40:39
+   Duration  36.59s (tests 100%)
 

@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "hostExe": "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
-  "hostSha256": "55f879cb13f3bb6ba185fad62b0f9a612c72f84b2f9622ce9bbb3d8a0943640a",
+  "hostSha256": "cd787de2dfbd74acd1f455869be074909e80d8fc8a45e09e0f76923fd7adebfc",
   "modulePath": "F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3",
   "protocol": 1,
-  "startedAt": "2026-12-17T22:30:28.566Z",
-  "endedAt": "2026-12-17T22:30:39.926Z",
+  "startedAt": "2026-12-17T23:42:19.124Z",
+  "endedAt": "2026-12-17T23:42:31.370Z",
   "outcome": "stopped",
   "exit": {
     "code": 0,
@@ -13,38 +13,38 @@
   },
   "ok": true,
   "failures": [],
-  "hostLog": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-w5-1VHSih\\host\\host-log.jsonl",
-  "protocolLog": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-w5-1VHSih\\host\\protocol.jsonl",
+  "hostLog": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-w5-1IhuPb\\host\\host-log.jsonl",
+  "protocolLog": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-w5-1IhuPb\\host\\protocol.jsonl",
   "runs": [
     {
-      "wavPath": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-w5-1VHSih\\sc022.wav",
-      "frames": 502528
+      "wavPath": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-w5-1IhuPb\\sc022.wav",
+      "frames": 539136
     }
   ],
   "lastStats": {
-    "blocks": 1351,
+    "blocks": 1482,
     "droppedLogRecords": 0,
     "lastBlock": {
-      "index": 1350,
-      "projectTimeSamples": 345600
+      "index": 1481,
+      "projectTimeSamples": 379136
     },
-    "lastLatenessNs": "53500",
-    "lateBlocks": 0,
+    "lastLatenessNs": "389200",
+    "lateBlocks": 3,
     "latencySamples": 70,
-    "maxLatenessNs": "904400",
+    "maxLatenessNs": "16797300",
     "mirrorOverflows": 0,
     "processing": true,
     "run": 1,
-    "samples": 345856,
-    "wavFrames": 345856,
+    "samples": 379392,
+    "wavFrames": 379392,
     "wavRingOverflows": 0
   },
   "lastPanicReleased": [],
   "seeds": [
     {
       "relativePath": "Krate Audio/Profundum/update_state.json",
-      "sha256Before": "139bb80861e623f0e01be43c1f5f3be63c7b7cac3ff0addd54ccebff0a76c780",
-      "sha256After": "139bb80861e623f0e01be43c1f5f3be63c7b7cac3ff0addd54ccebff0a76c780"
+      "sha256Before": "7e8a768423cd3cdec2da31eb2aa0bfb8ef41155b8bee0b9dca9acfc39acdc204",
+      "sha256After": "7e8a768423cd3cdec2da31eb2aa0bfb8ef41155b8bee0b9dca9acfc39acdc204"
     },
     {
       "relativePath": "Krate Audio/Profundum/ui_state.json",
@@ -53,5 +53,5 @@
     }
   ],
   "wavMayBeTruncated": false,
-  "sessionStartEpochSeconds": 1797546628
+  "sessionStartEpochSeconds": 1797550938
 }

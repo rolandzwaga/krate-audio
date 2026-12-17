@@ -1,5 +1,5 @@
 {
-  "title": "krate-demo-w5-35872",
+  "title": "krate-demo-w5-39400",
   "hostExe": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
   "modulePath": "build/krate-demo-probes/VST3/Release/Profundum.vst3",
   "parameterMap": [
@@ -52,14 +52,14 @@
       "before": 0.5,
       "upload": {
         "accepted": 1,
-        "firstSample": 159104,
-        "lastSample": 159104,
+        "firstSample": 172160,
+        "lastSample": 172160,
         "transitions": [
           0
         ],
         "uploadId": 1
       },
-      "atSample": 159104,
+      "atSample": 172160,
       "applied": {
         "applied": 1,
         "completedTransitions": [
@@ -67,8 +67,8 @@
         ],
         "dropped": 0,
         "final": true,
-        "firstAppliedSample": 159104,
-        "lastAppliedSample": 159104,
+        "firstAppliedSample": 172160,
+        "lastAppliedSample": 172160,
         "mismatches": 0,
         "uploadId": 1
       },
@@ -84,14 +84,14 @@
       "before": 0,
       "upload": {
         "accepted": 1,
-        "firstSample": 259712,
-        "lastSample": 259712,
+        "firstSample": 291968,
+        "lastSample": 291968,
         "transitions": [
           1
         ],
         "uploadId": 2
       },
-      "atSample": 259712,
+      "atSample": 291968,
       "applied": {
         "applied": 1,
         "completedTransitions": [
@@ -99,8 +99,8 @@
         ],
         "dropped": 0,
         "final": true,
-        "firstAppliedSample": 259712,
-        "lastAppliedSample": 259712,
+        "firstAppliedSample": 291968,
+        "lastAppliedSample": 291968,
         "mismatches": 0,
         "uploadId": 2
       },
@@ -117,14 +117,14 @@
       "before": 0,
       "upload": {
         "accepted": 1,
-        "firstSample": 393856,
-        "lastSample": 393856,
+        "firstSample": 427392,
+        "lastSample": 427392,
         "transitions": [
           2
         ],
         "uploadId": 3
       },
-      "atSample": 393856,
+      "atSample": 427392,
       "applied": {
         "applied": 1,
         "completedTransitions": [
@@ -132,8 +132,8 @@
         ],
         "dropped": 0,
         "final": true,
-        "firstAppliedSample": 393856,
-        "lastAppliedSample": 393856,
+        "firstAppliedSample": 427392,
+        "lastAppliedSample": 427392,
         "mismatches": 0,
         "uploadId": 3
       },
@@ -158,7 +158,7 @@
         "w": 40,
         "h": 40
       },
-      "captureArgs": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=40x40:offset_x=657:offset_y=148 -vf hwdownload,format=bgra -frames:v 6 -f rawvideo -y C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-w5-1VHSih\\macroweight-knob.raw",
+      "captureArgs": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=40x40:offset_x=657:offset_y=148 -vf hwdownload,format=bgra -frames:v 6 -f rawvideo -y C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-w5-1IhuPb\\macroweight-knob.raw",
       "framesInCapture": {
         "nc1": 6,
         "nc2": 6,
@@ -167,25 +167,25 @@
       "crops": {
         "nc1": {
           "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/macroweight-knob-nc1.png",
-          "bytes": 730,
-          "sha256": "d612e21e1cdc5964643f8ffebccb5f450636a22d61882a76a5c1f69cc6e8490a"
+          "bytes": 644,
+          "sha256": "297af0b68055ab3427f315d48fa8e8104ba003bff873be36fd41ed1b79bd542d"
         },
         "nc2": {
           "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/macroweight-knob-nc2.png",
-          "bytes": 730,
-          "sha256": "d612e21e1cdc5964643f8ffebccb5f450636a22d61882a76a5c1f69cc6e8490a"
+          "bytes": 644,
+          "sha256": "297af0b68055ab3427f315d48fa8e8104ba003bff873be36fd41ed1b79bd542d"
         },
         "after": {
           "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/macroweight-knob-after.png",
-          "bytes": 779,
-          "sha256": "a32972a2e70597e279958e3ac6c46bd5aedb816b1a4d18c8b66f55ed46037b64"
+          "bytes": 675,
+          "sha256": "db3210b591a0837e25e178aa2886cd30d32e3607baabb4eaf55ec5cb2766c82e"
         }
       },
       "noChangePixels": 0,
-      "changePixels": 105,
+      "changePixels": 81,
       "exactPixels": {
         "noChange": 0,
-        "change": 154
+        "change": 150
       },
       "pass": true
     },
@@ -206,7 +206,7 @@
         "w": 120,
         "h": 24
       },
-      "captureArgs": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=120x24:offset_x=179:offset_y=62 -vf hwdownload,format=bgra -frames:v 6 -f rawvideo -y C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-w5-1VHSih\\voicemode-segment-control.raw",
+      "captureArgs": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=120x24:offset_x=179:offset_y=62 -vf hwdownload,format=bgra -frames:v 6 -f rawvideo -y C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-w5-1IhuPb\\voicemode-segment-control.raw",
       "framesInCapture": {
         "nc1": 6,
         "nc2": 6,
@@ -215,22 +215,22 @@
       "crops": {
         "nc1": {
           "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/voicemode-segment-control-nc1.png",
-          "bytes": 466,
-          "sha256": "fabf43a93ab120635acdbb81c985bfa8ed5577ac1d857ba3c42f9c23ce9139cb"
+          "bytes": 457,
+          "sha256": "ef4387ccc592ad7a832bb09a34b6a4049460bdb393390891603acfbf904b3f68"
         },
         "nc2": {
           "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/voicemode-segment-control-nc2.png",
-          "bytes": 466,
-          "sha256": "fabf43a93ab120635acdbb81c985bfa8ed5577ac1d857ba3c42f9c23ce9139cb"
+          "bytes": 457,
+          "sha256": "ef4387ccc592ad7a832bb09a34b6a4049460bdb393390891603acfbf904b3f68"
         },
         "after": {
           "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/voicemode-segment-control-after.png",
-          "bytes": 468,
-          "sha256": "25590d159fd2409d035a69d63c22919cae6e6e650c4bc4cb28063db9a090aa08"
+          "bytes": 459,
+          "sha256": "e8cad6512c776938898f71f9ec34acf74e89aa23fcfb9992f2d488c973ce112c"
         }
       },
       "noChangePixels": 0,
-      "changePixels": 2597,
+      "changePixels": 2596,
       "exactPixels": {
         "noChange": 0,
         "change": 2597
@@ -254,7 +254,7 @@
         "w": 476,
         "h": 24
       },
-      "captureArgs": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=476x24:offset_x=353:offset_y=496 -vf hwdownload,format=bgra -frames:v 6 -f rawvideo -y C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-w5-1VHSih\\morphindicatorslider.raw",
+      "captureArgs": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=476x24:offset_x=353:offset_y=496 -vf hwdownload,format=bgra -frames:v 6 -f rawvideo -y C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-w5-1IhuPb\\morphindicatorslider.raw",
       "framesInCapture": {
         "nc1": 6,
         "nc2": 6,
@@ -263,18 +263,18 @@
       "crops": {
         "nc1": {
           "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/morphindicatorslider-nc1.png",
-          "bytes": 217,
-          "sha256": "ca34e62487e45ec37ab383682a4ea1563a715c1435b2bf738950b26554045d19"
+          "bytes": 215,
+          "sha256": "cd11b847cca647a9d69978365b60519c5b20d25dab2e8bdd5ed844761b58f6a9"
         },
         "nc2": {
           "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/morphindicatorslider-nc2.png",
-          "bytes": 217,
-          "sha256": "ca34e62487e45ec37ab383682a4ea1563a715c1435b2bf738950b26554045d19"
+          "bytes": 215,
+          "sha256": "cd11b847cca647a9d69978365b60519c5b20d25dab2e8bdd5ed844761b58f6a9"
         },
         "after": {
           "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/morphindicatorslider-after.png",
-          "bytes": 297,
-          "sha256": "f620bc0cfbf26615b2b55382530a0d13410b803d73b9990db9840e7fa58c2568"
+          "bytes": 294,
+          "sha256": "609474ce7ce1270e6663d2600b44e389740d19b8546f048a064ed633fe5b82a8"
         }
       },
       "noChangePixels": 0,
@@ -302,7 +302,7 @@
         "w": 96,
         "h": 20
       },
-      "captureArgs": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=96x20:offset_x=857:offset_y=498 -vf hwdownload,format=bgra -frames:v 6 -f rawvideo -y C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-w5-1VHSih\\morphposition-read-out.raw",
+      "captureArgs": "ffmpeg -nostdin -hide_banner -f lavfi -i ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=96x20:offset_x=857:offset_y=498 -vf hwdownload,format=bgra -frames:v 6 -f rawvideo -y C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-w5-1IhuPb\\morphposition-read-out.raw",
       "framesInCapture": {
         "nc1": 6,
         "nc2": 6,
@@ -311,18 +311,18 @@
       "crops": {
         "nc1": {
           "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/morphposition-read-out-nc1.png",
-          "bytes": 269,
-          "sha256": "90d107acb0019ebcfcc8bda5f83f81b03cc0e4e50a99a8ef704d5d57d97a551c"
+          "bytes": 268,
+          "sha256": "0130ef7d816cddad606dcbcf1a53696564be6045a7eeea0b93238dd5d642326a"
         },
         "nc2": {
           "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/morphposition-read-out-nc2.png",
-          "bytes": 269,
-          "sha256": "90d107acb0019ebcfcc8bda5f83f81b03cc0e4e50a99a8ef704d5d57d97a551c"
+          "bytes": 268,
+          "sha256": "0130ef7d816cddad606dcbcf1a53696564be6045a7eeea0b93238dd5d642326a"
         },
         "after": {
           "file": "specs/krate-demo-phase5/evidence/records/lane-w5/crops/morphposition-read-out-after.png",
-          "bytes": 304,
-          "sha256": "e4b495dd744245fcbffb283e029470e8112e2c529f8b23a1771827110b957bfc"
+          "bytes": 303,
+          "sha256": "84dc4b80373338784b44bbea8f102a7748b4854c6cb4c43b3d275a2705a5de93"
         }
       },
       "noChangePixels": 0,
@@ -336,7 +336,7 @@
   ],
   "inputSynthesised": false,
   "errors": [],
-  "sessionDir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-session-zIFa1M",
+  "sessionDir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-session-DYCAmx",
   "configuration": {
     "blockSize": 256,
     "channels": "stereo",
@@ -398,8 +398,8 @@
     }
   },
   "stop": {
-    "blocks": 1963,
-    "frames": 502528,
+    "blocks": 2106,
+    "frames": 539136,
     "mirrorOverflows": 0,
     "releasedNotes": [],
     "steps": [
@@ -425,23 +425,38 @@
       }
     ],
     "tailBlocks": 254,
-    "wavFrames": 502528,
+    "wavFrames": 539136,
     "wavRingOverflows": 0
   },
-  "hostPid": 46760,
+  "hostPid": 46524,
   "hostNonLoopback": 0,
+  "hostSampling": {
+    "periodMs": 100,
+    "scheduleMs": 50,
+    "samplers": 1,
+    "samplesWhileAlive": 245,
+    "measuredIntervalMs": {
+      "min": 31,
+      "median": 47,
+      "mean": 49.959016393442624,
+      "max": 76
+    },
+    "intervalsOverPeriod": 0,
+    "errors": 0
+  },
+  "hostSamplingHeld": true,
   "outcome": "stopped",
   "sessionRecord": "F:\\projects\\iterum\\specs\\krate-demo-phase5\\evidence\\records\\lane-w5\\session\\host-session.json",
   "sessionOk": true,
   "updateSeed": {
     "relativePath": "Krate Audio/Profundum/update_state.json",
-    "sha256Before": "139bb80861e623f0e01be43c1f5f3be63c7b7cac3ff0addd54ccebff0a76c780",
-    "sha256After": "139bb80861e623f0e01be43c1f5f3be63c7b7cac3ff0addd54ccebff0a76c780"
+    "sha256Before": "7e8a768423cd3cdec2da31eb2aa0bfb8ef41155b8bee0b9dca9acfc39acdc204",
+    "sha256After": "7e8a768423cd3cdec2da31eb2aa0bfb8ef41155b8bee0b9dca9acfc39acdc204"
   },
   "updateSeedKept": true,
-  "sessionStartEpochSeconds": 1797546628,
+  "sessionStartEpochSeconds": 1797550938,
   "epochWithinWindow": true,
-  "readyPid": 46760,
+  "readyPid": 46524,
   "readyPidMatchesSampled": true,
   "sessionDirRemoved": true,
   "pass": true,

@@ -20,7 +20,7 @@
     "blockSize": 256,
     "pacing": "realtime"
   },
-  "startedAt": "2026-12-17T22:38:15.545Z",
+  "startedAt": "2026-12-17T23:43:02.910Z",
   "pass": true,
   "failedStep": null,
   "reason": null,
@@ -28,7 +28,7 @@
     "cmake": "cmake version 3.31.3",
     "pwsh": "PowerShell 7.6.11",
     "generator": "Visual Studio 17 2022",
-    "head": "0721b64de49ea096273104dbf1ef8e15cf32f112",
+    "head": "bae5a83d84c898da21e78ec0da6b2ba68df7f113",
     "phaseBase": "9ce9b9df6ef1d4247c0d0d6151a64906d8b8e98c",
     "profundum": {
       "bundle": "build/krate-demo-probes/VST3/Release/Profundum.vst3",
@@ -45,9 +45,9 @@
     "logicalCpus": 32,
     "exe": {
       "path": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe",
-      "mtime": "2026-12-17T22:20:02.200Z",
-      "bytes": 6550528,
-      "sha256": "669e94038eaac3bfffebc1e65e1c220d80cab65219ae2f0e6f73c544d26542f7"
+      "mtime": "2026-12-17T23:03:44.304Z",
+      "bytes": 6563840,
+      "sha256": "679cf88dfb7f55c4bfbcf467edf43b57939503a04650e8bfb0bd5247b5ff61bf"
     }
   },
   "checks": [
@@ -71,7 +71,7 @@
         "KrateDemoHostProfundum_RealtimePacingBound"
       ],
       "log": "specs/krate-demo-phase5/evidence/records/lane-t5/lane-t5-check-1.log",
-      "wallS": 60.512
+      "wallS": 57.386
     }
   ],
   "builds": [],
@@ -87,7 +87,7 @@
       "attempts": [
         {
           "attempt": 1,
-          "startedAt": "2026-12-17T22:40:37.623Z",
+          "startedAt": "2026-12-17T23:44:41.417Z",
           "route": "pin-perf-cores (the runner's selection names the hidden Profundum case; see the header)",
           "pinPerfCores": {
             "command": [
@@ -98,12 +98,12 @@
               "-Exe",
               "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe",
               "-InputFile",
-              "C:\\Users\\scab\\AppData\\Local\\Temp\\lane-t5-gfdV7c\\cases.txt"
+              "C:\\Users\\scab\\AppData\\Local\\Temp\\lane-t5-StuF1m\\cases.txt"
             ],
             "caseFileContent": "\"KrateDemoHost_RealtimePacingBound\"",
             "exit": 0,
             "log": "specs/krate-demo-phase5/evidence/records/lane-t5/lane-t5-fixture-1-pin-perf-cores.log",
-            "wallS": 61.565
+            "wallS": 61.34
           },
           "resultLines": 1,
           "selection": [
@@ -125,15 +125,15 @@
             "blocks": 11250,
             "case": "KrateDemoHost_RealtimePacingBound",
             "droppedLogRecords": 0,
-            "lastBlockLatenessMs": 0.08573399999999999,
-            "lastBlockLatenessNs": 85734,
-            "lateBlocks": 7,
-            "maxLatenessMs": 12.286667,
-            "maxLatenessNs": 12286667,
-            "medianLatenessMs": 0.3171,
-            "medianLatenessNs": 317100,
-            "p99LatenessMs": 1.013,
-            "p99LatenessNs": 1013000,
+            "lastBlockLatenessMs": 0.478734,
+            "lastBlockLatenessNs": 478734,
+            "lateBlocks": 23,
+            "maxLatenessMs": 9.858634,
+            "maxLatenessNs": 9858634,
+            "medianLatenessMs": 0.396317,
+            "medianLatenessNs": 396317,
+            "p99LatenessMs": 1.7335669999999999,
+            "p99LatenessNs": 1733567,
             "pacing": "realtime",
             "pass": true,
             "reached": true,
@@ -145,7 +145,7 @@
           "caseRan": true,
           "failures": [],
           "pass": true,
-          "finishedAt": "2026-12-17T22:41:39.192Z"
+          "finishedAt": "2026-12-17T23:45:42.760Z"
         }
       ],
       "pass": true
@@ -154,7 +154,7 @@
       "attempts": [
         {
           "attempt": 1,
-          "startedAt": "2026-12-17T22:41:59.197Z",
+          "startedAt": "2026-12-17T23:46:02.765Z",
           "route": "pin-perf-cores (PD14 route, FR-134)",
           "pinPerfCores": {
             "command": [
@@ -165,7 +165,7 @@
               "-Exe",
               "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe",
               "-InputFile",
-              "C:\\Users\\scab\\AppData\\Local\\Temp\\lane-t5-AewLKN\\cases.txt"
+              "C:\\Users\\scab\\AppData\\Local\\Temp\\lane-t5-YdVwp8\\cases.txt"
             ],
             "caseFileContent": "\"KrateDemoHostProfundum_RealtimePacingBound\"",
             "env": {
@@ -173,7 +173,7 @@
             },
             "exit": 0,
             "log": "specs/krate-demo-phase5/evidence/records/lane-t5/lane-t5-profundum-1-pin-perf-cores.log",
-            "wallS": 61.526
+            "wallS": 61.39
           },
           "resultLines": 1,
           "selection": [
@@ -195,15 +195,15 @@
             "blocks": 11250,
             "case": "KrateDemoHostProfundum_RealtimePacingBound",
             "droppedLogRecords": 0,
-            "lastBlockLatenessMs": 0.49413399999999996,
-            "lastBlockLatenessNs": 494134,
-            "lateBlocks": 10,
-            "maxLatenessMs": 10.957934,
-            "maxLatenessNs": 10957934,
-            "medianLatenessMs": 0.31255,
-            "medianLatenessNs": 312550,
-            "p99LatenessMs": 0.9217,
-            "p99LatenessNs": 921700,
+            "lastBlockLatenessMs": 0.443334,
+            "lastBlockLatenessNs": 443334,
+            "lateBlocks": 24,
+            "maxLatenessMs": 19.0216,
+            "maxLatenessNs": 19021600,
+            "medianLatenessMs": 0.39696699999999996,
+            "medianLatenessNs": 396967,
+            "p99LatenessMs": 1.9692669999999999,
+            "p99LatenessNs": 1969267,
             "pacing": "realtime",
             "pass": true,
             "reached": true,
@@ -215,7 +215,7 @@
           "caseRan": true,
           "failures": [],
           "pass": true,
-          "finishedAt": "2026-12-17T22:43:00.727Z"
+          "finishedAt": "2026-12-17T23:47:04.157Z"
         }
       ],
       "pass": true
@@ -226,6 +226,6 @@
     "KrateDemoHost_RealtimePacingBound",
     "KrateDemoHostProfundum_RealtimePacingBound"
   ],
-  "wallClockS": 285.182,
-  "finishedAt": "2026-12-17T22:43:00.727Z"
+  "wallClockS": 241.246,
+  "finishedAt": "2026-12-17T23:47:04.157Z"
 }
