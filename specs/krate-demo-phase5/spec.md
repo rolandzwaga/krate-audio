@@ -881,7 +881,8 @@ Gate cases run through `node tools/run-gate.js --share 4 --filter '<filter>' kra
 - **SC-004 (every automatable parameter, readback).** Lane P5, case `KrateDemoHostProfundum_SetsEveryAutomatableParameter`:
   for every entry with `canAutomate` true and `isReadOnly` false, set to 0.25, then 0.75 (a stepped parameter to the
   step nearest each), process 2 blocks; `param.get` and a fresh controller's readback of `state.capture` equal the set
-  value within 1e-6 (stepped: the exact step). The same outcome through the host adapter, which is what roadmap :985
+  value within 1e-6 (stepped: the exact step); the state readback covers the parameters not flagged `isHidden`, since a
+  plugin need not persist hidden ones (Profundum's performance controllers 4 to 7 never are, spec B-11). The same outcome through the host adapter, which is what roadmap :985
   ("every automatable parameter is set through the host adapter") asks: lane P5's opt-in vitest case
   `host-profundum.adapter.test.ts` (FR-122) passes FR-102's map check against the real dump (0 missing IDs), then for
   every mapped parameter with `canAutomate` true and `isReadOnly` false calls `PluginControl.setParameter(semanticId,
@@ -1476,3 +1477,8 @@ the corrections were ruled by the main loop on the plan's recommendation (CI plu
 - B-10 (main loop, build comply): FR-027's default tail for a finite `getTailSamples()` longer than 10 s covers 10 s
   (plan §3.15, `ceil(min(tail, 10 s) / blockSize)`); only `kInfiniteTail` (or no plugin to ask) gets 2 blocks.
   [FR-027]
+- B-11 (main loop, lane P5): `KrateDemoHostProfundum_SetsEveryAutomatableParameter` failed 4 checks: pitch bend (4) and
+  sustain (5) are automatable but hidden, and Profundum never persists its performance controllers (its FR-046; the
+  controller's `setComponentState` resets them to their defaults), so they cannot survive `state.capture` /
+  `state.apply`. SC-004's state readback covers the parameters not flagged `isHidden`; `param.get` still covers every
+  automatable, writable one. [SC-004]

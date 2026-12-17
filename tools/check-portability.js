@@ -288,6 +288,8 @@ function isCheckable(f) {
     if (!/\.(cpp|cc)$/.test(f)) return false;
     if (f.startsWith('extern/')) return false;
     if (f.startsWith('build')) return false;
+    // Krate Demo is Windows-only (host, fixture plugin, Presentation API build): no GCC / Linux / macOS leg exists.
+    if (f.startsWith('apps/krate-demo/')) return false;
     return fs.existsSync(path.join(ROOT, f));
 }
 
