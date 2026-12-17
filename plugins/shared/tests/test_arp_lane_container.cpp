@@ -9,6 +9,12 @@
 #include "ui/arp_modifier_lane.h"
 #include "ui/arp_condition_lane.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::Plugins;
 using namespace VSTGUI;
 using Catch::Approx;
@@ -762,3 +768,5 @@ TEST_CASE("T088: All lane types have equal step origins and widths at same step 
     condLane->forget();
     delete pitchLane;
 }
+
+}} // namespace KRATE_UNITY_ID

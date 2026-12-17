@@ -34,6 +34,12 @@
 #include <set>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
@@ -259,7 +265,7 @@ TEST_CASE("Phase 2 contract: setParamNormalized makes zero heap allocations",
         REQUIRE(controller.setParamNormalized(exp.id, 0.5) == kResultOk);
 
     {
-        TestHelpers::AllocationScope scope;
+        ::TestHelpers::AllocationScope scope;
         for (const auto& exp : kGlobalExpectedParams)
         {
             for (int trial = 0; trial < 4; ++trial)
@@ -271,7 +277,7 @@ TEST_CASE("Phase 2 contract: setParamNormalized makes zero heap allocations",
         }
     }
 
-    const auto allocs = TestHelpers::AllocationDetector::instance().getAllocationCount();
+    const auto allocs = ::TestHelpers::AllocationDetector::instance().getAllocationCount();
     INFO("Heap allocations during 34 * 4 setParamNormalized calls: " << allocs);
     CHECK(allocs == 0u);
 
@@ -280,3 +286,5 @@ TEST_CASE("Phase 2 contract: setParamNormalized makes zero heap allocations",
 
 // (Note: Pre-v6 state migration was removed; the legacy v1 backward-compat
 // test was deleted along with the migration code paths.)
+
+}} // namespace KRATE_UNITY_ID

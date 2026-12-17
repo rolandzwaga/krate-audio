@@ -30,6 +30,12 @@
 #include <memory>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using Catch::Approx;
@@ -2168,3 +2174,5 @@ TEST_CASE("Sidechain Phase 8 SC-004: analysis + synthesis CPU < 8% at 44.1kHz",
     proc.setActive(false);
     proc.terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

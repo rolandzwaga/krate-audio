@@ -16,6 +16,12 @@
 
 #include <artifact_detection.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -2055,3 +2061,5 @@ TEST_CASE("FeedbackNetwork_ProcessSampleEqualsOneSampleProcess", "[systems][feed
     REQUIRE(peak > 0.01f);  // the loop really ran audio through the delay
     REQUIRE(mismatches == 0);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -57,6 +57,12 @@
 #include <utility>  // std::pair, for the T012 clamp-engagement guard
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::NoiseColor;
 using Krate::DSP::NoiseOrganism;
 using Krate::DSP::NoiseOrganismModel;
@@ -3793,3 +3799,5 @@ TEST_CASE("NoiseOrganism_TypeSwitchedAfterPrepareReplaysAfterReset", "[noise_org
     CHECK(maxDiff == 0.0f);
     CHECK(firstDiff == a.size());
 }
+
+}} // namespace KRATE_UNITY_ID

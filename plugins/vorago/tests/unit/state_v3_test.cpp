@@ -40,6 +40,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr std::size_t kSyncRateOffset = 428;      // == kStateV2Bytes
@@ -350,3 +356,5 @@ TEST_CASE("Vorago_ControllerState_V3AndV2", "[vorago][state]") {
 
     REQUIRE(controller->terminate() == Steinberg::kResultOk);
 }
+
+}} // namespace KRATE_UNITY_ID

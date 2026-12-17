@@ -152,25 +152,8 @@ add_executable(innexus_tests
     # Block-rate T6.11 (BR-129): a state load hands the analysis-dependent work to the audio thread
     integration/state_load_threading_tests.cpp
 
-    # Processor/Controller implementation (needed by plugin shell tests)
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor_params.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor_state.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor_midi.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor_messages.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller_param_display.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller_presets.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller_state.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller_view_sync.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller_adsr.cpp
+    # The plugin's own TUs come from innexus_core, linked below; the SDK MemoryStream is a source, as in the plugin.
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
-
-    # Sample analyzer implementation
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/dsp/sample_analyzer.cpp
-
-    # Live analysis pipeline implementation
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/dsp/live_analysis_pipeline.cpp
 
     # SDK hosting helpers (HostMessage, HostAttributeList) for IMessage tests
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp
@@ -209,14 +192,6 @@ add_executable(innexus_tests
     unit/controller/editor_lifecycle_test.cpp
     unit/controller/editor_screenshot_test.cpp
 
-    # UI custom view implementations (needed by controller tests)
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/views/harmonic_display_view.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/views/confidence_indicator_view.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/views/memory_slot_status_view.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/views/evolution_position_view.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/views/modulator_activity_view.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/modulator_sub_controller.cpp
-
     # Stubs for GetPluginFactory/moduleHandle + SDK module init (Linux linker)
     vstgui_test_stubs.cpp
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/moduleinit.cpp
@@ -225,6 +200,7 @@ add_executable(innexus_tests
 
 target_link_libraries(innexus_tests
     PRIVATE
+        innexus_core
         KrateDSP
         KratePluginsShared
         Catch2::Catch2
@@ -277,3 +253,4 @@ catch_discover_tests(innexus_tests REPORTER console)
 
 # Precompiled Catch2 + STL when KRATE_TEST_PCH is ON (cmake/KrateTestPch.cmake); after the per-source flag blocks above.
 krate_test_pch(innexus_tests)
+krate_test_unity(innexus_tests)

@@ -69,6 +69,12 @@
 #include <utility>       // T021 - std::move on the parsed-container vector
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 // FR-001 / C-1: the seven shipped subcategories, in order. `Textures` keeps its
@@ -3081,3 +3087,5 @@ TEST_CASE("Seraphis_FactoryPresets_TreeMatchesGenerator", "[seraphis][preset]") 
     INFO("[partials] block: " << joinPaths(partialsMismatch));
     REQUIRE(partialsMismatch.empty());
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -34,6 +34,12 @@
 #include <type_traits>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::applyModCurve;
 using Krate::DSP::ResonanceDriftNetwork;
 using Krate::DSP::TapeSaturator;
@@ -1559,3 +1565,4 @@ TEST_CASE("VoragoEngine_RepeatedBroadcastIsInert", "[systems][vorago][long]") {
     runRepeatedBroadcast(10.0);
 }
 
+}} // namespace KRATE_UNITY_ID

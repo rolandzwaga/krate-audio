@@ -19,6 +19,12 @@
 #include <numeric>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using namespace Krate::DSP::TestUtils;
 using Catch::Approx;
@@ -1502,3 +1508,5 @@ TEST_CASE("DelayLine incremental reset clears in bounded slices and matches rese
         REQUIRE(incremental.read(250) == reference.read(250));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

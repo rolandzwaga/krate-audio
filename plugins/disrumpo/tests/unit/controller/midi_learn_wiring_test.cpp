@@ -40,6 +40,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Disrumpo;
 using namespace Disrumpo::TestSupport;
 
@@ -339,3 +345,5 @@ TEST_CASE("A learned CC moves its parameter through the host's IMidiMapping", "[
     CHECK(static_cast<double>(mixAfter) == Catch::Approx(ccValue).margin(1e-6));
     c.terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

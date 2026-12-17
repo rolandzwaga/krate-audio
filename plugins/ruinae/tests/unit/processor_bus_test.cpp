@@ -16,6 +16,12 @@
 
 #include "pluginterfaces/vst/vstspeaker.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("Processor bus configuration", "[processor][bus]") {
     Ruinae::Processor processor;
     auto initResult = processor.initialize(nullptr);
@@ -89,3 +95,5 @@ TEST_CASE("Processor bus configuration", "[processor][bus]") {
 
     processor.terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

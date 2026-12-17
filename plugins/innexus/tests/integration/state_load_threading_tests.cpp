@@ -50,6 +50,12 @@
 #include <thread>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 namespace I = Innexus;
@@ -765,3 +771,5 @@ TEST_CASE("Innexus: loads, saves and imports on a second thread while the audio 
 {
     stressLoadsAgainstRender(StressMode::Bow);
 }
+
+}} // namespace KRATE_UNITY_ID

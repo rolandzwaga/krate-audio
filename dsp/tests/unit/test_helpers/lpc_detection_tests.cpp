@@ -23,6 +23,12 @@
 #include <vector>
 #include <chrono>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP::TestUtils;
 using Catch::Approx;
 
@@ -369,3 +375,5 @@ TEST_CASE("LPCDetector vs ClickDetector - complementary detection", "[lpc-detect
         // We just verify the test runs - the behavior depends on threshold tuning
     }
 }
+
+}} // namespace KRATE_UNITY_ID

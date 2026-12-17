@@ -10,6 +10,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 
 // =============================================================================
@@ -142,3 +148,5 @@ TEST_CASE("SampleHoldInputType has 4 values", "[core][modulation_types]") {
     REQUIRE(static_cast<uint8_t>(SampleHoldInputType::LFO2) == 2);
     REQUIRE(static_cast<uint8_t>(SampleHoldInputType::External) == 3);
 }
+
+}} // namespace KRATE_UNITY_ID

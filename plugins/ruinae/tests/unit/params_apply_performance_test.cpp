@@ -26,6 +26,12 @@
 #include <cstdio>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 class ApplyTimingProcessor : public Ruinae::Processor {
@@ -272,3 +278,5 @@ TEST_CASE("Preset load and delay disable stay inside the block budget at 192 kHz
         CHECK(disableMedian <= bar);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

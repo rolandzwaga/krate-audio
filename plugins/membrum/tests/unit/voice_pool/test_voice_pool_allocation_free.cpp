@@ -3,7 +3,7 @@
 // ==============================================================================
 // T3.1.3 -- satisfies FR-116 / FR-163.
 //
-// Wraps every VoicePool audio-thread call in a `TestHelpers::AllocationScope`
+// Wraps every VoicePool audio-thread call in a `::TestHelpers::AllocationScope`
 // and asserts zero heap allocations. The operator new/delete overrides that
 // back AllocationDetector live in test_allocation_matrix.cpp -- ODR-safe
 // since they are the only overrides in the membrum_tests binary.
@@ -19,6 +19,12 @@
 #include <cstdint>
 #include <random>
 #include <vector>
+
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
 
 namespace {
 
@@ -47,7 +53,7 @@ TEST_CASE("VoicePool: every audio-thread call is allocation-free",
         pool.noteOn(static_cast<std::uint8_t>(36 + (i % 32)), 0.7f);
     pool.processBlock(outL.data(), outR.data(), kBlockSize);
 
-    auto& detector = TestHelpers::AllocationDetector::instance();
+    auto& detector = ::TestHelpers::AllocationDetector::instance();
     detector.startTracking();
 
     std::mt19937 rng(0xABCD1234u);
@@ -86,3 +92,5 @@ TEST_CASE("VoicePool: every audio-thread call is allocation-free",
     INFO("Allocations during VoicePool fuzz: " << allocCount);
     CHECK(allocCount == 0);
 }
+
+}} // namespace KRATE_UNITY_ID

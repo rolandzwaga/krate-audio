@@ -24,6 +24,12 @@
 #include <cstdint>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 static constexpr size_t kTestFftSize = 1024;
@@ -347,3 +353,5 @@ TEST_CASE("SpectralCoringEstimator: bands are in Hz at every host rate (BR-064)"
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

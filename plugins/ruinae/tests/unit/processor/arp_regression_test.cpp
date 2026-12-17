@@ -21,6 +21,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace RuinaeAuditRig;
 
 namespace {
@@ -214,3 +220,5 @@ TEST_CASE("Arp: without a process context it still plays and leaves no unmatched
     CHECK(v == 0u);
     CHECK(nonFiniteAll(r) == 0);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -33,6 +33,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::blendStates;
 using Krate::DSP::deserializeSpectralState;
 using Krate::DSP::isValidSpectralState;
@@ -1525,3 +1531,5 @@ TEST_CASE("SpectralState_AuthoringMutators_PreserveValidity", "[spectral_state][
         CHECK(statesBitwiseEqual(before, after));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

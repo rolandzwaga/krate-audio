@@ -33,6 +33,12 @@
 #include <cstdio>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 // Verify Smith's constant-peak-gain formula gives bounded peak in our
 // coupled-form (Gordon-Smith) bank. For the b=[1,0,-1] direct-form bandpass,
 // g = sqrt((1-R^2)/2) yields peak frequency-response gain = 1. Question: does
@@ -1455,3 +1461,5 @@ TEST_CASE("DrumVoice WITH noise+click layers: trace DC",
     std::printf("DrumVoice+layers peak=%.4f, total mean=%.6f\n",
                 peak, sumAll / static_cast<double>(out.size()));
 }
+
+}} // namespace KRATE_UNITY_ID

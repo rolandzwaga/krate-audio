@@ -32,6 +32,12 @@
 #include <memory>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Krate::DSP::ProfundumEngine;
@@ -189,3 +195,5 @@ TEST_CASE("ProfundumEngine_MorphModNonFinite", "[systems][profundum][morphmod][v
     e->setMorphModWheel(nfQuietNaN());
     CHECK(e->morphModWheel() == 0.4f);
 }
+
+}} // namespace KRATE_UNITY_ID

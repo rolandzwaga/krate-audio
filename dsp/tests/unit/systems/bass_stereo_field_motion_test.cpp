@@ -58,6 +58,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Krate::DSP::BassStereoField;
@@ -809,3 +815,5 @@ TEST_CASE("BassStereoField_NoZipperSmoke", "[systems][profundum][stereo-field][m
     bmoStaticZipperArm("spread_step_smoke", bmoSpreadSweepConfig(3.5, 1.0, 0.0), fitE1,
                        static_cast<std::size_t>(std::llround(0.75 * kBmoFs)));
 }
+
+}} // namespace KRATE_UNITY_ID

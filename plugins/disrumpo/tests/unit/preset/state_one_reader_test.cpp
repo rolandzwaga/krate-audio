@@ -27,6 +27,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Steinberg::IBStreamer;
@@ -342,3 +348,5 @@ TEST_CASE("Disrumpo a stream without a sweep section leaves the same Sweep Width
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -15,6 +15,12 @@
 
 #include <memory>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::Plugins;
 using Catch::Approx;
 
@@ -49,3 +55,5 @@ TEST_CASE("Dropdown helpers register the requested default index", "[parameter_h
         requireStartsAndResetsTo(createDropdownParameterWithDefault(STR16("Mode"), 1, 9, kOptions, 4), 0.0);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

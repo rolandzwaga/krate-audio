@@ -16,6 +16,12 @@
 #include <iostream>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 namespace TST = Krate::DSP::TransientShaperTest;
 
@@ -168,3 +174,5 @@ TEST_CASE("TransientShaperHelpers_SideMidAndBits", "[processors][profundum][tran
     CHECK(TST::isFiniteBits(3e38f));
     CHECK(TST::isFiniteBits(-3e38f));
 }
+
+}} // namespace KRATE_UNITY_ID

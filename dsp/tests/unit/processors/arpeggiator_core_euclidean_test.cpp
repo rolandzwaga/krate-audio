@@ -4,6 +4,12 @@
 // arpeggiator_core_test_helpers.h.
 #include "arpeggiator_core_test_helpers.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 
 
 // =============================================================================
@@ -2060,3 +2066,5 @@ TEST_CASE("EuclideanTransition_InFlightRatchet_Completes",
     CHECK(noteOnsSparse.size() >= 1);
     CHECK(noteOffsSparse.size() + 1 >= noteOnsSparse.size());
 }
+
+}} // namespace KRATE_UNITY_ID

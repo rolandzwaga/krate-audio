@@ -47,6 +47,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Disrumpo;
 using namespace Disrumpo::TestSupport;
 
@@ -1182,3 +1188,5 @@ TEST_CASE("p6d probe: Ring Saturation A/B", "[.][p6d-ringsat]") {
                     toDb(rmsOf(oL.data() + S(1.0), S(0.5))), clickCount(oL.data() + S(1.0), S(0.5), kSr));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

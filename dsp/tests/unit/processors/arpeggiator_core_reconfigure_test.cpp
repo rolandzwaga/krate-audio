@@ -16,6 +16,12 @@
 #include <sstream>
 #include <string>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr std::array<uint8_t, 4> kChord{60, 64, 67, 71};
@@ -214,3 +220,5 @@ TEST_CASE("ArpeggiatorCore: reset keeps the continuous randomness, resetRetainin
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

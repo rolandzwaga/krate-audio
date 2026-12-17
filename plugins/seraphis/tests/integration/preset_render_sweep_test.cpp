@@ -139,6 +139,12 @@
 #include <thread>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 // =============================================================================
@@ -2262,3 +2268,5 @@ TEST_CASE("Seraphis_PresetSweep_DistinctnessNegativeControl", "[.measure][seraph
     INFO("d(original, twin) = " << d << ", absolute floor = " << kDistinctnessFloorAbsolute);
     REQUIRE(d < kDistinctnessFloorAbsolute);
 }
+
+}} // namespace KRATE_UNITY_ID

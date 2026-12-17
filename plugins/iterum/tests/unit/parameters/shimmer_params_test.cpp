@@ -6,6 +6,12 @@
 #include <catch2/catch_approx.hpp>
 #include <cmath>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 namespace {
@@ -145,3 +151,5 @@ TEST_CASE("Shimmer percentage parameters", "[params][shimmer]") {
         REQUIRE(denormDiffusion(1.0) == Approx(100.0f));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

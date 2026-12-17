@@ -34,6 +34,12 @@
 #include <cstdio>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 namespace hft = Krate::DSP::HarmonicFoldTest;
 
@@ -362,3 +368,5 @@ TEST_CASE("PeriodPeakDetector_SettersAndLifecycle", "[processors][profundum][per
     CHECK(probeObserved == 42);
     CHECK(control >= 1u);
 }
+
+}} // namespace KRATE_UNITY_ID

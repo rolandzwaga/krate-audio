@@ -154,6 +154,19 @@ if ($UseCompileCommands) {
     if (-not $Quiet) {
         Write-Info "Using compile_commands.json from: $BuildDir"
     }
+    # A test precompiled header (KRATE_TEST_PCH, ON by default) is an MSVC .pch that clang-tidy cannot read. Every
+    # krate_test_pch() target is a *_tests target; VSTGUI's own cmake_pch is not matched.
+    if (Select-String -Path $CompileCommands -Pattern '_tests\.dir[\\/][^" ]*cmake_pch' -Quiet) {
+        Write-Err "$BuildDir was configured with precompiled test headers, which clang-tidy cannot read."
+        Write-Err "Reconfigure it with -DKRATE_TEST_PCH=OFF (the windows-ninja preset does)."
+        exit 1
+    }
+    # A unity build (KRATE_TEST_UNITY, ON by default) lists batch files, not the test files clang-tidy must analyse.
+    if (Select-String -Path $CompileCommands -Pattern '_tests\.dir[\\/][^" ]*unity_[0-9]+_cxx' -Quiet) {
+        Write-Err "$BuildDir was configured with unity test builds; its compile database names batch files, not test files."
+        Write-Err "Reconfigure it with -DKRATE_TEST_UNITY=OFF (the windows-ninja preset does)."
+        exit 1
+    }
 } else {
     if (-not $Quiet) {
         Write-Warn "compile_commands.json not found. Using fallback include paths."

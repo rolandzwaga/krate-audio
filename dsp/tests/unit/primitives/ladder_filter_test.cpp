@@ -28,6 +28,12 @@
 #include <limits>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -2784,3 +2790,5 @@ TEST_CASE("LadderFilter Nonlinear keeps its 44.1 kHz response at every rate",
 // ==============================================================================
 // End of Ladder Filter Tests
 // ==============================================================================
+
+}} // namespace KRATE_UNITY_ID

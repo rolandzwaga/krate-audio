@@ -31,6 +31,12 @@
 #include <string_view>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 [[nodiscard]] std::string readText(const std::filesystem::path& path) {
@@ -157,3 +163,5 @@ TEST_CASE("Disrumpo_ManualCoversSurface", "[disrumpo][docs]") {
     REQUIRE(after.size() == 1u);
     CHECK(after.front() == removed);
 }
+
+}} // namespace KRATE_UNITY_ID

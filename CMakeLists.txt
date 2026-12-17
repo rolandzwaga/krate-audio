@@ -280,6 +280,15 @@ set(CMAKE_CXX_CLANG_TIDY "")
 
 add_subdirectory(${vst3sdk_SOURCE_DIR} ${PROJECT_BINARY_DIR}/vst3sdk)
 
+# Not in a default build (2026-12-16): the SDK always adds VSTGUI's standalone library (SMTG_VstGuiSupport.cmake) and,
+# with the hosting examples (kept ON for validator and editorhost), VST3Inspector on top of it. Nothing here uses the
+# inspector; the standalone library is built only as a dependency of the control testbench when that is switched on.
+foreach(_krate_tool_target vstgui_standalone VST3Inspector)
+    if(TARGET ${_krate_tool_target})
+        set_target_properties(${_krate_tool_target} PROPERTIES EXCLUDE_FROM_ALL ON EXCLUDE_FROM_DEFAULT_BUILD ON)
+    endif()
+endforeach()
+
 # One VSTGUI file is compiled from a corrected copy: an option menu's list in a zoomed editor on Linux.
 include(${CMAKE_SOURCE_DIR}/cmake/KrateVstguiPatch.cmake)
 
@@ -451,6 +460,8 @@ if(VSTWORK_BUILD_TESTS)
     # their test directories.
     list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
     include(KrateTestPch)
+    # krate_test_unity(): wrapped test files compile in unity batches (cmake/KrateTestUnity.cmake).
+    include(KrateTestUnity)
 
     # Fetch ApprovalTests for approval testing
     FetchContent_Declare(
@@ -477,16 +488,17 @@ FetchContent_Declare(
 )
 set(HWY_ENABLE_TESTS OFF CACHE BOOL "" FORCE)
 set(HWY_ENABLE_EXAMPLES OFF CACHE BOOL "" FORCE)
-set(HWY_ENABLE_CONTRIB ON CACHE BOOL "" FORCE)
+# OFF: KrateDSP uses only the header-only hwy/contrib/math/math-inl.h, which hwy's own include directory reaches. The
+# hwy_contrib library (vqsort: ~30 sort sources compiled once per x86 target) was linked but never called, and cost
+# every fresh build tree minutes (Krate Demo Phase 3 ASan build, 2026-12-16).
+set(HWY_ENABLE_CONTRIB OFF CACHE BOOL "" FORCE)
 set(HWY_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(highway)
 # macOS universal binary (x86_64 + arm64) - must match KrateDSP/plugin targets
 smtg_target_setup_universal_binary(hwy)
-smtg_target_setup_universal_binary(hwy_contrib)
 # Every consumer (Profundum's goertzel_bank_simd.cpp links hwy directly) sees Highway's headers as SYSTEM: GCC's
 # -Wpedantic otherwise reports its __int128 use in hwy/base.h.
 smtg_mark_includes_as_system(hwy)
-smtg_mark_includes_as_system(hwy_contrib)
 
 # ==============================================================================
 # pffft (SIMD-optimized FFT, marton78 fork, BSD license)
@@ -560,7 +572,9 @@ smtg_mark_includes_as_system(nlohmann_json)
 # ==============================================================================
 # Header-only. Imported as an INTERFACE target to skip Eigen's own CMake
 # machinery (tests, docs, install rules). Provides Eigen3::Eigen.
-option(VSTWORK_BUILD_MEMBRUM_FIT "Build the tools/membrum-fit offline drum-sample fitter" ON)
+# OFF by default (2026-12-16): nothing in CI or the tests uses it, and it fetches Eigen, CLI11 and NLopt. The
+# windows-ninja preset turns it on so clang-tidy's membrum-fit target has its compile commands.
+option(VSTWORK_BUILD_MEMBRUM_FIT "Build the tools/membrum-fit offline drum-sample fitter" OFF)
 
 if(VSTWORK_BUILD_MEMBRUM_FIT)
     FetchContent_Declare(
@@ -885,9 +899,8 @@ add_custom_target(generate_membrum_presets
 # release.yml itself needs NO edit.
 add_executable(seraphis_preset_generator
     tools/seraphis_preset_generator.cpp
-    # Seraphis has no static core library - plugins/seraphis/CMakeLists.txt:18-67 puts every .cpp inside
-    # one smtg_add_vst3plugin MODULE - so the processor is compiled as an executable source, exactly as
-    # gen_v2_fixtures does for Gradus/Ruinae (root CMakeLists.txt:689-720).
+    # seraphis_core carries the controller and UI too, which pull in VSTGUI (FR-015 below), so the
+    # processor is compiled as an executable source here, exactly as gen_v2_fixtures does for Gradus/Ruinae.
     plugins/seraphis/src/processor/processor.cpp
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp
@@ -1213,8 +1226,9 @@ endif()
 # the full plugin in a DAW. Provides fast iteration for UI development.
 #
 # Build with: cmake --build build --target control_testbench
+# OFF by default (2026-12-16): configure with -DBUILD_CONTROL_TESTBENCH=ON to use it.
 # ==============================================================================
-option(BUILD_CONTROL_TESTBENCH "Build the control testbench tool" ON)
+option(BUILD_CONTROL_TESTBENCH "Build the control testbench tool" OFF)
 
 if(BUILD_CONTROL_TESTBENCH)
     add_subdirectory(tools/control_testbench)

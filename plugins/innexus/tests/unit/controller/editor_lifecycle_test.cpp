@@ -33,6 +33,12 @@
 #include <unistd.h>  // getpid
 #endif
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("Innexus editor open/close cycle is UAF- and leak-free",
           "[innexus][controller][ui][lifecycle]")
 {
@@ -223,3 +229,5 @@ TEST_CASE("Innexus modulator panels with a Sync sub-controller close without tou
     }
     controller.terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

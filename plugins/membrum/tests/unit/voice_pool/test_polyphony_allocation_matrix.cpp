@@ -10,7 +10,7 @@
 //   * Random choke-group assignments, mid-test policy/polyphony changes
 //   * Voice steals and choke events
 //
-// Asserts (all tracked by TestHelpers::AllocationDetector):
+// Asserts (all tracked by ::TestHelpers::AllocationDetector):
 //   (a) zero heap allocations throughout the tracked region
 //   (b) zero NaN/Inf samples in the output
 //   (c) getActiveVoiceCount() <= maxPolyphony at all times
@@ -38,6 +38,12 @@
 #include <random>
 #include <vector>
 #include <krate/dsp/core/db_utils.h>
+
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
 
 namespace {
 
@@ -98,7 +104,7 @@ TEST_CASE("Phase35: VoicePool 10-second fuzz is allocation-free",
     int      worstExcessActive = 0;
     int      worstExcessPoly   = 0;
 
-    auto& detector = TestHelpers::AllocationDetector::instance();
+    auto& detector = ::TestHelpers::AllocationDetector::instance();
     detector.startTracking();
 
     for (int b = 0; b < totalBlocks; ++b)
@@ -184,3 +190,5 @@ TEST_CASE("Phase35: VoicePool 10-second fuzz is allocation-free",
     CHECK(maxObservedActive <= 16);         // Hard upper bound (VoicePool kMaxVoices)
     CHECK_FALSE(activeExceededCurrentPoly); // FR-185: active ≤ current maxPoly
 }
+
+}} // namespace KRATE_UNITY_ID

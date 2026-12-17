@@ -17,13 +17,12 @@ krate_plugin_configure_generated_files()
 # ==============================================================================
 set(PLUGIN_NAME "${PROFUNDUM_NAME}")
 
-# This list is ENUMERATED, never globbed (FR-003): a plugin .cpp that is missing
-# here still compiles inside profundum_tests (which lists them a second time) and
-# fails ONLY at the plugin link step. Every new .cpp must appear in BOTH lists.
-smtg_add_vst3plugin(${PLUGIN_NAME}
-    # Plugin Entry
-    src/entry.cpp
-
+# Every translation unit but entry.cpp lives in profundum_core, linked by the
+# bundle and by profundum_tests, so each compiles once (cmake/KratePlugin.cmake).
+# This list is ENUMERATED, never globbed (FR-003).
+krate_plugin_core(profundum_core
+    LINKS hwy  # T040: the plugin-local Goertzel kernel (goertzel_bank_simd.cpp)
+    SOURCES
     # Shared
     src/plugin_ids.h
     src/version.h
@@ -79,14 +78,21 @@ smtg_add_vst3plugin(${PLUGIN_NAME}
     # Adapters to the shared library
     src/preset/profundum_preset_config.h
     src/update/profundum_update_config.h
+)
 
-    # VST3 SDK Common Sources (for MemoryStream used by preset saving)
+smtg_add_vst3plugin(${PLUGIN_NAME}
+    # Plugin Entry (defines the VST3 factory); every other TU comes from profundum_core.
+    src/entry.cpp
+    src/version.h
+    # The SDK MemoryStream is a source here, not a core member: GNU ld pulls an archive member only for a
+    # symbol needed before it, and the reference comes from libsdk.a, which links after the core.
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
 )
 
-# Link SDK, VSTGUI, and KrateDSP
+# Link the plugin's core, SDK, VSTGUI, and KrateDSP
 target_link_libraries(${PLUGIN_NAME}
     PRIVATE
+        profundum_core
         sdk
         vstgui_support
         KrateDSP

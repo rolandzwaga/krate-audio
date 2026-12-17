@@ -34,6 +34,12 @@
 #include <deque>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr double kRetireSampleRate = 48000.0;
@@ -361,3 +367,5 @@ TEST_CASE("Retirement: a String voice offers no stale modal partials to coupling
         CHECK(std::fabs(freq[k] - expected) <= 0.01f * expected);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -10,6 +10,12 @@
 #include <cstdint>
 #include <cstdio>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Disrumpo::MeterBallistics;
@@ -135,3 +141,5 @@ TEST_CASE("Meter clip latches until cleared", "[disrumpo][meters][ballistics]") 
     m.tick(0.033);
     CHECK_FALSE(m.clipLatched());
 }
+
+}} // namespace KRATE_UNITY_ID

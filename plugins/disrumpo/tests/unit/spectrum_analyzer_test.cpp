@@ -13,6 +13,12 @@
 #include <cmath>
 #include <numbers>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Disrumpo;
 
@@ -398,3 +404,5 @@ TEST_CASE("SpectrumAnalyzer: reset clears all state", "[spectrum][analyzer]") {
         REQUIRE(val == Approx(config.minDb));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

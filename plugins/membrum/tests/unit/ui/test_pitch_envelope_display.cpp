@@ -23,6 +23,12 @@
 #include <tuple>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Matchers::WithinAbs;
 using namespace Membrum;
 using Krate::Plugins::PitchEnvelopeDisplay;
@@ -329,3 +335,5 @@ TEST_CASE("MacroCurves Punch pitch-envelope span constants match US8 mapping",
     REQUIRE(MacroCurves::kPunchPitchEnvDepthSpan <= 1.0f);
     REQUIRE(MacroCurves::punchTimeFactor(0.5f) == 1.0f);
 }
+
+}} // namespace KRATE_UNITY_ID

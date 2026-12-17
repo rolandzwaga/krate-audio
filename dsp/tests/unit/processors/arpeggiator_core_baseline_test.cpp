@@ -4,6 +4,12 @@
 // arpeggiator_core_test_helpers.h.
 #include "arpeggiator_core_test_helpers.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 
 
 // Hidden: it rewrites the fixtures that BitIdentical_DefaultModifierLane reads, so in a sharded
@@ -62,3 +68,5 @@ TEST_CASE("ArpeggiatorCore: verify SC-002 baseline fixtures are readable",
         REQUIRE(events[0].note == 60);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

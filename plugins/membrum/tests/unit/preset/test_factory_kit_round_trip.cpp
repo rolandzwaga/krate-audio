@@ -22,6 +22,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using Membrum::kKitPresetKind;
@@ -111,3 +117,5 @@ TEST_CASE("Membrum factory kits come back from the kit-preset writer unchanged",
         CHECK(difference == "");
     }
 }
+
+}} // namespace KRATE_UNITY_ID

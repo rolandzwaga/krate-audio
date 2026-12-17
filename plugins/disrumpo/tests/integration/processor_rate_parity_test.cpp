@@ -41,6 +41,12 @@
 #include <numbers>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Disrumpo;
 using namespace Disrumpo::TestSupport;
 
@@ -309,3 +315,5 @@ TEST_CASE("Processor T9.43: a latent 1x type reports its 44.1 kHz latency plus a
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

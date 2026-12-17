@@ -24,7 +24,6 @@ Innexus_BlockRate_Rate_broad-residual_192k|pm-bow-oversampled|rate|192k vs 44.1k
 Innexus_BlockRate_Rate_broad-residual_192k|pm-bow-waveguide|rate|192k vs 44.1k|band_distance_db  # BR-189, inaudible, user listening 2026-12-11
 Innexus_BlockRate_Rate_broad-residual_192k|pm-bow-waveguide|rate|192k vs 44.1k|centroid_pct  # BR-189, inaudible, user listening 2026-12-11
 Innexus_BlockRate_Rate_broad-residual_192k|pm-bow-waveguide|rate|192k vs 44.1k|peak_db  # BR-189 ruled 2026-12-02, inaudible, user listening 2026-12-11
-Innexus_BlockRate_Rate_broad-residual_192k|pm-bow-waveguide|rate|192k vs 44.1k|release_ms @macos  # BR-190 ruled 2026-12-02, inaudible, user listening 2026-12-11
 Innexus_BlockRate_Rate_broad-residual_192k|pm-bow-waveguide|rate|192k vs 44.1k|release_ms @windows  # BR-190 ruled 2026-12-02, inaudible, user listening 2026-12-11
 Innexus_BlockRate_Rate_broad-residual_192k|pm-residual-waveguide|rate|192k vs 44.1k|peak_db  # BR-189 ruled 2026-12-02
 Innexus_BlockRate_Rate_broad-residual_48k|pm-bow-oversampled|rate|48k vs 44.1k|release_ms  # BR-190

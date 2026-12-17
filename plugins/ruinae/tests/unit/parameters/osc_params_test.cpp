@@ -15,6 +15,12 @@
 #include "parameters/osc_a_params.h"
 #include "parameters/osc_b_params.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 // ==============================================================================
@@ -493,3 +499,5 @@ TEST_CASE("kParamIdToOscParam lookup table correctness", "[osc-params][lookup]")
     CHECK(kParamIdToOscParam[26] == OscParam::SpectralPitchShift);
     CHECK(kParamIdToOscParam[29] == OscParam::NoiseColor);
 }
+
+}} // namespace KRATE_UNITY_ID

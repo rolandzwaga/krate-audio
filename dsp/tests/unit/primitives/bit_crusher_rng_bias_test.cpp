@@ -14,6 +14,12 @@
 #include <array>
 #include <cmath>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -196,3 +202,5 @@ TEST_CASE("BitCrusher 16-bit vs 10-bit dither behavior",
     REQUIRE(std::abs(mean16_1 - mean16_2) < 0.01);
     REQUIRE(std::abs(mean10_1 - mean10_2) < 0.01);
 }
+
+}} // namespace KRATE_UNITY_ID

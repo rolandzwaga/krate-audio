@@ -38,6 +38,12 @@
 #include <string_view>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Membrum;
 
 namespace {
@@ -401,3 +407,5 @@ TEST_CASE("Resonant pads: the resonance make-up holds on the power mean of the h
 {
     checkResonanceMakeupOnPoolHits({6, 38});
 }
+
+}} // namespace KRATE_UNITY_ID

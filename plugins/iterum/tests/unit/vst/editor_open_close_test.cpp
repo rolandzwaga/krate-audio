@@ -18,6 +18,12 @@
 
 #include "controller/controller.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("Iterum editor open/close cycle is UAF- and leak-free",
           "[iterum][controller][ui][lifecycle]")
 {
@@ -93,3 +99,5 @@ TEST_CASE("Iterum parameters start at their registered defaults",
 
     controller.terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

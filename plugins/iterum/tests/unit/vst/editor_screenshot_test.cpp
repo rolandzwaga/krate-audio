@@ -48,6 +48,12 @@
 #include <objbase.h>   // CoInitializeEx: Direct2D offscreen bitmaps are WIC bitmaps, which need COM (a host has it)
 #endif
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 /// File stem per DelayMode, in enum order.
@@ -303,3 +309,5 @@ TEST_CASE("Iterum_ZoomShots", "[.][zoom-shots]") {
     REQUIRE(controller->terminate() == Steinberg::kResultOk);
     std::cout << "zoom shots written to " << dir.string() << '\n';
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -30,6 +30,12 @@
 #include <vector>
 #include "vst_param_changes.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
@@ -164,7 +170,7 @@ TEST_CASE("Extreme macro automation at block rate produces clean audio, zero all
     retrig.noteOn.noteId = 4200;
     events.addEvent(retrig);
 
-    auto& detector = TestHelpers::AllocationDetector::instance();
+    auto& detector = ::TestHelpers::AllocationDetector::instance();
     detector.startTracking();
 
     double maxAbsSample = 0.0;
@@ -221,3 +227,5 @@ TEST_CASE("Extreme macro automation at block rate produces clean audio, zero all
     // macros at the extremes; we assert a generous headroom guard.
     REQUIRE(maxAbsSample < 2.0);
 }
+
+}} // namespace KRATE_UNITY_ID

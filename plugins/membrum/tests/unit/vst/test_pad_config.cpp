@@ -3,6 +3,12 @@
 #include <catch2/catch_approx.hpp>
 #include "dsp/pad_config.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Membrum;
 
 // ==============================================================================
@@ -305,3 +311,5 @@ TEST_CASE("padParamId helpers are constexpr", "[pad_config]")
     CHECK(idx == 0);
     CHECK(off == 0);
 }
+
+}} // namespace KRATE_UNITY_ID

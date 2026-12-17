@@ -37,6 +37,12 @@
 #include <cmath>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Gradus;
 
 namespace {
@@ -217,3 +223,5 @@ TEST_CASE("Ring geometry init seeds step counts in UI lane order",
     view->release();
     controller.terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

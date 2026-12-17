@@ -31,6 +31,12 @@
 #include <numbers>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Disrumpo;
 
 // =============================================================================
@@ -558,3 +564,5 @@ TEST_CASE("Probe: T2.20 same-type morph routing cost", "[.][t220-cpu-probe]") {
                 "(pre-change) %.3f %% (x%.2f); 4 mixed types (parallel path) %.3f %%\n",
                 pct(engineFast), pct(enginePerSample), enginePerSample / engineFast, pct(engineMixed));
 }
+
+}} // namespace KRATE_UNITY_ID

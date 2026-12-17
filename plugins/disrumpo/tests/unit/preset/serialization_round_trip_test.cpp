@@ -52,6 +52,12 @@
 #include <thread>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Disrumpo;
 using Steinberg::IBStream;
 using Steinberg::MemoryStream;
@@ -1715,3 +1721,5 @@ TEST_CASE("setState drops non-finite custom-curve values", "[preset][serializati
     REQUIRE(curve[1].y == 0.2f);
     REQUIRE(curve.back().y == 0.9f);
 }
+
+}} // namespace KRATE_UNITY_ID

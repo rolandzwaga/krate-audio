@@ -27,6 +27,12 @@
 #include <cstdint>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Membrum;
 
 namespace {
@@ -227,3 +233,5 @@ TEST_CASE("Dead-param: FM Ratio amount=0 default preserves the 1.4 bell ratio",
     PadConfig cfg{};
     CHECK(cfg.fmRatio == Catch::Approx(0.133333f).margin(1e-5f));
 }
+
+}} // namespace KRATE_UNITY_ID

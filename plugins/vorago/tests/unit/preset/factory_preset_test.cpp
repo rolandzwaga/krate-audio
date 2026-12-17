@@ -60,6 +60,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr float kPeakCeiling = 0.9661f;
@@ -1987,3 +1993,5 @@ TEST_CASE("Vorago_PresetMatrix_ParameterSpaceDistinct", "[vorago][preset]") {
 
     REQUIRE(ctrl->terminate() == Steinberg::kResultOk);
 }
+
+}} // namespace KRATE_UNITY_ID

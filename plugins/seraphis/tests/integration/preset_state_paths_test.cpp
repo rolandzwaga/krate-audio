@@ -27,6 +27,12 @@
 #include <memory>
 #include <string>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("Seraphis_PresetStatePaths", "[seraphis][preset][state-paths]") {
     Krate::TestSupport::PresetStatePathsHooks<Seraphis::Controller, Seraphis::Processor> hooks;
     hooks.presetManager = [](Seraphis::Controller& c, const std::filesystem::path& user,
@@ -133,3 +139,5 @@ TEST_CASE("Seraphis: one state version gate for processor and controller (T7.1)"
         controller->terminate();
     }
 }
+
+}} // namespace KRATE_UNITY_ID

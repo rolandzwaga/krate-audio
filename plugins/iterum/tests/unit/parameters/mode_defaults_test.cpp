@@ -22,6 +22,12 @@
 #include <cmath>
 #include <functional>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Iterum;
 using namespace Steinberg::Vst;
 using Catch::Approx;
@@ -158,3 +164,5 @@ TEST_CASE("Shimmer starts synced, with feedback", "[shimmer][defaults]") {
         REQUIRE(fresh.feedback.load() == Approx(0.4f));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

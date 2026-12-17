@@ -8,6 +8,12 @@
 #include <catch2/catch_test_macros.hpp>
 #include "ui/preset_browser_logic.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::Plugins;
 
 TEST_CASE("PresetBrowserLogic: determineKeyAction", "[ui][preset-browser]") {
@@ -100,3 +106,5 @@ TEST_CASE("PresetBrowserLogic: determineKeyAction", "[ui][preset-browser]") {
         REQUIRE(action == KeyAction::None);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

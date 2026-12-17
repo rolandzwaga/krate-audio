@@ -32,6 +32,12 @@
 #include "vst_param_changes.h"
 #include "vst_event_list.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using Catch::Approx;
@@ -873,3 +879,5 @@ TEST_CASE("ADSR Integration: sidechain mode suppresses envelope detection (FR-02
     REQUIRE(proc.getAdsrSustainLevel() == Approx(1.0f));
     REQUIRE(proc.getAdsrReleaseMs() == Approx(100.0f));
 }
+
+}} // namespace KRATE_UNITY_ID

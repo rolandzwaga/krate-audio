@@ -31,6 +31,12 @@
 #include "vst_param_changes.h"
 #include "vst_event_list.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 // =============================================================================
@@ -343,3 +349,5 @@ TEST_CASE("Chaos Wind preset produces audible audio-rate content",
     processor.setActive(false);
     processor.terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

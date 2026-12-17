@@ -36,6 +36,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr int kN = 3;                  // registered IDs
@@ -445,3 +451,5 @@ TEST_CASE("Vorago_EcosystemParamsContract", "[vorago][params]") {
         REQUIRE(calls[1].second == Approx(0.75).margin(1e-9));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

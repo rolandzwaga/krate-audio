@@ -26,6 +26,12 @@
 #include <cstddef>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Membrum;
 using namespace Membrum::TestRig;
 
@@ -311,3 +317,5 @@ TEST_CASE("Membrum_KitLoadBetweenSlicedCalls", "[membrum][block-rate][post-voice
     REQUIRE(pvNonFinite(out) == 0);
     REQUIRE(pvPeak(out) > 1e-3);
 }
+
+}} // namespace KRATE_UNITY_ID

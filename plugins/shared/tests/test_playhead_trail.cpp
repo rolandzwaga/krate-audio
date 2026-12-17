@@ -16,6 +16,12 @@
 #include "ui/arp_modifier_lane.h"
 #include "ui/arp_condition_lane.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::Plugins;
 
 // ==============================================================================
@@ -472,3 +478,5 @@ TEST_CASE("ArpLaneEditor setSkippedStep out-of-range is safe", "[skip][trail]") 
 
     lane->forget();
 }
+
+}} // namespace KRATE_UNITY_ID

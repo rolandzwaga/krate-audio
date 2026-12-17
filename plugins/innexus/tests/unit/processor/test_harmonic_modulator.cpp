@@ -27,6 +27,12 @@
 #include <cmath>
 #include <memory>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 // =============================================================================
@@ -102,7 +108,7 @@ TEST_CASE("HarmonicModulator: phase wraps at 1.0 and updates S&H value",
     mod.setDepth(1.0f);
 
     // Get initial S&H value
-    float initialValue = mod.getCurrentValue();
+    [[maybe_unused]] float initialValue = mod.getCurrentValue();
 
     // Advance once -- phase wraps at 1.0
     mod.advance();
@@ -449,7 +455,7 @@ TEST_CASE("HarmonicModulator: overlapping amplitude ranges multiply effects (FR-
 
     // Apply mod1 first
     mod1.applyAmplitudeModulation(frame);
-    float ampAfterMod1 = frame.partials[9].amplitude;
+    [[maybe_unused]] float ampAfterMod1 = frame.partials[9].amplitude;
 
     // Apply mod2 second (multiplicative with mod1)
     mod2.applyAmplitudeModulation(frame);
@@ -822,3 +828,5 @@ TEST_CASE("HarmonicModulator: frequency multiplier array is unchanged by span fi
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

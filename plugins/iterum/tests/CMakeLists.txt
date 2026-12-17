@@ -110,16 +110,10 @@ add_executable(plugin_tests
     # ([iterum][ui][tap-editor]; specs/iterum-tap-editor/design.md row 6).
     unit/vst/tap_editor_controller_test.cpp
 
-    # Controller + UI sources needed to instantiate the editor in the open/close
-    # lifecycle test.
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/custom_views.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/delay_time_sync_controller.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/tap_pattern_editor.cpp
+    # The plugin's own TUs come from iterum_core, linked below; the SDK MemoryStream is a source, as in the plugin.
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
 
     # Source files needed for linking
-    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/processdata.cpp
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/parameterchanges.cpp
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp
@@ -134,6 +128,7 @@ add_executable(plugin_tests
 
 target_link_libraries(plugin_tests
     PRIVATE
+        iterum_core
         KrateDSP
         KratePluginsShared
         Catch2::Catch2
@@ -231,4 +226,6 @@ catch_discover_tests(approval_tests
 
 # Precompiled Catch2 + STL when KRATE_TEST_PCH is ON (cmake/KrateTestPch.cmake); after the per-source flag blocks above.
 krate_test_pch(plugin_tests)
+krate_test_unity(plugin_tests)
 krate_test_pch(approval_tests)
+krate_test_unity(approval_tests)

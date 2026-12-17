@@ -32,6 +32,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
@@ -194,3 +200,5 @@ TEST_CASE("Kit load: fade end, master gain and limiter reset land on the same sa
         kfCheckEveryPartition({{kKfLoadAt + fade + lookahead + 101, kKfKick, 1.0f}});
     }
 }
+
+}} // namespace KRATE_UNITY_ID

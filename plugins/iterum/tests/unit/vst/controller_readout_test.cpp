@@ -13,6 +13,12 @@
 
 #include <string>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Iterum;
 
 namespace {
@@ -96,3 +102,5 @@ TEST_CASE("Changing Freeze Steps notifies the Hits and Rotation readouts", "[fre
     rotation->removeDependent(&rotationSeen);
     REQUIRE(controller->terminate() == Steinberg::kResultOk);
 }
+
+}} // namespace KRATE_UNITY_ID

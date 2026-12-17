@@ -32,6 +32,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -4492,3 +4498,5 @@ TEST_CASE("SpectralDelay frame fits the 192 kHz / 64 block share of Ruinae's bud
     CHECK(defaultWorst <= kSpectralShareUs192k64);
     CHECK(featureWorst <= kSpectralShareUs192k64);
 }
+
+}} // namespace KRATE_UNITY_ID

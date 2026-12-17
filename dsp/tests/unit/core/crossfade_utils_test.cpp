@@ -12,6 +12,12 @@
 #include <catch2/catch_approx.hpp>
 #include <krate/dsp/core/crossfade_utils.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -204,3 +210,5 @@ TEST_CASE("Full crossfade simulation produces no discontinuity", "[dsp][core][cr
     float finalOutput = oldSignal * fadeOut + newSignal * fadeIn;
     REQUIRE(finalOutput == Approx(newSignal).margin(0.01f));
 }
+
+}} // namespace KRATE_UNITY_ID

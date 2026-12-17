@@ -11,6 +11,12 @@
 #include <cmath>
 #include <array>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -387,3 +393,5 @@ TEST_CASE("GrainProcessor pan law produces correct gains", "[processors][grain-p
         REQUIRE(previousFar == Approx(0.0f).margin(0.001f));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

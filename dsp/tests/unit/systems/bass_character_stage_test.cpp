@@ -56,6 +56,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using BcsProbe = Krate::DSP::detail::BassCharacterStageProbe;
 using BcsAlgo = BassCharacterStage::Algorithm;
@@ -2700,3 +2706,5 @@ TEST_CASE("BassCharacter_CrushMatches44k1AtEveryRate", "[systems][profundum][sha
         CHECK(dist <= 1.5);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

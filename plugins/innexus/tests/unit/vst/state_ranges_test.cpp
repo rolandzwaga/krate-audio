@@ -12,6 +12,12 @@
 #include <array>
 #include <cmath>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("Innexus rate and speed ranges map as the processor did", "[innexus][params]") {
     constexpr std::array<float, 5> kNorm = {0.0f, 0.25f, 0.5f, 0.75f, 1.0f};
     for (const float n : kNorm) {
@@ -40,3 +46,5 @@ TEST_CASE("Innexus resonance decay maps as the processor did", "[innexus][params
         CHECK(Innexus::kResonanceDecayRange.toSeconds(n) == 0.01f * std::pow(500.0f, n));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

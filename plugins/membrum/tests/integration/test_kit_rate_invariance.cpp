@@ -69,6 +69,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 // Set by plugins/membrum/tests/CMakeLists.txt; the fallback lets a bare compile (tools/check-portability.js) parse the TU.
 #ifndef MEMBRUM_BLOCK_RATE_BASELINE
 #define MEMBRUM_BLOCK_RATE_BASELINE "block_rate_baseline.txt"
@@ -1174,3 +1180,8 @@ T926_LOCALISE("body-membrane")
 T926_LOCALISE("body-bell")
 T926_LOCALISE("body-noisebody")
 T926_LOCALISE("Latin Perc")
+
+}} // namespace KRATE_UNITY_ID
+#undef MEMBRUM_BLOCK_RATE_BASELINE
+#undef T439_EVERY_PAD_OF_KIT
+#undef T926_LOCALISE

@@ -13,6 +13,12 @@
 #include <algorithm>
 #include <cmath>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Matchers::WithinAbs;
 
 TEST_CASE("SpeedCurveData default is flat at 0.5", "[speed-curve]") {
@@ -306,3 +312,5 @@ TEST_CASE("Speed curve presets bake to reasonable values", "[speed-curve]") {
     REQUIRE(table[127] > 0.7f);
     REQUIRE(table[255] < 0.15f);
 }
+
+}} // namespace KRATE_UNITY_ID

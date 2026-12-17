@@ -25,6 +25,12 @@
 #include <cmath>
 #include <cstddef>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr double kCpSampleRate = 44100.0;
@@ -199,3 +205,5 @@ TEST_CASE("Coupling receiver: a String pad rings at its own harmonics, not the p
         checkStringHarmonics(probe);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

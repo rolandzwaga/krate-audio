@@ -18,6 +18,12 @@
 
 #include <krate/dsp/core/euclidean_pattern.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 
 // =============================================================================
@@ -301,3 +307,5 @@ TEST_CASE("EuclideanPattern at 32 steps keeps every hit when rotated and when fu
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

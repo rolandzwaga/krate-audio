@@ -77,6 +77,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::AnchorOscillator;
 using Krate::DSP::DropCurve;
 using Krate::DSP::DropPhaseLock;
@@ -3002,3 +3008,5 @@ TEST_CASE("ProfundumNoteBehaviour_UseCaseRenders", "[systems][profundum][note-be
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

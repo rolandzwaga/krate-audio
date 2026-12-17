@@ -33,6 +33,12 @@
 #include <cstdint>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr int kBlockSize = 128;
@@ -702,3 +708,5 @@ TEST_CASE("Three same-slot steals within 5 ms are click-free", "[voice_pool][ste
     CHECK(hit2Ratio <= 0.20f);
     CHECK(ghosts == 0);
 }
+
+}} // namespace KRATE_UNITY_ID

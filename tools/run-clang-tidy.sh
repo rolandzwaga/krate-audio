@@ -128,6 +128,20 @@ if [[ ! -f "$BUILD_DIR/compile_commands.json" ]]; then
     exit 1
 fi
 
+# A test precompiled header (KRATE_TEST_PCH, ON by default) is a .gch that clang-tidy cannot read. Every
+# krate_test_pch() target is a *_tests target; VSTGUI's own cmake_pch is not matched.
+if grep -qE '_tests\.dir/[^" ]*cmake_pch' "$BUILD_DIR/compile_commands.json"; then
+    error "$BUILD_DIR was configured with precompiled test headers, which clang-tidy cannot read."
+    info "Reconfigure it with -DKRATE_TEST_PCH=OFF"
+    exit 1
+fi
+# A unity build (KRATE_TEST_UNITY, ON by default) lists batch files, not the test files clang-tidy must analyse.
+if grep -qE '_tests\.dir/[^" ]*unity_[0-9]+_cxx' "$BUILD_DIR/compile_commands.json"; then
+    error "$BUILD_DIR was configured with unity test builds; its compile database names batch files, not test files."
+    info "Reconfigure it with -DKRATE_TEST_UNITY=OFF"
+    exit 1
+fi
+
 # Find clang-tidy
 CLANG_TIDY=$(command -v clang-tidy || true)
 if [[ -z "$CLANG_TIDY" ]]; then

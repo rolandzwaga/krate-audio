@@ -31,6 +31,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 // =============================================================================
@@ -1235,3 +1241,5 @@ TEST_CASE("Fuzz Bias 0.0 and 0.25 give different Fuzz output", "[disrumpo][morph
 // Note: Benchmark tests are temporarily disabled due to exception handling issues
 // with MorphEngine during benchmark iterations. The same-family optimization
 // (SC-004) is verified via the basic processing test above.
+
+}} // namespace KRATE_UNITY_ID

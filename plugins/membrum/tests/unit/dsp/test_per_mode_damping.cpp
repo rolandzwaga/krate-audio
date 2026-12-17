@@ -41,6 +41,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using Membrum::VoiceCommonParams;
 using Membrum::Bodies::MembraneMapper;
@@ -1398,3 +1404,5 @@ TEST_CASE("Kettle: per-pad field, proxy and per-pad parameter are wired",
     CHECK(perPadFound);
     ctl.terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

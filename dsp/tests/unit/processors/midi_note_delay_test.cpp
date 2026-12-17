@@ -19,6 +19,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 
 // =============================================================================
@@ -1314,3 +1320,5 @@ TEST_CASE("MidiNoteDelay_EchoesAtRoundedExactTime", "[MidiNoteDelay][block-rate]
     CHECK(noteOns[3].sampleOffset == 16538);  // llround(16537.5)
     CHECK(noteOns[4].sampleOffset == 22050);  // 4 x 5512.5, not 4 x 5512
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -12,6 +12,12 @@
 #include "dsp/pad_category.h"
 #include "dsp/pad_config.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Membrum;
 using Catch::Approx;
 
@@ -192,3 +198,5 @@ TEST_CASE("CouplingMatrix: per-pad amounts scale gain by amounts[src] * amounts[
     REQUIRE(matrix.getEffectiveGain(2, 3) == 0.0f);
     REQUIRE(matrix.getEffectiveGain(3, 2) == 0.0f);
 }
+
+}} // namespace KRATE_UNITY_ID

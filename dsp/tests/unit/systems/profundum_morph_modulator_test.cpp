@@ -42,6 +42,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Krate::DSP::ADSREnvelope;
@@ -801,3 +807,5 @@ TEST_CASE("ProfundumMorphModulator_Cycle", "[systems][profundum][morphmod]") {
         REQUIRE(maxAbsDiff(freeRef, retriggered) > 0.1f);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

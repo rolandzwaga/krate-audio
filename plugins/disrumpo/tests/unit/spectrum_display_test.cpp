@@ -18,6 +18,12 @@
 #include <cmath>
 #include <cstdio>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 // ==============================================================================
@@ -291,3 +297,5 @@ TEST_CASE("Divider drag with neighbours under one octave apart keeps order",
     display->onMouseUp(up, left);
     display->forget();
 }
+
+}} // namespace KRATE_UNITY_ID

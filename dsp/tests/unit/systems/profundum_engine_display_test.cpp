@@ -40,6 +40,12 @@
 #include <span>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 namespace edaPt = Krate::DSP::ProfundumTest;
@@ -516,3 +522,5 @@ TEST_CASE("Profundum_EngineDisplayAccessorNeutral", "[profundum][systems][displa
         REQUIRE(r.maxRead - r.minRead >= 0.5f);   // non-vacuity: the modulation moves the resolved position
     }
 }
+
+}} // namespace KRATE_UNITY_ID

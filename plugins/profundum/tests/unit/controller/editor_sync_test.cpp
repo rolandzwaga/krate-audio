@@ -37,6 +37,12 @@
 #include <array>
 #include <cstdint>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace ProfundumPluginTest;
 
 namespace {
@@ -192,3 +198,5 @@ TEST_CASE("Profundum_EditorSyncTimer", "[profundum][ui][lifecycle]") {
         CHECK(writeV2Stream(*cp.fx.proc) == state0);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

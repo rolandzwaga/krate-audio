@@ -41,6 +41,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 namespace Bmt = Krate::DSP::BassMorphTest;
@@ -418,3 +424,5 @@ TEST_CASE("BassMorph_AliasingSmoke", "[systems][profundum][bass-morph][sc-017]")
     REQUIRE(pts[3].algorithm == BmaAlgorithm::Tube);       // arm A
     REQUIRE(pts[4].algorithm == BmaAlgorithm::Fracture);   // arm B
 }
+
+}} // namespace KRATE_UNITY_ID

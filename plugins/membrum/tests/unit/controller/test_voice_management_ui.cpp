@@ -32,6 +32,12 @@
 #include <sstream>
 #include <string>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Membrum;
 
 namespace {
@@ -293,3 +299,5 @@ TEST_CASE("Kit Column has an active-voices readout label (FR-060)",
     REQUIRE_FALSE(def.empty());
     REQUIRE(def.find("title=\"ActiveVoices") != std::string::npos);
 }
+
+}} // namespace KRATE_UNITY_ID

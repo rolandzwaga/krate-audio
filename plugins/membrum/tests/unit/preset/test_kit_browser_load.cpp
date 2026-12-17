@@ -41,6 +41,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
@@ -769,3 +775,5 @@ TEST_CASE("A derived-damping pad loaded after an explicit one saves as derived",
         CHECK(saved.pads[1].sound[Membrum::kSlotNoiseLayerGain] == 0.75);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

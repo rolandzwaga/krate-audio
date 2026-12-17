@@ -2564,14 +2564,14 @@ struct MmProbe {
 /// float; the generator stores the float the 1003-1011 laws give).
 [[nodiscard]] inline bool mmSameSettings(const DecodedPresetState::MorphMod& a,
                                          const DecodedPresetState::MorphMod& b) noexcept {
-    const auto near = [](float x, float y) {
+    const auto isNear = [](float x, float y) {
         const auto dx = static_cast<double>(x);
         const auto dy = static_cast<double>(y);
         return std::abs(dx - dy) <= 1.0e-6 * std::max(1.0, std::abs(dy));
     };
-    return a.source == b.source && near(a.amount, b.amount) && near(a.attackMs, b.attackMs) &&
-           near(a.decayMs, b.decayMs) && near(a.sustain, b.sustain) && a.cycleShape == b.cycleShape &&
-           near(a.cycleRateHz, b.cycleRateHz) && a.cycleSync == b.cycleSync && a.cycleSyncRate == b.cycleSyncRate;
+    return a.source == b.source && isNear(a.amount, b.amount) && isNear(a.attackMs, b.attackMs) &&
+           isNear(a.decayMs, b.decayMs) && isNear(a.sustain, b.sustain) && a.cycleShape == b.cycleShape &&
+           isNear(a.cycleRateHz, b.cycleRateHz) && a.cycleSync == b.cycleSync && a.cycleSyncRate == b.cycleSyncRate;
 }
 
 /// The factory definition whose endpoint names a decoded state carries (every nameA and nameB is unique in the

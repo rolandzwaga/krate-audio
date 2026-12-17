@@ -13,6 +13,12 @@
 #include "ui/preset_data_source.h"
 #include "vstgui/lib/cdatabrowser.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::Plugins;
 
 // =============================================================================
@@ -233,3 +239,5 @@ TEST_CASE("PresetDataSource clears all selection state on mode change", "[ui][pr
         REQUIRE_FALSE(r2.handled);  // Let browser select
     }
 }
+
+}} // namespace KRATE_UNITY_ID

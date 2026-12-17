@@ -39,6 +39,12 @@
 #include <limits>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::DropCurve;
 using Krate::DSP::DropEnvelope;
 using Krate::DSP::DropPhaseLock;
@@ -1159,3 +1165,5 @@ TEST_CASE("DropPhaseLock_RateInvariantLanding", "[processors][profundum][drop-lo
         CHECK(mismatches == 0);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

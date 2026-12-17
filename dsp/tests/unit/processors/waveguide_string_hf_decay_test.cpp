@@ -31,6 +31,12 @@
 #include <cstddef>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 
 namespace {
@@ -124,3 +130,5 @@ TEST_CASE("WaveguideString_HfDecay_SameSecondsAtEveryRate",
     REQUIRE(lo > 0.0);
     CHECK(hi / lo <= 1.15);
 }
+
+}} // namespace KRATE_UNITY_ID

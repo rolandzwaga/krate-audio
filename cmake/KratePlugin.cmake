@@ -458,3 +458,24 @@ function(krate_plugin_set_warnings target)
         )
     endif()
 endfunction()
+
+# ------------------------------------------------------------------------------
+# krate_plugin_core(<core> SOURCES <files...> [LINKS <libs...>])
+#
+# A STATIC library of a plugin's translation units (everything but entry.cpp,
+# which defines the VST3 factory), linked by the plugin bundle AND its test
+# executable, so each source compiles once instead of once per consumer
+# (membrum_core is the original; 2026-12-16 for the other plugins). Built with
+# the plugin's own warning posture, so the tests link exactly what ships.
+# src/ is PUBLIC: both consumers include the plugin's headers from there.
+# Symbol visibility follows the SDK's global hidden preset, as for the bundle.
+# ------------------------------------------------------------------------------
+function(krate_plugin_core core)
+    cmake_parse_arguments(ARG "" "" "SOURCES;LINKS" ${ARGN})
+    add_library(${core} STATIC ${ARG_SOURCES})
+    target_include_directories(${core} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(${core} PUBLIC sdk vstgui_support KrateDSP KratePluginsShared ${ARG_LINKS})
+    target_compile_features(${core} PUBLIC cxx_std_20)
+    krate_plugin_set_warnings(${core})
+    smtg_target_setup_universal_binary(${core})
+endfunction()

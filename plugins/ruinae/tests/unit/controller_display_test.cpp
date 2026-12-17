@@ -14,6 +14,12 @@
 
 #include <string>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
@@ -247,3 +253,5 @@ TEST_CASE("Portamento Time displays in ms or s", "[controller][display]") {
 
     ctrl->terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -16,6 +16,12 @@
 #include <array>
 #include <cstddef>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 namespace Logic = Gradus::MarkovMatrixEditorLogic;
 
@@ -199,3 +205,5 @@ TEST_CASE("Gradus markov editor shows Custom when the cells no longer match the 
     // Custom stays Custom, whatever the cells hold.
     CHECK(Logic::shownPresetIndex(5, cellsOf(Krate::DSP::MarkovPreset::Uniform)) == 5);
 }
+
+}} // namespace KRATE_UNITY_ID

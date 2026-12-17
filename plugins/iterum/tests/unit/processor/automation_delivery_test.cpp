@@ -42,6 +42,12 @@
 #include <thread>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Steinberg::Vst::ParamID;
 using Steinberg::Vst::ParamValue;
 
@@ -386,3 +392,5 @@ TEST_CASE("Iterum_PendingValueReadWhileDelivering", "[iterum][block-rate][automa
     CHECK(saves.load() > 0);
     CHECK(outOfRange.load() == 0);
 }
+
+}} // namespace KRATE_UNITY_ID

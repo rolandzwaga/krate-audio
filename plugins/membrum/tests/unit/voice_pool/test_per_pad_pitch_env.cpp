@@ -9,6 +9,12 @@
 
 #include <array>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("Per-pad pitch envelope reaches the voice's toneShaper", "[voice_pool][phase8f]")
 {
     Membrum::VoicePool pool;
@@ -182,3 +188,5 @@ TEST_CASE("Two pads with distinct size + pitchEnv render distinct audio",
     INFO("max sample diff = " << maxAbsDiff);
     CHECK(maxAbsDiff > 1e-4);
 }
+
+}} // namespace KRATE_UNITY_ID

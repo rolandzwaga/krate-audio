@@ -33,6 +33,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Membrum::BodyModelType;
 using Membrum::DrumVoice;
 
@@ -419,3 +425,5 @@ TEST_CASE("T4.43: a softer strike starts a Membrane's pitch envelope nearer its 
     (void)render(*reused, 1000);
     CHECK(reused->bodyBank().getSharedBank().getLiveModeFrequency(0) == freshMid);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -32,6 +32,12 @@
 #include <initializer_list>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 namespace mdnft = Krate::DSP::TransientShaperTest;
 
@@ -432,3 +438,5 @@ TEST_CASE("MassDynamics_NonFinite", "[systems][profundum][mass-dynamics][nonfini
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

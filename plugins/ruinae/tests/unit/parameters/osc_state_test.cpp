@@ -20,6 +20,12 @@
 #include <cstdint>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 // ==============================================================================
@@ -519,3 +525,5 @@ TEST_CASE("OscBParams saved byte stream is unchanged", "[osc-state][golden]") {
     CHECK(digest.bytes == 140);
     CHECK(digest.hash == 0x1e3f658a7d1ae371ULL);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -13,6 +13,12 @@
 #include <cstdint>
 #include <string>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 
 TEST_CASE("NoiseColor lives in core/noise_color.h with eight colours", "[core][noise_color]") {
@@ -39,3 +45,5 @@ TEST_CASE("NoiseColor lives in core/noise_color.h with eight colours", "[core][n
     REQUIRE(std::string(getNoiseColorName(NoiseColor::RadioStatic)) == "Radio");
     REQUIRE(std::string(getNoiseColorName(static_cast<NoiseColor>(std::uint8_t{8}))) == "Unknown");
 }
+
+}} // namespace KRATE_UNITY_ID

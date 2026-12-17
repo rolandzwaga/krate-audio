@@ -40,7 +40,7 @@ struct KWeightingCoefficients {
 };
 
 inline KWeightingCoefficients kWeightingCoefficients(double fs) {
-    constexpr double kPi = 3.14159265358979323846;
+    constexpr double pi = 3.14159265358979323846;
     KWeightingCoefficients c{};
 
     // Stage 1: high shelf.
@@ -50,7 +50,7 @@ inline KWeightingCoefficients kWeightingCoefficients(double fs) {
         constexpr double q = 0.7071752369554196;
         const double vh = std::pow(10.0, gainDb / 20.0);
         const double vb = std::pow(vh, 0.4996667741545416);
-        const double k = std::tan(kPi * f0 / fs);
+        const double k = std::tan(pi * f0 / fs);
         const double a0 = 1.0 + k / q + k * k;
         c.b1 = {(vh + vb * k / q + k * k) / a0,
                 2.0 * (k * k - vh) / a0,
@@ -62,7 +62,7 @@ inline KWeightingCoefficients kWeightingCoefficients(double fs) {
     {
         constexpr double f0 = 38.13547087602444;
         constexpr double q = 0.5003270373238773;
-        const double k = std::tan(kPi * f0 / fs);
+        const double k = std::tan(pi * f0 / fs);
         const double den = 1.0 + k / q + k * k;
         c.b2 = {1.0, -2.0, 1.0};
         c.a2 = {1.0, 2.0 * (k * k - 1.0) / den, (1.0 - k / q + k * k) / den};

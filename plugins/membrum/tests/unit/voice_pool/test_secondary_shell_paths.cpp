@@ -36,6 +36,12 @@
 #include <memory>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Membrum;
 
 namespace {
@@ -49,9 +55,9 @@ constexpr std::uint8_t kTestNote = 38;      // any enabled pad; config set on al
 // resolves to is configured. `coupling == false` fully disables Phase 8D.
 void configureShell(VoicePool& pool, ExciterType exciter, bool coupling) noexcept
 {
-    TestHelpers::setAllPadsVoiceParams(pool, 0.5f, 0.5f, 0.3f, 0.3f, 0.8f);
-    TestHelpers::setAllPadsExciterType(pool, exciter);
-    TestHelpers::setAllPadsBodyModel(pool, BodyModelType::Membrane);
+    Membrum::TestHelpers::setAllPadsVoiceParams(pool, 0.5f, 0.5f, 0.3f, 0.3f, 0.8f);
+    Membrum::TestHelpers::setAllPadsExciterType(pool, exciter);
+    Membrum::TestHelpers::setAllPadsBodyModel(pool, BodyModelType::Membrane);
 
     const float couplingStrength = coupling ? 0.8f : 0.0f;
     const float secondaryEnabled = coupling ? 1.0f : 0.0f;
@@ -313,3 +319,5 @@ TEST_CASE("Secondary shell places a mode near Rossing's measured shell/head rati
         CHECK(f5 > f1);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

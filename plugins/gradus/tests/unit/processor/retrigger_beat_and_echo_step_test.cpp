@@ -27,6 +27,12 @@
 #include "vst_event_list.h"
 #include "vst_param_changes.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
@@ -169,3 +175,5 @@ TEST_CASE("A MIDI Delay echo uses the delay step of the note it echoes", "[proce
         CHECK(hasNoteOnNear(h.noteOns, arp[k].time + echoLag, echoTol) == (k % 2 == 0));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

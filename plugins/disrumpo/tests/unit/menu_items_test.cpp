@@ -19,6 +19,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 // ==============================================================================
 // parseMenuItems() — comma-separated string parsing
 // ==============================================================================
@@ -134,3 +140,5 @@ TEST_CASE("Reverse mapping from parameter to menu index", "[menu-items][normaliz
     SECTION("5 items") { testReverse(5); }
     SECTION("6 items") { testReverse(6); }
 }
+
+}} // namespace KRATE_UNITY_ID

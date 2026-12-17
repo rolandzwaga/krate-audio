@@ -15,6 +15,12 @@
 #include <array>
 #include <cmath>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::MarkovPreset;
 using Krate::DSP::getMarkovPresetMatrix;
 using Krate::DSP::kMarkovMatrixDim;
@@ -158,3 +164,5 @@ TEST_CASE("Markov Custom preset returns Uniform as fallback",
         CHECK(m[i] == Catch::Approx(expected).margin(1e-6f));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -34,6 +34,12 @@
 #include <cstring>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::BlockContext;
 using Krate::Plugins::HostTransport;
 using Steinberg::Vst::ProcessContext;
@@ -467,3 +473,5 @@ TEST_CASE("HostTransport_NoContext", "[shared][host-transport]")
     CHECK_FALSE(ctx.isPlaying);
     CHECK(ctx.transportPositionSamples == -1);
 }
+
+}} // namespace KRATE_UNITY_ID

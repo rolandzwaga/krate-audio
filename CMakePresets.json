@@ -12,6 +12,7 @@
             "binaryDir": "${sourceDir}/build/${presetName}",
             "cacheVariables": {
                 "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+                "KRATE_TEST_PCH": "ON",
                 "SMTG_CXX_STANDARD": "20",
                 "VSTWORK_BUILD_TESTS": "ON"
             }
@@ -53,7 +54,10 @@
             "inherits": "base",
             "generator": "Ninja",
             "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Release"
+                "CMAKE_BUILD_TYPE": "Release",
+                "KRATE_TEST_PCH": "OFF",
+                "KRATE_TEST_UNITY": "OFF",
+                "VSTWORK_BUILD_MEMBRUM_FIT": "ON"
             },
             "condition": {
                 "type": "equals",

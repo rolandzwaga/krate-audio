@@ -77,6 +77,12 @@
 #include <span>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr double kCpuSampleRate = 48000.0;
@@ -476,3 +482,5 @@ TEST_CASE("Vorago_SelectStrongestLinks_WorstCase", "[vorago][.perf][performance]
     const std::uint32_t sinkValue = sink;
     REQUIRE(sinkValue > 0u);
 }
+
+}} // namespace KRATE_UNITY_ID

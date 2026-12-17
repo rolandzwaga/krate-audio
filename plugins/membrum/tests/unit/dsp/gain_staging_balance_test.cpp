@@ -25,6 +25,12 @@
 #include <memory>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr double kSr = 48000.0;
@@ -272,3 +278,5 @@ TEST_CASE("Gain staging: click layer level is independent of brightness",
         CHECK(levelDb < -15.0);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

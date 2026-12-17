@@ -26,6 +26,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using Catch::Approx;
 using Membrum::State::KitSnapshot;
@@ -1040,3 +1046,5 @@ TEST_CASE("state_codec: Head Coupling (slot 62) round-trips at the current versi
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -13,6 +13,12 @@
 
 #include "ui/piano_roll_view_logic.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 namespace Logic = Gradus::PianoRollViewLogic;
 
@@ -521,3 +527,5 @@ TEST_CASE("PianoRollView: hover transition changes report changed=true",
     CHECK(h3.pitch == 72);
     CHECK(h3.changed == true);
 }
+
+}} // namespace KRATE_UNITY_ID

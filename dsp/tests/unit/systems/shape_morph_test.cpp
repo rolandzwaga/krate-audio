@@ -33,6 +33,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::ShapeMorph;
 using Krate::DSP::SpectralShapeRecipe;
 namespace SCT = Krate::DSP::ShapeCharacterTest;
@@ -792,3 +798,5 @@ TEST_CASE("ShapeMorph_AutomationClickFree", "[systems][profundum][shape-characte
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

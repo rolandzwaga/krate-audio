@@ -22,6 +22,12 @@
 #include <cmath>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP::TestUtils;
 using Catch::Approx;
 
@@ -390,3 +396,5 @@ TEST_CASE("SignalMetrics::measureQuality - Aggregate metrics", "[signal-metrics]
         REQUIRE(metrics.crestFactorDb == Approx(3.01f).margin(0.5f));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

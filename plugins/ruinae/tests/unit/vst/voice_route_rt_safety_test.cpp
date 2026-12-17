@@ -31,6 +31,12 @@
 #include <thread>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 // =============================================================================
 // Helpers
 // =============================================================================
@@ -753,3 +759,5 @@ TEST_CASE("Display data reaches the controller as output parameters", "[vst][lif
     proc.setActive(false);
     proc.terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

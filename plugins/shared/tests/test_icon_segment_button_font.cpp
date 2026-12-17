@@ -13,6 +13,12 @@
 
 #include <string>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::Plugins::IconSegmentButton;
 using Krate::Plugins::IconSegmentButtonCreator;
 
@@ -39,3 +45,5 @@ TEST_CASE("IconSegmentButton creator applies and reports font-name", "[icon_segm
     IconSegmentButton copy(btn);
     CHECK(copy.getTextFontName() == "Arial");
 }
+
+}} // namespace KRATE_UNITY_ID

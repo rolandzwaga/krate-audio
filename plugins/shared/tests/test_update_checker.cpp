@@ -13,6 +13,12 @@
 #include <thread>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::Plugins::UpdateChecker;
 using Krate::Plugins::UpdateCheckerConfig;
 using Krate::TestSupport::kSettingsEnvVar;
@@ -450,3 +456,5 @@ TEST_CASE("UpdateChecker - one v2 plugin among eight v1 plugins is read as v1", 
     }
     CHECK(readEnv(kSettingsEnvVar) == envBefore);
 }
+
+}} // namespace KRATE_UNITY_ID

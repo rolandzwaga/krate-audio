@@ -31,6 +31,12 @@
 #include <string_view>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using namespace Membrum::TestRig;
@@ -257,3 +263,6 @@ VELOCITY_TIMBRE_KIT_CASE(16, "Drone and Sustain")
 VELOCITY_TIMBRE_KIT_CASE(17, "Experimental FX Kit")
 VELOCITY_TIMBRE_KIT_CASE(18, "Ghost Bones")
 VELOCITY_TIMBRE_KIT_CASE(19, "Glass Bell Garden")
+
+}} // namespace KRATE_UNITY_ID
+#undef VELOCITY_TIMBRE_KIT_CASE

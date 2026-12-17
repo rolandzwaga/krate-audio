@@ -21,6 +21,12 @@
 #include <vector>
 #include <algorithm>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -1135,3 +1141,5 @@ TEST_CASE("DuckingDelay default sidechain filter cutoff", "[ducking-delay][US4]"
     // Default should be reasonable value (80 Hz per research.md)
     REQUIRE(delay.getSidechainFilterCutoff() == Approx(DuckingDelay::kDefaultSidechainHz));
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -146,6 +146,12 @@
 #include <string>   // T018  the paste-ready literal's return type
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::AtmosphereEngine;
 using Krate::DSP::Xorshift32;
 
@@ -3731,3 +3737,5 @@ TEST_CASE("AtmosphereGhost_PassAScratchBound", "[atmosphere][ghost]") {
                                             << ", FR-051 bound: <= " << (AE::kMaxGrains * 3)
                                             << ")");
 }
+
+}} // namespace KRATE_UNITY_ID

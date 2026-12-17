@@ -20,6 +20,12 @@
 #include <numeric>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -1567,3 +1573,5 @@ TEST_CASE("StochasticFilter: a slow Lorenz attractor at 192 kHz follows its doub
     INFO("worst |filter - double recursion| over 60 s: " << worst << " (x / 20 now " << x / 20.0 << ")");
     CHECK(worst < 1e-6);
 }
+
+}} // namespace KRATE_UNITY_ID

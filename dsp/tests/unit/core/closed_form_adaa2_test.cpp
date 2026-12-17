@@ -17,6 +17,12 @@
 #include <cstddef>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 
 namespace {
@@ -204,3 +210,5 @@ TEST_CASE("DiodeH1Coefficient_MatchesIntegral", "[core][profundum][closed-form-a
     INFO("small-signal slope " << slope);
     CHECK(std::abs(slope - 1.25) <= 1.0e-3);
 }
+
+}} // namespace KRATE_UNITY_ID

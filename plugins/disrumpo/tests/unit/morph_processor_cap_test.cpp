@@ -20,6 +20,12 @@
 #include <array>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 // =============================================================================
@@ -232,3 +238,5 @@ TEST_CASE("MorphEngine processor cap - processing with threshold does not crash"
     REQUIRE_FALSE(std::isnan(lastOutput));
     REQUIRE_FALSE(std::isinf(lastOutput));
 }
+
+}} // namespace KRATE_UNITY_ID

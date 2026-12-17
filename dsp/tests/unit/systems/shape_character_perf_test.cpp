@@ -51,6 +51,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using ShapeMorphProbe = Krate::DSP::detail::ShapeMorphProbe;
 using CharacterProbe = Krate::DSP::detail::BassCharacterStageProbe;
@@ -379,3 +385,5 @@ TEST_CASE("ShapeCharacter_CpuBudget",
     REQUIRE(detail::isFinite(checksum));   // keeps the render from being elided
     CHECK(maxPct <= kScpBarPct);           // SC-015: max over the 30 linked cells
 }
+
+}} // namespace KRATE_UNITY_ID

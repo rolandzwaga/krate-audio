@@ -4,6 +4,12 @@
 // arpeggiator_core_test_helpers.h.
 #include "arpeggiator_core_test_helpers.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 
 
 // =============================================================================
@@ -4022,3 +4028,5 @@ TEST_CASE("First arp step after an idle gap fires in the block of the key press"
         CHECK(std::abs(firstOn - 121275) <= 1);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -52,6 +52,12 @@
 #include <ios>
 #include <string>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 #ifndef VORAGO_P1_HARNESS_DIR
 #  error "VORAGO_P1_HARNESS_DIR must be injected by dsp/tests/CMakeLists.txt"
 #endif
@@ -346,3 +352,5 @@ TEST_CASE("VoragoPhase1_TrajectoryHarness", "[.harness][processors][vorago]") {
     REQUIRE(events.risingEdges >= 3u);
     REQUIRE(events.targetedRows >= 1u);
 }
+
+}} // namespace KRATE_UNITY_ID

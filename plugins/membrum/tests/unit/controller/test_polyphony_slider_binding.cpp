@@ -30,6 +30,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 namespace Shots = ::Krate::TestSupport::Screenshots;
@@ -124,3 +130,5 @@ TEST_CASE("PolyphonySlider: a drag edits Max Polyphony and the slider follows th
     controller->setComponentHandler(nullptr);
     REQUIRE(controller->terminate() == Steinberg::kResultOk);
 }
+
+}} // namespace KRATE_UNITY_ID

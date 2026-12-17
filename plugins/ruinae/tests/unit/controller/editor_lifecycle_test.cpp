@@ -38,6 +38,12 @@
 #include <unistd.h>  // getpid
 #endif
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("Ruinae editor open/close cycle is UAF- and leak-free",
           "[ruinae][controller][ui][lifecycle]")
 {
@@ -352,3 +358,5 @@ TEST_CASE("Ruinae: opening the preset browsers after the controller terminates w
             CHECK(controller.getPresetManager() != nullptr);
         });
 }
+
+}} // namespace KRATE_UNITY_ID

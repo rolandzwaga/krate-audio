@@ -15,6 +15,12 @@
 
 #include <initializer_list>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("Seraphis_TailSamples", "[seraphis][processor][tail][BR-136]") {
     for (const double rate : {44100.0, 192000.0}) {
         INFO("sample rate " << rate);
@@ -25,3 +31,5 @@ TEST_CASE("Seraphis_TailSamples", "[seraphis][processor][tail][BR-136]") {
         REQUIRE(fx.proc->terminate() == Steinberg::kResultOk);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

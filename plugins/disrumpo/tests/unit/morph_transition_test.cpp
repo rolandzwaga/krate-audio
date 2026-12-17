@@ -29,6 +29,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 // =============================================================================
@@ -1139,3 +1145,5 @@ TEST_CASE("Probe: T1.14 same-family morph cost", "[.][t114-cpu-probe]") {
          << " % of real time, SoftClip/HardClip " << diff.first << " % (sinks " << same.second
          << ", " << diff.second << ")");
 }
+
+}} // namespace KRATE_UNITY_ID

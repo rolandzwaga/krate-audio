@@ -52,6 +52,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 namespace Live = Krate::DSP;
@@ -1672,3 +1678,5 @@ TEST_CASE("MonoHandler_GlideModeUnchangedSurfaces", "[processors][profundum][mon
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

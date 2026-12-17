@@ -16,6 +16,12 @@
 #include <cmath>
 #include <limits>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -304,3 +310,5 @@ TEST_CASE("FilterDesign functions are noexcept", "[filter_design][safety]") {
     STATIC_REQUIRE(noexcept(FilterDesign::besselQ(0, 2)));
     STATIC_REQUIRE(noexcept(FilterDesign::butterworthPoleAngle(0, 2)));
 }
+
+}} // namespace KRATE_UNITY_ID

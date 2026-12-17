@@ -99,6 +99,12 @@
 #include <string>
 #include <utility>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::CavernVerb;
 
 namespace {
@@ -831,3 +837,5 @@ TEST_CASE("CavernVerb_CpuBudget", "[.perf][cavern]")
                                                    << dflt.nsPerBlock << " ns/block");
     REQUIRE(damperOff.nsPerBlock <= dflt.nsPerBlock * 1.10);
 }
+
+}} // namespace KRATE_UNITY_ID

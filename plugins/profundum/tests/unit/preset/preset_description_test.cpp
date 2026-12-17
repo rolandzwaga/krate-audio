@@ -15,6 +15,12 @@
 #include <filesystem>
 #include <string>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 #ifndef PROFUNDUM_PRESETS_DIR
 #error "PROFUNDUM_PRESETS_DIR must be defined (plugins/profundum/tests/CMakeLists.txt)"
 #endif
@@ -52,3 +58,5 @@ TEST_CASE("Profundum_PresetDescriptions", "[profundum][preset][description]") {
     CHECK(matched == defs.size());
     fs::remove_all(emptyUser, ec);
 }
+
+}} // namespace KRATE_UNITY_ID

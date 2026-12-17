@@ -14,6 +14,12 @@
 #include "plugin_ids.h"
 #include "view_lifecycle_rig.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::Plugins;
 
 // ==============================================================================
@@ -232,3 +238,5 @@ TEST_CASE("Controller_VoiceModeMono_DisablesChordAndInversionLanes", "[arp][disa
         requireLanesDisabled(rig, false);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -33,6 +33,12 @@
 #include "vst_param_changes.h"
 #include "vst_event_list.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using Catch::Approx;
@@ -981,3 +987,5 @@ TEST_CASE("M6 CPU benchmark: all features active < 2% total, < 1% delta (SC-008)
     // SC-008: M6_active < 2.0% total
     REQUIRE(m6CpuPct < 2.0);
 }
+
+}} // namespace KRATE_UNITY_ID

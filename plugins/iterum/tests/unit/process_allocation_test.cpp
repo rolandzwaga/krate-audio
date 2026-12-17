@@ -18,8 +18,16 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("Iterum_ProcessAllocatesNothing", "[iterum][rt][process-alloc]") {
     Krate::TestSupport::ProcessAllocationHooks<Iterum::Controller, Iterum::Processor> hooks;
     hooks.factoryPresetDir = ITERUM_RESOURCES_DIR "/presets";
     Krate::TestSupport::checkProcessAllocatesNothing(hooks);
 }
+
+}} // namespace KRATE_UNITY_ID

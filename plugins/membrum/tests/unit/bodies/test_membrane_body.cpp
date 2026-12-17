@@ -28,6 +28,12 @@
 #include <cmath>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace membrum_body_tests;
 
@@ -39,7 +45,7 @@ TEST_CASE("MembraneBody: configureForNoteOn + processSample is allocation-free",
     bank.setBodyModel(Membrum::BodyModelType::Membrane);
 
     {
-        TestHelpers::AllocationScope scope;
+        ::TestHelpers::AllocationScope scope;
         bank.configureForNoteOn(makeDefaultParams(), 160.0f);
         for (int i = 0; i < 1024; ++i)
             (void)bank.processSample(i == 0 ? 1.0f : 0.0f);
@@ -603,3 +609,5 @@ TEST_CASE("MembraneBody: DrumVoice with Level=0 produces silent output (US4-5)",
     CHECK(allFinite);
     CHECK(peakAbs == 0.0f);
 }
+
+}} // namespace KRATE_UNITY_ID

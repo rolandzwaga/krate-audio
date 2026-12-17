@@ -20,6 +20,12 @@
 #include <cmath>
 #include <numbers>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using membrum_exciter_tests::isFiniteSample;
 using membrum_exciter_tests::runBurst;
 using membrum_exciter_tests::spectralCentroidDFT;
@@ -30,7 +36,7 @@ TEST_CASE("FMImpulseExciter: trigger + process is allocation-free",
     Membrum::FMImpulseExciter exc;
     exc.prepare(44100.0, 0);
     {
-        TestHelpers::AllocationScope scope;
+        ::TestHelpers::AllocationScope scope;
         exc.trigger(0.8f);
         for (int i = 0; i < 2048; ++i)
             (void)exc.process(0.0f);
@@ -295,3 +301,5 @@ TEST_CASE("FMImpulseExciter: modIndex envelope decays faster than amp envelope",
     REQUIRE(cLate  > 0.0f);
     CHECK(cLate < cEarly);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -31,6 +31,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 namespace {
@@ -324,13 +330,13 @@ TEST_CASE("ToneShaper: all methods are zero-allocation",
     // noteOn() is an audio-thread setter (triggers envelopes, latches natural
     // fundamental) and must be zero-allocation per T091 contract.
     {
-        TestHelpers::AllocationScope scope;
+        ::TestHelpers::AllocationScope scope;
         ts.noteOn(0.8f);
         CHECK(scope.getAllocationCount() == 0);
     }
 
     {
-        TestHelpers::AllocationScope scope;
+        ::TestHelpers::AllocationScope scope;
         for (int i = 0; i < 1024; ++i)
         {
             (void)ts.processPitchEnvelope();
@@ -342,7 +348,7 @@ TEST_CASE("ToneShaper: all methods are zero-allocation",
     // Parameter setters during processing (audio thread setters must be noexcept
     // and allocation-free).
     {
-        TestHelpers::AllocationScope scope;
+        ::TestHelpers::AllocationScope scope;
         ts.setDriveAmount(0.2f);
         ts.setFoldAmount(0.1f);
         ts.setFilterCutoff(1500.0f);
@@ -417,7 +423,7 @@ TEST_CASE("ToneShaper: a note starts at its own filter cutoff and type",
     constexpr int    kNoiseN = 4800;  // 100 ms at 48 kHz
 
     std::vector<float> noise(static_cast<std::size_t>(kNoiseN), 0.0f);
-    TestHelpers::generateWhiteNoise(noise.data(), noise.size());
+    ::TestHelpers::generateWhiteNoise(noise.data(), noise.size());
 
     const auto rmsOf = [](const std::vector<float>& x, int n) {
         double s = 0.0;
@@ -512,7 +518,7 @@ void checkResonanceAddsNoStrikePeak(int kitIndex, int note)
         voice->prepare(kSr, voiceId);
         Membrum::applyPadConfigToVoice(*voice, cfg);
         {
-            TestHelpers::AllocationScope scope;
+            ::TestHelpers::AllocationScope scope;
             voice->noteOn(velocity);
             const auto allocations = scope.getAllocationCount();
             INFO("allocations in noteOn: " << allocations);
@@ -663,3 +669,5 @@ TEST_CASE("Tone-shaper resonance adds no peak above the Butterworth response on 
 {
     checkResonanceAddsNoStrikePeak(6, 38);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -18,6 +18,12 @@
 #include <cstring>
 #include <numeric>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using namespace Membrum;
@@ -92,9 +98,9 @@ void preparePool(VoicePool& pool)
 {
     pool.prepare(kSampleRate, kBlockSize);
     // Use default kit configs -- we just need voices to produce non-zero output
-    TestHelpers::setAllPadsVoiceParams(pool, 0.5f, 0.5f, 0.5f, 0.3f, 0.8f);
-    TestHelpers::setAllPadsExciterType(pool, ExciterType::Impulse);
-    TestHelpers::setAllPadsBodyModel(pool, BodyModelType::Membrane);
+    Membrum::TestHelpers::setAllPadsVoiceParams(pool, 0.5f, 0.5f, 0.5f, 0.3f, 0.8f);
+    Membrum::TestHelpers::setAllPadsExciterType(pool, ExciterType::Impulse);
+    Membrum::TestHelpers::setAllPadsBodyModel(pool, BodyModelType::Membrane);
 }
 
 } // namespace
@@ -337,9 +343,9 @@ TEST_CASE("Multi-bus: a ringing voice keeps the output bus and pan it started wi
 
     VoicePool pool;
     pool.prepare(48000.0, kBlockSize);
-    TestHelpers::setAllPadsVoiceParams(pool, 0.5f, 0.5f, 0.5f, 0.3f, 0.8f);
-    TestHelpers::setAllPadsExciterType(pool, ExciterType::Impulse);
-    TestHelpers::setAllPadsBodyModel(pool, BodyModelType::Membrane);
+    Membrum::TestHelpers::setAllPadsVoiceParams(pool, 0.5f, 0.5f, 0.5f, 0.3f, 0.8f);
+    Membrum::TestHelpers::setAllPadsExciterType(pool, ExciterType::Impulse);
+    Membrum::TestHelpers::setAllPadsBodyModel(pool, BodyModelType::Membrane);
 
     pool.setPadConfigField(0, kPadOutputBus, 2.0f / 15.0f);
     pool.setPadConfigField(0, kPadPan, 0.5f);
@@ -411,3 +417,5 @@ TEST_CASE("Multi-bus: a ringing voice keeps the output bus and pan it started wi
     CHECK(computeRMS(bufs.mainL.data(), kBlockSize) > 0.0001f);
     CHECK(isSilent(bufs.mainR.data(), kBlockSize));
 }
+
+}} // namespace KRATE_UNITY_ID

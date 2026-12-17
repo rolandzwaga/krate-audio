@@ -4,6 +4,12 @@
 // arpeggiator_core_test_helpers.h.
 #include "arpeggiator_core_test_helpers.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 
 
 // =============================================================================
@@ -1056,3 +1062,5 @@ TEST_CASE("ArpeggiatorCore: default lane speed is 1.0x (backward compat)",
     CHECK(noteOns[1].velocity == static_cast<uint8_t>(std::round(100 * 0.5f)));  // 50
     CHECK(noteOns[2].velocity == 100);
 }
+
+}} // namespace KRATE_UNITY_ID

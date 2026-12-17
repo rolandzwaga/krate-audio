@@ -53,6 +53,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::AtmosphereEngine;
 using Krate::DSP::VoragoEngine;
 using Krate::DSP::VoragoEngineConfig;
@@ -725,3 +731,5 @@ TEST_CASE("VoragoEngine_GhostExtensionWiring_Engaged", "[vorago][ghost]") {
     // detector still sees Phase 10's burst population on the same signal.
     REQUIRE(edges >= std::uint64_t{6});
 }
+
+}} // namespace KRATE_UNITY_ID

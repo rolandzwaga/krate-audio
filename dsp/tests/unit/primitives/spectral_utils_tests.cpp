@@ -13,6 +13,12 @@
 
 #include <krate/dsp/primitives/spectral_utils.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -76,3 +82,5 @@ TEST_CASE("parabolicInterpolation result stays within +/- 0.5 of center bin", "[
     REQUIRE(result2 >= 99.5f);
     REQUIRE(result2 <= 100.5f);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -17,6 +17,12 @@
 #include "ui/mod_ring_indicator.h"
 #include "ui/mod_source_colors.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::Plugins;
 
@@ -268,3 +274,5 @@ TEST_CASE("ModRingIndicator: select callback is stored", "[modmatrix][ring][unit
     REQUIRE(selectedSrc == -1);
     REQUIRE(selectedDst == -1);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -23,6 +23,12 @@
 #include <cstdint>
 #include <cstdio>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 
 namespace {
@@ -76,3 +82,5 @@ TEST_CASE("Diode stays in (-2, 1] and keeps NaN and +Inf behaviour", "[sigmoid][
     REQUIRE(detail::isNaN(Asymmetric::diode(sgnfFromBits(0x7FC00000u))));
     REQUIRE(detail::isNaN(Asymmetric::diode(sgnfFromBits(0xFFC00000u))));
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -28,6 +28,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 
 namespace {
@@ -168,3 +174,5 @@ TEST_CASE("Every factory preset stores Tape times in ms and Granular Pitch Spray
     CHECK(tapePresets == 10);
     CHECK(granularPresets == 10);
 }
+
+}} // namespace KRATE_UNITY_ID

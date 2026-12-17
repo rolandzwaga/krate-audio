@@ -107,6 +107,12 @@
 #include <cstring>
 #include <memory>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 
 namespace {
@@ -1427,3 +1433,5 @@ TEST_CASE("Seraphis_SlotMirror_ReSeedsFromTheStateStream", "[seraphis][state][ph
         controller.terminate();
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -13,9 +13,10 @@ krate_plugin_configure_generated_files()
 # ==============================================================================
 set(PLUGIN_NAME "${GRADUS_NAME}")
 
-smtg_add_vst3plugin(${PLUGIN_NAME}
-    # Plugin Entry
-    src/entry.cpp
+# Every translation unit but entry.cpp lives in gradus_core, linked by the bundle and
+# by gradus_tests, so each compiles once (cmake/KratePlugin.cmake).
+krate_plugin_core(gradus_core
+    SOURCES
 
     # Processor (Audio Thread)
     src/processor/processor.h
@@ -34,9 +35,6 @@ smtg_add_vst3plugin(${PLUGIN_NAME}
     src/parameters/arpeggiator_params.h
     src/parameters/note_value_ui.h
 
-    # VST3 SDK Common Sources (for MemoryStream used by preset saving)
-    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
-
     # Circular Ring UI (Gradus-specific)
     src/ui/ring_geometry.h
     src/ui/ring_data_bridge.h
@@ -51,9 +49,19 @@ smtg_add_vst3plugin(${PLUGIN_NAME}
     src/version.h
 )
 
+smtg_add_vst3plugin(${PLUGIN_NAME}
+    # Plugin Entry (defines the VST3 factory); every other TU comes from gradus_core.
+    src/entry.cpp
+    src/version.h
+    # The SDK MemoryStream is a source here, not a core member: GNU ld pulls an archive member only for a
+    # symbol needed before it, and the reference comes from libsdk.a, which links after the core.
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
+)
+
 # Link SDK, VSTGUI, and KrateDSP
 target_link_libraries(${PLUGIN_NAME}
     PRIVATE
+        gradus_core
         sdk
         vstgui_support
         KrateDSP

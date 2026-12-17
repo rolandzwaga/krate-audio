@@ -22,6 +22,12 @@
 #include <vector>
 #include <chrono>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -1322,3 +1328,5 @@ TEST_CASE("Asymmetric::diode spectral analysis", "[sigmoid][asymmetric][diode][a
         REQUIRE(result.harmonicPowerDb > -80.0f);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

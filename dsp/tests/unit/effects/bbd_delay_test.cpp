@@ -27,6 +27,12 @@
 #include <span>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -1936,3 +1942,5 @@ TEST_CASE("BBDDelay: reset after use renders like a fresh delay (RULE-1210, BR-1
         bbdResetCheckMove(44100.0, 512, 96000.0, 64, true);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

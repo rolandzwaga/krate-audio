@@ -31,6 +31,12 @@
 #include <string>
 #include <krate/dsp/core/db_utils.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 // NaN/Inf check that survives -ffast-math: the shared detail::isFinite reads the bits through db_utils.h's
@@ -209,3 +215,5 @@ TEST_CASE("StabilityGuard: FeedbackExciter + String + max feedback — no runawa
         CHECK(finalPeak <= firstPeak * 1.41f);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -28,6 +28,12 @@
 #include "vst_param_changes.h"
 #include "test_helpers/block_rate_probe.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -1294,3 +1300,5 @@ TEST_CASE("PhysicalModel modal resonator rings at the same Hz at every host rate
         CHECK(std::abs(decayDiff) <= std::max(0.02 * ref.fall6to26dBSec, 0.001));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

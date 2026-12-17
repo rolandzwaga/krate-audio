@@ -9,6 +9,12 @@
 
 #include "platform/accessibility_helper.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::Plugins;
 
 // =============================================================================
@@ -215,3 +221,5 @@ TEST_CASE("High contrast text meets WCAG 4.5:1 ratio", "[accessibility][contrast
         REQUIRE(ratio >= 20.9);  // Pure white on black ~ 21:1 (allowing for float precision)
     }
 }
+
+}} // namespace KRATE_UNITY_ID

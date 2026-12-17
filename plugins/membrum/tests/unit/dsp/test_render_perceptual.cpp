@@ -23,6 +23,12 @@
 #include <cmath>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
@@ -121,3 +127,5 @@ TEST_CASE("Default-kit tom is mid-body dominant", "[membrum][render][perceptual]
     REQUIRE(f.peakDbfs > -40.0);
     REQUIRE(f.band[1] > 0.50);             // strong 100-500 Hz body
 }
+
+}} // namespace KRATE_UNITY_ID

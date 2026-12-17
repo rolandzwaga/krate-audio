@@ -30,6 +30,12 @@
 #include <vector>
 #include <krate/dsp/core/db_utils.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Membrum;
 using Catch::Approx;
 
@@ -415,3 +421,5 @@ TEST_CASE("DefaultKit all parameters finite across all 32 pads", "[default_kit]"
         REQUIRE(isFiniteBits(pads[i].frictionPressure));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

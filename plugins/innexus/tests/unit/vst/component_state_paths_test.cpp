@@ -33,6 +33,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Steinberg::int32;
@@ -318,3 +324,5 @@ TEST_CASE("Innexus: a version-2 factory preset migrates to the version-3 file it
         CHECK(migrated.transientEmphasis == current.transientEmphasis);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

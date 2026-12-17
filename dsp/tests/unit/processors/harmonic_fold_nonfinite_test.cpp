@@ -31,6 +31,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 
 namespace {
@@ -201,3 +207,5 @@ TEST_CASE("HarmonicFold_NonFinite", "[processors][profundum][edge-fold]") {
     REQUIRE(std::equal(L.begin(), L.end(), L0.begin(), sameBits));
     REQUIRE(std::equal(R.begin(), R.end(), R0.begin(), sameBits));
 }
+
+}} // namespace KRATE_UNITY_ID

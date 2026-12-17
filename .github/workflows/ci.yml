@@ -63,6 +63,9 @@ env:
   CCACHE_MAXSIZE: 500M
   CCACHE_COMPRESS: true
   CCACHE_COMPRESSLEVEL: 6
+  # The test executables precompile Catch2 + STL (KRATE_TEST_PCH, ON by default; VSTGUI has its own PCH). Without
+  # this sloppiness ccache runs the real compiler for every compile that uses a precompiled header.
+  CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
 
 jobs:
   # Detect which parts of the codebase changed to run targeted tests
@@ -351,6 +354,12 @@ jobs:
       # [wallclock] cases in a quiet second pass, which only works when they are tagged.
       - name: Wall-clock test tag lint
         run: node tools/lint-wallclock-tags.js
+
+      # The test executables are unity builds (cmake/KrateTestUnity.cmake): a test file joins a batch only when its
+      # body sits in its own namespace, so a new test file left unwrapped silently compiles on its own (slower, and
+      # nothing guards its helpers if someone wraps it later). Fix: node tools/wrap-test-unity.js --write <file>.
+      - name: Unity-build test wrap lint
+        run: node tools/wrap-test-unity.js --check dsp/tests plugins
 
       # Catches a whole-target clang-tidy sweep (-Full / --full) in the agent instructions without a
       # "tidy-full-ok: <reason>" comment. The runners analyze only what changed by default

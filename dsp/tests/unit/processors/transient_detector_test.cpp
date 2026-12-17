@@ -15,6 +15,12 @@
 #include <numbers>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -379,3 +385,5 @@ TEST_CASE("TransientDetector trigger fires the envelope to a level without audio
     for (int i = 0; i < 100; ++i) detector.process(0.0f);
     CHECK(detector.getCurrentValue() > 0.9f);
 }
+
+}} // namespace KRATE_UNITY_ID

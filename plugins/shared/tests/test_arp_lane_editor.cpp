@@ -9,6 +9,12 @@
 #include "ui/arp_lane.h"
 #include "ui/arp_lane_editor.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::Plugins;
 using namespace VSTGUI;
 using Catch::Approx;
@@ -1007,3 +1013,5 @@ TEST_CASE("formatValueText: Chromatic zero pitch shows '0 st'",
     std::string text = editor.formatValueText(0.5f);
     REQUIRE(text == "0 st");
 }
+
+}} // namespace KRATE_UNITY_ID

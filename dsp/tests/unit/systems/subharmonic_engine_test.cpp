@@ -65,6 +65,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 namespace lfm = Krate::DSP::TestUtils;
@@ -4727,3 +4733,5 @@ TEST_CASE("SubharmonicEngine_DefaultSubToBodyRatio", "[subharmonic_engine]") {
     // that is the whole point of the arm.
     REQUIRE(preQ3.ratioDb > kRatioCeilingDb);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -23,6 +23,12 @@
 #include <random>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -2369,3 +2375,5 @@ TEST_CASE("Reverb_SlowLfoHoldsFrequencyAt192k", "[reverb][modulation][block-rate
     CHECK(phaseDriftPct < 0.1);
     CHECK(worstLevelDb < 0.05);
 }
+
+}} // namespace KRATE_UNITY_ID

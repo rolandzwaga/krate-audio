@@ -29,6 +29,12 @@
 #include "vst_param_changes.h"
 #include "vst_event_list.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 // =============================================================================
@@ -407,3 +413,5 @@ TEST_CASE("Cathedral_Organ preset envelope analysis - 4 sequential notes",
     processor.setActive(false);
     processor.terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

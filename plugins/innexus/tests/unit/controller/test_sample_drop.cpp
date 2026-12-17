@@ -6,6 +6,12 @@
 
 #include "controller/sample_drop_target.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("isSupportedAudioFile accepts valid extensions", "[controller][drop]")
 {
     CHECK(Innexus::isSupportedAudioFile("sample.wav"));
@@ -36,3 +42,5 @@ TEST_CASE("isSupportedAudioFile handles edge cases", "[controller][drop]")
     // Multiple dots
     CHECK(Innexus::isSupportedAudioFile("my.sample.file.aiff"));
 }
+
+}} // namespace KRATE_UNITY_ID

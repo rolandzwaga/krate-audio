@@ -40,6 +40,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
@@ -418,3 +424,5 @@ TEST_CASE("Snare body diagnostic: render full vs bare-body A/B set",
     CHECK(peakAbs(snareFull) > 1e-4);
     CHECK(peakAbs(snareBodyOnly) > 1e-6);
 }
+
+}} // namespace KRATE_UNITY_ID

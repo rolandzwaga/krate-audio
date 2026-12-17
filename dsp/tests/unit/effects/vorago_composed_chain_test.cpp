@@ -96,6 +96,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Krate::DSP::CavernVerb;
@@ -724,3 +730,5 @@ TEST_CASE("VoragoComposed_DepthMacroAxis", "[effects][vorago][long]") {
     CHECK(depthHigh.decaySeconds > depthLow.decaySeconds);
     CHECK(depthHigh.size > depthLow.size);
 }
+
+}} // namespace KRATE_UNITY_ID

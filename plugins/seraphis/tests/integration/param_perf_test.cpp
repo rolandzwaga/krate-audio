@@ -354,6 +354,12 @@
 #include <string>
 #include <utility>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::AetherReverb;
 using Krate::DSP::BlockContext;
 using Krate::DSP::ContinuousBody;
@@ -2964,3 +2970,5 @@ TEST_CASE("Seraphis_EffectsTable_IsTheWorstCase", "[.perf]") {
 
     REQUIRE(isFiniteValue(static_cast<float>(gSink)));
 }
+
+}} // namespace KRATE_UNITY_ID

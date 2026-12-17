@@ -6,7 +6,7 @@
 // to the aux buses) with a deterministic pseudo-random schedule of MIDI
 // noteOn/noteOff events at random sample offsets covering all 32 pads, for a
 // 10-second equivalent at 44.1 kHz with 512-sample blocks. Every allocation
-// during the run is tracked via TestHelpers::AllocationDetector and asserted
+// during the run is tracked via ::TestHelpers::AllocationDetector and asserted
 // to be zero (SC-009): voice allocation and stealing, the per-pad coupling
 // sources, the receivers, the coupling delay and energy limiter, the bus
 // limiter, the master gain and the aux buses all run as a host runs them.
@@ -30,6 +30,12 @@
 #include <cstdint>
 #include <vector>
 #include <krate/dsp/core/db_utils.h>
+
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
 
 namespace {
 
@@ -143,7 +149,7 @@ TEST_CASE("Coupling fuzz: SC-009 Processor::process allocates nothing under rand
     rig.data.inputParameterChanges = nullptr;
 
     // ---- TRACKING SCOPE: only Processor::process and the finiteness scan.
-    auto& detector = TestHelpers::AllocationDetector::instance();
+    auto& detector = ::TestHelpers::AllocationDetector::instance();
     bool anyNonFinite = false;
     detector.startTracking();
     for (int b = 0; b < kNumBlocks; ++b)
@@ -169,7 +175,7 @@ TEST_CASE("Coupling fuzz: SC-009 Processor::process allocates nothing under rand
 
     // Non-vacuity of the detector: it counts in this binary.
     detector.startTracking();
-    TestHelpers::allocateObservably();
+    ::TestHelpers::allocateObservably();
     const size_t probeCount = detector.stopTracking();
 
     CAPTURE(allocCount, probeCount, kNumBlocks, noteOnCount, noteOffCount);
@@ -179,3 +185,5 @@ TEST_CASE("Coupling fuzz: SC-009 Processor::process allocates nothing under rand
     REQUIRE(noteOnCount > 100);
     REQUIRE_FALSE(anyNonFinite);
 }
+
+}} // namespace KRATE_UNITY_ID

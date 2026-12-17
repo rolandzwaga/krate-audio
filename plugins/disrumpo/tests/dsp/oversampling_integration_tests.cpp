@@ -21,6 +21,12 @@
 #include <numbers>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Disrumpo;
 
 // =============================================================================
@@ -201,3 +207,5 @@ TEST_CASE("Integration: FR-017 triggers from all 4 conditions",
         CHECK(bp.getOversampleFactor() == 4);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

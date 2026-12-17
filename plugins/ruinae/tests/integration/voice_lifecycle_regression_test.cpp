@@ -22,6 +22,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace RuinaeAuditRig;
 
 namespace {
@@ -367,3 +373,5 @@ TEST_CASE("Lifecycle regression: MPE tuning moves only the tuned note", "[integr
     CHECK(std::fabs(c2) <= 3.0);
     CHECK(nonFiniteAll(r) == 0);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -44,6 +44,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using Catch::Approx;
@@ -864,3 +870,5 @@ TEST_CASE("Pad preset saved from the controller reloads to the processor's pad c
     p2->setActive(false);
     p2->terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

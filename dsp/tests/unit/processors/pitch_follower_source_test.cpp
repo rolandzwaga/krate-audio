@@ -18,6 +18,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -334,3 +340,5 @@ TEST_CASE("PitchFollowerSource maps a 200 Hz voice to its log value at every rat
         CHECK(static_cast<double>(value) == Approx(expected).margin(0.005));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

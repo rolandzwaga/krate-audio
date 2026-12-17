@@ -31,6 +31,12 @@
 #include <cstdlib>
 #include <cstring>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Disrumpo;
 
 // ==============================================================================
@@ -492,3 +498,5 @@ TEST_CASE("Shape slot text shows the value the processor maps the slot to", "[di
     std::printf("T4.03 shape slot text: %d of %d (type, slot, value) cases off\n", bad, checked);
     CHECK(bad == 0);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -42,6 +42,12 @@
 #include <numbers>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr double kHpSampleRate   = 48000.0;
@@ -338,3 +344,5 @@ TEST_CASE("Coupled Membrane shows the two-mass (01) doublet at f0 and sqrt(f0^2 
         CHECK(std::abs((secondMinS - firstMinS) - period) <= 0.10f * period);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

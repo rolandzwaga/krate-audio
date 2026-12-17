@@ -38,6 +38,12 @@
 #include <cstdint>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::DropCurve;
 using Krate::DSP::DropEnvelope;
 using Krate::DSP::DropPhaseLock;
@@ -610,3 +616,5 @@ TEST_CASE("DropNoteBehaviour_CornerRenders", "[processors][profundum][drop-nonfi
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

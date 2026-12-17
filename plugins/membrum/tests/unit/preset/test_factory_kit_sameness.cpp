@@ -18,6 +18,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Membrum::KitTest;
 
 // MB-192: crash 2 (note 57) is the "darker/larger sister" of crash 1 (note 49).
@@ -385,3 +391,5 @@ TEST_CASE("Factory kits: no two enabled pads of a kit share one voice", "[preset
         CHECK(sharedPairs == 0);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

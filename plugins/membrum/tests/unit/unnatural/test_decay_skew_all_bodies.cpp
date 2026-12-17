@@ -29,6 +29,12 @@
 
 #include <cmath>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 namespace {
@@ -190,3 +196,5 @@ TEST_CASE("DecaySkew per-mode tilt -- decaySkew==0 leaves amplitudes untilted",
         if (std::abs(skewed.decayRateScale[k] - 1.0f) > 1e-4f) { moved = true; break; }
     CHECK(moved);
 }
+
+}} // namespace KRATE_UNITY_ID

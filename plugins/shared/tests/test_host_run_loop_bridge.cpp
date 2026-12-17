@@ -17,6 +17,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::Plugins;
 using Steinberg::Linux::FileDescriptor;
 using Steinberg::Linux::TimerInterval;
@@ -233,3 +239,5 @@ TEST_CASE("HostRunLoopBridge lets go of everything when the last editor closes",
     CHECK(later->timers.empty());
     bridge->removeHostLoop(later);
 }
+
+}} // namespace KRATE_UNITY_ID

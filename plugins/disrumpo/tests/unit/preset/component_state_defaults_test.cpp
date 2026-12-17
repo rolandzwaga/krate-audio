@@ -19,6 +19,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr std::size_t kInstanceIdTrailerBytes = 12;
@@ -48,3 +54,5 @@ TEST_CASE("Disrumpo default ComponentState writes what a fresh processor saves",
     const std::string difference = Krate::TestSupport::describeFirstDifference(processorDefaults, structDefaults);
     CHECK(difference == "");
 }
+
+}} // namespace KRATE_UNITY_ID

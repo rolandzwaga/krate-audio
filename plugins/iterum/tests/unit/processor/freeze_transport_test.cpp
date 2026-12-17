@@ -30,6 +30,12 @@
 #include <functional>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Steinberg::Vst::ParamID;
 using Steinberg::Vst::ParamValue;
 
@@ -300,3 +306,5 @@ TEST_CASE("Freeze Harmonic Drones at 4 voices x Octave stays inside the plugin b
     INFO("30 s of audio took " << seconds << " s (" << 100.0 * seconds / 30.0 << " % of real time)");
     CHECK(seconds < 0.05 * 30.0);
 }
+
+}} // namespace KRATE_UNITY_ID

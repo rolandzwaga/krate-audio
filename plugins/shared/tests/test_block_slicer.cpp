@@ -58,6 +58,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::BlockContext;
 using Krate::DSP::ControlClock;
 using Krate::Plugins::AutomationPolicy;
@@ -1605,6 +1611,12 @@ TEST_CASE("HostBlockSlicer_RequestsFromSecondThread", "[shared][block-slicer][th
         changes.add(id, i % 64, StressHandler::kSets[id - 1][static_cast<std::size_t>((i / 3) % 2)]);
         rig.call(h, (i % 5) == 0 ? 0 : 64, &changes, nullptr);
     }
+    // Under load the message thread can first run after the loop above: it would see readOnly at once and never
+    // request, leaving gen at 0. Let it send at least one state request first.
+    const auto startDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (gen.load(std::memory_order_acquire) == 0 && std::chrono::steady_clock::now() < startDeadline) {
+        std::this_thread::yield();
+    }
     // A state-load request the message thread sent after the last call would hide every pending value from it
     // (readPending, T3.42): it stops requesting, and a call takes whatever request is left.
     readOnly.store(true, std::memory_order_release);
@@ -1785,3 +1797,5 @@ TEST_CASE("BlockSlicer_ContinuousFineIsBlockInvariant", "[shared][block-slicer]"
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

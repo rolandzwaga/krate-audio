@@ -17,9 +17,10 @@ krate_plugin_configure_generated_files()
 # ==============================================================================
 set(PLUGIN_NAME "${ITERUM_NAME}")
 
-smtg_add_vst3plugin(${PLUGIN_NAME}
-    # Plugin Entry
-    src/entry.cpp
+# Every translation unit but entry.cpp lives in iterum_core, linked by the bundle and
+# by plugin_tests, so each compiles once (cmake/KratePlugin.cmake).
+krate_plugin_core(iterum_core
+    SOURCES
 
     # Processor (Audio Thread)
     src/processor/processor.h
@@ -33,9 +34,6 @@ smtg_add_vst3plugin(${PLUGIN_NAME}
     src/controller/delay_time_sync_controller.h
     src/controller/delay_time_sync_controller.cpp
     src/controller/visibility_controller.h
-
-    # VST3 SDK Common Sources (for MemoryStream used by preset saving)
-    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
 
     # Shared
     src/plugin_ids.h
@@ -66,9 +64,19 @@ smtg_add_vst3plugin(${PLUGIN_NAME}
     src/ui/tap_pattern_editor_logic.h
 )
 
+smtg_add_vst3plugin(${PLUGIN_NAME}
+    # Plugin Entry (defines the VST3 factory); every other TU comes from iterum_core.
+    src/entry.cpp
+    src/version.h
+    # The SDK MemoryStream is a source here, not a core member: GNU ld pulls an archive member only for a
+    # symbol needed before it, and the reference comes from libsdk.a, which links after the core.
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
+)
+
 # Link SDK, VSTGUI, and KrateDSP
 target_link_libraries(${PLUGIN_NAME}
     PRIVATE
+        iterum_core
         sdk
         vstgui_support
         KrateDSP

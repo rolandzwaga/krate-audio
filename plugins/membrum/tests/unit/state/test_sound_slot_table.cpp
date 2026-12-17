@@ -27,6 +27,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Membrum::PadConfig;
 namespace State = Membrum::State;
 namespace CS = Membrum::ControllerState;
@@ -491,3 +497,5 @@ TEST_CASE("Sound slot table: every slot and pad offset appears exactly once", "[
         CHECK(f.padPresetSkips == expected);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

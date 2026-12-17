@@ -21,6 +21,12 @@
 #include <cstdint>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -477,3 +483,5 @@ TEST_CASE("YIN window must span two periods to reach the stated F0 floor",
         REQUIRE(est.frequency == Catch::Approx(kF0).margin(2.0f));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -21,6 +21,12 @@
 #include <sstream>
 #include <chrono>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace fs = std::filesystem;
 
 // =============================================================================
@@ -249,3 +255,5 @@ TEST_CASE("Disrumpo search with no results", "[disrumpo][preset][search]") {
         REQUIRE(results.size() == 0);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

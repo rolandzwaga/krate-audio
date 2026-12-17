@@ -19,6 +19,12 @@
 #include <string>
 #include <system_error>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 #ifndef DISRUMPO_RESOURCES_DIR
 #error "DISRUMPO_RESOURCES_DIR must be defined (plugins/disrumpo/tests/CMakeLists.txt)"
 #endif
@@ -59,3 +65,5 @@ TEST_CASE("Every Disrumpo factory preset has a description in the browser",
     CHECK(distinct.size() == kFactoryPresetCount);
     fs::remove_all(emptyUser, ec);
 }
+
+}} // namespace KRATE_UNITY_ID

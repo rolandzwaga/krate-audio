@@ -12,6 +12,12 @@
 
 #include <cmath>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -164,3 +170,5 @@ TEST_CASE("BR-119 calcEnvCoefficients: 1 - coef keeps its precision at 120 s / 1
     const auto linear = calcEnvCoefficients(2000.0f, 192000.0f, 1.0f, kLinearTargetRatio, true);
     CHECK(linear.coef < 1.0);
 }
+
+}} // namespace KRATE_UNITY_ID

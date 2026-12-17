@@ -36,6 +36,12 @@
 #include "vst_param_changes.h"
 #include "vst_event_list.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using Catch::Approx;
@@ -1657,3 +1663,5 @@ TEST_CASE("Membrum: A zero-sample process call applies flushed parameters and ev
     INFO("first block after the flush: peak " << fix.peakAmplitude());
     REQUIRE(fix.peakAmplitude() > 1e-3f);
 }
+
+}} // namespace KRATE_UNITY_ID

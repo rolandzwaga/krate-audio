@@ -52,6 +52,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::AetherReverb;
 using Krate::DSP::AtmosphereEngine;
 using Krate::DSP::Complex;
@@ -2889,3 +2895,5 @@ TEST_CASE("SeraphisMacroMatrix_EffectsOwner_IsAdditive", "[seraphis_macro][phase
         REQUIRE(wanderRow->curve != ModCurve::Stepped);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

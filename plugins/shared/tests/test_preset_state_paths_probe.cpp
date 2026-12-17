@@ -24,6 +24,12 @@
 #include <filesystem>
 #include <memory>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Steinberg::kResultFalse;
@@ -333,3 +339,5 @@ TEST_CASE("Krate_PresetStatePathsProbeCatchesLoadAppliedOnlyInProcess",
     };
     Krate::TestSupport::checkPresetStatePaths(hooks);  // move C fails: getState before process() saves the old state
 }
+
+}} // namespace KRATE_UNITY_ID

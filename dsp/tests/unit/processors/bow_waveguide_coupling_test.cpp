@@ -17,6 +17,12 @@
 #include <cmath>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -204,3 +210,5 @@ TEST_CASE("BowExciter + WaveguideString loudness consistency across pitch range 
     REQUIRE(std::abs(diff_220_880) < 6.0f);
     REQUIRE(std::abs(diff_65_880)  < 6.0f);
 }
+
+}} // namespace KRATE_UNITY_ID

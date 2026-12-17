@@ -36,6 +36,12 @@
 #include <cstdint>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
@@ -334,3 +340,5 @@ TEST_CASE("Crash AC-5: soft hit blooms less than hard hit", "[membrum][crash][ac
     // Soft hit stays darker: its bloom HF-fraction peak is below the hard hit's.
     REQUIRE(softPeak <= hardPeak * 1.02);
 }
+
+}} // namespace KRATE_UNITY_ID

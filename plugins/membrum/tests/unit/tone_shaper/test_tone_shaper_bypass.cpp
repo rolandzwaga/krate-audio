@@ -23,6 +23,12 @@
 #include <memory>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 namespace {
@@ -208,3 +214,5 @@ TEST_CASE("ToneShaperBypass: only the Lowpass at the top of the cutoff knob is b
         REQUIRE(voice->toneShaper().isBypassed());
     }
 }
+
+}} // namespace KRATE_UNITY_ID

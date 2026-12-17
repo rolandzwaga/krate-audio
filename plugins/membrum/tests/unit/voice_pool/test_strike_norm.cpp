@@ -50,6 +50,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Membrum;
 
 namespace {
@@ -679,7 +685,7 @@ TEST_CASE("StrikeNormTable: note-on with a changed pad is allocation-free",
     c.bodyModel = BodyModelType::Bell;
 
     const auto inline0 = pool->strikeNorm().inlineMeasureCount();
-    auto& detector = TestHelpers::AllocationDetector::instance();
+    auto& detector = ::TestHelpers::AllocationDetector::instance();
     detector.startTracking();
     pool->noteOn(36, 1.0f);
     const std::size_t allocations = detector.stopTracking();
@@ -822,3 +828,5 @@ TEST_CASE("StrikeNormTable: an FMImpulse pad's shell gain follows the velocity s
         CHECK(hitShell(*pool, 1.0f) == Catch::Approx(refShell(127)).epsilon(1e-6));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

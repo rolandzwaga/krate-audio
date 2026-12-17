@@ -9,6 +9,12 @@
 #include "ui/preset_data_source.h"
 #include "preset/preset_info.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::Plugins;
 
 // =============================================================================
@@ -235,3 +241,5 @@ TEST_CASE("PresetDataSource search edge cases", "[ui][preset-browser][search]") 
         REQUIRE(dataSource.dbGetNumRows(nullptr) == 5);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

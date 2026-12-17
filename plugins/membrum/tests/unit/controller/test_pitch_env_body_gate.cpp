@@ -50,6 +50,12 @@
 #include <cstring>
 #include <string>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Membrum;
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -471,3 +477,5 @@ TEST_CASE("Context gate: the open editor dims the dead knobs and shows the morph
     }
     REQUIRE(controller->terminate() == kResultOk);
 }
+
+}} // namespace KRATE_UNITY_ID

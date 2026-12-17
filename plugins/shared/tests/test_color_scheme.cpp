@@ -10,6 +10,12 @@
 
 #include "ui/color_utils.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::Plugins;
 using namespace VSTGUI;
 
@@ -276,3 +282,5 @@ TEST_CASE("brightenColor preserves alpha for all 6 accents", "[color][scheme]") 
         REQUIRE(result.alpha == 42);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

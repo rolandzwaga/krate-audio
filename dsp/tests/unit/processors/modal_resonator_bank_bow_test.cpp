@@ -17,6 +17,12 @@
 #include <cstdint>
 #include <numbers>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 namespace {
@@ -338,3 +344,5 @@ TEST_CASE("ModalResonatorBank setBowInjectionThroughInputGains: bow mode renders
     CHECK(maxWeightedDiff > 1.0e-4f);
     CHECK(plain.getFeedbackVelocity() == 0.0f);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -55,6 +55,12 @@
 #include <memory>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::HarmonicCloud;
 using Krate::DSP::SeraphisEngine;
 using Krate::DSP::SeraphisEngineConfig;
@@ -275,3 +281,5 @@ TEST_CASE("SeraphisEngine_PartialFanOut_ReachesEveryVoice", "[seraphis_engine][p
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

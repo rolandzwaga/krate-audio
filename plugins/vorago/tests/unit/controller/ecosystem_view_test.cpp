@@ -47,6 +47,12 @@
 #include <string>
 #include <thread>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Vorago::EcosystemFrame;
 using Vorago::UI::EcosystemView;
 
@@ -530,3 +536,5 @@ TEST_CASE("Vorago_EcosystemView_AttachRemove", "[vorago][ui][ecosystem][lifecycl
         view->forget();  // ASan run (T024) proves no access happened
     }
 }
+
+}} // namespace KRATE_UNITY_ID

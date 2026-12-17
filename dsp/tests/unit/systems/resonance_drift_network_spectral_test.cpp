@@ -80,6 +80,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::ResonanceDriftNetwork;
 
 namespace {
@@ -3201,3 +3207,5 @@ TEST_CASE("ResonanceDriftNetwork_LongRenderBoundedness", "[resonance_drift_netwo
     REQUIRE(lowestDb >= static_cast<double>(kSoakFloorDbfs));
     REQUIRE(highestDb <= static_cast<double>(kSoakCeilingDbfs));
 }
+
+}} // namespace KRATE_UNITY_ID

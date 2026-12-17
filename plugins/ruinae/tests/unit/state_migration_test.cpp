@@ -46,6 +46,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 // =============================================================================
 // Helper: create and initialize a Processor
 // =============================================================================
@@ -2131,3 +2137,5 @@ TEST_CASE("State: garbage streams load and render finite", "[state][regression]"
         CHECK(nonFiniteAfterLoading(junk) == 0);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -37,6 +37,12 @@
 #include <vector>
 #include <limits>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -1843,3 +1849,5 @@ TEST_CASE("TapeSaturator Hysteresis non-harmonic content at a 2x rate", "[tape_s
         CHECK(nonHarmonic <= -50.0);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

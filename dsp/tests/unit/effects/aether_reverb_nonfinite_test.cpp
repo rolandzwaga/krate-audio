@@ -57,6 +57,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::AetherReverb;
 
 // The macro is set with target_compile_definitions on dsp_effects_tests
@@ -691,3 +697,5 @@ TEST_CASE("AetherReverb_BloomNoteApi", "[effects][aether]") {
         CHECK(engine.getActiveBloomResonatorCount() == 0u);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

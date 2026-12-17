@@ -9,6 +9,12 @@
 #include <numeric>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 // Helper: create a frame with specified amplitudes
@@ -864,3 +870,5 @@ TEST_CASE("HarmonicPhysics dynamics follow time, not frame count", "[innexus][ph
         CHECK(mismatches == 0);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

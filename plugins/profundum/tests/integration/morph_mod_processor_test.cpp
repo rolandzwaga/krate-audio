@@ -35,6 +35,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace ProfundumPluginTest;
 
 namespace {
@@ -266,3 +272,5 @@ TEST_CASE("Profundum_MorphModPedalRestrike", "[profundum][morphmod][midi]") {
     REQUIRE(previous > 0.5f);
     REQUIRE(std::fabs(atRestrike - firstStep) <= kSourceTolerance);
 }
+
+}} // namespace KRATE_UNITY_ID

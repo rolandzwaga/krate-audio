@@ -16,6 +16,12 @@
 #include <cmath>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using namespace Krate::DSP;
 
@@ -173,3 +179,5 @@ TEST_CASE("MultiPitchDetector: max voices not exceeded", "[multi_pitch]") {
 
     CHECK(result.numDetected <= kMaxPolyphonicVoices);
 }
+
+}} // namespace KRATE_UNITY_ID

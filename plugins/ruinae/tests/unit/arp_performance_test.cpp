@@ -28,6 +28,12 @@
 #include "vst_param_changes.h"
 #include "vst_event_list.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 // =============================================================================
 // Mock Infrastructure (same pattern as arp_integration_test.cpp)
 // =============================================================================
@@ -472,3 +478,5 @@ TEST_CASE("Stress test: all note-on events have matching note-off events",
     REQUIRE(totalNoteOns > 0);
     REQUIRE(totalNoteOns == totalNoteOffs);
 }
+
+}} // namespace KRATE_UNITY_ID

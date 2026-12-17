@@ -27,6 +27,12 @@
 #include <numbers>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
@@ -327,3 +333,5 @@ TEST_CASE("Transitions start on every active voice and never advance the live ba
         REQUIRE(maxDiff <= 1e-6);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

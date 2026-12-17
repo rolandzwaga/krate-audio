@@ -21,6 +21,12 @@
 #include <cstdint>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 namespace {
@@ -64,7 +70,7 @@ TEST_CASE("NoiseLayer: allocation-free after prepare", "[membrum][dsp][noise_lay
     // The output buffer is the test's own allocation: made before the scope opens.
     std::vector<float> out(1024, 0.0f);
     {
-        TestHelpers::AllocationScope scope;
+        ::TestHelpers::AllocationScope scope;
         layer.configure(p);
         layer.trigger(1.0f);
         layer.processBlock(out.data(), static_cast<int>(out.size()));
@@ -262,3 +268,5 @@ TEST_CASE("NoiseLayer: no bloom call == bit-identical output",
     for (int i = 0; i < kN; ++i)
         REQUIRE(plain.processSample() == Approx(ref.processSample()).margin(0.0f));
 }
+
+}} // namespace KRATE_UNITY_ID

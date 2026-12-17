@@ -21,6 +21,12 @@
 
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -276,3 +282,5 @@ TEST_CASE("SlicePool tracks active slices", "[primitives][slice_pool][layer1]") 
     pool.deallocateSlice(s2);
     REQUIRE(pool.getActiveSlices() == 0);
 }
+
+}} // namespace KRATE_UNITY_ID

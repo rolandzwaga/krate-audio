@@ -32,6 +32,12 @@
 #include <cstring>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Bank = Krate::DSP::ModalResonatorBank;
@@ -720,3 +726,5 @@ TEST_CASE("RULE-1207-BOW-VOICING bank: Innexus's bowed modes at 44.1 kHz ring as
     CHECK(std::fabs(cents) <= 3.0);
     CHECK(std::fabs(centroidPct) <= 5.0);
 }
+
+}} // namespace KRATE_UNITY_ID

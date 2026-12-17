@@ -74,6 +74,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 
 namespace {
@@ -1468,3 +1474,5 @@ TEST_CASE("SlowEventScheduler_EdgeCases", "[processors][slow_events][vorago]") {
         REQUIRE(std::any_of(a.values.begin(), a.values.end(), [](float v) { return v != 0.0f; }));
     }
 }
+
+}} // namespace KRATE_UNITY_ID

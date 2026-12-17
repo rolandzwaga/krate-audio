@@ -80,6 +80,12 @@
 #include <span>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 // -----------------------------------------------------------------------------
@@ -1266,3 +1272,5 @@ TEST_CASE("Seraphis_GrowthNoteInParameterBlockSounds", "[seraphis][integration]"
     // settled Growth-mode sustain must measure the same to well inside 2x.
     REQUIRE(rmsSameBlock > 0.5 * rmsNextBlock);
 }
+
+}} // namespace KRATE_UNITY_ID

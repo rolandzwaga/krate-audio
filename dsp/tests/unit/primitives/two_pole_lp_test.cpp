@@ -18,6 +18,12 @@
 #include <limits>
 #include <random>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -356,3 +362,5 @@ TEST_CASE("TwoPoleLP methods are noexcept", "[two_pole_lp][safety]") {
     STATIC_REQUIRE(noexcept(filter.process(0.5f)));
     STATIC_REQUIRE(noexcept(filter.reset()));
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -53,6 +53,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Krate::Test::kNumOctaveBands;  // 62.5 Hz .. 16 kHz
@@ -389,3 +395,5 @@ TEST_CASE("MB-276 shell: the secondary shell's octave-band spectrum is the same 
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

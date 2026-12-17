@@ -43,6 +43,12 @@
 #include <cstddef>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Membrum;
 using Catch::Approx;
 
@@ -445,3 +451,5 @@ TEST_CASE("Tom render is block-size robust at the envelope level", "[tom_depth][
                                   static_cast<std::size_t>(0.5 * kSampleRate), kSampleRate, 40.0, 250.0);
     REQUIRE(tailA == Approx(tailB).margin(2.0));
 }
+
+}} // namespace KRATE_UNITY_ID

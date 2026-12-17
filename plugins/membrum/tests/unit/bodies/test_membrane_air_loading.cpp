@@ -22,6 +22,12 @@
 #include <string>
 #include <utility>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 Membrum::VoiceCommonParams airLoadingParams(float airLoading)
@@ -190,3 +196,5 @@ TEST_CASE("Air Loading documentation describes the coded ratio morph",
     CHECK(complexityRow.find("Mode Scatter") == std::string::npos);
     CHECK(complexityRow.find("Tension Modulation") == std::string::npos);
 }
+
+}} // namespace KRATE_UNITY_ID

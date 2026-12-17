@@ -69,6 +69,12 @@
 #include <limits>
 #include <vector>  // SC-005's reference selection only - never on an engine path
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 // ==============================================================================
 // The TU-local fixtures (plan S10.1: NO new test helper header)
 // ==============================================================================
@@ -5600,3 +5606,5 @@ TEST_CASE("BloomEngine_TiltCompensationMatchesIntendedLevel", "[bloom_engine]") 
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID

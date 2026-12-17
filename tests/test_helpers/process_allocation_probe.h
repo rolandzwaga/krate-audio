@@ -510,16 +510,16 @@ void checkProcessAllocatesNothing(const ProcessAllocationHooks<Controller, Proce
 
         if ((hooks.sections & kAllocEvents) != 0 && instrument) {
             const int32 big = maxBlock;
-            const int32 small = std::min<int32>(64, maxBlock);
+            const int32 smallBlock = std::min<int32>(64, maxBlock);
             chordOn(0);
             runBlock(big, label("events, chord on"));
             chordOff(big / 2);
             runBlock(big, label("events, chord off mid-block"));
             for (const float velocity : {1.0f / 127.0f, 1.0f}) {
                 inEvents.noteOn(60, velocity, 0);
-                runBlock(small, label("events, note on at velocity " + std::to_string(velocity)));
+                runBlock(smallBlock, label("events, note on at velocity " + std::to_string(velocity)));
                 inEvents.noteOff(60, 0);
-                runBlock(small, label("events, note off after velocity " + std::to_string(velocity)));
+                runBlock(smallBlock, label("events, note off after velocity " + std::to_string(velocity)));
             }
             for (int16 p = 0; p < 32; ++p) inEvents.noteOn(static_cast<int16>(36 + p), 0.9f, (p * 7) % big);
             runBlock(big, label("events, 32 notes in one block (more than the voices)"));
@@ -533,17 +533,17 @@ void checkProcessAllocatesNothing(const ProcessAllocationHooks<Controller, Proce
             for (const auto& [name, id] : midiParams) {
                 chordOn(0);
                 inChanges.add(id, 0, 1.0);
-                runBlock(small, label("events, " + name + " to max with a chord"));
+                runBlock(smallBlock, label("events, " + name + " to max with a chord"));
                 if (name == "sustain") {
                     chordOff(0);
-                    runBlock(small, label("events, note offs under sustain"));
+                    runBlock(smallBlock, label("events, note offs under sustain"));
                 }
                 inChanges.add(id, 0, 0.0);
-                inChanges.add(id, small / 2, 0.5);
-                runBlock(small, label("events, " + name + " to min then centre"));
+                inChanges.add(id, smallBlock / 2, 0.5);
+                runBlock(smallBlock, label("events, " + name + " to min then centre"));
                 chordOff(0);
                 inChanges.add(id, 0, 0.0);
-                runBlock(small, label("events, " + name + " released"));
+                runBlock(smallBlock, label("events, " + name + " released"));
             }
         }
 

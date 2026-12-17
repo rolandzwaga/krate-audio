@@ -17,6 +17,12 @@
 #include <cstdio>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
@@ -186,3 +192,5 @@ TEST_CASE("Default kit output levels: peak dBFS per pad-type at vel=0.5",
     report("Closed Hat",   42, measurePad(42, 0.5f));
     CHECK(true);
 }
+
+}} // namespace KRATE_UNITY_ID

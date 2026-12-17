@@ -21,6 +21,12 @@
 #include <numbers>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Disrumpo;
 using namespace Disrumpo::TestSupport;
 
@@ -131,3 +137,5 @@ TEST_CASE("Processor keeps L and R independent through a morph band", "[disrumpo
         CHECK(maxDiff < 1e-4);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

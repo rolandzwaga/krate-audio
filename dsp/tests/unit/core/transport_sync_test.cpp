@@ -21,6 +21,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -376,3 +382,5 @@ TEST_CASE("samplesToNextBoundary_InvalidInput", "[core][musical-time][transport_
     CHECK(samplesToNextBoundary(nan, 4.0, 120.0, 44100.0) == -1);
     CHECK(samplesToNextBoundary(1.0, 4.0, 120.0, 44100.0) == 66150);  // and a valid call is not -1
 }
+
+}} // namespace KRATE_UNITY_ID

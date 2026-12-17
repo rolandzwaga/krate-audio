@@ -10,6 +10,12 @@
 #include "public.sdk/source/vst/vstparameters.h"
 #include "pluginterfaces/base/funknown.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using namespace Membrum;
@@ -233,3 +239,5 @@ TEST_CASE("Controller: proxy covers morph params (240-244)", "[pad_params][proxy
         static_cast<ParamID>(padParamId(0, kPadMorphEnabled)));
     CHECK(padMorph == Approx(1.0).margin(0.01));
 }
+
+}} // namespace KRATE_UNITY_ID

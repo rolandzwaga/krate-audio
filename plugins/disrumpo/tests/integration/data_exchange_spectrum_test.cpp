@@ -42,6 +42,12 @@
 #include <windows.h>
 #endif
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
@@ -1071,3 +1077,4 @@ TEST_CASE("Tier 3 SharedMeters delivers the DataExchange meter windows",
     CHECK(std::fabs(meanSqDb(tier3.inMeanSq[0]) - meanSqDb(merged.inMeanSq[0])) < 1e-3);
 }
 
+}} // namespace KRATE_UNITY_ID

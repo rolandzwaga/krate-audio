@@ -71,6 +71,12 @@
 #include <cstring>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Krate::DSP::SpectralSmear;
 using Krate::DSP::detail::isFinite;
 
@@ -558,3 +564,5 @@ TEST_CASE("SpectralSmear_MagnitudePrimingAfterPoison", "[spectral_smear]") {
         REQUIRE(relative <= 1.0e-3);  // -60 dB
     }
 }
+
+}} // namespace KRATE_UNITY_ID

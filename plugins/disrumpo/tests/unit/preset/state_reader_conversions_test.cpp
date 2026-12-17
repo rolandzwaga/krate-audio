@@ -18,6 +18,12 @@
 #include <cmath>
 #include <cstdint>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 TEST_CASE("Disrumpo sweep envelope times convert as setState read them", "[disrumpo][state]") {
     constexpr std::array<float, 5> kNorm = {0.0f, 0.25f, 0.5f, 0.75f, 1.0f};
     for (const float n : kNorm) {
@@ -69,3 +75,5 @@ TEST_CASE("Disrumpo LFO note index converts as setState read it", "[disrumpo][st
         CHECK(got.modifier == expected.modifier);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

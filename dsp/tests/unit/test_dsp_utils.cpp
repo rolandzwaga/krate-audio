@@ -18,6 +18,12 @@
 #include <array>
 #include <cmath>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -241,3 +247,5 @@ TEST_CASE("findPeak finds maximum absolute value", "[dsp][analysis]") {
         REQUIRE(findPeak(buffer.data(), buffer.size()) == 0.0f);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

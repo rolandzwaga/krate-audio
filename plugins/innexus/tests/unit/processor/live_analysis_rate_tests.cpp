@@ -27,6 +27,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr std::array<double, 6> kRates{44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0};
@@ -419,3 +425,5 @@ TEST_CASE("Innexus processor analyses its sidechain at 44.1 kHz at every host ra
         CHECK(cents <= 1.0);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

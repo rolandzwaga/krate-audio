@@ -37,6 +37,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Membrum::BodyModelType;
@@ -538,3 +544,5 @@ TEST_CASE("MIDI note-off on a sustaining exciter releases the filter envelope",
         CHECK(std::abs(dCentPct) < 1.0e-9);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -16,6 +16,12 @@
 #include <array>
 #include <utility>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using membrum_exciter_tests::spectralCentroidDFT;
 
 namespace {
@@ -87,3 +93,5 @@ TEST_CASE("Velocity mapping: all 7 exciters have centroid ratio >= 2.0 (SC-004)"
         CHECK(r.ratio >= 2.0f);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

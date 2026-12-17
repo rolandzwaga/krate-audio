@@ -37,6 +37,12 @@
 #include <sstream>
 #include <string>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Membrum;
 
 namespace {
@@ -303,3 +309,5 @@ TEST_CASE("PadGridView::notifyMetaChanged is safe for any pad index",
 
     SUCCEED("notifyMetaChanged tolerated all index values");
 }
+
+}} // namespace KRATE_UNITY_ID

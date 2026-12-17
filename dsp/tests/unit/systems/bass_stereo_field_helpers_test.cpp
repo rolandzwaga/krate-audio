@@ -32,6 +32,12 @@
 #include <iostream>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Krate::DSP::BassCharacterStage;
@@ -355,3 +361,5 @@ TEST_CASE("BassStereoField_FieldChainSmoke", "[systems][profundum][stereo-field]
     std::cout << "BSF_HELPERS,fieldChainSmoke,grid_points," << gridPoints << ",vectors," << t.vectorPerInterval.size()
               << ",solid_stage_lr_equal," << (Sft::bitEqual(s.stageOutL, s.stageOutR) ? 1 : 0) << "\n";
 }
+
+}} // namespace KRATE_UNITY_ID

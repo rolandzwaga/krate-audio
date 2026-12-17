@@ -51,6 +51,12 @@
 #include <cstddef>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Fixture = SeraphisTest::ProcessorFixture;
@@ -224,3 +230,5 @@ TEST_CASE("Seraphis_Phase11_OpenGate_ChangesNoSample", "[ui][phase11]") {
     CHECK(maxAbsDiff(closedL, fx.capturedL) == 0.0f);
     CHECK(maxAbsDiff(closedR, fx.capturedR) == 0.0f);
 }
+
+}} // namespace KRATE_UNITY_ID

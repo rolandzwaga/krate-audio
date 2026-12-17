@@ -32,6 +32,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using Membrum::KitTest::isNearDuplicate;
@@ -341,3 +347,7 @@ TEST_CASE("Factory kits are distinct from each other", "[membrum][processor][fac
     }
     std::printf("RENDER cross-kit | nearest kit pair %.2f dB\n", nearestOverall);
 }
+
+}} // namespace KRATE_UNITY_ID
+#undef MEMBRUM_FACTORY_KIT_RENDER
+#undef MEMBRUM_FACTORY_KIT_FINITE

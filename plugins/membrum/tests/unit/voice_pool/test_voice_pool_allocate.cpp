@@ -17,6 +17,12 @@
 #include <vector>
 #include <krate/dsp/core/db_utils.h>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr double kTestSampleRate = 44100.0;
@@ -219,3 +225,5 @@ TEST_CASE("VoicePool: maxPolyphony=1 with MIDI note 36 produces audible non-NaN 
     REQUIRE(allFinite);
     REQUIRE(peak > 0.001f);  // At least -60 dBFS to prove the path is live.
 }
+
+}} // namespace KRATE_UNITY_ID

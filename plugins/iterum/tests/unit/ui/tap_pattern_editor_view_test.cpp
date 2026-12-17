@@ -32,6 +32,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Iterum;
 using Catch::Approx;
 using Steinberg::Vst::ParamID;
@@ -643,3 +649,5 @@ TEST_CASE("the hover readout stays inside the editor at 200 % zoom", "[iterum][u
     rig.move(0.0, 0.0, 0);  // off every tap: the readout goes
     root->removeAll();
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -36,6 +36,12 @@
 #include <span>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr Steinberg::Vst::ParamID kAllParamIds[] = {
@@ -493,3 +499,5 @@ TEST_CASE("Vorago_ReprepareAfterAutomationMatchesFresh", "[vorago][processor][re
     WARN("live vs fresh residual " << residualDb << " dB re peak (bar -80 dB)");
     REQUIRE(diff <= 1.0e-4f * peak);
 }
+
+}} // namespace KRATE_UNITY_ID

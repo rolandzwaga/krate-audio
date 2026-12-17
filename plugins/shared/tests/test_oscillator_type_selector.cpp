@@ -13,6 +13,12 @@
 
 #include "vstgui/lib/cframe.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::Plugins;
 using namespace Krate::Plugins::OscWaveformIcons;
 using Catch::Approx;
@@ -334,3 +340,5 @@ TEST_CASE("OscillatorTypeSelector popup opens under the selector", "[osc_selecto
     REQUIRE_FALSE(selector->isPopupOpen());
     root->removeAll();
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -25,6 +25,12 @@
 
 #include <array>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using Krate::DSP::ModalResonatorBank;
 
@@ -125,3 +131,5 @@ TEST_CASE("ModalResonatorBank stretch factor increases with partial number",
         prevFactor = factor;
     }
 }
+
+}} // namespace KRATE_UNITY_ID

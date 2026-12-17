@@ -36,6 +36,12 @@
 #include <random>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -1786,3 +1792,5 @@ TEST_CASE("PitchTracker: default window commits MIDI 57 for 220 Hz at every rate
         CHECK(tracker.getMidiNote() == 57);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

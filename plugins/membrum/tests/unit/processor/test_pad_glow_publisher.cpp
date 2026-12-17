@@ -12,6 +12,12 @@
 #include <atomic>
 #include <cstdint>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Membrum::PadGlowPublisher;
 
 TEST_CASE("PadGlowPublisher: lock-free atomic guarantee", "[pad_glow_publisher]")
@@ -120,3 +126,5 @@ TEST_CASE("PadGlowPublisher: amplitude clamped to [0, 1]", "[pad_glow_publisher]
     pub.publish(0, 7.0f);
     REQUIRE(pub.readPadBucket(0) == 31);
 }
+
+}} // namespace KRATE_UNITY_ID

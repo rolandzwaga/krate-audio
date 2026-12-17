@@ -43,6 +43,12 @@
 #include <vector>
 #include "vst_param_changes.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Matchers::WithinAbs;
 using namespace Membrum;
 using namespace Membrum::MacroCurves;
@@ -454,3 +460,5 @@ TEST_CASE("Regression: Processor::setState round-trip is byte-exact with non-neu
     p2.setActive(false);
     p2.terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -15,9 +15,10 @@ krate_plugin_configure_generated_files()
 # ==============================================================================
 set(PLUGIN_NAME "${INNEXUS_NAME}")
 
-smtg_add_vst3plugin(${PLUGIN_NAME}
-    # Plugin Entry
-    src/entry.cpp
+# Every translation unit but entry.cpp lives in innexus_core, linked by the bundle and
+# by innexus_tests, so each compiles once (cmake/KratePlugin.cmake).
+krate_plugin_core(innexus_core
+    SOURCES
 
     # Processor (Audio Thread)
     src/processor/processor.h
@@ -50,9 +51,6 @@ smtg_add_vst3plugin(${PLUGIN_NAME}
     src/controller/views/modulator_activity_view.h
     src/controller/views/modulator_activity_view.cpp
 
-    # VST3 SDK Common Sources (for MemoryStream used by preset saving)
-    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
-
     # DSP (Analysis Pipeline)
     src/dsp/sample_analysis.h
     src/dsp/sample_analyzer.h
@@ -69,9 +67,19 @@ smtg_add_vst3plugin(${PLUGIN_NAME}
     src/version.h
 )
 
+smtg_add_vst3plugin(${PLUGIN_NAME}
+    # Plugin Entry (defines the VST3 factory); every other TU comes from innexus_core.
+    src/entry.cpp
+    src/version.h
+    # The SDK MemoryStream is a source here, not a core member: GNU ld pulls an archive member only for a
+    # symbol needed before it, and the reference comes from libsdk.a, which links after the core.
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
+)
+
 # Link SDK, VSTGUI, and KrateDSP
 target_link_libraries(${PLUGIN_NAME}
     PRIVATE
+        innexus_core
         sdk
         vstgui_support
         KrateDSP
@@ -84,6 +92,8 @@ target_include_directories(${PLUGIN_NAME}
         ${CMAKE_CURRENT_SOURCE_DIR}/src
         ${CMAKE_SOURCE_DIR}/extern/dr_libs
 )
+# dr_wav for src/dsp/sample_analyzer.cpp
+target_include_directories(innexus_core PRIVATE ${CMAKE_SOURCE_DIR}/extern/dr_libs)
 
 # Configure version file
 smtg_target_configure_version_file(${PLUGIN_NAME})

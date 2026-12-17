@@ -74,21 +74,7 @@ add_executable(seraphis_tests
     unit/tail_samples_test.cpp         # block-rate T6.12: getTailSamples (BR-136)
     integration/automation_reconfigure_attribution_test.cpp  # block-rate T9.18: the reconfigure leftover (BR-213)
 
-    # SECOND compilation of every plugin .cpp (needed by the plugin-shell tests)
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/processor/processor.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/controller/controller.cpp
-    # Seraphis Phase 11 custom views. The PLUGIN source list carries these too -
-    # that is T027's audit; this entry is what makes the view's cases link and
-    # run inside seraphis_tests. T027 audit: all three .cpp files appear here and
-    # in plugins/seraphis/CMakeLists.txt, exactly once in each. A new plugin .cpp
-    # that is missing HERE fails as an unresolved external from controller.obj
-    # when seraphis_tests links; one missing from the PLUGIN list fails the same
-    # way when Seraphis.vst3 links.
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/cloud_view.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/drawer_container.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/edit_sub_controller.cpp
-
-    # VST3 SDK sources
+    # The plugin's own TUs come from seraphis_core, linked below; the SDK MemoryStream is a source, as in the plugin.
     ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
 
     # SDK hosting helpers (HostApplication, HostMessage, HostAttributeList)
@@ -104,6 +90,7 @@ add_executable(seraphis_tests
 # `sdk` AFTER `vstgui_support` — see the comment in vstgui_test_stubs.cpp.
 target_link_libraries(seraphis_tests
     PRIVATE
+        seraphis_core
         KrateDSP
         KratePluginsShared
         Catch2::Catch2
@@ -204,3 +191,4 @@ catch_discover_tests(seraphis_tests REPORTER console)
 
 # Precompiled Catch2 + STL when KRATE_TEST_PCH is ON (cmake/KrateTestPch.cmake); after the per-source flag blocks above.
 krate_test_pch(seraphis_tests)
+krate_test_unity(seraphis_tests)

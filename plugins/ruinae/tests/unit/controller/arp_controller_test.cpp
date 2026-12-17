@@ -18,6 +18,12 @@
 #include "pluginterfaces/vst/vsttypes.h"
 #include "public.sdk/source/vst/vstparameters.h"
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 TEST_CASE("ArpController placeholder - struct accessible from controller tests", "[arp][controller]") {
@@ -458,3 +464,5 @@ TEST_CASE("Modifier lane writes flags/255", "[controller][arp]") {
     INFO("normalized " << normalized);
     CHECK(params->modifierLaneSteps[0].load() == 0x03);
 }
+
+}} // namespace KRATE_UNITY_ID

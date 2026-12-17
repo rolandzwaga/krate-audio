@@ -38,6 +38,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 namespace tst = Krate::DSP::TransientShaperTest;
 using Probe = Krate::DSP::detail::MassDynamicsProbe;
@@ -1062,3 +1068,5 @@ TEST_CASE("MassCompressor_Lifecycle", "[systems][profundum][mass-dynamics]") {
     REQUIRE(count1 == 0);
     REQUIRE(count2 == 0);
 }
+
+}} // namespace KRATE_UNITY_ID

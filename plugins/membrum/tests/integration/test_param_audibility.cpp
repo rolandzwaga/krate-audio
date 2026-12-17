@@ -31,6 +31,12 @@
 #include <utility>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 using namespace Membrum::TestRig;
@@ -821,3 +827,6 @@ MB_PARAM_CASE(54) MB_PARAM_CASE(55) MB_PARAM_CASE(56) MB_PARAM_CASE(57) MB_PARAM
 MB_PARAM_CASE(60) MB_PARAM_CASE(61) MB_PARAM_CASE(62) MB_PARAM_CASE(63) MB_PARAM_CASE(64) MB_PARAM_CASE(65)
 MB_PARAM_CASE(66) MB_PARAM_CASE(67) MB_PARAM_CASE(68) MB_PARAM_CASE(69)
 MB_PARAM_CASE(270) MB_PARAM_CASE(271) MB_PARAM_CASE(272) MB_PARAM_CASE(273) MB_PARAM_CASE(320)
+
+}} // namespace KRATE_UNITY_ID
+#undef MB_PARAM_CASE

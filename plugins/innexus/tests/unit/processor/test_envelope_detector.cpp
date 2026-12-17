@@ -17,6 +17,12 @@
 #include <cmath>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 // =============================================================================
@@ -397,3 +403,5 @@ TEST_CASE("EnvelopeDetector: detection is translation-invariant along a long con
     const int farOffset = farResult.sustainStartFrame - (kLeadIn + 10);
     REQUIRE(std::abs(farOffset - nearOffset) <= 1);
 }
+
+}} // namespace KRATE_UNITY_ID

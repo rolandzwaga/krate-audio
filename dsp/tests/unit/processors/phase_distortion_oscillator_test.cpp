@@ -25,6 +25,12 @@
 #include <numeric>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 // ==============================================================================
@@ -1940,3 +1946,5 @@ TEST_CASE("SC-001: All 8 waveforms at distortion=0.0 produce THD < 0.5%",
         REQUIRE(thdPercent < 0.5f);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -20,6 +20,12 @@
 #include <memory>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 namespace {
 
 constexpr double kSR    = 48000.0;
@@ -158,3 +164,5 @@ TEST_CASE("Noise seeding: a pad's hit is independent of which slot it lands on",
     INFO("Clap on pool A (after pad 4) vs pool B maxdiff " << maxDiff);
     CHECK(maxDiff <= 1.0e-6f);
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -19,6 +19,12 @@
 
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 
 // ==============================================================================
@@ -380,3 +386,5 @@ TEST_CASE("BottomBar_Fill_AutomationRoundTrip", "[bottombar][automation]") {
 
     controller.terminate();
 }
+
+}} // namespace KRATE_UNITY_ID

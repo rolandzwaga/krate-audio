@@ -23,6 +23,12 @@
 #include <string>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
@@ -151,3 +157,5 @@ TEST_CASE("Gradus loads a v1 state stream into both components", "[gradus][vst][
         REQUIRE(processor.terminate() == kResultOk);
     }
 }
+
+}} // namespace KRATE_UNITY_ID

@@ -36,6 +36,12 @@
 #include <chrono>
 #include <limits>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using namespace Krate::DSP;
 using Catch::Approx;
 
@@ -1520,3 +1526,5 @@ TEST_CASE("Realtime: Process 1M samples without NaN/Inf", "[wavefolder_processor
 
     SUCCEED("1M samples processed without NaN/Inf");
 }
+
+}} // namespace KRATE_UNITY_ID

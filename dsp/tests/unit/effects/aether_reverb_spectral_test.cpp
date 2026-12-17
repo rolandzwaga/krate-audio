@@ -39,6 +39,12 @@
 #include <span>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 using Catch::Approx;
 using Krate::DSP::AetherReverb;
 
@@ -2557,3 +2563,5 @@ TEST_CASE("AetherReverb_DiffusionGeometryFollowsTheRate", "[effects][aether][rat
         }
     }
 }
+
+}} // namespace KRATE_UNITY_ID
