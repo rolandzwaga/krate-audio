@@ -1,0 +1,7 @@
+{
+  "$target": "response",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 7,
+  "result": { "run": 2, "startSample": "9007199254740993", "queuedEntries": 0 }
+}

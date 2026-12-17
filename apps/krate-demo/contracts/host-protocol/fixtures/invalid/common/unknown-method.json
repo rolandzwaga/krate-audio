@@ -1,0 +1,9 @@
+{
+  "$target": "request",
+  "$rejectedAt": "/method",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "method": "window.capture",
+  "params": {}
+}

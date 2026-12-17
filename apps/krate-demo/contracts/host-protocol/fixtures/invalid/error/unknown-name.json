@@ -1,0 +1,12 @@
+{
+  "$target": "error",
+  "$rejectedAt": "/error/data/name",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "error": {
+    "code": -32019,
+    "message": "host_crashed test",
+    "data": { "name": "host_crashed", "path": "" }
+  }
+}

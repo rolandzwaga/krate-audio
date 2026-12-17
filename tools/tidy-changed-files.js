@@ -35,8 +35,9 @@ const { execFileSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const SRC_EXT = /\.(cpp|cc|cxx)$/i;
 const HDR_EXT = /\.(h|hpp|hh|inl)$/i;
-// apps/krate-demo/fixture-plugin: the Krate Demo fixture plugin (phase 3); apps/krate-demo/probes stays out (spike code).
-const SCAN_ROOTS = ['dsp', 'plugins', 'tests', 'tools/membrum-fit', 'apps/krate-demo/fixture-plugin'];
+// apps/krate-demo/fixture-plugin: the Krate Demo fixture plugin (phase 3); apps/krate-demo/host: the Krate Demo host
+// (phase 5); apps/krate-demo/probes stays out (spike code).
+const SCAN_ROOTS = ['dsp', 'plugins', 'tests', 'tools/membrum-fit', 'apps/krate-demo/fixture-plugin', 'apps/krate-demo/host'];
 const SKIP_DIR = /^(build|_deps|extern|node_modules|\.git)$/;
 
 const rel = (p) => path.relative(ROOT, p).replace(/\\/g, '/');
@@ -55,8 +56,12 @@ function walk(dir, out) {
 function includeCandidates(file, inc) {
     const out = [path.posix.normalize(path.posix.join(path.posix.dirname(file), inc))];
     out.push('dsp/include/' + inc);
-    const pm = file.match(/^(plugins\/[^/]+|tools\/membrum-fit|apps\/krate-demo\/fixture-plugin)\//);
+    const pm = file.match(/^(plugins\/[^/]+|tools\/membrum-fit|apps\/krate-demo\/fixture-plugin|apps\/krate-demo\/host)\//);
     if (pm) { out.push(`${pm[1]}/src/${inc}`, `${pm[1]}/tests/${inc}`, `${pm[1]}/${inc}`); }
+    // PD13: a host test may include the fixture plugin's headers, never the reverse.
+    if (file.startsWith('apps/krate-demo/host/tests/')) {
+        out.push(`apps/krate-demo/fixture-plugin/src/${inc}`, `apps/krate-demo/fixture-plugin/tests/${inc}`);
+    }
     out.push('plugins/shared/src/' + inc, 'plugins/shared/tests/' + inc, 'tests/' + inc, 'plugins/' + inc);
     return out;
 }
@@ -201,6 +206,33 @@ function selfTest() {
         ['fixture header -> its one fixture includer, not a product TU with the same include', [`${FIX}/src/fixture_snapshot.h`], fixtureRoots,
             [`${FIX}/tests/fixture_state_test.cpp`], fixtureGraph],
     );
+    // The Krate Demo host (FR-132): its own code area. A host include resolves under the host's src/ and tests/; a host
+    // test may also resolve into the fixture plugin (PD13), never the reverse, and no product or fixture file resolves
+    // into the host. apps/krate-demo/probes stays out.
+    const HOST = 'apps/krate-demo/host';
+    const hostTree = {
+        [`${HOST}/src/x.h`]: '#pragma once\n',
+        [`${HOST}/src/x.cpp`]: '#include "x.h"\n',
+        [`${HOST}/src/rpc.h`]: '#pragma once\n',
+        [`${HOST}/src/h_only.h`]: '#pragma once\n',
+        [`${HOST}/tests/x_test.cpp`]: '#include "x.h"\n#include "fixture_test_support.h"\n',
+        [`${HOST}/tests/rpc_test.cpp`]: '#include "rpc.h"\n',
+        [`${FIX}/tests/fixture_test_support.h`]: '#pragma once\n',
+        [`${FIX}/src/f.cpp`]: '#include "h_only.h"\n',
+        'plugins/p/src/proc.cpp': '#include "h_only.h"\n',
+        'apps/krate-demo/probes/host-spike/src/y.cpp': '#include "x.h"\n',
+    };
+    const hostGraph = buildGraph(Object.keys(hostTree), (f) => hostTree[f]);
+    const hostRoots = [`${HOST}/src`, `${HOST}/tests`, `${FIX}/src`, `${FIX}/tests`, 'plugins'];
+    cases.push(
+        ['host header -> one host includer .cpp', [`${HOST}/src/x.h`], hostRoots, [`${HOST}/src/x.cpp`], hostGraph],
+        ['host header included only by a host test -> that test', [`${HOST}/src/rpc.h`], hostRoots, [`${HOST}/tests/rpc_test.cpp`], hostGraph],
+        ['host test .cpp -> itself', [`${HOST}/tests/x_test.cpp`], hostRoots, [`${HOST}/tests/x_test.cpp`], hostGraph],
+        ['fixture test header -> the host test that includes it', [`${FIX}/tests/fixture_test_support.h`], hostRoots,
+            [`${HOST}/tests/x_test.cpp`], hostGraph],
+        ['host header never resolves from a fixture or product TU', [`${HOST}/src/h_only.h`], hostRoots, [], hostGraph],
+        ['probes change -> nothing', ['apps/krate-demo/probes/host-spike/src/y.cpp'], hostRoots, [], hostGraph],
+    );
     let failed = 0;
     for (const [name, changed, roots, want, g = graph] of cases) {
         const got = [...select({ changed, roots, compiled: null, graph: g }).picked.keys()].sort();
@@ -213,6 +245,7 @@ function selfTest() {
     for (const r of SCAN_ROOTS) walk(path.join(ROOT, r), scanned);
     const scanChecks = [
         ['the fixture sources are scanned', scanned.includes(`${FIX}/src/fixture_provider.cpp`)],
+        ['the host sources are scanned', scanned.includes(`${HOST}/src/app_main.cpp`)],
         ['apps/krate-demo/probes is not scanned', !scanned.some((f) => f.startsWith('apps/krate-demo/probes/'))],
     ];
     for (const [name, ok] of scanChecks) if (!ok) { failed++; console.log(`FAIL ${name}`); }

@@ -1,0 +1,11 @@
+{
+  "$target": "error",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "error": {
+    "code": -32020,
+    "message": "invalid_configuration test",
+    "data": { "name": "invalid_configuration", "path": "/params/sampleRate" }
+  }
+}

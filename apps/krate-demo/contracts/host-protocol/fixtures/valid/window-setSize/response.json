@@ -1,0 +1,7 @@
+{
+  "$target": "response",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 23,
+  "result": { "width": 1200, "height": 750, "accepted": true }
+}

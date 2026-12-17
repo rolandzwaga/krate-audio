@@ -1,0 +1,29 @@
+{
+  "$target": "response",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 3,
+  "result": {
+    "classInfo": {
+      "name": "Krate Demo Fixture",
+      "vendor": "Krate Audio",
+      "version": "0.1.0",
+      "sdkVersion": "VST 3.8.0",
+      "category": "Audio Module Class",
+      "classId": "0123456789ABCDEF0123456789ABCDEF",
+      "controllerClassId": "FEDCBA9876543210FEDCBA9876543210"
+    },
+    "parameterCount": 2,
+    "tailSamples": "0",
+    "latencySamples": 0,
+    "buses": {
+      "audioInputs": [],
+      "audioOutputs": [{ "name": "Output", "channels": 2 }],
+      "eventInputs": 1
+    },
+    "setupCalls": [
+      { "call": "initialize", "result": 0, "resultName": "kResultOk", "thread": "ui" },
+      { "call": "setupProcessing", "result": 0, "resultName": "kResultOk", "thread": "ui" }
+    ]
+  }
+}

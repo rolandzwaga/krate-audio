@@ -1,0 +1,15 @@
+{
+  "$target": "notification",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "host.log",
+  "params": {
+    "event": "stop",
+    "thread": "ui",
+    "fields": {
+      "width": 900,
+      "height": 600,
+      "contentScale": 1
+    }
+  }
+}

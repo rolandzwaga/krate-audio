@@ -1,0 +1,16 @@
+{
+  "$target": "notification",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "host.log",
+  "params": {
+    "event": "monitor_scale_offer",
+    "thread": "ui",
+    "fields": {
+      "offeredDpi": 144,
+      "offeredScale": 1.5,
+      "left": 1920,
+      "top": 0
+    }
+  }
+}

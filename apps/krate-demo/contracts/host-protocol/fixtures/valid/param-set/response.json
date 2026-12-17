@@ -1,0 +1,7 @@
+{
+  "$target": "response",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 10,
+  "result": { "id": 0, "value": 0.5, "block": 12, "sample": "3072" }
+}

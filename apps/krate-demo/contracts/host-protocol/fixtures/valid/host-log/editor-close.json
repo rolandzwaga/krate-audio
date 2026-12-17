@@ -1,0 +1,13 @@
+{
+  "$target": "notification",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "host.log",
+  "params": {
+    "event": "editor_close",
+    "thread": "ui",
+    "fields": {
+      "byUser": false
+    }
+  }
+}

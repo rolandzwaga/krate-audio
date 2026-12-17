@@ -1,0 +1,17 @@
+{
+  "$target": "notification",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "host.heartbeat",
+  "params": {
+    "seq": 42,
+    "nowNs": "10500000000",
+    "audioBlock": "0",
+    "uiPumpNs": "10100000000",
+    "uiBusyWith": {
+      "method": "plugin.load",
+      "id": 3,
+      "startedNs": "10090000000"
+    }
+  }
+}

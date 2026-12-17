@@ -1,0 +1,43 @@
+{
+  "$target": "response",
+  "$rejectedAt": "/result/midi/supported",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "result": {
+    "hostVersion": "0.1.0",
+    "methods": [
+      "host.capabilities",
+      "host.ping",
+      "plugin.load",
+      "plugin.unload",
+      "plugin.listParameters",
+      "process.configure",
+      "process.start",
+      "process.stop",
+      "process.stats",
+      "param.set",
+      "param.get",
+      "schedule.upload",
+      "schedule.clear",
+      "transport.panic",
+      "preset.load",
+      "state.capture",
+      "state.apply",
+      "state.reset",
+      "editor.open",
+      "editor.close",
+      "window.focus",
+      "window.setContentScale",
+      "window.setSize",
+      "window.info",
+      "window.setTheme",
+      "host.shutdown"
+    ],
+    "midi": { "supported": ["noteOn", "noteOff", "controlChange"], "unsupported": ["pitchBend"] },
+    "sampleRates": [44100, 48000, 88200, 96000, 176400, 192000],
+    "blockSize": { "min": 32, "max": 4096 },
+    "pacing": ["realtime", "unpaced"],
+    "presentation": { "rung": 1 }
+  }
+}

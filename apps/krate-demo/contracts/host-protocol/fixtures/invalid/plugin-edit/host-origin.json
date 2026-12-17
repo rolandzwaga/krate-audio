@@ -1,0 +1,13 @@
+{
+  "$target": "notification",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "plugin.edit",
+  "params": {
+    "phase": "perform",
+    "id": 1001,
+    "value": 0.25,
+    "thread": "ui",
+    "origin": "host"
+  }
+}

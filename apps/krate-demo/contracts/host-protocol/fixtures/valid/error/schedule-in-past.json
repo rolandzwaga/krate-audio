@@ -1,0 +1,17 @@
+{
+  "$target": "error",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "error": {
+    "code": -32013,
+    "message": "schedule_in_past test",
+    "data": {
+      "name": "schedule_in_past",
+      "path": "/params/entries/0/sample",
+      "index": 0,
+      "sample": 100,
+      "loopSample": "4096"
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:window-info",
+  "$comment": "window.info (FR-074, FR-150, DS12): sizes and scales, never a screen position. Plan specs/krate-demo-phase5/plan.md section 3.5.",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "method": { "const": "window.info" },
+        "params": { "type": "object", "additionalProperties": false }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "result"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "open",
+            "visible",
+            "width",
+            "height",
+            "contentScale",
+            "contentScaleSupported",
+            "canResize",
+            "offeredMonitorScale"
+          ],
+          "properties": {
+            "open": { "type": "boolean" },
+            "visible": { "type": "boolean" },
+            "width": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "height": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "contentScale": { "type": "number", "exclusiveMinimum": 0 },
+            "contentScaleSupported": { "type": "boolean" },
+            "canResize": { "type": "boolean" },
+            "offeredMonitorScale": { "type": ["number", "null"], "exclusiveMinimum": 0 }
+          }
+        }
+      }
+    }
+  }
+}

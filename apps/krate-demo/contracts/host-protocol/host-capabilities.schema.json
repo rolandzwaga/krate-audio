@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:host-capabilities",
+  "$comment": "host.capabilities, answered on the IPC thread (FR-051, FR-086, FR-089). Plan specs/krate-demo-phase5/plan.md section 3.5.",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "method": { "const": "host.capabilities" },
+        "params": { "type": "object", "additionalProperties": false }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "result"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "result": { "$ref": "#/$defs/capabilities" }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hostVersion", "methods", "midi", "sampleRates", "blockSize", "pacing", "presentation"],
+      "properties": {
+        "hostVersion": {
+          "$comment": "KRATE_DEMO_HOST_VERSION (plan PD20).",
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "methods": {
+          "type": "array",
+          "items": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/methodName" },
+          "minItems": 26,
+          "maxItems": 26,
+          "uniqueItems": true
+        },
+        "midi": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["supported", "unsupported"],
+          "properties": {
+            "supported": { "type": "array", "const": ["noteOn", "noteOff"] },
+            "unsupported": { "type": "array", "const": ["controlChange", "pitchBend"] }
+          }
+        },
+        "sampleRates": { "type": "array", "const": [44100, 48000, 88200, 96000, 176400, 192000] },
+        "blockSize": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min", "max"],
+          "properties": {
+            "min": { "type": "integer", "const": 32 },
+            "max": { "type": "integer", "const": 4096 }
+          }
+        },
+        "pacing": { "type": "array", "const": ["realtime", "unpaced"] },
+        "presentation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rung"],
+          "properties": { "rung": { "type": "integer", "const": 1 } }
+        }
+      }
+    }
+  }
+}

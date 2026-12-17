@@ -64,6 +64,21 @@ std::uint64_t FixtureTestAccess::processCalls(FixtureProcessor& processor) {
     return processor.processCalls_.load(std::memory_order_relaxed);
 }
 
+const FixtureReceivedRecord& FixtureTestAccess::received(FixtureProcessor& processor) {
+    return processor.received_;
+}
+
+// Only while the processor is not processing (plan §3.23 "stopped only").
+void FixtureTestAccess::clearReceived(FixtureProcessor& processor) {
+    FixtureReceivedRecord& record = processor.received_;
+    record.pointCount.store(0, std::memory_order_relaxed);
+    record.eventCount.store(0, std::memory_order_relaxed);
+    record.overflow.store(0, std::memory_order_relaxed);
+    // fill, not "= {}": the latter builds a ~1 MB temporary array on the stack.
+    record.points.fill(FixtureReceivedPoint{});
+    record.events.fill(FixtureReceivedEvent{});
+}
+
 std::uint64_t FixtureTestAccess::uiThreadViolations() {
     return FixtureUiThreadCheck::violations();
 }

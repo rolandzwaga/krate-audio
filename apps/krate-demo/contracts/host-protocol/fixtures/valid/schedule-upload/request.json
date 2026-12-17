@@ -1,0 +1,17 @@
+{
+  "$target": "request",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 12,
+  "method": "schedule.upload",
+  "params": {
+    "baseSample": 48000,
+    "entries": [
+      { "sample": 48000, "kind": "param", "id": 0, "value": 0.25, "transition": 0 },
+      { "sample": 48064, "kind": "param", "id": 0, "value": 0.5, "transition": 0 },
+      { "sample": "48128", "kind": "noteOn", "channel": 0, "note": 60, "velocity": 100 },
+      { "sample": 96000, "kind": "noteOff", "channel": 0, "note": 60 },
+      { "sample": 96000, "kind": "noteOff", "channel": 0, "note": 64, "velocity": 0 }
+    ]
+  }
+}

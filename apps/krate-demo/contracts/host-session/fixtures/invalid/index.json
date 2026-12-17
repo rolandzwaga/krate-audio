@@ -1,0 +1,38 @@
+{
+  "version-mismatch-no-reason.json": [
+    "required",
+    ""
+  ],
+  "hung-no-reason.json": [
+    "required",
+    ""
+  ],
+  "ok-with-failure.json": [
+    "maxItems",
+    "/failures"
+  ],
+  "no-failures-key.json": [
+    "required",
+    ""
+  ],
+  "outcome-aborted.json": [
+    "enum",
+    "/outcome"
+  ],
+  "marker-v2.json": [
+    "const",
+    "/schemaVersion"
+  ],
+  "marker-missing-pid.json": [
+    "required",
+    ""
+  ],
+  "marker-extra-key.json": [
+    "additionalProperties",
+    ""
+  ],
+  "marker-string-pid.json": [
+    "type",
+    "/adapterPid"
+  ]
+}

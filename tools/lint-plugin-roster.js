@@ -180,11 +180,11 @@ function testTargets(plugin) {
       }
     }
 
-    // -- four FetchContent hashFiles(...) cache keys ---------------------------
-    // Windows, Linux, macOS, and the Krate Demo presentation-windows job (Phase 3 T160).
+    // -- three FetchContent hashFiles(...) cache keys --------------------------
+    // Windows, Linux, macOS (the Krate Demo native job's key is in demo-ci.yml, section 2b).
     const hashLists = [...text.matchAll(/hashFiles\(([^)]*)\)/g)];
-    if (hashLists.length !== 4) {
-      structural.push(`${file}: expected 4 hashFiles(...) cache keys, found ${hashLists.length} — anchor changed`);
+    if (hashLists.length !== 3) {
+      structural.push(`${file}: expected 3 hashFiles(...) cache keys, found ${hashLists.length} — anchor changed`);
     }
     for (const m of hashLists) {
       const line = lineOf(text, m.index);
@@ -219,6 +219,30 @@ function testTargets(plugin) {
         }
         if (!new RegExp(`^[ \\t]*${p}\\)`, 'm').test(block)) {
           addFailure(p, file, `missing "${p})" case arm in the per-plugin loop at :${line}`);
+        }
+      }
+    }
+  }
+}
+
+// =============================================================================
+// 2b. .github/workflows/demo-ci.yml — one FetchContent hashFiles key
+//     (the native-windows job shares ci.yml build-windows' FetchContent cache
+//     entry; specs/krate-demo-phase5/plan.md section 8, D-5)
+// =============================================================================
+{
+  const file = '.github/workflows/demo-ci.yml';
+  const text = readFileOrNull(file);
+  if (text !== null) {
+    const hashLists = [...text.matchAll(/hashFiles\(([^)]*)\)/g)];
+    if (hashLists.length !== 1) {
+      structural.push(`${file}: expected 1 hashFiles(...) cache key, found ${hashLists.length} — anchor changed`);
+    }
+    for (const m of hashLists) {
+      const line = lineOf(text, m.index);
+      for (const p of plugins) {
+        if (!m[1].includes(`'plugins/${p}/CMakeLists.txt'`)) {
+          addFailure(p, file, `missing 'plugins/${p}/CMakeLists.txt' from the FetchContent hashFiles() cache key at :${line}`);
         }
       }
     }

@@ -122,9 +122,15 @@ const NODE_SUITES = [
     { workflow: 'site.yml', cwd: '.', deps: [],
       args: ['--test', '--test-reporter=dot', 'tools/site/tests/*.test.js'] },
     { workflow: 'demo-ci.yml', cwd: 'apps/krate-demo', deps: ['apps/krate-demo'],
-      args: ['--test', '--test-reporter=dot', 'contracts/project/*.test.mjs'] },
+      args: ['--test', '--test-reporter=dot', 'contracts/project/*.test.mjs', 'contracts/host-protocol/*.test.mjs',
+          'contracts/host-session/*.test.mjs'] },
     { workflow: 'demo-ci.yml', cwd: '.', deps: ['apps/krate-demo/contracts'],
       args: ['--test', '--test-reporter=dot', 'apps/krate-demo/contracts/presentation/*.test.mjs'] },
+    { workflow: 'demo-ci.yml', cwd: '.', deps: [],
+      args: ['--test', '--test-reporter=dot', 'apps/krate-demo/host/tests/*.test.mjs'] },
+    // A one-file glob: lint-gate-mirrors-ci.js mirrors only a quoted glob that holds a `*` (its gateMirrors()).
+    { workflow: 'demo-ci.yml', cwd: '.', deps: [],
+      args: ['--test', '--test-reporter=dot', 'apps/krate-demo/fixture-plugin/tests/fixture-isolation*.test.mjs'] },
 ];
 
 // rustfmt checks of the workflows (2026-11-14: a harness edit passed clippy and every test locally, then manager-ci.yml's

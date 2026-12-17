@@ -1,0 +1,8 @@
+{
+  "$target": "response",
+  "$rejectedAt": "/result/steps/0/thread",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "result": { "steps": [{ "step": "panic", "thread": "main" }] }
+}

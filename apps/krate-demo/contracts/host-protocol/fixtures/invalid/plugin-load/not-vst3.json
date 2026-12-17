@@ -1,0 +1,9 @@
+{
+  "$target": "request",
+  "$rejectedAt": "/params/path",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "method": "plugin.load",
+  "params": { "path": "C:\\build\\KrateDemoFixture.dll" }
+}

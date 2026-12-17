@@ -1,0 +1,8 @@
+{
+  "$target": "request",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 10,
+  "method": "param.set",
+  "params": { "id": 0, "value": 0.5 }
+}

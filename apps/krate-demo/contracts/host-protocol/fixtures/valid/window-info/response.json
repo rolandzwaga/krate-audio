@@ -1,0 +1,16 @@
+{
+  "$target": "response",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 24,
+  "result": {
+    "open": true,
+    "visible": true,
+    "width": 960,
+    "height": 600,
+    "contentScale": 1,
+    "contentScaleSupported": true,
+    "canResize": false,
+    "offeredMonitorScale": 1.5
+  }
+}

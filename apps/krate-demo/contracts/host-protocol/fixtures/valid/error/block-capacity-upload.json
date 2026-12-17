@@ -1,0 +1,16 @@
+{
+  "$target": "error",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "error": {
+    "code": -32014,
+    "message": "block_capacity_exceeded test",
+    "data": {
+      "name": "block_capacity_exceeded",
+      "path": "/params/entries/31",
+      "index": 31,
+      "limit": 31
+    }
+  }
+}

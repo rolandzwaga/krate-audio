@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:schedule-upload",
+  "$comment": "schedule.upload (FR-033, FR-034, FR-036, FR-051, FR-142, FR-143; plan section 4 fragment). Only param, noteOn and noteOff entries; a param entry names its transition. A noteOn velocity of 0 passes the schema and is refused by the host (plan section 3.12). Plan specs/krate-demo-phase5/plan.md section 3.5.",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "method": { "const": "schedule.upload" },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["baseSample", "entries"],
+          "properties": {
+            "baseSample": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/sampleCount" },
+            "entries": {
+              "type": "array",
+              "items": { "oneOf": [{ "$ref": "#/$defs/paramEntry" }, { "$ref": "#/$defs/noteEntry" }] }
+            }
+          }
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "result"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["uploadId", "accepted", "firstSample", "lastSample", "transitions"],
+          "properties": {
+            "uploadId": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "accepted": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "firstSample": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/sampleCount" },
+            "lastSample": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/sampleCount" },
+            "transitions": {
+              "type": "array",
+              "items": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" }
+            }
+          }
+        }
+      }
+    },
+    "paramEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sample", "kind", "id", "value", "transition"],
+      "properties": {
+        "sample": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/sampleCount" },
+        "kind": { "const": "param" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/paramId" },
+        "value": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/normalizedValue" },
+        "transition": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" }
+      }
+    },
+    "noteEntry": {
+      "$comment": "A note entry: velocity is required on noteOn and optional on noteOff (plan section 3.5).",
+      "oneOf": [{ "$ref": "#/$defs/noteOnEntry" }, { "$ref": "#/$defs/noteOffEntry" }]
+    },
+    "noteOnEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sample", "kind", "channel", "note", "velocity"],
+      "properties": {
+        "sample": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/sampleCount" },
+        "kind": { "const": "noteOn" },
+        "channel": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "note": { "type": "integer", "minimum": 0, "maximum": 127 },
+        "velocity": { "type": "integer", "minimum": 0, "maximum": 127 }
+      }
+    },
+    "noteOffEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sample", "kind", "channel", "note"],
+      "properties": {
+        "sample": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/sampleCount" },
+        "kind": { "const": "noteOff" },
+        "channel": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "note": { "type": "integer", "minimum": 0, "maximum": 127 },
+        "velocity": { "type": "integer", "minimum": 0, "maximum": 127 }
+      }
+    }
+  }
+}

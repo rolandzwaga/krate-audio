@@ -1,0 +1,9 @@
+{
+  "$target": "request",
+  "$rejectedAt": "/params/sampleRate",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "method": "process.configure",
+  "params": { "sampleRate": 22050 }
+}

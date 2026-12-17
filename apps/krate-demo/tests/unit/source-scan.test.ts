@@ -209,20 +209,38 @@ describe('SC-013 names', () => {
 
 // ---- SC-024 no process start in src (FR-063) ------------------------------------------------------------------------
 
-const PROCESS_MODULE = String.raw`(?:node:)?(?:child_process|worker_threads)`;
-const PROCESS_IMPORT = new RegExp(
-  String.raw`(?:\bfrom\s*|\bimport\s*|\bimport\s*\(\s*|\brequire\s*\(\s*)(['"\x60])` + PROCESS_MODULE + String.raw`\1`,
-);
+/** An import, dynamic import or require of `module` (a regular expression source). */
+function importOf(module: string): RegExp {
+  return new RegExp(
+    String.raw`(?:\bfrom\s*|\bimport\s*|\bimport\s*\(\s*|\brequire\s*\(\s*)(['"\x60])` + module + String.raw`\1`,
+  );
+}
+
+const PROCESS_IMPORT = importOf(String.raw`(?:node:)?(?:child_process|worker_threads)`);
+const WORKER_IMPORT = importOf(String.raw`(?:node:)?worker_threads`);
 
 function startsProcesses(text: string): boolean {
   return PROCESS_IMPORT.test(stripComments(text));
+}
+
+/**
+ * The SC-024 scan of one file, `srcPath` relative to src/ with `/` separators (FR-137): `child_process` is allowed
+ * under `host/`, `worker_threads` nowhere.
+ */
+function startsProcessesAt(srcPath: string, text: string): boolean {
+  if (srcPath.startsWith('host/')) return WORKER_IMPORT.test(stripComments(text));
+  return startsProcesses(text);
+}
+
+function srcRelative(file: string): string {
+  return path.relative(SRC_DIR, file).split(path.sep).join('/');
 }
 
 describe('SC-024 no process start in src', () => {
   it('no child_process or worker_threads import or require in any src module', () => {
     const files = srcTsFiles();
     expect(files.length).toBeGreaterThan(0);
-    const hits = files.filter((file) => startsProcesses(fs.readFileSync(file, 'utf8'))).map(relative);
+    const hits = files.filter((file) => startsProcessesAt(srcRelative(file), fs.readFileSync(file, 'utf8'))).map(relative);
     expect(hits).toEqual([]);
   });
 
@@ -236,6 +254,15 @@ describe('SC-024 no process start in src', () => {
     expect(startsProcesses(`const cp = require("${child}");`)).toBe(true);
     expect(startsProcesses(`// import { spawn } from 'node:${child}';`)).toBe(false);
     expect(startsProcesses(`const note = 'no ${child} here';`)).toBe(false);
+  });
+
+  // FR-137 (specs/krate-demo-phase5/spec.md; FR-110): src/host/ is the one place that may start a process.
+  it('child_process is allowed only under src/host/', () => {
+    const spawnImport = `import { spawn } from 'node:${'child' + '_process'}';`;
+    const workerImport = `import { Worker } from 'node:${'worker' + '_threads'}';`;
+    expect(startsProcessesAt('host/launcher.ts', spawnImport)).toBe(false);
+    expect(startsProcessesAt('project/x.ts', spawnImport)).toBe(true);
+    expect(startsProcessesAt('host/launcher.ts', workerImport)).toBe(true);
   });
 });
 

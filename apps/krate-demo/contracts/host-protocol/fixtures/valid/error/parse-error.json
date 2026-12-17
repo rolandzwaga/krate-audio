@@ -1,0 +1,7 @@
+{
+  "$target": "error",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": null,
+  "error": { "code": -32700, "message": "Parse error" }
+}

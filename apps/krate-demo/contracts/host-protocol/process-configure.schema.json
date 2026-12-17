@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:process-configure",
+  "$comment": "process.configure (FR-020, FR-022, FR-023, FR-025, FR-039; plan PD4, PD5, PD18): every field optional; the reply is the full effective configuration. Plan specs/krate-demo-phase5/plan.md section 3.5.",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "method": { "const": "process.configure" },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "sampleRate": { "enum": [44100, 48000, 88200, 96000, 176400, 192000] },
+            "blockSize": { "type": "integer", "minimum": 32, "maximum": 4096 },
+            "channels": { "enum": ["stereo", "mono"] },
+            "tempo": { "type": "number", "minimum": 20, "maximum": 999 },
+            "timeSignature": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["numerator", "denominator"],
+              "properties": {
+                "numerator": { "type": "integer", "minimum": 1, "maximum": 32 },
+                "denominator": { "enum": [1, 2, 4, 8, 16, 32] }
+              }
+            },
+            "pacing": { "enum": ["realtime", "unpaced"] },
+            "wavRingBlocks": { "type": "integer", "minimum": 1 },
+            "mirrorCapacity": { "type": "integer", "minimum": 1 },
+            "tailBlocks": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "maxPointsPerBlock": { "type": "integer", "minimum": 6, "maximum": 256 },
+            "maxEventsPerBlock": { "type": "integer", "minimum": 64, "maximum": 8192 }
+          }
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "result"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sampleRate",
+            "blockSize",
+            "channels",
+            "tempo",
+            "timeSignature",
+            "pacing",
+            "wavRingBlocks",
+            "mirrorCapacity",
+            "tailBlocks",
+            "maxPointsPerBlock",
+            "maxEventsPerBlock"
+          ],
+          "properties": {
+            "sampleRate": { "enum": [44100, 48000, 88200, 96000, 176400, 192000] },
+            "blockSize": { "type": "integer", "minimum": 32, "maximum": 4096 },
+            "channels": { "enum": ["stereo", "mono"] },
+            "tempo": { "type": "number", "minimum": 20, "maximum": 999 },
+            "timeSignature": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["numerator", "denominator"],
+              "properties": {
+                "numerator": { "type": "integer", "minimum": 1, "maximum": 32 },
+                "denominator": { "enum": [1, 2, 4, 8, 16, 32] }
+              }
+            },
+            "pacing": { "enum": ["realtime", "unpaced"] },
+            "wavRingBlocks": { "type": "integer", "minimum": 1 },
+            "mirrorCapacity": { "type": "integer", "minimum": 1 },
+            "tailBlocks": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/count" },
+            "maxPointsPerBlock": { "type": "integer", "minimum": 6, "maximum": 256 },
+            "maxEventsPerBlock": { "type": "integer", "minimum": 64, "maximum": 8192 }
+          }
+        }
+      }
+    }
+  }
+}

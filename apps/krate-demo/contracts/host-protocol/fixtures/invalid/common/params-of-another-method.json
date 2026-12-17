@@ -1,0 +1,9 @@
+{
+  "$target": "request",
+  "$rejectedAt": "/params",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "method": "param.get",
+  "params": { "id": 0, "value": 0.5 }
+}

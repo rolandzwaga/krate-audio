@@ -1,0 +1,9 @@
+{
+  "$target": "request",
+  "$rejectedAt": "/params/factor",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "method": "window.setContentScale",
+  "params": { "factor": 8 }
+}

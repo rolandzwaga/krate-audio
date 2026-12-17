@@ -7,8 +7,6 @@ on:
       - 'dsp/**'
       - 'plugins/**'
       - 'tests/**'
-      - 'apps/krate-demo/contracts/presentation/**'
-      - 'apps/krate-demo/fixture-plugin/**'
       - 'extern/**'
       - 'cmake/**'
       - 'CMakeLists.txt'
@@ -20,8 +18,6 @@ on:
       - 'dsp/**'
       - 'plugins/**'
       - 'tests/**'
-      - 'apps/krate-demo/contracts/presentation/**'
-      - 'apps/krate-demo/fixture-plugin/**'
       - 'extern/**'
       - 'cmake/**'
       - 'CMakeLists.txt'
@@ -106,8 +102,6 @@ jobs:
               - 'dsp/**'
             shared:
               - 'plugins/shared/**'
-              - 'apps/krate-demo/contracts/presentation/**'
-              - 'apps/krate-demo/fixture-plugin/**'
             iterum:
               - 'plugins/iterum/**'
             disrumpo:
@@ -760,7 +754,7 @@ jobs:
           # Resource guard: every bundle must ship editor.uidesc + moduleinfo.json.
           node tools/check-bundle.js "${BUNDLES[@]}"
           # This tree is configured with KRATE_PRESENTATION_API OFF: no product bundle may hold the Presentation API's
-          # transport interface (FR-115; the positive control runs in the presentation-windows job).
+          # transport interface (FR-115; the positive control runs in the native-windows job of demo-ci.yml).
           node tools/check-presentation-absent.js "${BUNDLES[@]}"
           # SDK hosting validator (module load + instantiate + audio-process) on each.
           VALIDATOR="build/bin/validator.exe"  # build/bin itself under Ninja (see "Write test manifest")
@@ -1728,106 +1722,6 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-log-windows-${{ matrix.shard }}
-          path: build/test-logs/
-          retention-days: 7
-          if-no-files-found: warn
-
-  # Krate Demo's Presentation API, the optional Windows-only build (KRATE_PRESENTATION_API=ON; never a product build,
-  # never on macOS or Linux, FR-116). Its own runner and tree: the shared presentation library, the demo fixture plugin
-  # and their tests, nothing installed. build-windows stays OFF and checks that no product bundle holds the interface.
-  presentation-windows:
-    name: Windows Presentation API (ON)
-    runs-on: windows-2022  # the pin of build-windows (MSVC v143)
-    needs: detect-changes
-    # A release call for one plugin sets shared and infra false, so it skips this job.
-    if: ${{ !inputs.sanitize && !inputs.long-tests && (needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.infra == 'true') }}
-    timeout-minutes: 60
-    env:
-      CCACHE_MAXSIZE: 2G
-      CCACHE_BASEDIR: ${{ github.workspace }}
-      CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
-      CCACHE_VERSION: 4.14.3
-      CCACHE_SHA256: c845c3d65be81954c75659145a522a793a27586bf940c5dcfe18af33fa1a67dd
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
-
-      # The same path and key as build-windows: one entry serves both jobs.
-      # cache-budget: FetchContent _deps, ~0.6 GB (566 MB uncompressed, measured locally), one entry per key.
-      - name: Cache FetchContent
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: build/_deps
-          key: fetchcontent-${{ github.repository }}-${{ runner.os }}-ninja-${{ hashFiles('CMakeLists.txt', 'dsp/CMakeLists.txt', 'plugins/shared/CMakeLists.txt', 'plugins/iterum/CMakeLists.txt', 'plugins/disrumpo/CMakeLists.txt', 'plugins/ruinae/CMakeLists.txt', 'plugins/innexus/CMakeLists.txt', 'plugins/gradus/CMakeLists.txt', 'plugins/membrum/CMakeLists.txt', 'plugins/seraphis/CMakeLists.txt', 'plugins/vorago/CMakeLists.txt', 'plugins/profundum/CMakeLists.txt', 'tests/CMakeLists.txt') }}
-          restore-keys: |
-            fetchcontent-${{ github.repository }}-${{ runner.os }}-ninja-
-
-      # Ninja needs the MSVC developer environment (without it CMake finds MinGW).
-      - name: Setup MSVC
-        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
-
-      # ccache from its release zip, pinned and hash-checked, as build-windows installs it.
-      - name: Install ccache
-        shell: pwsh
-        run: |
-          $zip = "$env:RUNNER_TEMP\ccache.zip"
-          Invoke-WebRequest "https://github.com/ccache/ccache/releases/download/v$env:CCACHE_VERSION/ccache-$env:CCACHE_VERSION-windows-x86_64.zip" -OutFile $zip
-          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:CCACHE_SHA256) { throw "ccache $env:CCACHE_VERSION zip: SHA-256 mismatch" }
-          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
-          $exe = "$env:RUNNER_TEMP\ccache-$env:CCACHE_VERSION-windows-x86_64\ccache.exe" -replace '\\', '/'
-          "CCACHE_EXE=$exe" >> $env:GITHUB_ENV
-          "CCACHE_DIR=$env:RUNNER_TEMP\ccache" >> $env:GITHUB_ENV
-
-      # Restore only: this job never saves a ccache, so the Actions cache budget does not grow.
-      - name: Restore ccache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/ccache
-          key: ccache-windows-msvc-${{ github.run_id }}
-          restore-keys: |
-            ccache-windows-msvc-
-
-      # The build-windows configuration plus the option ON, and no copy into a system VST3 folder or preset install.
-      - name: Configure CMake (KRATE_PRESENTATION_API=ON)
-        shell: pwsh
-        run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} -DKRATE_TEST_PCH=ON -DKRATE_PRESENTATION_API=ON -DVSTWORK_COPY_TO_VST3_FOLDER=OFF -DVSTWORK_INSTALL_PRESETS=OFF "-DCMAKE_C_COMPILER_LAUNCHER=$env:CCACHE_EXE" "-DCMAKE_CXX_COMPILER_LAUNCHER=$env:CCACHE_EXE"
-
-      - name: Build presentation targets
-        shell: bash
-        run: |
-          set -o pipefail
-          cmake --build build --config ${{ env.BUILD_TYPE }} --parallel --target krate_presentation_vst3 KrateDemoFixture krate_demo_fixture_tests shared_tests 2>&1 | tee build-output.log
-
-      # Zero compiler warnings (CLAUDE.md "Compiler Warnings"), as build-windows checks its log.
-      - name: Compiler warning check
-        shell: bash
-        run: node tools/check-build-warnings.js build-output.log
-
-      # Positive control for build-windows' bundle check: the ON fixture holds the interface, so the check must find it
-      # (exit 1). Exit 0 is a blind check; exit 2 is a missing or empty bundle, never a pass.
-      - name: Presentation bundle check positive control
-        shell: bash
-        run: |
-          rc=0
-          node tools/check-presentation-absent.js build/VST3/Release/KrateDemoFixture.vst3 || rc=$?
-          if [ "$rc" -ne 1 ]; then echo "::error::the bundle check cannot see the presentation interface (exit $rc, expected 1)"; exit 1; fi
-
-      # The per-push filter of tools/ci-test-shard.js (no [long], no timing cases); one shard, both suites.
-      - name: Run presentation tests
-        shell: bash
-        run: |
-          printf 'krate_demo_fixture_tests\nshared_tests\n' > build/test-manifest.txt
-          node tools/ci-test-shard.js --os windows --bin build/bin --manifest build/test-manifest.txt --shard 0 --count 1 --long false --log-dir build/test-logs
-
-      - name: Upload shard log
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: test-log-windows-presentation
           path: build/test-logs/
           retention-days: 7
           if-no-files-found: warn

@@ -1,0 +1,11 @@
+{
+  "$target": "error",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "error": {
+    "code": -32010,
+    "message": "ramp_not_automatable test",
+    "data": { "name": "ramp_not_automatable", "path": "/params/entries/5", "transition": 2 }
+  }
+}

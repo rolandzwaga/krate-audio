@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:session-marker:v1",
+  "title": "Krate Demo session marker (.krate-demo-session), version 1",
+  "description": "The marker file in a session's settings directory (plan PD16, FR-148). The adapter validates it before writing; the host checks the same fields by hand.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "createdEpochSeconds", "adapterPid"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "createdEpochSeconds": { "type": "integer", "minimum": 0 },
+    "adapterPid": { "type": "integer", "minimum": 0 }
+  }
+}

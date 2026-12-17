@@ -1,0 +1,8 @@
+{
+  "$target": "response",
+  "$rejectedAt": "/result",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "result": { "width": 960, "height": 600, "contentScale": 1, "left": 100, "top": 80 }
+}

@@ -1,0 +1,13 @@
+{
+  "$target": "notification",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "host.log",
+  "params": {
+    "event": "dump_reread",
+    "thread": "gui",
+    "fields": {
+      "count": 95
+    }
+  }
+}

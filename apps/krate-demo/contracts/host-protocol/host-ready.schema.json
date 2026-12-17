@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:host-ready",
+  "$comment": "host.ready, the host's first stdout line (specs/krate-demo-phase5/spec.md FR-081, FR-085; plan.md section 3.5 notification table, PD3). The protocol major is the envelope's protocol member; capabilities is the host.capabilities result (FR-051).",
+  "$defs": {
+    "methodName": {
+      "$comment": "PD3's 26 methods (FR-089: no method outside them).",
+      "enum": [
+        "host.capabilities", "host.ping", "plugin.load", "plugin.unload", "plugin.listParameters", "process.configure",
+        "process.start", "process.stop", "process.stats", "param.set", "param.get", "schedule.upload", "schedule.clear",
+        "transport.panic", "preset.load", "state.capture", "state.apply", "state.reset", "editor.open", "editor.close",
+        "window.focus", "window.setContentScale", "window.setSize", "window.info", "window.setTheme", "host.shutdown"
+      ]
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hostVersion", "methods", "midi", "sampleRates", "blockSize", "pacing", "presentation"],
+      "properties": {
+        "hostVersion": { "type": "string", "minLength": 1 },
+        "methods": {
+          "type": "array",
+          "minItems": 26,
+          "maxItems": 26,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/methodName" }
+        },
+        "midi": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["supported", "unsupported"],
+          "properties": {
+            "supported": { "type": "array", "uniqueItems": true, "items": { "enum": ["noteOn", "noteOff"] } },
+            "unsupported": { "type": "array", "uniqueItems": true, "items": { "enum": ["controlChange", "pitchBend"] } }
+          }
+        },
+        "sampleRates": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": [44100, 48000, 88200, 96000, 176400, 192000] }
+        },
+        "blockSize": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min", "max"],
+          "properties": {
+            "min": { "type": "integer", "minimum": 1 },
+            "max": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "pacing": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["realtime", "unpaced"] } },
+        "presentation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rung"],
+          "properties": { "rung": { "const": 1 } }
+        }
+      }
+    },
+    "notification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "method", "params"],
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "protocol": { "const": 1 },
+        "method": { "const": "host.ready" },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["hostVersion", "pid", "capabilities"],
+          "properties": {
+            "hostVersion": { "type": "string", "minLength": 1 },
+            "pid": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+            "capabilities": { "$ref": "#/$defs/capabilities" }
+          }
+        }
+      }
+    }
+  }
+}

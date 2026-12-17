@@ -1,0 +1,11 @@
+{
+  "$target": "response",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 25,
+  "error": {
+    "code": -32019,
+    "message": "window.setTheme is unsupported",
+    "data": { "name": "unsupported", "path": "/params/theme" }
+  }
+}

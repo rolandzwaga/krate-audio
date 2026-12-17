@@ -1,0 +1,72 @@
+{
+  "$target": "response",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 5,
+  "result": {
+    "parameters": [
+      {
+        "index": 0,
+        "id": 0,
+        "title": "Gain",
+        "shortTitle": "Gain",
+        "units": "dB",
+        "stepCount": 0,
+        "defaultNormalizedValue": 0.5,
+        "unitId": 0,
+        "flags": 1,
+        "canAutomate": true,
+        "isReadOnly": false,
+        "isWrapAround": false,
+        "isList": false,
+        "isHidden": false,
+        "isProgramChange": false,
+        "isBypass": false,
+        "value": 0.5,
+        "valueString": "0.0"
+      },
+      {
+        "index": 1,
+        "id": 1,
+        "title": "Bypass",
+        "shortTitle": "Byp",
+        "units": "",
+        "stepCount": 1,
+        "defaultNormalizedValue": 0,
+        "unitId": 0,
+        "flags": 65537,
+        "canAutomate": true,
+        "isReadOnly": false,
+        "isWrapAround": false,
+        "isList": false,
+        "isHidden": false,
+        "isProgramChange": false,
+        "isBypass": true,
+        "value": 0,
+        "valueString": "Off",
+        "valueStrings": ["Off", "On"]
+      },
+      {
+        "index": 2,
+        "id": 4000000000,
+        "title": "Mode",
+        "shortTitle": "Mode",
+        "units": "",
+        "stepCount": 1000,
+        "defaultNormalizedValue": 0,
+        "unitId": 0,
+        "flags": 9,
+        "canAutomate": true,
+        "isReadOnly": false,
+        "isWrapAround": false,
+        "isList": true,
+        "isHidden": false,
+        "isProgramChange": false,
+        "isBypass": false,
+        "value": 0,
+        "valueString": "One",
+        "valueStringsOmitted": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "$target": "request",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 22,
+  "method": "window.setContentScale",
+  "params": { "factor": 2 }
+}

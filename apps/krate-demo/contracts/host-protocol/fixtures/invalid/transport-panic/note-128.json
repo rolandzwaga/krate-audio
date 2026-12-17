@@ -1,0 +1,8 @@
+{
+  "$target": "response",
+  "$rejectedAt": "/result/released/0/note",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "result": { "released": [{ "channel": 0, "note": 128 }] }
+}

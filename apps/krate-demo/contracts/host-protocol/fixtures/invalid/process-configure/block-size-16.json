@@ -1,0 +1,9 @@
+{
+  "$target": "request",
+  "$rejectedAt": "/params/blockSize",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "method": "process.configure",
+  "params": { "blockSize": 16 }
+}

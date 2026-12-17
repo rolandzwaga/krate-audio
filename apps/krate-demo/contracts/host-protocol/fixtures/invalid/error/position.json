@@ -1,0 +1,16 @@
+{
+  "$target": "error",
+  "$rejectedAt": "/error/data",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "error": {
+    "code": -32018,
+    "message": "editor_unavailable test",
+    "data": {
+      "name": "editor_unavailable",
+      "path": "",
+      "rect": { "left": 0, "top": 0, "right": 960, "bottom": 600 }
+    }
+  }
+}

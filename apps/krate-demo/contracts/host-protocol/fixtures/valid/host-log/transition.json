@@ -1,0 +1,21 @@
+{
+  "$target": "notification",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "host.log",
+  "params": {
+    "event": "transition",
+    "thread": "ui",
+    "fields": {
+      "uploadId": 2,
+      "transition": 0,
+      "entries": 17,
+      "requestedSamples": 22050,
+      "firstScheduled": "88200",
+      "lastScheduled": 110250,
+      "firstApplied": 88200,
+      "lastApplied": 110250,
+      "mirroredUiNs": "2760000000"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "$target": "notification",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "plugin.restart",
+  "params": {
+    "flags": 4,
+    "named": [
+      "kWindowMoved"
+    ],
+    "unhandled": []
+  }
+}

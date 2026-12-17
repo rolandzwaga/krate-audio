@@ -17,7 +17,7 @@
 //   - a changed non-source file (preset, golden, doc, data) seeds every TEST source whose string literals name its
 //     basename or two consecutive directories of its path (e.g. "resources/presets"): tests that read files are
 //     consumers too. A file under plugins/<p>/ only reaches plugins/<p>/ tests and the shared test areas (the same for
-//     the Krate Demo fixture, apps/krate-demo/fixture-plugin);
+//     the Krate Demo fixture, apps/krate-demo/fixture-plugin, and the Krate Demo host, apps/krate-demo/host);
 //   - then every file that (transitively) #includes something reached (include strings resolved by path suffix, only
 //     inside the includer's own plugin or the shared areas, as tools/header-consumers.js does).
 // A changed CMakeLists.txt / *.cmake / CMakePresets.json counts only through the lines it changed: a line that sets
@@ -44,11 +44,13 @@ const { execFileSync, spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const SRC = /\.(cpp|cc|cxx|h|hpp|hh|inl)$/i;
-// apps/krate-demo/fixture-plugin: the Krate Demo fixture plugin (phase 3); apps/krate-demo/probes stays out (spike code).
-const SCAN_ROOTS = ['dsp', 'plugins', 'tests', 'tools/membrum-fit', 'apps/krate-demo/fixture-plugin'];
-// The non-shared code areas: a product plugin's tree, or the Krate Demo fixture (plan PD6). An include resolves only
-// inside the includer's own area or the shared ones (dsp/, plugins/shared/, tests/, tools/membrum-fit/).
-const OWN_AREA = /^(plugins\/(?!shared\/)[^/]+|apps\/krate-demo\/fixture-plugin)\//;
+// apps/krate-demo/fixture-plugin: the Krate Demo fixture plugin (phase 3); apps/krate-demo/host: the Krate Demo host
+// (phase 5); apps/krate-demo/probes stays out (spike code).
+const SCAN_ROOTS = ['dsp', 'plugins', 'tests', 'tools/membrum-fit', 'apps/krate-demo/fixture-plugin', 'apps/krate-demo/host'];
+// The non-shared code areas: a product plugin's tree, the Krate Demo fixture (plan PD6) or the Krate Demo host. An
+// include resolves only inside the includer's own area or the shared ones (dsp/, plugins/shared/, tests/,
+// tools/membrum-fit/); one exception, one way: the host's tests may include the fixture (phase 5 plan PD13).
+const OWN_AREA = /^(plugins\/(?!shared\/)[^/]+|apps\/krate-demo\/fixture-plugin|apps\/krate-demo\/host)\//;
 const SKIP_DIR = /^(build|_deps|extern|node_modules|\.git|\..*)$/;
 const CMAKE_FILE = /(^|\/)CMakeLists\.txt$|\.cmake$|^CMakePresets\.json$/;
 const GLOBAL_CMAKE = /^(CMakeLists\.txt|CMakePresets\.json)$|^cmake\//;
@@ -218,7 +220,8 @@ function includeGraph(files, read) {
         for (const m of s.matchAll(/^\s*#\s*include\s*[<"]([^>"]+)[>"]/gm)) {
             const inc = norm(m[1]);
             for (const t of byTail.get(path.posix.basename(inc)) || []) {
-                if (area(t) !== 'shared' && area(t) !== area(f)) continue;
+                const hostTestsToFixture = area(t) === 'apps/krate-demo/fixture-plugin' && f.startsWith('apps/krate-demo/host/tests/');
+                if (area(t) !== 'shared' && area(t) !== area(f) && !hostTestsToFixture) continue;
                 if (t === inc || t.endsWith('/' + inc)) { if (!includers.has(t)) includers.set(t, new Set()); includers.get(t).add(f); }
             }
         }
@@ -229,6 +232,7 @@ function includeGraph(files, read) {
 // The test executable a test TU is compiled into, or null (the dry run's "suites in reach").
 function suiteOf(tu) {
     if (/^apps\/krate-demo\/fixture-plugin\/tests\//.test(tu)) return 'krate_demo_fixture_tests';
+    if (/^apps\/krate-demo\/host\/tests\//.test(tu)) return 'krate_demo_host_tests';
     const d = /^dsp\/tests\/unit\/(core|primitives|processors|systems|effects)\//.exec(tu);
     if (d) return `dsp_${d[1]}_tests (or dsp_ieee_tests if listed there)`;
     const p = /^plugins\/([^/]+)\/tests\//.exec(tu);
@@ -677,6 +681,53 @@ function selfTest() {
         const v = timingVerdict(`${FIX}/tests/fixture_timing_test.cpp`, 'HEAD', null,
             () => 'TEST_CASE("Fixture presentation timing", "[fixture][performance]") {}\n');
         check(v.timing === true, `(d) a fixture [performance] TU: timing ${v.timing}, want true (${v.reason})`);
+    });
+
+    // (e) The Krate Demo host (apps/krate-demo/host) is scanned and is its own code area (FR-132, FR-134, plan PD13):
+    // a host change reaches krate_demo_host_tests, a fixture test header reaches both suites (host tests may include
+    // the fixture, one way), and a host header never matches a product TU's or a fixture source's include.
+    const HOST = 'apps/krate-demo/host';
+    attempt('(e) the host is scanned', () => {
+        const files = graph().files;
+        check(files.includes(`${HOST}/src/protocol.cpp`), '(e) the host sources are not scanned');
+        check(!files.some((f) => f.startsWith('apps/krate-demo/probes/')), '(e) apps/krate-demo/probes is scanned');
+    });
+    const HOST_TREE = {
+        [`${HOST}/src/x.h`]: '#pragma once\n',
+        [`${HOST}/src/x.cpp`]: '#include "x.h"\n',
+        [`${HOST}/tests/x_test.cpp`]: '#include "x.h"\n#include "fixture_test_support.h"\n',
+        [`${HOST}/tests/pacing_test.cpp`]: '#include "x.h"\nTEST_CASE("Host pacing", "[host][performance]") {}\n',
+        [`${FIX}/tests/fixture_test_support.h`]: '#pragma once\n',
+        [`${FIX}/tests/fixture_voice_test.cpp`]: '#include "fixture_test_support.h"\n',
+        // One way: a fixture source including the tail of a host header never resolves into the host.
+        [`${FIX}/src/f.h`]: '#include "x.h"\n',
+        // A product TU including the same tail never resolves into the host.
+        'plugins/p/tests/x_user_test.cpp': '#include "src/x.h"\n',
+        'apps/krate-demo/probes/host-spike/src/y.cpp': '#include "x.h"\n',
+    };
+    const hostScanned = Object.keys(HOST_TREE).filter((f) => SCAN_ROOTS.some((r) => f.startsWith(`${r}/`)));
+    attempt('(e) host tree scan roots', () => {
+        check(hostScanned.includes(`${HOST}/src/x.cpp`) && hostScanned.includes(`${HOST}/tests/x_test.cpp`), '(e) a host file is outside SCAN_ROOTS');
+        check(!hostScanned.some((f) => f.startsWith('apps/krate-demo/probes/')), '(e) a probe file is inside SCAN_ROOTS');
+    });
+    // The area rules are judged on every non-probe file, whatever SCAN_ROOTS holds.
+    const hostGraph = includeGraph(Object.keys(HOST_TREE).filter((f) => !f.startsWith('apps/krate-demo/probes/')), (f) => HOST_TREE[f]);
+    attempt('(e) host reach', () => {
+        const suites = (changed) => new Set([...reach('HEAD', changed, { graph: hostGraph }).reached].map(suiteOf).filter(Boolean));
+        const sx = suites([`${HOST}/src/x.h`]);
+        check(sx.has('krate_demo_host_tests'), `(e) a host header change does not reach krate_demo_host_tests (${[...sx].join(', ') || 'no suite'})`);
+        const sf = suites([`${FIX}/tests/fixture_test_support.h`]);
+        check(sf.has('krate_demo_host_tests') && sf.has('krate_demo_fixture_tests'),
+            `(e) a fixture test header does not reach both krate_demo_fixture_tests and krate_demo_host_tests (${[...sf].join(', ') || 'no suite'})`);
+        const r = reach('HEAD', [`${HOST}/src/x.h`], { graph: hostGraph }).reached;
+        check(!r.has(`${FIX}/src/f.h`), '(e) a fixture source resolves an include into the host');
+        check(!r.has('plugins/p/tests/x_user_test.cpp'), '(e) a host header reaches a product TU including "src/x.h"');
+    });
+    attempt('(e) host timing TU', () => {
+        const v = timingVerdict(`${HOST}/tests/pacing_test.cpp`, 'HEAD', null, (f) => HOST_TREE[f]);
+        check(v.timing === true, `(e) a host [performance] TU: timing ${v.timing}, want true (${v.reason})`);
+        const r = reach('HEAD', [`${HOST}/src/x.cpp`], { timing: true, graph: hostGraph }).reached;
+        check(r.has(`${HOST}/tests/pacing_test.cpp`), '(e) a host source change does not reach the host timing TU');
     });
 
     // (b) Synthetic hunks in a plugin source: which changed lines are on the state path.

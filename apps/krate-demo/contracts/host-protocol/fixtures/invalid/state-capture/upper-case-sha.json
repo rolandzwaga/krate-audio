@@ -1,0 +1,20 @@
+{
+  "$target": "response",
+  "$rejectedAt": "/result/component/sha256",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "result": {
+    "component": {
+      "base64": "AAECAwQ=",
+      "sha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA0123456789ABCDEF01234567",
+      "bytes": 5
+    },
+    "controller": {
+      "base64": "AAECAwQ=",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0123456789abcdef01234567",
+      "bytes": 5
+    },
+    "lastBlock": null
+  }
+}

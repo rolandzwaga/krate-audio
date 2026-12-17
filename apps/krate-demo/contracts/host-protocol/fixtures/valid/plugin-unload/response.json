@@ -1,0 +1,13 @@
+{
+  "$target": "response",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 4,
+  "result": {
+    "steps": [
+      { "step": "panic", "thread": "ui" },
+      { "step": "terminate(controller)", "thread": "ui" },
+      { "step": "terminate(component)", "thread": "ui" }
+    ]
+  }
+}

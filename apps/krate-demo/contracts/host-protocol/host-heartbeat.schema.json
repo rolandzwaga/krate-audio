@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:host-heartbeat",
+  "$comment": "host.heartbeat, every 250 ms from the IPC thread (specs/krate-demo-phase5/spec.md DS11, FR-085, FR-086; plan.md sections 3.5 and 3.6). Nanosecond times and 64-bit counters are decimal strings. uiBusyWith names the UI-thread request in progress; the shutdown chain entered on end of file or a framing error has no request, so its method is stdin_closed / framing_error and its id null (plan.md section 3.20).",
+  "$defs": {
+    "uiBusyWith": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["method", "id", "startedNs"],
+      "properties": {
+        "method": {
+          "anyOf": [
+            { "$ref": "urn:krate-demo:host-protocol:v1:host-ready#/$defs/methodName" },
+            { "enum": ["stdin_closed", "framing_error"] }
+          ]
+        },
+        "id": { "type": ["integer", "null"], "minimum": 0 },
+        "startedNs": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/decimalString" }
+      }
+    },
+    "notification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "method", "params"],
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "protocol": { "const": 1 },
+        "method": { "const": "host.heartbeat" },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["seq", "nowNs", "audioBlock", "uiPumpNs", "uiBusyWith"],
+          "properties": {
+            "seq": { "type": "integer", "minimum": 0 },
+            "nowNs": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/decimalString" },
+            "audioBlock": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/decimalString" },
+            "uiPumpNs": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/decimalString" },
+            "uiBusyWith": { "$ref": "#/$defs/uiBusyWith" }
+          }
+        }
+      }
+    }
+  }
+}

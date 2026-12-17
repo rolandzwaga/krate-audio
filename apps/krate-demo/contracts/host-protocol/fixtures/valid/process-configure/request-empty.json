@@ -1,0 +1,8 @@
+{
+  "$target": "request",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 6,
+  "method": "process.configure",
+  "params": {}
+}

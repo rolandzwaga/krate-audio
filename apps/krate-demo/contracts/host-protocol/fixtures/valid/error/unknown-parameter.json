@@ -1,0 +1,11 @@
+{
+  "$target": "error",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "error": {
+    "code": -32007,
+    "message": "unknown_parameter test",
+    "data": { "name": "unknown_parameter", "path": "/params/id", "id": 99 }
+  }
+}

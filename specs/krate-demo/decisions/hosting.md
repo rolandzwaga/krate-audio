@@ -7,12 +7,12 @@ host (plan §7.1)") with the measured one (FR-071). Every Option A cell cites a 
 `specs/krate-demo/probes/results.md`, a repo `file:line` or a doc URL with its version; "not verified" is not allowed
 there. Every Option B cell cites a doc URL with its version (Carla: also a source URL at a tag or commit), or reads
 `not verified: <reason>`. The in-process extension row reads `has` or `has not` with a URL (FR-084). Rulings take their
-verdicts under FR-083; Q1's `**Mechanism:**` is used only for the verdict `open for the user`. `apps/krate-demo/probes/checks/check-records.mjs` (FR-072) checks this layout.
+verdicts under FR-083; Q1 was ruled by the user on 2026-12-13 (`specs/Krate-demo-roadmap.md` Decisions log Q1) and held on 2026-12-17, so Q1's `**Mechanism:**` is kept as the historical record of the routes weighed before that ruling. `apps/krate-demo/probes/checks/check-records.mjs` (FR-072) checked this layout in Phases 1 and 3; it predates the Q1 ruling and is not re-run.
 
 Draft of 2026-12-13 (task T053): the Option B columns are copied verbatim from `specs/krate-demo/probes/records/P1-24/reaper.md`
 (T037) and `specs/krate-demo/probes/records/P1-24/carla.md` (T038); the Option A cells and the research answers cite
 the headless entries of T051 and repo files re-opened for this draft. A cell, answer or ruling that waits for a lane
-reads `pending: L<n>`; the main loop fills it at "records close" (`specs/krate-demo-phase1/evidence/lanes.md`). Records close ran on 2026-12-14: every lane cell, answer and ruling is filled from the lane entries of results.md; D1 waits for the user's Q1 decision.
+reads `pending: L<n>`; the main loop fills it at "records close" (`specs/krate-demo-phase1/evidence/lanes.md`). Records close ran on 2026-12-14: every lane cell, answer and ruling is filled from the lane entries of results.md; D1 decided per the Q1 ruling.
 
 ## Criteria (plan §7.1)
 
@@ -45,7 +45,7 @@ resets state (P1-10, P1-11). In window mode it opened the editor, and host-origi
 ### R2
 
 Answered by the plan §7.1 comparison under FR-083: the in-process extension row reads `has` for REAPER and for Carla
-(P1-24), so R2 goes to the user with Q1 (verdict "open for the user", below). The exit criterion Q1 also needs (SC-011)
+(P1-24), so R2 goes to the user with Q1 (ruled, below). The exit criterion Q1 also needs (SC-011)
 is met (P1-04).
 
 ### R3

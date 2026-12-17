@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:plugin-edit",
+  "$comment": "plugin.edit, the plugin's own beginEdit / performEdit / endEdit through the host's component handler (specs/krate-demo-phase5/spec.md FR-060, FR-085; plan.md sections 3.5 and 3.17). Only performEdit carries a value; begin and end carry none.",
+  "$defs": {
+    "paramId": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+    "perform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["phase", "id", "value", "thread", "origin"],
+      "properties": {
+        "phase": { "const": "perform" },
+        "id": { "$ref": "#/$defs/paramId" },
+        "value": { "type": "number" },
+        "thread": { "$ref": "urn:krate-demo:host-protocol:v1:host-log#/$defs/thread" },
+        "origin": { "const": "plugin" }
+      }
+    },
+    "beginOrEnd": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["phase", "id", "thread", "origin"],
+      "properties": {
+        "phase": { "enum": ["begin", "end"] },
+        "id": { "$ref": "#/$defs/paramId" },
+        "thread": { "$ref": "urn:krate-demo:host-protocol:v1:host-log#/$defs/thread" },
+        "origin": { "const": "plugin" }
+      }
+    },
+    "notification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "method", "params"],
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "protocol": { "const": 1 },
+        "method": { "const": "plugin.edit" },
+        "params": {
+          "oneOf": [
+            { "$ref": "#/$defs/perform" },
+            { "$ref": "#/$defs/beginOrEnd" }
+          ]
+        }
+      }
+    }
+  }
+}
