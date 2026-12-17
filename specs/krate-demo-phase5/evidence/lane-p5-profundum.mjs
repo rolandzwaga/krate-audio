@@ -268,7 +268,7 @@ async function main(argv) {
   }
 
   // ---- records ----------------------------------------------------------------------------------------------------
-  writeJson(`${OUT}/sockets.json`, { periodMs: SOCKET_PERIOD_MS, method: 'Get-NetTCPConnection / Get-NetUDPEndpoint -OwningProcess', runs: sockets });
+  writeJson(`${OUT}/sockets.json`, { periodMs: SOCKET_PERIOD_MS, method: 'GetExtendedTcpTable / GetExtendedUdpTable owner-PID tables, IPv4 + IPv6 (spec B-16)', runs: sockets });
   record.finishedAt = new Date().toISOString();
   const lanePass = record.checks.every((c) => c.pass);
   // An SC passes only when every check that names it ran and passed, and every lane-wide check (build, warnings,

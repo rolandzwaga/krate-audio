@@ -316,11 +316,25 @@ export function rawCaptureArgs(title, outRaw, region) {
   return ['-nostdin', ...base.slice(0, cut), '-frames:v', String(CAPTURE_FRAMES), '-f', 'rawvideo', '-y', outRaw];
 }
 
+// ffmpeg without blocking the event loop: a live host session's heartbeat watchdog (2 s, DS11 rule 1) runs on it, and
+// a synchronous capture under load held it past the bar (lane W5, 2026-12-18; spec B-16). { status, stderr, error }.
+function runFfmpeg(args) {
+  return new Promise((resolve) => {
+    const child = spawn('ffmpeg', args, { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+    let stderr = '';
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (c) => { if (stderr.length < (16 << 20)) stderr += c; });
+    const guard = setTimeout(() => child.kill(), CAPTURE_TIMEOUT_MS);
+    child.once('error', (error) => { clearTimeout(guard); resolve({ status: null, stderr, error }); });
+    child.once('close', (status) => { clearTimeout(guard); resolve({ status, stderr, error: null }); });
+  });
+}
+
 // One capture of `region` (monitor pixels): the last raw frame as { w, h, rgba } (image.mjs's form, alpha 255).
-function captureRegion(title, region, outRaw) {
+async function captureRegion(title, region, outRaw) {
   const args = rawCaptureArgs(title, outRaw, region);
   if (fs.existsSync(outRaw)) fs.rmSync(outRaw);
-  const r = spawnSync('ffmpeg', args, { encoding: 'utf8', windowsHide: true, timeout: CAPTURE_TIMEOUT_MS, maxBuffer: 16 << 20 });
+  const r = await runFfmpeg(args);
   const w = region.w - (region.w % 2);
   const h = region.h - (region.h % 2);
   const frameBytes = w * h * 4;
@@ -440,13 +454,14 @@ export async function sc022HostOriginatedChanges({
       grec.before = await host.getParameter(g.semanticId);
       if (Math.abs(grec.before - g.value) < 1e-6) throw new Error(`${g.semanticId} already holds ${g.value}: no change to see`);
 
-      const shots = g.controls.map((c) => {
+      const shots = [];
+      for (const c of g.controls) {
         const region = { x: client.x + c.rect.x, y: client.y + c.rect.y, w: c.rect.width, h: c.rect.height };
         const raw = path.join(work, `${slug(c.name)}.raw`);
-        const nc1 = captureRegion(title, region, raw);
-        const nc2 = captureRegion(title, region, raw);
-        return { c, region, raw, nc1, nc2 };
-      });
+        const nc1 = await captureRegion(title, region, raw);
+        const nc2 = await captureRegion(title, region, raw);
+        shots.push({ c, region, raw, nc1, nc2 });
+      }
 
       const stats = await host.stats();
       const atSample = Number(stats.samples) + Math.round(AHEAD_S * sampleRate);
@@ -466,7 +481,7 @@ export async function sc022HostOriginatedChanges({
       await sleep(REDRAW_MS);
 
       for (const s of shots) {
-        const after = captureRegion(title, s.region, s.raw);
+        const after = await captureRegion(title, s.region, s.raw);
         const base = path.join(cropsDir, slug(s.c.name));
         const crops = { nc1: writeCrop(s.nc1, `${base}-nc1.png`), nc2: writeCrop(s.nc2, `${base}-nc2.png`),
           after: writeCrop(after, `${base}-after.png`) };

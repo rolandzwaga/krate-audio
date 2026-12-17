@@ -1055,8 +1055,9 @@ Gate cases run through `node tools/run-gate.js --share 4 --filter '<filter>' kra
 - **SC-028 (no update check, seeds kept).** Lane W5, with the `update_state.json` seed whose `last_check_epoch` the
   adapter wrote as the session start time (DS8, FR-108; the record shows the written epoch within 60 s of the
   session's start time): (1) no connection: from `host.ready` until exit, the lane samples the host process's sockets
-  every 100 ms with `Get-NetTCPConnection -OwningProcess <pid>` and `Get-NetUDPEndpoint -OwningProcess <pid>` (the
-  NetTCPIP module 1.0.0.0 on the dev box; both cmdlets list an `OwningProcess` parameter), PID from `host.ready`
+  every 100 ms by reading the owner-PID tables `GetExtendedTcpTable` (`TCP_TABLE_OWNER_PID_ALL`) and
+  `GetExtendedUdpTable` (`UDP_TABLE_OWNER_PID`), IPv4 and IPv6, the tables `Get-NetTCPConnection` /
+  `Get-NetUDPEndpoint -OwningProcess` and `netstat -ano` report (B-16), PID from `host.ready`
   (FR-081), and every sample holds 0 TCP connections and 0 UDP endpoints other than loopback; (2) the seeded file has
   the same SHA-256 before and after the session, as recorded in the session record. Sampling can miss a connection
   shorter than 100 ms, so (2) stays as the second check and the record states the sampling period. A vitest gate case
@@ -1511,3 +1512,16 @@ the corrections were ruled by the main loop on the plan's recommendation (CI plu
   cases (`records/lane-t5/result.json`, `runnerSelectsProfundum: true`), so the lane timed both through the PD14 route
   (`pin-perf-cores.ps1`, one case per input file), as its header records (`lane-t5-cpu.mjs:36-45`), and passed. FR-134
   now states that route; FR-120's tags are unchanged. [FR-134, SC-019]
+- B-16 (lane W5 re-run, 2026-12-18; ruled by the main loop): SC-028 named `Get-NetTCPConnection` /
+  `Get-NetUDPEndpoint -OwningProcess` as its method. The cmdlet pair (CIM) cannot hold the 100 ms bar: about 190 ms
+  per pair in one warm pwsh, about 850 ms in each of the eight samplers remediation e2 ran while a lane case ran, so
+  the re-run read intervals of 449 and 462 ms (`records/lane-w5/cases`), and the samplers' load stretched two
+  synchronous ddagrab captures past the adapter's 2 s heartbeat bar (DS11 rule 1), which ended the SC-022 session as
+  `hung` while the host kept answering heartbeats (its protocol log). The lane now reads the same owner-PID tables
+  through `GetExtendedTcpTable` / `GetExtendedUdpTable` (IPv4 and IPv6) in one pwsh process (`lane-common.mjs`
+  `SAMPLER_CSHARP`), well under 1 ms per read, on 50 ms deadlines; the bar (100 ms, 0 non-loopback rows) is
+  unchanged. A check that opened a 0.0.0.0 TCP listener, a loopback connection, a `::1` listener and UDP endpoints
+  on 0.0.0.0 and `::1` in one process listed every row the cmdlets listed, flagged the two 0.0.0.0 rows, and read
+  60 samples with a 66 ms maximum interval; the cmdlets' one extra row is the `Bound` pseudo-row of a connecting
+  socket, whose connection is its `Established` row. The lane's ffmpeg captures run asynchronously, so a capture
+  never holds the event loop a live session's watchdog runs on. [SC-028]
