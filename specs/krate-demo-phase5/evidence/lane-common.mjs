@@ -109,18 +109,36 @@ function nonLoopbackRows(sample) {
   return rows;
 }
 
-// One pwsh process that warms the NetTCPIP cmdlets, prints READY, reads the PID from stdin, then prints one JSON line per
-// period: { t, alive, tcp: [...], udp: [...], errors: [...] }. "No matching object" (ObjectNotFound) is an empty table;
-// any other error is reported, so a sampler that cannot read the tables never reads as "no sockets".
-function samplerScript(periodMs) {
+// SC-028: no two samples of a process's tables more than periodMs (100 ms) apart. One Get-NetTCPConnection +
+// Get-NetUDPEndpoint pair costs about 190 ms in one warm pwsh and about 275 ms in each of six pwsh processes reading at
+// once (measured on the dev box, 2026-12-18, records/remediate-e2.md), so one sampler read only every 310 to 433 ms
+// (lane W5's first record, sockets-host.json). SAMPLERS processes therefore take turns on absolute deadlines
+// SCHEDULE_FRACTION * periodMs apart (50 ms for 100): sampler k reads at t0 + k * schedule + j * SAMPLERS * schedule
+// (every 400 ms for its ~275 ms read), and a late read never moves a later deadline. Six samplers on 60 ms read a 99 ms
+// worst interval against a 6 s process; eight on 50 ms read 63 and 64 ms in two runs (records/remediate-e2.md). The
+// result states the bar, the schedule and the measured intervals between consecutive samples while the process was
+// alive.
+const SAMPLERS = 8;
+const SCHEDULE_FRACTION = 0.5;
+
+// One pwsh process that warms the NetTCPIP cmdlets, prints READY, reads "<pid> <t0 ms since the epoch>" from stdin,
+// then prints one JSON line per deadline: { t, alive, tcp: [...], udp: [...], errors: [...] }. "No matching object"
+// (ObjectNotFound) is an empty table; any other error is reported, so a sampler that cannot read the tables never reads
+// as "no sockets".
+function samplerScript(phase, scheduleMs) {
   return `
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 Get-NetTCPConnection -OwningProcess 0 -ErrorAction SilentlyContinue | Out-Null
 Get-NetUDPEndpoint -OwningProcess 0 -ErrorAction SilentlyContinue | Out-Null
 [Console]::Out.WriteLine('READY'); [Console]::Out.Flush()
-$target = [int]([Console]::In.ReadLine())
+$start = ([Console]::In.ReadLine()).Trim().Split(' ')
+$target = [int]$start[0]
+$next = [long]$start[1] + ${phase * scheduleMs}
 while ($true) {
+  $wait = $next - [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+  if ($wait -gt 0) { Start-Sleep -Milliseconds $wait }
+  $next += ${SAMPLERS * scheduleMs}
   $t = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
   $errs = @()
   $tcpErr = $null; $udpErr = $null
@@ -132,21 +150,18 @@ while ($true) {
   $alive = [bool](Get-Process -Id $target -ErrorAction SilentlyContinue)
   $line = ConvertTo-Json -Compress -Depth 5 ([ordered]@{ t = $t; alive = $alive; tcp = $tcp; udp = $udp; errors = $errs })
   [Console]::Out.WriteLine($line); [Console]::Out.Flush()
-  Start-Sleep -Milliseconds ${Math.max(1, Math.round(periodMs))}
 }
 `;
 }
 
-// Starts the sampler and resolves once it is warm: { setPid(pid), stop() }. stop() resolves the result object.
-function startSampler(periodMs) {
-  const encoded = Buffer.from(samplerScript(periodMs), 'utf16le').toString('base64');
+// One sampler process; resolves once it is warm: { start(line), stop() }. stop() resolves { samples, errors }.
+function spawnSamplerProcess(script) {
+  const encoded = Buffer.from(script, 'utf16le').toString('base64');
   const child = spawn('pwsh', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], {
     windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
   });
   const samples = [];
   const errors = [];
-  let pid = null;
-  let pidAt = null;
   let buffer = '';
   let stderr = '';
   let exited = false;
@@ -154,26 +169,12 @@ function startSampler(periodMs) {
   return new Promise((resolve) => {
     let ready = false;
     const api = {
-      setPid(p) { pid = p; pidAt = Date.now(); child.stdin.write(`${p}\n`); },
+      start(line) { child.stdin.write(`${line}\n`); },
       async stop() {
         if (!exited) child.kill();
         await exitedPromise;
         if (stderr.trim() !== '') errors.push(`stderr: ${stderr.trim()}`);
-        const rows = samples.flatMap(nonLoopbackRows);
-        for (const s of samples) for (const e of s.errors ?? []) errors.push(`t=${s.t}: ${e}`);
-        const live = samples.filter((s) => s.alive);
-        const gaps = samples.slice(1).map((s, i) => s.t - samples[i].t);
-        return {
-          pid,
-          periodMs,
-          samples,
-          samplesWhileAlive: live.length,
-          firstSampleAfterSpawnMs: samples.length && pidAt !== null ? samples[0].t - pidAt : null,
-          measuredIntervalMs: gaps.length ? { mean: gaps.reduce((a, b) => a + b, 0) / gaps.length, max: Math.max(...gaps) } : null,
-          nonLoopbackRows: rows.length,
-          nonLoopback: rows,
-          errors,
-        };
+        return { samples, errors };
       },
     };
     child.stdout.setEncoding('utf8');
@@ -200,9 +201,56 @@ function startSampler(periodMs) {
   });
 }
 
-// Samples pid's TCP connections and UDP endpoints every periodMs until until() is true. Resolves { pid, periodMs,
-// samples, samplesWhileAlive, firstSampleAfterSpawnMs, measuredIntervalMs, nonLoopbackRows (the count),
-// nonLoopback (the rows), errors }. A lane fails on nonLoopbackRows > 0 or any error.
+// Starts the SAMPLERS processes and resolves once all are warm, so a caller starts it BEFORE spawning the process it
+// watches: { setPid(pid), stop() }. setPid starts the deadlines at once. stop() resolves { pid, periodMs (the bar),
+// scheduleMs, samplers, samples (merged, by time), samplesWhileAlive, firstSampleAfterSpawnMs, measuredIntervalMs
+// ({ min, median, mean, max } between consecutive samples while alive), intervalsOverPeriod, nonLoopbackRows (the
+// count), nonLoopback (the rows), errors }. A lane fails on samplesWhileAlive 0, intervalsOverPeriod > 0,
+// nonLoopbackRows > 0 or any error.
+export async function startSampler(periodMs) {
+  const scheduleMs = Math.max(1, Math.floor(periodMs * SCHEDULE_FRACTION));
+  const processes = await Promise.all(
+    Array.from({ length: SAMPLERS }, (_, phase) => spawnSamplerProcess(samplerScript(phase, scheduleMs))));
+  let pid = null;
+  let pidAt = null;
+  return {
+    setPid(p) {
+      pid = p;
+      pidAt = Date.now();
+      for (const proc of processes) proc.start(`${p} ${pidAt}`);
+    },
+    async stop() {
+      const parts = await Promise.all(processes.map((proc) => proc.stop()));
+      const samples = parts.flatMap((part) => part.samples).sort((a, b) => a.t - b.t);
+      const errors = parts.flatMap((part) => part.errors);
+      const rows = samples.flatMap(nonLoopbackRows);
+      for (const s of samples) for (const e of s.errors ?? []) errors.push(`t=${s.t}: ${e}`);
+      const live = samples.filter((s) => s.alive);
+      const gaps = live.slice(1).map((s, i) => s.t - live[i].t);
+      const sorted = [...gaps].sort((a, b) => a - b);
+      return {
+        pid,
+        periodMs,
+        scheduleMs,
+        samplers: SAMPLERS,
+        samples,
+        samplesWhileAlive: live.length,
+        firstSampleAfterSpawnMs: samples.length && pidAt !== null ? samples[0].t - pidAt : null,
+        measuredIntervalMs: gaps.length
+          ? { min: sorted[0], median: sorted[Math.floor(sorted.length / 2)],
+            mean: gaps.reduce((a, b) => a + b, 0) / gaps.length, max: sorted[sorted.length - 1] }
+          : null,
+        intervalsOverPeriod: gaps.filter((g) => g > periodMs).length,
+        nonLoopbackRows: rows.length,
+        nonLoopback: rows,
+        errors,
+      };
+    },
+  };
+}
+
+// Samples pid's TCP connections and UDP endpoints until until() is true (startSampler's result). The samplers warm
+// before the first read, so a process watched from its spawn needs startSampler itself.
 export async function sampleSockets(pid, { periodMs = 100, until }) {
   if (typeof until !== 'function') throw new Error('sampleSockets: until() missing');
   const sampler = await startSampler(periodMs);

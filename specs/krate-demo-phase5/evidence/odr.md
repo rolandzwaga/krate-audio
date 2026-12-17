@@ -223,3 +223,27 @@ added (`fixture_received_record.h`, `fixture_processor.{h,cpp}`, `fixture_voice_
 | `WindowSettingsScope` | `host/tests/window_test.cpp:101` anonymous namespace in <anonymous> (internal linkage) | none | Internal linkage (anonymous namespace): no other TU can collide. Clear. |
 | `WindowUiCall` | `host/tests/window_test.cpp:169` anonymous namespace in <anonymous> (internal linkage) | none | Internal linkage (anonymous namespace): no other TU can collide. Clear. |
 | `WriterPhase` | `host/src/process_loop.cpp:183` nested: Krate::DemoHost::ProcessLoop::Impl | none | Class-nested: `Krate::DemoHost::ProcessLoop::Impl::WriterPhase`; its enclosing class is recorded clear. Clear. |
+
+## Addendum 2 (remediation, 2026-12-18): the names added after the first addendum
+
+The compliance check found two names the first addendum predates, both added with the spec B-7 fix
+(`KrateDemoHost_SetReplyNamesTheCarryingBlock`): `FoldHold` and `SeamGuard`. The FR-035 fix of this remediation adds two
+more: `AppliedParam` (the block's applied param entries, held until its `process()` returned) and
+`ParamOrderProbeProcessor` (the watched `process()` of `KrateDemoHost_MirrorFollowsCarryingProcess`).
+
+- **Inventory:** the same three passes on the working tree: `node specs/krate-demo-phase5/evidence/odr-inventory-names.mjs .`
+  (`F:/tmp/gate/p5rem2-odr-names.json`), then `odr-inventory-scope.mjs` (`F:/tmp/gate/p5rem2-odr-scope.json`). They
+  report these four names and nine Phase 3 names of `fixture_test_support.h` (`existedAtHead: true` there, outside this
+  phase, as in the first addendum). `FoldHold` and `SeamGuard` also read `existedAtHead: true`, because HEAD now holds
+  the B-7 commit; they are Phase 5 names all the same and are recorded here by hand, from the scope pass.
+- **Grep (rule 11), per name:** `grep -rnw "<Name>" dsp plugins tests tools apps --include=*.h --include=*.hpp
+  --include=*.cpp --exclude-dir=node_modules`. Every hit is in the declaring file; no other type declaration exists.
+- **Result:** no collision. `node tools/lint-odr.js` after the change: `lint-odr: OK — 1160 definitions scanned, no
+  cross-file name collisions.`
+
+| Name | Declared at (`apps/krate-demo/`-relative) and scope | Other type declarations of the name (rule-11 grep) | Verdict |
+|---|---|---|---|
+| `AppliedParam` | `host/src/process_loop.cpp:216` nested: Krate::DemoHost::ProcessLoop::Impl | none (4 word hits, all in `process_loop.cpp`: :216, :259, :1365, :1395) | Class-nested: `Krate::DemoHost::ProcessLoop::Impl::AppliedParam`; its enclosing class is recorded clear. Clear. |
+| `FoldHold` | `host/tests/param_test.cpp:98` anonymous namespace in <anonymous> (internal linkage) | none (5 word hits, all in `param_test.cpp`: :98, :104, :106, :112, :577) | Internal linkage (anonymous namespace): no other TU can collide. Clear. |
+| `ParamOrderProbeProcessor` | `host/tests/param_test.cpp:337` anonymous namespace in <anonymous> (internal linkage) | none (3 word hits, all in `param_test.cpp`: :337, :339, :380) | Internal linkage (anonymous namespace): no other TU can collide. Clear. |
+| `SeamGuard` | `host/tests/param_test.cpp:570` function-local (no linkage) | none (2 word hits, both in `param_test.cpp`: :570, :571) | Function-local: no linkage. Clear. |

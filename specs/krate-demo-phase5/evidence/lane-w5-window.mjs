@@ -26,6 +26,9 @@
 // with KRATE_DEMO_PROFUNDUM_VST3 set and the test exe's sockets sampled every 100 ms; `npm run test:host --
 // tests/host-real/host-window.test.ts` with KRATE_DEMO_WINDOW_LANE=1; sc022HostOriginatedChanges() (SC-022, with the
 // host's sockets sampled every 100 ms for SC-028 and the seed checks of SC-028 (2)); the listing after and the compare.
+// "Every 100 ms" (SC-028 (1)): lane-common's startSampler, warmed before the watched process is spawned, reads on a
+// 50 ms schedule across eight pwsh samplers; a sampled run passes only with samples while the process was alive and no
+// interval between consecutive samples above 100 ms, and its record states the schedule and the measured intervals.
 //
 // Records: specs/krate-demo-phase5/evidence/records/lane-w5/ (result.json with pass / fail per SC, binaries.json,
 // control-rects.json (the rect file and the uidesc lines it was checked against), cases/*.log, sockets-tests-exe.json,
@@ -42,8 +45,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  busyMachine, compareListings, headCommit, listing, PHASE_TREE, RECORDS_DIR, REPO_ROOT, requireTool, sampleSockets,
-  sha256File, writeJson,
+  busyMachine, compareListings, headCommit, listing, PHASE_TREE, RECORDS_DIR, REPO_ROOT, requireTool, sha256File,
+  startSampler, writeJson,
 } from './lane-common.mjs';
 import { openHostSession } from '../../../apps/krate-demo/src/host/index.ts';
 import { spawnHost } from '../../../apps/krate-demo/src/host/launcher.ts';
@@ -104,7 +107,8 @@ const APPLIED_TIMEOUT_MS = 10_000;     // schedule.applied {final: true} naming 
 const REDRAW_MS = 200;                 // after schedule.applied, for the redraw (plan §7.1 SC-022 row)
 const DIFF_TOLERANCE = 8;              // image-pair.mjs countDiff default, the P1-04 method (results.md P1-04 "Check 3")
 const EPOCH_WINDOW_S = 60;             // SC-028: the written epoch within 60 s of the session's start time
-const SOCKET_PERIOD_MS = 100;          // SC-028 sampling period
+const SOCKET_PERIOD_MS = 100;          // SC-028: no two consecutive samples further apart (startSampler's bar)
+const HOST_EXIT_WAIT_MS = 10_000;      // after the session ended, for the host's exit (a hang guard, not a bar)
 
 const rel = (file) => path.relative(REPO_ROOT, file).split(path.sep).join('/');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
@@ -116,28 +120,25 @@ function headSha() {
   return typeof h === 'string' ? h.trim() : h?.sha ?? null;
 }
 
-// Node: process.kill(pid, 0) tests for existence without sending a signal.
-function pidAlive(pid) {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-// lane-common's sampleSockets returns the samples and the count of non-loopback rows; the count is read by its name.
+// lane-common's startSampler returns the samples and the count of non-loopback rows; the count is read by its name.
 function nonLoopbackOf(result) {
   const key = Object.keys(result ?? {}).find((k) => /non.?loopback/i.test(k) && typeof result[k] === 'number');
-  if (key === undefined) throw new Error('sampleSockets returned no non-loopback count');
+  if (key === undefined) throw new Error('startSampler returned no non-loopback count');
   return result[key];
 }
 
-// Starts sampling `pid`'s sockets every 100 ms until `done()`; the promise settles with the sampler's result.
-function startSampling(pid, done) {
-  const sampling = sampleSockets(pid, { periodMs: SOCKET_PERIOD_MS, until: () => done() || !pidAlive(pid) });
-  if (typeof sampling?.then !== 'function') throw new Error('sampleSockets must return a promise');
-  return sampling;
+// SC-028 (1): the run was sampled at all, every 100 ms, and every read of the tables succeeded.
+function samplingHeld(sockets) {
+  return sockets !== null && sockets.samplesWhileAlive > 0 && sockets.intervalsOverPeriod === 0
+    && sockets.errors.length === 0;
+}
+
+// The sampling figures a record states (the samples themselves stay in the sockets-*.json files).
+function samplingFigures(sockets) {
+  if (sockets === null) return null;
+  return { periodMs: sockets.periodMs, scheduleMs: sockets.scheduleMs, samplers: sockets.samplers,
+    samplesWhileAlive: sockets.samplesWhileAlive, measuredIntervalMs: sockets.measuredIntervalMs,
+    intervalsOverPeriod: sockets.intervalsOverPeriod, errors: sockets.errors.length };
 }
 
 // ---- precondition 1: the unlocked interactive desktop ---------------------------------------------------------------
@@ -259,38 +260,38 @@ export function checkControlRects(rects) {
 
 // ---- running a child with its sockets sampled -----------------------------------------------------------------------
 
-// Spawns `argv` (no shell unless `shell`), its output to `logFile`; samples the child's sockets while it runs.
-function runSampled(argv, { cwd = REPO_ROOT, env = process.env, logFile, guardMs, shell = false, sample = true }) {
+// Spawns `argv` (no shell unless `shell`), its output to `logFile`; samples the child's sockets from its spawn to its
+// exit (the samplers are warmed first, so a short run is sampled too).
+async function runSampled(argv, { cwd = REPO_ROOT, env = process.env, logFile, guardMs, shell = false, sample = true }) {
   fs.mkdirSync(path.dirname(logFile), { recursive: true });
+  let sampler = null;
+  let samplingError = null;
+  if (sample) {
+    try {
+      sampler = await startSampler(SOCKET_PERIOD_MS);
+    } catch (err) {
+      samplingError = errText(err);
+    }
+  }
   const out = fs.openSync(logFile, 'w');
   return new Promise((resolve) => {
-    let exited = false;
     let killed = false;
     const child = shell
       ? spawn(argv.join(' '), { cwd, env, shell: true, stdio: ['ignore', out, out], windowsHide: true })
       : spawn(argv[0], argv.slice(1), { cwd, env, stdio: ['ignore', out, out], windowsHide: true });
     const guard = setTimeout(() => { killed = true; child.kill(); }, guardMs);
-    let sampling = null;
-    let samplingError = null;
-    if (sample && child.pid !== undefined) {
-      try {
-        sampling = startSampling(child.pid, () => exited);
-      } catch (err) {
-        samplingError = errText(err);
-      }
-    }
+    if (sampler && child.pid !== undefined) sampler.setPid(child.pid);
     let finished = false;
     const finish = async (code, spawnError) => {
       if (finished) return;   // 'error' and 'close' can both fire
       finished = true;
-      exited = true;
       clearTimeout(guard);
       fs.closeSync(out);
       let sockets = null;
       let nonLoopback = null;
-      if (sampling) {
+      if (sampler) {
         try {
-          sockets = await sampling;
+          sockets = await sampler.stop();
           nonLoopback = nonLoopbackOf(sockets);
         } catch (err) {
           samplingError = errText(err);
@@ -373,14 +374,20 @@ export async function sc022HostOriginatedChanges({
 
   // The launcher wrapper: the spawned host's PID, sampled from spawn until exit (SC-028 (1)); host.ready's PID is
   // compared with it from the protocol log after the session.
+  // The samplers are warmed before the session spawns the host, so the reads start at its spawn.
   let launchedPid = null;
-  let hostExited = false;
-  let sampling = null;
+  let hostExit = null;
+  let sampler = null;
+  try {
+    sampler = await startSampler(SOCKET_PERIOD_MS);
+  } catch (err) {
+    rec.errors.push(`host socket sampler: ${errText(err)}`);
+  }
   const launcher = (exe, args, env) => {
     const child = spawnHost(exe, args, env);
     launchedPid = child.pid ?? null;
-    child.once('exit', () => { hostExited = true; });
-    if (launchedPid !== null) sampling = startSampling(launchedPid, () => hostExited);
+    hostExit = new Promise((resolve) => child.once('exit', resolve));
+    if (sampler && launchedPid !== null) sampler.setPid(launchedPid);
     return child;
   };
 
@@ -491,16 +498,20 @@ export async function sc022HostOriginatedChanges({
 
   // SC-028 (1): the host's sockets, sampled from spawn to exit.
   rec.hostPid = launchedPid;
-  if (sampling) {
+  if (sampler && hostExit !== null) {
     try {
-      const sockets = await sampling;
+      await Promise.race([hostExit, sleep(HOST_EXIT_WAIT_MS)]);
+      const sockets = await sampler.stop();
       writeJson(path.join(outDir, 'sockets-host.json'), { pid: launchedPid, periodMs: SOCKET_PERIOD_MS, sockets });
       rec.hostNonLoopback = nonLoopbackOf(sockets);
+      rec.hostSampling = samplingFigures(sockets);
+      rec.hostSamplingHeld = samplingHeld(sockets);
     } catch (err) {
       rec.errors.push(`host socket sampling: ${errText(err)}`);
     }
   } else {
-    rec.errors.push('the host was never spawned: no socket samples');
+    if (sampler) await sampler.stop();
+    rec.errors.push('the host was never spawned or never sampled: no socket samples');
   }
 
   // The session: its record, protocol log and stderr; host.ready's PID; the seeds (SC-028 (2)); the session dir gone.
@@ -532,8 +543,8 @@ export async function sc022HostOriginatedChanges({
   fs.rmSync(work, { recursive: true, force: true });
 
   rec.pass = rec.errors.length === 0 && rec.controls.length === rects.controls.length && rec.controls.every((c) => c.pass);
-  rec.sc028Pass = rec.hostNonLoopback === 0 && rec.readyPidMatchesSampled && rec.updateSeedKept === true
-    && rec.epochWithinWindow === true;
+  rec.sc028Pass = rec.hostNonLoopback === 0 && rec.hostSamplingHeld === true && rec.readyPidMatchesSampled
+    && rec.updateSeedKept === true && rec.epochWithinWindow === true;
   return rec;
 }
 
@@ -615,13 +626,19 @@ async function main(argv) {
     const row = { name: c.name, sc: c.sc, command: `${rel(TESTS_EXE)} "${c.name}"`, code: r.code, killed: r.killed,
       spawnError: r.spawnError, summary, pid: r.pid, nonLoopback: r.nonLoopback, samplingError: r.samplingError, sockets: r.sockets };
     row.pass = r.code === 0 && summary !== null && r.nonLoopback === 0;
+    row.sampling = samplingFigures(r.sockets);
+    row.samplingHeld = samplingHeld(r.sockets);
     cases.push(row);
-    console.log(`${c.name}: ${row.pass ? 'pass' : 'FAIL'} (exit ${r.code}, non-loopback ${r.nonLoopback})`);
+    console.log(`${c.name}: ${row.pass ? 'pass' : 'FAIL'} (exit ${r.code}, non-loopback ${r.nonLoopback}, `
+      + `${r.sockets?.samplesWhileAlive ?? 0} samples, max interval ${r.sockets?.measuredIntervalMs?.max ?? 'none'} ms)`);
   }
   writeJson(path.join(RECORDS, 'sockets-tests-exe.json'), { periodMs: SOCKET_PERIOD_MS,
     cases: cases.map((c) => ({ name: c.name, pid: c.pid, nonLoopback: c.nonLoopback, samplingError: c.samplingError, sockets: c.sockets })) });
   for (const c of cases) delete c.sockets;
   if (!cases.every((c) => c.pass)) failed.push(`window cases: ${cases.filter((c) => !c.pass).map((c) => c.name).join(', ')}`);
+  if (!cases.every((c) => c.samplingHeld)) {
+    failed.push(`SC-028 sampling (test exe): ${cases.filter((c) => !c.samplingHeld).map((c) => c.name).join(', ')}`);
+  }
 
   // The opt-in vitest window cases (SC-021 zoom steps, SC-025 (2), SC-049 preset-folder half).
   const vitestEnv = { ...process.env, KRATE_DEMO_HOST_EXE: HOST_EXE, KRATE_DEMO_PROFUNDUM_VST3: PROFUNDUM_BUNDLE,
@@ -662,7 +679,9 @@ async function main(argv) {
       'SC-022': { pass: sc022.pass, by: 'sc022HostOriginatedChanges', judgement: 'pending: the main loop fills judgement.md' },
       'SC-025 (2)': { pass: vitestRow.pass, by: 'host-window.test.ts' },
       'SC-027 (W5)': { pass: sc027Pass, identical: compare?.identical ?? null, lines: compare?.lines ?? null, sessionDirRemoved: sc022.sessionDirRemoved },
-      'SC-028': { pass: sc022.sc028Pass && cases.every((c) => c.nonLoopback === 0), periodMs: SOCKET_PERIOD_MS,
+      'SC-028': { pass: sc022.sc028Pass && cases.every((c) => c.nonLoopback === 0 && c.samplingHeld),
+        periodMs: SOCKET_PERIOD_MS, hostSampling: sc022.hostSampling ?? null,
+        testsExeSampling: cases.map((c) => ({ name: c.name, ...c.sampling })),
         hostPid: sc022.hostPid, readyPid: sc022.readyPid, hostNonLoopback: sc022.hostNonLoopback,
         testsExeNonLoopback: cases.map((c) => c.nonLoopback), updateSeed: sc022.updateSeed ?? null,
         sessionStartEpochSeconds: sc022.sessionStartEpochSeconds ?? null, epochWithinWindow: sc022.epochWithinWindow ?? null },
