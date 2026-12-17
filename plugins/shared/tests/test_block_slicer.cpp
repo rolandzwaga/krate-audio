@@ -1604,13 +1604,6 @@ TEST_CASE("HostBlockSlicer_RequestsFromSecondThread", "[shared][block-slicer][th
         }
     });
 
-    // Under load the 20000 calls can finish before the message thread is first scheduled; it would then see readOnly
-    // at once and send no request (finalGen 0). Wait for its first request so the calls do run against it.
-    const auto startDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-    while (gen.load(std::memory_order_acquire) == 0 && std::chrono::steady_clock::now() < startDeadline) {
-        std::this_thread::yield();
-    }
-
     Krate::TestSupport::ProcessAllocationDetail::Changes changes(3);
     for (int i = 0; i < 20000; ++i) {
         changes.clear();

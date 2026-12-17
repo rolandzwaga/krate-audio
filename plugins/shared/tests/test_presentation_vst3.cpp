@@ -43,6 +43,12 @@
 #include <variant>
 #include <vector>
 
+// Unity build: this file's declarations stay in its own namespace (tools/wrap-test-unity.js).
+#ifndef KRATE_UNITY_ID
+#define KRATE_UNITY_ID
+#endif
+namespace { namespace KRATE_UNITY_ID {
+
 #ifndef KRATE_PRESENTATION_WIRE_DIR
 #error "KRATE_PRESENTATION_WIRE_DIR must come from plugins/shared/tests/CMakeLists.txt"
 #endif
@@ -1219,3 +1225,5 @@ TEST_CASE("Presentation_EventReceiverClearedNeverCalled", "[presentation][vst3]"
     rig.provider.emitSelectedTabChanged(3);
     CHECK(receiver.documents().size() == 1);   // a later event reaches no receiver
 }
+
+}} // namespace KRATE_UNITY_ID
