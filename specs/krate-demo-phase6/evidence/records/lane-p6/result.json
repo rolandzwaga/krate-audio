@@ -1,0 +1,284 @@
+{
+  "script": "specs/krate-demo-phase6/evidence/lane-p6-profundum.mjs",
+  "command": "node specs/krate-demo-phase6/evidence/lane-p6-profundum.mjs",
+  "task": "T018 (lane P6; plan §10 row P6)",
+  "startedAt": "2026-12-18T09:30:31.192Z",
+  "head": "d1a97a31d35e5d8d530cd3b16f09cc17ea446641",
+  "phaseBase": "5f5a3311697640d66105cd81307da2247ed5b5d0",
+  "environment": {
+    "trackedChanges": false,
+    "windowsBuild": "10.0.26200",
+    "node": "v24.23.0",
+    "cmake": "cmake version 3.31.3",
+    "installLines": {
+      "VSTWORK_COPY_TO_VST3_FOLDER:BOOL=OFF": 988,
+      "VSTWORK_INSTALL_PRESETS:BOOL=OFF": 991
+    },
+    "configure": null
+  },
+  "sidecar": {
+    "path": "plugins/profundum/demo/metadata.json",
+    "sha256": "1a68624f9ac653f6a1b9ce3bea4b01de8f0b650da47e4cccec449e58eb4cdb4b"
+  },
+  "binaries": {
+    "profundum": {
+      "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
+      "present": true,
+      "size": 5229056,
+      "mtime": "2026-12-18T09:30:46.141Z",
+      "sha256": "370973a42aabfc6d997429448c45f4c107c8eefeec21c0df781f59f332283a7b"
+    },
+    "krateDemoHost": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+      "present": true,
+      "size": 863232,
+      "mtime": "2026-12-18T09:13:51.072Z",
+      "sha256": "398d3aef29bfbef598db6eebf8d27adca6126a061c8f0d69960ae1fcddadf9c4"
+    }
+  },
+  "checks": [
+    {
+      "id": "listing.before",
+      "title": "listing of the system locations taken before the build",
+      "pass": true,
+      "scs": [],
+      "detail": {
+        "code": 0,
+        "error": null,
+        "stdout": "C:\\Users\\scab\\AppData\\Local\\Programs\\Common\\VST3: 36 dirs, 45 files\nC:\\Program Files\\Common Files\\VST3: 4 dirs, 11 files\nC:\\Program Files (x86)\\Common Files\\VST3: absent\nC:\\ProgramData\\Krate Audio: 90 dirs, 681 files\nC:\\Users\\scab\\AppData\\Roaming\\Krate Audio: 9 dirs, 16 files\nC:\\Users\\scab\\Documents\\Krate Audio: 13 dirs, 2 files\n",
+        "stderr": ""
+      }
+    },
+    {
+      "id": "build",
+      "title": "Profundum and krate_demo_host built in build/krate-demo-probes (exit 0, both present)",
+      "pass": true,
+      "scs": [],
+      "detail": {
+        "exitCode": 0,
+        "timedOut": false,
+        "wallMs": 12006,
+        "binaries": {
+          "profundum": {
+            "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
+            "present": true,
+            "size": 5229056,
+            "mtime": "2026-12-18T09:30:46.141Z",
+            "sha256": "370973a42aabfc6d997429448c45f4c107c8eefeec21c0df781f59f332283a7b"
+          },
+          "krateDemoHost": {
+            "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+            "present": true,
+            "size": 863232,
+            "mtime": "2026-12-18T09:13:51.072Z",
+            "sha256": "398d3aef29bfbef598db6eebf8d27adca6126a061c8f0d69960ae1fcddadf9c4"
+          }
+        }
+      }
+    },
+    {
+      "id": "build.warnings",
+      "title": "tools/check-build-warnings.js on the build log exits 0",
+      "pass": true,
+      "scs": [],
+      "detail": {
+        "exitCode": 0,
+        "output": [
+          "check-build-warnings: OK (no warnings in F:\\projects\\iterum\\specs\\krate-demo-phase6\\evidence\\records\\lane-p6\\build.log)"
+        ]
+      }
+    },
+    {
+      "id": "vitest.metadata-profundum",
+      "title": "tests/host-real/metadata-profundum.test.ts: exit 0, every case passed, none skipped",
+      "pass": true,
+      "scs": [
+        "SC-001",
+        "SC-002",
+        "SC-003",
+        "SC-004",
+        "SC-005",
+        "SC-006",
+        "SC-008",
+        "SC-009",
+        "SC-012",
+        "SC-013",
+        "SC-017",
+        "SC-024",
+        "SC-025",
+        "SC-026"
+      ],
+      "detail": {
+        "exitCode": 0,
+        "timedOut": false,
+        "testsLine": "Tests  14 passed (14)"
+      }
+    },
+    {
+      "id": "evidence",
+      "title": "the test wrote plugin-metadata.json, plugin-build.json, generation-report.txt, regeneration.txt, drift-plant.txt to KRATE_DEMO_METADATA_EVIDENCE_DIR",
+      "pass": true,
+      "scs": [],
+      "detail": {
+        "dir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-p6-evidence-o3DfIK",
+        "copied": [
+          "plugin-metadata.json",
+          "plugin-build.json",
+          "generation-report.txt",
+          "regeneration.txt",
+          "drift-plant.txt"
+        ],
+        "missing": [],
+        "notCopied": []
+      }
+    },
+    {
+      "id": "bundle-hash.independent",
+      "title": "the lane's DS4 recomputation equals plugin-build.json bundleSha256 and the snapshot's build.bundleSha256",
+      "pass": true,
+      "scs": [
+        "SC-009"
+      ],
+      "detail": {
+        "recomputed": "29884fa48d26c59636f1ca942f4c6ea8f6e75857eda5e982e4010e24e97f3dfc",
+        "error": null,
+        "pluginBuild": "29884fa48d26c59636f1ca942f4c6ea8f6e75857eda5e982e4010e24e97f3dfc",
+        "snapshot": "29884fa48d26c59636f1ca942f4c6ea8f6e75857eda5e982e4010e24e97f3dfc"
+      }
+    },
+    {
+      "id": "listing",
+      "title": "the system locations are identical before and after the lane (compareListings identical)",
+      "pass": true,
+      "scs": [],
+      "detail": {
+        "after": {
+          "code": 0,
+          "stdout": "C:\\Users\\scab\\AppData\\Local\\Programs\\Common\\VST3: 36 dirs, 45 files\nC:\\Program Files\\Common Files\\VST3: 4 dirs, 11 files\nC:\\Program Files (x86)\\Common Files\\VST3: absent\nC:\\ProgramData\\Krate Audio: 90 dirs, 681 files\nC:\\Users\\scab\\AppData\\Roaming\\Krate Audio: 9 dirs, 16 files\nC:\\Users\\scab\\Documents\\Krate Audio: 13 dirs, 2 files\n",
+          "stderr": ""
+        },
+        "compare": [
+          "identical"
+        ]
+      }
+    },
+    {
+      "id": "sidecar.unchanged",
+      "title": "plugins/profundum/demo/metadata.json unchanged while the lane ran",
+      "pass": true,
+      "scs": [],
+      "detail": {
+        "before": "1a68624f9ac653f6a1b9ce3bea4b01de8f0b650da47e4cccec449e58eb4cdb4b",
+        "after": "1a68624f9ac653f6a1b9ce3bea4b01de8f0b650da47e4cccec449e58eb4cdb4b"
+      }
+    }
+  ],
+  "build": {
+    "command": "\"C:/Program Files/CMake/bin/cmake.exe\" --build build/krate-demo-probes --config Release --target Profundum krate_demo_host -- -m:2 /nr:false",
+    "exitCode": 0,
+    "signal": null,
+    "error": null,
+    "wallMs": 12006,
+    "timedOut": false,
+    "log": "specs/krate-demo-phase6/evidence/records/lane-p6/build.log",
+    "logTail": [
+      "  KrateDSP.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\KrateDSP.lib",
+      "  pluginterfaces.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\pluginterfaces.lib",
+      "  base.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\base.lib",
+      "  vstgui.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\vstgui.lib",
+      "  sdk_common.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk_common.lib",
+      "  vstgui_uidescription.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\vstgui_uidescription.lib",
+      "  vstgui_support.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\vstgui_support.lib",
+      "  sdk_hosting.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk_hosting.lib",
+      "  sdk.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk.lib",
+      "  moduleinfotool.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\moduleinfotool.exe",
+      "  KratePluginsShared.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\KratePluginsShared.lib",
+      "  Building Custom Rule F:/projects/iterum/plugins/profundum/CMakeLists.txt",
+      "  processor.cpp",
+      "  goertzel_bank_simd.cpp",
+      "  controller.cpp",
+      "  harmonic_bar_view.cpp",
+      "  spread_curve_view.cpp",
+      "  offset_ring_knob.cpp",
+      "  morph_indicator_slider.cpp",
+      "  panel_sub_controller.cpp",
+      "  profundum_core.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\profundum_core.lib",
+      "  Generating ../../VST3/Release/Profundum.vst3/Contents/Resources/editor.uidesc",
+      "  [SMTG] Copied F:/projects/iterum/plugins/profundum/resources/editor.uidesc to F:/projects/iterum/build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/Resources/editor.uidesc",
+      "  Building Custom Rule F:/projects/iterum/plugins/profundum/CMakeLists.txt",
+      "  entry.cpp",
+      "  memorystream.cpp",
+      "  dllmain.cpp",
+      "     Creating library F:/projects/iterum/build/krate-demo-probes/lib/Release/Profundum.lib and object F:/projects/iterum/build/krate-demo-probes/lib/Release/Profundum.exp",
+      "  Profundum.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3\\Contents\\x86_64-win\\Profundum.vst3",
+      "  [SMTG] Copy PlugIn.ico and desktop.ini and change their attributes.\t",
+      "MSBuild version 17.14.60+43b635718 for .NET Framework",
+      "  Checking File Globs",
+      "  pluginterfaces.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\pluginterfaces.lib",
+      "  base.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\base.lib",
+      "  sdk_common.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk_common.lib",
+      "  sdk_hosting.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk_hosting.lib",
+      "  krate_demo_host_sdk_glue.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\krate_demo_host_sdk_glue.lib",
+      "  krate_demo_host_platform_glue.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\apps\\krate-demo\\host\\krate_demo_host_platform_glue.dir\\Release\\krate_demo_host_platform_glue.lib",
+      "  krate_demo_host_core.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\krate_demo_host_core.lib",
+      "  krate_demo_host.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe"
+    ]
+  },
+  "vitest": {
+    "command": "npm run test:host -- tests/host-real/metadata-profundum.test.ts",
+    "cwd": "apps/krate-demo",
+    "exitCode": 0,
+    "signal": null,
+    "error": null,
+    "wallMs": 17371,
+    "timedOut": false,
+    "log": "specs/krate-demo-phase6/evidence/records/lane-p6/vitest.log",
+    "testsLine": "Tests  14 passed (14)",
+    "logTail": [
+      "npm notice run krate-demo@0.1.0 test:host",
+      "npm notice run vitest run --config vitest.host.config.ts tests/host-real/metadata-profundum.test.ts",
+      " RUN  v5.1.2 F:/projects/iterum/apps/krate-demo",
+      " Test Files  1 passed (1)",
+      "      Tests  14 passed (14)",
+      "   Start at  10:30:47",
+      "   Duration  16.91s (tests 99%, transform 1%)"
+    ]
+  },
+  "evidence": {
+    "dir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-p6-evidence-o3DfIK",
+    "copied": [
+      "plugin-metadata.json",
+      "plugin-build.json",
+      "generation-report.txt",
+      "regeneration.txt",
+      "drift-plant.txt"
+    ],
+    "missing": [],
+    "notCopied": []
+  },
+  "listingCompare": {
+    "identical": true,
+    "lines": [
+      "identical"
+    ]
+  },
+  "finishedAt": "2026-12-18T09:31:05.137Z",
+  "sc": {
+    "SC-001": "pass",
+    "SC-002": "pass",
+    "SC-003": "pass",
+    "SC-004": "pass",
+    "SC-005": "pass",
+    "SC-006": "pass",
+    "SC-008": "pass",
+    "SC-009": "pass",
+    "SC-012": "pass",
+    "SC-013": "pass",
+    "SC-017": "pass",
+    "SC-024": "pass",
+    "SC-025": "pass",
+    "SC-026": "pass"
+  },
+  "pass": true,
+  "lastLine": "lane-p6-profundum: PASS 8/8 checks (build clean, metadata-profundum green, bundle hash independent, listings identical)"
+}
