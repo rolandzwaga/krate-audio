@@ -1002,6 +1002,8 @@ Does NOT: speak the Presentation API (Phase 12), record video (Phase 9), or vali
 
 ### Phase 6: Plugin Metadata Catalog
 
+**Status: ✅ COMPLETE (PENDING-CI: 1 item(s)) (2026-12-18)** — see specs/krate-demo-phase6/compliance.md
+
 **Spec:** `krate-demo-phase6`
 
 The Plugin metadata provider (plan §4, §6). Krate Audio controls its plugin source and shared framework, so the
