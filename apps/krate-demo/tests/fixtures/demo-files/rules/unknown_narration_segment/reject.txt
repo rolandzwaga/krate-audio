@@ -1,0 +1,20 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 f064f95f4f1e03b1743cce542b1e18fbfc7ce40a68269f2522507bb19925bcee (1155 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR unknown_narration_segment at /segments/1/narrationSegmentId
+  value: "outro_voice"
+  allowed: intro_voice
+  fix: Set `narrationSegmentId` to the `id` of the segment's narration entry, or add that entry.
+  Segment "outro" names narration entry "outro_voice", but no narration entry has that ID.
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Part 0": starts 0 ms, lasts 2000 ms
+  purpose: Show the filter.
+  0 ms  wait  /segments/0/actions/0
+segment outro "Part 1": starts 2000 ms, lasts 2000 ms
+  purpose: Show the filter.
+  0 ms  wait  /segments/1/actions/0

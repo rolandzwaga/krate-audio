@@ -40,7 +40,9 @@ const NINE: readonly Expected[] = [
 ];
 
 const TEN: readonly Expected[] = [...NINE, { dir: 'project', name: 'ProjectManager' }];
-const MARKER_ONLY = NINE.filter((e) => e.dir !== 'host' && e.dir !== 'presentation' && e.dir !== 'metadata');
+const MARKER_ONLY = NINE.filter(
+  (e) => !['host', 'presentation', 'metadata', 'validator', 'engine'].includes(e.dir),
+);
 
 function readEntry(dir: string): string {
   return fs.readFileSync(path.join(SRC_DIR, dir, 'index.ts'), 'utf8');
@@ -70,8 +72,9 @@ describe('SC-013 interfaces', () => {
     const lower = (comment ?? '').toLowerCase();
     expect(lower).toContain((expected.responsibility ?? '').toLowerCase());
     expect(comment).toContain(expected.phase ?? '');
-    // Phase 6 built the metadata provider: its comment describes the built provider (krate-demo-phase6 tasks.md T002).
-    if (expected.dir !== 'metadata') expect(lower).toContain('defines its operations');
+    // Phase 6 built the metadata provider and Phase 7 the validator: their comments describe the built component
+    // (krate-demo-phase6 tasks.md T002, krate-demo-phase7 tasks.md T002). The engine keeps the phrase (Phase 10).
+    if (expected.dir !== 'metadata' && expected.dir !== 'validator') expect(lower).toContain('defines its operations');
   });
 
   it('the marker-only interfaces have exactly the component member', () => {
@@ -79,9 +82,9 @@ describe('SC-013 interfaces', () => {
       'component' | 'generate' | 'readSnapshot' | 'adapterMaps' | 'authoringView' | 'diff' | 'loadPatterns'
     >();
     expectTypeOf<MetadataProvider['component']>().toEqualTypeOf<'metadata'>();
-    expectTypeOf<keyof DemoFileValidator>().toEqualTypeOf<'component'>();
+    expectTypeOf<keyof DemoFileValidator>().toEqualTypeOf<'component' | 'validate' | 'renderText' | 'tables'>();
     expectTypeOf<DemoFileValidator['component']>().toEqualTypeOf<'validator'>();
-    expectTypeOf<keyof ExecutionEngine>().toEqualTypeOf<'component'>();
+    expectTypeOf<keyof ExecutionEngine>().toEqualTypeOf<'component' | 'compile'>();
     expectTypeOf<ExecutionEngine['component']>().toEqualTypeOf<'engine'>();
     expectTypeOf<HostAdapter['component']>().toEqualTypeOf<'host'>();
     expectTypeOf<PresentationAdapter['component']>().toEqualTypeOf<'presentation'>();

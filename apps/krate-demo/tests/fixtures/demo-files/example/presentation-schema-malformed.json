@@ -1,0 +1,9 @@
+{
+  "apiVersion": { "major": 1, "minor": 0 },
+  "pluginId": "example_synth",
+  "schemaRevision": 1,
+  "schemaGeneration": 1,
+  "actionTypes": ["select", "highlight", "clear_highlight"],
+  "capabilities": ["tab_selection", "highlighting"],
+  "highlightStyles": ["demo_focus"]
+}

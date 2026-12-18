@@ -1,0 +1,18 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 f9e8ee99d2004fbeee69694042cd5faccf722670ab895aea8d1ae5c09f15a5b2 (940 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR plugin_mismatch at /pluginId
+  value: "other_synth"
+  allowed: example_synth
+  fix: Set `pluginId` to "example_synth".
+  `pluginId` is "other_synth", but the catalog is for the plugin "example_synth".
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 3000 ms
+  purpose: Show the filter.
+  0 ms to 500 ms  midi play_note  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1

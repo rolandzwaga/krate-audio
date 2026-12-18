@@ -1,0 +1,17 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 21f78964fab05b8b8b3ee3239ee2a492b231499c7ebf30224ddf62151874ceb2 (787 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR duration_out_of_limits at /segments/0/actions/0/durationMs
+  value: 60001
+  allowed: 1..60000
+  fix: Bring the duration into the range `allowed` states.
+  the wait's durationMs is 60001 ms, outside 1 ms to 60000 ms
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 60001 ms
+  purpose: Show the filter.
+  0 ms  wait  /segments/0/actions/0

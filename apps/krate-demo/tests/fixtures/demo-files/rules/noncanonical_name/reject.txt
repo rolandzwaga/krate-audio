@@ -1,0 +1,14 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 a13b648587f60ae64df9ccb6918b78f211ba336a57524c63b41c7bf012bf31f5 (1059 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR noncanonical_name at /segments/0/actions/0/type
+  value: "parameter"
+  allowed: set_parameter, sweep_parameter, wait, midi, load_preset, select_page, presentation, capture_marker
+  fix: Write "type": "set_parameter".
+  "type": "parameter" at "/segments/0/actions/0/type" is an alternative spelling; it is refused, never rewritten. The format spells it "type": "set_parameter".
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline

@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "Example walkthrough",
+  "targetDurationMs": 10000,
+  "demoType": "short_feature_walkthrough",
+  "narration": [
+    {
+      "id": "intro_voice",
+      "demoSegmentId": "intro",
+      "text": "This is the filter of Example Synth.",
+      "estimatedDurationMs": 3000,
+      "pronunciationHints": {
+        "Hz": "hertz"
+      },
+      "deliveryNotes": "Calm and even.",
+      "references": [
+        {
+          "catalog": "filter.cutoff"
+        },
+        {
+          "manual": "filter-section"
+        }
+      ],
+      "needsReview": {
+        "reason": "Check the cutoff wording against the manual."
+      }
+    },
+    {
+      "id": "outro_voice",
+      "demoSegmentId": "outro",
+      "text": "And this is the round bass.",
+      "estimatedDurationMs": 2000
+    }
+  ],
+  "shots": [
+    {
+      "segmentId": "intro",
+      "description": "Close on the filter section."
+    }
+  ],
+  "provenance": {
+    "manualUrl": "https://example.com/example-synth/manual.html",
+    "manualSha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "model": "example-model",
+    "request": "A short walkthrough of the filter."
+  }
+}

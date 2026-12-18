@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "Example walkthrough",
+  "targetDurationMs": 2000,
+  "segments": [
+    {
+      "id": "console",
+      "title": "Part 0",
+      "purpose": "Show the filter.",
+      "documentationReferences": [
+        {
+          "catalog": "filter.cutoff"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "wait",
+          "durationMs": 2000
+        }
+      ],
+      "narrationSegmentId": "console_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "console_voice",
+      "demoSegmentId": "console",
+      "text": "This is the filter.",
+      "estimatedDurationMs": 1000,
+      "references": [
+        {
+          "catalog": "filter.cutoff"
+        }
+      ]
+    }
+  ]
+}

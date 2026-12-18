@@ -3,12 +3,16 @@
 // file with bytes distinct per (kind, key), and by default every kind recorded in dependency order. Paths come from
 // this helper's OWN copy of the FR-020 table, never from the code under test. Phase 6 (specs/krate-demo-phase6/tasks.md
 // T026): plugin-metadata.json is a schema-valid snapshot whose `build` equals plugin-build.json, as recording needs.
+// Phase 7 (specs/krate-demo-phase7/plan.md PD12; tasks.md T033): the validation report is a schema-valid report bound to
+// the fixture's demo.json, snapshot and plugin-build.json, as the record check (FR-062) needs.
 
+import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import type { Snapshot } from '../../src/metadata/types.ts';
 import { canonicalJson } from '../../src/project/canonical.ts';
+import { LIMITS } from '../../src/validator/limits.ts';
 import { createProject } from '../../src/project/index.ts';
 import type { ArtifactEntry, ArtifactKind, ArtifactRef, ProjectManager } from '../../src/project/index.ts';
 import { withEnv } from './cli.ts';
@@ -107,7 +111,16 @@ export interface FixtureProject {
   readonly pathOf: (kind: ArtifactKind, key?: string) => string;
   readonly absPathOf: (kind: ArtifactKind, key?: string) => string;
   readonly writeArtifact: (kind: ArtifactKind, key: string | undefined, bytes: string | Uint8Array) => void;
-  /** Records the entry at its FR-020 path through the project manager. */
+  /**
+   * PD12: a schema-valid validation report as canonical JSON and a final newline, empty outline and findings, judging
+   * the demo file `demoSha256`, its snapshot and build hashes those of the current plugin-metadata and plugin-build.
+   */
+  readonly fixtureReport: (demoSha256: string, valid?: boolean) => string;
+  /**
+   * Records the entry at its FR-020 path through the project manager. For validation-report it first rewrites the
+   * report with `fixtureReport` for the current demo-file, unless the test wrote the report through `writeArtifact`
+   * since the helper's last write (PD12).
+   */
   readonly record: (kind: ArtifactKind, key?: string) => Promise<ArtifactEntry>;
   /** Records RECORD_ORDER in order. */
   readonly recordAll: () => Promise<void>;
@@ -155,15 +168,24 @@ function snapshotBytes(value: unknown): string {
   return `${canonicalJson(value)}\n`;
 }
 
-/** Every hash is a repeated digit (no 32-hex run: the v0 scan, FR-012); the snapshot's class ID is not a v0 UUID. */
-function defaultBytes(kind: ArtifactKind, key: string | undefined, module: string, snapshot: Snapshot): string {
+/**
+ * Every hash is a repeated digit (no 32-hex run: the v0 scan, FR-012); the snapshot's class ID is not a v0 UUID. The
+ * validation report (PD12) is `report()`, the fixture's report for the demo.json written before it.
+ */
+function defaultBytes(
+  kind: ArtifactKind,
+  key: string | undefined,
+  module: string,
+  snapshot: Snapshot,
+  report: () => string,
+): string {
   switch (kind) {
     case 'plugin-build':
       return `${JSON.stringify({ schemaVersion: 1, ...fixtureBuild(module) }, null, 2)}\n`;
     case 'plugin-metadata':
       return snapshotBytes(snapshot);
     case 'validation-report':
-      return '{"verdict":"pass"}';
+      return report();
     default:
       return key === undefined ? `${kind}\n` : `${kind} ${key}\n`;
   }
@@ -182,18 +204,78 @@ export async function buildFixtureProject(root: string, options: FixtureOptions 
   const doc = fixtureDemo(options.provenance);
   const pathOf = (kind: ArtifactKind, key?: string): string => fixturePath(kind, key);
   const absPathOf = (kind: ArtifactKind, key?: string): string => path.join(dir, ...fixturePath(kind, key).split('/'));
-  const writeArtifact = (kind: ArtifactKind, key: string | undefined, bytes: string | Uint8Array): void => {
+  const writeFile = (kind: ArtifactKind, key: string | undefined, bytes: string | Uint8Array): void => {
     const file = absPathOf(kind, key);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, bytes);
   };
+  /** PD12: set when the test writes the report itself; the helper's record then leaves the report as written. */
+  let reportWrittenByTest = false;
+  const writeArtifact = (kind: ArtifactKind, key: string | undefined, bytes: string | Uint8Array): void => {
+    if (kind === 'validation-report') reportWrittenByTest = true;
+    writeFile(kind, key, bytes);
+  };
   const writeDemo = (value: unknown, indent = 2): void => {
-    writeArtifact('demo-file', undefined, `${JSON.stringify(value, null, indent)}\n`);
+    writeFile('demo-file', undefined, `${JSON.stringify(value, null, indent)}\n`);
   };
   const writeSnapshot = (value: unknown): void => {
-    writeArtifact('plugin-metadata', undefined, snapshotBytes(value));
+    writeFile('plugin-metadata', undefined, snapshotBytes(value));
   };
-  const record = (kind: ArtifactKind, key?: string): Promise<ArtifactEntry> => {
+
+  const snapshot = (): Snapshot => (options.snapshot ?? ((s: Snapshot): Snapshot => s))(fixtureSnapshot(module));
+
+  /** The SHA-256 of the file of an unkeyed kind, undefined when it cannot be read. */
+  const fileSha256 = (kind: ArtifactKind): string | undefined => {
+    try {
+      return createHash('sha256').update(fs.readFileSync(absPathOf(kind))).digest('hex');
+    } catch {
+      return undefined;
+    }
+  };
+  /** The current entry's SHA-256 of an unkeyed kind, else its file's (PD12). */
+  const currentSha256 = (kind: ArtifactKind): string =>
+    pm.entries().find((e) => e.kind === kind && e.key === undefined)?.sha256 ?? fileSha256(kind) ?? '0'.repeat(64);
+  /** plugin-build.json's pluginVersion and bundleSha256 as on disk, else the values the fixture writes. */
+  const currentBuild = (): { readonly pluginVersion: string; readonly bundleSha256: string } => {
+    const fallback = fixtureBuild(module);
+    let value: unknown;
+    try {
+      value = JSON.parse(fs.readFileSync(absPathOf('plugin-build'), 'utf8'));
+    } catch {
+      return fallback;
+    }
+    if (typeof value !== 'object' || value === null) return fallback;
+    const build = value as Readonly<Record<string, unknown>>;
+    return {
+      pluginVersion: typeof build.pluginVersion === 'string' ? build.pluginVersion : fallback.pluginVersion,
+      bundleSha256: typeof build.bundleSha256 === 'string' ? build.bundleSha256 : fallback.bundleSha256,
+    };
+  };
+  const fixtureReport = (demoSha256: string, valid = true): string => {
+    const plugin = snapshot().plugin;
+    const demoFile = absPathOf('demo-file');
+    const demoBytes = fs.existsSync(demoFile) ? fs.statSync(demoFile).size : 0;
+    const report = {
+      schemaVersion: 1,
+      valid,
+      demoFile: { sha256: demoSha256, bytes: demoBytes },
+      snapshot: { sha256: currentSha256('plugin-metadata'), pluginId: plugin.id, pluginVersion: plugin.version },
+      pluginBuild: currentBuild(),
+      limits: { ...LIMITS },
+      runConfiguration: { sampleRate: 48000, blockSize: 512, channels: 'stereo' },
+      outline: [],
+      findings: [],
+      omittedFindings: 0,
+      reviewItems: [],
+      conditionsNotChecked: [],
+    };
+    return `${canonicalJson(report)}\n`;
+  };
+
+  const record = async (kind: ArtifactKind, key?: string): Promise<ArtifactEntry> => {
+    if (kind === 'validation-report' && !reportWrittenByTest) {
+      writeFile(kind, undefined, fixtureReport(currentSha256('demo-file')));
+    }
     const at = fixturePath(kind, key);
     return pm.record(key === undefined ? { kind, path: at } : { kind, key, path: at });
   };
@@ -201,12 +283,11 @@ export async function buildFixtureProject(root: string, options: FixtureOptions 
     for (const ref of RECORD_ORDER) await record(ref.kind, ref.key);
   };
 
-  const snapshot = (): Snapshot => (options.snapshot ?? ((s: Snapshot): Snapshot => s))(fixtureSnapshot(module));
-
   writeDemo(doc);
   for (const ref of RECORD_ORDER) {
     if (ref.kind === 'demo-file') continue;
-    writeArtifact(ref.kind, ref.key, defaultBytes(ref.kind, ref.key, module, snapshot()));
+    const report = (): string => fixtureReport(currentSha256('demo-file'));
+    writeFile(ref.kind, ref.key, defaultBytes(ref.kind, ref.key, module, snapshot(), report));
   }
 
   const mode = options.record ?? 'all';
@@ -228,6 +309,7 @@ export async function buildFixtureProject(root: string, options: FixtureOptions 
     pathOf,
     absPathOf,
     writeArtifact,
+    fixtureReport,
     record,
     recordAll,
     manifestBytes: () => fs.readFileSync(path.join(dir, 'project.json')),

@@ -1,0 +1,407 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": {
+    "name": "krate-demo",
+    "version": "0.1.0"
+  },
+  "plugin": {
+    "id": "example_synth",
+    "name": "Example Synth",
+    "vendor": "Example Vendor",
+    "category": "Instrument",
+    "classId": "8F3C2A1D4B5E6F708192A3B4C5D6E7F8",
+    "version": "1.2.0.0"
+  },
+  "build": {
+    "module": "C:\\Example\\ExampleSynth.vst3",
+    "pluginVersion": "1.2.0.0",
+    "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+  },
+  "sources": {
+    "sidecarSha256": "6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a",
+    "patterns": [
+      {
+        "id": "pattern.chord_stab",
+        "sha256": "7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b"
+      },
+      {
+        "id": "pattern.low_pulse",
+        "sha256": "8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c"
+      }
+    ]
+  },
+  "authoring": {
+    "plugin": {
+      "id": "example_synth",
+      "name": "Example Synth",
+      "vendor": "Example Vendor",
+      "version": "1.2.0.0"
+    },
+    "parameters": [
+      {
+        "id": "filter.cutoff",
+        "name": "Cutoff",
+        "description": "The filter's cutoff frequency.",
+        "type": "continuous",
+        "normalizedRange": [0, 1],
+        "defaultNormalizedValue": 0.5,
+        "displayUnit": "Hz",
+        "displayFormat": {
+          "kind": "table",
+          "default": "632",
+          "points": [
+            { "normalizedValue": 0, "display": "20" },
+            { "normalizedValue": 0.1, "display": "40" },
+            { "normalizedValue": 0.2, "display": "80" },
+            { "normalizedValue": 0.3, "display": "159" },
+            { "normalizedValue": 0.4, "display": "317" },
+            { "normalizedValue": 0.5, "display": "632" },
+            { "normalizedValue": 0.6, "display": "1262" },
+            { "normalizedValue": 0.7, "display": "2518" },
+            { "normalizedValue": 0.8, "display": "5024" },
+            { "normalizedValue": 0.9, "display": "10024" },
+            { "normalizedValue": 1, "display": "20000" }
+          ]
+        },
+        "isAutomatable": true,
+        "isReadOnly": false,
+        "page": "page.filter",
+        "section": "Filter",
+        "relatedParameterIds": ["filter.resonance"],
+        "documentationSectionIds": ["filter-cutoff"]
+      },
+      {
+        "id": "filter.resonance",
+        "name": "Resonance",
+        "description": "How strongly the filter rings at its cutoff.",
+        "type": "continuous",
+        "normalizedRange": [0, 1],
+        "defaultNormalizedValue": 0.2,
+        "displayUnit": "%",
+        "displayFormat": {
+          "kind": "table",
+          "default": "20",
+          "points": [
+            { "normalizedValue": 0, "display": "0" },
+            { "normalizedValue": 0.1, "display": "10" },
+            { "normalizedValue": 0.2, "display": "20" },
+            { "normalizedValue": 0.3, "display": "30" },
+            { "normalizedValue": 0.4, "display": "40" },
+            { "normalizedValue": 0.5, "display": "50" },
+            { "normalizedValue": 0.6, "display": "60" },
+            { "normalizedValue": 0.7, "display": "70" },
+            { "normalizedValue": 0.8, "display": "80" },
+            { "normalizedValue": 0.9, "display": "90" },
+            { "normalizedValue": 1, "display": "100" }
+          ]
+        },
+        "isAutomatable": true,
+        "isReadOnly": false,
+        "page": "page.filter",
+        "section": "Filter",
+        "relatedParameterIds": ["filter.cutoff"],
+        "documentationSectionIds": ["filter-resonance"]
+      },
+      {
+        "id": "amp.level",
+        "name": "Level",
+        "description": "The output level of the voice.",
+        "type": "continuous",
+        "normalizedRange": [0, 1],
+        "defaultNormalizedValue": 0.8,
+        "displayUnit": "dB",
+        "displayFormat": {
+          "kind": "table",
+          "default": "-3.9",
+          "points": [
+            { "normalizedValue": 0, "display": "-inf" },
+            { "normalizedValue": 0.1, "display": "-40.0" },
+            { "normalizedValue": 0.2, "display": "-28.0" },
+            { "normalizedValue": 0.3, "display": "-20.9" },
+            { "normalizedValue": 0.4, "display": "-15.9" },
+            { "normalizedValue": 0.5, "display": "-12.0" },
+            { "normalizedValue": 0.6, "display": "-8.9" },
+            { "normalizedValue": 0.7, "display": "-6.2" },
+            { "normalizedValue": 0.8, "display": "-3.9" },
+            { "normalizedValue": 0.9, "display": "-1.8" },
+            { "normalizedValue": 1, "display": "0.0" }
+          ]
+        },
+        "isAutomatable": true,
+        "isReadOnly": false,
+        "page": "page.main",
+        "section": "Amplifier",
+        "documentationSectionIds": ["amp-level"]
+      },
+      {
+        "id": "env.attack",
+        "name": "Attack",
+        "description": "How long a note takes to reach full level.",
+        "type": "continuous",
+        "normalizedRange": [0, 1],
+        "defaultNormalizedValue": 0.1,
+        "displayUnit": "ms",
+        "displayFormat": {
+          "kind": "table",
+          "default": "10",
+          "points": [
+            { "normalizedValue": 0, "display": "1" },
+            { "normalizedValue": 0.1, "display": "10" },
+            { "normalizedValue": 0.2, "display": "25" },
+            { "normalizedValue": 0.3, "display": "50" },
+            { "normalizedValue": 0.4, "display": "90" },
+            { "normalizedValue": 0.5, "display": "150" },
+            { "normalizedValue": 0.6, "display": "250" },
+            { "normalizedValue": 0.7, "display": "400" },
+            { "normalizedValue": 0.8, "display": "650" },
+            { "normalizedValue": 0.9, "display": "1000" },
+            { "normalizedValue": 1, "display": "2000" }
+          ]
+        },
+        "isAutomatable": true,
+        "isReadOnly": false,
+        "page": "page.main",
+        "section": "Envelope",
+        "documentationSectionIds": ["env-attack"]
+      },
+      {
+        "id": "osc.wave",
+        "name": "Wave",
+        "description": "The oscillator's waveform.",
+        "type": "enumerated",
+        "normalizedRange": [0, 1],
+        "defaultNormalizedValue": 0,
+        "displayUnit": "",
+        "displayFormat": {
+          "kind": "values"
+        },
+        "isAutomatable": true,
+        "isReadOnly": false,
+        "stepCount": 3,
+        "values": [
+          { "index": 0, "name": "Sine", "normalizedValue": 0 },
+          { "index": 1, "name": "Triangle", "normalizedValue": 0.3333333333333333 },
+          { "index": 2, "name": "Saw", "normalizedValue": 0.6666666666666666 },
+          { "index": 3, "name": "Square", "normalizedValue": 1 }
+        ],
+        "page": "page.main",
+        "section": "Oscillator",
+        "relatedParameterIds": ["osc.octave"],
+        "documentationSectionIds": ["osc-wave"]
+      },
+      {
+        "id": "osc.octave",
+        "name": "Octave",
+        "description": "The oscillator's pitch offset, in fine steps.",
+        "type": "discrete",
+        "normalizedRange": [0, 1],
+        "defaultNormalizedValue": 0.5,
+        "displayUnit": "st",
+        "displayFormat": {
+          "kind": "table",
+          "default": "0",
+          "points": [
+            { "normalizedValue": 0, "display": "-36" },
+            { "normalizedValue": 0.1, "display": "-28.8" },
+            { "normalizedValue": 0.2, "display": "-21.6" },
+            { "normalizedValue": 0.3, "display": "-14.4" },
+            { "normalizedValue": 0.4, "display": "-7.2" },
+            { "normalizedValue": 0.5, "display": "0" },
+            { "normalizedValue": 0.6, "display": "7.2" },
+            { "normalizedValue": 0.7, "display": "14.4" },
+            { "normalizedValue": 0.8, "display": "21.6" },
+            { "normalizedValue": 0.9, "display": "28.8" },
+            { "normalizedValue": 1, "display": "36" }
+          ]
+        },
+        "isAutomatable": true,
+        "isReadOnly": false,
+        "stepCount": 300,
+        "page": "page.main",
+        "section": "Oscillator",
+        "relatedParameterIds": ["osc.wave"],
+        "documentationSectionIds": ["osc-octave"]
+      },
+      {
+        "id": "voice.mode",
+        "name": "Voice Mode",
+        "description": "Whether notes play together or one at a time.",
+        "type": "enumerated",
+        "normalizedRange": [0, 1],
+        "defaultNormalizedValue": 0,
+        "displayUnit": "",
+        "displayFormat": {
+          "kind": "values"
+        },
+        "isAutomatable": false,
+        "isReadOnly": false,
+        "stepCount": 1,
+        "values": [
+          { "index": 0, "name": "Poly", "normalizedValue": 0 },
+          { "index": 1, "name": "Mono", "normalizedValue": 1 }
+        ],
+        "page": "page.main",
+        "section": "Voice",
+        "documentationSectionIds": ["voice-mode"]
+      },
+      {
+        "id": "meter.level",
+        "name": "Meter",
+        "description": "The output meter, read-only.",
+        "type": "continuous",
+        "normalizedRange": [0, 1],
+        "defaultNormalizedValue": 0,
+        "displayUnit": "dB",
+        "displayFormat": {
+          "kind": "current",
+          "display": "-inf"
+        },
+        "isAutomatable": false,
+        "isReadOnly": true
+      }
+    ],
+    "pages": [
+      {
+        "id": "page.filter",
+        "name": "Filter",
+        "parameterIds": ["filter.cutoff", "filter.resonance"],
+        "description": "The filter page.",
+        "documentationSectionIds": ["the-filter-page"],
+        "parentPageId": "page.main"
+      },
+      {
+        "id": "page.main",
+        "name": "Main",
+        "parameterIds": ["amp.level", "env.attack", "osc.wave", "osc.octave", "voice.mode"],
+        "description": "The page the editor opens on.",
+        "documentationSectionIds": ["the-main-page"]
+      }
+    ],
+    "features": [
+      {
+        "id": "feature.filter",
+        "name": "Filter",
+        "description": "Shapes the tone by removing the highs above the cutoff.",
+        "relatedParameterIds": ["filter.cutoff", "filter.resonance"],
+        "relatedPageIds": ["page.filter"],
+        "documentationSectionIds": ["filter"],
+        "demonstrationHints": ["Sweep the cutoff while a chord sounds."]
+      },
+      {
+        "id": "feature.oscillator",
+        "name": "Oscillator",
+        "description": "Chooses the waveform and the pitch offset of the voice.",
+        "relatedParameterIds": ["osc.wave", "osc.octave"],
+        "relatedPageIds": ["page.main"],
+        "documentationSectionIds": ["oscillator"]
+      }
+    ],
+    "presets": [
+      {
+        "id": "preset.bass.round",
+        "name": "Round",
+        "category": "Bass",
+        "description": "A round, quiet starting point.",
+        "tags": ["round", "quiet"]
+      },
+      {
+        "id": "preset.pad.wide",
+        "name": "Wide",
+        "category": "Pad",
+        "description": "A slow, open pad.",
+        "useCases": ["A sustained sound under a filter sweep."]
+      }
+    ],
+    "scenarioHints": [
+      {
+        "id": "hint.filter_sweep",
+        "title": "Filter sweep",
+        "description": "Play the pulse and sweep the cutoff up and down.",
+        "relatedFeatureIds": ["feature.filter"],
+        "requiredParameterIds": ["filter.cutoff"],
+        "suggestedMidiPatternId": "pattern.low_pulse",
+        "documentationSectionIds": ["filter"]
+      }
+    ],
+    "patterns": [
+      {
+        "id": "pattern.chord_stab",
+        "name": "Chord stab",
+        "description": "One major chord held for most of a second.",
+        "durationMs": 1000,
+        "events": [
+          { "timeMs": 0, "type": "noteOn", "channel": 0, "note": 60, "velocity": 100 },
+          { "timeMs": 0, "type": "noteOn", "channel": 0, "note": 64, "velocity": 100 },
+          { "timeMs": 0, "type": "noteOn", "channel": 0, "note": 67, "velocity": 100 },
+          { "timeMs": 800, "type": "noteOff", "channel": 0, "note": 60 },
+          { "timeMs": 800, "type": "noteOff", "channel": 0, "note": 64 },
+          { "timeMs": 800, "type": "noteOff", "channel": 0, "note": 67 }
+        ]
+      },
+      {
+        "id": "pattern.low_pulse",
+        "name": "Low pulse",
+        "description": "Two short notes on one low pitch, half a second apart.",
+        "durationMs": 1000,
+        "events": [
+          { "timeMs": 0, "type": "noteOn", "channel": 0, "note": 36, "velocity": 100 },
+          { "timeMs": 400, "type": "noteOff", "channel": 0, "note": 36 },
+          { "timeMs": 500, "type": "noteOn", "channel": 0, "note": 36, "velocity": 90 },
+          { "timeMs": 900, "type": "noteOff", "channel": 0, "note": 36 }
+        ]
+      }
+    ]
+  },
+  "adapter": {
+    "parameters": [
+      { "semanticId": "filter.cutoff", "vstId": 0, "title": "Cutoff" },
+      { "semanticId": "filter.resonance", "vstId": 1, "title": "Resonance" },
+      { "semanticId": "amp.level", "vstId": 2, "title": "Level" },
+      { "semanticId": "env.attack", "vstId": 3, "title": "Attack" },
+      { "semanticId": "osc.wave", "vstId": 4, "title": "Wave" },
+      { "semanticId": "osc.octave", "vstId": 5, "title": "Octave" },
+      { "semanticId": "voice.mode", "vstId": 6, "title": "Voice Mode" },
+      { "semanticId": "meter.level", "vstId": 7, "title": "Meter" }
+    ],
+    "presets": [
+      {
+        "presetId": "preset.bass.round",
+        "path": "C:\\Example\\presets\\Bass\\Round.vstpreset",
+        "sha256": "9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d"
+      },
+      {
+        "presetId": "preset.pad.wide",
+        "path": "C:\\Example\\presets\\Pad\\Wide.vstpreset",
+        "sha256": "aeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeae"
+      }
+    ]
+  },
+  "patterns": [
+    {
+      "id": "pattern.chord_stab",
+      "name": "Chord stab",
+      "description": "One major chord held for most of a second.",
+      "durationMs": 1000,
+      "events": [
+        { "timeMs": 0, "type": "noteOn", "channel": 0, "note": 60, "velocity": 100 },
+        { "timeMs": 0, "type": "noteOn", "channel": 0, "note": 64, "velocity": 100 },
+        { "timeMs": 0, "type": "noteOn", "channel": 0, "note": 67, "velocity": 100 },
+        { "timeMs": 800, "type": "noteOff", "channel": 0, "note": 60 },
+        { "timeMs": 800, "type": "noteOff", "channel": 0, "note": 64 },
+        { "timeMs": 800, "type": "noteOff", "channel": 0, "note": 67 }
+      ]
+    },
+    {
+      "id": "pattern.low_pulse",
+      "name": "Low pulse",
+      "description": "Two short notes on one low pitch, half a second apart.",
+      "durationMs": 1000,
+      "events": [
+        { "timeMs": 0, "type": "noteOn", "channel": 0, "note": 36, "velocity": 100 },
+        { "timeMs": 400, "type": "noteOff", "channel": 0, "note": 36 },
+        { "timeMs": 500, "type": "noteOn", "channel": 0, "note": 36, "velocity": 90 },
+        { "timeMs": 900, "type": "noteOff", "channel": 0, "note": 36 }
+      ]
+    }
+  ]
+}

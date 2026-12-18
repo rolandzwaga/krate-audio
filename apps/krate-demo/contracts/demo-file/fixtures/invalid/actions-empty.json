@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "Example walkthrough",
+  "targetDurationMs": 10000,
+  "demoType": "short_feature_walkthrough",
+  "segments": [
+    {
+      "id": "intro",
+      "title": "Intro",
+      "purpose": "Show the filter.",
+      "documentationReferences": [
+        {
+          "catalog": "filter.cutoff"
+        },
+        {
+          "manual": "filter-section"
+        }
+      ],
+      "startTimeMs": 0,
+      "featureIds": [
+        "feature.filter"
+      ],
+      "entry": {
+        "presetId": "preset.pad.wide",
+        "parameters": [
+          {
+            "parameterId": "filter.cutoff",
+            "value": 0.25
+          }
+        ]
+      },
+      "actions": [],
+      "narrationSegmentId": "intro_voice"
+    },
+    {
+      "id": "outro",
+      "title": "Outro",
+      "purpose": "Play the round bass.",
+      "documentationReferences": [],
+      "startTimeMs": 6000,
+      "entry": {
+        "presetId": "preset.bass.round",
+        "parameters": [
+          {
+            "parameterId": "osc.wave",
+            "value": 0
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 48,
+          "velocity": 100,
+          "durationMs": 1000
+        },
+        {
+          "type": "wait",
+          "durationMs": 4000
+        }
+      ],
+      "narrationSegmentId": "outro_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "intro_voice",
+      "demoSegmentId": "intro",
+      "text": "This is the filter of Example Synth.",
+      "estimatedDurationMs": 3000,
+      "pronunciationHints": {
+        "Hz": "hertz"
+      },
+      "deliveryNotes": "Calm and even.",
+      "references": [
+        {
+          "catalog": "filter.cutoff"
+        },
+        {
+          "manual": "filter-section"
+        }
+      ],
+      "needsReview": {
+        "reason": "Check the cutoff wording against the manual."
+      }
+    },
+    {
+      "id": "outro_voice",
+      "demoSegmentId": "outro",
+      "text": "And this is the round bass.",
+      "estimatedDurationMs": 2000
+    }
+  ],
+  "shots": [
+    {
+      "segmentId": "intro",
+      "description": "Close on the filter section."
+    }
+  ],
+  "provenance": {
+    "manualUrl": "https://example.com/example-synth/manual.html",
+    "manualSha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "model": "example-model",
+    "request": "A short walkthrough of the filter."
+  }
+}

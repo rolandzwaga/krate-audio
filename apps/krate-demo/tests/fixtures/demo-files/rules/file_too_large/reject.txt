@@ -1,0 +1,14 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 fdfe14ffa8dd251a31ecab845737d8af3126e73913e4f15dfad9dc74dea4fc58 (1048577 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR file_too_large at 
+  value: (absent)
+  allowed: 0..1048576
+  fix: Make the file smaller: fewer segments or actions, or shorter narration text.
+  The file is 1048577 bytes; at most 1048576 bytes are read. Nothing else was checked.
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline

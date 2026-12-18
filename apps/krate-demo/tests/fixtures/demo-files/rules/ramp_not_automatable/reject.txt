@@ -1,0 +1,28 @@
+krate-demo validation report: INVALID (2 errors, 1 warnings, 0 review items)
+demo.json sha256 293faa2c6adff91c856a8a1fa48e40855147b27f014557458f8ec7a6ac94da5d (934 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR ramp_not_automatable at /segments/0/actions/0/rampDurationMs
+  value: 500
+  allowed: an instant set (no rampDurationMs)
+  fix: Set the parameter instantly (leave out `rampDurationMs`) instead of ramping or sweeping it.
+  "voice.mode" is not automatable, so it cannot be ramped; an instant set of it is accepted.
+ERROR ramp_on_stepped_parameter at /segments/0/actions/0/rampDurationMs
+  value: 500
+  allowed: an instant set (no rampDurationMs) to one of the parameter's steps
+  fix: Set the parameter instantly to one of its step values: ramps and sweeps apply to continuous parameters only.
+  "voice.mode" (enumerated) moves in steps, so it cannot be ramped.
+WARNING change_not_heard at /segments/0/actions/0
+  value: {"parameterId":"voice.mode","rampDurationMs":500,"type":"set_parameter","value":1}
+  allowed: a note sounding between -1000 ms and 1500 ms
+  fix: Play a note around the change so it can be heard.
+  no note sounds within 1000 ms of the ramp of voice.mode (0 ms to 500 ms)
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 2000 ms
+  purpose: Show the filter.
+  0 ms to 500 ms  set_parameter  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1

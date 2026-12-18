@@ -1,0 +1,20 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 cad067a6301e7928fccb2ce0672dd9b653dedd092fabb6c392ecf5a4dc2458ee (1175 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR note_retriggered at /segments/0/actions/2
+  value: {"action":"play_note","durationMs":500,"note":60,"type":"midi","velocity":100}
+  allowed: a note-on at or after 1000 ms, the note-off of /segments/0/actions/0
+  fix: Send the note-off before the next note-on of the same note, or play another note.
+  channel 0 note 60 starts at 500 ms while /segments/0/actions/0 holds it until 1000 ms
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 3000 ms
+  purpose: Show the filter.
+  0 ms to 1000 ms  midi play_note  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  500 ms to 1000 ms  midi play_note  /segments/0/actions/2
+  500 ms  wait  /segments/0/actions/3

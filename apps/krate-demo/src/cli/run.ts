@@ -4,9 +4,11 @@ import { ProjectError } from '../project/errors.ts';
 import { HELP_TEXT, packageVersion } from './help.ts';
 import { initCommand } from './init.ts';
 import { metadataCommand } from './metadata.ts';
+import { runGateCommand } from './run-gate.ts';
 import { statusCommand } from './status.ts';
 import { isStubName, stubLine } from './stubs.ts';
 import { parseCommand, TOP_USAGE, UsageError } from './usage.ts';
+import { validateCommand } from './validate.ts';
 import type { CommandName } from './usage.ts';
 
 export type ExitCode = 0 | 1 | 2 | 3;
@@ -18,7 +20,7 @@ export interface CliIo {
   readonly stderr: (text: string) => void;
 }
 
-async function runCommand(sub: Exclude<CommandName, 'metadata'>, args: readonly string[], io: CliIo): Promise<ExitCode> {
+async function runCommand(sub: Exclude<CommandName, 'metadata' | 'validate' | 'run'>, args: readonly string[], io: CliIo): Promise<ExitCode> {
   let parsed;
   try {
     parsed = parseCommand(sub, args);
@@ -59,6 +61,8 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<ExitCo
   }
   if (first === 'init' || first === 'status') return runCommand(first, rest, io);
   if (first === 'metadata') return metadataCommand(rest, io);
+  if (first === 'validate') return validateCommand(rest, io);
+  if (first === 'run') return runGateCommand(rest, io);
 
   let problem: string;
   if (first === '--help' || first === '--version') problem = `unexpected argument '${rest[0] ?? ''}'`;

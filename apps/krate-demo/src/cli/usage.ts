@@ -1,5 +1,6 @@
 // Argument parsing for the working subcommands and the usage errors (plan §3.8; FR-062, FR-013; Phase 6
-// specs/krate-demo-phase6/plan.md section 3.20 adds `metadata`, FR-051, FR-057).
+// specs/krate-demo-phase6/plan.md section 3.20 adds `metadata`, FR-051, FR-057; Phase 7 specs/krate-demo-phase7/plan.md
+// section 3.18 adds `validate` and `run`, FR-060, FR-061).
 // util.parseArgs with strict: true (https://nodejs.org/docs/latest-v24.x/api/util.html, util.parseArgs([config])):
 // an unknown option throws ERR_PARSE_ARGS_UNKNOWN_OPTION, an option without its value
 // ERR_PARSE_ARGS_INVALID_OPTION_VALUE (both measured on Node v24.23.0).
@@ -11,6 +12,8 @@ export const INIT_USAGE = 'Usage: krate-demo init <projectDir> --module <bundle.
 export const STATUS_USAGE = 'Usage: krate-demo status <projectDir>';
 export const METADATA_USAGE =
   'Usage: krate-demo metadata <projectDir> --host <krate_demo_host.exe> --sidecar <metadata.json>';
+export const VALIDATE_USAGE = 'Usage: krate-demo validate <projectDir>';
+export const RUN_USAGE = 'Usage: krate-demo run <projectDir>';
 
 /** A command line the subcommand cannot run: `message` names the problem, `usage` is the subcommand's usage line. */
 export class UsageError extends Error {
@@ -23,17 +26,21 @@ export class UsageError extends Error {
   }
 }
 
-export type CommandName = 'init' | 'status' | 'metadata';
+export type CommandName = 'init' | 'status' | 'metadata' | 'validate' | 'run';
 
 export type ParsedCommand =
   | { readonly sub: 'init'; readonly projectDir: string; readonly module: string }
   | { readonly sub: 'status'; readonly projectDir: string }
-  | { readonly sub: 'metadata'; readonly projectDir: string; readonly host: string; readonly sidecar: string };
+  | { readonly sub: 'metadata'; readonly projectDir: string; readonly host: string; readonly sidecar: string }
+  | { readonly sub: 'validate'; readonly projectDir: string }
+  | { readonly sub: 'run'; readonly projectDir: string };
 
 const USAGE: Readonly<Record<CommandName, string>> = {
   init: INIT_USAGE,
   status: STATUS_USAGE,
   metadata: METADATA_USAGE,
+  validate: VALIDATE_USAGE,
+  run: RUN_USAGE,
 };
 
 function errorCode(error: unknown): unknown {
@@ -70,7 +77,7 @@ export function parseCommand(sub: CommandName, args: readonly string[]): ParsedC
     return projectDir;
   };
 
-  if (sub === 'status') {
+  if (sub === 'status' || sub === 'validate' || sub === 'run') {
     const { positionals } = strictParse(() =>
       parseArgs({ args: [...args], options: {}, strict: true, allowPositionals: true }),
     );

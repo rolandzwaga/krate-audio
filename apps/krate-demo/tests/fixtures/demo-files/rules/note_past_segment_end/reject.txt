@@ -1,0 +1,24 @@
+krate-demo validation report: INVALID (2 errors, 0 warnings, 0 review items)
+demo.json sha256 5ebffc97513492428f2ff1e0255625d2133ddfe75441b69c9a3a47616b91ce71 (1292 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR note_past_segment_end at /segments/0/actions/1/events/0
+  value: {"channel":0,"note":60,"timeMs":0,"type":"noteOn","velocity":100}
+  allowed: a note-off at or before the segment's end, 1999 ms
+  fix: End the note earlier, or lengthen the segment with a `wait` after it.
+  channel 0 note 60 ends at 2000 ms, after the segment's end at 1999 ms
+ERROR segment_not_ended at /segments/0/actions/1/events/0
+  value: {"channel":0,"note":60,"timeMs":0,"type":"noteOn","velocity":100}
+  allowed: a note-off plus its release (2000 ms) at or before 1999 ms
+  fix: End the segment with a `wait` long enough for the release to finish.
+  channel 0 note 60 sounds until 4000 ms (note-off plus release), after the segment's end at 1999 ms
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 1999 ms
+  purpose: Show the filter.
+  0 ms  wait  /segments/0/actions/0
+  1000 ms to 2000 ms  midi play_events  /segments/0/actions/1
+  1000 ms  wait  /segments/0/actions/2

@@ -1,0 +1,18 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 a2d3c3292f0849a4fea34355594bbb4a3665be2a0856d640bbe473b184ce36c9 (942 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR plugin_version_incompatible at /pluginVersion
+  value: "2.0.0.0"
+  allowed: 1.2.0.0
+  fix: Set `pluginVersion` to "1.2.0.0" and check the actions against that build's catalog.
+  `pluginVersion` 2.0.0.0 is another first component than the plugin build's version 1.2.0.0.
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 3000 ms
+  purpose: Show the filter.
+  0 ms to 500 ms  midi play_note  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1

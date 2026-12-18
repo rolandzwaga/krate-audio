@@ -1,0 +1,23 @@
+krate-demo validation report: INVALID (2 errors, 0 warnings, 0 review items)
+demo.json sha256 33547c6d129d039b56b521dfc7db35639824aed3d6a19b122eda3058061c4239 (872 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR unknown_page at /segments/0/actions/0/pageId
+  value: "page.filtr"
+  allowed: page.filter, page.main
+  fix: Use a page ID from the catalog; `allowed` lists the nearest ones.
+  "page.filtr" names no page of the catalog of example_synth.
+ERROR action_not_supported at /segments/0/actions/0/type
+  value: "select_page"
+  allowed: an action type the host performs; select_page waits for page selection (Phase 12)
+  fix: Remove the action, or reach the same result with an action type the host supports.
+  the host cannot select page page.filtr: host protocol v1 has no page selection
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 1000 ms
+  purpose: Show the filter.
+  0 ms  select_page  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1

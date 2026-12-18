@@ -1,0 +1,98 @@
+// The quality phase (specs/krate-demo-phase7/plan.md section 3.11, PD7; spec FR-031, FR-032, DS19): warnings only,
+// none blocks. It reads only the segments that resolved (PD8); a finding's `value` is the member at its path (FR-042).
+
+import type { CatalogIndex } from './catalog.ts';
+import { finding } from './findings.ts';
+import type { Finding } from './findings.ts';
+import { LIMITS } from './limits.ts';
+import { pointer, resolvePointer } from './pointer.ts';
+import type { RuleId } from './rules.ts';
+import type { ResolvedSegment, ResolvedTransition } from './timeline.ts';
+import type { DemoFile, NarrationEntry } from './types.ts';
+
+const ms = (n: number): string => `${String(n)} ms`;
+
+/** PD7: a change `[s, e]` is heard when a note sounds in `[s - audibleWindowMs, e + audibleWindowMs]`. */
+function heard(segment: ResolvedSegment, change: ResolvedTransition): boolean {
+  const w = LIMITS.audibleWindowMs;
+  return segment.notes.some((n) => n.onMs <= change.endMs + w && n.soundsUntilMs >= change.startMs - w);
+}
+
+export function qualityFindings(doc: DemoFile, segments: readonly ResolvedSegment[], catalog: CatalogIndex): readonly Finding[] {
+  const out: Finding[] = [];
+  const emitted = new Set<string>();
+  const emit = (rule: RuleId, path: string, description: string, message: string): void => {
+    const key = `${rule} ${path}`;
+    if (emitted.has(key)) return;
+    emitted.add(key);
+    out.push(finding(rule, path, { value: resolvePointer(doc, path).value, allowed: { description }, message }));
+  };
+
+  for (const segment of segments) {
+    const changes = segment.transitions; // the entry is applied before capture: not a change (DS15)
+
+    // too_many_simultaneous_changes (PD7): each change is a closed interval [s, e]; a window [w, w + 500) holds it when
+    // s < w + 500 && e >= w. The distinct count is maximal at some w equal to a change's end, so every e_j is tried;
+    // in file order, the change that brings the fifth distinct parameter is the finding's path.
+    for (const j of changes) {
+      const w = j.endMs;
+      const distinct = new Set<string>();
+      for (const c of changes) {
+        if (!(c.startMs < w + LIMITS.simultaneousWindowMs && c.endMs >= w) || distinct.has(c.parameterId)) continue;
+        distinct.add(c.parameterId);
+        if (distinct.size === LIMITS.simultaneousParametersMax + 1) {
+          emit('too_many_simultaneous_changes', c.path,
+            `at most ${String(LIMITS.simultaneousParametersMax)} distinct parameters changing within any `
+              + `${ms(LIMITS.simultaneousWindowMs)} window`,
+            `${[...distinct].join(', ')} all change within ${ms(LIMITS.simultaneousWindowMs)} from ${ms(w)}`);
+          break;
+        }
+      }
+    }
+
+    // change_not_heard (DS19, PD7).
+    for (const c of changes) {
+      if (heard(segment, c)) continue;
+      emit('change_not_heard', c.path,
+        `a note sounding between ${ms(c.startMs - LIMITS.audibleWindowMs)} and ${ms(c.endMs + LIMITS.audibleWindowMs)}`,
+        `no note sounds within ${ms(LIMITS.audibleWindowMs)} of the ${c.kind} of ${c.parameterId} `
+          + `(${ms(c.startMs)} to ${ms(c.endMs)})`);
+    }
+
+    // feature_not_demonstrated (DS19): an unknown feature is the references family's `unknown_feature`.
+    doc.segments[segment.index]?.featureIds?.forEach((featureId, k) => {
+      const feature = catalog.features.get(featureId);
+      if (feature === undefined) return;
+      const related = changes.filter((c) => feature.relatedParameterIds.includes(c.parameterId));
+      if (related.some((c) => heard(segment, c))) return;
+      emit('feature_not_demonstrated', pointer('segments', segment.index, 'featureIds', k),
+        `a change of one of ${feature.relatedParameterIds.join(', ')} while a note sounds within `
+          + ms(LIMITS.audibleWindowMs),
+        related.length === 0
+          ? `segment ${segment.id} names ${featureId} but changes none of ${feature.relatedParameterIds.join(', ')}`
+          : `segment ${segment.id} changes ${featureId}'s parameters, but no note sounds within `
+            + `${ms(LIMITS.audibleWindowMs)} of any of those changes`);
+    });
+  }
+
+  // narration_overruns_segment (DS19): the time to the next resolved segment's start; the last one's own duration.
+  // An entry is read only when it names a resolved segment and its estimate is a number; a `narration` that is not an
+  // array is the schema's finding (PD8).
+  const narration = (Array.isArray(doc.narration) ? doc.narration : []) as readonly NarrationEntry[];
+  narration.forEach((entry, j) => {
+    const k = segments.findIndex((s) => s.id === entry.demoSegmentId);
+    const segment = segments[k];
+    if (segment === undefined || !Number.isFinite(entry.estimatedDurationMs)) return;
+    const next = segments[k + 1];
+    const available = next === undefined ? segment.durationMs : next.startTimeMs - segment.startTimeMs;
+    if (entry.estimatedDurationMs <= available) return;
+    emit('narration_overruns_segment', pointer('narration', j, 'estimatedDurationMs'),
+      next === undefined
+        ? `at most ${ms(available)}, the duration of segment ${segment.id}`
+        : `at most ${ms(available)}, from segment ${segment.id}'s start to segment ${next.id}'s start`,
+      `the narration ${entry.id} is estimated at ${ms(entry.estimatedDurationMs)}, longer than the ${ms(available)} `
+        + `segment ${segment.id} has`);
+  });
+
+  return out;
+}

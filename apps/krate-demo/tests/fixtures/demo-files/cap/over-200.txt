@@ -1,0 +1,1314 @@
+krate-demo validation report: INVALID (200 errors, 0 warnings, 0 review items)
+demo.json sha256 2836d7860819c6b7aba3ccd5b66bca5c724f0774c5671c80527fcd3c31d05edc (38863 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR schema_violation at /segments/1/actions/1/value
+  value: "loud"
+  allowed: a number
+  fix: Change the member at the path to match the field reference: the required members, the type and the bound the message names.
+  The value at "/segments/1/actions/1/value" must be a number.
+ERROR unknown_parameter at /segments/0/actions/0/parameterId
+  value: "missing.param_aa"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_aa" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/1/parameterId
+  value: "missing.param_ab"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ab" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/2/parameterId
+  value: "missing.param_ac"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ac" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/3/parameterId
+  value: "missing.param_ad"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ad" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/4/parameterId
+  value: "missing.param_ae"
+  allowed: osc.octave, osc.wave, voice.mode, env.attack, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ae" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/5/parameterId
+  value: "missing.param_af"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_af" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/6/parameterId
+  value: "missing.param_ag"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ag" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/7/parameterId
+  value: "missing.param_ah"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ah" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/8/parameterId
+  value: "missing.param_ai"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ai" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/9/parameterId
+  value: "missing.param_aj"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_aj" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/10/parameterId
+  value: "missing.param_ak"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ak" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/11/parameterId
+  value: "missing.param_al"
+  allowed: env.attack, meter.level, osc.octave, osc.wave, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_al" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/12/parameterId
+  value: "missing.param_am"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_am" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/13/parameterId
+  value: "missing.param_an"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_an" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/14/parameterId
+  value: "missing.param_ao"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ao" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/15/parameterId
+  value: "missing.param_ap"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ap" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/16/parameterId
+  value: "missing.param_aq"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_aq" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/17/parameterId
+  value: "missing.param_ar"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ar" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/18/parameterId
+  value: "missing.param_as"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_as" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/19/parameterId
+  value: "missing.param_at"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_at" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/20/parameterId
+  value: "missing.param_au"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_au" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/21/parameterId
+  value: "missing.param_av"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_av" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/22/parameterId
+  value: "missing.param_aw"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_aw" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/23/parameterId
+  value: "missing.param_ax"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ax" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/24/parameterId
+  value: "missing.param_ay"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ay" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/25/parameterId
+  value: "missing.param_az"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_az" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/26/parameterId
+  value: "missing.param_ba"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ba" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/27/parameterId
+  value: "missing.param_bb"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_bb" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/28/parameterId
+  value: "missing.param_bc"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_bc" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/29/parameterId
+  value: "missing.param_bd"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_bd" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/30/parameterId
+  value: "missing.param_be"
+  allowed: osc.octave, osc.wave, voice.mode, env.attack, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_be" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/31/parameterId
+  value: "missing.param_bf"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_bf" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/32/parameterId
+  value: "missing.param_bg"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_bg" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/33/parameterId
+  value: "missing.param_bh"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_bh" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/34/parameterId
+  value: "missing.param_bi"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_bi" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/35/parameterId
+  value: "missing.param_bj"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_bj" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/36/parameterId
+  value: "missing.param_bk"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_bk" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/37/parameterId
+  value: "missing.param_bl"
+  allowed: env.attack, meter.level, osc.octave, osc.wave, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_bl" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/38/parameterId
+  value: "missing.param_bm"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_bm" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/39/parameterId
+  value: "missing.param_bn"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_bn" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/40/parameterId
+  value: "missing.param_bo"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_bo" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/41/parameterId
+  value: "missing.param_bp"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_bp" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/42/parameterId
+  value: "missing.param_bq"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_bq" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/43/parameterId
+  value: "missing.param_br"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_br" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/44/parameterId
+  value: "missing.param_bs"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_bs" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/45/parameterId
+  value: "missing.param_bt"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_bt" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/46/parameterId
+  value: "missing.param_bu"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_bu" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/47/parameterId
+  value: "missing.param_bv"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_bv" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/48/parameterId
+  value: "missing.param_bw"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_bw" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/49/parameterId
+  value: "missing.param_bx"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_bx" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/50/parameterId
+  value: "missing.param_by"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_by" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/51/parameterId
+  value: "missing.param_bz"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_bz" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/52/parameterId
+  value: "missing.param_ca"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ca" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/53/parameterId
+  value: "missing.param_cb"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_cb" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/54/parameterId
+  value: "missing.param_cc"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_cc" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/55/parameterId
+  value: "missing.param_cd"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_cd" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/56/parameterId
+  value: "missing.param_ce"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.resonance, filter.cutoff, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ce" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/57/parameterId
+  value: "missing.param_cf"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_cf" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/58/parameterId
+  value: "missing.param_cg"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_cg" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/59/parameterId
+  value: "missing.param_ch"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ch" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/60/parameterId
+  value: "missing.param_ci"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ci" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/61/parameterId
+  value: "missing.param_cj"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_cj" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/62/parameterId
+  value: "missing.param_ck"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ck" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/63/parameterId
+  value: "missing.param_cl"
+  allowed: env.attack, meter.level, osc.octave, osc.wave, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_cl" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/64/parameterId
+  value: "missing.param_cm"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_cm" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/65/parameterId
+  value: "missing.param_cn"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_cn" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/66/parameterId
+  value: "missing.param_co"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_co" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/67/parameterId
+  value: "missing.param_cp"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_cp" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/68/parameterId
+  value: "missing.param_cq"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_cq" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/69/parameterId
+  value: "missing.param_cr"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_cr" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/70/parameterId
+  value: "missing.param_cs"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_cs" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/71/parameterId
+  value: "missing.param_ct"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ct" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/72/parameterId
+  value: "missing.param_cu"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_cu" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/73/parameterId
+  value: "missing.param_cv"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_cv" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/74/parameterId
+  value: "missing.param_cw"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_cw" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/75/parameterId
+  value: "missing.param_cx"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_cx" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/76/parameterId
+  value: "missing.param_cy"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_cy" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/77/parameterId
+  value: "missing.param_cz"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_cz" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/78/parameterId
+  value: "missing.param_da"
+  allowed: voice.mode, env.attack, osc.octave, osc.wave, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_da" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/79/parameterId
+  value: "missing.param_db"
+  allowed: voice.mode, env.attack, osc.octave, osc.wave, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_db" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/80/parameterId
+  value: "missing.param_dc"
+  allowed: voice.mode, env.attack, osc.octave, osc.wave, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_dc" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/81/parameterId
+  value: "missing.param_dd"
+  allowed: voice.mode, env.attack, osc.octave, osc.wave, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_dd" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/82/parameterId
+  value: "missing.param_de"
+  allowed: voice.mode, osc.octave, osc.wave, env.attack, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_de" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/83/parameterId
+  value: "missing.param_df"
+  allowed: voice.mode, env.attack, filter.cutoff, osc.octave, osc.wave, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_df" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/84/parameterId
+  value: "missing.param_dg"
+  allowed: voice.mode, env.attack, osc.octave, osc.wave, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_dg" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/85/parameterId
+  value: "missing.param_dh"
+  allowed: voice.mode, env.attack, osc.octave, osc.wave, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_dh" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/86/parameterId
+  value: "missing.param_di"
+  allowed: voice.mode, env.attack, osc.octave, osc.wave, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_di" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/87/parameterId
+  value: "missing.param_dj"
+  allowed: voice.mode, env.attack, osc.octave, osc.wave, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_dj" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/88/parameterId
+  value: "missing.param_dk"
+  allowed: env.attack, voice.mode, osc.octave, osc.wave, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_dk" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/89/parameterId
+  value: "missing.param_dl"
+  allowed: voice.mode, env.attack, meter.level, osc.octave, osc.wave, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_dl" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/90/parameterId
+  value: "missing.param_dm"
+  allowed: voice.mode, env.attack, osc.octave, osc.wave, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_dm" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/91/parameterId
+  value: "missing.param_dn"
+  allowed: voice.mode, env.attack, osc.octave, osc.wave, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_dn" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/92/parameterId
+  value: "missing.param_do"
+  allowed: voice.mode, env.attack, osc.octave, osc.wave, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_do" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/93/parameterId
+  value: "missing.param_dp"
+  allowed: voice.mode, env.attack, osc.octave, osc.wave, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_dp" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/94/parameterId
+  value: "missing.param_dq"
+  allowed: voice.mode, env.attack, osc.octave, osc.wave, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_dq" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/95/parameterId
+  value: "missing.param_dr"
+  allowed: voice.mode, env.attack, osc.octave, osc.wave, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_dr" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/96/parameterId
+  value: "missing.param_ds"
+  allowed: voice.mode, env.attack, osc.octave, osc.wave, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ds" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/97/parameterId
+  value: "missing.param_dt"
+  allowed: voice.mode, env.attack, osc.octave, osc.wave, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_dt" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/98/parameterId
+  value: "missing.param_du"
+  allowed: voice.mode, env.attack, osc.octave, osc.wave, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_du" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/99/parameterId
+  value: "missing.param_dv"
+  allowed: voice.mode, env.attack, osc.octave, osc.wave, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_dv" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/100/parameterId
+  value: "missing.param_dw"
+  allowed: voice.mode, env.attack, osc.octave, osc.wave, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_dw" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/101/parameterId
+  value: "missing.param_dx"
+  allowed: voice.mode, env.attack, osc.octave, osc.wave, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_dx" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/102/parameterId
+  value: "missing.param_dy"
+  allowed: voice.mode, env.attack, osc.octave, osc.wave, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_dy" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/103/parameterId
+  value: "missing.param_dz"
+  allowed: voice.mode, env.attack, osc.octave, osc.wave, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_dz" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/104/parameterId
+  value: "missing.param_ea"
+  allowed: osc.octave, osc.wave, env.attack, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ea" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/105/parameterId
+  value: "missing.param_eb"
+  allowed: osc.octave, osc.wave, env.attack, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_eb" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/106/parameterId
+  value: "missing.param_ec"
+  allowed: osc.octave, osc.wave, env.attack, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ec" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/107/parameterId
+  value: "missing.param_ed"
+  allowed: osc.octave, osc.wave, env.attack, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ed" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/108/parameterId
+  value: "missing.param_ee"
+  allowed: osc.octave, osc.wave, voice.mode, env.attack, meter.level, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ee" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/109/parameterId
+  value: "missing.param_ef"
+  allowed: osc.octave, osc.wave, env.attack, filter.cutoff, meter.level, voice.mode, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ef" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/110/parameterId
+  value: "missing.param_eg"
+  allowed: osc.octave, osc.wave, env.attack, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_eg" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/111/parameterId
+  value: "missing.param_eh"
+  allowed: osc.octave, osc.wave, env.attack, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_eh" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/112/parameterId
+  value: "missing.param_ei"
+  allowed: osc.octave, osc.wave, env.attack, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ei" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/113/parameterId
+  value: "missing.param_ej"
+  allowed: osc.octave, osc.wave, env.attack, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ej" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/114/parameterId
+  value: "missing.param_ek"
+  allowed: env.attack, osc.octave, osc.wave, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ek" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/115/parameterId
+  value: "missing.param_el"
+  allowed: meter.level, osc.octave, osc.wave, amp.level, env.attack, voice.mode, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_el" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/116/parameterId
+  value: "missing.param_em"
+  allowed: osc.octave, osc.wave, env.attack, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_em" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/117/parameterId
+  value: "missing.param_en"
+  allowed: osc.octave, osc.wave, env.attack, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_en" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/118/parameterId
+  value: "missing.param_eo"
+  allowed: osc.octave, osc.wave, env.attack, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_eo" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/119/parameterId
+  value: "missing.param_ep"
+  allowed: osc.octave, osc.wave, env.attack, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ep" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/120/parameterId
+  value: "missing.param_eq"
+  allowed: osc.octave, osc.wave, env.attack, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_eq" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/121/parameterId
+  value: "missing.param_er"
+  allowed: osc.octave, osc.wave, env.attack, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_er" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/122/parameterId
+  value: "missing.param_es"
+  allowed: osc.octave, osc.wave, env.attack, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_es" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/123/parameterId
+  value: "missing.param_et"
+  allowed: osc.octave, osc.wave, env.attack, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_et" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/124/parameterId
+  value: "missing.param_eu"
+  allowed: osc.octave, osc.wave, env.attack, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_eu" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/125/parameterId
+  value: "missing.param_ev"
+  allowed: osc.octave, osc.wave, env.attack, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ev" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/126/parameterId
+  value: "missing.param_ew"
+  allowed: osc.octave, osc.wave, env.attack, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ew" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/127/parameterId
+  value: "missing.param_ex"
+  allowed: osc.octave, osc.wave, env.attack, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ex" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/128/parameterId
+  value: "missing.param_ey"
+  allowed: osc.octave, osc.wave, env.attack, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ey" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/129/parameterId
+  value: "missing.param_ez"
+  allowed: osc.octave, osc.wave, env.attack, meter.level, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ez" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/130/parameterId
+  value: "missing.param_fa"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fa" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/131/parameterId
+  value: "missing.param_fb"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fb" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/132/parameterId
+  value: "missing.param_fc"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fc" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/133/parameterId
+  value: "missing.param_fd"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fd" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/134/parameterId
+  value: "missing.param_fe"
+  allowed: osc.octave, osc.wave, voice.mode, env.attack, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fe" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/135/parameterId
+  value: "missing.param_ff"
+  allowed: filter.cutoff, env.attack, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ff" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/136/parameterId
+  value: "missing.param_fg"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fg" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/137/parameterId
+  value: "missing.param_fh"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fh" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/138/parameterId
+  value: "missing.param_fi"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fi" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/139/parameterId
+  value: "missing.param_fj"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fj" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/140/parameterId
+  value: "missing.param_fk"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fk" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/141/parameterId
+  value: "missing.param_fl"
+  allowed: env.attack, filter.cutoff, meter.level, osc.octave, osc.wave, voice.mode, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fl" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/142/parameterId
+  value: "missing.param_fm"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fm" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/143/parameterId
+  value: "missing.param_fn"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fn" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/144/parameterId
+  value: "missing.param_fo"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fo" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/145/parameterId
+  value: "missing.param_fp"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fp" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/146/parameterId
+  value: "missing.param_fq"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fq" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/147/parameterId
+  value: "missing.param_fr"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fr" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/148/parameterId
+  value: "missing.param_fs"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fs" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/149/parameterId
+  value: "missing.param_ft"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ft" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/150/parameterId
+  value: "missing.param_fu"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fu" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/151/parameterId
+  value: "missing.param_fv"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fv" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/152/parameterId
+  value: "missing.param_fw"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fw" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/153/parameterId
+  value: "missing.param_fx"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fx" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/154/parameterId
+  value: "missing.param_fy"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fy" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/155/parameterId
+  value: "missing.param_fz"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_fz" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/156/parameterId
+  value: "missing.param_ga"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ga" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/157/parameterId
+  value: "missing.param_gb"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gb" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/158/parameterId
+  value: "missing.param_gc"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gc" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/159/parameterId
+  value: "missing.param_gd"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gd" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/160/parameterId
+  value: "missing.param_ge"
+  allowed: osc.octave, osc.wave, voice.mode, env.attack, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ge" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/161/parameterId
+  value: "missing.param_gf"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gf" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/162/parameterId
+  value: "missing.param_gg"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gg" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/163/parameterId
+  value: "missing.param_gh"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gh" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/164/parameterId
+  value: "missing.param_gi"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gi" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/165/parameterId
+  value: "missing.param_gj"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gj" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/166/parameterId
+  value: "missing.param_gk"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gk" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/167/parameterId
+  value: "missing.param_gl"
+  allowed: env.attack, meter.level, osc.octave, osc.wave, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gl" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/168/parameterId
+  value: "missing.param_gm"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gm" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/169/parameterId
+  value: "missing.param_gn"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gn" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/170/parameterId
+  value: "missing.param_go"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_go" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/171/parameterId
+  value: "missing.param_gp"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gp" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/172/parameterId
+  value: "missing.param_gq"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gq" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/173/parameterId
+  value: "missing.param_gr"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gr" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/174/parameterId
+  value: "missing.param_gs"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gs" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/175/parameterId
+  value: "missing.param_gt"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gt" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/176/parameterId
+  value: "missing.param_gu"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gu" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/177/parameterId
+  value: "missing.param_gv"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gv" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/178/parameterId
+  value: "missing.param_gw"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gw" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/179/parameterId
+  value: "missing.param_gx"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gx" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/180/parameterId
+  value: "missing.param_gy"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gy" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/181/parameterId
+  value: "missing.param_gz"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_gz" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/182/parameterId
+  value: "missing.param_ha"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ha" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/183/parameterId
+  value: "missing.param_hb"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_hb" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/184/parameterId
+  value: "missing.param_hc"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_hc" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/185/parameterId
+  value: "missing.param_hd"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_hd" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/186/parameterId
+  value: "missing.param_he"
+  allowed: osc.octave, osc.wave, voice.mode, env.attack, filter.cutoff, filter.resonance, meter.level, amp.level
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_he" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/187/parameterId
+  value: "missing.param_hf"
+  allowed: env.attack, filter.cutoff, osc.octave, osc.wave, voice.mode, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_hf" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/188/parameterId
+  value: "missing.param_hg"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_hg" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/189/parameterId
+  value: "missing.param_hh"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_hh" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/190/parameterId
+  value: "missing.param_hi"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_hi" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/191/parameterId
+  value: "missing.param_hj"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_hj" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/192/parameterId
+  value: "missing.param_hk"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_hk" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/193/parameterId
+  value: "missing.param_hl"
+  allowed: env.attack, meter.level, osc.octave, osc.wave, voice.mode, amp.level, filter.cutoff, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_hl" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/194/parameterId
+  value: "missing.param_hm"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_hm" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/195/parameterId
+  value: "missing.param_hn"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_hn" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/196/parameterId
+  value: "missing.param_ho"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_ho" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/197/parameterId
+  value: "missing.param_hp"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_hp" is not a parameter of example_synth.
+ERROR unknown_parameter at /segments/0/actions/198/parameterId
+  value: "missing.param_hq"
+  allowed: env.attack, osc.octave, osc.wave, voice.mode, filter.cutoff, meter.level, amp.level, filter.resonance
+  fix: Use a parameter ID from the catalog; `allowed` lists the nearest ones.
+  "missing.param_hq" is not a parameter of example_synth.
+(102 more findings not listed)
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment crowd "crowd": starts 0 ms, lasts 3000 ms
+  purpose: Show the filter.
+  0 ms  set_parameter  /segments/0/actions/0
+  0 ms  set_parameter  /segments/0/actions/1
+  0 ms  set_parameter  /segments/0/actions/2
+  0 ms  set_parameter  /segments/0/actions/3
+  0 ms  set_parameter  /segments/0/actions/4
+  0 ms  set_parameter  /segments/0/actions/5
+  0 ms  set_parameter  /segments/0/actions/6
+  0 ms  set_parameter  /segments/0/actions/7
+  0 ms  set_parameter  /segments/0/actions/8
+  0 ms  set_parameter  /segments/0/actions/9
+  0 ms  set_parameter  /segments/0/actions/10
+  0 ms  set_parameter  /segments/0/actions/11
+  0 ms  set_parameter  /segments/0/actions/12
+  0 ms  set_parameter  /segments/0/actions/13
+  0 ms  set_parameter  /segments/0/actions/14
+  0 ms  set_parameter  /segments/0/actions/15
+  0 ms  set_parameter  /segments/0/actions/16
+  0 ms  set_parameter  /segments/0/actions/17
+  0 ms  set_parameter  /segments/0/actions/18
+  0 ms  set_parameter  /segments/0/actions/19
+  0 ms  set_parameter  /segments/0/actions/20
+  0 ms  set_parameter  /segments/0/actions/21
+  0 ms  set_parameter  /segments/0/actions/22
+  0 ms  set_parameter  /segments/0/actions/23
+  0 ms  set_parameter  /segments/0/actions/24
+  0 ms  set_parameter  /segments/0/actions/25
+  0 ms  set_parameter  /segments/0/actions/26
+  0 ms  set_parameter  /segments/0/actions/27
+  0 ms  set_parameter  /segments/0/actions/28
+  0 ms  set_parameter  /segments/0/actions/29
+  0 ms  set_parameter  /segments/0/actions/30
+  0 ms  set_parameter  /segments/0/actions/31
+  0 ms  set_parameter  /segments/0/actions/32
+  0 ms  set_parameter  /segments/0/actions/33
+  0 ms  set_parameter  /segments/0/actions/34
+  0 ms  set_parameter  /segments/0/actions/35
+  0 ms  set_parameter  /segments/0/actions/36
+  0 ms  set_parameter  /segments/0/actions/37
+  0 ms  set_parameter  /segments/0/actions/38
+  0 ms  set_parameter  /segments/0/actions/39
+  0 ms  set_parameter  /segments/0/actions/40
+  0 ms  set_parameter  /segments/0/actions/41
+  0 ms  set_parameter  /segments/0/actions/42
+  0 ms  set_parameter  /segments/0/actions/43
+  0 ms  set_parameter  /segments/0/actions/44
+  0 ms  set_parameter  /segments/0/actions/45
+  0 ms  set_parameter  /segments/0/actions/46
+  0 ms  set_parameter  /segments/0/actions/47
+  0 ms  set_parameter  /segments/0/actions/48
+  0 ms  set_parameter  /segments/0/actions/49
+  0 ms  set_parameter  /segments/0/actions/50
+  0 ms  set_parameter  /segments/0/actions/51
+  0 ms  set_parameter  /segments/0/actions/52
+  0 ms  set_parameter  /segments/0/actions/53
+  0 ms  set_parameter  /segments/0/actions/54
+  0 ms  set_parameter  /segments/0/actions/55
+  0 ms  set_parameter  /segments/0/actions/56
+  0 ms  set_parameter  /segments/0/actions/57
+  0 ms  set_parameter  /segments/0/actions/58
+  0 ms  set_parameter  /segments/0/actions/59
+  0 ms  set_parameter  /segments/0/actions/60
+  0 ms  set_parameter  /segments/0/actions/61
+  0 ms  set_parameter  /segments/0/actions/62
+  0 ms  set_parameter  /segments/0/actions/63
+  0 ms  set_parameter  /segments/0/actions/64
+  0 ms  set_parameter  /segments/0/actions/65
+  0 ms  set_parameter  /segments/0/actions/66
+  0 ms  set_parameter  /segments/0/actions/67
+  0 ms  set_parameter  /segments/0/actions/68
+  0 ms  set_parameter  /segments/0/actions/69
+  0 ms  set_parameter  /segments/0/actions/70
+  0 ms  set_parameter  /segments/0/actions/71
+  0 ms  set_parameter  /segments/0/actions/72
+  0 ms  set_parameter  /segments/0/actions/73
+  0 ms  set_parameter  /segments/0/actions/74
+  0 ms  set_parameter  /segments/0/actions/75
+  0 ms  set_parameter  /segments/0/actions/76
+  0 ms  set_parameter  /segments/0/actions/77
+  0 ms  set_parameter  /segments/0/actions/78
+  0 ms  set_parameter  /segments/0/actions/79
+  0 ms  set_parameter  /segments/0/actions/80
+  0 ms  set_parameter  /segments/0/actions/81
+  0 ms  set_parameter  /segments/0/actions/82
+  0 ms  set_parameter  /segments/0/actions/83
+  0 ms  set_parameter  /segments/0/actions/84
+  0 ms  set_parameter  /segments/0/actions/85
+  0 ms  set_parameter  /segments/0/actions/86
+  0 ms  set_parameter  /segments/0/actions/87
+  0 ms  set_parameter  /segments/0/actions/88
+  0 ms  set_parameter  /segments/0/actions/89
+  0 ms  set_parameter  /segments/0/actions/90
+  0 ms  set_parameter  /segments/0/actions/91
+  0 ms  set_parameter  /segments/0/actions/92
+  0 ms  set_parameter  /segments/0/actions/93
+  0 ms  set_parameter  /segments/0/actions/94
+  0 ms  set_parameter  /segments/0/actions/95
+  0 ms  set_parameter  /segments/0/actions/96
+  0 ms  set_parameter  /segments/0/actions/97
+  0 ms  set_parameter  /segments/0/actions/98
+  0 ms  set_parameter  /segments/0/actions/99
+  0 ms  set_parameter  /segments/0/actions/100
+  0 ms  set_parameter  /segments/0/actions/101
+  0 ms  set_parameter  /segments/0/actions/102
+  0 ms  set_parameter  /segments/0/actions/103
+  0 ms  set_parameter  /segments/0/actions/104
+  0 ms  set_parameter  /segments/0/actions/105
+  0 ms  set_parameter  /segments/0/actions/106
+  0 ms  set_parameter  /segments/0/actions/107
+  0 ms  set_parameter  /segments/0/actions/108
+  0 ms  set_parameter  /segments/0/actions/109
+  0 ms  set_parameter  /segments/0/actions/110
+  0 ms  set_parameter  /segments/0/actions/111
+  0 ms  set_parameter  /segments/0/actions/112
+  0 ms  set_parameter  /segments/0/actions/113
+  0 ms  set_parameter  /segments/0/actions/114
+  0 ms  set_parameter  /segments/0/actions/115
+  0 ms  set_parameter  /segments/0/actions/116
+  0 ms  set_parameter  /segments/0/actions/117
+  0 ms  set_parameter  /segments/0/actions/118
+  0 ms  set_parameter  /segments/0/actions/119
+  0 ms  set_parameter  /segments/0/actions/120
+  0 ms  set_parameter  /segments/0/actions/121
+  0 ms  set_parameter  /segments/0/actions/122
+  0 ms  set_parameter  /segments/0/actions/123
+  0 ms  set_parameter  /segments/0/actions/124
+  0 ms  set_parameter  /segments/0/actions/125
+  0 ms  set_parameter  /segments/0/actions/126
+  0 ms  set_parameter  /segments/0/actions/127
+  0 ms  set_parameter  /segments/0/actions/128
+  0 ms  set_parameter  /segments/0/actions/129
+  0 ms  set_parameter  /segments/0/actions/130
+  0 ms  set_parameter  /segments/0/actions/131
+  0 ms  set_parameter  /segments/0/actions/132
+  0 ms  set_parameter  /segments/0/actions/133
+  0 ms  set_parameter  /segments/0/actions/134
+  0 ms  set_parameter  /segments/0/actions/135
+  0 ms  set_parameter  /segments/0/actions/136
+  0 ms  set_parameter  /segments/0/actions/137
+  0 ms  set_parameter  /segments/0/actions/138
+  0 ms  set_parameter  /segments/0/actions/139
+  0 ms  set_parameter  /segments/0/actions/140
+  0 ms  set_parameter  /segments/0/actions/141
+  0 ms  set_parameter  /segments/0/actions/142
+  0 ms  set_parameter  /segments/0/actions/143
+  0 ms  set_parameter  /segments/0/actions/144
+  0 ms  set_parameter  /segments/0/actions/145
+  0 ms  set_parameter  /segments/0/actions/146
+  0 ms  set_parameter  /segments/0/actions/147
+  0 ms  set_parameter  /segments/0/actions/148
+  0 ms  set_parameter  /segments/0/actions/149
+  0 ms  set_parameter  /segments/0/actions/150
+  0 ms  set_parameter  /segments/0/actions/151
+  0 ms  set_parameter  /segments/0/actions/152
+  0 ms  set_parameter  /segments/0/actions/153
+  0 ms  set_parameter  /segments/0/actions/154
+  0 ms  set_parameter  /segments/0/actions/155
+  0 ms  set_parameter  /segments/0/actions/156
+  0 ms  set_parameter  /segments/0/actions/157
+  0 ms  set_parameter  /segments/0/actions/158
+  0 ms  set_parameter  /segments/0/actions/159
+  0 ms  set_parameter  /segments/0/actions/160
+  0 ms  set_parameter  /segments/0/actions/161
+  0 ms  set_parameter  /segments/0/actions/162
+  0 ms  set_parameter  /segments/0/actions/163
+  0 ms  set_parameter  /segments/0/actions/164
+  0 ms  set_parameter  /segments/0/actions/165
+  0 ms  set_parameter  /segments/0/actions/166
+  0 ms  set_parameter  /segments/0/actions/167
+  0 ms  set_parameter  /segments/0/actions/168
+  0 ms  set_parameter  /segments/0/actions/169
+  0 ms  set_parameter  /segments/0/actions/170
+  0 ms  set_parameter  /segments/0/actions/171
+  0 ms  set_parameter  /segments/0/actions/172
+  0 ms  set_parameter  /segments/0/actions/173
+  0 ms  set_parameter  /segments/0/actions/174
+  0 ms  set_parameter  /segments/0/actions/175
+  0 ms  set_parameter  /segments/0/actions/176
+  0 ms  set_parameter  /segments/0/actions/177
+  0 ms  set_parameter  /segments/0/actions/178
+  0 ms  set_parameter  /segments/0/actions/179
+  0 ms  set_parameter  /segments/0/actions/180
+  0 ms  set_parameter  /segments/0/actions/181
+  0 ms  set_parameter  /segments/0/actions/182
+  0 ms  set_parameter  /segments/0/actions/183
+  0 ms  set_parameter  /segments/0/actions/184
+  0 ms  set_parameter  /segments/0/actions/185
+  0 ms  set_parameter  /segments/0/actions/186
+  0 ms  set_parameter  /segments/0/actions/187
+  0 ms  set_parameter  /segments/0/actions/188
+  0 ms  set_parameter  /segments/0/actions/189
+  0 ms  set_parameter  /segments/0/actions/190
+  0 ms  set_parameter  /segments/0/actions/191
+  0 ms  set_parameter  /segments/0/actions/192
+  0 ms  set_parameter  /segments/0/actions/193
+  0 ms  set_parameter  /segments/0/actions/194
+  0 ms  set_parameter  /segments/0/actions/195
+  0 ms  set_parameter  /segments/0/actions/196
+  0 ms  set_parameter  /segments/0/actions/197
+  0 ms  set_parameter  /segments/0/actions/198
+  0 ms  set_parameter  /segments/0/actions/199
+  0 ms  set_parameter  /segments/0/actions/200
+  0 ms  set_parameter  /segments/0/actions/201
+  0 ms  set_parameter  /segments/0/actions/202
+  0 ms  set_parameter  /segments/0/actions/203
+  0 ms  set_parameter  /segments/0/actions/204
+  0 ms  set_parameter  /segments/0/actions/205
+  0 ms  set_parameter  /segments/0/actions/206
+  0 ms  set_parameter  /segments/0/actions/207
+  0 ms  set_parameter  /segments/0/actions/208
+  0 ms  set_parameter  /segments/0/actions/209
+  0 ms  set_parameter  /segments/0/actions/210
+  0 ms  set_parameter  /segments/0/actions/211
+  0 ms  set_parameter  /segments/0/actions/212
+  0 ms  set_parameter  /segments/0/actions/213
+  0 ms  set_parameter  /segments/0/actions/214
+  0 ms  set_parameter  /segments/0/actions/215
+  0 ms  set_parameter  /segments/0/actions/216
+  0 ms  set_parameter  /segments/0/actions/217
+  0 ms  set_parameter  /segments/0/actions/218
+  0 ms  set_parameter  /segments/0/actions/219
+  0 ms  set_parameter  /segments/0/actions/220
+  0 ms  set_parameter  /segments/0/actions/221
+  0 ms  set_parameter  /segments/0/actions/222
+  0 ms  set_parameter  /segments/0/actions/223
+  0 ms  set_parameter  /segments/0/actions/224
+  0 ms  set_parameter  /segments/0/actions/225
+  0 ms  set_parameter  /segments/0/actions/226
+  0 ms  set_parameter  /segments/0/actions/227
+  0 ms  set_parameter  /segments/0/actions/228
+  0 ms  set_parameter  /segments/0/actions/229
+  0 ms  set_parameter  /segments/0/actions/230
+  0 ms  set_parameter  /segments/0/actions/231
+  0 ms  set_parameter  /segments/0/actions/232
+  0 ms  set_parameter  /segments/0/actions/233
+  0 ms  set_parameter  /segments/0/actions/234
+  0 ms  set_parameter  /segments/0/actions/235
+  0 ms  set_parameter  /segments/0/actions/236
+  0 ms  set_parameter  /segments/0/actions/237
+  0 ms  set_parameter  /segments/0/actions/238
+  0 ms  set_parameter  /segments/0/actions/239
+  0 ms  set_parameter  /segments/0/actions/240
+  0 ms  set_parameter  /segments/0/actions/241
+  0 ms  set_parameter  /segments/0/actions/242
+  0 ms  set_parameter  /segments/0/actions/243
+  0 ms  set_parameter  /segments/0/actions/244
+  0 ms  set_parameter  /segments/0/actions/245
+  0 ms  set_parameter  /segments/0/actions/246
+  0 ms  set_parameter  /segments/0/actions/247
+  0 ms  set_parameter  /segments/0/actions/248
+  0 ms  set_parameter  /segments/0/actions/249
+  0 ms  set_parameter  /segments/0/actions/250
+  0 ms  set_parameter  /segments/0/actions/251
+  0 ms  set_parameter  /segments/0/actions/252
+  0 ms  set_parameter  /segments/0/actions/253
+  0 ms  set_parameter  /segments/0/actions/254
+  0 ms  set_parameter  /segments/0/actions/255
+  0 ms  set_parameter  /segments/0/actions/256
+  0 ms  set_parameter  /segments/0/actions/257
+  0 ms  set_parameter  /segments/0/actions/258
+  0 ms  set_parameter  /segments/0/actions/259
+  0 ms  set_parameter  /segments/0/actions/260
+  0 ms  set_parameter  /segments/0/actions/261
+  0 ms  set_parameter  /segments/0/actions/262
+  0 ms  set_parameter  /segments/0/actions/263
+  0 ms  set_parameter  /segments/0/actions/264
+  0 ms  set_parameter  /segments/0/actions/265
+  0 ms  set_parameter  /segments/0/actions/266
+  0 ms  set_parameter  /segments/0/actions/267
+  0 ms  set_parameter  /segments/0/actions/268
+  0 ms  set_parameter  /segments/0/actions/269
+  0 ms  set_parameter  /segments/0/actions/270
+  0 ms  set_parameter  /segments/0/actions/271
+  0 ms  set_parameter  /segments/0/actions/272
+  0 ms  set_parameter  /segments/0/actions/273
+  0 ms  set_parameter  /segments/0/actions/274
+  0 ms  set_parameter  /segments/0/actions/275
+  0 ms  set_parameter  /segments/0/actions/276
+  0 ms  set_parameter  /segments/0/actions/277
+  0 ms  set_parameter  /segments/0/actions/278
+  0 ms  set_parameter  /segments/0/actions/279
+  0 ms  set_parameter  /segments/0/actions/280
+  0 ms  set_parameter  /segments/0/actions/281
+  0 ms  set_parameter  /segments/0/actions/282
+  0 ms  set_parameter  /segments/0/actions/283
+  0 ms  set_parameter  /segments/0/actions/284
+  0 ms  set_parameter  /segments/0/actions/285
+  0 ms  set_parameter  /segments/0/actions/286
+  0 ms  set_parameter  /segments/0/actions/287
+  0 ms  set_parameter  /segments/0/actions/288
+  0 ms  set_parameter  /segments/0/actions/289
+  0 ms  set_parameter  /segments/0/actions/290
+  0 ms  set_parameter  /segments/0/actions/291
+  0 ms  set_parameter  /segments/0/actions/292
+  0 ms  set_parameter  /segments/0/actions/293
+  0 ms  set_parameter  /segments/0/actions/294
+  0 ms  set_parameter  /segments/0/actions/295
+  0 ms  set_parameter  /segments/0/actions/296
+  0 ms  set_parameter  /segments/0/actions/297
+  0 ms  set_parameter  /segments/0/actions/298
+  0 ms  set_parameter  /segments/0/actions/299
+  0 ms to 500 ms  midi play_note  /segments/0/actions/300
+  0 ms  wait  /segments/0/actions/301

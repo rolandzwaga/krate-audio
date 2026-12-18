@@ -42,3 +42,5 @@ apps/krate-manager/tests/fixtures/updater-refusals/fixtures/** -text
 # Hashed byte-for-byte by specs/krate-demo-phase3/evidence/check-case-list-and-hashes.mjs (SC-022): a CRLF checkout
 # (core.autocrlf=true, a branch switch) changed every hash with no content change (Krate Demo Phase 3, T161).
 specs/krate-demo/probes/records/P3-01/candidates/** text eol=lf
+# The pinned validation-report renderings carry the demo file's and the snapshot's SHA-256 (Krate Demo Phase 7, PD13).
+apps/krate-demo/tests/fixtures/demo-files/** text eol=lf

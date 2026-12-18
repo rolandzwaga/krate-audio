@@ -1,0 +1,19 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 2af206d04006fb8d3096a1bae99146215bfbcc847d062771bb1cd6db6144ef09 (1077 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR presentation_unavailable at /segments/0/actions/0/action
+  value: "highlight"
+  allowed: a presentation schema of API version 1 for plugin example_synth
+  fix: Remove the presentation actions, or use them only when the authoring pack includes the plugin's presentation schema.
+  the highlight cannot be checked or performed: no presentation schema was supplied
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 3000 ms
+  purpose: Show the filter.
+  0 ms  presentation highlight  /segments/0/actions/0
+  0 ms to 500 ms  midi play_note  /segments/0/actions/1
+  0 ms  wait  /segments/0/actions/2

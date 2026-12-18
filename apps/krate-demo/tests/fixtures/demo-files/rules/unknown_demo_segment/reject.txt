@@ -1,0 +1,20 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 a2089be680ab103c8ab7179715f57cfbce273eb1cc3b9c9bac2808c81b6bb40a (1496 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR unknown_demo_segment at /shots/0/segmentId
+  value: "middle"
+  allowed: intro, outro
+  fix: Use the `id` of an existing segment.
+  Shot 0 names segment "middle", but no segment has that ID.
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Part 0": starts 0 ms, lasts 2000 ms
+  purpose: Show the filter.
+  0 ms  wait  /segments/0/actions/0
+segment outro "Part 1": starts 2000 ms, lasts 2000 ms
+  purpose: Show the filter.
+  0 ms  wait  /segments/1/actions/0

@@ -1,0 +1,18 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 d3a2fff5602084888bd01bde49d3d11b38f4de9f8f84ee89fa02765be65bd603 (942 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR plugin_has_no_audio_output at /pluginId
+  value: "example_synth"
+  allowed: a plugin with at least one audio output bus
+  fix: No change to the file helps: demonstrate a plugin that has an audio output.
+  the plugin example_synth has 0 audio output buses, so its sound cannot be recorded
+
+Not checked: release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 3000 ms
+  purpose: Show the filter.
+  0 ms to 500 ms  midi play_note  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1

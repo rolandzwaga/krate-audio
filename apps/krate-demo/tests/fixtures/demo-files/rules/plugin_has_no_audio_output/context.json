@@ -1,0 +1,25 @@
+{
+  "accept": {
+    "pluginFacts": {
+      "buses": {
+        "audioInputs": [],
+        "audioOutputs": [
+          {
+            "name": "Main",
+            "channels": 2
+          }
+        ],
+        "eventInputs": 1
+      }
+    }
+  },
+  "reject": {
+    "pluginFacts": {
+      "buses": {
+        "audioInputs": [],
+        "audioOutputs": [],
+        "eventInputs": 1
+      }
+    }
+  }
+}

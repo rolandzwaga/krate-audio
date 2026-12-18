@@ -1,0 +1,18 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 cc6dce705353cde56ca178c8d01583d206ebfc174915344580eab2c669866117 (1276 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR unmatched_note_off at /segments/0/actions/0/events/2
+  value: {"note":60,"timeMs":600,"type":"noteOff"}
+  allowed: an earlier held noteOn of channel 0 note 60 in the same action
+  fix: Remove the note-off, or add the matching note-on before it in the same action.
+  event 2: channel 0 note 60: the noteOff has no earlier held noteOn.
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 3000 ms
+  purpose: Show the filter.
+  0 ms to 600 ms  midi play_events  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1

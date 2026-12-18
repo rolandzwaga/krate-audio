@@ -973,8 +973,9 @@ test('feed.yml and release.yml keep the Phase 3 shape', async (t) => {
 
   // Krate Manager Phase 3 left the block at plugins/shared/** alone (FR-062). Krate Demo later added the two paths whose
   // changes must rebuild shared_tests: the presentation wire schema (Phase 2 FR-067) and the fixture plugin (Phase 3
-  // FR-086). Any other change to the block is still caught here.
-  await t.test("ci.yml: the paths-filter shared: block is plugins/shared/** plus Krate Demo's two paths (FR-062)", () => {
+  // FR-086); Krate Demo Phase 5 ruling D-4 moved both out again (demo-ci.yml covers them). Any other change to the block
+  // is still caught here.
+  await t.test("ci.yml: the paths-filter shared: block is plugins/shared/** only (FR-062, Krate Demo Phase 5 D-4)", () => {
     const ci = readWorkflow('ci.yml');
     const filterSteps = [];
     for (const j of jobNames(ci)) {
@@ -985,8 +986,6 @@ test('feed.yml and release.yml keep the Phase 3 shape', async (t) => {
     assert.ok(filters, 'the paths-filter step has no filters: block');
     assert.deepEqual(trimmed(nested(filters.join('\n'), 12, 'shared')), [
       "- 'plugins/shared/**'",
-      "- 'apps/krate-demo/contracts/presentation/**'",
-      "- 'apps/krate-demo/fixture-plugin/**'",
     ]);
   });
 });

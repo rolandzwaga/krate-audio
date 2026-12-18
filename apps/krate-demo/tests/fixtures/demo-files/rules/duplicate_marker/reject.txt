@@ -1,0 +1,24 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 0499e4c8b69540b36195de982f3416d27eacd299a530946a2d1876e230532569 (1265 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR duplicate_marker at /segments/0/actions/4/marker
+  value: "before"
+  allowed: a marker ID not used earlier in this segment
+  fix: Give each marker of a segment its own ID.
+  the marker before is already used by /segments/0/actions/2
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 4000 ms
+  purpose: Show the filter.
+  0 ms to 1000 ms  midi play_note  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  3000 ms  capture_marker  /segments/0/actions/2
+  3000 ms  wait  /segments/0/actions/3
+  3500 ms  capture_marker  /segments/0/actions/4
+  3500 ms  wait  /segments/0/actions/5
+  marker before at 3000 ms, holdable
+  marker before at 3500 ms, holdable

@@ -1,0 +1,19 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 c8e33e13a8463a1ff996ae28d16b18586b01752e433179ea74453a215ac07b66 (1143 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR invalid_action_arguments at /segments/0/actions/0/arguments/style
+  value: "glow"
+  allowed: demo_focus
+  fix: Remove `arguments`, or give `highlight` a `style` from the schema's highlight styles and a `durationMs` in range.
+  the highlight style glow is not one of the schema's highlight styles (demo_focus)
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 3000 ms
+  purpose: Show the filter.
+  0 ms  presentation highlight  /segments/0/actions/0
+  0 ms to 500 ms  midi play_note  /segments/0/actions/1
+  0 ms  wait  /segments/0/actions/2

@@ -1,0 +1,14 @@
+{
+  "pluginFacts": {
+    "buses": {
+      "audioInputs": [],
+      "audioOutputs": [
+        {
+          "name": "Main",
+          "channels": 2
+        }
+      ],
+      "eventInputs": 0
+    }
+  }
+}

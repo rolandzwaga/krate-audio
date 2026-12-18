@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "Example walkthrough",
+  "targetDurationMs": 3000,
+  "segments": [
+    {
+      "id": "intro",
+      "tit

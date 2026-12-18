@@ -1,0 +1,14 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 c15041a3806e9b1c0a23b0507c81faab532cf0bf1b7ea2a79d616da784b10681 (1065 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR schema_violation at /segments/0/actions/0/value
+  value: "0.5"
+  allowed: a number
+  fix: Change the member at the path to match the field reference: the required members, the type and the bound the message names.
+  The value at "/segments/0/actions/0/value" must be a number.
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
