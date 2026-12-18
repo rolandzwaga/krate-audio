@@ -509,7 +509,7 @@ the plan stage's measurement; DS8's counting is ruled by Q3, Q2 and Q1.
     (Q4) as: (1) any catalog ID, which has dots (for example `global.output_gain`), as a substring, anywhere; (2) any
     parameter, preset, page, feature, pattern or scenario-hint **name of two or more words**, matched as whole words,
     case-insensitive. **Single-word names are not matched** (`Attack`, `Depth`, `Body` and the like stay allowed, so
-    "deep sub bass with a hard attack" passes). So no catalog ID and no multi-word name reaches the LLM from outside the
+    "deep sub bass with a sharp attack" passes). So no catalog ID and no multi-word name reaches the LLM from outside the
     pack and the manual.
 - **FR-051.** The record lives in `specs/krate-demo/trials/<YYYY-MM-DD>-profundum-phase8-<n>/`, `<n>` the attempt
   number counted from 1 across all Phase 8 trials. `lane-t8-trial.mjs start` takes the next free `<n>` and refuses
@@ -748,7 +748,7 @@ run test:contracts` (`node --test`).
   and `--check` fails when round 3 lacks the marker, when round 2 has one, and when `record.md` omits the polish list;
   a trial whose first valid round has only warnings and review items meets the bar at that round. FR-052, FR-057.
 - **SC-026.** Request check (Q4): the same self-test, over the Profundum snapshot copy's catalog, accepts a
-  `request.md` whose fields read "deep sub bass with a hard attack" (a single-word name inside ordinary wording);
+  `request.md` whose fields read "deep sub bass with a sharp attack" (a single-word name inside ordinary wording);
   rejects one containing a catalog ID (a dotted one), in lower and in upper case and inside a longer word; rejects one
   containing a name of two or more words (taken from the catalog, in another letter case) as whole words; accepts that
   same name when it appears only as part of a longer word (no whole-word match); rejects a changed fixed text and an
@@ -980,3 +980,4 @@ no audio path); a real-window recording; voice files.
 - Q (DS5): how is the self-contained schema bundled? → A: The plan stage measures Ajv 8.20.0's embedded-`$id` support and picks the method; no user ruling needed; the outcome stays fixed. [FR-004, SC-006]
 - Q (plan §13): after `round` refuses a reply for zero or several `json` blocks, what may the user send? → A: (a) Exactly the fixed format reminder "Return the whole file in one fenced code block marked json, and no other json block."; it is not a paste-back and not a round; `record.md` records `Format reminders sent: <integer>`, which `--check` requires. [DS8, FR-056a, SC-024]
 - Plan §14 amendments applied by the main loop (2026-12-18): FR-002 reads the snapshot through `parseSnapshot`; the "Changes to an earlier phase's code" review note lists `snapshot.ts`, `validation-inputs.ts`, `.gitattributes` and the `cli.test.ts` help assertion; FR-004 names the pack schema's own `$id` and its `$comment`. [FR-002, FR-004]
+- Build T031 (2026-12-18, main loop): the example request "deep sub bass with a hard attack" names Profundum's preset "Hard Attack" (`preset.plucked.hard_attack`), so the Q4 rule rightly refuses it; FR-050 and SC-026 now use "deep sub bass with a sharp attack" (measured clear of every multi-word catalog name). The Q4 rule itself is unchanged. [FR-050, SC-026]

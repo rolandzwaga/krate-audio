@@ -1,0 +1,105 @@
+// The catalog contract (Krate Demo Phase 8, T010): specs/krate-demo-phase8/spec.md FR-010, FR-012, FR-060's contract
+// half and SC-003; plan specs/krate-demo-phase8/plan.md PD5 and section 4 ("Catalog contract fixtures").
+// fixtures/valid/example-catalog.json passes. Every fixtures/invalid/*.json fails with exactly the
+// [keyword, instancePath] pairs fixtures/invalid/index.json names for it: one file per required member removed (15),
+// one per forbidden member (vstId, index, x, y, width, height, path) planted at the top level, in parameters[0] and in
+// presets[0] (21), and schema-version-2.json.
+// Run, no network: npm run test:contracts (from apps/krate-demo).
+// Built-ins only (node:test, node:assert/strict, node:fs, node:path, node:module) and the package's own Ajv.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const CONTRACT_DIR = import.meta.dirname;
+const CONTRACTS_DIR = path.join(CONTRACT_DIR, '..');
+const SCHEMA_FILE = path.join(CONTRACT_DIR, 'catalog.schema.json');
+const VALID_DIR = path.join(CONTRACT_DIR, 'fixtures', 'valid');
+const INVALID_DIR = path.join(CONTRACT_DIR, 'fixtures', 'invalid');
+const CATALOG_ID = 'urn:krate-demo:catalog:v1';
+
+/** The schemas the catalog references, added before it (plan PD5, the order of src/metadata/schemas.ts). */
+const REFERENCED_SCHEMAS = [
+  'presentation/common.schema.json',
+  'midi-pattern/midi-pattern.schema.json',
+  'plugin-metadata/authoring-view.schema.json',
+  'validation-report/validation-report.schema.json',
+];
+
+const VALID_FILES = ['example-catalog.json'];
+const INVALID_COUNT = 37;
+
+// Ajv from the orchestrator package, as contracts/demo-file/demo-file-contract.test.mjs does.
+const requireFromPackage = createRequire(new URL('../../package.json', import.meta.url));
+const ajvModule = requireFromPackage('ajv/dist/2020.js');
+const Ajv2020 = ajvModule.default ?? ajvModule;
+
+function readJson(file) {
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+function pairsOf(errors) {
+  return (errors ?? []).map((e) => [e.keyword, e.instancePath]);
+}
+
+function sortPairs(pairs) {
+  return [...pairs].sort((a, b) => (a[0] + '\0' + a[1] < b[0] + '\0' + b[1] ? -1 : a[0] + '\0' + a[1] > b[0] + '\0' + b[1] ? 1 : 0));
+}
+
+let compiled = null;
+/** The catalog validator, compiled on first use by `$ref` to its `$id`. */
+function validator() {
+  if (compiled !== null) return compiled;
+  const ajv = new Ajv2020({ strict: true, allErrors: true });
+  for (const file of REFERENCED_SCHEMAS) ajv.addSchema(readJson(path.join(CONTRACTS_DIR, file)));
+  ajv.addSchema(readJson(SCHEMA_FILE));
+  compiled = ajv.compile({ $ref: CATALOG_ID });
+  return compiled;
+}
+
+/** The exact sorted [keyword, instancePath] pairs of validating `doc`; [] when it passes. */
+function errorPairs(doc) {
+  const validate = validator();
+  return validate(doc) ? [] : sortPairs(pairsOf(validate.errors));
+}
+
+test('catalog.schema.json: draft 2020-12, its $id, schemaVersion and formatVersion const 1, closed', () => {
+  const schema = readJson(SCHEMA_FILE);
+  assert.equal(schema.$schema, 'https://json-schema.org/draft/2020-12/schema');
+  assert.equal(schema.$id, CATALOG_ID);
+  assert.deepEqual(schema.properties.schemaVersion, { const: 1 });
+  assert.deepEqual(schema.properties.formatVersion, { const: 1 });
+  assert.equal(schema.additionalProperties, false);
+  assert.deepEqual([...schema.required].sort(), Object.keys(schema.properties).sort());
+});
+
+test('the valid fixture set is exactly example-catalog.json', () => {
+  const files = fs.readdirSync(VALID_DIR).filter((f) => f.endsWith('.json')).sort();
+  assert.deepEqual(files, VALID_FILES);
+});
+
+for (const file of VALID_FILES) {
+  test(`valid: ${file}`, () => {
+    assert.deepEqual(errorPairs(readJson(path.join(VALID_DIR, file))), []);
+  });
+}
+
+test('every invalid file is listed', () => {
+  const index = readJson(path.join(INVALID_DIR, 'index.json'));
+  const files = fs.readdirSync(INVALID_DIR).filter((f) => f.endsWith('.json') && f !== 'index.json').sort();
+  assert.deepEqual(Object.keys(index).sort(), files);
+  assert.equal(files.length, INVALID_COUNT);
+  for (const [file, pairs] of Object.entries(index)) {
+    assert.ok(Array.isArray(pairs) && pairs.length > 0, `${file} names no pair`);
+    for (const pair of pairs) assert.ok(Array.isArray(pair) && pair.length === 2, `${file}: ${JSON.stringify(pair)}`);
+  }
+});
+
+const INVALID_INDEX = fs.existsSync(path.join(INVALID_DIR, 'index.json')) ? readJson(path.join(INVALID_DIR, 'index.json')) : {};
+for (const [file, pairs] of Object.entries(INVALID_INDEX)) {
+  test(`invalid: ${file} fails with exactly ${pairs.map(([k, p]) => `${k} at '${p}'`).join(', ')}`, () => {
+    assert.deepEqual(errorPairs(readJson(path.join(INVALID_DIR, file))), sortPairs(pairs));
+  });
+}

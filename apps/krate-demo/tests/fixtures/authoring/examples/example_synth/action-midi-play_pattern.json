@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "A low pulse",
+  "targetDurationMs": 3500,
+  "segments": [
+    {
+      "id": "pulse",
+      "title": "Low pulse",
+      "purpose": "Play the low pulse pattern.",
+      "documentationReferences": [{ "catalog": "pattern.low_pulse" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.low_pulse" },
+        { "type": "wait", "durationMs": 3500 }
+      ],
+      "narrationSegmentId": "pulse_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "pulse_voice",
+      "demoSegmentId": "pulse",
+      "text": "Two short notes on one low pitch.",
+      "estimatedDurationMs": 2500,
+      "references": [{ "catalog": "pattern.low_pulse" }]
+    }
+  ]
+}

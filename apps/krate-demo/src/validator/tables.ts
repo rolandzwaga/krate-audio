@@ -1,6 +1,6 @@
 // The authoring tables (specs/krate-demo-phase7/plan.md section 3.15; spec FR-040; tasks.md correction 3): the action
 // kinds with their timing class and host support, the limits, the rules and the snapshot's catalog, which Phase 8's
-// catalog.json reads.
+// catalog.json reads. Phase 8 DS3 (specs/krate-demo-phase8, FR-020): the catalog also lists the scenario-hint IDs.
 
 import type { ParameterType, Snapshot } from '../metadata/types.ts';
 import { stepsOf } from './catalog.ts';
@@ -19,6 +19,7 @@ export interface AuthoringTables {
   readonly catalog: {
     readonly parameters: readonly { readonly id: string; readonly type: ParameterType; readonly steps: Steps; readonly isAutomatable: boolean; readonly isReadOnly: boolean }[];
     readonly presets: readonly string[]; readonly pages: readonly string[]; readonly features: readonly string[]; readonly patterns: readonly string[];
+    readonly scenarioHints: readonly string[];
   };
 }
 
@@ -53,6 +54,7 @@ export function tables(snapshot: Snapshot): AuthoringTables {
       pages: authoring.pages.map((p) => p.id),
       features: authoring.features.map((f) => f.id),
       patterns: authoring.patterns.map((p) => p.id),
+      scenarioHints: authoring.scenarioHints.map((h) => h.id),
     },
   };
 }

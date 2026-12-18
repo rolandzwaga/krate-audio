@@ -6,6 +6,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+import { PackError } from '../authoring/errors.ts';
 import { MetadataError } from '../metadata/errors.ts';
 import { readSnapshot } from '../metadata/snapshot.ts';
 import { sha256Hex } from '../project/hash.ts';
@@ -38,7 +39,7 @@ function inProject(projectDir: string, relative: string): string {
 }
 
 /** Refuses unless plugin-build and plugin-metadata are both recorded and current (DS17). */
-async function requireCurrentInputs(pm: ProjectManager): Promise<void> {
+export async function requireCurrentInputs(pm: ProjectManager): Promise<void> {
   const { lines } = await pm.status();
   for (const kind of ['plugin-build', 'plugin-metadata'] as const) {
     const line = lines.find((l) => l.kind === kind && l.key === undefined);
@@ -111,9 +112,17 @@ export async function loadValidationInputs(projectDir: string, io: CliIo): Promi
   };
 }
 
-/** The stderr line of a failed command: `krate-demo <command>: <code or name_>: <message>` (metadata.ts's form). */
-export function failureLine(command: 'validate' | 'run', error: unknown): string {
-  const name = error instanceof ProjectError ? error.code : error instanceof MetadataError ? error.name_ : undefined;
+/**
+ * The stderr line of a failed command: `krate-demo <command>: <code or name_>: <message>` (metadata.ts's form); a
+ * PackError names its code as a ProjectError does (Phase 8 PD3).
+ */
+export function failureLine(command: 'validate' | 'run' | 'export-pack', error: unknown): string {
+  const name =
+    error instanceof ProjectError || error instanceof PackError
+      ? error.code
+      : error instanceof MetadataError
+        ? error.name_
+        : undefined;
   const message = (error instanceof Error ? error.message : String(error)).trimEnd();
   return `krate-demo ${command}: ${name === undefined ? '' : `${name}: `}${message}\n`;
 }

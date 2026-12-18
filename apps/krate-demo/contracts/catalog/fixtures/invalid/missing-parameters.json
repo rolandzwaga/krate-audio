@@ -1,0 +1,389 @@
+{
+  "actions": [
+    {
+      "supported": true,
+      "timingClass": "fixed",
+      "type": "set_parameter"
+    },
+    {
+      "supported": true,
+      "timingClass": "fixed",
+      "type": "sweep_parameter"
+    },
+    {
+      "supported": true,
+      "timingClass": null,
+      "type": "wait"
+    },
+    {
+      "action": "play_note",
+      "supported": true,
+      "timingClass": "fixed",
+      "type": "midi"
+    },
+    {
+      "action": "play_chord",
+      "supported": true,
+      "timingClass": "fixed",
+      "type": "midi"
+    },
+    {
+      "action": "play_events",
+      "supported": true,
+      "timingClass": "fixed",
+      "type": "midi"
+    },
+    {
+      "action": "play_pattern",
+      "supported": true,
+      "timingClass": "fixed",
+      "type": "midi"
+    },
+    {
+      "supported": true,
+      "timingClass": "must_complete",
+      "type": "load_preset"
+    },
+    {
+      "supported": false,
+      "timingClass": "must_complete",
+      "type": "select_page"
+    },
+    {
+      "action": "select",
+      "supported": false,
+      "timingClass": "must_complete",
+      "type": "presentation"
+    },
+    {
+      "action": "open",
+      "supported": false,
+      "timingClass": "must_complete",
+      "type": "presentation"
+    },
+    {
+      "action": "close",
+      "supported": false,
+      "timingClass": "must_complete",
+      "type": "presentation"
+    },
+    {
+      "action": "expand",
+      "supported": false,
+      "timingClass": "must_complete",
+      "type": "presentation"
+    },
+    {
+      "action": "collapse",
+      "supported": false,
+      "timingClass": "must_complete",
+      "type": "presentation"
+    },
+    {
+      "action": "highlight",
+      "supported": false,
+      "timingClass": "concurrent",
+      "type": "presentation"
+    },
+    {
+      "action": "clear_highlight",
+      "supported": false,
+      "timingClass": "concurrent",
+      "type": "presentation"
+    },
+    {
+      "action": "show_tooltip",
+      "supported": false,
+      "timingClass": "must_complete",
+      "type": "presentation"
+    },
+    {
+      "action": "hide_tooltip",
+      "supported": false,
+      "timingClass": "must_complete",
+      "type": "presentation"
+    },
+    {
+      "action": "scroll_to",
+      "supported": false,
+      "timingClass": "must_complete",
+      "type": "presentation"
+    },
+    {
+      "action": "clear_all_highlights",
+      "supported": false,
+      "timingClass": "concurrent",
+      "type": "presentation"
+    },
+    {
+      "action": "reset_presentation_state",
+      "supported": false,
+      "timingClass": "must_complete",
+      "type": "presentation"
+    },
+    {
+      "supported": true,
+      "timingClass": "delayable",
+      "type": "capture_marker"
+    }
+  ],
+  "features": [
+    {
+      "demonstrationHints": [
+        "Sweep the cutoff while a chord sounds."
+      ],
+      "description": "Shapes the tone by removing the highs above the cutoff.",
+      "documentationSectionIds": [
+        "filter"
+      ],
+      "id": "feature.filter",
+      "name": "Filter",
+      "relatedPageIds": [
+        "page.filter"
+      ],
+      "relatedParameterIds": [
+        "filter.cutoff",
+        "filter.resonance"
+      ]
+    },
+    {
+      "description": "Chooses the waveform and the pitch offset of the voice.",
+      "documentationSectionIds": [
+        "oscillator"
+      ],
+      "id": "feature.oscillator",
+      "name": "Oscillator",
+      "relatedPageIds": [
+        "page.main"
+      ],
+      "relatedParameterIds": [
+        "osc.wave",
+        "osc.octave"
+      ]
+    }
+  ],
+  "formatVersion": 1,
+  "generatedBy": {
+    "name": "krate-demo",
+    "version": "0.1.0"
+  },
+  "limits": {
+    "actionsPerSegmentMax": 512,
+    "audibleWindowMs": 1000,
+    "chordNotesMax": 16,
+    "chordNotesMin": 1,
+    "deliveryNotesMax": 512,
+    "fileBytesMax": 1048576,
+    "markersPerSegmentMax": 64,
+    "narrationTextMax": 2000,
+    "narrationTextMin": 1,
+    "needsReviewReasonMax": 512,
+    "noteDurationMsMax": 60000,
+    "noteDurationMsMin": 10,
+    "playEventsMax": 4096,
+    "pronunciationHintsMax": 32,
+    "pronunciationKeyMax": 64,
+    "pronunciationValueMax": 128,
+    "purposeMax": 512,
+    "rampDurationMsMax": 60000,
+    "rampDurationMsMin": 10,
+    "referencesMax": 16,
+    "releaseAllowanceMs": 2000,
+    "reportFindingsMax": 200,
+    "runDiffersFromTargetPercent": 25,
+    "runDurationMsMax": 600000,
+    "segmentDurationMsMax": 120000,
+    "segmentDurationMsMin": 1000,
+    "segmentsMax": 64,
+    "segmentsMin": 1,
+    "settleMs": 300,
+    "simultaneousParametersMax": 4,
+    "simultaneousWindowMs": 500,
+    "sweepDurationMsMax": 60000,
+    "sweepDurationMsMin": 100,
+    "sweepHalfCyclesMax": 64,
+    "sweepHalfCyclesMin": 1,
+    "targetDurationMsMax": 600000,
+    "targetDurationMsMin": 1000,
+    "titleMax": 128,
+    "waitMsMax": 60000,
+    "waitMsMin": 1
+  },
+  "midiEventTypes": {
+    "supported": [
+      "noteOn",
+      "noteOff"
+    ],
+    "unsupported": [
+      "controlChange",
+      "pitchBend"
+    ]
+  },
+  "pages": [
+    {
+      "description": "The filter page.",
+      "documentationSectionIds": [
+        "the-filter-page"
+      ],
+      "id": "page.filter",
+      "name": "Filter",
+      "parameterIds": [
+        "filter.cutoff",
+        "filter.resonance"
+      ],
+      "parentPageId": "page.main"
+    },
+    {
+      "description": "The page the editor opens on.",
+      "documentationSectionIds": [
+        "the-main-page"
+      ],
+      "id": "page.main",
+      "name": "Main",
+      "parameterIds": [
+        "amp.level",
+        "env.attack",
+        "osc.wave",
+        "osc.octave",
+        "voice.mode"
+      ]
+    }
+  ],
+  "patterns": [
+    {
+      "description": "One major chord held for most of a second.",
+      "durationMs": 1000,
+      "events": [
+        {
+          "channel": 0,
+          "note": 60,
+          "timeMs": 0,
+          "type": "noteOn",
+          "velocity": 100
+        },
+        {
+          "channel": 0,
+          "note": 64,
+          "timeMs": 0,
+          "type": "noteOn",
+          "velocity": 100
+        },
+        {
+          "channel": 0,
+          "note": 67,
+          "timeMs": 0,
+          "type": "noteOn",
+          "velocity": 100
+        },
+        {
+          "channel": 0,
+          "note": 60,
+          "timeMs": 800,
+          "type": "noteOff"
+        },
+        {
+          "channel": 0,
+          "note": 64,
+          "timeMs": 800,
+          "type": "noteOff"
+        },
+        {
+          "channel": 0,
+          "note": 67,
+          "timeMs": 800,
+          "type": "noteOff"
+        }
+      ],
+      "id": "pattern.chord_stab",
+      "name": "Chord stab"
+    },
+    {
+      "description": "Two short notes on one low pitch, half a second apart.",
+      "durationMs": 1000,
+      "events": [
+        {
+          "channel": 0,
+          "note": 36,
+          "timeMs": 0,
+          "type": "noteOn",
+          "velocity": 100
+        },
+        {
+          "channel": 0,
+          "note": 36,
+          "timeMs": 400,
+          "type": "noteOff"
+        },
+        {
+          "channel": 0,
+          "note": 36,
+          "timeMs": 500,
+          "type": "noteOn",
+          "velocity": 90
+        },
+        {
+          "channel": 0,
+          "note": 36,
+          "timeMs": 900,
+          "type": "noteOff"
+        }
+      ],
+      "id": "pattern.low_pulse",
+      "name": "Low pulse"
+    }
+  ],
+  "plugin": {
+    "id": "example_synth",
+    "name": "Example Synth",
+    "vendor": "Example Vendor",
+    "version": "1.2.0.0"
+  },
+  "pluginBuild": {
+    "bundleSha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+    "pluginVersion": "1.2.0.0"
+  },
+  "presets": [
+    {
+      "category": "Bass",
+      "description": "A round, quiet starting point.",
+      "id": "preset.bass.round",
+      "name": "Round",
+      "tags": [
+        "round",
+        "quiet"
+      ]
+    },
+    {
+      "category": "Pad",
+      "description": "A slow, open pad.",
+      "id": "preset.pad.wide",
+      "name": "Wide",
+      "useCases": [
+        "A sustained sound under a filter sweep."
+      ]
+    }
+  ],
+  "scenarioHints": [
+    {
+      "description": "Play the pulse and sweep the cutoff up and down.",
+      "documentationSectionIds": [
+        "filter"
+      ],
+      "id": "hint.filter_sweep",
+      "relatedFeatureIds": [
+        "feature.filter"
+      ],
+      "requiredParameterIds": [
+        "filter.cutoff"
+      ],
+      "suggestedMidiPatternId": "pattern.low_pulse",
+      "title": "Filter sweep"
+    }
+  ],
+  "schemaVersion": 1,
+  "snapshot": {
+    "pluginId": "example_synth",
+    "pluginVersion": "1.2.0.0",
+    "sha256": "66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4"
+  }
+}

@@ -9,7 +9,7 @@ Usage: krate-demo <subcommand> [options]
 
   init <projectDir> --module <bundle.vst3>   create a demo project for one plugin bundle (step 1, select a plugin)
   metadata <projectDir> --host <exe> --sidecar <file>   generate or regenerate the plugin metadata snapshot
-  export-pack        write the authoring pack for the file's author (not implemented yet, roadmap Phase 8)
+  export-pack <projectDir> --out <parentDir>   write the authoring pack an LLM writes demo.json from
   validate <projectDir>  validate demo.json and write validation/validation-report.json
   run <projectDir>  validate demo.json, then replay it (replay not implemented yet, roadmap Phase 10)
   narration-script   export the narration script (not implemented yet, roadmap Phase 14)

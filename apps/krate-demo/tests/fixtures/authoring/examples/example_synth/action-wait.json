@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "Two notes in turn",
+  "targetDurationMs": 5000,
+  "segments": [
+    {
+      "id": "two_notes",
+      "title": "Two notes",
+      "purpose": "Play one note, then another a moment later.",
+      "documentationReferences": [{ "catalog": "page.main" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_note", "note": 60, "velocity": 100, "durationMs": 1000 },
+        { "type": "wait", "durationMs": 1500 },
+        { "type": "midi", "action": "play_note", "note": 64, "velocity": 100, "durationMs": 1000 },
+        { "type": "wait", "durationMs": 3500 }
+      ],
+      "narrationSegmentId": "two_notes_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "two_notes_voice",
+      "demoSegmentId": "two_notes",
+      "text": "One note, a pause, then a second note.",
+      "estimatedDurationMs": 3000,
+      "references": [{ "manual": "the-main-page" }]
+    }
+  ]
+}

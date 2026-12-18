@@ -1,0 +1,243 @@
+// The pack's examples (specs/krate-demo-phase8/tasks.md T022, correction 6; plan PD7 and section 3.6; spec FR-030 to
+// FR-032): loadExamples reads `<examplesRoot>/<pluginId>/` byte for byte, and checkExamples refuses in three stages in
+// order (names, then validity at the 0 / 0 / 0 bar, then content coverage), all over copies of the neutral tree.
+
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+import type { AuthoringCatalog } from '../../src/authoring/catalog.ts';
+import { PackError } from '../../src/authoring/errors.ts';
+import { checkExamples, loadExamples } from '../../src/authoring/examples.ts';
+import { validateDemo } from '../../src/validator/gate.ts';
+import { renderReportText } from '../../src/validator/render-text.ts';
+import { AUTHORING_EXAMPLES_DIR, writeExampleTree } from '../helpers/authoring-fixtures.ts';
+import { exampleContext } from '../helpers/demo-files.ts';
+import { useTempDir } from '../helpers/temp-dir.ts';
+
+const VALID_CATALOG_FILE = fileURLToPath(
+  new URL('../../contracts/catalog/fixtures/valid/example-catalog.json', import.meta.url),
+);
+const catalog = JSON.parse(fs.readFileSync(VALID_CATALOG_FILE, 'utf8')) as AuthoringCatalog;
+const context = exampleContext();
+
+const PLUGIN_ID = 'example_synth';
+const SOURCE = path.join(AUTHORING_EXAMPLES_DIR, PLUGIN_ID);
+
+/** The neutral tree's ten names in ordinal order. */
+const NAMES = [
+  'action-capture_marker.json',
+  'action-load_preset.json',
+  'action-midi-play_chord.json',
+  'action-midi-play_events.json',
+  'action-midi-play_note.json',
+  'action-midi-play_pattern.json',
+  'action-set_parameter.json',
+  'action-sweep_parameter.json',
+  'action-wait.json',
+  'walkthrough.json',
+];
+
+/** The first line of `renderReportText`, the line every validity refusal carries. */
+const REPORT_HEADING = 'krate-demo validation report:';
+
+const tmp = useTempDir('krate-demo-p8-');
+
+const sourceBytes = (name: string): Buffer => fs.readFileSync(path.join(SOURCE, name));
+const sourceDoc = (name: string): Record<string, unknown> =>
+  JSON.parse(sourceBytes(name).toString('utf8')) as Record<string, unknown>;
+const text = (doc: unknown): string => `${JSON.stringify(doc, null, 2)}\n`;
+
+/** `action-wait.json` with `edit` applied to its parsed copy. */
+function editedWait(edit: (doc: Record<string, unknown>) => void): string {
+  const doc = sourceDoc('action-wait.json');
+  edit(doc);
+  return text(doc);
+}
+
+/** The PackError `run` throws; fails the test when it throws nothing or something else. */
+function packErrorOf(run: () => unknown): PackError {
+  try {
+    run();
+  } catch (error) {
+    if (error instanceof PackError) return error;
+    throw error;
+  }
+  throw new Error('expected a PackError, nothing was thrown');
+}
+
+/** Writes a tree copy (writeExampleTree's options), loads it and checks it; returns the refusal. */
+function refusalOf(options: Parameters<typeof writeExampleTree>[1], extra?: (dir: string) => void): PackError {
+  const dir = writeExampleTree(tmp.path, options);
+  extra?.(dir);
+  const examples = loadExamples(tmp.path, PLUGIN_ID);
+  return packErrorOf(() => {
+    checkExamples(examples, catalog, context);
+  });
+}
+
+/** The problem lines of a refusal's message: every line after the first that starts with two spaces. */
+const problemLines = (error: PackError): string[] =>
+  error.message.split('\n').slice(1).filter((line) => /^ {2}\S/.test(line));
+
+describe('loadExamples', () => {
+  it("loads the plugin's directory byte for byte, sorted", () => {
+    const dir = writeExampleTree(tmp.path);
+    const examples = loadExamples(tmp.path, PLUGIN_ID);
+    expect(examples.map((e) => e.name)).toEqual(NAMES);
+    for (const example of examples) {
+      expect(Buffer.from(example.bytes).equals(fs.readFileSync(path.join(dir, example.name))), example.name).toBe(true);
+    }
+  });
+
+  it.each([
+    ['a missing directory', (): void => undefined],
+    ['an empty directory', (dir: string): void => { fs.mkdirSync(dir); }],
+    ['a directory holding only a subdirectory', (dir: string): void => { fs.mkdirSync(path.join(dir, 'sub'), { recursive: true }); }],
+  ])('E_NO_EXAMPLES for %s', (_label, make) => {
+    const dir = path.join(tmp.path, PLUGIN_ID);
+    make(dir);
+    const error = packErrorOf(() => loadExamples(tmp.path, PLUGIN_ID));
+    expect(error.code).toBe('E_NO_EXAMPLES');
+    expect(error.message).toContain(dir);
+  });
+});
+
+describe('checkExamples stage 1 names', () => {
+  it.each([
+    ['a subdirectory', 'sub', {}, (dir: string): void => { fs.mkdirSync(path.join(dir, 'sub')); }],
+    ['notes.txt', 'notes.txt', { add: { 'notes.txt': 'notes' } }, undefined],
+    ['action-foo.json', 'action-foo.json', { add: { 'action-foo.json': sourceBytes('action-wait.json') } }, undefined],
+    ['action-select_page.json holding valid content', 'action-select_page.json',
+      { add: { 'action-select_page.json': sourceBytes('action-wait.json') } }, undefined],
+    ['action-select_page.json holding no JSON', 'action-select_page.json',
+      { add: { 'action-select_page.json': 'not json' } }, undefined],
+    ['action-wait.json omitted', 'action-wait.json', { omit: ['action-wait.json'] }, undefined],
+    ['no walkthrough*.json', 'walkthrough', { omit: ['walkthrough.json'] }, undefined],
+  ] as const)('%s is E_EXAMPLE_COVERAGE naming it, and nothing was validated', (_label, file, options, extra) => {
+    const error = refusalOf(options, extra);
+    expect(error.code).toBe('E_EXAMPLE_COVERAGE');
+    const lines = problemLines(error);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.startsWith(`  ${file}`)).toBe(true);
+    expect(error.message).not.toContain(REPORT_HEADING);
+  });
+
+  it('every problem is listed in the one error, each naming its file', () => {
+    const error = refusalOf({
+      omit: ['action-wait.json', 'walkthrough.json'],
+      add: { 'notes.txt': 'notes', 'action-foo.json': '{}', 'action-select_page.json': '{}' },
+    });
+    expect(error.code).toBe('E_EXAMPLE_COVERAGE');
+    const lines = problemLines(error);
+    expect(lines).toHaveLength(5);
+    for (const file of ['notes.txt', 'action-foo.json', 'action-select_page.json', 'action-wait.json', 'walkthrough']) {
+      expect(lines.filter((line) => line.startsWith(`  ${file}`)), file).toHaveLength(1);
+    }
+  });
+});
+
+describe('checkExamples stage 2 validity', () => {
+  // Older than the build's 1.2.0.0 with the same first component: the warning alone (src/validator/rules.ts:211-214).
+  // A newer version (1.2.0.1) is the error plugin_version_incompatible instead (rules.ts:68-71).
+  const versionDiffers = editedWait((doc) => { doc.pluginVersion = '1.1.0.0'; });
+  const needsReview = editedWait((doc) => {
+    const narration = doc.narration as Record<string, unknown>[];
+    narration[0] = { ...narration[0], needsReview: { reason: 'Check the sentence against the manual.' } };
+  });
+
+  it('the planted files fail the bar by exactly the one finding or review item they plant', () => {
+    const versionReport = validateDemo(new TextEncoder().encode(versionDiffers), context).report;
+    expect(versionReport.findings.map((f) => f.ruleId)).toEqual(['plugin_version_differs']);
+    expect(versionReport.findings[0]?.severity).toBe('warning');
+    expect(versionReport.reviewItems).toEqual([]);
+    const reviewReport = validateDemo(new TextEncoder().encode(needsReview), context).report;
+    expect(reviewReport.findings).toEqual([]);
+    expect(reviewReport.reviewItems.map((r) => r.ruleId)).toEqual(['needs_review']);
+  });
+
+  it.each([
+    ['a file that is not JSON', 'not json'],
+    ['a file whose only finding is the warning plugin_version_differs', versionDiffers],
+    ['a file whose only problem is a needs_review review item', needsReview],
+  ])('%s is E_EXAMPLE_INVALID naming it, with the report text', (_label, content) => {
+    const error = refusalOf({ add: { 'action-wait.json': content } });
+    expect(error.code).toBe('E_EXAMPLE_INVALID');
+    expect(error.message).toContain('action-wait.json');
+    const report = validateDemo(new TextEncoder().encode(content), context).report;
+    const firstLine = renderReportText(report).split('\n')[0] ?? '';
+    expect(firstLine.startsWith(REPORT_HEADING)).toBe(true);
+    expect(error.message).toContain(firstLine);
+    for (const name of NAMES.filter((n) => n !== 'action-wait.json')) expect(error.message).not.toContain(name);
+  });
+
+  it('every invalid file is listed in the one error', () => {
+    const error = refusalOf({ add: { 'action-wait.json': 'not json', 'action-load_preset.json': versionDiffers } });
+    expect(error.code).toBe('E_EXAMPLE_INVALID');
+    expect(error.message).toContain('action-wait.json');
+    expect(error.message).toContain('action-load_preset.json');
+  });
+
+  it('stage 2 is not reached when stage 1 refuses', () => {
+    const error = refusalOf({ omit: ['action-wait.json'], add: { 'action-set_parameter.json': 'not json' } });
+    expect(error.code).toBe('E_EXAMPLE_COVERAGE');
+    expect(error.message).not.toContain(REPORT_HEADING);
+    expect(error.message).not.toContain('action-set_parameter.json');
+  });
+});
+
+describe('checkExamples stage 3 content', () => {
+  // tasks.md T022 plants `action-wait.json` <- `action-set_parameter.json`, but every file of the neutral tree holds a
+  // `wait` action, so that plant passes; these two keep its point (a file named for a kind holding none of it).
+  it.each([
+    ['action-load_preset.json', 'action-set_parameter.json'],
+    ['action-midi-play_chord.json', 'action-midi-play_note.json'],
+  ])('%s holding the bytes of %s is E_EXAMPLE_COVERAGE naming it', (file, from) => {
+    const bytes = sourceBytes(from);
+    const report = validateDemo(new Uint8Array(bytes), context).report;
+    expect([report.findings.length, report.omittedFindings, report.reviewItems.length]).toEqual([0, 0, 0]);
+    const error = refusalOf({ add: { [file]: bytes } });
+    expect(error.code).toBe('E_EXAMPLE_COVERAGE');
+    const lines = problemLines(error);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.startsWith(`  ${file}:`)).toBe(true);
+  });
+
+  it('a walkthrough of one segment is E_EXAMPLE_COVERAGE naming it', () => {
+    // The walkthrough's `filter` segment alone, moved to 0 ms, with its narration entry alone and a target near its run.
+    const doc = sourceDoc('walkthrough.json');
+    const segments = doc.segments as Record<string, unknown>[];
+    const narration = doc.narration as Record<string, unknown>[];
+    const segment = segments.find((s) => s.id === 'filter');
+    const voice = narration.find((n) => n.id === 'filter_voice');
+    doc.segments = [{ ...segment, startTimeMs: 0 }];
+    doc.narration = [voice];
+    doc.targetDurationMs = 7000;
+    const content = text(doc);
+    const report = validateDemo(new TextEncoder().encode(content), context).report;
+    expect([report.findings.length, report.omittedFindings, report.reviewItems.length], renderReportText(report))
+      .toEqual([0, 0, 0]);
+
+    const error = refusalOf({ add: { 'walkthrough.json': content } });
+    expect(error.code).toBe('E_EXAMPLE_COVERAGE');
+    const lines = problemLines(error);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.startsWith('  walkthrough.json:')).toBe(true);
+  });
+});
+
+describe('checkExamples on the neutral tree', () => {
+  it('passes the neutral tree', () => {
+    writeExampleTree(tmp.path);
+    const examples = loadExamples(tmp.path, PLUGIN_ID);
+    expect(() => { checkExamples(examples, catalog, context); }).not.toThrow();
+  });
+
+  it('reads no file: the loaded examples pass after their directory is gone', () => {
+    const dir = writeExampleTree(tmp.path);
+    const examples = loadExamples(tmp.path, PLUGIN_ID);
+    fs.rmSync(dir, { recursive: true });
+    expect(() => { checkExamples(examples, catalog, context); }).not.toThrow();
+  });
+});

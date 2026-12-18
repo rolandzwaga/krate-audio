@@ -44,3 +44,8 @@ apps/krate-manager/tests/fixtures/updater-refusals/fixtures/** -text
 specs/krate-demo/probes/records/P3-01/candidates/** text eol=lf
 # The pinned validation-report renderings carry the demo file's and the snapshot's SHA-256 (Krate Demo Phase 7, PD13).
 apps/krate-demo/tests/fixtures/demo-files/** text eol=lf
+# Pack sources and fixtures are hashed byte for byte; trial records keep the LLM's bytes (Krate Demo Phase 8, PD14).
+apps/krate-demo/authoring/** text eol=lf
+apps/krate-demo/contracts/catalog/fixtures/** text eol=lf
+apps/krate-demo/tests/fixtures/authoring/** text eol=lf
+specs/krate-demo/trials/** -text

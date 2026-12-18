@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "A round bass",
+  "targetDurationMs": 4300,
+  "segments": [
+    {
+      "id": "bass",
+      "title": "Round bass",
+      "purpose": "Load the round bass preset and play a low note.",
+      "documentationReferences": [{ "catalog": "preset.bass.round" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "load_preset", "presetId": "preset.bass.round" },
+        { "type": "wait", "durationMs": 300 },
+        { "type": "midi", "action": "play_note", "note": 36, "velocity": 100, "durationMs": 1500 },
+        { "type": "wait", "durationMs": 4000 }
+      ],
+      "narrationSegmentId": "bass_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "bass_voice",
+      "demoSegmentId": "bass",
+      "text": "The round preset is a quiet starting point for a bass.",
+      "estimatedDurationMs": 3000,
+      "references": [{ "catalog": "preset.bass.round" }]
+    }
+  ]
+}
