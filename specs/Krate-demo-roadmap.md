@@ -939,6 +939,8 @@ Does NOT: talk to a host, validate a demo file, record or render anything.
 
 ### Phase 5: Demo Host v1 and the Host Control Protocol
 
+**Status: ✅ COMPLETE (PENDING-CI: 3 item(s)) (2026-12-18)** — see specs/krate-demo-phase5/compliance.md
+
 **Spec:** `krate-demo-phase5`
 
 The VST host adapter (plan §4, §7.2 to §7.6): "Load plugin, set parameters, send MIDI, manage state". The spike is

@@ -9,9 +9,9 @@
 // the long methods, 500 ms for the abort panic), and vitest's fake timers drive both it and the fake host. No case has
 // a wall-clock bar: real time is only a 5 s safety limit while the event loop settles.
 //
-// The spec's 5 s `state.reset` (SC-023) is driven as `state.apply` through `resetToKnownState()`: the adapter has no
-// operation that sends `state.reset` (`HostAdapter`, src/host/index.ts:29-48; FR-145 makes `resetToKnownState` one
-// `state.apply`, spec.md "Removed or changed" :1323-1325), and both are in PD18's 30 s class under the same DS11 rule.
+// The spec's 5 s `state.reset` (SC-023) runs twice: as `state.apply` through `resetToKnownState()` (FR-145 makes it one
+// `state.apply`; the adapter has no operation that sends `state.reset`, `HostAdapter`, src/host/index.ts), and as a
+// `state.reset` request sent by the protocol client itself, with the timeout `requestTimeoutMs` gives it (PD18).
 
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
@@ -19,6 +19,8 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { openHostSession } from '../../src/host/adapter.ts';
+import { DEFAULT_HOST_TIMEOUTS, HostClient, requestTimeoutMs } from '../../src/host/client.ts';
+import { systemClock } from '../../src/host/clock.ts';
 import { HostAdapterError, type HostErrorName } from '../../src/host/errors.ts';
 import type { HostAdapter } from '../../src/host/index.ts';
 import type { WireParamEntry, WireParams } from '../../src/host/protocol.ts';
@@ -32,7 +34,7 @@ import type {
   VstParamId,
 } from '../../src/host/types.ts';
 import { FakeHostCore } from '../helpers/fake-host-core.ts';
-import { fakeLauncher } from '../helpers/fake-host-process.ts';
+import { createFakeHostProcess, fakeLauncher } from '../helpers/fake-host-process.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
 import { stubVst3Roots } from '../helpers/vst3-stubs.ts';
 
@@ -760,6 +762,53 @@ describe('crash, hang, kill and version mismatch (FR-091, DS11, SC-023, SC-024, 
 
     const record = await expectOutcomeRecord(h, await run(adapter.shutdown()));
     expect(record.outcome).toBe('stopped');
+  });
+
+  it('a 5 s state.reset with uiBusyWith naming it and the pump frozen completes inside its 30 s allowance (SC-023, client)', async () => {
+    // The adapter has no operation that sends state.reset (FR-145), so the protocol client sends it, with the timeout
+    // the adapter gives every request (requestTimeoutMs, PD18), on the same clock and DS11 rules.
+    const core = new FakeHostCore({ dump: DUMP });
+    const child = createFakeHostProcess(core);
+    let kills = 0;
+    const kill = child.kill.bind(child);
+    child.kill = () => {
+      kills += 1;
+      return kill();
+    };
+    const client = new HostClient({
+      process: child, clock: systemClock, timeouts: DEFAULT_HOST_TIMEOUTS, workDir: path.join(temp.path, 'client'),
+    });
+    await run(client.ready());
+    core.on('state.reset', (_params, id) => {
+      core.setUiBusy({ method: 'state.reset', id, startedNs: '0' });
+      core.freezeUiPump();
+      setTimeout(() => {
+        core.setUiBusy(null);
+        core.reply(id, { ...BASELINE, editorReopened: false });
+      }, 5000);
+    });
+
+    const timeoutMs = requestTimeoutMs('state.reset', DEFAULT_HOST_TIMEOUTS);
+    expect(timeoutMs).toBe(30_000);
+    const reset = new Pending(client.request('state.reset', {}, timeoutMs));
+    await advance(4999);
+    expect(reset.state).toBe('pending');
+    expect(kills).toBe(0);
+    expect(client.isAlive()).toBe(true);
+    await advance(1);
+    await until(() => reset.state !== 'pending', 'the state.reset to complete');
+    expect(reset.state).toBe('resolved');
+    expect(reset.value).toEqual({ ...BASELINE, editorReopened: false });
+    expect(kills).toBe(0);
+    expect(client.isAlive()).toBe(true);
+    expect(core.received.filter((r) => r.method === 'state.reset')).toHaveLength(1);
+
+    client.closeStdin(); // the fake exits 0 on stdin close, as the real host does (FR-087)
+    const end = new Pending(client.ended());
+    await until(() => end.state !== 'pending', 'the client to end');
+    expect(end.value?.cause).toBe('exited');
+    expect(end.value?.code).toBe(0);
+    expect(kills).toBe(0);
   });
 
   it('a stop pending 10 s with heartbeats every 250 ms completes and the session ends stopped (PD8)', async () => {
