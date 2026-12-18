@@ -731,7 +731,7 @@ entry, files exactly the 73 `.vstpreset` files below `plugins/profundum/resource
 Animated 9, Driven 15, Harmonic 10, Kicks 11, Plucked 8, Resonant 8, Sub 12; 91 parameters, none with vstId 4..7, their
 vstIds the 95 of `apps/krate-demo/host/tests/data/profundum-parameter-ids.json` less 4..7; every description-bearing
 entry has a DS14 anchor; Core Body has page `page.sections` and is listed by `page.main` and `page.sections`; Morph Mod
-Amount listed by `page.main` and `page.modulation`; Note Portamento has no page and is listed nowhere; the three tabs
+Amount listed by `page.main` and `page.modulation`; Note Portamento has no page and is listed by `page.sections` only, Voice Mode by no page (lane U6 ruling); the three tabs
 have `parentPageId: "page.advanced"`; the per-endpoint parameters (descriptions starting `Per endpoint:`) equal the
 oracle set and each relates Edit Target (`morph.edit_target`, vstId 1001); the oracle file holds 62 distinct numbers;
 the Bass Morph feature relates Edit Target; Edit Target's description states it changes which endpoint the sound

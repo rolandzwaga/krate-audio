@@ -2,11 +2,11 @@
   "script": "specs/krate-demo-phase6/evidence/lane-p6-profundum.mjs",
   "command": "node specs/krate-demo-phase6/evidence/lane-p6-profundum.mjs",
   "task": "T018 (lane P6; plan §10 row P6)",
-  "startedAt": "2026-12-18T09:30:31.192Z",
-  "head": "d1a97a31d35e5d8d530cd3b16f09cc17ea446641",
+  "startedAt": "2026-12-18T10:07:58.592Z",
+  "head": "da6c26f041a4a113dd0d095e12921a66677026ab",
   "phaseBase": "5f5a3311697640d66105cd81307da2247ed5b5d0",
   "environment": {
-    "trackedChanges": false,
+    "trackedChanges": true,
     "windowsBuild": "10.0.26200",
     "node": "v24.23.0",
     "cmake": "cmake version 3.31.3",
@@ -18,7 +18,7 @@
   },
   "sidecar": {
     "path": "plugins/profundum/demo/metadata.json",
-    "sha256": "1a68624f9ac653f6a1b9ce3bea4b01de8f0b650da47e4cccec449e58eb4cdb4b"
+    "sha256": "c823073feac0b8e461b5c50f0aff3494df7d0dca2d6d7d82fba023a703f51336"
   },
   "binaries": {
     "profundum": {
@@ -57,7 +57,7 @@
       "detail": {
         "exitCode": 0,
         "timedOut": false,
-        "wallMs": 12006,
+        "wallMs": 2630,
         "binaries": {
           "profundum": {
             "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
@@ -120,7 +120,7 @@
       "pass": true,
       "scs": [],
       "detail": {
-        "dir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-p6-evidence-o3DfIK",
+        "dir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-p6-evidence-B2I5v1",
         "copied": [
           "plugin-metadata.json",
           "plugin-build.json",
@@ -168,8 +168,8 @@
       "pass": true,
       "scs": [],
       "detail": {
-        "before": "1a68624f9ac653f6a1b9ce3bea4b01de8f0b650da47e4cccec449e58eb4cdb4b",
-        "after": "1a68624f9ac653f6a1b9ce3bea4b01de8f0b650da47e4cccec449e58eb4cdb4b"
+        "before": "c823073feac0b8e461b5c50f0aff3494df7d0dca2d6d7d82fba023a703f51336",
+        "after": "c823073feac0b8e461b5c50f0aff3494df7d0dca2d6d7d82fba023a703f51336"
       }
     }
   ],
@@ -178,10 +178,14 @@
     "exitCode": 0,
     "signal": null,
     "error": null,
-    "wallMs": 12006,
+    "wallMs": 2630,
     "timedOut": false,
     "log": "specs/krate-demo-phase6/evidence/records/lane-p6/build.log",
     "logTail": [
+      "MSBuild version 17.14.60+43b635718 for .NET Framework",
+      "  Checking File Globs",
+      "  PFFFT.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\pffft.lib",
+      "  hwy.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\hwy.lib",
       "  KrateDSP.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\KrateDSP.lib",
       "  pluginterfaces.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\pluginterfaces.lib",
       "  base.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\base.lib",
@@ -193,23 +197,7 @@
       "  sdk.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk.lib",
       "  moduleinfotool.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\moduleinfotool.exe",
       "  KratePluginsShared.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\KratePluginsShared.lib",
-      "  Building Custom Rule F:/projects/iterum/plugins/profundum/CMakeLists.txt",
-      "  processor.cpp",
-      "  goertzel_bank_simd.cpp",
-      "  controller.cpp",
-      "  harmonic_bar_view.cpp",
-      "  spread_curve_view.cpp",
-      "  offset_ring_knob.cpp",
-      "  morph_indicator_slider.cpp",
-      "  panel_sub_controller.cpp",
       "  profundum_core.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\profundum_core.lib",
-      "  Generating ../../VST3/Release/Profundum.vst3/Contents/Resources/editor.uidesc",
-      "  [SMTG] Copied F:/projects/iterum/plugins/profundum/resources/editor.uidesc to F:/projects/iterum/build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/Resources/editor.uidesc",
-      "  Building Custom Rule F:/projects/iterum/plugins/profundum/CMakeLists.txt",
-      "  entry.cpp",
-      "  memorystream.cpp",
-      "  dllmain.cpp",
-      "     Creating library F:/projects/iterum/build/krate-demo-probes/lib/Release/Profundum.lib and object F:/projects/iterum/build/krate-demo-probes/lib/Release/Profundum.exp",
       "  Profundum.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3\\Contents\\x86_64-win\\Profundum.vst3",
       "  [SMTG] Copy PlugIn.ico and desktop.ini and change their attributes.\t",
       "MSBuild version 17.14.60+43b635718 for .NET Framework",
@@ -230,7 +218,7 @@
     "exitCode": 0,
     "signal": null,
     "error": null,
-    "wallMs": 17371,
+    "wallMs": 18782,
     "timedOut": false,
     "log": "specs/krate-demo-phase6/evidence/records/lane-p6/vitest.log",
     "testsLine": "Tests  14 passed (14)",
@@ -240,12 +228,12 @@
       " RUN  v5.1.2 F:/projects/iterum/apps/krate-demo",
       " Test Files  1 passed (1)",
       "      Tests  14 passed (14)",
-      "   Start at  10:30:47",
-      "   Duration  16.91s (tests 99%, transform 1%)"
+      "   Start at  11:08:02",
+      "   Duration  18.27s (tests 99%)"
     ]
   },
   "evidence": {
-    "dir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-p6-evidence-o3DfIK",
+    "dir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-p6-evidence-B2I5v1",
     "copied": [
       "plugin-metadata.json",
       "plugin-build.json",
@@ -262,7 +250,7 @@
       "identical"
     ]
   },
-  "finishedAt": "2026-12-18T09:31:05.137Z",
+  "finishedAt": "2026-12-18T10:08:20.651Z",
   "sc": {
     "SC-001": "pass",
     "SC-002": "pass",

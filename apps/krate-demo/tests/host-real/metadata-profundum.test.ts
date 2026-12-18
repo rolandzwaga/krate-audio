@@ -65,6 +65,7 @@ const PROFUNDUM_CLASS_ID = '94C64960F7E844BEB439A0F395AF84C9';
 const OUTPUT_GAIN_VST_ID = 0;
 const HIDDEN_VST_IDS = [4, 5, 6, 7] as const;
 const HIDDEN_TITLES = ['Pitch Bend', 'Sustain Pedal', 'Mod Wheel', 'Channel Pressure'] as const;
+const VOICE_MODE_VST_ID = 1;
 const CORE_BODY_VST_ID = 201;
 const NOTE_PORTAMENTO_VST_ID = 412;
 const EDIT_TARGET_VST_ID = 1001;
@@ -561,7 +562,7 @@ describe('metadata generator on the real Profundum (FR-072)', () => {
     await closeSession(adapter);
   }, GENERATION_TIMEOUT_MS);
 
-  it('SC-024: page modelling (Core Body, Morph Mod Amount, Note Portamento)', async () => {
+  it('SC-024: page modelling (Core Body, Morph Mod Amount, Note Portamento, Voice Mode)', async () => {
     const { snapshot } = await profundumGeneration();
     const coreBody = parameterAt(snapshot, CORE_BODY_VST_ID);
     expect(coreBody.page).toBe(PAGE_SECTIONS);
@@ -574,7 +575,12 @@ describe('metadata generator on the real Profundum (FR-072)', () => {
 
     const portamento = parameterAt(snapshot, NOTE_PORTAMENTO_VST_ID);
     expect(portamento.page).toBeUndefined();
-    for (const page of snapshot.authoring.pages) expect(page.parameterIds, page.id).not.toContain(portamento.id);
+    const listingPortamento = snapshot.authoring.pages.filter((page) => page.parameterIds.includes(portamento.id));
+    expect(listingPortamento.map((page) => page.id)).toEqual([PAGE_SECTIONS]);
+
+    const voiceMode = parameterAt(snapshot, VOICE_MODE_VST_ID);
+    expect(voiceMode.page).toBeUndefined();
+    for (const page of snapshot.authoring.pages) expect(page.parameterIds, page.id).not.toContain(voiceMode.id);
 
     for (const parameter of snapshot.authoring.parameters) {
       expect(Object.keys(parameter), parameter.id).not.toContain('pageIds');

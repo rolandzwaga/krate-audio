@@ -14,23 +14,7 @@ MSBuild version 17.14.60+43b635718 for .NET Framework
   sdk.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk.lib
   moduleinfotool.vcxproj -> F:\projects\iterum\build\krate-demo-probes\bin\Release\moduleinfotool.exe
   KratePluginsShared.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\KratePluginsShared.lib
-  Building Custom Rule F:/projects/iterum/plugins/profundum/CMakeLists.txt
-  processor.cpp
-  goertzel_bank_simd.cpp
-  controller.cpp
-  harmonic_bar_view.cpp
-  spread_curve_view.cpp
-  offset_ring_knob.cpp
-  morph_indicator_slider.cpp
-  panel_sub_controller.cpp
   profundum_core.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\profundum_core.lib
-  Generating ../../VST3/Release/Profundum.vst3/Contents/Resources/editor.uidesc
-  [SMTG] Copied F:/projects/iterum/plugins/profundum/resources/editor.uidesc to F:/projects/iterum/build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/Resources/editor.uidesc
-  Building Custom Rule F:/projects/iterum/plugins/profundum/CMakeLists.txt
-  entry.cpp
-  memorystream.cpp
-  dllmain.cpp
-     Creating library F:/projects/iterum/build/krate-demo-probes/lib/Release/Profundum.lib and object F:/projects/iterum/build/krate-demo-probes/lib/Release/Profundum.exp
   Profundum.vcxproj -> F:\projects\iterum\build\krate-demo-probes\VST3\Release\Profundum.vst3\Contents\x86_64-win\Profundum.vst3
   [SMTG] Copy PlugIn.ico and desktop.ini and change their attributes.	
 MSBuild version 17.14.60+43b635718 for .NET Framework
