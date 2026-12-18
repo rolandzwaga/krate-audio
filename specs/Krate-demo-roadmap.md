@@ -1158,6 +1158,8 @@ Does NOT: execute anything, export the pack (Phase 8), or judge whether a claim 
 
 ### Phase 8: Authoring Pack and the External-LLM Trial
 
+**Status: ✅ COMPLETE (PENDING-CI: 1 item(s)) (2026-12-18)** — see specs/krate-demo-phase8/compliance.md
+
 **Spec:** `krate-demo-phase8`
 
 Ruling S1: "All we need is a good specification of the input format and then an LLM can generate this." The
