@@ -34,8 +34,10 @@ import type {
   HostSessionRecord,
   HostTimeouts,
   NoteRef,
+  ParameterDisplay,
   ParameterDumpEntry,
   ParameterIdMap,
+  PluginInfo,
   ProcessConfiguration,
   ProcessStats,
   SampleCount,
@@ -167,6 +169,7 @@ class HostSession implements HostAdapter {
   readonly #outcome: Promise<HostOutcome>;
 
   #baseline: StateBlob | undefined;
+  #pluginInfo: PluginInfo | undefined;
   #pluginLoaded = false;
   #config: Required<ProcessConfiguration> | undefined;
   #processing = false;
@@ -214,8 +217,9 @@ class HostSession implements HostAdapter {
   async open(): Promise<void> {
     await this.#client.ready();
     const { modulePath, classId } = this.#ctx;
-    await this.#call('plugin.load', classId === undefined ? { path: modulePath } : { path: modulePath, classId });
+    const loaded = await this.#call('plugin.load', classId === undefined ? { path: modulePath } : { path: modulePath, classId });
     this.#pluginLoaded = true;
+    this.#pluginInfo = { classInfo: loaded.classInfo, parameterCount: loaded.parameterCount, buses: loaded.buses };
 
     await this.listParameters();
     const missing = this.#ctx.parameterMap.entries
@@ -344,6 +348,20 @@ class HostSession implements HostAdapter {
     this.#dump.clear();
     for (const entry of parameters) this.#dump.set(entry.id, entry);
     return parameters;
+  }
+
+  /** The `plugin.load` facts kept by `open()` (phase 6 plan section 3.18, FR-021). */
+  pluginInfo(): PluginInfo {
+    const info = this.#pluginInfo;
+    if (info === undefined) throw new Error('the session holds no plugin: it did not finish opening');
+    return info;
+  }
+
+  /** One `param.get` reading with the plugin's display string; an unknown ID is refused before any request (FR-021). */
+  async getParameterDisplay(semanticParameterId: string): Promise<ParameterDisplay> {
+    const id = this.#vstId(semanticParameterId);
+    const { value, valueString } = await this.#call('param.get', { id });
+    return { value, valueString };
   }
 
   capabilities(): Promise<HostCapabilities> {

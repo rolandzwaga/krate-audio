@@ -29,8 +29,9 @@ const CONTRACTS = [
     id: 'urn:krate-demo:project:v1',
     validDir: path.join(FIXTURES_DIR, 'valid'),
     invalidDir: path.join(FIXTURES_DIR, 'invalid'),
-    requiredValid: ['empty.json', 'full.json'],
+    requiredValid: ['empty.json', 'full.json', 'replay-map-part.json'],
     requiredInvalid: {
+      'replay-map-with-demo-sha.json': ['oneOf', '/artifacts/0/inputs/1'],
       'unknown-kind.json': ['enum', '/artifacts/0/kind'],
       'unknown-top-member.json': ['additionalProperties', ''],
       'password-entry-member.json': ['additionalProperties', '/artifacts/0'],
@@ -178,4 +179,65 @@ test('project: the password fixture is refused for its password member (SC-016 s
   assert.ok((validate.errors ?? []).some((e) => e.keyword === 'additionalProperties' &&
     e.instancePath === '/artifacts/0' && e.params.additionalProperty === 'password'),
   `got ${describeErrors(validate.errors)}`);
+});
+
+// Krate Demo Phase 6, T011: the replay-map part form (specs/krate-demo-phase6/plan.md PD7 and section 7.1 row 3;
+// SC-027, SC-023 schema half, SC-014 manifest half; FR-053, FR-057).
+const SHA256 = /^[0-9a-f]{64}$/;
+
+test('project: a replay entry with the replay-map part form validates (SC-027)', () => {
+  const validate = validators.get('project');
+  const doc = readJson(path.join(FIXTURES_DIR, 'valid', 'replay-map-part.json'));
+  const replays = doc.artifacts.filter((e) => REPLAY_KINDS.includes(e.kind));
+  assert.ok(replays.length > 0, 'the fixture holds no replay entry');
+  for (const entry of replays) {
+    assert.equal(entry.inputs.length, 3, `${entry.kind}: three inputs`);
+    const [segment, replayMap, build] = entry.inputs;
+    assert.equal(segment.kind, 'demo-file');
+    assert.match(segment.part, /^segment-replay:/);
+    assert.ok(Object.hasOwn(segment, 'demoFileSha256'), `${entry.kind}: the segment part carries demoFileSha256`);
+    assert.deepEqual(Object.keys(replayMap), ['kind', 'part', 'fingerprint', 'snapshotSha256']);
+    assert.equal(replayMap.kind, 'plugin-metadata');
+    assert.equal(replayMap.part, 'replay-map');
+    assert.match(replayMap.fingerprint, SHA256);
+    assert.match(replayMap.snapshotSha256, SHA256);
+    assert.deepEqual(Object.keys(build), ['kind', 'sha256']);
+    assert.equal(build.kind, 'plugin-build');
+  }
+  assert.ok(validate(doc), `rejected: ${describeErrors(validate.errors)}`);
+});
+
+test('project: the demo-file part form still validates beside the replay-map form', () => {
+  const validate = validators.get('project');
+  const doc = readJson(path.join(FIXTURES_DIR, 'valid', 'full.json'));
+  assert.ok(doc.artifacts.some((e) => e.inputs.some((i) => i.kind === 'demo-file' && 'demoFileSha256' in i)),
+    'full.json holds no demo-file part input');
+  assert.ok(validate(doc), `rejected: ${describeErrors(validate.errors)}`);
+});
+
+test('project: a replay-map form carrying demoFileSha256 is refused by oneOf at the input', () => {
+  const validate = validators.get('project');
+  const doc = readJson(path.join(FIXTURES_DIR, 'invalid', 'replay-map-with-demo-sha.json'));
+  const input = doc.artifacts[0].inputs[1];
+  assert.equal(input.kind, 'plugin-metadata');
+  assert.equal(input.part, 'replay-map');
+  assert.ok(Object.hasOwn(input, 'demoFileSha256'), 'the fixture input carries no demoFileSha256');
+  assert.equal(validate(doc), false, 'accepted by the schema');
+  const errors = validate.errors ?? [];
+  assert.ok(errors.some((e) => e.keyword === 'oneOf' && e.instancePath === '/artifacts/0/inputs/1'),
+    `no oneOf at '/artifacts/0/inputs/1'; got ${describeErrors(errors)}`);
+  // The refusal is the input's alone: every other input of the entry matches exactly one branch.
+  assert.ok(errors.every((e) => e.instancePath.startsWith('/artifacts/0/inputs/1')),
+    `an error outside the replay-map input; got ${describeErrors(errors)}`);
+});
+
+test('project: schemaVersion stays const 1 and no sidecar or host member is added (FR-053, FR-057)', () => {
+  const schema = readJson(path.join(CONTRACT_DIR, 'project.schema.json'));
+  assert.deepEqual(schema.properties.schemaVersion, { const: 1 });
+  for (const member of ['sidecar', 'host']) {
+    assert.equal(Object.hasOwn(schema.properties, member), false, `top-level properties.${member}`);
+    assert.equal(Object.hasOwn(schema.$defs.entry.properties, member), false, `entry properties.${member}`);
+  }
+  assert.ok(schema.$defs.input.oneOf.some((branch) => branch.$ref === '#/$defs/snapshotPartInput'),
+    'input oneOf has no snapshotPartInput branch');
 });

@@ -2,6 +2,8 @@
 // Manifests are built in memory: file hashes are repeated-digit strings, part fingerprints are recorded values the
 // trace only copies, set fingerprints come from canonical.ts's setFingerprint (FR-037). Every expected node is written
 // by hand below from the manifest the case builds, never derived from the module under test.
+// Phase 6 (specs/krate-demo-phase6/plan.md PD7, section 7.2; tasks.md T026): the replay inputs are [segment-replay
+// part, replay-map part, whole plugin-build], and a replay-map node carries snapshotSha256.
 
 import * as fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -71,9 +73,18 @@ const partOf = (part: string, fingerprint: string, demoFileSha256: string = DEMO
   demoFileSha256,
 });
 
+/** Phase 6 PD7: the snapshot's replay-map part, recorded against METADATA. */
+const FP_REPLAY_MAP = h('8').slice(0, 32) + h('9').slice(0, 32);
+const replayMapOf = (fingerprint: string = FP_REPLAY_MAP, snapshotSha256: string = METADATA): InputRecord => ({
+  kind: 'plugin-metadata',
+  part: 'replay-map',
+  fingerprint,
+  snapshotSha256,
+});
+
 const replayInputs = (fp: string, key: string): readonly InputRecord[] => [
   partOf(`segment-replay:${key}`, fp),
-  whole('plugin-metadata', METADATA),
+  replayMapOf(),
   whole('plugin-build', BUILD),
 ];
 
@@ -153,6 +164,15 @@ const partNode = (part: string, fingerprint: string, demoFileSha256: string = DE
   superseded: false,
   inputs: [],
 });
+const REPLAY_MAP_NODE: TraceNode = {
+  kind: 'plugin-metadata',
+  path: 'metadata/plugin-metadata.json',
+  part: 'replay-map',
+  fingerprint: FP_REPLAY_MAP,
+  snapshotSha256: METADATA,
+  superseded: false,
+  inputs: [],
+};
 const logNode = (key: string, sha256: string, fp: string): TraceNode => ({
   kind: 'execution-log',
   key,
@@ -160,7 +180,7 @@ const logNode = (key: string, sha256: string, fp: string): TraceNode => ({
   sha256,
   gatedBy: REPORT,
   superseded: false,
-  inputs: [partNode(`segment-replay:${key}`, fp), METADATA_NODE, BUILD_NODE],
+  inputs: [partNode(`segment-replay:${key}`, fp), REPLAY_MAP_NODE, BUILD_NODE],
 });
 const voiceNode = (key: string, sha256: string, fp: string): TraceNode => ({
   kind: 'voice-audio',
@@ -369,6 +389,31 @@ describe('trace: part inputs and replay nodes (FR-041, FR-042)', () => {
         inputs: [],
       },
     ]);
+  });
+
+  it('a replay-map node is a leaf carrying part, fingerprint and snapshotSha256 as recorded (Phase 6 PD7)', () => {
+    const root = trace(manifestOf(baseline()), { kind: 'execution-log', key: 's1' }).root;
+    expect(childOf(root, 1)).toStrictEqual(REPLAY_MAP_NODE);
+    expect(Object.hasOwn(childOf(root, 1), 'demoFileSha256')).toBe(false);
+  });
+
+  it('a replay-map node is never superseded: plugin-metadata re-recorded, it still names the recorded hash', () => {
+    const artifacts = replaced(baseline(), entry('plugin-metadata', undefined, h('9'), [whole('plugin-build', BUILD)]));
+    const root = trace(manifestOf(artifacts), { kind: 'execution-log', key: 's2' }).root;
+    expect(childOf(root, 1)).toStrictEqual(REPLAY_MAP_NODE);
+  });
+
+  it('a replay-map node has no path once plugin-metadata has no entry', () => {
+    const artifacts = baseline().filter((e) => e.kind !== 'plugin-metadata');
+    const root = trace(manifestOf(artifacts), { kind: 'execution-log', key: 's1' }).root;
+    expect(childOf(root, 1)).toStrictEqual({
+      kind: 'plugin-metadata',
+      part: 'replay-map',
+      fingerprint: FP_REPLAY_MAP,
+      snapshotSha256: METADATA,
+      superseded: false,
+      inputs: [],
+    });
   });
 
   it('every replay node reached carries gatedBy, every other node none', () => {

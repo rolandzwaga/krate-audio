@@ -1,0 +1,26 @@
+{
+  "$comment": "SC-025 oracle (specs/krate-demo-phase6/plan.md PD15, section 13 decision 3, ruled 62 on 2026-12-18): the VST parameter ID of every row of kSoundRows, the concatenation of the nine SoundParamRow packs at plugins/profundum/src/parameters/sound_param_table.h:65-67 (std::array<SoundParamRow, 62>), each enumerator resolved to its number through plugins/profundum/src/plugin_ids.h:133-243. Read from the packs, never from the manual (MANUAL.md:205 says sixty, written before Core Stiffness 209 and Core Phase 210 joined). Packs in kSoundRows order, with their row counts: kMorphSoundRows 1 (morph_params.h:50), kCoreSoundRows 11 (core_params.h:25), kAnchorSoundRows 7 (anchor_params.h:32), kNoteRows 11 (note_params.h:64), kFoldShapeSoundRows 2 (fold_shape_params.h:23), kCharacterSoundRows 3 (character_params.h:30), kDynamicsSoundRows 2 (dynamics_params.h:22), kFieldRows 10 (field_params.h:47), kMotionRows 15 (motion_params.h:52); 1 + 11 + 7 + 11 + 2 + 3 + 2 + 10 + 15 = 62.",
+  "source": "plugins/profundum/src/parameters/sound_param_table.h:65-67",
+  "packs": [
+    { "name": "kMorphSoundRows", "rows": 1, "ids": [104] },
+    { "name": "kCoreSoundRows", "rows": 11, "ids": [200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210] },
+    { "name": "kAnchorSoundRows", "rows": 7, "ids": [300, 301, 302, 303, 304, 305, 306] },
+    { "name": "kNoteRows", "rows": 11, "ids": [400, 401, 402, 403, 420, 421, 422, 423, 424, 425, 426] },
+    { "name": "kFoldShapeSoundRows", "rows": 2, "ids": [500, 501] },
+    { "name": "kCharacterSoundRows", "rows": 3, "ids": [600, 601, 602] },
+    { "name": "kDynamicsSoundRows", "rows": 2, "ids": [700, 701] },
+    { "name": "kFieldRows", "rows": 10, "ids": [800, 801, 802, 803, 804, 805, 806, 807, 808, 809] },
+    { "name": "kMotionRows", "rows": 15, "ids": [900, 901, 902, 903, 904, 905, 906, 907, 908, 909, 910, 911, 912, 913, 914] }
+  ],
+  "ids": [
+    104,
+    200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210,
+    300, 301, 302, 303, 304, 305, 306,
+    400, 401, 402, 403, 420, 421, 422, 423, 424, 425, 426,
+    500, 501,
+    600, 601, 602,
+    700, 701,
+    800, 801, 802, 803, 804, 805, 806, 807, 808, 809,
+    900, 901, 902, 903, 904, 905, 906, 907, 908, 909, 910, 911, 912, 913, 914
+  ]
+}

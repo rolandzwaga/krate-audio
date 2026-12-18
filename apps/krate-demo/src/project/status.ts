@@ -23,10 +23,16 @@ export function absolutePath(projectDir: string, relative: string): string {
   return path.join(projectDir, ...relative.split('/'));
 }
 
-/** The demo.json on disk now; null when it does not exist. */
-async function readDemoNow(projectDir: string): Promise<DemoDocument | null> {
+/**
+ * The demo.json or the snapshot on disk now, read as plain JSON (Phase 6 PD6: the project never imports src/metadata
+ * for it); null when it does not exist.
+ */
+async function readDocumentNow(
+  projectDir: string,
+  kind: 'demo-file' | 'plugin-metadata',
+): Promise<DemoDocument | null> {
   try {
-    return readDemoDocument(await fsp.readFile(absolutePath(projectDir, expectedPath('demo-file', undefined))));
+    return readDemoDocument(await fsp.readFile(absolutePath(projectDir, expectedPath(kind, undefined))));
   } catch (error) {
     if (isNotFound(error)) return null;
     throw error;
@@ -35,7 +41,7 @@ async function readDemoNow(projectDir: string): Promise<DemoDocument | null> {
 
 /**
  * The hashes of every entry's file, computed sequentially from content only (FR-053): a file that does not exist is
- * `missing`, any other I/O error propagates. Then the demo.json on disk now.
+ * `missing`, any other I/O error propagates. Then the demo.json and the snapshot on disk now.
  */
 export async function evaluationContext(
   projectDir: string,
@@ -53,7 +59,13 @@ export async function evaluationContext(
       hashes.set(id, 'missing');
     }
   }
-  return { projectDir, manifest, demo: await readDemoNow(projectDir), hashes };
+  return {
+    projectDir,
+    manifest,
+    demo: await readDocumentNow(projectDir, 'demo-file'),
+    snapshot: await readDocumentNow(projectDir, 'plugin-metadata'),
+    hashes,
+  };
 }
 
 /** The verdict of an entry id, which `evaluate` gives for every entry of the manifest. */

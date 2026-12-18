@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:plugin-metadata:v1",
+  "title": "Krate Demo plugin metadata snapshot, version 1",
+  "description": "A project's metadata/plugin-metadata.json (FR-001): the authoring view an author is given, the adapter view the host is given, and the pattern library, stamped with the build they were generated from. No timestamp (FR-034).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "generatedBy", "plugin", "build", "sources", "authoring", "adapter", "patterns"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "generatedBy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "const": "krate-demo" },
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" }
+      }
+    },
+    "plugin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "vendor", "category", "classId", "version"],
+      "properties": {
+        "id": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/segmentId" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "vendor": { "type": "string", "maxLength": 64 },
+        "category": { "type": "string", "maxLength": 32 },
+        "classId": { "$ref": "#/$defs/classId" },
+        "version": { "type": "string", "minLength": 1, "maxLength": 64 }
+      }
+    },
+    "build": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["module", "pluginVersion", "bundleSha256"],
+      "properties": {
+        "module": { "$ref": "#/$defs/absolutePath" },
+        "pluginVersion": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "bundleSha256": {
+          "$comment": "DS4: `bundleSha256` is the SHA-256 of a canonical listing of the bundle: for a `.vst3` directory, one line per regular file below it, `<path relative to the bundle, '/' separators>\\t<byte count>\\t<SHA-256 hex of the file>\\n`, sorted by path in ordinal UTF-8 order; for a `.vst3` that is a single file, the SHA-256 of that file. A symbolic link or junction inside the bundle refuses the generation (`bundle_link_refused`).",
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sidecarSha256", "patterns"],
+      "properties": {
+        "sidecarSha256": {
+          "description": "The sidecar's content hash: the SHA-256 of the canonical JSON of the parsed sidecar with its ID-keyed arrays sorted (parameters by vstId; pages, features, presets and scenarioHints by id), not the hash of the file's bytes.",
+          "$ref": "#/$defs/sha256"
+        },
+        "patterns": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "sha256"],
+            "properties": {
+              "id": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementId" },
+              "sha256": { "$ref": "#/$defs/sha256" }
+            }
+          }
+        }
+      }
+    },
+    "authoring": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view" },
+    "adapter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parameters", "presets"],
+      "properties": {
+        "parameters": {
+          "type": "array",
+          "maxItems": 4096,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["semanticId", "vstId", "title"],
+            "properties": {
+              "semanticId": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementId" },
+              "vstId": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+              "title": { "type": "string", "minLength": 1, "maxLength": 128 }
+            }
+          }
+        },
+        "presets": {
+          "type": "array",
+          "maxItems": 4096,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["presetId", "path", "sha256"],
+            "properties": {
+              "presetId": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementId" },
+              "path": { "$ref": "#/$defs/absolutePath" },
+              "sha256": { "$ref": "#/$defs/sha256" }
+            }
+          }
+        }
+      }
+    },
+    "patterns": {
+      "type": "array",
+      "maxItems": 256,
+      "items": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/$defs/pattern" }
+    }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "classId": { "type": "string", "pattern": "^[0-9A-F]{32}$" },
+    "absolutePath": {
+      "description": "An absolute Windows path, drive or UNC (the module pattern of contracts/project/plugin-build.schema.json).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^(?:[A-Za-z]:[\\\\/]|[\\\\/]{2}[^\\\\/])"
+    }
+  }
+}

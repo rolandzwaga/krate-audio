@@ -50,7 +50,15 @@
         "fingerprint": { "$ref": "#/$defs/sha256" }, "demoFileSha256": { "$ref": "#/$defs/sha256" }
       }
     },
-    "input": { "oneOf": [ { "$ref": "#/$defs/wholeInput" }, { "$ref": "#/$defs/setInput" }, { "$ref": "#/$defs/partInput" } ] },
+    "snapshotPartInput": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "part", "fingerprint", "snapshotSha256"],
+      "properties": {
+        "kind": { "const": "plugin-metadata" }, "part": { "const": "replay-map" },
+        "fingerprint": { "$ref": "#/$defs/sha256" }, "snapshotSha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "input": { "oneOf": [ { "$ref": "#/$defs/wholeInput" }, { "$ref": "#/$defs/setInput" }, { "$ref": "#/$defs/partInput" },
+      { "$ref": "#/$defs/snapshotPartInput" } ] },
     "entry": {
       "type": "object", "additionalProperties": false,
       "required": ["kind", "path", "sha256", "bytes", "recordedAt", "recordedBy", "formatVersion", "inputs"],

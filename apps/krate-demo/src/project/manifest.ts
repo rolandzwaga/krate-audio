@@ -22,7 +22,14 @@ export interface ToolId {
 export type InputRecord =
   | { readonly kind: ArtifactKind; readonly key?: string; readonly sha256: string } // whole
   | { readonly kind: ArtifactKind; readonly set: true; readonly fingerprint: string } // set
-  | { readonly kind: 'demo-file'; readonly part: string; readonly fingerprint: string; readonly demoFileSha256: string }; // part
+  | { readonly kind: 'demo-file'; readonly part: string; readonly fingerprint: string; readonly demoFileSha256: string } // part
+  // the snapshot's part (Phase 6 PD7): `replay-map`, bound to the plugin-metadata hash it was read from
+  | {
+      readonly kind: 'plugin-metadata';
+      readonly part: string;
+      readonly fingerprint: string;
+      readonly snapshotSha256: string;
+    };
 
 export interface ArtifactEntry {
   readonly kind: ArtifactKind;
@@ -186,8 +193,11 @@ function toolOf(tool: ToolId): ToolId {
   return { name: tool.name, version: tool.version };
 }
 
-/** Member order: kind, key, set, part, sha256, fingerprint, demoFileSha256. */
+/** Member order: kind, key, set, part, sha256, fingerprint, demoFileSha256 or snapshotSha256. */
 function normalizeInput(input: InputRecord): InputRecord {
+  if ('snapshotSha256' in input) {
+    return { kind: input.kind, part: input.part, fingerprint: input.fingerprint, snapshotSha256: input.snapshotSha256 };
+  }
   if ('part' in input) {
     return { kind: input.kind, part: input.part, fingerprint: input.fingerprint, demoFileSha256: input.demoFileSha256 };
   }
@@ -231,8 +241,11 @@ export function serializeManifest(manifest: Manifest): string {
 
 let packageVersion: string | undefined;
 
-/** This package's tool id, its version read once from package.json (FR-021: the version that last wrote). */
-function thisTool(): ToolId {
+/**
+ * This package's tool id, its version read once from package.json (FR-021: the version that last wrote). Exported for
+ * the metadata snapshot's `generatedBy` (specs/krate-demo-phase6/plan.md PD9).
+ */
+export function thisTool(): ToolId {
   if (packageVersion === undefined) {
     const pkg: unknown = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
     if (typeof pkg !== 'object' || pkg === null || !('version' in pkg) || typeof pkg.version !== 'string') {
@@ -268,20 +281,31 @@ function describeCause(error: unknown): string {
 }
 
 /**
+ * Writes `<target>.<pid>.<8 hex>.tmp` beside `target` and renames it over `target` (PD12 retry). On any failure the
+ * temporary file is removed and E_WRITE_FAILED names the file and the cause; the previous `target` is untouched.
+ * `bytes` given as a Uint8Array must be UTF-8 (the fsOps seam writes text); it is decoded with its BOM kept, so the
+ * file holds exactly those bytes (specs/krate-demo-phase6/plan.md PD9).
+ */
+export async function writeFileAtomic(target: string, bytes: string | Uint8Array, fsOps: FsOps): Promise<void> {
+  const name = path.basename(target);
+  const tmp = path.join(path.dirname(target), `${name}.${String(process.pid)}.${randomBytes(4).toString('hex')}.tmp`);
+  try {
+    const text = typeof bytes === 'string' ? bytes : new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+    await fsOps.writeFile(tmp, text);
+    await renameWithRetry(fsOps, tmp, target);
+  } catch (error) {
+    await fsOps.rm(tmp);
+    throw new ProjectError('E_WRITE_FAILED', `${name} could not be written: ${describeCause(error)}`, name);
+  }
+}
+
+/**
  * Stamps `tool` with this package's version (never an entry's `recordedBy`), writes
  * `project.json.<pid>.<8 hex>.tmp` and renames it over project.json. On any failure the temporary file is removed and
  * E_WRITE_FAILED names the cause; the previous project.json is untouched. Returns the manifest written.
  */
 export async function writeManifestAtomic(projectDir: string, manifest: Manifest, fsOps: FsOps): Promise<Manifest> {
   const written = normalizeManifest({ ...manifest, tool: thisTool() });
-  const target = path.join(projectDir, MANIFEST_FILE);
-  const tmp = path.join(projectDir, `${MANIFEST_FILE}.${String(process.pid)}.${randomBytes(4).toString('hex')}.tmp`);
-  try {
-    await fsOps.writeFile(tmp, serializeManifest(written));
-    await renameWithRetry(fsOps, tmp, target);
-  } catch (error) {
-    await fsOps.rm(tmp);
-    throw new ProjectError('E_WRITE_FAILED', `${MANIFEST_FILE} could not be written: ${describeCause(error)}`, MANIFEST_FILE);
-  }
+  await writeFileAtomic(path.join(projectDir, MANIFEST_FILE), serializeManifest(written), fsOps);
   return written;
 }

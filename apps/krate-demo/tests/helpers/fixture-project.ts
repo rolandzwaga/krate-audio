@@ -1,14 +1,18 @@
 // The fixture project every staleness, record and trace test starts from (plan section 7 "Helpers"; tasks.md T004):
 // stub VST3 roots, two bundle directories, a project initialised on A.vst3, a two-segment demo.json, every artifact
 // file with bytes distinct per (kind, key), and by default every kind recorded in dependency order. Paths come from
-// this helper's OWN copy of the FR-020 table, never from the code under test.
+// this helper's OWN copy of the FR-020 table, never from the code under test. Phase 6 (specs/krate-demo-phase6/tasks.md
+// T026): plugin-metadata.json is a schema-valid snapshot whose `build` equals plugin-build.json, as recording needs.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+import type { Snapshot } from '../../src/metadata/types.ts';
+import { canonicalJson } from '../../src/project/canonical.ts';
 import { createProject } from '../../src/project/index.ts';
 import type { ArtifactEntry, ArtifactKind, ArtifactRef, ProjectManager } from '../../src/project/index.ts';
 import { withEnv } from './cli.ts';
+import { minimalSnapshot } from './metadata-fixtures.ts';
 import { stubVst3Roots } from './vst3-stubs.ts';
 
 /** FR-020, copied by hand (spec.md FR-020, plan section 3.2.1); `<key>` is the entry's key. */
@@ -75,6 +79,8 @@ export interface FixtureOptions {
   readonly provenance?: Readonly<Record<string, unknown>>;
   /** Which entries are recorded: every one (default), the three roots, or none. */
   readonly record?: 'all' | 'roots' | 'none';
+  /** Changes the fixture snapshot before it is written and recorded (default: `minimalSnapshot()` as it is). */
+  readonly snapshot?: (snapshot: Snapshot) => Snapshot;
 }
 
 export interface FixtureProject {
@@ -90,6 +96,13 @@ export interface FixtureProject {
   readonly demo: () => FixtureDemo;
   /** Writes demo.json as `JSON.stringify(doc, null, indent) + '\n'`. */
   readonly writeDemo: (doc: unknown, indent?: number) => void;
+  /**
+   * A fresh copy of the snapshot the fixture wrote: `minimalSnapshot()` whose `build` equals the fixture's
+   * plugin-build.json, changed by `FixtureOptions.snapshot` when given.
+   */
+  readonly snapshot: () => Snapshot;
+  /** Writes metadata/plugin-metadata.json as the generator writes a snapshot: canonical JSON and a final newline. */
+  readonly writeSnapshot: (value: unknown) => void;
   /** The FR-020 path, project-relative with forward slashes; a keyed kind needs its key. */
   readonly pathOf: (kind: ArtifactKind, key?: string) => string;
   readonly absPathOf: (kind: ArtifactKind, key?: string) => string;
@@ -124,13 +137,31 @@ function fixturePath(kind: ArtifactKind, key: string | undefined): string {
   return template.replace('<key>', key);
 }
 
-/** Every hex string is a repeated digit (no 32-hex run: the v0 scan, FR-012). */
-function defaultBytes(kind: ArtifactKind, key: string | undefined, module: string): string {
+/** The plugin-build.json values every fixture records (its `module` is the fixture's bundle A). */
+function fixtureBuild(module: string): Snapshot['build'] {
+  return { module, pluginVersion: '1.0.0', bundleSha256: '1'.repeat(64) };
+}
+
+/**
+ * The fixture snapshot (Phase 6 tasks.md T026): schema-valid, its `build` equal to plugin-build.json member for member,
+ * so recording plugin-metadata passes the record check (plan PD8).
+ */
+function fixtureSnapshot(module: string): Snapshot {
+  return minimalSnapshot({ build: fixtureBuild(module) });
+}
+
+/** `serializeSnapshot`'s shape (plan 3.15), written here with canonical.ts so the helper needs no snapshot.ts. */
+function snapshotBytes(value: unknown): string {
+  return `${canonicalJson(value)}\n`;
+}
+
+/** Every hash is a repeated digit (no 32-hex run: the v0 scan, FR-012); the snapshot's class ID is not a v0 UUID. */
+function defaultBytes(kind: ArtifactKind, key: string | undefined, module: string, snapshot: Snapshot): string {
   switch (kind) {
     case 'plugin-build':
-      return `${JSON.stringify({ schemaVersion: 1, module, pluginVersion: '1.0.0', bundleSha256: '1'.repeat(64) }, null, 2)}\n`;
+      return `${JSON.stringify({ schemaVersion: 1, ...fixtureBuild(module) }, null, 2)}\n`;
     case 'plugin-metadata':
-      return '{"schemaVersion":1,"snapshot":"fixture"}';
+      return snapshotBytes(snapshot);
     case 'validation-report':
       return '{"verdict":"pass"}';
     default:
@@ -159,6 +190,9 @@ export async function buildFixtureProject(root: string, options: FixtureOptions 
   const writeDemo = (value: unknown, indent = 2): void => {
     writeArtifact('demo-file', undefined, `${JSON.stringify(value, null, indent)}\n`);
   };
+  const writeSnapshot = (value: unknown): void => {
+    writeArtifact('plugin-metadata', undefined, snapshotBytes(value));
+  };
   const record = (kind: ArtifactKind, key?: string): Promise<ArtifactEntry> => {
     const at = fixturePath(kind, key);
     return pm.record(key === undefined ? { kind, path: at } : { kind, key, path: at });
@@ -167,9 +201,12 @@ export async function buildFixtureProject(root: string, options: FixtureOptions 
     for (const ref of RECORD_ORDER) await record(ref.kind, ref.key);
   };
 
+  const snapshot = (): Snapshot => (options.snapshot ?? ((s: Snapshot): Snapshot => s))(fixtureSnapshot(module));
+
   writeDemo(doc);
   for (const ref of RECORD_ORDER) {
-    if (ref.kind !== 'demo-file') writeArtifact(ref.kind, ref.key, defaultBytes(ref.kind, ref.key, module));
+    if (ref.kind === 'demo-file') continue;
+    writeArtifact(ref.kind, ref.key, defaultBytes(ref.kind, ref.key, module, snapshot()));
   }
 
   const mode = options.record ?? 'all';
@@ -186,6 +223,8 @@ export async function buildFixtureProject(root: string, options: FixtureOptions 
     pm,
     demo: () => structuredClone(doc),
     writeDemo,
+    snapshot,
+    writeSnapshot,
     pathOf,
     absPathOf,
     writeArtifact,

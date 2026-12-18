@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:plugin-sidecar:v1",
+  "title": "Krate Demo plugin sidecar, version 1",
+  "description": "The hand-written plugins/<plugin>/demo/metadata.json (FR-009, DS6, DS7): the semantic facts only. It holds no type, step count, unit, value name or display information; those come from the plugin's dump (FR-023).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "plugin", "presetRoot", "parameters", "pages", "features", "presets", "scenarioHints"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "plugin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "classId"],
+      "properties": {
+        "id": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/segmentId" },
+        "classId": {
+          "description": "Upper-case hex, as the snapshot holds it: the generator compares it exactly.",
+          "type": "string",
+          "pattern": "^[0-9A-F]{32}$"
+        }
+      }
+    },
+    "presetRoot": {
+      "description": "Relative to the sidecar file; it must resolve inside the sidecar's plugin directory (checked by the reader).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^(?![A-Za-z]:|[\\\\/])"
+    },
+    "parameters": { "type": "array", "maxItems": 4096, "items": { "$ref": "#/$defs/parameter" } },
+    "pages": {
+      "type": "array",
+      "maxItems": 256,
+      "items": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/$defs/page" }
+    },
+    "features": {
+      "type": "array",
+      "maxItems": 256,
+      "items": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/$defs/feature" }
+    },
+    "presets": { "type": "array", "maxItems": 4096, "items": { "$ref": "#/$defs/preset" } },
+    "scenarioHints": {
+      "type": "array",
+      "maxItems": 256,
+      "items": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/$defs/hint" }
+    }
+  },
+  "$defs": {
+    "parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "vstId", "title", "description"],
+      "properties": {
+        "id": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/$defs/id" },
+        "vstId": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "description": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/$defs/description" },
+        "name": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/$defs/name" },
+        "page": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/$defs/id" },
+        "section": { "type": "string", "maxLength": 64 },
+        "relatedParameterIds": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/$defs/idList" },
+        "documentationSectionIds": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/$defs/anchors" }
+      }
+    },
+    "preset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "file"],
+      "properties": {
+        "id": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/$defs/id" },
+        "file": {
+          "description": "Relative to presetRoot, '/'-separated, ending .vstpreset.",
+          "type": "string",
+          "maxLength": 1024,
+          "pattern": "^(?![A-Za-z]:|/)[^\\\\]+\\.vstpreset$"
+        },
+        "description": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/$defs/description" },
+        "tags": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/segmentId" }
+        },
+        "useCases": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/$defs/shortTexts" }
+      }
+    }
+  }
+}

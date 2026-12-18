@@ -40,7 +40,7 @@ const NINE: readonly Expected[] = [
 ];
 
 const TEN: readonly Expected[] = [...NINE, { dir: 'project', name: 'ProjectManager' }];
-const MARKER_ONLY = NINE.filter((e) => e.dir !== 'host' && e.dir !== 'presentation');
+const MARKER_ONLY = NINE.filter((e) => e.dir !== 'host' && e.dir !== 'presentation' && e.dir !== 'metadata');
 
 function readEntry(dir: string): string {
   return fs.readFileSync(path.join(SRC_DIR, dir, 'index.ts'), 'utf8');
@@ -70,11 +70,14 @@ describe('SC-013 interfaces', () => {
     const lower = (comment ?? '').toLowerCase();
     expect(lower).toContain((expected.responsibility ?? '').toLowerCase());
     expect(comment).toContain(expected.phase ?? '');
-    expect(lower).toContain('defines its operations');
+    // Phase 6 built the metadata provider: its comment describes the built provider (krate-demo-phase6 tasks.md T002).
+    if (expected.dir !== 'metadata') expect(lower).toContain('defines its operations');
   });
 
   it('the marker-only interfaces have exactly the component member', () => {
-    expectTypeOf<keyof MetadataProvider>().toEqualTypeOf<'component'>();
+    expectTypeOf<keyof MetadataProvider>().toEqualTypeOf<
+      'component' | 'generate' | 'readSnapshot' | 'adapterMaps' | 'authoringView' | 'diff' | 'loadPatterns'
+    >();
     expectTypeOf<MetadataProvider['component']>().toEqualTypeOf<'metadata'>();
     expectTypeOf<keyof DemoFileValidator>().toEqualTypeOf<'component'>();
     expectTypeOf<DemoFileValidator['component']>().toEqualTypeOf<'validator'>();

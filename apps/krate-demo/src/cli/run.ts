@@ -3,6 +3,7 @@
 import { ProjectError } from '../project/errors.ts';
 import { HELP_TEXT, packageVersion } from './help.ts';
 import { initCommand } from './init.ts';
+import { metadataCommand } from './metadata.ts';
 import { statusCommand } from './status.ts';
 import { isStubName, stubLine } from './stubs.ts';
 import { parseCommand, TOP_USAGE, UsageError } from './usage.ts';
@@ -17,7 +18,7 @@ export interface CliIo {
   readonly stderr: (text: string) => void;
 }
 
-async function runCommand(sub: CommandName, args: readonly string[], io: CliIo): Promise<ExitCode> {
+async function runCommand(sub: Exclude<CommandName, 'metadata'>, args: readonly string[], io: CliIo): Promise<ExitCode> {
   let parsed;
   try {
     parsed = parseCommand(sub, args);
@@ -57,6 +58,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<ExitCo
     return 3;
   }
   if (first === 'init' || first === 'status') return runCommand(first, rest, io);
+  if (first === 'metadata') return metadataCommand(rest, io);
 
   let problem: string;
   if (first === '--help' || first === '--version') problem = `unexpected argument '${rest[0] ?? ''}'`;

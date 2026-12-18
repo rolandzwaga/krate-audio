@@ -10,6 +10,7 @@ import {
   impliedKeys,
   partFingerprint,
   readDemoDocument,
+  snapshotPartFingerprint,
 } from '../../src/project/parts.ts';
 import type { DemoDocument } from '../../src/project/parts.ts';
 
@@ -167,6 +168,84 @@ describe('FR-047 part fingerprints', () => {
     expect(() => partFingerprint(doc, 'actions')).toThrow(Error);
     expect(() => partFingerprint(doc, 'segment-replay')).toThrow(Error);
     expect(() => partFingerprint(doc, 'titles:s1')).toThrow(Error);
+    // replay-map is the snapshot's part, never a demo-file one (Phase 6 PD4).
+    expect(() => partFingerprint(doc, 'replay-map')).toThrow(Error);
+  });
+});
+
+// Phase 6 PD5 (specs/krate-demo-phase6/plan.md; FR-053, FR-056; tasks.md T026): the snapshot's replay-map part.
+describe('snapshotPartFingerprint', () => {
+  const ADAPTER = { parameters: [{ semanticId: 'output.gain', vstId: 0, title: 'Gain' }], presets: [] };
+  const PATTERNS = [
+    { id: 'pattern.one', events: [{ timeMs: 0, type: 'noteOn', channel: 0, note: 60, velocity: 100 }] },
+  ];
+  const SNAPSHOT = {
+    schemaVersion: 1,
+    plugin: { id: 'fixture' },
+    authoring: { parameters: [{ id: 'output.gain', description: 'The output level.' }] },
+    adapter: ADAPTER,
+    patterns: PATTERNS,
+  };
+  const snapshotOf = (value: unknown): DemoDocument => readDemoDocument(Buffer.from(JSON.stringify(value), 'utf8'));
+  const without = (name: string): Record<string, unknown> =>
+    Object.fromEntries(Object.entries(SNAPSHOT).filter(([member]) => member !== name));
+
+  it('is the SHA-256 of the canonical JSON of { adapter, patterns }', () => {
+    expect(snapshotPartFingerprint(snapshotOf(SNAPSHOT), 'replay-map')).toBe(
+      sha(
+        '{"adapter":{"parameters":[{"semanticId":"output.gain","title":"Gain","vstId":0}],"presets":[]},' +
+          '"patterns":[{"events":[{"channel":0,"note":60,"timeMs":0,"type":"noteOn","velocity":100}],"id":"pattern.one"}]}',
+      ),
+    );
+  });
+
+  it('a member outside adapter and patterns changes nothing; one inside does', () => {
+    const before = snapshotPartFingerprint(snapshotOf(SNAPSHOT), 'replay-map');
+    const described = { ...SNAPSHOT, authoring: { parameters: [{ id: 'output.gain', description: 'Changed.' }] } };
+    expect(snapshotPartFingerprint(snapshotOf(described), 'replay-map')).toBe(before);
+    const retitled = {
+      ...SNAPSHOT,
+      adapter: { ...ADAPTER, parameters: [{ semanticId: 'output.gain', vstId: 0, title: 'Level' }] },
+    };
+    expect(snapshotPartFingerprint(snapshotOf(retitled), 'replay-map')).not.toBe(before);
+  });
+
+  it('a missing patterns member is left out of the hashed value', () => {
+    expect(snapshotPartFingerprint(snapshotOf(without('patterns')), 'replay-map')).toBe(
+      sha('{"adapter":{"parameters":[{"semanticId":"output.gain","title":"Gain","vstId":0}],"presets":[]}}'),
+    );
+  });
+
+  it('bytes that are not JSON are unreadable', () => {
+    expect(snapshotPartFingerprint(readDemoDocument(Buffer.from('not json', 'utf8')), 'replay-map')).toBe('unreadable');
+  });
+
+  it('a top level that is not an object, or one without adapter, is absent', () => {
+    for (const value of [[SNAPSHOT], 'snapshot', 1, null]) {
+      expect(snapshotPartFingerprint(snapshotOf(value), 'replay-map')).toBe('absent');
+    }
+    expect(snapshotPartFingerprint(snapshotOf(without('adapter')), 'replay-map')).toBe('absent');
+  });
+
+  it.each([
+    ['version 2', 2, 'version 2'],
+    ['version "1"', '1', 'version "1"'],
+  ])('a schemaVersion of %s is named, with a valid adapter (no fingerprint computed)', (_name, version, expected) => {
+    expect(snapshotPartFingerprint(snapshotOf({ ...SNAPSHOT, schemaVersion: version }), 'replay-map')).toBe(expected);
+  });
+
+  it('a missing schemaVersion is version absent, with a valid adapter', () => {
+    expect(snapshotPartFingerprint(snapshotOf(without('schemaVersion')), 'replay-map')).toBe('version absent');
+  });
+
+  it('the version is checked before the adapter', () => {
+    expect(snapshotPartFingerprint(snapshotOf({ ...without('adapter'), schemaVersion: 2 }), 'replay-map')).toBe(
+      'version 2',
+    );
+  });
+
+  it('refuses a part name it does not know', () => {
+    expect(() => snapshotPartFingerprint(snapshotOf(SNAPSHOT), 'segment-replay' as 'replay-map')).toThrow(Error);
   });
 });
 

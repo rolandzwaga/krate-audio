@@ -1,21 +1,27 @@
 // SC-032's table half and the rules table as data (specs/krate-demo-phase4/spec.md FR-020, FR-046, FR-099; plan
-// §3.2.1; tasks.md T009 and correction 3: "a DAG" is read as acyclic, not as index-ordered).
+// §3.2.1; tasks.md T009 and correction 3: "a DAG" is read as acyclic, not as index-ordered). Phase 6 closes FR-099
+// (specs/krate-demo-phase6/spec.md DS9, FR-053, SC-014; plan PD4, 3.19; tasks.md T026): the replay rows read the
+// snapshot's replay-map part and no row carries a narrowedBy member.
 
 import { describe, expect, it } from 'vitest';
 
-import { ARTIFACT_KINDS, KIND_RULES, expectedPath, isArtifactKind, ruleOf } from '../../src/project/kinds.ts';
-import type { ArtifactKind, KindRule, RuleInput } from '../../src/project/kinds.ts';
+import {
+  ARTIFACT_KINDS,
+  KIND_RULES,
+  PART_SOURCES,
+  expectedPath,
+  isArtifactKind,
+  ruleOf,
+} from '../../src/project/kinds.ts';
+import type { ArtifactKind, KindRule, PartName, RuleInput } from '../../src/project/kinds.ts';
 
 const W = (kind: ArtifactKind): RuleInput => ({ type: 'whole', kind });
 const S = (kind: ArtifactKind): RuleInput => ({ type: 'set', kind });
-const P = (part: 'segment-replay' | 'narration-text' | 'narration' | 'titles' | 'timeline'): RuleInput => ({
-  type: 'part',
-  part,
-});
+const P = (part: PartName): RuleInput => ({ type: 'part', part });
 
-// Written by hand from plan §3.2.1 (spec FR-020 paths, FR-046 inputs), never from the code under test.
-const replayInputs = [P('segment-replay'), W('plugin-metadata'), W('plugin-build')];
-const HAND_TABLE: readonly Omit<KindRule, 'narrowedBy'>[] = [
+// Written by hand from plan §3.2.1 (spec FR-020 paths, FR-046 inputs) and Phase 6 DS9, never from the code under test.
+const replayInputs = [P('segment-replay'), P('replay-map'), W('plugin-build')];
+const HAND_TABLE: readonly KindRule[] = [
   { kind: 'demo-file', keyedBy: null, pathTemplate: 'demo.json', inputs: [], replay: false },
   {
     kind: 'plugin-metadata',
@@ -114,29 +120,40 @@ const HAND_PATHS: Readonly<Record<ArtifactKind, string>> = {
 };
 
 const REPLAY_KINDS = ['execution-log', 'screen-recording', 'plugin-audio'];
-const PART_NAMES = ['segment-replay', 'narration-text', 'narration', 'titles', 'timeline'];
+/** Each part and the kind whose file backs it (Phase 6 PD4), written by hand. */
+const PART_SOURCE: Readonly<Record<string, ArtifactKind>> = {
+  'segment-replay': 'demo-file',
+  'narration-text': 'demo-file',
+  narration: 'demo-file',
+  titles: 'demo-file',
+  timeline: 'demo-file',
+  'replay-map': 'plugin-metadata',
+};
 
-describe('SC-032 provisional metadata input', () => {
-  it('marks exactly the three replay rows, each with a whole plugin-metadata input', () => {
-    const marked = KIND_RULES.filter((r) => r.narrowedBy === 'phase-6');
-    expect(marked.map((r) => r.kind)).toEqual(REPLAY_KINDS);
-    for (const row of marked) {
-      expect(row.inputs).toContainEqual({ type: 'whole', kind: 'plugin-metadata' });
-    }
+describe('SC-032 narrowed metadata input (Phase 6 SC-014)', () => {
+  it('the replay rows read [part segment-replay, part replay-map, whole plugin-build]; no narrowedBy', () => {
     for (const row of KIND_RULES) {
-      if (!REPLAY_KINDS.includes(row.kind)) expect(row.narrowedBy).toBeNull();
+      expect(Object.hasOwn(row, 'narrowedBy'), `${row.kind} has a narrowedBy member`).toBe(false);
+      if (REPLAY_KINDS.includes(row.kind)) expect(row.inputs).toStrictEqual(replayInputs);
+      else expect(row.inputs).not.toContainEqual({ type: 'part', part: 'replay-map' });
     }
+    expect(KIND_RULES.filter((r) => r.replay).map((r) => r.kind)).toEqual(REPLAY_KINDS);
+  });
+
+  it('PART_SOURCES: replay-map is the one plugin-metadata part, unkeyed', () => {
+    expect(PART_SOURCES).toStrictEqual({
+      'segment-replay': { source: 'demo-file', keyed: true },
+      'narration-text': { source: 'demo-file', keyed: true },
+      narration: { source: 'demo-file', keyed: false },
+      titles: { source: 'demo-file', keyed: false },
+      timeline: { source: 'demo-file', keyed: false },
+      'replay-map': { source: 'plugin-metadata', keyed: false },
+    });
   });
 
   it('the twelve rows equal the hand-written table, in ARTIFACT_KINDS order', () => {
     expect(KIND_RULES.map((r) => r.kind)).toEqual([...ARTIFACT_KINDS]);
-    expect(KIND_RULES.map(({ kind, keyedBy, pathTemplate, inputs, replay }) => ({
-      kind,
-      keyedBy,
-      pathTemplate,
-      inputs,
-      replay,
-    }))).toStrictEqual(HAND_TABLE);
+    expect(KIND_RULES).toStrictEqual(HAND_TABLE);
   });
 
   it('the table is acyclic and every input is well formed', () => {
@@ -146,8 +163,9 @@ describe('SC-032 provisional metadata input', () => {
       const named: ArtifactKind[] = [];
       for (const input of row.inputs) {
         if (input.type === 'part') {
-          expect(PART_NAMES).toContain(input.part);
-          named.push('demo-file');
+          const source = PART_SOURCE[input.part];
+          expect(source, `${row.kind} names part ${input.part}`).toBeDefined();
+          if (source !== undefined) named.push(source);
           continue;
         }
         const target = byKind.get(input.kind);

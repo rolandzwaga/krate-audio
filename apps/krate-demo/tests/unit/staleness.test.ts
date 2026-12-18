@@ -5,14 +5,21 @@
 // Every expected set and reason is written by hand below from FR-046's input order and FR-049's first-problem rule
 // (plan section 3.2.1 table, section 3.6), never computed by the code under test. Each case asserts set equality for
 // `modified`, `missing`, `stale` and `not-recorded`; every recorded entry not listed must be `current`.
+// Phase 6 (specs/krate-demo-phase6/spec.md FR-054, SC-014; plan section 7.2; tasks.md T026): case 4 becomes 4a
+// (outside adapter and patterns), 4b (the parameter map, a preset hash, a pattern event) and 4c (another version); the
+// snapshot rows of SC-004 read the replay-map part. The Phase 4 demo-file reasons are unchanged.
 
+import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { runCli } from '../../src/cli/run.ts';
+import type { DemoPattern } from '../../src/metadata/types.ts';
+import { openProject, ProjectError } from '../../src/project/index.ts';
 import type { ArtifactKind, StatusLine, StatusReport, StatusState } from '../../src/project/index.ts';
 import { buildFixtureProject } from '../helpers/fixture-project.ts';
-import type { FixtureDemo, FixtureProject } from '../helpers/fixture-project.ts';
+import type { FixtureDemo, FixtureOptions, FixtureProject } from '../helpers/fixture-project.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
 
 /** The sixteen entries the fixture records (plan section 7 "Helpers"), written by hand. */
@@ -132,6 +139,18 @@ function flipOneByte(f: FixtureProject, kind: ArtifactKind, key: string | undefi
     expect(changed.segments[1]?.actions[0]?.value).toBe(0.75);
     return;
   }
+  if (kind === 'plugin-metadata') {
+    // Phase 6: the `G` of the adapter's parameter title `Gain` becomes `F` (0x47 ^ 0x01), a byte inside the replay-map
+    // part; the authoring view names the parameter with `"name":"Gain"`, so `"title":"Gain"` occurs once.
+    const text = fs.readFileSync(file, 'utf8');
+    const at = text.indexOf('"title":"Gain"');
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(text.indexOf('"title":"Gain"', at + 1)).toBe(-1);
+    changeByteInPlace(file, at + '"title":"'.length, 'F'.charCodeAt(0));
+    const changed = JSON.parse(fs.readFileSync(file, 'utf8')) as { adapter: { parameters: { title: string }[] } };
+    expect(changed.adapter.parameters[0]?.title).toBe('Fain');
+    return;
+  }
   const bytes = fs.readFileSync(file);
   const index = Math.floor(bytes.length / 2);
   const old = bytes[index];
@@ -162,10 +181,11 @@ const FLIP_ROWS: readonly FlipRow[] = [
     },
   },
   {
+    // Phase 6: the flipped byte lies in the replay-map part, so the replay rows name the part (SC-014's reason).
     kind: 'plugin-metadata',
     stale: {
       'validation-report': 'plugin-metadata modified',
-      ...staleAll([...REPLAY_S1, ...REPLAY_S2], 'plugin-metadata modified'),
+      ...staleAll([...REPLAY_S1, ...REPLAY_S2], 'plugin-metadata part replay-map changed'),
       'narration-track': 'execution-log:s1 stale',
       subtitles: 'narration-track stale',
       'assembly-config': 'execution-log:s1 stale',
@@ -173,11 +193,13 @@ const FLIP_ROWS: readonly FlipRow[] = [
     },
   },
   {
+    // Phase 6: the replay rows read the snapshot's part from its bytes (not its entry's state, FR-044), which are as
+    // recorded; their next input is the whole plugin-build.
     kind: 'plugin-build',
     stale: {
       'plugin-metadata': 'plugin-build modified',
       'validation-report': 'plugin-metadata stale',
-      ...staleAll([...REPLAY_S1, ...REPLAY_S2], 'plugin-metadata stale'),
+      ...staleAll([...REPLAY_S1, ...REPLAY_S2], 'plugin-build modified'),
       'narration-track': 'execution-log:s1 stale',
       subtitles: 'narration-track stale',
       'assembly-config': 'execution-log:s1 stale',
@@ -268,9 +290,48 @@ const RENDER_STALE: Readonly<Record<string, Reason>> = {
 
 interface TableCase {
   readonly name: string;
+  /** The fixture's options, when the case needs a snapshot other than the default one. */
+  readonly fixture?: FixtureOptions;
   readonly edit: (f: FixtureProject) => void;
   readonly expected: Expected;
 }
+
+/** What the replay rows read below the whole snapshot, every one stale for the same reason (written by hand). */
+function replayRowsStale(reason: string): Readonly<Record<string, Reason>> {
+  return {
+    ...staleAll([...REPLAY_S1, ...REPLAY_S2], reason),
+    'narration-track': 'execution-log:s1 stale',
+    subtitles: 'narration-track stale',
+    'assembly-config': 'execution-log:s1 stale',
+    'final-video': 'assembly-config stale',
+  };
+}
+
+/** Phase 6 FR-054 (b): the snapshot modified, the report stale, every replay row and its dependents stale. */
+function replayMapChanged(): Expected {
+  return {
+    modified: ['plugin-metadata'],
+    stale: {
+      'validation-report': 'plugin-metadata modified',
+      ...replayRowsStale('plugin-metadata part replay-map changed'),
+    },
+  };
+}
+
+/** One adapter preset; its hash is a repeated digit (FR-012). */
+const FIXTURE_PRESET = { presetId: 'preset.fixture.one', path: 'C:\\KrateDemo\\One.vstpreset', sha256: '2'.repeat(64) };
+
+/** One pattern: a note on and off (the midi-pattern event forms). */
+const FIXTURE_PATTERN: DemoPattern = {
+  id: 'pattern.one',
+  name: 'One note',
+  description: 'One note, held half a second.',
+  durationMs: 1000,
+  events: [
+    { timeMs: 0, type: 'noteOn', channel: 0, note: 60, velocity: 100 },
+    { timeMs: 500, type: 'noteOff', channel: 0, note: 60 },
+  ],
+};
 
 const TABLE_CASES: readonly TableCase[] = [
   {
@@ -301,16 +362,61 @@ const TABLE_CASES: readonly TableCase[] = [
     },
     expected: demoEdited({ ...staleAll(REPLAY_S1, null), ...RENDER_STALE }),
   },
+  // Case 4 is Phase 6 FR-054's (a) and (b) (specs/krate-demo-phase6/plan.md section 7.2; SC-014): the replay rows read
+  // the snapshot's replay-map part, `{adapter, patterns}`, and no longer the whole snapshot.
   {
-    name: 'case 4: metadata/plugin-metadata.json changed',
+    name: 'case 4a: a parameter description changed in the snapshot',
     edit: (f) => {
-      f.writeArtifact('plugin-metadata', undefined, '{"schemaVersion":1,"snapshot":"fixture-changed"}');
+      const snapshot = f.snapshot();
+      const [gain] = snapshot.authoring.parameters;
+      if (gain === undefined) throw new Error('fixture snapshot has no parameter');
+      const described = { ...gain, description: 'The fixture output, described anew.' };
+      f.writeSnapshot({ ...snapshot, authoring: { ...snapshot.authoring, parameters: [described] } });
     },
-    // DS11 and SC-032's behaviour half: the provisional whole-snapshot input stales the replay kinds for both keys.
-    expected: {
-      modified: ['plugin-metadata'],
-      stale: { 'validation-report': null, ...staleAll([...REPLAY_S1, ...REPLAY_S2], null), ...RENDER_STALE },
+    // Every replay entry stays current; only the report, which takes the whole snapshot, is stale.
+    expected: { modified: ['plugin-metadata'], stale: { 'validation-report': 'plugin-metadata modified' } },
+  },
+  {
+    name: 'case 4b: the parameter map changed in the snapshot',
+    edit: (f) => {
+      const snapshot = f.snapshot();
+      f.writeSnapshot({
+        ...snapshot,
+        adapter: { ...snapshot.adapter, parameters: [{ semanticId: 'output.gain', vstId: 5, title: 'Gain' }] },
+      });
     },
+    expected: replayMapChanged(),
+  },
+  {
+    name: 'case 4b: a preset file hash changed in the snapshot',
+    fixture: { snapshot: (s) => ({ ...s, adapter: { ...s.adapter, presets: [FIXTURE_PRESET] } }) },
+    edit: (f) => {
+      const snapshot = f.snapshot();
+      expect(snapshot.adapter.presets).toEqual([FIXTURE_PRESET]);
+      const rehashed = { ...FIXTURE_PRESET, sha256: '3'.repeat(64) };
+      f.writeSnapshot({ ...snapshot, adapter: { ...snapshot.adapter, presets: [rehashed] } });
+    },
+    expected: replayMapChanged(),
+  },
+  {
+    name: 'case 4b: a pattern event changed in the snapshot',
+    fixture: {
+      snapshot: (s) => ({
+        ...s,
+        authoring: { ...s.authoring, patterns: [FIXTURE_PATTERN] },
+        patterns: [FIXTURE_PATTERN],
+      }),
+    },
+    edit: (f) => {
+      const snapshot = f.snapshot();
+      expect(snapshot.patterns).toEqual([FIXTURE_PATTERN]);
+      const higher = {
+        ...FIXTURE_PATTERN,
+        events: FIXTURE_PATTERN.events.map((e) => ({ ...e, note: 64 })),
+      };
+      f.writeSnapshot({ ...snapshot, authoring: { ...snapshot.authoring, patterns: [higher] }, patterns: [higher] });
+    },
+    expected: replayMapChanged(),
   },
   {
     name: 'case 5: demo.json re-indented only',
@@ -410,10 +516,48 @@ const TABLE_CASES: readonly TableCase[] = [
 describe('SC-005 staleness table', () => {
   const temp = useTempDir();
 
-  it.each(TABLE_CASES)('$name', async ({ edit, expected }) => {
-    const f = await buildFixtureProject(temp.path);
+  it.each(TABLE_CASES)('$name', async ({ fixture, edit, expected }) => {
+    const f = await buildFixtureProject(temp.path, fixture);
     edit(f);
     assertStatus(await f.pm.status(), expected);
+  });
+
+  it('case 4c: a version 2 snapshot, same adapter and patterns, names both versions; recording is refused', async () => {
+    const f = await buildFixtureProject(temp.path);
+    f.writeSnapshot({ ...f.snapshot(), schemaVersion: 2 });
+    assertStatus(await f.pm.status(), {
+      modified: ['plugin-metadata'],
+      stale: {
+        'validation-report': 'plugin-metadata modified',
+        ...replayRowsStale('plugin-metadata part replay-map version 2, reads 1'),
+      },
+    });
+
+    // The record check refuses a version 2 snapshot (metadata-record.test.ts), so a current entry for one exists only
+    // in a project.json written by another hand: the test writes it, with the file's own hash and size.
+    const bytes = fs.readFileSync(f.absPathOf('plugin-metadata'));
+    const manifestFile = path.join(f.dir, 'project.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8')) as { artifacts: Record<string, unknown>[] };
+    const entry = manifest.artifacts.find((e) => e.kind === 'plugin-metadata');
+    if (entry === undefined) throw new Error('fixture: no plugin-metadata entry');
+    entry.sha256 = createHash('sha256').update(bytes).digest('hex');
+    entry.bytes = bytes.length;
+    fs.writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
+
+    const pm = await openProject(f.dir, { env: f.env });
+    const before = f.manifestBytes();
+    let caught: unknown;
+    try {
+      await pm.record({ kind: 'execution-log', key: 's1', path: f.pathOf('execution-log', 's1') });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(ProjectError);
+    const error = caught as ProjectError;
+    expect(error.code).toBe('E_PART_UNUSABLE');
+    expect(error.message).toContain('plugin-metadata part replay-map version 2, reads 1');
+    expect(error.subject).toBe('plugin-metadata part replay-map');
+    expect(f.manifestBytes()).toEqual(before);
   });
 
   it('case 12: deleted files are missing, dependents stale', async () => {

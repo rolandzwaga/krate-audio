@@ -328,7 +328,8 @@ External references (read 2026-12-18):
 - **FR-006.** A `DemoPreset` (plan §6.4, :309-317) holds `id`, `name`, optional `description`, `tags`, `useCases`, and
   `category` (DS7). The authoring view carries no file path; the adapter view maps the ID to its file (FR-037).
 - **FR-007.** A `DemoScenarioHint` (plan §6.5, :325-334) holds `id`, `title`, `description`, `relatedFeatureIds`,
-  optional `requiredParameterIds`, `suggestedMidiPatternId`. A catalog with no hint is valid. Source: roadmap :1027-1029,
+  optional `requiredParameterIds`, `suggestedMidiPatternId`, optional `documentationSectionIds` (FR-008; ruling
+  2026-12-18, so FR-066 / SC-026 can hold for hints). A catalog with no hint is valid. Source: roadmap :1027-1029,
   :1054.
 - **FR-008.** `documentationSectionIds` are manual anchors written by the sidecar's author (DS14 grammar), so the LLM
   can connect a catalog entry to the manual it is reading. They are carried from the sidecar into the authoring view
@@ -969,6 +970,10 @@ None. The clarification session of 2026-12-18 decided every open point (see "Cla
 
 - Q1 (DS3, display tables): continuous parameters carry an 11-point display table (0, 0.1, ..., 1.0) plus the default, read in a discarded sampling session with FR-028's restore and baseline checks. [FR-021, FR-027, FR-028, SC-005]
 - Q2 (a parameter visible on several pages): `page` stays single and names the home; a page's `parameterIds` lists every parameter visible on it; a header control visible on every page has no `page` and no page lists it; FR-032 unchanged. [FR-003, FR-032, FR-064, SC-024]
+- T031 (2026-12-18, ruled by the main loop on Q7's "each entry with its manual anchor"): FR-007's hint shape lacked the
+  `documentationSectionIds` that FR-066 and SC-026 require of every hint; a hint now carries it as an optional member
+  (`$defs.hint`, `DemoScenarioHint`), and the Profundum sidecar gives each of its hints at least one anchor. [FR-007,
+  FR-066, SC-026]
 - Plan §13 decision 3 (2026-12-18, ruled by the main loop on the plugin source): Profundum has 62 A / B parameters, the
   rows of `kSoundRows` (`sound_param_table.h:65`, `std::array<SoundParamRow, 62>`); Q3's "60" came from `MANUAL.md:205`,
   written before Core Stiffness 209 and Core Phase 210 were added (PR #276). The oracle is read from the source; the
