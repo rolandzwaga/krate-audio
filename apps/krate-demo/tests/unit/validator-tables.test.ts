@@ -1,15 +1,18 @@
 // FR-040 (`tables`), tasks.md correction 3: the authoring tables over the example snapshot, which Phase 8's
 // catalog.json reads (specs/krate-demo-phase7/plan.md section 3.15; tasks.md T024).
 
+import * as path from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
-import { stepsOf } from '../../src/validator/catalog.ts';
+import { readSnapshot } from '../../src/metadata/snapshot.ts';
+import { indexCatalog, stepsOf } from '../../src/validator/catalog.ts';
 import { createDemoFileValidator } from '../../src/validator/index.ts';
 import { LIMITS } from '../../src/validator/limits.ts';
 import { RULES } from '../../src/validator/rules.ts';
 import { tables } from '../../src/validator/tables.ts';
 import { ACTION_KINDS, TIMING_CLASS } from '../../src/validator/types.ts';
-import { exampleSnapshot } from '../helpers/demo-files.ts';
+import { DEMO_FILES_DIR, exampleSnapshot } from '../helpers/demo-files.ts';
 
 const snapshot = exampleSnapshot();
 const t = tables(snapshot);
@@ -78,6 +81,48 @@ describe('tables(exampleSnapshot()).catalog', () => {
     expect(t.catalog.patterns).toEqual(snapshot.authoring.patterns.map((p) => p.id));
     for (const list of [t.catalog.presets, t.catalog.pages, t.catalog.features, t.catalog.patterns]) {
       expect(list.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('tables().catalog.scenarioHints (Phase 8 FR-020)', () => {
+  it('lists scenarioHints in snapshot order', () => {
+    const s = exampleSnapshot();
+    const hints = tables(s).catalog.scenarioHints;
+    expect(hints).toEqual(s.authoring.scenarioHints.map((h) => h.id));
+    expect(hints.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it.each([
+    ['example', exampleSnapshot()],
+    ['profundum', readSnapshot(path.join(DEMO_FILES_DIR, 'profundum', 'plugin-metadata.json'))],
+  ] as const)('FR-020 the catalog ID sets equal indexCatalog\'s (%s)', (name, s) => {
+    const tt = tables(s);
+    const c = indexCatalog(s);
+    const parameters = new Set(tt.catalog.parameters.map((p) => p.id));
+    const presets = new Set(tt.catalog.presets);
+    const pages = new Set(tt.catalog.pages);
+    const features = new Set(tt.catalog.features);
+    const patterns = new Set(tt.catalog.patterns);
+    const scenarioHints = new Set(tt.catalog.scenarioHints);
+    expect(parameters).toEqual(new Set(c.parameters.keys()));
+    expect(presets).toEqual(new Set(c.presets));
+    expect(pages).toEqual(new Set(c.pages));
+    expect(features).toEqual(new Set(c.features.keys()));
+    expect(patterns).toEqual(new Set(c.patterns.keys()));
+    expect(scenarioHints).toEqual(new Set(s.authoring.scenarioHints.map((h) => h.id)));
+    const union = new Set([...parameters, ...presets, ...pages, ...features, ...patterns, ...scenarioHints]);
+    expect(union.size).toBe(c.allIds.size);
+    for (const id of c.allIds) expect(union.has(id), id).toBe(true);
+    if (name === 'profundum') {
+      expect([
+        tt.catalog.parameters.length,
+        tt.catalog.presets.length,
+        tt.catalog.pages.length,
+        tt.catalog.features.length,
+        tt.catalog.patterns.length,
+        tt.catalog.scenarioHints.length,
+      ]).toEqual([91, 73, 5, 15, 3, 10]);
     }
   });
 });

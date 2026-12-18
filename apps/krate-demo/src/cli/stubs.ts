@@ -2,7 +2,7 @@
 // file, prints its one line and exits 3 (PD7, R-3).
 
 export const STUB_PHASES = {
-  'export-pack': 8, 'narration-script': 14, 'import-voice': 14, preview: 15, export: 15,
+  'narration-script': 14, 'import-voice': 14, preview: 15, export: 15,
 } as const;
 
 export type StubName = keyof typeof STUB_PHASES;

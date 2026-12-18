@@ -56,21 +56,29 @@ export function serializeSnapshot(snapshot: Snapshot): string {
   return `${canonicalJson(snapshot)}\n`;
 }
 
-/** `schema_version` naming the found version and 1; `snapshot_invalid` with the issues. */
+/** `readSnapshot` over the file's bytes (Phase 8 PD2). */
 export function readSnapshot(file: string): Snapshot {
+  return parseSnapshot(fs.readFileSync(file), file);
+}
+
+/**
+ * The snapshot in `bytes` (Phase 8 PD2): `schema_version` naming the found version and 1; `snapshot_invalid` with the
+ * issues. `label` names the source in every message, where `readSnapshot` names the file.
+ */
+export function parseSnapshot(bytes: Uint8Array, label: string): Snapshot {
   let value: unknown;
   try {
-    value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(fs.readFileSync(file)));
+    value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    throw new MetadataError('snapshot_invalid', `snapshot ${file} is not JSON: ${reason}`);
+    throw new MetadataError('snapshot_invalid', `snapshot ${label} is not JSON: ${reason}`);
   }
   if (typeof value === 'object' && value !== null && !Array.isArray(value) && 'schemaVersion' in value) {
     const found = value.schemaVersion;
     if (typeof found === 'number' && found !== SNAPSHOT_SCHEMA_VERSION) {
       throw new MetadataError(
         'schema_version',
-        `snapshot schemaVersion ${String(found)}, this build reads ${String(SNAPSHOT_SCHEMA_VERSION)}: ${file}`,
+        `snapshot schemaVersion ${String(found)}, this build reads ${String(SNAPSHOT_SCHEMA_VERSION)}: ${label}`,
         { found, reads: SNAPSHOT_SCHEMA_VERSION },
       );
     }
@@ -78,7 +86,7 @@ export function readSnapshot(file: string): Snapshot {
   const issues = validateSnapshotShape(value);
   if (issues.length > 0) {
     const listed = issues.map((i) => `${i.instancePath === '' ? '/' : i.instancePath}: ${i.keyword} (${i.message})`);
-    throw new MetadataError('snapshot_invalid', `snapshot ${file} fails its schema:\n${listed.join('\n')}`, { issues });
+    throw new MetadataError('snapshot_invalid', `snapshot ${label} fails its schema:\n${listed.join('\n')}`, { issues });
   }
   return value as Snapshot;
 }

@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:catalog:v1",
+  "title": "Krate Demo authoring catalog, schemaVersion 1",
+  "description": "The catalog.json of an authoring pack (specs/krate-demo-phase8/spec.md FR-010 to FR-015; plan PD5). Every object is closed and every member required, so no member can hold a VST parameter ID, an index, a screen coordinate, a size or a file path (FR-012). The snapshot, pluginBuild and limits members reuse the validation report's definitions, the seven authoring lists the authoring view's.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "generatedBy", "formatVersion", "snapshot", "pluginBuild", "plugin", "parameters", "pages",
+    "features", "presets", "scenarioHints", "patterns", "actions", "midiEventTypes", "limits"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "generatedBy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "const": "krate-demo" },
+        "version": { "type": "string", "minLength": 1 }
+      }
+    },
+    "formatVersion": { "const": 1 },
+    "snapshot": { "$ref": "urn:krate-demo:validation-report:v1#/properties/snapshot" },
+    "pluginBuild": { "$ref": "urn:krate-demo:validation-report:v1#/properties/pluginBuild" },
+    "plugin": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/plugin" },
+    "parameters": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/parameters" },
+    "pages": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/pages" },
+    "features": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/features" },
+    "presets": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/presets" },
+    "scenarioHints": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/scenarioHints" },
+    "patterns": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/patterns" },
+    "actions": { "type": "array", "minItems": 1, "maxItems": 64, "items": { "$ref": "#/$defs/action" } },
+    "midiEventTypes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["supported", "unsupported"],
+      "properties": {
+        "supported": { "$ref": "#/$defs/midiEventTypeList" },
+        "unsupported": { "$ref": "#/$defs/midiEventTypeList" }
+      }
+    },
+    "limits": { "$ref": "urn:krate-demo:validation-report:v1#/properties/limits" }
+  },
+  "$defs": {
+    "action": {
+      "description": "One action kind of the demo file: its type, its action where the kind has one, its timing class (null for wait) and whether the host supports it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "timingClass", "supported"],
+      "properties": {
+        "type": {
+          "enum": ["set_parameter", "sweep_parameter", "wait", "midi", "load_preset", "select_page", "presentation",
+            "capture_marker"]
+        },
+        "action": { "type": "string", "pattern": "^[a-z][a-z_]*$" },
+        "timingClass": { "enum": ["fixed", "must_complete", "concurrent", "delayable", null] },
+        "supported": { "type": "boolean" }
+      }
+    },
+    "midiEventTypeList": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["noteOn", "noteOff", "controlChange", "pitchBend"] }
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "Set and ramp the cutoff",
+  "targetDurationMs": 5500,
+  "segments": [
+    {
+      "id": "cutoff",
+      "title": "Cutoff",
+      "purpose": "Set the cutoff low, then ramp it open while a note plays.",
+      "documentationReferences": [{ "catalog": "filter.cutoff" }, { "manual": "filter-cutoff" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "set_parameter", "parameterId": "filter.cutoff", "value": 0.3 },
+        { "type": "wait", "durationMs": 100 },
+        { "type": "midi", "action": "play_note", "note": 48, "velocity": 100, "durationMs": 3000 },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "set_parameter", "parameterId": "filter.cutoff", "value": 0.7, "rampDurationMs": 1500 },
+        { "type": "wait", "durationMs": 4400 }
+      ],
+      "narrationSegmentId": "cutoff_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "cutoff_voice",
+      "demoSegmentId": "cutoff",
+      "text": "With the cutoff low the note sounds dark; as the cutoff opens, the note brightens.",
+      "estimatedDurationMs": 4000,
+      "references": [{ "catalog": "filter.cutoff" }]
+    }
+  ]
+}

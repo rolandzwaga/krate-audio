@@ -11,9 +11,8 @@ import { listTree } from '../helpers/listing.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
 import { stubVst3Roots } from '../helpers/vst3-stubs.ts';
 
-// The test's own copy of FR-059's table.
+// The test's own copy of FR-059's table (export-pack left it in Phase 8, krate-demo-phase8 tasks.md T002).
 const STUBS: readonly (readonly [string, number])[] = [
-  ['export-pack', 8],
   ['narration-script', 14],
   ['import-voice', 14],
   ['preview', 15],
@@ -105,6 +104,10 @@ describe('SC-011 CLI', () => {
         const line = lines.find((l) => l.startsWith(`  ${stub} `));
         expect(line).toContain(`roadmap Phase ${String(phase)}`);
       }
+      // Phase 8 plan section 7.2: export-pack is a working subcommand now, with its arguments on its help line.
+      const exportPack = lines.find((l) => l.startsWith('  export-pack '));
+      expect(exportPack).toContain('<projectDir> --out <parentDir>');
+      expect(exportPack).not.toContain('not implemented');
       expect(result.stdout).toContain('steps 2 to 5');
       expect(result.stdout).toContain('calls no model');
     }

@@ -1,6 +1,7 @@
 // Argument parsing for the working subcommands and the usage errors (plan §3.8; FR-062, FR-013; Phase 6
 // specs/krate-demo-phase6/plan.md section 3.20 adds `metadata`, FR-051, FR-057; Phase 7 specs/krate-demo-phase7/plan.md
-// section 3.18 adds `validate` and `run`, FR-060, FR-061).
+// section 3.18 adds `validate` and `run`, FR-060, FR-061; Phase 8 specs/krate-demo-phase8/plan.md section 3.9 adds
+// `export-pack`, FR-001).
 // util.parseArgs with strict: true (https://nodejs.org/docs/latest-v24.x/api/util.html, util.parseArgs([config])):
 // an unknown option throws ERR_PARSE_ARGS_UNKNOWN_OPTION, an option without its value
 // ERR_PARSE_ARGS_INVALID_OPTION_VALUE (both measured on Node v24.23.0).
@@ -14,6 +15,7 @@ export const METADATA_USAGE =
   'Usage: krate-demo metadata <projectDir> --host <krate_demo_host.exe> --sidecar <metadata.json>';
 export const VALIDATE_USAGE = 'Usage: krate-demo validate <projectDir>';
 export const RUN_USAGE = 'Usage: krate-demo run <projectDir>';
+export const EXPORT_PACK_USAGE = 'Usage: krate-demo export-pack <projectDir> --out <parentDir>';
 
 /** A command line the subcommand cannot run: `message` names the problem, `usage` is the subcommand's usage line. */
 export class UsageError extends Error {
@@ -26,14 +28,15 @@ export class UsageError extends Error {
   }
 }
 
-export type CommandName = 'init' | 'status' | 'metadata' | 'validate' | 'run';
+export type CommandName = 'init' | 'status' | 'metadata' | 'validate' | 'run' | 'export-pack';
 
 export type ParsedCommand =
   | { readonly sub: 'init'; readonly projectDir: string; readonly module: string }
   | { readonly sub: 'status'; readonly projectDir: string }
   | { readonly sub: 'metadata'; readonly projectDir: string; readonly host: string; readonly sidecar: string }
   | { readonly sub: 'validate'; readonly projectDir: string }
-  | { readonly sub: 'run'; readonly projectDir: string };
+  | { readonly sub: 'run'; readonly projectDir: string }
+  | { readonly sub: 'export-pack'; readonly projectDir: string; readonly out: string };
 
 const USAGE: Readonly<Record<CommandName, string>> = {
   init: INIT_USAGE,
@@ -41,6 +44,7 @@ const USAGE: Readonly<Record<CommandName, string>> = {
   metadata: METADATA_USAGE,
   validate: VALIDATE_USAGE,
   run: RUN_USAGE,
+  'export-pack': EXPORT_PACK_USAGE,
 };
 
 function errorCode(error: unknown): unknown {
@@ -97,6 +101,14 @@ export function parseCommand(sub: CommandName, args: readonly string[]): ParsedC
     if (values.host === undefined) throw new UsageError('missing --host <exe>', usage);
     if (values.sidecar === undefined) throw new UsageError('missing --sidecar <file>', usage);
     return { sub, projectDir, host: values.host, sidecar: values.sidecar };
+  }
+  if (sub === 'export-pack') {
+    const { values, positionals } = strictParse(() =>
+      parseArgs({ args: [...args], options: { out: { type: 'string' } }, strict: true, allowPositionals: true }),
+    );
+    const projectDir = onePositional(positionals);
+    if (values.out === undefined) throw new UsageError('missing --out <parentDir>', usage);
+    return { sub, projectDir, out: values.out };
   }
   const { values, positionals } = strictParse(() =>
     parseArgs({ args: [...args], options: { module: { type: 'string' } }, strict: true, allowPositionals: true }),

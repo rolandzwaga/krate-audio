@@ -41,7 +41,7 @@ const NINE: readonly Expected[] = [
 
 const TEN: readonly Expected[] = [...NINE, { dir: 'project', name: 'ProjectManager' }];
 const MARKER_ONLY = NINE.filter(
-  (e) => !['host', 'presentation', 'metadata', 'validator', 'engine'].includes(e.dir),
+  (e) => !['host', 'presentation', 'metadata', 'validator', 'engine', 'authoring'].includes(e.dir),
 );
 
 function readEntry(dir: string): string {
@@ -73,8 +73,9 @@ describe('SC-013 interfaces', () => {
     expect(lower).toContain((expected.responsibility ?? '').toLowerCase());
     expect(comment).toContain(expected.phase ?? '');
     // Phase 6 built the metadata provider and Phase 7 the validator: their comments describe the built component
-    // (krate-demo-phase6 tasks.md T002, krate-demo-phase7 tasks.md T002). The engine keeps the phrase (Phase 10).
-    if (expected.dir !== 'metadata' && expected.dir !== 'validator') expect(lower).toContain('defines its operations');
+    // (krate-demo-phase6 tasks.md T002, krate-demo-phase7 tasks.md T002), and Phase 8 the authoring pack exporter
+    // (krate-demo-phase8 tasks.md T002). The engine keeps the phrase (Phase 10).
+    if (!['metadata', 'validator', 'authoring'].includes(expected.dir)) expect(lower).toContain('defines its operations');
   });
 
   it('the marker-only interfaces have exactly the component member', () => {
@@ -94,7 +95,7 @@ describe('SC-013 interfaces', () => {
     expectTypeOf<NarrationImporter['component']>().toEqualTypeOf<'narration'>();
     expectTypeOf<keyof VideoCompositor>().toEqualTypeOf<'component'>();
     expectTypeOf<VideoCompositor['component']>().toEqualTypeOf<'assembly'>();
-    expectTypeOf<keyof AuthoringPackExporter>().toEqualTypeOf<'component'>();
+    expectTypeOf<keyof AuthoringPackExporter>().toEqualTypeOf<'component' | 'buildPack' | 'exportPack'>();
     expectTypeOf<AuthoringPackExporter['component']>().toEqualTypeOf<'authoring'>();
     // The member is a read-only marker: a mutable `component` would make the two types differ.
     expectTypeOf<CaptureController>().toEqualTypeOf<{ readonly component: 'capture' }>();

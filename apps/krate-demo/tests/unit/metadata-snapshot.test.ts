@@ -8,9 +8,10 @@ import { describe, expect, it } from 'vitest';
 
 import { MetadataError } from '../../src/metadata/errors.ts';
 import { validateSnapshotShape } from '../../src/metadata/schemas.ts';
-import { buildSnapshot, readSnapshot, serializeSnapshot } from '../../src/metadata/snapshot.ts';
+import { buildSnapshot, parseSnapshot, readSnapshot, serializeSnapshot } from '../../src/metadata/snapshot.ts';
 import type { DemoPattern, Snapshot } from '../../src/metadata/types.ts';
 import { canonicalJson } from '../../src/project/canonical.ts';
+import { EXAMPLE_DIR } from '../helpers/demo-files.ts';
 import { minimalSnapshot, writeJsonFile } from '../helpers/metadata-fixtures.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
 
@@ -102,6 +103,36 @@ describe('readSnapshot', () => {
     const error = thrown(() => readSnapshot(file));
     expect(error.name_).toBe('snapshot_invalid');
     expect(error.message).toContain('not JSON');
+  });
+});
+
+// Phase 8 PD2 (specs/krate-demo-phase8/tasks.md T012): parseSnapshot holds readSnapshot's body over given bytes.
+describe('parseSnapshot', () => {
+  it("parseSnapshot gives readSnapshot's result and errors for the same bytes", () => {
+    const example = path.join(EXAMPLE_DIR, 'plugin-metadata.json');
+    expect(parseSnapshot(fs.readFileSync(example), example)).toEqual(readSnapshot(example));
+
+    const exampleValue = (): Record<string, unknown> =>
+      JSON.parse(fs.readFileSync(example, 'utf8')) as Record<string, unknown>;
+    const versionTwo = exampleValue();
+    versionTwo.schemaVersion = 2;
+    const schemaInvalid = exampleValue();
+    delete schemaInvalid.adapter; // one required member removed
+
+    const cases: readonly (readonly [string, string, Uint8Array | string])[] = [
+      ['version-2.json', 'schema_version', `${JSON.stringify(versionTwo, null, 2)}\n`],
+      ['schema-invalid.json', 'snapshot_invalid', `${JSON.stringify(schemaInvalid, null, 2)}\n`],
+      ['not-json.json', 'snapshot_invalid', new Uint8Array([0x7b, 0x22, 0x61, 0x22, 0x3a, 0x20])],
+    ];
+    for (const [name, expectedName, bytes] of cases) {
+      const file = path.join(temp.path, name);
+      fs.writeFileSync(file, bytes);
+      const fromRead = thrown(() => readSnapshot(file));
+      const fromParse = thrown(() => parseSnapshot(fs.readFileSync(file), file));
+      expect(fromRead.name_).toBe(expectedName);
+      expect(fromParse.name_).toBe(expectedName);
+      expect(fromParse.message).toBe(fromRead.message);
+    }
   });
 });
 

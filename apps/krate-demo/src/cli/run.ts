@@ -1,6 +1,7 @@
 // The command dispatcher: runCli maps a command line to an exit code (plan §3.8; FR-057 to FR-064).
 
 import { ProjectError } from '../project/errors.ts';
+import { exportPackCommand } from './export-pack.ts';
 import { HELP_TEXT, packageVersion } from './help.ts';
 import { initCommand } from './init.ts';
 import { metadataCommand } from './metadata.ts';
@@ -20,7 +21,7 @@ export interface CliIo {
   readonly stderr: (text: string) => void;
 }
 
-async function runCommand(sub: Exclude<CommandName, 'metadata' | 'validate' | 'run'>, args: readonly string[], io: CliIo): Promise<ExitCode> {
+async function runCommand(sub: Exclude<CommandName, 'metadata' | 'validate' | 'run' | 'export-pack'>, args: readonly string[], io: CliIo): Promise<ExitCode> {
   let parsed;
   try {
     parsed = parseCommand(sub, args);
@@ -61,6 +62,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<ExitCo
   }
   if (first === 'init' || first === 'status') return runCommand(first, rest, io);
   if (first === 'metadata') return metadataCommand(rest, io);
+  if (first === 'export-pack') return exportPackCommand(rest, io);
   if (first === 'validate') return validateCommand(rest, io);
   if (first === 'run') return runGateCommand(rest, io);
 

@@ -25,12 +25,16 @@
 // apps/krate-demo/host/. Every rule reads the source with comments removed; the identifier and call rules also blank
 // every string, template and regex body, so prose in a string ("fetch the schema again") is not a hit.
 //
+// --root <dir> (repeatable; resolved against the repository root, an existing directory) scans the scripts below <dir>
+// as well, any node_modules skipped, with the same deny-import, network-module and network-global rules and no recorder
+// allowance (specs/krate-demo-phase8/plan.md PD13, FR-055). Without --root the reach is the application alone.
+//
 // WHY. Krate Demo contains no AI: no model, no speech service, no MCP server, and no outbound network call other than
 // the recorder's local control connection (roadmap S1, S2, cross-cutting constraints). The Phase 1 probe check
 // (apps/krate-demo/probes/checks/no-ai-no-network.mjs) covers the probes, the fixture plugin and the Presentation API;
 // this check covers the application itself (FR-078).
 //
-// Usage: node tools/lint-demo-no-ai.js [--self-test]
+// Usage: node tools/lint-demo-no-ai.js [--self-test | --root <dir> ...]
 // Exit codes: 0 = clean, 1 = a hit, 2 = usage or internal error.
 // =============================================================================
 'use strict';
@@ -429,8 +433,11 @@ function listFiles(repoRoot, rel, exts, skipTop) {
   return out.sort();
 }
 
-/** { files, hits } over the application. `allowance`: paths relative to apps/krate-demo/ (FR-074). */
-function scan(repoRoot, { allowance = RECORDER_ALLOWANCE } = {}) {
+/**
+ * { files, hits } over the application. `allowance`: paths relative to apps/krate-demo/ (FR-074). `roots`: extra
+ * directories (repository-relative, '/'-separated) whose scripts are read with the script rules and no allowance (PD13).
+ */
+function scan(repoRoot, { allowance = RECORDER_ALLOWANCE, roots = [] } = {}) {
   const allowed = new Set(allowance.map((p) => `${APP}/${p}`));
   const read = (rel) => fs.readFileSync(path.join(repoRoot, rel), 'utf8');
   const exists = (rel) => fs.existsSync(path.join(repoRoot, rel));
@@ -441,13 +448,22 @@ function scan(repoRoot, { allowance = RECORDER_ALLOWANCE } = {}) {
   for (const lock of LOCKFILES) {
     if (exists(lock)) { files++; hits.push(...lockfileHits(lock, read(lock))); }
   }
-  for (const f of listFiles(repoRoot, APP, SCRIPT_EXTS, TOP_LEVEL_SKIP)) {
+  const scripts = new Set(listFiles(repoRoot, APP, SCRIPT_EXTS, TOP_LEVEL_SKIP));
+  for (const f of scripts) {
     files++;
     hits.push(...scanSource(f, read(f), 'js', allowed.has(f)));
   }
   for (const f of listFiles(repoRoot, `${APP}/host`, NATIVE_EXTS, new Set())) {
     files++;
     hits.push(...scanSource(f, read(f), 'cpp', false));
+  }
+  for (const root of roots) {
+    for (const f of listFiles(repoRoot, root, SCRIPT_EXTS, new Set())) {
+      if (scripts.has(f)) continue;  // already read above (a root inside the application): report it once
+      scripts.add(f);
+      files++;
+      hits.push(...scanSource(f, read(f), 'js', false));
+    }
   }
   return { files, hits };
 }
@@ -607,6 +623,29 @@ function selfTest() {
     'network-global');
   add('repo: an empty tree', inRepo({}), 0);
 
+  // --root (PD13, FR-055): an extra root is read with the application's rules and no recorder allowance.
+  cases.push({
+    description: 'root: a fixture root gives a network-module and a deny-import:model hit',
+    run: (root) => {
+      fs.rmSync(path.join(root, 'apps'), { recursive: true, force: true });
+      fs.rmSync(path.join(root, 'fixture-root'), { recursive: true, force: true });
+      fs.mkdirSync(path.join(root, 'fixture-root'), { recursive: true });
+      fs.writeFileSync(path.join(root, 'fixture-root', 'a.mjs'), "import net from 'node:net';\n");
+      fs.writeFileSync(path.join(root, 'fixture-root', 'b.mjs'), "import OpenAI from 'openai';\n");
+      return scan(root, { roots: ['fixture-root'] }).hits.map((h) => `${h.relPath}:${h.rule}`).sort().join(',');
+    },
+    same: 'fixture-root/a.mjs:network-module,fixture-root/b.mjs:deny-import:model',
+  });
+  cases.push({
+    description: 'root: a missing root exits 2 with the usage line',
+    run: (root) => {
+      const lines = [];
+      const code = main(['--root', 'no-such-root'], root, (line) => lines.push(line));
+      return `${code}|${lines.join('|')}`;
+    },
+    same: '2|Usage: node tools/lint-demo-no-ai.js [--self-test | --root <dir> ...]',
+  });
+
   let failed = 0;
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lint-demo-no-ai-'));
   try {
@@ -639,14 +678,22 @@ function selfTest() {
   return failed ? 1 : 0;
 }
 
-function main() {
-  const args = process.argv.slice(2);
+const USAGE = 'Usage: node tools/lint-demo-no-ai.js [--self-test | --root <dir> ...]';
+
+/** `--self-test` alone, or zero or more `--root <dir>` pairs (each an existing directory, resolved against repoRoot). */
+function main(args = process.argv.slice(2), repoRoot = REPO_ROOT, errOut = console.error) {
   if (args.length === 1 && args[0] === '--self-test') return selfTest();
-  if (args.length > 0) {
-    console.error('Usage: node tools/lint-demo-no-ai.js [--self-test]');
-    return 2;
+  const roots = [];
+  for (let i = 0; i < args.length; i += 2) {
+    const dir = args[i + 1];
+    const abs = args[i] === '--root' && dir !== undefined ? path.resolve(repoRoot, dir) : null;
+    if (!abs || !fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) {
+      errOut(USAGE);
+      return 2;
+    }
+    roots.push(path.relative(repoRoot, abs).split(path.sep).join('/'));
   }
-  const { files, hits } = scan(REPO_ROOT);
+  const { files, hits } = scan(repoRoot, { roots });
   for (const h of hits) console.log(`${h.relPath}:${h.line}: ${h.rule} (${h.match})`);
   if (hits.length > 0) {
     console.log(`lint-demo-no-ai: FAILED (${hits.length} hits)`);
