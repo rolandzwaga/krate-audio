@@ -1289,6 +1289,9 @@ repeatedly. Under S1 this is the replay the user asked for: the application read
 host.
 
 Components:
+- 🆕 Phase 9 carrier (Phase 9 plan §14 A-5, Q8): the engine names the paths it passes to the capture controller for
+  each take's capture record and take log, and `execution-log.json` embeds the capture record by `$ref` to
+  `urn:krate-demo:capture-record:v1`.
 - 🆕 The engine: takes a validated demo file (the validation result bound to the file's hash, Phase 7), compiles the
   schedule, drives the host and the capture controller, and owns wall-clock scheduling and synchronisation. Every
   run starts with the gate of Phase 7 on the exact bytes it will replay (S4).
