@@ -1571,6 +1571,7 @@
         "drop.rebound",
         "note.mono_priority",
         "note.legato",
+        "note.portamento",
         "note.portamento_mode",
         "note.glide_mode",
         "note.memory",

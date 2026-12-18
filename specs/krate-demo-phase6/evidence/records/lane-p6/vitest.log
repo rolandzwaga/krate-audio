@@ -6,6 +6,6 @@ npm notice run vitest run --config vitest.host.config.ts tests/host-real/metadat
 
  Test Files  1 passed (1)
       Tests  14 passed (14)
-   Start at  10:30:47
-   Duration  16.91s (tests 99%, transform 1%)
+   Start at  11:08:02
+   Duration  18.27s (tests 99%)
 

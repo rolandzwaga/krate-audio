@@ -24,7 +24,8 @@ const PARAMETER_IDS = fileURLToPath(new URL('../../host/tests/data/profundum-par
 const CLASS_ID = '94C64960F7E844BEB439A0F395AF84C9';
 /** The host-mapped performance parameters, hidden (`plugin_ids.h:139-142`, roadmap :1047-1048). */
 const HIDDEN = [4, 5, 6, 7];
-/** `plugin_ids.h`: kCoreBodyId, kMorphModAmountId, kNotePortamentoId, kMorphEditTargetId. */
+/** `plugin_ids.h`: kVoiceModeId, kCoreBodyId, kMorphModAmountId, kNotePortamentoId, kMorphEditTargetId. */
+const VOICE_MODE = 1;
 const CORE_BODY = 201;
 const MORPH_MOD_AMOUNT = 1004;
 const NOTE_PORTAMENTO = 412;
@@ -116,7 +117,7 @@ describe('the Profundum sidecar', () => {
     }
   });
 
-  it('Core Body has page sections, listed by main and sections; Morph Mod Amount listed by main and modulation; Note Portamento has no page and is listed nowhere', () => {
+  it('Core Body has page sections, listed by main and sections; Morph Mod Amount listed by main and modulation; Note Portamento has no page and is listed by sections only; Voice Mode is listed nowhere', () => {
     const coreBody = byVstId(CORE_BODY);
     expect(coreBody.page).toBe('page.sections');
     expect(page('page.main').parameterIds).toContain(coreBody.id);
@@ -128,7 +129,11 @@ describe('the Profundum sidecar', () => {
 
     const portamento = byVstId(NOTE_PORTAMENTO);
     expect(portamento.page).toBeUndefined();
-    for (const p of sidecar.pages) expect(p.parameterIds, p.id).not.toContain(portamento.id);
+    expect(sidecar.pages.filter((p) => p.parameterIds.includes(portamento.id)).map((p) => p.id)).toEqual(['page.sections']);
+
+    const voiceMode = byVstId(VOICE_MODE);
+    expect(voiceMode.page).toBeUndefined();
+    for (const p of sidecar.pages) expect(p.parameterIds, p.id).not.toContain(voiceMode.id);
 
     expect(sidecar.pages.map((p) => p.id).sort()).toEqual(
       ['page.advanced', 'page.main', 'page.modulation', 'page.sections', 'page.settings'],

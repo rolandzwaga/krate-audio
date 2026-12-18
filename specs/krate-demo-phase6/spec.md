@@ -580,9 +580,11 @@ External references (read 2026-12-18):
   fixture plugin itself does not change. Source: D10; Phase 5 DS5 (the fixture's parameter list is held fixed).
 - **FR-064.** Page modelling in the Profundum sidecar: a parameter's `page` names its home (the page or tab where its full
   section sits, e.g. SECTIONS for Core Body); a page's `parameterIds` lists every parameter visible on that page, home or
-  not (Core Body on MAIN and on SECTIONS, Morph Mod Amount on MAIN and MODULATION); a control visible on every page
-  (Note Portamento in the always-visible header) has no `page` and no page lists it. No `pageIds` member is added to
-  `DemoParameter`; FR-032 (a parameter naming a `page` is listed by it) is unchanged. Source: Clarifications Q2.
+  not (Core Body on MAIN and on SECTIONS, Morph Mod Amount on MAIN and MODULATION); a control whose home is the
+  always-visible header (Voice Mode, Note Portamento) has no `page`, and a page lists it only where one of its sections
+  shows it again: Note Portamento's second control in the SECTIONS tab's Pitch & Envelopes puts it in SECTIONS'
+  `parameterIds`, and Voice Mode is listed by no page. No `pageIds` member is added to `DemoParameter`; FR-032 (a
+  parameter naming a `page` is listed by it) is unchanged. Source: Clarifications Q2; lane U6 ruling 2026-12-18.
 - **FR-065.** Profundum's A / B parameters (the 62 sound parameters that hold an A and a B value: the rows of `kSoundRows`,
   `plugins/profundum/src/parameters/sound_param_table.h:65`; `MANUAL.md:204-221` says sixty, written before Core Stiffness
   209 and Core Phase 210 joined in Profundum Phase 15; ruling 2026-12-18, plan §13 decision 3): each
@@ -782,8 +784,8 @@ phase (FR-075). Every SC is on Windows.
   manifest schema holds no sidecar or host member (`node --test`). [FR-057, FR-051]
 - **SC-024 (page modelling).** Lane P6, over the Profundum snapshot: Core Body has `page` SECTIONS and is listed in the
   `parameterIds` of both MAIN and SECTIONS; Morph Mod Amount is listed by MAIN and MODULATION; Note Portamento has no
-  `page` and no page lists it; no parameter has a `pageIds` member; every parameter naming a `page` is listed by it.
-  [FR-064, FR-032]
+  `page` and is listed by SECTIONS only; Voice Mode has no `page` and no page lists it; no parameter has a `pageIds`
+  member; every parameter naming a `page` is listed by it. [FR-064, FR-032]
 - **SC-025 (A / B parameters).** Lane P6, over the Profundum snapshot: the set of parameters whose description states it is
   per endpoint has 62 members, equal to the `kSoundRows` list (`sound_param_table.h:65`, ruling 2026-12-18), and each
   lists Edit Target in `relatedParameterIds`;
@@ -970,6 +972,10 @@ None. The clarification session of 2026-12-18 decided every open point (see "Cla
 
 - Q1 (DS3, display tables): continuous parameters carry an 11-point display table (0, 0.1, ..., 1.0) plus the default, read in a discarded sampling session with FR-028's restore and baseline checks. [FR-021, FR-027, FR-028, SC-005]
 - Q2 (a parameter visible on several pages): `page` stays single and names the home; a page's `parameterIds` lists every parameter visible on it; a header control visible on every page has no `page` and no page lists it; FR-032 unchanged. [FR-003, FR-032, FR-064, SC-024]
+- Lane U6 (2026-12-18, the user's review of the sidecar): Q2's header rule holds for the header itself, but Note
+  Portamento's second control in SECTIONS' Pitch & Envelopes is modelled: SECTIONS' `parameterIds` lists it (its `page`
+  stays unset, its home is the header). Voice Mode stays listed by no page. Every other drafting choice and every section
+  of the sidecar was accepted as written. [FR-064, SC-024, SC-021]
 - T031 (2026-12-18, ruled by the main loop on Q7's "each entry with its manual anchor"): FR-007's hint shape lacked the
   `documentationSectionIds` that FR-066 and SC-026 require of every hint; a hint now carries it as an optional member
   (`$defs.hint`, `DemoScenarioHint`), and the Profundum sidecar gives each of its hints at least one anchor. [FR-007,
