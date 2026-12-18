@@ -85,8 +85,10 @@ Q2, Q3, Q5, Q12 or Q15 with a measurement; its decision record says whether each
 - 2026-12-13 **Q11.** *Profundum has no expandable panel and no scroll container: which plugin closes that part of the
   contract, and which is the second plugin?* (repo survey) Seraphis, for both. [Phases 13, 18]
 - 2026-12-13 **Q12.** *How is the plugin recorded, and what counts as "the real plugin window"?* (repo survey) The
-  real on-screen editor window, recorded in real time; OBS first if Phase 1 confirms it; popups, tooltips and
-  highlights drawn inside the plugin frame. [D6, D7; Phases 1, 9]
+  real on-screen editor window, recorded in real time; popups, tooltips and highlights drawn inside the plugin frame.
+  **Ruling 2026-12-14 (Phase 1, Q12):** overturned from OBS toward FFmpeg ddagrab, which records the option menu and
+  the tooltip that OBS window capture misses; OBS Studio is not used (`specs/krate-demo-phase1/spec.md` Q12, FR-083).
+  [D6, D7; Phases 1, 9]
 - 2026-12-13 **Q13.** *What does the MCP server expose?* (repo survey) Withdrawn by the user. Under S1 there is no MCP
   server. [Phase 12]
 - 2026-12-13 **Q14.** *Are the two effect plugins part of the rollout, with an audio input source?* (repo survey) Yes:
@@ -333,14 +335,15 @@ presentation actions and controller updates on its UI thread. Commands sent live
 for manual exploration from the CLI, not for recorded runs.
 
 **Audio route (plan §7.6).** The four candidate routes are: directly from the host's audio output; through a virtual
-audio device; through OBS audio capture; a dedicated audio render / capture path. Proposed: the last one. The demo
+audio device; through OBS audio capture (not used, Q12); a dedicated audio render / capture path. Proposed: the last
+one. The demo
 host process writes the plugin's output to a WAV itself from a device-free process loop paced in real time, so the
 sample rate, channel layout and latency are known by construction (latency zero). Phase 1 measures the alternatives.
 
 **Capture (plan §13, Q12).** A recorder behind the `CaptureController` adapter records the real editor window in real
-time. OBS Studio is the first candidate (window capture, scene and profile configuration, programmatic start and stop,
-status and error detection, consistent resolution and frame rate); FFmpeg-based and direct capture are evaluated
-beside it. A pre-roll sync slate the host shows at a known sample time measures the capture latency of every run.
+time with FFmpeg ddagrab (Desktop Duplication), by the Phase 1 ruling on Q12 (2026-12-14): OBS Studio is not used.
+The controller owns programmatic start and stop, status and error detection, and a consistent resolution and frame
+rate. A pre-roll sync slate the host shows at a known sample time measures the capture latency of every run.
 
 **Platform (plan §17).** Windows only (Q3; user ruling 2026-12-15). The orchestrator, the demo host, the fixture
 plugin, the probes and the capture run on Windows.
@@ -430,7 +433,7 @@ constraints and less deterministic operation.
 | Execution plan | Versioned JSON schema | The demo file: a versioned JSON Schema under `apps/krate-demo/contracts/`, plus a specification written for LLM authors | Phase 7 |
 | Validation | Runtime schema validation plus semantic checks | Same | Phase 7 |
 | MIDI | Host MIDI input or deterministic MIDI event injection | Deterministic event injection on the sample clock (D3) | Phase 5 |
-| Capture | OBS Studio initially | OBS first, behind an adapter, if Phase 1 confirms (Q12) | Phases 1, 9 |
+| Capture | OBS Studio initially | FFmpeg ddagrab behind an adapter; OBS not used (Q12 overturned, Phase 1 ruling 2026-12-14) | Phases 1, 9 |
 | Audio / video processing | FFmpeg initially | FFmpeg, behind the compositor's configuration | Phase 15 |
 | Narration | Pluggable TTS adapter | Import of supplied audio files; no speech service (S2) | Phase 14 |
 | Project format | JSON manifest plus media assets | `project.json` + the project layout below | Phase 4 |
@@ -465,7 +468,7 @@ answers that the rulings change say which ruling.
 | R12 | Can page selection, window sizing and preset loading be exposed through the host or plugin? | Phase 5 (window, presets: host), Phase 11 (pages: plugin) |
 | R13 | Can generic coordinate-based GUI automation be avoided entirely in the first version? | Phase 12 (proved: no input-injection code exists) |
 | | **Audio / video capture** | |
-| R14 | Is OBS the best initial capture solution? | Phases 1, 9 (Q12) |
+| R14 | Is OBS the best initial capture solution? | Phase 1: no. Q12 overturned toward FFmpeg ddagrab (ruling 2026-12-14); Phase 9 builds on ddagrab |
 | R15 | How can audio capture be made deterministic? | Phases 1, 5 (D4) |
 | R16 | How should capture latency be measured and corrected? | Phase 9 (D6) |
 | R17 | What is the most robust rendering / mixing pipeline? | Phase 15 |
@@ -1242,11 +1245,15 @@ Needs from the user: the trial, with an LLM of their choice, and their judgement
 Plan §13 and §7.6. "Record plugin video and audio."
 
 Components:
-- 🆕 `CaptureController` and its first recorder implementation (OBS Studio if Phase 1 confirmed it; else the measured
-  winner). It covers the plan §13.2 list: window capture; audio capture; scene / profile configuration; programmatic
-  start / stop; recording status and error detection; consistent resolution and frame rate. Resolution (for example
-  1920×1080 or 2560×1440) and frame rate are configuration. Direct capture and FFmpeg-based capture are recorded as
-  evaluated, with where they offer advantages.
+- 🆕 `CaptureController` and its first recorder implementation: FFmpeg ddagrab, by the Phase 1 ruling on Q12
+  (2026-12-14, `specs/krate-demo-phase1/spec.md` Q12): OBS Studio is not used. It covers the plan §13.2 list as far as
+  it applies to ddagrab: window capture; programmatic start / stop; recording status and error detection; consistent
+  resolution and frame rate (OBS's scene / profile configuration does not apply). The audio is the host WAV (D4), not
+  recorder audio. Resolution (for example 1920×1080 or 2560×1440) and frame rate are configuration.
+- 🆕 Left open for Phase 9 by the Q12 ruling (Phase 1 lane L3c, P1-15): crop to the editor's client rectangle (2 of
+  4036 frames dropped, inside the 0.1 % bar, but popups past the editor's edge are cut off) or the whole monitor (72
+  frames dropped); and how the controller finds and keeps the window's screen rectangle (L3c finds it by title,
+  outside the host protocol; a moved window breaks it).
 - 🆕 What is captured (plan §13.1): the real plugin window; real plugin UI updates; real plugin audio (the host WAV,
   D4); optionally the host window, only if useful; optionally system audio, only when deliberately required. The
   recording excludes irrelevant desktop clutter and notifications.
@@ -2230,7 +2237,7 @@ in the roadmap.
 | §12.2 Separate voice generation | Phase 14. **By ruling** (S2): no speech adapter; supplied audio is imported |
 | §12.3 Synchronisation | Phase 14 |
 | §13.1 Capture requirements | Phase 9 |
-| §13.2 OBS and alternatives | Phase 1 (probe); Phase 9; Q12 |
+| §13.2 OBS and alternatives | Phase 1 (probe; Q12 overturned toward FFmpeg ddagrab, OBS not used); Phase 9 (ddagrab); Q12 |
 | §13.3 Capture reliability | Phase 9 |
 | §14 Video assembly and post-production | Phase 15 (initial features); Phases 22, 23 (later enhancements) |
 | §15 User workflow | Phase 16 (the ten steps: which the application does, which happen outside); Phase 4 (CLI scaffold); Phase 24 (graphical editor) |
