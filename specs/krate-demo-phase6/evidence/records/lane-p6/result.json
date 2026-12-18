@@ -2,8 +2,8 @@
   "script": "specs/krate-demo-phase6/evidence/lane-p6-profundum.mjs",
   "command": "node specs/krate-demo-phase6/evidence/lane-p6-profundum.mjs",
   "task": "T018 (lane P6; plan §10 row P6)",
-  "startedAt": "2026-12-18T10:07:58.592Z",
-  "head": "da6c26f041a4a113dd0d095e12921a66677026ab",
+  "startedAt": "2026-12-18T10:10:41.019Z",
+  "head": "5e5dbec923f80d21103f13039b2033b16cfcceb2",
   "phaseBase": "5f5a3311697640d66105cd81307da2247ed5b5d0",
   "environment": {
     "trackedChanges": true,
@@ -18,7 +18,7 @@
   },
   "sidecar": {
     "path": "plugins/profundum/demo/metadata.json",
-    "sha256": "c823073feac0b8e461b5c50f0aff3494df7d0dca2d6d7d82fba023a703f51336"
+    "sha256": "34bed52e6b16cf70141685cd9c2e835e6133d3716dcfc170b8a8f92d7c379416"
   },
   "binaries": {
     "profundum": {
@@ -57,7 +57,7 @@
       "detail": {
         "exitCode": 0,
         "timedOut": false,
-        "wallMs": 2630,
+        "wallMs": 2759,
         "binaries": {
           "profundum": {
             "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
@@ -120,7 +120,7 @@
       "pass": true,
       "scs": [],
       "detail": {
-        "dir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-p6-evidence-B2I5v1",
+        "dir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-p6-evidence-n1GNP8",
         "copied": [
           "plugin-metadata.json",
           "plugin-build.json",
@@ -168,8 +168,8 @@
       "pass": true,
       "scs": [],
       "detail": {
-        "before": "c823073feac0b8e461b5c50f0aff3494df7d0dca2d6d7d82fba023a703f51336",
-        "after": "c823073feac0b8e461b5c50f0aff3494df7d0dca2d6d7d82fba023a703f51336"
+        "before": "34bed52e6b16cf70141685cd9c2e835e6133d3716dcfc170b8a8f92d7c379416",
+        "after": "34bed52e6b16cf70141685cd9c2e835e6133d3716dcfc170b8a8f92d7c379416"
       }
     }
   ],
@@ -178,7 +178,7 @@
     "exitCode": 0,
     "signal": null,
     "error": null,
-    "wallMs": 2630,
+    "wallMs": 2759,
     "timedOut": false,
     "log": "specs/krate-demo-phase6/evidence/records/lane-p6/build.log",
     "logTail": [
@@ -218,7 +218,7 @@
     "exitCode": 0,
     "signal": null,
     "error": null,
-    "wallMs": 18782,
+    "wallMs": 20328,
     "timedOut": false,
     "log": "specs/krate-demo-phase6/evidence/records/lane-p6/vitest.log",
     "testsLine": "Tests  14 passed (14)",
@@ -228,12 +228,12 @@
       " RUN  v5.1.2 F:/projects/iterum/apps/krate-demo",
       " Test Files  1 passed (1)",
       "      Tests  14 passed (14)",
-      "   Start at  11:08:02",
-      "   Duration  18.27s (tests 99%)"
+      "   Start at  11:10:44",
+      "   Duration  19.84s (tests 99%)"
     ]
   },
   "evidence": {
-    "dir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-p6-evidence-B2I5v1",
+    "dir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-p6-evidence-n1GNP8",
     "copied": [
       "plugin-metadata.json",
       "plugin-build.json",
@@ -250,7 +250,7 @@
       "identical"
     ]
   },
-  "finishedAt": "2026-12-18T10:08:20.651Z",
+  "finishedAt": "2026-12-18T10:11:04.703Z",
   "sc": {
     "SC-001": "pass",
     "SC-002": "pass",
