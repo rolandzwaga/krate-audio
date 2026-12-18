@@ -2,4 +2,4 @@ plugin: Profundum (Krate Audio) class 94C64960F7E844BEB439A0F395AF84C9 version 1
 parameters: 91 (continuous 62, discrete 1, boolean 0, enumerated 28)
 hidden, left out: ParamID 4 "Pitch Bend", ParamID 5 "Sustain Pedal", ParamID 6 "Mod Wheel", ParamID 7 "Channel Pressure"
 pages 5, features 15, presets 73, hints 10, patterns 3
-work directory: C:\Users\scab\AppData\Local\Temp\krate-demo-metadata-V91cPv
+work directory: C:\Users\scab\AppData\Local\Temp\krate-demo-metadata-GZHtDt

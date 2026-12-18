@@ -3,4 +3,4 @@ parameters: 91 (continuous 62, discrete 1, boolean 0, enumerated 28)
 hidden, left out: ParamID 4 "Pitch Bend", ParamID 5 "Sustain Pedal", ParamID 6 "Mod Wheel", ParamID 7 "Channel Pressure"
 pages 5, features 15, presets 73, hints 10, patterns 3
 no change
-work directory: C:\Users\scab\AppData\Local\Temp\krate-demo-metadata-KfRrku
+work directory: C:\Users\scab\AppData\Local\Temp\krate-demo-metadata-7IgL1r
