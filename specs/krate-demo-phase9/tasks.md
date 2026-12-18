@@ -300,6 +300,11 @@ No test (a record, not code). From the repository root, before any other task:
 5. **Name check (plan §12, rule 10).** `grep -rnwE "SlatePattern|SlateOverlay|SlateTarget|SlateSignal|SlateRequest|RunClock" dsp plugins apps tests --include=*.h --include=*.hpp --include=*.cpp`
    must print nothing. From `apps/krate-demo`: `grep -rnwE "createCaptureController|CaptureRefusal|CaptureTakeFailed|readCaptureRecord|writeCaptureRecord|TakeLog|FfmpegRecording|locateTools|checkRecorder|recorderArgs|encoderArgs|recordedArgs|measureWindow|primaryOutputIndex|notificationState|measurementForLog|editorRegion|findSlate|renderSlateBgra|bgraToLimitedLuma|slateCells|crc16CcittFalse|readWav|analyseWav|resolveConfiguration|productionSeams|recorderSpawnOptions|createMediaProbe|framesFromStream" src tests`
    must print nothing. Any hit: STOP AND SURFACE.
+   **Main-loop ruling 2026-12-19 (T001 block, option a):** the one known hit, `readWav` at
+   `apps/krate-demo/tests/host-real/host-real.test.ts:317`, is a file-local, unexported helper of an opt-in test that
+   imports nothing from `src/capture`; TypeScript modules do not share names, so it cannot clash with the exported
+   `readWav` of `src/capture/wav.ts`. It is accepted and recorded in `start.md` "## Name check"; any other hit still
+   stops.
 6. **FFmpeg source re-read (plan PD10 task note).** Read `libavfilter/vsrc_ddagrab.c` and `libavutil/hwcontext_d3d11va.c`
    at FFmpeg tag `n9.1` (`https://raw.githubusercontent.com/FFmpeg/FFmpeg/n9.1/<path>`; if the tag does not exist,
    name the tag tried and the nearest 9.x tag read). Confirm and quote, with line numbers: (a) with no device in the
