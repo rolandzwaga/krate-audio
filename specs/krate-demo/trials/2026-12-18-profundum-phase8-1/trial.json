@@ -1,0 +1,14 @@
+{
+  "attempt": 1,
+  "date": "2026-12-18",
+  "plugin": "profundum",
+  "packListingSha256": "c84fb336a624db9a7175c5c9c8f62b938b85a0a72054de7a59839a9519bb2b27",
+  "manualSha256": "5fef2f69aa45787c5b7c1209551171ab31d0903bd2f548c61217b0e7d98567ff",
+  "rounds": [
+    {
+      "round": 1,
+      "errors": 0,
+      "polish": false
+    }
+  ]
+}
