@@ -33,8 +33,8 @@ Token count source: Anthropic's token counter (POST /v1/messages/count_tokens, m
 Format reminders sent: 0
 Round 1 file is the LLM's output, unedited: yes
 Whole manual sufficed (R19): yes: round 1 was valid, its 18 manual references all resolve to manual.html anchors, and every narration claim matches MANUAL.md
-Milestone 3 (your judgement, beginning met or not met): met: judged by the main loop at the user's request, 2026-12-18. The file describes Profundum from the pack and the manual (Mass and Anchor, MANUAL.md:11-12) and picks five documented features (fold, Mass, Drop, Bass Morph, the Anchor), each with its catalog hint; all 60 catalog and manual references resolve (198 catalog IDs, 60 anchors, 0 unknown)
-Milestone 4 (your judgement, beginning met or not met): met: judged by the main loop at the user's request, 2026-12-18. Valid in round 1 with 0 errors, 0 warnings, 0 review items, 0 paste-backs; 0 invented IDs, 0 invented action types, 0 unsupported behaviour; each narration claim checked against MANUAL.md (311 Fold Feed, 161-162 Mass trim, 158 and 684 Drop with Lock, 532 and 538 Bedrock A to B within 3 dB)
+Milestone 3 (your judgement, beginning met or not met): met: the user's judgement, 2026-12-18 (answered "Met" to the question; the main loop ran the checks below). The file describes Profundum from the pack and the manual (Mass and Anchor, MANUAL.md:11-12) and picks five documented features (fold, Mass, Drop, Bass Morph, the Anchor), each with its catalog hint; all 60 catalog and manual references resolve (198 catalog IDs, 60 anchors, 0 unknown)
+Milestone 4 (your judgement, beginning met or not met): met: the user's judgement, 2026-12-18 (answered "Met" to the question; the main loop ran the checks below). Valid in round 1 with 0 errors, 0 warnings, 0 review items, 0 paste-backs; 0 invented IDs, 0 invented action types, 0 unsupported behaviour; each narration claim checked against MANUAL.md (311 Fold Feed, 161-162 Mass trim, 158 and 684 Drop with Lock, 532 and 538 Bedrock A to B within 3 dB)
 
 ## Lessons
 
