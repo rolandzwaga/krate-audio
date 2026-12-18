@@ -1,0 +1,17 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 ea2f709084af401b9a5c9cc08da149a273a725844d003bb40cb4aad803b3b052 (784 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR unknown_reference at /narration/0/references/0/catalog
+  value: "filter.cutof"
+  allowed: filter.cutoff, filter.resonance, meter.level, feature.filter, page.filter, page.main, voice.mode, amp.level, env.attack, feature.oscillator, hint.filter_sweep, osc.octave, osc.wave, pattern.chord_stab, pattern.low_pulse, preset.pad.wide, preset.bass.round
+  fix: Reference an existing catalog ID, or cite the manual with a `{ "manual": ... }` anchor instead.
+  "filter.cutof" names no entry of the catalog of example_synth.
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 1000 ms
+  purpose: Show the filter.
+  0 ms  wait  /segments/0/actions/0

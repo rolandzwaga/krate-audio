@@ -1,0 +1,17 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 27d3ee2bcc6b146719e525776acd059128ad4057afb0dbcdc3456bc5908754ef (1017 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR narration_link_mismatch at /narration/1/demoSegmentId
+  value: "intro"
+  allowed: the id of the segment whose narrationSegmentId is "intro_extra"
+  fix: Link each segment to exactly one narration entry, and that entry's `demoSegmentId` back to the segment.
+  Narration entry "intro_extra" names segment "intro", but that segment's narrationSegmentId is "intro_voice".
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Part 0": starts 0 ms, lasts 2000 ms
+  purpose: Show the filter.
+  0 ms  wait  /segments/0/actions/0

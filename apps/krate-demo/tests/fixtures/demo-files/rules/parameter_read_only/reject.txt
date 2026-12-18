@@ -1,0 +1,23 @@
+krate-demo validation report: INVALID (1 errors, 1 warnings, 0 review items)
+demo.json sha256 670d6eb45e9dfb757e8773b8f2f3814e2393b518a94a07a40663e5dda3439c87 (904 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR parameter_read_only at /segments/0/actions/0/parameterId
+  value: "meter.level"
+  allowed: a parameter the catalog marks writable
+  fix: Remove the action: a read-only parameter only shows a value. Change a writable parameter instead.
+  "meter.level" is read-only: the plugin only shows its value, nothing can set it.
+WARNING change_not_heard at /segments/0/actions/0
+  value: {"parameterId":"meter.level","type":"set_parameter","value":0.5}
+  allowed: a note sounding between -1000 ms and 1000 ms
+  fix: Play a note around the change so it can be heard.
+  no note sounds within 1000 ms of the immediate of meter.level (0 ms to 0 ms)
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 2000 ms
+  purpose: Show the filter.
+  0 ms  set_parameter  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1

@@ -1,0 +1,261 @@
+// The schedule compiler, the engine's entry point (specs/krate-demo-phase7/plan.md section 3.16, PD6, PD20; spec
+// FR-051 to FR-055): it takes only an issued ValidatedDemo, re-reads and re-hashes the one file, and resolves each
+// segment into Phase 5's transition and MIDI forms (src/host/transitions.ts:8-13, src/host/midi.ts:18-22). It imports
+// src/host/transitions.ts and midi.ts directly, never src/host/index.ts (PD14).
+
+import * as fsp from 'node:fs/promises';
+
+import { expandMidi } from '../host/midi.ts';
+import type { MidiEvent, MidiForm } from '../host/midi.ts';
+import type { WireNoteEntry, WireParamEntry } from '../host/protocol.ts';
+import { expandTransitions, msToSamples } from '../host/transitions.ts';
+import type { ExpandContext, TransitionForm } from '../host/transitions.ts';
+import type { VstParamId } from '../host/types.ts';
+import { sha256Hex } from '../project/hash.ts';
+import { indexCatalog } from '../validator/catalog.ts';
+import type { CatalogIndex } from '../validator/catalog.ts';
+import { isIssued } from '../validator/gate.ts';
+import type { PresentationSchemaIdentity, ValidatedDemo } from '../validator/gate.ts';
+import type { RunConfiguration } from '../validator/host-profile.ts';
+import { releaseModel, resolveSegment } from '../validator/timeline.ts';
+import type { ReleaseModel, ResolvedSegment, ResolvedTransition } from '../validator/timeline.ts';
+import { TIMING_CLASS } from '../validator/types.ts';
+import type { DemoFile, DemoFileAction, DemoFileSegment, ElementAction, ElementlessAction, TimingClass } from '../validator/types.ts';
+import { EngineError } from './errors.ts';
+
+export interface CompileOptions { readonly demoFilePath: string; readonly sampleRate: number; readonly blockSize: number }
+export type CompiledTransition = TransitionForm & { readonly path: string; readonly fromAtRunTime?: true };  // src/host/transitions.ts:8-13
+export type CompiledMidi = MidiForm & { readonly path: string };                                           // src/host/midi.ts:18-22
+export interface LiveAction {
+  readonly path: string; readonly type: 'load_preset' | 'select_page' | 'presentation'; readonly atMs: number; readonly sample: number;
+  readonly timingClass: TimingClass; readonly presetId?: string; readonly pageId?: string;
+  readonly presentation?: { readonly action: ElementAction | ElementlessAction; readonly elementId?: string; readonly arguments?: { readonly style?: string; readonly durationMs?: number } };
+}
+export interface CompiledSegment {
+  readonly id: string; readonly index: number; readonly startTimeMs: number; readonly actionCount: number;
+  readonly durationMs: number; readonly durationSamples: number;
+  readonly entry: { readonly presetId?: string; readonly parameters: readonly { readonly parameterId: string; readonly value: number }[] };
+  readonly transitions: readonly CompiledTransition[];            // file order; atMs absolute (segment-relative)
+  readonly spans: readonly number[];                              // PD6: indices into transitions where a span starts (0 first)
+  readonly midi: readonly CompiledMidi[];                         // file order; atMs absolute
+  readonly liveActions: readonly LiveAction[];
+  readonly markers: readonly { readonly path: string; readonly marker: string; readonly atMs: number; readonly sample: number; readonly holdable: boolean }[];
+  readonly dry: { readonly params: readonly WireParamEntry[]; readonly notes: readonly WireNoteEntry[] }; // src/host/protocol.ts
+}
+export interface CompiledDemo {
+  readonly demoSha256: string; readonly snapshotSha256: string; readonly runConfiguration: RunConfiguration;
+  readonly presentationSchema: PresentationSchemaIdentity | undefined; // copied from the ValidatedDemo (PD19)
+  readonly segments: readonly CompiledSegment[];
+}
+
+/** A defect of the validator or the compiler, never a user finding (FR-052). */
+function invariant(message: string): Error {
+  return new Error(`compile invariant: ${message}`);
+}
+
+/** The forms carry no `hold`: every `atMs` is the absolute cursor time, so the expander's cursor stays at 0. */
+function transitionOf(t: ResolvedTransition): CompiledTransition {
+  const { path, parameterId: parameter, startMs: atMs } = t;
+  switch (t.kind) {
+    case 'immediate':
+      if (t.value === undefined) throw invariant(`the instant set at ${path} has no value`);
+      return { kind: 'immediate', parameter, value: t.value, atMs, path };
+    case 'ramp': {
+      if (t.to === undefined) throw invariant(`the ramp at ${path} has no target`);
+      const ramp = { kind: 'ramp' as const, parameter, to: t.to, durationMs: t.endMs - atMs, atMs };
+      // DS6: a cleared start is read from the host at run time; a known one is the explicit numeric `from`.
+      if (t.fromAtRunTime) return { ...ramp, fromAtRunTime: true, path };
+      if (t.from === undefined) throw invariant(`the ramp at ${path} has a known start but no from`);
+      return { ...ramp, from: t.from, path };
+    }
+    case 'sweep':
+      if (t.from === undefined || t.to === undefined || t.halfCycles === undefined) {
+        throw invariant(`the sweep at ${path} is incomplete`);
+      }
+      return { kind: 'sweep', parameter, from: t.from, to: t.to, durationMs: t.endMs - atMs, halfCycles: t.halfCycles, atMs, path };
+  }
+}
+
+/** The steps of a `sequence` form: one `event` step per event, in order. */
+const eventSteps = (events: readonly MidiEvent[]): Extract<MidiForm, { kind: 'sequence' }>['steps'] =>
+  events.map((event) => ({ kind: 'event' as const, event }));
+
+/** `play_note` → `note`, `play_chord` → `chord`, `play_events` and `play_pattern` → `sequence` (plan 3.16 "Mapping"). */
+function midiOf(a: DemoFileAction & { readonly type: 'midi' }, atMs: number, path: string, catalog: CatalogIndex): CompiledMidi {
+  const channel = 'channel' in a ? { channel: a.channel } : {};
+  switch (a.action) {
+    case 'play_note':
+      return { kind: 'note', atMs, note: a.note, velocity: a.velocity, durationMs: a.durationMs, ...channel, path };
+    case 'play_chord':
+      return { kind: 'chord', atMs, notes: a.notes, velocity: a.velocity, durationMs: a.durationMs, ...channel, path };
+    case 'play_events':
+      return { kind: 'sequence', atMs, steps: eventSteps(a.events), path };
+    case 'play_pattern': {
+      const pattern = catalog.patterns.get(a.patternId);
+      if (pattern === undefined) throw invariant(`the pattern ${a.patternId} at ${path} is not in the snapshot`);
+      return { kind: 'sequence', atMs, steps: eventSteps(pattern.events), path };
+    }
+  }
+}
+
+/** `load_preset`, `select_page` and `presentation` with their cursor time, sample and timing class (FR-051). */
+function liveActionOf(a: DemoFileAction, atMs: number, sample: number, path: string): LiveAction | undefined {
+  if (a.type !== 'load_preset' && a.type !== 'select_page' && a.type !== 'presentation') return undefined;
+  const timingClass = TIMING_CLASS(a);
+  if (timingClass === null) throw invariant(`the ${a.type} at ${path} has no timing class`);
+  const base = { path, type: a.type, atMs, sample, timingClass };
+  switch (a.type) {
+    case 'load_preset':
+      return { ...base, presetId: a.presetId };
+    case 'select_page':
+      return { ...base, pageId: a.pageId };
+    case 'presentation':
+      return {
+        ...base,
+        presentation: 'elementId' in a
+          ? { action: a.action, elementId: a.elementId, ...(a.arguments === undefined ? {} : { arguments: a.arguments }) }
+          : { action: a.action },
+      };
+  }
+}
+
+/** PD6: the indices where the span number changes, 0 first; none without transitions. */
+function spansOf(transitions: readonly ResolvedTransition[]): number[] {
+  const out: number[] = [];
+  transitions.forEach((t, i) => {
+    if (i === 0 || t.span !== transitions[i - 1]?.span) out.push(i);
+  });
+  return out;
+}
+
+/**
+ * The dry expansion (FR-051): each span through `expandTransitions` with `firstTransition` continuing (PD6), `resolve`
+ * from the snapshot copy's adapter view, `current()` the snapshot default (DS6's stand-in, never written into a form);
+ * the MIDI list through `expandMidi`.
+ */
+async function dryParams(
+  transitions: readonly CompiledTransition[], spans: readonly number[], catalog: CatalogIndex, run: RunConfiguration,
+): Promise<WireParamEntry[]> {
+  const parameterOf = (id: string): { readonly vstId: number; readonly isAutomatable: boolean; readonly defaultNormalizedValue: number } => {
+    const p = catalog.parameters.get(id);
+    const vstId = catalog.vstIdOf.get(id);
+    if (p === undefined || vstId === undefined) throw invariant(`the parameter ${id} is not in the snapshot's adapter view`);
+    return { vstId, isAutomatable: p.isAutomatable, defaultNormalizedValue: p.defaultNormalizedValue };
+  };
+  const out: WireParamEntry[] = [];
+  for (const [k, first] of spans.entries()) {
+    const ctx: ExpandContext = {
+      sampleRate: run.sampleRate,
+      blockSize: run.blockSize,
+      firstTransition: first,
+      resolve: (id) => {
+        const p = parameterOf(id);
+        return { vstId: p.vstId as VstParamId, canAutomate: p.isAutomatable }; // the brand, as src/metadata/views.ts:27
+      },
+      current: (id) => Promise.resolve(parameterOf(id).defaultNormalizedValue),
+    };
+    out.push(...(await expandTransitions(transitions.slice(first, spans[k + 1]), ctx)));
+  }
+  return out;
+}
+
+/** FR-052: every noteOn has a later noteOff of the same channel and note at or before `durationSamples`. */
+function checkNotesEnd(notes: readonly WireNoteEntry[], durationSamples: number, segmentId: string): void {
+  notes.forEach((e, i) => {
+    if (e.kind !== 'noteOn') return;
+    const offEntry = notes.slice(i + 1).find((o) => o.kind === 'noteOff' && o.channel === e.channel && o.note === e.note);
+    if (offEntry === undefined || Number(offEntry.sample) > durationSamples) {
+      throw invariant(`segment ${segmentId}: channel ${String(e.channel)} note ${String(e.note)} at sample `
+        + `${String(e.sample)} has no note-off at or before sample ${String(durationSamples)}`);
+    }
+  });
+}
+
+async function compileSegment(
+  source: DemoFileSegment, resolved: ResolvedSegment, catalog: CatalogIndex, run: RunConfiguration,
+): Promise<CompiledSegment> {
+  const samples = (ms: number): number => msToSamples(ms, run.sampleRate);
+  const transitions = resolved.transitions.map(transitionOf);
+  const spans = spansOf(resolved.transitions);
+  const midi: CompiledMidi[] = [];
+  const liveActions: LiveAction[] = [];
+  source.actions.forEach((a, j) => {
+    const at = resolved.actions[j];
+    if (at === undefined) throw invariant(`action ${String(j)} of segment ${source.id} did not resolve`);
+    if (a.type === 'midi') midi.push(midiOf(a, at.atMs, at.path, catalog));
+    const live = liveActionOf(a, at.atMs, samples(at.atMs), at.path);
+    if (live !== undefined) liveActions.push(live);
+  });
+
+  const durationSamples = samples(resolved.durationMs);
+  const notes = expandMidi(midi, { sampleRate: run.sampleRate });
+  checkNotesEnd(notes, durationSamples, source.id);
+  return {
+    id: resolved.id,
+    index: resolved.index,
+    startTimeMs: resolved.startTimeMs,
+    actionCount: source.actions.length,
+    durationMs: resolved.durationMs,
+    durationSamples,
+    entry: resolved.entry,
+    transitions,
+    spans,
+    midi,
+    liveActions,
+    markers: resolved.markers.map((m) => ({ path: m.path, marker: m.marker, atMs: m.atMs, sample: samples(m.atMs), holdable: m.holdable })),
+    dry: { params: await dryParams(transitions, spans, catalog, run), notes },
+  };
+}
+
+/**
+ * Compiles an issued `ValidatedDemo` (PD20's order): `not_validated` unless `isIssued`; `run_configuration_changed`
+ * when the options differ from the bound, frozen configuration; then the one file read, `options.demoFilePath`, whose
+ * SHA-256 must be the validated one (`demo_file_changed`). Every catalog ID resolves from the snapshot copy the
+ * `ValidatedDemo` carries; no snapshot is read from disk.
+ *
+ * Handed to Phase 10 (plan section 11): R2, a run-time ramp's start is read when the schedule is expanded, so Phase 10
+ * expands each of a segment's `spans` only after the clearing action that opens it has been applied, with
+ * `firstTransition` continuing from the span's index; R11, every Phase 10 replay operation takes the `ValidatedDemo`
+ * and calls `compile` itself, and none accepts a `CompiledDemo` from outside the engine (a plain interface: only this
+ * function checks the issued set). The dry expansion's `current()` is the snapshot default, for sample positions only.
+ */
+export async function compile(validated: ValidatedDemo, options: CompileOptions): Promise<CompiledDemo> {
+  if (!isIssued(validated)) {
+    throw new EngineError('not_validated', 'compile takes only a ValidatedDemo that validateDemo issued');
+  }
+  const run = validated.runConfiguration;
+  if (options.sampleRate !== run.sampleRate || options.blockSize !== run.blockSize) {
+    throw new EngineError(
+      'run_configuration_changed',
+      `the run uses ${String(options.sampleRate)} Hz, block ${String(options.blockSize)}; the file was validated at `
+        + `${String(run.sampleRate)} Hz, block ${String(run.blockSize)}: validate it again under this configuration`,
+      { validated: { sampleRate: run.sampleRate, blockSize: run.blockSize }, requested: { sampleRate: options.sampleRate, blockSize: options.blockSize } },
+    );
+  }
+
+  const bytes = await fsp.readFile(options.demoFilePath);
+  const sha256 = sha256Hex(bytes);
+  if (sha256 !== validated.demoSha256) {
+    throw new EngineError(
+      'demo_file_changed',
+      `${options.demoFilePath} changed since it was validated (SHA-256 ${sha256}, validated ${validated.demoSha256}): validate it again`,
+      { demoFilePath: options.demoFilePath, sha256, validatedSha256: validated.demoSha256 },
+    );
+  }
+  // The validator's decoder (src/validator/gate.ts): fatal UTF-8 that consumes a leading byte order mark.
+  const doc = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as DemoFile;
+
+  const catalog = indexCatalog(validated.snapshot);
+  const release: ReleaseModel = releaseModel(run, validated.pluginFacts);
+  const segments: CompiledSegment[] = [];
+  for (const [i, segment] of doc.segments.entries()) {
+    segments.push(await compileSegment(segment, resolveSegment(segment, i, catalog, release), catalog, run));
+  }
+  return {
+    demoSha256: validated.demoSha256,
+    snapshotSha256: validated.snapshotSha256,
+    runConfiguration: run,
+    presentationSchema: validated.presentationSchema,
+    segments,
+  };
+}

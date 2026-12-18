@@ -1,0 +1,13 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 1 review items)
+demo.json sha256 5d285ecc9928f01103751dc566df28cc0879f4d856df62ce3753e0f34e2728e2 (698 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+REVIEW unreferenced_narration at /narration/0/references (narration intro_voice): Narration entry "intro_voice" has no references, so nothing supports its sentence.
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Part 0": starts 0 ms, lasts 2000 ms
+  purpose: Show the filter.
+  0 ms  wait  /segments/0/actions/0

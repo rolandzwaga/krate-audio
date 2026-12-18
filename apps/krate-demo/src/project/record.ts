@@ -1,6 +1,7 @@
 // Recording (plan §3.3; FR-022 to FR-024, FR-039, FR-040, FR-100, FR-102, FR-103): PD6's nine checks in their fixed
 // order, then the entry, and the atomic manifest write. Every refusal is thrown before any write. Phase 6
-// (specs/krate-demo-phase6/plan.md PD7, PD8, 3.19): the plugin-metadata check and the replay-map part record.
+// (specs/krate-demo-phase6/plan.md PD7, PD8, 3.19): the plugin-metadata check and the replay-map part record. Phase 7
+// (specs/krate-demo-phase7/plan.md 3.17, FR-062): the validation-report content check and the gate's `valid: true`.
 
 import * as fs from 'node:fs';
 import * as fsp from 'node:fs/promises';
@@ -14,6 +15,7 @@ import type { HashOptions } from './hash.ts';
 import type { ArtifactRef, RecordRequest } from './index.ts';
 import { isSafeKey, sameKeyOnDisk } from './keys.ts';
 import { validateSnapshotShape } from '../metadata/schemas.ts';
+import { validateReportShape } from '../validator/schemas.ts';
 import { expectedPath, isArtifactKind, PART_SOURCES, ruleOf } from './kinds.ts';
 import type { ArtifactKind, KindRule } from './kinds.ts';
 import { writeManifestAtomic } from './manifest.ts';
@@ -265,11 +267,23 @@ function judgedDemoSha256(report: ArtifactEntry): string | undefined {
   return undefined;
 }
 
-/** PD6 check 9 (FR-100): a current validation report whose recorded demo-file input is the current demo-file. */
-function checkGate(ctx: EvaluationContext, verdictOf: (id: string) => EntryVerdict, id: string): string {
+/** Reads a file as strict UTF-8 JSON (a decoding or syntax error throws). */
+async function readJsonFile(file: string): Promise<unknown> {
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await fsp.readFile(file)));
+}
+
+function reasonOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * PD6 check 9 (FR-100): a current validation report whose recorded demo-file input is the current demo-file; then
+ * (Phase 7 FR-062, plan 3.17) the report says `valid: true`.
+ */
+async function checkGate(ctx: EvaluationContext, verdictOf: (id: string) => EntryVerdict, id: string): Promise<string> {
   const report = unkeyedEntry(ctx.manifest, 'validation-report');
   const demo = unkeyedEntry(ctx.manifest, 'demo-file');
-  const problem =
+  let problem =
     report === undefined
       ? 'not recorded'
       : verdictOf('validation-report').state !== 'current'
@@ -277,6 +291,16 @@ function checkGate(ctx: EvaluationContext, verdictOf: (id: string) => EntryVerdi
         : demo === undefined || judgedDemoSha256(report) !== demo.sha256
           ? 'recorded for another demo-file'
           : undefined;
+  if (report !== undefined && problem === undefined) {
+    let value: unknown;
+    try {
+      value = await readJsonFile(absolutePath(ctx.projectDir, report.path));
+    } catch (error) {
+      problem = `is not readable JSON (${reasonOf(error)})`;
+    }
+    const valid = typeof value === 'object' && value !== null && 'valid' in value ? value.valid : undefined;
+    if (problem === undefined && valid !== true) problem = 'has errors';
+  }
   if (report === undefined || problem !== undefined) {
     throw new ProjectError(
       'E_NOT_GATED',
@@ -285,6 +309,69 @@ function checkGate(ctx: EvaluationContext, verdictOf: (id: string) => EntryVerdi
     );
   }
   return report.sha256;
+}
+
+const REPORT_SCHEMA_VERSION = 1;
+
+/** The `sha256` of the whole input record of `kind` (the validation-report row's inputs are all whole). */
+function wholeInputSha256(inputs: readonly InputRecord[], kind: ArtifactKind): string | undefined {
+  for (const input of inputs) {
+    if (input.kind === kind && 'sha256' in input) return input.sha256;
+  }
+  return undefined;
+}
+
+/**
+ * Phase 7 plan 3.17 (FR-062), after check 8 for validation-report: UTF-8 JSON, schemaVersion 1 (before the schema),
+ * the report schema, then the demo-file, snapshot and bundle hashes the report names equal to the inputs `record`
+ * writes for it and to the bundleSha256 of `buildFile` (the current plugin-build entry's file, check 8).
+ */
+async function checkValidationReport(file: string, inputs: readonly InputRecord[], buildFile: string): Promise<void> {
+  const refuse = (detail: string): ProjectError =>
+    new ProjectError('E_REPORT_INVALID', `validation-report ${detail}`, 'validation-report');
+  let value: unknown;
+  try {
+    value = await readJsonFile(file);
+  } catch (error) {
+    throw refuse(`is not JSON: ${reasonOf(error)}`);
+  }
+  if (typeof value === 'object' && value !== null && !Array.isArray(value) && 'schemaVersion' in value) {
+    const found = value.schemaVersion;
+    if (found !== REPORT_SCHEMA_VERSION) {
+      throw refuse(`schemaVersion: found ${JSON.stringify(found)}, this build reads ${String(REPORT_SCHEMA_VERSION)}`);
+    }
+  }
+  const issues = validateReportShape(value);
+  if (issues.length > 0) {
+    const listed = issues.map((i) => `${i.instancePath === '' ? '/' : i.instancePath}: ${i.keyword} (${i.message})`);
+    throw refuse(`fails its schema: ${listed.join('; ')}`);
+  }
+  // The schema has passed: the three members are objects with hash strings.
+  const report = value as {
+    readonly demoFile: { readonly sha256: string };
+    readonly snapshot: { readonly sha256: string };
+    readonly pluginBuild: { readonly bundleSha256: string };
+  };
+
+  let build: unknown;
+  try {
+    build = await readJsonFile(buildFile);
+  } catch (error) {
+    throw refuse(`cannot be checked: plugin-build is not readable JSON (${reasonOf(error)})`);
+  }
+  const bundleSha256 =
+    typeof build === 'object' && build !== null && 'bundleSha256' in build && typeof build.bundleSha256 === 'string'
+      ? build.bundleSha256
+      : undefined;
+
+  const bindings: readonly (readonly [string, string, string, string | undefined])[] = [
+    ['demoFile.sha256', report.demoFile.sha256, 'the demo-file input', wholeInputSha256(inputs, 'demo-file')],
+    ['snapshot.sha256', report.snapshot.sha256, 'the plugin-metadata input', wholeInputSha256(inputs, 'plugin-metadata')],
+    ['pluginBuild.bundleSha256', report.pluginBuild.bundleSha256, 'plugin-build bundleSha256', bundleSha256],
+  ];
+  for (const [member, named, what, expected] of bindings) {
+    if (named !== expected) throw refuse(`${member} is ${named}, ${what} is ${expected ?? 'absent'}`);
+  }
 }
 
 /**
@@ -364,8 +451,13 @@ export async function record(
     const verdictOf = verdictLookup(evaluate(evaluation));
     const reason = firstProblem(rule, key, null, evaluation, verdictOf);
     if (reason !== undefined) throw inputRefusal(id, reason);
-    if (rule.replay) gatedBy = checkGate(evaluation, verdictOf, id);
+    if (rule.replay) gatedBy = await checkGate(evaluation, verdictOf, id);
     inputs = inputRecords(rule, key, evaluation);
+  }
+  if (kind === 'validation-report') {
+    const build = unkeyedEntry(manifest, 'plugin-build');
+    if (build === undefined) throw new Error('record: validation-report has no plugin-build entry after the input check');
+    await checkValidationReport(file, inputs, absolutePath(projectDir, build.path));
   }
 
   const { sha256, bytes } = await hashFile(file, ctx.hash);

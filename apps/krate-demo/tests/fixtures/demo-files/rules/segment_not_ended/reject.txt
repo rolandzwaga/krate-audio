@@ -1,0 +1,18 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 f2a7e6081034c9163c2092241ffbbb8753bdcdc9b6655f270b67fbd4ff967ef4 (943 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR segment_not_ended at /segments/0/actions/0
+  value: {"action":"play_note","durationMs":1000,"note":60,"type":"midi","velocity":100}
+  allowed: a note-off plus its release (2000 ms) at or before 2999 ms
+  fix: End the segment with a `wait` long enough for the release to finish.
+  channel 0 note 60 sounds until 3000 ms (note-off plus release), after the segment's end at 2999 ms
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 2999 ms
+  purpose: Show the filter.
+  0 ms to 1000 ms  midi play_note  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1

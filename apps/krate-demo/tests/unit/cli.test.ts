@@ -14,8 +14,6 @@ import { stubVst3Roots } from '../helpers/vst3-stubs.ts';
 // The test's own copy of FR-059's table.
 const STUBS: readonly (readonly [string, number])[] = [
   ['export-pack', 8],
-  ['validate', 7],
-  ['run', 10],
   ['narration-script', 14],
   ['import-voice', 14],
   ['preview', 15],

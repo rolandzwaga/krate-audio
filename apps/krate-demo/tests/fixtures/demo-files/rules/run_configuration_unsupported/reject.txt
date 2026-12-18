@@ -1,0 +1,18 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 d3a2fff5602084888bd01bde49d3d11b38f4de9f8f84ee89fa02765be65bd603 (942 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 50000 Hz, block 256, stereo
+
+ERROR run_configuration_unsupported at /pluginId
+  value: "example_synth"
+  allowed: 44100, 48000, 88200, 96000, 176400, 192000
+  fix: Run at a sample rate and block size the host supports; `allowed` states them.
+  the sample rate 50000 Hz is not one of the host's rates (44100, 48000, 88200, 96000, 176400, 192000 Hz)
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 3000 ms
+  purpose: Show the filter.
+  0 ms to 500 ms  midi play_note  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1

@@ -1,0 +1,219 @@
+{
+  "schemaVersion": 1,
+  "valid": false,
+  "demoFile": {
+    "sha256": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
+    "bytes": 2048
+  },
+  "snapshot": {
+    "sha256": "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d",
+    "pluginId": "fixture",
+    "pluginVersion": "1.0.0"
+  },
+  "pluginBuild": {
+    "pluginVersion": "1.0.0",
+    "bundleSha256": "2e7d2c03a9507ae265ecf5b5356885a53393a2029d241394997265a1a25aefc6"
+  },
+  "limits": {
+    "fileBytesMax": 1048576,
+    "segmentsMin": 1,
+    "segmentsMax": 64,
+    "actionsPerSegmentMax": 512,
+    "targetDurationMsMin": 1000,
+    "targetDurationMsMax": 600000,
+    "segmentDurationMsMin": 1000,
+    "segmentDurationMsMax": 120000,
+    "runDurationMsMax": 600000,
+    "waitMsMin": 1,
+    "waitMsMax": 60000,
+    "rampDurationMsMin": 10,
+    "rampDurationMsMax": 60000,
+    "sweepDurationMsMin": 100,
+    "sweepDurationMsMax": 60000,
+    "sweepHalfCyclesMin": 1,
+    "sweepHalfCyclesMax": 64,
+    "noteDurationMsMin": 10,
+    "noteDurationMsMax": 60000,
+    "chordNotesMin": 1,
+    "chordNotesMax": 16,
+    "playEventsMax": 4096,
+    "settleMs": 300,
+    "simultaneousParametersMax": 4,
+    "simultaneousWindowMs": 500,
+    "audibleWindowMs": 1000,
+    "releaseAllowanceMs": 2000,
+    "runDiffersFromTargetPercent": 25,
+    "titleMax": 128,
+    "purposeMax": 512,
+    "narrationTextMin": 1,
+    "narrationTextMax": 2000,
+    "pronunciationHintsMax": 32,
+    "pronunciationKeyMax": 64,
+    "pronunciationValueMax": 128,
+    "deliveryNotesMax": 512,
+    "referencesMax": 16,
+    "needsReviewReasonMax": 512,
+    "markersPerSegmentMax": 64,
+    "reportFindingsMax": 200
+  },
+  "runConfiguration": {
+    "sampleRate": 48000,
+    "blockSize": 256,
+    "channels": "stereo"
+  },
+  "outline": [
+    {
+      "id": "intro",
+      "title": "The filter",
+      "purpose": "Show the filter.",
+      "startTimeMs": 0,
+      "durationMs": 6000,
+      "actions": [
+        {
+          "path": "/segments/0/actions/0",
+          "type": "set_parameter",
+          "atMs": 0,
+          "endMs": 500
+        },
+        {
+          "path": "/segments/0/actions/1",
+          "type": "wait",
+          "atMs": 500
+        },
+        {
+          "path": "/segments/0/actions/2",
+          "type": "midi",
+          "action": "play_note",
+          "atMs": 1500,
+          "endMs": 2500
+        },
+        {
+          "path": "/segments/0/actions/3",
+          "type": "capture_marker",
+          "atMs": 2500
+        },
+        {
+          "path": "/segments/0/actions/4",
+          "type": "wait",
+          "atMs": 2500
+        },
+        {
+          "path": "/segments/0/actions/5",
+          "type": "capture_marker",
+          "atMs": 5000
+        }
+      ],
+      "markers": [
+        {
+          "marker": "note_end",
+          "path": "/segments/0/actions/3",
+          "atMs": 2500,
+          "holdable": false
+        },
+        {
+          "marker": "settled",
+          "path": "/segments/0/actions/5",
+          "atMs": 5000,
+          "holdable": true
+        }
+      ],
+      "shots": [
+        "Close-up of the filter section.",
+        "The whole editor."
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "ruleId": "schema_violation",
+      "severity": "error",
+      "path": "/narration/0",
+      "allowed": {
+        "description": "a narration entry with estimatedDurationMs"
+      },
+      "fixHint": "add the member estimatedDurationMs",
+      "message": "must have required property 'estimatedDurationMs'"
+    },
+    {
+      "ruleId": "unknown_parameter",
+      "severity": "error",
+      "path": "/segments/0/actions/0/parameterId",
+      "value": "filter.cutof",
+      "allowed": {
+        "values": [
+          "filter.cutoff",
+          "filter.resonance"
+        ],
+        "more": 30
+      },
+      "fixHint": "use a parameter ID from the catalog",
+      "message": "unknown parameter 'filter.cutof'"
+    },
+    {
+      "ruleId": "value_out_of_range",
+      "severity": "error",
+      "path": "/segments/0/actions/0/value",
+      "value": 1.5,
+      "allowed": {
+        "min": 0,
+        "max": 1
+      },
+      "fixHint": "use a normalized value from 0 to 1",
+      "message": "1.5 is outside 0..1"
+    },
+    {
+      "ruleId": "not_a_step_value",
+      "severity": "error",
+      "path": "/segments/0/actions/2/value",
+      "value": 0.4,
+      "allowed": {
+        "steps": [
+          {
+            "name": "Saw",
+            "value": 0
+          },
+          {
+            "name": "Square",
+            "value": 0.5
+          },
+          {
+            "name": "Sine",
+            "value": 1
+          }
+        ]
+      },
+      "fixHint": "use one of the step values",
+      "message": "0.4 is not a step of osc.wave"
+    },
+    {
+      "ruleId": "run_differs_from_target",
+      "severity": "review",
+      "path": "/targetDurationMs",
+      "value": 30000,
+      "allowed": {
+        "min": 4500,
+        "max": 7500
+      },
+      "fixHint": "bring the run length within 25 % of targetDurationMs",
+      "message": "the run lasts 6000 ms against a target of 30000 ms"
+    }
+  ],
+  "omittedFindings": 0,
+  "reviewItems": [
+    {
+      "ruleId": "needs_review",
+      "severity": "review",
+      "path": "/narration/0/needsReview",
+      "narrationId": "intro_voice",
+      "allowed": {
+        "description": "a human check of this narration"
+      },
+      "fixHint": "check the sentence against the manual, then remove needsReview",
+      "message": "narration intro_voice is flagged for review",
+      "reason": "the manual does not name the cutoff range"
+    }
+  ],
+  "conditionsNotChecked": [
+    "release_tail"
+  ]
+}

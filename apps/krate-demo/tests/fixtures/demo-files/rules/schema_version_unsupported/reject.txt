@@ -1,0 +1,14 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 baf87714d371a45c34f8f27435568a7c5e429c696af3d9755339115e69d32f9b (942 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR schema_version_unsupported at /schemaVersion
+  value: 2
+  allowed: 1
+  fix: Write `"schemaVersion": 1` and follow the version 1 format.
+  "schemaVersion" is 2, but this validator reads only schemaVersion 1. Nothing else was checked.
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline

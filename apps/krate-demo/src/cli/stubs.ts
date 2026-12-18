@@ -1,8 +1,8 @@
-// The seven subcommands that are stubs until their roadmap phase (plan §3.8; FR-059). A stub reads no argument and no
+// The subcommands that are stubs until their roadmap phase (plan §3.8; FR-059). A stub reads no argument and no
 // file, prints its one line and exits 3 (PD7, R-3).
 
 export const STUB_PHASES = {
-  'export-pack': 8, validate: 7, run: 10, 'narration-script': 14, 'import-voice': 14, preview: 15, export: 15,
+  'export-pack': 8, 'narration-script': 14, 'import-voice': 14, preview: 15, export: 15,
 } as const;
 
 export type StubName = keyof typeof STUB_PHASES;

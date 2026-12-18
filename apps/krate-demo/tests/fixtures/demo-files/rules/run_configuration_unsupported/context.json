@@ -1,0 +1,16 @@
+{
+  "accept": {
+    "runConfiguration": {
+      "sampleRate": 88200,
+      "blockSize": 256,
+      "channels": "stereo"
+    }
+  },
+  "reject": {
+    "runConfiguration": {
+      "sampleRate": 50000,
+      "blockSize": 256,
+      "channels": "stereo"
+    }
+  }
+}

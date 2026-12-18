@@ -109,6 +109,35 @@ describe('FR-047 part fingerprints', () => {
     }
   });
 
+  // Phase 7 FR-063 (specs/krate-demo-phase7/spec.md DS5; plan 3.17; tasks.md T016).
+  it('FR-063 segment-replay includes entry', () => {
+    const entered: { segments: Record<string, unknown>[] } = structuredClone(BASE);
+    const s2 = entered.segments[1];
+    if (s2 === undefined) throw new Error('fixture');
+    s2.entry = { presetId: 'preset.one', parameters: [{ parameterId: 'p.level', value: 0.5 }] };
+    expect(partFingerprint(docOf(entered), 'segment-replay:s2')).toBe(
+      sha(
+        '{"actions":[{"atMs":0,"set":"p.level","value":0.75}],' +
+          '"entry":{"parameters":[{"parameterId":"p.level","value":0.5}],"presetId":"preset.one"},"id":"s2"}',
+      ),
+    );
+    // Segment s1 has no entry: its part is unchanged.
+    expect(partFingerprint(docOf(entered), 'segment-replay:s1')).toBe(partFingerprint(doc, 'segment-replay:s1'));
+    // Without entry the hash is today's { actions, id }, so no recorded manifest changes.
+    expect(partFingerprint(doc, 'segment-replay:s2')).toBe(
+      sha('{"actions":[{"atMs":0,"set":"p.level","value":0.75}],"id":"s2"}'),
+    );
+    // A changed entry changes that segment's part only.
+    const changed = structuredClone(entered);
+    const c2 = changed.segments[1];
+    if (c2 === undefined) throw new Error('fixture');
+    c2.entry = { presetId: 'preset.two' };
+    expect(partFingerprint(docOf(changed), 'segment-replay:s2')).not.toBe(
+      partFingerprint(docOf(entered), 'segment-replay:s2'),
+    );
+    expect(partFingerprint(docOf(changed), 'segment-replay:s1')).toBe(partFingerprint(doc, 'segment-replay:s1'));
+  });
+
   it('a segment start time is not part of segment-replay', () => {
     const shifted = structuredClone(BASE);
     const s1 = shifted.segments[0];

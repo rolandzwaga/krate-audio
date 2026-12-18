@@ -1,0 +1,20 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 384ba70e8c88199bad899bc713f1ded1236f3e7a4ff1ed3cfb23ed42fb8fbe7d (1114 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR settle_too_short at /segments/0/actions/2
+  value: {"action":"play_note","durationMs":1000,"note":60,"type":"midi","velocity":100}
+  allowed: at or after 300 ms: the load_preset at /segments/0/actions/0 plus settleMs
+  fix: Put a `wait` of at least `settleMs` after the must-complete action.
+  the midi at 299 ms comes 299 ms after the must-complete load_preset at /segments/0/actions/0; it needs 300 ms
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 3299 ms
+  purpose: Show the filter.
+  0 ms  load_preset  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1
+  299 ms to 1299 ms  midi play_note  /segments/0/actions/2
+  299 ms  wait  /segments/0/actions/3

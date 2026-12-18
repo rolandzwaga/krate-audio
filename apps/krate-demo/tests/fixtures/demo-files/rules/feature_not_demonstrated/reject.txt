@@ -1,0 +1,19 @@
+krate-demo validation report: VALID (0 errors, 1 warnings, 0 review items)
+demo.json sha256 90f071e53f3b8ee427238dfb64cfe5473486b02dbc389afc5cabcaf06e3e3140 (1116 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+WARNING feature_not_demonstrated at /segments/0/featureIds/0
+  value: "feature.filter"
+  allowed: a change of one of filter.cutoff, filter.resonance while a note sounds within 1000 ms
+  fix: Change one of the feature's related parameters while a note sounds, or drop the feature from `featureIds`.
+  segment intro names feature.filter but changes none of filter.cutoff, filter.resonance
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 5000 ms
+  purpose: Show the filter.
+  0 ms to 3000 ms  midi play_note  /segments/0/actions/0
+  0 ms  set_parameter  /segments/0/actions/1
+  0 ms  wait  /segments/0/actions/2

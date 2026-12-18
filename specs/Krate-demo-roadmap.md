@@ -1062,6 +1062,8 @@ Does NOT: read the manual (S3), export the authoring pack (Phase 8), or describe
 
 ### Phase 7: The Demo File Format — Schema, Timeline Semantics and the Validator
 
+**Status: ✅ COMPLETE (PENDING-CI: 1 item(s)) (2026-12-18)** — see specs/krate-demo-phase7/compliance.md
+
 **Spec:** `krate-demo-phase7`
 
 Plan §10, §10.1, §11 and §12.1; the addendum's plan integration (add. §10.1); rulings S1, S2 and S4. The plan:

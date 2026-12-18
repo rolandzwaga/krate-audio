@@ -1,0 +1,17 @@
+krate-demo validation report: VALID (0 errors, 1 warnings, 0 review items)
+demo.json sha256 3e4ca957eedbf9945c371ce67f83b51da3252aa37559e0fb9d7ddb35b2531cec (785 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+WARNING run_differs_from_target at /targetDurationMs
+  value: 4000
+  allowed: a run within 25 % of targetDurationMs, 4000 ms
+  fix: Change the waits or `targetDurationMs` so the two agree.
+  the run lasts 5001 ms, which differs from targetDurationMs 4000 ms by more than 25 %
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 5001 ms
+  purpose: Show the filter.
+  0 ms  wait  /segments/0/actions/0

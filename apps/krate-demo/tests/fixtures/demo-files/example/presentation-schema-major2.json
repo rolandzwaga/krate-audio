@@ -1,0 +1,20 @@
+{
+  "apiVersion": { "major": 2, "minor": 0 },
+  "pluginId": "example_synth",
+  "schemaRevision": 1,
+  "schemaGeneration": 1,
+  "elements": [
+    { "id": "main.filter_tab", "type": "tab", "label": "Filter", "actions": ["select"] },
+    {
+      "id": "filter.cutoff_control",
+      "type": "control",
+      "label": "Cutoff",
+      "parent": "main.filter_tab",
+      "actions": ["highlight", "clear_highlight"],
+      "relatedParameters": ["filter.cutoff"]
+    }
+  ],
+  "actionTypes": ["select", "highlight", "clear_highlight"],
+  "capabilities": ["tab_selection", "highlighting"],
+  "highlightStyles": ["demo_focus"]
+}

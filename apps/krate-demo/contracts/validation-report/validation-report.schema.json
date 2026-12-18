@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:validation-report:v1",
+  "title": "Krate Demo validation report, schemaVersion 1",
+  "description": "What the validator writes to validation/validation-report.json (specs/krate-demo-phase7/spec.md DS16, FR-041 to FR-046; plan section 4). Canonical JSON, no timestamp, no absolute path.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "valid", "demoFile", "snapshot", "pluginBuild", "limits", "runConfiguration", "outline",
+    "findings", "omittedFindings", "reviewItems", "conditionsNotChecked"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "valid": { "type": "boolean" },
+    "demoFile": {
+      "type": "object", "additionalProperties": false, "required": ["sha256", "bytes"],
+      "properties": { "sha256": { "$ref": "#/$defs/sha256" }, "bytes": { "type": "integer", "minimum": 0 } }
+    },
+    "snapshot": {
+      "type": "object", "additionalProperties": false, "required": ["sha256", "pluginId", "pluginVersion"],
+      "properties": {
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "pluginId": { "type": "string", "minLength": 1 },
+        "pluginVersion": { "type": "string", "minLength": 1 }
+      }
+    },
+    "pluginBuild": {
+      "type": "object", "additionalProperties": false, "required": ["pluginVersion", "bundleSha256"],
+      "properties": { "pluginVersion": { "type": "string", "minLength": 1 }, "bundleSha256": { "$ref": "#/$defs/sha256" } }
+    },
+    "limits": {
+      "description": "DS15's limits, one integer per key of LIMITS (src/validator/limits.ts); tests/unit/validation-report-limits.test.ts keeps the two equal.",
+      "type": "object", "additionalProperties": false,
+      "required": ["actionsPerSegmentMax", "audibleWindowMs", "chordNotesMax", "chordNotesMin", "deliveryNotesMax",
+        "fileBytesMax", "markersPerSegmentMax", "narrationTextMax", "narrationTextMin", "needsReviewReasonMax",
+        "noteDurationMsMax", "noteDurationMsMin", "playEventsMax", "pronunciationHintsMax", "pronunciationKeyMax",
+        "pronunciationValueMax", "purposeMax", "rampDurationMsMax", "rampDurationMsMin", "referencesMax",
+        "releaseAllowanceMs", "reportFindingsMax", "runDiffersFromTargetPercent", "runDurationMsMax",
+        "segmentDurationMsMax", "segmentDurationMsMin", "segmentsMax", "segmentsMin", "settleMs",
+        "simultaneousParametersMax", "simultaneousWindowMs", "sweepDurationMsMax", "sweepDurationMsMin",
+        "sweepHalfCyclesMax", "sweepHalfCyclesMin", "targetDurationMsMax", "targetDurationMsMin", "titleMax",
+        "waitMsMax", "waitMsMin"],
+      "properties": {
+        "actionsPerSegmentMax": { "type": "integer" },
+        "audibleWindowMs": { "type": "integer" },
+        "chordNotesMax": { "type": "integer" },
+        "chordNotesMin": { "type": "integer" },
+        "deliveryNotesMax": { "type": "integer" },
+        "fileBytesMax": { "type": "integer" },
+        "markersPerSegmentMax": { "type": "integer" },
+        "narrationTextMax": { "type": "integer" },
+        "narrationTextMin": { "type": "integer" },
+        "needsReviewReasonMax": { "type": "integer" },
+        "noteDurationMsMax": { "type": "integer" },
+        "noteDurationMsMin": { "type": "integer" },
+        "playEventsMax": { "type": "integer" },
+        "pronunciationHintsMax": { "type": "integer" },
+        "pronunciationKeyMax": { "type": "integer" },
+        "pronunciationValueMax": { "type": "integer" },
+        "purposeMax": { "type": "integer" },
+        "rampDurationMsMax": { "type": "integer" },
+        "rampDurationMsMin": { "type": "integer" },
+        "referencesMax": { "type": "integer" },
+        "releaseAllowanceMs": { "type": "integer" },
+        "reportFindingsMax": { "type": "integer" },
+        "runDiffersFromTargetPercent": { "type": "integer" },
+        "runDurationMsMax": { "type": "integer" },
+        "segmentDurationMsMax": { "type": "integer" },
+        "segmentDurationMsMin": { "type": "integer" },
+        "segmentsMax": { "type": "integer" },
+        "segmentsMin": { "type": "integer" },
+        "settleMs": { "type": "integer" },
+        "simultaneousParametersMax": { "type": "integer" },
+        "simultaneousWindowMs": { "type": "integer" },
+        "sweepDurationMsMax": { "type": "integer" },
+        "sweepDurationMsMin": { "type": "integer" },
+        "sweepHalfCyclesMax": { "type": "integer" },
+        "sweepHalfCyclesMin": { "type": "integer" },
+        "targetDurationMsMax": { "type": "integer" },
+        "targetDurationMsMin": { "type": "integer" },
+        "titleMax": { "type": "integer" },
+        "waitMsMax": { "type": "integer" },
+        "waitMsMin": { "type": "integer" }
+      }
+    },
+    "runConfiguration": {
+      "type": "object", "additionalProperties": false, "required": ["sampleRate", "blockSize", "channels"],
+      "properties": {
+        "sampleRate": { "type": "integer", "minimum": 1 },
+        "blockSize": { "type": "integer", "minimum": 1 },
+        "channels": { "enum": ["stereo", "mono"] }
+      }
+    },
+    "outline": { "type": "array", "items": { "$ref": "#/$defs/outlineSegment" } },
+    "findings": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/finding" } },
+    "omittedFindings": { "type": "integer", "minimum": 0 },
+    "reviewItems": { "type": "array", "items": { "$ref": "#/$defs/reviewItem" } },
+    "conditionsNotChecked": {
+      "type": "array", "uniqueItems": true,
+      "items": { "enum": ["plugin_has_no_audio_output", "plugin_has_no_event_input", "release_tail"] }
+    }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "pointer": { "type": "string", "pattern": "^(?:/[^/]*)*$" },
+    "allowed": {
+      "description": "PD9: one of four closed shapes; `more` is present only when the list was cut.",
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["min", "max"],
+          "properties": { "min": { "type": "number" }, "max": { "type": "number" } } },
+        { "type": "object", "additionalProperties": false, "required": ["values"],
+          "properties": { "values": { "type": "array" }, "more": { "type": "integer", "minimum": 1 } } },
+        { "type": "object", "additionalProperties": false, "required": ["steps"],
+          "properties": {
+            "steps": { "type": "array", "minItems": 1,
+              "items": { "type": "object", "additionalProperties": false, "required": ["value"],
+                "properties": { "name": { "type": "string", "minLength": 1 }, "value": { "type": "number" } } } },
+            "more": { "type": "integer", "minimum": 1 }
+          } },
+        { "type": "object", "additionalProperties": false, "required": ["description"],
+          "properties": { "description": { "type": "string", "minLength": 1 } } }
+      ]
+    },
+    "finding": {
+      "type": "object", "additionalProperties": false,
+      "required": ["ruleId", "severity", "path", "allowed", "fixHint", "message"],
+      "properties": {
+        "ruleId": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "severity": { "enum": ["error", "warning"] },
+        "path": { "$ref": "#/$defs/pointer" },
+        "value": true,
+        "allowed": { "$ref": "#/$defs/allowed" },
+        "fixHint": { "type": "string", "minLength": 1 },
+        "message": { "type": "string", "minLength": 1 }
+      }
+    },
+    "reviewItem": {
+      "type": "object", "additionalProperties": false,
+      "required": ["ruleId", "severity", "path", "narrationId", "allowed", "fixHint", "message"],
+      "properties": {
+        "ruleId": { "enum": ["needs_review", "unreferenced_narration"] },
+        "severity": { "const": "review" },
+        "path": { "$ref": "#/$defs/pointer" },
+        "value": true,
+        "narrationId": { "type": "string" },
+        "reason": { "type": "string" },
+        "allowed": { "$ref": "#/$defs/allowed" },
+        "fixHint": { "type": "string", "minLength": 1 },
+        "message": { "type": "string", "minLength": 1 }
+      }
+    },
+    "outlineSegment": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title", "purpose", "startTimeMs", "durationMs", "actions", "markers", "shots"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string" },
+        "purpose": { "type": "string" },
+        "startTimeMs": { "type": "integer", "minimum": 0 },
+        "durationMs": { "type": "integer", "minimum": 0 },
+        "actions": { "type": "array", "items": { "$ref": "#/$defs/outlineAction" } },
+        "markers": { "type": "array", "items": { "$ref": "#/$defs/outlineMarker" } },
+        "shots": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "outlineAction": {
+      "description": "FR-046: every action in file order with its pointer, type, `action` where it has one, resolved cursor time and, for a transition, a note, a chord or a pattern, its end time.",
+      "type": "object", "additionalProperties": false, "required": ["path", "type", "atMs"],
+      "properties": {
+        "path": { "$ref": "#/$defs/pointer" },
+        "type": { "type": "string" },
+        "action": { "type": "string" },
+        "atMs": { "type": "integer", "minimum": 0 },
+        "endMs": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "outlineMarker": {
+      "type": "object", "additionalProperties": false, "required": ["marker", "path", "atMs", "holdable"],
+      "properties": {
+        "marker": { "type": "string", "minLength": 1 },
+        "path": { "$ref": "#/$defs/pointer" },
+        "atMs": { "type": "integer", "minimum": 0 },
+        "holdable": { "type": "boolean" }
+      }
+    }
+  }
+}

@@ -6,6 +6,8 @@
 // FR-020 table, the provenance size from this file's own canonical writer: never from the code under test.
 // Phase 6 (specs/krate-demo-phase6/plan.md PD7, PD8, section 7.2; tasks.md T026): snapshots are written through the
 // fixture's snapshot helper, never as literals; a replay entry records the replay-map part.
+// Phase 7 (specs/krate-demo-phase7/plan.md section 3.17, PD12; tasks.md T033): reports are the fixture's own
+// schema-valid report, and the record check binds them to their inputs.
 
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
@@ -177,9 +179,12 @@ function newBytes(f: FixtureProject, kind: ArtifactKind, key: string | undefined
     case 'plugin-metadata':
       writeDescribedSnapshot(f, 'The output level of the fixture, regenerated.');
       return;
-    case 'validation-report':
-      f.writeArtifact(kind, key, '{"verdict":"pass","run":2}');
+    case 'validation-report': {
+      // Phase 7 PD12: the record check reads the report (FR-062), so the new bytes are the fixture's report re-indented.
+      const report: unknown = JSON.parse(f.fixtureReport(sha256Of(f.absPathOf('demo-file'))));
+      f.writeArtifact(kind, key, `${JSON.stringify(report, null, 2)}\n`);
       return;
+    }
     default:
       f.writeArtifact(kind, key, key === undefined ? `${kind} v2\n` : `${kind} ${key} v2\n`);
   }
@@ -368,6 +373,89 @@ describe('SC-028 replay gate', () => {
     f.writeDemo({ ...f.demo(), title: 'Changed on disk' });
     const error = await refusedUnchanged(f, () => f.record(kind, 's1'), 'E_INPUT_NOT_CURRENT');
     expect(error.message).toContain('demo-file modified');
+  });
+});
+
+/** The fixture's report for the current demo.json, parsed, changed by `edit` and written as JSON (Phase 7 PD12). */
+function writeEditedReport(f: FixtureProject, edit: (report: Record<string, unknown>) => void): void {
+  const report = manifestObject(Buffer.from(f.fixtureReport(sha256Of(f.absPathOf('demo-file')))));
+  edit(report);
+  f.writeArtifact('validation-report', undefined, `${JSON.stringify(report)}\n`);
+}
+
+/** The object member `name` of `report` (the fixture's report has `snapshot` and `pluginBuild` objects). */
+function memberObject(report: Record<string, unknown>, name: string): Record<string, unknown> {
+  const value = report[name];
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error(`report.${name}: no object`);
+  return value as Record<string, unknown>;
+}
+
+// Phase 7 (specs/krate-demo-phase7/plan.md section 3.17, PD12; tasks.md T033): the report's content binds it to the
+// inputs recorded for it, and only a report with `valid: true` gates a replay record.
+describe('SC-015 and FR-062 report content', () => {
+  const temp = useTempDir();
+
+  it('SC-015 a report with valid false does not gate', async () => {
+    const f = await buildFixtureProject(temp.path, { record: 'roots' });
+    f.writeArtifact('validation-report', undefined, f.fixtureReport(sha256Of(f.absPathOf('demo-file')), false));
+    await f.record('validation-report');
+    expect(lineOf((await f.pm.status()).lines, 'validation-report').state).toBe('current');
+    const error = await refusedUnchanged(f, () => f.record('execution-log', 's1'), 'E_NOT_GATED');
+    expect(error.message).toContain('validation-report has errors');
+    expect(error.subject).toBe('validation-report');
+  });
+
+  it('SC-015 a report for another demo file is E_REPORT_INVALID', async () => {
+    const f = await buildFixtureProject(temp.path, { record: 'roots' });
+    const other = '2'.repeat(64);
+    f.writeArtifact('validation-report', undefined, f.fixtureReport(other));
+    const error = await refusedUnchanged(f, () => f.record('validation-report'), 'E_REPORT_INVALID');
+    expect(error.subject).toBe('validation-report');
+    expect(error.message).toContain('demoFile.sha256');
+    expect(error.message).toContain(other);
+    expect(error.message).toContain(sha256Of(f.absPathOf('demo-file')));
+  });
+
+  it('FR-062 a report of another schemaVersion is E_REPORT_INVALID naming it', async () => {
+    const f = await buildFixtureProject(temp.path, { record: 'roots' });
+    writeEditedReport(f, (report) => {
+      report.schemaVersion = 2;
+    });
+    const error = await refusedUnchanged(f, () => f.record('validation-report'), 'E_REPORT_INVALID');
+    expect(error.message).toContain('found 2, this build reads 1');
+  });
+
+  it('FR-062 a report of schemaVersion 1 with outline removed is E_REPORT_INVALID', async () => {
+    const f = await buildFixtureProject(temp.path, { record: 'roots' });
+    writeEditedReport(f, (report) => {
+      delete report.outline;
+    });
+    const error = await refusedUnchanged(f, () => f.record('validation-report'), 'E_REPORT_INVALID');
+    expect(error.message).toContain('outline');
+  });
+
+  it('FR-062 a report naming another snapshot hash is E_REPORT_INVALID', async () => {
+    const f = await buildFixtureProject(temp.path, { record: 'roots' });
+    const other = '3'.repeat(64);
+    writeEditedReport(f, (report) => {
+      memberObject(report, 'snapshot').sha256 = other;
+    });
+    const error = await refusedUnchanged(f, () => f.record('validation-report'), 'E_REPORT_INVALID');
+    expect(error.message).toContain('snapshot.sha256');
+    expect(error.message).toContain(other);
+    expect(error.message).toContain(sha256Of(f.absPathOf('plugin-metadata')));
+  });
+
+  it('FR-062 a report naming another bundleSha256 is E_REPORT_INVALID', async () => {
+    const f = await buildFixtureProject(temp.path, { record: 'roots' });
+    const other = '4'.repeat(64);
+    writeEditedReport(f, (report) => {
+      memberObject(report, 'pluginBuild').bundleSha256 = other;
+    });
+    const error = await refusedUnchanged(f, () => f.record('validation-report'), 'E_REPORT_INVALID');
+    expect(error.message).toContain('pluginBuild.bundleSha256');
+    expect(error.message).toContain(other);
+    expect(error.message).toContain('1'.repeat(64)); // the fixture's plugin-build.json bundleSha256
   });
 });
 

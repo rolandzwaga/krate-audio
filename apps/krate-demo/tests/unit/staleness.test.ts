@@ -560,6 +560,27 @@ describe('SC-005 staleness table', () => {
     expect(f.manifestBytes()).toEqual(before);
   });
 
+  // Phase 7 SC-016 (specs/krate-demo-phase7/spec.md FR-063, DS5; tasks.md T016): segment-replay picks id, entry, actions.
+  it("SC-016 changing segment B's entry stales segment-replay:B only", async () => {
+    const f = await buildFixtureProject(temp.path, { record: 'none' });
+    const withEntry = (presetId: string): unknown => {
+      const doc = f.demo();
+      return {
+        ...doc,
+        segments: doc.segments.map((s) =>
+          s.id === 's2' ? { ...s, entry: { presetId, parameters: [{ parameterId: 'p.level', value: 0.5 }] } } : s,
+        ),
+      };
+    };
+    f.writeDemo(withEntry('preset.one'));
+    await f.recordAll();
+    f.writeDemo(withEntry('preset.two'));
+    assertStatus(
+      await f.pm.status(),
+      demoEdited({ ...staleAll(REPLAY_S2, 'part segment-replay:s2 changed'), ...RENDER_STALE }),
+    );
+  });
+
   it('case 12: deleted files are missing, dependents stale', async () => {
     const f = await buildFixtureProject(temp.path);
     fs.rmSync(f.absPathOf('voice-audio', 'n1'));

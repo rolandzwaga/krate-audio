@@ -7,68 +7,10 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
+import { stripComments } from '../helpers/strip-comments.ts';
+
 const PACKAGE_DIR = fileURLToPath(new URL('../..', import.meta.url));
 const SRC_DIR = path.join(PACKAGE_DIR, 'src');
-
-// ---- The shared comment stripper ------------------------------------------------------------------------------------
-
-/** Characters after which a `/` starts a regular expression literal rather than a division. */
-const REGEX_PREFIX = new Set(['', '(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '}', ';', '+', '-', '*', '%', '<', '>', '~', '^']);
-
-/**
- * Removes `//` and block comments from TypeScript or JavaScript text, keeping string, template and regular expression
- * literals (a `//` inside a string is not a comment). Each removed comment becomes one space; newlines are kept.
- */
-function stripComments(text: string): string {
-  let out = '';
-  let i = 0;
-  let previous = ''; // the last non-blank character emitted, for the regular-expression heuristic
-  const emit = (s: string): void => {
-    out += s;
-    const trimmed = s.trimEnd();
-    if (trimmed !== '') previous = trimmed.slice(-1);
-  };
-  while (i < text.length) {
-    const c = text.charAt(i);
-    const next = text.charAt(i + 1);
-    if (c === '/' && next === '/') {
-      const end = text.indexOf('\n', i);
-      i = end === -1 ? text.length : end;
-      out += ' ';
-    } else if (c === '/' && next === '*') {
-      const end = text.indexOf('*/', i + 2);
-      const comment = end === -1 ? text.slice(i) : text.slice(i, end + 2);
-      out += ' ' + comment.replace(/[^\n]/g, '');
-      i += comment.length;
-    } else if (c === "'" || c === '"' || c === '`') {
-      let j = i + 1;
-      while (j < text.length && text.charAt(j) !== c) {
-        if (text.charAt(j) === '\\') j += 1;
-        if (c !== '`' && text.charAt(j) === '\n') break;
-        j += 1;
-      }
-      emit(text.slice(i, j + 1));
-      i = j + 1;
-    } else if (c === '/' && (REGEX_PREFIX.has(previous) || /\b(?:return|typeof|case|in|of)$/.test(out.trimEnd()))) {
-      let j = i + 1;
-      let inClass = false;
-      while (j < text.length && text.charAt(j) !== '\n') {
-        const d = text.charAt(j);
-        if (d === '\\') j += 1;
-        else if (d === '[') inClass = true;
-        else if (d === ']') inClass = false;
-        else if (d === '/' && !inClass) break;
-        j += 1;
-      }
-      emit(text.slice(i, j + 1));
-      i = j + 1;
-    } else {
-      emit(c);
-      i += 1;
-    }
-  }
-  return out;
-}
 
 function listFiles(dir: string, accept: (name: string) => boolean): string[] {
   if (!fs.existsSync(dir)) return [];
@@ -263,6 +205,51 @@ describe('SC-024 no process start in src', () => {
     expect(startsProcessesAt('host/launcher.ts', spawnImport)).toBe(false);
     expect(startsProcessesAt('project/x.ts', spawnImport)).toBe(true);
     expect(startsProcessesAt('host/launcher.ts', workerImport)).toBe(true);
+  });
+});
+
+// ---- DS17 only gate.ts issues a ValidatedDemo (specs/krate-demo-phase7 FR-050, plan 3.14) ---------------------------
+
+const VALUE_EXPORT = /\bexport\s+(?:declare\s+)?(?:default\s+)?(?:async\s+)?(?:function\*?|const|let|var|class|enum)\s+([A-Za-z_$][\w$]*)/g;
+const VALUE_LIST_EXPORT = /\bexport\s+\{([^}]*)\}/g;
+
+/** The value (runtime) exports of a module's text: declared functions, variables, classes, enums and `export { }`
+ *  names without `type`; `export type { }`, interfaces and type aliases are erased. */
+function valueExports(text: string): string[] {
+  const names: string[] = [];
+  for (const match of text.matchAll(VALUE_EXPORT)) names.push(match[1] ?? '');
+  for (const match of text.matchAll(VALUE_LIST_EXPORT)) {
+    for (const item of (match[1] ?? '').split(',')) {
+      const words = item.trim().split(/\s+/).filter((w) => w !== '');
+      if (words.length === 0 || words[0] === 'type') continue;
+      names.push(words[words.length - 1] ?? '');
+    }
+  }
+  return names.sort();
+}
+
+describe('DS17 only gate.ts issues a ValidatedDemo', () => {
+  it('DS17 only gate.ts issues a ValidatedDemo', () => {
+    const gateFile = path.join(SRC_DIR, 'validator', 'gate.ts');
+    const gate = stripComments(fs.readFileSync(gateFile, 'utf8'));
+    expect(gate).toContain('WeakSet');
+    expect(exportedNames(gate)).not.toContain('issued');
+    expect(valueExports(gate)).toEqual(['isIssued', 'validateDemo']);
+
+    const others = srcTsFiles()
+      .filter((file) => file !== gateFile)
+      .filter((file) => {
+        const text = stripComments(fs.readFileSync(file, 'utf8'));
+        return text.includes('WeakSet') && text.includes('ValidatedDemo');
+      })
+      .map(relative);
+    expect(others).toEqual([]);
+  });
+
+  it("the value-export scan's own cases", () => {
+    expect(valueExports('export function a() {}\nexport const b = 1;\nexport interface C {}\nexport type D = 1;')).toEqual(['a', 'b']);
+    expect(valueExports('export { e, f as g } from "./x.ts";\nexport type { H } from "./y.ts";\nexport { type I, j };')).toEqual(['e', 'g', 'j']);
+    expect(valueExports('export async function k() {}\nexport class L {}')).toEqual(['L', 'k']);
   });
 });
 

@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "Example walkthrough",
+  "targetDurationMs": 3000,
+  "segments": [
+    {
+      "id": "intro",
+      "title": "Intro",
+      "purpose": "Show the filter.",
+      "documentationReferences": [
+        {
+          "catalog": "filter.cutoff"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            },
+            {
+              "timeMs": 100,
+              "type": "controlChange",
+              "controller": 1,
+              "value": 64
+            },
+            {
+              "timeMs": 500,
+              "type": "noteOff",
+              "note": 60
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 3000
+        }
+      ],
+      "narrationSegmentId": "intro_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "intro_voice",
+      "demoSegmentId": "intro",
+      "text": "This is the filter.",
+      "estimatedDurationMs": 1000,
+      "references": [
+        {
+          "catalog": "filter.cutoff"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 c61d27846355b9b423d186fb8d54b37daf416d2b9b83e069163d40f383052c8c (1328 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR contradictory_parameter at /segments/0/actions/3
+  value: {"parameterId":"filter.cutoff","rampDurationMs":1000,"type":"set_parameter","value":0.2}
+  allowed: no other change of filter.cutoff from 0 ms to 1000 ms
+  fix: Let the running transition end first (add a `wait`), or drop one of the two instructions.
+  the ramp of filter.cutoff at 500 ms overlaps the ramp at /segments/0/actions/1, which runs from 0 ms to 1000 ms
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 5000 ms
+  purpose: Show the filter.
+  0 ms to 3000 ms  midi play_note  /segments/0/actions/0
+  0 ms to 1000 ms  set_parameter  /segments/0/actions/1
+  0 ms  wait  /segments/0/actions/2
+  500 ms to 1500 ms  set_parameter  /segments/0/actions/3
+  500 ms  wait  /segments/0/actions/4

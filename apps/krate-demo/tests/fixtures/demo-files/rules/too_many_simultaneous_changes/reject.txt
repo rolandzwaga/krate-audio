@@ -1,0 +1,27 @@
+krate-demo validation report: VALID (0 errors, 1 warnings, 0 review items)
+demo.json sha256 4da7187287fd2a26da330cbf9953f9d9145495458b36c17b272d2cb4f29c05ec (1837 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+WARNING too_many_simultaneous_changes at /segments/0/actions/9
+  value: {"parameterId":"osc.wave","type":"set_parameter","value":1}
+  allowed: at most 4 distinct parameters changing within any 500 ms window
+  fix: Spread the changes out with `wait` actions so a listener can follow each one.
+  filter.cutoff, filter.resonance, amp.level, env.attack, osc.wave all change within 500 ms from 0 ms
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 5000 ms
+  purpose: Show the filter.
+  0 ms to 3000 ms  midi play_note  /segments/0/actions/0
+  0 ms  set_parameter  /segments/0/actions/1
+  0 ms  wait  /segments/0/actions/2
+  100 ms  set_parameter  /segments/0/actions/3
+  100 ms  wait  /segments/0/actions/4
+  200 ms  set_parameter  /segments/0/actions/5
+  200 ms  wait  /segments/0/actions/6
+  300 ms  set_parameter  /segments/0/actions/7
+  300 ms  wait  /segments/0/actions/8
+  400 ms  set_parameter  /segments/0/actions/9
+  400 ms  wait  /segments/0/actions/10

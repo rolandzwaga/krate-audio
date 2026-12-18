@@ -70,7 +70,7 @@ export function partFingerprint(doc: DemoDocument, part: string): PartFingerprin
   if (key !== undefined) {
     const element = findById(top, name === 'segment-replay' ? 'segments' : 'narration', key);
     if (element === undefined) return 'absent';
-    value = pick(element, name === 'segment-replay' ? ['id', 'actions'] : ['text']);
+    value = pick(element, name === 'segment-replay' ? ['id', 'entry', 'actions'] : ['text']);
   } else if (name === 'narration') {
     value = pick(top, ['narration']);
   } else if (name === 'titles') {

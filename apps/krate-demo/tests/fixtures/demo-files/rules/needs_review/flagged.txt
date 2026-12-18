@@ -1,0 +1,13 @@
+krate-demo validation report: VALID (0 errors, 0 warnings, 1 review items)
+demo.json sha256 608badef09f0608e9526812b3c97018dca3e2c91791dae6f4f6b267fdf9c141f (880 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+REVIEW needs_review at /narration/0/needsReview/reason (narration intro_voice): The manual gives no range for the cutoff.
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Part 0": starts 0 ms, lasts 2000 ms
+  purpose: Show the filter.
+  0 ms  wait  /segments/0/actions/0

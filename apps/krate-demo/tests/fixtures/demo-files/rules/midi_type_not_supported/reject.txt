@@ -1,0 +1,18 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 3fbe7d60f66b3cc5bad94b9ead1ac58c54556d69f6d0bae02be21c032b6fabd4 (1314 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR midi_type_not_supported at /segments/0/actions/0/events/1/type
+  value: "controlChange"
+  allowed: noteOn, noteOff
+  fix: Use only `noteOn` and `noteOff` events; make the change with a parameter action instead.
+  event 1: controlChange is not supported: host.capabilities declares midi.supported [noteOn, noteOff] and lists it as unsupported (FR-051)
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 3000 ms
+  purpose: Show the filter.
+  0 ms to 500 ms  midi play_events  /segments/0/actions/0
+  0 ms  wait  /segments/0/actions/1

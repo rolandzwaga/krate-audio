@@ -1,0 +1,30 @@
+krate-demo validation report: INVALID (1 errors, 2 warnings, 0 review items)
+demo.json sha256 244466bd3d399b396f2932de019d8064b9f0f393429c35dbe26d9b8d8cc389ae (1384 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR segments_out_of_order at /segments/1/startTimeMs
+  value: 0
+  allowed: a startTimeMs at or after 3000 ms
+  fix: List the segments in the order of their `startTimeMs`.
+  segment outro starts at 0 ms, before segment intro listed above it, which starts at 2000 ms
+WARNING run_differs_from_target at /targetDurationMs
+  value: 3000
+  allowed: a run within 25 % of targetDurationMs, 3000 ms
+  fix: Change the waits or `targetDurationMs` so the two agree.
+  the run lasts 1000 ms, which differs from targetDurationMs 3000 ms by more than 25 %
+WARNING narration_overruns_segment at /narration/0/estimatedDurationMs
+  value: 1000
+  allowed: at most -2000 ms, from segment intro's start to segment outro's start
+  fix: Shorten the narration text, or lengthen the segment.
+  the narration intro_voice is estimated at 1000 ms, longer than the -2000 ms segment intro has
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 2000 ms, lasts 1000 ms
+  purpose: Show the filter.
+  0 ms  wait  /segments/0/actions/0
+segment outro "Outro": starts 0 ms, lasts 1000 ms
+  purpose: Show the filter.
+  0 ms  wait  /segments/1/actions/0

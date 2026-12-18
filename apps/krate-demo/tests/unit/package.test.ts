@@ -243,3 +243,23 @@ describe("SC-023 package pins", () => {
     expect(caretFloor(">=24.12.0")).toBeUndefined();
   });
 });
+
+// ---- SC-018 -------------------------------------------------------------------------------------------------------
+
+// specs/krate-demo-phase7/spec.md SC-018 (package half) and FR-074: phase 7 adds no dependency. A guard: the lists are
+// the ones package.json held before phase 7.
+describe("SC-018 package dependencies", () => {
+  it("SC-018 phase 7 adds no dependency", () => {
+    const pkg = readJsonObject("package.json");
+    expect(recordMember(pkg, "dependencies")).toEqual({ ajv: "8.20.0" });
+    expect(recordMember(pkg, "devDependencies")).toEqual({
+      "@eslint/js": "10.0.1",
+      "@types/node": "24.19.5",
+      eslint: "10.17.0",
+      typescript: "6.0.3",
+      "typescript-eslint": "8.76.0",
+      vite: "8.4.4",
+      vitest: "5.1.2",
+    });
+  });
+});

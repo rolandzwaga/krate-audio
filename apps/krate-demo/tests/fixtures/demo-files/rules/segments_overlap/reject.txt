@@ -1,0 +1,25 @@
+krate-demo validation report: INVALID (1 errors, 1 warnings, 0 review items)
+demo.json sha256 56cbe341f0d665a74a40c577573360e2ada23120fd8ad54ae09b0d0a5613ba0f (1383 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR segments_overlap at /segments/1/startTimeMs
+  value: 999
+  allowed: a startTimeMs at or after 1000 ms
+  fix: Move the later `startTimeMs` to or after the end of the previous segment, or shorten the previous segment.
+  segment outro starts at 999 ms, before segment intro ends at 1000 ms (its start 0 ms plus its duration 1000 ms)
+WARNING narration_overruns_segment at /narration/0/estimatedDurationMs
+  value: 1000
+  allowed: at most 999 ms, from segment intro's start to segment outro's start
+  fix: Shorten the narration text, or lengthen the segment.
+  the narration intro_voice is estimated at 1000 ms, longer than the 999 ms segment intro has
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 1000 ms
+  purpose: Show the filter.
+  0 ms  wait  /segments/0/actions/0
+segment outro "Outro": starts 999 ms, lasts 1000 ms
+  purpose: Show the filter.
+  0 ms  wait  /segments/1/actions/0

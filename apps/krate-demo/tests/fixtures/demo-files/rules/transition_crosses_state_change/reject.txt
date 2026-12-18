@@ -1,0 +1,21 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 4c7baaadd7ceaf2cace8f7b8a2344d0f6cf022403955009c99757f9519177345 (1269 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR transition_crosses_state_change at /segments/0/actions/3
+  value: {"presetId":"preset.bass.round","type":"load_preset"}
+  allowed: no ramp or sweep running at 500 ms
+  fix: Add a `wait` so the transition ends before the preset load or the set.
+  the preset load at 500 ms happens while the ramp of filter.cutoff at /segments/0/actions/1 runs from 0 ms to 1000 ms
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 3000 ms
+  purpose: Show the filter.
+  0 ms to 1000 ms  midi play_note  /segments/0/actions/0
+  0 ms to 1000 ms  set_parameter  /segments/0/actions/1
+  0 ms  wait  /segments/0/actions/2
+  500 ms  load_preset  /segments/0/actions/3
+  500 ms  wait  /segments/0/actions/4
