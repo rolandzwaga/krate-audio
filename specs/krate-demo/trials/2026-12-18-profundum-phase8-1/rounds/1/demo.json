@@ -1,0 +1,222 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "profundum",
+  "pluginVersion": "1.1.3.1",
+  "title": "Profundum: a deep sub for dark techno",
+  "targetDurationMs": 60000,
+  "demoType": "short_feature_walkthrough",
+  "segments": [
+    {
+      "id": "opening",
+      "title": "A rolling low C",
+      "purpose": "Set the scene: the default sound on a rolling line of short low Cs, with no change.",
+      "documentationReferences": [
+        { "catalog": "pattern.repeated_low_notes" },
+        { "manual": "introduction" }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.repeated_low_notes" },
+        { "type": "wait", "durationMs": 9000 }
+      ],
+      "narrationSegmentId": "opening_voice"
+    },
+    {
+      "id": "fold",
+      "title": "Fold the Mass, keep the floor",
+      "purpose": "Raise Harmonic Fold from 0 to 70 while the rolling low Cs play, with Anchor Fold Feed at its default 0, then play the folded line again.",
+      "documentationReferences": [
+        { "catalog": "hint.fold_keeps_the_floor" },
+        { "manual": "excitation-fold" },
+        { "manual": "sub-anchor" }
+      ],
+      "startTimeMs": 9000,
+      "featureIds": ["feature.excitation_fold"],
+      "actions": [
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.repeated_low_notes" },
+        { "type": "wait", "durationMs": 1500 },
+        { "type": "set_parameter", "parameterId": "fold.amount", "value": 0.7, "rampDurationMs": 2000 },
+        { "type": "wait", "durationMs": 2500 },
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.repeated_low_notes" },
+        { "type": "wait", "durationMs": 7000 }
+      ],
+      "narrationSegmentId": "fold_voice"
+    },
+    {
+      "id": "mass",
+      "title": "The Mass knob",
+      "purpose": "Turn Mass from 20 to 80 under one held low C, then play the heavy note alone.",
+      "documentationReferences": [
+        { "catalog": "hint.mass_light_to_heavy" },
+        { "manual": "the-mass" }
+      ],
+      "startTimeMs": 20000,
+      "featureIds": ["feature.the_mass"],
+      "entry": {
+        "parameters": [{ "parameterId": "macro.mass", "value": 0.2 }]
+      },
+      "actions": [
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.single_low_note" },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "set_parameter", "parameterId": "macro.mass", "value": 0.8, "rampDurationMs": 2500 },
+        { "type": "wait", "durationMs": 4500 },
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.single_low_note" },
+        { "type": "wait", "durationMs": 6500 }
+      ],
+      "narrationSegmentId": "mass_voice"
+    },
+    {
+      "id": "drop",
+      "title": "Drop into each note",
+      "purpose": "Play the rolling low Cs plain, then set Drop Amount to 24 semitones between two notes so the rest of the line falls into each note; the Anchor stays in its default Lock mode.",
+      "documentationReferences": [
+        { "catalog": "hint.drop_into_notes" },
+        { "manual": "pitch-envelopes" },
+        { "manual": "the-anchor" }
+      ],
+      "startTimeMs": 32000,
+      "featureIds": ["feature.pitch_envelopes"],
+      "actions": [
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.repeated_low_notes" },
+        { "type": "wait", "durationMs": 1300 },
+        { "type": "set_parameter", "parameterId": "drop.amount", "value": 0.5 },
+        { "type": "wait", "durationMs": 8700 }
+      ],
+      "narrationSegmentId": "drop_voice"
+    },
+    {
+      "id": "morph",
+      "title": "Bass Morph",
+      "purpose": "On the Bedrock preset, sweep Morph Position from endpoint A to endpoint B under one held low C, then play endpoint B alone.",
+      "documentationReferences": [
+        { "catalog": "hint.sweep_the_morph" },
+        { "catalog": "preset.sub.bedrock" },
+        { "manual": "bass-morph" }
+      ],
+      "startTimeMs": 42000,
+      "featureIds": ["feature.bass_morph"],
+      "entry": { "presetId": "preset.sub.bedrock" },
+      "actions": [
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.single_low_note" },
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "sweep_parameter", "parameterId": "macro.morph_position", "from": 0, "to": 1, "durationMs": 3000, "halfCycles": 1 },
+        { "type": "wait", "durationMs": 5000 },
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.single_low_note" },
+        { "type": "wait", "durationMs": 7000 }
+      ],
+      "narrationSegmentId": "morph_voice"
+    },
+    {
+      "id": "closing",
+      "title": "The line on endpoint B",
+      "purpose": "Close with the rolling low Cs on Bedrock's endpoint B, with no change.",
+      "documentationReferences": [
+        { "catalog": "preset.sub.bedrock" },
+        { "catalog": "pattern.repeated_low_notes" },
+        { "manual": "introduction" }
+      ],
+      "startTimeMs": 55000,
+      "entry": {
+        "presetId": "preset.sub.bedrock",
+        "parameters": [{ "parameterId": "macro.morph_position", "value": 1 }]
+      },
+      "actions": [
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.repeated_low_notes" },
+        { "type": "wait", "durationMs": 9000 }
+      ],
+      "narrationSegmentId": "closing_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "opening_voice",
+      "demoSegmentId": "opening",
+      "text": "Profundum plays one bass voice in two parts: the Mass, its harmonic body, and the Anchor, a stable sub tone underneath.",
+      "estimatedDurationMs": 7500,
+      "deliveryNotes": "Calm and plain; let the first notes play before speaking.",
+      "references": [
+        { "manual": "introduction" },
+        { "catalog": "feature.the_mass" },
+        { "catalog": "feature.the_anchor" }
+      ]
+    },
+    {
+      "id": "fold_voice",
+      "demoSegmentId": "fold",
+      "text": "Harmonic Fold rises to 70 and grows new harmonics in the Mass. With Anchor Fold Feed at 0, the fold never touches the Anchor, so the fundamental stays clean.",
+      "estimatedDurationMs": 9500,
+      "deliveryNotes": "Calm and plain.",
+      "references": [
+        { "catalog": "fold.amount" },
+        { "catalog": "anchor.fold_feed" },
+        { "catalog": "hint.fold_keeps_the_floor" },
+        { "manual": "sub-anchor" },
+        { "manual": "tips-tricks" }
+      ]
+    },
+    {
+      "id": "mass_voice",
+      "demoSegmentId": "mass",
+      "text": "Mass makes one note lighter or heavier: here it turns from 20 to 80, then the heavy note plays alone. Its output trim keeps heavier from meaning only louder.",
+      "estimatedDurationMs": 11000,
+      "deliveryNotes": "Calm and plain.",
+      "references": [
+        { "catalog": "macro.mass" },
+        { "catalog": "hint.mass_light_to_heavy" },
+        { "manual": "the-mass" }
+      ]
+    },
+    {
+      "id": "drop_voice",
+      "demoSegmentId": "drop",
+      "text": "Drop Amount at two octaves: each note now starts above its pitch and falls onto it, while the Anchor, in Lock, stays on the note.",
+      "estimatedDurationMs": 9000,
+      "deliveryNotes": "Calm and plain; start after the first plain notes.",
+      "references": [
+        { "catalog": "drop.amount" },
+        { "catalog": "anchor.mode" },
+        { "manual": "pitch-envelopes" },
+        { "manual": "the-anchor" }
+      ]
+    },
+    {
+      "id": "morph_voice",
+      "demoSegmentId": "morph",
+      "text": "Every sound parameter holds two values, A and B. In Bedrock, Morph Position carries a heavy, dark floor at A into a driven Tube bass at B, within 3 dB of A's level.",
+      "estimatedDurationMs": 12000,
+      "deliveryNotes": "Calm and plain.",
+      "references": [
+        { "catalog": "macro.morph_position" },
+        { "catalog": "preset.sub.bedrock" },
+        { "catalog": "hint.sweep_the_morph" },
+        { "manual": "bass-morph" },
+        { "manual": "factory-library" }
+      ]
+    },
+    {
+      "id": "closing_voice",
+      "demoSegmentId": "closing",
+      "text": "The same rolling low C on Bedrock's endpoint B: the Mass, the Anchor under it, and one move from A to B.",
+      "estimatedDurationMs": 7500,
+      "deliveryNotes": "Calm and plain; let the last notes ring out.",
+      "references": [
+        { "catalog": "preset.sub.bedrock" },
+        { "catalog": "macro.morph_position" },
+        { "manual": "introduction" }
+      ]
+    }
+  ],
+  "shots": [
+    { "segmentId": "opening", "description": "The Main page with the live harmonic display, the Anchor in its own lane at the left." },
+    { "segmentId": "fold", "description": "The FOLD knob on the Main page turning up, and the harmonic display filling with new harmonics." },
+    { "segmentId": "mass", "description": "The MASS knob on the Main page turning from 20 to 80." },
+    { "segmentId": "drop", "description": "The DROP knob on the Main page at 24 semitones." },
+    { "segmentId": "morph", "description": "The Morph Position slider in the Bass Morph band moving from A to B." },
+    { "segmentId": "closing", "description": "The Main page with Morph Position at B." }
+  ],
+  "provenance": {
+    "manualUrl": "https://krateaudio.com/profundum/manual.html",
+    "model": "Claude Opus 5.5",
+    "request": "short_feature_walkthrough, about 60 seconds, for electronic music producers new to the plugin; calm and plain; an overview of the main ideas; deep sub bass for dark techno."
+  }
+}

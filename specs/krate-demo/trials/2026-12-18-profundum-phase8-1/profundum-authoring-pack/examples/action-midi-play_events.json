@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "profundum",
+  "pluginVersion": "1.1.3.1",
+  "title": "Two notes as MIDI events",
+  "targetDurationMs": 3000,
+  "segments": [
+    {
+      "id": "two_events",
+      "title": "Two notes as events",
+      "purpose": "Play a low C and then a G as explicit note-on and note-off events.",
+      "documentationReferences": [
+        {
+          "manual": "introduction"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "channel": 0,
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 400,
+              "type": "noteOff",
+              "channel": 0,
+              "note": 36
+            },
+            {
+              "timeMs": 500,
+              "type": "noteOn",
+              "channel": 0,
+              "note": 43,
+              "velocity": 100
+            },
+            {
+              "timeMs": 900,
+              "type": "noteOff",
+              "channel": 0,
+              "note": 43
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 3000
+        }
+      ],
+      "narrationSegmentId": "two_events_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "two_events_voice",
+      "demoSegmentId": "two_events",
+      "text": "A low C, then a G, each one short.",
+      "estimatedDurationMs": 2500,
+      "references": [
+        {
+          "catalog": "feature.the_mass"
+        },
+        {
+          "manual": "introduction"
+        }
+      ]
+    }
+  ]
+}
