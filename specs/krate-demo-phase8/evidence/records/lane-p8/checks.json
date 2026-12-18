@@ -1,0 +1,304 @@
+[
+  {
+    "id": "listing.before",
+    "title": "listing of the system locations taken before the build",
+    "pass": true,
+    "detail": {
+      "code": 0,
+      "error": null,
+      "stdout": "C:\\Users\\scab\\AppData\\Local\\Programs\\Common\\VST3: 36 dirs, 45 files\nC:\\Program Files\\Common Files\\VST3: 4 dirs, 11 files\nC:\\Program Files (x86)\\Common Files\\VST3: absent\nC:\\ProgramData\\Krate Audio: 90 dirs, 681 files\nC:\\Users\\scab\\AppData\\Roaming\\Krate Audio: 9 dirs, 16 files\nC:\\Users\\scab\\Documents\\Krate Audio: 13 dirs, 2 files\n",
+      "stderr": ""
+    }
+  },
+  {
+    "id": "build",
+    "title": "Profundum and krate_demo_host built in build/krate-demo-probes (exit 0, both present)",
+    "pass": true,
+    "detail": {
+      "exitCode": 0,
+      "signal": null,
+      "error": null,
+      "wallMs": 79980,
+      "timedOut": false,
+      "present": [
+        "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
+        "build/krate-demo-probes/bin/Release/krate_demo_host.exe"
+      ],
+      "logTail": [
+        "  sdk_hosting.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk_hosting.lib",
+        "  Building Custom Rule F:/projects/iterum/apps/krate-demo/host/CMakeLists.txt",
+        "  plugprovider.cpp",
+        "  module_win32.cpp",
+        "  memorystream.cpp",
+        "  window.cpp",
+        "  krate_demo_host_sdk_glue.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\krate_demo_host_sdk_glue.lib",
+        "  Building Custom Rule F:/projects/iterum/apps/krate-demo/host/CMakeLists.txt",
+        "  platform.cpp",
+        "  krate_demo_host_platform_glue.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\apps\\krate-demo\\host\\krate_demo_host_platform_glue.dir\\Release\\krate_demo_host_platform_glue.lib",
+        "  Building Custom Rule F:/projects/iterum/apps/krate-demo/host/CMakeLists.txt",
+        "  host_sync.cpp",
+        "  host_log.cpp",
+        "  errors.cpp",
+        "  protocol.cpp",
+        "  rpc_server.cpp",
+        "  pipe_transport.cpp",
+        "  module_path_guard.cpp",
+        "  session_env.cpp",
+        "  wav_writer.cpp",
+        "  writer_thread.cpp",
+        "  ui_dispatcher.cpp",
+        "  plugin_session.cpp",
+        "  parameter_dump.cpp",
+        "  plugin_ui_calls.cpp",
+        "  component_handler.cpp",
+        "  state_blob.cpp",
+        "  preset_loader.cpp",
+        "  process_config.cpp",
+        "  schedule.cpp",
+        "  capacity_ledger.cpp",
+        "  mirror.cpp",
+        "  process_loop.cpp",
+        "  editor_window.cpp",
+        "  host_methods.cpp",
+        "  host_app.cpp",
+        "  krate_demo_host_core.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\krate_demo_host_core.lib",
+        "  Building Custom Rule F:/projects/iterum/apps/krate-demo/host/CMakeLists.txt",
+        "  app_main.cpp",
+        "  krate_demo_host.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe"
+      ]
+    }
+  },
+  {
+    "id": "build.warnings",
+    "title": "tools/check-build-warnings.js on the build log exits 0",
+    "pass": true,
+    "detail": {
+      "exitCode": 0,
+      "output": [
+        "check-build-warnings: OK (no warnings in F:\\projects\\iterum\\specs\\krate-demo-phase8\\evidence\\records\\lane-p8\\build.log)"
+      ]
+    }
+  },
+  {
+    "id": "cli.init",
+    "title": "krate-demo init exits 0",
+    "pass": true,
+    "detail": {
+      "exitCode": 0,
+      "error": null,
+      "stderr": []
+    }
+  },
+  {
+    "id": "cli.metadata",
+    "title": "krate-demo metadata exits 0",
+    "pass": true,
+    "detail": {
+      "exitCode": 0,
+      "error": null,
+      "stderr": []
+    }
+  },
+  {
+    "id": "cli.export-pack",
+    "title": "krate-demo export-pack exits 0",
+    "pass": true,
+    "detail": {
+      "exitCode": 0,
+      "error": null,
+      "stderr": []
+    }
+  },
+  {
+    "id": "catalog.shape",
+    "title": "the pack's catalog.json validates against the catalog schema",
+    "pass": true,
+    "detail": {
+      "issues": []
+    }
+  },
+  {
+    "id": "examples.present",
+    "title": "the pack holds at least one example",
+    "pass": true,
+    "detail": {
+      "examples": [
+        "action-capture_marker.json",
+        "action-load_preset.json",
+        "action-midi-play_chord.json",
+        "action-midi-play_events.json",
+        "action-midi-play_note.json",
+        "action-midi-play_pattern.json",
+        "action-set_parameter.json",
+        "action-sweep_parameter.json",
+        "action-wait.json",
+        "walkthrough.json"
+      ]
+    }
+  },
+  {
+    "id": "example.action-capture_marker.json",
+    "title": "examples/action-capture_marker.json: 0 findings, 0 omitted, 0 review items against the fresh snapshot",
+    "pass": true,
+    "detail": {
+      "valid": true,
+      "findings": [],
+      "omittedFindings": 0,
+      "reviewItems": 0
+    }
+  },
+  {
+    "id": "example.action-load_preset.json",
+    "title": "examples/action-load_preset.json: 0 findings, 0 omitted, 0 review items against the fresh snapshot",
+    "pass": true,
+    "detail": {
+      "valid": true,
+      "findings": [],
+      "omittedFindings": 0,
+      "reviewItems": 0
+    }
+  },
+  {
+    "id": "example.action-midi-play_chord.json",
+    "title": "examples/action-midi-play_chord.json: 0 findings, 0 omitted, 0 review items against the fresh snapshot",
+    "pass": true,
+    "detail": {
+      "valid": true,
+      "findings": [],
+      "omittedFindings": 0,
+      "reviewItems": 0
+    }
+  },
+  {
+    "id": "example.action-midi-play_events.json",
+    "title": "examples/action-midi-play_events.json: 0 findings, 0 omitted, 0 review items against the fresh snapshot",
+    "pass": true,
+    "detail": {
+      "valid": true,
+      "findings": [],
+      "omittedFindings": 0,
+      "reviewItems": 0
+    }
+  },
+  {
+    "id": "example.action-midi-play_note.json",
+    "title": "examples/action-midi-play_note.json: 0 findings, 0 omitted, 0 review items against the fresh snapshot",
+    "pass": true,
+    "detail": {
+      "valid": true,
+      "findings": [],
+      "omittedFindings": 0,
+      "reviewItems": 0
+    }
+  },
+  {
+    "id": "example.action-midi-play_pattern.json",
+    "title": "examples/action-midi-play_pattern.json: 0 findings, 0 omitted, 0 review items against the fresh snapshot",
+    "pass": true,
+    "detail": {
+      "valid": true,
+      "findings": [],
+      "omittedFindings": 0,
+      "reviewItems": 0
+    }
+  },
+  {
+    "id": "example.action-set_parameter.json",
+    "title": "examples/action-set_parameter.json: 0 findings, 0 omitted, 0 review items against the fresh snapshot",
+    "pass": true,
+    "detail": {
+      "valid": true,
+      "findings": [],
+      "omittedFindings": 0,
+      "reviewItems": 0
+    }
+  },
+  {
+    "id": "example.action-sweep_parameter.json",
+    "title": "examples/action-sweep_parameter.json: 0 findings, 0 omitted, 0 review items against the fresh snapshot",
+    "pass": true,
+    "detail": {
+      "valid": true,
+      "findings": [],
+      "omittedFindings": 0,
+      "reviewItems": 0
+    }
+  },
+  {
+    "id": "example.action-wait.json",
+    "title": "examples/action-wait.json: 0 findings, 0 omitted, 0 review items against the fresh snapshot",
+    "pass": true,
+    "detail": {
+      "valid": true,
+      "findings": [],
+      "omittedFindings": 0,
+      "reviewItems": 0
+    }
+  },
+  {
+    "id": "example.walkthrough.json",
+    "title": "examples/walkthrough.json: 0 findings, 0 omitted, 0 review items against the fresh snapshot",
+    "pass": true,
+    "detail": {
+      "valid": true,
+      "findings": [],
+      "omittedFindings": 0,
+      "reviewItems": 0
+    }
+  },
+  {
+    "id": "catalog.complete",
+    "title": "checkCatalogComplete(catalog.json, tables(<fresh snapshot>)) returns no difference",
+    "pass": true,
+    "detail": {
+      "differences": []
+    }
+  },
+  {
+    "id": "authoring.view",
+    "title": "canonicalJson(fresh.authoring) equals canonicalJson(apps/krate-demo/tests/fixtures/demo-files/profundum/plugin-metadata.json authoring)",
+    "pass": true,
+    "detail": {
+      "membersDiffering": [],
+      "fixtureSha256": "d76dcdf0e15820902f8a7b1c4989e66d7e1619781df9e1feec14018b2f57d7d8"
+    }
+  },
+  {
+    "id": "sources.equal",
+    "title": "the pack's FORMAT.md, AUTHORING.md and examples equal the working-tree sources",
+    "pass": true,
+    "detail": {
+      "problems": []
+    }
+  },
+  {
+    "id": "pack.no-cr",
+    "title": "no pack file contains a CR byte (PD14)",
+    "pass": true,
+    "detail": {
+      "files": 14,
+      "withCr": []
+    }
+  },
+  {
+    "id": "listing",
+    "title": "the system locations are identical before and after the lane (compareListings identical)",
+    "pass": true,
+    "detail": {
+      "after": {
+        "code": 0,
+        "stdout": "C:\\Users\\scab\\AppData\\Local\\Programs\\Common\\VST3: 36 dirs, 45 files\nC:\\Program Files\\Common Files\\VST3: 4 dirs, 11 files\nC:\\Program Files (x86)\\Common Files\\VST3: absent\nC:\\ProgramData\\Krate Audio: 90 dirs, 681 files\nC:\\Users\\scab\\AppData\\Roaming\\Krate Audio: 9 dirs, 16 files\nC:\\Users\\scab\\Documents\\Krate Audio: 13 dirs, 2 files\n",
+        "stderr": ""
+      },
+      "compare": [
+        "identical"
+      ]
+    }
+  },
+  {
+    "id": "scratch.removed",
+    "title": "the scratch directory is removed",
+    "pass": true,
+    "detail": null
+  }
+]

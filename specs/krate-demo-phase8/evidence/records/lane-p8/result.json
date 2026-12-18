@@ -1,0 +1,39 @@
+{
+  "script": "specs/krate-demo-phase8/evidence/lane-p8-pack.mjs",
+  "command": "node specs/krate-demo-phase8/evidence/lane-p8-pack.mjs",
+  "task": "T042 (lane P8; plan section 10 row P8; SC-014)",
+  "startedAt": "2026-12-18T16:01:30.082Z",
+  "head": "6d5648799b9c4177249ca5a78d0f79439db36302",
+  "phaseBase": "5373037766c82a51c631584c2d7929f82cf55a81",
+  "pass": true,
+  "lastLine": "lane-p8-pack: PASS 24/24 checks",
+  "pluginId": "profundum",
+  "bundleSha256": "acbc662b40387adaf562fd5b976d80000ed5e2f962a211897b405a43eb72f3d7",
+  "snapshotSha256": "a79a2a9614b53db17c88e416587a9df99b5964702892c2cd48b6b00b6c71fc06",
+  "packFiles": {
+    "AUTHORING.md": "b2957963ae0ed1d9fe2dbf777f8a8b872265970d660df1fc36c8d23c2dff4ac4",
+    "FORMAT.md": "8b1fd48057772a8a8bcd75e8812466dd2e32431a6ce051aabb37107bbfc9680e",
+    "catalog.json": "1503ba36e87f40f5ec325419223825230e5164d8f32ff33ce6182989594c5a34",
+    "demo-file.schema.json": "2faffa1ea85960eaa11282e54b18e87237b1afca84c38f80769764d9788dd7a2",
+    "examples/action-capture_marker.json": "00cb07b8a142629d483895fca0c66ec2803b288b3663a2846a081ce1a8979475",
+    "examples/action-load_preset.json": "5ae3e590f2dc0234c18a82e0d854182d3aa63183d84080f623a8669bf03a76eb",
+    "examples/action-midi-play_chord.json": "94b8e3c1f7a419a9e5443246c5838c313750594e5ccd0ee4889c4976b4163bac",
+    "examples/action-midi-play_events.json": "bd46098274dfd7f4185a4af7ae19997fafcf636dadfae03743f853f15d30878b",
+    "examples/action-midi-play_note.json": "b91d2e850aa511a2db35efc5f07f571b81b14e72f51db0563e362080e3f6ca2d",
+    "examples/action-midi-play_pattern.json": "21e11baa30d2358cf37f19336933678e2d348e3ad34903baaa5c8af3f4f8c7b2",
+    "examples/action-set_parameter.json": "06926334286a47cd671eeb6e204eb3d68bed6452b4cf763020592a5b33638ba1",
+    "examples/action-sweep_parameter.json": "f9718fc94a19a8bdbec16574dab019b33bb85b598f6fcc48cf2e62b7dfcacf89",
+    "examples/action-wait.json": "f0733d062f37ae1cb4708203aa342d2676be1cea28c7e488e2d6dbb8126b41eb",
+    "examples/walkthrough.json": "4d76d80a54b4dee3eeb9fc6a56237d4174349ac6912759d9e141db9651b7eeb1"
+  },
+  "environment": {
+    "windowsBuild": "10.0.26200",
+    "node": "v24.23.0",
+    "cmake": "cmake version 3.31.3",
+    "installLines": {
+      "VSTWORK_COPY_TO_VST3_FOLDER:BOOL=OFF": 988,
+      "VSTWORK_INSTALL_PRESETS:BOOL=OFF": 991
+    }
+  },
+  "finishedAt": "2026-12-18T16:03:01.739Z"
+}
