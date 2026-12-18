@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "plugin": {
+    "id": "fixture",
+    "classId": "E6E4FE57C136AA06A827A45704697E0B"
+  },
+  "presetRoot": "fixture-presets",
+  "parameters": [
+    {
+      "id": "output.gain",
+      "vstId": 0,
+      "title": "Gain",
+      "description": "The output level of the fixture.",
+      "page": "page.main",
+      "documentationSectionIds": [
+        "output-gain"
+      ]
+    },
+    {
+      "id": "output.bypass",
+      "vstId": 1,
+      "title": "Bypass",
+      "description": "Passes the input through unchanged.",
+      "page": "page.main",
+      "documentationSectionIds": [
+        "output-bypass"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "id": "page.main",
+      "name": "Main",
+      "parameterIds": [
+        "output.gain",
+        "output.bypass"
+      ],
+      "description": "The fixture has one page.",
+      "documentationSectionIds": [
+        "main-page"
+      ]
+    }
+  ],
+  "features": [
+    {
+      "id": "feature.output",
+      "name": "Output",
+      "description": "Sets the output level or bypasses the fixture.",
+      "relatedParameterIds": [
+        "output.gain",
+        "output.bypass"
+      ],
+      "relatedPageIds": [
+        "page.main"
+      ],
+      "documentationSectionIds": [
+        "output"
+      ]
+    }
+  ],
+  "presets": [],
+  "scenarioHints": []
+}

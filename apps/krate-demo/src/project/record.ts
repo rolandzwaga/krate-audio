@@ -1,5 +1,6 @@
 // Recording (plan §3.3; FR-022 to FR-024, FR-039, FR-040, FR-100, FR-102, FR-103): PD6's nine checks in their fixed
-// order, then the entry, and the atomic manifest write. Every refusal is thrown before any write.
+// order, then the entry, and the atomic manifest write. Every refusal is thrown before any write. Phase 6
+// (specs/krate-demo-phase6/plan.md PD7, PD8, 3.19): the plugin-metadata check and the replay-map part record.
 
 import * as fs from 'node:fs';
 import * as fsp from 'node:fs/promises';
@@ -12,13 +13,21 @@ import { hashFile } from './hash.ts';
 import type { HashOptions } from './hash.ts';
 import type { ArtifactRef, RecordRequest } from './index.ts';
 import { isSafeKey, sameKeyOnDisk } from './keys.ts';
-import { expectedPath, isArtifactKind, ruleOf } from './kinds.ts';
+import { validateSnapshotShape } from '../metadata/schemas.ts';
+import { expectedPath, isArtifactKind, PART_SOURCES, ruleOf } from './kinds.ts';
 import type { ArtifactKind, KindRule } from './kinds.ts';
 import { writeManifestAtomic } from './manifest.ts';
 import type { ArtifactEntry, InputRecord, Manifest, ToolId } from './manifest.ts';
 import { canonicalModule } from './module-path.ts';
-import { extractProvenance, partFingerprint, readDemoDocument } from './parts.ts';
+import {
+  extractProvenance,
+  partFingerprint,
+  readDemoDocument,
+  SNAPSHOT_SCHEMA_VERSION,
+  snapshotPartFingerprint,
+} from './parts.ts';
 import type { DemoDocument, ProvenanceResult } from './parts.ts';
+import { isInside } from './paths.ts';
 import { validatePluginBuildShape } from './schema.ts';
 import { evaluate, firstProblem } from './staleness.ts';
 import type { EntryVerdict, EvaluationContext } from './staleness.ts';
@@ -71,12 +80,6 @@ function checkKey(manifest: Manifest, kind: ArtifactKind, key: string | undefine
 
 function isNotFound(error: unknown): boolean {
   return error instanceof Error && 'code' in error && (error.code === 'ENOENT' || error.code === 'ENOTDIR');
-}
-
-/** True when `candidate` is `root` or lies below it (path.relative compares without letter case on Windows). */
-function isInside(root: string, candidate: string): boolean {
-  const relative = path.relative(root, candidate);
-  return relative === '' || (relative.split(path.sep)[0] !== '..' && !path.isAbsolute(relative));
 }
 
 /**
@@ -151,6 +154,77 @@ async function checkPluginBuild(file: string, manifest: Manifest): Promise<numbe
   return PLUGIN_BUILD_SCHEMA_VERSION;
 }
 
+/** The members of the snapshot's `build` and of plugin-build.json that must be equal (Phase 6 PD8, FR-052). */
+const STAMP_MEMBERS = ['module', 'pluginVersion', 'bundleSha256'] as const;
+
+/**
+ * PD6 check 7 for plugin-metadata (Phase 6 PD8, FR-052, FR-056): JSON, schemaVersion 1 (before the schema), the
+ * snapshot schema, then its `build` equal to the current plugin-build entry's file, member for member. Returns the
+ * snapshot's schemaVersion, the entry's formatVersion.
+ */
+async function checkPluginMetadata(file: string, projectDir: string, manifest: Manifest): Promise<number> {
+  let value: unknown;
+  try {
+    value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await fsp.readFile(file)));
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new ProjectError('E_PLUGIN_METADATA_INVALID', `plugin-metadata is not JSON: ${reason}`, 'plugin-metadata');
+  }
+  if (typeof value === 'object' && value !== null && !Array.isArray(value) && 'schemaVersion' in value) {
+    const found = value.schemaVersion;
+    if (typeof found === 'number' && found !== SNAPSHOT_SCHEMA_VERSION) {
+      throw new ProjectError(
+        'E_PLUGIN_METADATA_VERSION',
+        `plugin-metadata schemaVersion: found ${String(found)}, this build reads ${String(SNAPSHOT_SCHEMA_VERSION)}`,
+        'plugin-metadata',
+      );
+    }
+  }
+  const issues = validateSnapshotShape(value);
+  if (issues.length > 0) {
+    const listed = issues.map((i) => `${i.instancePath === '' ? '/' : i.instancePath}: ${i.keyword} (${i.message})`);
+    throw new ProjectError(
+      'E_PLUGIN_METADATA_INVALID',
+      `plugin-metadata fails its schema: ${listed.join('; ')}`,
+      'plugin-metadata',
+    );
+  }
+
+  const buildEntry = unkeyedEntry(manifest, 'plugin-build');
+  if (buildEntry === undefined) {
+    throw new ProjectError(
+      'E_PLUGIN_METADATA_STAMP',
+      'plugin-metadata build stamp cannot be checked: plugin-build not recorded',
+      'plugin-metadata',
+    );
+  }
+  let recorded: unknown;
+  try {
+    recorded = JSON.parse(await fsp.readFile(absolutePath(projectDir, buildEntry.path), 'utf8'));
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new ProjectError(
+      'E_PLUGIN_METADATA_STAMP',
+      `plugin-metadata build stamp cannot be checked: ${buildEntry.path} is not readable JSON (${reason})`,
+      'plugin-metadata',
+    );
+  }
+  // The schema has passed: `build` is an object of three strings.
+  const stamp = (value as { readonly build: Readonly<Record<string, string>> }).build;
+  const build = typeof recorded === 'object' && recorded !== null ? (recorded as Readonly<Record<string, unknown>>) : {};
+  const shown = (v: unknown): string => (typeof v === 'string' ? v : v === undefined ? 'absent' : JSON.stringify(v));
+  for (const member of STAMP_MEMBERS) {
+    if (stamp[member] !== build[member]) {
+      throw new ProjectError(
+        'E_PLUGIN_METADATA_STAMP',
+        `plugin-metadata build.${member} is ${shown(stamp[member])}, plugin-build ${member} is ${shown(build[member])}`,
+        'plugin-metadata',
+      );
+    }
+  }
+  return SNAPSHOT_SCHEMA_VERSION;
+}
+
 /** PD6 check 7 for demo-file (FR-040): the provenance bounds. A demo file that is not JSON records, with none. */
 async function checkDemoFile(file: string): Promise<ProvenanceResult> {
   const result = extractProvenance(readDemoDocument(await fsp.readFile(file)));
@@ -164,12 +238,16 @@ async function checkDemoFile(file: string): Promise<ProvenanceResult> {
   return result;
 }
 
-/** The code a record-time reason carries (plan §3.6); the subject is the input it names. */
+/**
+ * The code a record-time reason carries (plan §3.6); the subject is the input it names. An unusable snapshot part is
+ * E_PART_UNUSABLE as an unusable demo-file part is (Phase 6 3.19), its subject `plugin-metadata part replay-map`.
+ */
 function inputRefusal(id: string, reason: string): ProjectError {
-  const subject = reason.slice(0, reason.lastIndexOf(' '));
+  const unusable = /^((?:plugin-metadata )?part \S+) (?:absent|unreadable|version \S+, reads 1)$/.exec(reason);
+  const subject = unusable?.[1] ?? reason.slice(0, reason.lastIndexOf(' '));
   const code = reason.endsWith(' not recorded')
     ? 'E_INPUT_NOT_RECORDED'
-    : /^part \S+ (?:absent|unreadable)$/.test(reason)
+    : unusable !== null
       ? 'E_PART_UNUSABLE'
       : 'E_INPUT_NOT_CURRENT';
   return new ProjectError(code, `cannot record ${id}: ${reason}`, subject);
@@ -209,7 +287,10 @@ function checkGate(ctx: EvaluationContext, verdictOf: (id: string) => EntryVerdi
   return report.sha256;
 }
 
-/** The input records of the rule, in table order, from the current entries and the demo.json on disk (FR-047). */
+/**
+ * The input records of the rule, in table order, from the current entries, the demo.json and the snapshot on disk
+ * (FR-047; Phase 6 PD7 for the snapshot's part).
+ */
 function inputRecords(rule: KindRule, key: string | undefined, ctx: EvaluationContext): InputRecord[] {
   const demo: DemoDocument = ctx.demo ?? { readable: false };
   return rule.inputs.map((input): InputRecord => {
@@ -226,7 +307,19 @@ function inputRecords(rule: KindRule, key: string | undefined, ctx: EvaluationCo
         fingerprint: setFingerprint(members.map((m) => ({ key: m.key ?? '', sha256: m.sha256 }))),
       };
     }
-    const part = key === undefined ? input.part : `${input.part}:${key}`;
+    if (input.part === 'replay-map') {
+      const snapshotEntry = unkeyedEntry(ctx.manifest, PART_SOURCES[input.part].source);
+      if (snapshotEntry === undefined) {
+        throw new Error('record: a snapshot part has no plugin-metadata entry after the input check');
+      }
+      return {
+        kind: 'plugin-metadata',
+        part: input.part,
+        fingerprint: snapshotPartFingerprint(ctx.snapshot ?? { readable: false }, input.part),
+        snapshotSha256: snapshotEntry.sha256,
+      };
+    }
+    const part = PART_SOURCES[input.part].keyed && key !== undefined ? `${input.part}:${key}` : input.part;
     const demoEntry = unkeyedEntry(ctx.manifest, 'demo-file');
     if (demoEntry === undefined) throw new Error('record: a part input has no demo-file entry after the input check');
     return { kind: 'demo-file', part, fingerprint: partFingerprint(demo, part), demoFileSha256: demoEntry.sha256 };
@@ -260,6 +353,7 @@ export async function record(
   let formatVersion = request.formatVersion ?? null;
   let provenance: ProvenanceResult | undefined;
   if (kind === 'plugin-build') formatVersion = await checkPluginBuild(file, manifest);
+  if (kind === 'plugin-metadata') formatVersion = await checkPluginMetadata(file, projectDir, manifest);
   if (kind === 'demo-file') provenance = await checkDemoFile(file);
 
   // 8 and 9: the inputs through the same function status uses, then the replay gate.

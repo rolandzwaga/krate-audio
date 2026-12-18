@@ -107,10 +107,10 @@ jobs:
         working-directory: apps/krate-demo
         run: |
           set -euo pipefail
-          if ! node --test --test-reporter=tap "contracts/project/*.test.mjs" "contracts/host-protocol/*.test.mjs" "contracts/host-session/*.test.mjs" | tee "$RUNNER_TEMP/contract-tap.txt"; then
-            echo "::error title=contract tests::project, host-protocol and host-session schema fixtures failed"; exit 1
+          if ! node --test --test-reporter=tap "contracts/project/*.test.mjs" "contracts/host-protocol/*.test.mjs" "contracts/host-session/*.test.mjs" "contracts/plugin-metadata/*.test.mjs" "contracts/midi-pattern/*.test.mjs" | tee "$RUNNER_TEMP/contract-tap.txt"; then
+            echo "::error title=contract tests::project, host-protocol, host-session, plugin-metadata and midi-pattern schema fixtures failed"; exit 1
           fi
-          node - "$RUNNER_TEMP/contract-tap.txt" "contract tests" "project, host-protocol and host-session schema fixtures" <<'COUNT'
+          node - "$RUNNER_TEMP/contract-tap.txt" "contract tests" "project, host-protocol, host-session, plugin-metadata and midi-pattern schema fixtures" <<'COUNT'
           const [file, title, what] = process.argv.slice(2);
           const tap = require("fs").readFileSync(file, "utf8");
           const n = (k) => { const m = new RegExp(`^# ${k} (\\d+)$`, "m").exec(tap); return m ? Number(m[1]) : -1; };
@@ -273,8 +273,8 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          if cmake --build build --config ${{ env.BUILD_TYPE }} --parallel --target krate_demo_host krate_demo_host_tests KrateDemoFixture krate_demo_fixture_tests krate_presentation_vst3 shared_tests 2>&1 | tee build-output.log; then
-            echo "::notice title=Build native targets::demo host, fixture, presentation library and their tests built"
+          if cmake --build build --config ${{ env.BUILD_TYPE }} --parallel --target krate_demo_host krate_demo_host_tests KrateDemoFixture krate_demo_fixture_tests krate_presentation_vst3 shared_tests Profundum 2>&1 | tee build-output.log; then
+            echo "::notice title=Build native targets::demo host, fixture, presentation library, Profundum and their tests built"
           else
             echo "::error title=Build native targets::the native build failed (see build-output.log)"; exit 1
           fi
@@ -361,6 +361,34 @@ jobs:
             echo "::notice title=host real::the real demo host passed its fixture session cases"
           else
             echo "::error title=host real::a real demo host case failed"; exit 1
+          fi
+
+      # The metadata catalog generated through the real host on the fixture (specs/krate-demo-phase6 plan section 8.3).
+      - name: metadata fixture
+        working-directory: apps/krate-demo
+        shell: bash
+        env:
+          KRATE_DEMO_HOST_EXE: ${{ github.workspace }}/build/bin/krate_demo_host.exe
+          KRATE_DEMO_FIXTURE_VST3: ${{ github.workspace }}/build/VST3/Release/KrateDemoFixture.vst3
+        run: |
+          if npm run test:host -- tests/host-real/metadata-fixture.test.ts; then
+            echo "::notice title=metadata fixture::the fixture metadata catalog cases passed on the real demo host"
+          else
+            echo "::error title=metadata fixture::a fixture metadata catalog case failed"; exit 1
+          fi
+
+      # The Profundum catalog and its sidecar drift check, built installs-OFF above (plan section 8.3, DS13).
+      - name: metadata profundum
+        working-directory: apps/krate-demo
+        shell: bash
+        env:
+          KRATE_DEMO_HOST_EXE: ${{ github.workspace }}/build/bin/krate_demo_host.exe
+          KRATE_DEMO_PROFUNDUM_VST3: ${{ github.workspace }}/build/VST3/Release/Profundum.vst3
+        run: |
+          if npm run test:host -- tests/host-real/metadata-profundum.test.ts; then
+            echo "::notice title=metadata profundum::the Profundum metadata catalog cases passed on the real demo host"
+          else
+            echo "::error title=metadata profundum::a Profundum metadata catalog case failed"; exit 1
           fi
 
       - name: Upload shard log

@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 1,
+  "tool": {
+    "name": "krate-demo",
+    "version": "0.1.0"
+  },
+  "createdAt": "2026-12-18T00:00:00.000Z",
+  "plugin": {
+    "module": "C:\\krate-demo-fixture\\bundles\\A.vst3"
+  },
+  "artifacts": [
+    {
+      "kind": "demo-file",
+      "path": "demo.json",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "bytes": 128,
+      "recordedAt": "2026-12-18T00:00:00.000Z",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": []
+    },
+    {
+      "kind": "plugin-metadata",
+      "path": "metadata/plugin-metadata.json",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "bytes": 128,
+      "recordedAt": "2026-12-18T00:00:00.000Z",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": 1,
+      "inputs": [
+        {
+          "kind": "plugin-build",
+          "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+        }
+      ]
+    },
+    {
+      "kind": "plugin-build",
+      "path": "metadata/plugin-build.json",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "bytes": 128,
+      "recordedAt": "2026-12-18T00:00:00.000Z",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": 1,
+      "inputs": []
+    },
+    {
+      "kind": "validation-report",
+      "path": "validation/validation-report.json",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "bytes": 128,
+      "recordedAt": "2026-12-18T00:00:00.000Z",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        {
+          "kind": "plugin-metadata",
+          "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+        },
+        {
+          "kind": "plugin-build",
+          "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+        }
+      ]
+    },
+    {
+      "kind": "execution-log",
+      "key": "s1",
+      "path": "execution/segments/s1/execution-log.json",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "bytes": 128,
+      "recordedAt": "2026-12-18T00:00:00.000Z",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "part": "segment-replay:s1",
+          "fingerprint": "0000000000000000000000000000000000000000000000000000000000000000",
+          "demoFileSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        {
+          "kind": "plugin-metadata",
+          "part": "replay-map",
+          "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "snapshotSha256": "2222222222222222222222222222222222222222222222222222222222222222"
+        },
+        {
+          "kind": "plugin-build",
+          "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+        }
+      ],
+      "gatedBy": "4444444444444444444444444444444444444444444444444444444444444444"
+    },
+    {
+      "kind": "screen-recording",
+      "key": "s1",
+      "path": "media/segments/s1/screen-recording.mkv",
+      "sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+      "bytes": 128,
+      "recordedAt": "2026-12-18T00:00:00.000Z",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "part": "segment-replay:s1",
+          "fingerprint": "0000000000000000000000000000000000000000000000000000000000000000",
+          "demoFileSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        {
+          "kind": "plugin-metadata",
+          "part": "replay-map",
+          "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "snapshotSha256": "2222222222222222222222222222222222222222222222222222222222222222"
+        },
+        {
+          "kind": "plugin-build",
+          "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+        }
+      ],
+      "gatedBy": "4444444444444444444444444444444444444444444444444444444444444444"
+    },
+    {
+      "kind": "plugin-audio",
+      "key": "s1",
+      "path": "media/segments/s1/plugin-audio.wav",
+      "sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+      "bytes": 128,
+      "recordedAt": "2026-12-18T00:00:00.000Z",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "part": "segment-replay:s1",
+          "fingerprint": "0000000000000000000000000000000000000000000000000000000000000000",
+          "demoFileSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        {
+          "kind": "plugin-metadata",
+          "part": "replay-map",
+          "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "snapshotSha256": "2222222222222222222222222222222222222222222222222222222222222222"
+        },
+        {
+          "kind": "plugin-build",
+          "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+        }
+      ],
+      "gatedBy": "4444444444444444444444444444444444444444444444444444444444444444"
+    }
+  ]
+}

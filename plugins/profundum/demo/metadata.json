@@ -1,0 +1,3032 @@
+{
+  "schemaVersion": 1,
+  "plugin": {
+    "id": "profundum",
+    "classId": "94C64960F7E844BEB439A0F395AF84C9"
+  },
+  "presetRoot": "../resources/presets",
+  "parameters": [
+    {
+      "id": "global.output_gain",
+      "vstId": 0,
+      "title": "Output Gain",
+      "description": "The final output level, from -inf to 0 dB, applied after the true-peak limiter at Output Ceiling.",
+      "page": "page.sections",
+      "section": "Stereo & Output",
+      "relatedParameterIds": [
+        "global.output_ceiling"
+      ],
+      "documentationSectionIds": [
+        "stereo-output",
+        "signal-flow"
+      ]
+    },
+    {
+      "id": "global.voice_mode",
+      "vstId": 1,
+      "title": "Voice Mode",
+      "description": "Mono plays one note at a time, with glide and legato; Poly plays chords, with the voice count set by Polyphony. The MONO / POLY switch in the header, visible on every page.",
+      "section": "Header",
+      "relatedParameterIds": [
+        "global.polyphony",
+        "note.portamento",
+        "note.legato"
+      ],
+      "documentationSectionIds": [
+        "header-controls"
+      ]
+    },
+    {
+      "id": "global.polyphony",
+      "vstId": 2,
+      "title": "Polyphony",
+      "description": "How many notes can sound at once in Poly, 1 to 8. It is the CPU lever in Poly; Mono costs one voice.",
+      "page": "page.sections",
+      "section": "Stereo & Output",
+      "relatedParameterIds": [
+        "global.voice_mode"
+      ],
+      "documentationSectionIds": [
+        "stereo-output",
+        "performance-notes"
+      ]
+    },
+    {
+      "id": "global.output_ceiling",
+      "vstId": 3,
+      "title": "Output Ceiling",
+      "description": "The highest true-peak level the output reaches, -12 to 0 dBTP. The output always ends in a true-peak limiter at this ceiling.",
+      "page": "page.sections",
+      "section": "Stereo & Output",
+      "relatedParameterIds": [
+        "global.output_gain"
+      ],
+      "documentationSectionIds": [
+        "stereo-output",
+        "performance-notes"
+      ]
+    },
+    {
+      "id": "macro.weight",
+      "vstId": 100,
+      "title": "Weight",
+      "description": "A bipolar personality macro, neutral at 50 %. Toward 100 % it raises Depth, Body and Anchor Level (each by up to 56 %); toward 0 % it lowers them by the same amount. It offsets the sound the knobs describe and does not move the knobs.",
+      "page": "page.main",
+      "section": "Macros",
+      "relatedParameterIds": [
+        "core.depth",
+        "core.body",
+        "anchor.level"
+      ],
+      "documentationSectionIds": [
+        "macros",
+        "the-mass"
+      ]
+    },
+    {
+      "id": "macro.dark_bright",
+      "vstId": 101,
+      "title": "Dark/Bright",
+      "description": "A bipolar personality macro, neutral at 50 %. Toward Bright it raises Edge and Spectral Shift (by up to 50 %) and Character Tone (by up to 30 %); toward Dark it lowers them by the same amount. It does not move the knobs.",
+      "page": "page.main",
+      "section": "Macros",
+      "relatedParameterIds": [
+        "core.edge",
+        "core.shift",
+        "character.tone"
+      ],
+      "documentationSectionIds": [
+        "macros",
+        "the-mass"
+      ]
+    },
+    {
+      "id": "macro.tight_loose",
+      "vstId": 102,
+      "title": "Tight/Loose",
+      "description": "The fourth personality macro, neutral at 50 %, in the Core Spectrum section. Toward Tight: shorter attack, decay and release, a harder transient and more compression; toward Loose the reverse. At 100 % the amp times are multiplied by 32 and Transient Attack is lowered by 15 dB.",
+      "page": "page.sections",
+      "section": "Core Spectrum",
+      "relatedParameterIds": [
+        "amp.attack",
+        "amp.decay",
+        "amp.release",
+        "dynamics.transient_attack"
+      ],
+      "documentationSectionIds": [
+        "macros",
+        "core-spectrum"
+      ]
+    },
+    {
+      "id": "macro.clean_violent",
+      "vstId": 103,
+      "title": "Clean/Violent",
+      "description": "A bipolar personality macro, neutral at 50 %. Toward Violent it raises Excitation Mix, Excitation Drive and Character Amount (by up to 50 %) and Harmonic Fold (by up to 50); toward Clean it lowers them by the same amount. It does not move the knobs.",
+      "page": "page.main",
+      "section": "Macros",
+      "relatedParameterIds": [
+        "core.excitation_mix",
+        "core.excitation_drive",
+        "fold.amount",
+        "character.amount"
+      ],
+      "documentationSectionIds": [
+        "macros",
+        "the-mass"
+      ]
+    },
+    {
+      "id": "macro.mass",
+      "vstId": 104,
+      "title": "Mass",
+      "description": "Per endpoint: how heavy the note feels, 0 to 100: above 50 heavier, below 50 lighter, and 50 changes nothing. One knob moves the core Depth and Body, the transient length, the fold, the compression, the Anchor Level and an output trim together. A full sweep is smoothed over 40 ms; the mod wheel and channel pressure add to it while you play.",
+      "page": "page.main",
+      "section": "The Mass",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "dynamics.transient_attack",
+        "dynamics.transient_sustain"
+      ],
+      "documentationSectionIds": [
+        "the-mass",
+        "mass",
+        "performance-notes",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "macro.morph_position",
+      "vstId": 105,
+      "title": "Morph Position",
+      "description": "Moves the sound from endpoint A (0 %) to endpoint B (100 %). Continuous values move smoothly; stepped values change over once, near the middle of the travel. Morph Ramp Time sets how quickly the sound follows a change, and Morph Modulation can move it without changing the saved value.",
+      "page": "page.main",
+      "section": "Bass Morph",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "morph.ramp_time",
+        "morph.mod_source",
+        "morph.mod_amount"
+      ],
+      "documentationSectionIds": [
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "core.depth",
+      "vstId": 200,
+      "title": "Depth",
+      "description": "Per endpoint: how steeply the harmonics fall away above the fundamental, 0 to 100 %. High keeps the energy in the fundamental and is rounder; low spreads it up through the harmonics and is richer.",
+      "page": "page.sections",
+      "section": "Core Spectrum",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "macro.weight",
+        "macro.mass"
+      ],
+      "documentationSectionIds": [
+        "core-spectrum",
+        "the-mass",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "core.body",
+      "vstId": 201,
+      "title": "Body",
+      "description": "Per endpoint: lifts the low harmonics (about 2 to 8) that carry the bass's body and make the note sound full, 0 to 100 %.",
+      "page": "page.sections",
+      "section": "Core Spectrum",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "core.body_curvature",
+        "core.body_emphasis",
+        "core.shift",
+        "macro.weight"
+      ],
+      "documentationSectionIds": [
+        "core-spectrum",
+        "the-mass",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "core.body_curvature",
+      "vstId": 202,
+      "title": "Body Curvature",
+      "description": "Per endpoint: narrows or broadens the region Body lifts, 0 to 100 %.",
+      "page": "page.sections",
+      "section": "Core Spectrum",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "core.body"
+      ],
+      "documentationSectionIds": [
+        "core-spectrum",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "core.body_emphasis",
+      "vstId": 203,
+      "title": "Body Emphasis",
+      "description": "Per endpoint: at 0 % all harmonics sound; toward -100 % the even harmonics fade for a hollower tone.",
+      "page": "page.sections",
+      "section": "Core Spectrum",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "core.body"
+      ],
+      "documentationSectionIds": [
+        "core-spectrum",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "core.edge",
+      "vstId": 204,
+      "title": "Edge",
+      "description": "Per endpoint: lifts the upper harmonics that give the bass its bite, 0 to 100 %.",
+      "page": "page.sections",
+      "section": "Core Spectrum",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "core.shift",
+        "macro.dark_bright"
+      ],
+      "documentationSectionIds": [
+        "core-spectrum",
+        "the-mass",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "core.shift",
+      "vstId": 205,
+      "title": "Spectral Shift",
+      "description": "Per endpoint: moves the Body and Edge regions down (darker) or up (brighter) together, -100 to +100 %; the centre is no change.",
+      "page": "page.sections",
+      "section": "Core Spectrum",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "core.body",
+        "core.edge",
+        "macro.dark_bright"
+      ],
+      "documentationSectionIds": [
+        "core-spectrum",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "core.excitation_mix",
+      "vstId": 206,
+      "title": "Excitation Mix",
+      "description": "Per endpoint: blends the driven excitation into the clean tone, 0 to 100 %; 0 is clean.",
+      "page": "page.sections",
+      "section": "Excitation & Fold",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "core.excitation_drive",
+        "macro.clean_violent"
+      ],
+      "documentationSectionIds": [
+        "excitation-fold",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "core.excitation_drive",
+      "vstId": 207,
+      "title": "Excitation Drive",
+      "description": "Per endpoint: how hard the excitation stage is driven, 0 to 100 %.",
+      "page": "page.sections",
+      "section": "Excitation & Fold",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "core.excitation_mix",
+        "core.excitation_asymmetry",
+        "macro.clean_violent"
+      ],
+      "documentationSectionIds": [
+        "excitation-fold",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "core.excitation_asymmetry",
+      "vstId": 208,
+      "title": "Excitation Asymmetry",
+      "description": "Per endpoint: biases the drive for uneven, even-harmonic grit, 0 to 100 %.",
+      "page": "page.sections",
+      "section": "Excitation & Fold",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "core.excitation_drive"
+      ],
+      "documentationSectionIds": [
+        "excitation-fold",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "core.stiffness",
+      "vstId": 209,
+      "title": "Stiffness",
+      "description": "Per endpoint: bends the upper harmonics sharp of the harmonic series, as a stiff string or a metal bar does, for a metallic, bell-edged bass. Higher notes are stiffer, as on a piano; 0 keeps the exact series.",
+      "page": "page.sections",
+      "section": "Core Spectrum",
+      "relatedParameterIds": [
+        "morph.edit_target"
+      ],
+      "documentationSectionIds": [
+        "core-spectrum",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "core.phase",
+      "vstId": 210,
+      "title": "Phase",
+      "description": "Per endpoint: turns the upper harmonics against the fundamental. The clean tone hardly changes, but the waveform grows peakier, so Harmonic Fold and Character bite harder. 0 is the smoothest; a change on a held note glides over at most 100 ms.",
+      "page": "page.sections",
+      "section": "Core Spectrum",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "fold.amount",
+        "character.type"
+      ],
+      "documentationSectionIds": [
+        "core-spectrum",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "anchor.waveform",
+      "vstId": 300,
+      "title": "Anchor Waveform",
+      "description": "Per endpoint: the shape of the sub tone: Sine, Triangle, Rounded Sine, Asymmetric Sine or Octave Down. It is the Main page's CHARACTER menu, not the Character colouring stage.",
+      "page": "page.sections",
+      "section": "Sub Anchor",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "anchor.level",
+        "character.type"
+      ],
+      "documentationSectionIds": [
+        "sub-anchor",
+        "the-anchor",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "anchor.mode",
+      "vstId": 301,
+      "title": "Anchor Mode",
+      "description": "Per endpoint: how the sub tone tracks the note. Lock holds it steady on the played pitch; Follow tracks the Mass's pitch, so the Drop and the glide move it too; Punch adds Punch Boost to the start of each note for Punch Time; Ghost dips it at the start of each note for Ghost Time, a kick-like thump.",
+      "page": "page.sections",
+      "section": "Sub Anchor",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "anchor.punch_boost",
+        "anchor.punch_time",
+        "anchor.ghost_time",
+        "drop.amount"
+      ],
+      "documentationSectionIds": [
+        "sub-anchor",
+        "the-anchor",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "anchor.level",
+      "vstId": 302,
+      "title": "Anchor Level",
+      "description": "Per endpoint: how loud the stable sub tone under the Mass is, 0 to 100 %. Weight and Mass both reach it, so the balance between the two parts moves with them.",
+      "page": "page.sections",
+      "section": "Sub Anchor",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "macro.weight",
+        "macro.mass"
+      ],
+      "documentationSectionIds": [
+        "sub-anchor",
+        "the-anchor",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "anchor.punch_boost",
+      "vstId": 303,
+      "title": "Punch Boost",
+      "description": "Per endpoint: extra sub level at the note start in Punch mode, 0 to 12 dB.",
+      "page": "page.sections",
+      "section": "Sub Anchor",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "anchor.mode",
+        "anchor.punch_time"
+      ],
+      "documentationSectionIds": [
+        "sub-anchor",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "anchor.punch_time",
+      "vstId": 304,
+      "title": "Punch Time",
+      "description": "Per endpoint: how long the Punch boost lasts, 5 to 250 ms.",
+      "page": "page.sections",
+      "section": "Sub Anchor",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "anchor.mode",
+        "anchor.punch_boost"
+      ],
+      "documentationSectionIds": [
+        "sub-anchor",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "anchor.ghost_time",
+      "vstId": 305,
+      "title": "Ghost Time",
+      "description": "Per endpoint: the timing of the dip in Ghost mode, 1 to 100 ms.",
+      "page": "page.sections",
+      "section": "Sub Anchor",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "anchor.mode"
+      ],
+      "documentationSectionIds": [
+        "sub-anchor",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "anchor.fold_feed",
+      "vstId": 306,
+      "title": "Anchor Fold Feed",
+      "description": "Per endpoint: sends the sub tone into Harmonic Fold, the one route by which the Anchor reaches a nonlinear stage. At 0 the fold never touches the Anchor; turned up, the sub tone itself is folded with the Mass.",
+      "page": "page.sections",
+      "section": "Sub Anchor",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "fold.amount"
+      ],
+      "documentationSectionIds": [
+        "sub-anchor",
+        "signal-flow",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "drop.amount",
+      "vstId": 400,
+      "title": "Drop Amount",
+      "description": "Per endpoint: how far the pitch falls into each note, 0 to 48 semitones: each note starts this many semitones above its pitch and falls onto it.",
+      "page": "page.sections",
+      "section": "Pitch & Envelopes",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "drop.time",
+        "drop.shape",
+        "drop.rebound",
+        "anchor.mode"
+      ],
+      "documentationSectionIds": [
+        "pitch-envelopes",
+        "the-mass",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "drop.time",
+      "vstId": 401,
+      "title": "Drop Time",
+      "description": "Per endpoint: how long the pitch drop takes, 1 to 4000 ms.",
+      "page": "page.sections",
+      "section": "Pitch & Envelopes",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "drop.amount"
+      ],
+      "documentationSectionIds": [
+        "pitch-envelopes",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "drop.shape",
+      "vstId": 402,
+      "title": "Drop Shape",
+      "description": "Per endpoint: the curve of the pitch drop, 0 to 100 %.",
+      "page": "page.sections",
+      "section": "Pitch & Envelopes",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "drop.amount"
+      ],
+      "documentationSectionIds": [
+        "pitch-envelopes",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "drop.rebound",
+      "vstId": 403,
+      "title": "Drop Rebound",
+      "description": "Per endpoint: how much the pitch overshoots and settles at the end of the drop, 0 to 100 %.",
+      "page": "page.sections",
+      "section": "Pitch & Envelopes",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "drop.amount"
+      ],
+      "documentationSectionIds": [
+        "pitch-envelopes",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "note.mono_priority",
+      "vstId": 410,
+      "title": "Mono Priority",
+      "description": "Which held note sounds in Mono: Last, Low or High.",
+      "page": "page.sections",
+      "section": "Pitch & Envelopes",
+      "relatedParameterIds": [
+        "global.voice_mode"
+      ],
+      "documentationSectionIds": [
+        "pitch-envelopes"
+      ]
+    },
+    {
+      "id": "note.legato",
+      "vstId": 411,
+      "title": "Legato",
+      "description": "Off or On. On lets overlapping notes glide without restarting the envelope.",
+      "page": "page.sections",
+      "section": "Pitch & Envelopes",
+      "relatedParameterIds": [
+        "note.portamento",
+        "note.portamento_mode"
+      ],
+      "documentationSectionIds": [
+        "pitch-envelopes"
+      ]
+    },
+    {
+      "id": "note.portamento",
+      "vstId": 412,
+      "title": "Portamento",
+      "description": "The glide time between notes in Mono, 0 to 10 000 ms: the GLIDE knob in the header, visible on every page. Its readout's unit follows Glide Mode.",
+      "section": "Header",
+      "relatedParameterIds": [
+        "note.glide_mode",
+        "note.portamento_mode",
+        "note.legato"
+      ],
+      "documentationSectionIds": [
+        "header-controls",
+        "pitch-envelopes"
+      ]
+    },
+    {
+      "id": "note.portamento_mode",
+      "vstId": 413,
+      "title": "Portamento Mode",
+      "description": "Always glides on every note; Legato Only glides only between overlapping notes.",
+      "page": "page.sections",
+      "section": "Pitch & Envelopes",
+      "relatedParameterIds": [
+        "note.portamento"
+      ],
+      "documentationSectionIds": [
+        "pitch-envelopes"
+      ]
+    },
+    {
+      "id": "note.glide_mode",
+      "vstId": 414,
+      "title": "Glide Mode",
+      "description": "How the glide is timed: Constant Time, Constant Rate or Quantized. The GLIDE readout's unit follows it.",
+      "page": "page.sections",
+      "section": "Pitch & Envelopes",
+      "relatedParameterIds": [
+        "note.portamento"
+      ],
+      "documentationSectionIds": [
+        "pitch-envelopes",
+        "header-controls"
+      ]
+    },
+    {
+      "id": "note.memory",
+      "vstId": 415,
+      "title": "Note Memory",
+      "description": "What carries over from one note to the next in Mono. Always Retrigger restarts the note from the start every time; Legato carries the phase on across overlapping notes; Envelope Retrigger restarts the envelope but not the oscillator; Oscillator Continuous lets the oscillator run on through every note.",
+      "page": "page.sections",
+      "section": "Pitch & Envelopes",
+      "relatedParameterIds": [
+        "note.retrigger"
+      ],
+      "documentationSectionIds": [
+        "pitch-envelopes"
+      ]
+    },
+    {
+      "id": "note.retrigger",
+      "vstId": 416,
+      "title": "Note Retrigger",
+      "description": "Reset restarts the note's movement; Continue carries it on.",
+      "page": "page.sections",
+      "section": "Pitch & Envelopes",
+      "relatedParameterIds": [
+        "note.memory"
+      ],
+      "documentationSectionIds": [
+        "pitch-envelopes"
+      ]
+    },
+    {
+      "id": "note.pitch_bend_range",
+      "vstId": 417,
+      "title": "Pitch Bend Range",
+      "description": "The bend wheel range, 0 to 24 semitones.",
+      "page": "page.sections",
+      "section": "Pitch & Envelopes",
+      "documentationSectionIds": [
+        "pitch-envelopes",
+        "performance-notes"
+      ]
+    },
+    {
+      "id": "amp.attack",
+      "vstId": 420,
+      "title": "Attack",
+      "description": "Per endpoint: the amp envelope's time to full level, 0.1 to 10 000 ms. The amp envelope is one per voice and shapes the Mass and the Anchor together.",
+      "page": "page.sections",
+      "section": "Pitch & Envelopes",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "amp.attack_curve",
+        "macro.tight_loose"
+      ],
+      "documentationSectionIds": [
+        "pitch-envelopes",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "amp.decay",
+      "vstId": 421,
+      "title": "Decay",
+      "description": "Per endpoint: the amp envelope's time to fall to the Sustain level, 0.1 to 10 000 ms.",
+      "page": "page.sections",
+      "section": "Pitch & Envelopes",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "amp.sustain",
+        "amp.decay_curve",
+        "macro.tight_loose"
+      ],
+      "documentationSectionIds": [
+        "pitch-envelopes",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "amp.sustain",
+      "vstId": 422,
+      "title": "Sustain",
+      "description": "Per endpoint: the level the amp envelope holds while the key is down, 0 to 100 %.",
+      "page": "page.sections",
+      "section": "Pitch & Envelopes",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "amp.decay"
+      ],
+      "documentationSectionIds": [
+        "pitch-envelopes",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "amp.release",
+      "vstId": 423,
+      "title": "Release",
+      "description": "Per endpoint: the amp envelope's time to silence after the key is released, 0.1 to 10 000 ms. The reported tail follows the longer of the two endpoints' Release.",
+      "page": "page.sections",
+      "section": "Pitch & Envelopes",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "amp.release_curve",
+        "macro.tight_loose"
+      ],
+      "documentationSectionIds": [
+        "pitch-envelopes",
+        "performance-notes",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "amp.attack_curve",
+      "vstId": 424,
+      "title": "Attack Curve",
+      "description": "Per endpoint: bends the attack segment of the amp envelope, -100 to +100 %.",
+      "page": "page.sections",
+      "section": "Pitch & Envelopes",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "amp.attack"
+      ],
+      "documentationSectionIds": [
+        "pitch-envelopes",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "amp.decay_curve",
+      "vstId": 425,
+      "title": "Decay Curve",
+      "description": "Per endpoint: bends the decay segment of the amp envelope, -100 to +100 %.",
+      "page": "page.sections",
+      "section": "Pitch & Envelopes",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "amp.decay"
+      ],
+      "documentationSectionIds": [
+        "pitch-envelopes",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "amp.release_curve",
+      "vstId": 426,
+      "title": "Release Curve",
+      "description": "Per endpoint: bends the release segment of the amp envelope, -100 to +100 %.",
+      "page": "page.sections",
+      "section": "Pitch & Envelopes",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "amp.release"
+      ],
+      "documentationSectionIds": [
+        "pitch-envelopes",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "fold.amount",
+      "vstId": 500,
+      "title": "Harmonic Fold",
+      "description": "Per endpoint: folds the waveform back on itself to grow new harmonics, 0 to 100; 0 is clean. It is the FOLD knob of the Main page and appears in Core Spectrum and in Excitation & Fold; all three are the same parameter.",
+      "page": "page.sections",
+      "section": "Core Spectrum",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "anchor.fold_feed",
+        "macro.clean_violent"
+      ],
+      "documentationSectionIds": [
+        "core-spectrum",
+        "excitation-fold",
+        "the-mass",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "fold.shape",
+      "vstId": 501,
+      "title": "Shape",
+      "description": "Per endpoint: morphs the curve of the shaping stage, 0 to 100 %.",
+      "page": "page.sections",
+      "section": "Shape & Character",
+      "relatedParameterIds": [
+        "morph.edit_target"
+      ],
+      "documentationSectionIds": [
+        "shape-character",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "character.type",
+      "vstId": 600,
+      "title": "Character",
+      "description": "Per endpoint: the type of colouring stage: Tube, Wavefold, Rectify, Bite, Crush or Fracture. In the Wide image mode it adds a small offset between the two channels. It is not the Main page's CHARACTER menu, which is Anchor Waveform.",
+      "page": "page.sections",
+      "section": "Shape & Character",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "character.amount",
+        "character.tone",
+        "anchor.waveform",
+        "field.image_mode"
+      ],
+      "documentationSectionIds": [
+        "shape-character",
+        "the-anchor",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "character.amount",
+      "vstId": 601,
+      "title": "Character Amount",
+      "description": "Per endpoint: how much of the Character stage is heard, 0 to 100 %.",
+      "page": "page.sections",
+      "section": "Shape & Character",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "character.type",
+        "macro.clean_violent"
+      ],
+      "documentationSectionIds": [
+        "shape-character",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "character.tone",
+      "vstId": 602,
+      "title": "Character Tone",
+      "description": "Per endpoint: darkens or brightens the Character stage, 0 to 100 %.",
+      "page": "page.sections",
+      "section": "Shape & Character",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "character.type",
+        "macro.dark_bright"
+      ],
+      "documentationSectionIds": [
+        "shape-character",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "dynamics.transient_attack",
+      "vstId": 700,
+      "title": "Transient Attack",
+      "description": "Per endpoint: boosts or softens the start of each note, -12 to +12 dB, in the dynamics stage that Mass also drives.",
+      "page": "page.sections",
+      "section": "Mass",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "dynamics.transient_sustain",
+        "macro.mass",
+        "macro.tight_loose"
+      ],
+      "documentationSectionIds": [
+        "mass",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "dynamics.transient_sustain",
+      "vstId": 701,
+      "title": "Transient Sustain",
+      "description": "Per endpoint: boosts or softens the body that follows the start of each note, -12 to +12 dB, in the dynamics stage that Mass also drives.",
+      "page": "page.sections",
+      "section": "Mass",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "dynamics.transient_attack",
+        "macro.mass"
+      ],
+      "documentationSectionIds": [
+        "mass",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "field.image_mode",
+      "vstId": 800,
+      "title": "Image Mode",
+      "description": "Per endpoint: Solid is mono, Spread widens above the crossover, Wide also adds the Character offsets. In every mode the band below the crossover stays centred and the Anchor is identical in both channels.",
+      "page": "page.sections",
+      "section": "Stereo & Output",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "field.spread",
+        "field.crossover"
+      ],
+      "documentationSectionIds": [
+        "stereo-output",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "field.spread",
+      "vstId": 801,
+      "title": "Spread",
+      "description": "Per endpoint: the overall stereo width above the crossover, 0 to 100 %.",
+      "page": "page.sections",
+      "section": "Stereo & Output",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "field.image_mode",
+        "field.crossover"
+      ],
+      "documentationSectionIds": [
+        "stereo-output",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "field.gravity",
+      "vstId": 802,
+      "title": "Gravity",
+      "description": "Per endpoint: how far below the crossover the width begins, 0 to 100 %. At 0 the width reaches lowest.",
+      "page": "page.sections",
+      "section": "Stereo & Output",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "field.crossover"
+      ],
+      "documentationSectionIds": [
+        "stereo-output",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "field.crossover",
+      "vstId": 803,
+      "title": "Crossover",
+      "description": "Per endpoint: the frequency below which the bass stays centred, 60 to 250 Hz.",
+      "page": "page.sections",
+      "section": "Stereo & Output",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "field.gravity",
+        "field.spread"
+      ],
+      "documentationSectionIds": [
+        "stereo-output",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "field.curve",
+      "vstId": 804,
+      "title": "Curve",
+      "description": "Per endpoint: how quickly the width rises between the low and high knees, 0 to 100 %.",
+      "page": "page.sections",
+      "section": "Stereo & Output",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "field.spread"
+      ],
+      "documentationSectionIds": [
+        "stereo-output",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "field.motion_depth",
+      "vstId": 805,
+      "title": "Field Motion Depth",
+      "description": "Per endpoint: how much the width moves over time, 0 to 100 %.",
+      "page": "page.sections",
+      "section": "Stereo & Output",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "field.motion_rate",
+        "field.motion_source"
+      ],
+      "documentationSectionIds": [
+        "stereo-output",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "field.motion_rate",
+      "vstId": 806,
+      "title": "Field Motion Rate",
+      "description": "Per endpoint: the speed of the width movement, 0 to 100 %.",
+      "page": "page.sections",
+      "section": "Stereo & Output",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "field.motion_depth"
+      ],
+      "documentationSectionIds": [
+        "stereo-output",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "field.motion_source",
+      "vstId": 807,
+      "title": "Field Motion Source",
+      "description": "Per endpoint: what moves the width: Drift wanders, Cycle repeats.",
+      "page": "page.sections",
+      "section": "Stereo & Output",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "field.motion_depth"
+      ],
+      "documentationSectionIds": [
+        "stereo-output",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "field.sync",
+      "vstId": 808,
+      "title": "Field Sync",
+      "description": "Per endpoint: Off or On. On locks the width movement to the host tempo.",
+      "page": "page.sections",
+      "section": "Stereo & Output",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "field.sync_rate"
+      ],
+      "documentationSectionIds": [
+        "stereo-output",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "field.sync_rate",
+      "vstId": 809,
+      "title": "Field Sync Rate",
+      "description": "Per endpoint: the note value of the synced width movement. Synced rates above 1 Hz fold into 0.5 to 1 Hz.",
+      "page": "page.sections",
+      "section": "Stereo & Output",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "field.sync"
+      ],
+      "documentationSectionIds": [
+        "stereo-output",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "motion.source",
+      "vstId": 900,
+      "title": "Motion Source",
+      "description": "Per endpoint: what moves the sound: Off, Env (an envelope), Cycle (a repeating cycle) or Drift (a random drift), one source per voice aimed at Motion Target. Nothing moves until Motion Amount is set away from 0. It is the MOTION selector of the Main page.",
+      "page": "page.modulation",
+      "section": "Motion",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "motion.target",
+        "motion.amount"
+      ],
+      "documentationSectionIds": [
+        "the-modulation-tab",
+        "the-mass",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "motion.target",
+      "vstId": 901,
+      "title": "Motion Target",
+      "description": "Per endpoint: what Motion moves: Mass, Depth, Body, Edge or Shift.",
+      "page": "page.modulation",
+      "section": "Motion",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "motion.source",
+        "motion.amount"
+      ],
+      "documentationSectionIds": [
+        "the-modulation-tab",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "motion.amount",
+      "vstId": 902,
+      "title": "Motion Amount",
+      "description": "Per endpoint: how far and in which direction Motion moves its target, -100 to +100 %. At 0 Motion does nothing, whatever the source.",
+      "page": "page.modulation",
+      "section": "Motion",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "motion.source",
+        "motion.target",
+        "motion.depth"
+      ],
+      "documentationSectionIds": [
+        "the-modulation-tab",
+        "tips-tricks",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "motion.depth",
+      "vstId": 903,
+      "title": "Motion Depth",
+      "description": "Per endpoint: the overall Motion depth, 0 to 100 %.",
+      "page": "page.modulation",
+      "section": "Motion",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "motion.amount"
+      ],
+      "documentationSectionIds": [
+        "the-modulation-tab",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "motion.cycle_rate",
+      "vstId": 904,
+      "title": "Cycle Rate",
+      "description": "Per endpoint: the speed of the Cycle source, 0.01 to 20 Hz.",
+      "page": "page.modulation",
+      "section": "Motion",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "motion.cycle_sync"
+      ],
+      "documentationSectionIds": [
+        "the-modulation-tab",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "motion.cycle_shape",
+      "vstId": 905,
+      "title": "Cycle Shape",
+      "description": "Per endpoint: the waveform of the Cycle source: Sine, Triangle, Sawtooth, Square, S&H or Smooth Random.",
+      "page": "page.modulation",
+      "section": "Motion",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "motion.cycle_rate"
+      ],
+      "documentationSectionIds": [
+        "the-modulation-tab",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "motion.cycle_sync",
+      "vstId": 906,
+      "title": "Cycle Sync",
+      "description": "Per endpoint: Off or On. On locks the Cycle to the host tempo.",
+      "page": "page.modulation",
+      "section": "Motion",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "motion.cycle_sync_rate",
+        "motion.cycle_rate"
+      ],
+      "documentationSectionIds": [
+        "the-modulation-tab",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "motion.cycle_sync_rate",
+      "vstId": 907,
+      "title": "Cycle Sync Rate",
+      "description": "Per endpoint: the note value of the synced Cycle.",
+      "page": "page.modulation",
+      "section": "Motion",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "motion.cycle_sync"
+      ],
+      "documentationSectionIds": [
+        "the-modulation-tab",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "motion.cycle_phase",
+      "vstId": 908,
+      "title": "Cycle Phase",
+      "description": "Per endpoint: the start phase of the Cycle, 0 to 360 degrees.",
+      "page": "page.modulation",
+      "section": "Motion",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "motion.cycle_retrigger"
+      ],
+      "documentationSectionIds": [
+        "the-modulation-tab",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "motion.cycle_retrigger",
+      "vstId": 909,
+      "title": "Cycle Retrigger",
+      "description": "Per endpoint: Off or On. On restarts the Cycle on each note.",
+      "page": "page.modulation",
+      "section": "Motion",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "motion.cycle_phase"
+      ],
+      "documentationSectionIds": [
+        "the-modulation-tab",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "motion.cycle_fade_in",
+      "vstId": 910,
+      "title": "Cycle Fade-In",
+      "description": "Per endpoint: the time for the Cycle to reach full depth, 0 to 5000 ms.",
+      "page": "page.modulation",
+      "section": "Motion",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "motion.cycle_rate"
+      ],
+      "documentationSectionIds": [
+        "the-modulation-tab",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "motion.polarity",
+      "vstId": 911,
+      "title": "Motion Polarity",
+      "description": "Per endpoint: Bipolar or Unipolar. A Bipolar Env rests at minus the amount between notes; a Unipolar one rests at the set value.",
+      "page": "page.modulation",
+      "section": "Motion",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "motion.amount"
+      ],
+      "documentationSectionIds": [
+        "the-modulation-tab",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "motion.drift_smoothness",
+      "vstId": 912,
+      "title": "Drift Smoothness",
+      "description": "Per endpoint: how smoothly the Drift source wanders, 0 to 100 %.",
+      "page": "page.modulation",
+      "section": "Motion",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "motion.source"
+      ],
+      "documentationSectionIds": [
+        "the-modulation-tab",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "motion.env_attack",
+      "vstId": 913,
+      "title": "Env Attack",
+      "description": "Per endpoint: the rise time of the Env source, 0.1 to 10 000 ms.",
+      "page": "page.modulation",
+      "section": "Motion",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "motion.env_decay"
+      ],
+      "documentationSectionIds": [
+        "the-modulation-tab",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "motion.env_decay",
+      "vstId": 914,
+      "title": "Env Decay",
+      "description": "Per endpoint: the fall time of the Env source, 0.1 to 10 000 ms.",
+      "page": "page.modulation",
+      "section": "Motion",
+      "relatedParameterIds": [
+        "morph.edit_target",
+        "motion.env_attack"
+      ],
+      "documentationSectionIds": [
+        "the-modulation-tab",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "morph.anchor_mode",
+      "vstId": 1000,
+      "title": "Anchor Morph Mode",
+      "description": "How the Anchor takes part in the morph. Hold keeps endpoint A's Anchor all the way to B; Blend moves it with the morph, like everything else; Yield keeps A's Anchor for most of the travel and hands over to B's late. It is the MORPH BEHAVIOUR menu of the Main page, and appears in Sub Anchor and Morph Behaviour.",
+      "page": "page.sections",
+      "section": "Sub Anchor",
+      "relatedParameterIds": [
+        "macro.morph_position",
+        "anchor.level"
+      ],
+      "documentationSectionIds": [
+        "bass-morph",
+        "sub-anchor",
+        "morph-behaviour",
+        "the-anchor"
+      ]
+    },
+    {
+      "id": "morph.edit_target",
+      "vstId": 1001,
+      "title": "Edit Target",
+      "description": "Which endpoint, A or B, the sound parameters show and write. Switching it never changes the sound. Host automation of a sound parameter writes the endpoint Edit Target selects at playback. Edit Target is not automatable and is saved with the project; COMPARE A or B also switches it to that side.",
+      "page": "page.main",
+      "section": "Bass Morph",
+      "relatedParameterIds": [
+        "macro.morph_position"
+      ],
+      "documentationSectionIds": [
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "morph.ramp_time",
+      "vstId": 1002,
+      "title": "Morph Ramp Time",
+      "description": "How quickly the sound follows a change of Morph Position, 5 to 2000 ms, including the movement of Morph Modulation: a full A-to-B move takes at least this long.",
+      "page": "page.sections",
+      "section": "Morph Behaviour",
+      "relatedParameterIds": [
+        "macro.morph_position",
+        "morph.mod_source"
+      ],
+      "documentationSectionIds": [
+        "morph-behaviour",
+        "morph-modulation"
+      ]
+    },
+    {
+      "id": "morph.mod_source",
+      "vstId": 1003,
+      "title": "Morph Mod Source",
+      "description": "What moves the morph by itself: Off, Envelope, Cycle, Velocity or Mod Wheel. One source shared by every voice; it moves Morph Position without changing the saved value. With Mod Wheel and a non-zero Morph Mod Amount the wheel moves the morph and stops pushing Mass. Also MORPH MOD on the Main page.",
+      "page": "page.modulation",
+      "section": "Morph Modulation",
+      "relatedParameterIds": [
+        "morph.mod_amount",
+        "macro.morph_position",
+        "macro.mass"
+      ],
+      "documentationSectionIds": [
+        "morph-modulation",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "morph.mod_amount",
+      "vstId": 1004,
+      "title": "Morph Mod Amount",
+      "description": "How far and in which direction the source moves the morph, -100 to +100 %: the morph travels toward Morph Position plus Amount times the source, held inside 0 to 100 %. A positive Amount pushes toward B, a negative one pulls back toward A. Also MORPH MOD on the Main page.",
+      "page": "page.modulation",
+      "section": "Morph Modulation",
+      "relatedParameterIds": [
+        "morph.mod_source",
+        "macro.morph_position"
+      ],
+      "documentationSectionIds": [
+        "morph-modulation",
+        "bass-morph"
+      ]
+    },
+    {
+      "id": "morph.mod_attack",
+      "vstId": 1005,
+      "title": "Morph Env Attack",
+      "description": "The rise time of the morph envelope after each note starts, 0.1 to 10 000 ms. The envelope restarts from 0 on every note-on the instrument accepts and has no release.",
+      "page": "page.modulation",
+      "section": "Morph Modulation",
+      "relatedParameterIds": [
+        "morph.mod_decay",
+        "morph.mod_sustain"
+      ],
+      "documentationSectionIds": [
+        "morph-modulation"
+      ]
+    },
+    {
+      "id": "morph.mod_decay",
+      "vstId": 1006,
+      "title": "Morph Env Decay",
+      "description": "The fall time of the morph envelope, 0.1 to 10 000 ms, for a full 100 % to 0 % fall; it stops early at the Sustain level.",
+      "page": "page.modulation",
+      "section": "Morph Modulation",
+      "relatedParameterIds": [
+        "morph.mod_attack",
+        "morph.mod_sustain"
+      ],
+      "documentationSectionIds": [
+        "morph-modulation"
+      ]
+    },
+    {
+      "id": "morph.mod_sustain",
+      "vstId": 1007,
+      "title": "Morph Env Sustain",
+      "description": "The level the morph envelope rests at until the next note, 0 to 100 %.",
+      "page": "page.modulation",
+      "section": "Morph Modulation",
+      "relatedParameterIds": [
+        "morph.mod_decay"
+      ],
+      "documentationSectionIds": [
+        "morph-modulation"
+      ]
+    },
+    {
+      "id": "morph.mod_cycle_shape",
+      "vstId": 1008,
+      "title": "Morph Cycle Shape",
+      "description": "The waveform of the morph Cycle: Sine, Triangle, Sawtooth, Square, S&H or Smooth Random. The morph Cycle is free-running: no note restarts it.",
+      "page": "page.modulation",
+      "section": "Morph Modulation",
+      "relatedParameterIds": [
+        "morph.mod_cycle_rate"
+      ],
+      "documentationSectionIds": [
+        "morph-modulation"
+      ]
+    },
+    {
+      "id": "morph.mod_cycle_rate",
+      "vstId": 1009,
+      "title": "Morph Cycle Rate",
+      "description": "The speed of the morph Cycle when Morph Cycle Sync is Off, 0.01 to 20 Hz.",
+      "page": "page.modulation",
+      "section": "Morph Modulation",
+      "relatedParameterIds": [
+        "morph.mod_cycle_sync"
+      ],
+      "documentationSectionIds": [
+        "morph-modulation"
+      ]
+    },
+    {
+      "id": "morph.mod_cycle_sync",
+      "vstId": 1010,
+      "title": "Morph Cycle Sync",
+      "description": "Off or On. On locks the morph Cycle to the host tempo at Morph Cycle Sync Rate, and Morph Cycle Rate is not used.",
+      "page": "page.modulation",
+      "section": "Morph Modulation",
+      "relatedParameterIds": [
+        "morph.mod_cycle_sync_rate",
+        "morph.mod_cycle_rate"
+      ],
+      "documentationSectionIds": [
+        "morph-modulation"
+      ]
+    },
+    {
+      "id": "morph.mod_cycle_sync_rate",
+      "vstId": 1011,
+      "title": "Morph Cycle Sync Rate",
+      "description": "The note value of one synced morph Cycle, 1/64T to 4/1D.",
+      "page": "page.modulation",
+      "section": "Morph Modulation",
+      "relatedParameterIds": [
+        "morph.mod_cycle_sync"
+      ],
+      "documentationSectionIds": [
+        "morph-modulation"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "id": "page.main",
+      "name": "MAIN",
+      "parameterIds": [
+        "core.depth",
+        "core.body",
+        "core.edge",
+        "fold.amount",
+        "macro.mass",
+        "drop.amount",
+        "macro.weight",
+        "macro.dark_bright",
+        "macro.clean_violent",
+        "motion.source",
+        "anchor.level",
+        "anchor.waveform",
+        "morph.anchor_mode",
+        "macro.morph_position",
+        "morph.edit_target",
+        "morph.mod_source",
+        "morph.mod_amount"
+      ],
+      "description": "The playing surface: THE MASS (the live harmonic display, six large knobs and the macros), THE ANCHOR and BASS MORPH. The header above it, with Voice Mode and the GLIDE knob, is shown on every page.",
+      "documentationSectionIds": [
+        "the-main-page",
+        "interface-overview"
+      ]
+    },
+    {
+      "id": "page.advanced",
+      "name": "ADVANCED",
+      "parameterIds": [],
+      "description": "Every parameter, in three tabs: SECTIONS, MODULATION and SETTINGS. Its parameters are listed by those tabs.",
+      "documentationSectionIds": [
+        "the-advanced-page",
+        "interface-overview"
+      ]
+    },
+    {
+      "id": "page.sections",
+      "name": "SECTIONS",
+      "parameterIds": [
+        "global.output_gain",
+        "global.polyphony",
+        "global.output_ceiling",
+        "macro.tight_loose",
+        "core.depth",
+        "core.body",
+        "core.body_curvature",
+        "core.body_emphasis",
+        "core.edge",
+        "core.shift",
+        "core.excitation_mix",
+        "core.excitation_drive",
+        "core.excitation_asymmetry",
+        "core.stiffness",
+        "core.phase",
+        "anchor.waveform",
+        "anchor.mode",
+        "anchor.level",
+        "anchor.punch_boost",
+        "anchor.punch_time",
+        "anchor.ghost_time",
+        "anchor.fold_feed",
+        "drop.amount",
+        "drop.time",
+        "drop.shape",
+        "drop.rebound",
+        "note.mono_priority",
+        "note.legato",
+        "note.portamento_mode",
+        "note.glide_mode",
+        "note.memory",
+        "note.retrigger",
+        "note.pitch_bend_range",
+        "amp.attack",
+        "amp.decay",
+        "amp.sustain",
+        "amp.release",
+        "amp.attack_curve",
+        "amp.decay_curve",
+        "amp.release_curve",
+        "fold.amount",
+        "fold.shape",
+        "character.type",
+        "character.amount",
+        "character.tone",
+        "dynamics.transient_attack",
+        "dynamics.transient_sustain",
+        "field.image_mode",
+        "field.spread",
+        "field.gravity",
+        "field.crossover",
+        "field.curve",
+        "field.motion_depth",
+        "field.motion_rate",
+        "field.motion_source",
+        "field.sync",
+        "field.sync_rate",
+        "morph.anchor_mode",
+        "morph.ramp_time"
+      ],
+      "description": "The SECTIONS tab of the Advanced page: Core Spectrum, Excitation & Fold, Shape & Character, Mass, Sub Anchor, Stereo & Output, Pitch & Envelopes and Morph Behaviour.",
+      "documentationSectionIds": [
+        "the-advanced-page"
+      ],
+      "parentPageId": "page.advanced"
+    },
+    {
+      "id": "page.modulation",
+      "name": "MODULATION",
+      "parameterIds": [
+        "motion.source",
+        "motion.target",
+        "motion.amount",
+        "motion.depth",
+        "motion.cycle_rate",
+        "motion.cycle_shape",
+        "motion.cycle_sync",
+        "motion.cycle_sync_rate",
+        "motion.cycle_phase",
+        "motion.cycle_retrigger",
+        "motion.cycle_fade_in",
+        "motion.polarity",
+        "motion.drift_smoothness",
+        "motion.env_attack",
+        "motion.env_decay",
+        "morph.mod_source",
+        "morph.mod_amount",
+        "morph.mod_attack",
+        "morph.mod_decay",
+        "morph.mod_sustain",
+        "morph.mod_cycle_shape",
+        "morph.mod_cycle_rate",
+        "morph.mod_cycle_sync",
+        "morph.mod_cycle_sync_rate"
+      ],
+      "description": "The MODULATION tab of the Advanced page: the Motion source in full (SOURCE, CYCLE and ENV & DRIFT) and the nine Morph Modulation controls.",
+      "documentationSectionIds": [
+        "the-modulation-tab",
+        "morph-modulation"
+      ],
+      "parentPageId": "page.advanced"
+    },
+    {
+      "id": "page.settings",
+      "name": "SETTINGS",
+      "parameterIds": [],
+      "description": "The SETTINGS tab of the Advanced page: the second zoom selector and a note about the harmonic displays. It holds no parameter.",
+      "documentationSectionIds": [
+        "the-settings-tab"
+      ],
+      "parentPageId": "page.advanced"
+    }
+  ],
+  "features": [
+    {
+      "id": "feature.macros",
+      "name": "Macros",
+      "description": "Four bipolar personality macros, Weight, Dark/Bright, Tight/Loose and Clean/Violent, neutral at 50 %. A macro offsets the sound the knobs describe without moving the knobs, travelling from what the knobs set; a ring on each knob it reaches shows where it has taken that parameter.",
+      "relatedParameterIds": [
+        "macro.weight",
+        "macro.dark_bright",
+        "macro.tight_loose",
+        "macro.clean_violent"
+      ],
+      "relatedPageIds": [
+        "page.main",
+        "page.sections"
+      ],
+      "documentationSectionIds": [
+        "macros",
+        "tips-tricks"
+      ]
+    },
+    {
+      "id": "feature.the_mass",
+      "name": "The Mass",
+      "description": "The harmonic body of each note, the upper half of the Main page: the live harmonic display, the Depth, Body, Edge, Harmonic Fold, Mass and Drop Amount knobs, and the macros. The Mass knob is the instrument's own law: one knob makes the note heavier or lighter, with 50 as neutral.",
+      "relatedParameterIds": [
+        "core.depth",
+        "core.body",
+        "core.edge",
+        "fold.amount",
+        "macro.mass",
+        "drop.amount",
+        "motion.source"
+      ],
+      "relatedPageIds": [
+        "page.main"
+      ],
+      "documentationSectionIds": [
+        "the-mass",
+        "introduction"
+      ]
+    },
+    {
+      "id": "feature.the_anchor",
+      "name": "The Anchor",
+      "description": "A separate, stable sub tone under the Mass, identical in both channels, that keeps the fundamental in place whatever the Mass is doing. The Mass can be widened, folded and driven; the Anchor stays a clean, centred fundamental unless Anchor Fold Feed sends it into the fold.",
+      "relatedParameterIds": [
+        "anchor.level",
+        "anchor.waveform",
+        "morph.anchor_mode",
+        "anchor.mode",
+        "anchor.fold_feed"
+      ],
+      "relatedPageIds": [
+        "page.main"
+      ],
+      "documentationSectionIds": [
+        "the-anchor",
+        "introduction"
+      ]
+    },
+    {
+      "id": "feature.bass_morph",
+      "name": "Bass Morph",
+      "description": "Every sound parameter holds two values, endpoint A and endpoint B, and Morph Position moves the sound from A to B. Edit Target picks which endpoint the knobs show and write, without changing the sound. COMPARE plays endpoint A or endpoint B alone and switches Edit Target to that side; COPY A to B and COPY B to A copy one endpoint's sound onto the other. Build A, copy it to B, set Edit Target to B and change only what should move.",
+      "relatedParameterIds": [
+        "macro.morph_position",
+        "morph.edit_target",
+        "morph.anchor_mode",
+        "morph.ramp_time",
+        "morph.mod_source",
+        "morph.mod_amount"
+      ],
+      "relatedPageIds": [
+        "page.main"
+      ],
+      "documentationSectionIds": [
+        "bass-morph",
+        "tips-tricks"
+      ]
+    },
+    {
+      "id": "feature.core_spectrum",
+      "name": "Core Spectrum",
+      "description": "The harmonic recipe of the Mass: how steeply the harmonics fall away (Depth), the low harmonics (Body, Body Curvature, Body Emphasis), the upper ones (Edge), where both regions sit (Spectral Shift), how sharp of the series they bend (Stiffness) and how they line up against the fundamental (Phase), with Harmonic Fold and the Tight/Loose macro.",
+      "relatedParameterIds": [
+        "macro.tight_loose",
+        "core.depth",
+        "core.body",
+        "core.body_curvature",
+        "core.body_emphasis",
+        "core.edge",
+        "core.shift",
+        "core.stiffness",
+        "core.phase",
+        "fold.amount"
+      ],
+      "relatedPageIds": [
+        "page.sections"
+      ],
+      "documentationSectionIds": [
+        "core-spectrum"
+      ]
+    },
+    {
+      "id": "feature.excitation_fold",
+      "name": "Excitation & Fold",
+      "description": "A driven excitation stage blended into the clean tone (Excitation Drive, Excitation Mix, Excitation Asymmetry) and Harmonic Fold, which folds the waveform back on itself to add new harmonics.",
+      "relatedParameterIds": [
+        "core.excitation_mix",
+        "core.excitation_drive",
+        "core.excitation_asymmetry",
+        "fold.amount"
+      ],
+      "relatedPageIds": [
+        "page.sections"
+      ],
+      "documentationSectionIds": [
+        "excitation-fold"
+      ]
+    },
+    {
+      "id": "feature.shape_character",
+      "name": "Shape & Character",
+      "description": "The shaping stage (Shape) and the colouring stage (Character: Tube, Wavefold, Rectify, Bite, Crush or Fracture, with its Amount and Tone).",
+      "relatedParameterIds": [
+        "fold.shape",
+        "character.type",
+        "character.amount",
+        "character.tone"
+      ],
+      "relatedPageIds": [
+        "page.sections"
+      ],
+      "documentationSectionIds": [
+        "shape-character"
+      ]
+    },
+    {
+      "id": "feature.mass_dynamics",
+      "name": "Mass Dynamics",
+      "description": "The dynamics stage that Mass also drives: Transient Attack and Transient Sustain boost or soften the start of each note and the body that follows. Its compression has no control of its own; Mass and Tight/Loose reach it.",
+      "relatedParameterIds": [
+        "dynamics.transient_attack",
+        "dynamics.transient_sustain",
+        "macro.mass",
+        "macro.tight_loose"
+      ],
+      "relatedPageIds": [
+        "page.sections"
+      ],
+      "documentationSectionIds": [
+        "mass",
+        "macros"
+      ]
+    },
+    {
+      "id": "feature.sub_anchor",
+      "name": "Sub Anchor",
+      "description": "The Anchor in full: its level, waveform and mode (Lock, Follow, Punch or Ghost) with the Punch and Ghost timings, Anchor Fold Feed and Anchor Morph Mode.",
+      "relatedParameterIds": [
+        "anchor.waveform",
+        "anchor.mode",
+        "anchor.level",
+        "anchor.punch_boost",
+        "anchor.punch_time",
+        "anchor.ghost_time",
+        "anchor.fold_feed",
+        "morph.anchor_mode"
+      ],
+      "relatedPageIds": [
+        "page.sections"
+      ],
+      "documentationSectionIds": [
+        "sub-anchor"
+      ]
+    },
+    {
+      "id": "feature.stereo_output",
+      "name": "Stereo & Output",
+      "description": "The stereo field and the output. Image Mode, Spread, Gravity, Crossover and Curve widen the sound above the crossover while the band below it stays centred, Field Motion moves the width over time, and the output ends in a true-peak limiter at Output Ceiling before Output Gain. Polyphony is here too.",
+      "relatedParameterIds": [
+        "global.output_gain",
+        "global.polyphony",
+        "global.output_ceiling",
+        "field.image_mode",
+        "field.spread",
+        "field.gravity",
+        "field.crossover",
+        "field.curve",
+        "field.motion_depth",
+        "field.motion_rate",
+        "field.motion_source",
+        "field.sync",
+        "field.sync_rate"
+      ],
+      "relatedPageIds": [
+        "page.sections"
+      ],
+      "documentationSectionIds": [
+        "stereo-output"
+      ]
+    },
+    {
+      "id": "feature.pitch_envelopes",
+      "name": "Pitch & Envelopes",
+      "description": "The Drop, a pitch fall into each note; the amp envelope, one per voice, shaping the Mass and the Anchor together; and the note behaviour: Mono Priority, Legato, glide and Note Memory.",
+      "relatedParameterIds": [
+        "drop.amount",
+        "drop.time",
+        "drop.shape",
+        "drop.rebound",
+        "note.mono_priority",
+        "note.legato",
+        "note.portamento_mode",
+        "note.glide_mode",
+        "note.memory",
+        "note.retrigger",
+        "note.pitch_bend_range",
+        "amp.attack",
+        "amp.decay",
+        "amp.sustain",
+        "amp.release",
+        "amp.attack_curve",
+        "amp.decay_curve",
+        "amp.release_curve",
+        "note.portamento"
+      ],
+      "relatedPageIds": [
+        "page.sections"
+      ],
+      "documentationSectionIds": [
+        "pitch-envelopes"
+      ]
+    },
+    {
+      "id": "feature.morph_behaviour",
+      "name": "Morph Behaviour",
+      "description": "How the morph behaves: Anchor Morph Mode decides how the Anchor takes part, and Morph Ramp Time sets how quickly the sound follows a change of Morph Position. The section repeats the Compare and Copy controls of the Main page.",
+      "relatedParameterIds": [
+        "morph.anchor_mode",
+        "morph.ramp_time"
+      ],
+      "relatedPageIds": [
+        "page.sections"
+      ],
+      "documentationSectionIds": [
+        "morph-behaviour"
+      ]
+    },
+    {
+      "id": "feature.motion",
+      "name": "Motion",
+      "description": "One modulation source per voice, an envelope, a repeating cycle or a random drift, aimed at one target (Mass, Depth, Body, Edge or Shift). With Motion Amount at 0 nothing moves, whatever the source.",
+      "relatedParameterIds": [
+        "motion.source",
+        "motion.target",
+        "motion.amount",
+        "motion.depth",
+        "motion.cycle_rate",
+        "motion.cycle_shape",
+        "motion.cycle_sync",
+        "motion.cycle_sync_rate",
+        "motion.cycle_phase",
+        "motion.cycle_retrigger",
+        "motion.cycle_fade_in",
+        "motion.polarity",
+        "motion.drift_smoothness",
+        "motion.env_attack",
+        "motion.env_decay"
+      ],
+      "relatedPageIds": [
+        "page.modulation",
+        "page.main"
+      ],
+      "documentationSectionIds": [
+        "the-modulation-tab"
+      ]
+    },
+    {
+      "id": "feature.morph_modulation",
+      "name": "Morph Modulation",
+      "description": "Moves the Bass Morph by itself: one source shared by every voice (an envelope restarted by every note-on, a free-running cycle, the note velocity or the mod wheel) moves Morph Position without changing the saved value. The result is clamped to 0 to 100 % and smoothed by Morph Ramp Time.",
+      "relatedParameterIds": [
+        "morph.mod_source",
+        "morph.mod_amount",
+        "morph.mod_attack",
+        "morph.mod_decay",
+        "morph.mod_sustain",
+        "morph.mod_cycle_shape",
+        "morph.mod_cycle_rate",
+        "morph.mod_cycle_sync",
+        "morph.mod_cycle_sync_rate",
+        "macro.morph_position",
+        "morph.ramp_time"
+      ],
+      "relatedPageIds": [
+        "page.modulation",
+        "page.main"
+      ],
+      "documentationSectionIds": [
+        "morph-modulation"
+      ]
+    },
+    {
+      "id": "feature.header_controls",
+      "name": "Header Controls",
+      "description": "The header shown on every page: the Voice Mode switch (Mono or Poly), the GLIDE knob (Portamento), the PRESETS button, the page switch and the zoom selector.",
+      "relatedParameterIds": [
+        "global.voice_mode",
+        "note.portamento"
+      ],
+      "documentationSectionIds": [
+        "header-controls"
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "id": "preset.sub.bedrock",
+      "file": "Sub/Bedrock.vstpreset",
+      "description": "Anchor Level: the Sine Anchor in LOCK at level 1 under a dark core grained by the Fold Character, with Mass 70 for a heavy floor and a faint spread on top. Morph to B warms it into a driven Tube bass with a body.",
+      "tags": [
+        "sub",
+        "anchor"
+      ],
+      "useCases": [
+        "Anchor Level"
+      ]
+    },
+    {
+      "id": "preset.sub.triangle_floor",
+      "file": "Sub/Triangle Floor.vstpreset",
+      "description": "Anchor Sine to Triangle: a Triangle Anchor at level 1 under a sine core with a short 3 semitone thump and a spread top, a hollow-edged floor. Morph to B crushes it: a body, fold and Crush over a wide image.",
+      "tags": [
+        "sub",
+        "anchor"
+      ],
+      "useCases": [
+        "Anchor Sine to Triangle"
+      ]
+    },
+    {
+      "id": "preset.sub.rounded_weight",
+      "file": "Sub/Rounded Weight.vstpreset",
+      "description": "Anchor Sine to Rounded Sine: a Rounded Sine Anchor at level 1 under a sine core warmed by a little Tube, with Mass 70, soft but weighty. Morph to B bites: a body, a BITE-shaped fold and Bite over a wide image.",
+      "tags": [
+        "sub",
+        "anchor"
+      ],
+      "useCases": [
+        "Anchor Sine to Rounded Sine"
+      ]
+    },
+    {
+      "id": "preset.sub.lopsided_sub",
+      "file": "Sub/Lopsided Sub.vstpreset",
+      "description": "Anchor Sine to Asymmetric Sine: an Asymmetric Sine Anchor gives the sub a lopsided, even-harmonic push, echoed by a lopsided drive, a light fold and a touch of Fracture. Morph to B crushes it wide.",
+      "tags": [
+        "sub",
+        "anchor"
+      ],
+      "useCases": [
+        "Anchor Sine to Asymmetric Sine"
+      ]
+    },
+    {
+      "id": "preset.sub.under_octave",
+      "file": "Sub/Under Octave.vstpreset",
+      "description": "Anchor Sine to Octave Down: the Octave Down Anchor puts a sub an octave under a Crush-grained core with a light fold. Morph to B bites: more body, a BITE-shaped fold, Bite and an Asymmetric Anchor, wide.",
+      "tags": [
+        "sub",
+        "anchor"
+      ],
+      "useCases": [
+        "Anchor Sine to Octave Down"
+      ]
+    },
+    {
+      "id": "preset.sub.long_tail",
+      "file": "Sub/Long Tail.vstpreset",
+      "description": "Morph Mod Wheel: the Mod Wheel carries the sound from A to B (Amount 1; wheel down plays A), and while it drives the morph it no longer adds Mass. A lets a folded, wide body ring on over a Triangle Anchor with a 2000 ms release; wheel up darkens it into a mono Tube sub with a 3.5 s tail.",
+      "tags": [
+        "sub",
+        "morph_modulation"
+      ],
+      "useCases": [
+        "Morph Mod Wheel"
+      ]
+    },
+    {
+      "id": "preset.sub.heavy_mass",
+      "file": "Sub/Heavy Mass.vstpreset",
+      "description": "Mass Amount: Mass at 100 with a Rounded Anchor at 0.5 and a 4 semitone drop, the heaviest held weight. Morph to B drives it: a body, fold and Tube over an octave-down Anchor.",
+      "tags": [
+        "sub",
+        "mass"
+      ],
+      "useCases": [
+        "Mass Amount"
+      ]
+    },
+    {
+      "id": "preset.sub.continuous_phase",
+      "file": "Sub/Continuous Phase.vstpreset",
+      "description": "NoteMemory OscillatorContinuous: MONO with Retrigger Reset; the oscillator runs on through every note, a Fracture-edged fold over a Triangle Anchor. Morph to B crushes it wide.",
+      "tags": [
+        "sub",
+        "note_memory"
+      ],
+      "useCases": [
+        "NoteMemory OscillatorContinuous"
+      ]
+    },
+    {
+      "id": "preset.sub.weight_lever",
+      "file": "Sub/Weight Lever.vstpreset",
+      "description": "Macros Weight: a clean sine sub with a soft 20 ms attack under a WIDE image, the Weight macro stored at 0.6. Morph to B bites: a body, a BITE-shaped fold and Bite over a Triangle Anchor.",
+      "tags": [
+        "sub",
+        "macros"
+      ],
+      "useCases": [
+        "Macros Weight"
+      ]
+    },
+    {
+      "id": "preset.sub.mono_bedrock",
+      "file": "Sub/Mono Bedrock.vstpreset",
+      "description": "Reference Solid: a SOLID image on both endpoints over a warm Tube 0.4 sub with a light fold and an octave-down Anchor, the mono floor that every widened preset is heard against. Morph to B fractures it, still mono.",
+      "tags": [
+        "sub",
+        "reference"
+      ],
+      "useCases": [
+        "Reference Solid"
+      ]
+    },
+    {
+      "id": "preset.sub.locked_floor",
+      "file": "Sub/Locked Floor.vstpreset",
+      "description": "Reference Lock: the Anchor held in LOCK under a Triangle waveform with a SPREAD image, a steady floor with no punch. Morph to B drives it: a body, fold and Tube over a wide image.",
+      "tags": [
+        "sub",
+        "reference"
+      ],
+      "useCases": [
+        "Reference Lock"
+      ]
+    },
+    {
+      "id": "preset.sub.bedrock_sine",
+      "file": "Sub/Bedrock Sine.vstpreset",
+      "description": "Reference Sine: a pure Sine Anchor on both endpoints under a WIDE image with a 5 semitone drop; endpoint B adds a heavy, crushed harmonic body to morph into.",
+      "tags": [
+        "sub",
+        "reference"
+      ],
+      "useCases": [
+        "Reference Sine"
+      ]
+    },
+    {
+      "id": "preset.resonant.glide_path",
+      "file": "Resonant/Glide Path.vstpreset",
+      "description": "Pitch Glide: MONO legato with a 200 ms portamento sliding a hollow, Fracture-edged body, wide; NoteMemory Legato keeps the phase across each slide. Morph to B drives the slide with Tube.",
+      "tags": [
+        "resonant",
+        "glide"
+      ],
+      "useCases": [
+        "Pitch Glide"
+      ]
+    },
+    {
+      "id": "preset.resonant.slow_swell",
+      "file": "Resonant/Slow Swell.vstpreset",
+      "description": "Envelope Amp Attack: a 500 ms attack swells a resonant body up to full sustain, a light Rectify adding a glassy octave over an Asymmetric Anchor. Morph to B opens it into a hollow, wide, slower glow.",
+      "tags": [
+        "resonant",
+        "amp_envelope"
+      ],
+      "useCases": [
+        "Envelope Amp Attack"
+      ]
+    },
+    {
+      "id": "preset.resonant.gravity_well",
+      "file": "Resonant/Gravity Well.vstpreset",
+      "description": "Field Gravity: Gravity at 1 pulls the low band of a folded SPREAD image at spread 1 back to the centre, over an octave-down Anchor. Morph to B darkens it into a Crush-grained well with half the pull.",
+      "tags": [
+        "resonant",
+        "stereo_field"
+      ],
+      "useCases": [
+        "Field Gravity"
+      ]
+    },
+    {
+      "id": "preset.resonant.halfway_morph",
+      "file": "Resonant/Halfway Morph.vstpreset",
+      "description": "Morph Position Half: a round endpoint A against a hollow, bright, driven endpoint B, stored halfway at 0.5.",
+      "tags": [
+        "resonant",
+        "bass_morph"
+      ],
+      "useCases": [
+        "Morph Position Half"
+      ]
+    },
+    {
+      "id": "preset.resonant.restrike",
+      "file": "Resonant/Restrike.vstpreset",
+      "description": "NoteMemory AlwaysRetrigger: MONO with Retrigger Reset, every note restrikes a Fracture-grained, folded body from the start, wide. Morph to B restrikes a lopsided, Rectify-edged edge, mono, an octave deep.",
+      "tags": [
+        "resonant",
+        "note_memory"
+      ],
+      "useCases": [
+        "NoteMemory AlwaysRetrigger"
+      ]
+    },
+    {
+      "id": "preset.resonant.legato_line",
+      "file": "Resonant/Legato Line.vstpreset",
+      "description": "NoteMemory Legato: MONO with Retrigger Reset; overlapping notes carry the phase on, a joined, Tube-warmed line over a Triangle Anchor. Morph to B fractures the line, wide.",
+      "tags": [
+        "resonant",
+        "note_memory"
+      ],
+      "useCases": [
+        "NoteMemory Legato"
+      ]
+    },
+    {
+      "id": "preset.resonant.loose_ends",
+      "file": "Resonant/Loose Ends.vstpreset",
+      "description": "Macros Tight Loose: a half-sustain body with the Tight Loose macro at 0.5, loose ends around a SPREAD image. Morph to B bites: a body, a fold and Bite over a Triangle Anchor, wide.",
+      "tags": [
+        "resonant",
+        "macros"
+      ],
+      "useCases": [
+        "Macros Tight Loose"
+      ]
+    },
+    {
+      "id": "preset.resonant.poly_swell",
+      "file": "Resonant/Poly Swell.vstpreset",
+      "description": "Morph Mod Envelope: every chord's envelope carries the morph from A to B and holds it there (Amount 1, an instant attack, Sustain 1). A swells a folded, shifted body under every held chord in Poly, wide over a Rounded Anchor; B swells warmer and slower with Tube.",
+      "tags": [
+        "resonant",
+        "morph_modulation",
+        "poly"
+      ],
+      "useCases": [
+        "Morph Mod Envelope"
+      ]
+    },
+    {
+      "id": "preset.harmonic.edge_ignition",
+      "file": "Harmonic/Edge Ignition.vstpreset",
+      "description": "Core Excitation Mix: a sine recipe pushed to edge 1 with the excitation mix and drive at full, igniting with a fast 7 semitone drop; Harmonic Fold 50 adds folded overtones over a Triangle Anchor. Morph to B burns it: Rectify, a lopsided drive and a wide image.",
+      "tags": [
+        "harmonic",
+        "core"
+      ],
+      "useCases": [
+        "Core Excitation Mix"
+      ]
+    },
+    {
+      "id": "preset.harmonic.biting_reed",
+      "file": "Harmonic/Biting Reed.vstpreset",
+      "description": "Core Shape: a saw-like recipe at edge 0.5 with SHAPE at 1, the BITE end, snapping wide; the reed snarls on every note. Morph to B warms it into a mono Tube reed an octave deep.",
+      "tags": [
+        "harmonic",
+        "core"
+      ],
+      "useCases": [
+        "Core Shape"
+      ]
+    },
+    {
+      "id": "preset.harmonic.pressure_front",
+      "file": "Harmonic/Pressure Front.vstpreset",
+      "description": "Mass Dynamics Gain: Mass 100 on a heavy harmonic body, the dynamics gain pressing the front of each note. Morph to B turns it into a dark, mono, Crush-grained sub with a softer front.",
+      "tags": [
+        "harmonic",
+        "mass"
+      ],
+      "useCases": [
+        "Mass Dynamics Gain"
+      ]
+    },
+    {
+      "id": "preset.harmonic.wide_harmonics",
+      "file": "Harmonic/Wide Harmonics.vstpreset",
+      "description": "Field Solid to Spread: the SPREAD image at spread 1 opens a folded, Bite-edged harmonic body while the sub stays centred. Morph to B darkens it into a Tube-warmed spread an octave deep.",
+      "tags": [
+        "harmonic",
+        "stereo_field"
+      ],
+      "useCases": [
+        "Field Solid to Spread"
+      ]
+    },
+    {
+      "id": "preset.harmonic.spread_choir",
+      "file": "Harmonic/Spread Choir.vstpreset",
+      "description": "Field Spread: SPREAD at spread 0.9 over a high, folded body touched by Fracture, a choir of partials around a centred floor. Morph to B turns it into a Rectify-edged choir.",
+      "tags": [
+        "harmonic",
+        "stereo_field"
+      ],
+      "useCases": [
+        "Field Spread"
+      ]
+    },
+    {
+      "id": "preset.harmonic.morph_span",
+      "file": "Harmonic/Morph Span.vstpreset",
+      "description": "Morph Position Full: endpoint A is a clean sub, endpoint B a driven harmonic growl; Morph from 0 to 1 crosses the whole span.",
+      "tags": [
+        "harmonic",
+        "bass_morph"
+      ],
+      "useCases": [
+        "Morph Position Full"
+      ]
+    },
+    {
+      "id": "preset.harmonic.envelope_restart",
+      "file": "Harmonic/Envelope Restart.vstpreset",
+      "description": "NoteMemory EnvelopeRetriggerOnly: MONO with Retrigger Reset; each note restarts the envelope but not the oscillator, a Crush-grained, folded edge, wide. Morph to B rounds it into a mono Tube body.",
+      "tags": [
+        "harmonic",
+        "note_memory"
+      ],
+      "useCases": [
+        "NoteMemory EnvelopeRetriggerOnly"
+      ]
+    },
+    {
+      "id": "preset.harmonic.dark_to_bright",
+      "file": "Harmonic/Dark To Bright.vstpreset",
+      "description": "Macros Dark Bright: a heavy harmonic body with the Dark Bright macro at 0.5; endpoint B is a darker, rounder, wider twin an octave deep.",
+      "tags": [
+        "harmonic",
+        "macros"
+      ],
+      "useCases": [
+        "Macros Dark Bright"
+      ]
+    },
+    {
+      "id": "preset.harmonic.poly_spread",
+      "file": "Harmonic/Poly Spread.vstpreset",
+      "description": "Morph Mod Envelope: every chord's envelope carries the morph from A to B and holds it there (Amount 1, an instant attack, Sustain 1). A is a hollow, Tube-coloured, folded body spread wide in SPREAD over a Rounded Anchor, played as chords in Poly; B spreads darker Tube chords.",
+      "tags": [
+        "harmonic",
+        "morph_modulation",
+        "poly"
+      ],
+      "useCases": [
+        "Morph Mod Envelope"
+      ]
+    },
+    {
+      "id": "preset.harmonic.stiff_wire",
+      "file": "Harmonic/Stiff Wire.vstpreset",
+      "description": "Core Stiffness: the upper harmonics bend sharp of the series, as on a stiff steel string, for a metallic, bell-edged bass that grows stiffer up the keyboard. Morph to B bends them further and bites, wide.",
+      "tags": [
+        "harmonic",
+        "core"
+      ],
+      "useCases": [
+        "Core Stiffness"
+      ]
+    },
+    {
+      "id": "preset.driven.folded_mass",
+      "file": "Driven/Folded Mass.vstpreset",
+      "description": "Core Harmonic Fold: Harmonic Fold at 100 over a deep core with some body, sharpened by Bite and spread wide, with an Asymmetric Anchor at 0.6 holding the floor. Morph to B crushes it: Crush, the BITE shape and an octave-down Anchor.",
+      "tags": [
+        "driven",
+        "core"
+      ],
+      "useCases": [
+        "Core Harmonic Fold"
+      ]
+    },
+    {
+      "id": "preset.driven.valve_pressure",
+      "file": "Driven/Valve Pressure.vstpreset",
+      "description": "Character Tube: the Tube algorithm at Amount 1 for full valve pressure, with Mass 90 over an octave-down Anchor at 0.5, wide. Morph to B folds it: a body, excitation and a BITE fold under a brighter Tube, mono.",
+      "tags": [
+        "driven",
+        "character"
+      ],
+      "useCases": [
+        "Character Tube"
+      ]
+    },
+    {
+      "id": "preset.driven.folding_wire",
+      "file": "Driven/Folding Wire.vstpreset",
+      "description": "Character Wavefold: the Fold algorithm at Amount 1, a wire-bright wavefold over a mid core and a Triangle Anchor, snapping wide. Morph to B softens it into a mono, lightly folded body an octave deep.",
+      "tags": [
+        "driven",
+        "character"
+      ],
+      "useCases": [
+        "Character Wavefold"
+      ]
+    },
+    {
+      "id": "preset.driven.rectified_floor",
+      "file": "Driven/Rectified Floor.vstpreset",
+      "description": "Morph Mod Envelope: every note leaps 60 percent of the way from the Rectify floor toward its folded B, then settles near a third (Amount 0.6, an instant attack, Sustain 0.6). A is Rectify at Amount 1 with Tone 0.4 over a floor-heavy, lightly folded core and an Asymmetric Anchor at 0.6; B folds a fuller body under a lighter Rectify, wide.",
+      "tags": [
+        "driven",
+        "morph_modulation"
+      ],
+      "useCases": [
+        "Morph Mod Envelope"
+      ]
+    },
+    {
+      "id": "preset.driven.bite_down",
+      "file": "Driven/Bite Down.vstpreset",
+      "description": "Character Bite: Bite at Amount 1 with the Transient Attack at +12 dB over a Rounded Anchor, so every note bites down, wide. Morph to B folds it into a mono body an octave deep with half the Bite and no transient boost.",
+      "tags": [
+        "driven",
+        "character"
+      ],
+      "useCases": [
+        "Character Bite"
+      ]
+    },
+    {
+      "id": "preset.driven.crushed_basalt",
+      "file": "Driven/Crushed Basalt.vstpreset",
+      "description": "Character Crush: Crush at Amount 1 grinds a lightly folded core while a Triangle Anchor at 0.5 keeps the fundamental. Morph to B turns it lopsided under a lighter Crush, an octave deep and wide.",
+      "tags": [
+        "driven",
+        "character"
+      ],
+      "useCases": [
+        "Character Crush"
+      ]
+    },
+    {
+      "id": "preset.driven.fault_line",
+      "file": "Driven/Fault Line.vstpreset",
+      "description": "Character Fracture: Fracture at Amount 1 on a harmonic-rich core; the Anchor in FOLLOW tracks the fractured pitch. Morph to B softens it: a fuller, narrower body under a lighter Fracture.",
+      "tags": [
+        "driven",
+        "character"
+      ],
+      "useCases": [
+        "Character Fracture"
+      ]
+    },
+    {
+      "id": "preset.driven.rectified_follow",
+      "file": "Driven/Rectified Follow.vstpreset",
+      "description": "Anchor Lock to Follow: Rectify at Amount 1 doubles the core and the Anchor in FOLLOW at level 1 goes with it, wide. Morph to B grinds it into a mono Crush body over a locked Triangle Anchor.",
+      "tags": [
+        "driven",
+        "anchor"
+      ],
+      "useCases": [
+        "Anchor Lock to Follow"
+      ]
+    },
+    {
+      "id": "preset.driven.fed_fold",
+      "file": "Driven/Fed Fold.vstpreset",
+      "description": "Anchor Fold Feed: Harmonic Fold 100 with the Anchor Fold Feed at 1, the Anchor driven into the folder, snapping wide. Morph to B bites: a body, a BITE fold and Bite with less feed, mono.",
+      "tags": [
+        "driven",
+        "anchor"
+      ],
+      "useCases": [
+        "Anchor Fold Feed"
+      ]
+    },
+    {
+      "id": "preset.driven.wide_rectifier",
+      "file": "Driven/Wide Rectifier.vstpreset",
+      "description": "Field Solid to Wide: Rectify at 0.5 with Tone 0.5 over a lightly folded body and a Rounded Anchor under the WIDE image at spread 1. Morph to B bites, wide, an octave deep.",
+      "tags": [
+        "driven",
+        "stereo_field"
+      ],
+      "useCases": [
+        "Field Solid to Wide"
+      ]
+    },
+    {
+      "id": "preset.driven.clean_to_violent",
+      "file": "Driven/Clean To Violent.vstpreset",
+      "description": "Macros Clean Violent: a lightly driven core over a Triangle Anchor with the Clean Violent macro stored at 0.4, wide, with room to turn toward violent. Morph to B strains it with a fold and Fracture.",
+      "tags": [
+        "driven",
+        "macros"
+      ],
+      "useCases": [
+        "Macros Clean Violent"
+      ]
+    },
+    {
+      "id": "preset.driven.poly_ignition",
+      "file": "Driven/Poly Ignition.vstpreset",
+      "description": "Morph Mod Envelope: every chord's envelope carries the morph from A to B and holds it there (Amount 1, an instant attack, Sustain 1). A is full edge excitation through Bite on a WIDE image over a Rounded Anchor, a driven chord bass in Poly; B warms the chords with Tube, an octave deep.",
+      "tags": [
+        "driven",
+        "morph_modulation",
+        "poly"
+      ],
+      "useCases": [
+        "Morph Mod Envelope"
+      ]
+    },
+    {
+      "id": "preset.driven.poly_rectifier",
+      "file": "Driven/Poly Rectifier.vstpreset",
+      "description": "Character Rectify: full Rectify on a brighter body over a Triangle Anchor, wide, rectified chords in Poly. Morph to B darkens them into mono chords under a lighter Rectify.",
+      "tags": [
+        "driven",
+        "character",
+        "poly"
+      ],
+      "useCases": [
+        "Character Rectify"
+      ]
+    },
+    {
+      "id": "preset.driven.struck_fold",
+      "file": "Driven/Struck Fold.vstpreset",
+      "description": "Morph Mod Velocity: how hard each note is struck sets how far it morphs from A toward B (Amount 1; velocity 127 reaches B). A is a warm, lightly folded Tube bass over a lopsided Anchor; struck hard it cracks into B, a Fracture-split fold with a 7 semitone snap, wide.",
+      "tags": [
+        "driven",
+        "morph_modulation"
+      ],
+      "useCases": [
+        "Morph Mod Velocity"
+      ]
+    },
+    {
+      "id": "preset.driven.phase_bite",
+      "file": "Driven/Phase Bite.vstpreset",
+      "description": "Core Phase 60: the upper harmonics turned against the fundamental make a peaky wave, so the Tube at 0.6 over Harmonic Fold 15 bites much harder than into the same spectrum smooth. Morph to B smooths the phase into a dark, wide Crush.",
+      "tags": [
+        "driven",
+        "core"
+      ],
+      "useCases": [
+        "Core Phase 60"
+      ]
+    },
+    {
+      "id": "preset.plucked.punch_anchor",
+      "file": "Plucked/Punch Anchor.vstpreset",
+      "description": "Anchor Lock to Punch: the Anchor in PUNCH, a 9 dB boost over 40 ms, under a 300 ms pluck that drops 5 semitones into a Crush-grained body with a Rounded Anchor. Morph to B turns the pluck into a longer, biting note.",
+      "tags": [
+        "plucked",
+        "anchor"
+      ],
+      "useCases": [
+        "Anchor Lock to Punch"
+      ]
+    },
+    {
+      "id": "preset.plucked.ghost_kick",
+      "file": "Plucked/Ghost Kick.vstpreset",
+      "description": "Anchor Lock to Ghost: the Anchor in GHOST for 100 ms under a short decay of a Bite-edged, folded body, a kick-like thump. Morph to B crushes it into a wide tap.",
+      "tags": [
+        "plucked",
+        "anchor"
+      ],
+      "useCases": [
+        "Anchor Lock to Ghost"
+      ]
+    },
+    {
+      "id": "preset.plucked.dropping_stone",
+      "file": "Plucked/Dropping Stone.vstpreset",
+      "description": "Pitch Drop Amount: a 24 st drop over 200 ms at every note, a Tube-warmed, folded stone falling into the floor. Morph to B halves the drop and fractures it wide.",
+      "tags": [
+        "plucked",
+        "pitch_drop"
+      ],
+      "useCases": [
+        "Pitch Drop Amount"
+      ]
+    },
+    {
+      "id": "preset.plucked.slow_fall",
+      "file": "Plucked/Slow Fall.vstpreset",
+      "description": "Pitch Drop Time: a 24 st drop stretched to 500 ms, a slow fall onto the note through a hollow fold over an Asymmetric Anchor, wide. Morph to B turns it into a mono Rectify sub with half the drop.",
+      "tags": [
+        "plucked",
+        "pitch_drop"
+      ],
+      "useCases": [
+        "Pitch Drop Time"
+      ]
+    },
+    {
+      "id": "preset.plucked.curved_drop",
+      "file": "Plucked/Curved Drop.vstpreset",
+      "description": "Pitch Drop Shape: a 24 st drop with shape 1, the curve bending late into the pitch over a Triangle Anchor with a spread top. Morph to B bites it, wide, with a gentler curve.",
+      "tags": [
+        "plucked",
+        "pitch_drop"
+      ],
+      "useCases": [
+        "Pitch Drop Shape"
+      ]
+    },
+    {
+      "id": "preset.plucked.rebound",
+      "file": "Plucked/Rebound.vstpreset",
+      "description": "Pitch Drop Rebound: a 24 st drop with rebound 1 that undershoots and bounces back up to the note, a Crush-grained, folded body over a Rounded Anchor. Morph to B warms it into a wide Tube bounce.",
+      "tags": [
+        "plucked",
+        "pitch_drop"
+      ],
+      "useCases": [
+        "Pitch Drop Rebound"
+      ]
+    },
+    {
+      "id": "preset.plucked.hard_attack",
+      "file": "Plucked/Hard Attack.vstpreset",
+      "description": "Mass Transient Attack: the Transient Attack at +12 dB snaps the front of a folded harmonic pluck with a 5 semitone snap. Morph to B rounds it into a soft mono Tube note an octave deep.",
+      "tags": [
+        "plucked",
+        "mass"
+      ],
+      "useCases": [
+        "Mass Transient Attack"
+      ]
+    },
+    {
+      "id": "preset.plucked.poly_pluck",
+      "file": "Plucked/Poly Pluck.vstpreset",
+      "description": "Envelope Amp Release: a short decay to a lower sustain with a long release, folded chords over a Triangle Anchor that ring out wide in Poly. Morph to B bites them.",
+      "tags": [
+        "plucked",
+        "amp_envelope",
+        "poly"
+      ],
+      "useCases": [
+        "Envelope Amp Release"
+      ]
+    },
+    {
+      "id": "preset.animated.orbiting_field",
+      "file": "Animated/Orbiting Field.vstpreset",
+      "description": "Field Motion: Field Motion at depth 1 orbits a SPREAD image at spread 1 around a folded, Bite-edged core over an Asymmetric Anchor. Morph to B darkens it into a wide Tube orbit an octave deep.",
+      "tags": [
+        "animated",
+        "stereo_field"
+      ],
+      "useCases": [
+        "Field Motion"
+      ]
+    },
+    {
+      "id": "preset.animated.mass_tide",
+      "file": "Animated/Mass Tide.vstpreset",
+      "description": "Motion Cycle to Mass: a slow CYCLE swells and drains the Mass of a warm Tube-driven body under an Anchor at 0.5. Morph to B whips it into a fractured, wide storm at 1 Hz.",
+      "tags": [
+        "animated",
+        "motion"
+      ],
+      "useCases": [
+        "Motion Cycle to Mass"
+      ]
+    },
+    {
+      "id": "preset.animated.breathing_depth",
+      "file": "Animated/Breathing Depth.vstpreset",
+      "description": "Motion Cycle to Depth: a CYCLE breathes the core Depth of a heavy, Crush-grained harmonic body in and out over a Triangle Anchor, wide. Morph to B breathes a warm, mono Tube body.",
+      "tags": [
+        "animated",
+        "motion"
+      ],
+      "useCases": [
+        "Motion Cycle to Depth"
+      ]
+    },
+    {
+      "id": "preset.animated.body_wave",
+      "file": "Animated/Body Wave.vstpreset",
+      "description": "Motion Cycle to Body: a CYCLE sweeps the Body of a Rectify-edged harmonic core over a Rounded Anchor, a slow wave through the mids. Morph to B waves a Bite-edged body, wide.",
+      "tags": [
+        "animated",
+        "motion"
+      ],
+      "useCases": [
+        "Motion Cycle to Body"
+      ]
+    },
+    {
+      "id": "preset.animated.edge_cycle",
+      "file": "Animated/Edge Cycle.vstpreset",
+      "description": "Motion Cycle to Edge: a saw-like recipe whose Edge a CYCLE opens and closes, snapping wide. Morph to B sweeps a folded, Fracture-grained body, mono, an octave deep.",
+      "tags": [
+        "animated",
+        "motion"
+      ],
+      "useCases": [
+        "Motion Cycle to Edge"
+      ]
+    },
+    {
+      "id": "preset.animated.shifting_spectrum",
+      "file": "Animated/Shifting Spectrum.vstpreset",
+      "description": "Motion Cycle to Shift: a slow CYCLE drifts the spectral Shift of a heavy harmonic body up and down. Morph to B shifts a warm Tube body over a Triangle Anchor.",
+      "tags": [
+        "animated",
+        "motion"
+      ],
+      "useCases": [
+        "Motion Cycle to Shift"
+      ]
+    },
+    {
+      "id": "preset.animated.envelope_mass",
+      "file": "Animated/Envelope Mass.vstpreset",
+      "description": "Motion Env to Mass: a Unipolar ENV, 1000 ms up and 1000 ms down, swells the Mass from 0 at every note and lets it settle. Morph to B swells a Crush-grained, folded body, wide.",
+      "tags": [
+        "animated",
+        "motion"
+      ],
+      "useCases": [
+        "Motion Env to Mass"
+      ]
+    },
+    {
+      "id": "preset.animated.drifting_weight",
+      "file": "Animated/Drifting Weight.vstpreset",
+      "description": "Motion Drift to Mass: a DRIFT source at smoothness 0.5 wanders the Mass, different under every seed. Morph to B drifts a folded, Fracture-grained body.",
+      "tags": [
+        "animated",
+        "motion"
+      ],
+      "useCases": [
+        "Motion Drift to Mass"
+      ]
+    },
+    {
+      "id": "preset.animated.tidal_fold",
+      "file": "Animated/Tidal Fold.vstpreset",
+      "description": "Morph Mod Cycle: a slow, free-running Square Cycle (0.05 Hz, Amount 1) swings the whole sound between A and B, holding each for 10 s. A is a dark, round sub with a hollow body and a little Tube over a Rounded Anchor; B is the tide coming in: a bright, Rectify-edged fold, spread wide.",
+      "tags": [
+        "animated",
+        "morph_modulation"
+      ],
+      "useCases": [
+        "Morph Mod Cycle"
+      ]
+    },
+    {
+      "id": "preset.kicks.eight_oh_boom",
+      "file": "Kicks/Eight Oh Boom.vstpreset",
+      "description": "Pitch Drop Amount: a 36 st drop over 60 ms into a long, round sine boom with a little Tube warmth, the classic tuned 808. Morph to B drives it into a folded, saturated boom.",
+      "tags": [
+        "kicks",
+        "pitch_drop"
+      ],
+      "useCases": [
+        "Pitch Drop Amount"
+      ]
+    },
+    {
+      "id": "preset.kicks.punch_kick",
+      "file": "Kicks/Punch Kick.vstpreset",
+      "description": "Anchor Lock to Punch: the Anchor in PUNCH, a 9 dB boost over 40 ms, under a short Bite-edged kick with a 24 st drop and a +6 dB transient. Morph to B crushes it into a dry, spread snap.",
+      "tags": [
+        "kicks",
+        "anchor"
+      ],
+      "useCases": [
+        "Anchor Lock to Punch"
+      ]
+    },
+    {
+      "id": "preset.kicks.folded_kick",
+      "file": "Kicks/Folded Kick.vstpreset",
+      "description": "Character Wavefold: the Fold algorithm at full Amount folds a 30 st drop into a buzzing, distorted kick over a Triangle Anchor. Morph to B adds Harmonic Fold 90 and Mass 85 for a heavier fold.",
+      "tags": [
+        "kicks",
+        "character"
+      ],
+      "useCases": [
+        "Character Wavefold"
+      ]
+    },
+    {
+      "id": "preset.kicks.sub_boom",
+      "file": "Kicks/Sub Boom.vstpreset",
+      "description": "Pitch Drop Time: a 24 st drop stretched over 250 ms into a long sub boom over an Octave Down Anchor, warm and mono. Morph to B snaps the drop short and rectifies the tail.",
+      "tags": [
+        "kicks",
+        "pitch_drop"
+      ],
+      "useCases": [
+        "Pitch Drop Time"
+      ]
+    },
+    {
+      "id": "preset.kicks.techno_kick",
+      "file": "Kicks/Techno Kick.vstpreset",
+      "description": "Mass Transient Attack: a +9 dB attack with the sustain pulled down 3 dB, a tight Bite kick with a fast 24 st drop. Morph to B rounds it into a Tube thump.",
+      "tags": [
+        "kicks",
+        "mass"
+      ],
+      "useCases": [
+        "Mass Transient Attack"
+      ]
+    },
+    {
+      "id": "preset.kicks.rebound_kick",
+      "file": "Kicks/Rebound Kick.vstpreset",
+      "description": "Pitch Drop Rebound: a 24 st drop with rebound 0.8 that dips under the note and springs back, a Fracture-grained kick over an Asymmetric Anchor. Morph to B bites it.",
+      "tags": [
+        "kicks",
+        "pitch_drop"
+      ],
+      "useCases": [
+        "Pitch Drop Rebound"
+      ]
+    },
+    {
+      "id": "preset.kicks.gabber_kick",
+      "file": "Kicks/Gabber Kick.vstpreset",
+      "description": "Character Rectify: a hard-rectified kick at Mass 85 with a 28 st drop, the distorted hardcore hit, wide on top. Morph to B rectifies it softer and darker, mono.",
+      "tags": [
+        "kicks",
+        "character"
+      ],
+      "useCases": [
+        "Character Rectify"
+      ]
+    },
+    {
+      "id": "preset.kicks.lo_fi_kick",
+      "file": "Kicks/Lo-Fi Kick.vstpreset",
+      "description": "Character Crush: a soft, dusty kick through the Crush algorithm with a gentle 20 st drop and a dark tone. Morph to B crushes it harder and brighter.",
+      "tags": [
+        "kicks",
+        "character"
+      ],
+      "useCases": [
+        "Character Crush"
+      ]
+    },
+    {
+      "id": "preset.kicks.deep_eight_oh_eight",
+      "file": "Kicks/Deep 808.vstpreset",
+      "description": "Pitch Drop Amount: a 40 st drop over 60 ms into a pure sine boom with a 500 ms decay, the deep, clean 808. Morph to B warms it with Tube and fold over a Rounded Anchor.",
+      "tags": [
+        "kicks",
+        "pitch_drop"
+      ],
+      "useCases": [
+        "Pitch Drop Amount"
+      ]
+    },
+    {
+      "id": "preset.kicks.club_kick",
+      "file": "Kicks/Club Kick.vstpreset",
+      "description": "Anchor Lock to Punch: the Anchor in PUNCH with a 12 dB boost under a short sine kick, a 48 st drop over 25 ms, a +6 dB transient and the body lifted 9 dB, the tight club kick. Morph to B bites it, wide.",
+      "tags": [
+        "kicks",
+        "anchor"
+      ],
+      "useCases": [
+        "Anchor Lock to Punch"
+      ]
+    },
+    {
+      "id": "preset.kicks.hardstyle_kick",
+      "file": "Kicks/Hardstyle Kick.vstpreset",
+      "description": "Character Tube: Tube at 0.8 after Harmonic Fold 55 at Mass 70 drives a 36 st drop with a curved fall into a hard, distorted kick. Morph to B drives the Tube and fold harder.",
+      "tags": [
+        "kicks",
+        "character"
+      ],
+      "useCases": [
+        "Character Tube"
+      ]
+    }
+  ],
+  "scenarioHints": [
+    {
+      "id": "hint.sweep_the_morph",
+      "title": "Sweep from endpoint A to endpoint B",
+      "description": "Hold one low note and move Morph Position from 0 % to 100 %: the sound travels from endpoint A to endpoint B. Each factory preset holds two designed sounds, with B within 3 dB of A, so what changes is the sound, not the volume.",
+      "relatedFeatureIds": [
+        "feature.bass_morph"
+      ],
+      "requiredParameterIds": [
+        "macro.morph_position"
+      ],
+      "suggestedMidiPatternId": "pattern.single_low_note",
+      "documentationSectionIds": [
+        "bass-morph",
+        "factory-library"
+      ]
+    },
+    {
+      "id": "hint.mass_light_to_heavy",
+      "title": "Turn Mass from light to heavy",
+      "description": "Hold one low note and turn Mass from below 50 to above it: one knob makes the note lighter or heavier, and the output trim keeps heavier from meaning only louder.",
+      "relatedFeatureIds": [
+        "feature.the_mass"
+      ],
+      "requiredParameterIds": [
+        "macro.mass"
+      ],
+      "suggestedMidiPatternId": "pattern.single_low_note",
+      "documentationSectionIds": [
+        "the-mass"
+      ]
+    },
+    {
+      "id": "hint.macros_from_neutral",
+      "title": "Push the macros away from neutral",
+      "description": "Start with the macros at 50 %, where they change nothing, then move Weight, Dark/Bright and Clean/Violent while a note sounds: the knobs stay where they are and the sound travels from them.",
+      "relatedFeatureIds": [
+        "feature.macros"
+      ],
+      "requiredParameterIds": [
+        "macro.weight",
+        "macro.dark_bright",
+        "macro.clean_violent"
+      ],
+      "suggestedMidiPatternId": "pattern.single_low_note",
+      "documentationSectionIds": [
+        "macros",
+        "tips-tricks"
+      ]
+    },
+    {
+      "id": "hint.drop_into_notes",
+      "title": "Let each note drop onto its pitch",
+      "description": "Play repeated low notes and raise Drop Amount, then Drop Time: each note starts above its pitch and falls onto it.",
+      "relatedFeatureIds": [
+        "feature.pitch_envelopes"
+      ],
+      "requiredParameterIds": [
+        "drop.amount",
+        "drop.time"
+      ],
+      "suggestedMidiPatternId": "pattern.repeated_low_notes",
+      "documentationSectionIds": [
+        "pitch-envelopes"
+      ]
+    },
+    {
+      "id": "hint.lock_versus_follow",
+      "title": "Lock the Anchor, then let it follow",
+      "description": "With a large Drop Amount, play repeated notes with Anchor Mode on Lock, which keeps the sub on the note while the Mass falls into it, then on Follow, which makes the whole bass fall together.",
+      "relatedFeatureIds": [
+        "feature.sub_anchor",
+        "feature.pitch_envelopes"
+      ],
+      "requiredParameterIds": [
+        "anchor.mode",
+        "drop.amount"
+      ],
+      "suggestedMidiPatternId": "pattern.repeated_low_notes",
+      "documentationSectionIds": [
+        "sub-anchor",
+        "tips-tricks"
+      ]
+    },
+    {
+      "id": "hint.mono_glide_line",
+      "title": "Glide a mono line",
+      "description": "In Mono, with the GLIDE knob (Portamento) turned up, play a short line of separate notes: the pitch slides from note to note. Legato and Portamento Mode decide whether only overlapping notes glide.",
+      "relatedFeatureIds": [
+        "feature.header_controls",
+        "feature.pitch_envelopes"
+      ],
+      "requiredParameterIds": [
+        "global.voice_mode",
+        "note.portamento"
+      ],
+      "suggestedMidiPatternId": "pattern.low_octave_walk",
+      "documentationSectionIds": [
+        "header-controls",
+        "pitch-envelopes"
+      ]
+    },
+    {
+      "id": "hint.solid_reference",
+      "title": "Hear the width against Solid",
+      "description": "Switch a widened sound's Image Mode to Solid for a moment and back: Solid is the mono reference, and the difference is how much of the weight comes from the width. The band below the crossover stays centred in every mode.",
+      "relatedFeatureIds": [
+        "feature.stereo_output"
+      ],
+      "requiredParameterIds": [
+        "field.image_mode"
+      ],
+      "suggestedMidiPatternId": "pattern.single_low_note",
+      "documentationSectionIds": [
+        "stereo-output",
+        "tips-tricks"
+      ]
+    },
+    {
+      "id": "hint.motion_needs_amount",
+      "title": "Set a Motion amount before judging a source",
+      "description": "Choose a Motion Source, then move Motion Amount away from 0 while a note sounds: until the amount is set, nothing moves whatever the source.",
+      "relatedFeatureIds": [
+        "feature.motion"
+      ],
+      "requiredParameterIds": [
+        "motion.source",
+        "motion.amount"
+      ],
+      "suggestedMidiPatternId": "pattern.single_low_note",
+      "documentationSectionIds": [
+        "the-modulation-tab",
+        "tips-tricks"
+      ]
+    },
+    {
+      "id": "hint.morph_envelope_per_note",
+      "title": "Let every note carry the morph",
+      "description": "Set Morph Mod Source to Envelope and Morph Mod Amount above 0, then play repeated notes: the envelope restarts from 0 on every note-on and carries the morph toward B, then rests at Morph Env Sustain.",
+      "relatedFeatureIds": [
+        "feature.morph_modulation",
+        "feature.bass_morph"
+      ],
+      "requiredParameterIds": [
+        "morph.mod_source",
+        "morph.mod_amount",
+        "morph.mod_attack",
+        "morph.mod_sustain"
+      ],
+      "suggestedMidiPatternId": "pattern.repeated_low_notes",
+      "documentationSectionIds": [
+        "morph-modulation"
+      ]
+    },
+    {
+      "id": "hint.fold_keeps_the_floor",
+      "title": "Fold the Mass, keep the floor clean",
+      "description": "Turn Harmonic Fold up with Anchor Fold Feed at 0: the Mass folds while the fundamental stays clean. Turn Anchor Fold Feed up only to fold the sub tone itself.",
+      "relatedFeatureIds": [
+        "feature.excitation_fold",
+        "feature.sub_anchor"
+      ],
+      "requiredParameterIds": [
+        "fold.amount",
+        "anchor.fold_feed"
+      ],
+      "suggestedMidiPatternId": "pattern.single_low_note",
+      "documentationSectionIds": [
+        "excitation-fold",
+        "sub-anchor",
+        "tips-tricks"
+      ]
+    }
+  ]
+}

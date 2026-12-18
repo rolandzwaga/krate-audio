@@ -6,6 +6,8 @@
 // Expected values never come from the code under test: the round-trip manifest, its paths (this file's own copy of
 // the FR-020 table) and its input order are written by hand, the writer's order is computed here from ARTIFACT_KINDS,
 // and file hashes come from node:crypto over the bytes on disk.
+// Phase 6 (specs/krate-demo-phase6/plan.md PD7, section 7.2; tasks.md T026): the replay rows' second input is the
+// snapshot's replay-map part, `{kind, part, fingerprint, snapshotSha256}`.
 
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
@@ -325,6 +327,16 @@ function part(name: string): InputRecord {
   return { kind: 'demo-file', part: name, fingerprint, demoFileSha256: entryHash('demo-file') };
 }
 
+/** Phase 6 PD7: the snapshot's replay-map part; its fingerprint differs from the snapshot's own hash. */
+function replayMapPart(): InputRecord {
+  return {
+    kind: 'plugin-metadata',
+    part: 'replay-map',
+    fingerprint: hex('e'),
+    snapshotSha256: entryHash('plugin-metadata'),
+  };
+}
+
 /** FR-046's inputs per kind, already in the writer's order (kind index, whole < set < part, name). */
 function sortedInputs(kind: ArtifactKind, key: string | undefined): InputRecord[] {
   switch (kind) {
@@ -335,7 +347,7 @@ function sortedInputs(kind: ArtifactKind, key: string | undefined): InputRecord[
     case 'execution-log':
     case 'screen-recording':
     case 'plugin-audio':
-      return [part(`segment-replay:${String(key)}`), whole('plugin-metadata'), whole('plugin-build')];
+      return [part(`segment-replay:${String(key)}`), replayMapPart(), whole('plugin-build')];
     case 'voice-audio':
       return [part(`narration-text:${String(key)}`)];
     case 'narration-track':
@@ -378,7 +390,7 @@ function handEntry(kind: ArtifactKind, key?: string): ArtifactEntry {
     bytes: 100 + SORTED_IDS.indexOf(id),
     recordedAt: STAMP,
     recordedBy: TOOL,
-    formatVersion: kind === 'plugin-build' ? 1 : null,
+    formatVersion: kind === 'plugin-build' || kind === 'plugin-metadata' ? 1 : null,
     inputs: sortedInputs(kind, key),
     ...(REPLAY.includes(kind) ? { gatedBy: entryHash('validation-report') } : {}),
   };
@@ -472,6 +484,36 @@ describe('SC-002 round trip', () => {
     expect(read).toStrictEqual(manifest);
   });
 
+  it('the replay-map part form round-trips, members in order kind, part, fingerprint, snapshotSha256', async () => {
+    const manifest = handManifest();
+    const replayMap = (m: Json): Json => {
+      const entry = findEntry(m, 'execution-log:s1');
+      if (entry === undefined) throw new Error('no entry execution-log:s1');
+      const input = objectArray(entry, 'inputs').find((i) => i.part === 'replay-map');
+      if (input === undefined) throw new Error('execution-log:s1 has no replay-map input');
+      return input;
+    };
+    // Written with its members reversed: the writer restores PD7's order.
+    const reversed = JSON.parse(serializeManifest(manifest)) as Json;
+    const input = replayMap(reversed);
+    const members = Object.entries(input).reverse();
+    for (const [name] of members) Reflect.deleteProperty(input, name);
+    for (const [name, value] of members) input[name] = value;
+    expect(Object.keys(input)).toEqual(['snapshotSha256', 'fingerprint', 'part', 'kind']);
+    fs.writeFileSync(path.join(temp.path, 'project.json'), `${JSON.stringify(reversed, null, 2)}\n`);
+
+    const read = await readManifest(temp.path);
+    const written = JSON.parse(serializeManifest(read)) as Json;
+    expect(Object.keys(replayMap(written))).toEqual(['kind', 'part', 'fingerprint', 'snapshotSha256']);
+    expect(replayMap(written)).toStrictEqual({
+      kind: 'plugin-metadata',
+      part: 'replay-map',
+      fingerprint: hex('e'),
+      snapshotSha256: entryHash('plugin-metadata'),
+    });
+    expect(serializeManifest(read)).toBe(serializeManifest(manifest));
+  });
+
   it('the writer sorts entries and inputs', async () => {
     const f = await buildFixtureProject(temp.path, { record: 'none' });
     // plugin-build before plugin-metadata, every keyed kind's later key first: the insertion order is not the
@@ -522,7 +564,7 @@ describe('SC-002 round trip', () => {
     ]);
     expect(inputsOf('execution-log:s1')).toEqual([
       'part demo-file segment-replay:s1',
-      'whole plugin-metadata',
+      'part plugin-metadata replay-map',
       'whole plugin-build',
     ]);
   });

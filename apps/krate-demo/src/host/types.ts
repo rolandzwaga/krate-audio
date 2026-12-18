@@ -141,6 +141,31 @@ export interface ParameterDumpEntry {
   readonly valueStringsOmitted?: true;
 }
 
+/**
+ * The loaded plugin's `plugin.load` facts the session kept (specs/krate-demo-phase6/plan.md section 3.18). The bus
+ * shape repeats `WirePluginLoadResult['buses']` structurally so this file stays free of protocol.ts.
+ */
+export interface PluginInfo {
+  readonly classInfo: {
+    readonly name: string;
+    readonly vendor: string;
+    readonly version: string;
+    readonly sdkVersion: string;
+    readonly category: string;
+    readonly classId: string;
+    readonly controllerClassId: string;
+  };
+  readonly parameterCount: number;
+  readonly buses: {
+    readonly audioInputs: readonly { readonly name: string; readonly channels: number }[];
+    readonly audioOutputs: readonly { readonly name: string; readonly channels: number }[];
+    readonly eventInputs: number;
+  };
+}
+
+/** One `param.get` reading: the normalized value and the plugin's own display string for it (plan section 3.18). */
+export interface ParameterDisplay { readonly value: number; readonly valueString: string }
+
 /** The `host.capabilities` result. */
 export interface HostCapabilities {
   readonly hostVersion: string;

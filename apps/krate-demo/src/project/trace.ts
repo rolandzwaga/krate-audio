@@ -32,6 +32,20 @@ function entryNode(manifest: Manifest, entry: ArtifactEntry): TraceNode {
 }
 
 function inputNode(manifest: Manifest, record: InputRecord): TraceNode {
+  if ('snapshotSha256' in record) {
+    // The snapshot's part (Phase 6 PD7), a leaf as a demo-file part is: it names plugin-metadata through
+    // snapshotSha256 and is never superseded.
+    const snapshot = currentEntry(manifest, 'plugin-metadata', undefined);
+    return {
+      kind: 'plugin-metadata',
+      ...(snapshot === undefined ? {} : { path: snapshot.path }),
+      part: record.part,
+      fingerprint: record.fingerprint,
+      snapshotSha256: record.snapshotSha256,
+      superseded: false,
+      inputs: [],
+    };
+  }
   if ('part' in record) {
     // A leaf: the root it names is demo-file, through demoFileSha256 (FR-042). Never superseded: the part's identity
     // is its recorded fingerprint and demo-file hash, whatever demo-file's entry holds now.

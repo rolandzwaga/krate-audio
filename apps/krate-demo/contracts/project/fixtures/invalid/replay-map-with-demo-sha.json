@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "tool": {
+    "name": "krate-demo",
+    "version": "0.1.0"
+  },
+  "createdAt": "2026-12-18T00:00:00.000Z",
+  "plugin": {
+    "module": "C:\\krate-demo-fixture\\bundles\\A.vst3"
+  },
+  "artifacts": [
+    {
+      "kind": "execution-log",
+      "key": "s1",
+      "path": "execution/segments/s1/execution-log.json",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "bytes": 128,
+      "recordedAt": "2026-12-18T00:00:00.000Z",
+      "recordedBy": {
+        "name": "krate-demo",
+        "version": "0.1.0"
+      },
+      "formatVersion": null,
+      "inputs": [
+        {
+          "kind": "demo-file",
+          "part": "segment-replay:s1",
+          "fingerprint": "0000000000000000000000000000000000000000000000000000000000000000",
+          "demoFileSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        {
+          "kind": "plugin-metadata",
+          "part": "replay-map",
+          "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "demoFileSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        {
+          "kind": "plugin-build",
+          "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+        }
+      ],
+      "gatedBy": "4444444444444444444444444444444444444444444444444444444444444444"
+    }
+  ]
+}

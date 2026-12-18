@@ -1,0 +1,332 @@
+// The generator (specs/krate-demo-phase6/plan.md section 3.16; FR-020 to FR-039, FR-050): sidecar, patterns, presets,
+// the dump session, the join, the sampling session, the snapshot and the report. It writes nothing itself: the two
+// host sessions write their records and host logs in `<workDir>/dump` and `<workDir>/sampling` (FR-020).
+
+import * as path from 'node:path';
+
+import type { Clock } from '../host/clock.ts';
+import { HostAdapterError, openHostSession } from '../host/index.ts';
+import type {
+  HostAdapter,
+  HostSessionOptions,
+  HostTimeouts,
+  ParameterDumpEntry,
+  ParameterIdMap,
+  PluginInfo,
+} from '../host/index.ts';
+import type { HostLauncher } from '../host/launcher.ts';
+import type { VstParamId } from '../host/types.ts';
+import { bundleSha256 } from './bundle-hash.ts';
+import { sampleDisplayTables } from './display.ts';
+import { driftFindings, formatDrift } from './drift.ts';
+import { MetadataError } from './errors.ts';
+import type { DriftFinding } from './errors.ts';
+import { joinParameters } from './join.ts';
+import type { JoinedParameter } from './join.ts';
+import { loadPatterns } from './patterns.ts';
+import { joinPresets, listPresetFiles } from './presets.ts';
+import { checkIdentifiers, checkReferences } from './references.ts';
+import { validateAuthoringViewShape, validateSnapshotShape } from './schemas.ts';
+import type { SchemaIssue } from './schemas.ts';
+import { readSidecar } from './sidecar.ts';
+import { buildSnapshot } from './snapshot.ts';
+import type {
+  AdapterView,
+  AuthoringView,
+  BuildIdentity,
+  DemoParameter,
+  DisplayFormat,
+  ParameterType,
+  Snapshot,
+} from './types.ts';
+
+export interface GenerateOptions {
+  readonly hostExe: string;
+  readonly modulePath: string;
+  readonly sidecarPath: string;
+  readonly patternDir: string;
+  readonly workDir: string;
+  readonly launcher?: HostLauncher;
+  readonly clock?: Clock;
+  readonly env?: NodeJS.ProcessEnv;
+  readonly timeouts?: Partial<HostTimeouts>;
+}
+
+export interface GenerateResult {
+  readonly snapshot: Snapshot;
+  readonly build: BuildIdentity;
+  readonly report: string;
+  readonly warnings: readonly string[];
+}
+
+/** FR-020: the sampling session's open dump against the dump session's, on `value`. */
+const DUMP_VALUE_TOLERANCE = 1e-9;
+
+/** The real host's `class_not_found` message names the module's classes after this (plugin_session.cpp:202-205). */
+const CLASS_LIST = /its audio module classes: (.+)$/;
+
+/**
+ * Opens one session, runs `body`, and shuts the session down whatever the outcome (FR-020). A refusal raised by
+ * `body` is the error reported even when `shutdown()` also fails (the first error wins, plan section 3.16). A failed
+ * open ends the host it started itself (`openHostSession`'s contract), so it needs no shutdown here.
+ */
+async function inSession<T>(options: HostSessionOptions, body: (session: HostAdapter) => Promise<T>): Promise<T> {
+  const session = await openHostSession(options);
+  let result: T;
+  try {
+    result = await body(session);
+  } catch (error: unknown) {
+    await session.shutdown().catch(() => undefined);
+    throw error;
+  }
+  await session.shutdown();
+  return result;
+}
+
+/** The session options both sessions share (FR-020, FR-050): the sidecar's class, an empty preset map. */
+function sessionOptions(
+  options: GenerateOptions,
+  classId: string,
+  parameterMap: ParameterIdMap,
+  subdirectory: 'dump' | 'sampling',
+): HostSessionOptions {
+  const dir = path.join(options.workDir, subdirectory);
+  return {
+    hostExe: options.hostExe,
+    modulePath: options.modulePath,
+    classId,
+    parameterMap,
+    presetMap: { entries: [] },
+    workDir: dir,
+    recordDir: dir,
+    ...(options.launcher === undefined ? {} : { launcher: options.launcher }),
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
+    ...(options.env === undefined ? {} : { env: options.env }),
+    ...(options.timeouts === undefined ? {} : { timeouts: options.timeouts }),
+  };
+}
+
+/** `class_mismatch` on its own, in FR-033's line form, with its one finding as data (plan section 3.1). */
+function classMismatch(detail: string, data?: Record<string, unknown>): MetadataError {
+  const finding: DriftFinding = { kind: 'class_mismatch', detail };
+  return new MetadataError('class_mismatch', formatDrift([finding]).trimEnd(), { findings: [finding], ...data });
+}
+
+/** Step 2: the dump session. A `class_not_found` from its open becomes `class_mismatch`; every other error passes. */
+async function dumpSession(
+  options: GenerateOptions,
+  classId: string,
+): Promise<{ readonly dump: readonly ParameterDumpEntry[]; readonly info: PluginInfo }> {
+  try {
+    return await inSession(sessionOptions(options, classId, { entries: [] }, 'dump'), async (session) => {
+      const dump = await session.listParameters();
+      return { dump, info: session.pluginInfo() };
+    });
+  } catch (error: unknown) {
+    if (error instanceof HostAdapterError && error.name_ === 'class_not_found') {
+      const module = CLASS_LIST.exec(error.message)?.[1] ?? error.message;
+      throw classMismatch(`sidecar ${classId}; module ${module}`, { hostError: 'class_not_found' });
+    }
+    throw error;
+  }
+}
+
+function sameStrings(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  return a.length === b.length && a.every((s, i) => s === b[i]);
+}
+
+/** The members of FR-020's comparison that differ between two entries of one ID. */
+function differingMembers(a: ParameterDumpEntry, b: ParameterDumpEntry): string[] {
+  const members: string[] = [];
+  if (a.title !== b.title) members.push('title');
+  if (a.units !== b.units) members.push('units');
+  if (a.stepCount !== b.stepCount) members.push('stepCount');
+  if (a.defaultNormalizedValue !== b.defaultNormalizedValue) members.push('defaultNormalizedValue');
+  if (a.flags !== b.flags || a.canAutomate !== b.canAutomate || a.isReadOnly !== b.isReadOnly
+    || a.isList !== b.isList || a.isHidden !== b.isHidden) {
+    members.push('flags');
+  }
+  if (!sameStrings(a.valueStrings, b.valueStrings)) members.push('valueStrings');
+  if (Math.abs(a.value - b.value) > DUMP_VALUE_TOLERANCE) members.push('value');
+  return members;
+}
+
+/** Step 7: refuses `dump_unstable` naming every parameter whose sampling-session entry differs (FR-020). */
+function checkDumpStable(dump: readonly ParameterDumpEntry[], d0: readonly ParameterDumpEntry[]): void {
+  const first = new Map<number, ParameterDumpEntry>(dump.map((e) => [e.id, e]));
+  const second = new Map<number, ParameterDumpEntry>(d0.map((e) => [e.id, e]));
+  const ids = [...new Set<number>([...first.keys(), ...second.keys()])].sort((a, b) => a - b);
+  const differing: { vstId: number; title: string; members: string[] }[] = [];
+  for (const vstId of ids) {
+    const a = first.get(vstId);
+    const b = second.get(vstId);
+    const members = a === undefined || b === undefined ? ['id'] : differingMembers(a, b);
+    if (members.length > 0) differing.push({ vstId, title: (a ?? b)?.title ?? '', members });
+  }
+  if (differing.length === 0) return;
+  const listed = differing
+    .map((d) => `ParamID ${String(d.vstId)} "${d.title}" (${d.members.join(', ')})`)
+    .join('; ');
+  throw new MetadataError(
+    'dump_unstable',
+    `the sampling session's dump differs from the dump session's: ${listed}`,
+    { parameters: differing },
+  );
+}
+
+/** An authoring parameter: the joined parameter without its VST ID, title and `needs`, with its display format. */
+function demoParameter(p: JoinedParameter, displayFormat: DisplayFormat): DemoParameter {
+  return {
+    id: p.id,
+    name: p.name,
+    description: p.description,
+    type: p.type,
+    normalizedRange: p.normalizedRange,
+    defaultNormalizedValue: p.defaultNormalizedValue,
+    displayUnit: p.displayUnit,
+    displayFormat,
+    isAutomatable: p.isAutomatable,
+    isReadOnly: p.isReadOnly,
+    ...(p.stepCount === undefined ? {} : { stepCount: p.stepCount }),
+    ...(p.values === undefined ? {} : { values: p.values }),
+    ...(p.page === undefined ? {} : { page: p.page }),
+    ...(p.section === undefined ? {} : { section: p.section }),
+    ...(p.relatedParameterIds === undefined ? {} : { relatedParameterIds: p.relatedParameterIds }),
+    ...(p.documentationSectionIds === undefined ? {} : { documentationSectionIds: p.documentationSectionIds }),
+  };
+}
+
+function issueLines(issues: readonly SchemaIssue[]): string {
+  return issues.map((i) => `  ${i.keyword} at ${i.instancePath === '' ? '/' : i.instancePath}: ${i.message}`).join('\n');
+}
+
+function countByType(parameters: readonly DemoParameter[]): Record<ParameterType, number> {
+  const counts: Record<ParameterType, number> = { continuous: 0, discrete: 0, boolean: 0, enumerated: 0 };
+  for (const p of parameters) counts[p.type] += 1;
+  return counts;
+}
+
+/** Step 10, FR-039: identity, counts by type, the hidden parameters left out, the counts, one line per warning. */
+function formatReport(
+  snapshot: Snapshot,
+  hidden: readonly { readonly vstId: number; readonly title: string }[],
+  warnings: readonly string[],
+): string {
+  const { plugin, authoring } = snapshot;
+  const t = countByType(authoring.parameters);
+  const left = hidden.length === 0
+    ? 'none'
+    : hidden.map((h) => `ParamID ${String(h.vstId)} "${h.title}"`).join(', ');
+  const lines = [
+    `plugin: ${plugin.name} (${plugin.vendor}) class ${plugin.classId} version ${plugin.version}`,
+    `parameters: ${String(authoring.parameters.length)} (continuous ${String(t.continuous)}, discrete ${String(t.discrete)}, `
+      + `boolean ${String(t.boolean)}, enumerated ${String(t.enumerated)})`,
+    `hidden, left out: ${left}`,
+    `pages ${String(authoring.pages.length)}, features ${String(authoring.features.length)}, `
+      + `presets ${String(authoring.presets.length)}, hints ${String(authoring.scenarioHints.length)}, `
+      + `patterns ${String(authoring.patterns.length)}`,
+    ...warnings.map((w) => `warning: ${w}`),
+  ];
+  return `${lines.join('\n')}\n`;
+}
+
+export async function generate(options: GenerateOptions): Promise<GenerateResult> {
+  // Step 1.
+  const loaded = readSidecar(options.sidecarPath);
+  const { sidecar } = loaded;
+  const patterns = loadPatterns(options.patternDir);
+  const presetFiles = listPresetFiles(loaded.presetRoot);
+  const classId = sidecar.plugin.classId;
+
+  // Steps 2 and 3.
+  const { dump, info } = await dumpSession(options, classId);
+  const { classInfo } = info;
+  if (classInfo.classId !== classId) throw classMismatch(`sidecar ${classId}; loaded ${classInfo.classId}`);
+
+  // Step 4.
+  const findings = driftFindings(sidecar, dump, presetFiles);
+  if (findings.length > 0) throw new MetadataError('drift', formatDrift(findings), { findings });
+  const joined = joinParameters(sidecar, dump);
+  const presets = joinPresets(sidecar, presetFiles, classInfo.classId);
+
+  // Step 5. A table parameter carries its dump display until step 8 fills its table; the `current` form is
+  // schema-valid, so step 6 checks every other member before the sampling session opens.
+  const dumpById = new Map<number, ParameterDumpEntry>(dump.map((e) => [e.id, e]));
+  const currentDisplay = (p: JoinedParameter): DisplayFormat => ({
+    kind: 'current',
+    display: dumpById.get(p.vstId)?.valueString ?? '',
+  });
+  const displayFormat = (p: JoinedParameter, table?: DisplayFormat): DisplayFormat =>
+    p.needs === 'values' ? { kind: 'values' } : p.needs === 'current' ? currentDisplay(p) : (table ?? currentDisplay(p));
+  const authoringWith = (tables: ReadonlyMap<number, DisplayFormat>): AuthoringView => ({
+    plugin: { id: sidecar.plugin.id, name: classInfo.name, vendor: classInfo.vendor, version: classInfo.version },
+    parameters: joined.parameters.map((p) => demoParameter(p, displayFormat(p, tables.get(p.vstId)))),
+    pages: sidecar.pages,
+    features: sidecar.features,
+    presets: presets.presets,
+    scenarioHints: sidecar.scenarioHints,
+    patterns: patterns.patterns,
+  });
+  const adapter: AdapterView = {
+    parameters: joined.parameters.map((p) => ({ semanticId: p.id, vstId: p.vstId, title: p.title })),
+    presets: presets.adapter,
+  };
+
+  // Step 6.
+  const provisional = authoringWith(new Map());
+  const viewIssues = validateAuthoringViewShape(provisional);
+  if (viewIssues.length > 0) {
+    throw new MetadataError('snapshot_invalid', `the authoring view fails its schema:\n${issueLines(viewIssues)}`, {
+      issues: viewIssues,
+    });
+  }
+  checkIdentifiers(provisional);
+  checkReferences(provisional);
+
+  // Step 7: the same projection as views.ts `adapterMaps`, taken from the adapter view before the snapshot exists.
+  let tables: ReadonlyMap<number, DisplayFormat> = new Map();
+  if (joined.parameters.some((p) => p.needs === 'table')) {
+    const parameterMap: ParameterIdMap = {
+      entries: adapter.parameters.map(({ semanticId, vstId }) => ({ semanticId, vstId: vstId as VstParamId })),
+    };
+    tables = await inSession(sessionOptions(options, classId, parameterMap, 'sampling'), async (session) => {
+      const d0 = await session.listParameters();
+      checkDumpStable(dump, d0);
+      return (await sampleDisplayTables(session, joined.parameters, d0)).tables;
+    });
+  }
+
+  // Step 8.
+  const build: BuildIdentity = {
+    module: path.resolve(options.modulePath),
+    pluginVersion: classInfo.version,
+    bundleSha256: bundleSha256(options.modulePath),
+  };
+
+  // Step 9.
+  const snapshot = buildSnapshot({
+    plugin: {
+      id: sidecar.plugin.id,
+      name: classInfo.name,
+      vendor: classInfo.vendor,
+      category: classInfo.category,
+      classId: classInfo.classId,
+      version: classInfo.version,
+    },
+    build,
+    sources: { sidecarSha256: loaded.sha256, patterns: patterns.sources },
+    authoring: authoringWith(tables),
+    adapter,
+    patterns: patterns.patterns,
+  });
+  const issues = validateSnapshotShape(snapshot);
+  if (issues.length > 0) {
+    throw new MetadataError('snapshot_invalid', `the generated snapshot fails its schema:\n${issueLines(issues)}`, {
+      issues,
+    });
+  }
+
+  // Step 10.
+  return { snapshot, build, report: formatReport(snapshot, joined.hidden, joined.warnings), warnings: joined.warnings };
+}

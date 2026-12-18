@@ -3,6 +3,8 @@
 // `not implemented yet (T023 ...)` while the fixture records its entries.
 // Expected hashes come from node:crypto over the bytes on disk, the expected set fingerprint from this file's own
 // writer (FR-037's sorted [key, sha256] list as canonical JSON): never from the code under test.
+// Phase 6 (specs/krate-demo-phase6/plan.md PD7, section 7.2; tasks.md T026): a replay entry's inputs are its segment
+// part, the snapshot's replay-map part (a leaf carrying snapshotSha256) and the whole plugin-build.
 
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
@@ -86,6 +88,30 @@ function partsOf(node: TraceNode): TraceNode[] {
   return node.inputs.filter(isPart);
 }
 
+/** The demo-file part children of a node (Phase 6: a replay entry also has the snapshot's replay-map part). */
+function demoPartsOf(node: TraceNode): TraceNode[] {
+  return partsOf(node).filter((n) => n.kind === 'demo-file');
+}
+
+/** Object keys sorted by UTF-16 code unit, no whitespace: this file's own canonical JSON (Phase 4 FR-036). */
+function ownCanonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map((v: unknown) => ownCanonical(v)).join(',')}]`;
+  if (typeof value === 'object' && value !== null) {
+    const record = value as Record<string, unknown>;
+    return `{${Object.keys(record)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${ownCanonical(record[k])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+/** Phase 6 PD5, written here: SHA-256 of the canonical JSON of the snapshot's { adapter, patterns } on disk. */
+function ownReplayMapFingerprint(f: FixtureProject): string {
+  const snapshot = JSON.parse(fs.readFileSync(f.absPathOf('plugin-metadata'), 'utf8')) as Record<string, unknown>;
+  return sha256Of(ownCanonical({ adapter: snapshot.adapter, patterns: snapshot.patterns }));
+}
+
 function manifestJson(f: FixtureProject): Record<string, unknown> {
   const value: unknown = JSON.parse(f.manifestBytes().toString('utf8'));
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error('project.json: no object');
@@ -127,25 +153,36 @@ describe('SC-010 trace', () => {
     // Every entry of the fixture is current, so the walk descends everywhere (FR-041).
     expect(nodes.filter((n) => n.superseded)).toEqual([]);
 
-    // demo-file, as the demoFileSha256 of every part node (FR-042); a part node is a leaf.
+    // demo-file, as the demoFileSha256 of every demo-file part node (FR-042); a part node is a leaf.
     const parts = nodes.filter(isPart);
-    expect([...new Set(parts.map((n) => n.part))].sort()).toEqual(FINAL_VIDEO_PARTS);
-    for (const part of parts) {
-      expect(part.kind).toBe('demo-file');
+    expect([...new Set(parts.map((n) => n.kind))].sort()).toEqual(['demo-file', 'plugin-metadata']);
+    const demoParts = parts.filter((n) => n.kind === 'demo-file');
+    expect([...new Set(demoParts.map((n) => n.part))].sort()).toEqual(FINAL_VIDEO_PARTS);
+    for (const part of demoParts) {
       expect(part.demoFileSha256).toBe(h0);
+      expect(part.snapshotSha256).toBeUndefined();
       expect(part.inputs).toEqual([]);
     }
 
-    // plugin-build and plugin-metadata with their recorded hashes.
-    const builds = nodes.filter((n) => n.kind === 'plugin-build' && isWhole(n));
-    const metadata = nodes.filter((n) => n.kind === 'plugin-metadata' && isWhole(n));
-    expect(builds.length).toBeGreaterThan(0);
-    expect(metadata.length).toBeGreaterThan(0);
-    for (const n of builds) expect(n.sha256).toBe(buildSha);
-    for (const n of metadata) {
-      expect(n.sha256).toBe(metadataSha);
-      expect(inputOf(n, 'plugin-build', 'whole').sha256).toBe(buildSha);
+    // plugin-metadata, as the snapshotSha256 of every replay-map part node (Phase 6 PD7); a leaf too.
+    const mapParts = parts.filter((n) => n.kind === 'plugin-metadata');
+    expect(mapParts.length).toBeGreaterThan(0);
+    for (const part of mapParts) {
+      expect(part.part).toBe('replay-map');
+      expect(part.path).toBe(f.pathOf('plugin-metadata'));
+      expect(part.snapshotSha256).toBe(metadataSha);
+      expect(part.fingerprint).toBe(ownReplayMapFingerprint(f));
+      expect(part.demoFileSha256).toBeUndefined();
+      expect(part.superseded).toBe(false);
+      expect(part.inputs).toEqual([]);
     }
+
+    // plugin-build with its recorded hash. No whole plugin-metadata node is on final-video's walk: only the
+    // validation report takes the whole snapshot, and it is a gate, not an input (FR-037).
+    const builds = nodes.filter((n) => n.kind === 'plugin-build' && isWhole(n));
+    expect(builds.length).toBeGreaterThan(0);
+    for (const n of builds) expect(n.sha256).toBe(buildSha);
+    expect(nodes.filter((n) => n.kind === 'plugin-metadata' && isWhole(n))).toEqual([]);
 
     // Each replay entry, s1 and s2 of the three kinds, carries gatedBy = the report's sha256 and its own part.
     const replay = nodes.filter(isReplayEntry);
@@ -161,8 +198,13 @@ describe('SC-010 trace', () => {
     for (const n of replay) {
       expect(n.gatedBy).toBe(reportSha);
       expect(n.sha256).toBe(fileSha(f, n.kind, n.key));
-      expect(partsOf(n).map((p) => p.part)).toEqual([`segment-replay:${String(n.key)}`]);
-      expect(inputOf(n, 'plugin-metadata', 'whole').sha256).toBe(metadataSha);
+      // Phase 6 DS9: [part segment-replay, part replay-map, whole plugin-build].
+      expect(n.inputs.map((p) => `${p.kind} ${p.part ?? 'whole'}`)).toEqual([
+        `demo-file segment-replay:${String(n.key)}`,
+        'plugin-metadata replay-map',
+        'plugin-build whole',
+      ]);
+      expect(partsOf(n).find((p) => p.kind === 'plugin-metadata')?.snapshotSha256).toBe(metadataSha);
       expect(inputOf(n, 'plugin-build', 'whole').sha256).toBe(buildSha);
     }
     for (const n of nodes) {
@@ -183,7 +225,9 @@ describe('SC-010 trace', () => {
     // No entry under final-video was re-recorded, so nothing is superseded.
     expect(visited.filter((v) => v.node.superseded).map((v) => v.node.kind)).toEqual([]);
 
-    const replayParts = visited.filter((v) => isPart(v.node) && v.parent !== undefined && isReplayEntry(v.parent));
+    const replayParts = visited.filter(
+      (v) => isPart(v.node) && v.node.kind === 'demo-file' && v.parent !== undefined && isReplayEntry(v.parent),
+    );
     expect(replayParts.length).toBeGreaterThan(0);
     for (const { node } of replayParts) {
       expect(node.demoFileSha256).toBe(h0);
@@ -204,7 +248,7 @@ describe('SC-010 trace', () => {
       expect(set.inputs.map((n) => n.key)).toEqual(['s1', 's2']);
       for (const member of set.inputs) {
         expect(member.kind).toBe(kind);
-        expect(partsOf(member).map((p) => p.demoFileSha256)).toEqual([h0]);
+        expect(demoPartsOf(member).map((p) => p.demoFileSha256)).toEqual([h0]);
       }
     }
   });

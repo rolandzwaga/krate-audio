@@ -4,6 +4,8 @@
 // tasks.md T013). EXPECTED-RED until T023: every runtime case fails with `not implemented yet (T023 ...)`.
 // Expected hashes come from node:crypto over the bytes on disk, expected paths from this file's own copy of the
 // FR-020 table, the provenance size from this file's own canonical writer: never from the code under test.
+// Phase 6 (specs/krate-demo-phase6/plan.md PD7, PD8, section 7.2; tasks.md T026): snapshots are written through the
+// fixture's snapshot helper, never as literals; a replay entry records the replay-map part.
 
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
@@ -152,6 +154,17 @@ async function recordDemoWithProvenance(f: FixtureProject, provenance: unknown):
   return f.record('demo-file');
 }
 
+/**
+ * A schema-valid snapshot whose one parameter has another description (Phase 6: written through the fixture's
+ * snapshot helper, `minimalSnapshot()` with the fixture's build, so the record check passes).
+ */
+function writeDescribedSnapshot(f: FixtureProject, description: string): void {
+  const snapshot = f.snapshot();
+  const [gain] = snapshot.authoring.parameters;
+  if (gain === undefined) throw new Error('fixture snapshot has no parameter');
+  f.writeSnapshot({ ...snapshot, authoring: { ...snapshot.authoring, parameters: [{ ...gain, description }] } });
+}
+
 /** New bytes for SC-003's re-record of (kind, key); plugin-build stays valid. */
 function newBytes(f: FixtureProject, kind: ArtifactKind, key: string | undefined): void {
   switch (kind) {
@@ -162,7 +175,7 @@ function newBytes(f: FixtureProject, kind: ArtifactKind, key: string | undefined
       f.writeArtifact(kind, key, pluginBuildText(f.module, '1.0.1'));
       return;
     case 'plugin-metadata':
-      f.writeArtifact(kind, key, '{"schemaVersion":1,"snapshot":"fixture-2"}');
+      writeDescribedSnapshot(f, 'The output level of the fixture, regenerated.');
       return;
     case 'validation-report':
       f.writeArtifact(kind, key, '{"verdict":"pass","run":2}');
@@ -190,7 +203,8 @@ describe('SC-003 twelve kinds', () => {
       expect(entry.bytes).toBe(fs.statSync(file).size);
       expect(entry.sha256).toBe(sha256Of(file));
       expect(entry.recordedBy).toEqual({ name: 'krate-demo', version });
-      expect(entry.formatVersion).toBe(kind === 'plugin-build' ? 1 : null);
+      // Phase 6 FR-052: a plugin-metadata entry's formatVersion is the snapshot's schemaVersion.
+      expect(entry.formatVersion).toBe(kind === 'plugin-build' || kind === 'plugin-metadata' ? 1 : null);
       if (REPLAY_KINDS.includes(kind)) {
         const report = entryOf(f.pm, 'validation-report');
         expect(report.sha256).toBe(sha256Of(f.absPathOf('validation-report')));
@@ -306,7 +320,7 @@ async function arrangeReport(f: FixtureProject, situation: ReportSituation): Pro
   }
   await f.record('validation-report');
   if (situation === 'a stale report') {
-    f.writeArtifact('plugin-metadata', undefined, '{"schemaVersion":1,"snapshot":"after the report"}');
+    writeDescribedSnapshot(f, 'The output level of the fixture, after the report.');
     await f.record('plugin-metadata');
   } else if (situation === 'a modified report') {
     f.writeArtifact('validation-report', undefined, '{"verdict":"pass","edited":true}');
@@ -337,6 +351,16 @@ describe('SC-028 replay gate', () => {
     const entry = await f.record(kind, 's1');
     expect(entry.gatedBy).toBe(report.sha256);
     expect(entryOf(f.pm, kind, 's1').gatedBy).toBe(report.sha256);
+    // Phase 6 PD7: the second input is the snapshot's replay-map part, bound to the snapshot's recorded hash.
+    const replayMap = entry.inputs[1];
+    if (replayMap === undefined) throw new Error(`${kind}:s1 has no second input`);
+    expect(Object.keys(replayMap)).toEqual(['kind', 'part', 'fingerprint', 'snapshotSha256']);
+    expect(replayMap).toMatchObject({
+      kind: 'plugin-metadata',
+      part: 'replay-map',
+      snapshotSha256: sha256Of(f.absPathOf('plugin-metadata')),
+    });
+    expect('fingerprint' in replayMap ? replayMap.fingerprint : '').toMatch(/^[0-9a-f]{64}$/);
   });
 
   it.each(REPLAY_KINDS)('%s with a changed demo.json and no report names demo-file first', async (kind) => {
@@ -406,9 +430,10 @@ describe('SC-031 plugin selection fixed', () => {
     expect(lineOf(lines, 'plugin-build').state).toBe('current');
     expect(lineOf(lines, 'plugin-metadata')).toMatchObject({ state: 'stale', reason: 'plugin-build changed' });
     expect(lineOf(lines, 'validation-report')).toMatchObject({ state: 'stale', reason: 'plugin-metadata stale' });
+    // Phase 6: the replay rows read the snapshot's replay-map part (unchanged bytes), then the whole plugin-build.
     for (const kind of REPLAY_KINDS) {
       for (const key of DEMO_SEGMENTS) {
-        expect(lineOf(lines, kind, key)).toMatchObject({ state: 'stale', reason: 'plugin-metadata stale' });
+        expect(lineOf(lines, kind, key)).toMatchObject({ state: 'stale', reason: 'plugin-build changed' });
       }
     }
 
@@ -475,11 +500,13 @@ const REFUSAL_CASES: readonly RefusalCase[] = [
     names: 'demo.json',
   },
   {
-    name: 'input not recorded: plugin-metadata before plugin-build',
+    // Phase 6 PD8: the snapshot's build stamp is checked against plugin-build in the kind's own check (step 7),
+    // before the inputs (step 8), so the refusal is the stamp's, naming the same missing entry.
+    name: 'stamp: plugin-metadata before plugin-build',
     fixture: 'none',
     arrange: () => Promise.resolve(),
     request: { kind: 'plugin-metadata', path: 'metadata/plugin-metadata.json' },
-    code: 'E_INPUT_NOT_RECORDED',
+    code: 'E_PLUGIN_METADATA_STAMP',
     names: 'plugin-build not recorded',
   },
   {

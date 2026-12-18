@@ -40,6 +40,7 @@ export interface TraceNode {
   readonly sha256?: string; // as RECORDED in the input record (or the root entry's own hash)
   readonly fingerprint?: string; // set or part, as recorded
   readonly demoFileSha256?: string; // part inputs
+  readonly snapshotSha256?: string; // plugin-metadata part inputs
   readonly gatedBy?: string; // replay kinds
   readonly superseded: boolean; // FR-041: the current entry no longer has the recorded hash
   readonly inputs: readonly TraceNode[]; // whole and part inputs; for a set, its members

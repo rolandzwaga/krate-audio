@@ -1,0 +1,364 @@
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  1>Checking Build System
+  Building Custom Rule F:/projects/iterum/extern/vst3sdk/CMakeLists.txt
+  Building Custom Rule F:/projects/iterum/extern/vst3sdk/CMakeLists.txt
+  conststringtable.cpp
+  coreiids.cpp
+  funknown.cpp
+  ustring.cpp
+  baseiids.cpp
+  fbuffer.cpp
+  fdebug.cpp
+  fdynlib.cpp
+  fobject.cpp
+  fstreamer.cpp
+  fstring.cpp
+  timer.cpp
+  updatehandler.cpp
+  fcondition.cpp
+  flock.cpp
+  pluginterfaces.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\pluginterfaces.lib
+  base.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\base.lib
+  Building Custom Rule F:/projects/iterum/extern/vst3sdk/CMakeLists.txt
+  commoniids.cpp
+  commonstringconvert.cpp
+  openurl.cpp
+  systemclipboard_linux.cpp
+  systemclipboard_win32.cpp
+  threadchecker_linux.cpp
+  threadchecker_win32.cpp
+  readfile.cpp
+  vstpresetfile.cpp
+  sdk_common.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_common.lib
+  Building Custom Rule F:/projects/iterum/extern/vst3sdk/CMakeLists.txt
+  connectionproxy.cpp
+  eventlist.cpp
+  hostclasses.cpp
+  module.cpp
+  parameterchanges.cpp
+  pluginterfacesupport.cpp
+  processdata.cpp
+  stringconvert.cpp
+  vstinitiids.cpp
+  sdk_hosting.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_hosting.lib
+  Building Custom Rule F:/projects/iterum/apps/krate-demo/host/CMakeLists.txt
+  plugprovider.cpp
+  module_win32.cpp
+  memorystream.cpp
+  window.cpp
+  krate_demo_host_sdk_glue.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_demo_host_sdk_glue.lib
+  Building Custom Rule F:/projects/iterum/apps/krate-demo/host/CMakeLists.txt
+  platform.cpp
+  krate_demo_host_platform_glue.vcxproj -> F:\projects\iterum\build\krate-demo-probes\apps\krate-demo\host\krate_demo_host_platform_glue.dir\Release\krate_demo_host_platform_glue.lib
+  Building Custom Rule F:/projects/iterum/apps/krate-demo/host/CMakeLists.txt
+  host_sync.cpp
+  host_log.cpp
+  errors.cpp
+  protocol.cpp
+  rpc_server.cpp
+  pipe_transport.cpp
+  module_path_guard.cpp
+  session_env.cpp
+  wav_writer.cpp
+  writer_thread.cpp
+  ui_dispatcher.cpp
+  plugin_session.cpp
+  parameter_dump.cpp
+  plugin_ui_calls.cpp
+  component_handler.cpp
+  state_blob.cpp
+  preset_loader.cpp
+  process_config.cpp
+  schedule.cpp
+  capacity_ledger.cpp
+  mirror.cpp
+  process_loop.cpp
+  editor_window.cpp
+  host_methods.cpp
+  host_app.cpp
+  krate_demo_host_core.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_demo_host_core.lib
+  Building Custom Rule F:/projects/iterum/apps/krate-demo/host/CMakeLists.txt
+  app_main.cpp
+  krate_demo_host.vcxproj -> F:\projects\iterum\build\krate-demo-probes\bin\Release\krate_demo_host.exe
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  Building Custom Rule F:/projects/iterum/build/krate-demo-probes/_deps/pffft-src/CMakeLists.txt
+  pffft.c
+  pffft_common.c
+  Building Custom Rule F:/projects/iterum/build/krate-demo-probes/_deps/highway-src/CMakeLists.txt
+  base.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\base.lib
+  F:\projects\iterum\build\krate-demo-probes\_deps\pffft-src\src\simd\pf_sse1_float.h: SSE1 float macros are defined
+  abort.cc
+  aligned_allocator.cc
+  nanobenchmark.cc
+  per_target.cc
+  perf_counters.cc
+  print.cc
+  profiler.cc
+  targets.cc
+  timer.cc
+  pluginterfaces.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\pluginterfaces.lib
+  Building Custom Rule F:/projects/iterum/extern/vst3sdk/vstgui4/vstgui/lib/CMakeLists.txt
+  cmake_pch.cxx
+  PFFFT.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\pffft.lib
+  sdk_common.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_common.lib
+  Building Custom Rule F:/projects/iterum/extern/vst3sdk/CMakeLists.txt
+  pluginview.cpp
+  pluginfactory.cpp
+  moduleinit.cpp
+  dataexchange.cpp
+  stringconvert.cpp
+  systemtime.cpp
+  testing.cpp
+  vst2persistence.cpp
+  vstaudioeffect.cpp
+  vstbus.cpp
+  vstcomponent.cpp
+  vstcomponentbase.cpp
+  vsteditcontroller.cpp
+  vstinitiids.cpp
+  vstnoteexpressiontypes.cpp
+  vstparameters.cpp
+  vstrepresentation.cpp
+  animations.cpp
+  animator.cpp
+  timingfunctions.cpp
+  cbitmap.cpp
+  cbitmapfilter.cpp
+  cclipboard.cpp
+  ccolor.cpp
+  cdatabrowser.cpp
+  cdrawcontext.cpp
+  cdrawmethods.cpp
+  cdropsource.cpp
+  cexternalview.cpp
+  cfileselector.cpp
+  cfont.cpp
+  cframe.cpp
+  cgradient.cpp
+  cgradientview.cpp
+  cgraphicspath.cpp
+  clayeredviewcontainer.cpp
+  clinestyle.cpp
+  ctexteditor.cpp
+  coffscreencontext.cpp
+  cautoanimation.cpp
+  cbuttons.cpp
+  ccolorchooser.cpp
+  ccontrol.cpp
+  cfontchooser.cpp
+  cknob.cpp
+  clistcontrol.cpp
+  cmoviebitmap.cpp
+  cmoviebutton.cpp
+  coptionmenu.cpp
+  hwy.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\hwy.lib
+  cparamdisplay.cpp
+  cscrollbar.cpp
+  csearchtextedit.cpp
+  csegmentbutton.cpp
+  cslider.cpp
+  cspecialdigit.cpp
+  sdk_hosting.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_hosting.lib
+  csplashscreen.cpp
+  cstringlist.cpp
+  cswitch.cpp
+  ctextedit.cpp
+  ctextlabel.cpp
+  cvumeter.cpp
+  cxypad.cpp
+  Building Custom Rule F:/projects/iterum/extern/vst3sdk/public.sdk/samples/vst-utilities/moduleinfotool/CMakeLists.txt
+  copenglview.cpp
+  cpoint.cpp
+  crect.cpp
+  crowcolumnview.cpp
+  cscrollview.cpp
+  cshadowviewcontainer.cpp
+  csplitview.cpp
+  cstring.cpp
+  ctabview.cpp
+  ctooltipsupport.cpp
+  cview.cpp
+  cviewcontainer.cpp
+  cvstguitimer.cpp
+  events.cpp
+  genericstringlistdatabrowsersource.cpp
+  pixelbuffer.cpp
+  platformfactory.cpp
+  fileresourceinputstream.cpp
+  generictextedit.cpp
+  stringconvert.cpp
+  autosizeviewlayouter.cpp
+  gridlayouter.cpp
+  tasks.cpp
+  vstguidebug.cpp
+  vstguiinit.cpp
+  d2dbitmap.cpp
+  d2dbitmapcache.cpp
+  d2dfont.cpp
+  d2dgradient.cpp
+  d2dgraphicscontext.cpp
+  d2dgraphicspath.cpp
+  win32taskexecutor.cpp
+  win32datapackage.cpp
+  win32directcomposition.cpp
+  win32dragging.cpp
+  main.cpp
+  moduleinfocreator.cpp
+  win32factory.cpp
+  win32frame.cpp
+  win32openglview.cpp
+  moduleinfoparser.cpp
+  module_win32.cpp
+  win32optionmenu.cpp
+  win32resourcestream.cpp
+  win32support.cpp
+  win32textedit.cpp
+  win32viewlayer.cpp
+  winfileselector.cpp
+  winstring.cpp
+  wintimer.cpp
+  sdk.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk.lib
+  Building Custom Rule F:/projects/iterum/plugins/shared/CMakeLists.txt
+  presentation_wire_codec.cpp
+  presentation_transport.cpp
+  presentation_controller_adapter.cpp
+  presentation_host_adapter.cpp
+  presentation_response_stream.cpp
+  genericoptionmenu.cpp
+  vstgui.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui.lib
+  Building Custom Rule F:/projects/iterum/extern/vst3sdk/vstgui4/vstgui/uidescription/CMakeLists.txt
+  cmake_pch.cxx
+  compresseduidescription.cpp
+  cstream.cpp
+  cstream_zlib.cpp
+  uiattributes.cpp
+  uicontentprovider.cpp
+  uidescription.cpp
+  uidescriptionaddonregistry.cpp
+  uiviewcreator.cpp
+  uiviewfactory.cpp
+  uiviewswitchcontainer.cpp
+  xmlparser.cpp
+  uidesclist.cpp
+  uijsonpersistence.cpp
+  uinode.cpp
+  uixmlpersistence.cpp
+  uiactions.cpp
+  uiattributescontroller.cpp
+  uibitmapscontroller.cpp
+  uicolor.cpp
+  uicolorchoosercontroller.cpp
+  uicolorscontroller.cpp
+  uicolorslider.cpp
+  uicrosslines.cpp
+  uidialogcontroller.cpp
+  uieditcontroller.cpp
+  uieditmenucontroller.cpp
+  uieditview.cpp
+  uifocussettingscontroller.cpp
+  uifontscontroller.cpp
+  uigradientscontroller.cpp
+  uigridcontroller.cpp
+  uioverlayview.cpp
+  uiselection.cpp
+  uitagscontroller.cpp
+  uitemplatecontroller.cpp
+  uitemplatesettingscontroller.cpp
+  uiundomanager.cpp
+  uiviewcreatecontroller.cpp
+  animationsplashscreencreator.cpp
+  animknobcreator.cpp
+  autoanimationcreator.cpp
+  checkboxcreator.cpp
+  controlcreator.cpp
+  gradientviewcreator.cpp
+  kickbuttoncreator.cpp
+  knobcreator.cpp
+  layeredviewcontainercreator.cpp
+  moviebitmapcreator.cpp
+  moviebuttoncreator.cpp
+  multibitmapcontrolcreator.cpp
+  multilinetextlabelcreator.cpp
+  onoffbuttoncreator.cpp
+  optionmenucreator.cpp
+  paramdisplaycreator.cpp
+  rockerswitchcreator.cpp
+  rowcolumnviewcreator.cpp
+  scrollviewcreator.cpp
+  searchtexteditcreator.cpp
+  segmentbuttoncreator.cpp
+  moduleinfotool.vcxproj -> F:\projects\iterum\build\krate-demo-probes\bin\Release\moduleinfotool.exe
+  shadowviewcontainercreator.cpp
+  sliderviewcreator.cpp
+  splitviewcreator.cpp
+  stringlistcontrolcreator.cpp
+  switchcreators.cpp
+  Building Custom Rule F:/projects/iterum/dsp/CMakeLists.txt
+  textbuttoncreator.cpp
+  texteditcreator.cpp
+  textlabelcreator.cpp
+  uiviewswitchcontainercreator.cpp
+  spectral_simd.cpp
+  simd_dispatch.cpp
+  spectral_state.cpp
+  fdn_reverb_simd.cpp
+  arpeggiator_core.cpp
+  pitch_shift_processor.cpp
+  grain_span_simd.cpp
+  harmonic_oscillator_bank_simd.cpp
+  modal_resonator_bank_simd.cpp
+  viewcontainercreator.cpp
+  sympathetic_resonance_simd.cpp
+  viewcreator.cpp
+  vumetercreator.cpp
+  xypadcreator.cpp
+  vstgui_uidescription.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_uidescription.lib
+  Building Custom Rule F:/projects/iterum/extern/vst3sdk/CMakeLists.txt
+  vst3groupcontroller.cpp
+  vst3padcontroller.cpp
+  vst3editor.cpp
+  vstguieditor.cpp
+  vstgui_win32_bundle_support.cpp
+  KrateDSP.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\KrateDSP.lib
+  Building Custom Rule F:/projects/iterum/plugins/shared/CMakeLists.txt
+  preset_paths.cpp
+  accessibility_helper.cpp
+  midi_cc_manager.cpp
+  preset_manager.cpp
+  preset_state_transport.cpp
+  update_checker.cpp
+  editor_zoom_store.cpp
+  shared_display_bridge.cpp
+  category_tab_bar.cpp
+  preset_data_source.cpp
+  preset_browser_view.cpp
+  save_preset_dialog_view.cpp
+  krate_presentation_vst3.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_presentation_vst3.lib
+  vstgui_support.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_support.lib
+  KratePluginsShared.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\KratePluginsShared.lib
+  Building Custom Rule F:/projects/iterum/apps/krate-demo/fixture-plugin/CMakeLists.txt
+  fixture_processor.cpp
+  fixture_controller.cpp
+  fixture_editor.cpp
+  fixture_provider.cpp
+  fixture_ui_dispatcher.cpp
+  fixture_operation_tracker.cpp
+  fixture_snapshot.cpp
+  fixture_overlays.cpp
+  fixture_ui_thread_check.cpp
+  fixture_test_seams.cpp
+  fixture_live_objects.cpp
+  krate_demo_fixture_core.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_demo_fixture_core.lib
+  Generating ../../../VST3/Release/KrateDemoFixture.vst3/Contents/Resources/editor.uidesc
+  [SMTG] Copied F:/projects/iterum/apps/krate-demo/fixture-plugin/resources/editor.uidesc to F:/projects/iterum/build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/Resources/editor.uidesc
+  Building Custom Rule F:/projects/iterum/apps/krate-demo/fixture-plugin/CMakeLists.txt
+  fixture_entry.cpp
+  dllmain.cpp
+     Creating library F:/projects/iterum/build/krate-demo-probes/lib/Release/KrateDemoFixture.lib and object F:/projects/iterum/build/krate-demo-probes/lib/Release/KrateDemoFixture.exp
+  KrateDemoFixture.vcxproj -> F:\projects\iterum\build\krate-demo-probes\VST3\Release\KrateDemoFixture.vst3\Contents\x86_64-win\KrateDemoFixture.vst3
+  [SMTG] Copy PlugIn.ico and desktop.ini and change their attributes.	
+BUILD_EXIT=0

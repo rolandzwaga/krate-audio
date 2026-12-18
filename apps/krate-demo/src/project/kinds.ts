@@ -1,4 +1,6 @@
-// The artifact kinds and the rules table (plan §3.2.1; FR-020 paths, FR-046 inputs, FR-099, FR-100).
+// The artifact kinds and the rules table (plan §3.2.1; FR-020 paths, FR-046 inputs, FR-100). Phase 4's FR-099 is
+// closed by Phase 6 (specs/krate-demo-phase6/spec.md DS9, FR-053; plan PD4): the replay rows read the snapshot's
+// replay-map part.
 
 export const ARTIFACT_KINDS = [
   'demo-file', 'plugin-metadata', 'plugin-build', 'validation-report', 'execution-log', 'screen-recording',
@@ -7,12 +9,25 @@ export const ARTIFACT_KINDS = [
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 
 export type KeyDomain = 'demo-segment' | 'narration-segment';
-export type PartName = 'segment-replay' | 'narration-text' | 'narration' | 'titles' | 'timeline';
+export type PartName = 'segment-replay' | 'narration-text' | 'narration' | 'titles' | 'timeline' | 'replay-map';
+
+/**
+ * Each part's source kind, and whether the entry's key is appended to it (Phase 6 PD4): the demo-file parts of
+ * Phase 4, and the snapshot's replay-map, `{adapter, patterns}` (DS9).
+ */
+export const PART_SOURCES: Readonly<Record<PartName, { source: 'demo-file' | 'plugin-metadata'; keyed: boolean }>> = {
+  'segment-replay': { source: 'demo-file', keyed: true },
+  'narration-text': { source: 'demo-file', keyed: true },
+  narration: { source: 'demo-file', keyed: false },
+  titles: { source: 'demo-file', keyed: false },
+  timeline: { source: 'demo-file', keyed: false },
+  'replay-map': { source: 'plugin-metadata', keyed: false },
+};
 
 export type RuleInput =
   | { readonly type: 'whole'; readonly kind: ArtifactKind } // an unkeyed kind's one entry
   | { readonly type: 'set'; readonly kind: ArtifactKind } // every entry of a keyed kind
-  | { readonly type: 'part'; readonly part: PartName }; // keyed parts take the entry's own key
+  | { readonly type: 'part'; readonly part: PartName }; // a keyed part (PART_SOURCES) takes the entry's own key
 
 export interface KindRule {
   readonly kind: ArtifactKind;
@@ -20,26 +35,25 @@ export interface KindRule {
   readonly pathTemplate: string; // '<key>' is replaced by the entry's key
   readonly inputs: readonly RuleInput[]; // FR-046 order: the order of first-problem search (FR-049)
   readonly replay: boolean; // gated by a current validation report (FR-100)
-  readonly narrowedBy: 'phase-6' | null; // FR-099: provisional whole-snapshot input, Phase 6 narrows it
 }
 
 const whole = (kind: ArtifactKind): RuleInput => ({ type: 'whole', kind });
 const set = (kind: ArtifactKind): RuleInput => ({ type: 'set', kind });
 const part = (name: PartName): RuleInput => ({ type: 'part', part: name });
 
-// The three replay rows take the whole plugin-metadata snapshot provisionally; Phase 6 narrows it (FR-099).
-const REPLAY_INPUTS: readonly RuleInput[] = [part('segment-replay'), whole('plugin-metadata'), whole('plugin-build')];
+// The three replay rows read their segment's actions, the snapshot's replay-map part (the parameter map, the preset
+// map and the pattern events, DS9) and the build; a snapshot change outside that part leaves them current (FR-054).
+const REPLAY_INPUTS: readonly RuleInput[] = [part('segment-replay'), part('replay-map'), whole('plugin-build')];
 
 /** One row per kind, in ARTIFACT_KINDS order: FR-020's paths and FR-046's inputs as data. */
 export const KIND_RULES: readonly KindRule[] = [
-  { kind: 'demo-file', keyedBy: null, pathTemplate: 'demo.json', inputs: [], replay: false, narrowedBy: null },
+  { kind: 'demo-file', keyedBy: null, pathTemplate: 'demo.json', inputs: [], replay: false },
   {
     kind: 'plugin-metadata',
     keyedBy: null,
     pathTemplate: 'metadata/plugin-metadata.json',
     inputs: [whole('plugin-build')],
     replay: false,
-    narrowedBy: null,
   },
   {
     kind: 'plugin-build',
@@ -47,7 +61,6 @@ export const KIND_RULES: readonly KindRule[] = [
     pathTemplate: 'metadata/plugin-build.json',
     inputs: [],
     replay: false,
-    narrowedBy: null,
   },
   {
     kind: 'validation-report',
@@ -55,7 +68,6 @@ export const KIND_RULES: readonly KindRule[] = [
     pathTemplate: 'validation/validation-report.json',
     inputs: [whole('demo-file'), whole('plugin-metadata'), whole('plugin-build')],
     replay: false,
-    narrowedBy: null,
   },
   {
     kind: 'execution-log',
@@ -63,7 +75,6 @@ export const KIND_RULES: readonly KindRule[] = [
     pathTemplate: 'execution/segments/<key>/execution-log.json',
     inputs: REPLAY_INPUTS,
     replay: true,
-    narrowedBy: 'phase-6',
   },
   {
     kind: 'screen-recording',
@@ -71,7 +82,6 @@ export const KIND_RULES: readonly KindRule[] = [
     pathTemplate: 'media/segments/<key>/screen-recording.mkv',
     inputs: REPLAY_INPUTS,
     replay: true,
-    narrowedBy: 'phase-6',
   },
   {
     kind: 'plugin-audio',
@@ -79,7 +89,6 @@ export const KIND_RULES: readonly KindRule[] = [
     pathTemplate: 'media/segments/<key>/plugin-audio.wav',
     inputs: REPLAY_INPUTS,
     replay: true,
-    narrowedBy: 'phase-6',
   },
   {
     kind: 'voice-audio',
@@ -87,7 +96,6 @@ export const KIND_RULES: readonly KindRule[] = [
     pathTemplate: 'voice/<key>.wav',
     inputs: [part('narration-text')],
     replay: false,
-    narrowedBy: null,
   },
   {
     kind: 'narration-track',
@@ -95,7 +103,6 @@ export const KIND_RULES: readonly KindRule[] = [
     pathTemplate: 'media/narration.wav',
     inputs: [set('voice-audio'), part('narration'), part('timeline'), set('execution-log')],
     replay: false,
-    narrowedBy: null,
   },
   {
     kind: 'subtitles',
@@ -103,7 +110,6 @@ export const KIND_RULES: readonly KindRule[] = [
     pathTemplate: 'media/subtitles.srt',
     inputs: [part('narration'), part('timeline'), whole('narration-track')],
     replay: false,
-    narrowedBy: null,
   },
   {
     kind: 'assembly-config',
@@ -119,7 +125,6 @@ export const KIND_RULES: readonly KindRule[] = [
       whole('subtitles'),
     ],
     replay: false,
-    narrowedBy: null,
   },
   {
     kind: 'final-video',
@@ -133,7 +138,6 @@ export const KIND_RULES: readonly KindRule[] = [
       whole('subtitles'),
     ],
     replay: false,
-    narrowedBy: null,
   },
 ];
 

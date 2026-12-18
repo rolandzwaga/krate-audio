@@ -196,6 +196,53 @@ describe('SC-006 re-record', () => {
   });
 });
 
+// Phase 6 FR-054 (specs/krate-demo-phase6/plan.md section 7.2; tasks.md T026): a regenerated snapshot, written
+// through the fixture's own snapshot helper (minimalSnapshot()), re-records only what reads the part that changed.
+describe('Phase 6 snapshot regeneration', () => {
+  const temp = useTempDir();
+
+  const REPLAY_IDS = ['s1', 's2'].flatMap((key) => REPLAY_KINDS.map((kind) => `${kind}:${key}`));
+
+  it('a description-only snapshot: re-recording it and the report makes everything current', async () => {
+    const f = await buildFixtureProject(temp.path);
+    const snapshot = f.snapshot();
+    const [gain] = snapshot.authoring.parameters;
+    if (gain === undefined) throw new Error('fixture snapshot has no parameter');
+    f.writeSnapshot({
+      ...snapshot,
+      authoring: { ...snapshot.authoring, parameters: [{ ...gain, description: 'A regenerated description.' }] },
+    });
+    await f.record('plugin-metadata');
+    await expectStatus(f, { 'validation-report': 'plugin-metadata changed' });
+    await f.record('validation-report');
+    await expectStatus(f, {});
+  });
+
+  it('a new parameter map: the snapshot, the report and every replay entry re-recorded', async () => {
+    const f = await buildFixtureProject(temp.path);
+    const snapshot = f.snapshot();
+    f.writeSnapshot({ ...snapshot, adapter: { ...snapshot.adapter, parameters: [] } });
+    await f.record('plugin-metadata');
+    await expectStatus(f, {
+      'validation-report': 'plugin-metadata changed',
+      ...Object.fromEntries(REPLAY_IDS.map((id) => [id, 'plugin-metadata part replay-map changed'])),
+      'narration-track': 'execution-log:s1 stale',
+      subtitles: 'narration-track stale',
+      'assembly-config': 'execution-log:s1 stale',
+      'final-video': 'assembly-config stale',
+    });
+
+    await f.record('validation-report');
+    for (const key of ['s1', 's2']) {
+      for (const kind of REPLAY_KINDS) {
+        writeNewBytes(f, kind, key);
+        await f.record(kind, key);
+      }
+    }
+    await expectStatus(f, AFTER_S1_REPLAY);
+  });
+});
+
 describe('SC-026 one-segment regeneration', () => {
   const temp = useTempDir();
 

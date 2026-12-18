@@ -4,8 +4,10 @@ import type {
   HostOutcome,
   HostPresentationPort,
   NoteRef,
+  ParameterDisplay,
   ParameterDumpEntry,
   PluginControl,
+  PluginInfo,
   ProcessConfiguration,
   ProcessStats,
   ScheduleItem,
@@ -15,8 +17,10 @@ import type {
 } from './types.ts';
 
 export type { PluginControl, HostSessionOptions, HostTimeouts, ParameterIdMap, PresetPathMap, SeedFile,
-  ZoomSeedDescriptor, ScheduleItem, ProcessConfiguration, ProcessStats, StateBlob, ParameterDumpEntry, HostOutcome }
+  ZoomSeedDescriptor, ScheduleItem, ProcessConfiguration, ProcessStats, StateBlob, ParameterDumpEntry, HostOutcome,
+  PluginInfo, ParameterDisplay }
   from './types.ts';
+export type { MidiEvent } from './midi.ts';
 export { openHostSession } from './adapter.ts';
 export { HostAdapterError } from './errors.ts';
 export { expandMidi } from './midi.ts';
@@ -38,6 +42,10 @@ export interface HostAdapter extends PluginControl {
   applyState(state: StateBlob): Promise<void>;
   registerBaseline(state: StateBlob): void;
   listParameters(): Promise<readonly ParameterDumpEntry[]>;
+  /** The loaded plugin's `plugin.load` facts (specs/krate-demo-phase6/plan.md section 3.18). */
+  pluginInfo(): PluginInfo;
+  /** `param.get` of a mapped parameter: its value and the plugin's display string (plan section 3.18). */
+  getParameterDisplay(semanticParameterId: string): Promise<ParameterDisplay>;
   capabilities(): Promise<HostCapabilities>;
   shutdown(): Promise<HostOutcome>;
   abort(reason: string): Promise<HostOutcome>;

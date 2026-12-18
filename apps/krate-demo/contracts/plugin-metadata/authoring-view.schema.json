@@ -1,0 +1,214 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:plugin-metadata:v1:authoring-view",
+  "title": "Krate Demo plugin catalog, the authoring view, version 1",
+  "description": "The view an author is given (FR-002). Every object is closed, so no member can hold a VST parameter ID, a parameter index, a screen coordinate, a size or a file path. A value's index is its step number (PD16). Rides the snapshot's schemaVersion.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["plugin", "parameters", "pages", "features", "presets", "scenarioHints", "patterns"],
+  "properties": {
+    "plugin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "vendor", "version"],
+      "properties": {
+        "id": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/segmentId" },
+        "name": { "$ref": "#/$defs/name" },
+        "vendor": { "type": "string", "maxLength": 64 },
+        "version": { "type": "string", "minLength": 1, "maxLength": 64 }
+      }
+    },
+    "parameters": { "type": "array", "maxItems": 4096, "items": { "$ref": "#/$defs/parameter" } },
+    "pages": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/page" } },
+    "features": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/feature" } },
+    "presets": { "type": "array", "maxItems": 4096, "items": { "$ref": "#/$defs/preset" } },
+    "scenarioHints": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/hint" } },
+    "patterns": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/pattern" } }
+  },
+  "$defs": {
+    "id": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementId" },
+    "idList": { "type": "array", "maxItems": 64, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+    "anchors": {
+      "description": "Manual anchors (DS14): the form pandoc's automatic heading identifiers take.",
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": { "type": "string", "maxLength": 128, "pattern": "^[a-z0-9]+(?:[-_.][a-z0-9]+)*$" }
+    },
+    "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "description": { "type": "string", "minLength": 1, "maxLength": 512 },
+    "shortTexts": {
+      "type": "array",
+      "maxItems": 16,
+      "items": { "type": "string", "minLength": 1, "maxLength": 256 }
+    },
+    "parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "description", "type", "normalizedRange", "defaultNormalizedValue", "displayUnit",
+        "displayFormat", "isAutomatable", "isReadOnly"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/name" },
+        "description": { "$ref": "#/$defs/description" },
+        "type": { "enum": ["continuous", "discrete", "boolean", "enumerated"] },
+        "normalizedRange": {
+          "type": "array",
+          "prefixItems": [ { "const": 0 }, { "const": 1 } ],
+          "items": false,
+          "minItems": 2
+        },
+        "defaultNormalizedValue": { "type": "number", "minimum": 0, "maximum": 1 },
+        "displayUnit": { "type": "string", "maxLength": 128 },
+        "displayFormat": { "$ref": "#/$defs/displayFormat" },
+        "isAutomatable": { "type": "boolean" },
+        "isReadOnly": { "type": "boolean" },
+        "stepCount": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "values": { "type": "array", "minItems": 1, "maxItems": 257, "items": { "$ref": "#/$defs/value" } },
+        "page": { "$ref": "#/$defs/id" },
+        "section": { "type": "string", "maxLength": 64 },
+        "relatedParameterIds": { "$ref": "#/$defs/idList" },
+        "documentationSectionIds": { "$ref": "#/$defs/anchors" }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": ["type"],
+            "properties": { "type": { "type": "string", "enum": ["discrete", "boolean", "enumerated"] } }
+          },
+          "then": { "required": ["stepCount"], "properties": { "stepCount": true } }
+        },
+        {
+          "$comment": "PD11: values only up to 256 steps; a discrete parameter above 256 gets a table and no values.",
+          "if": {
+            "required": ["type", "stepCount"],
+            "properties": {
+              "type": { "type": "string", "enum": ["discrete", "boolean", "enumerated"] },
+              "stepCount": { "type": "integer", "maximum": 256 }
+            }
+          },
+          "then": { "required": ["values"], "properties": { "values": true } }
+        }
+      ]
+    },
+    "value": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "name", "normalizedValue"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+        "name": { "type": "string", "maxLength": 128 },
+        "normalizedValue": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "displayFormat": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": { "kind": { "const": "values" } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "default", "points"],
+          "properties": {
+            "kind": { "const": "table" },
+            "default": { "type": "string", "maxLength": 128 },
+            "points": { "type": "array", "minItems": 11, "maxItems": 11, "items": { "$ref": "#/$defs/displayPoint" } }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "display"],
+          "properties": {
+            "kind": { "const": "current" },
+            "display": { "type": "string", "maxLength": 128 }
+          }
+        }
+      ]
+    },
+    "displayPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["normalizedValue", "display"],
+      "properties": {
+        "normalizedValue": { "type": "number", "minimum": 0, "maximum": 1 },
+        "display": { "type": "string", "minLength": 1, "maxLength": 128 }
+      }
+    },
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "parameterIds"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/name" },
+        "parameterIds": { "type": "array", "maxItems": 4096, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+        "description": { "$ref": "#/$defs/description" },
+        "documentationSectionIds": { "$ref": "#/$defs/anchors" },
+        "parentPageId": { "$ref": "#/$defs/id" }
+      }
+    },
+    "feature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "description", "relatedParameterIds"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/name" },
+        "description": { "$ref": "#/$defs/description" },
+        "relatedParameterIds": { "$ref": "#/$defs/idList" },
+        "relatedPageIds": { "$ref": "#/$defs/idList" },
+        "documentationSectionIds": { "$ref": "#/$defs/anchors" },
+        "demonstrationHints": { "$ref": "#/$defs/shortTexts" }
+      }
+    },
+    "preset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "category"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/name" },
+        "category": { "type": "string", "maxLength": 64 },
+        "description": { "$ref": "#/$defs/description" },
+        "tags": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/segmentId" }
+        },
+        "useCases": { "$ref": "#/$defs/shortTexts" }
+      }
+    },
+    "hint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "description", "relatedFeatureIds"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "$ref": "#/$defs/name" },
+        "description": { "$ref": "#/$defs/description" },
+        "relatedFeatureIds": { "$ref": "#/$defs/idList" },
+        "requiredParameterIds": { "$ref": "#/$defs/idList" },
+        "suggestedMidiPatternId": { "$ref": "#/$defs/id" },
+        "documentationSectionIds": { "$ref": "#/$defs/anchors" }
+      }
+    },
+    "pattern": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "description", "durationMs", "events"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/name" },
+        "description": { "$ref": "#/$defs/description" },
+        "durationMs": { "type": "integer", "minimum": 1, "maximum": 600000 },
+        "events": { "type": "array", "maxItems": 4096, "items": { "$ref": "urn:krate-demo:midi-pattern:v1#/$defs/event" } }
+      }
+    }
+  }
+}

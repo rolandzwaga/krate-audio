@@ -3,19 +3,22 @@
 // partFingerprint over a DemoDocument, set fingerprints from canonical.ts's setFingerprint, file hashes as
 // repeated-digit strings in the `hashes` map. Every input record and every expected state and reason is written by
 // hand below from FR-046's input order and FR-049's wording, never derived from the rules table under test.
+// Phase 6 (specs/krate-demo-phase6/plan.md PD4 to PD6, 3.19; tasks.md T026): the replay rows' second input is the
+// snapshot's replay-map part, fingerprinted by snapshotPartFingerprint over the helper's minimalSnapshot().
 
 import * as fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { setFingerprint } from '../../src/project/canonical.ts';
+import { canonicalJson, setFingerprint } from '../../src/project/canonical.ts';
 import { expectedPath, ruleOf } from '../../src/project/kinds.ts';
 import type { ArtifactKind } from '../../src/project/kinds.ts';
 import type { ArtifactEntry, InputRecord, Manifest } from '../../src/project/manifest.ts';
-import { partFingerprint, readDemoDocument } from '../../src/project/parts.ts';
+import { partFingerprint, readDemoDocument, snapshotPartFingerprint } from '../../src/project/parts.ts';
 import type { DemoDocument } from '../../src/project/parts.ts';
 import { evaluate, firstProblem } from '../../src/project/staleness.ts';
 import type { EntryVerdict, EvaluationContext } from '../../src/project/staleness.ts';
+import { minimalSnapshot } from '../helpers/metadata-fixtures.ts';
 
 const h = (digit: string): string => digit.repeat(64);
 /** A content hash no entry was recorded with. */
@@ -36,6 +39,10 @@ const BASE = {
 };
 const DOC = docOf(BASE);
 const UNREADABLE: DemoDocument = readDemoDocument(Buffer.from('this is not JSON {', 'utf8'));
+
+/** Phase 6 PD6: the snapshot on disk, written as the generator writes it (canonical JSON of the helper's snapshot). */
+const snapOf = (value: unknown): DemoDocument => readDemoDocument(Buffer.from(`${canonicalJson(value)}\n`, 'utf8'));
+const SNAP = snapOf(minimalSnapshot());
 
 /** The recorded hash of each entry (one hex digit each). */
 const SHA: Readonly<Record<string, string>> = {
@@ -95,9 +102,16 @@ function entry(
   return key === undefined ? base : { ...base, key };
 }
 
+const replayMapOf = (snap: DemoDocument = SNAP): InputRecord => ({
+  kind: 'plugin-metadata',
+  part: 'replay-map',
+  fingerprint: snapshotPartFingerprint(snap, 'replay-map'),
+  snapshotSha256: sha('plugin-metadata'),
+});
+
 const replayInputs = (key: string): readonly InputRecord[] => [
   partOf(`segment-replay:${key}`),
-  whole('plugin-metadata'),
+  replayMapOf(),
   whole('plugin-build'),
 ];
 
@@ -156,6 +170,7 @@ function manifestOf(artifacts: readonly ArtifactEntry[]): Manifest {
 
 interface ContextOptions {
   readonly demo?: DemoDocument | null;
+  readonly snapshot?: DemoDocument | null;
   /** Per entry id: the hash the file has now, or 'missing'; every other entry's file still has its recorded hash. */
   readonly files?: Readonly<Record<string, string>>;
 }
@@ -170,6 +185,7 @@ function contextOf(artifacts: readonly ArtifactEntry[], options: ContextOptions 
     projectDir: 'C:\\projects\\demo',
     manifest: manifestOf(artifacts),
     demo: options.demo === undefined ? DOC : options.demo,
+    snapshot: options.snapshot === undefined ? SNAP : options.snapshot,
     hashes,
   };
 }
@@ -230,12 +246,14 @@ describe('evaluate: FR-049 reasons', () => {
       'plugin-metadata': stale('plugin-build modified'),
       // demo-file is current, so its next input, plugin-metadata, is the first problem.
       'validation-report': stale('plugin-metadata stale'),
-      'execution-log:s1': stale('plugin-metadata stale'),
-      'execution-log:s2': stale('plugin-metadata stale'),
-      'screen-recording:s1': stale('plugin-metadata stale'),
-      'screen-recording:s2': stale('plugin-metadata stale'),
-      'plugin-audio:s1': stale('plugin-metadata stale'),
-      'plugin-audio:s2': stale('plugin-metadata stale'),
+      // Phase 6: the replay-map part reads the snapshot's bytes, which are as recorded (its entry's own state is not
+      // read at status time, as for a demo-file part, FR-044); whole plugin-build is next.
+      'execution-log:s1': stale('plugin-build modified'),
+      'execution-log:s2': stale('plugin-build modified'),
+      'screen-recording:s1': stale('plugin-build modified'),
+      'screen-recording:s2': stale('plugin-build modified'),
+      'plugin-audio:s1': stale('plugin-build modified'),
+      'plugin-audio:s2': stale('plugin-build modified'),
       // set voice-audio, part narration, part timeline current; set execution-log's first member in key order.
       'narration-track': stale('execution-log:s1 stale'),
       subtitles: stale('narration-track stale'),
@@ -373,6 +391,88 @@ describe('evaluate: FR-049 reasons', () => {
     });
   });
 
+  // Phase 6 FR-054, PD5: the replay rows read the snapshot's replay-map part, never the whole snapshot.
+  const REPLAY_IDS = [
+    'execution-log:s1',
+    'execution-log:s2',
+    'screen-recording:s1',
+    'screen-recording:s2',
+    'plugin-audio:s1',
+    'plugin-audio:s2',
+  ];
+  const replayStale = (reason: string): Record<string, EntryVerdict> =>
+    Object.fromEntries(REPLAY_IDS.map((id) => [id, stale(reason)]));
+  const DOWNSTREAM: Readonly<Record<string, EntryVerdict>> = {
+    'narration-track': stale('execution-log:s1 stale'),
+    subtitles: stale('narration-track stale'),
+    'assembly-config': stale('execution-log:s1 stale'),
+    'final-video': stale('assembly-config stale'),
+  };
+
+  it('replay-map: a snapshot change outside adapter and patterns leaves every replay entry current (FR-054 a)', () => {
+    const artifacts = baseline();
+    const base = minimalSnapshot();
+    const [gain] = base.authoring.parameters;
+    if (gain === undefined) throw new Error('minimalSnapshot has no parameter');
+    const described = snapOf({
+      ...base,
+      authoring: { ...base.authoring, parameters: [{ ...gain, description: 'Another description.' }] },
+    });
+    const verdicts = evaluate(contextOf(artifacts, { snapshot: described, files: { 'plugin-metadata': OTHER } }));
+    expectVerdicts(verdicts, artifacts, {
+      'plugin-metadata': { state: 'modified' },
+      'validation-report': stale('plugin-metadata modified'),
+    });
+  });
+
+  it('replay-map: a changed parameter map makes every replay entry stale, the part named (FR-054 b)', () => {
+    const artifacts = baseline();
+    const base = minimalSnapshot();
+    const remapped = snapOf({
+      ...base,
+      adapter: { ...base.adapter, parameters: [{ semanticId: 'output.gain', vstId: 7, title: 'Gain' }] },
+    });
+    const verdicts = evaluate(contextOf(artifacts, { snapshot: remapped, files: { 'plugin-metadata': OTHER } }));
+    expectVerdicts(verdicts, artifacts, {
+      'plugin-metadata': { state: 'modified' },
+      'validation-report': stale('plugin-metadata modified'),
+      ...replayStale('plugin-metadata part replay-map changed'),
+      ...DOWNSTREAM,
+    });
+  });
+
+  it('replay-map: a snapshot of version 2 with the same adapter names both versions (PD5)', () => {
+    const artifacts = baseline();
+    const v2 = snapOf({ ...minimalSnapshot(), schemaVersion: 2 });
+    const verdicts = evaluate(contextOf(artifacts, { snapshot: v2, files: { 'plugin-metadata': OTHER } }));
+    expectVerdicts(verdicts, artifacts, {
+      'plugin-metadata': { state: 'modified' },
+      'validation-report': stale('plugin-metadata modified'),
+      ...replayStale('plugin-metadata part replay-map version 2, reads 1'),
+      ...DOWNSTREAM,
+    });
+  });
+
+  it('replay-map: no snapshot on disk is unreadable, a snapshot without adapter is absent', () => {
+    const artifacts = baseline();
+    const gone = evaluate(contextOf(artifacts, { snapshot: null, files: { 'plugin-metadata': 'missing' } }));
+    expect(gone.get('plugin-metadata')).toEqual({ state: 'missing' });
+    expect(gone.get('execution-log:s1')).toEqual(stale('plugin-metadata part replay-map unreadable'));
+    const noAdapter = snapOf({ schemaVersion: 1, patterns: [] });
+    const absent = evaluate(contextOf(artifacts, { snapshot: noAdapter, files: { 'plugin-metadata': OTHER } }));
+    expect(absent.get('plugin-audio:s2')).toEqual(stale('plugin-metadata part replay-map absent'));
+  });
+
+  it('replay-map ignores the plugin-metadata entry\'s own state: re-indented bytes, same part (FR-044)', () => {
+    const artifacts = baseline();
+    const reindented = readDemoDocument(Buffer.from(JSON.stringify(minimalSnapshot(), null, 4), 'utf8'));
+    const verdicts = evaluate(contextOf(artifacts, { snapshot: reindented, files: { 'plugin-metadata': OTHER } }));
+    expectVerdicts(verdicts, artifacts, {
+      'plugin-metadata': { state: 'modified' },
+      'validation-report': stale('plugin-metadata modified'),
+    });
+  });
+
   it('the first problem follows FR-046 order', () => {
     const artifacts = baseline();
     // titles changed (assembly-config's first input) and screen-recording:s1 missing (its fourth input).
@@ -459,6 +559,33 @@ describe('firstProblem at record time (recorded = null)', () => {
     expect(atRecordTime('execution-log', 's1', roots(), { demo: UNREADABLE })).toBe(
       'part segment-replay:s1 unreadable',
     );
+  });
+
+  // Phase 6 3.19: the replay-map part's gate is plugin-metadata, recorded and current, then the part is usable.
+  it('a replay-map part with no plugin-metadata entry is plugin-metadata not recorded', () => {
+    const noMetadata = roots().filter((e) => e.kind !== 'plugin-metadata');
+    expect(atRecordTime('execution-log', 's1', noMetadata)).toBe('plugin-metadata not recorded');
+  });
+
+  it('a replay-map part whose plugin-metadata entry is not current names its state', () => {
+    expect(atRecordTime('screen-recording', 's1', roots(), { files: { 'plugin-metadata': OTHER } })).toBe(
+      'plugin-metadata modified',
+    );
+    expect(atRecordTime('plugin-audio', 's2', roots(), { files: { 'plugin-build': OTHER } })).toBe(
+      'plugin-metadata stale',
+    );
+  });
+
+  it('a replay-map part that is absent, unreadable or of another version is named with its source', () => {
+    expect(atRecordTime('execution-log', 's1', roots(), { snapshot: snapOf({ schemaVersion: 1 }) })).toBe(
+      'plugin-metadata part replay-map absent',
+    );
+    expect(atRecordTime('execution-log', 's1', roots(), { snapshot: null })).toBe(
+      'plugin-metadata part replay-map unreadable',
+    );
+    expect(
+      atRecordTime('execution-log', 's1', roots(), { snapshot: snapOf({ ...minimalSnapshot(), schemaVersion: 2 }) }),
+    ).toBe('plugin-metadata part replay-map version 2, reads 1');
   });
 
   it('every input recorded, current and usable gives no problem', () => {

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "tool": {
+    "name": "krate-demo",
+    "version": "<VERSION>"
+  },
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "plugin": {
+    "module": "<MODULE>"
+  },
+  "artifacts": []
+}

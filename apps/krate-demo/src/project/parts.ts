@@ -15,7 +15,7 @@ export function readDemoDocument(bytes: Uint8Array): DemoDocument {
   }
 }
 
-/** 64 hex digits | 'absent' | 'unreadable'. */
+/** 64 hex digits | 'absent' | 'unreadable' | 'version <n>' (a snapshot part only, Phase 6 PD5). */
 export type PartFingerprint = string;
 
 type JsonObject = Readonly<Record<string, unknown>>;
@@ -79,6 +79,27 @@ export function partFingerprint(doc: DemoDocument, part: string): PartFingerprin
     value = mapSegments(top, ['id', 'startTimeMs']);
   }
   return sha256Hex(canonicalJson(value));
+}
+
+/** The snapshot version this build reads (Phase 6 FR-056: a version check where the snapshot is read). */
+export const SNAPSHOT_SCHEMA_VERSION = 1;
+
+/**
+ * The snapshot's part (specs/krate-demo-phase6/plan.md PD5, DS9): `replay-map` is `{adapter, patterns}`. In order:
+ * `unreadable` (not JSON), `absent` (a top level that is not an object), `version <n>` (a `schemaVersion` other than
+ * the number 1, `<n>` in canonical JSON or `absent`; checked before any member is hashed), `absent` (no `adapter`),
+ * else the SHA-256 of the canonical JSON of the two members. Only those three members are read.
+ */
+export function snapshotPartFingerprint(doc: DemoDocument, part: 'replay-map'): PartFingerprint {
+  if ((part as string) !== 'replay-map') throw new Error(`unknown plugin-metadata part ${part}`);
+  if (!doc.readable) return 'unreadable';
+  if (!isObject(doc.value)) return 'absent';
+  const top = doc.value;
+  if (top.schemaVersion !== SNAPSHOT_SCHEMA_VERSION) {
+    return `version ${Object.hasOwn(top, 'schemaVersion') ? canonicalJson(top.schemaVersion) : 'absent'}`;
+  }
+  if (!Object.hasOwn(top, 'adapter')) return 'absent';
+  return sha256Hex(canonicalJson(pick(top, ['adapter', 'patterns'])));
 }
 
 /** The string ids of one array member that pass FR-019, in order, the first of case-equal ids only (PD13). */

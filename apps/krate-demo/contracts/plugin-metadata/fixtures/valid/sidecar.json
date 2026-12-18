@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "plugin": {
+    "id": "fixture",
+    "classId": "0123456789ABCDEF0123456789ABCDEF"
+  },
+  "presetRoot": "../resources/presets",
+  "parameters": [
+    {
+      "id": "output.gain",
+      "vstId": 0,
+      "title": "Gain",
+      "description": "The output level.",
+      "page": "page.main",
+      "section": "Output",
+      "relatedParameterIds": [
+        "output.mode"
+      ],
+      "documentationSectionIds": [
+        "output-gain"
+      ]
+    },
+    {
+      "id": "output.mode",
+      "vstId": 2,
+      "title": "Mode",
+      "description": "How the output stage shapes the signal.",
+      "page": "page.advanced",
+      "section": "Output",
+      "documentationSectionIds": [
+        "output-mode"
+      ]
+    },
+    {
+      "id": "output.bypass",
+      "vstId": 1,
+      "title": "Bypass",
+      "description": "Passes the input through unchanged.",
+      "page": "page.main"
+    },
+    {
+      "id": "meter.level",
+      "vstId": 3,
+      "title": "Level",
+      "description": "The output meter, read-only.",
+      "name": "Output level"
+    }
+  ],
+  "pages": [
+    {
+      "id": "page.main",
+      "name": "Main",
+      "parameterIds": [
+        "output.gain",
+        "output.bypass"
+      ],
+      "description": "The page the editor opens on.",
+      "documentationSectionIds": [
+        "the-main-page"
+      ]
+    },
+    {
+      "id": "page.advanced",
+      "name": "Advanced",
+      "parameterIds": [
+        "output.mode"
+      ],
+      "parentPageId": "page.main"
+    }
+  ],
+  "features": [
+    {
+      "id": "feature.output",
+      "name": "Output stage",
+      "description": "Sets the output level and character, or bypasses the plugin.",
+      "relatedParameterIds": [
+        "output.gain",
+        "output.mode",
+        "output.bypass"
+      ],
+      "relatedPageIds": [
+        "page.main",
+        "page.advanced"
+      ],
+      "documentationSectionIds": [
+        "output"
+      ],
+      "demonstrationHints": [
+        "Raise the gain while a note sounds, then switch the mode."
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "id": "preset.bass.round_one",
+      "file": "Bass/Round One.vstpreset",
+      "description": "A round, quiet starting point.",
+      "tags": [
+        "round",
+        "quiet"
+      ],
+      "useCases": [
+        "A first sound before any change."
+      ]
+    }
+  ],
+  "scenarioHints": [
+    {
+      "id": "hint.output_walkthrough",
+      "title": "Output walkthrough",
+      "description": "Play the pulse and walk through the output stage.",
+      "relatedFeatureIds": [
+        "feature.output"
+      ],
+      "requiredParameterIds": [
+        "output.gain"
+      ],
+      "suggestedMidiPatternId": "pattern.low_pulse"
+    }
+  ]
+}

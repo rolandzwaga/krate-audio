@@ -1,4 +1,4 @@
-// The help text and the version line (plan §3.8; FR-060, FR-061).
+// The help text and the version line (plan §3.8; FR-060, FR-061; Phase 6 plan section 3.20 adds `metadata`).
 
 import * as fs from 'node:fs';
 
@@ -8,6 +8,7 @@ It contains no AI: it calls no model and no speech service.
 Usage: krate-demo <subcommand> [options]
 
   init <projectDir> --module <bundle.vst3>   create a demo project for one plugin bundle (step 1, select a plugin)
+  metadata <projectDir> --host <exe> --sidecar <file>   generate or regenerate the plugin metadata snapshot
   export-pack        write the authoring pack for the file's author (not implemented yet, roadmap Phase 8)
   validate           validate demo.json (not implemented yet, roadmap Phase 7)
   run                replay the validated file and record it (not implemented yet, roadmap Phase 10)

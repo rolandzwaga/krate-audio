@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:midi-pattern:v1",
+  "title": "Krate Demo named MIDI pattern, version 1",
+  "description": "One file apps/krate-demo/patterns/<id>.json (DS11). Version 1 holds noteOn and noteOff only. Non-decreasing times, every noteOn closed, no re-start of a sounding note and timeMs <= durationMs are the pattern loader's checks, not this schema's.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "name", "description", "durationMs", "events"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementId" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "description": { "type": "string", "minLength": 1, "maxLength": 512 },
+    "durationMs": { "type": "integer", "minimum": 1, "maximum": 600000 },
+    "events": { "type": "array", "maxItems": 4096, "items": { "$ref": "#/$defs/event" } }
+  },
+  "$defs": {
+    "event": { "oneOf": [ { "$ref": "#/$defs/noteOn" }, { "$ref": "#/$defs/noteOff" } ] },
+    "timeMs": { "type": "integer", "minimum": 0 },
+    "channel": { "type": "integer", "minimum": 0, "maximum": 15 },
+    "note": { "type": "integer", "minimum": 0, "maximum": 127 },
+    "noteOn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["timeMs", "type", "channel", "note", "velocity"],
+      "properties": {
+        "timeMs": { "$ref": "#/$defs/timeMs" },
+        "type": { "const": "noteOn" },
+        "channel": { "$ref": "#/$defs/channel" },
+        "note": { "$ref": "#/$defs/note" },
+        "velocity": { "type": "integer", "minimum": 1, "maximum": 127 }
+      }
+    },
+    "noteOff": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["timeMs", "type", "channel", "note"],
+      "properties": {
+        "timeMs": { "$ref": "#/$defs/timeMs" },
+        "type": { "const": "noteOff" },
+        "channel": { "$ref": "#/$defs/channel" },
+        "note": { "$ref": "#/$defs/note" },
+        "velocity": { "type": "integer", "minimum": 0, "maximum": 127 }
+      }
+    }
+  }
+}

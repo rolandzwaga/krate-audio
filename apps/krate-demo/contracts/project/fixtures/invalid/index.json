@@ -38,5 +38,9 @@
   "provenance-string.json": [
     "type",
     "/provenance"
+  ],
+  "replay-map-with-demo-sha.json": [
+    "oneOf",
+    "/artifacts/0/inputs/1"
   ]
 }

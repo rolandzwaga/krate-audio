@@ -1,4 +1,5 @@
-// Argument parsing for the two working subcommands and the usage errors (plan §3.8; FR-062, FR-013).
+// Argument parsing for the working subcommands and the usage errors (plan §3.8; FR-062, FR-013; Phase 6
+// specs/krate-demo-phase6/plan.md section 3.20 adds `metadata`, FR-051, FR-057).
 // util.parseArgs with strict: true (https://nodejs.org/docs/latest-v24.x/api/util.html, util.parseArgs([config])):
 // an unknown option throws ERR_PARSE_ARGS_UNKNOWN_OPTION, an option without its value
 // ERR_PARSE_ARGS_INVALID_OPTION_VALUE (both measured on Node v24.23.0).
@@ -8,6 +9,8 @@ import { parseArgs } from 'node:util';
 export const TOP_USAGE = 'Usage: krate-demo <subcommand> [options]';
 export const INIT_USAGE = 'Usage: krate-demo init <projectDir> --module <bundle.vst3>';
 export const STATUS_USAGE = 'Usage: krate-demo status <projectDir>';
+export const METADATA_USAGE =
+  'Usage: krate-demo metadata <projectDir> --host <krate_demo_host.exe> --sidecar <metadata.json>';
 
 /** A command line the subcommand cannot run: `message` names the problem, `usage` is the subcommand's usage line. */
 export class UsageError extends Error {
@@ -20,11 +23,18 @@ export class UsageError extends Error {
   }
 }
 
-export type CommandName = 'init' | 'status';
+export type CommandName = 'init' | 'status' | 'metadata';
 
 export type ParsedCommand =
   | { readonly sub: 'init'; readonly projectDir: string; readonly module: string }
-  | { readonly sub: 'status'; readonly projectDir: string };
+  | { readonly sub: 'status'; readonly projectDir: string }
+  | { readonly sub: 'metadata'; readonly projectDir: string; readonly host: string; readonly sidecar: string };
+
+const USAGE: Readonly<Record<CommandName, string>> = {
+  init: INIT_USAGE,
+  status: STATUS_USAGE,
+  metadata: METADATA_USAGE,
+};
 
 function errorCode(error: unknown): unknown {
   return error instanceof Error && 'code' in error ? error.code : undefined;
@@ -43,8 +53,9 @@ function parseProblem(error: unknown): string {
 }
 
 /** Parses the arguments after `sub`; throws UsageError for anything FR-062 calls a usage error. */
+export function parseCommand<S extends CommandName>(sub: S, args: readonly string[]): Extract<ParsedCommand, { sub: S }>;
 export function parseCommand(sub: CommandName, args: readonly string[]): ParsedCommand {
-  const usage = sub === 'init' ? INIT_USAGE : STATUS_USAGE;
+  const usage = USAGE[sub];
   const strictParse = <T>(parse: () => T): T => {
     try {
       return parse();
@@ -64,6 +75,21 @@ export function parseCommand(sub: CommandName, args: readonly string[]): ParsedC
       parseArgs({ args: [...args], options: {}, strict: true, allowPositionals: true }),
     );
     return { sub, projectDir: onePositional(positionals) };
+  }
+  if (sub === 'metadata') {
+    // --host and --sidecar are required on every run, regeneration included (FR-057).
+    const { values, positionals } = strictParse(() =>
+      parseArgs({
+        args: [...args],
+        options: { host: { type: 'string' }, sidecar: { type: 'string' } },
+        strict: true,
+        allowPositionals: true,
+      }),
+    );
+    const projectDir = onePositional(positionals);
+    if (values.host === undefined) throw new UsageError('missing --host <exe>', usage);
+    if (values.sidecar === undefined) throw new UsageError('missing --sidecar <file>', usage);
+    return { sub, projectDir, host: values.host, sidecar: values.sidecar };
   }
   const { values, positionals } = strictParse(() =>
     parseArgs({ args: [...args], options: { module: { type: 'string' } }, strict: true, allowPositionals: true }),

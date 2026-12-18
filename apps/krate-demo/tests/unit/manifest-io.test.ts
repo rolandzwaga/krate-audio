@@ -1,5 +1,6 @@
 // The manifest reader, writer and serializer at module level (specs/krate-demo-phase4/spec.md FR-021, FR-022, FR-025
-// to FR-027, FR-033 reader half; plan section 3.2.5, PD12, PD13; tasks.md T020).
+// to FR-027, FR-033 reader half; plan section 3.2.5, PD12, PD13; tasks.md T020). Phase 6 PD7 (tasks.md T026): the
+// replay-map part form is normalized to kind, part, fingerprint, snapshotSha256.
 // Expected values never come from the code under test: every manifest, message fragment and order is written here,
 // and the files on disk are read with node:fs.
 
@@ -242,7 +243,18 @@ function scrambledManifest(): Manifest {
     { kind: 'plugin-metadata', sha256: hex('a') },
     { sha256: hex('b'), key: 'n1', kind: 'voice-audio' },
   ]);
-  const log = entry('execution-log', 's1', 'execution/segments/s1/execution-log.json', [], hex('c'));
+  // Phase 6 PD7: the replay-map part form, its members scrambled too.
+  const log = entry(
+    'execution-log',
+    's1',
+    'execution/segments/s1/execution-log.json',
+    [
+      { kind: 'plugin-build', sha256: hex('7') },
+      { snapshotSha256: hex('a'), fingerprint: hex('e'), part: 'replay-map', kind: 'plugin-metadata' },
+      { fingerprint: hex('f'), demoFileSha256: hex('3'), kind: 'demo-file', part: 'segment-replay:s1' },
+    ],
+    hex('c'),
+  );
   const scrambledEntry = {
     inputs: [],
     formatVersion: 1,
@@ -283,6 +295,8 @@ function idOf(e: Json): string {
 }
 
 describe('serializeManifest', () => {
+  const temp = useTempDir();
+
   it('two-space indent, LF only, one final newline', () => {
     const text = serializeManifest(scrambledManifest());
     expect(text).not.toContain('\r');
@@ -321,6 +335,11 @@ describe('serializeManifest', () => {
     ]);
     expect(inputKeys('validation-report')).toContainEqual(['kind', 'key', 'sha256']);
     expect(inputKeys('validation-report')).toContainEqual(['kind', 'sha256']);
+    expect(inputKeys('execution-log:s1')).toEqual([
+      ['kind', 'part', 'fingerprint', 'demoFileSha256'],
+      ['kind', 'part', 'fingerprint', 'snapshotSha256'],
+      ['kind', 'sha256'],
+    ]);
 
     // No provenance member given: none written.
     expect(Object.keys(asObject(JSON.parse(serializeManifest(smallManifest()))))).toEqual([
@@ -368,6 +387,20 @@ describe('serializeManifest', () => {
       'whole voice-audio n1',
       'whole voice-audio n2',
     ]);
+    expect(described('execution-log:s1')).toEqual([
+      'part demo-file segment-replay:s1',
+      'part plugin-metadata replay-map',
+      'whole plugin-build',
+    ]);
+  });
+
+  it('the replay-map part form reads back as parsed and validates (PD7)', async () => {
+    const manifest = asObject(JSON.parse(serializeManifest(scrambledManifest())));
+    expect(validateManifestShape(manifest)).toEqual([]);
+    writeProjectJson(temp.path, manifest);
+    const read = await readManifest(temp.path);
+    expect(read).toStrictEqual(manifest);
+    expect(serializeManifest(read)).toBe(serializeManifest(scrambledManifest()));
   });
 });
 
