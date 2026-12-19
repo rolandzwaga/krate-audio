@@ -86,6 +86,10 @@ jobs:
       vorago: ${{ steps.set-outputs.outputs.vorago }}
       profundum: ${{ steps.set-outputs.outputs.profundum }}
       infra: ${{ steps.set-outputs.outputs.infra }}
+      build_windows: ${{ steps.set-outputs.outputs.build_windows }}
+      build_macos: ${{ steps.set-outputs.outputs.build_macos }}
+      build_linux: ${{ steps.set-outputs.outputs.build_linux }}
+      tests: ${{ steps.set-outputs.outputs.tests }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -97,7 +101,10 @@ jobs:
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
+          list-files: json
           filters: |
+            code:
+              - '**/*.{c,cc,cpp,h,hpp,mm}'
             dsp:
               - 'dsp/**'
             shared:
@@ -129,9 +136,49 @@ jobs:
               - '.github/workflows/ci.yml'
 
       # Set outputs: use filter results for push/PR, run all for workflow_call
+      #
+      # A plugin counts as changed only by a file other than its version.json and CHANGELOG.md: a release bump
+      # changes no code a test can see (the version's format is checked by the Iterum version test, its agreement
+      # with the AU plist by check-au-plist in generated-artifacts, which always runs). A nine-plugin bump PR
+      # (#346) ran every suite on every OS for an hour.
+      #
+      # Platform labels on a pull request: ci:macos, ci:windows, ci:linux (any combination). With one or more of
+      # them, only the labelled platforms build, and no test suite builds or runs; generated-artifacts and the
+      # bundle checks still run. They are for changes no test can see, such as packaging (the #346 AU fix needed the
+      # macOS build and auval, nothing else), so a pull request that changes C/C++/Objective-C++ sources cannot use
+      # them: detect-changes fails. Labels are read from the event, so add the label before the push you want it to
+      # scope (a "Re-run" keeps the labels of its original run). Never applied to push, release or nightly runs.
       - name: Set outputs
         id: set-outputs
+        env:
+          FILTER: ${{ toJSON(steps.filter.outputs) }}
+          LABELS: ${{ github.event_name == 'pull_request' && join(github.event.pull_request.labels.*.name, ' ') || '' }}
         run: |
+          set -euo pipefail
+          BUILD_WINDOWS=true; BUILD_MACOS=true; BUILD_LINUX=true; TESTS=true
+          PLATFORM_LABELS=""
+          for label in $LABELS; do
+            case "$label" in ci:macos|ci:windows|ci:linux) PLATFORM_LABELS="$PLATFORM_LABELS ${label#ci:}" ;; esac
+          done
+          if [ -n "$PLATFORM_LABELS" ]; then
+            if [ "$(jq -r '.code // "false"' <<< "$FILTER")" = "true" ]; then
+              echo "::error::The ci:macos / ci:windows / ci:linux labels skip every test suite, and this pull request changes C/C++/Objective-C++ sources:"
+              jq -r '.code_files | fromjson | .[]' <<< "$FILTER"
+              echo "Remove the label to run the full CI."
+              exit 1
+            fi
+            BUILD_WINDOWS=false; BUILD_MACOS=false; BUILD_LINUX=false; TESTS=false
+            for platform in $PLATFORM_LABELS; do
+              case "$platform" in macos) BUILD_MACOS=true ;; windows) BUILD_WINDOWS=true ;; linux) BUILD_LINUX=true ;; esac
+            done
+            echo "Platform labels:$PLATFORM_LABELS - builds: windows=$BUILD_WINDOWS macos=$BUILD_MACOS linux=$BUILD_LINUX, no tests"
+          fi
+          {
+            echo "build_windows=$BUILD_WINDOWS"
+            echo "build_macos=$BUILD_MACOS"
+            echo "build_linux=$BUILD_LINUX"
+            echo "tests=$TESTS"
+          } >> "$GITHUB_OUTPUT"
           PLUGIN="${{ inputs.plugin }}"
           if [ "${{ inputs.long-tests }}" = "true" ] || [ "${{ inputs.sanitize }}" = "true" ]; then
             # Nightly long-tests lane (every suite on every OS) or sanitizer lane (every suite, Linux).
@@ -154,15 +201,12 @@ jobs:
             # No plugin specified — use file change detection (push/PR)
             echo "dsp=${{ steps.filter.outputs.dsp }}" >> $GITHUB_OUTPUT
             echo "shared=${{ steps.filter.outputs.shared }}" >> $GITHUB_OUTPUT
-            echo "iterum=${{ steps.filter.outputs.iterum }}" >> $GITHUB_OUTPUT
-            echo "disrumpo=${{ steps.filter.outputs.disrumpo }}" >> $GITHUB_OUTPUT
-            echo "ruinae=${{ steps.filter.outputs.ruinae }}" >> $GITHUB_OUTPUT
-            echo "innexus=${{ steps.filter.outputs.innexus }}" >> $GITHUB_OUTPUT
-            echo "gradus=${{ steps.filter.outputs.gradus }}" >> $GITHUB_OUTPUT
-            echo "membrum=${{ steps.filter.outputs.membrum }}" >> $GITHUB_OUTPUT
-            echo "seraphis=${{ steps.filter.outputs.seraphis }}" >> $GITHUB_OUTPUT
-            echo "vorago=${{ steps.filter.outputs.vorago }}" >> $GITHUB_OUTPUT
-            echo "profundum=${{ steps.filter.outputs.profundum }}" >> $GITHUB_OUTPUT
+            for p in iterum disrumpo ruinae innexus gradus membrum seraphis vorago profundum; do
+              # Changed = at least one changed file of plugins/<p>/ other than version.json and CHANGELOG.md.
+              changed=$(jq -r --arg k "${p}_files" '(.[$k] // "[]") | fromjson
+                | map(select(test("^plugins/[^/]+/(version\\.json|CHANGELOG\\.md)$") | not)) | length > 0' <<< "$FILTER")
+              echo "$p=$changed" >> $GITHUB_OUTPUT
+            done
             echo "infra=${{ steps.filter.outputs.infra }}" >> $GITHUB_OUTPUT
           fi
 
@@ -488,7 +532,8 @@ jobs:
     # every numerical tolerance for v144.
     runs-on: windows-2022
     needs: detect-changes
-    if: ${{ !inputs.sanitize && !inputs.long-tests }}  # the sanitizer and long-tests lanes are Linux only
+    # the sanitizer and long-tests lanes are Linux only; a ci:<platform> label can leave this leg out (detect-changes)
+    if: ${{ !inputs.sanitize && !inputs.long-tests && needs.detect-changes.outputs.build_windows == 'true' }}
     outputs:
       has-tests: ${{ steps.manifest.outputs.has_tests }}
     # ccache for MSVC (see "Configure CMake"). The full Windows target set fills ~1 GB, so the 500M the Linux and
@@ -601,6 +646,10 @@ jobs:
               TARGETS="$TARGETS $target $extras"
             fi
           done
+          # A ci:<platform> label builds no test suite (detect-changes "tests").
+          if [ "${{ needs.detect-changes.outputs.tests }}" != "true" ]; then
+            TARGETS=$(for t in $TARGETS; do case "$t" in *_tests) ;; *) printf ' %s' "$t" ;; esac; done)
+          fi
           # Build the SDK validator whenever anything is built, so every bundle can be validated.
           case " $TARGETS " in *" validator "*) ;; *) [ -n "$TARGETS" ] && TARGETS="$TARGETS validator" ;; esac
           if [ -n "$TARGETS" ]; then
@@ -641,6 +690,11 @@ jobs:
         id: manifest
         shell: bash
         run: |
+          if [ "${{ needs.detect-changes.outputs.tests }}" != "true" ]; then
+            echo "ci:<platform> label: no test suites"
+            echo "has_tests=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # Executables land in build/bin itself: on Windows the SDK sets bin/ for every generator and leaves the
           # Release/ subfolder to a multi-config one (SMTG_ConfigureCmakeGenerator.cmake), which Ninja is not.
           # The bundles still land in build/VST3/Release.
@@ -826,7 +880,8 @@ jobs:
     name: macOS (Clang)
     runs-on: macos-latest
     needs: detect-changes
-    if: ${{ !inputs.sanitize && !inputs.long-tests }}  # the sanitizer and long-tests lanes are Linux only
+    # the sanitizer and long-tests lanes are Linux only; a ci:<platform> label can leave this leg out (detect-changes)
+    if: ${{ !inputs.sanitize && !inputs.long-tests && needs.detect-changes.outputs.build_macos == 'true' }}
     outputs:
       has-tests: ${{ steps.manifest.outputs.has_tests }}
 
@@ -916,6 +971,10 @@ jobs:
               AU_TARGETS="$AU_TARGETS $au_target"
             fi
           done
+          # A ci:<platform> label builds no test suite (detect-changes "tests").
+          if [ "${{ needs.detect-changes.outputs.tests }}" != "true" ]; then
+            TARGETS=$(for t in $TARGETS; do case "$t" in *_tests) ;; *) printf ' %s' "$t" ;; esac; done)
+          fi
           set -o pipefail
           # Phase 1: Build VST3 plugins, AUv3, and tests in parallel
           if [ -n "$TARGETS" ]; then
@@ -949,6 +1008,11 @@ jobs:
         id: manifest
         shell: bash
         run: |
+          if [ "${{ needs.detect-changes.outputs.tests }}" != "true" ]; then
+            echo "ci:<platform> label: no test suites"
+            echo "has_tests=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           BIN="build/bin/${{ env.BUILD_TYPE }}"
           DSP="${{ needs.detect-changes.outputs.dsp }}"
           SHARED="${{ needs.detect-changes.outputs.shared }}"
@@ -1356,6 +1420,7 @@ jobs:
     # WSL Ubuntu used to reproduce Linux reds locally.
     runs-on: ubuntu-24.04
     needs: detect-changes
+    if: needs.detect-changes.outputs.build_linux == 'true'  # a ci:<platform> label can leave this leg out
     outputs:
       has-tests: ${{ steps.manifest.outputs.has_tests }}
 
@@ -1450,6 +1515,10 @@ jobs:
               TARGETS="$TARGETS $target $extras"
             fi
           done
+          # A ci:<platform> label builds no test suite (detect-changes "tests").
+          if [ "${{ needs.detect-changes.outputs.tests }}" != "true" ]; then
+            TARGETS=$(for t in $TARGETS; do case "$t" in *_tests) ;; *) printf ' %s' "$t" ;; esac; done)
+          fi
           # Build the SDK validator whenever anything is built, so every bundle can be validated.
           case " $TARGETS " in *" validator "*) ;; *) [ -n "$TARGETS" ] && TARGETS="$TARGETS validator" ;; esac
           if [ -n "$TARGETS" ]; then
@@ -1477,6 +1546,11 @@ jobs:
         id: manifest
         shell: bash
         run: |
+          if [ "${{ needs.detect-changes.outputs.tests }}" != "true" ]; then
+            echo "ci:<platform> label: no test suites"
+            echo "has_tests=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           BIN="build/bin/${{ env.BUILD_TYPE }}"
           DSP="${{ needs.detect-changes.outputs.dsp }}"
           SHARED="${{ needs.detect-changes.outputs.shared }}"
