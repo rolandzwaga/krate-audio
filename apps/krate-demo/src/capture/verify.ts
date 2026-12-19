@@ -333,9 +333,12 @@ export async function measureUiChanges(f: TakeFacts, openFrames: () => AsyncIter
   const preOffset = preRollOffset(f);
   const times = f.frameTimesMs;
   const responseMs = f.configuration.uiResponseMs;
+  // FR-048 correction 2026-12-19: the pre-roll offset aligns only to ±1 frame, so the reference is the last frame
+  // before t − one frame period; a change shown in a frame stamped just before t is then still measured.
+  const framePeriodMs = 1000 / f.configuration.frameRate;
   const results: UiChange[] = f.visibleChanges.map((change) => {
     const videoMs = preOffset === null ? null : videoMsOf(f, change.sample, preOffset);
-    const reference = videoMs === null ? -1 : lastFrameBefore(times, videoMs);
+    const reference = videoMs === null ? -1 : lastFrameBefore(times, videoMs - framePeriodMs);
     const framesInWindow = videoMs === null ? 0
       : lastFrameAtOrBefore(times, videoMs + responseMs) - (reference + 1) + 1;
     return { sample: change.sample, ...(change.label === undefined ? {} : { label: change.label }), videoMs,
@@ -686,11 +689,12 @@ export function verifyUiUpdates(f: TakeFacts, pass2: UiPass): CheckResult {
   const preOffset = preRollOffset(f);
   if (preRoll === null || preOffset === null) return notRun('ui_updates', bar, 'no pre-roll offset');
   const firstAfter = preRoll.lastFrame + 1; // F
-  const contentStartMs = videoMsOf(f, f.content.startSample, preOffset);
+  // FR-048 correction 2026-12-19: the settle pairs end one frame period before the content start (±1 frame alignment).
+  const settleEndMs = videoMsOf(f, f.content.startSample, preOffset) - 1000 / c.frameRate;
   let pairs = 0;
   let threshold: number | null = null;
   for (let j = firstAfter + 2; j < f.frames.length && j < f.frameTimesMs.length; j += 1) {
-    if (timeOf(f, j) >= contentStartMs - TIME_EPSILON_MS) break;
+    if (timeOf(f, j) >= settleEndMs - TIME_EPSILON_MS) break;
     const diff = f.frames[j]?.diff ?? 0;
     pairs += 1;
     threshold = Math.max(threshold ?? 0, diff);

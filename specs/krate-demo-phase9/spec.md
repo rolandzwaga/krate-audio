@@ -541,6 +541,14 @@ fails the take.
   (`visibleChanges`, FR-004), mapped to video time with the pre-roll offset (FR-050), at least one frame whose video
   time lies in [t, t + `uiResponseMs`] differs from the last frame before t by more than that threshold. A visible
   change with no such frame fails the take with `ui_not_updating`. Source: plan §13.1 :754; roadmap :1257.
+  **Correction 2026-12-19 (main loop, lane C9 run 2):** both edges move back by one frame period (1000 ÷ `frameRate`
+  ms): the settle pairs end one frame period before the content start, and each change's reference is the last frame
+  before t − one frame period. Reason: the pre-roll offset aligns audio and video only to ±1 frame (SC-011's bar), and
+  the frame times have 1 ms resolution, so a change can show in a frame stamped just before its computed t. Run 2
+  measured it twice on the fixture: take 4's first gain change, scheduled at the content start (video ≈ 2017 ms),
+  showed in frame 121 at 2017 ms and was counted as settle noise (threshold 3938, both changes then "not seen"); take
+  3's second change, computed at 3233.7 ms, showed in frame 194 at 3233 ms, which became its own reference (difference
+  0). Each change is still a 3938-pixel difference in the gain control; a frozen editor still differs by 0 and fails.
 
 ### F. Markers, the record and the failure path
 
