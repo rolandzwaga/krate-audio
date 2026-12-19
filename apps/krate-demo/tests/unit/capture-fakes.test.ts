@@ -214,7 +214,7 @@ describe('fake ToolRunner: the PowerShell queries in win32-query.ts form', () =>
 
 const FACTS: StreamFacts = {
   codecName: 'h264', pixFmt: 'yuv444p', width: 4, height: 2, avgFrameRate: '60/1', nbReadFrames: 3,
-  durationSeconds: 0.05,
+  durationSeconds: 0.05, videoStreams: 1,
 };
 
 describe('fake MediaProbe', () => {

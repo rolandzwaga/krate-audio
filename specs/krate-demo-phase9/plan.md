@@ -266,11 +266,14 @@ time t, keep the last frame before t as a reference and count the differing pixe
   a 60/1 stream reads `0.017000`), so video time has 1 ms resolution; FR-036's one-frame bar (16.7 ms at 60 fps) is
   unaffected. The ffprobe documentation page (https://ffmpeg.org/ffprobe.html, read 2026-12-18) does not name the field,
   so SC-010's opt-in case pins it on the installed FFmpeg (section 11, R4).
-- **Stream facts:** `ffprobe -v error -select_streams v:0 -count_frames -show_entries
+- **Stream facts:** `ffprobe -v error -select_streams v -count_frames -show_entries
   stream=codec_name,pix_fmt,width,height,avg_frame_rate,nb_read_frames -show_entries format=duration -of json
   <video>`. Measured: `codec_name` `h264`, `pix_fmt` `yuv444p`, `avg_frame_rate` `60/1`, `nb_read_frames` a string
   (`"12"`), `color_range` `tv`. The pipe's frame count, ffprobe's timestamp count and `nb_read_frames` must agree
-  (FR-037, FR-044).
+  (FR-037, FR-044). The specifier is `v` (every video stream), not `v:0`, so `streams` lists them all and FR-044's
+  "one video stream" is the length of that list (https://ffmpeg.org/ffprobe.html#Stream-specifiers-1, read 2026-12-19: "'v' matches all video streams");
+  the other facts are the first stream's. (Compliance remediation, 2026-12-19: the `v:0` command could not see a
+  second video stream.)
 
 ### PD10. The DXGI output of the primary monitor (FR-026)
 

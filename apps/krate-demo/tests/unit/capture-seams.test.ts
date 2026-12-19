@@ -16,7 +16,7 @@ const FFPROBE = 'C:/tools/ffprobe.exe';
 
 /** PD9's stream-facts command (plan.md PD9 "Stream facts"), the video last. */
 const STREAM_ARGS = [
-  '-v', 'error', '-select_streams', 'v:0', '-count_frames',
+  '-v', 'error', '-select_streams', 'v', '-count_frames',
   '-show_entries', 'stream=codec_name,pix_fmt,width,height,avg_frame_rate,nb_read_frames',
   '-show_entries', 'format=duration', '-of', 'json', VIDEO,
 ];
@@ -83,12 +83,26 @@ describe('PD9 the media probe over an injected ToolRunner (FR-016)', () => {
       avgFrameRate: '60/1',
       nbReadFrames: 12,
       durationSeconds: 0.2,
+      videoStreams: 1,
     });
     expect(calls).toHaveLength(1);
     expect(calls[0]?.exe).toBe(FFPROBE);
     expect(calls[0]?.args).toEqual(STREAM_ARGS);
     expect(calls[0]?.options.env).toBe(env);
     expect(calls[0]?.options.timeoutMs).toBe(60_000);
+  });
+
+  it('FR-044 streamFacts counts every video stream and reads the facts of the first', async () => {
+    // `-select_streams v` lists every video stream, so a file with a second one reports two (FR-044 "one video stream").
+    const second = { codec_name: 'mjpeg', width: 8, height: 8, pix_fmt: 'yuvj444p', avg_frame_rate: '0/0',
+      nb_read_frames: '1' };
+    const parsed = JSON.parse(STREAM_JSON) as { streams: unknown[] };
+    const twoStreams = JSON.stringify({ ...parsed, streams: [...parsed.streams, second] });
+    const { run } = fakeRunner(ok(twoStreams));
+    const facts = await createMediaProbe(run, FFPROBE, {}).streamFacts(VIDEO);
+    expect(facts.videoStreams).toBe(2);
+    expect(facts.codecName).toBe('h264');
+    expect(facts.nbReadFrames).toBe(12);
   });
 
   it('frameTimesMs runs the timestamps command and maps seconds to milliseconds', async () => {

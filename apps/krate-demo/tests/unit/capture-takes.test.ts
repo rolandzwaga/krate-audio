@@ -268,6 +268,7 @@ async function rig(o: RigOptions = {}): Promise<Rig> {
       facts: facts === 'fail' ? 'fail' : {
         codecName: 'h264', pixFmt: 'yuv444p', width: facts?.width ?? size.width, height: size.height,
         avgFrameRate: `${String(FPS)}/1`, nbReadFrames: v.frames.length, durationSeconds: v.frames.length / FPS,
+        videoStreams: 1,
       },
       timesMs: v.timesMs,
     };

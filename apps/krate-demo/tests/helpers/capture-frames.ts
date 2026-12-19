@@ -336,7 +336,7 @@ export function takeFacts(sequence: Sequence, summaries: readonly FrameSummary[]
     frameTimesMs: sequence.timesMs,
     stream: { ok: true, facts: { codecName: 'h264', pixFmt: 'yuv444p', width: sequence.width,
       height: sequence.height, avgFrameRate: `${String(sequence.frameRate)}/1`, nbReadFrames: count,
-      durationSeconds: count / sequence.frameRate } },
+      durationSeconds: count / sequence.frameRate, videoStreams: 1 } },
     recorder: { startDelayMs: 400, firstFrameAtMs,
       quitAtMs: firstFrameAtMs + Math.round((count * 1000) / sequence.frameRate), exitCode: 0, progressEnded: true,
       killed: false, frames: count, dropFrames: 0 },

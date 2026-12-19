@@ -21,7 +21,8 @@ export interface ToolResult { readonly status: number | null; readonly stdout: s
   readonly error?: string }
 export type ToolRunner = (exe: string, args: readonly string[],
   options: { readonly env: NodeJS.ProcessEnv; readonly timeoutMs: number }) => Promise<ToolResult>;
-/** PD9's stream facts: `codec_name`, `pix_fmt`, `width`, `height`, `avg_frame_rate`, `nb_read_frames`, `format.duration`. */
+/** PD9's stream facts: `codec_name`, `pix_fmt`, `width`, `height`, `avg_frame_rate`, `nb_read_frames`, `format.duration`,
+ * and the video stream count. */
 export interface StreamFacts {
   readonly codecName: string;
   readonly pixFmt: string;
@@ -32,6 +33,8 @@ export interface StreamFacts {
   /** ffprobe prints it as a string (`"12"`); parsed to a number. */
   readonly nbReadFrames: number;
   readonly durationSeconds: number;
+  /** How many video streams the file holds (FR-044 wants one); the facts above are the first one's. */
+  readonly videoStreams: number;
 }
 export interface MediaProbe {
   /** PD9 stream facts. */
@@ -68,9 +71,9 @@ export function recorderSpawnOptions(env: NodeJS.ProcessEnv): {
   return { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env };
 }
 
-/** PD9's stream-facts command. */
+/** PD9's stream-facts command; `v` (not `v:0`) lists every video stream, so FR-044 can count them. */
 function streamFactsArgs(video: string): string[] {
-  return ['-v', 'error', '-select_streams', 'v:0', '-count_frames',
+  return ['-v', 'error', '-select_streams', 'v', '-count_frames',
     '-show_entries', 'stream=codec_name,pix_fmt,width,height,avg_frame_rate,nb_read_frames',
     '-show_entries', 'format=duration', '-of', 'json', video];
 }
@@ -125,7 +128,8 @@ export function createMediaProbe(run: ToolRunner, ffprobeExe: string, env: NodeJ
   return {
     async streamFacts(video) {
       const json = await probeJson(run, ffprobeExe, env, streamFactsArgs(video), video, 'stream facts');
-      const stream = isRecord(json) && Array.isArray(json['streams']) ? (json['streams'] as unknown[])[0] : undefined;
+      const streams = isRecord(json) && Array.isArray(json['streams']) ? (json['streams'] as unknown[]) : [];
+      const stream = streams[0];
       const format = isRecord(json) ? json['format'] : undefined;
       if (!isRecord(stream) || !isRecord(format)) {
         throw new Error(`ffprobe stream facts of ${video} have no video stream or no format`);
@@ -141,7 +145,8 @@ export function createMediaProbe(run: ToolRunner, ffprobeExe: string, env: NodeJ
         || width === undefined || height === undefined || nbReadFrames === undefined || durationSeconds === undefined) {
         throw new Error(`ffprobe stream facts of ${video} miss or malform a member: ${JSON.stringify(json)}`);
       }
-      return { codecName, pixFmt, width, height, avgFrameRate, nbReadFrames, durationSeconds };
+      return { codecName, pixFmt, width, height, avgFrameRate, nbReadFrames, durationSeconds,
+        videoStreams: streams.length };
     },
 
     async frameTimesMs(video) {

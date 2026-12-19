@@ -236,7 +236,8 @@ async function rig(o: RigOptions = {}): Promise<Rig> {
     const v = video();
     return {
       facts: { codecName: 'h264', pixFmt: 'yuv444p', width: size.width, height: size.height,
-        avgFrameRate: `${String(FPS)}/1`, nbReadFrames: v.frames.length, durationSeconds: v.frames.length / FPS },
+        avgFrameRate: `${String(FPS)}/1`, nbReadFrames: v.frames.length, durationSeconds: v.frames.length / FPS,
+        videoStreams: 1 },
       timesMs: v.timesMs,
     };
   });
