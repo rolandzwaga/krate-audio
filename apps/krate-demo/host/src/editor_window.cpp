@@ -14,18 +14,33 @@
 //   direct call), and finishClose then removes the subclass and destroys the HWND on the UI thread.
 // Sizes only: no screen position is read, set (SWP_NOMOVE) or reported (DS12). On Windows a view's size is in pixels
 // (iplugview.h:99). Every controller / view call goes through PluginUiCalls (plan §3.16).
+//
+// The slate (specs/krate-demo-phase9 plan PD6, PD3; FR-031, FR-032): the loop posts prepareSlate per uploaded slate
+// and slateReached per signal the audio thread published; runEnded follows the stop's final drain. A slate is drawn
+// only while the editor is open, by the SlateOverlay (PD1) on this top-level window, at the client size, and held by
+// SetTimer(hwnd_, kSlateHoldTimerId, holdMs) (a timer message, never input). Each slate gets exactly one slate.drawn:
+// ok: true after its removal (both samples stamped on the run's RunClock, PD3), or ok: false with editor_unavailable
+// (reached with no open editor), editor_closed (prepared, not reached when the editor closed), not_reached /
+// signal_overflow (prepared, not reached when its run ended; tasks correction 6) or compositor_failed (a D3D11 /
+// DirectComposition / DWM call failed; its HRESULT is in the host log line "slate").
 
 #include "editor_window.h"
 
+#include "host_clock.h"
 #include "host_log.h"
 #include "plugin_ui_calls.h"
 #include "rpc_server.h"
+#include "slate_overlay.h"
 
 #include "public.sdk/samples/vst-hosting/editorhost/source/platform/win32/window.h"
 
 #include <commctrl.h>
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <string>
+#include <string_view>
 #include <utility>
 
 namespace Krate::DemoHost {
@@ -38,6 +53,34 @@ using Steinberg::Vst::EditorHost::Window;
 using json = nlohmann::json;
 
 constexpr UINT_PTR kSubclassId = 1; // the one subclass this host installs on its editor window
+constexpr UINT_PTR kSlateHoldTimerId = 0x534C; // PD6: the shown slate's hold; the only timer on this window
+constexpr std::int64_t kNsPerSecond = 1'000'000'000;
+
+// PD3: the sample a steady-clock stamp falls on. Realtime: startSample + floor(d / 1e9) * sr + round((d mod 1e9) * sr
+// / 1e9), d = stamp - t0, the inverse of process_loop.cpp's offsetNs in integers (no overflow below 2^63 for runs
+// under 13 h at 192 kHz). Unpaced: the end sample of the last block the audio thread had published (PD3).
+[[nodiscard]] std::int64_t sampleAt(const RunClock& clock, std::int64_t stampNs) noexcept
+{
+    if (!clock.paced)
+        return clock.lastBlockEndSample;
+    const std::int64_t elapsed = std::max<std::int64_t>(stampNs - clock.t0Ns, 0);
+    const auto rate = static_cast<std::int64_t>(clock.sampleRate);
+    return clock.startSample + (elapsed / kNsPerSecond) * rate +
+           ((elapsed % kNsPerSecond) * rate + kNsPerSecond / 2) / kNsPerSecond;
+}
+
+// An HRESULT as the host log shows it: "0x8007000E".
+[[nodiscard]] std::string hresultText(HRESULT result)
+{
+    constexpr std::string_view kDigits = "0123456789ABCDEF";
+    auto value = static_cast<std::uint32_t>(result);
+    std::string text = "0x00000000";
+    for (std::size_t i = text.size() - 1; i >= 2; --i) {
+        text[i] = kDigits[value & 0xFu];
+        value >>= 4u;
+    }
+    return text;
+}
 
 [[nodiscard]] Outcome<json> editorUnavailable()
 {
@@ -74,7 +117,7 @@ constexpr UINT_PTR kSubclassId = 1; // the one subclass this host installs on it
 } // namespace
 
 EditorWindow::EditorWindow(PluginUiCalls& ui, RpcServer& server, HostLog& log, HINSTANCE instance)
-    : ui_(ui), server_(server), log_(log), instance_(instance)
+    : ui_(ui), server_(server), log_(log), instance_(instance), overlay_(std::make_unique<SlateOverlay>())
 {
 }
 
@@ -162,6 +205,7 @@ Outcome<json> EditorWindow::open(const std::string& title)
 
     log_.line("editor_open",
               {{"width", shown.getWidth()}, {"height", shown.getHeight()}, {"contentScale", contentScale_}});
+    open_.store(true, std::memory_order_release); // PD6: schedule.upload accepts slate entries from here on
     return Outcome<json>::success(
         {{"width", shown.getWidth()}, {"height", shown.getHeight()}, {"contentScale", contentScale_}});
 }
@@ -283,6 +327,7 @@ void EditorWindow::onClose(IWindow& /*window*/)
     // Called by Window::closeImmediately (window.cpp:227-234) for a user's WM_CLOSE and for every host close.
     if (!view_)
         return; // the open failed before the view was attached: no editor was open
+    endSlatesOnClose(); // PD6: every path of a close, before the view goes and finishClose destroys the window
     const bool byUser = !hostClosePending_;
     (void)ui_.setFrame(view_.get(), nullptr);
     (void)ui_.removed(view_.get());
@@ -394,6 +439,15 @@ LRESULT CALLBACK EditorWindow::subclassProc(HWND hwnd, UINT message, WPARAM wPar
             self->finishClose();
         return result;
     }
+    case WM_TIMER:
+        if (wParam != kSlateHoldTimerId)
+            break;
+        // PD6: the shown slate's hold has ended (a timer message, never an input message).
+        if (self->hwnd_ == hwnd)
+            self->endShownSlate();
+        else
+            (void)KillTimer(hwnd, kSlateHoldTimerId);
+        return 0;
     case WM_NCDESTROY:
         (void)RemoveWindowSubclass(hwnd, &EditorWindow::subclassProc, id);
         break;
@@ -485,6 +539,202 @@ void EditorWindow::recordOffer(UINT dpi, double scale)
 {
     offeredMonitorScale_ = scale;
     log_.line("monitor_scale_offer", {{"offeredDpi", dpi}, {"offeredScale", scale}});
+}
+
+// ==============================================================================================================
+// The slate (PD6)
+// ==============================================================================================================
+
+void EditorWindow::bindLoop(const ProcessLoop& loop) noexcept
+{
+    loop_ = &loop;
+}
+
+bool EditorWindow::acceptsSlates() const noexcept
+{
+    return open_.load(std::memory_order_acquire);
+}
+
+void EditorWindow::prepareSlate(const SlateRequest& request)
+{
+    PreparedSlate slate{.request = request, .run = runForNewSlate()};
+    if (open_.load(std::memory_order_relaxed) && hwnd_ != nullptr && !renderSlate(slate)) {
+        // Reported now; the entry's later signal finds nothing prepared and is only logged (one report per slate).
+        logCompositorFailure(request.slateId, "prepare");
+        reportSlate(request.slateId, slate.run, request.scheduledSample, std::nullopt, std::nullopt, loopPaced(),
+                    "compositor_failed");
+        return;
+    }
+    preparedSlates_.push_back(slate);
+}
+
+void EditorWindow::slateReached(const SlateSignal& signal, const RunClock& clock)
+{
+    const auto found = std::find_if(preparedSlates_.begin(), preparedSlates_.end(), [&signal](const PreparedSlate& s) {
+        return s.request.slateId == signal.slateId;
+    });
+    if (found == preparedSlates_.end()) {
+        // Already reported (compositor_failed at prepare, or its run ended first): nothing more to send.
+        logSlate({{"event", "unprepared"},
+                  {"slateId", signal.slateId},
+                  {"run", signal.run},
+                  {"scheduledSample", signal.scheduledSample}});
+        return;
+    }
+    PreparedSlate slate = *found;
+    preparedSlates_.erase(found);
+
+    endShownSlate(); // holds never overlap (PD3), but a late UI thread can see the next slate first
+
+    if (!open_.load(std::memory_order_relaxed) || hwnd_ == nullptr) {
+        reportSlate(signal.slateId, signal.run, signal.scheduledSample, std::nullopt, std::nullopt, clock.paced,
+                    "editor_unavailable");
+        return;
+    }
+
+    // Re-render when the client size changed since prepare (PD6 "Reached").
+    const Steinberg::ViewRect client = clientSize();
+    if (!slate.rendered || slate.width != client.getWidth() || slate.height != client.getHeight()) {
+        if (!renderSlate(slate)) {
+            logCompositorFailure(signal.slateId, "prepare");
+            reportSlate(signal.slateId, signal.run, signal.scheduledSample, std::nullopt, std::nullopt, clock.paced,
+                        "compositor_failed");
+            return;
+        }
+    }
+
+    const std::optional<std::int64_t> stamp = overlay_->show(signal.slateId);
+    if (!stamp.has_value()) {
+        logCompositorFailure(signal.slateId, "show");
+        (void)overlay_->hide(); // leaves nothing in the tree; its own result does not change the report
+        reportSlate(signal.slateId, signal.run, signal.scheduledSample, std::nullopt, std::nullopt, clock.paced,
+                    "compositor_failed");
+        return;
+    }
+
+    const std::int64_t drawnSample = sampleAt(clock, *stamp);
+    logSlate({{"event", "drawn"},
+              {"slateId", signal.slateId},
+              {"run", signal.run},
+              {"scheduledSample", signal.scheduledSample},
+              {"appliedSample", signal.appliedSample},
+              {"drawnSample", drawnSample},
+              {"stampNs", std::to_string(*stamp)}});
+    shownSlate_ = ShownSlate{.signal = signal, .clock = clock, .drawnSample = drawnSample};
+    if (SetTimer(hwnd_, kSlateHoldTimerId, slate.request.holdMs, nullptr) == 0) {
+        logSlate({{"event", "hold_timer_failed"},
+                  {"slateId", signal.slateId},
+                  {"error", static_cast<std::uint32_t>(GetLastError())}});
+        endShownSlate(); // removed at once: still drawn, so still ok: true
+    }
+}
+
+void EditorWindow::runEnded(std::uint32_t run)
+{
+    // PD6 "Run ends", after the stop's final drain: every slate prepared for this run (or an earlier one) and never
+    // reached. A slate whose signal the full ring did not take is signal_overflow (tasks correction 6).
+    const std::vector<std::uint32_t> dropped = loop_ != nullptr ? loop_->droppedSlateIds()
+                                                                : std::vector<std::uint32_t>{};
+    const bool paced = loopPaced();
+    std::vector<PreparedSlate> kept;
+    for (const PreparedSlate& slate : preparedSlates_) {
+        if (slate.run > run) {
+            kept.push_back(slate); // uploaded for the next run
+            continue;
+        }
+        const bool overflowed = std::find(dropped.begin(), dropped.end(), slate.request.slateId) != dropped.end();
+        reportSlate(slate.request.slateId, run, slate.request.scheduledSample, std::nullopt, std::nullopt, paced,
+                    overflowed ? "signal_overflow" : "not_reached");
+    }
+    preparedSlates_ = std::move(kept);
+}
+
+void EditorWindow::endShownSlate()
+{
+    if (!shownSlate_.has_value())
+        return;
+    const ShownSlate shown = *shownSlate_;
+    shownSlate_.reset();
+
+    // PD6 timer order: remove, stamp, KillTimer, then slate.drawn.
+    std::optional<std::int64_t> stamp = overlay_->hide();
+    if (!stamp.has_value()) {
+        logCompositorFailure(shown.signal.slateId, "hide");
+        stamp = steadyNowNs(); // drawn, so ok: true (PD3); the removal is stamped when the failure was seen
+    }
+    if (hwnd_ != nullptr)
+        (void)KillTimer(hwnd_, kSlateHoldTimerId);
+    reportSlate(shown.signal.slateId, shown.signal.run, shown.signal.scheduledSample, shown.drawnSample,
+                sampleAt(shown.clock, *stamp), shown.clock.paced, nullptr);
+}
+
+void EditorWindow::endSlatesOnClose()
+{
+    open_.store(false, std::memory_order_release); // first: schedule.upload refuses slate entries from here on
+    endShownSlate();                               // ok: true, removed at the close (PD3)
+    const bool paced = loopPaced();
+    for (const PreparedSlate& slate : preparedSlates_)
+        reportSlate(slate.request.slateId, slate.run, slate.request.scheduledSample, std::nullopt, std::nullopt, paced,
+                    "editor_closed");
+    preparedSlates_.clear();
+    overlay_->release(); // target, visual, surfaces and devices, before finishClose destroys the window
+}
+
+bool EditorWindow::renderSlate(PreparedSlate& slate)
+{
+    const Steinberg::ViewRect client = clientSize();
+    slate.width = client.getWidth();
+    slate.height = client.getHeight();
+    slate.rendered = overlay_->prepare(hwnd_, slate.request.slateId, slate.request.token, slate.width, slate.height);
+    return slate.rendered;
+}
+
+void EditorWindow::reportSlate(std::uint32_t slateId, std::uint32_t run, std::int64_t scheduledSample,
+                               std::optional<std::int64_t> drawnSample, std::optional<std::int64_t> removedSample,
+                               bool paced, const char* reason)
+{
+    // PD3's members, closed; no screen position (DS9).
+    const json params{{"slateId", slateId},
+                      {"run", run},
+                      {"scheduledSample", scheduledSample},
+                      {"drawnSample", drawnSample.has_value() ? json(*drawnSample) : json(nullptr)},
+                      {"removedSample", removedSample.has_value() ? json(*removedSample) : json(nullptr)},
+                      {"paced", paced},
+                      {"ok", reason == nullptr},
+                      {"reason", reason != nullptr ? json(reason) : json(nullptr)}};
+    if (!notifyClose_)
+        return; // the destructor's close: the protocol has ended
+    logSlate({{"event", "reported"}, {"params", params}});
+    server_.notify("slate.drawn", params);
+}
+
+void EditorWindow::logSlate(json fields)
+{
+    if (notifyClose_)
+        log_.line("slate", std::move(fields));
+}
+
+void EditorWindow::logCompositorFailure(std::uint32_t slateId, const char* step)
+{
+    logSlate({{"event", "compositor_failed"},
+              {"slateId", slateId},
+              {"step", step},
+              {"hresult", hresultText(overlay_->lastError())}});
+}
+
+std::uint32_t EditorWindow::runForNewSlate() const
+{
+    // On the UI thread, where a run starts (beginStart) and ends (finishStopOnUi): an upload made while a run processes
+    // is that run's, one made while stopped is the next start's.
+    if (loop_ == nullptr)
+        return 0;
+    const auto run = loop_->stats().value("run", std::uint32_t{0});
+    return loop_->processing() ? run : run + 1;
+}
+
+bool EditorWindow::loopPaced() const
+{
+    return loop_ != nullptr && loop_->config().pacing == ProcessConfig::Pacing::Realtime;
 }
 
 } // namespace Krate::DemoHost

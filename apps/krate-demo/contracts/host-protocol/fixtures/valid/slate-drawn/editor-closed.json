@@ -1,0 +1,16 @@
+{
+  "$target": "notification",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "slate.drawn",
+  "params": {
+    "slateId": 2,
+    "run": 1,
+    "scheduledSample": 1440000,
+    "drawnSample": null,
+    "removedSample": null,
+    "paced": true,
+    "ok": false,
+    "reason": "editor_closed"
+  }
+}

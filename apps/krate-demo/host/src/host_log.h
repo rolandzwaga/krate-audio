@@ -39,6 +39,8 @@ namespace Krate::DemoHost {
 //   kAudioLogNoteUnmatched ("note_unmatched")  as kAudioLogApplyNoteOff, for a note-off of a silent note (FR-053)
 //   kAudioLogPanic ("panic")              a = b = block start sample, offset, id = pitch, transition = channel: a
 //                                         note-off emitted by transport.panic, process.stop or the shutdown chain
+//   kAudioLogApplySlate ("apply_slate")   a = scheduled absolute sample, b = applied absolute sample, offset, id =
+//                                         slateId, uploadId (specs/krate-demo-phase9 PD5)
 enum AudioLogKind : std::uint32_t {
     kAudioLogBlock = 1,
     kAudioLogApplyParam = 2,
@@ -47,6 +49,7 @@ enum AudioLogKind : std::uint32_t {
     kAudioLogLivePoint = 5,
     kAudioLogNoteUnmatched = 6,
     kAudioLogPanic = 7,
+    kAudioLogApplySlate = 8,
 };
 
 // kAudioLogLivePoint transition of a performEdit the plugin made from inside process() (plan §3.17).

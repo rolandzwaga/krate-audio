@@ -3,11 +3,18 @@
 // result unless a handler overrides it, emits `host.ready` on attach and `host.heartbeat` every `heartbeatMs` on the
 // injected clock. Every message it writes on its own validates against contracts/host-protocol/ (plan section 3.5);
 // `notify` and `reply` write what the test gives them, so a test can send a message that breaks the contract.
+//
+// Phase 9 (specs/krate-demo-phase9/plan.md section 3.13, tasks.md T030): the slate capability, a sample clock that
+// advances with the injected clock while processing (`process.stats`), one `slate.drawn` per accepted slate entry on
+// that clock, and the real host's `schedule_in_past` refusal (apps/krate-demo/host/src/schedule.cpp:279-287).
 
 import { createHash } from 'node:crypto';
 
 import type { Clock } from '../../src/host/clock.ts';
 import { METHODS } from '../../src/host/protocol.ts';
+
+/** What the fake does with a slate: draw it (`ok`), report it not drawn (`editor_closed`), or send nothing (`none`). */
+export type FakeSlateOutcome = 'ok' | 'editor_closed' | 'none';
 
 export interface FakeHostOptions {
   protocol?: number;
@@ -16,6 +23,33 @@ export interface FakeHostOptions {
   clock?: Clock;
   /** The `pid` of `host.ready` (default: an odd number, never a Windows process ID, so nothing can signal it). */
   pid?: number;
+  /** The capabilities carry `slate: { version: 1 }` (default true); false is a host built before Phase 9. */
+  slate?: boolean;
+  /** Samples from a slate's scheduled sample to its `drawnSample` (default 480). */
+  slateDrawDelaySamples?: number;
+  /** Per `slateId` (default `'ok'`). An `ok: false` is sent when the slate would have been drawn. */
+  slateOutcome?: (slateId: number) => FakeSlateOutcome;
+  /** The `ok: false` reason of a slate whose outcome is `editor_closed` (default `editor_closed`). */
+  slateReason?: (slateId: number) => string;
+  /** Refuses the next n uploads that carry a slate entry with `schedule_in_past` (default 0). */
+  forceScheduleInPast?: number;
+}
+
+/** One `schedule.upload` the fake answered by default, as the adapter sent it. */
+export interface FakeUpload {
+  readonly baseSample: unknown;
+  readonly entries: readonly Record<string, unknown>[];
+  readonly refused: boolean;
+}
+
+/** A slate waiting for its `slate.drawn`: `drawMs` is the clock time the run reaches its `drawnSample`. */
+interface PendingSlate {
+  readonly slateId: number;
+  readonly outcome: Exclude<FakeSlateOutcome, 'none'>;
+  readonly scheduledSample: number;
+  readonly holdMs: number;
+  drawMs: number;
+  timer: unknown;
 }
 
 /** Odd, so never a Windows process ID (those are multiples of 4): a stray `process.kill` on it fails harmlessly. */
@@ -53,8 +87,19 @@ const INITIAL_STATE = { component: Buffer.from('fake component').toString('base6
 
 export class FakeHostCore {
   readonly received: { method: string; params: unknown; id: unknown }[] = [];
+  /** Every `schedule.upload` the default answer handled, refused or not (plan 3.13). */
+  readonly uploads: FakeUpload[] = [];
 
   private readonly protocol: number;
+  private readonly slate: boolean;
+  private readonly slateDrawDelaySamples: number;
+  private readonly slateOutcome: (slateId: number) => FakeSlateOutcome;
+  private readonly slateReason: (slateId: number) => string;
+  private forceScheduleInPast: number;
+  /** Slates accepted and not yet reported; armed on the clock while a run processes. */
+  private readonly slates = new Set<PendingSlate>();
+  /** The current or last run on the clock: its start time and sample, and its stop time once stopped. */
+  private runClock: { startMs: number; startSample: number; stopMs: number | null } | null = null;
   private readonly heartbeatMs: number | null;
   private readonly dump: readonly unknown[];
   private readonly clock: Clock;
@@ -86,6 +131,11 @@ export class FakeHostCore {
     this.dump = options?.dump ?? [];
     this.clock = options?.clock ?? globalClock;
     this.pid = options?.pid ?? FAKE_HOST_PID;
+    this.slate = options?.slate ?? true;
+    this.slateDrawDelaySamples = options?.slateDrawDelaySamples ?? 480;
+    this.slateOutcome = options?.slateOutcome ?? ((): FakeSlateOutcome => 'ok');
+    this.slateReason = options?.slateReason ?? ((): string => 'editor_closed');
+    this.forceScheduleInPast = options?.forceScheduleInPast ?? 0;
     for (const entry of this.dump) {
       if (isRecord(entry) && typeof entry.id === 'number') {
         const value = typeof entry.value === 'number' ? entry.value : 0;
@@ -166,9 +216,12 @@ export class FakeHostCore {
     this.send({ jsonrpc: '2.0', protocol: this.protocol, method, params });
   }
 
+  /** Stops the heartbeats and every slate timer still armed: the host is ending and sends nothing more of its own. */
   stopHeartbeats(): void {
     if (this.heartbeat !== undefined) this.clock.clearInterval(this.heartbeat);
     this.heartbeat = undefined;
+    for (const slate of this.slates) this.clock.clearTimeout(slate.timer);
+    this.slates.clear();
   }
 
   freezeUiPump(): void {
@@ -208,7 +261,93 @@ export class FakeHostCore {
       blockSize: { min: 32, max: 4096 },
       pacing: ['realtime', 'unpaced'],
       presentation: { rung: 1 },
+      ...(this.slate ? { slate: { version: 1 } } : {}),
     };
+  }
+
+  private configured(key: 'sampleRate' | 'blockSize'): number {
+    const value = this.configuration[key];
+    return typeof value === 'number' ? value : 0;
+  }
+
+  /** Whole blocks the current or last run processed by now (or by its stop), from the elapsed clock time. */
+  private blocksDone(): number {
+    const run = this.runClock;
+    if (run === null) return 0;
+    const elapsedMs = (run.stopMs ?? this.clock.now()) - run.startMs;
+    return Math.floor(Math.floor((elapsedMs * this.configured('sampleRate')) / 1000) / this.configured('blockSize'));
+  }
+
+  /** The loop's transport sample: the start of the block after the last one processed. */
+  private loopSample(): number {
+    return (this.runClock?.startSample ?? 0) + this.blocksDone() * this.configured('blockSize');
+  }
+
+  /** The default `schedule.upload` answer, with the real host's `schedule_in_past` rule while processing. */
+  private upload(params: Json, id: unknown): void {
+    const entries = Array.isArray(params.entries) ? params.entries.filter(isRecord) : [];
+    const slates = entries.filter((e) => e.kind === 'slate');
+    const baseSample = Number(params.baseSample);
+    const loopSample = this.loopSample();
+    const forced = slates.length > 0 && this.forceScheduleInPast > 0;
+    const behind = this.processing && baseSample < loopSample + this.configured('blockSize');
+    this.uploads.push({ baseSample: params.baseSample, entries, refused: forced || behind });
+    if (forced || behind) {
+      if (forced) this.forceScheduleInPast -= 1;
+      this.replyError(id, -32013, 'schedule_in_past', {
+        path: '/params/baseSample', index: 0, sample: params.baseSample, loopSample,
+      });
+      return;
+    }
+    this.reply(id, this.result('schedule.upload', params));
+    for (const entry of slates) {
+      const slateId = Number(entry.slateId);
+      const outcome = this.slateOutcome(slateId);
+      if (outcome === 'none') continue;
+      const slate: PendingSlate = {
+        slateId, outcome, scheduledSample: baseSample + Number(entry.sample), holdMs: Number(entry.holdMs),
+        drawMs: Number.POSITIVE_INFINITY, timer: undefined,
+      };
+      this.slates.add(slate);
+      if (this.processing) this.arm(slate);
+    }
+  }
+
+  /** Arms the slate's `slate.drawn` on the run's clock: at its removal when drawn, at its draw time otherwise. */
+  private arm(slate: PendingSlate): void {
+    const run = this.runClock;
+    if (run === null) return;
+    const rate = this.configured('sampleRate');
+    const msAt = (sample: number): number => run.startMs + ((sample - run.startSample) * 1000) / rate;
+    const drawnSample = slate.scheduledSample + this.slateDrawDelaySamples;
+    const removedSample = drawnSample + Math.round((slate.holdMs * rate) / 1000);
+    slate.drawMs = msAt(drawnSample);
+    const atMs = slate.outcome === 'ok' ? msAt(removedSample) : slate.drawMs;
+    slate.timer = this.clock.setTimeout(() => {
+      this.slates.delete(slate);
+      if (slate.outcome === 'ok') this.slateDrawn(slate, true, drawnSample, removedSample, null);
+      else this.slateDrawn(slate, false, null, null, this.slateReason(slate.slateId));
+    }, Math.max(0, atMs - this.clock.now()));
+  }
+
+  /** The run stopped: every slate it never reached is reported `not_reached`, as the real host's run end does. */
+  private stopRun(): void {
+    const run = this.runClock;
+    if (run === null || run.stopMs !== null) return;
+    run.stopMs = this.clock.now();
+    for (const slate of this.slates) {
+      if (slate.drawMs <= run.stopMs) continue;
+      this.clock.clearTimeout(slate.timer);
+      this.slates.delete(slate);
+      this.slateDrawn(slate, false, null, null, 'not_reached');
+    }
+  }
+
+  private slateDrawn(slate: PendingSlate, ok: boolean, drawnSample: number | null, removedSample: number | null, reason: string | null): void {
+    this.notify('slate.drawn', {
+      slateId: slate.slateId, run: this.run, scheduledSample: slate.scheduledSample, drawnSample, removedSample,
+      paced: this.configuration.pacing === 'realtime', ok, reason,
+    });
   }
 
   private editorSize(): Json {
@@ -226,6 +365,17 @@ export class FakeHostCore {
         this.stopHeartbeats();
         this.notify('host.exiting', { reason: 'shutdown' });
         this.exitListener?.(0);
+        return;
+      case 'schedule.upload':
+        this.upload(params, id);
+        return;
+      case 'process.start':
+        this.reply(id, this.result(method, params));
+        for (const slate of this.slates) this.arm(slate); // the start queue's slates
+        return;
+      case 'process.stop':
+        this.stopRun();
+        this.reply(id, this.result(method, params));
         return;
       default:
         this.reply(id, this.result(method, params));
@@ -257,10 +407,13 @@ export class FakeHostCore {
       case 'process.configure':
         this.configuration = { ...this.configuration, ...params };
         return this.configuration;
-      case 'process.start':
+      case 'process.start': {
         this.run += 1;
         this.processing = true;
-        return { run: this.run, startSample: params.startSample ?? 0, queuedEntries: 0 };
+        const startSample = typeof params.startSample === 'number' ? params.startSample : 0;
+        this.runClock = { startMs: this.clock.now(), startSample, stopMs: null };
+        return { run: this.run, startSample, queuedEntries: 0 };
+      }
       case 'process.stop':
         this.processing = false;
         return {
@@ -271,12 +424,18 @@ export class FakeHostCore {
           ],
           tailBlocks: 0, blocks: 0, frames: 0, wavFrames: 0, wavRingOverflows: 0, mirrorOverflows: 0, releasedNotes: [],
         };
-      case 'process.stats':
+      case 'process.stats': {
+        const blockSize = this.configured('blockSize');
+        const blocks = this.blocksDone();
+        const lastBlock = blocks === 0
+          ? null
+          : { index: blocks - 1, projectTimeSamples: (this.runClock?.startSample ?? 0) + (blocks - 1) * blockSize };
         return {
-          run: this.run, processing: this.processing, blocks: 0, samples: 0, wavFrames: 0, lateBlocks: 0,
+          run: this.run, processing: this.processing, blocks, samples: blocks * blockSize, wavFrames: 0, lateBlocks: 0,
           lastLatenessNs: '0', maxLatenessNs: '0', wavRingOverflows: 0, mirrorOverflows: 0, droppedLogRecords: 0,
-          latencySamples: 0, lastBlock: null,
+          latencySamples: 0, lastBlock,
         };
+      }
       case 'param.set': {
         const value = typeof params.value === 'number' ? params.value : 0;
         if (typeof params.id === 'number') this.values.set(params.id, { value, valueString: String(value) });

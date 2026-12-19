@@ -48,6 +48,18 @@ std::size_t busiestWindowHolding(std::int64_t at, std::int64_t width, const Samp
     return busiest;
 }
 
+// A slate's hold in samples (PD3): holdMs * sampleRate / 1000, at most 5000 * 192000 / 1000 for a validated entry.
+std::int64_t holdSamples(std::uint32_t holdMs, std::uint32_t sampleRate) noexcept
+{
+    return static_cast<std::int64_t>(holdMs) * static_cast<std::int64_t>(sampleRate) / 1000;
+}
+
+// Two half-open holds [start, start + length) share a sample.
+bool holdsOverlap(std::int64_t aStart, std::int64_t aLength, std::int64_t bStart, std::int64_t bLength) noexcept
+{
+    return aStart < saturatingAdd(bStart, bLength) && bStart < saturatingAdd(aStart, aLength);
+}
+
 } // namespace
 
 std::optional<std::size_t> CapacityLedger::firstOverflow(const std::vector<ScheduleEntry>& entries,
@@ -61,6 +73,8 @@ std::optional<std::size_t> CapacityLedger::firstOverflow(const std::vector<Sched
 
     for (std::size_t i = 0; i < entries.size(); ++i) {
         const ScheduleEntry& entry = entries[i];
+        if (entry.kind == ScheduleEntry::Kind::Slate)
+            continue; // neither a point nor an event (PD3)
         if (entry.kind == ScheduleEntry::Kind::Param) {
             Samples& added = addedPoints[entry.id];
             added.insert(entry.sample);
@@ -77,13 +91,61 @@ std::optional<std::size_t> CapacityLedger::firstOverflow(const std::vector<Sched
     return std::nullopt;
 }
 
+std::optional<CapacityLedger::SlateConflict> CapacityLedger::firstSlateOverlap(const std::vector<ScheduleEntry>& entries,
+                                                                               std::uint32_t sampleRate) const
+{
+    std::vector<SlateHold> earlier;
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        const ScheduleEntry& entry = entries[i];
+        if (entry.kind != ScheduleEntry::Kind::Slate)
+            continue;
+        const std::int64_t length = holdSamples(entry.holdMs, sampleRate);
+        const auto overlapped = [&](const std::vector<SlateHold>& holds) -> const SlateHold* {
+            for (const SlateHold& other : holds) {
+                if (holdsOverlap(entry.sample, length, other.start, holdSamples(other.holdMs, sampleRate)))
+                    return &other;
+            }
+            return nullptr;
+        };
+        const SlateHold* other = overlapped(slates_);
+        if (other == nullptr)
+            other = overlapped(earlier);
+        if (other != nullptr)
+            return SlateConflict{.index = i, .otherSlateId = other->slateId};
+        earlier.push_back(SlateHold{.start = entry.sample, .holdMs = entry.holdMs, .slateId = entry.slateId});
+    }
+    return std::nullopt;
+}
+
+std::optional<std::size_t> CapacityLedger::firstDuplicateSlateId(const std::vector<ScheduleEntry>& entries) const
+{
+    std::set<std::uint32_t> seen;
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        const ScheduleEntry& entry = entries[i];
+        if (entry.kind != ScheduleEntry::Kind::Slate)
+            continue;
+        if (slateIds_.contains(entry.slateId) || !seen.insert(entry.slateId).second)
+            return i;
+    }
+    return std::nullopt;
+}
+
 void CapacityLedger::commit(const std::vector<ScheduleEntry>& entries)
 {
     for (const ScheduleEntry& entry : entries) {
-        if (entry.kind == ScheduleEntry::Kind::Param)
+        switch (entry.kind) {
+        case ScheduleEntry::Kind::Param:
             points_[entry.id].insert(entry.sample);
-        else
+            break;
+        case ScheduleEntry::Kind::NoteOn:
+        case ScheduleEntry::Kind::NoteOff:
             events_.insert(entry.sample);
+            break;
+        case ScheduleEntry::Kind::Slate:
+            slates_.push_back(SlateHold{.start = entry.sample, .holdMs = entry.holdMs, .slateId = entry.slateId});
+            slateIds_.insert(entry.slateId);
+            break;
+        }
     }
 }
 
@@ -91,6 +153,8 @@ void CapacityLedger::clear()
 {
     points_.clear();
     events_.clear();
+    slates_.clear();
+    slateIds_.clear();
 }
 
 } // namespace Krate::DemoHost

@@ -5,9 +5,15 @@
 // A host-initiated close (editor.close, state.apply / state.reset, the shutdown chain) sets hostClosePending_ first, so
 // onClose reports byUser false; a user close emits editor.closed {byUser: true} once. No screen position is read,
 // stored or reported anywhere. Every method without an open editor answers editor_unavailable (FR-076). Thread: UI.
+//
+// The window is the process loop's SlateTarget (specs/krate-demo-phase9 plan PD6, §3.14; FR-031, FR-032): it renders
+// each uploaded slate ahead (prepareSlate), shows it through its SlateOverlay when the audio thread reached it, holds
+// it with the WM_TIMER kSlateHoldTimerId, removes it and sends one slate.drawn per slate. acceptsSlates() is the one
+// member read off the UI thread (an atomic, true while the editor is open).
 #pragma once
 
 #include "errors.h"
+#include "process_loop.h"
 
 #include "pluginterfaces/base/smartpointer.h"
 #include "pluginterfaces/gui/iplugview.h"
@@ -20,10 +26,12 @@
 
 #include <nlohmann/json.hpp>
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace Steinberg::Vst::EditorHost {
 class Window; // platform/win32/window.h, included by editor_window.cpp only
@@ -34,8 +42,11 @@ namespace Krate::DemoHost {
 class HostLog;
 class PluginUiCalls;
 class RpcServer;
+class SlateOverlay; // slate_overlay.h, included by editor_window.cpp only
 
-class EditorWindow final : public Steinberg::Vst::EditorHost::IWindowController, public Steinberg::IPlugFrame {
+class EditorWindow final : public Steinberg::Vst::EditorHost::IWindowController,
+                           public Steinberg::IPlugFrame,
+                           public SlateTarget {
 public:
     EditorWindow(PluginUiCalls& ui, RpcServer& server, HostLog& log, HINSTANCE instance);
     ~EditorWindow() noexcept override; // UI thread; an open editor is torn down without editor.closed
@@ -67,7 +78,43 @@ public:
     Steinberg::uint32 PLUGIN_API addRef() override;
     Steinberg::uint32 PLUGIN_API release() override;
 
+    // UI thread, once, before any run (HostApp::start): the loop a slate report reads its run number, the run's pacing
+    // and the run's dropped signals from (PD6, tasks correction 6).
+    void bindLoop(const ProcessLoop& loop) noexcept;
+
+    // SlateTarget (process_loop.h, PD6)
+    [[nodiscard]] bool acceptsSlates() const noexcept override;
+    void prepareSlate(const SlateRequest& request) override;
+    void slateReached(const SlateSignal& signal, const RunClock& clock) override;
+    void runEnded(std::uint32_t run) override;
+
 private:
+    // A slate uploaded and not yet reached. `run` is the run it was uploaded for: the processing run, else the next.
+    struct PreparedSlate {
+        SlateRequest request{};
+        std::uint32_t run = 0;
+        std::int32_t width = 0;  // the client size it was rendered at (rendered only)
+        std::int32_t height = 0;
+        bool rendered = false;
+    };
+    // The slate on screen, until its hold ends (WM_TIMER), the next slate is reached or the editor closes.
+    struct ShownSlate {
+        SlateSignal signal{};
+        RunClock clock{};
+        std::int64_t drawnSample = 0;
+    };
+
+    void endShownSlate();    // remove, stamp, KillTimer, slate.drawn ok: true
+    void endSlatesOnClose(); // PD6 "Editor closes": the shown slate ok, every prepared one editor_closed, release
+    bool renderSlate(PreparedSlate& slate); // the overlay's surface at the current client size
+    void reportSlate(std::uint32_t slateId, std::uint32_t run, std::int64_t scheduledSample,
+                     std::optional<std::int64_t> drawnSample, std::optional<std::int64_t> removedSample, bool paced,
+                     const char* reason); // reason nullptr = ok: true
+    void logSlate(nlohmann::json fields);                           // host log line "slate", while notifyClose_
+    void logCompositorFailure(std::uint32_t slateId, const char* step); // the overlay's HRESULT
+    [[nodiscard]] std::uint32_t runForNewSlate() const;
+    [[nodiscard]] bool loopPaced() const;
+
     friend struct HostTestAccess; // FR-078: the HWND for the test hook
 
     static LRESULT CALLBACK subclassProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR id,
@@ -98,6 +145,13 @@ private:
     bool hostClosePending_ = false;
     bool notifyClose_ = true;      // false in the destructor: no editor.closed after the host is gone
     bool resizeViewGuard_ = false; // editorhost.cpp:409-412's recursion guard
+
+    // The slate (PD6)
+    const ProcessLoop* loop_ = nullptr;
+    std::unique_ptr<SlateOverlay> overlay_;
+    std::vector<PreparedSlate> preparedSlates_; // in upload order
+    std::optional<ShownSlate> shownSlate_;
+    std::atomic<bool> open_{false}; // acceptsSlates(): set at the end of a successful open, cleared first in onClose
 };
 
 } // namespace Krate::DemoHost

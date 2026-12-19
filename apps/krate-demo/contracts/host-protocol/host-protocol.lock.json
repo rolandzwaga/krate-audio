@@ -39,6 +39,7 @@
     "plugin.restart",
     "editor.closed",
     "host.error",
-    "host.exiting"
+    "host.exiting",
+    "slate.drawn"
   ]
 }

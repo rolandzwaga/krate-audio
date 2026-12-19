@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:krate-demo:host-protocol:v1:schedule-upload",
-  "$comment": "schedule.upload (FR-033, FR-034, FR-036, FR-051, FR-142, FR-143; plan section 4 fragment). Only param, noteOn and noteOff entries; a param entry names its transition. A noteOn velocity of 0 passes the schema and is refused by the host (plan section 3.12). Plan specs/krate-demo-phase5/plan.md section 3.5.",
+  "$comment": "schedule.upload (FR-033, FR-034, FR-036, FR-051, FR-142, FR-143; plan section 4 fragment). Only param, noteOn, noteOff and slate entries; a param entry names its transition. A noteOn velocity of 0 passes the schema and is refused by the host (plan section 3.12). Plan specs/krate-demo-phase5/plan.md section 3.5. The slate entry (specs/krate-demo-phase9/spec.md FR-030, FR-061; plan.md PD3, section 4.2) asks the host to draw the sync slate encoding token over the editor window at sample and hold it for holdMs; the host refuses it without an open editor, a hold that overlaps another slate's, and a slateId already used in the run.",
   "$defs": {
     "request": {
       "type": "object",
@@ -20,7 +20,9 @@
             "baseSample": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/sampleCount" },
             "entries": {
               "type": "array",
-              "items": { "oneOf": [{ "$ref": "#/$defs/paramEntry" }, { "$ref": "#/$defs/noteEntry" }] }
+              "items": {
+                "oneOf": [{ "$ref": "#/$defs/paramEntry" }, { "$ref": "#/$defs/noteEntry" }, { "$ref": "#/$defs/slateEntry" }]
+              }
             }
           }
         }
@@ -89,6 +91,18 @@
         "channel": { "type": "integer", "minimum": 0, "maximum": 15 },
         "note": { "type": "integer", "minimum": 0, "maximum": 127 },
         "velocity": { "type": "integer", "minimum": 0, "maximum": 127 }
+      }
+    },
+    "slateEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sample", "kind", "slateId", "token", "holdMs"],
+      "properties": {
+        "sample": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/sampleCount" },
+        "kind": { "const": "slate" },
+        "slateId": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+        "token": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+        "holdMs": { "type": "integer", "minimum": 100, "maximum": 5000 }
       }
     }
   }

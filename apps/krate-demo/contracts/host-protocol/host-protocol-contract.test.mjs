@@ -33,7 +33,8 @@ const requireFromPackage = createRequire(new URL('../../package.json', import.me
 const ajvModule = requireFromPackage('ajv/dist/2020.js');
 const Ajv2020 = ajvModule.default ?? ajvModule;
 
-// Plan PD3, in its order. The test holds its own copy so the lock file cannot drift from the plan unnoticed.
+// Plan PD3, in its order, plus `slate.drawn` (specs/krate-demo-phase9/plan.md PD3, section 4.2; FR-032, FR-061). The
+// test holds its own copy so the lock file cannot drift from the plan unnoticed.
 const PD3_METHODS = [
   'host.capabilities', 'host.ping', 'plugin.load', 'plugin.unload', 'plugin.listParameters', 'process.configure',
   'process.start', 'process.stop', 'process.stats', 'param.set', 'param.get', 'schedule.upload', 'schedule.clear',
@@ -42,7 +43,7 @@ const PD3_METHODS = [
 ];
 const PD3_NOTIFICATIONS = [
   'host.ready', 'host.heartbeat', 'host.log', 'schedule.applied', 'plugin.edit', 'plugin.restart', 'editor.closed',
-  'host.error', 'host.exiting',
+  'host.error', 'host.exiting', 'slate.drawn',
 ];
 
 // Plan section 4: "No schema defines x, y, left, top, right, bottom, rect or position" (FR-088, DS12).
@@ -165,7 +166,7 @@ test('every schema compiles and its $id is urn:krate-demo:host-protocol:v1:<stem
   }
 });
 
-test('the lock file lists exactly the 26 methods and 9 notifications of PD3', () => {
+test('the lock file lists exactly the 26 methods and 10 notifications', () => {
   const lock = readJson(LOCK_FILE);
   assert.equal(lock.schemaVersion, 1);
   assert.equal(lock.protocol, 1);

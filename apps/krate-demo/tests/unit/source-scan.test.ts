@@ -167,10 +167,11 @@ function startsProcesses(text: string): boolean {
 
 /**
  * The SC-024 scan of one file, `srcPath` relative to src/ with `/` separators (FR-137): `child_process` is allowed
- * under `host/`, `worker_threads` nowhere.
+ * under `host/` and in exactly one capture file, `capture/seams.ts` (specs/krate-demo-phase9/plan.md PD11, decision
+ * D-2), `worker_threads` nowhere.
  */
 function startsProcessesAt(srcPath: string, text: string): boolean {
-  if (srcPath.startsWith('host/')) return WORKER_IMPORT.test(stripComments(text));
+  if (srcPath.startsWith('host/') || srcPath === 'capture/seams.ts') return WORKER_IMPORT.test(stripComments(text));
   return startsProcesses(text);
 }
 
@@ -198,13 +199,19 @@ describe('SC-024 no process start in src', () => {
     expect(startsProcesses(`const note = 'no ${child} here';`)).toBe(false);
   });
 
-  // FR-137 (specs/krate-demo-phase5/spec.md; FR-110): src/host/ is the one place that may start a process.
-  it('child_process is allowed only under src/host/', () => {
+  // FR-137 (specs/krate-demo-phase5/spec.md; FR-110): src/host/ may start a process, and so may the capture
+  // controller's production seams in src/capture/seams.ts alone (specs/krate-demo-phase9/plan.md PD11, D-2).
+  it('child_process is allowed only under src/host/ and in src/capture/seams.ts', () => {
     const spawnImport = `import { spawn } from 'node:${'child' + '_process'}';`;
     const workerImport = `import { Worker } from 'node:${'worker' + '_threads'}';`;
     expect(startsProcessesAt('host/launcher.ts', spawnImport)).toBe(false);
     expect(startsProcessesAt('project/x.ts', spawnImport)).toBe(true);
     expect(startsProcessesAt('host/launcher.ts', workerImport)).toBe(true);
+    expect(startsProcessesAt('capture/seams.ts', spawnImport)).toBe(false);
+    expect(startsProcessesAt('capture/controller.ts', spawnImport)).toBe(true);
+    expect(startsProcessesAt('capture/ffmpeg-recorder.ts', spawnImport)).toBe(true);
+    expect(startsProcessesAt('capture/win32-query.ts', spawnImport)).toBe(true);
+    expect(startsProcessesAt('capture/seams.ts', workerImport)).toBe(true);
   });
 });
 

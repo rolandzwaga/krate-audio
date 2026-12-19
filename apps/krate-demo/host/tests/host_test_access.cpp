@@ -7,10 +7,12 @@
 #include "host_test_support.h"
 
 #include <chrono>
+#include <cstdint>
 #include <exception>
 #include <future>
 #include <memory>
 #include <utility>
+#include <vector>
 
 namespace Krate::DemoHost {
 
@@ -127,6 +129,24 @@ bool HostTestAccess::start(HostApp& app, const StartOptions& options)
     // Before the log is used (host_log.h): drained audio records and transition lines are also kept in memory.
     app.log_.keepInMemory_ = true;
     return app.start(options);
+}
+
+Outcome<std::uint32_t> HostTestAccess::enqueueBatch(HostApp& app, std::unique_ptr<ScheduleBatch> batch)
+{
+    if (app.loop_ == nullptr)
+        return Outcome<std::uint32_t>::failure(HostError{.name = HostErrorName::Unsupported,
+                                                         .message = "HostTestAccess::enqueueBatch: no process loop"});
+    return app.loop_->upload(std::move(batch));
+}
+
+std::vector<SlateSignal> HostTestAccess::slateLog(HostApp& app)
+{
+    return app.loop_ != nullptr ? app.loop_->slateLog() : std::vector<SlateSignal>{};
+}
+
+std::uint32_t HostTestAccess::slateLogOverflow(HostApp& app)
+{
+    return app.loop_ != nullptr ? app.loop_->slateLogOverflow() : 0;
 }
 
 } // namespace Krate::DemoHost

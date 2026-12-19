@@ -1,0 +1,15 @@
+{
+  "$target": "request",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 21,
+  "method": "schedule.upload",
+  "params": {
+    "baseSample": 48000,
+    "entries": [
+      { "sample": 48000, "kind": "slate", "slateId": 1, "token": 0, "holdMs": 100 },
+      { "sample": 48000, "kind": "param", "id": 0, "value": 0.25, "transition": 0 },
+      { "sample": "96000", "kind": "slate", "slateId": 4294967295, "token": 4294967295, "holdMs": 5000 }
+    ]
+  }
+}

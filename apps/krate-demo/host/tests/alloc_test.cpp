@@ -7,9 +7,12 @@
 // (tAllocationTrackThisThread, allocation_detector.h:41) and the case turns the detector's thread filter on
 // (setThreadFilterEnabled, :74-77), so only the audio thread's allocations count. The run is over the in-process test
 // double (DS15), which allocates nothing in process(), so any count is host or SDK code on the audio path.
+// Phase 9 (specs/krate-demo-phase9 plan §7.1 alloc row, SC-008): the run also applies kSlates slate entries, so the
+// slate path of applyEntry (the signal ring, the slate log, the log record) is inside the count.
 
 #include "host_test_support.h"
 
+#include "schedule.h"
 #include "test_seams.h"
 
 #include <allocation_detector.h>
@@ -22,6 +25,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <thread>
 
 namespace Krate::DemoHost::Test {
@@ -38,6 +42,8 @@ constexpr Steinberg::Vst::ParamID kLiveParam = 13;   // stepCount 256, kCanAutom
 constexpr int kRampPoints = 64;
 constexpr int kNotes = 16;
 constexpr int kLiveSets = 8;
+constexpr std::size_t kSlates = 4;                // specs/krate-demo-phase9 plan §7.1 alloc row
+constexpr std::uint32_t kSlateHoldMs = 1000;      // 187.5 blocks: the holds (2000 blocks apart) never overlap
 
 template <class Pred>
 bool waitUntil(const Pred& pred, std::chrono::milliseconds guard)
@@ -134,6 +140,25 @@ nlohmann::json rampAndNotes()
     return {{"baseSample", 0}, {"entries", entries}}; // entries land at baseSample + sample (FR-033)
 }
 
+// Phase 9 (plan §7.1 alloc row): kSlates slate entries at distinct samples inside kRunBlocks (blocks 500, 2500, 4500,
+// 6500, 17 samples in), injected through HostTestAccess::enqueueBatch. The protocol upload cannot carry them: no
+// editor is open, so a slate entry there is refused editor_unavailable (PD3).
+std::unique_ptr<ScheduleBatch> slateBatch()
+{
+    auto batch = std::make_unique<ScheduleBatch>();
+    for (std::size_t k = 0; k < kSlates; ++k) {
+        ScheduleEntry entry;
+        entry.sample = (500 + static_cast<std::int64_t>(k) * 2000) * kBlockSize + 17;
+        entry.kind = ScheduleEntry::Kind::Slate;
+        entry.uploadOrder = static_cast<std::uint32_t>(k);
+        entry.slateId = static_cast<std::uint32_t>(k + 1);
+        entry.token = 0x5A5A0000u + static_cast<std::uint32_t>(k);
+        entry.holdMs = kSlateHoldMs;
+        batch->entries.push_back(entry);
+    }
+    return batch;
+}
+
 } // namespace
 
 TEST_CASE("KrateDemoHost_AudioThreadAllocatesNothing", "[krate-demo][host][alloc]")
@@ -143,6 +168,7 @@ TEST_CASE("KrateDemoHost_AudioThreadAllocatesNothing", "[krate-demo][host][alloc
     configureUnpaced(fixture);
     const nlohmann::json upload = fixture.call("schedule.upload", rampAndNotes());
     REQUIRE(upload.at("accepted").get<int>() == kRampPoints + 2 * kNotes);
+    REQUIRE(HostTestAccess::enqueueBatch(fixture.app(), slateBatch()).ok());
 
     const AllocationCaseGuard guard; // tracking from before the audio thread exists
     HostTestAccess::seams().onAudioThreadStart.store(&optInAudioThread);
@@ -159,10 +185,11 @@ TEST_CASE("KrateDemoHost_AudioThreadAllocatesNothing", "[krate-demo][host][alloc
     CHECK(TestHelpers::AllocationDetector::instance().getAllocationCount() == 0);
     CHECK(HostTestAccess::seams().audioThreadOptedIn.load(std::memory_order_acquire));
 
-    // Non-vacuity: the ramp, the notes and the live sets went through the audio thread.
+    // Non-vacuity: the ramp, the notes, the live sets and the slates went through the audio thread.
     CHECK(stop.at("blocks").get<std::uint64_t>() >= kRunBlocks);
     CHECK(handle.points().size() >= static_cast<std::size_t>(kRampPoints + kLiveSets));
     CHECK(handle.events().size() >= static_cast<std::size_t>(2 * kNotes));
+    CHECK(HostTestAccess::slateLog(fixture.app()).size() == kSlates);
 }
 
 TEST_CASE("KrateDemoHost_AllocationProbeSeesAudioThreadNew", "[krate-demo][host][alloc]")

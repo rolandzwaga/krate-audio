@@ -30,11 +30,14 @@ add_library(krate_demo_host_core STATIC
     src/module_path_guard.cpp src/session_env.cpp src/wav_writer.cpp src/writer_thread.cpp src/ui_dispatcher.cpp
     src/plugin_session.cpp src/parameter_dump.cpp src/plugin_ui_calls.cpp src/component_handler.cpp
     src/state_blob.cpp src/preset_loader.cpp src/process_config.cpp src/schedule.cpp src/capacity_ledger.cpp
-    src/mirror.cpp src/process_loop.cpp src/editor_window.cpp src/host_methods.cpp src/host_app.cpp)
+    src/mirror.cpp src/process_loop.cpp src/editor_window.cpp src/host_methods.cpp src/host_app.cpp
+    src/slate_overlay.cpp)
 target_include_directories(krate_demo_host_core PUBLIC src)
 # comctl32: SetWindowSubclass (PD11). bcrypt: SHA-256 through BCryptHash (plan §3.9). No ws2_32 (tools/lint-demo-no-ai.js).
-target_link_libraries(krate_demo_host_core PUBLIC krate_demo_host_sdk_glue nlohmann_json::nlohmann_json comctl32 bcrypt)
-target_compile_definitions(krate_demo_host_core PUBLIC KRATE_DEMO_HOST_VERSION="0.1.0")
+# d3d11 dxgi dcomp dwmapi: PD1: the slate overlay (DirectComposition, DwmFlush).
+target_link_libraries(krate_demo_host_core PUBLIC krate_demo_host_sdk_glue nlohmann_json::nlohmann_json comctl32 bcrypt
+    d3d11 dxgi dcomp dwmapi)
+target_compile_definitions(krate_demo_host_core PUBLIC KRATE_DEMO_HOST_VERSION="0.2.0")
 krate_plugin_set_warnings(krate_demo_host_core)
 
 # WIN32: /SUBSYSTEM:windows (FR-001, P1-21). The Common Controls v6 manifest dependency is the linker pragma in

@@ -1,0 +1,311 @@
+{
+  "schemaVersion": 1,
+  "takeId": "filter-tour.seg02.take01",
+  "outcome": "failed",
+  "category": "host_failed",
+  "failures": [
+    {
+      "check": "recording",
+      "category": "host_failed",
+      "message": "the host ended during the take (session outcome crashed, exit code -1073741819)"
+    }
+  ],
+  "warnings": [
+    {
+      "name": "notifications_not_suppressed",
+      "message": "notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording"
+    }
+  ],
+  "configuration": {
+    "videoSize": {
+      "width": 600,
+      "height": 400
+    },
+    "frameRate": 60,
+    "contentScale": 1,
+    "slateLeadMs": 500,
+    "holdMs": 500,
+    "settleMs": 500,
+    "minSettlePairs": 15,
+    "slateMarginMs": 1000,
+    "uiResponseMs": 500,
+    "startTimeoutMs": 10000,
+    "quitGraceMs": 15000,
+    "stallMs": 3000,
+    "hostPollMs": 500,
+    "audioFloorDbfs": -60,
+    "notificationPolicy": "warn"
+  },
+  "bars": {
+    "maxDropRatio": 0.001,
+    "durationTolerance": 0.005,
+    "residualMs": 16.666666666666668,
+    "rmsWindowMs": 50,
+    "uniformTolerance": 2,
+    "changeTolerance": 2,
+    "purity": 0.98
+  },
+  "tools": {
+    "ffmpeg": {
+      "path": "C:\\Tools\\ffmpeg\\bin\\ffmpeg.exe",
+      "version": "ffmpeg version 8.0.1 Copyright (c) 2000-2025 the FFmpeg developers"
+    },
+    "ffprobe": {
+      "path": "C:\\Tools\\ffmpeg\\bin\\ffprobe.exe",
+      "version": "ffprobe version 8.0.1 Copyright (c) 2007-2025 the FFmpeg developers"
+    }
+  },
+  "recorder": {
+    "args": [
+      {
+        "arg": "-hide_banner"
+      },
+      {
+        "arg": "-f"
+      },
+      {
+        "arg": "lavfi"
+      },
+      {
+        "arg": "-i"
+      },
+      {
+        "source": "ddagrab",
+        "output_idx": 0,
+        "framerate": 60,
+        "draw_mouse": 0,
+        "video_size": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      {
+        "arg": "-vf"
+      },
+      {
+        "arg": "hwdownload,format=bgra"
+      },
+      {
+        "arg": "-c:v"
+      },
+      {
+        "arg": "libx264"
+      },
+      {
+        "arg": "-preset"
+      },
+      {
+        "arg": "ultrafast"
+      },
+      {
+        "arg": "-crf"
+      },
+      {
+        "arg": "0"
+      },
+      {
+        "arg": "-pix_fmt"
+      },
+      {
+        "arg": "yuv444p"
+      },
+      {
+        "arg": "-an"
+      },
+      {
+        "arg": "-progress"
+      },
+      {
+        "arg": "pipe:1"
+      },
+      {
+        "arg": "-y"
+      },
+      {
+        "arg": "D:\\demo-projects\\filter-tour\\takes\\seg02-take01\\screen-recording.mkv"
+      }
+    ],
+    "startDelayMs": 402,
+    "exitCode": null,
+    "killed": true,
+    "progressEnded": false,
+    "frames": 312,
+    "dropFrames": 0,
+    "dupFrames": 2,
+    "reports": 11
+  },
+  "host": {
+    "pacing": "realtime",
+    "sampleRate": 48000,
+    "blockSize": 256,
+    "channels": "stereo",
+    "hostVersion": "0.2.0",
+    "slateVersion": 1,
+    "sessionRecord": "D:\\demo-projects\\filter-tour\\takes\\seg02-take01\\host-session.json"
+  },
+  "files": {
+    "video": {
+      "path": "D:\\demo-projects\\filter-tour\\takes\\seg02-take01\\screen-recording.mkv",
+      "bytes": 8417290,
+      "sha256": "9b27e4c0d1f86a53e7c2b9048d6fa31e5c70b8d24f9e16a3c85d0b7e2f413a69"
+    },
+    "wav": {
+      "path": "D:\\demo-projects\\filter-tour\\takes\\seg02-take01\\audio.wav",
+      "bytes": 1966124,
+      "sha256": "0e5d93a7c4b2f816d07e3a95c1b8f42e6d39a0c75f1e8b24a6d90c3f7e15b842"
+    },
+    "log": "D:\\demo-projects\\filter-tour\\takes\\seg02-take01\\take-log.jsonl"
+  },
+  "content": null,
+  "slates": {
+    "preRoll": {
+      "slateId": 1,
+      "scheduledSample": 43200,
+      "drawnSample": 43264,
+      "removedSample": 67264,
+      "firstFrame": null,
+      "firstFrameMs": null,
+      "lastFrame": null,
+      "lastFrameMs": null,
+      "consecutiveFrames": 0,
+      "offsetMs": null,
+      "size": null,
+      "hostReason": null
+    },
+    "postRoll": null
+  },
+  "latency": null,
+  "markers": [],
+  "checks": [
+    {
+      "name": "preflight",
+      "pass": true,
+      "category": null,
+      "message": "ffmpeg and ffprobe found; ddagrab lists every required option",
+      "measured": {},
+      "bar": {}
+    },
+    {
+      "name": "start",
+      "pass": true,
+      "category": null,
+      "message": "editor window 600 x 400 on output 0; slate capability 1",
+      "measured": {},
+      "bar": {}
+    },
+    {
+      "name": "recording",
+      "pass": false,
+      "category": "host_failed",
+      "message": "the host ended during the take (session outcome crashed, exit code -1073741819)",
+      "measured": {},
+      "bar": {}
+    },
+    {
+      "name": "started",
+      "pass": true,
+      "category": null,
+      "message": "first frame after 402 ms",
+      "measured": {
+        "startDelayMs": 402
+      },
+      "bar": {
+        "startTimeoutMs": 10000
+      }
+    },
+    {
+      "name": "source",
+      "pass": false,
+      "category": null,
+      "message": "not run: host_failed",
+      "measured": {},
+      "bar": {
+        "minConsecutive": 28,
+        "firstWithinMs": 2000
+      }
+    },
+    {
+      "name": "audio",
+      "pass": false,
+      "category": null,
+      "message": "not run: host_failed",
+      "measured": {},
+      "bar": {
+        "floorDbfs": -60
+      }
+    },
+    {
+      "name": "completed",
+      "pass": false,
+      "category": null,
+      "message": "not run: host_failed",
+      "measured": {},
+      "bar": {}
+    },
+    {
+      "name": "readable",
+      "pass": false,
+      "category": null,
+      "message": "not run: host_failed",
+      "measured": {},
+      "bar": {
+        "width": 600,
+        "height": 400,
+        "frameRate": 60,
+        "maxDropRatio": 0.001
+      }
+    },
+    {
+      "name": "duration",
+      "pass": false,
+      "category": null,
+      "message": "not run: host_failed",
+      "measured": {},
+      "bar": {
+        "tolerance": 0.005
+      }
+    },
+    {
+      "name": "latency",
+      "pass": false,
+      "category": null,
+      "message": "not run: host_failed",
+      "measured": {},
+      "bar": {
+        "maxMs": 16.666666666666668
+      }
+    },
+    {
+      "name": "not_clipped",
+      "pass": false,
+      "category": null,
+      "message": "not run: host_failed",
+      "measured": {},
+      "bar": {
+        "below": 1
+      }
+    },
+    {
+      "name": "window_kept",
+      "pass": false,
+      "category": null,
+      "message": "not run: host_failed",
+      "measured": {},
+      "bar": {}
+    },
+    {
+      "name": "ui_updates",
+      "pass": false,
+      "category": null,
+      "message": "not run: host_failed",
+      "measured": {},
+      "bar": {
+        "minPairs": 15,
+        "responseMs": 500
+      }
+    }
+  ],
+  "audio": null,
+  "notificationState": "QUNS_ACCEPTS_NOTIFICATIONS",
+  "outputIdx": 0
+}

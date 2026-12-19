@@ -256,7 +256,8 @@ nlohmann::json HostMethods::capabilities()
                 {"sampleRates", json::array({44100, 48000, 88200, 96000, 176400, 192000})},
                 {"blockSize", {{"min", 32}, {"max", 4096}}},
                 {"pacing", json::array({"realtime", "unpaced"})},
-                {"presentation", {{"rung", 1}}}};
+                {"presentation", {{"rung", 1}}},
+                {"slate", {{"version", 1}}}}; // specs/krate-demo-phase9 PD3, FR-033: the slate pattern, format 1 (PD2)
 }
 
 std::int64_t HostMethods::audioBlock() const noexcept
