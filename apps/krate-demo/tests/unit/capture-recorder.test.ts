@@ -8,6 +8,7 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  CAPTURE_RATE,
   DDAGRAB_OPTIONS,
   FfmpegRecording,
   checkRecorder,
@@ -222,24 +223,26 @@ describe('recorder arguments (FR-011, DS7, DS9)', () => {
     expect(() => encoderArgs('take-1.mkv')).toThrow(/absolute/);
   });
 
-  it('recorderArgs(region, 60, p) is plan 3.5 element by element', () => {
+  it('recorderArgs(region, 60, p) is plan 3.5 element by element, with the FR-011 ruling of 2026-12-19', () => {
     expect(recorderArgs(region, 60, video)).toEqual(['-hide_banner', '-f', 'lavfi', '-i',
-      'ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=960x600:offset_x=312:offset_y=148', '-vf',
-      'hwdownload,format=bgra', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '0', '-pix_fmt', 'yuv444p', '-an',
+      'ddagrab=output_idx=0:framerate=240:draw_mouse=0:video_size=960x600:offset_x=312:offset_y=148', '-vf',
+      'fps=60,hwdownload,format=bgra', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '0', '-pix_fmt', 'yuv444p', '-an',
       '-progress', 'pipe:1', '-y', video]);
   });
 
-  it('recorderArgs carries the DXGI output index and frame rate it is given', () => {
+  it('recorderArgs carries the DXGI output index, captures at CAPTURE_RATE and picks the frame rate it is given', () => {
     const args = recorderArgs({ ...region, outputIdx: 1 }, 30, video);
-    expect(args[4]).toBe('ddagrab=output_idx=1:framerate=30:draw_mouse=0:video_size=960x600:offset_x=312:offset_y=148');
+    expect(CAPTURE_RATE).toBe(240);
+    expect(args[4]).toBe('ddagrab=output_idx=1:framerate=240:draw_mouse=0:video_size=960x600:offset_x=312:offset_y=148');
+    expect(args[6]).toBe('fps=30,hwdownload,format=bgra');
   });
 
   it('recordedArgs holds output_idx, framerate, draw_mouse, video_size and no offset', () => {
     const recorded = recordedArgs(region, 60, video);
     expect(recorded).toEqual([
       { arg: '-hide_banner' }, { arg: '-f' }, { arg: 'lavfi' }, { arg: '-i' },
-      { source: 'ddagrab', output_idx: 0, framerate: 60, draw_mouse: 0, video_size: { width: 960, height: 600 } },
-      { arg: '-vf' }, { arg: 'hwdownload,format=bgra' },
+      { source: 'ddagrab', output_idx: 0, framerate: 240, draw_mouse: 0, video_size: { width: 960, height: 600 } },
+      { arg: '-vf' }, { arg: 'fps=60,hwdownload,format=bgra' },
       ...encoderArgs(video).map((arg) => ({ arg })),
     ]);
     const text = JSON.stringify(recorded);

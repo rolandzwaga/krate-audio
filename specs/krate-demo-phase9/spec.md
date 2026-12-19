@@ -84,6 +84,9 @@ stdin, so the recorder needs no control connection and no secret (Phase 4 DS8, F
   `window_title_ambiguous` before anything starts (PD4). [FR-002]
 - Plan §13 D-4 (ruled 2026-12-18 by the user, as recommended): the build agent may run `capture-ffmpeg.test.ts` and
   `capture-win32.test.ts` outside the gate (plan 7.3). [SC-010, SC-021]
+- Q: lane C9 run 1 failed 9 of 10 takes: at `framerate=60` on the 240 Hz primary panel ddagrab leaves empty frame
+  slots and drops frames when the content moves. How is the recorder fixed? → A: capture at a fixed 240 and pick
+  `<frameRate>` frames a second with the `fps` filter before `hwdownload` (user, 2026-12-19). [FR-011]
 
 ## Scope
 
@@ -296,6 +299,15 @@ In scope (roadmap :1247-1267):
   returns D3D11 Hardware Frames ... an explicit hwdownload is needed"; `framerate` is a maximum; `video_size` /
   `offset_x` / `offset_y` capture "a subsection of the desktop"), `-pix_fmt`, `-progress` and `-stats_period`
   (https://ffmpeg.org/ffmpeg.html). Source: DS7; plan §13.2 :769, :773.
+  **Ruling 2026-12-19 (user, after lane C9):** the source runs at a fixed capture rate of 240 (`framerate=240`) and
+  `-vf` is `fps=<frameRate>,hwdownload,format=bgra`. Reason: `framerate` is a maximum, so at `framerate=60` on the
+  dev box's 240 Hz primary panel ddagrab left 217 of about 3600 slots empty over 60 static seconds (33 ms gaps) and
+  dropped frames whenever the content moved (lane C9 run 1: 9 of 10 takes failed, `frames_dropped`,
+  `slate_not_found` at 27 of 28 frames, `duration_implausible` by a third of a frame). With the ruling, measured on
+  the dev box 2026-12-19: 1800 of 1800 frames over 30 s and 1200 of 1200 over 20 s, every gap 16 or 17 ms, 0 dropped,
+  speed 0.995x. The `fps` filter runs before `hwdownload`, so only `<frameRate>` frames a second are downloaded; on a
+  monitor slower than 240 Hz ddagrab repeats frames (`dup_frames` default true) and `fps` picks one per slot. The
+  record's `framerate` is the capture rate 240; the configured `frameRate` stays the file's rate (verification 5).
 - **FR-012.** "Recording actually started" is the first `-progress` report with `frame > 0` within `startTimeoutMs`
   (default 10 000 ms; Phase 1 measured start delays of 598, 1130 and 1680 ms, results.md:479, :498, :487). The start
   delay (spawn to that report) is recorded. No report in time fails the take with `recorder_start_timeout` and stops

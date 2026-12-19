@@ -460,7 +460,7 @@ describe('SC-023: the primary monitor only', () => {
     const record = await abortTake(r);
     expect(record.outputIdx).toBe(1);
     expect(JSON.stringify(record.recorder.args)).not.toMatch(/offset/);
-    expect(record.recorder.args).toContainEqual({ source: 'ddagrab', output_idx: 1, framerate: 60, draw_mouse: 0,
+    expect(record.recorder.args).toContainEqual({ source: 'ddagrab', output_idx: 1, framerate: 240, draw_mouse: 0,
       video_size: { width: CLIENT.w, height: CLIENT.h } });
     expect(JSON.stringify(record)).not.toMatch(/offset_x|offset_y/);
   });

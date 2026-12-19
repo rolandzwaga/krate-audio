@@ -455,7 +455,7 @@ describe('SC-018: one take at a time, its status, and the recorder failures', ()
     await startTake(r);
     expect(r.recorders.last().args.find((a) => a.startsWith('ddagrab='))).toContain(':video_size=128x80:');
     const record = await abortTake(r);
-    expect(record.recorder.args).toContainEqual({ source: 'ddagrab', output_idx: 0, framerate: 60, draw_mouse: 0,
+    expect(record.recorder.args).toContainEqual({ source: 'ddagrab', output_idx: 0, framerate: 240, draw_mouse: 0,
       video_size: { width: 128, height: 80 } });
   });
 
@@ -534,8 +534,8 @@ describe('the recorder\'s arguments and the process listener', () => {
     const r = await rig({ tools: { windows: { [TITLE]: { found: true, client: { x: 100, y: 50, w: 960, h: 600 } } } } });
     await startTake(r, r.request({ videoSize: { width: 960, height: 600 } }));
     expect(r.recorders.last().args).toEqual(['-hide_banner', '-f', 'lavfi', '-i',
-      'ddagrab=output_idx=0:framerate=60:draw_mouse=0:video_size=960x600:offset_x=100:offset_y=50',
-      '-vf', 'hwdownload,format=bgra', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '0', '-pix_fmt', 'yuv444p',
+      'ddagrab=output_idx=0:framerate=240:draw_mouse=0:video_size=960x600:offset_x=100:offset_y=50',
+      '-vf', 'fps=60,hwdownload,format=bgra', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '0', '-pix_fmt', 'yuv444p',
       '-an', '-progress', 'pipe:1', '-y', r.paths.video]);
     expect(path.isAbsolute(r.paths.video)).toBe(true);
     const env = { PATH: '' };

@@ -146,14 +146,22 @@ export function encoderArgs(videoPath: string): string[] {
 }
 
 const SOURCE_HEAD = ['-hide_banner', '-f', 'lavfi', '-i'] as const;
-const SOURCE_TAIL = ['-vf', 'hwdownload,format=bgra'] as const;
+
+/** FR-011 ruling 2026-12-19: ddagrab's `framerate` is a maximum, so the source runs at 240 and `fps` picks the file's
+ *  rate; at `framerate=60` on a 240 Hz panel ddagrab left empty slots and dropped frames (lane C9 run 1). */
+export const CAPTURE_RATE = 240;
+
+/** `fps` before `hwdownload`: only `frameRate` frames a second leave the GPU. */
+function sourceTail(frameRate: number): string[] {
+  return ['-vf', `fps=${String(frameRate)},hwdownload,format=bgra`];
+}
 
 /** FR-011's full command: the `ddagrab` source over `region` (DS7; `ffmpeg-probe.mjs:91-109`), then `encoderArgs`. */
 export function recorderArgs(region: RecorderRegion, frameRate: number, videoPath: string): string[] {
-  const source = `ddagrab=output_idx=${String(region.outputIdx)}:framerate=${String(frameRate)}:draw_mouse=0`
+  const source = `ddagrab=output_idx=${String(region.outputIdx)}:framerate=${String(CAPTURE_RATE)}:draw_mouse=0`
     + `:video_size=${String(region.width)}x${String(region.height)}`
     + `:offset_x=${String(region.offsetX)}:offset_y=${String(region.offsetY)}`;
-  return [...SOURCE_HEAD, source, ...SOURCE_TAIL, ...encoderArgs(videoPath)];
+  return [...SOURCE_HEAD, source, ...sourceTail(frameRate), ...encoderArgs(videoPath)];
 }
 
 /** The record's form of `recorderArgs`: the source by its non-positional options, no offsets (DS9, FR-051). */
@@ -161,9 +169,9 @@ export function recordedArgs(region: RecorderRegion, frameRate: number, videoPat
   const literal = (arg: string): RecordedArg => ({ arg });
   return [
     ...SOURCE_HEAD.map(literal),
-    { source: 'ddagrab', output_idx: region.outputIdx, framerate: frameRate, draw_mouse: 0,
+    { source: 'ddagrab', output_idx: region.outputIdx, framerate: CAPTURE_RATE, draw_mouse: 0,
       video_size: { width: region.width, height: region.height } },
-    ...SOURCE_TAIL.map(literal),
+    ...sourceTail(frameRate).map(literal),
     ...encoderArgs(videoPath).map(literal),
   ];
 }
