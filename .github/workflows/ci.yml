@@ -1055,13 +1055,38 @@ jobs:
             echo "validator not built this run — ran resource checks only"
           fi
 
+      # upload-artifact drops file modes and turns symlinks into copies: every released binary lost its execute bit
+      # and every .component its signature seal, so every AU failed auval with "OpenAComponent: result: 4" (user
+      # report, 2026-12-19). Each plugin's bundles go to release.yml as one tar.gz, which keeps modes, symlinks and
+      # signatures (COPYFILE_DISABLE: no ._ AppleDouble files inside the sealed bundles). The tarball is unpacked
+      # here and checked as shipped (tools/check-macos-bundles.js), and the auval steps below install the
+      # component from that unpacked copy, never from the build tree.
+      - name: Pack macOS bundles
+        env:
+          COPYFILE_DISABLE: '1'
+        run: |
+          set -euo pipefail
+          node tools/check-macos-bundles.js --self-test
+          CONFIG="${{ env.BUILD_TYPE }}"
+          mkdir -p mac-artifacts "$RUNNER_TEMP/mac-unpacked"
+          for name in Iterum Disrumpo Ruinae Innexus Gradus Membrum Seraphis Vorago Profundum; do
+            # Built this run = the component has its binary (configure leaves empty skeletons for the rest).
+            [ -f "build/VST3/$CONFIG/$name.component/Contents/MacOS/$name" ] || continue
+            paths=("VST3/$CONFIG/$name.vst3" "VST3/$CONFIG/$name.component")
+            [ -d "build/bin/$CONFIG/$name AUv3.app" ] && paths+=("bin/$CONFIG/$name AUv3.app")
+            tar -czf "mac-artifacts/$name-macOS.tar.gz" -C build "${paths[@]}"
+            mkdir -p "$RUNNER_TEMP/mac-unpacked/$name"
+            tar -xzf "mac-artifacts/$name-macOS.tar.gz" -C "$RUNNER_TEMP/mac-unpacked/$name"
+            node tools/check-macos-bundles.js "$RUNNER_TEMP/mac-unpacked/$name"
+          done
+
       # Install AU and run auval validation for Iterum
       - name: Run Iterum AU Validation
         if: needs.detect-changes.outputs.iterum == 'true' || needs.detect-changes.outputs.dsp == 'true' || needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.infra == 'true'
         run: |
           mkdir -p ~/Library/Audio/Plug-Ins/Components
           rm -rf ~/Library/Audio/Plug-Ins/Components/Iterum.component
-          cp -R build/VST3/${{ env.BUILD_TYPE }}/Iterum.component ~/Library/Audio/Plug-Ins/Components/
+          cp -R "$RUNNER_TEMP/mac-unpacked/Iterum/VST3/${{ env.BUILD_TYPE }}/Iterum.component" ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar 2>/dev/null || true
           sleep 2
           auval -v aufx Itrm KrAt
@@ -1072,7 +1097,7 @@ jobs:
         run: |
           mkdir -p ~/Library/Audio/Plug-Ins/Components
           rm -rf ~/Library/Audio/Plug-Ins/Components/Disrumpo.component
-          cp -R build/VST3/${{ env.BUILD_TYPE }}/Disrumpo.component ~/Library/Audio/Plug-Ins/Components/
+          cp -R "$RUNNER_TEMP/mac-unpacked/Disrumpo/VST3/${{ env.BUILD_TYPE }}/Disrumpo.component" ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar 2>/dev/null || true
           sleep 2
           auval -v aufx Dsrm KrAt
@@ -1083,7 +1108,7 @@ jobs:
         run: |
           mkdir -p ~/Library/Audio/Plug-Ins/Components
           rm -rf ~/Library/Audio/Plug-Ins/Components/Ruinae.component
-          cp -R build/VST3/${{ env.BUILD_TYPE }}/Ruinae.component ~/Library/Audio/Plug-Ins/Components/
+          cp -R "$RUNNER_TEMP/mac-unpacked/Ruinae/VST3/${{ env.BUILD_TYPE }}/Ruinae.component" ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar 2>/dev/null || true
           sleep 2
           auval -v aumu Ruin KrAt
@@ -1094,7 +1119,7 @@ jobs:
         run: |
           mkdir -p ~/Library/Audio/Plug-Ins/Components
           rm -rf ~/Library/Audio/Plug-Ins/Components/Innexus.component
-          cp -R build/VST3/${{ env.BUILD_TYPE }}/Innexus.component ~/Library/Audio/Plug-Ins/Components/
+          cp -R "$RUNNER_TEMP/mac-unpacked/Innexus/VST3/${{ env.BUILD_TYPE }}/Innexus.component" ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar 2>/dev/null || true
           sleep 2
           auval -v aumu Innx KrAt
@@ -1105,7 +1130,7 @@ jobs:
         run: |
           mkdir -p ~/Library/Audio/Plug-Ins/Components
           rm -rf ~/Library/Audio/Plug-Ins/Components/Gradus.component
-          cp -R build/VST3/${{ env.BUILD_TYPE }}/Gradus.component ~/Library/Audio/Plug-Ins/Components/
+          cp -R "$RUNNER_TEMP/mac-unpacked/Gradus/VST3/${{ env.BUILD_TYPE }}/Gradus.component" ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar 2>/dev/null || true
           sleep 2
           auval -v aumu Grad KrAt
@@ -1116,7 +1141,7 @@ jobs:
         run: |
           mkdir -p ~/Library/Audio/Plug-Ins/Components
           rm -rf ~/Library/Audio/Plug-Ins/Components/Membrum.component
-          cp -R build/VST3/${{ env.BUILD_TYPE }}/Membrum.component ~/Library/Audio/Plug-Ins/Components/
+          cp -R "$RUNNER_TEMP/mac-unpacked/Membrum/VST3/${{ env.BUILD_TYPE }}/Membrum.component" ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar 2>/dev/null || true
           sleep 2
           auval -v aumu Mbrm KrAt
@@ -1127,7 +1152,7 @@ jobs:
         run: |
           mkdir -p ~/Library/Audio/Plug-Ins/Components
           rm -rf ~/Library/Audio/Plug-Ins/Components/Seraphis.component
-          cp -R build/VST3/${{ env.BUILD_TYPE }}/Seraphis.component ~/Library/Audio/Plug-Ins/Components/
+          cp -R "$RUNNER_TEMP/mac-unpacked/Seraphis/VST3/${{ env.BUILD_TYPE }}/Seraphis.component" ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar 2>/dev/null || true
           sleep 2
           auval -v aumu Srph KrAt
@@ -1138,7 +1163,7 @@ jobs:
         run: |
           mkdir -p ~/Library/Audio/Plug-Ins/Components
           rm -rf ~/Library/Audio/Plug-Ins/Components/Vorago.component
-          cp -R build/VST3/${{ env.BUILD_TYPE }}/Vorago.component ~/Library/Audio/Plug-Ins/Components/
+          cp -R "$RUNNER_TEMP/mac-unpacked/Vorago/VST3/${{ env.BUILD_TYPE }}/Vorago.component" ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar 2>/dev/null || true
           sleep 2
           auval -v aumu Vrgo KrAt
@@ -1149,7 +1174,7 @@ jobs:
         run: |
           mkdir -p ~/Library/Audio/Plug-Ins/Components
           rm -rf ~/Library/Audio/Plug-Ins/Components/Profundum.component
-          cp -R build/VST3/${{ env.BUILD_TYPE }}/Profundum.component ~/Library/Audio/Plug-Ins/Components/
+          cp -R "$RUNNER_TEMP/mac-unpacked/Profundum/VST3/${{ env.BUILD_TYPE }}/Profundum.component" ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar 2>/dev/null || true
           sleep 2
           auval -v aumu Prfd KrAt
@@ -1254,99 +1279,72 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Iterum-macOS
-          path: |
-            build/VST3/${{ env.BUILD_TYPE }}/Iterum.vst3
-            build/VST3/${{ env.BUILD_TYPE }}/Iterum.component
-            build/bin/${{ env.BUILD_TYPE }}/Iterum AUv3.app
-          if-no-files-found: warn
+          path: mac-artifacts/Iterum-macOS.tar.gz
+          if-no-files-found: error
 
       - name: Upload Disrumpo Artifacts
         if: needs.detect-changes.outputs.disrumpo == 'true' || needs.detect-changes.outputs.dsp == 'true' || needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.infra == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Disrumpo-macOS
-          path: |
-            build/VST3/${{ env.BUILD_TYPE }}/Disrumpo.vst3
-            build/VST3/${{ env.BUILD_TYPE }}/Disrumpo.component
-            build/bin/${{ env.BUILD_TYPE }}/Disrumpo AUv3.app
-          if-no-files-found: warn
+          path: mac-artifacts/Disrumpo-macOS.tar.gz
+          if-no-files-found: error
 
       - name: Upload Ruinae Artifacts
         if: needs.detect-changes.outputs.ruinae == 'true' || needs.detect-changes.outputs.dsp == 'true' || needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.infra == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Ruinae-macOS
-          path: |
-            build/VST3/${{ env.BUILD_TYPE }}/Ruinae.vst3
-            build/VST3/${{ env.BUILD_TYPE }}/Ruinae.component
-            build/bin/${{ env.BUILD_TYPE }}/Ruinae AUv3.app
-          if-no-files-found: warn
+          path: mac-artifacts/Ruinae-macOS.tar.gz
+          if-no-files-found: error
 
       - name: Upload Innexus Artifacts
         if: needs.detect-changes.outputs.innexus == 'true' || needs.detect-changes.outputs.dsp == 'true' || needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.infra == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Innexus-macOS
-          path: |
-            build/VST3/${{ env.BUILD_TYPE }}/Innexus.vst3
-            build/VST3/${{ env.BUILD_TYPE }}/Innexus.component
-            build/bin/${{ env.BUILD_TYPE }}/Innexus AUv3.app
-          if-no-files-found: warn
+          path: mac-artifacts/Innexus-macOS.tar.gz
+          if-no-files-found: error
 
       - name: Upload Gradus Artifacts
         if: needs.detect-changes.outputs.gradus == 'true' || needs.detect-changes.outputs.dsp == 'true' || needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.infra == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Gradus-macOS
-          path: |
-            build/VST3/${{ env.BUILD_TYPE }}/Gradus.vst3
-            build/VST3/${{ env.BUILD_TYPE }}/Gradus.component
-            build/bin/${{ env.BUILD_TYPE }}/Gradus AUv3.app
-          if-no-files-found: warn
+          path: mac-artifacts/Gradus-macOS.tar.gz
+          if-no-files-found: error
 
       - name: Upload Membrum Artifacts
         if: needs.detect-changes.outputs.membrum == 'true' || needs.detect-changes.outputs.dsp == 'true' || needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.infra == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Membrum-macOS
-          path: |
-            build/VST3/${{ env.BUILD_TYPE }}/Membrum.vst3
-            build/VST3/${{ env.BUILD_TYPE }}/Membrum.component
-            build/bin/${{ env.BUILD_TYPE }}/Membrum AUv3.app
-          if-no-files-found: warn
+          path: mac-artifacts/Membrum-macOS.tar.gz
+          if-no-files-found: error
 
       - name: Upload Seraphis Artifacts
         if: needs.detect-changes.outputs.seraphis == 'true' || needs.detect-changes.outputs.dsp == 'true' || needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.infra == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Seraphis-macOS
-          path: |
-            build/VST3/${{ env.BUILD_TYPE }}/Seraphis.vst3
-            build/VST3/${{ env.BUILD_TYPE }}/Seraphis.component
-            build/bin/${{ env.BUILD_TYPE }}/Seraphis AUv3.app
-          if-no-files-found: warn
+          path: mac-artifacts/Seraphis-macOS.tar.gz
+          if-no-files-found: error
 
       - name: Upload Vorago Artifacts
         if: needs.detect-changes.outputs.vorago == 'true' || needs.detect-changes.outputs.dsp == 'true' || needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.infra == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Vorago-macOS
-          path: |
-            build/VST3/${{ env.BUILD_TYPE }}/Vorago.vst3
-            build/VST3/${{ env.BUILD_TYPE }}/Vorago.component
-            build/bin/${{ env.BUILD_TYPE }}/Vorago AUv3.app
-          if-no-files-found: warn
+          path: mac-artifacts/Vorago-macOS.tar.gz
+          if-no-files-found: error
 
       - name: Upload Profundum Artifacts
         if: needs.detect-changes.outputs.profundum == 'true' || needs.detect-changes.outputs.dsp == 'true' || needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.infra == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Profundum-macOS
-          path: |
-            build/VST3/${{ env.BUILD_TYPE }}/Profundum.vst3
-            build/VST3/${{ env.BUILD_TYPE }}/Profundum.component
-            build/bin/${{ env.BUILD_TYPE }}/Profundum AUv3.app
-          if-no-files-found: warn
+          path: mac-artifacts/Profundum-macOS.tar.gz
+          if-no-files-found: error
 
   # Linux build (optional per constitution - Platform Support Matrix)
   build-linux:

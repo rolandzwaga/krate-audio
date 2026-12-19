@@ -295,7 +295,8 @@ jobs:
           # Create staging directories for VST3, AU, and AUv3
           mkdir -p staging/Library/Audio/Plug-Ins/VST3
           mkdir -p staging/Library/Audio/Plug-Ins/Components
-          # upload-artifact strips the common prefix (build/), preserving subdirectories
+          # ci.yml packs the bundles as a tar.gz of build/ (upload-artifact would drop file modes and symlinks)
+          tar -xzf "artifact/${PLUGIN_NAME}-macOS.tar.gz" -C artifact
           mv "artifact/VST3/Release/${PLUGIN_NAME}.vst3" staging/Library/Audio/Plug-Ins/VST3/
           mv "artifact/VST3/Release/${PLUGIN_NAME}.component" staging/Library/Audio/Plug-Ins/Components/
           # Stage AUv3 app if present
@@ -375,6 +376,31 @@ jobs:
           name: macos-installer
           path: ${{ needs.version.outputs.plugin_name }}-${{ needs.version.outputs.version }}-macOS.pkg
           if-no-files-found: error
+
+      # The bundles as the user receives them: executable binaries, no symlink leaving a bundle, a valid signature
+      # (tools/check-macos-bundles.js), then auval on the pkg's own component, on a runner with no build tree for a
+      # stray link to resolve into. Every released AU failed auval with "OpenAComponent: result: 4" before this
+      # check existed (user report, 2026-12-19). It runs after Upload Installer (the Phase 2 steps before it are
+      # pinned by tools/feed-contract/tests/workflow-shape.test.js); a red here fails the job, so `release` never
+      # publishes.
+      - name: Check pkg bundles + auval
+        env:
+          PLUGIN_NAME: ${{ needs.version.outputs.plugin_name }}
+        run: |
+          set -euo pipefail
+          node tools/check-macos-bundles.js "$RUNNER_TEMP/pkg-x"
+          comp=$(find "$RUNNER_TEMP/pkg-x" -type d -name "${PLUGIN_NAME}.component" -prune | head -1)
+          if [ -z "$comp" ]; then echo "::error::no ${PLUGIN_NAME}.component in the pkg"; exit 1; fi
+          plist="$comp/Contents/Info.plist"
+          type=$(plutil -extract AudioComponents.0.type raw "$plist")
+          subtype=$(plutil -extract AudioComponents.0.subtype raw "$plist")
+          manufacturer=$(plutil -extract AudioComponents.0.manufacturer raw "$plist")
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          rm -rf ~/Library/Audio/Plug-Ins/Components/"${PLUGIN_NAME}.component"
+          ditto "$comp" ~/Library/Audio/Plug-Ins/Components/"${PLUGIN_NAME}.component"
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          sleep 2
+          auval -v "$type" "$subtype" "$manufacturer"
 
   # Linux archive with README
   linux-archive:

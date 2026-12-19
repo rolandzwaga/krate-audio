@@ -269,6 +269,21 @@ function(krate_plugin_platform_setup target)
                 target_compile_options(${target}_AU PRIVATE -Wno-vla-cxx-extension)
             endif()
 
+            # The SDK's post-build makes Contents/Resources/plugin.vst3 an ABSOLUTE symlink into this build tree
+            # (/Users/runner/work/.../build/VST3/Release/<Plugin>.vst3), and Xcode's CodeSign, which runs after the
+            # post-build phase, seals it as that symlink. Every shipped .component pointed at a CI runner path and its
+            # seal broke once the artifact upload replaced the link with a copy: auval "OpenAComponent: result: 4"
+            # on every plugin's AU (user report, Innexus 1.1.4 / Gradus 1.12.0, 2026-12-19). Replace the link with a
+            # real copy of the VST3 here, after the SDK's ln and before Xcode signs, so the seal covers real files.
+            # Check: tools/check-macos-bundles.js (ci.yml on the packed artifact; release.yml on the pkg, then auval on
+            # the pkg's component).
+            set(_krate_au_resources "${CMAKE_BINARY_DIR}/VST3/$<CONFIG>/${target}.component/Contents/Resources")
+            add_custom_command(TARGET ${target}_AU POST_BUILD
+                COMMAND /bin/rm -rf "${_krate_au_resources}/plugin.vst3"
+                COMMAND /usr/bin/ditto "${_krate_package_path}" "${_krate_au_resources}/plugin.vst3"
+                COMMENT "[KRATE] Embed a real copy of the VST3 in ${target}.component (the SDK links it absolutely)"
+            )
+
             message(STATUS "[${KP_TAG}] AudioUnit target: ${target}_AU")
         elseif(SMTG_ENABLE_AUV2_BUILDS AND NOT XCODE)
             message(WARNING "[${KP_TAG}] AUv2 builds require Xcode generator (-G Xcode)")
