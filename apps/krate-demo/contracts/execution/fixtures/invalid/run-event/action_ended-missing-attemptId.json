@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "seq": 7,
+  "type": "action_ended",
+  "at": "2026-12-19T10:00:00.000Z",
+  "runId": "20261219T100000Z-a1b2",
+  "path": "/segments/0/actions/0",
+  "status": "ok",
+  "sample": 48000
+}

@@ -1026,8 +1026,8 @@ gate and never by an agent.
     embedding an invalid record fails;
   - a run-record fixture with `category: precondition_failed`, `reason: demo_file_changed` passes, and one with a
     reason outside DS6's closed list fails.
-- **SC-008 (stage-2 refusal). vitest.** A fake plugin whose buses make the file invalid at stage 2 ends
-  `validation_failed`, exit 1, with `shutdown` called and 0 `process.start`, 0 `editor.open` and 0 capture calls.
+- **SC-008 (stage-2 refusal). vitest.** A fake plugin whose buses make the file invalid at stage 2 ends `validation_failed`,
+  exit 1, with `shutdown` called, 0 `process.start`, 0 `editor.open`, and no capture call but FR-003's preflight (DS2 step 3).
 - **SC-009 (run-time ramp starts). vitest.** For each of `the_mass` (entry preset), `bass_morph` (same-cursor
   non-automatable set) and `glide_line` (`load_preset`), the uploaded schedule's first item of each run-time ramp has
   the value the fake host returned for `param.get` at the clearing point. No `param.get` is made during the take. The

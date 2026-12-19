@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "process": {
+    "sampleRate": 48000,
+    "blockSize": 256,
+    "channels": "stereo"
+  },
+  "capture": {
+    "videoSize": {
+      "width": 1280,
+      "height": 720
+    },
+    "frameRate": 60,
+    "holdMs": 500
+  },
+  "seeds": [
+    {
+      "relativePath": "settings/editor.json",
+      "content": "{\"lastOpened\":0}",
+      "sessionStartKeys": [
+        "lastOpened"
+      ]
+    }
+  ],
+  "zoomSeed": {
+    "relativePath": "settings/zoom.json",
+    "key": "zoom",
+    "steps": [
+      1,
+      1.25,
+      1.5,
+      2
+    ]
+  },
+  "retries": 1,
+  "audibleWindowMs": "250"
+}

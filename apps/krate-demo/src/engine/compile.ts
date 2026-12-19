@@ -48,6 +48,18 @@ export interface CompiledDemo {
   readonly segments: readonly CompiledSegment[];
 }
 
+/** Every CompiledDemo `compile` issued, with the ValidatedDemo it was issued for (PD22). */
+const issuedFor = new WeakMap<CompiledDemo, ValidatedDemo>();
+
+/** Freezes `value` and every object and array it reaches; returns it (a copy of src/validator/gate.ts:61-66). */
+function deepFreeze<T>(value: T): T {
+  if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const member of Object.values(value)) deepFreeze(member);
+  }
+  return value;
+}
+
 /** A defect of the validator or the compiler, never a user finding (FR-052). */
 function invariant(message: string): Error {
   return new Error(`compile invariant: ${message}`);
@@ -218,6 +230,7 @@ async function compileSegment(
  * `firstTransition` continuing from the span's index; R11, every Phase 10 replay operation takes the `ValidatedDemo`
  * and calls `compile` itself, and none accepts a `CompiledDemo` from outside the engine (a plain interface: only this
  * function checks the issued set). The dry expansion's `current()` is the snapshot default, for sample positions only.
+ * The guard (PD22): the result is deep-frozen and registered for `validated`, so `compiledFrom` refuses any other object.
  */
 export async function compile(validated: ValidatedDemo, options: CompileOptions): Promise<CompiledDemo> {
   if (!isIssued(validated)) {
@@ -251,11 +264,22 @@ export async function compile(validated: ValidatedDemo, options: CompileOptions)
   for (const [i, segment] of doc.segments.entries()) {
     segments.push(await compileSegment(segment, resolveSegment(segment, i, catalog, release), catalog, run));
   }
-  return {
+  const result: CompiledDemo = deepFreeze({
     demoSha256: validated.demoSha256,
     snapshotSha256: validated.snapshotSha256,
     runConfiguration: run,
     presentationSchema: validated.presentationSchema,
     segments,
-  };
+  });
+  issuedFor.set(result, validated);
+  return result;
+}
+
+/**
+ * The `ValidatedDemo` that `compile` issued `value` for, or undefined when `compile` did not issue it (Phase 10 R11 and
+ * PD22, specs/krate-demo-phase10/plan.md section 3.1; the pattern of `isIssued`, src/validator/gate.ts:207). Signature
+ * frozen by krate-demo-phase10 tasks.md T002; the body, the brand and the freeze are T016's.
+ */
+export function compiledFrom(value: unknown): ValidatedDemo | undefined {
+  return typeof value === 'object' && value !== null ? issuedFor.get(value as CompiledDemo) : undefined;
 }

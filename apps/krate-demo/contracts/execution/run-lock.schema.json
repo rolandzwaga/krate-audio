@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:run-lock:v1",
+  "$comment": "The project lock execution/run.lock, taken by run and read by run, validate and metadata (specs/krate-demo-phase10/spec.md DS10, FR-053, FR-069; plan.md sections 3.3, 4.2, PD6, PD11).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "runId", "pid", "startedAt", "commandLine"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "runId": { "type": "string", "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{4}$" },
+    "pid": { "type": "integer", "minimum": 1 },
+    "startedAt": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$" },
+    "commandLine": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+  }
+}

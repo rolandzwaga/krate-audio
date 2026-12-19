@@ -1,0 +1,349 @@
+{
+  "schemaVersion": 1,
+  "runId": "20261219T100000Z-a1b2",
+  "attemptId": "20261219T100000Z-a1b2-0-2",
+  "attempt": 2,
+  "segment": {
+    "id": "intro",
+    "index": 0,
+    "path": "/segments/0"
+  },
+  "demoSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "snapshotSha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "validationReportSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "pluginBuild": {
+    "pluginVersion": "1.2.0",
+    "bundleSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "host": {
+    "version": "0.1.0",
+    "exeSha256": "2222222222222222222222222222222222222222222222222222222222222222"
+  },
+  "runConfiguration": {
+    "schemaVersion": 1,
+    "process": {
+      "sampleRate": 48000,
+      "blockSize": 256,
+      "channels": "stereo"
+    },
+    "capture": {
+      "videoSize": {
+        "width": 1280,
+        "height": 720
+      },
+      "frameRate": 60,
+      "holdMs": 500
+    },
+    "seeds": [
+      {
+        "relativePath": "settings/editor.json",
+        "content": "{\"lastOpened\":0}",
+        "sessionStartKeys": [
+          "lastOpened"
+        ]
+      }
+    ],
+    "zoomSeed": {
+      "relativePath": "settings/zoom.json",
+      "key": "zoom",
+      "steps": [
+        1,
+        1.25,
+        1.5,
+        2
+      ]
+    },
+    "retries": 1,
+    "audibleWindowMs": 250
+  },
+  "runConfigurationSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "outcome": "completed",
+  "category": null,
+  "reason": null,
+  "startedAt": "2026-12-19T10:01:00.000Z",
+  "endedAt": "2026-12-19T10:01:30.000Z",
+  "entry": {
+    "resetVerified": true,
+    "baselineSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "presetId": "init",
+    "parameters": [
+      {
+        "parameterId": "filter.cutoff",
+        "value": 0.25
+      }
+    ],
+    "state": {
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "component": {
+        "base64": "AAEC",
+        "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+        "bytes": 3
+      },
+      "controller": {
+        "base64": "AAEC",
+        "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+        "bytes": 3
+      }
+    }
+  },
+  "runTimeStarts": [
+    {
+      "parameter": "filter.cutoff",
+      "clearedBy": "/segments/0/actions/1",
+      "value": 0.25,
+      "valueString": "800 Hz",
+      "transitionPath": "/segments/0/actions/2"
+    }
+  ],
+  "uploads": [
+    {
+      "index": 0,
+      "actionPaths": [
+        "/segments/0/actions/0",
+        "/segments/0/actions/2"
+      ],
+      "baseMs": 0,
+      "atSample": 96000,
+      "result": {
+        "accepted": 12,
+        "transitionCount": 1,
+        "firstSample": 96000,
+        "lastSample": 192000
+      }
+    },
+    {
+      "index": 1,
+      "actionPaths": [
+        "/segments/0/actions/3"
+      ],
+      "baseMs": 1500,
+      "atSample": 168000,
+      "result": "not_sent"
+    }
+  ],
+  "take": {
+    "takeId": "filter-tour.seg01.take01",
+    "contentStartSample": 96000,
+    "wavStartSample": 0,
+    "sampleRate": 48000,
+    "blockSize": 256,
+    "startedAt": "2026-12-19T10:01:02.000Z"
+  },
+  "actions": [
+    {
+      "path": "/segments/0/actions/0",
+      "type": "midi",
+      "timingClass": "fixed",
+      "cursorMs": 0,
+      "sample": 0,
+      "absoluteSample": 96000,
+      "status": "ok",
+      "started": {
+        "wallTime": "2026-12-19T10:01:03.000Z",
+        "sample": 0,
+        "absoluteSample": 96000
+      },
+      "ended": {
+        "wallTime": "2026-12-19T10:01:04.000Z",
+        "sample": 48000,
+        "absoluteSample": 144000
+      },
+      "midi": [
+        {
+          "type": "noteOn",
+          "note": 60,
+          "velocity": 100,
+          "channel": 0,
+          "sample": 0,
+          "absoluteSample": 96000
+        },
+        {
+          "type": "noteOff",
+          "note": 60,
+          "velocity": 0,
+          "channel": 0,
+          "sample": 48000,
+          "absoluteSample": 144000
+        }
+      ]
+    },
+    {
+      "path": "/segments/0/actions/2",
+      "type": "sweep_parameter",
+      "timingClass": "concurrent",
+      "cursorMs": 0,
+      "sample": 0,
+      "absoluteSample": 96000,
+      "status": "ok",
+      "started": {
+        "wallTime": "2026-12-19T10:01:03.000Z",
+        "sample": 0,
+        "absoluteSample": 96000
+      },
+      "ended": {
+        "wallTime": "2026-12-19T10:01:05.000Z",
+        "sample": 96000,
+        "absoluteSample": 192000
+      },
+      "before": {
+        "value": 0.25,
+        "valueString": "800 Hz",
+        "source": "read_stopped"
+      },
+      "after": {
+        "value": 0.75,
+        "valueString": null,
+        "source": "scheduled",
+        "confirmed": true,
+        "readback": {
+          "value": 0.75,
+          "valueString": "6.4 kHz",
+          "source": "read_after_take"
+        }
+      }
+    },
+    {
+      "path": "/segments/0/actions/3",
+      "type": "load_preset",
+      "timingClass": "must_complete",
+      "cursorMs": 1500,
+      "sample": 72000,
+      "absoluteSample": 168000,
+      "status": "ok",
+      "started": {
+        "wallTime": "2026-12-19T10:01:04.500Z",
+        "sample": 72000,
+        "absoluteSample": 168000
+      },
+      "ended": {
+        "wallTime": "2026-12-19T10:01:04.600Z",
+        "sample": 76800,
+        "absoluteSample": 172800
+      },
+      "live": {
+        "issueSample": 168000,
+        "issuedAt": "2026-12-19T10:01:04.500Z",
+        "completedAt": "2026-12-19T10:01:04.600Z",
+        "completionSample": 172800,
+        "latenessMs": 0,
+        "effectiveSample": 168000,
+        "delayedBy": 0
+      }
+    }
+  ],
+  "hostSessionNumber": 1,
+  "runRecordPath": "execution/runs/20261219T100000Z-a1b2/run-record.json",
+  "hostEvents": [
+    {
+      "method": "host.ready",
+      "wallTime": "2026-12-19T10:00:30.000Z",
+      "params": {
+        "hostVersion": "0.1.0",
+        "pid": 12345,
+        "capabilities": {
+          "hostVersion": "0.1.0",
+          "methods": [
+            "host.capabilities",
+            "host.ping",
+            "plugin.load",
+            "plugin.unload",
+            "plugin.listParameters",
+            "process.configure",
+            "process.start",
+            "process.stop",
+            "process.stats",
+            "param.set",
+            "param.get",
+            "schedule.upload",
+            "schedule.clear",
+            "transport.panic",
+            "preset.load",
+            "state.capture",
+            "state.apply",
+            "state.reset",
+            "editor.open",
+            "editor.close",
+            "window.focus",
+            "window.setContentScale",
+            "window.setSize",
+            "window.info",
+            "window.setTheme",
+            "host.shutdown"
+          ],
+          "midi": {
+            "supported": [
+              "noteOn",
+              "noteOff"
+            ],
+            "unsupported": [
+              "controlChange",
+              "pitchBend"
+            ]
+          },
+          "sampleRates": [
+            44100,
+            48000,
+            88200,
+            96000,
+            176400,
+            192000
+          ],
+          "blockSize": {
+            "min": 32,
+            "max": 4096
+          },
+          "pacing": [
+            "realtime",
+            "unpaced"
+          ],
+          "presentation": {
+            "rung": 1
+          }
+        }
+      }
+    }
+  ],
+  "captureRecordPath": "execution/runs/20261219T100000Z-a1b2/20261219T100000Z-a1b2-0-2/capture-record.json",
+  "captureLogPath": "execution/runs/20261219T100000Z-a1b2/20261219T100000Z-a1b2-0-2/capture.log",
+  "artifacts": [
+    {
+      "kind": "screen-recording",
+      "path": "media/segments/intro/screen.mp4",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+    },
+    {
+      "kind": "plugin-audio",
+      "path": "media/segments/intro/plugin.wav",
+      "sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+    }
+  ],
+  "findings": [],
+  "warnings": [],
+  "cleanup": {
+    "scheduleCleared": {
+      "result": "ok",
+      "at": "2026-12-19T10:01:29.000Z"
+    },
+    "notesReleased": {
+      "result": "ok",
+      "at": "2026-12-19T10:01:29.000Z"
+    },
+    "captureStopped": {
+      "result": "ok",
+      "at": "2026-12-19T10:01:29.100Z"
+    },
+    "processStopped": {
+      "result": "ok",
+      "at": "2026-12-19T10:01:29.200Z"
+    },
+    "editorClosed": {
+      "result": "ok",
+      "at": "2026-12-19T10:01:29.300Z"
+    },
+    "stateReset": {
+      "result": "ok",
+      "at": "2026-12-19T10:01:29.400Z"
+    },
+    "presentationReset": "not_applicable"
+  }
+}

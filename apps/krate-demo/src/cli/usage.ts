@@ -14,7 +14,8 @@ export const STATUS_USAGE = 'Usage: krate-demo status <projectDir>';
 export const METADATA_USAGE =
   'Usage: krate-demo metadata <projectDir> --host <krate_demo_host.exe> --sidecar <metadata.json>';
 export const VALIDATE_USAGE = 'Usage: krate-demo validate <projectDir>';
-export const RUN_USAGE = 'Usage: krate-demo run <projectDir>';
+export const RUN_USAGE =
+  'Usage: krate-demo run <projectDir> --host <krate_demo_host.exe> [--dry-run] [--segment <id>]... [--resume]';
 export const EXPORT_PACK_USAGE = 'Usage: krate-demo export-pack <projectDir> --out <parentDir>';
 
 /** A command line the subcommand cannot run: `message` names the problem, `usage` is the subcommand's usage line. */
@@ -35,7 +36,8 @@ export type ParsedCommand =
   | { readonly sub: 'status'; readonly projectDir: string }
   | { readonly sub: 'metadata'; readonly projectDir: string; readonly host: string; readonly sidecar: string }
   | { readonly sub: 'validate'; readonly projectDir: string }
-  | { readonly sub: 'run'; readonly projectDir: string }
+  | { readonly sub: 'run'; readonly projectDir: string; readonly host: string; readonly dryRun: boolean;
+      readonly segments: readonly string[]; readonly resume: boolean }
   | { readonly sub: 'export-pack'; readonly projectDir: string; readonly out: string };
 
 const USAGE: Readonly<Record<CommandName, string>> = {
@@ -81,11 +83,35 @@ export function parseCommand(sub: CommandName, args: readonly string[]): ParsedC
     return projectDir;
   };
 
-  if (sub === 'status' || sub === 'validate' || sub === 'run') {
+  if (sub === 'status' || sub === 'validate') {
     const { positionals } = strictParse(() =>
       parseArgs({ args: [...args], options: {}, strict: true, allowPositionals: true }),
     );
     return { sub, projectDir: onePositional(positionals) };
+  }
+  if (sub === 'run') {
+    // Phase 10 FR-061, FR-077: one mode per run; --resume takes no --segment and no --dry-run.
+    const { values, positionals } = strictParse(() =>
+      parseArgs({
+        args: [...args],
+        options: {
+          host: { type: 'string' },
+          'dry-run': { type: 'boolean' },
+          segment: { type: 'string', multiple: true },
+          resume: { type: 'boolean' },
+        },
+        strict: true,
+        allowPositionals: true,
+      }),
+    );
+    const projectDir = onePositional(positionals);
+    if (values.host === undefined) throw new UsageError('missing --host <exe>', usage);
+    const dryRun = values['dry-run'] === true;
+    const resume = values.resume === true;
+    const segments = values.segment ?? [];
+    if (dryRun && resume) throw new UsageError('--dry-run cannot be combined with --resume', usage);
+    if (resume && segments.length > 0) throw new UsageError('--resume cannot be combined with --segment', usage);
+    return { sub, projectDir, host: values.host, dryRun, segments, resume };
   }
   if (sub === 'metadata') {
     // --host and --sidecar are required on every run, regeneration included (FR-057).

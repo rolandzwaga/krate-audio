@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "seq": 4,
+  "type": "entry_applied",
+  "at": "2026-12-19T10:00:00.000Z",
+  "runId": "20261219T100000Z-a1b2",
+  "attemptId": "20261219T100000Z-a1b2-0-1",
+  "entryStateSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "baselineSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+}

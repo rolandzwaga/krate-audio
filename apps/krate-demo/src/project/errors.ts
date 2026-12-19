@@ -10,7 +10,8 @@ export type ProjectErrorCode =
   | 'E_PLUGIN_METADATA_INVALID' | 'E_PLUGIN_METADATA_VERSION' | 'E_PLUGIN_METADATA_STAMP' // Phase 6 PD8
   | 'E_INPUT_NOT_RECORDED' | 'E_INPUT_NOT_CURRENT' | 'E_PART_UNUSABLE' | 'E_NOT_GATED'
   | 'E_REPORT_INVALID' // Phase 7 FR-062
-  | 'E_FORGET_ROOT' | 'E_FORGET_NO_ENTRY' | 'E_NO_ENTRY' | 'E_WRITE_FAILED';
+  | 'E_FORGET_ROOT' | 'E_FORGET_NO_ENTRY' | 'E_NO_ENTRY' | 'E_WRITE_FAILED'
+  | 'E_RUN_CONFIGURATION'; // Phase 10 FR-009: run-configuration.json unreadable or invalid (validate exits 1)
 
 export class ProjectError extends Error {
   override name = 'ProjectError';

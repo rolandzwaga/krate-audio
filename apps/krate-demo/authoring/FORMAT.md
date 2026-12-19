@@ -755,6 +755,12 @@ example a preset that has not finished loading within `settleMs`. Then:
 - the run ends as failed, and its result names each failed action by its JSON Pointer path with the rule
   `action_failed`, in the same form as a checker finding.
 
+A segment can also fail before its first action, when its entry state cannot be reached: the plugin's default state
+is not recreated, or the plugin refuses the entry's `presetId` or one of its `parameters`. A segment whose entry state
+cannot be reached runs no action and has no recording, and the later segments still run. The run ends as failed, and
+its result names the segment, or the refused entry member, by its JSON Pointer path with the rule
+`entry_state_failed`, which also happens only at run time and is not in the rules table either.
+
 `action_failed` happens only at run time: the checker never reports it, so it is not in the rules table.
 
 ### Capture markers and narration

@@ -74,9 +74,9 @@ describe('SC-013 interfaces', () => {
     expect(comment).toContain(expected.phase ?? '');
     // Phase 6 built the metadata provider and Phase 7 the validator: their comments describe the built component
     // (krate-demo-phase6 tasks.md T002, krate-demo-phase7 tasks.md T002), and Phase 8 the authoring pack exporter
-    // (krate-demo-phase8 tasks.md T002), and Phase 9 the capture controller (krate-demo-phase9 tasks.md T002). The
-    // engine keeps the phrase (Phase 10).
-    if (!['metadata', 'validator', 'authoring', 'capture'].includes(expected.dir)) expect(lower).toContain('defines its operations');
+    // (krate-demo-phase8 tasks.md T002), and Phase 9 the capture controller (krate-demo-phase9 tasks.md T002), and
+    // Phase 10 builds the engine (krate-demo-phase10 tasks.md T002, correction 4).
+    if (!['metadata', 'validator', 'authoring', 'capture', 'engine'].includes(expected.dir)) expect(lower).toContain('defines its operations');
   });
 
   it('the marker-only interfaces have exactly the component member', () => {
@@ -86,7 +86,9 @@ describe('SC-013 interfaces', () => {
     expectTypeOf<MetadataProvider['component']>().toEqualTypeOf<'metadata'>();
     expectTypeOf<keyof DemoFileValidator>().toEqualTypeOf<'component' | 'validate' | 'renderText' | 'tables'>();
     expectTypeOf<DemoFileValidator['component']>().toEqualTypeOf<'validator'>();
-    expectTypeOf<keyof ExecutionEngine>().toEqualTypeOf<'component' | 'compile'>();
+    expectTypeOf<keyof ExecutionEngine>().toEqualTypeOf<
+      'component' | 'compile' | 'run' | 'pause' | 'continue' | 'abort' | 'onEvent'
+    >();
     expectTypeOf<ExecutionEngine['component']>().toEqualTypeOf<'engine'>();
     expectTypeOf<HostAdapter['component']>().toEqualTypeOf<'host'>();
     expectTypeOf<PresentationAdapter['component']>().toEqualTypeOf<'presentation'>();

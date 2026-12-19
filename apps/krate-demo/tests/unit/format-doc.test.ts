@@ -37,6 +37,8 @@ const TIMELINE_SUBSECTIONS = [
 ];
 const REQUESTED_DURATION_SENTENCE =
   "Durations in the file are requested automation and note durations, measured on the host's sample clock.";
+const ENTRY_STATE_FAILED_SENTENCE =
+  "A segment whose entry state cannot be reached runs no action and has no recording, and the later segments still run.";
 /** DS13: the action types the host refuses under the default context; they get an illustration, not an example. */
 const REFUSED_TYPES = new Set(["select_page", "presentation"]);
 
@@ -414,7 +416,12 @@ describe("FORMAT.md timeline", () => {
     const md = formatText();
     expect(subsectionTitles(sectionLines(md, "Timeline"))).toEqual(TIMELINE_SUBSECTIONS);
     expect(prose(sectionLines(md, "Waits and settling", 3))).toContain(REQUESTED_DURATION_SENTENCE);
-    expect(prose(sectionLines(md, "Failed actions", 3))).toContain("`action_failed`");
+    const failed = prose(sectionLines(md, "Failed actions", 3));
+    expect(failed).toContain("`action_failed`");
+    // Phase 10 (spec.md :504; plan.md §3.12 row `authoring/FORMAT.md:746-758`, §4.7): a segment whose entry state cannot
+    // be reached fails with `entry_state_failed`.
+    expect(failed).toContain("`entry_state_failed`");
+    expect(failed).toContain(ENTRY_STATE_FAILED_SENTENCE);
   });
 
   it("the timing-class table equals TIMING_CLASS", () => {

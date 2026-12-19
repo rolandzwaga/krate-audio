@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "runId": "20261219T100000Z-a1b2",
+  "pid": 4242,
+  "commandLine": [
+    "krate-demo",
+    "run",
+    "C:/demo/project"
+  ]
+}

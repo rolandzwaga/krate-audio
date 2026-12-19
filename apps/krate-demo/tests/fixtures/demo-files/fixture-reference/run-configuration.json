@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "process": {
+    "sampleRate": 48000,
+    "blockSize": 256,
+    "channels": "stereo"
+  },
+  "capture": {
+    "videoSize": {
+      "width": 600,
+      "height": 400
+    }
+  },
+  "retries": 1,
+  "audibleWindowMs": 250
+}

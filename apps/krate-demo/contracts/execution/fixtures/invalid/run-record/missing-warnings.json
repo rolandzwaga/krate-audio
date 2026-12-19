@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "runId": "20261219T100000Z-a1b2",
+  "pid": 4242,
+  "mode": "full",
+  "segmentIds": [
+    "intro"
+  ],
+  "commandLine": [
+    "krate-demo",
+    "run",
+    "C:/demo/project"
+  ],
+  "state": "completed",
+  "category": null,
+  "reason": null,
+  "startedAt": "2026-12-19T10:00:00.000Z",
+  "endedAt": "2026-12-19T10:05:00.000Z",
+  "demoSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "runConfigurationSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "segments": [
+    {
+      "id": "intro",
+      "index": 0,
+      "outcome": "completed",
+      "category": null,
+      "reason": null,
+      "attempts": [
+        {
+          "attemptId": "20261219T100000Z-a1b2-0-1",
+          "attempt": 1,
+          "dir": "execution/runs/20261219T100000Z-a1b2/20261219T100000Z-a1b2-0-1",
+          "outcome": "failed",
+          "category": "capture_failed",
+          "reason": "frames_dropped",
+          "countsAsRetry": true,
+          "hostSessionNumber": 1,
+          "logPath": "execution/runs/20261219T100000Z-a1b2/20261219T100000Z-a1b2-0-1/execution-log.json"
+        },
+        {
+          "attemptId": "20261219T100000Z-a1b2-0-2",
+          "attempt": 2,
+          "dir": "execution/runs/20261219T100000Z-a1b2/20261219T100000Z-a1b2-0-2",
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "countsAsRetry": false,
+          "hostSessionNumber": 1,
+          "logPath": "execution/runs/20261219T100000Z-a1b2/20261219T100000Z-a1b2-0-2/execution-log.json"
+        }
+      ]
+    }
+  ],
+  "hostSessions": [
+    {
+      "number": 1,
+      "recordDir": "execution/runs/20261219T100000Z-a1b2/host-1",
+      "endedAt": "2026-12-19T10:04:59.000Z",
+      "record": {
+        "schemaVersion": 1,
+        "hostExe": "F:/tree/bin/Release/krate_demo_host.exe",
+        "hostSha256": "3f2a9c0d4e5b6a7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7",
+        "modulePath": "F:/tree/VST3/Release/KrateDemoFixture.vst3",
+        "protocol": 1,
+        "startedAt": "2026-12-17T10:00:00.000Z",
+        "endedAt": "2026-12-17T10:00:12.345Z",
+        "outcome": "stopped",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "ok": true,
+        "failures": [],
+        "hostLog": "C:/Users/dev/AppData/Local/Temp/krate-demo-work-a1B2c3/host.log",
+        "protocolLog": "C:/Users/dev/AppData/Local/Temp/krate-demo-work-a1B2c3/protocol.jsonl",
+        "runs": [
+          {
+            "wavPath": "C:/Users/dev/AppData/Local/Temp/krate-demo-work-a1B2c3/run-1.wav",
+            "frames": 441000
+          }
+        ],
+        "lastStats": {
+          "run": 1,
+          "processing": false,
+          "blocks": 862,
+          "samples": 441344,
+          "wavFrames": 441000,
+          "lateBlocks": 0,
+          "lastLatenessNs": "-120000",
+          "maxLatenessNs": "350000",
+          "wavRingOverflows": 0,
+          "mirrorOverflows": 0,
+          "droppedLogRecords": 0,
+          "latencySamples": 0,
+          "lastBlock": {
+            "index": 861,
+            "projectTimeSamples": "440832"
+          }
+        },
+        "lastPanicReleased": [],
+        "seeds": [
+          {
+            "relativePath": "Krate Audio/KrateDemoFixture/update_state.json",
+            "sha256Before": "0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9",
+            "sha256After": "0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9"
+          }
+        ],
+        "wavMayBeTruncated": false,
+        "sessionStartEpochSeconds": 1797501600
+      }
+    }
+  ],
+  "forgotten": [],
+  "findings": [],
+  "exitCode": 0
+}

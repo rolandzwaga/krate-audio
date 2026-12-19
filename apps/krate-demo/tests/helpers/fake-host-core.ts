@@ -232,6 +232,26 @@ export class FakeHostCore {
     this.uiBusy = busy;
   }
 
+  /**
+   * The run's sample clock, read by the fake engine host (specs/krate-demo-phase10/tasks.md T018, additive): whether a
+   * run is processing, its loop sample now, and the clock time at which the loop reaches `sample` (whole blocks, as
+   * `blocksDone` counts them; `Infinity` while no run processes).
+   */
+  sampleClock(): { readonly processing: boolean; readonly loopSample: number; msWhenLoopReaches(sample: number): number } {
+    const run = this.runClock;
+    const processing = this.processing && run !== null;
+    return {
+      processing,
+      loopSample: this.loopSample(),
+      msWhenLoopReaches: (sample) => {
+        if (!processing) return Number.POSITIVE_INFINITY;
+        const blockSize = this.configured('blockSize');
+        const blocks = Math.max(0, Math.ceil((sample - run.startSample) / blockSize));
+        return run.startMs + (blocks * blockSize * 1000) / this.configured('sampleRate');
+      },
+    };
+  }
+
   private send(message: Json): void {
     if (this.write === undefined) throw new Error('FakeHostCore: attach() before writing');
     this.write(JSON.stringify(message));

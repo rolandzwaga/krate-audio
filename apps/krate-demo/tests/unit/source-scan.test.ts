@@ -175,6 +175,37 @@ function startsProcessesAt(srcPath: string, text: string): boolean {
   return startsProcesses(text);
 }
 
+const NETWORK_IMPORT = importOf(String.raw`(?:node:)?(?:net|http|https|dgram)`);
+
+/**
+ * The SC-014 network scan of one file, `srcPath` relative to src/ with `/` separators (specs/krate-demo-phase10 FR-030):
+ * a file under `engine/` imports, dynamically imports or requires no `net`, `http`, `https` or `dgram` module. The rest
+ * of src/ is covered by tools/lint-demo-no-ai.js.
+ */
+function startsNetworkAt(srcPath: string, text: string): boolean {
+  return srcPath.startsWith('engine/') && NETWORK_IMPORT.test(stripComments(text));
+}
+
+const PRESENTATION_CALL = /\bpresentation\s*\??\.\s*([A-Za-z_$][\w$]*)\s*\(/g;
+const ALLOWED_PRESENTATION_CALLS: readonly string[] = ['openEditor', 'closeEditor', 'info'];
+const PARAMETER_READ = /\bgetParameter\s*\(/g;
+
+/**
+ * FR-028: the calls of a module's text that would reach the plugin outside `HostAdapter`'s parameter path: a
+ * `presentation.` member call other than `openEditor`, `closeEditor` or `info`, and any `getParameter(` (the engine
+ * reads values only with `getParameterDisplay`).
+ */
+function secondParameterPaths(text: string): string[] {
+  const code = stripComments(text);
+  const hits: string[] = [];
+  for (const match of code.matchAll(PRESENTATION_CALL)) {
+    const member = match[1] ?? '';
+    if (!ALLOWED_PRESENTATION_CALLS.includes(member)) hits.push(`presentation.${member}(`);
+  }
+  const reads = [...code.matchAll(PARAMETER_READ)].length;
+  return [...hits, ...Array.from({ length: reads }, () => 'getParameter(')];
+}
+
 function srcRelative(file: string): string {
   return path.relative(SRC_DIR, file).split(path.sep).join('/');
 }
@@ -212,6 +243,62 @@ describe('SC-024 no process start in src', () => {
     expect(startsProcessesAt('capture/ffmpeg-recorder.ts', spawnImport)).toBe(true);
     expect(startsProcessesAt('capture/win32-query.ts', spawnImport)).toBe(true);
     expect(startsProcessesAt('capture/seams.ts', workerImport)).toBe(true);
+  });
+});
+
+// ---- SC-014 third bullet, FR-030: no network module in the engine; FR-028: one parameter path ----------------------
+// specs/krate-demo-phase10/spec.md FR-028, FR-030, SC-014; plan.md section 7 rows "SC-014" and "FR-028"; tasks.md T022.
+
+const engineTsFiles = (): string[] => listFiles(path.join(SRC_DIR, 'engine'), (name) => name.endsWith('.ts'));
+
+describe('SC-014 no network module in the engine', () => {
+  it('src/engine/** imports no network module', () => {
+    const files = engineTsFiles();
+    expect(files.length).toBeGreaterThan(0);
+    const hits = files.filter((file) => startsNetworkAt(srcRelative(file), fs.readFileSync(file, 'utf8'))).map(relative);
+    expect(hits).toEqual([]);
+  });
+
+  it("the scan's own cases", () => {
+    for (const name of ['net', 'http', 'https', 'dgram']) {
+      const mod = 'node' + ':' + name;
+      expect(startsNetworkAt('engine/run.ts', `import * as m from '${mod}';`)).toBe(true);
+      expect(startsNetworkAt('engine/run.ts', `import { x } from "${name}";`)).toBe(true);
+      expect(startsNetworkAt('engine/run.ts', `const m = await import('${mod}');`)).toBe(true);
+      expect(startsNetworkAt('engine/run.ts', `const m = require("${mod}");`)).toBe(true);
+      expect(startsNetworkAt('engine/run.ts', `const m = require('${name}');`)).toBe(true);
+      expect(startsNetworkAt('engine/run.ts', `// import * as m from '${mod}';`)).toBe(false);
+      expect(startsNetworkAt('engine/run.ts', `/* const m = require('${mod}'); */`)).toBe(false);
+      expect(startsNetworkAt('engine/run.ts', `const note = 'no ${mod} here';`)).toBe(false);
+    }
+    expect(startsNetworkAt('engine/run.ts', "import * as fs from 'node:fs';")).toBe(false);
+    expect(startsNetworkAt('engine/run.ts', "import { x } from './network.ts';")).toBe(false);
+  });
+});
+
+describe('FR-028 one parameter path', () => {
+  it('engine sets parameters only through the adapter', () => {
+    const files = engineTsFiles();
+    expect(files.length).toBeGreaterThan(0);
+    const hits: string[] = [];
+    for (const file of files) {
+      for (const hit of secondParameterPaths(fs.readFileSync(file, 'utf8'))) hits.push(`${relative(file)}: ${hit}`);
+    }
+    expect(hits).toEqual([]);
+  });
+
+  it("the scan's own cases", () => {
+    const pres = 'presentation';
+    const read = 'getParameter';
+    expect(secondParameterPaths(`await host.${pres}.openEditor('t');`)).toEqual([]);
+    expect(secondParameterPaths(`await host.${pres}.closeEditor();`)).toEqual([]);
+    expect(secondParameterPaths(`const i = await port.${pres}?.info();`)).toEqual([]);
+    expect(secondParameterPaths(`await host.${pres}.setContentScale(2);`)).toEqual([`${pres}.setContentScale(`]);
+    expect(secondParameterPaths(`await host.${pres} . focus ();`)).toEqual([`${pres}.focus(`]);
+    expect(secondParameterPaths(`const a = c.${pres}.action;`)).toEqual([]);
+    expect(secondParameterPaths(`const v = await host.${read}('p');`)).toEqual([`${read}(`]);
+    expect(secondParameterPaths(`const d = await host.${read}Display('p');`)).toEqual([]);
+    expect(secondParameterPaths(`// await host.${pres}.setSize(1, 2); host.${read}('p');`)).toEqual([]);
   });
 });
 

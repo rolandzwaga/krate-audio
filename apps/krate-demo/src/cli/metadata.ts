@@ -10,6 +10,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
+import { lockHeldLine, readLockState } from '../engine/jobs.ts';
 import type { Clock } from '../host/clock.ts';
 import { HostAdapterError } from '../host/index.ts';
 import type { HostLauncher } from '../host/launcher.ts';
@@ -133,6 +134,12 @@ export async function metadataCommand(args: readonly string[], io: CliIo, deps?:
   let workDir: string | undefined;
   try {
     const dir = path.resolve(io.cwd, parsed.projectDir);
+    // Phase 10 FR-053, PD11: a live or unreadable run lock refuses before any write and before any host starts.
+    const lock = await readLockState(dir);
+    if (lock.kind === 'live' || lock.kind === 'unreadable') {
+      io.stderr(`${lockHeldLine('metadata', lock)}\n`);
+      return 6;
+    }
     const pm = await openProject(dir, { env: io.env });
     // FR-051: always a fresh directory under the OS temp directory, kept as the evidence of the host sessions.
     workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'krate-demo-metadata-'));

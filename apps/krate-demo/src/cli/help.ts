@@ -11,7 +11,7 @@ Usage: krate-demo <subcommand> [options]
   metadata <projectDir> --host <exe> --sidecar <file>   generate or regenerate the plugin metadata snapshot
   export-pack <projectDir> --out <parentDir>   write the authoring pack an LLM writes demo.json from
   validate <projectDir>  validate demo.json and write validation/validation-report.json
-  run <projectDir>  validate demo.json, then replay it (replay not implemented yet, roadmap Phase 10)
+  run <projectDir> --host <exe> [--dry-run] [--segment <id>]... [--resume]   validate demo.json, then replay it
   narration-script   export the narration script (not implemented yet, roadmap Phase 14)
   import-voice       import the supplied voice files (not implemented yet, roadmap Phase 14)
   preview            render a preview (not implemented yet, roadmap Phase 15)

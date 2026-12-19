@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:run-event:v1",
+  "$comment": "One line of execution/runs/<runId>/run-events.jsonl (specs/krate-demo-phase10/spec.md DS10, FR-058, FR-069; plan.md sections 3.3, 4.3). Every event carries schemaVersion, seq (consecutive per run), type, at and runId; the rest depends on type, through a oneOf of 14 closed objects.",
+  "oneOf": [
+    { "$ref": "#/$defs/run_started" },
+    { "$ref": "#/$defs/gate_passed" },
+    { "$ref": "#/$defs/host_started" },
+    { "$ref": "#/$defs/run_ended" },
+    { "$ref": "#/$defs/segment_started" },
+    { "$ref": "#/$defs/entry_applied" },
+    { "$ref": "#/$defs/segment_ended" },
+    { "$ref": "#/$defs/take_started" },
+    { "$ref": "#/$defs/take_finished" },
+    { "$ref": "#/$defs/action_started" },
+    { "$ref": "#/$defs/action_ended" },
+    { "$ref": "#/$defs/retry_scheduled" },
+    { "$ref": "#/$defs/paused" },
+    { "$ref": "#/$defs/continued" }
+  ],
+  "$defs": {
+    "schemaVersion": { "const": 1 },
+    "seq": { "type": "integer", "minimum": 0 },
+    "at": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$" },
+    "runId": { "type": "string", "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{4}$" },
+    "attemptId": { "type": "string", "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{4}-[0-9]+-[0-9]+$" },
+    "segmentId": { "type": "string", "maxLength": 48, "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$" },
+    "nullableSegmentId": { "type": ["string", "null"], "maxLength": 48, "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$" },
+    "nullableAttemptId": { "type": ["string", "null"], "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{4}-[0-9]+-[0-9]+$" },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "pointer": { "type": "string", "pattern": "^(?:/[^/]*)*$" },
+    "sample": { "type": "integer", "minimum": 0 },
+    "runCategory": {
+      "enum": ["validation_failed", "precondition_failed", "entry_state_failed", "action_failed", "capture_failed",
+        "host_failed", "editor_unavailable", "artifact_write_failed", "engine_defect", "aborted", "interrupted"]
+    },
+    "nullableRunCategory": {
+      "enum": [null, "validation_failed", "precondition_failed", "entry_state_failed", "action_failed", "capture_failed",
+        "host_failed", "editor_unavailable", "artifact_write_failed", "engine_defect", "aborted", "interrupted"]
+    },
+    "reason": { "type": ["string", "null"], "pattern": "^[a-z][a-z0-9_]*$" },
+    "forgotten": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "key"],
+      "properties": {
+        "kind": { "enum": ["execution-log", "screen-recording", "plugin-audio"] },
+        "key": { "type": "string" }
+      }
+    },
+    "run_started": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schemaVersion", "seq", "type", "at", "runId", "mode", "segmentIds", "dryRun", "pid"],
+      "properties": {
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" }, "seq": { "$ref": "#/$defs/seq" },
+        "type": { "const": "run_started" }, "at": { "$ref": "#/$defs/at" }, "runId": { "$ref": "#/$defs/runId" },
+        "mode": { "enum": ["full", "segments", "resume"] },
+        "segmentIds": { "type": "array", "items": { "$ref": "#/$defs/segmentId" } },
+        "dryRun": { "const": false },
+        "pid": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "gate_passed": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schemaVersion", "seq", "type", "at", "runId", "demoSha256", "runConfigurationSha256", "forgotten"],
+      "properties": {
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" }, "seq": { "$ref": "#/$defs/seq" },
+        "type": { "const": "gate_passed" }, "at": { "$ref": "#/$defs/at" }, "runId": { "$ref": "#/$defs/runId" },
+        "demoSha256": { "$ref": "#/$defs/sha256" },
+        "runConfigurationSha256": { "$ref": "#/$defs/sha256" },
+        "forgotten": { "type": "array", "items": { "$ref": "#/$defs/forgotten" } }
+      }
+    },
+    "host_started": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schemaVersion", "seq", "type", "at", "runId", "hostSessionNumber", "recordDir"],
+      "properties": {
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" }, "seq": { "$ref": "#/$defs/seq" },
+        "type": { "const": "host_started" }, "at": { "$ref": "#/$defs/at" }, "runId": { "$ref": "#/$defs/runId" },
+        "hostSessionNumber": { "type": "integer", "minimum": 1 },
+        "recordDir": { "type": "string", "minLength": 1 }
+      }
+    },
+    "run_ended": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schemaVersion", "seq", "type", "at", "runId", "state", "exitCode", "category", "reason"],
+      "properties": {
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" }, "seq": { "$ref": "#/$defs/seq" },
+        "type": { "const": "run_ended" }, "at": { "$ref": "#/$defs/at" }, "runId": { "$ref": "#/$defs/runId" },
+        "state": { "enum": ["running", "paused", "completed", "failed", "aborted", "interrupted"] },
+        "exitCode": { "enum": [0, 1, 4, 5, 6, null] },
+        "category": { "$ref": "#/$defs/nullableRunCategory" },
+        "reason": { "$ref": "#/$defs/reason" }
+      }
+    },
+    "segment_started": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schemaVersion", "seq", "type", "at", "runId", "segmentId", "segmentIndex", "attemptId", "attempt"],
+      "properties": {
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" }, "seq": { "$ref": "#/$defs/seq" },
+        "type": { "const": "segment_started" }, "at": { "$ref": "#/$defs/at" }, "runId": { "$ref": "#/$defs/runId" },
+        "segmentId": { "$ref": "#/$defs/segmentId" },
+        "segmentIndex": { "type": "integer", "minimum": 0 },
+        "attemptId": { "$ref": "#/$defs/attemptId" },
+        "attempt": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "entry_applied": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schemaVersion", "seq", "type", "at", "runId", "segmentId", "attemptId", "entryStateSha256",
+        "baselineSha256"],
+      "properties": {
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" }, "seq": { "$ref": "#/$defs/seq" },
+        "type": { "const": "entry_applied" }, "at": { "$ref": "#/$defs/at" }, "runId": { "$ref": "#/$defs/runId" },
+        "segmentId": { "$ref": "#/$defs/segmentId" },
+        "attemptId": { "$ref": "#/$defs/attemptId" },
+        "entryStateSha256": { "$ref": "#/$defs/sha256" },
+        "baselineSha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "segment_ended": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schemaVersion", "seq", "type", "at", "runId", "segmentId", "attemptId", "outcome", "category", "reason"],
+      "properties": {
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" }, "seq": { "$ref": "#/$defs/seq" },
+        "type": { "const": "segment_ended" }, "at": { "$ref": "#/$defs/at" }, "runId": { "$ref": "#/$defs/runId" },
+        "segmentId": { "$ref": "#/$defs/segmentId" },
+        "attemptId": { "$ref": "#/$defs/attemptId" },
+        "outcome": { "enum": ["completed", "failed", "aborted", "paused"] },
+        "category": { "$ref": "#/$defs/nullableRunCategory" },
+        "reason": { "$ref": "#/$defs/reason" }
+      }
+    },
+    "take_started": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schemaVersion", "seq", "type", "at", "runId", "attemptId", "takeId", "contentStartSample", "sampleRate",
+        "blockSize"],
+      "properties": {
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" }, "seq": { "$ref": "#/$defs/seq" },
+        "type": { "const": "take_started" }, "at": { "$ref": "#/$defs/at" }, "runId": { "$ref": "#/$defs/runId" },
+        "attemptId": { "$ref": "#/$defs/attemptId" },
+        "takeId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" },
+        "contentStartSample": { "$ref": "#/$defs/sample" },
+        "sampleRate": { "type": "integer", "minimum": 1 },
+        "blockSize": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "take_finished": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schemaVersion", "seq", "type", "at", "runId", "attemptId", "outcome", "category"],
+      "properties": {
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" }, "seq": { "$ref": "#/$defs/seq" },
+        "type": { "const": "take_finished" }, "at": { "$ref": "#/$defs/at" }, "runId": { "$ref": "#/$defs/runId" },
+        "attemptId": { "$ref": "#/$defs/attemptId" },
+        "outcome": { "enum": ["completed", "failed"] },
+        "category": {
+          "oneOf": [{ "$ref": "urn:krate-demo:capture-record:v1#/$defs/category" }, { "type": "null" }]
+        }
+      }
+    },
+    "action_started": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schemaVersion", "seq", "type", "at", "runId", "attemptId", "path", "sample"],
+      "properties": {
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" }, "seq": { "$ref": "#/$defs/seq" },
+        "type": { "const": "action_started" }, "at": { "$ref": "#/$defs/at" }, "runId": { "$ref": "#/$defs/runId" },
+        "attemptId": { "$ref": "#/$defs/attemptId" },
+        "path": { "$ref": "#/$defs/pointer" },
+        "sample": { "$ref": "#/$defs/sample" }
+      }
+    },
+    "action_ended": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schemaVersion", "seq", "type", "at", "runId", "attemptId", "path", "status", "sample"],
+      "properties": {
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" }, "seq": { "$ref": "#/$defs/seq" },
+        "type": { "const": "action_ended" }, "at": { "$ref": "#/$defs/at" }, "runId": { "$ref": "#/$defs/runId" },
+        "attemptId": { "$ref": "#/$defs/attemptId" },
+        "path": { "$ref": "#/$defs/pointer" },
+        "status": { "enum": ["ok", "failed", "not_run"] },
+        "sample": { "$ref": "#/$defs/sample" }
+      }
+    },
+    "retry_scheduled": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schemaVersion", "seq", "type", "at", "runId", "segmentId", "nextAttempt", "category", "reason"],
+      "properties": {
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" }, "seq": { "$ref": "#/$defs/seq" },
+        "type": { "const": "retry_scheduled" }, "at": { "$ref": "#/$defs/at" }, "runId": { "$ref": "#/$defs/runId" },
+        "segmentId": { "$ref": "#/$defs/segmentId" },
+        "nextAttempt": { "type": "integer", "minimum": 2 },
+        "category": { "$ref": "#/$defs/runCategory" },
+        "reason": { "$ref": "#/$defs/reason" }
+      }
+    },
+    "paused": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schemaVersion", "seq", "type", "at", "runId", "segmentId", "attemptId"],
+      "properties": {
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" }, "seq": { "$ref": "#/$defs/seq" },
+        "type": { "const": "paused" }, "at": { "$ref": "#/$defs/at" }, "runId": { "$ref": "#/$defs/runId" },
+        "segmentId": { "$ref": "#/$defs/nullableSegmentId" },
+        "attemptId": { "$ref": "#/$defs/nullableAttemptId" }
+      }
+    },
+    "continued": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schemaVersion", "seq", "type", "at", "runId", "segmentId", "nextAttemptId"],
+      "properties": {
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" }, "seq": { "$ref": "#/$defs/seq" },
+        "type": { "const": "continued" }, "at": { "$ref": "#/$defs/at" }, "runId": { "$ref": "#/$defs/runId" },
+        "segmentId": { "$ref": "#/$defs/nullableSegmentId" },
+        "nextAttemptId": { "$ref": "#/$defs/nullableAttemptId" }
+      }
+    }
+  }
+}

@@ -229,7 +229,9 @@ class HostSession implements HostAdapter {
     const { modulePath, classId } = this.#ctx;
     const loaded = await this.#call('plugin.load', classId === undefined ? { path: modulePath } : { path: modulePath, classId });
     this.#pluginLoaded = true;
-    this.#pluginInfo = { classInfo: loaded.classInfo, parameterCount: loaded.parameterCount, buses: loaded.buses };
+    this.#pluginInfo = {
+      classInfo: loaded.classInfo, parameterCount: loaded.parameterCount, buses: loaded.buses, tailSamples: loaded.tailSamples,
+    };
 
     await this.listParameters();
     const missing = this.#ctx.parameterMap.entries
@@ -730,6 +732,18 @@ export async function openHostSession(options: HostSessionOptions): Promise<Host
   }
 
   const session = new HostSession(ctx);
+  // PD3 (specs/krate-demo-phase10/plan.md section 3.12): registered before `open()` awaits `ready()`, so the caller's
+  // listener sees `host.ready`. Its throw is dropped here: it must not escape the client's stdout dispatch.
+  const listener = options.onEvent;
+  if (listener !== undefined) {
+    session.onEvent((event) => {
+      try {
+        listener(event);
+      } catch {
+        // The caller's listener failed; the session goes on (the caller records its own failure).
+      }
+    });
+  }
   try {
     await session.open();
   } catch (error: unknown) {

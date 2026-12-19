@@ -1,7 +1,8 @@
 // No input injection under the probes and the Phase 1 lane scripts (specs/krate-demo-phase1 FR-014, SC-002; plan
 // §3.8; task T025), and under the Phase 3 fixture, Presentation API and lane scripts (specs/krate-demo-phase3 plan §6,
 // task T014), and under the Phase 9 orchestrator source, capture tests, host tests and lane scripts (specs/krate-demo-
-// phase9 plan 3.15, task T018). Usage: node no-input-injection.mjs [--self-test] [--repo <root>]
+// phase9 plan 3.15, task T018), and under the Phase 10 lane scripts and records (specs/krate-demo-phase10 FR-067,
+// task T024). Usage: node no-input-injection.mjs [--self-test] [--repo <root>]
 // Prints each hit as `relPath:line: pattern` and exits 1 on any hit. Node built-ins only.
 // The pattern table and the self-test fixtures are written so they do not match themselves (tasks.md rule 5): names
 // sit inside regex alternations, and fixture texts are joined from fragments.
@@ -28,6 +29,8 @@ export const ROOTS = [
   { root: 'apps/krate-demo/tests/capture-real', exts: ['.ts'], optional: true },
   { root: 'apps/krate-demo/host/tests', exts: ['.cpp', '.h'] },
   { root: 'specs/krate-demo-phase9/evidence', exts: ['.js', '.mjs', '.json'] },
+  // Phase 10 (specs/krate-demo-phase10 FR-067, SC-014): the Phase 10 lane scripts and records.
+  { root: 'specs/krate-demo-phase10/evidence', exts: ['.js', '.mjs', '.json'] },
 ];
 
 const WIN32_MESSAGE_CALL = String.raw`\b(?:PostMessage[AW]?|SendMessage[AW]?|SendNotifyMessage[AW]?)\s*\([^;]*`;
@@ -169,6 +172,9 @@ export const ROOT_CASES = [
     text: j('const n = ', sendInput, '(1, inputs, size);') },
   { relPath: 'apps/krate-demo/src/capture/win32-query.ts', expect: 'win32-input-call',
     text: j('const lib = koffi.load(\'', 'user', '32.dll\');\nconst n: number = ', sendInput, '(1, inputs, size);') },
+  // Phase 10 root (specs/krate-demo-phase10 FR-067, SC-014): the Phase 10 lane scripts and records.
+  { relPath: 'specs/krate-demo-phase10/evidence/caught.mjs', expect: 'win32-input-call',
+    text: j('const n = ', sendInput, '(1, inputs, size);') },
 ];
 
 function selfTestRoots() {

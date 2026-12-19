@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "seq": 1,
+  "type": "gate_passed",
+  "at": "2026-12-19T10:00:00.000Z",
+  "runId": "20261219T100000Z-a1b2",
+  "demoSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "forgotten": [
+    {
+      "kind": "execution-log",
+      "key": "execution/runs/20261218T090000Z-0f0f/20261218T090000Z-0f0f-0-1"
+    }
+  ]
+}
