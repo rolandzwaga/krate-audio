@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:run-record:v1",
+  "$comment": "execution/runs/<runId>/run-record.json, rewritten atomically by RunJournal.update (specs/krate-demo-phase10/spec.md DS6, DS10, FR-039, FR-056, FR-069; plan.md sections 3.3, 4.4). hostSessions[].record embeds the Phase 5 host-session record by $ref. categoryReason is copied as a local $def in execution-log.schema.json; the contract test keeps the two copies equal.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "runId", "pid", "mode", "segmentIds", "commandLine", "state", "category", "reason",
+    "startedAt", "endedAt", "demoSha256", "runConfigurationSha256", "segments", "hostSessions", "forgotten", "findings",
+    "warnings", "exitCode"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "runId": { "type": "string", "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{4}$" },
+    "pid": { "type": "integer", "minimum": 1 },
+    "mode": { "enum": ["full", "segments", "resume"] },
+    "segmentIds": { "type": "array", "items": { "$ref": "#/$defs/segmentId" } },
+    "commandLine": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "state": { "enum": ["running", "paused", "completed", "failed", "aborted", "interrupted"] },
+    "category": { "$ref": "#/$defs/category" },
+    "reason": { "$ref": "#/$defs/reason" },
+    "startedAt": { "$ref": "#/$defs/timestamp" },
+    "endedAt": { "type": ["string", "null"], "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$" },
+    "demoSha256": { "$ref": "#/$defs/sha256" },
+    "runConfigurationSha256": { "$ref": "#/$defs/sha256" },
+    "segments": { "type": "array", "items": { "$ref": "#/$defs/segment" } },
+    "hostSessions": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["number", "recordDir", "endedAt", "record"],
+        "properties": {
+          "number": { "type": "integer", "minimum": 1 },
+          "recordDir": { "type": "string" },
+          "endedAt": { "type": ["string", "null"] },
+          "record": { "oneOf": [{ "$ref": "urn:krate-demo:host-session:v1" }, { "type": "null" }] }
+        }
+      }
+    },
+    "forgotten": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["kind", "key"],
+        "properties": {
+          "kind": { "enum": ["execution-log", "screen-recording", "plugin-audio"] },
+          "key": { "type": "string" }
+        }
+      }
+    },
+    "findings": { "type": "array", "items": { "$ref": "#/$defs/runTimeFinding" } },
+    "warnings": { "type": "array", "items": { "$ref": "#/$defs/warning" } },
+    "exitCode": { "enum": [0, 1, 4, 5, 6, null] }
+  },
+  "allOf": [{ "$ref": "#/$defs/categoryReason" }],
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "timestamp": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$" },
+    "pointer": { "type": "string", "pattern": "^(?:/[^/]*)*$" },
+    "segmentId": { "type": "string", "maxLength": 48, "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$" },
+    "category": {
+      "enum": [null, "validation_failed", "precondition_failed", "entry_state_failed", "action_failed", "capture_failed",
+        "host_failed", "editor_unavailable", "artifact_write_failed", "engine_defect", "aborted", "interrupted"]
+    },
+    "reason": { "type": ["string", "null"] },
+    "categoryReason": {
+      "type": "object",
+      "description": "DS6: reason is required exactly for the four categories that carry one, from their closed list",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "category": { "const": "precondition_failed" },
+            "reason": {
+              "enum": ["input_not_current", "plugin_build_changed", "bundle_missing", "host_start_failed", "lock_held",
+                "demo_file_changed", "recorder_unavailable", "host_not_realtime", "size_mismatch", "window_off_output",
+                "settle_too_short", "slate_unsupported"]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "category": { "const": "capture_failed" },
+            "reason": {
+              "enum": ["window_not_visible", "recorder_start_timeout", "recorder_exited", "recorder_stalled",
+                "recorder_killed", "frames_dropped", "slate_not_found", "slate_late", "content_uniform", "audio_invalid",
+                "audio_clipped", "output_unreadable", "duration_implausible", "latency_drift", "window_closed",
+                "window_resized", "window_moved", "ui_not_updating"]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "properties": { "category": { "const": "host_failed" }, "reason": { "enum": ["crashed", "hung", "killed"] } }
+        },
+        {
+          "type": "object",
+          "properties": { "category": { "const": "editor_unavailable" }, "reason": { "enum": ["open", "close"] } }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "category": {
+              "enum": [null, "validation_failed", "entry_state_failed", "action_failed", "artifact_write_failed",
+                "engine_defect", "aborted", "interrupted"]
+            },
+            "reason": { "const": null }
+          }
+        }
+      ]
+    },
+    "segment": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "index", "outcome", "category", "reason", "attempts"],
+      "properties": {
+        "id": { "$ref": "#/$defs/segmentId" },
+        "index": { "type": "integer", "minimum": 0 },
+        "outcome": {
+          "enum": ["pending", "running", "completed", "failed", "not_run", "kept", "aborted", "interrupted"]
+        },
+        "category": { "$ref": "#/$defs/category" },
+        "reason": { "$ref": "#/$defs/reason" },
+        "attempts": { "type": "array", "items": { "$ref": "#/$defs/attempt" } }
+      },
+      "allOf": [{ "$ref": "#/$defs/categoryReason" }]
+    },
+    "attempt": {
+      "type": "object", "additionalProperties": false,
+      "required": ["attemptId", "attempt", "dir", "outcome", "category", "reason", "countsAsRetry", "hostSessionNumber",
+        "logPath"],
+      "properties": {
+        "attemptId": { "type": "string", "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{4}-[0-9]+-[0-9]+$" },
+        "attempt": { "type": "integer", "minimum": 1 },
+        "dir": { "type": "string", "minLength": 1 },
+        "outcome": { "enum": ["running", "completed", "failed", "aborted", "paused", "interrupted"] },
+        "category": { "$ref": "#/$defs/category" },
+        "reason": { "$ref": "#/$defs/reason" },
+        "countsAsRetry": { "type": "boolean" },
+        "hostSessionNumber": { "type": "integer", "minimum": 1 },
+        "logPath": { "type": ["string", "null"] }
+      },
+      "allOf": [{ "$ref": "#/$defs/categoryReason" }]
+    },
+    "allowed": {
+      "description": "PD9 of Phase 7 (src/validator/findings.ts Allowed): one of four closed shapes.",
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false, "required": ["min", "max"],
+          "properties": { "min": { "type": "number" }, "max": { "type": "number" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["values"],
+          "properties": { "values": { "type": "array" }, "more": { "type": "integer", "minimum": 1 } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["steps"],
+          "properties": {
+            "steps": {
+              "type": "array", "minItems": 1,
+              "items": {
+                "type": "object", "additionalProperties": false, "required": ["value"],
+                "properties": { "name": { "type": "string", "minLength": 1 }, "value": { "type": "number" } }
+              }
+            },
+            "more": { "type": "integer", "minimum": 1 }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["description"],
+          "properties": { "description": { "type": "string", "minLength": 1 } }
+        }
+      ]
+    },
+    "runTimeFinding": {
+      "description": "DS16's finding form for a run-time failure (src/validator/findings.ts RunTimeFinding).",
+      "type": "object", "additionalProperties": false,
+      "required": ["ruleId", "severity", "path", "allowed", "fixHint", "message"],
+      "properties": {
+        "ruleId": { "enum": ["action_failed", "entry_state_failed", "editor_unavailable"] },
+        "severity": { "const": "error" },
+        "path": { "$ref": "#/$defs/pointer" },
+        "value": true,
+        "allowed": { "$ref": "#/$defs/allowed" },
+        "fixHint": { "type": "string", "minLength": 1 },
+        "message": { "type": "string", "minLength": 1 }
+      }
+    },
+    "warning": {
+      "type": "object", "additionalProperties": false, "required": ["name", "message", "segmentId"],
+      "properties": {
+        "name": {
+          "enum": ["notifications_not_suppressed", "editor_unavailable_close", "listener_failed",
+            "recovered_lock_without_record", "promotion_rollback_failed"]
+        },
+        "message": { "type": "string", "minLength": 1 },
+        "segmentId": { "oneOf": [{ "$ref": "#/$defs/segmentId" }, { "type": "null" }] }
+      }
+    }
+  }
+}

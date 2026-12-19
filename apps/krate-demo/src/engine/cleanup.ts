@@ -1,0 +1,147 @@
+// The attempt cleanup (specs/krate-demo-phase10/spec.md FR-042, FR-043, FR-050, FR-051; plan section 3.8, PD18;
+// tasks.md correction 15: `TakeHandle`). `fireClearAndPanic` puts `schedule.clear` and `transport.panic` on the wire in
+// one event-loop turn; `cleanupAttempt` then ends the capture, stops the loop, closes the editor and verifies the reset,
+// aborting the session at the first failed step. It adds no wait of its own: the recorder quit and the loop stop happen
+// inside `capture.abort`, bounded by the controller's `quitGraceMs` (FR-051).
+
+import { createHash } from 'node:crypto';
+
+import { CaptureRefusal } from '../capture/errors.ts';
+import type { Clock } from '../host/clock.ts';
+import { HostAdapterError } from '../host/errors.ts';
+import type { HostAdapter } from '../host/index.ts';
+import type { StateBlob } from '../host/types.ts';
+import type { RunContext, SessionHandle } from './segment.ts';
+
+export type CleanupStepName = 'scheduleCleared' | 'notesReleased' | 'captureStopped' | 'processStopped'
+  | 'editorClosed' | 'stateReset';
+export interface CleanupStepResult { readonly result: 'ok' | 'failed' | 'skipped' | 'not_applicable';
+  readonly at: string | null; readonly detail?: string }
+export type CleanupRecord = Readonly<Record<CleanupStepName, CleanupStepResult>> & { readonly presentationReset: 'not_applicable' };
+
+/** What the attempt had reached when cleanup started. */
+export interface TakeHandle {
+  readonly captureStarted: boolean;
+  readonly editorOpen: boolean;
+  readonly hostFailed: boolean;
+}
+
+const SKIPPED: CleanupStepResult = { result: 'skipped', at: null };
+const NOT_APPLICABLE: CleanupStepResult = { result: 'not_applicable', at: null };
+
+/** The capture controller's states while a take is in progress (src/capture/types.ts:18). */
+const TAKE_IN_PROGRESS: ReadonlySet<string> = new Set(['starting', 'recording', 'finishing']);
+
+function messageOf(error: unknown): string {
+  if (error instanceof HostAdapterError || error instanceof CaptureRefusal) return `${error.name_}: ${error.message}`;
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Runs one step: its result is `ok` with `detail` when `work` resolves, `failed` with the error otherwise. */
+async function step<T>(clock: Clock, work: () => Promise<T>, detail: (value: T) => string): Promise<CleanupStepResult> {
+  const t0 = clock.now();
+  const took = (): string => `${String(Math.round(clock.now() - t0))} ms`;
+  try {
+    const value = await work();
+    return { result: 'ok', at: new Date().toISOString(), detail: `${detail(value)} (${took()})` };
+  } catch (error) {
+    return { result: 'failed', at: new Date().toISOString(), detail: `${messageOf(error)} (${took()})` };
+  }
+}
+
+/** The engine's state hash (plan section 3.5 `openSession` step 4). */
+function stateSha256(blob: StateBlob): string {
+  return createHash('sha256').update(`${blob.component.sha256}\n${blob.controller.sha256}`).digest('hex');
+}
+
+/**
+ * FR-042 steps 1 and 2: `clearSchedule()` and then `panic()`, both issued in this call's turn without waiting for the
+ * first reply (the host answers them in order, plan section 3.8). Never rejects: a refusal is a `failed` step.
+ */
+export function fireClearAndPanic(host: HostAdapter, clock: Clock): Promise<{ cleared: CleanupStepResult; released: CleanupStepResult }> {
+  const cleared = step(clock, () => host.clearSchedule(), (dropped) => `dropped ${String(dropped)} entries`);
+  const released = step(clock, () => host.panic(), (notes) => `released ${String(notes.length)} notes`);
+  return Promise.all([cleared, released]).then(([c, r]) => ({ cleared: c, released: r }));
+}
+
+/** Step 3: ends a take in progress; `no_take` means the take had already ended. Idle or ended after it, or failed. */
+async function stopCapture(ctx: RunContext, reason: string): Promise<string> {
+  const before = ctx.capture.status().state;
+  if (!TAKE_IN_PROGRESS.has(before)) return `no take in progress (${before})`;
+  let outcome: string;
+  try {
+    const record = await ctx.capture.abort(reason);
+    outcome = `take ${record.takeId} ended ${record.outcome}`;
+  } catch (error) {
+    if (!(error instanceof CaptureRefusal && error.name_ === 'no_take')) throw error;
+    outcome = 'the take had already ended';
+  }
+  const after = ctx.capture.status().state;
+  if (TAKE_IN_PROGRESS.has(after)) throw new Error(`capture.abort returned with the take still ${after}`);
+  return outcome;
+}
+
+/**
+ * FR-042 steps 1 to 6 after a failed, aborted or paused take (`early` is the hook's `fireClearAndPanic`, when it
+ * fired). The first failed step aborts the session (`host.abort`, outcome `killed`) and the later steps are `skipped`.
+ * After `host_failed` the session has ended: nothing is sent to it, only step 3 runs. On return FR-043 holds:
+ * `sessionEnded`, or steps 4 to 6 `ok` with the reset's hash equal to the session's baseline.
+ */
+export async function cleanupAttempt(ctx: RunContext, session: SessionHandle, take: TakeHandle,
+  early: Promise<{ cleared: CleanupStepResult; released: CleanupStepResult }> | null,
+  reason: string): Promise<{ record: CleanupRecord; sessionEnded: boolean }> {
+  const { clock } = ctx.deps;
+  const { host } = session;
+
+  if (take.hostFailed) {
+    const captureStopped = await step(clock, () => stopCapture(ctx, reason), (d) => d);
+    session.ended = true;
+    return {
+      record: { scheduleCleared: NOT_APPLICABLE, notesReleased: NOT_APPLICABLE, captureStopped,
+        processStopped: NOT_APPLICABLE, editorClosed: NOT_APPLICABLE, stateReset: NOT_APPLICABLE,
+        presentationReset: 'not_applicable' },
+      sessionEnded: true,
+    };
+  }
+
+  const { cleared, released } = await (early ?? fireClearAndPanic(host, clock));
+  const results: Record<CleanupStepName, CleanupStepResult> = { scheduleCleared: cleared, notesReleased: released,
+    captureStopped: SKIPPED, processStopped: SKIPPED, editorClosed: SKIPPED, stateReset: SKIPPED };
+  const later: readonly [CleanupStepName, () => Promise<CleanupStepResult>][] = [
+    ['captureStopped', () => step(clock, () => stopCapture(ctx, reason), (d) => d)],
+    ['processStopped', () => step(clock, async () => {
+      if (!(await host.stats()).processing) return 'the loop was not running';
+      await host.stop();
+      return 'stopped the loop';
+    }, (d) => d)],
+    ['editorClosed', () => step(clock, async () => {
+      if (!take.editorOpen) return 'the editor was not open';
+      await host.presentation.closeEditor();
+      return 'closed the editor';
+    }, (d) => d)],
+    ['stateReset', () => step(clock, async () => {
+      await host.resetToKnownState();
+      const hash = stateSha256(await host.captureState());
+      if (hash !== session.baselineSha256) {
+        throw new Error(`the reset state hash ${hash} differs from the baseline ${session.baselineSha256}`);
+      }
+      return 'reset verified against the baseline';
+    }, (d) => d)],
+  ];
+
+  let failed: CleanupStepName | null = null;
+  if (cleared.result === 'failed') failed = 'scheduleCleared';
+  else if (released.result === 'failed') failed = 'notesReleased';
+  for (const [name, runStep] of later) {
+    if (failed !== null) break;
+    const result = await runStep();
+    results[name] = result;
+    if (result.result === 'failed') failed = name;
+  }
+
+  if (failed !== null) {
+    await host.abort(`cleanup step ${failed} failed (${reason})`);
+    session.ended = true;
+  }
+  return { record: { ...results, presentationReset: 'not_applicable' }, sessionEnded: failed !== null };
+}

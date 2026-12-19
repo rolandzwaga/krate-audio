@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "seq": 2,
+  "type": "host_started",
+  "at": "2026-12-19T10:00:00.000Z",
+  "runId": "20261219T100000Z-a1b2",
+  "hostSessionNumber": 1,
+  "recordDir": "execution/runs/20261219T100000Z-a1b2/host-1"
+}

@@ -1,0 +1,426 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:execution-log:v1",
+  "$comment": "The execution log of one attempt, execution/runs/<runId>/<attemptId>/execution-log.json (specs/krate-demo-phase10/spec.md DS12, FR-031 to FR-038, FR-069, FR-076; plan.md sections 3.10, 4.5, PD14, PD15). It embeds the Phase 9 capture record and the run configuration by $ref, and each logged host notification's params by $ref to its host-protocol schema, so a logged event has the closed shape the protocol enforces. No hostSession member: the session is named by hostSessionNumber. categoryReason is a copy of run-record.schema.json's; the contract test keeps the two equal.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "runId", "attemptId", "attempt", "segment", "demoSha256", "snapshotSha256",
+    "validationReportSha256", "pluginBuild", "host", "runConfiguration", "runConfigurationSha256", "outcome", "category",
+    "reason", "startedAt", "endedAt", "entry", "runTimeStarts", "uploads", "take", "actions", "hostSessionNumber",
+    "runRecordPath", "hostEvents", "capture", "captureRecordPath", "captureLogPath", "artifacts", "findings", "warnings",
+    "cleanup"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "runId": { "type": "string", "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{4}$" },
+    "attemptId": { "type": "string", "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{4}-[0-9]+-[0-9]+$" },
+    "attempt": { "type": "integer", "minimum": 1 },
+    "segment": {
+      "type": "object", "additionalProperties": false, "required": ["id", "index", "path"],
+      "properties": {
+        "id": { "$ref": "#/$defs/segmentId" },
+        "index": { "type": "integer", "minimum": 0 },
+        "path": { "$ref": "#/$defs/pointer" }
+      }
+    },
+    "demoSha256": { "$ref": "#/$defs/sha256" },
+    "snapshotSha256": { "$ref": "#/$defs/sha256" },
+    "validationReportSha256": { "$ref": "#/$defs/sha256" },
+    "pluginBuild": {
+      "type": "object", "additionalProperties": false, "required": ["pluginVersion", "bundleSha256"],
+      "properties": {
+        "pluginVersion": { "type": "string", "minLength": 1 },
+        "bundleSha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "host": {
+      "type": "object", "additionalProperties": false, "required": ["version", "exeSha256"],
+      "properties": {
+        "version": { "type": "string", "minLength": 1 },
+        "exeSha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "runConfiguration": { "$ref": "urn:krate-demo:run-configuration:v1" },
+    "runConfigurationSha256": { "$ref": "#/$defs/sha256" },
+    "outcome": { "enum": ["completed", "failed", "aborted"] },
+    "category": { "$ref": "#/$defs/category" },
+    "reason": { "type": ["string", "null"] },
+    "startedAt": { "$ref": "#/$defs/timestamp" },
+    "endedAt": { "$ref": "#/$defs/timestamp" },
+    "entry": {
+      "type": "object", "additionalProperties": false, "required": ["resetVerified", "baselineSha256", "parameters", "state"],
+      "properties": {
+        "resetVerified": { "type": "boolean" },
+        "baselineSha256": { "$ref": "#/$defs/sha256" },
+        "presetId": { "type": "string", "minLength": 1 },
+        "parameters": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["parameterId", "value"],
+            "properties": { "parameterId": { "type": "string", "minLength": 1 }, "value": { "type": "number" } }
+          }
+        },
+        "state": {
+          "type": ["object", "null"], "additionalProperties": false, "required": ["sha256", "component", "controller"],
+          "properties": {
+            "sha256": { "$ref": "#/$defs/sha256" },
+            "component": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/stateBytes" },
+            "controller": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/stateBytes" }
+          }
+        }
+      }
+    },
+    "runTimeStarts": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["parameter", "clearedBy", "value", "valueString", "transitionPath"],
+        "properties": {
+          "parameter": { "type": "string", "minLength": 1 },
+          "clearedBy": { "type": "string", "minLength": 1 },
+          "value": { "type": "number" },
+          "valueString": { "type": "string" },
+          "transitionPath": { "$ref": "#/$defs/pointer" }
+        }
+      }
+    },
+    "uploads": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["index", "actionPaths", "baseMs", "atSample", "result"],
+        "properties": {
+          "index": { "type": "integer", "minimum": 0 },
+          "actionPaths": { "type": "array", "items": { "$ref": "#/$defs/pointer" } },
+          "baseMs": { "type": "number", "minimum": 0 },
+          "atSample": { "$ref": "#/$defs/sample" },
+          "result": {
+            "oneOf": [
+              {
+                "type": "object", "additionalProperties": false,
+                "required": ["accepted", "transitionCount", "firstSample", "lastSample"],
+                "properties": {
+                  "accepted": { "type": "integer", "minimum": 0 },
+                  "transitionCount": { "type": "integer", "minimum": 0 },
+                  "firstSample": { "$ref": "#/$defs/sample" },
+                  "lastSample": { "$ref": "#/$defs/sample" }
+                }
+              },
+              {
+                "type": "object", "additionalProperties": false, "required": ["refused"],
+                "properties": {
+                  "refused": {
+                    "type": "object", "additionalProperties": false, "required": ["name", "message"],
+                    "properties": { "name": { "type": "string", "minLength": 1 }, "message": { "type": "string" } }
+                  }
+                }
+              },
+              { "const": "not_sent" }
+            ]
+          }
+        }
+      }
+    },
+    "take": {
+      "type": ["object", "null"], "additionalProperties": false,
+      "required": ["takeId", "contentStartSample", "wavStartSample", "sampleRate", "blockSize", "startedAt"],
+      "properties": {
+        "takeId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" },
+        "contentStartSample": { "$ref": "#/$defs/sample" },
+        "wavStartSample": { "$ref": "#/$defs/nullableSample" },
+        "sampleRate": { "type": "integer", "minimum": 1 },
+        "blockSize": { "type": "integer", "minimum": 1 },
+        "startedAt": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "actions": { "type": "array", "items": { "$ref": "#/$defs/action" } },
+    "hostSessionNumber": { "type": "integer", "minimum": 1 },
+    "runRecordPath": { "type": "string", "minLength": 1 },
+    "hostEvents": { "type": "array", "items": { "$ref": "#/$defs/hostEvent" } },
+    "capture": { "oneOf": [{ "$ref": "urn:krate-demo:capture-record:v1" }, { "type": "null" }] },
+    "captureRecordPath": { "type": ["string", "null"], "minLength": 1 },
+    "captureLogPath": { "type": ["string", "null"], "minLength": 1 },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["kind", "path", "sha256"],
+        "properties": {
+          "kind": { "enum": ["screen-recording", "plugin-audio"] },
+          "path": { "type": "string", "minLength": 1 },
+          "sha256": { "$ref": "#/$defs/sha256" }
+        }
+      }
+    },
+    "findings": { "type": "array", "items": { "$ref": "#/$defs/runTimeFinding" } },
+    "warnings": { "type": "array", "items": { "$ref": "#/$defs/warning" } },
+    "cleanup": {
+      "type": "object", "additionalProperties": false,
+      "required": ["scheduleCleared", "notesReleased", "captureStopped", "processStopped", "editorClosed", "stateReset",
+        "presentationReset"],
+      "properties": {
+        "scheduleCleared": { "$ref": "#/$defs/cleanupStep" },
+        "notesReleased": { "$ref": "#/$defs/cleanupStep" },
+        "captureStopped": { "$ref": "#/$defs/cleanupStep" },
+        "processStopped": { "$ref": "#/$defs/cleanupStep" },
+        "editorClosed": { "$ref": "#/$defs/cleanupStep" },
+        "stateReset": { "$ref": "#/$defs/cleanupStep" },
+        "presentationReset": { "const": "not_applicable" }
+      }
+    }
+  },
+  "allOf": [{ "$ref": "#/$defs/categoryReason" }],
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "timestamp": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$" },
+    "pointer": { "type": "string", "pattern": "^(?:/[^/]*)*$" },
+    "segmentId": { "type": "string", "maxLength": 48, "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$" },
+    "sample": { "type": "integer", "minimum": 0 },
+    "nullableSample": { "type": ["integer", "null"], "minimum": 0 },
+    "category": {
+      "enum": [null, "validation_failed", "precondition_failed", "entry_state_failed", "action_failed", "capture_failed",
+        "host_failed", "editor_unavailable", "artifact_write_failed", "engine_defect", "aborted", "interrupted"]
+    },
+    "categoryReason": {
+      "type": "object",
+      "description": "DS6: reason is required exactly for the four categories that carry one, from their closed list",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "category": { "const": "precondition_failed" },
+            "reason": {
+              "enum": ["input_not_current", "plugin_build_changed", "bundle_missing", "host_start_failed", "lock_held",
+                "demo_file_changed", "recorder_unavailable", "host_not_realtime", "size_mismatch", "window_off_output",
+                "settle_too_short", "slate_unsupported"]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "category": { "const": "capture_failed" },
+            "reason": {
+              "enum": ["window_not_visible", "recorder_start_timeout", "recorder_exited", "recorder_stalled",
+                "recorder_killed", "frames_dropped", "slate_not_found", "slate_late", "content_uniform", "audio_invalid",
+                "audio_clipped", "output_unreadable", "duration_implausible", "latency_drift", "window_closed",
+                "window_resized", "window_moved", "ui_not_updating"]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "properties": { "category": { "const": "host_failed" }, "reason": { "enum": ["crashed", "hung", "killed"] } }
+        },
+        {
+          "type": "object",
+          "properties": { "category": { "const": "editor_unavailable" }, "reason": { "enum": ["open", "close"] } }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "category": {
+              "enum": [null, "validation_failed", "entry_state_failed", "action_failed", "artifact_write_failed",
+                "engine_defect", "aborted", "interrupted"]
+            },
+            "reason": { "const": null }
+          }
+        }
+      ]
+    },
+    "sampleMark": {
+      "type": "object", "additionalProperties": false, "required": ["wallTime", "sample", "absoluteSample"],
+      "properties": {
+        "wallTime": { "$ref": "#/$defs/timestamp" },
+        "sample": { "$ref": "#/$defs/sample" },
+        "absoluteSample": { "$ref": "#/$defs/nullableSample" }
+      }
+    },
+    "action": {
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "type", "timingClass", "cursorMs", "sample", "absoluteSample", "status", "started", "ended"],
+      "properties": {
+        "path": { "$ref": "#/$defs/pointer" },
+        "type": { "type": "string", "minLength": 1 },
+        "timingClass": { "enum": ["fixed", "must_complete", "concurrent", "delayable"] },
+        "cursorMs": { "type": "number", "minimum": 0 },
+        "sample": { "$ref": "#/$defs/sample" },
+        "absoluteSample": { "$ref": "#/$defs/nullableSample" },
+        "status": { "enum": ["ok", "failed", "not_run"] },
+        "started": { "oneOf": [{ "$ref": "#/$defs/sampleMark" }, { "type": "null" }] },
+        "ended": { "$ref": "#/$defs/sampleMark" },
+        "before": {
+          "type": "object", "additionalProperties": false, "required": ["value", "valueString", "source"],
+          "properties": {
+            "value": { "type": "number" },
+            "valueString": { "type": "string" },
+            "source": { "enum": ["read_stopped", "derived"] }
+          }
+        },
+        "after": {
+          "type": "object", "additionalProperties": false, "required": ["value", "valueString", "source", "confirmed"],
+          "properties": {
+            "value": { "type": "number" },
+            "valueString": { "const": null },
+            "source": { "const": "scheduled" },
+            "confirmed": { "type": "boolean" },
+            "readback": {
+              "type": "object", "additionalProperties": false, "required": ["value", "valueString", "source"],
+              "properties": {
+                "value": { "type": "number" },
+                "valueString": { "type": "string" },
+                "source": { "const": "read_after_take" }
+              }
+            }
+          }
+        },
+        "midi": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["type", "note", "velocity", "channel", "sample", "absoluteSample"],
+            "properties": {
+              "type": { "enum": ["noteOn", "noteOff"] },
+              "note": { "type": "integer", "minimum": 0, "maximum": 127 },
+              "velocity": { "type": "number", "minimum": 0, "maximum": 127 },
+              "channel": { "type": "integer", "minimum": 0, "maximum": 15 },
+              "sample": { "$ref": "#/$defs/sample" },
+              "absoluteSample": { "$ref": "#/$defs/nullableSample" }
+            }
+          }
+        },
+        "live": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "issueSample": { "$ref": "#/$defs/sample" },
+            "issuedAt": { "$ref": "#/$defs/timestamp" },
+            "completedAt": { "$ref": "#/$defs/timestamp" },
+            "completionSample": { "$ref": "#/$defs/sample" },
+            "latenessMs": { "type": "number" },
+            "effectiveSample": { "$ref": "#/$defs/sample" },
+            "delayedBy": { "type": "number" }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "type": "object", "properties": { "status": { "const": "not_run" } }, "required": ["status"] },
+          "then": { "type": "object", "properties": { "started": { "type": "null" } } }
+        }
+      ]
+    },
+    "hostEvent": {
+      "description": "The six logged notifications (plan section 3.10 LoggedHostEvent), each with its protocol schema's closed params.",
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false, "required": ["method", "wallTime", "params"],
+          "properties": {
+            "method": { "const": "host.ready" },
+            "wallTime": { "$ref": "#/$defs/timestamp" },
+            "params": { "$ref": "urn:krate-demo:host-protocol:v1:host-ready#/$defs/notification/properties/params" }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["method", "wallTime", "params"],
+          "properties": {
+            "method": { "const": "plugin.edit" },
+            "wallTime": { "$ref": "#/$defs/timestamp" },
+            "params": { "$ref": "urn:krate-demo:host-protocol:v1:plugin-edit#/$defs/notification/properties/params" }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["method", "wallTime", "params"],
+          "properties": {
+            "method": { "const": "plugin.restart" },
+            "wallTime": { "$ref": "#/$defs/timestamp" },
+            "params": { "$ref": "urn:krate-demo:host-protocol:v1:plugin-restart#/$defs/notification/properties/params" }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["method", "wallTime", "params"],
+          "properties": {
+            "method": { "const": "editor.closed" },
+            "wallTime": { "$ref": "#/$defs/timestamp" },
+            "params": { "$ref": "urn:krate-demo:host-protocol:v1:editor-closed#/$defs/notification/properties/params" }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["method", "wallTime", "params"],
+          "properties": {
+            "method": { "const": "host.error" },
+            "wallTime": { "$ref": "#/$defs/timestamp" },
+            "params": { "$ref": "urn:krate-demo:host-protocol:v1:host-error#/$defs/notification/properties/params" }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["method", "wallTime", "params"],
+          "properties": {
+            "method": { "const": "host.exiting" },
+            "wallTime": { "$ref": "#/$defs/timestamp" },
+            "params": { "$ref": "urn:krate-demo:host-protocol:v1:host-exiting#/$defs/notification/properties/params" }
+          }
+        }
+      ]
+    },
+    "cleanupStep": {
+      "type": "object", "additionalProperties": false, "required": ["result", "at"],
+      "properties": {
+        "result": { "enum": ["ok", "failed", "skipped", "not_applicable"] },
+        "at": { "type": ["string", "null"], "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$" },
+        "detail": { "type": "string" }
+      }
+    },
+    "allowed": {
+      "description": "PD9 of Phase 7 (src/validator/findings.ts Allowed): one of four closed shapes.",
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false, "required": ["min", "max"],
+          "properties": { "min": { "type": "number" }, "max": { "type": "number" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["values"],
+          "properties": { "values": { "type": "array" }, "more": { "type": "integer", "minimum": 1 } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["steps"],
+          "properties": {
+            "steps": {
+              "type": "array", "minItems": 1,
+              "items": {
+                "type": "object", "additionalProperties": false, "required": ["value"],
+                "properties": { "name": { "type": "string", "minLength": 1 }, "value": { "type": "number" } }
+              }
+            },
+            "more": { "type": "integer", "minimum": 1 }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["description"],
+          "properties": { "description": { "type": "string", "minLength": 1 } }
+        }
+      ]
+    },
+    "runTimeFinding": {
+      "description": "DS16's finding form for a run-time failure (src/validator/findings.ts RunTimeFinding).",
+      "type": "object", "additionalProperties": false,
+      "required": ["ruleId", "severity", "path", "allowed", "fixHint", "message"],
+      "properties": {
+        "ruleId": { "enum": ["action_failed", "entry_state_failed", "editor_unavailable"] },
+        "severity": { "const": "error" },
+        "path": { "$ref": "#/$defs/pointer" },
+        "value": true,
+        "allowed": { "$ref": "#/$defs/allowed" },
+        "fixHint": { "type": "string", "minLength": 1 },
+        "message": { "type": "string", "minLength": 1 }
+      }
+    },
+    "warning": {
+      "type": "object", "additionalProperties": false, "required": ["name", "message", "segmentId"],
+      "properties": {
+        "name": {
+          "enum": ["notifications_not_suppressed", "editor_unavailable_close", "listener_failed",
+            "recovered_lock_without_record", "promotion_rollback_failed"]
+        },
+        "message": { "type": "string", "minLength": 1 },
+        "segmentId": { "oneOf": [{ "$ref": "#/$defs/segmentId" }, { "type": "null" }] }
+      }
+    }
+  }
+}

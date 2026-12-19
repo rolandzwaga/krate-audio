@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "runId": "20261219T100000Z-a1b2",
+  "pid": 4242,
+  "mode": "full",
+  "segmentIds": [
+    "intro",
+    "filter-sweep"
+  ],
+  "commandLine": [
+    "krate-demo",
+    "run",
+    "C:/demo/project"
+  ],
+  "state": "running",
+  "category": null,
+  "reason": null,
+  "startedAt": "2026-12-19T10:00:00.000Z",
+  "endedAt": null,
+  "demoSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "runConfigurationSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "segments": [
+    {
+      "id": "intro",
+      "index": 0,
+      "outcome": "failed",
+      "category": "action_failed",
+      "reason": null,
+      "attempts": [
+        {
+          "attemptId": "20261219T100000Z-a1b2-0-1",
+          "attempt": 1,
+          "dir": "execution/runs/20261219T100000Z-a1b2/20261219T100000Z-a1b2-0-1",
+          "outcome": "failed",
+          "category": "action_failed",
+          "reason": null,
+          "countsAsRetry": false,
+          "hostSessionNumber": 1,
+          "logPath": null
+        }
+      ]
+    },
+    {
+      "id": "filter-sweep",
+      "index": 1,
+      "outcome": "pending",
+      "category": null,
+      "reason": null,
+      "attempts": []
+    }
+  ],
+  "hostSessions": [
+    {
+      "number": 1,
+      "recordDir": "execution/runs/20261219T100000Z-a1b2/host-1",
+      "endedAt": null,
+      "record": null
+    }
+  ],
+  "forgotten": [],
+  "findings": [
+    {
+      "ruleId": "action_failed",
+      "severity": "error",
+      "path": "/segments/1/actions/2",
+      "allowed": {
+        "description": "completes in time"
+      },
+      "fixHint": "Give the action more room before the next fixed action.",
+      "message": "The preset load did not complete in time."
+    }
+  ],
+  "warnings": [],
+  "exitCode": null
+}

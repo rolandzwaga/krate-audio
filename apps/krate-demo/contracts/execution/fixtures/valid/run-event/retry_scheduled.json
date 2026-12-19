@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "seq": 10,
+  "type": "retry_scheduled",
+  "at": "2026-12-19T10:00:00.000Z",
+  "runId": "20261219T100000Z-a1b2",
+  "segmentId": "intro",
+  "nextAttempt": 2,
+  "category": "capture_failed",
+  "reason": "frames_dropped"
+}

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "seq": 5,
+  "type": "take_started",
+  "at": "2026-12-19T10:00:00.000Z",
+  "runId": "20261219T100000Z-a1b2",
+  "attemptId": "20261219T100000Z-a1b2-0-1",
+  "takeId": "intro.take01",
+  "sampleRate": 48000,
+  "blockSize": 256
+}

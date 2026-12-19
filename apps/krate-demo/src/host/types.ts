@@ -43,6 +43,11 @@ export interface HostSessionOptions {
   readonly clock?: Clock;
   readonly launcher?: HostLauncher;
   readonly env?: NodeJS.ProcessEnv;
+  /**
+   * Every host notification from the first, `host.ready`, on (specs/krate-demo-phase10/plan.md PD3): registered before
+   * the open sequence awaits `host.ready`, which arrives before `openHostSession` resolves. A throw is caught and dropped.
+   */
+  readonly onEvent?: (event: HostEvent) => void;
 }
 
 export interface PluginControl {
@@ -189,6 +194,8 @@ export interface PluginInfo {
     readonly audioOutputs: readonly { readonly name: string; readonly channels: number }[];
     readonly eventInputs: number;
   };
+  /** `plugin.load`'s `tailSamples`, the decimal string as sent (`WirePluginLoadResult.tailSamples`; phase 10 FR-008). */
+  readonly tailSamples: string;
 }
 
 /** One `param.get` reading: the normalized value and the plugin's own display string for it (plan section 3.18). */

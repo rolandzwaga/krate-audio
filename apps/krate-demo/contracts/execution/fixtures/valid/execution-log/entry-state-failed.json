@@ -1,0 +1,215 @@
+{
+  "schemaVersion": 1,
+  "runId": "20261219T100000Z-a1b2",
+  "attemptId": "20261219T100000Z-a1b2-0-1",
+  "attempt": 1,
+  "segment": {
+    "id": "intro",
+    "index": 0,
+    "path": "/segments/0"
+  },
+  "demoSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "snapshotSha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "validationReportSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "pluginBuild": {
+    "pluginVersion": "1.2.0",
+    "bundleSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "host": {
+    "version": "0.1.0",
+    "exeSha256": "2222222222222222222222222222222222222222222222222222222222222222"
+  },
+  "runConfiguration": {
+    "schemaVersion": 1,
+    "process": {
+      "sampleRate": 48000,
+      "blockSize": 256,
+      "channels": "stereo"
+    },
+    "capture": {
+      "videoSize": {
+        "width": 1280,
+        "height": 720
+      },
+      "frameRate": 60,
+      "holdMs": 500
+    },
+    "seeds": [
+      {
+        "relativePath": "settings/editor.json",
+        "content": "{\"lastOpened\":0}",
+        "sessionStartKeys": [
+          "lastOpened"
+        ]
+      }
+    ],
+    "zoomSeed": {
+      "relativePath": "settings/zoom.json",
+      "key": "zoom",
+      "steps": [
+        1,
+        1.25,
+        1.5,
+        2
+      ]
+    },
+    "retries": 1,
+    "audibleWindowMs": 250
+  },
+  "runConfigurationSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "outcome": "failed",
+  "category": "entry_state_failed",
+  "reason": null,
+  "startedAt": "2026-12-19T10:01:00.000Z",
+  "endedAt": "2026-12-19T10:01:30.000Z",
+  "entry": {
+    "resetVerified": true,
+    "baselineSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "parameters": [
+      {
+        "parameterId": "filter.cutoff",
+        "value": 0.25
+      }
+    ],
+    "state": null
+  },
+  "runTimeStarts": [],
+  "uploads": [],
+  "take": null,
+  "actions": [
+    {
+      "path": "/segments/0/actions/0",
+      "type": "midi",
+      "timingClass": "fixed",
+      "cursorMs": 0,
+      "sample": 0,
+      "absoluteSample": null,
+      "status": "not_run",
+      "started": null,
+      "ended": {
+        "wallTime": "2026-12-19T10:01:01.000Z",
+        "sample": 0,
+        "absoluteSample": null
+      }
+    }
+  ],
+  "hostSessionNumber": 1,
+  "runRecordPath": "execution/runs/20261219T100000Z-a1b2/run-record.json",
+  "hostEvents": [
+    {
+      "method": "host.ready",
+      "wallTime": "2026-12-19T10:00:30.000Z",
+      "params": {
+        "hostVersion": "0.1.0",
+        "pid": 12345,
+        "capabilities": {
+          "hostVersion": "0.1.0",
+          "methods": [
+            "host.capabilities",
+            "host.ping",
+            "plugin.load",
+            "plugin.unload",
+            "plugin.listParameters",
+            "process.configure",
+            "process.start",
+            "process.stop",
+            "process.stats",
+            "param.set",
+            "param.get",
+            "schedule.upload",
+            "schedule.clear",
+            "transport.panic",
+            "preset.load",
+            "state.capture",
+            "state.apply",
+            "state.reset",
+            "editor.open",
+            "editor.close",
+            "window.focus",
+            "window.setContentScale",
+            "window.setSize",
+            "window.info",
+            "window.setTheme",
+            "host.shutdown"
+          ],
+          "midi": {
+            "supported": [
+              "noteOn",
+              "noteOff"
+            ],
+            "unsupported": [
+              "controlChange",
+              "pitchBend"
+            ]
+          },
+          "sampleRates": [
+            44100,
+            48000,
+            88200,
+            96000,
+            176400,
+            192000
+          ],
+          "blockSize": {
+            "min": 32,
+            "max": 4096
+          },
+          "pacing": [
+            "realtime",
+            "unpaced"
+          ],
+          "presentation": {
+            "rung": 1
+          }
+        }
+      }
+    }
+  ],
+  "capture": null,
+  "captureRecordPath": null,
+  "captureLogPath": null,
+  "artifacts": [],
+  "findings": [
+    {
+      "ruleId": "entry_state_failed",
+      "severity": "error",
+      "path": "/segments/0/entry/parameters/filter.cutoff",
+      "value": 0.25,
+      "allowed": {
+        "min": 0,
+        "max": 1
+      },
+      "fixHint": "Check the entry parameter against the plugin metadata.",
+      "message": "The entry parameter did not read back."
+    }
+  ],
+  "warnings": [],
+  "cleanup": {
+    "scheduleCleared": {
+      "result": "not_applicable",
+      "at": null
+    },
+    "notesReleased": {
+      "result": "ok",
+      "at": "2026-12-19T10:01:01.000Z"
+    },
+    "captureStopped": {
+      "result": "not_applicable",
+      "at": null
+    },
+    "processStopped": {
+      "result": "ok",
+      "at": "2026-12-19T10:01:01.100Z"
+    },
+    "editorClosed": {
+      "result": "skipped",
+      "at": null
+    },
+    "stateReset": {
+      "result": "failed",
+      "at": "2026-12-19T10:01:01.200Z",
+      "detail": "state hash differs from the baseline"
+    },
+    "presentationReset": "not_applicable"
+  }
+}

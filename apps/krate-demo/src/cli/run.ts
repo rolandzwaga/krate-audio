@@ -5,20 +5,26 @@ import { exportPackCommand } from './export-pack.ts';
 import { HELP_TEXT, packageVersion } from './help.ts';
 import { initCommand } from './init.ts';
 import { metadataCommand } from './metadata.ts';
-import { runGateCommand } from './run-gate.ts';
+import { runRunCommand } from './run-command.ts';
+import type { LineSource, SignalSeam } from './run-command.ts';
 import { statusCommand } from './status.ts';
 import { isStubName, stubLine } from './stubs.ts';
 import { parseCommand, TOP_USAGE, UsageError } from './usage.ts';
 import { validateCommand } from './validate.ts';
 import type { CommandName } from './usage.ts';
 
-export type ExitCode = 0 | 1 | 2 | 3;
+// 3 stays for the other stubs; run never returns it. 4, 5 and 6 are run's (Phase 10 FR-062, PD12).
+export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 export interface CliIo {
   readonly cwd: string;
   readonly env: NodeJS.ProcessEnv;
   readonly stdout: (text: string) => void;
   readonly stderr: (text: string) => void;
+  /** run's stdin line commands (Phase 10 PD13); only main.ts binds stdin. */
+  readonly stdinLines?: () => LineSource;
+  /** run's SIGINT / SIGBREAK seam (PD13); unset means process signals. */
+  readonly signals?: SignalSeam;
 }
 
 async function runCommand(sub: Exclude<CommandName, 'metadata' | 'validate' | 'run' | 'export-pack'>, args: readonly string[], io: CliIo): Promise<ExitCode> {
@@ -64,7 +70,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<ExitCo
   if (first === 'metadata') return metadataCommand(rest, io);
   if (first === 'export-pack') return exportPackCommand(rest, io);
   if (first === 'validate') return validateCommand(rest, io);
-  if (first === 'run') return runGateCommand(rest, io);
+  if (first === 'run') return runRunCommand(rest, io);
 
   let problem: string;
   if (first === '--help' || first === '--version') problem = `unexpected argument '${rest[0] ?? ''}'`;

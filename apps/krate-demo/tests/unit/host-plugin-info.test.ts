@@ -115,7 +115,10 @@ describe('host adapter: pluginInfo() and getParameterDisplay() (FR-021)', () => 
 
   it('pluginInfo returns the plugin.load result as sent', async () => {
     const { host } = await openSession();
-    expect(host.pluginInfo()).toStrictEqual({ classInfo: CLASS_INFO, parameterCount: PARAMETER_COUNT, buses: BUSES });
+    // FR-008 (specs/krate-demo-phase10): the tail length is kept as sent, a decimal string.
+    expect(host.pluginInfo()).toStrictEqual({
+      classInfo: CLASS_INFO, parameterCount: PARAMETER_COUNT, buses: BUSES, tailSamples: '128',
+    });
   });
 
   it('getParameterDisplay returns value and valueString', async () => {
@@ -154,6 +157,7 @@ describe('host adapter: pluginInfo() and getParameterDisplay() (FR-021)', () => 
         readonly audioOutputs: readonly { readonly name: string; readonly channels: number }[];
         readonly eventInputs: number;
       };
+      readonly tailSamples: string;
     }>();
     expectTypeOf<ParameterDisplay>().toEqualTypeOf<{ readonly value: number; readonly valueString: string }>();
     // `VstParamId` is a branded number, so the exact shapes above (plain `number` everywhere) exclude it.

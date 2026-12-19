@@ -20,9 +20,14 @@ export interface Finding {
 
 export interface ReviewItem extends Finding { readonly severity: 'review'; readonly narrationId: string; readonly reason?: string }
 
-/** DS16's finding form for a run-time failure (DS9): outside the registry, so the validator cannot emit it. */
+/**
+ * DS16's finding form for a run-time failure (DS9): outside the registry, so the validator cannot emit it. Phase 10 adds
+ * `entry_state_failed` (specs/krate-demo-phase10/plan.md section 3.9; FR-037, R10) and `editor_unavailable` (FR-071:
+ * the finding at `/segments/<i>` carrying the host error's name and message).
+ */
 export interface RunTimeFinding {
-  readonly ruleId: 'action_failed'; readonly severity: 'error'; readonly path: string; readonly value?: unknown;
+  readonly ruleId: 'action_failed' | 'entry_state_failed' | 'editor_unavailable'; readonly severity: 'error';
+  readonly path: string; readonly value?: unknown;
   readonly allowed: Allowed; readonly fixHint: string; readonly message: string;
 }
 

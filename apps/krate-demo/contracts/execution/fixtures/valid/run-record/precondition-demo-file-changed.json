@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "runId": "20261219T100000Z-a1b2",
+  "pid": 4242,
+  "mode": "full",
+  "segmentIds": [
+    "intro"
+  ],
+  "commandLine": [
+    "krate-demo",
+    "run",
+    "C:/demo/project"
+  ],
+  "state": "failed",
+  "category": "precondition_failed",
+  "reason": "demo_file_changed",
+  "startedAt": "2026-12-19T10:00:00.000Z",
+  "endedAt": "2026-12-19T10:05:00.000Z",
+  "demoSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "runConfigurationSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "segments": [
+    {
+      "id": "intro",
+      "index": 0,
+      "outcome": "not_run",
+      "category": null,
+      "reason": null,
+      "attempts": []
+    }
+  ],
+  "hostSessions": [],
+  "forgotten": [],
+  "findings": [],
+  "warnings": [],
+  "exitCode": 6
+}
