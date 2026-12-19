@@ -1,0 +1,137 @@
+{
+  "dir": "F:/tmp/krate-demo-phase9/lane-c9-png",
+  "pngs": [
+    {
+      "plugin": "fixture",
+      "takeId": "c9-fixture-1",
+      "atSeconds": 0.513,
+      "exit": 0,
+      "error": null,
+      "path": "F:/tmp/krate-demo-phase9/lane-c9-png/fixture/c9-fixture-1-1.png",
+      "exists": true,
+      "bytes": 5718,
+      "sha256": "8bd2b8a3a1c9a461743ec5ed0522aef6fb8a6c628b96af4cd26d3c721e935d0c"
+    },
+    {
+      "plugin": "fixture",
+      "takeId": "c9-fixture-1",
+      "atSeconds": 1.538,
+      "exit": 0,
+      "error": null,
+      "path": "F:/tmp/krate-demo-phase9/lane-c9-png/fixture/c9-fixture-1-2.png",
+      "exists": true,
+      "bytes": 5718,
+      "sha256": "8bd2b8a3a1c9a461743ec5ed0522aef6fb8a6c628b96af4cd26d3c721e935d0c"
+    },
+    {
+      "plugin": "fixture",
+      "takeId": "c9-fixture-1",
+      "atSeconds": 2.563,
+      "exit": 0,
+      "error": null,
+      "path": "F:/tmp/krate-demo-phase9/lane-c9-png/fixture/c9-fixture-1-3.png",
+      "exists": true,
+      "bytes": 5742,
+      "sha256": "860d93122ee2d31b6d2c67792f763a8cc40e163189d5d8c23da41e9fc71f3b68"
+    },
+    {
+      "plugin": "fixture",
+      "takeId": "c9-fixture-1",
+      "atSeconds": 3.588,
+      "exit": 0,
+      "error": null,
+      "path": "F:/tmp/krate-demo-phase9/lane-c9-png/fixture/c9-fixture-1-4.png",
+      "exists": true,
+      "bytes": 5718,
+      "sha256": "8bd2b8a3a1c9a461743ec5ed0522aef6fb8a6c628b96af4cd26d3c721e935d0c"
+    },
+    {
+      "plugin": "fixture",
+      "takeId": "c9-fixture-1",
+      "atSeconds": 4.612,
+      "exit": 0,
+      "error": null,
+      "path": "F:/tmp/krate-demo-phase9/lane-c9-png/fixture/c9-fixture-1-5.png",
+      "exists": true,
+      "bytes": 5718,
+      "sha256": "8bd2b8a3a1c9a461743ec5ed0522aef6fb8a6c628b96af4cd26d3c721e935d0c"
+    },
+    {
+      "plugin": "fixture",
+      "takeId": "c9-fixture-1",
+      "atSeconds": 5.638,
+      "exit": 0,
+      "error": null,
+      "path": "F:/tmp/krate-demo-phase9/lane-c9-png/fixture/c9-fixture-1-6.png",
+      "exists": true,
+      "bytes": 4305,
+      "sha256": "1c667dfde60a0ce5fef9cb54a7367ff08de50c59b3856c35efb3ab0f9c04687f"
+    },
+    {
+      "plugin": "profundum",
+      "takeId": "c9-profundum-1",
+      "atSeconds": 0.508,
+      "exit": 0,
+      "error": null,
+      "path": "F:/tmp/krate-demo-phase9/lane-c9-png/profundum/c9-profundum-1-1.png",
+      "exists": true,
+      "bytes": 38269,
+      "sha256": "088d52757c2fc4d1199f9d9db68d6b7232d60ab05797bf08e50c4828bbbd88a6"
+    },
+    {
+      "plugin": "profundum",
+      "takeId": "c9-profundum-1",
+      "atSeconds": 1.525,
+      "exit": 0,
+      "error": null,
+      "path": "F:/tmp/krate-demo-phase9/lane-c9-png/profundum/c9-profundum-1-2.png",
+      "exists": true,
+      "bytes": 38269,
+      "sha256": "088d52757c2fc4d1199f9d9db68d6b7232d60ab05797bf08e50c4828bbbd88a6"
+    },
+    {
+      "plugin": "profundum",
+      "takeId": "c9-profundum-1",
+      "atSeconds": 2.542,
+      "exit": 0,
+      "error": null,
+      "path": "F:/tmp/krate-demo-phase9/lane-c9-png/profundum/c9-profundum-1-3.png",
+      "exists": true,
+      "bytes": 39413,
+      "sha256": "bd6dd3d8adfbe66f566a245e559380fe09cb0b9d922c6e35b865b31bf65afbfa"
+    },
+    {
+      "plugin": "profundum",
+      "takeId": "c9-profundum-1",
+      "atSeconds": 3.558,
+      "exit": 0,
+      "error": null,
+      "path": "F:/tmp/krate-demo-phase9/lane-c9-png/profundum/c9-profundum-1-4.png",
+      "exists": true,
+      "bytes": 39362,
+      "sha256": "42f9adac11eaa3be6c0e744681440371418f7612d44c37d6182faa88df59b444"
+    },
+    {
+      "plugin": "profundum",
+      "takeId": "c9-profundum-1",
+      "atSeconds": 4.575,
+      "exit": 0,
+      "error": null,
+      "path": "F:/tmp/krate-demo-phase9/lane-c9-png/profundum/c9-profundum-1-5.png",
+      "exists": true,
+      "bytes": 39508,
+      "sha256": "988f31f810726f26d37450992f987abe0b8eeb74a6e8ca7d8707669f4269e8a7"
+    },
+    {
+      "plugin": "profundum",
+      "takeId": "c9-profundum-1",
+      "atSeconds": 5.592,
+      "exit": 0,
+      "error": null,
+      "path": "F:/tmp/krate-demo-phase9/lane-c9-png/profundum/c9-profundum-1-6.png",
+      "exists": true,
+      "bytes": 10748,
+      "sha256": "28519647bac1a4b1e5c4fe4108aa780cc3ecabb57fc9992941fecb8d713f03e2"
+    }
+  ]
+}

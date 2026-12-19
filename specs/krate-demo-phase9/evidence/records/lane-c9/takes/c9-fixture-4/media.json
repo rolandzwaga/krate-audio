@@ -1,0 +1,26 @@
+{
+  "video": {
+    "path": "F:/tmp/krate-demo-phase9/capture-desktop/takes/c9-fixture-4/video.mkv",
+    "exists": true,
+    "bytes": 408254,
+    "sha256": "5d838729da2c01a9d8c56d006c0203d631dfaf20f2bc82cf8bfac37853bf6528"
+  },
+  "wav": {
+    "path": "F:/tmp/krate-demo-phase9/capture-desktop/takes/c9-fixture-4/audio.wav",
+    "exists": true,
+    "bytes": 2486330,
+    "sha256": "557f252b3f7e794bffa554b7cdc7194e8da003893f05d75229c39cfb5185c4d0"
+  },
+  "recorded": {
+    "video": {
+      "path": "F:\\tmp\\krate-demo-phase9\\capture-desktop\\takes\\c9-fixture-4\\video.mkv",
+      "bytes": 408254,
+      "sha256": "5d838729da2c01a9d8c56d006c0203d631dfaf20f2bc82cf8bfac37853bf6528"
+    },
+    "wav": {
+      "path": "F:\\tmp\\krate-demo-phase9\\capture-desktop\\takes\\c9-fixture-4\\audio.wav",
+      "bytes": 2486330,
+      "sha256": "557f252b3f7e794bffa554b7cdc7194e8da003893f05d75229c39cfb5185c4d0"
+    }
+  }
+}
