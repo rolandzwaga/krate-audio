@@ -1,0 +1,16 @@
+{
+  "path": "F:/tmp/krate-demo-phase9/capture-desktop/takes/c9-profundum-2/take-log.jsonl",
+  "exists": true,
+  "bytes": 7219,
+  "sha256": "621ba1c7f35b9bd24401f8d505d21cee8b5099e58a36c505698b3acb88a0dd93",
+  "lines": 24,
+  "linesByType": {
+    "state": 4,
+    "window": 2,
+    "tool": 1,
+    "progress": 12,
+    "host_event": 2,
+    "slate_position": 2,
+    "stderr_tail": 1
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "takeId": "c9-fixture-1",
+  "stepSample": 164318,
+  "sampleRate": 48000,
+  "preRollOffsetMs": -198.1875,
+  "threshold": 0,
+  "changeTolerance": 2,
+  "candidates": {
+    "first": 179,
+    "last": 223
+  },
+  "audio": {
+    "ok": true,
+    "sample": 164122,
+    "levelBefore": 0.01391942477803566,
+    "levelAfter": 0.0556776991121436,
+    "midpoint": 0.03479856194508963,
+    "windowFrames": 48
+  },
+  "video": {
+    "ok": true,
+    "frame": 194,
+    "videoMs": 3233,
+    "diff": 3938
+  },
+  "delta": {
+    "audioMs": 3419.2083333333335,
+    "videoMs": 3233,
+    "correctedVideoMs": 3431.1875,
+    "deltaMs": 11.979166666666515,
+    "lowerMs": -16.666666666666668,
+    "upperMs": 116.66666666666667,
+    "pass": true
+  }
+}

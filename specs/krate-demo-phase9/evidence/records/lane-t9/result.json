@@ -1,0 +1,153 @@
+{
+  "script": "specs/krate-demo-phase9/evidence/lane-t9-cpu.mjs",
+  "command": "node specs/krate-demo-phase9/evidence/lane-t9-cpu.mjs",
+  "task": "T019 (lane T9; spec SC-015; plan §10 row T9)",
+  "covers": [
+    "SC-015"
+  ],
+  "case": "KrateDemoHost_RealtimePacingBound",
+  "tree": "build/krate-demo-probes",
+  "startedAt": "2026-12-19T09:40:07.216Z",
+  "pass": true,
+  "failedStep": null,
+  "reason": null,
+  "environment": {
+    "cmake": "cmake version 3.31.3",
+    "pwsh": "PowerShell 7.6.11",
+    "installLines": {
+      "VSTWORK_COPY_TO_VST3_FOLDER:BOOL=OFF": 988,
+      "VSTWORK_INSTALL_PRESETS:BOOL=OFF": 991
+    },
+    "generator": "Visual Studio 17 2022",
+    "head": "47a2147e4f2bb14e381001cbd60d7ba07784a3c3",
+    "phaseBase": "94d99fde0641214a4af7a495d4bbc4a1dd234d98",
+    "cpu": "13th Gen Intel(R) Core(TM) i9-13900HX",
+    "windows": "Microsoft Windows NT 10.0.26200.0",
+    "node": "v24.23.0",
+    "logicalCpus": 32,
+    "exe": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe",
+      "mtime": "2026-12-19T01:02:45.117Z",
+      "bytes": 6745600,
+      "sha256": "c7dedd2c021a096933e27d27f07c438d9243d7b7007d377661a7e07625cf9238"
+    }
+  },
+  "laneB9": {
+    "record": "specs/krate-demo-phase9/evidence/records/lane-b9/result.json",
+    "head": "47a2147e4f2bb14e381001cbd60d7ba07784a3c3",
+    "phaseBase": "94d99fde0641214a4af7a495d4bbc4a1dd234d98",
+    "binaries": {
+      "krateDemoHost": {
+        "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+        "sha256": "a4c9332a4cb25e2d82e70641708175b4ef142e4b9797dcc94b5043defec843b4"
+      },
+      "krateDemoHostTests": {
+        "path": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe",
+        "sha256": "c7dedd2c021a096933e27d27f07c438d9243d7b7007d377661a7e07625cf9238"
+      },
+      "fixture": {
+        "path": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/x86_64-win/KrateDemoFixture.vst3",
+        "sha256": "eb4bb5db3244e1779ae9937fc357391e2780fc116470eb54173cc14ea8c9362e"
+      },
+      "profundum": {
+        "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
+        "sha256": "71782e498d648de975718afc6f75b63836e3bed13d58832f7eed0cd8cb9bbb7e"
+      }
+    }
+  },
+  "checks": [
+    {
+      "name": "check-1",
+      "command": [
+        "node",
+        "tools/run-cpu-tests.js",
+        "--check",
+        "--no-long",
+        "--bin",
+        "build/krate-demo-probes/bin/Release",
+        "--base",
+        "94d99fde0641214a4af7a495d4bbc4a1dd234d98",
+        "krate_demo_host_tests"
+      ],
+      "exit": 0,
+      "verdict": "READY",
+      "selection": [
+        "KrateDemoHost_RealtimePacingBound",
+        "KrateDemoHostProfundum_RealtimePacingBound"
+      ],
+      "log": "specs/krate-demo-phase9/evidence/records/lane-t9/lane-t9-check-1.log",
+      "wallS": 15.638
+    }
+  ],
+  "builds": [],
+  "idleWaits": [],
+  "attempts": [
+    {
+      "attempt": 1,
+      "startedAt": "2026-12-19T09:40:43.036Z",
+      "route": "pin-perf-cores (the runner's selection names the hidden Profundum case or is unknown; see the header)",
+      "pinPerfCores": {
+        "command": [
+          "pwsh",
+          "-NoProfile",
+          "-File",
+          "tools/pin-perf-cores.ps1",
+          "-Exe",
+          "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe",
+          "-InputFile",
+          "C:\\Users\\scab\\AppData\\Local\\Temp\\lane-t9-TPAL6c\\cases.txt"
+        ],
+        "caseFileContent": "\"KrateDemoHost_RealtimePacingBound\"",
+        "exit": 0,
+        "log": "specs/krate-demo-phase9/evidence/records/lane-t9/lane-t9-run-1-pin-perf-cores.log",
+        "wallS": 61.786
+      },
+      "resultLines": 1,
+      "selection": [
+        "KrateDemoHost_RealtimePacingBound"
+      ],
+      "exit": 0,
+      "pinLine": "pin-perf-cores: performance-core mask 0xFFFF",
+      "catchSummary": "All tests passed (20 assertions in 1 test case)",
+      "record": {
+        "bars": {
+          "blocks": 11250,
+          "lastBlockLatenessMs": 50,
+          "maxLatenessMs": 50,
+          "medianLatenessMs": 1,
+          "p99LatenessMs": 20,
+          "skippedBlocks": 0
+        },
+        "blockSize": 256,
+        "blocks": 11250,
+        "case": "KrateDemoHost_RealtimePacingBound",
+        "droppedLogRecords": 0,
+        "lastBlockLatenessMs": 0.15473399999999998,
+        "lastBlockLatenessNs": 154734,
+        "lateBlocks": 35,
+        "maxLatenessMs": 20.962867,
+        "maxLatenessNs": 20962867,
+        "medianLatenessMs": 0.41128299999999995,
+        "medianLatenessNs": 411283,
+        "p99LatenessMs": 2.120934,
+        "p99LatenessNs": 2120934,
+        "pacing": "realtime",
+        "pass": true,
+        "reached": true,
+        "sampleRate": 48000,
+        "seconds": 60,
+        "skippedBlocks": 0,
+        "transportMismatches": 0
+      },
+      "caseRan": true,
+      "failures": [],
+      "pass": true,
+      "finishedAt": "2026-12-19T09:41:44.825Z"
+    }
+  ],
+  "runnerSelectsProfundum": true,
+  "caseRan": true,
+  "wallClockS": 97.608,
+  "finishedAt": "2026-12-19T09:41:44.825Z",
+  "lastLine": "lane-t9-cpu: PASS KrateDemoHost_RealtimePacingBound | records specs/krate-demo-phase9/evidence/records/lane-t9"
+}

@@ -1,0 +1,15 @@
+{
+  "path": "F:/tmp/krate-demo-phase9/capture-desktop/takes/c9-host-kill/take-log.jsonl",
+  "exists": true,
+  "bytes": 4281,
+  "sha256": "b8513409a9a8a11043bd6c9d906388b1c6e0772432c91940e3786d537ddc2a66",
+  "lines": 13,
+  "linesByType": {
+    "state": 3,
+    "window": 1,
+    "tool": 1,
+    "progress": 6,
+    "host_event": 1,
+    "stderr_tail": 1
+  }
+}

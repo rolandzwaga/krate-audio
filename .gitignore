@@ -108,5 +108,7 @@ node_modules/
 /specs/krate-demo*/evidence/records/sc001-listing-*.json
 # Krate Demo lane P system listings: the same kind as the SC-001 listings, kept local (user, 2026-12-16)
 /specs/krate-demo/probes/records/P3-07/listings-*.json
+# Krate Demo lane C9 system listings (SC-016): the same kind as the SC-001 listings, kept local; result.json keeps the comparison
+/specs/krate-demo*/evidence/records/lane-*/listing-*.json
 # Krate Demo lane W whole-monitor frames: they show the desktop, kept local (user, 2026-12-17); results.md keeps their hashes
 /specs/krate-demo/probes/records/P3-09/frames/*-whole.png

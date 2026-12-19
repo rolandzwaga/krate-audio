@@ -1,0 +1,164 @@
+[
+  {
+    "takeId": "size-check-fixture",
+    "plugin": "fixture",
+    "sessionDir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-session-MytGAY",
+    "markerPresent": true,
+    "sessionRecord": "F:\\tmp\\krate-demo-phase9\\capture-desktop\\size-checks\\fixture\\host-record\\host-session.json",
+    "outcome": "stopped",
+    "seeds": []
+  },
+  {
+    "takeId": "size-check-profundum",
+    "plugin": "profundum",
+    "sessionDir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-session-v2wifa",
+    "markerPresent": true,
+    "sessionRecord": "F:\\tmp\\krate-demo-phase9\\capture-desktop\\size-checks\\profundum\\host-record\\host-session.json",
+    "outcome": "stopped",
+    "seeds": [
+      {
+        "relativePath": "Krate Audio/Profundum/update_state.json",
+        "sha256Before": "5e55d175e498ddabfa550951228048334c4ef7cc823a2238f99b68b509d32576",
+        "sha256After": "5e55d175e498ddabfa550951228048334c4ef7cc823a2238f99b68b509d32576"
+      }
+    ]
+  },
+  {
+    "takeId": "c9-fixture-1",
+    "plugin": "fixture",
+    "sessionDir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-session-akXUwP",
+    "markerPresent": true,
+    "sessionRecord": "F:\\tmp\\krate-demo-phase9\\capture-desktop\\takes\\c9-fixture-1\\host-record\\host-session.json",
+    "outcome": "stopped",
+    "seeds": []
+  },
+  {
+    "takeId": "c9-fixture-2",
+    "plugin": "fixture",
+    "sessionDir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-session-q5cSC7",
+    "markerPresent": true,
+    "sessionRecord": "F:\\tmp\\krate-demo-phase9\\capture-desktop\\takes\\c9-fixture-2\\host-record\\host-session.json",
+    "outcome": "stopped",
+    "seeds": []
+  },
+  {
+    "takeId": "c9-fixture-3",
+    "plugin": "fixture",
+    "sessionDir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-session-dX5dsT",
+    "markerPresent": true,
+    "sessionRecord": "F:\\tmp\\krate-demo-phase9\\capture-desktop\\takes\\c9-fixture-3\\host-record\\host-session.json",
+    "outcome": "stopped",
+    "seeds": []
+  },
+  {
+    "takeId": "c9-fixture-4",
+    "plugin": "fixture",
+    "sessionDir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-session-sBZfHT",
+    "markerPresent": true,
+    "sessionRecord": "F:\\tmp\\krate-demo-phase9\\capture-desktop\\takes\\c9-fixture-4\\host-record\\host-session.json",
+    "outcome": "stopped",
+    "seeds": []
+  },
+  {
+    "takeId": "c9-fixture-5",
+    "plugin": "fixture",
+    "sessionDir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-session-EXy9CM",
+    "markerPresent": true,
+    "sessionRecord": "F:\\tmp\\krate-demo-phase9\\capture-desktop\\takes\\c9-fixture-5\\host-record\\host-session.json",
+    "outcome": "stopped",
+    "seeds": []
+  },
+  {
+    "takeId": "c9-profundum-1",
+    "plugin": "profundum",
+    "sessionDir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-session-DQugaj",
+    "markerPresent": true,
+    "sessionRecord": "F:\\tmp\\krate-demo-phase9\\capture-desktop\\takes\\c9-profundum-1\\host-record\\host-session.json",
+    "outcome": "stopped",
+    "seeds": [
+      {
+        "relativePath": "Krate Audio/Profundum/update_state.json",
+        "sha256Before": "595966a3fff24ff082aa6b47d8f3082a667d621efc29c100dd9d66f818aa5add",
+        "sha256After": "595966a3fff24ff082aa6b47d8f3082a667d621efc29c100dd9d66f818aa5add"
+      }
+    ]
+  },
+  {
+    "takeId": "c9-profundum-2",
+    "plugin": "profundum",
+    "sessionDir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-session-8MEofd",
+    "markerPresent": true,
+    "sessionRecord": "F:\\tmp\\krate-demo-phase9\\capture-desktop\\takes\\c9-profundum-2\\host-record\\host-session.json",
+    "outcome": "stopped",
+    "seeds": [
+      {
+        "relativePath": "Krate Audio/Profundum/update_state.json",
+        "sha256Before": "0bd306fe3c6eced3d6e033bfda413c9193e4a758120548ab5d4d4e5e7ea42aec",
+        "sha256After": "0bd306fe3c6eced3d6e033bfda413c9193e4a758120548ab5d4d4e5e7ea42aec"
+      }
+    ]
+  },
+  {
+    "takeId": "c9-profundum-3",
+    "plugin": "profundum",
+    "sessionDir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-session-Im8esT",
+    "markerPresent": true,
+    "sessionRecord": "F:\\tmp\\krate-demo-phase9\\capture-desktop\\takes\\c9-profundum-3\\host-record\\host-session.json",
+    "outcome": "stopped",
+    "seeds": [
+      {
+        "relativePath": "Krate Audio/Profundum/update_state.json",
+        "sha256Before": "553bc350b862447ba3abda5ca242be0f8ebe03c6e996c3a36b0655718f78bc68",
+        "sha256After": "553bc350b862447ba3abda5ca242be0f8ebe03c6e996c3a36b0655718f78bc68"
+      }
+    ]
+  },
+  {
+    "takeId": "c9-profundum-4",
+    "plugin": "profundum",
+    "sessionDir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-session-EEEhFY",
+    "markerPresent": true,
+    "sessionRecord": "F:\\tmp\\krate-demo-phase9\\capture-desktop\\takes\\c9-profundum-4\\host-record\\host-session.json",
+    "outcome": "stopped",
+    "seeds": [
+      {
+        "relativePath": "Krate Audio/Profundum/update_state.json",
+        "sha256Before": "3fbb873520bcf942dbf4f2de077cb4c91304e44a5dca12a24be3952d237171f3",
+        "sha256After": "3fbb873520bcf942dbf4f2de077cb4c91304e44a5dca12a24be3952d237171f3"
+      }
+    ]
+  },
+  {
+    "takeId": "c9-profundum-5",
+    "plugin": "profundum",
+    "sessionDir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-session-tV01XK",
+    "markerPresent": true,
+    "sessionRecord": "F:\\tmp\\krate-demo-phase9\\capture-desktop\\takes\\c9-profundum-5\\host-record\\host-session.json",
+    "outcome": "stopped",
+    "seeds": [
+      {
+        "relativePath": "Krate Audio/Profundum/update_state.json",
+        "sha256Before": "aaa1ea8cbe3cafa51653ec752be959f0083e2458d795cfa46bc4807c4acdd986",
+        "sha256After": "aaa1ea8cbe3cafa51653ec752be959f0083e2458d795cfa46bc4807c4acdd986"
+      }
+    ]
+  },
+  {
+    "takeId": "c9-host-kill",
+    "plugin": "fixture",
+    "sessionDir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-session-yKtT3B",
+    "markerPresent": true,
+    "sessionRecord": "F:\\tmp\\krate-demo-phase9\\capture-desktop\\takes\\c9-host-kill\\host-record\\host-session.json",
+    "outcome": "crashed",
+    "seeds": []
+  },
+  {
+    "takeId": "c9-driver-kill",
+    "plugin": "fixture",
+    "sessionDir": "C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-session-K1Gh5z",
+    "markerPresent": true,
+    "sessionRecord": null,
+    "outcome": null,
+    "seeds": []
+  }
+]
