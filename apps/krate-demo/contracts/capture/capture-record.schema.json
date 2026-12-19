@@ -42,9 +42,9 @@
   ],
   "$defs": {
     "category": {
-      "$comment": "FR-053's closed list of 27 take-ending categories.",
+      "$comment": "FR-053's closed list of 26 take-ending categories.",
       "type": "string",
-      "enum": ["recorder_unavailable", "notifications_not_suppressed", "host_not_realtime", "size_mismatch",
+      "enum": ["recorder_unavailable", "host_not_realtime", "size_mismatch",
         "window_off_output", "settle_too_short", "slate_unsupported", "window_not_visible", "recorder_start_timeout",
         "recorder_exited", "recorder_stalled", "recorder_killed", "frames_dropped", "slate_not_found", "slate_late",
         "content_uniform", "audio_invalid", "audio_clipped", "output_unreadable", "duration_implausible",
@@ -110,7 +110,7 @@
         "stallMs": { "type": "number", "minimum": 0 },
         "hostPollMs": { "type": "number", "minimum": 0 },
         "audioFloorDbfs": { "type": "number", "maximum": 0 },
-        "notificationPolicy": { "enum": ["warn", "refuse"] }
+        "notificationPolicy": { "enum": ["warn"] }
       }
     },
     "bars": {

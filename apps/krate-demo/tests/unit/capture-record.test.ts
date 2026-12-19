@@ -150,7 +150,7 @@ const KEYS = {
 
 const ENUMS = {
   category: Object.keys({
-    recorder_unavailable: true, notifications_not_suppressed: true, host_not_realtime: true, size_mismatch: true,
+    recorder_unavailable: true, host_not_realtime: true, size_mismatch: true,
     window_off_output: true, settle_too_short: true, slate_unsupported: true, window_not_visible: true,
     recorder_start_timeout: true, recorder_exited: true, recorder_stalled: true, recorder_killed: true,
     frames_dropped: true, slate_not_found: true, slate_late: true, content_uniform: true, audio_invalid: true,

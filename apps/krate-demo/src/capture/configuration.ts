@@ -59,7 +59,8 @@ const RULES: { readonly [K in keyof Defaulted]: { readonly ok: (v: unknown) => b
   stallMs: { ok: isPositiveInteger, expect: 'a positive integer' },
   hostPollMs: { ok: isPositiveInteger, expect: 'a positive integer' },
   audioFloorDbfs: { ok: (v) => isNumberIn(v, -Number.MAX_VALUE, 0), expect: 'a finite number at most 0' },
-  notificationPolicy: { ok: (v) => v === 'warn' || v === 'refuse', expect: '"warn" or "refuse"' },
+  // FR-025 ruling 2026-12-19: `refuse` is removed (Windows 11 Do Not Disturb is not visible to the query).
+  notificationPolicy: { ok: (v) => v === 'warn', expect: '"warn"' },
 };
 
 function isNumberIn(v: unknown, min: number, max: number): boolean {

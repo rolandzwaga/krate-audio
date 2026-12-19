@@ -12,7 +12,6 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createCaptureController } from '../../src/capture/controller.ts';
-import { CaptureTakeFailed } from '../../src/capture/errors.ts';
 import type { CaptureController } from '../../src/capture/index.ts';
 import { readCaptureRecord } from '../../src/capture/record.ts';
 import type { RecorderLauncher } from '../../src/capture/seams.ts';
@@ -269,16 +268,6 @@ async function startTake(r: Rig, request: TakeRequest = r.request()): Promise<Ta
   return value(r.controller.start(request));
 }
 
-/** A start that fails: the record `CaptureTakeFailed` carries, checked against the file. */
-async function startFails(r: Rig, request: TakeRequest = r.request()): Promise<CaptureRecord> {
-  const settled = await drive(r.controller.start(request));
-  if (settled.ok) throw new Error('expected start to fail; it resolved');
-  expect(settled.error).toBeInstanceOf(CaptureTakeFailed);
-  const record = (settled.error as CaptureTakeFailed).record;
-  expect(readCaptureRecord(r.paths.record)).toEqual(record);
-  return record;
-}
-
 function contentOf(started: TakeStarted, extra: Partial<TakeContent> = {}): TakeContent {
   return { contentEndSample: started.contentStartSample + CONTENT_SAMPLES, markers: [], audibleIntervals: [],
     visibleChanges: [], ...extra };
@@ -351,17 +340,6 @@ afterEach(async () => {
 // ---- SC-020 ------------------------------------------------------------------------------------------------------------
 
 describe('SC-020: notifications that are not suppressed', () => {
-  it('QUNS_ACCEPTS_NOTIFICATIONS under refuse fails the preflight before the recorder and the loop start', async () => {
-    const r = await rig({ tools: { notification: 'QUNS_ACCEPTS_NOTIFICATIONS' } });
-    const record = await startFails(r, r.request({ notificationPolicy: 'refuse' }));
-    expectFailed(record, 'notifications_not_suppressed', 'preflight');
-    expect(check(record, 'preflight').message).toContain('QUNS_ACCEPTS_NOTIFICATIONS');
-    expect(record.notificationState).toBe('QUNS_ACCEPTS_NOTIFICATIONS');
-    expect(r.recorders.recorders).toHaveLength(0);
-    expect(r.methods()).not.toContain('process.configure');
-    expect(r.methods()).not.toContain('process.start');
-  });
-
   it('QUNS_ACCEPTS_NOTIFICATIONS under warn: the take completes and the record carries the warning', async () => {
     const r = await rig({ tools: { notification: 'QUNS_ACCEPTS_NOTIFICATIONS' } });
     const record = await fullTake(r, r.request({ notificationPolicy: 'warn' }));
@@ -372,9 +350,9 @@ describe('SC-020: notifications that are not suppressed', () => {
     expect(record.warnings[0]?.message).toContain('QUNS_ACCEPTS_NOTIFICATIONS');
   });
 
-  it.each(['warn', 'refuse'] as const)('QUNS_QUIET_TIME under %s gives neither a warning nor a failure', async (policy) => {
+  it('QUNS_QUIET_TIME gives neither a warning nor a failure', async () => {
     const r = await rig({ tools: { notification: 'QUNS_QUIET_TIME' } });
-    const record = await fullTake(r, r.request({ notificationPolicy: policy }));
+    const record = await fullTake(r, r.request({ notificationPolicy: 'warn' }));
     expectCompleted(record);
     expect(record.notificationState).toBe('QUNS_QUIET_TIME');
     expect(record.warnings).toEqual([]);
@@ -395,17 +373,6 @@ describe('SC-020: a notification query that fails or times out is unknown, never
       expect(record.warnings[0]?.name).toBe('notifications_not_suppressed');
       expect(record.warnings[0]?.message).toContain('unknown');
       expect(record.warnings[0]?.message).toContain(why[fault]);
-    });
-
-  it.each(['fail', 'timeout'] as const)('a query that does %s under refuse fails the preflight before anything starts',
-    async (fault) => {
-      const r = await rig({ tools: { notification: fault } });
-      const record = await startFails(r, r.request({ notificationPolicy: 'refuse' }));
-      expectFailed(record, 'notifications_not_suppressed', 'preflight');
-      expect(record.notificationState).toBe('unknown');
-      expect(check(record, 'preflight').message).toContain(why[fault]);
-      expect(r.recorders.recorders).toHaveLength(0);
-      expect(r.methods()).not.toContain('process.start');
     });
 
   it('preflight(env) reports the unknown state as a warning, not a pass without one', async () => {

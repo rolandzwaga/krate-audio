@@ -368,7 +368,7 @@ export interface CaptureConfigurationInput {           // FR-020; every member b
   readonly slateLeadMs?: number; readonly holdMs?: number; readonly settleMs?: number; readonly minSettlePairs?: number;
   readonly slateMarginMs?: number; readonly uiResponseMs?: number;
   readonly startTimeoutMs?: number; readonly quitGraceMs?: number; readonly stallMs?: number; readonly hostPollMs?: number;
-  readonly audioFloorDbfs?: number; readonly notificationPolicy?: 'warn' | 'refuse';
+  readonly audioFloorDbfs?: number; readonly notificationPolicy?: 'warn';
 }
 export interface TakeRequest {
   readonly takeId: string;                       // ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$; names the take in the record
@@ -818,7 +818,7 @@ marked):
 }
 ```
 
-`$defs` (each closed): `category` (FR-053's 27 names), `failure {check, category, message}`, `warning {name:
+`$defs` (each closed): `category` (FR-053's 26 names; 27 until the 2026-12-19 ruling removed `notifications_not_suppressed`), `failure {check, category, message}`, `warning {name:
 "notifications_not_suppressed", message}`, `configuration` (section 3.3's members, `videoSize {width, height}`),
 `bars {maxDropRatio, durationTolerance, residualMs, rmsWindowMs, uniformTolerance, changeTolerance, purity}`,
 `tools {ffmpeg {path, version}, ffprobe {path, version}}`, `recorder {args, startDelayMs, exitCode, killed,
