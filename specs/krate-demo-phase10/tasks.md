@@ -301,6 +301,12 @@ No test (a record, not code). From the repository root, before any other task:
    (private; T041 removes it); `validatorFor` at `src/project/schema.ts:17` (private); `RunRecord` at
    `src/host/adapter.ts:141` (private interface); `audibleIntervals` as a member name in `src/capture/` and
    `tests/capture-real/`. Any other hit: STOP AND SURFACE.
+   **Main-loop ruling 2026-12-19 (T001 block):** two more hits are accepted, both module-scoped and harmless:
+   `openSession` as a file-local, non-exported test helper in `tests/host-real/host-real.test.ts`,
+   `tests/unit/host-plugin-info.test.ts`, `tests/unit/metadata-display.test.ts` and
+   `tests/unit/presentation-adapter.test.ts` (none imports `src/engine`); `audibleIntervals` as a member or parameter
+   name in `tests/helpers/capture-frames.ts` and the `tests/unit/capture-*.test.ts` files (no second top-level
+   declaration). Record them in `start.md` "## Name check" with the others.
 Write `start.md` with sections `## Phase base: <40-hex sha>` (the line form `phaseBase()` reads), `## Starting status`
 (fenced), `## Rulings` (Q1 to Q6), `## Tools`, `## Phase tree`, `## Name check` (command, output, the accepted hits),
 `## Date`.
