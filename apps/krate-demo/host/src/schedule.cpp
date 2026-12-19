@@ -1,4 +1,4 @@
-// Krate Demo host: schedule validation (plan §3.12).
+// Krate Demo host: schedule validation (plan §3.12; specs/krate-demo-phase9 PD3 for the slate entry).
 #include "schedule.h"
 
 #include "capacity_ledger.h"
@@ -29,6 +29,8 @@ using nlohmann::json;
 using Result = Outcome<std::unique_ptr<ScheduleBatch>>;
 
 constexpr std::int64_t kMaxSample = std::numeric_limits<std::int64_t>::max();
+constexpr std::int64_t kMinSlateHoldMs = 100;  // FR-030
+constexpr std::int64_t kMaxSlateHoldMs = 5000; // FR-030
 
 std::string entryPath(std::size_t index)
 {
@@ -163,6 +165,12 @@ Outcome<std::unique_ptr<ScheduleBatch>> validateUpload(const nlohmann::json& par
             entry.kind = ScheduleEntry::Kind::NoteOn;
         } else if (kind == "noteOff") {
             entry.kind = ScheduleEntry::Kind::NoteOff;
+        } else if (kind == "slate") {
+            // PD3: a slate is drawn on the open editor; without one the upload is refused before anything else.
+            if (!context.editorOpen)
+                return refuse(HostErrorName::EditorUnavailable, "a slate needs an open editor; none is open",
+                              path + "/kind");
+            entry.kind = ScheduleEntry::Kind::Slate;
         } else {
             return invalidParams(path + "/kind", "unknown entry kind " + std::string(kind));
         }
@@ -207,6 +215,26 @@ Outcome<std::unique_ptr<ScheduleBatch>> validateUpload(const nlohmann::json& par
                               "parameter " + std::to_string(entry.id) + " is not automatable: transition " +
                                   std::to_string(entry.transition) + " gives it more than one entry",
                               path, json{{"transition", entry.transition}});
+        } else if (entry.kind == ScheduleEntry::Kind::Slate) {
+            // PD3: no dump and no event-bus check; slateId and token are 32-bit unsigned, holdMs 100..5000.
+            constexpr std::int64_t kMaxU32 = std::numeric_limits<std::uint32_t>::max();
+            const auto slateIdIt = item.find("slateId");
+            std::int64_t slateId = 0;
+            if (slateIdIt == item.end() || !parseCount(*slateIdIt, kMaxU32, slateId))
+                return invalidParams(path + "/slateId", "slateId must be an integer in 0..4294967295");
+            const auto tokenIt = item.find("token");
+            std::int64_t token = 0;
+            if (tokenIt == item.end() || !parseCount(*tokenIt, kMaxU32, token))
+                return invalidParams(path + "/token", "token must be an integer in 0..4294967295");
+            const auto holdIt = item.find("holdMs");
+            std::int64_t holdMs = 0;
+            if (holdIt == item.end() || !parseInteger(*holdIt, holdMs))
+                return invalidParams(path + "/holdMs", "holdMs must be an integer");
+            if (holdMs < kMinSlateHoldMs || holdMs > kMaxSlateHoldMs)
+                return refuse(HostErrorName::ValueOutOfRange, "holdMs is outside 100..5000", path + "/holdMs");
+            entry.slateId = static_cast<std::uint32_t>(slateId);
+            entry.token = static_cast<std::uint32_t>(token);
+            entry.holdMs = static_cast<std::uint32_t>(holdMs);
         } else {
             if (!dump.hasEventBus)
                 return refuse(HostErrorName::NoEventBus, "the plugin has no event input bus", path + "/kind");
@@ -271,6 +299,16 @@ Outcome<std::unique_ptr<ScheduleBatch>> validateUpload(const nlohmann::json& par
                           std::to_string(context.blockSize) + " consecutive samples",
                       entryPath(*over), json{{"index", *over}, {"limit", limit}});
     }
+
+    // PD3 / FR-030: a slateId is unique within the run, and no two slate holds overlap (in the upload, or against the
+    // slates committed for the run or the start queue).
+    if (const std::optional<std::size_t> duplicate = ledger.firstDuplicateSlateId(entries))
+        return invalidParams(entryPath(*duplicate) + "/slateId",
+                             "slateId " + std::to_string(entries[*duplicate].slateId) + " already used in this run");
+    if (const std::optional<CapacityLedger::SlateConflict> conflict =
+            ledger.firstSlateOverlap(entries, context.sampleRate))
+        return invalidParams(entryPath(conflict->index) + "/sample",
+                             "slate hold overlaps slate " + std::to_string(conflict->otherSlateId));
 
     ledger.commit(entries);
 

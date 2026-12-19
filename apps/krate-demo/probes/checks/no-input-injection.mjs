@@ -1,6 +1,7 @@
 // No input injection under the probes and the Phase 1 lane scripts (specs/krate-demo-phase1 FR-014, SC-002; plan
 // §3.8; task T025), and under the Phase 3 fixture, Presentation API and lane scripts (specs/krate-demo-phase3 plan §6,
-// task T014). Usage: node no-input-injection.mjs [--self-test] [--repo <root>]
+// task T014), and under the Phase 9 orchestrator source, capture tests, host tests and lane scripts (specs/krate-demo-
+// phase9 plan 3.15, task T018). Usage: node no-input-injection.mjs [--self-test] [--repo <root>]
 // Prints each hit as `relPath:line: pattern` and exits 1 on any hit. Node built-ins only.
 // The pattern table and the self-test fixtures are written so they do not match themselves (tasks.md rule 5): names
 // sit inside regex alternations, and fixture texts are joined from fragments.
@@ -9,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { stripComments, scanFiles } from './lib/scan.mjs';
+import { stripComments, scanFiles, walk } from './lib/scan.mjs';
 
 // Roots and their scanned file names (plan §3.8): the whole probe tree, and the lane scripts and records of evidence/.
 export const ROOTS = [
@@ -20,6 +21,13 @@ export const ROOTS = [
   { root: 'apps/krate-demo/fixture-plugin', exts: ['.cpp', '.h', '.mjs', 'CMakeLists.txt'] },
   { root: 'plugins/shared/src/presentation', exts: ['.cpp', '.h'] },
   { root: 'specs/krate-demo-phase3/evidence', exts: ['.js', '.mjs', '.json'] },
+  // Phase 9 (specs/krate-demo-phase9 plan 3.15, FR-063): the orchestrator source, the opt-in desktop capture tests,
+  // the host test code and the Phase 9 lane scripts and records.
+  { root: 'apps/krate-demo/src', exts: ['.ts'] },
+  // `optional`: lib/scan.mjs's walk throws on a missing directory; this root may not exist yet, so it is skipped then.
+  { root: 'apps/krate-demo/tests/capture-real', exts: ['.ts'], optional: true },
+  { root: 'apps/krate-demo/host/tests', exts: ['.cpp', '.h'] },
+  { root: 'specs/krate-demo-phase9/evidence', exts: ['.js', '.mjs', '.json'] },
 ];
 
 const WIN32_MESSAGE_CALL = String.raw`\b(?:PostMessage[AW]?|SendMessage[AW]?|SendNotifyMessage[AW]?)\s*\([^;]*`;
@@ -54,10 +62,23 @@ export const PATTERNS = [
 // One file, one pattern each (FR-014 "Ruling 2026-12-15"): every other pattern still scans the file.
 export const EXEMPTIONS = [
   { relPath: 'apps/krate-demo/probes/capture/window-rect.mjs', pattern: 'node-user32-ffi' }, // read-only window queries
+  { relPath: 'apps/krate-demo/src/capture/win32-query.ts', pattern: 'node-user32-ffi' }, // read-only window queries
 ];
 const exempt = (relPath, pattern) => EXEMPTIONS.some((e) => e.relPath === relPath && e.pattern === pattern);
 
-const langOf = (relPath) => (/\.(?:m|c)?js$/i.test(relPath) ? 'js' : 'other');
+const langOf = (relPath) => (/\.(?:(?:m|c)?js|ts)$/i.test(relPath) ? 'js' : 'other');
+
+// The files of one root as scanFiles returns them. lib/scan.mjs knows no comment syntax for `.ts` (langFor throws),
+// so a `.ts` file is stripped with the js rules, which also cover TypeScript's comments, strings and regex literals.
+function rootFiles(repoRoot, { root, exts, optional }) {
+  const dir = path.resolve(repoRoot, root);
+  if (optional && !fs.existsSync(dir)) return [];
+  if (!exts.includes('.ts')) return scanFiles({ repoRoot, roots: [root], exts });
+  return walk(dir, { exts }).map((file) => {
+    const text = fs.readFileSync(file, 'utf8');
+    return { relPath: path.relative(repoRoot, file).split(path.sep).join('/'), text, code: stripComments(text, 'js') };
+  });
+}
 
 /** Hits in comment-stripped `code` of language `lang` ('js' or anything else), as [{ line, pattern }] in text order. */
 export function findHits(code, lang) {
@@ -74,8 +95,8 @@ export function findHits(code, lang) {
 /** Every hit under the ROOTS of `repoRoot`, as [{ relPath, line, pattern }] in root, file and text order. */
 export function scan({ repoRoot }) {
   const hits = [];
-  for (const { root, exts } of ROOTS) {
-    for (const { relPath, code } of scanFiles({ repoRoot, roots: [root], exts })) {
+  for (const entry of ROOTS) {
+    for (const { relPath, code } of rootFiles(repoRoot, entry)) {
       for (const hit of findHits(code, langOf(relPath))) {
         if (!exempt(relPath, hit.pattern)) hits.push({ relPath, ...hit });
       }
@@ -136,6 +157,18 @@ export const ROOT_CASES = [
     text: j('const lib = koffi.load(\'', 'user', '32\');') },
   { relPath: 'specs/krate-demo-phase3/evidence/clean.mjs', expect: null,
     text: 'import * as rect from \'../../../apps/krate-demo/probes/capture/window-rect.mjs\';' },
+  // Phase 9 roots (specs/krate-demo-phase9 plan 3.15, FR-063, SC-013): one caught case per new root, and a caught
+  // input call inside the one file whose user32 binding is exempt (the exemption covers that one pattern only).
+  { relPath: 'apps/krate-demo/src/capture/caught.ts', expect: 'node-input-package',
+    text: j('import { mouse } from \'@nut', '-tree/nut-js\';') },
+  { relPath: 'apps/krate-demo/tests/capture-real/caught.ts', expect: 'node-user32-ffi',
+    text: j('const lib: unknown = koffi.load(\'', 'user', '32.dll\');') },
+  { relPath: 'apps/krate-demo/host/tests/caught_test.cpp', expect: 'win32-message-button',
+    text: j(postMessage, '(hwnd, WM_', 'LBUTTON', 'DOWN, 0, 0);') },
+  { relPath: 'specs/krate-demo-phase9/evidence/caught.mjs', expect: 'win32-input-call',
+    text: j('const n = ', sendInput, '(1, inputs, size);') },
+  { relPath: 'apps/krate-demo/src/capture/win32-query.ts', expect: 'win32-input-call',
+    text: j('const lib = koffi.load(\'', 'user', '32.dll\');\nconst n: number = ', sendInput, '(1, inputs, size);') },
 ];
 
 function selfTestRoots() {

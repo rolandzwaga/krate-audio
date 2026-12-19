@@ -73,6 +73,8 @@ constexpr std::uint8_t kOriginPlugin = 1;
 constexpr int kLastBlockReadTries = 1000;
 constexpr std::size_t kLiveAckSlots = 64; // FR-031: a power of two; one param.set token waits at a time
 constexpr auto kLiveAckPoll = std::chrono::microseconds{100}; // FR-031: the UI thread's wait step (never the audio's)
+constexpr std::size_t kSlateRingCapacity = 16;  // specs/krate-demo-phase9 PD5: slate signals, audio -> ui
+constexpr std::size_t kSlateRecordSlots = 16;   // PD5's slate log and tasks correction 6's dropped-signal record
 
 // FR-027's default tail-block count.
 std::uint32_t defaultTailBlocks(std::uint32_t tailSamples, const ProcessConfig& config) noexcept
@@ -258,6 +260,15 @@ struct ProcessLoop::Impl {
         // point the block's parameter queues can take, so an applied entry always has a place.
         std::vector<AppliedParam> appliedParams;
         std::size_t appliedParamCount = 0;
+        // PD5: slate signals to the UI thread; the bounded slate log (tests read it after the run) and the slateIds whose
+        // signal the full ring did not take (tasks correction 6). The audio thread writes a slot, then its count
+        // (release), and only while the count is below the array's size: never wrapped. Readers take the count first.
+        std::unique_ptr<SpscRing<SlateSignal>> slates;
+        std::array<SlateSignal, kSlateRecordSlots> slateLog{};
+        std::atomic<std::uint32_t> slateLogCount{0};
+        std::atomic<std::uint32_t> slateLogOverflow{0}; // slate signals of the run the full log did not take
+        std::array<std::uint32_t, kSlateRecordSlots> droppedSlates{};
+        std::atomic<std::uint32_t> droppedSlateCount{0};
         // Audio thread.
         std::uint32_t adopted = 0;  // run slots handed to the cursor
         std::uint32_t slotHint = 0; // the slot the last applied entry came from
@@ -306,6 +317,7 @@ struct ProcessLoop::Impl {
     std::vector<LivePoint> livePending; // PD6: values the full live ring did not take
     std::uint64_t liveAckNext = 0;      // FR-031: the last param.set token handed out
     std::uint32_t watchedUpTo = 0;
+    std::uint64_t unboundSlates = 0; // slate signals popped with no SlateTarget bound (tasks correction 5)
     std::thread audioThread;
     std::unique_ptr<RunResources> res;
     Mirror mirror;
@@ -335,6 +347,7 @@ struct ProcessLoop::Impl {
     std::atomic<std::uint64_t> wavOverflows{0};
     std::atomic<std::uint64_t> logBaseline{0};
     std::atomic<std::uint32_t> latency{0};
+    std::atomic<std::int64_t> runT0Ns_{0}; // PD3 / PD5: the run's paced origin t0, stored by the audio thread (release)
     // The last processed block (FR-144): a seqlock written by the audio thread.
     std::atomic<std::uint32_t> lastSeq{0};
     std::atomic<std::uint32_t> lastRun{0};
@@ -607,6 +620,7 @@ struct ProcessLoop::Impl {
         r->ringBlocks = resolvedWavRingBlocks(config);
         r->ring = std::make_unique<AudioRing>(r->ringBlocks, config.blockSize, r->channels);
         r->live = std::make_unique<SpscRing<LivePoint>>(kLiveRingCapacity);
+        r->slates = std::make_unique<SpscRing<SlateSignal>>(kSlateRingCapacity);
         r->liveAckMask = kLiveAckSlots - 1;
         r->liveAckToken = std::make_unique<std::atomic<std::uint64_t>[]>(kLiveAckSlots);
         r->liveAckBlock = std::make_unique<std::atomic<std::int64_t>[]>(kLiveAckSlots);
@@ -726,6 +740,7 @@ struct ProcessLoop::Impl {
         progress.store(0, std::memory_order_relaxed);
         progressSeen.store(0, std::memory_order_relaxed);
         drainPosted.store(false, std::memory_order_relaxed);
+        runT0Ns_.store(0, std::memory_order_relaxed);
         res = std::move(next);
 
         // The start queue becomes the run's schedule.
@@ -919,6 +934,7 @@ struct ProcessLoop::Impl {
         const RunState state = runState.load();
         if (!final && state != RunState::Running && state != RunState::Stopping)
             return;
+        drainSlates(); // first: a slate is shown as soon as the UI thread learns of it (PD6)
         flushLivePending();
         progressSeen.store(progress.load(std::memory_order_acquire), std::memory_order_release);
 
@@ -968,6 +984,74 @@ struct ProcessLoop::Impl {
     }
 
     // ==============================================================================================================
+    // Slates (UI thread, PD5 / PD6)
+    // ==============================================================================================================
+
+    // PD6: the clock the target stamps a slate with. lastBlockEndSample is the end of the last block the audio thread
+    // published for this run (publishLastBlock), the run's start before its first block.
+    [[nodiscard]] RunClock runClock(const RunResources& r) const noexcept
+    {
+        std::int64_t lastBlockEnd = r.startSample;
+        if (const std::optional<LastBlock> block = readLastBlock(); block.has_value() && block->run == r.run)
+            lastBlockEnd = block->projectTimeSamples + static_cast<std::int64_t>(r.config.blockSize);
+        return RunClock{.run = r.run,
+                        .startSample = r.startSample,
+                        .t0Ns = runT0Ns_.load(std::memory_order_acquire),
+                        .sampleRate = r.config.sampleRate,
+                        .paced = r.config.pacing == ProcessConfig::Pacing::Realtime,
+                        .lastBlockEndSample = lastBlockEnd};
+    }
+
+    // PD5 / PD6: every signal the audio thread published, in order, to the bound SlateTarget; with none bound (tasks
+    // correction 5) each is logged and dropped, and no slate.drawn is sent.
+    void drainSlates()
+    {
+        if (res == nullptr || res->slates == nullptr)
+            return;
+        RunResources& r = *res;
+        SlateSignal signal{};
+        while (r.slates->tryPop(signal)) {
+            if (owner.slateTarget_ == nullptr) {
+                ++unboundSlates;
+                owner.log_.line("slate", json{{"run", signal.run},
+                                              {"slateId", signal.slateId},
+                                              {"scheduledSample", signal.scheduledSample},
+                                              {"reason", "no target"},
+                                              {"unbound", unboundSlates}});
+                continue;
+            }
+            owner.slateTarget_->slateReached(signal, runClock(r));
+        }
+    }
+
+    // The run's slateIds whose signal the full ring did not take (tasks correction 6); complete after the final drain.
+    [[nodiscard]] static std::vector<std::uint32_t> droppedSlatesOf(const RunResources& r)
+    {
+        const std::uint32_t count = r.droppedSlateCount.load(std::memory_order_acquire);
+        return {r.droppedSlates.begin(), r.droppedSlates.begin() + static_cast<std::ptrdiff_t>(count)};
+    }
+
+    // PD6 "Upload" (tasks correction 4): prepareSlate for each slate entry, posted to the UI thread before the batch is
+    // published to the audio thread, so it runs before any drain that carries the slate's signal.
+    void postPrepareSlates(const ScheduleBatch& batch)
+    {
+        std::vector<SlateRequest> requests;
+        for (const ScheduleEntry& entry : batch.entries) {
+            if (entry.kind == ScheduleEntry::Kind::Slate)
+                requests.push_back(SlateRequest{.slateId = entry.slateId, .token = entry.token,
+                                                .holdMs = entry.holdMs, .scheduledSample = entry.sample});
+        }
+        if (requests.empty())
+            return;
+        owner.dispatcher_.post([this, requests = std::move(requests)] {
+            if (owner.slateTarget_ == nullptr)
+                return; // tasks correction 5: nothing to prepare on
+            for (const SlateRequest& request : requests)
+                owner.slateTarget_->prepareSlate(request);
+        });
+    }
+
+    // ==============================================================================================================
     // Stop (ipc / ui request, audio, writer, then this last step on the UI thread)
     // ==============================================================================================================
 
@@ -981,6 +1065,13 @@ struct ProcessLoop::Impl {
         const sync::ThreadRole activeRole = sync::thisThreadRole();
 
         drainOnUi(true); // the final mirror drain; every upload of the run is final now
+
+        // PD6: the run's slates end here, after the final drain. A slate whose signal the full ring did not take is
+        // logged; the target reports it signal_overflow and every other prepared, unreached slate not_reached.
+        if (const std::vector<std::uint32_t> dropped = droppedSlatesOf(r); !dropped.empty())
+            owner.log_.line("slate", json{{"run", r.run}, {"reason", "signal_overflow"}, {"slateIds", dropped}});
+        if (owner.slateTarget_ != nullptr)
+            owner.slateTarget_->runEnded(r.run);
 
         // Live points the run did not reach go to the next start (FR-143).
         LivePoint point;
@@ -1100,6 +1191,8 @@ struct ProcessLoop::Impl {
         context.blockSize = config_.blockSize;
         context.maxPointsPerBlock = config_.maxPointsPerBlock;
         context.maxEventsPerBlock = config_.maxEventsPerBlock;
+        context.editorOpen = owner.slateTarget_ != nullptr && owner.slateTarget_->acceptsSlates(); // PD6
+        context.sampleRate = config_.sampleRate;
         if (acceptingRun_) {
             context.loopSample = loopSampleLocked();
         } else if (starting_ && params.is_object()) {
@@ -1137,6 +1230,7 @@ struct ProcessLoop::Impl {
         for (const std::uint32_t transition : batch->transitionIndices)
             transitions.push_back(transition);
         const std::size_t accepted = batch->entries.size();
+        postPrepareSlates(*batch);
         const std::uint32_t uploadId = placeLocked(std::move(batch));
         return Result::success(json{{"uploadId", uploadId},
                                     {"accepted", accepted},
@@ -1154,6 +1248,7 @@ struct ProcessLoop::Impl {
         if (std::optional<HostError> full = batchLimitLocked())
             return Result::failure(std::move(*full));
         ledger_.commit(batch->entries);
+        postPrepareSlates(*batch);
         return Result::success(placeLocked(std::move(batch)));
     }
 
@@ -1466,6 +1561,32 @@ struct ProcessLoop::Impl {
             pushRecord(record);
             break;
         }
+        case ScheduleEntry::Kind::Slate: {
+            // PD5: the signal to the UI thread, the bounded slate log, one log record; counted applied like a note.
+            // A full ring drops the signal, never the entry: its slateId is recorded for the UI's signal_overflow
+            // report at run end (tasks correction 6).
+            const SlateSignal signal{.run = r.run, .slateId = entry.slateId, .scheduledSample = entry.sample,
+                                     .appliedSample = applied, .block = block};
+            const std::uint32_t logged = r.slateLogCount.load(std::memory_order_relaxed);
+            if (logged < r.slateLog.size()) {
+                r.slateLog[logged] = signal;
+                r.slateLogCount.store(logged + 1, std::memory_order_release);
+            } else {
+                r.slateLogOverflow.fetch_add(1, std::memory_order_relaxed);
+            }
+            if (!r.slates->tryPush(signal)) {
+                const std::uint32_t dropped = r.droppedSlateCount.load(std::memory_order_relaxed);
+                if (dropped < r.droppedSlates.size()) {
+                    r.droppedSlates[dropped] = entry.slateId;
+                    r.droppedSlateCount.store(dropped + 1, std::memory_order_release);
+                }
+            }
+            record.kind = kAudioLogApplySlate;
+            record.id = entry.slateId;
+            pushRecord(record);
+            ok = true;
+            break;
+        }
         }
 
         SlotState* extra = slotStateOf(r, batch);
@@ -1657,6 +1778,7 @@ struct ProcessLoop::Impl {
         const bool paced = c.pacing == ProcessConfig::Pacing::Realtime;
         const sync::ThreadRole role = sync::thisThreadRole();
         const std::int64_t t0 = steadyNowNs();
+        runT0Ns_.store(t0, std::memory_order_release); // PD5: before the first block, so before any slate signal
         bool stopping = false;
         std::uint32_t tailLeft = 0;
 
@@ -1780,6 +1902,11 @@ ProcessLoop::~ProcessLoop()
 void ProcessLoop::bindServer(RpcServer& server) noexcept
 {
     server_ = &server;
+}
+
+void ProcessLoop::bindSlateTarget(SlateTarget* target) noexcept
+{
+    slateTarget_ = target;
 }
 
 Outcome<nlohmann::json> ProcessLoop::configure(PluginSession& session, const ProcessConfig& requested)
@@ -1908,6 +2035,27 @@ nlohmann::json ProcessLoop::lastBlock() const
 std::int64_t ProcessLoop::blockCounter() const noexcept
 {
     return impl_->blocks.load(std::memory_order_acquire);
+}
+
+std::vector<std::uint32_t> ProcessLoop::droppedSlateIds() const
+{
+    if (impl_->res == nullptr)
+        return {};
+    return Impl::droppedSlatesOf(*impl_->res);
+}
+
+std::vector<SlateSignal> ProcessLoop::slateLog() const
+{
+    if (impl_->res == nullptr)
+        return {};
+    const Impl::RunResources& r = *impl_->res;
+    const std::uint32_t count = r.slateLogCount.load(std::memory_order_acquire);
+    return {r.slateLog.begin(), r.slateLog.begin() + static_cast<std::ptrdiff_t>(count)};
+}
+
+std::uint32_t ProcessLoop::slateLogOverflow() const noexcept
+{
+    return impl_->res != nullptr ? impl_->res->slateLogOverflow.load(std::memory_order_relaxed) : 0;
 }
 
 void ProcessLoop::audioMain()

@@ -52,7 +52,35 @@ export interface PluginControl {
   resetToKnownState(): Promise<void>;
 }
 
-export type ScheduleItem = TransitionForm | MidiForm;
+/**
+ * A slate the host draws over the editor (specs/krate-demo-phase9/plan.md section 3.13, FR-030): placed at the upload's
+ * `atSample` (offset 0), shown for `holdMs`, reported by `slate.drawn` under its `slateId`.
+ */
+export type SlateForm = { readonly kind: 'slate'; readonly slateId: number; readonly token: number; readonly holdMs: number };
+
+export type ScheduleItem = TransitionForm | MidiForm | SlateForm;
+
+/** Why a slate was never drawn (plan PD3). */
+export type SlateNotDrawnReason = 'editor_closed' | 'editor_unavailable' | 'not_reached' | 'signal_overflow' | 'compositor_failed';
+
+/**
+ * `slate.drawn`'s `params` (plan PD3, contracts/host-protocol/slate-drawn.schema.json): `ok` true carries both samples on
+ * the run's nominal clock and no reason; `ok` false carries no `drawnSample` and the reason. Never a position.
+ */
+export type SlateDrawn = {
+  readonly slateId: number;
+  readonly run: number;
+  readonly scheduledSample: SampleCount;
+  readonly paced: boolean;
+} & (
+  | { readonly ok: true; readonly drawnSample: SampleCount; readonly removedSample: SampleCount; readonly reason: null }
+  | {
+      readonly ok: false;
+      readonly drawnSample: null;
+      readonly removedSample: SampleCount | null;
+      readonly reason: SlateNotDrawnReason;
+    }
+);
 
 /** `process.configure`'s fields (plan section 3.5), all optional on input; the reply holds every field. */
 export interface ProcessConfiguration {
@@ -178,6 +206,8 @@ export interface HostCapabilities {
   readonly blockSize: { readonly min: number; readonly max: number };
   readonly pacing: readonly ('realtime' | 'unpaced')[];
   readonly presentation: { readonly rung: 1 };
+  /** The slate pattern format the host draws (Phase 9 PD3); absent on a host built before it. */
+  readonly slate?: { readonly version: 1 };
 }
 
 export interface EditorSize { readonly width: number; readonly height: number; readonly contentScale: number }
@@ -249,7 +279,8 @@ export type HostEvent =
   | { readonly method: 'plugin.restart'; readonly params: { readonly flags: number; readonly named: readonly string[]; readonly unhandled: readonly number[] } }
   | { readonly method: 'editor.closed'; readonly params: { readonly byUser: boolean } }
   | { readonly method: 'host.error'; readonly params: { readonly name: string; readonly message: string } }
-  | { readonly method: 'host.exiting'; readonly params: { readonly reason: 'shutdown' | 'stdin_closed' | 'framing_error' } };
+  | { readonly method: 'host.exiting'; readonly params: { readonly reason: 'shutdown' | 'stdin_closed' | 'framing_error' } }
+  | { readonly method: 'slate.drawn'; readonly params: SlateDrawn };
 
 /** The rung-1 window calls the `PresentationAdapter` delegates to (plan section 3.22). */
 export interface HostPresentationPort {

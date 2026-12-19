@@ -55,6 +55,13 @@
           "additionalProperties": false,
           "required": ["rung"],
           "properties": { "rung": { "const": 1 } }
+        },
+        "slate": {
+          "$comment": "The sync slate, as host-capabilities.schema.json (specs/krate-demo-phase9/plan.md PD3): optional.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version"],
+          "properties": { "version": { "const": 1 } }
         }
       }
     },

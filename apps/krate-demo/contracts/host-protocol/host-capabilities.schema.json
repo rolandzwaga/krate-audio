@@ -68,6 +68,13 @@
           "additionalProperties": false,
           "required": ["rung"],
           "properties": { "rung": { "type": "integer", "const": 1 } }
+        },
+        "slate": {
+          "$comment": "The sync slate, version 1 = the pattern format of specs/krate-demo-phase9/plan.md PD2 (FR-033, PD3). Optional: a host built before Phase 9 omits it and the capture controller refuses the take with slate_unsupported.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version"],
+          "properties": { "version": { "const": 1 } }
         }
       }
     }

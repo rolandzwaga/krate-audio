@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:test:capture-record-stub-parent",
+  "$comment": "A test-only parent that embeds the capture record by $ref, the way Phase 10 embeds it in execution-log.json (spec SC-022, FR-066).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["capture"],
+  "properties": {
+    "capture": { "$ref": "urn:krate-demo:capture-record:v1" }
+  }
+}

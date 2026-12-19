@@ -18,7 +18,7 @@ import type { HostProcessLike } from './launcher.ts';
 import { expandMidi } from './midi.ts';
 import type { MidiForm } from './midi.ts';
 import { PROTOCOL_MAJOR } from './protocol.ts';
-import type { HostMethod, WireParams, WireResults } from './protocol.ts';
+import type { HostMethod, WireParams, WireResults, WireSlateEntry } from './protocol.ts';
 import { createSessionDir, removeSessionDir, seedHashes } from './session-dir.ts';
 import type { SeedHash, SessionDir } from './session-dir.ts';
 import { writeSessionRecord } from './session-record.ts';
@@ -43,6 +43,7 @@ import type {
   SampleCount,
   ScheduleItem,
   SeedFile,
+  SlateForm,
   StateBlob,
   StopSummary,
   UploadSummary,
@@ -63,8 +64,17 @@ function isMidiForm(item: ScheduleItem): item is MidiForm {
   return MIDI_KINDS.has(item.kind);
 }
 
+function isSlateForm(item: ScheduleItem): item is SlateForm {
+  return item.kind === 'slate';
+}
+
 function isTransitionForm(item: ScheduleItem): item is TransitionForm {
-  return !isMidiForm(item);
+  return !isMidiForm(item) && !isSlateForm(item);
+}
+
+/** A slate form as its `schedule.upload` entry: at the upload's `baseSample`, offset 0 (Phase 9 plan section 3.13). */
+function slateEntry({ slateId, token, holdMs }: SlateForm): WireSlateEntry {
+  return { sample: 0, kind: 'slate', slateId, token, holdMs };
 }
 
 /** `base + offset` in samples, exact beyond 2^53 (a sample position may be a decimal string, plan section 3.5). */
@@ -475,7 +485,8 @@ class HostSession implements HostAdapter {
       current: async (semanticId) => this.#cache.get(semanticId) ?? (await this.getParameter(semanticId)),
     });
     const notes = expandMidi(items.filter(isMidiForm), { sampleRate });
-    const summary = await this.#call('schedule.upload', { baseSample, entries: [...params, ...notes] });
+    const slates = items.filter(isSlateForm).map(slateEntry);
+    const summary = await this.#call('schedule.upload', { baseSample, entries: [...params, ...notes, ...slates] });
     this.#rememberTargets(transitionForms);
     return summary;
   }

@@ -117,6 +117,9 @@ bool HostApp::start(const StartOptions& options)
                                              [this](std::string_view reason) { beginShutdown(reason); });
     server_ = std::make_unique<RpcServer>(*transport_, dispatcher_, *methods_, log_);
     editor_ = std::make_unique<EditorWindow>(session_->ui(), *server_, log_, GetModuleHandleW(nullptr));
+    // specs/krate-demo-phase9 PD6: the editor window is the loop's slate target before any run (tasks correction 5).
+    loop_->bindSlateTarget(editor_.get());
+    editor_->bindLoop(*loop_);
     handler_->bind(*server_, *loop_, *session_);
     loop_->bindServer(*server_);
     methods_->bind(*server_, *editor_);

@@ -60,6 +60,14 @@ struct HostTestAccess {
     static void postToUi(HostApp& app, std::function<void()> fn);
     // HostApp::start on the calling thread (the test UI thread); tasks.md correction 4.
     static bool start(HostApp& app, const StartOptions& options);
+    // Phase 9 (specs/krate-demo-phase9 tasks.md correction 4): the commit half of schedule.upload without validation
+    // (ProcessLoop::upload), which posts prepareSlate for each slate entry as a committed upload does. Not on the
+    // audio thread. The result is the upload ID.
+    static Outcome<std::uint32_t> enqueueBatch(HostApp& app, std::unique_ptr<ScheduleBatch> batch);
+    // Phase 9 PD5: the last run's bounded slate log (at most 16 signals, in applied order) and the count of slate
+    // signals it did not take. Read after the run stopped.
+    static std::vector<SlateSignal> slateLog(HostApp& app);
+    static std::uint32_t slateLogOverflow(HostApp& app);
 };
 
 } // namespace Krate::DemoHost

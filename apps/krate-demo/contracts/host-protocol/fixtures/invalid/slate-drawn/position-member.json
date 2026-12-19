@@ -1,0 +1,18 @@
+{
+  "$target": "notification",
+  "$rejectedAt": "/params",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "slate.drawn",
+  "params": {
+    "slateId": 1,
+    "run": 1,
+    "scheduledSample": 48000,
+    "drawnSample": 48913,
+    "removedSample": 72931,
+    "paced": true,
+    "ok": true,
+    "reason": null,
+    "position": { "left": 0, "top": 0 }
+  }
+}

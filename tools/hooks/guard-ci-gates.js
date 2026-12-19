@@ -125,7 +125,7 @@ const NODE_SUITES = [
       args: ['--test', '--test-reporter=dot', 'contracts/project/*.test.mjs', 'contracts/host-protocol/*.test.mjs',
           'contracts/host-session/*.test.mjs', 'contracts/plugin-metadata/*.test.mjs',
           'contracts/midi-pattern/*.test.mjs', 'contracts/demo-file/*.test.mjs',
-          'contracts/validation-report/*.test.mjs', 'contracts/catalog/*.test.mjs'] },
+          'contracts/validation-report/*.test.mjs', 'contracts/catalog/*.test.mjs', 'contracts/capture/*.test.mjs'] },
     { workflow: 'demo-ci.yml', cwd: '.', deps: ['apps/krate-demo/contracts'],
       args: ['--test', '--test-reporter=dot', 'apps/krate-demo/contracts/presentation/*.test.mjs'] },
     { workflow: 'demo-ci.yml', cwd: '.', deps: [],

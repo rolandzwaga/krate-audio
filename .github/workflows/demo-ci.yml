@@ -107,10 +107,10 @@ jobs:
         working-directory: apps/krate-demo
         run: |
           set -euo pipefail
-          if ! node --test --test-reporter=tap "contracts/project/*.test.mjs" "contracts/host-protocol/*.test.mjs" "contracts/host-session/*.test.mjs" "contracts/plugin-metadata/*.test.mjs" "contracts/midi-pattern/*.test.mjs" "contracts/demo-file/*.test.mjs" "contracts/validation-report/*.test.mjs" "contracts/catalog/*.test.mjs" | tee "$RUNNER_TEMP/contract-tap.txt"; then
-            echo "::error title=contract tests::project, host-protocol, host-session, plugin-metadata, midi-pattern, demo-file, validation-report and catalog schema fixtures failed"; exit 1
+          if ! node --test --test-reporter=tap "contracts/project/*.test.mjs" "contracts/host-protocol/*.test.mjs" "contracts/host-session/*.test.mjs" "contracts/plugin-metadata/*.test.mjs" "contracts/midi-pattern/*.test.mjs" "contracts/demo-file/*.test.mjs" "contracts/validation-report/*.test.mjs" "contracts/catalog/*.test.mjs" "contracts/capture/*.test.mjs" | tee "$RUNNER_TEMP/contract-tap.txt"; then
+            echo "::error title=contract tests::project, host-protocol, host-session, plugin-metadata, midi-pattern, demo-file, validation-report, catalog and capture schema fixtures failed"; exit 1
           fi
-          node - "$RUNNER_TEMP/contract-tap.txt" "contract tests" "project, host-protocol, host-session, plugin-metadata, midi-pattern, demo-file, validation-report and catalog schema fixtures" <<'COUNT'
+          node - "$RUNNER_TEMP/contract-tap.txt" "contract tests" "project, host-protocol, host-session, plugin-metadata, midi-pattern, demo-file, validation-report, catalog and capture schema fixtures" <<'COUNT'
           const [file, title, what] = process.argv.slice(2);
           const tap = require("fs").readFileSync(file, "utf8");
           const n = (k) => { const m = new RegExp(`^# ${k} (\\d+)$`, "m").exec(tap); return m ? Number(m[1]) : -1; };

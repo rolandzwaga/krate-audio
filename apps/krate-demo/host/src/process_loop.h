@@ -23,6 +23,14 @@
 //
 // Pending replies: the caller (HostMethods, the request's IPC step) records each PendingReply with
 // RpcServer::addPending before handing it here; ProcessLoop answers it with RpcServer::completePending.
+//
+// Slates (specs/krate-demo-phase9 PD5, PD6): an applied slate entry pushes a SlateSignal into the run's 16-slot ring
+// (audio -> UI) and into the run's bounded slate log (16 signals, never wrapped; later ones counted in
+// slateLogOverflow); a full ring records the slateId among the run's dropped signals (tasks correction 6). The UI drain
+// hands each popped signal to the bound SlateTarget with the run's RunClock, or logs it ("slate", "no target") and
+// drops it when none is bound (correction 5); the stop's last UI step calls runEnded after the final drain. An upload
+// posts prepareSlate per slate entry to the UI thread before it is published to the audio thread. The audio thread
+// never waits, locks or allocates for a slate.
 #pragma once
 
 #include "errors.h"
@@ -52,6 +60,23 @@ struct DumpSnapshot;
 // Who set a live point (PD6): param.set (Host) or the handler's performEdit (Plugin).
 enum class Origin : std::uint8_t { Host, Plugin };
 
+// The slate lifecycle (specs/krate-demo-phase9 plan PD5, PD6): the audio thread pushes a SlateSignal when a slate entry
+// is applied; the UI thread hands it to the bound SlateTarget (the editor window), which shows the slate and stamps it
+// with the run's RunClock. SlateTarget is UI thread only except acceptsSlates().
+struct SlateSignal { std::uint32_t run; std::uint32_t slateId; std::int64_t scheduledSample;
+                     std::int64_t appliedSample; std::int64_t block; };
+struct SlateRequest { std::uint32_t slateId; std::uint32_t token; std::uint32_t holdMs; std::int64_t scheduledSample; };
+struct RunClock { std::uint32_t run; std::int64_t startSample; std::int64_t t0Ns; std::uint32_t sampleRate; bool paced;
+                  std::int64_t lastBlockEndSample; };
+class SlateTarget {
+public:
+    virtual ~SlateTarget() = default;
+    [[nodiscard]] virtual bool acceptsSlates() const noexcept = 0;            // any thread: an atomic, true while open
+    virtual void prepareSlate(const SlateRequest& request) = 0;               // UI: render the surface ahead
+    virtual void slateReached(const SlateSignal& signal, const RunClock& clock) = 0; // UI: show, stamp, arm the hold
+    virtual void runEnded(std::uint32_t run) = 0;                             // UI: report every slate never reached
+};
+
 class ProcessLoop {
 public:
     ProcessLoop(HostLog& log, UiDispatcher& dispatcher, PluginSession& session);
@@ -60,6 +85,7 @@ public:
     ProcessLoop& operator=(const ProcessLoop&) = delete;
 
     void bindServer(RpcServer& server) noexcept; // once, by HostApp::start (the server needs HostMethods first)
+    void bindSlateTarget(SlateTarget* target) noexcept; // UI thread, before any run (PD6); nullptr unbinds
 
     // UI thread: refuse processing_active unless stopped (run state checked HERE, on UI); re-run the ledger over the
     // start queue with the new values (PD5; block_capacity_exceeded with data.uploadId, data.index, nothing changed);
@@ -81,7 +107,9 @@ public:
     // IPC thread: validateUpload against a snapshot of the dump and the current values under scheduleMutex_, then
     // upload. The result is schedule.upload's ({uploadId, accepted, firstSample, lastSample, transitions}).
     Outcome<nlohmann::json> scheduleUpload(const nlohmann::json& params, std::shared_ptr<const DumpSnapshot> dump);
-    Outcome<std::uint32_t> upload(std::unique_ptr<ScheduleBatch> batch); // IPC thread; the upload ID
+    // IPC thread (tests: any thread but audio); the upload ID. No validation: the batch is committed to the ledger,
+    // prepareSlate is posted for each slate entry (tasks correction 4) and the batch is placed.
+    Outcome<std::uint32_t> upload(std::unique_ptr<ScheduleBatch> batch);
     std::uint32_t clear();                                                // IPC thread; entries dropped
     void requestPanic(PendingReply pending); // IPC thread; the reply comes from pollOnIpc's ring poll
     void pollOnIpc();                        // IPC loop iteration: pops the released-notes ring of a pending panic
@@ -110,16 +138,24 @@ public:
     [[nodiscard]] nlohmann::json stats() const;     // process.stats' result
     [[nodiscard]] nlohmann::json lastBlock() const; // {run, index, projectTimeSamples} or null (state.capture)
     [[nodiscard]] std::int64_t blockCounter() const noexcept; // atomic; heartbeat `audioBlock`
+    // UI thread: the slateIds of the last run's applied slate entries whose signal the full ring did not take, at
+    // most 16 (tasks correction 6). Complete once the run's final drain has run, i.e. from runEnded on, until the
+    // next start; empty before the first run.
+    [[nodiscard]] std::vector<std::uint32_t> droppedSlateIds() const;
 
 private:
     friend struct HostTestAccess;
 
     void audioMain(); // the audio thread
+    // HostTestAccess only, after the run stopped (PD5): the last run's slate log and its overflow count.
+    [[nodiscard]] std::vector<SlateSignal> slateLog() const;
+    [[nodiscard]] std::uint32_t slateLogOverflow() const noexcept;
 
     HostLog& log_;
     UiDispatcher& dispatcher_;
     PluginSession& session_;
     RpcServer* server_ = nullptr;
+    SlateTarget* slateTarget_ = nullptr; // the editor window (PD6); bound before any run, read on ui and ipc
 
     // The run state, scheduleMutex_, the run resources and the atomics the threads share (process_loop.cpp).
     struct Impl;

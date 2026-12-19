@@ -1,0 +1,471 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:capture-record:v1",
+  "$comment": "The capture record of one take (specs/krate-demo-phase9/plan.md section 4.1; FR-051, FR-053, FR-060; DS9). Every object is closed. No member holds a screen position or offset: the recorder's region size is configuration.videoSize, its output is outputIdx, and the ddagrab source is stored by its non-positional options only. Phase 10 embeds the record in execution-log.json by $ref to this $id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "takeId", "outcome", "category", "failures", "warnings", "configuration", "bars", "tools",
+    "recorder", "host", "files", "content", "slates", "latency", "markers", "checks", "audio", "notificationState",
+    "outputIdx"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "takeId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" },
+    "outcome": { "enum": ["completed", "failed"] },
+    "category": { "oneOf": [{ "$ref": "#/$defs/category" }, { "type": "null" }] },
+    "failures": { "type": "array", "items": { "$ref": "#/$defs/failure" } },
+    "warnings": { "type": "array", "items": { "$ref": "#/$defs/warning" } },
+    "configuration": { "$ref": "#/$defs/configuration" },
+    "bars": { "$ref": "#/$defs/bars" },
+    "tools": { "$ref": "#/$defs/tools" },
+    "recorder": { "$ref": "#/$defs/recorder" },
+    "host": { "$ref": "#/$defs/host" },
+    "files": { "$ref": "#/$defs/files" },
+    "content": { "oneOf": [{ "$ref": "#/$defs/sampleRange" }, { "type": "null" }] },
+    "slates": {
+      "type": "object", "additionalProperties": false, "required": ["preRoll", "postRoll"],
+      "properties": { "preRoll": { "$ref": "#/$defs/slateOrNull" }, "postRoll": { "$ref": "#/$defs/slateOrNull" } }
+    },
+    "latency": { "oneOf": [{ "$ref": "#/$defs/latency" }, { "type": "null" }] },
+    "markers": { "type": "array", "items": { "$ref": "#/$defs/marker" } },
+    "checks": { "type": "array", "items": { "$ref": "#/$defs/check" } },
+    "audio": { "oneOf": [{ "$ref": "#/$defs/audio" }, { "type": "null" }] },
+    "notificationState": { "$ref": "#/$defs/notificationState" },
+    "outputIdx": { "oneOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }] }
+  },
+  "allOf": [
+    {
+      "$comment": "FR-051: a failure category when failed, none when completed.",
+      "if": { "properties": { "outcome": { "const": "completed" } } },
+      "then": { "properties": { "category": { "type": "null" } } },
+      "else": { "properties": { "category": { "$ref": "#/$defs/category" } } }
+    }
+  ],
+  "$defs": {
+    "category": {
+      "$comment": "FR-053's closed list of 27 take-ending categories.",
+      "type": "string",
+      "enum": ["recorder_unavailable", "notifications_not_suppressed", "host_not_realtime", "size_mismatch",
+        "window_off_output", "settle_too_short", "slate_unsupported", "window_not_visible", "recorder_start_timeout",
+        "recorder_exited", "recorder_stalled", "recorder_killed", "frames_dropped", "slate_not_found", "slate_late",
+        "content_uniform", "audio_invalid", "audio_clipped", "output_unreadable", "duration_implausible",
+        "latency_drift", "window_closed", "window_resized", "window_moved", "ui_not_updating", "host_failed", "aborted"]
+    },
+    "checkName": {
+      "$comment": "The checks in FR-053's run order (plan section 3.2).",
+      "type": "string",
+      "enum": ["preflight", "start", "recording", "started", "source", "audio", "completed", "readable", "duration",
+        "latency", "not_clipped", "window_kept", "ui_updates"]
+    },
+    "notificationState": {
+      "$comment": "SHQueryUserNotificationState's seven states, and unknown for a query that failed or timed out (A-10).",
+      "type": "string",
+      "enum": ["QUNS_NOT_PRESENT", "QUNS_BUSY", "QUNS_RUNNING_D3D_FULL_SCREEN", "QUNS_PRESENTATION_MODE",
+        "QUNS_ACCEPTS_NOTIFICATIONS", "QUNS_QUIET_TIME", "QUNS_APP", "unknown"]
+    },
+    "hostOutcome": {
+      "$comment": "Phase 5's host session outcome (contracts/host-session/host-session.schema.json outcome).",
+      "type": "string",
+      "enum": ["stopped", "crashed", "hung", "killed", "refused", "version_mismatch"]
+    },
+    "sampleCount": { "type": "integer", "minimum": 0 },
+    "frameIndex": { "type": "integer", "minimum": 0 },
+    "path": { "type": "string", "minLength": 1 },
+    "size": {
+      "type": "object", "additionalProperties": false, "required": ["width", "height"],
+      "properties": { "width": { "type": "integer", "minimum": 1 }, "height": { "type": "integer", "minimum": 1 } }
+    },
+    "failure": {
+      "type": "object", "additionalProperties": false, "required": ["check", "category", "message"],
+      "properties": {
+        "check": { "$ref": "#/$defs/checkName" },
+        "category": { "$ref": "#/$defs/category" },
+        "message": { "type": "string", "minLength": 1 }
+      }
+    },
+    "warning": {
+      "type": "object", "additionalProperties": false, "required": ["name", "message"],
+      "properties": {
+        "name": { "const": "notifications_not_suppressed" },
+        "message": { "type": "string", "minLength": 1 }
+      }
+    },
+    "configuration": {
+      "$comment": "Plan section 3.3's members, every default resolved.",
+      "type": "object", "additionalProperties": false,
+      "required": ["videoSize", "frameRate", "contentScale", "slateLeadMs", "holdMs", "settleMs", "minSettlePairs",
+        "slateMarginMs", "uiResponseMs", "startTimeoutMs", "quitGraceMs", "stallMs", "hostPollMs", "audioFloorDbfs",
+        "notificationPolicy"],
+      "properties": {
+        "videoSize": { "$ref": "#/$defs/size" },
+        "frameRate": { "type": "integer", "minimum": 24, "maximum": 60 },
+        "contentScale": { "type": "number", "minimum": 0.5, "maximum": 4 },
+        "slateLeadMs": { "type": "number", "minimum": 0 },
+        "holdMs": { "type": "integer", "minimum": 100, "maximum": 5000 },
+        "settleMs": { "type": "number", "minimum": 0 },
+        "minSettlePairs": { "type": "integer", "minimum": 1 },
+        "slateMarginMs": { "type": "number", "minimum": 0 },
+        "uiResponseMs": { "type": "number", "minimum": 0 },
+        "startTimeoutMs": { "type": "number", "minimum": 0 },
+        "quitGraceMs": { "type": "number", "minimum": 0 },
+        "stallMs": { "type": "number", "minimum": 0 },
+        "hostPollMs": { "type": "number", "minimum": 0 },
+        "audioFloorDbfs": { "type": "number", "maximum": 0 },
+        "notificationPolicy": { "enum": ["warn", "refuse"] }
+      }
+    },
+    "bars": {
+      "$comment": "The fixed verification bars (plan section 3.3, amendment A-9).",
+      "type": "object", "additionalProperties": false,
+      "required": ["maxDropRatio", "durationTolerance", "residualMs", "rmsWindowMs", "uniformTolerance", "changeTolerance",
+        "purity"],
+      "properties": {
+        "maxDropRatio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "durationTolerance": { "type": "number", "minimum": 0, "maximum": 1 },
+        "residualMs": { "type": "number", "minimum": 0 },
+        "rmsWindowMs": { "type": "number", "exclusiveMinimum": 0 },
+        "uniformTolerance": { "type": "number", "minimum": 0 },
+        "changeTolerance": { "type": "number", "minimum": 0 },
+        "purity": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "tool": {
+      "type": "object", "additionalProperties": false, "required": ["path", "version"],
+      "properties": { "path": { "$ref": "#/$defs/path" }, "version": { "type": "string", "minLength": 1 } }
+    },
+    "tools": {
+      "type": "object", "additionalProperties": false, "required": ["ffmpeg", "ffprobe"],
+      "properties": { "ffmpeg": { "$ref": "#/$defs/tool" }, "ffprobe": { "$ref": "#/$defs/tool" } }
+    },
+    "literalArg": {
+      "$comment": "A literal recorder argument. It never carries a region offset or the ddagrab source string (DS9).",
+      "type": "object", "additionalProperties": false, "required": ["arg"],
+      "properties": { "arg": { "type": "string", "pattern": "^(?!.*offset_[xy])(?!.*ddagrab=).*$" } }
+    },
+    "ddagrabSource": {
+      "$comment": "The ddagrab source by its non-positional options only (FR-051, DS9).",
+      "type": "object", "additionalProperties": false,
+      "required": ["source", "output_idx", "framerate", "draw_mouse", "video_size"],
+      "properties": {
+        "source": { "const": "ddagrab" },
+        "output_idx": { "type": "integer", "minimum": 0 },
+        "framerate": { "type": "integer", "minimum": 1 },
+        "draw_mouse": { "type": "integer", "minimum": 0, "maximum": 1 },
+        "video_size": { "$ref": "#/$defs/size" }
+      }
+    },
+    "recorder": {
+      "type": "object", "additionalProperties": false,
+      "required": ["args", "startDelayMs", "exitCode", "killed", "progressEnded", "frames", "dropFrames", "dupFrames",
+        "reports"],
+      "properties": {
+        "args": {
+          "type": "array",
+          "items": { "oneOf": [{ "$ref": "#/$defs/literalArg" }, { "$ref": "#/$defs/ddagrabSource" }] }
+        },
+        "startDelayMs": { "type": "number", "minimum": 0 },
+        "exitCode": { "oneOf": [{ "type": "integer" }, { "type": "null" }] },
+        "killed": { "type": "boolean" },
+        "progressEnded": { "type": "boolean" },
+        "frames": { "type": "integer", "minimum": 0 },
+        "dropFrames": { "type": "integer", "minimum": 0 },
+        "dupFrames": { "type": "integer", "minimum": 0 },
+        "reports": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "host": {
+      "type": "object", "additionalProperties": false,
+      "required": ["pacing", "sampleRate", "blockSize", "channels", "hostVersion", "slateVersion", "sessionRecord"],
+      "properties": {
+        "pacing": { "enum": ["realtime", "unpaced"] },
+        "sampleRate": { "type": "integer", "minimum": 1 },
+        "blockSize": { "type": "integer", "minimum": 1 },
+        "channels": { "enum": ["stereo", "mono"] },
+        "hostVersion": { "type": "string", "minLength": 1 },
+        "slateVersion": { "type": "integer", "minimum": 1 },
+        "sessionRecord": { "oneOf": [{ "$ref": "#/$defs/path" }, { "type": "null" }] }
+      }
+    },
+    "file": {
+      "type": "object", "additionalProperties": false, "required": ["path", "bytes", "sha256"],
+      "properties": {
+        "path": { "$ref": "#/$defs/path" },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "files": {
+      "type": "object", "additionalProperties": false, "required": ["video", "wav", "log"],
+      "properties": {
+        "video": { "oneOf": [{ "$ref": "#/$defs/file" }, { "type": "null" }] },
+        "wav": { "oneOf": [{ "$ref": "#/$defs/file" }, { "type": "null" }] },
+        "log": { "$ref": "#/$defs/path" }
+      }
+    },
+    "sampleRange": {
+      "type": "object", "additionalProperties": false, "required": ["startSample", "endSample"],
+      "properties": { "startSample": { "$ref": "#/$defs/sampleCount" }, "endSample": { "$ref": "#/$defs/sampleCount" } }
+    },
+    "slate": {
+      "$comment": "A slate the host reported ok: false has no drawn sample and is never found in the video: its drawn, removed, frame, offset and size members are null and hostReason holds the slate.drawn reason (A-10).",
+      "type": "object", "additionalProperties": false,
+      "required": ["slateId", "scheduledSample", "drawnSample", "removedSample", "firstFrame", "firstFrameMs", "lastFrame",
+        "lastFrameMs", "consecutiveFrames", "offsetMs", "size", "hostReason"],
+      "properties": {
+        "slateId": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+        "scheduledSample": { "$ref": "#/$defs/sampleCount" },
+        "drawnSample": { "oneOf": [{ "$ref": "#/$defs/sampleCount" }, { "type": "null" }] },
+        "removedSample": { "oneOf": [{ "$ref": "#/$defs/sampleCount" }, { "type": "null" }] },
+        "firstFrame": { "oneOf": [{ "$ref": "#/$defs/frameIndex" }, { "type": "null" }] },
+        "firstFrameMs": { "oneOf": [{ "type": "number", "minimum": 0 }, { "type": "null" }] },
+        "lastFrame": { "oneOf": [{ "$ref": "#/$defs/frameIndex" }, { "type": "null" }] },
+        "lastFrameMs": { "oneOf": [{ "type": "number", "minimum": 0 }, { "type": "null" }] },
+        "consecutiveFrames": { "type": "integer", "minimum": 0 },
+        "offsetMs": { "oneOf": [{ "type": "number" }, { "type": "null" }] },
+        "size": { "oneOf": [{ "$ref": "#/$defs/size" }, { "type": "null" }] },
+        "hostReason": { "oneOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] }
+      }
+    },
+    "slateOrNull": { "oneOf": [{ "$ref": "#/$defs/slate" }, { "type": "null" }] },
+    "latency": {
+      "type": "object", "additionalProperties": false, "required": ["preRollOffsetMs", "postRollOffsetMs", "residualMs"],
+      "properties": {
+        "preRollOffsetMs": { "type": "number" },
+        "postRollOffsetMs": { "type": "number" },
+        "residualMs": { "type": "number" }
+      }
+    },
+    "marker": {
+      "type": "object", "additionalProperties": false, "required": ["path", "marker", "sample", "videoMs", "frameIndex"],
+      "properties": {
+        "path": { "type": "string", "pattern": "^(/[^/]*)+$" },
+        "marker": { "type": "string", "minLength": 1 },
+        "sample": { "$ref": "#/$defs/sampleCount" },
+        "videoMs": { "type": "number", "minimum": 0 },
+        "frameIndex": { "$ref": "#/$defs/frameIndex" }
+      }
+    },
+    "audio": {
+      "type": "object", "additionalProperties": false, "required": ["peak", "rmsDbfs", "frames", "sampleRate", "channels"],
+      "properties": {
+        "peak": { "type": "array", "minItems": 1, "items": { "type": "number", "minimum": 0 } },
+        "rmsDbfs": { "type": "number" },
+        "frames": { "$ref": "#/$defs/sampleCount" },
+        "sampleRate": { "type": "integer", "minimum": 1 },
+        "channels": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "empty": {
+      "$comment": "No evidence: the preflight, start and recording checks, a bar a check does not have, and the measured value of a check listed as not run.",
+      "type": "object", "additionalProperties": false
+    },
+    "nullableNumber": { "oneOf": [{ "type": "number" }, { "type": "null" }] },
+    "nullableCount": { "oneOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }] },
+    "nullableBoolean": { "oneOf": [{ "type": "boolean" }, { "type": "null" }] },
+    "startedMeasured": {
+      "type": "object", "additionalProperties": false, "required": ["startDelayMs"],
+      "properties": { "startDelayMs": { "$ref": "#/$defs/nullableNumber" } }
+    },
+    "startedBar": {
+      "type": "object", "additionalProperties": false, "required": ["startTimeoutMs"],
+      "properties": { "startTimeoutMs": { "type": "number", "minimum": 0 } }
+    },
+    "sourceMeasured": {
+      "type": "object", "additionalProperties": false,
+      "required": ["preConsecutive", "postConsecutive", "preFirstMs", "uniformFrames"],
+      "properties": {
+        "preConsecutive": { "type": "integer", "minimum": 0 },
+        "postConsecutive": { "type": "integer", "minimum": 0 },
+        "preFirstMs": { "$ref": "#/$defs/nullableNumber" },
+        "uniformFrames": { "$ref": "#/$defs/nullableCount" }
+      }
+    },
+    "sourceBar": {
+      "type": "object", "additionalProperties": false, "required": ["minConsecutive", "firstWithinMs"],
+      "properties": {
+        "minConsecutive": { "type": "integer", "minimum": 0 },
+        "firstWithinMs": { "type": "number", "minimum": 0 }
+      }
+    },
+    "audioMeasured": {
+      "type": "object", "additionalProperties": false,
+      "required": ["frames", "expectedFrames", "sampleRate", "channels", "finite", "quietWindows"],
+      "properties": {
+        "frames": { "$ref": "#/$defs/nullableCount" },
+        "expectedFrames": { "$ref": "#/$defs/sampleCount" },
+        "sampleRate": { "$ref": "#/$defs/nullableCount" },
+        "channels": { "$ref": "#/$defs/nullableCount" },
+        "finite": { "$ref": "#/$defs/nullableBoolean" },
+        "quietWindows": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "audioBar": {
+      "type": "object", "additionalProperties": false, "required": ["floorDbfs"],
+      "properties": { "floorDbfs": { "type": "number", "maximum": 0 } }
+    },
+    "completedMeasured": {
+      "type": "object", "additionalProperties": false, "required": ["exitCode", "progressEnded", "killed", "hostOutcome"],
+      "properties": {
+        "exitCode": { "oneOf": [{ "type": "integer" }, { "type": "null" }] },
+        "progressEnded": { "type": "boolean" },
+        "killed": { "type": "boolean" },
+        "hostOutcome": { "oneOf": [{ "$ref": "#/$defs/hostOutcome" }, { "type": "null" }] }
+      }
+    },
+    "readableMeasured": {
+      "type": "object", "additionalProperties": false,
+      "required": ["codec", "pixFmt", "width", "height", "frameRate", "frames", "dropRatio"],
+      "properties": {
+        "codec": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+        "pixFmt": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+        "width": { "$ref": "#/$defs/nullableCount" },
+        "height": { "$ref": "#/$defs/nullableCount" },
+        "frameRate": { "oneOf": [{ "type": "string", "pattern": "^[0-9]+/[0-9]+$" }, { "type": "null" }] },
+        "frames": { "$ref": "#/$defs/nullableCount" },
+        "dropRatio": { "oneOf": [{ "type": "number", "minimum": 0, "maximum": 1 }, { "type": "null" }] }
+      }
+    },
+    "readableBar": {
+      "type": "object", "additionalProperties": false, "required": ["width", "height", "frameRate", "maxDropRatio"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "frameRate": { "type": "integer", "minimum": 1 },
+        "maxDropRatio": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "durationMeasured": {
+      "type": "object", "additionalProperties": false, "required": ["frames", "lo", "hi"],
+      "properties": {
+        "frames": { "type": "integer", "minimum": 0 },
+        "lo": { "type": "number" },
+        "hi": { "type": "number" }
+      }
+    },
+    "durationBar": {
+      "type": "object", "additionalProperties": false, "required": ["tolerance"],
+      "properties": { "tolerance": { "type": "number", "minimum": 0, "maximum": 1 } }
+    },
+    "latencyMeasured": {
+      "type": "object", "additionalProperties": false, "required": ["residualMs"],
+      "properties": { "residualMs": { "type": "number" } }
+    },
+    "latencyBar": {
+      "type": "object", "additionalProperties": false, "required": ["maxMs"],
+      "properties": { "maxMs": { "type": "number", "minimum": 0 } }
+    },
+    "notClippedMeasured": {
+      "type": "object", "additionalProperties": false, "required": ["peak"],
+      "properties": { "peak": { "type": "number", "minimum": 0 } }
+    },
+    "notClippedBar": {
+      "type": "object", "additionalProperties": false, "required": ["below"],
+      "properties": { "below": { "type": "number", "exclusiveMinimum": 0 } }
+    },
+    "windowKeptMeasured": {
+      "$comment": "Sizes and flags only, never a position (plan section 3.10).",
+      "type": "object", "additionalProperties": false,
+      "required": ["sizeStart", "sizeFinish", "visibleFinish", "movedBetween", "slateMoved"],
+      "properties": {
+        "sizeStart": { "$ref": "#/$defs/size" },
+        "sizeFinish": { "oneOf": [{ "$ref": "#/$defs/size" }, { "type": "null" }] },
+        "visibleFinish": { "$ref": "#/$defs/nullableBoolean" },
+        "movedBetween": { "$ref": "#/$defs/nullableBoolean" },
+        "slateMoved": { "$ref": "#/$defs/nullableBoolean" }
+      }
+    },
+    "uiUpdatesMeasured": {
+      "type": "object", "additionalProperties": false, "required": ["threshold", "pairs", "seen", "missed"],
+      "properties": {
+        "threshold": { "oneOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }] },
+        "pairs": { "type": "integer", "minimum": 0 },
+        "seen": { "type": "integer", "minimum": 0 },
+        "missed": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "uiUpdatesBar": {
+      "type": "object", "additionalProperties": false, "required": ["minPairs", "responseMs"],
+      "properties": {
+        "minPairs": { "type": "integer", "minimum": 1 },
+        "responseMs": { "type": "number", "minimum": 0 }
+      }
+    },
+    "check": {
+      "$comment": "measured and bar are closed objects per check name; a check listed as not run (pass false, message 'not run: <cause>') has an empty measured object.",
+      "type": "object", "additionalProperties": false, "required": ["name", "pass", "category", "message", "measured", "bar"],
+      "properties": {
+        "name": { "$ref": "#/$defs/checkName" },
+        "pass": { "type": "boolean" },
+        "category": { "oneOf": [{ "$ref": "#/$defs/category" }, { "type": "null" }] },
+        "message": { "type": "string" },
+        "measured": { "$comment": "A closed object per check name, by the allOf below (it covers every checkName)." },
+        "bar": { "$comment": "A closed object per check name, by the allOf below (it covers every checkName)." }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "name": { "enum": ["preflight", "start", "recording"] } } },
+          "then": { "properties": { "measured": { "$ref": "#/$defs/empty" }, "bar": { "$ref": "#/$defs/empty" } } }
+        },
+        {
+          "if": { "properties": { "name": { "const": "started" } } },
+          "then": { "properties": {
+            "measured": { "oneOf": [{ "$ref": "#/$defs/startedMeasured" }, { "$ref": "#/$defs/empty" }] },
+            "bar": { "$ref": "#/$defs/startedBar" } } }
+        },
+        {
+          "if": { "properties": { "name": { "const": "source" } } },
+          "then": { "properties": {
+            "measured": { "oneOf": [{ "$ref": "#/$defs/sourceMeasured" }, { "$ref": "#/$defs/empty" }] },
+            "bar": { "$ref": "#/$defs/sourceBar" } } }
+        },
+        {
+          "if": { "properties": { "name": { "const": "audio" } } },
+          "then": { "properties": {
+            "measured": { "oneOf": [{ "$ref": "#/$defs/audioMeasured" }, { "$ref": "#/$defs/empty" }] },
+            "bar": { "$ref": "#/$defs/audioBar" } } }
+        },
+        {
+          "if": { "properties": { "name": { "const": "completed" } } },
+          "then": { "properties": {
+            "measured": { "oneOf": [{ "$ref": "#/$defs/completedMeasured" }, { "$ref": "#/$defs/empty" }] },
+            "bar": { "$ref": "#/$defs/empty" } } }
+        },
+        {
+          "if": { "properties": { "name": { "const": "readable" } } },
+          "then": { "properties": {
+            "measured": { "oneOf": [{ "$ref": "#/$defs/readableMeasured" }, { "$ref": "#/$defs/empty" }] },
+            "bar": { "$ref": "#/$defs/readableBar" } } }
+        },
+        {
+          "if": { "properties": { "name": { "const": "duration" } } },
+          "then": { "properties": {
+            "measured": { "oneOf": [{ "$ref": "#/$defs/durationMeasured" }, { "$ref": "#/$defs/empty" }] },
+            "bar": { "$ref": "#/$defs/durationBar" } } }
+        },
+        {
+          "if": { "properties": { "name": { "const": "latency" } } },
+          "then": { "properties": {
+            "measured": { "oneOf": [{ "$ref": "#/$defs/latencyMeasured" }, { "$ref": "#/$defs/empty" }] },
+            "bar": { "$ref": "#/$defs/latencyBar" } } }
+        },
+        {
+          "if": { "properties": { "name": { "const": "not_clipped" } } },
+          "then": { "properties": {
+            "measured": { "oneOf": [{ "$ref": "#/$defs/notClippedMeasured" }, { "$ref": "#/$defs/empty" }] },
+            "bar": { "$ref": "#/$defs/notClippedBar" } } }
+        },
+        {
+          "if": { "properties": { "name": { "const": "window_kept" } } },
+          "then": { "properties": {
+            "measured": { "oneOf": [{ "$ref": "#/$defs/windowKeptMeasured" }, { "$ref": "#/$defs/empty" }] },
+            "bar": { "$ref": "#/$defs/empty" } } }
+        },
+        {
+          "if": { "properties": { "name": { "const": "ui_updates" } } },
+          "then": { "properties": {
+            "measured": { "oneOf": [{ "$ref": "#/$defs/uiUpdatesMeasured" }, { "$ref": "#/$defs/empty" }] },
+            "bar": { "$ref": "#/$defs/uiUpdatesBar" } } }
+        }
+      ]
+    }
+  }
+}

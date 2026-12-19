@@ -6,8 +6,14 @@
 // unsupported_event_type; an unknown kind -> InvalidParams; an ID absent from the dump -> unknown_parameter; a value
 // outside [0, 1] or NaN -> value_out_of_range; isReadOnly -> parameter_read_only; more than one entry of one
 // non-automatable parameter inside one transition -> ramp_not_automatable; a note with no event bus -> no_event_bus;
-// channel / note / velocity outside DS10's ranges (velocity 0 refused for noteOn) -> value_out_of_range; while
-// processing, baseSample < loopSample + blockSize -> schedule_in_past; capacity -> block_capacity_exceeded.
+// channel / note / velocity outside DS10's ranges (velocity 0 refused for noteOn) -> value_out_of_range; a `slate`
+// entry while no editor is open -> editor_unavailable at /params/entries/<i>/kind; a slateId or token that is not an
+// integer in 0..2^32-1 -> InvalidParams at its path; holdMs not an integer -> InvalidParams, outside 100..5000 ->
+// value_out_of_range at /params/entries/<i>/holdMs; while processing, baseSample < loopSample + blockSize ->
+// schedule_in_past; capacity -> block_capacity_exceeded (slates are neither points nor events); a slateId used earlier
+// in the upload or committed for the run / start queue -> InvalidParams at /params/entries/<i>/slateId; a slate hold
+// (holdMs * sampleRate / 1000 samples from its sample) overlapping another's, in the upload or committed ->
+// InvalidParams at /params/entries/<i>/sample (specs/krate-demo-phase9 PD3; FR-030).
 // lastOfTransition is set on the last `param` entry of each transition index.
 #pragma once
 
@@ -31,7 +37,7 @@ struct DumpSnapshot;  // plugin_session.h
 
 struct ScheduleEntry {
     std::int64_t sample = 0; // absolute transport sample (FR-142): baseSample + the entry's sample
-    enum class Kind : std::uint8_t { Param, NoteOn, NoteOff };
+    enum class Kind : std::uint8_t { Param, NoteOn, NoteOff, Slate };
     Kind kind = Kind::Param;
     std::uint32_t uploadOrder = 0; // index in the upload (ties keep it)
     std::int32_t dumpIndex = -1;   // Param only
@@ -42,6 +48,9 @@ struct ScheduleEntry {
     std::int16_t channel = 0; // notes: 0..15
     std::int16_t pitch = 0;   // notes: 0..127
     float velocity = 0.0f;    // notes: 0..1
+    std::uint32_t slateId = 0; // Slate only: unique within the run (PD3)
+    std::uint32_t token = 0;   // Slate only: the pattern's 32-bit token (PD2)
+    std::uint32_t holdMs = 0;  // Slate only: 100..5000
 };
 
 struct ScheduleBatch {                                  // built on ipc, read on audio, retired on ipc after stop
@@ -61,6 +70,8 @@ struct UploadContext {
     std::uint32_t blockSize = 256;
     std::uint32_t maxPointsPerBlock = 32;
     std::uint32_t maxEventsPerBlock = 512;
+    bool editorOpen = false;          // a SlateTarget accepts slates (PD6); else a slate entry is editor_unavailable
+    std::uint32_t sampleRate = 48000; // the configured rate: a slate's hold in samples (PD3)
 };
 
 // IPC thread; the whole upload or nothing. On success the entries are committed to `ledger`.

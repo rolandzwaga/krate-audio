@@ -29,10 +29,10 @@ export const METHODS = [
 ] as const;
 export type HostMethod = (typeof METHODS)[number];
 
-/** PD3's 9 notifications. */
+/** PD3's 9 notifications and Phase 9's `slate.drawn` (specs/krate-demo-phase9/plan.md PD3, section 3.13). */
 export const NOTIFICATIONS = [
   'host.ready', 'host.heartbeat', 'host.log', 'schedule.applied', 'plugin.edit', 'plugin.restart', 'editor.closed',
-  'host.error', 'host.exiting',
+  'host.error', 'host.exiting', 'slate.drawn',
 ] as const;
 export type HostNotificationMethod = (typeof NOTIFICATIONS)[number];
 
@@ -54,6 +54,15 @@ export interface WireNoteEntry {
   readonly velocity?: number;
 }
 
+/** A `schedule.upload` slate entry (specs/krate-demo-phase9/plan.md section 4.2 `slateEntry`, FR-030). */
+export interface WireSlateEntry {
+  readonly sample: SampleCount;
+  readonly kind: 'slate';
+  readonly slateId: number;
+  readonly token: number;
+  readonly holdMs: number;
+}
+
 type NoParams = Readonly<Record<string, never>>;
 
 /** Each method's `params` (plan section 3.5). */
@@ -69,7 +78,7 @@ export interface WireParams {
   readonly 'process.stats': NoParams;
   readonly 'param.set': { readonly id: VstParamId; readonly value: number };
   readonly 'param.get': { readonly id: VstParamId };
-  readonly 'schedule.upload': { readonly baseSample: SampleCount; readonly entries: readonly (WireParamEntry | WireNoteEntry)[] };
+  readonly 'schedule.upload': { readonly baseSample: SampleCount; readonly entries: readonly (WireParamEntry | WireNoteEntry | WireSlateEntry)[] };
   readonly 'schedule.clear': NoParams;
   readonly 'transport.panic': NoParams;
   readonly 'preset.load': { readonly path: string };
