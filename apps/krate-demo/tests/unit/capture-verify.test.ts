@@ -232,6 +232,7 @@ describe('verification 5, readable (FR-044, FR-037)', () => {
     ['another pixel format', { pixFmt: 'yuv420p' }],
     ['another frame rate', { avgFrameRate: '30/1' }],
     ['nb_read_frames unlike the pipe count', { nbReadFrames: 221 }],
+    ['a second video stream', { videoStreams: 2 }],
   ])('%s fails with output_unreadable', (_name, change) => {
     const f: TakeFacts = { ...standard, stream: { ok: true, facts: { ...facts(), ...change } } };
     expect(shaped(verifyReadable(f))).toMatchObject({ pass: false, category: 'output_unreadable' });

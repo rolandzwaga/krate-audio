@@ -524,7 +524,7 @@ export function verifyCompleted(f: TakeFacts): CheckResult {
 }
 
 /**
- * FR-044 and FR-037: ffprobe read one h264 yuv444p stream of the configured size at `<frameRate>/1`, and its counted
+ * FR-044 and FR-037: ffprobe read one video stream, h264 yuv444p of the configured size at `<frameRate>/1`, and its counted
  * frames equal the recorder's last report, the decode pipe's count and the timestamp count (`output_unreadable`); the
  * dropped ratio drop ÷ (frames + drop) is at most 0.1 % (`frames_dropped`).
  */
@@ -542,6 +542,7 @@ export function verifyReadable(f: TakeFacts): CheckResult {
   const measured = { codec: s.codecName, pixFmt: s.pixFmt, width: s.width, height: s.height,
     frameRate: /^[0-9]+\/[0-9]+$/.test(s.avgFrameRate) ? s.avgFrameRate : null, frames: s.nbReadFrames, dropRatio };
   const misses: string[] = [];
+  if (s.videoStreams !== 1) misses.push(`${String(s.videoStreams)} video streams, expected one`);
   if (s.codecName !== 'h264') misses.push(`codec ${s.codecName}, expected h264`);
   if (s.pixFmt !== 'yuv444p') misses.push(`pixel format ${s.pixFmt}, expected yuv444p`);
   if (s.width !== c.videoSize.width || s.height !== c.videoSize.height) {

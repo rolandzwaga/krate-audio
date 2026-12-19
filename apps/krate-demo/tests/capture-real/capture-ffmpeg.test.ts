@@ -154,7 +154,7 @@ describe('capture-ffmpeg (opt-in): the real FFmpeg, no desktop', () => {
       const probe = productionSeams.mediaProbe(tools.ffprobe);
       const facts = await probe.streamFacts(video);
       expect(facts).toMatchObject({ codecName: 'h264', pixFmt: 'yuv444p', width, height, avgFrameRate: '60/1',
-        nbReadFrames: FRAME_COUNT });
+        nbReadFrames: FRAME_COUNT, videoStreams: 1 });
       // R4: `best_effort_timestamp_time` exists on the installed FFmpeg (frameTimesMs throws on a frame without it);
       // Matroska stores milliseconds, so frame i sits within 1 ms of i / 60 s (PD9).
       const times = await probe.frameTimesMs(video);

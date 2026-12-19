@@ -1240,6 +1240,8 @@ Needs from the user: the trial, with an LLM of their choice, and their judgement
 
 ### Phase 9: Capture Controller
 
+**Status: ✅ COMPLETE (PENDING-CI: 1 item(s)) (2026-12-19)** — see specs/krate-demo-phase9/compliance.md
+
 **Spec:** `krate-demo-phase9`
 
 Plan §13 and §7.6. "Record plugin video and audio."
