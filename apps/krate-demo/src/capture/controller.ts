@@ -266,7 +266,7 @@ class Controller implements CaptureController {
   }
 
   preflight(env: NodeJS.ProcessEnv): Promise<PreflightResult> {
-    return this.#preflight(env, 'warn', null);
+    return this.#preflight(env, null);
   }
 
   async start(take: TakeRequest): Promise<TakeStarted> {
@@ -373,7 +373,7 @@ class Controller implements CaptureController {
   async #startSteps(t: Take): Promise<TakeStarted> {
     const { request: r, config: c, host } = t;
     // 1. Preflight (FR-010, FR-025).
-    const preflight = await this.#preflight(r.env, c.notificationPolicy, t);
+    const preflight = await this.#preflight(r.env, t);
     if (!preflight.ok) throw this.#failure(t, 'preflight', preflight.category, preflight.message);
     t.warnings = [...preflight.warnings];
     t.checks.set('preflight', passed('preflight', 'ffmpeg and ffprobe found; ddagrab lists every required option'));
@@ -496,7 +496,7 @@ class Controller implements CaptureController {
   }
 
   /** Step 1 (FR-010, FR-011, FR-025): tools, `ddagrab` options, versions, then the notification rule of A-10. */
-  async #preflight(env: NodeJS.ProcessEnv, policy: 'warn' | 'refuse', t: Take | null): Promise<PreflightResult> {
+  async #preflight(env: NodeJS.ProcessEnv, t: Take | null): Promise<PreflightResult> {
     const located = locateTools(env, (p) => fs.existsSync(p));
     if ('missing' in located) return { ok: false, category: 'recorder_unavailable', message: located.missing };
     if (t !== null) {
@@ -524,7 +524,6 @@ class Controller implements CaptureController {
         ? `the notification state query failed (${queryFailure(query.result)}): notifications cannot be shown to be ` +
           'suppressed (state unknown)'
         : 'notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording';
-      if (policy === 'refuse') return { ok: false, category: 'notifications_not_suppressed', message };
       warnings.push({ name: 'notifications_not_suppressed', message });
     }
     return { ok: true, ffmpeg: located.ffmpeg, ffprobe: located.ffprobe, ffmpegVersion: checked.ffmpegVersion,

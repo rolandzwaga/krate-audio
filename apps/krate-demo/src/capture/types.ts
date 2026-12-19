@@ -5,9 +5,9 @@
 import type { HostAdapter } from '../host/index.ts';
 import type { ProcessConfiguration } from '../host/types.ts';
 
-/** FR-053's closed list of take-ending categories (27 names). */
+/** FR-053's closed list of take-ending categories (26 names). */
 export type FailureCategory =
-  | 'recorder_unavailable' | 'notifications_not_suppressed' | 'host_not_realtime' | 'size_mismatch'
+  | 'recorder_unavailable' | 'host_not_realtime' | 'size_mismatch'
   | 'window_off_output' | 'settle_too_short' | 'slate_unsupported' | 'window_not_visible' | 'recorder_start_timeout'
   | 'recorder_exited' | 'recorder_stalled' | 'recorder_killed' | 'frames_dropped' | 'slate_not_found' | 'slate_late'
   | 'content_uniform' | 'audio_invalid' | 'audio_clipped' | 'output_unreadable' | 'duration_implausible'
@@ -27,7 +27,7 @@ export interface CaptureConfigurationInput {
   readonly slateLeadMs?: number; readonly holdMs?: number; readonly settleMs?: number; readonly minSettlePairs?: number;
   readonly slateMarginMs?: number; readonly uiResponseMs?: number;
   readonly startTimeoutMs?: number; readonly quitGraceMs?: number; readonly stallMs?: number; readonly hostPollMs?: number;
-  readonly audioFloorDbfs?: number; readonly notificationPolicy?: 'warn' | 'refuse';
+  readonly audioFloorDbfs?: number; readonly notificationPolicy?: 'warn';
 }
 export interface TakeRequest {
   /** `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`; names the take in the record. */
@@ -64,7 +64,7 @@ export type PreflightResult =
   | { readonly ok: true; readonly ffmpeg: string; readonly ffprobe: string; readonly ffmpegVersion: string;
       readonly ffprobeVersion: string; readonly notificationState: NotificationState;
       readonly warnings: readonly { readonly name: 'notifications_not_suppressed'; readonly message: string }[] }
-  | { readonly ok: false; readonly category: 'recorder_unavailable' | 'notifications_not_suppressed'; readonly message: string };
+  | { readonly ok: false; readonly category: 'recorder_unavailable'; readonly message: string };
 
 // ---- CaptureRecord (plan section 4.1) --------------------------------------------------------------------------------
 
@@ -83,7 +83,7 @@ export interface RecordConfiguration {
   readonly slateLeadMs: number; readonly holdMs: number; readonly settleMs: number; readonly minSettlePairs: number;
   readonly slateMarginMs: number; readonly uiResponseMs: number;
   readonly startTimeoutMs: number; readonly quitGraceMs: number; readonly stallMs: number; readonly hostPollMs: number;
-  readonly audioFloorDbfs: number; readonly notificationPolicy: 'warn' | 'refuse';
+  readonly audioFloorDbfs: number; readonly notificationPolicy: 'warn';
 }
 /** `$defs/bars`: the fixed verification bars (plan section 3.3, amendment A-9). */
 export interface RecordBars {

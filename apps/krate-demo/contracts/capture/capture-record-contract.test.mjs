@@ -29,7 +29,7 @@ const Ajv2020 = ajvModule.default ?? ajvModule;
 
 // FR-053's closed list, in its order. The test holds its own copy so the schema cannot drift from the spec unnoticed.
 const FR053_CATEGORIES = [
-  'recorder_unavailable', 'notifications_not_suppressed', 'host_not_realtime', 'size_mismatch', 'window_off_output',
+  'recorder_unavailable', 'host_not_realtime', 'size_mismatch', 'window_off_output',
   'settle_too_short', 'slate_unsupported', 'window_not_visible', 'recorder_start_timeout', 'recorder_exited',
   'recorder_stalled', 'recorder_killed', 'frames_dropped', 'slate_not_found', 'slate_late', 'content_uniform',
   'audio_invalid', 'audio_clipped', 'output_unreadable', 'duration_implausible', 'latency_drift', 'window_closed',
@@ -126,9 +126,9 @@ test('the schema compiles in strict mode, with its $id and no format keyword', (
   }
 });
 
-test('category is FR-053\'s 27 names and the check table covers every check name', () => {
+test('category is FR-053\'s 26 names and the check table covers every check name', () => {
   validator();
-  assert.equal(FR053_CATEGORIES.length, 27);
+  assert.equal(FR053_CATEGORIES.length, 26);
   assert.deepEqual(schema.$defs.category.enum, FR053_CATEGORIES);
   assert.deepEqual(schema.$defs.checkName.enum, CHECK_NAMES);
   // `measured` and `bar` are closed only through the per-name if/then table, so every name must have its branch.

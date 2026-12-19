@@ -62,7 +62,7 @@ describe('resolveConfiguration defaults (plan 3.3)', () => {
       stallMs: 4_000,
       hostPollMs: 250,
       audioFloorDbfs: -72,
-      notificationPolicy: 'refuse',
+      notificationPolicy: 'warn',
     } as const;
     expect(resolveConfiguration(input)).toEqual(input);
   });
@@ -138,6 +138,7 @@ describe('resolveConfiguration refusals (FR-020, A-9)', () => {
     ['audioFloorDbfs', 1],
     ['audioFloorDbfs', Number.NaN],
     ['notificationPolicy', 'ignore'],
+    ['notificationPolicy', 'refuse'],
   ])('%s = %s is refused by name', (member, value) => {
     expectRefusedNaming({ videoSize: SIZE, [member]: value }, member);
   });

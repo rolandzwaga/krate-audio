@@ -68,6 +68,9 @@ stdin, so the recorder needs no control connection and no secret (Phase 4 DS8, F
   (frame count, rate, channels, finite samples) and the measured peak and RMS are recorded. [FR-042, FR-051, SC-002]
 - Q: Notifications reported as not suppressed? → A: `notificationPolicy` defaults to `warn`, `refuse` is
   available by configuration; lane C9 records the state it reads with Do Not Disturb on. [FR-025, SC-011, SC-020]
+- Q (2026-12-19, after lane C9): `SHQueryUserNotificationState` reads `QUNS_ACCEPTS_NOTIFICATIONS` with Windows 11
+  Do Not Disturb on, so `refuse` would block every take. Keep it? → A: no. `warn` is the only policy; `refuse` and its
+  preflight failure are removed, and `notifications_not_suppressed` is a warning name only. [FR-025, SC-020]
 - Q: What baseline does FR-048's noise threshold use? → A: Only differences between consecutive frames that both lie
   after the slate is gone (from the first frame whose sub-rectangle no longer decodes the slate, plus one frame);
   `settleMs` is raised (default 500 ms) so that at least `minSettlePairs` (15) such pairs remain, refused or failed
@@ -110,7 +113,7 @@ In scope (roadmap :1247-1267):
   FR-026), and the controller finds and keeps the window's screen rectangle by measuring it through
   `src/capture/win32-query.ts` by the title it gave in `editor.open`, at `start` and again at `finish` (FR-023).
   "Resolution is configuration" means the recorded frame size `videoSize` (DS11, FR-020). A notification state that
-  Windows reports as not suppressed warns by default and refuses when configured (FR-025).
+  Windows reports as not suppressed gives a warning (FR-025).
 
 **Non-goals** (roadmap "Does NOT" :1278, and what later phases own)
 
@@ -396,9 +399,9 @@ In scope (roadmap :1247-1267):
   https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shqueryusernotificationstate: it "checks
   the state of the computer for the current user to determine whether sending a notification is appropriate", and
   "Notifications should only be displayed if this API returns QNS_ACCEPTS_NOTIFICATIONS", the page's spelling of the
-  enumeration value `QUNS_ACCEPTS_NOTIFICATIONS`), through the same read-only query route as the window rectangle (FR-023, FR-063). The state is written to the record. When it is `QUNS_ACCEPTS_NOTIFICATIONS`, `notificationPolicy` decides (user ruling 2026-12-18): the default is `warn`, which records the named warning `notifications_not_suppressed` in the record's `warnings`, which Phase 10 reports; `refuse` is available by configuration and fails the preflight with `notifications_not_suppressed`. Nothing in the application changes the setting. Whether Windows 11's Do Not Disturb moves this state off `QUNS_ACCEPTS_NOTIFICATIONS` is not documented on that page; lane C9 records the state it reads with Do Not Disturb on (SC-011). Source: plan §13.1 :759.
+  enumeration value `QUNS_ACCEPTS_NOTIFICATIONS`), through the same read-only query route as the window rectangle (FR-023, FR-063). The state is written to the record. When it is `QUNS_ACCEPTS_NOTIFICATIONS`, the take records the named warning `notifications_not_suppressed` in the record's `warnings`, which Phase 10 reports; `notificationPolicy` accepts only `warn` (its default), and any other value is refused by name. **Ruling 2026-12-19 (user, after lane C9):** `refuse` is removed. Lane C9 read `QUNS_ACCEPTS_NOTIFICATIONS` with Windows 11 Do Not Disturb on (`records/lane-c9/notification-state.json`), so `refuse` could only block every take; the warning stays as information. Nothing in the application changes the setting. Whether Windows 11's Do Not Disturb moves this state off `QUNS_ACCEPTS_NOTIFICATIONS` is not documented on that page; lane C9 records the state it reads with Do Not Disturb on (SC-011). Source: plan §13.1 :759.
   **Amendment A-10 (plan §14, 2026-12-18):** a notification query that fails or times out is `unknown` and counts as
-  not suppressed (`warn`: the warning; `refuse`: the preflight fails).
+  not suppressed (the warning).
 - **FR-026.** The recorded output is the primary monitor (user ruling 2026-12-18). The controller resolves the DXGI
   output that shows the primary monitor and passes its index as `ddagrab`'s `output_idx`; no `outputIdx` is
   configurable (FR-020). Before the recorder starts, the client rectangle measured under FR-023 must lie wholly on the
@@ -572,6 +575,8 @@ fails the take.
   each state change with its time, and each host event the controller acted on. It is kept for every take, failed or
   not. Source: plan §13.3 :785 "preserve logs".
 - **FR-053.** Failure categories (closed list), each produced by exactly one check clause:
+  **Ruling 2026-12-19 (user, after lane C9):** `notifications_not_suppressed` leaves this list (26 names); it is a
+  warning name only, since `refuse` is removed (FR-025).
   **Amendment A-10 (plan §14, 2026-12-18):** the table gains these producers (no new category; the closed list and the
   schema enum are unchanged): `window_closed` from an editor not open at `start` (`window.info` `open` false) or no
   window with the title at start step 5, from `slate.drawn ok: false, reason: editor_closed`, and from a finish
@@ -585,7 +590,6 @@ fails the take.
   | Category | Produced by |
   |---|---|
   | `recorder_unavailable` | FR-010 lookup or `ddagrab` option miss |
-  | `notifications_not_suppressed` | FR-025 under `notificationPolicy: refuse` (under `warn` it is a warning, not a failure) |
   | `host_not_realtime` | FR-006 |
   | `size_mismatch` | FR-022 region size ≠ `videoSize` before recording |
   | `window_off_output` | FR-026 client rectangle not wholly on the primary monitor, before anything starts |
@@ -824,8 +828,8 @@ only through `preflight(env)`; no gate case mutates `process.env` or puts a file
   `frameRate` with `settle_too_short` (500 ms at 60 fps passes, 250 ms at 60 fps fails). Lane C9 runs the check on
   every take (SC-011).
 - **SC-020 (notifications).** vitest through the `ToolRunner` seam (FR-025): a state of `QUNS_ACCEPTS_NOTIFICATIONS`
-  under `notificationPolicy: refuse` fails the preflight with `notifications_not_suppressed` before the recorder or
-  the loop starts; under `warn` the take proceeds and the record carries the warning; `QUNS_QUIET_TIME` gives neither;
+  lets the take proceed and the record carries the warning `notifications_not_suppressed`; `notificationPolicy:
+  refuse` is refused by name as an invalid configuration (ruling 2026-12-19); `QUNS_QUIET_TIME` gives neither;
   a failing query is recorded as state `unknown` with the warning, never a silent pass.
 - **SC-021 (no orphaned recorder, opt-in).** A `test:capture` case starts a Node driver that launches the real FFmpeg
   through the production `RecorderLauncher` with a `testsrc2` source (no desktop), waits for the first progress
@@ -909,7 +913,7 @@ validation-report or presentation schemas.
 | Notes left on after an abort | `panic()` before the loop stops; a dead host holds none (FR-055); SC-005 checks the call |
 | Editor closed during a take | `editor.closed` → `window_closed`; a pending slate reports `ok: false` (FR-032, FR-047) |
 | Window moved or resized during a take | `window_moved` / `window_resized` caught by the measurement at `finish` and the post-roll slate's position (FR-047, FR-023, FR-035) |
-| Another window or a notification covers the region | Notifications: the preflight reads the notification state and refuses or warns (FR-025, `notifications_not_suppressed`). A cover over a slate: `slate_not_found`; a cover that freezes the editor sub-rectangle over a visible change: `ui_not_updating` (FR-048); a uniform cover: `content_uniform` (FR-041) |
+| Another window or a notification covers the region | Notifications: the preflight reads the notification state and warns (FR-025, `notifications_not_suppressed`). A cover over a slate: `slate_not_found`; a cover that freezes the editor sub-rectangle over a visible change: `ui_not_updating` (FR-048); a uniform cover: `content_uniform` (FR-041) |
 | Process loop configured unpaced | `host_not_realtime` before the loop starts (FR-006) |
 | Editor size at the configured scale differs from `videoSize` | `size_mismatch` before the recorder starts (DS11, FR-022) |
 | Window not wholly on the primary monitor | `window_off_output` before the recorder starts (FR-026) |
