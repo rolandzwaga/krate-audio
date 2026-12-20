@@ -50,6 +50,18 @@ on:
         description: 'Build, sign with a throwaway key and upload as workflow artifacts only: no tag, no release, no Pages deploy'
         type: boolean
         default: false
+  # release-all.yml calls this once per plugin, one plugin after the other; the inputs mean the same as above.
+  workflow_call:
+    inputs:
+      plugin:
+        type: string
+        required: true
+      prerelease:
+        type: boolean
+        default: false
+      dry_run:
+        type: boolean
+        default: false
 
 # Prevent duplicate runs
 concurrency:

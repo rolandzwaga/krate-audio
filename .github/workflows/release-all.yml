@@ -1,0 +1,89 @@
+name: Release all
+
+# ==============================================================================
+# Releases every plugin whose version.json version has no tag yet, ONE PLUGIN AFTER THE OTHER, each through
+# release.yml exactly as a manual "Release" run of that plugin (CI build + tests, installers, signing, GitHub
+# release, Pages, feed). For a change that reaches every plugin: the macOS AU packaging fix (#346) needed all nine
+# released.
+#
+# - The plugin set is the version.json files under plugins/, never a list here; a plugin whose current version is
+#   already tagged on origin ({plugin}/v{version}) is skipped. So bump the version.json files first, and a re-run
+#   after a failure releases only what is still missing.
+# - One at a time (max-parallel: 1): the releases share the Pages branch and the feed, and nine full CI runs at once
+#   would queue behind the account's macOS job limit anyway.
+# - One plugin's failure does not stop the others (fail-fast: false); the run ends red if any failed. Re-run it, or
+#   release the failed one with "Release".
+# - dry_run: every plugin's release.yml runs as a dry run (no tag, no release, no Pages deploy).
+# ==============================================================================
+
+on:
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: 'Mark every release as a pre-release?'
+        type: boolean
+        default: false
+      dry_run:
+        description: 'Dry run every release: build, sign with a throwaway key, upload workflow artifacts only'
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-all
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Plugins to release
+    runs-on: ubuntu-latest
+    outputs:
+      plugins: ${{ steps.plan.outputs.plugins }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Untagged plugin versions
+        id: plan
+        run: |
+          set -euo pipefail
+          git ls-remote --tags origin | awk '{print $2}' | sed 's#^refs/tags/##; s#\^{}$##' | sort -u > "$RUNNER_TEMP/tags.txt"
+          plugins=()
+          for vj in plugins/*/version.json; do
+            p=$(basename "$(dirname "$vj")")
+            v=$(jq -r .version "$vj")
+            if grep -Fxq -- "$p/v$v" "$RUNNER_TEMP/tags.txt"; then
+              echo "$p $v: already released ($p/v$v), skipped"
+            else
+              echo "$p $v: to release"
+              plugins+=("$p")
+            fi
+          done
+          if [ ${#plugins[@]} -eq 0 ]; then
+            echo "::error::Every plugin's version.json version is already tagged: bump the versions first."
+            exit 1
+          fi
+          echo "plugins=$(printf '%s\n' "${plugins[@]}" | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+
+  release:
+    name: ${{ matrix.plugin }}
+    needs: plan
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        plugin: ${{ fromJSON(needs.plan.outputs.plugins) }}
+    # What release.yml's jobs ask for (release: contents / id-token / attestations write; installers: actions read).
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      actions: read
+    uses: ./.github/workflows/release.yml
+    with:
+      plugin: ${{ matrix.plugin }}
+      prerelease: ${{ inputs.prerelease }}
+      dry_run: ${{ inputs.dry_run }}
+    secrets: inherit
