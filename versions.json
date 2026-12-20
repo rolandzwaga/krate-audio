@@ -325,41 +325,41 @@
       }
     },
     "Seraphis": {
-      "version": "1.1.3",
+      "version": "1.1.4",
       "download_url": "https://krateaudio.com/seraphis/",
       "release_notes": "",
-      "tag": "seraphis/v1.1.3",
-      "pub_date": "2026-12-15T09:52:58Z",
+      "tag": "seraphis/v1.1.4",
+      "pub_date": "2026-12-20T03:33:16Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/seraphis/v1.1.3",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/seraphis/v1.1.4",
       "description": "Spectral Organism Synthesizer",
-      "notes_markdown": "### Fixed\n\n- **Dropdown lists opened away from their control on Linux when the editor was zoomed** *(shared editor)* — At any zoom above 100 % a list opened at the zoom factor times its position, pushed back only by the window edge: at 150 %, a dropdown in the middle of the editor opened its list at the right edge. The GUI library placed its Linux menus in window pixels where the editor's unzoomed coordinates were expected. Lists now open at their control at every zoom level. Windows and macOS were not affected.",
+      "notes_markdown": "### Fixed\n\n- **The Audio Unit opens on macOS** *(macOS installer)* — The Audio Unit installed by the macOS installer could not be opened: auval reported \"OpenAComponent: result: 4\" and hosts such as Logic Pro could not load it (user report). The installer shipped the plugin binaries without their execute permission, and the Audio Unit's code signature no longer matched its contents. The installer now ships the plugin exactly as built, and every release opens the installed Audio Unit with auval before it is published. The VST3 was not affected.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.3/Seraphis-1.1.3-macOS.pkg",
-          "size": 7718262,
-          "sha256": "6471335283e60942feef923c26a3c58085027fc527d22a74cd4f2dc5fa90253c",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnzAMMePAcsSqgmdZMx9TsLtDOqKmdr2il/CSCBPOGQYq9cvhM6qNiHr7oKKEa9MqrFQzzNu6wJMh/xBGhI9dVgI=\ntrusted comment: krate:1:Seraphis:1.1.3:darwin-universal:Seraphis-1.1.3-macOS.pkg\ns91vkuPxvqJ3Yc3K5amYtjRbA3lBb1FS09/ZwNYUbdf+dxHwSJNhVkLshUjpanGdCjT+2vYjQ4858vKoAxXCCA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.4/Seraphis-1.1.4-macOS.pkg",
+          "size": 7754097,
+          "sha256": "2df06a2942aef9c58009d6eaf2afa2cfcf7b0fddbc9c6dce4e288e56591fa0a6",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrny+7K3cSC96BJ6H4M1WgLAeMdV8zMqRZ+hU5FGBz8+tc9J1nmOMsdBAd4xfbeP+/TL5q4NRa9W2dnwA53fIYTwE=\ntrusted comment: krate:1:Seraphis:1.1.4:darwin-universal:Seraphis-1.1.4-macOS.pkg\nV7jI31p3X30HNzSIW84FmOSZ5B59pVxqdFVWyCpQ7nP9ZImE/0lY7aTpSV4E91CNCmNtDgeAkYs0bW5+aGRuAA==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.3/Seraphis-1.1.3-Linux-x64.tar.gz",
-          "size": 1820853,
-          "sha256": "2c90309b801b321cfca5d1271678e315e4cf459339e0faddeccb1401530b1a5e",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn2NUbIx1+pIydNqUpsYscLCaT6Ox70HYS6tNd50e1PucWrRHMP/tV9HJ95aDwT37vrKz0FaHKXB3mlvkQhvwLgE=\ntrusted comment: krate:1:Seraphis:1.1.3:linux-x86_64:Seraphis-1.1.3-Linux-x64.tar.gz\nobHqU+3Z/qoaF3oiT0Z/ikC0nVgGJ2pzAzpgrYh58zFrsgS3x7gmfz2DXK7te8SLawio5r6M8XeGqz37BllLAA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.4/Seraphis-1.1.4-Linux-x64.tar.gz",
+          "size": 1849627,
+          "sha256": "629bdf782a6e97bffb5159418e5c418bc812ec8bc941af6afe8f72407e1d2097",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn+Izj8Dx37c06+7/cKj1itwoPFS7kK+9GluHgH3QgjsrJdauPg3W4hL2zVaVnjQYlUL8X7rS5dxiHYiWQCgmNgQ=\ntrusted comment: krate:1:Seraphis:1.1.4:linux-x86_64:Seraphis-1.1.4-Linux-x64.tar.gz\n5gqXTurwFzn2WH7aZ+xFO1K9PXFyXipyR3j5Zzvbq5Po7eRJxpWd5SehswiNXeTAg3wbJNDQGrWVRgUjmUrjDQ==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
-            "files": 59,
-            "sha256": "c4aa8186878eea3d67ee776378b2b78a864eb8f766bd55986d578142ba44553a"
+            "files": 193,
+            "sha256": "11645a52a788ec5b03bb8df43dffee0c407d0402ce98d20cf6274b953f4801c4"
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.3/Seraphis-1.1.3-Windows-x64.exe",
-          "size": 3847407,
-          "sha256": "9fd8b7ac02538a2889a4a57f5ed3d8ced62d4ba7534882c83cce816de4eb15a5",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnxJ/VcxCazs4emhxreFJ3OhPHyesdfotFuuVz76qFbRKi6OUJ4hIQLV9s1DD6z70YVgxsIQtne5KoGAMJq6UOwU=\ntrusted comment: krate:1:Seraphis:1.1.3:windows-x86_64:Seraphis-1.1.3-Windows-x64.exe\n/XzdnWc8y6I/nOBdRCw1KlivtxoIA5z5E4dYKs8LOHdXqzPd4ZITutGnDp83gVRtreyx4cSWfdBR8f0XesN9Aw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/seraphis/v1.1.4/Seraphis-1.1.4-Windows-x64.exe",
+          "size": 3864400,
+          "sha256": "aaa8adf95c4b37ca2a39f9e5459b879e9c40695ef295cb23cd97aeaa271d48e3",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn5e6PxX56betAdGx1aqP1t1lgXAqAtvFpU89ukF01aYE28mCoDz8Lehm0GrFoeTCCI9Q3Uzh5EV/nT6f5w6n4Q0=\ntrusted comment: krate:1:Seraphis:1.1.4:windows-x86_64:Seraphis-1.1.4-Windows-x64.exe\nZEFNXcHL2QIQcVSJ2xjMwu8xMTcbycvRn9zWA5ZxOJZ1w4xwcHnsrxKtQCYbz1KUh9f+8/dTqowJY+ROV5OZDw==\n",
           "format": "inno-exe"
         }
       },
