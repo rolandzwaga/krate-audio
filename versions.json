@@ -140,29 +140,29 @@
       }
     },
     "Iterum": {
-      "version": "1.2.3",
+      "version": "1.2.4",
       "download_url": "https://krateaudio.com/iterum/",
       "release_notes": "",
-      "tag": "iterum/v1.2.3",
-      "pub_date": "2026-12-14T22:55:42Z",
+      "tag": "iterum/v1.2.4",
+      "pub_date": "2026-12-20T01:57:39Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/iterum/v1.2.3",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/iterum/v1.2.4",
       "description": "Multi-Mode Delay",
-      "notes_markdown": "### Fixed\n\n- **Dropdown lists opened away from their control on Linux when the editor was zoomed** *(shared editor)* — At any zoom above 100 % a list opened at the zoom factor times its position, pushed back only by the window edge: at 150 %, a dropdown in the middle of the editor opened its list at the right edge. The GUI library placed its Linux menus in window pixels where the editor's unzoomed coordinates were expected. Lists now open at their control at every zoom level. Windows and macOS were not affected.",
+      "notes_markdown": "### Fixed\n\n- **The Audio Unit opens on macOS** *(macOS installer)* — The Audio Unit installed by the macOS installer could not be opened: auval reported \"OpenAComponent: result: 4\" and hosts such as Logic Pro could not load it (user report). The installer shipped the plugin binaries without their execute permission, and the Audio Unit's code signature no longer matched its contents. The installer now ships the plugin exactly as built, and every release opens the installed Audio Unit with auval before it is published. The VST3 was not affected.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.3/Iterum-1.2.3-macOS.pkg",
-          "size": 8444976,
-          "sha256": "33175264c22d3d422c1b6625648b3d78623818df0215461eb92cb312896c5ae4",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn8bJLi3Omq1pkt06A2/eYAleCDdV4AqP/tebLvBeURObczPBt+eE41ImsnfCVJ23CVcPRWGTm+J0tjuG8bN9pwo=\ntrusted comment: krate:1:Iterum:1.2.3:darwin-universal:Iterum-1.2.3-macOS.pkg\nvHDjzFJepCTVOqcLQ1UJZcwgTwchbTzq7WuPK+bbPcu0v8BkuxV0/6wbpU9GHpOJVMIHIsgDlj0esXci41eGAw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.4/Iterum-1.2.4-macOS.pkg",
+          "size": 8445981,
+          "sha256": "c725b633472554a468c1a701c9078cadab018d7eee858038e990ddc941a20cc8",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn60dEC9YvpR1+Ok/nYzydGgPM9wH/aw6nTitINdXhh3k3cjbqhHXjFhU8PfGAce+pPqHE61kBIDE7rddiccnbwU=\ntrusted comment: krate:1:Iterum:1.2.4:darwin-universal:Iterum-1.2.4-macOS.pkg\nH3W0+9e8EAlON3l9AkNwyPX3nJjnUp+mm3st6O5IyFF1Qexy2KvGSA2GerC70VgBpKDiWGzW50BpJikJq+FzCA==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.3/Iterum-1.2.3-Linux-x64.tar.gz",
-          "size": 1824298,
-          "sha256": "8147d32f10dee3fbfb5e2fb18797b747e64c6aa4beea0a1e04fee3b197ae80d5",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn+1zPBdonO2+o5erN+fGF4J9RPtaZ6fk+OCeqJa0X4OkT50FTJ8LoX8P5o0te5BWOQmZ9q1HxIfNNTSU5wfOlAg=\ntrusted comment: krate:1:Iterum:1.2.3:linux-x86_64:Iterum-1.2.3-Linux-x64.tar.gz\ns1GYTUrpBEiBu1Z6cT5/GC180rI2Oxbg1p3tUU9J7MQdnP3sxZXLHYFGmrTIXc2+f+OmN9T2JMigLHYq/WOxBw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.4/Iterum-1.2.4-Linux-x64.tar.gz",
+          "size": 1824171,
+          "sha256": "9d2c8ab24b5e3acc8c5d99b5615eea7e92635838229f5630ebd98f4d781a2952",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn0iI97TvVXcusDk4qw1vUKsH3/HQPcTtnd/FWOLeecLbwRfBOYxX0ZV3yjIXIZArfDniqk3NcFEj2atHSDmlzg0=\ntrusted comment: krate:1:Iterum:1.2.4:linux-x86_64:Iterum-1.2.4-Linux-x64.tar.gz\nn2GNRFAoj5izmBvGo5zwyetVEE1LjLvBfc3+fDW4HhEawGhXpsCpHi4/zGsxFu5hWY1hJBaKvG3DHswNtTTuDQ==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -171,10 +171,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.3/Iterum-1.2.3-Windows-x64.exe",
-          "size": 3886251,
-          "sha256": "4138519429283c16657b17dacee39dd9fb06936b3b7e4b30b110b25745e5cf3f",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrnx7KJixMB3OudZyk1oML6XFQ4MgmI2OINMu7URaF6ggtKqE5Js/9uR53H30qKazsXgb0AP51JYFvdWCug+pxvAM=\ntrusted comment: krate:1:Iterum:1.2.3:windows-x86_64:Iterum-1.2.3-Windows-x64.exe\nvgFcv7midLGmkomfKDLqnTy+fUFaSQdVKv7oUb5vVpWScRsHU8Lo3T1XVQEK5Fzf5GYEMzLx46nf1195CoW6DQ==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/iterum/v1.2.4/Iterum-1.2.4-Windows-x64.exe",
+          "size": 3888013,
+          "sha256": "8dab2de207a3c5ea220e260e72b9ff1a8b915102d149ac5d553981cdb98692d8",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn7NgRf/VcenVRzUdGpYCJ+B2R1ZAYleN9ajxa8uZkjyFc+MO6SPObnZd1AXyjBsCGaKX3CVbtsHjVtV0FigFLwA=\ntrusted comment: krate:1:Iterum:1.2.4:windows-x86_64:Iterum-1.2.4-Windows-x64.exe\nSXoE7VI8zLon3FbZlXyMxvuxocDdF7oQArkuMfDF1UIz82kMK7mYyFqk9tdRHuRz5NTau8Z+qkjhdk9uxpq5Ag==\n",
           "format": "inno-exe"
         }
       },
