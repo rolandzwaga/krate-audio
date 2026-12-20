@@ -81,6 +81,9 @@ function readCi(text) {
             else if (g && area) filters[area].push(globToRegex(g[1]));
         }
     }
+    // `code` is the guard of the ci:<platform> pull-request labels (a labelled PR that changes sources fails), not a
+    // build area: it selects nothing.
+    delete filters.code;
     const plugins = [];
     const seen = new Set();
     for (const m of text.matchAll(/"([a-z]+):([A-Z][A-Za-z0-9]*):([a-z0-9_ ]*)"/g)) {
@@ -100,7 +103,11 @@ function readCi(text) {
 
 /// CI's selection for the changed paths: { areas, targets, bundles }.
 function planFor(changed, ci) {
-    const hit = (area) => (ci.filters[area] || []).some((re) => changed.some((p) => re.test(p)));
+    // As ci.yml's detect-changes: a plugin's version.json and CHANGELOG.md alone do not mark it changed.
+    const isPlugin = (area) => ci.plugins.some((p) => p.key === area);
+    const bumpOnly = (p) => /^plugins\/[^/]+\/(version\.json|CHANGELOG\.md)$/.test(p);
+    const hit = (area) => (ci.filters[area] || []).some((re) =>
+        changed.some((p) => re.test(p) && !(isPlugin(area) && bumpOnly(p))));
     const areas = Object.keys(ci.filters).filter(hit);
     const on = (a) => areas.includes(a);
     const wide = on('dsp') || on('shared') || on('infra');
@@ -236,6 +243,10 @@ function selfTest() {
         ['Iterum', 'plugin_tests', 'approval_tests', 'validator']);
     check('docs only', planFor(['README.md', 'specs/x/plan.md', '.github/workflows/site.yml'], ci),
         { areas: [], targets: [], bundles: [] });
+    check('version bump only', planFor(['plugins/gradus/version.json', 'plugins/vorago/CHANGELOG.md'], ci),
+        { areas: [], targets: [], bundles: [] });
+    check('version bump beside a plugin change', planFor(['plugins/gradus/version.json', 'plugins/vorago/src/a.cpp'], ci),
+        { areas: ['vorago'], targets: ['Vorago', 'vorago_tests', 'validator'], bundles: ['Vorago'] });
     check('dsp: dsp exes + every plugin, no shared_tests', planFor(['dsp/include/krate/dsp/core/a.h'], ci).targets,
         [...ci.dspTests, ...allPlugins]);
     check('shared: shared_tests + every plugin', planFor(['plugins/shared/src/ui/a.h'], ci).targets,

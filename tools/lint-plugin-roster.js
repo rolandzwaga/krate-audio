@@ -152,11 +152,12 @@ function testTargets(plugin) {
       }
     }
 
-    // -- `for p in iterum disrumpo …` release-dispatch loop --------------------
-    const forPMatch = text.match(/for p in ([^;\n]+); do/);
-    if (!forPMatch) {
+    // -- every `for p in iterum disrumpo …` loop (release dispatch, change detection) ----------------------
+    const forPMatches = [...text.matchAll(/for p in ([^;\n]+); do/g)];
+    if (forPMatches.length === 0) {
       structural.push(`${file}: "for p in …; do" line not found — anchor changed`);
-    } else {
+    }
+    for (const forPMatch of forPMatches) {
       const words = new Set(forPMatch[1].trim().split(/\s+/));
       const forPLine = lineOf(text, forPMatch.index);
       for (const p of plugins) {
@@ -167,9 +168,21 @@ function testTargets(plugin) {
     }
 
     // -- $GITHUB_OUTPUT echo block --------------------------------------------
+    // A plugin's change-detection output is written either literally (`echo "iterum=${{ steps.filter.outputs.iterum }}"`)
+    // or by a `for p in …` loop whose body reads paths-filter's per-plugin file list ("${p}_files") and writes
+    // `echo "$p=…" >> $GITHUB_OUTPUT` (change detection that leaves version.json / CHANGELOG.md out); that loop's
+    // list is checked above. The release-dispatch loop writes "$p=" too but reads no file list, so it never counts.
     const echoNames = new Set(
       [...text.matchAll(/echo "([a-z0-9_]+)=\$\{\{ steps\.filter\.outputs\.[a-z0-9_]+ \}\}"/g)].map((m) => m[1])
     );
+    for (const forPMatch of forPMatches) {
+      const bodyStart = forPMatch.index + forPMatch[0].length;
+      const doneAt = text.indexOf('\n', text.indexOf(' done\n', bodyStart));
+      const body = text.slice(bodyStart, doneAt < 0 ? undefined : doneAt);
+      if (/echo "\$p=[^"]*" >> "?\$GITHUB_OUTPUT"?/.test(body) && body.includes('${p}_files')) {
+        for (const w of forPMatch[1].trim().split(/\s+/)) echoNames.add(w);
+      }
+    }
     if (echoNames.size === 0) {
       structural.push(`${file}: no "$GITHUB_OUTPUT" filter echoes found — anchor changed`);
     } else {
