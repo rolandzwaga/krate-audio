@@ -94,29 +94,29 @@
       }
     },
     "Innexus": {
-      "version": "1.1.4",
+      "version": "1.1.5",
       "download_url": "https://krateaudio.com/innexus/",
       "release_notes": "",
-      "tag": "innexus/v1.1.4",
-      "pub_date": "2026-12-15T08:22:51Z",
+      "tag": "innexus/v1.1.5",
+      "pub_date": "2026-12-20T01:38:44Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/innexus/v1.1.4",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/innexus/v1.1.5",
       "description": "Harmonic Analysis & Synthesis Engine",
-      "notes_markdown": "### Fixed\n\n- **Dropdown lists opened away from their control on Linux when the editor was zoomed** *(shared editor)* — At any zoom above 100 % a list opened at the zoom factor times its position, pushed back only by the window edge: at 150 %, a dropdown in the middle of the editor opened its list at the right edge. The GUI library placed its Linux menus in window pixels where the editor's unzoomed coordinates were expected. Lists now open at their control at every zoom level. Windows and macOS were not affected.",
+      "notes_markdown": "### Fixed\n\n- **The Audio Unit opens on macOS** *(macOS installer)* — The Audio Unit installed by the macOS installer could not be opened: auval reported \"OpenAComponent: result: 4\" and hosts such as Logic Pro could not load it (user report). The installer shipped the plugin binaries without their execute permission, and the Audio Unit's code signature no longer matched its contents. The installer now ships the plugin exactly as built, and every release opens the installed Audio Unit with auval before it is published. The VST3 was not affected.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.4/Innexus-1.1.4-macOS.pkg",
-          "size": 7608950,
-          "sha256": "88ef758799ce9dce3ed017dcc41869614073c492190c389e054f17c3cbfe450d",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn4C2IbeKraWqN39XQ1Wz6ELL7wdezRyANiCbqDk6SGDwAA++755Uw4g+6BEL2sVP/ZR5F37E8JVwZ0AXnVs/Hgw=\ntrusted comment: krate:1:Innexus:1.1.4:darwin-universal:Innexus-1.1.4-macOS.pkg\nFW8e1iFtGaahaz9WaVftSPtNm2LMwkoodfJLjxYwRWj9g2rs65n+Pz8KVqn6HzZN7WizD2iQctYhH9RGeJlQCw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.5/Innexus-1.1.5-macOS.pkg",
+          "size": 7609241,
+          "sha256": "16ea3ce9f335d69bc864fbd7c5abdce8c1aa71e3710bda1c959d22d72cb1d450",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrnwj0SU/FbfGQbhnKNywqZQLrNTGVegffl41/m5cWuiidchuOn5nDn5lKqGc+MlAycrUB+spieGjGVkP/n3BQMww=\ntrusted comment: krate:1:Innexus:1.1.5:darwin-universal:Innexus-1.1.5-macOS.pkg\ng89jnEQtsotmNK+BSBB3flaSvTJ3qfXEFnonwYUfpSACO/dNlEOyhpvwel98E8IR4EHgYVxVX1EZZPKqvHooAA==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.4/Innexus-1.1.4-Linux-x64.tar.gz",
-          "size": 1795040,
-          "sha256": "18ff2f25d82f568031200274353b44f60bdeba7edd0d60c2393d9c362331a41b",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn8gyw9YuiRaKujL2vST9n9EsLM15TTp8kM9k/LPlP9aJ8/9UflhbyIgYxVbfL5DekfvW6TRXlDcnM2HtAMLY6QQ=\ntrusted comment: krate:1:Innexus:1.1.4:linux-x86_64:Innexus-1.1.4-Linux-x64.tar.gz\nwLgoX/phnl7Bvz4ZSwQa0yTLOtn+eF+xKs+A12cu/nfhLqdgzPjhqd4wD/vE5JgWfC2VB3lINEtuFprqF68cBw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.5/Innexus-1.1.5-Linux-x64.tar.gz",
+          "size": 1795520,
+          "sha256": "cbf4d67360bc85a0bbc59a9a3836ab2371ea65da2a59d2fe693596341d09621a",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnwlrCStIjSQgm/HWtmAsdogpCTVvpXN0/zG5VQ/2FJm2QwaF9gPnGKJnmPw3MZ3Swg5K7LLeDYUYKfPQGqhV7wM=\ntrusted comment: krate:1:Innexus:1.1.5:linux-x86_64:Innexus-1.1.5-Linux-x64.tar.gz\nDziULosBp5S5T+kPht4vau+gm1bewjvJqr5LpPdMumshHRuyT+A8iFH/NfQ9IXRkkL1zk+PIZChYVBtrL0ymDg==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -125,10 +125,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.4/Innexus-1.1.4-Windows-x64.exe",
-          "size": 3834592,
-          "sha256": "86f90d516bf5c2867733a17c101589537fd1db09523a67e57ea71baef51eca5e",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn1xJpM7XLebeRoTGozabZrKQtkViXX1KNimQcUcteGefnQw2Q4sOkSTXUAOG+ail9iFwQgZ8+HWSpiaDcyJU/wg=\ntrusted comment: krate:1:Innexus:1.1.4:windows-x86_64:Innexus-1.1.4-Windows-x64.exe\nWjWr+Dv0R/RcdgaXeksa/SGYhMYVWAGJYtSau+WUMsyJvk0nYeYooOMgPlmSvoIOD2Ft+NZOGLhOl9ckJadQAQ==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/innexus/v1.1.5/Innexus-1.1.5-Windows-x64.exe",
+          "size": 3832778,
+          "sha256": "daf462edd25ab3b36815dab301ebcf03e0407c3b8159a17a2e2172383b2a049c",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn/obGDYmLEqq30gNKAY/Euypr2TriLTeeEz3YIfhy5Y4C95+bGrK/uNrXg90bkdqia+5/k+RHZ/+CvMebhpMQw4=\ntrusted comment: krate:1:Innexus:1.1.5:windows-x86_64:Innexus-1.1.5-Windows-x64.exe\nkGz5y85myV7A4829nfr+yPMqjipOuI3G54UoMkKnhDa0kcTTHp/aXUmIjvOHmmvVkiErof7t55xqppiUqmCtCg==\n",
           "format": "inno-exe"
         }
       },
