@@ -148,6 +148,10 @@ jobs:
       # macOS build and auval, nothing else), so a pull request that changes C/C++/Objective-C++ sources cannot use
       # them: detect-changes fails. Labels are read from the event, so add the label before the push you want it to
       # scope (a "Re-run" keeps the labels of its original run). Never applied to push, release or nightly runs.
+      #
+      # ci:no-build on a pull request: no build or test job starts at all, only detect-changes and
+      # generated-artifacts (the lints). For a pull request that changes only workflows or tooling, which no build
+      # can check; it overrides the platform labels and is refused on a C/C++/Objective-C++ change like them.
       - name: Set outputs
         id: set-outputs
         env:
@@ -157,21 +161,29 @@ jobs:
           set -euo pipefail
           BUILD_WINDOWS=true; BUILD_MACOS=true; BUILD_LINUX=true; TESTS=true
           PLATFORM_LABELS=""
+          NO_BUILD=false
           for label in $LABELS; do
-            case "$label" in ci:macos|ci:windows|ci:linux) PLATFORM_LABELS="$PLATFORM_LABELS ${label#ci:}" ;; esac
+            case "$label" in
+              ci:macos|ci:windows|ci:linux) PLATFORM_LABELS="$PLATFORM_LABELS ${label#ci:}" ;;
+              ci:no-build) NO_BUILD=true ;;
+            esac
           done
-          if [ -n "$PLATFORM_LABELS" ]; then
+          if [ -n "$PLATFORM_LABELS" ] || [ "$NO_BUILD" = "true" ]; then
             if [ "$(jq -r '.code // "false"' <<< "$FILTER")" = "true" ]; then
-              echo "::error::The ci:macos / ci:windows / ci:linux labels skip every test suite, and this pull request changes C/C++/Objective-C++ sources:"
+              echo "::error::The ci:no-build / ci:macos / ci:windows / ci:linux labels skip every test suite, and this pull request changes C/C++/Objective-C++ sources:"
               jq -r '.code_files | fromjson | .[]' <<< "$FILTER"
               echo "Remove the label to run the full CI."
               exit 1
             fi
             BUILD_WINDOWS=false; BUILD_MACOS=false; BUILD_LINUX=false; TESTS=false
-            for platform in $PLATFORM_LABELS; do
-              case "$platform" in macos) BUILD_MACOS=true ;; windows) BUILD_WINDOWS=true ;; linux) BUILD_LINUX=true ;; esac
-            done
-            echo "Platform labels:$PLATFORM_LABELS - builds: windows=$BUILD_WINDOWS macos=$BUILD_MACOS linux=$BUILD_LINUX, no tests"
+            if [ "$NO_BUILD" = "true" ]; then
+              echo "ci:no-build label: no build or test job runs"
+            else
+              for platform in $PLATFORM_LABELS; do
+                case "$platform" in macos) BUILD_MACOS=true ;; windows) BUILD_WINDOWS=true ;; linux) BUILD_LINUX=true ;; esac
+              done
+              echo "Platform labels:$PLATFORM_LABELS - builds: windows=$BUILD_WINDOWS macos=$BUILD_MACOS linux=$BUILD_LINUX, no tests"
+            fi
           fi
           ANYTHING=true  # false only when change detection selects no area at all (see the end)
           PLUGIN="${{ inputs.plugin }}"
@@ -660,7 +672,10 @@ jobs:
           done
           # A ci:<platform> label builds no test suite (detect-changes "tests").
           if [ "${{ needs.detect-changes.outputs.tests }}" != "true" ]; then
-            TARGETS=$(for t in $TARGETS; do case "$t" in *_tests) ;; *) printf ' %s' "$t" ;; esac; done)
+            # No $( ) around the case: macOS bash 3.2 reads a pattern's ")" there as the end of the substitution.
+            KEPT=""
+            for t in $TARGETS; do case "$t" in *_tests) ;; *) KEPT="$KEPT $t" ;; esac; done
+            TARGETS="$KEPT"
           fi
           # Build the SDK validator whenever anything is built, so every bundle can be validated.
           case " $TARGETS " in *" validator "*) ;; *) [ -n "$TARGETS" ] && TARGETS="$TARGETS validator" ;; esac
@@ -985,7 +1000,10 @@ jobs:
           done
           # A ci:<platform> label builds no test suite (detect-changes "tests").
           if [ "${{ needs.detect-changes.outputs.tests }}" != "true" ]; then
-            TARGETS=$(for t in $TARGETS; do case "$t" in *_tests) ;; *) printf ' %s' "$t" ;; esac; done)
+            # No $( ) around the case: macOS bash 3.2 reads a pattern's ")" there as the end of the substitution.
+            KEPT=""
+            for t in $TARGETS; do case "$t" in *_tests) ;; *) KEPT="$KEPT $t" ;; esac; done
+            TARGETS="$KEPT"
           fi
           set -o pipefail
           # Phase 1: Build VST3 plugins, AUv3, and tests in parallel
@@ -1529,7 +1547,10 @@ jobs:
           done
           # A ci:<platform> label builds no test suite (detect-changes "tests").
           if [ "${{ needs.detect-changes.outputs.tests }}" != "true" ]; then
-            TARGETS=$(for t in $TARGETS; do case "$t" in *_tests) ;; *) printf ' %s' "$t" ;; esac; done)
+            # No $( ) around the case: macOS bash 3.2 reads a pattern's ")" there as the end of the substitution.
+            KEPT=""
+            for t in $TARGETS; do case "$t" in *_tests) ;; *) KEPT="$KEPT $t" ;; esac; done
+            TARGETS="$KEPT"
           fi
           # Build the SDK validator whenever anything is built, so every bundle can be validated.
           case " $TARGETS " in *" validator "*) ;; *) [ -n "$TARGETS" ] && TARGETS="$TARGETS validator" ;; esac
