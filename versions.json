@@ -371,29 +371,29 @@
       }
     },
     "Vorago": {
-      "version": "1.1.3",
+      "version": "1.1.4",
       "download_url": "https://krateaudio.com/vorago/",
       "release_notes": "",
-      "tag": "vorago/v1.1.3",
-      "pub_date": "2026-12-15T10:19:37Z",
+      "tag": "vorago/v1.1.4",
+      "pub_date": "2026-12-20T03:52:42Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/vorago/v1.1.3",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/vorago/v1.1.4",
       "description": "Dark-Ambient Drone Instrument",
-      "notes_markdown": "### Fixed\n\n- **Dropdown lists opened away from their control on Linux when the editor was zoomed** *(shared editor)* — At any zoom above 100 % a list opened at the zoom factor times its position, pushed back only by the window edge: at 150 %, a dropdown in the middle of the editor opened its list at the right edge. The GUI library placed its Linux menus in window pixels where the editor's unzoomed coordinates were expected. Lists now open at their control at every zoom level. Windows and macOS were not affected.",
+      "notes_markdown": "### Fixed\n\n- **The Audio Unit opens on macOS** *(macOS installer)* — The Audio Unit installed by the macOS installer could not be opened: auval reported \"OpenAComponent: result: 4\" and hosts such as Logic Pro could not load it (user report). The installer shipped the plugin binaries without their execute permission, and the Audio Unit's code signature no longer matched its contents. The installer now ships the plugin exactly as built, and every release opens the installed Audio Unit with auval before it is published. The VST3 was not affected.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/vorago/v1.1.3/Vorago-1.1.3-macOS.pkg",
-          "size": 8044718,
-          "sha256": "f5fe59064807c19a9f19c5b947cd1dc884ddc29d3dce68dd2eb304224811200c",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrnz74ayYdq2hrnXI5220p/zyBlZz+cNRJLnLMPWpAIrV951H5CijBUnwBaNNbA/jX4LBBCMCV0lCHatLAvuRsXws=\ntrusted comment: krate:1:Vorago:1.1.3:darwin-universal:Vorago-1.1.3-macOS.pkg\nmuoS++MUXOS+uruSsFnDclq3TqjKc1pHWkEr/ThRx4+3cidEZystd1vhmdtWj6JSwrvF9RKHF0WgXoVyAOIsAQ==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/vorago/v1.1.4/Vorago-1.1.4-macOS.pkg",
+          "size": 8047368,
+          "sha256": "54211fc1b3b82b188caa59189ac7cbe18abc8fac191d097f47fb1d456667ccd0",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn+jbNR55rLHHEdiIoG3iLmVz2dCphkXMFcMbgE7LtbsRlgL9OLEst6mc8v+k6hT9V2Y8gt7YnucnXzWQEvMF6wc=\ntrusted comment: krate:1:Vorago:1.1.4:darwin-universal:Vorago-1.1.4-macOS.pkg\n/tbjxndLkoM9EnGpTnab9x7pe72cAAYbYQ2P66+A9OWtjzdTxwflNXTNTLIC/Ru9ZrnOahPgWw2Bplpy+uOjBw==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/vorago/v1.1.3/Vorago-1.1.3-Linux-x64.tar.gz",
-          "size": 1855838,
-          "sha256": "7eb9d02f1b2fc699b3f84f3570b599978254828d3296a2d84cd9deeda7aded0f",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnzwE86NW4QxvqA2BxhhFGXknucBdo9Ld8y6py8sTCU/RswE9i5rkkEQ101FV7DeALoXxTpZxpmzsIOzuAV9Qxws=\ntrusted comment: krate:1:Vorago:1.1.3:linux-x86_64:Vorago-1.1.3-Linux-x64.tar.gz\nF46wstTCsuNR1Ed9T5iFWlPEOm26vP427f3MvdkBlCHtW9IBvEgjjN5JuqAl+SkGdmij1DAsiuiTwYMsetuvAw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/vorago/v1.1.4/Vorago-1.1.4-Linux-x64.tar.gz",
+          "size": 1857511,
+          "sha256": "42a6b6891be3f72f80bd8f38421f0eb9a9f07010114add1d20f9ed2f38d1fea0",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn+/K/9Wp8VtuAW/7OXJiOeUdXsF6bAhxEoZ4wOZ9PUsGix1IsxDcFrgWd6qU+zP9fU3uhFEAvPkbrQDgh8HnBQ4=\ntrusted comment: krate:1:Vorago:1.1.4:linux-x86_64:Vorago-1.1.4-Linux-x64.tar.gz\n7mk7EXnlt3/cgZ/y9UsgIkoQRGkLbsRoGvir6ggRnbJrQENYWQQkZoJssLHT6yGXICerqFess6oL7jySy0DhDg==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -402,10 +402,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/vorago/v1.1.3/Vorago-1.1.3-Windows-x64.exe",
-          "size": 3877516,
-          "sha256": "55f58a974c42216613e92c918681e39756251fd771b5ecdbbef4b0435595241d",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+TbrnyE64rzB7P2CqJIcWdes51Hwj279e1tkZ4uFtrirP5GUF0N75T0zK7QqHw+x/H79dT0W0z0oCDZCDcmgUgD7Mgk=\ntrusted comment: krate:1:Vorago:1.1.3:windows-x86_64:Vorago-1.1.3-Windows-x64.exe\nXYEI6Jrj9stQFil/ZP2SlF4gCM2gXOWOPUtGZSqSATuRsO627XtsdjGX8e6WtrIhlpXvyB3Pfwj5yrZS+yWJAg==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/vorago/v1.1.4/Vorago-1.1.4-Windows-x64.exe",
+          "size": 3879539,
+          "sha256": "eeb2a8a0361f1a6ea201f36dce900edf9e9c289d8abc410ccae84d3cc7a7d8df",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn8SdKAcPIJS+rFCIyLUodWUgLcKeauHQF37d9t0qfFHPz2N9d++Kv2WnWXuoj9inmXsoW9B8KdLNWHDfcbYBsAI=\ntrusted comment: krate:1:Vorago:1.1.4:windows-x86_64:Vorago-1.1.4-Windows-x64.exe\nJswu8ZVFsApkYOiD7fVmPfrijzAkc2yCXBlidiqDySseBuYSxaE33tbAedkLoK1gvmp2/R4iNGRQwK6fTL9hCw==\n",
           "format": "inno-exe"
         }
       },
