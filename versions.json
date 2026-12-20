@@ -48,29 +48,29 @@
       }
     },
     "Gradus": {
-      "version": "1.12.0",
+      "version": "1.12.1",
       "download_url": "https://krateaudio.com/gradus/",
       "release_notes": "",
-      "tag": "gradus/v1.12.0",
-      "pub_date": "2026-12-14T22:18:58Z",
+      "tag": "gradus/v1.12.1",
+      "pub_date": "2026-12-20T01:21:09Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/gradus/v1.12.0",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/gradus/v1.12.1",
       "description": "Step Arpeggiator",
-      "notes_markdown": "### Added\n\n- **Set every step of the COND, CHORD or INV lane at once with Shift** *(shared lanes)* — Hold Shift when you pick a value in a step's menu, or when you click the step to open it, and the value goes to every step of the lane's length, where each step needed its own menu before (user request). A greyed last line in the step menu names the gesture.\n\n### Fixed\n\n- **Dropdown lists opened away from their control on Linux when the editor was zoomed** *(shared editor)* — At any zoom above 100 % every list, the sequencer lanes' step menus included, opened at the zoom factor times its position, pushed back only by the window edge: at 150 %, the list of a step in the COND lane opened at the right edge of the window (reported from Bitwig). The GUI library placed its Linux menus in window pixels where the editor's unzoomed coordinates were expected. Lists now open at their control at every zoom level. Windows and macOS were not affected.",
+      "notes_markdown": "### Fixed\n\n- **The Audio Unit opens on macOS** *(macOS installer)* — The Audio Unit installed by the macOS installer could not be opened: auval reported \"OpenAComponent: result: 4\" and hosts such as Logic Pro could not load it (user report). The installer shipped the plugin binaries without their execute permission, and the Audio Unit's code signature no longer matched its contents. The installer now ships the plugin exactly as built, and every release opens the installed Audio Unit with auval before it is published. The VST3 was not affected.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/gradus/v1.12.0/Gradus-1.12.0-macOS.pkg",
-          "size": 6951853,
-          "sha256": "74c6c90289fb37a385eae9e746f1041606d46e96b615586c62049fa50b88f1a2",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn+r038cDjIQh8FcBNLQNYdRSquP5FE10DY6qVFb83hNPlqLu+eKP9ipZTqG6orV2ny5Ff88/D7wtX+Ev1W21GwY=\ntrusted comment: krate:1:Gradus:1.12.0:darwin-universal:Gradus-1.12.0-macOS.pkg\n54z3Uu3VRVj3OXgwat0QDvAK4/rfOEhifUMPOferrdONu5DeG9c+/O17KTMard1aEagrRVJfHh8VLXZqu04ICQ==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/gradus/v1.12.1/Gradus-1.12.1-macOS.pkg",
+          "size": 6951818,
+          "sha256": "aa1cb8213217b03c95575b5f4f7b6d20dcf601d89b1c0d1e12d9059e542470ad",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn+qtkeoVbUeBxVE0OK3RcrnNgzEpEmeec9S9+832VjKcPa0OShuUZ3FGFkNhXZLzv1I+tN/jVbfdhlK2lhTZOQU=\ntrusted comment: krate:1:Gradus:1.12.1:darwin-universal:Gradus-1.12.1-macOS.pkg\nB54KycpnoLMvM6ysm3nK0UIDh/Ch9M6kPAdWMPz1vztF5JKDZ/vAtdlgFG4vRgV4Y5K5XEYEHhxXI5Jx+VPcBw==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/gradus/v1.12.0/Gradus-1.12.0-Linux-x64.tar.gz",
-          "size": 1630442,
-          "sha256": "cd129d9ec3047f29151c5ec0caa6294ada9236c0512999ffa51adbd987e23c6d",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrnw1drtAUBrevsI8FlskGLOCrvQWqF7VWbUmlBNsn6MUGjWV6M6MZDH7DmhvNmfmT9ICFOrRwED+FOcoUDCXHjgc=\ntrusted comment: krate:1:Gradus:1.12.0:linux-x86_64:Gradus-1.12.0-Linux-x64.tar.gz\nybZYlTNrbUzXsx5CD1qve+UQ9+PqHYw7Pcrr4cVA6mZbF9YHj3wsAcd/lG9nYofzx7M93t5dgkAGiztZxc1tBw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/gradus/v1.12.1/Gradus-1.12.1-Linux-x64.tar.gz",
+          "size": 1629503,
+          "sha256": "7f464d7f348157910e5b167c8e61d4c8e2fc531bfb61c035134f0b5f77f1fc61",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn/XShJwk7nfcgbia6HBotPx9jsRh7dRnA962er58oaaZJQ44s4k0ymJZBrdDuc9OD7Gv4ALR0qVJ05txkCos4A0=\ntrusted comment: krate:1:Gradus:1.12.1:linux-x86_64:Gradus-1.12.1-Linux-x64.tar.gz\n5VEsah7BNm9UujSUuBHWkuJida73oyolyESZS0CsH/6PC/KD8QNxviXv4Cf6d0QhDR5liZLTPASyj1/7unH/CA==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -79,10 +79,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/gradus/v1.12.0/Gradus-1.12.0-Windows-x64.exe",
-          "size": 3696209,
-          "sha256": "0b94f579a425766bc0f3a28c20e53563430f787bcc6c21cfea38e92fd132c2e6",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn8Y4zdLOibGt2Dr+z2t0xNxY2r/ZceP1S16e0CYXFz5q+lAQtnpgk9bRYetXiLZz4i2pCObMB33DKAS+7eFOFwI=\ntrusted comment: krate:1:Gradus:1.12.0:windows-x86_64:Gradus-1.12.0-Windows-x64.exe\nKcoy76o4q0yrj/V4WNUODs32hk4dDorEwtF5qPIGfDj+JrlqM/LaI2yCDPGCXu22wKZ1oDKLzmOSezOxdZq+Dw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/gradus/v1.12.1/Gradus-1.12.1-Windows-x64.exe",
+          "size": 3696353,
+          "sha256": "143d58ef22a1b218271f42e4a5ce547874c9619bc42725bd7813e65df73ada94",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn6/mAeGD/u9xhjvwuCJU78zyfyHtOQIbhFq2AuG95dBPyEBZ2jgJKpmZe7ZCS1vtDqPhoh0Exr7N3/xChk63qQg=\ntrusted comment: krate:1:Gradus:1.12.1:windows-x86_64:Gradus-1.12.1-Windows-x64.exe\ngkLeVZieJTNfBw3u3jP+I3ssUqiJP54iVT+sfIJ51fxZ+tzvGpS8DTPAs8T0ONct7hqyEAIZGu6B5dKQRYoEAQ==\n",
           "format": "inno-exe"
         }
       },
