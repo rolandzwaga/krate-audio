@@ -173,12 +173,7 @@ jobs:
             done
             echo "Platform labels:$PLATFORM_LABELS - builds: windows=$BUILD_WINDOWS macos=$BUILD_MACOS linux=$BUILD_LINUX, no tests"
           fi
-          {
-            echo "build_windows=$BUILD_WINDOWS"
-            echo "build_macos=$BUILD_MACOS"
-            echo "build_linux=$BUILD_LINUX"
-            echo "tests=$TESTS"
-          } >> "$GITHUB_OUTPUT"
+          ANYTHING=true  # false only when change detection selects no area at all (see the end)
           PLUGIN="${{ inputs.plugin }}"
           if [ "${{ inputs.long-tests }}" = "true" ] || [ "${{ inputs.sanitize }}" = "true" ]; then
             # Nightly long-tests lane (every suite on every OS) or sanitizer lane (every suite, Linux).
@@ -201,14 +196,31 @@ jobs:
             # No plugin specified — use file change detection (push/PR)
             echo "dsp=${{ steps.filter.outputs.dsp }}" >> $GITHUB_OUTPUT
             echo "shared=${{ steps.filter.outputs.shared }}" >> $GITHUB_OUTPUT
+            ANYTHING=false
             for p in iterum disrumpo ruinae innexus gradus membrum seraphis vorago profundum; do
               # Changed = at least one changed file of plugins/<p>/ other than version.json and CHANGELOG.md.
               changed=$(jq -r --arg k "${p}_files" '(.[$k] // "[]") | fromjson
                 | map(select(test("^plugins/[^/]+/(version\\.json|CHANGELOG\\.md)$") | not)) | length > 0' <<< "$FILTER")
               echo "$p=$changed" >> $GITHUB_OUTPUT
+              if [ "$changed" = "true" ]; then ANYTHING=true; fi
             done
             echo "infra=${{ steps.filter.outputs.infra }}" >> $GITHUB_OUTPUT
+            for area in "${{ steps.filter.outputs.dsp }}" "${{ steps.filter.outputs.shared }}" "${{ steps.filter.outputs.infra }}"; do
+              if [ "$area" = "true" ]; then ANYTHING=true; fi
+            done
           fi
+          # Nothing selected (only CHANGELOG.md / version.json changed, say): no build job starts at all, so no
+          # runner spends minutes on checkout, cache restore and configure to build nothing. generated-artifacts runs.
+          if [ "$ANYTHING" = "false" ]; then
+            BUILD_WINDOWS=false; BUILD_MACOS=false; BUILD_LINUX=false; TESTS=false
+            echo "Nothing to build: the build jobs are skipped"
+          fi
+          {
+            echo "build_windows=$BUILD_WINDOWS"
+            echo "build_macos=$BUILD_MACOS"
+            echo "build_linux=$BUILD_LINUX"
+            echo "tests=$TESTS"
+          } >> "$GITHUB_OUTPUT"
 
   # Verify the generated architecture indexes are in sync with the source tree,
   # and enforce the deterministic architecture invariants (layer deps, ODR).
