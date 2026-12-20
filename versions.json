@@ -2,29 +2,29 @@
   "schema_version": 2,
   "plugins": {
     "Disrumpo": {
-      "version": "1.2.3",
+      "version": "1.2.4",
       "download_url": "https://krateaudio.com/disrumpo/",
       "release_notes": "",
-      "tag": "disrumpo/v1.2.3",
-      "pub_date": "2026-12-14T23:21:33Z",
+      "tag": "disrumpo/v1.2.4",
+      "pub_date": "2026-12-20T01:08:11Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/disrumpo/v1.2.3",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/disrumpo/v1.2.4",
       "description": "Multiband Morphing Distortion",
-      "notes_markdown": "### Fixed\n\n- **Dropdown lists opened away from their control on Linux when the editor was zoomed** *(shared editor)* — At any zoom above 100 % a list opened at the zoom factor times its position, pushed back only by the window edge: at 150 %, a dropdown in the middle of the editor opened its list at the right edge. The GUI library placed its Linux menus in window pixels where the editor's unzoomed coordinates were expected. Lists now open at their control at every zoom level. Windows and macOS were not affected.",
+      "notes_markdown": "### Fixed\n\n- **The Audio Unit opens on macOS** *(macOS installer)* — The Audio Unit installed by the macOS installer could not be opened: auval reported \"OpenAComponent: result: 4\" and hosts such as Logic Pro could not load it (user report). The installer shipped the plugin binaries without their execute permission, and the Audio Unit's code signature no longer matched its contents. The installer now ships the plugin exactly as built, and every release opens the installed Audio Unit with auval before it is published. The VST3 was not affected.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.3/Disrumpo-1.2.3-macOS.pkg",
-          "size": 8639553,
-          "sha256": "135fb3d4d02b022fbadcca029191eb2279989ea1333bd629a241331486b327ab",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrnw47UILtMrKtvCQduTdTbPxDriBdn4mFYi+wjSKGxQIcjkgAIK/9YO5bLiDxmTsovmKOgZumbddtBMsEq35TQws=\ntrusted comment: krate:1:Disrumpo:1.2.3:darwin-universal:Disrumpo-1.2.3-macOS.pkg\nRNzp9RlNedJqLKJb5vHG8stumSUxQlAHnLr4ZpMVWNRjH9Kav5DbOUPpOumc4DqU4B1myKlNBIgA2W56LP/rBw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.4/Disrumpo-1.2.4-macOS.pkg",
+          "size": 8620899,
+          "sha256": "90a038701deaa1590a98f644fa47f2045024ea90a1dddaa61fcb4cd7925e8072",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn94Nb/kcNYQCAP/zWJQ0EGtjEpF1h5AHwfYfGBW/KH1wXgyLn4JSIQznYdNTsGUNaei4N2fcaO6ONDmgQC7j4gU=\ntrusted comment: krate:1:Disrumpo:1.2.4:darwin-universal:Disrumpo-1.2.4-macOS.pkg\n2YOkABGvgV3oRW6B039TrTQqRBaLdKaylZx5LXQVJWJ1R25uvQ0r4z669ro2vzqaIyIFfxzQiiK/yXVFlaYiCA==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.3/Disrumpo-1.2.3-Linux-x64.tar.gz",
-          "size": 1890168,
-          "sha256": "ef7abf148c6304a268af3596515aab702654877678b3c2af9c7fefbefe122d7c",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn6b89s+mkjpe6Cu568igpnSCggd9MZ3z1zW7vWFLXrtDx8e51puKp9qxq1qfoRQkChMRFxrRPbVPjOxV/xFWTws=\ntrusted comment: krate:1:Disrumpo:1.2.3:linux-x86_64:Disrumpo-1.2.3-Linux-x64.tar.gz\noBcqFi71anrCTWLn1K0EVO83AihDSmUxjF8CwYGh832df4XS4c4Ja1oKFXJx3ZQlo30areeFGtWkaiquDfMnBw==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.4/Disrumpo-1.2.4-Linux-x64.tar.gz",
+          "size": 1884653,
+          "sha256": "d8eb4f04c47b210136daf174d79459ed65d1a652023e8e2ec5184141794c1816",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrnw3I6zHlcCVrGa1A9gCzIMSKrGNDTb9YHVrJxwJrOPhFLfaDeEI0DIkfWjXvl/aeJDMpiIw2Bg0+xbVVxJj/Mgk=\ntrusted comment: krate:1:Disrumpo:1.2.4:linux-x86_64:Disrumpo-1.2.4-Linux-x64.tar.gz\nTvKJVQjgVLftNMIi4gXQ2G5Nwz68wsLQjNkeJidiP2ICgJpdLMzEp0XXOoqx7RllpseaLfZvVNpf+/aooL6oBQ==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -33,10 +33,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.3/Disrumpo-1.2.3-Windows-x64.exe",
-          "size": 3870483,
-          "sha256": "7c7338bea8ee8d5297a05fb1fc093743aab8d51d2b3157883869f8c2ef80bada",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn/lO/HzqdrfzZgpn6oKvJS3mUQl8yKSze7rD8DTYONYvuoRfVzy5NwWhdKyjcpw3g2JRCPcaL/woJbMLDTpU4w4=\ntrusted comment: krate:1:Disrumpo:1.2.3:windows-x86_64:Disrumpo-1.2.3-Windows-x64.exe\nhYEpx2NFacXQTu4dnQERdIuYxiuSYFusBROrNJ5tEvFIkm+UAXwepnyvV6LUkQdQbgypDsc24eP5h/deCZMuAQ==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/disrumpo/v1.2.4/Disrumpo-1.2.4-Windows-x64.exe",
+          "size": 3866554,
+          "sha256": "520104b1b7b67e72f924f8386d0e977d60653948103fcf92c8843ccc3274555a",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn+zG9gZMFzCV7Y8RgJR7yKCDQubhTGNcLePMct3zx6O9Hn8vb1QgxV9Z3c6XInRjH4MX5WiJ0SwaRKFKS+RvhAA=\ntrusted comment: krate:1:Disrumpo:1.2.4:windows-x86_64:Disrumpo-1.2.4-Windows-x64.exe\nC2Lo7QrDCm9bh4HEFZfRUzVDXS1JMlObn/7ALCpm5hxzwkUWubftAFTxs9eENvdjAsbJ/AQBzXcgI9wR5mMJBA==\n",
           "format": "inno-exe"
         }
       },
