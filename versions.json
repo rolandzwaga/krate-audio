@@ -233,29 +233,29 @@
       }
     },
     "Profundum": {
-      "version": "1.1.3",
+      "version": "1.1.4",
       "download_url": "https://krateaudio.com/profundum/",
       "release_notes": "",
-      "tag": "profundum/v1.1.3",
-      "pub_date": "2026-12-15T10:52:22Z",
+      "tag": "profundum/v1.1.4",
+      "pub_date": "2026-12-20T02:54:02Z",
       "channel": "stable",
-      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/profundum/v1.1.3",
+      "release_notes_url": "https://github.com/rolandzwaga/krate-audio/releases/tag/profundum/v1.1.4",
       "description": "Mass Bass Instrument",
-      "notes_markdown": "### Fixed\n\n- **Dropdown lists opened away from their control on Linux when the editor was zoomed** *(shared editor)* — At any zoom above 100 % a list opened at the zoom factor times its position, pushed back only by the window edge: at 150 %, a dropdown in the middle of the editor opened its list at the right edge. The GUI library placed its Linux menus in window pixels where the editor's unzoomed coordinates were expected. Lists now open at their control at every zoom level. Windows and macOS were not affected.",
+      "notes_markdown": "### Fixed\n\n- **The Audio Unit opens on macOS** *(macOS installer)* — The Audio Unit installed by the macOS installer could not be opened: auval reported \"OpenAComponent: result: 4\" and hosts such as Logic Pro could not load it (user report). The installer shipped the plugin binaries without their execute permission, and the Audio Unit's code signature no longer matched its contents. The installer now ships the plugin exactly as built, and every release opens the installed Audio Unit with auval before it is published. The VST3 was not affected.",
       "platforms": {
         "darwin-universal": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/profundum/v1.1.3/Profundum-1.1.3-macOS.pkg",
-          "size": 7268640,
-          "sha256": "e859acd7bae8fde45eaed52b3c4c0a77d08a082e211df9f3fa1a169dc507f894",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn4gciopLwKeTjAlDK91BEscPEGdWSyADz2W49Lm5RW249vo+vmLOGJKZ4mnrq8P+YuzbvilrvqBUKyzab0PKnwM=\ntrusted comment: krate:1:Profundum:1.1.3:darwin-universal:Profundum-1.1.3-macOS.pkg\nPD4DX6/fEoR/4XwBYQcnS5plemnm4XJxQdaoH5ck9AjWWnPMxHUVdZk5/FDszqGvVt18oXkNfIracz1Ec5RyAg==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/profundum/v1.1.4/Profundum-1.1.4-macOS.pkg",
+          "size": 7269439,
+          "sha256": "02048d48b4468e41f44259e439e697c2fc94a4001efd876df567d833d2679547",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn8J49lqyhfLq/r6NO6nEFiQ1czHMM+vWaW6gl+TQqbHmIYHPULeoc0pd7xkkZMAUmZmk0R6aeYhdpw+OCXYVPAc=\ntrusted comment: krate:1:Profundum:1.1.4:darwin-universal:Profundum-1.1.4-macOS.pkg\ncPr52vH3R5RsMzddDIQfw6lx4yty7vLXpalPlLjsSRfyXPogmc90whdMOifXCjDQt97kHBsZxF3oYVXYk9guCw==\n",
           "format": "pkg",
           "min_os": "26.5"
         },
         "linux-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/profundum/v1.1.3/Profundum-1.1.3-Linux-x64.tar.gz",
-          "size": 1684812,
-          "sha256": "6f7ec3b62677fdb557ba3ece171b45a0dd2fcdeef812a3e98f1eedc4a1290498",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrnw/RVKVrvso282Dn7vcYZ+ocSJn0bgy81eFCuLItJMkQCGVUVxRAGgmhhtgrsGnix9btK4EaYe+PNxCzCEgVBQY=\ntrusted comment: krate:1:Profundum:1.1.3:linux-x86_64:Profundum-1.1.3-Linux-x64.tar.gz\n9GTDaam1gMytoccqVwNOPxYyEqK7JU2Q0jFlPpAkxy/zp6veoqxVmk7/WtgU9gJMaON8ReDXe0MD1zyYHAXgCQ==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/profundum/v1.1.4/Profundum-1.1.4-Linux-x64.tar.gz",
+          "size": 1683660,
+          "sha256": "fe9075b1be4358fb7b7d10df08a3fa2a20552e15aea7f3b86b66b838fc9046a4",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn98O3Uf6YDHTkIv6dgAsoKTNWSAv69nynzRgY0krhb5RmwDrnAttugZjf7uiAFdUp4bJeH/5EYxZvc74fu6pygc=\ntrusted comment: krate:1:Profundum:1.1.4:linux-x86_64:Profundum-1.1.4-Linux-x64.tar.gz\nJSiv6BcvmG+Imati37mrT8n1xTB8L4FAvJ+YcIBdIGu9sFk+Xk+6KCGdTfVnheLc++fzkHvlsK13ivvsnRinCQ==\n",
           "format": "tar.gz",
           "min_os": "2.38",
           "payload": {
@@ -264,10 +264,10 @@
           }
         },
         "windows-x86_64": {
-          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/profundum/v1.1.3/Profundum-1.1.3-Windows-x64.exe",
-          "size": 3743202,
-          "sha256": "1a5782bf91353d52b8f311db0e59e1a5deee068b0784ef3a4a4109b4998b6ec8",
-          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn821iwRg1+vEUlzPhnCONDSp6YKxqLpQO/td/MJnpJpfOpRnACHZpW4Bdisb8NgF9eaNSGk7lw3rl/Eih9XQOgE=\ntrusted comment: krate:1:Profundum:1.1.3:windows-x86_64:Profundum-1.1.3-Windows-x64.exe\nm3k6qN2zJO5tmHzMnt0br6vtEvZerRk36UFvZYFuNlZdeq3xzjWGuSoL/dSXoPkNiVXNvaYMz2HyEe8vj9tHCA==\n",
+          "url": "https://github.com/rolandzwaga/krate-audio/releases/download/profundum/v1.1.4/Profundum-1.1.4-Windows-x64.exe",
+          "size": 3740795,
+          "sha256": "659ac6eaa31d943b6368ede566e7b88818634ed2240587c07d69a48bbad0f996",
+          "signature": "untrusted comment: signature from rsign secret key\nRUS8c0IR+Tbrn+vV3jFqy633p2+/hJKn3uP9Wv+drnbaP6U7kRTl1Wv7XTSQbHYWjMTi3WWSKgsIpkHQa2BbaeQSlsxZKbroZgA=\ntrusted comment: krate:1:Profundum:1.1.4:windows-x86_64:Profundum-1.1.4-Windows-x64.exe\nwPeit+DljAk5NfOw7vQI2wjw8DtIolVj6PuVkR8y90y48SjayrEsVToYgLsZtqXyrnQY3OLpOVEn1D+TgZalCw==\n",
           "format": "inno-exe"
         }
       },
