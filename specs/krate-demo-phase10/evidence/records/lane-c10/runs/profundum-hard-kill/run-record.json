@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "runId": "20261224T233622Z-5020",
+  "pid": 55048,
+  "mode": "full",
+  "segmentIds": [
+    "the_mass",
+    "bass_morph",
+    "preset_change"
+  ],
+  "commandLine": [
+    "krate-demo",
+    "run",
+    "F:/tmp/krate-demo-phase10/profundum",
+    "--host",
+    "f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe"
+  ],
+  "state": "interrupted",
+  "category": "interrupted",
+  "reason": null,
+  "startedAt": "2026-12-24T23:36:22.691Z",
+  "endedAt": "2026-12-24T23:36:36.527Z",
+  "demoSha256": "d3124c180a48e942ed6eaa61cbf1c9aed37aa6036c813c378c11cd77c75dc052",
+  "runConfigurationSha256": "a9d31a6b81a7e7a6b6a8ca240b3aadaec4d383a9d32df4a4cbbcadd9f6dcdde8",
+  "segments": [
+    {
+      "id": "the_mass",
+      "index": 0,
+      "outcome": "interrupted",
+      "category": null,
+      "reason": null,
+      "attempts": [
+        {
+          "attemptId": "20261224T233622Z-5020-0-1",
+          "attempt": 1,
+          "dir": "execution/segments/the_mass/attempts/20261224T233622Z-5020-0-1",
+          "outcome": "interrupted",
+          "category": null,
+          "reason": null,
+          "countsAsRetry": false,
+          "hostSessionNumber": 1,
+          "logPath": null
+        }
+      ]
+    },
+    {
+      "id": "bass_morph",
+      "index": 1,
+      "outcome": "pending",
+      "category": null,
+      "reason": null,
+      "attempts": []
+    },
+    {
+      "id": "preset_change",
+      "index": 2,
+      "outcome": "pending",
+      "category": null,
+      "reason": null,
+      "attempts": []
+    }
+  ],
+  "hostSessions": [
+    {
+      "number": 1,
+      "recordDir": "execution/runs/20261224T233622Z-5020/host-sessions/1/record",
+      "endedAt": null,
+      "record": null
+    }
+  ],
+  "forgotten": [],
+  "findings": [],
+  "warnings": [],
+  "exitCode": null
+}

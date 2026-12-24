@@ -1,0 +1,247 @@
+{
+  "format": "krate-demo-phase10-lane-c10-takes",
+  "version": 1,
+  "runs": [
+    {
+      "label": "profundum-full-1",
+      "project": "profundum",
+      "group": "full",
+      "ordinal": 1,
+      "segments": [
+        {
+          "segmentId": "the_mass",
+          "segmentIndex": 0,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-1/segments/the_mass/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-1/the_mass.wav",
+          "wavSha256": "2bbd5e0191a7cc3831eb5a42ed9976e58a583ecb616c531ba1b0c54ca64c390b"
+        },
+        {
+          "segmentId": "bass_morph",
+          "segmentIndex": 1,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-1/segments/bass_morph/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-1/bass_morph.wav",
+          "wavSha256": "f379ddde6aeb64c2b17419177f836c36cf7b9ed6069efb09bd279449664ef677"
+        },
+        {
+          "segmentId": "preset_change",
+          "segmentIndex": 2,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-1/segments/preset_change/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-1/preset_change.wav",
+          "wavSha256": "abf79ef04bf970dfd2a225d38edd84732ead3bad728dfa0d91bb3c8b59cba539"
+        }
+      ]
+    },
+    {
+      "label": "profundum-full-2",
+      "project": "profundum",
+      "group": "full",
+      "ordinal": 2,
+      "segments": [
+        {
+          "segmentId": "the_mass",
+          "segmentIndex": 0,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-2/segments/the_mass/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-2/the_mass.wav",
+          "wavSha256": "ca74281998f05659af4b67ca9cac41c23a117f2d0385cf775859e1dfb69c99c9"
+        },
+        {
+          "segmentId": "bass_morph",
+          "segmentIndex": 1,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-2/segments/bass_morph/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-2/bass_morph.wav",
+          "wavSha256": "6e4b4ca34363aa05d3f186c6d0f2840dccc979da63b79da0fb5b069f3dab71cb"
+        },
+        {
+          "segmentId": "preset_change",
+          "segmentIndex": 2,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-2/segments/preset_change/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-2/preset_change.wav",
+          "wavSha256": "fb4605e056222c19b2bab41ed6a827409afa7aeb75633d6198b00245da34f65b"
+        }
+      ]
+    },
+    {
+      "label": "profundum-full-3",
+      "project": "profundum",
+      "group": "full",
+      "ordinal": 3,
+      "segments": [
+        {
+          "segmentId": "the_mass",
+          "segmentIndex": 0,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-3/segments/the_mass/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-3/the_mass.wav",
+          "wavSha256": "fb031daef5e9476325fa5dc8a41568d37614069ad095122adaab7d945c7d94b5"
+        },
+        {
+          "segmentId": "bass_morph",
+          "segmentIndex": 1,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-3/segments/bass_morph/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-3/bass_morph.wav",
+          "wavSha256": "b8ac7871dc47beabe574a7d61b0b26b8506a0f589e584a53bb9f44d9d84a8d0e"
+        },
+        {
+          "segmentId": "preset_change",
+          "segmentIndex": 2,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-3/segments/preset_change/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-3/preset_change.wav",
+          "wavSha256": "1d3d7fa3285937163cb15c33264dbbb93e0e5bfddfcc681ca37dc928d1232147"
+        }
+      ]
+    },
+    {
+      "label": "profundum-full-4",
+      "project": "profundum",
+      "group": "full",
+      "ordinal": 4,
+      "segments": [
+        {
+          "segmentId": "the_mass",
+          "segmentIndex": 0,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-4/segments/the_mass/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-4/the_mass.wav",
+          "wavSha256": "d5948f6a695920b920d72e2bea04bc94131861e99c3836233a3f6447982efe2d"
+        },
+        {
+          "segmentId": "bass_morph",
+          "segmentIndex": 1,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-4/segments/bass_morph/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-4/bass_morph.wav",
+          "wavSha256": "dd3e3c5bd100d74a791a38bf2f5508a1626ca0db17377f06995a43de0cb0ef42"
+        },
+        {
+          "segmentId": "preset_change",
+          "segmentIndex": 2,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-4/segments/preset_change/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-4/preset_change.wav",
+          "wavSha256": "ce76676561783eb1a15d1134e8af17a84c4a2f69f13b8add1982f4d42500d305"
+        }
+      ]
+    },
+    {
+      "label": "profundum-full-5",
+      "project": "profundum",
+      "group": "full",
+      "ordinal": 5,
+      "segments": [
+        {
+          "segmentId": "the_mass",
+          "segmentIndex": 0,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-5/segments/the_mass/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-5/the_mass.wav",
+          "wavSha256": "05801abea728d3c7245a05e16c238a30df0e3813788cd508429521886deb0761"
+        },
+        {
+          "segmentId": "bass_morph",
+          "segmentIndex": 1,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-5/segments/bass_morph/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-5/bass_morph.wav",
+          "wavSha256": "dd3e3c5bd100d74a791a38bf2f5508a1626ca0db17377f06995a43de0cb0ef42"
+        },
+        {
+          "segmentId": "preset_change",
+          "segmentIndex": 2,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-5/segments/preset_change/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-5/preset_change.wav",
+          "wavSha256": "abf79ef04bf970dfd2a225d38edd84732ead3bad728dfa0d91bb3c8b59cba539"
+        }
+      ]
+    },
+    {
+      "label": "fixture-full-1",
+      "project": "fixture",
+      "group": "full",
+      "ordinal": 1,
+      "segments": [
+        {
+          "segmentId": "gain_ramp",
+          "segmentIndex": 0,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/fixture-full-1/segments/gain_ramp/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/fixture-full-1/gain_ramp.wav",
+          "wavSha256": "1f8547c5b397ef69b89e2dec8a31aaf26281d25a4c9b41bcc2c8ad4f81306e21"
+        },
+        {
+          "segmentId": "gain_sweep",
+          "segmentIndex": 1,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/fixture-full-1/segments/gain_sweep/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/fixture-full-1/gain_sweep.wav",
+          "wavSha256": "edb6ee920c76118781d0a0fcf187e9434bbcd5522a89ce0fd17e40b4c6912715"
+        }
+      ]
+    },
+    {
+      "label": "fixture-full-2",
+      "project": "fixture",
+      "group": "full",
+      "ordinal": 2,
+      "segments": [
+        {
+          "segmentId": "gain_ramp",
+          "segmentIndex": 0,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/fixture-full-2/segments/gain_ramp/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/fixture-full-2/gain_ramp.wav",
+          "wavSha256": "57e7d11877049a8efe296a22c892888710e486044f7db73b8c4e01006d648a8f"
+        },
+        {
+          "segmentId": "gain_sweep",
+          "segmentIndex": 1,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/fixture-full-2/segments/gain_sweep/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/fixture-full-2/gain_sweep.wav",
+          "wavSha256": "f732b769e1f3fc44af5e94a3a4dbef596e323fd4f46d9840a36df5ae4ac1b214"
+        }
+      ]
+    },
+    {
+      "label": "fixture-full-3",
+      "project": "fixture",
+      "group": "full",
+      "ordinal": 3,
+      "segments": [
+        {
+          "segmentId": "gain_ramp",
+          "segmentIndex": 0,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/fixture-full-3/segments/gain_ramp/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/fixture-full-3/gain_ramp.wav",
+          "wavSha256": "991d674ee8dc2d0ed1e57ae97198846c2023d593c0e5ff08e1fd66d2e79194e3"
+        },
+        {
+          "segmentId": "gain_sweep",
+          "segmentIndex": 1,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/fixture-full-3/segments/gain_sweep/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/fixture-full-3/gain_sweep.wav",
+          "wavSha256": "4d78747c178d035ad8110e77026b0cc06693a8b5bdb41c5527ebf3ed49b936db"
+        }
+      ]
+    },
+    {
+      "label": "fixture-segment",
+      "project": "fixture",
+      "group": "segment",
+      "ordinal": 1,
+      "segments": [
+        {
+          "segmentId": "gain_sweep",
+          "segmentIndex": 1,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/fixture-segment/segments/gain_sweep/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/fixture-segment/gain_sweep.wav",
+          "wavSha256": "8ff229b30d59bcbf37bf490e76b91eec4f25c0c6ee581238d4c1c93e779b36bb"
+        }
+      ]
+    },
+    {
+      "label": "profundum-segment",
+      "project": "profundum",
+      "group": "segment",
+      "ordinal": 1,
+      "segments": [
+        {
+          "segmentId": "bass_morph",
+          "segmentIndex": 1,
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-segment/segments/bass_morph/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-segment/bass_morph.wav",
+          "wavSha256": "6e4b4ca34363aa05d3f186c6d0f2840dccc979da63b79da0fb5b069f3dab71cb"
+        }
+      ]
+    }
+  ]
+}

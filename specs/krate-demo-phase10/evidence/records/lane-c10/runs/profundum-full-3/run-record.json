@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 1,
+  "runId": "20261224T232908Z-f1e3",
+  "pid": 25132,
+  "mode": "full",
+  "segmentIds": [
+    "the_mass",
+    "bass_morph",
+    "preset_change"
+  ],
+  "commandLine": [
+    "krate-demo",
+    "run",
+    "F:/tmp/krate-demo-phase10/profundum",
+    "--host",
+    "f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe"
+  ],
+  "state": "completed",
+  "category": null,
+  "reason": null,
+  "startedAt": "2026-12-24T23:29:08.287Z",
+  "endedAt": "2026-12-24T23:30:29.430Z",
+  "demoSha256": "d3124c180a48e942ed6eaa61cbf1c9aed37aa6036c813c378c11cd77c75dc052",
+  "runConfigurationSha256": "a9d31a6b81a7e7a6b6a8ca240b3aadaec4d383a9d32df4a4cbbcadd9f6dcdde8",
+  "segments": [
+    {
+      "id": "the_mass",
+      "index": 0,
+      "outcome": "completed",
+      "category": null,
+      "reason": null,
+      "attempts": [
+        {
+          "attemptId": "20261224T232908Z-f1e3-0-1",
+          "attempt": 1,
+          "dir": "execution/segments/the_mass/attempts/20261224T232908Z-f1e3-0-1",
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "countsAsRetry": false,
+          "hostSessionNumber": 1,
+          "logPath": "execution/segments/the_mass/attempts/20261224T232908Z-f1e3-0-1/execution-log.json"
+        }
+      ]
+    },
+    {
+      "id": "bass_morph",
+      "index": 1,
+      "outcome": "completed",
+      "category": null,
+      "reason": null,
+      "attempts": [
+        {
+          "attemptId": "20261224T232908Z-f1e3-1-1",
+          "attempt": 1,
+          "dir": "execution/segments/bass_morph/attempts/20261224T232908Z-f1e3-1-1",
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "countsAsRetry": false,
+          "hostSessionNumber": 1,
+          "logPath": "execution/segments/bass_morph/attempts/20261224T232908Z-f1e3-1-1/execution-log.json"
+        }
+      ]
+    },
+    {
+      "id": "preset_change",
+      "index": 2,
+      "outcome": "completed",
+      "category": null,
+      "reason": null,
+      "attempts": [
+        {
+          "attemptId": "20261224T232908Z-f1e3-2-1",
+          "attempt": 1,
+          "dir": "execution/segments/preset_change/attempts/20261224T232908Z-f1e3-2-1",
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "countsAsRetry": false,
+          "hostSessionNumber": 1,
+          "logPath": "execution/segments/preset_change/attempts/20261224T232908Z-f1e3-2-1/execution-log.json"
+        }
+      ]
+    }
+  ],
+  "hostSessions": [
+    {
+      "number": 1,
+      "recordDir": "execution/runs/20261224T232908Z-f1e3/host-sessions/1/record",
+      "endedAt": "2026-12-24T23:30:29.426Z",
+      "record": {
+        "schemaVersion": 1,
+        "hostExe": "f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+        "hostSha256": "fe265d25e37ff5060803d598c239e441ae96604189fb6196d7ec217957d5c17d",
+        "modulePath": "F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3",
+        "protocol": 1,
+        "startedAt": "2026-12-24T23:29:09.487Z",
+        "endedAt": "2026-12-24T23:30:29.426Z",
+        "outcome": "stopped",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "ok": true,
+        "failures": [],
+        "hostLog": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\runs\\20261224T232908Z-f1e3\\host-sessions\\1\\work\\host-log.jsonl",
+        "protocolLog": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\runs\\20261224T232908Z-f1e3\\host-sessions\\1\\work\\protocol.jsonl",
+        "runs": [
+          {
+            "wavPath": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\the_mass\\attempts\\20261224T232908Z-f1e3-0-1\\plugin-audio.wav",
+            "frames": 553472
+          },
+          {
+            "wavPath": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\bass_morph\\attempts\\20261224T232908Z-f1e3-1-1\\plugin-audio.wav",
+            "frames": 517632
+          },
+          {
+            "wavPath": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\preset_change\\attempts\\20261224T232908Z-f1e3-2-1\\plugin-audio.wav",
+            "frames": 655616
+          }
+        ],
+        "lastStats": {
+          "blocks": 2176,
+          "droppedLogRecords": 0,
+          "lastBlock": {
+            "index": 2175,
+            "projectTimeSamples": 556800
+          },
+          "lastLatenessNs": "423600",
+          "lateBlocks": 0,
+          "latencySamples": 70,
+          "maxLatenessNs": "1406934",
+          "mirrorOverflows": 0,
+          "processing": true,
+          "run": 3,
+          "samples": 557056,
+          "wavFrames": 557056,
+          "wavRingOverflows": 0
+        },
+        "lastPanicReleased": [],
+        "seeds": [
+          {
+            "relativePath": "Krate Audio/Profundum/update_state.json",
+            "sha256Before": "051e6035f524858b9ba54e3f17e717fe94d10b4931f181641d01b88e909e2fb8",
+            "sha256After": "051e6035f524858b9ba54e3f17e717fe94d10b4931f181641d01b88e909e2fb8"
+          }
+        ],
+        "wavMayBeTruncated": false,
+        "sessionStartEpochSeconds": 1798154949
+      }
+    }
+  ],
+  "forgotten": [],
+  "findings": [],
+  "warnings": [
+    {
+      "name": "notifications_not_suppressed",
+      "message": "notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+      "segmentId": null
+    },
+    {
+      "name": "notifications_not_suppressed",
+      "message": "notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+      "segmentId": "the_mass"
+    },
+    {
+      "name": "notifications_not_suppressed",
+      "message": "notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+      "segmentId": "bass_morph"
+    },
+    {
+      "name": "notifications_not_suppressed",
+      "message": "notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+      "segmentId": "preset_change"
+    }
+  ],
+  "exitCode": 0
+}

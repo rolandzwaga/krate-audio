@@ -1,0 +1,2813 @@
+{
+  "script": "specs/krate-demo-phase10/evidence/lane-c10.mjs",
+  "command": "node specs/krate-demo-phase10/evidence/lane-c10.mjs",
+  "task": "T042 (lane C10; plan §10.2)",
+  "startedAt": "2026-12-24T23:26:17.721Z",
+  "head": "52b55cb69412778bd984a03dd4e277eb63a217e5",
+  "phaseBase": "fc2b66d8e0495b356982066add6099ccbc2021e2",
+  "environment": {
+    "windows": "Windows_NT 10.0.26200",
+    "node": "v24.23.0",
+    "tmpdir": "C:/Users/scab/AppData/Local/Temp",
+    "ffmpeg": "C:/Users/scab/AppData/Local/Microsoft/WinGet/Links/ffmpeg.exe",
+    "ffprobe": "C:/Users/scab/AppData/Local/Microsoft/WinGet/Links/ffprobe.exe",
+    "work": "F:/tmp/krate-demo-phase10"
+  },
+  "binaries": {
+    "krateDemoHost": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+    "profundumBundle": "build/krate-demo-probes/VST3/Release/Profundum.vst3",
+    "fixtureBundle": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3",
+    "laneB10": {
+      "krateDemoHost": {
+        "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+        "sha256": "fe265d25e37ff5060803d598c239e441ae96604189fb6196d7ec217957d5c17d"
+      },
+      "krateDemoHostTests": {
+        "path": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe",
+        "sha256": "7bd537ca5478f0ab30bd05fcf0a1ac6c5bd15a68e18d1304f46fe4cf70660293"
+      },
+      "fixture": {
+        "path": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/x86_64-win/KrateDemoFixture.vst3",
+        "sha256": "df18ea903211072e7870d856b3132ba40d76bc58ff469295ab43a9ee42df35ac"
+      },
+      "profundum": {
+        "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
+        "sha256": "957ae2213fbc604d4cba77217efda4211fcdb5940f3c819fe08616a478a361c9"
+      }
+    }
+  },
+  "notificationStateAtStart": "QUNS_ACCEPTS_NOTIFICATIONS",
+  "quitGraceMs": 15000,
+  "setup": {
+    "profundum": [
+      {
+        "name": "init",
+        "command": "node src/cli/main.ts init F:/tmp/krate-demo-phase10/profundum --module f:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3",
+        "code": 0,
+        "signal": null,
+        "error": null,
+        "wallMs": 380,
+        "log": "F:/tmp/krate-demo-phase10/lane-c10-logs/profundum-init.log",
+        "logTail": [
+          "initialised F:\\tmp\\krate-demo-phase10\\profundum for F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3"
+        ]
+      },
+      {
+        "name": "copy",
+        "files": [
+          "demo.json",
+          "run-configuration.json"
+        ],
+        "from": "apps/krate-demo/tests/fixtures/demo-files/profundum-reference"
+      },
+      {
+        "name": "metadata",
+        "command": "node src/cli/main.ts metadata F:/tmp/krate-demo-phase10/profundum --host f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe --sidecar f:\\projects\\iterum\\plugins\\profundum\\demo\\metadata.json",
+        "code": 0,
+        "signal": null,
+        "error": null,
+        "wallMs": 2569,
+        "log": "F:/tmp/krate-demo-phase10/lane-c10-logs/profundum-metadata.log",
+        "logTail": [
+          "plugin: Profundum (Krate Audio) class 94C64960F7E844BEB439A0F395AF84C9 version 1.1.3.1",
+          "parameters: 91 (continuous 62, discrete 1, boolean 0, enumerated 28)",
+          "hidden, left out: ParamID 4 \"Pitch Bend\", ParamID 5 \"Sustain Pedal\", ParamID 6 \"Mod Wheel\", ParamID 7 \"Channel Pressure\"",
+          "pages 5, features 15, presets 73, hints 10, patterns 3",
+          "work directory: C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-metadata-BqHpSH"
+        ]
+      },
+      {
+        "name": "validate",
+        "command": "node src/cli/main.ts validate F:/tmp/krate-demo-phase10/profundum",
+        "code": 0,
+        "signal": null,
+        "error": null,
+        "wallMs": 657,
+        "log": "F:/tmp/krate-demo-phase10/lane-c10-logs/profundum-validate.log",
+        "logTail": [
+          "  0 ms to 600 ms  midi play_note  /segments/2/actions/0",
+          "  0 ms to 400 ms  set_parameter  /segments/2/actions/1",
+          "  0 ms  wait  /segments/2/actions/2",
+          "  3000 ms  load_preset  /segments/2/actions/3",
+          "  3000 ms  wait  /segments/2/actions/4",
+          "  3300 ms  set_parameter  /segments/2/actions/5",
+          "  3300 ms  set_parameter  /segments/2/actions/6",
+          "  3300 ms  set_parameter  /segments/2/actions/7",
+          "  3300 ms  set_parameter  /segments/2/actions/8",
+          "  3300 ms  wait  /segments/2/actions/9",
+          "  3900 ms to 4400 ms  set_parameter  /segments/2/actions/10",
+          "  3900 ms to 5000 ms  midi play_note  /segments/2/actions/11",
+          "  3900 ms  wait  /segments/2/actions/12",
+          "  4900 ms to 5600 ms  midi play_note  /segments/2/actions/13",
+          "  4900 ms  wait  /segments/2/actions/14"
+        ]
+      }
+    ],
+    "fixture": [
+      {
+        "name": "init",
+        "command": "node src/cli/main.ts init F:/tmp/krate-demo-phase10/fixture --module f:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\KrateDemoFixture.vst3",
+        "code": 0,
+        "signal": null,
+        "error": null,
+        "wallMs": 363,
+        "log": "F:/tmp/krate-demo-phase10/lane-c10-logs/fixture-init.log",
+        "logTail": [
+          "initialised F:\\tmp\\krate-demo-phase10\\fixture for F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\KrateDemoFixture.vst3"
+        ]
+      },
+      {
+        "name": "copy",
+        "files": [
+          "demo.json",
+          "run-configuration.json"
+        ],
+        "from": "apps/krate-demo/tests/fixtures/demo-files/fixture-reference"
+      },
+      {
+        "name": "metadata",
+        "command": "node src/cli/main.ts metadata F:/tmp/krate-demo-phase10/fixture --host f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe --sidecar f:\\projects\\iterum\\apps\\krate-demo\\tests\\fixtures\\metadata\\fixture-sidecar.json",
+        "code": 0,
+        "signal": null,
+        "error": null,
+        "wallMs": 1214,
+        "log": "F:/tmp/krate-demo-phase10/lane-c10-logs/fixture-metadata.log",
+        "logTail": [
+          "plugin: KrateDemoFixture (Krate Audio) class E6E4FE57C136AA06A827A45704697E0B version 0.1.0",
+          "parameters: 2 (continuous 1, discrete 0, boolean 1, enumerated 0)",
+          "hidden, left out: none",
+          "pages 1, features 1, presets 0, hints 0, patterns 3",
+          "work directory: C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-metadata-EYLwHQ"
+        ]
+      },
+      {
+        "name": "validate",
+        "command": "node src/cli/main.ts validate F:/tmp/krate-demo-phase10/fixture",
+        "code": 0,
+        "signal": null,
+        "error": null,
+        "wallMs": 683,
+        "log": "F:/tmp/krate-demo-phase10/lane-c10-logs/fixture-validate.log",
+        "logTail": [
+          "segment gain_ramp \"A gain ramp\": starts 0 ms, lasts 4000 ms",
+          "  purpose: Raise the Gain while a note holds, then set it lower for a second note.",
+          "  0 ms to 1500 ms  midi play_note  /segments/0/actions/0",
+          "  0 ms to 1000 ms  set_parameter  /segments/0/actions/1",
+          "  0 ms  wait  /segments/0/actions/2",
+          "  1500 ms  set_parameter  /segments/0/actions/3",
+          "  1500 ms to 2000 ms  midi play_note  /segments/0/actions/4",
+          "  1500 ms  wait  /segments/0/actions/5",
+          "segment gain_sweep \"A gain sweep\": starts 4000 ms, lasts 3500 ms",
+          "  purpose: Sweep the Gain up and down while a chord holds.",
+          "  0 ms to 1500 ms  midi play_chord  /segments/1/actions/0",
+          "  0 ms to 1200 ms  sweep_parameter  /segments/1/actions/1",
+          "  0 ms  wait  /segments/1/actions/2",
+          "  3500 ms  capture_marker  /segments/1/actions/3",
+          "  marker sweep_done at 3500 ms, holdable"
+        ]
+      }
+    ]
+  },
+  "runs": [
+    {
+      "label": "profundum-full-1",
+      "project": "profundum",
+      "group": "full",
+      "ordinal": 1,
+      "pid": 21700,
+      "args": [
+        "run",
+        "F:/tmp/krate-demo-phase10/profundum",
+        "--host",
+        "f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe"
+      ],
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "error": null,
+        "wallMs": 82595.8124,
+        "endedAt": "2026-12-24T23:27:44.329Z"
+      },
+      "timedOut": false,
+      "runId": "20261224T232622Z-72b1",
+      "state": "completed",
+      "exitCode": 0,
+      "segments": [
+        {
+          "segmentId": "the_mass",
+          "segmentIndex": 0,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T232622Z-72b1-0-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/profundum/execution/segments/the_mass/attempts/20261224T232622Z-72b1-0-1",
+              "logPath": "F:/tmp/krate-demo-phase10/profundum/execution/segments/the_mass/attempts/20261224T232622Z-72b1-0-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/profundum/execution/segments/the_mass/attempts/20261224T232622Z-72b1-0-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-1/segments/the_mass/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-1/the_mass.wav",
+          "wavSha256": "2bbd5e0191a7cc3831eb5a42ed9976e58a583ecb616c531ba1b0c54ca64c390b",
+          "wavMatchesLog": true
+        },
+        {
+          "segmentId": "bass_morph",
+          "segmentIndex": 1,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T232622Z-72b1-1-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T232622Z-72b1-1-1",
+              "logPath": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T232622Z-72b1-1-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T232622Z-72b1-1-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-1/segments/bass_morph/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-1/bass_morph.wav",
+          "wavSha256": "f379ddde6aeb64c2b17419177f836c36cf7b9ed6069efb09bd279449664ef677",
+          "wavMatchesLog": true
+        },
+        {
+          "segmentId": "preset_change",
+          "segmentIndex": 2,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T232622Z-72b1-2-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/profundum/execution/segments/preset_change/attempts/20261224T232622Z-72b1-2-1",
+              "logPath": "F:/tmp/krate-demo-phase10/profundum/execution/segments/preset_change/attempts/20261224T232622Z-72b1-2-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/profundum/execution/segments/preset_change/attempts/20261224T232622Z-72b1-2-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-1/segments/preset_change/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-1/preset_change.wav",
+          "wavSha256": "abf79ef04bf970dfd2a225d38edd84732ead3bad728dfa0d91bb3c8b59cba539",
+          "wavMatchesLog": true
+        }
+      ],
+      "hostSessions": [
+        {
+          "number": 1,
+          "recordDir": "execution/runs/20261224T232622Z-72b1/host-sessions/1/record",
+          "endedAt": "2026-12-24T23:27:44.303Z",
+          "outcome": "stopped",
+          "seeds": [
+            {
+              "relativePath": "Krate Audio/Profundum/update_state.json",
+              "sha256Before": "d348a5ac33e9213591414102220744899d4ce4d5ca862d4c746b1e3c9e41de46",
+              "sha256After": "d348a5ac33e9213591414102220744899d4ce4d5ca862d4c746b1e3c9e41de46"
+            }
+          ],
+          "lastPanicReleased": [],
+          "protocolLog": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\runs\\20261224T232622Z-72b1\\host-sessions\\1\\work\\protocol.jsonl",
+          "hostLog": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\runs\\20261224T232622Z-72b1\\host-sessions\\1\\work\\host-log.jsonl",
+          "wavPaths": [
+            "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\the_mass\\attempts\\20261224T232622Z-72b1-0-1\\plugin-audio.wav",
+            "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\bass_morph\\attempts\\20261224T232622Z-72b1-1-1\\plugin-audio.wav",
+            "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\preset_change\\attempts\\20261224T232622Z-72b1-2-1\\plugin-audio.wav"
+          ]
+        }
+      ],
+      "sessionsObserved": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-b73hPa",
+          "markerPresent": true,
+          "marker": {
+            "schemaVersion": 1,
+            "createdEpochSeconds": 1798154783,
+            "adapterPid": 21700
+          },
+          "adapterPid": 21700,
+          "ours": true,
+          "underTmpdir": true,
+          "firstSeenAt": "2026-12-24T23:26:23.627Z",
+          "existsAfterRun": false
+        }
+      ],
+      "problems": [],
+      "logTail": [
+        "krate-demo run report: run 20261224T232622Z-72b1 completed, exit 0",
+        "demo.json sha256 d3124c180a48e942ed6eaa61cbf1c9aed37aa6036c813c378c11cd77c75dc052",
+        "run configuration sha256 a9d31a6b81a7e7a6b6a8ca240b3aadaec4d383a9d32df4a4cbbcadd9f6dcdde8",
+        "Segments",
+        "segment the_mass: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/the_mass/attempts/20261224T232622Z-72b1-0-1",
+        "  recorded execution/segments/the_mass/execution-log.json",
+        "  recorded media/segments/the_mass/screen-recording.mkv",
+        "  recorded media/segments/the_mass/plugin-audio.wav",
+        "segment bass_morph: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/bass_morph/attempts/20261224T232622Z-72b1-1-1",
+        "  recorded execution/segments/bass_morph/execution-log.json",
+        "  recorded media/segments/bass_morph/screen-recording.mkv",
+        "  recorded media/segments/bass_morph/plugin-audio.wav",
+        "segment preset_change: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/preset_change/attempts/20261224T232622Z-72b1-2-1",
+        "  recorded execution/segments/preset_change/execution-log.json",
+        "  recorded media/segments/preset_change/screen-recording.mkv",
+        "  recorded media/segments/preset_change/plugin-audio.wav",
+        "Findings: none",
+        "Warnings",
+        "notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment the_mass): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment bass_morph): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment preset_change): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording"
+      ]
+    },
+    {
+      "label": "profundum-full-2",
+      "project": "profundum",
+      "group": "full",
+      "ordinal": 2,
+      "pid": 59252,
+      "args": [
+        "run",
+        "F:/tmp/krate-demo-phase10/profundum",
+        "--host",
+        "f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe"
+      ],
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "error": null,
+        "wallMs": 82904.8219,
+        "endedAt": "2026-12-24T23:29:07.542Z"
+      },
+      "timedOut": false,
+      "runId": "20261224T232745Z-c14f",
+      "state": "completed",
+      "exitCode": 0,
+      "segments": [
+        {
+          "segmentId": "the_mass",
+          "segmentIndex": 0,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T232745Z-c14f-0-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/profundum/execution/segments/the_mass/attempts/20261224T232745Z-c14f-0-1",
+              "logPath": "F:/tmp/krate-demo-phase10/profundum/execution/segments/the_mass/attempts/20261224T232745Z-c14f-0-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/profundum/execution/segments/the_mass/attempts/20261224T232745Z-c14f-0-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-2/segments/the_mass/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-2/the_mass.wav",
+          "wavSha256": "ca74281998f05659af4b67ca9cac41c23a117f2d0385cf775859e1dfb69c99c9",
+          "wavMatchesLog": true
+        },
+        {
+          "segmentId": "bass_morph",
+          "segmentIndex": 1,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T232745Z-c14f-1-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T232745Z-c14f-1-1",
+              "logPath": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T232745Z-c14f-1-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T232745Z-c14f-1-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-2/segments/bass_morph/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-2/bass_morph.wav",
+          "wavSha256": "6e4b4ca34363aa05d3f186c6d0f2840dccc979da63b79da0fb5b069f3dab71cb",
+          "wavMatchesLog": true
+        },
+        {
+          "segmentId": "preset_change",
+          "segmentIndex": 2,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T232745Z-c14f-2-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/profundum/execution/segments/preset_change/attempts/20261224T232745Z-c14f-2-1",
+              "logPath": "F:/tmp/krate-demo-phase10/profundum/execution/segments/preset_change/attempts/20261224T232745Z-c14f-2-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/profundum/execution/segments/preset_change/attempts/20261224T232745Z-c14f-2-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-2/segments/preset_change/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-2/preset_change.wav",
+          "wavSha256": "fb4605e056222c19b2bab41ed6a827409afa7aeb75633d6198b00245da34f65b",
+          "wavMatchesLog": true
+        }
+      ],
+      "hostSessions": [
+        {
+          "number": 1,
+          "recordDir": "execution/runs/20261224T232745Z-c14f/host-sessions/1/record",
+          "endedAt": "2026-12-24T23:29:07.508Z",
+          "outcome": "stopped",
+          "seeds": [
+            {
+              "relativePath": "Krate Audio/Profundum/update_state.json",
+              "sha256Before": "26fad03d4ee3671e52271ad51803f33a3072cf3f9ce2491f5de7110827db1eca",
+              "sha256After": "26fad03d4ee3671e52271ad51803f33a3072cf3f9ce2491f5de7110827db1eca"
+            }
+          ],
+          "lastPanicReleased": [],
+          "protocolLog": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\runs\\20261224T232745Z-c14f\\host-sessions\\1\\work\\protocol.jsonl",
+          "hostLog": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\runs\\20261224T232745Z-c14f\\host-sessions\\1\\work\\host-log.jsonl",
+          "wavPaths": [
+            "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\the_mass\\attempts\\20261224T232745Z-c14f-0-1\\plugin-audio.wav",
+            "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\bass_morph\\attempts\\20261224T232745Z-c14f-1-1\\plugin-audio.wav",
+            "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\preset_change\\attempts\\20261224T232745Z-c14f-2-1\\plugin-audio.wav"
+          ]
+        }
+      ],
+      "sessionsObserved": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-92Cedm",
+          "markerPresent": true,
+          "marker": {
+            "schemaVersion": 1,
+            "createdEpochSeconds": 1798154866,
+            "adapterPid": 59252
+          },
+          "adapterPid": 59252,
+          "ours": true,
+          "underTmpdir": true,
+          "firstSeenAt": "2026-12-24T23:27:46.744Z",
+          "existsAfterRun": false
+        }
+      ],
+      "problems": [],
+      "logTail": [
+        "krate-demo run report: run 20261224T232745Z-c14f completed, exit 0",
+        "demo.json sha256 d3124c180a48e942ed6eaa61cbf1c9aed37aa6036c813c378c11cd77c75dc052",
+        "run configuration sha256 a9d31a6b81a7e7a6b6a8ca240b3aadaec4d383a9d32df4a4cbbcadd9f6dcdde8",
+        "Segments",
+        "segment the_mass: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/the_mass/attempts/20261224T232745Z-c14f-0-1",
+        "  recorded execution/segments/the_mass/execution-log.json",
+        "  recorded media/segments/the_mass/screen-recording.mkv",
+        "  recorded media/segments/the_mass/plugin-audio.wav",
+        "segment bass_morph: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/bass_morph/attempts/20261224T232745Z-c14f-1-1",
+        "  recorded execution/segments/bass_morph/execution-log.json",
+        "  recorded media/segments/bass_morph/screen-recording.mkv",
+        "  recorded media/segments/bass_morph/plugin-audio.wav",
+        "segment preset_change: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/preset_change/attempts/20261224T232745Z-c14f-2-1",
+        "  recorded execution/segments/preset_change/execution-log.json",
+        "  recorded media/segments/preset_change/screen-recording.mkv",
+        "  recorded media/segments/preset_change/plugin-audio.wav",
+        "Findings: none",
+        "Warnings",
+        "notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment the_mass): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment bass_morph): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment preset_change): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording"
+      ]
+    },
+    {
+      "label": "profundum-full-3",
+      "project": "profundum",
+      "group": "full",
+      "ordinal": 3,
+      "pid": 25132,
+      "args": [
+        "run",
+        "F:/tmp/krate-demo-phase10/profundum",
+        "--host",
+        "f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe"
+      ],
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "error": null,
+        "wallMs": 81838.25080000001,
+        "endedAt": "2026-12-24T23:30:29.456Z"
+      },
+      "timedOut": false,
+      "runId": "20261224T232908Z-f1e3",
+      "state": "completed",
+      "exitCode": 0,
+      "segments": [
+        {
+          "segmentId": "the_mass",
+          "segmentIndex": 0,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T232908Z-f1e3-0-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/profundum/execution/segments/the_mass/attempts/20261224T232908Z-f1e3-0-1",
+              "logPath": "F:/tmp/krate-demo-phase10/profundum/execution/segments/the_mass/attempts/20261224T232908Z-f1e3-0-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/profundum/execution/segments/the_mass/attempts/20261224T232908Z-f1e3-0-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-3/segments/the_mass/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-3/the_mass.wav",
+          "wavSha256": "fb031daef5e9476325fa5dc8a41568d37614069ad095122adaab7d945c7d94b5",
+          "wavMatchesLog": true
+        },
+        {
+          "segmentId": "bass_morph",
+          "segmentIndex": 1,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T232908Z-f1e3-1-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T232908Z-f1e3-1-1",
+              "logPath": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T232908Z-f1e3-1-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T232908Z-f1e3-1-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-3/segments/bass_morph/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-3/bass_morph.wav",
+          "wavSha256": "b8ac7871dc47beabe574a7d61b0b26b8506a0f589e584a53bb9f44d9d84a8d0e",
+          "wavMatchesLog": true
+        },
+        {
+          "segmentId": "preset_change",
+          "segmentIndex": 2,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T232908Z-f1e3-2-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/profundum/execution/segments/preset_change/attempts/20261224T232908Z-f1e3-2-1",
+              "logPath": "F:/tmp/krate-demo-phase10/profundum/execution/segments/preset_change/attempts/20261224T232908Z-f1e3-2-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/profundum/execution/segments/preset_change/attempts/20261224T232908Z-f1e3-2-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-3/segments/preset_change/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-3/preset_change.wav",
+          "wavSha256": "1d3d7fa3285937163cb15c33264dbbb93e0e5bfddfcc681ca37dc928d1232147",
+          "wavMatchesLog": true
+        }
+      ],
+      "hostSessions": [
+        {
+          "number": 1,
+          "recordDir": "execution/runs/20261224T232908Z-f1e3/host-sessions/1/record",
+          "endedAt": "2026-12-24T23:30:29.426Z",
+          "outcome": "stopped",
+          "seeds": [
+            {
+              "relativePath": "Krate Audio/Profundum/update_state.json",
+              "sha256Before": "051e6035f524858b9ba54e3f17e717fe94d10b4931f181641d01b88e909e2fb8",
+              "sha256After": "051e6035f524858b9ba54e3f17e717fe94d10b4931f181641d01b88e909e2fb8"
+            }
+          ],
+          "lastPanicReleased": [],
+          "protocolLog": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\runs\\20261224T232908Z-f1e3\\host-sessions\\1\\work\\protocol.jsonl",
+          "hostLog": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\runs\\20261224T232908Z-f1e3\\host-sessions\\1\\work\\host-log.jsonl",
+          "wavPaths": [
+            "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\the_mass\\attempts\\20261224T232908Z-f1e3-0-1\\plugin-audio.wav",
+            "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\bass_morph\\attempts\\20261224T232908Z-f1e3-1-1\\plugin-audio.wav",
+            "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\preset_change\\attempts\\20261224T232908Z-f1e3-2-1\\plugin-audio.wav"
+          ]
+        }
+      ],
+      "sessionsObserved": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-dCunwT",
+          "markerPresent": true,
+          "marker": {
+            "schemaVersion": 1,
+            "createdEpochSeconds": 1798154949,
+            "adapterPid": 25132
+          },
+          "adapterPid": 25132,
+          "ours": true,
+          "underTmpdir": true,
+          "firstSeenAt": "2026-12-24T23:29:09.708Z",
+          "existsAfterRun": false
+        }
+      ],
+      "problems": [],
+      "logTail": [
+        "krate-demo run report: run 20261224T232908Z-f1e3 completed, exit 0",
+        "demo.json sha256 d3124c180a48e942ed6eaa61cbf1c9aed37aa6036c813c378c11cd77c75dc052",
+        "run configuration sha256 a9d31a6b81a7e7a6b6a8ca240b3aadaec4d383a9d32df4a4cbbcadd9f6dcdde8",
+        "Segments",
+        "segment the_mass: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/the_mass/attempts/20261224T232908Z-f1e3-0-1",
+        "  recorded execution/segments/the_mass/execution-log.json",
+        "  recorded media/segments/the_mass/screen-recording.mkv",
+        "  recorded media/segments/the_mass/plugin-audio.wav",
+        "segment bass_morph: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/bass_morph/attempts/20261224T232908Z-f1e3-1-1",
+        "  recorded execution/segments/bass_morph/execution-log.json",
+        "  recorded media/segments/bass_morph/screen-recording.mkv",
+        "  recorded media/segments/bass_morph/plugin-audio.wav",
+        "segment preset_change: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/preset_change/attempts/20261224T232908Z-f1e3-2-1",
+        "  recorded execution/segments/preset_change/execution-log.json",
+        "  recorded media/segments/preset_change/screen-recording.mkv",
+        "  recorded media/segments/preset_change/plugin-audio.wav",
+        "Findings: none",
+        "Warnings",
+        "notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment the_mass): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment bass_morph): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment preset_change): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording"
+      ]
+    },
+    {
+      "label": "profundum-full-4",
+      "project": "profundum",
+      "group": "full",
+      "ordinal": 4,
+      "pid": 24376,
+      "args": [
+        "run",
+        "F:/tmp/krate-demo-phase10/profundum",
+        "--host",
+        "f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe"
+      ],
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "error": null,
+        "wallMs": 101064.92859999998,
+        "endedAt": "2026-12-24T23:32:10.574Z"
+      },
+      "timedOut": false,
+      "runId": "20261224T233030Z-0de8",
+      "state": "completed",
+      "exitCode": 0,
+      "segments": [
+        {
+          "segmentId": "the_mass",
+          "segmentIndex": 0,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T233030Z-0de8-0-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/profundum/execution/segments/the_mass/attempts/20261224T233030Z-0de8-0-1",
+              "logPath": "F:/tmp/krate-demo-phase10/profundum/execution/segments/the_mass/attempts/20261224T233030Z-0de8-0-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/profundum/execution/segments/the_mass/attempts/20261224T233030Z-0de8-0-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-4/segments/the_mass/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-4/the_mass.wav",
+          "wavSha256": "d5948f6a695920b920d72e2bea04bc94131861e99c3836233a3f6447982efe2d",
+          "wavMatchesLog": true
+        },
+        {
+          "segmentId": "bass_morph",
+          "segmentIndex": 1,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T233030Z-0de8-1-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T233030Z-0de8-1-1",
+              "logPath": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T233030Z-0de8-1-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T233030Z-0de8-1-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-4/segments/bass_morph/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-4/bass_morph.wav",
+          "wavSha256": "dd3e3c5bd100d74a791a38bf2f5508a1626ca0db17377f06995a43de0cb0ef42",
+          "wavMatchesLog": true
+        },
+        {
+          "segmentId": "preset_change",
+          "segmentIndex": 2,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T233030Z-0de8-2-1",
+              "attempt": 1,
+              "outcome": "failed",
+              "category": "capture_failed",
+              "reason": "latency_drift",
+              "captureOutcome": "failed",
+              "captureCategory": "latency_drift",
+              "dir": "F:/tmp/krate-demo-phase10/profundum/execution/segments/preset_change/attempts/20261224T233030Z-0de8-2-1",
+              "logPath": "F:/tmp/krate-demo-phase10/profundum/execution/segments/preset_change/attempts/20261224T233030Z-0de8-2-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/profundum/execution/segments/preset_change/attempts/20261224T233030Z-0de8-2-1/capture-record.json"
+            },
+            {
+              "attemptId": "20261224T233030Z-0de8-2-2",
+              "attempt": 2,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/profundum/execution/segments/preset_change/attempts/20261224T233030Z-0de8-2-2",
+              "logPath": "F:/tmp/krate-demo-phase10/profundum/execution/segments/preset_change/attempts/20261224T233030Z-0de8-2-2/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/profundum/execution/segments/preset_change/attempts/20261224T233030Z-0de8-2-2/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-4/segments/preset_change/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-4/preset_change.wav",
+          "wavSha256": "ce76676561783eb1a15d1134e8af17a84c4a2f69f13b8add1982f4d42500d305",
+          "wavMatchesLog": true
+        }
+      ],
+      "hostSessions": [
+        {
+          "number": 1,
+          "recordDir": "execution/runs/20261224T233030Z-0de8/host-sessions/1/record",
+          "endedAt": "2026-12-24T23:32:10.540Z",
+          "outcome": "stopped",
+          "seeds": [
+            {
+              "relativePath": "Krate Audio/Profundum/update_state.json",
+              "sha256Before": "15b9148103f7214f44596eea3a7acd93a28a55d16518e2c745a522c47ea0c40e",
+              "sha256After": "15b9148103f7214f44596eea3a7acd93a28a55d16518e2c745a522c47ea0c40e"
+            }
+          ],
+          "lastPanicReleased": [],
+          "protocolLog": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\runs\\20261224T233030Z-0de8\\host-sessions\\1\\work\\protocol.jsonl",
+          "hostLog": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\runs\\20261224T233030Z-0de8\\host-sessions\\1\\work\\host-log.jsonl",
+          "wavPaths": [
+            "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\the_mass\\attempts\\20261224T233030Z-0de8-0-1\\plugin-audio.wav",
+            "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\bass_morph\\attempts\\20261224T233030Z-0de8-1-1\\plugin-audio.wav",
+            "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\preset_change\\attempts\\20261224T233030Z-0de8-2-1\\plugin-audio.wav",
+            "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\preset_change\\attempts\\20261224T233030Z-0de8-2-2\\plugin-audio.wav"
+          ]
+        }
+      ],
+      "sessionsObserved": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-FfZExm",
+          "markerPresent": true,
+          "marker": {
+            "schemaVersion": 1,
+            "createdEpochSeconds": 1798155031,
+            "adapterPid": 24376
+          },
+          "adapterPid": 24376,
+          "ours": true,
+          "underTmpdir": true,
+          "firstSeenAt": "2026-12-24T23:30:31.558Z",
+          "existsAfterRun": false
+        }
+      ],
+      "problems": [],
+      "logTail": [
+        "run configuration sha256 a9d31a6b81a7e7a6b6a8ca240b3aadaec4d383a9d32df4a4cbbcadd9f6dcdde8",
+        "Segments",
+        "segment the_mass: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/the_mass/attempts/20261224T233030Z-0de8-0-1",
+        "  recorded execution/segments/the_mass/execution-log.json",
+        "  recorded media/segments/the_mass/screen-recording.mkv",
+        "  recorded media/segments/the_mass/plugin-audio.wav",
+        "segment bass_morph: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/bass_morph/attempts/20261224T233030Z-0de8-1-1",
+        "  recorded execution/segments/bass_morph/execution-log.json",
+        "  recorded media/segments/bass_morph/screen-recording.mkv",
+        "  recorded media/segments/bass_morph/plugin-audio.wav",
+        "segment preset_change: completed, 2 attempts",
+        "  attempt 1: failed (capture_failed: latency_drift), execution/segments/preset_change/attempts/20261224T233030Z-0de8-2-1",
+        "  attempt 2: completed, execution/segments/preset_change/attempts/20261224T233030Z-0de8-2-2",
+        "  recorded execution/segments/preset_change/execution-log.json",
+        "  recorded media/segments/preset_change/screen-recording.mkv",
+        "  recorded media/segments/preset_change/plugin-audio.wav",
+        "Findings: none",
+        "Warnings",
+        "notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment the_mass): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment bass_morph): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment preset_change): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment preset_change): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording"
+      ]
+    },
+    {
+      "label": "profundum-full-5",
+      "project": "profundum",
+      "group": "full",
+      "ordinal": 5,
+      "pid": 21752,
+      "args": [
+        "run",
+        "F:/tmp/krate-demo-phase10/profundum",
+        "--host",
+        "f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe"
+      ],
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "error": null,
+        "wallMs": 81832.65220000001,
+        "endedAt": "2026-12-24T23:33:32.457Z"
+      },
+      "timedOut": false,
+      "runId": "20261224T233211Z-8676",
+      "state": "completed",
+      "exitCode": 0,
+      "segments": [
+        {
+          "segmentId": "the_mass",
+          "segmentIndex": 0,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T233211Z-8676-0-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/profundum/execution/segments/the_mass/attempts/20261224T233211Z-8676-0-1",
+              "logPath": "F:/tmp/krate-demo-phase10/profundum/execution/segments/the_mass/attempts/20261224T233211Z-8676-0-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/profundum/execution/segments/the_mass/attempts/20261224T233211Z-8676-0-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-5/segments/the_mass/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-5/the_mass.wav",
+          "wavSha256": "05801abea728d3c7245a05e16c238a30df0e3813788cd508429521886deb0761",
+          "wavMatchesLog": true
+        },
+        {
+          "segmentId": "bass_morph",
+          "segmentIndex": 1,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T233211Z-8676-1-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T233211Z-8676-1-1",
+              "logPath": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T233211Z-8676-1-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T233211Z-8676-1-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-5/segments/bass_morph/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-5/bass_morph.wav",
+          "wavSha256": "dd3e3c5bd100d74a791a38bf2f5508a1626ca0db17377f06995a43de0cb0ef42",
+          "wavMatchesLog": true
+        },
+        {
+          "segmentId": "preset_change",
+          "segmentIndex": 2,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T233211Z-8676-2-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/profundum/execution/segments/preset_change/attempts/20261224T233211Z-8676-2-1",
+              "logPath": "F:/tmp/krate-demo-phase10/profundum/execution/segments/preset_change/attempts/20261224T233211Z-8676-2-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/profundum/execution/segments/preset_change/attempts/20261224T233211Z-8676-2-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-full-5/segments/preset_change/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-full-5/preset_change.wav",
+          "wavSha256": "abf79ef04bf970dfd2a225d38edd84732ead3bad728dfa0d91bb3c8b59cba539",
+          "wavMatchesLog": true
+        }
+      ],
+      "hostSessions": [
+        {
+          "number": 1,
+          "recordDir": "execution/runs/20261224T233211Z-8676/host-sessions/1/record",
+          "endedAt": "2026-12-24T23:33:32.426Z",
+          "outcome": "stopped",
+          "seeds": [
+            {
+              "relativePath": "Krate Audio/Profundum/update_state.json",
+              "sha256Before": "b3dcba8110a119b5a37e8623c2a64f6b245acd40b37df4df3027b14df5110c9b",
+              "sha256After": "b3dcba8110a119b5a37e8623c2a64f6b245acd40b37df4df3027b14df5110c9b"
+            }
+          ],
+          "lastPanicReleased": [],
+          "protocolLog": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\runs\\20261224T233211Z-8676\\host-sessions\\1\\work\\protocol.jsonl",
+          "hostLog": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\runs\\20261224T233211Z-8676\\host-sessions\\1\\work\\host-log.jsonl",
+          "wavPaths": [
+            "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\the_mass\\attempts\\20261224T233211Z-8676-0-1\\plugin-audio.wav",
+            "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\bass_morph\\attempts\\20261224T233211Z-8676-1-1\\plugin-audio.wav",
+            "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\preset_change\\attempts\\20261224T233211Z-8676-2-1\\plugin-audio.wav"
+          ]
+        }
+      ],
+      "sessionsObserved": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-HCPzll",
+          "markerPresent": true,
+          "marker": {
+            "schemaVersion": 1,
+            "createdEpochSeconds": 1798155132,
+            "adapterPid": 21752
+          },
+          "adapterPid": 21752,
+          "ours": true,
+          "underTmpdir": true,
+          "firstSeenAt": "2026-12-24T23:32:12.459Z",
+          "existsAfterRun": false
+        }
+      ],
+      "problems": [],
+      "logTail": [
+        "krate-demo run report: run 20261224T233211Z-8676 completed, exit 0",
+        "demo.json sha256 d3124c180a48e942ed6eaa61cbf1c9aed37aa6036c813c378c11cd77c75dc052",
+        "run configuration sha256 a9d31a6b81a7e7a6b6a8ca240b3aadaec4d383a9d32df4a4cbbcadd9f6dcdde8",
+        "Segments",
+        "segment the_mass: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/the_mass/attempts/20261224T233211Z-8676-0-1",
+        "  recorded execution/segments/the_mass/execution-log.json",
+        "  recorded media/segments/the_mass/screen-recording.mkv",
+        "  recorded media/segments/the_mass/plugin-audio.wav",
+        "segment bass_morph: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/bass_morph/attempts/20261224T233211Z-8676-1-1",
+        "  recorded execution/segments/bass_morph/execution-log.json",
+        "  recorded media/segments/bass_morph/screen-recording.mkv",
+        "  recorded media/segments/bass_morph/plugin-audio.wav",
+        "segment preset_change: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/preset_change/attempts/20261224T233211Z-8676-2-1",
+        "  recorded execution/segments/preset_change/execution-log.json",
+        "  recorded media/segments/preset_change/screen-recording.mkv",
+        "  recorded media/segments/preset_change/plugin-audio.wav",
+        "Findings: none",
+        "Warnings",
+        "notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment the_mass): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment bass_morph): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment preset_change): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording"
+      ]
+    },
+    {
+      "label": "fixture-full-1",
+      "project": "fixture",
+      "group": "full",
+      "ordinal": 1,
+      "pid": 28896,
+      "args": [
+        "run",
+        "F:/tmp/krate-demo-phase10/fixture",
+        "--host",
+        "f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe"
+      ],
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "error": null,
+        "wallMs": 27313.88069999998,
+        "endedAt": "2026-12-24T23:34:02.084Z"
+      },
+      "timedOut": false,
+      "runId": "20261224T233335Z-31fc",
+      "state": "completed",
+      "exitCode": 0,
+      "segments": [
+        {
+          "segmentId": "gain_ramp",
+          "segmentIndex": 0,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T233335Z-31fc-0-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/fixture/execution/segments/gain_ramp/attempts/20261224T233335Z-31fc-0-1",
+              "logPath": "F:/tmp/krate-demo-phase10/fixture/execution/segments/gain_ramp/attempts/20261224T233335Z-31fc-0-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/fixture/execution/segments/gain_ramp/attempts/20261224T233335Z-31fc-0-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/fixture-full-1/segments/gain_ramp/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/fixture-full-1/gain_ramp.wav",
+          "wavSha256": "1f8547c5b397ef69b89e2dec8a31aaf26281d25a4c9b41bcc2c8ad4f81306e21",
+          "wavMatchesLog": true
+        },
+        {
+          "segmentId": "gain_sweep",
+          "segmentIndex": 1,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T233335Z-31fc-1-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/fixture/execution/segments/gain_sweep/attempts/20261224T233335Z-31fc-1-1",
+              "logPath": "F:/tmp/krate-demo-phase10/fixture/execution/segments/gain_sweep/attempts/20261224T233335Z-31fc-1-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/fixture/execution/segments/gain_sweep/attempts/20261224T233335Z-31fc-1-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/fixture-full-1/segments/gain_sweep/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/fixture-full-1/gain_sweep.wav",
+          "wavSha256": "edb6ee920c76118781d0a0fcf187e9434bbcd5522a89ce0fd17e40b4c6912715",
+          "wavMatchesLog": true
+        }
+      ],
+      "hostSessions": [
+        {
+          "number": 1,
+          "recordDir": "execution/runs/20261224T233335Z-31fc/host-sessions/1/record",
+          "endedAt": "2026-12-24T23:34:02.060Z",
+          "outcome": "stopped",
+          "seeds": [],
+          "lastPanicReleased": [],
+          "protocolLog": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\runs\\20261224T233335Z-31fc\\host-sessions\\1\\work\\protocol.jsonl",
+          "hostLog": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\runs\\20261224T233335Z-31fc\\host-sessions\\1\\work\\host-log.jsonl",
+          "wavPaths": [
+            "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_ramp\\attempts\\20261224T233335Z-31fc-0-1\\plugin-audio.wav",
+            "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_sweep\\attempts\\20261224T233335Z-31fc-1-1\\plugin-audio.wav"
+          ]
+        }
+      ],
+      "sessionsObserved": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-VvkYJM",
+          "markerPresent": true,
+          "marker": {
+            "schemaVersion": 1,
+            "createdEpochSeconds": 1798155216,
+            "adapterPid": 28896
+          },
+          "adapterPid": 28896,
+          "ours": true,
+          "underTmpdir": true,
+          "firstSeenAt": "2026-12-24T23:33:36.596Z",
+          "existsAfterRun": false
+        }
+      ],
+      "problems": [],
+      "logTail": [
+        "  purpose: Sweep the Gain up and down while a chord holds.",
+        "  0 ms to 1500 ms  midi play_chord  /segments/1/actions/0",
+        "  0 ms to 1200 ms  sweep_parameter  /segments/1/actions/1",
+        "  0 ms  wait  /segments/1/actions/2",
+        "  3500 ms  capture_marker  /segments/1/actions/3",
+        "  marker sweep_done at 3500 ms, holdable",
+        "krate-demo run report: run 20261224T233335Z-31fc completed, exit 0",
+        "demo.json sha256 e244e521ac2a4c6adbfd3f590254073cc53f53aa2aff6adecb953a2f76fd421e",
+        "run configuration sha256 b2ede97a777f4b73c94b833dde0360eca182813007c504b771f60455643d78a3",
+        "Segments",
+        "segment gain_ramp: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/gain_ramp/attempts/20261224T233335Z-31fc-0-1",
+        "  recorded execution/segments/gain_ramp/execution-log.json",
+        "  recorded media/segments/gain_ramp/screen-recording.mkv",
+        "  recorded media/segments/gain_ramp/plugin-audio.wav",
+        "segment gain_sweep: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/gain_sweep/attempts/20261224T233335Z-31fc-1-1",
+        "  recorded execution/segments/gain_sweep/execution-log.json",
+        "  recorded media/segments/gain_sweep/screen-recording.mkv",
+        "  recorded media/segments/gain_sweep/plugin-audio.wav",
+        "Findings: none",
+        "Warnings",
+        "notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment gain_ramp): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment gain_sweep): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording"
+      ]
+    },
+    {
+      "label": "fixture-full-2",
+      "project": "fixture",
+      "group": "full",
+      "ordinal": 2,
+      "pid": 50724,
+      "args": [
+        "run",
+        "F:/tmp/krate-demo-phase10/fixture",
+        "--host",
+        "f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe"
+      ],
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "error": null,
+        "wallMs": 29376.746399999945,
+        "endedAt": "2026-12-24T23:34:31.492Z"
+      },
+      "timedOut": false,
+      "runId": "20261224T233402Z-2028",
+      "state": "completed",
+      "exitCode": 0,
+      "segments": [
+        {
+          "segmentId": "gain_ramp",
+          "segmentIndex": 0,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T233402Z-2028-0-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/fixture/execution/segments/gain_ramp/attempts/20261224T233402Z-2028-0-1",
+              "logPath": "F:/tmp/krate-demo-phase10/fixture/execution/segments/gain_ramp/attempts/20261224T233402Z-2028-0-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/fixture/execution/segments/gain_ramp/attempts/20261224T233402Z-2028-0-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/fixture-full-2/segments/gain_ramp/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/fixture-full-2/gain_ramp.wav",
+          "wavSha256": "57e7d11877049a8efe296a22c892888710e486044f7db73b8c4e01006d648a8f",
+          "wavMatchesLog": true
+        },
+        {
+          "segmentId": "gain_sweep",
+          "segmentIndex": 1,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T233402Z-2028-1-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/fixture/execution/segments/gain_sweep/attempts/20261224T233402Z-2028-1-1",
+              "logPath": "F:/tmp/krate-demo-phase10/fixture/execution/segments/gain_sweep/attempts/20261224T233402Z-2028-1-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/fixture/execution/segments/gain_sweep/attempts/20261224T233402Z-2028-1-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/fixture-full-2/segments/gain_sweep/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/fixture-full-2/gain_sweep.wav",
+          "wavSha256": "f732b769e1f3fc44af5e94a3a4dbef596e323fd4f46d9840a36df5ae4ac1b214",
+          "wavMatchesLog": true
+        }
+      ],
+      "hostSessions": [
+        {
+          "number": 1,
+          "recordDir": "execution/runs/20261224T233402Z-2028/host-sessions/1/record",
+          "endedAt": "2026-12-24T23:34:31.468Z",
+          "outcome": "stopped",
+          "seeds": [],
+          "lastPanicReleased": [],
+          "protocolLog": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\runs\\20261224T233402Z-2028\\host-sessions\\1\\work\\protocol.jsonl",
+          "hostLog": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\runs\\20261224T233402Z-2028\\host-sessions\\1\\work\\host-log.jsonl",
+          "wavPaths": [
+            "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_ramp\\attempts\\20261224T233402Z-2028-0-1\\plugin-audio.wav",
+            "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_sweep\\attempts\\20261224T233402Z-2028-1-1\\plugin-audio.wav"
+          ]
+        }
+      ],
+      "sessionsObserved": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-ZPZ7oG",
+          "markerPresent": true,
+          "marker": {
+            "schemaVersion": 1,
+            "createdEpochSeconds": 1798155243,
+            "adapterPid": 50724
+          },
+          "adapterPid": 50724,
+          "ours": true,
+          "underTmpdir": true,
+          "firstSeenAt": "2026-12-24T23:34:03.933Z",
+          "existsAfterRun": false
+        }
+      ],
+      "problems": [],
+      "logTail": [
+        "  purpose: Sweep the Gain up and down while a chord holds.",
+        "  0 ms to 1500 ms  midi play_chord  /segments/1/actions/0",
+        "  0 ms to 1200 ms  sweep_parameter  /segments/1/actions/1",
+        "  0 ms  wait  /segments/1/actions/2",
+        "  3500 ms  capture_marker  /segments/1/actions/3",
+        "  marker sweep_done at 3500 ms, holdable",
+        "krate-demo run report: run 20261224T233402Z-2028 completed, exit 0",
+        "demo.json sha256 e244e521ac2a4c6adbfd3f590254073cc53f53aa2aff6adecb953a2f76fd421e",
+        "run configuration sha256 b2ede97a777f4b73c94b833dde0360eca182813007c504b771f60455643d78a3",
+        "Segments",
+        "segment gain_ramp: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/gain_ramp/attempts/20261224T233402Z-2028-0-1",
+        "  recorded execution/segments/gain_ramp/execution-log.json",
+        "  recorded media/segments/gain_ramp/screen-recording.mkv",
+        "  recorded media/segments/gain_ramp/plugin-audio.wav",
+        "segment gain_sweep: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/gain_sweep/attempts/20261224T233402Z-2028-1-1",
+        "  recorded execution/segments/gain_sweep/execution-log.json",
+        "  recorded media/segments/gain_sweep/screen-recording.mkv",
+        "  recorded media/segments/gain_sweep/plugin-audio.wav",
+        "Findings: none",
+        "Warnings",
+        "notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment gain_ramp): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment gain_sweep): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording"
+      ]
+    },
+    {
+      "label": "fixture-full-3",
+      "project": "fixture",
+      "group": "full",
+      "ordinal": 3,
+      "pid": 5424,
+      "args": [
+        "run",
+        "F:/tmp/krate-demo-phase10/fixture",
+        "--host",
+        "f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe"
+      ],
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "error": null,
+        "wallMs": 26755.53629999992,
+        "endedAt": "2026-12-24T23:34:58.280Z"
+      },
+      "timedOut": false,
+      "runId": "20261224T233432Z-cb36",
+      "state": "completed",
+      "exitCode": 0,
+      "segments": [
+        {
+          "segmentId": "gain_ramp",
+          "segmentIndex": 0,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T233432Z-cb36-0-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/fixture/execution/segments/gain_ramp/attempts/20261224T233432Z-cb36-0-1",
+              "logPath": "F:/tmp/krate-demo-phase10/fixture/execution/segments/gain_ramp/attempts/20261224T233432Z-cb36-0-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/fixture/execution/segments/gain_ramp/attempts/20261224T233432Z-cb36-0-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/fixture-full-3/segments/gain_ramp/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/fixture-full-3/gain_ramp.wav",
+          "wavSha256": "991d674ee8dc2d0ed1e57ae97198846c2023d593c0e5ff08e1fd66d2e79194e3",
+          "wavMatchesLog": true
+        },
+        {
+          "segmentId": "gain_sweep",
+          "segmentIndex": 1,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T233432Z-cb36-1-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/fixture/execution/segments/gain_sweep/attempts/20261224T233432Z-cb36-1-1",
+              "logPath": "F:/tmp/krate-demo-phase10/fixture/execution/segments/gain_sweep/attempts/20261224T233432Z-cb36-1-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/fixture/execution/segments/gain_sweep/attempts/20261224T233432Z-cb36-1-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/fixture-full-3/segments/gain_sweep/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/fixture-full-3/gain_sweep.wav",
+          "wavSha256": "4d78747c178d035ad8110e77026b0cc06693a8b5bdb41c5527ebf3ed49b936db",
+          "wavMatchesLog": true
+        }
+      ],
+      "hostSessions": [
+        {
+          "number": 1,
+          "recordDir": "execution/runs/20261224T233432Z-cb36/host-sessions/1/record",
+          "endedAt": "2026-12-24T23:34:58.252Z",
+          "outcome": "stopped",
+          "seeds": [],
+          "lastPanicReleased": [],
+          "protocolLog": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\runs\\20261224T233432Z-cb36\\host-sessions\\1\\work\\protocol.jsonl",
+          "hostLog": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\runs\\20261224T233432Z-cb36\\host-sessions\\1\\work\\host-log.jsonl",
+          "wavPaths": [
+            "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_ramp\\attempts\\20261224T233432Z-cb36-0-1\\plugin-audio.wav",
+            "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_sweep\\attempts\\20261224T233432Z-cb36-1-1\\plugin-audio.wav"
+          ]
+        }
+      ],
+      "sessionsObserved": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-59MJDC",
+          "markerPresent": true,
+          "marker": {
+            "schemaVersion": 1,
+            "createdEpochSeconds": 1798155273,
+            "adapterPid": 5424
+          },
+          "adapterPid": 5424,
+          "ours": true,
+          "underTmpdir": true,
+          "firstSeenAt": "2026-12-24T23:34:33.365Z",
+          "existsAfterRun": false
+        }
+      ],
+      "problems": [],
+      "logTail": [
+        "  purpose: Sweep the Gain up and down while a chord holds.",
+        "  0 ms to 1500 ms  midi play_chord  /segments/1/actions/0",
+        "  0 ms to 1200 ms  sweep_parameter  /segments/1/actions/1",
+        "  0 ms  wait  /segments/1/actions/2",
+        "  3500 ms  capture_marker  /segments/1/actions/3",
+        "  marker sweep_done at 3500 ms, holdable",
+        "krate-demo run report: run 20261224T233432Z-cb36 completed, exit 0",
+        "demo.json sha256 e244e521ac2a4c6adbfd3f590254073cc53f53aa2aff6adecb953a2f76fd421e",
+        "run configuration sha256 b2ede97a777f4b73c94b833dde0360eca182813007c504b771f60455643d78a3",
+        "Segments",
+        "segment gain_ramp: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/gain_ramp/attempts/20261224T233432Z-cb36-0-1",
+        "  recorded execution/segments/gain_ramp/execution-log.json",
+        "  recorded media/segments/gain_ramp/screen-recording.mkv",
+        "  recorded media/segments/gain_ramp/plugin-audio.wav",
+        "segment gain_sweep: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/gain_sweep/attempts/20261224T233432Z-cb36-1-1",
+        "  recorded execution/segments/gain_sweep/execution-log.json",
+        "  recorded media/segments/gain_sweep/screen-recording.mkv",
+        "  recorded media/segments/gain_sweep/plugin-audio.wav",
+        "Findings: none",
+        "Warnings",
+        "notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment gain_ramp): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment gain_sweep): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording"
+      ]
+    },
+    {
+      "label": "fixture-segment",
+      "project": "fixture",
+      "group": "segment",
+      "ordinal": 1,
+      "pid": 64480,
+      "args": [
+        "run",
+        "F:/tmp/krate-demo-phase10/fixture",
+        "--host",
+        "f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+        "--segment",
+        "gain_sweep"
+      ],
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "error": null,
+        "wallMs": 15862.888999999966,
+        "endedAt": "2026-12-24T23:35:14.187Z"
+      },
+      "timedOut": false,
+      "runId": "20261224T233458Z-9fb3",
+      "state": "completed",
+      "exitCode": 0,
+      "segments": [
+        {
+          "segmentId": "gain_sweep",
+          "segmentIndex": 1,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T233458Z-9fb3-1-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/fixture/execution/segments/gain_sweep/attempts/20261224T233458Z-9fb3-1-1",
+              "logPath": "F:/tmp/krate-demo-phase10/fixture/execution/segments/gain_sweep/attempts/20261224T233458Z-9fb3-1-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/fixture/execution/segments/gain_sweep/attempts/20261224T233458Z-9fb3-1-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/fixture-segment/segments/gain_sweep/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/fixture-segment/gain_sweep.wav",
+          "wavSha256": "8ff229b30d59bcbf37bf490e76b91eec4f25c0c6ee581238d4c1c93e779b36bb",
+          "wavMatchesLog": true
+        }
+      ],
+      "hostSessions": [
+        {
+          "number": 1,
+          "recordDir": "execution/runs/20261224T233458Z-9fb3/host-sessions/1/record",
+          "endedAt": "2026-12-24T23:35:14.164Z",
+          "outcome": "stopped",
+          "seeds": [],
+          "lastPanicReleased": [],
+          "protocolLog": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\runs\\20261224T233458Z-9fb3\\host-sessions\\1\\work\\protocol.jsonl",
+          "hostLog": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\runs\\20261224T233458Z-9fb3\\host-sessions\\1\\work\\host-log.jsonl",
+          "wavPaths": [
+            "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_sweep\\attempts\\20261224T233458Z-9fb3-1-1\\plugin-audio.wav"
+          ]
+        }
+      ],
+      "sessionsObserved": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-xe5cD5",
+          "markerPresent": true,
+          "marker": {
+            "schemaVersion": 1,
+            "createdEpochSeconds": 1798155299,
+            "adapterPid": 64480
+          },
+          "adapterPid": 64480,
+          "ours": true,
+          "underTmpdir": true,
+          "firstSeenAt": "2026-12-24T23:35:00.148Z",
+          "existsAfterRun": false
+        }
+      ],
+      "problems": [],
+      "logTail": [
+        "  0 ms to 1000 ms  set_parameter  /segments/0/actions/1",
+        "  0 ms  wait  /segments/0/actions/2",
+        "  1500 ms  set_parameter  /segments/0/actions/3",
+        "  1500 ms to 2000 ms  midi play_note  /segments/0/actions/4",
+        "  1500 ms  wait  /segments/0/actions/5",
+        "segment gain_sweep \"A gain sweep\": starts 4000 ms, lasts 3500 ms",
+        "  purpose: Sweep the Gain up and down while a chord holds.",
+        "  0 ms to 1500 ms  midi play_chord  /segments/1/actions/0",
+        "  0 ms to 1200 ms  sweep_parameter  /segments/1/actions/1",
+        "  0 ms  wait  /segments/1/actions/2",
+        "  3500 ms  capture_marker  /segments/1/actions/3",
+        "  marker sweep_done at 3500 ms, holdable",
+        "krate-demo run report: run 20261224T233458Z-9fb3 completed, exit 0",
+        "demo.json sha256 e244e521ac2a4c6adbfd3f590254073cc53f53aa2aff6adecb953a2f76fd421e",
+        "run configuration sha256 b2ede97a777f4b73c94b833dde0360eca182813007c504b771f60455643d78a3",
+        "Segments",
+        "segment gain_sweep: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/gain_sweep/attempts/20261224T233458Z-9fb3-1-1",
+        "  recorded execution/segments/gain_sweep/execution-log.json",
+        "  recorded media/segments/gain_sweep/screen-recording.mkv",
+        "  recorded media/segments/gain_sweep/plugin-audio.wav",
+        "Findings: none",
+        "Warnings",
+        "notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment gain_sweep): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording"
+      ]
+    },
+    {
+      "label": "profundum-segment",
+      "project": "profundum",
+      "group": "segment",
+      "ordinal": 1,
+      "pid": 46228,
+      "args": [
+        "run",
+        "F:/tmp/krate-demo-phase10/profundum",
+        "--host",
+        "f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+        "--segment",
+        "bass_morph"
+      ],
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "error": null,
+        "wallMs": 26831.927400000044,
+        "endedAt": "2026-12-24T23:35:41.042Z"
+      },
+      "timedOut": false,
+      "runId": "20261224T233514Z-4e26",
+      "state": "completed",
+      "exitCode": 0,
+      "segments": [
+        {
+          "segmentId": "bass_morph",
+          "segmentIndex": 1,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T233514Z-4e26-1-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T233514Z-4e26-1-1",
+              "logPath": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T233514Z-4e26-1-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T233514Z-4e26-1-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-segment/segments/bass_morph/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-segment/bass_morph.wav",
+          "wavSha256": "6e4b4ca34363aa05d3f186c6d0f2840dccc979da63b79da0fb5b069f3dab71cb",
+          "wavMatchesLog": true
+        }
+      ],
+      "hostSessions": [
+        {
+          "number": 1,
+          "recordDir": "execution/runs/20261224T233514Z-4e26/host-sessions/1/record",
+          "endedAt": "2026-12-24T23:35:41.017Z",
+          "outcome": "stopped",
+          "seeds": [
+            {
+              "relativePath": "Krate Audio/Profundum/update_state.json",
+              "sha256Before": "93d2c32c6a3cda5a872e9011f493c192de8901f1ac828e9c3af87856a2b66505",
+              "sha256After": "93d2c32c6a3cda5a872e9011f493c192de8901f1ac828e9c3af87856a2b66505"
+            }
+          ],
+          "lastPanicReleased": [],
+          "protocolLog": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\runs\\20261224T233514Z-4e26\\host-sessions\\1\\work\\protocol.jsonl",
+          "hostLog": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\runs\\20261224T233514Z-4e26\\host-sessions\\1\\work\\host-log.jsonl",
+          "wavPaths": [
+            "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\bass_morph\\attempts\\20261224T233514Z-4e26-1-1\\plugin-audio.wav"
+          ]
+        }
+      ],
+      "sessionsObserved": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-OqfAp0",
+          "markerPresent": true,
+          "marker": {
+            "schemaVersion": 1,
+            "createdEpochSeconds": 1798155315,
+            "adapterPid": 46228
+          },
+          "adapterPid": 46228,
+          "ours": true,
+          "underTmpdir": true,
+          "firstSeenAt": "2026-12-24T23:35:16.091Z",
+          "existsAfterRun": false
+        }
+      ],
+      "problems": [],
+      "logTail": [
+        "  3000 ms  load_preset  /segments/2/actions/3",
+        "  3000 ms  wait  /segments/2/actions/4",
+        "  3300 ms  set_parameter  /segments/2/actions/5",
+        "  3300 ms  set_parameter  /segments/2/actions/6",
+        "  3300 ms  set_parameter  /segments/2/actions/7",
+        "  3300 ms  set_parameter  /segments/2/actions/8",
+        "  3300 ms  wait  /segments/2/actions/9",
+        "  3900 ms to 4400 ms  set_parameter  /segments/2/actions/10",
+        "  3900 ms to 5000 ms  midi play_note  /segments/2/actions/11",
+        "  3900 ms  wait  /segments/2/actions/12",
+        "  4900 ms to 5600 ms  midi play_note  /segments/2/actions/13",
+        "  4900 ms  wait  /segments/2/actions/14",
+        "krate-demo run report: run 20261224T233514Z-4e26 completed, exit 0",
+        "demo.json sha256 d3124c180a48e942ed6eaa61cbf1c9aed37aa6036c813c378c11cd77c75dc052",
+        "run configuration sha256 a9d31a6b81a7e7a6b6a8ca240b3aadaec4d383a9d32df4a4cbbcadd9f6dcdde8",
+        "Segments",
+        "segment bass_morph: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/bass_morph/attempts/20261224T233514Z-4e26-1-1",
+        "  recorded execution/segments/bass_morph/execution-log.json",
+        "  recorded media/segments/bass_morph/screen-recording.mkv",
+        "  recorded media/segments/bass_morph/plugin-audio.wav",
+        "Findings: none",
+        "Warnings",
+        "notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment bass_morph): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording"
+      ]
+    },
+    {
+      "label": "profundum-pause-abort",
+      "project": "profundum",
+      "group": "pause-abort",
+      "ordinal": 1,
+      "pid": 56348,
+      "args": [
+        "run",
+        "F:/tmp/krate-demo-phase10/profundum",
+        "--host",
+        "f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe"
+      ],
+      "exit": {
+        "code": 5,
+        "signal": null,
+        "error": null,
+        "wallMs": 39860.02669999993,
+        "endedAt": "2026-12-24T23:36:21.455Z"
+      },
+      "timedOut": false,
+      "runId": "20261224T233542Z-d5e0",
+      "state": "aborted",
+      "exitCode": 5,
+      "segments": [
+        {
+          "segmentId": "the_mass",
+          "segmentIndex": 0,
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T233542Z-d5e0-0-1",
+              "attempt": 1,
+              "outcome": "completed",
+              "category": null,
+              "reason": null,
+              "captureOutcome": "completed",
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/profundum/execution/segments/the_mass/attempts/20261224T233542Z-d5e0-0-1",
+              "logPath": "F:/tmp/krate-demo-phase10/profundum/execution/segments/the_mass/attempts/20261224T233542Z-d5e0-0-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/profundum/execution/segments/the_mass/attempts/20261224T233542Z-d5e0-0-1/capture-record.json"
+            }
+          ],
+          "log": "specs/krate-demo-phase10/evidence/records/lane-c10/runs/profundum-pause-abort/segments/the_mass/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase10/lane-c10-media/profundum-pause-abort/the_mass.wav",
+          "wavSha256": "70f77724271b6eb1804b94ec1e3b48639894f9a441dbb765c97b73ba50c73465",
+          "wavMatchesLog": true
+        },
+        {
+          "segmentId": "bass_morph",
+          "segmentIndex": 1,
+          "outcome": "aborted",
+          "category": "aborted",
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T233542Z-d5e0-1-1",
+              "attempt": 1,
+              "outcome": "paused",
+              "category": "aborted",
+              "reason": null,
+              "captureOutcome": "failed",
+              "captureCategory": "aborted",
+              "dir": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T233542Z-d5e0-1-1",
+              "logPath": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T233542Z-d5e0-1-1/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T233542Z-d5e0-1-1/capture-record.json"
+            },
+            {
+              "attemptId": "20261224T233542Z-d5e0-1-2",
+              "attempt": 2,
+              "outcome": "aborted",
+              "category": "aborted",
+              "reason": null,
+              "captureOutcome": "failed",
+              "captureCategory": "aborted",
+              "dir": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T233542Z-d5e0-1-2",
+              "logPath": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T233542Z-d5e0-1-2/execution-log.json",
+              "captureFile": "F:/tmp/krate-demo-phase10/profundum/execution/segments/bass_morph/attempts/20261224T233542Z-d5e0-1-2/capture-record.json"
+            }
+          ],
+          "log": null,
+          "wav": null,
+          "wavSha256": null,
+          "wavMatchesLog": null
+        },
+        {
+          "segmentId": "preset_change",
+          "segmentIndex": 2,
+          "outcome": "not_run",
+          "category": null,
+          "reason": null,
+          "attempts": [],
+          "log": null,
+          "wav": null,
+          "wavSha256": null,
+          "wavMatchesLog": null
+        }
+      ],
+      "hostSessions": [
+        {
+          "number": 1,
+          "recordDir": "execution/runs/20261224T233542Z-d5e0/host-sessions/1/record",
+          "endedAt": "2026-12-24T23:36:21.425Z",
+          "outcome": "stopped",
+          "seeds": [
+            {
+              "relativePath": "Krate Audio/Profundum/update_state.json",
+              "sha256Before": "166cc94ab455bf303132ae2ea127e91202d726a2d9ca0f90b39131409a6fce6d",
+              "sha256After": "166cc94ab455bf303132ae2ea127e91202d726a2d9ca0f90b39131409a6fce6d"
+            }
+          ],
+          "lastPanicReleased": [],
+          "protocolLog": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\runs\\20261224T233542Z-d5e0\\host-sessions\\1\\work\\protocol.jsonl",
+          "hostLog": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\runs\\20261224T233542Z-d5e0\\host-sessions\\1\\work\\host-log.jsonl",
+          "wavPaths": [
+            "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\the_mass\\attempts\\20261224T233542Z-d5e0-0-1\\plugin-audio.wav",
+            "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\bass_morph\\attempts\\20261224T233542Z-d5e0-1-1\\plugin-audio.wav",
+            "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\bass_morph\\attempts\\20261224T233542Z-d5e0-1-2\\plugin-audio.wav"
+          ]
+        }
+      ],
+      "sessionsObserved": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-NPmNZg",
+          "markerPresent": true,
+          "marker": {
+            "schemaVersion": 1,
+            "createdEpochSeconds": 1798155343,
+            "adapterPid": 56348
+          },
+          "adapterPid": 56348,
+          "ours": true,
+          "underTmpdir": true,
+          "firstSeenAt": "2026-12-24T23:35:43.679Z",
+          "existsAfterRun": false
+        }
+      ],
+      "problems": [],
+      "logTail": [
+        "  3300 ms  wait  /segments/2/actions/9",
+        "  3900 ms to 4400 ms  set_parameter  /segments/2/actions/10",
+        "  3900 ms to 5000 ms  midi play_note  /segments/2/actions/11",
+        "  3900 ms  wait  /segments/2/actions/12",
+        "  4900 ms to 5600 ms  midi play_note  /segments/2/actions/13",
+        "  4900 ms  wait  /segments/2/actions/14",
+        "krate-demo run report: run 20261224T233542Z-d5e0 aborted (aborted), exit 5",
+        "demo.json sha256 d3124c180a48e942ed6eaa61cbf1c9aed37aa6036c813c378c11cd77c75dc052",
+        "run configuration sha256 a9d31a6b81a7e7a6b6a8ca240b3aadaec4d383a9d32df4a4cbbcadd9f6dcdde8",
+        "Segments",
+        "segment the_mass: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/the_mass/attempts/20261224T233542Z-d5e0-0-1",
+        "  recorded execution/segments/the_mass/execution-log.json",
+        "  recorded media/segments/the_mass/screen-recording.mkv",
+        "  recorded media/segments/the_mass/plugin-audio.wav",
+        "segment bass_morph: aborted (aborted), 2 attempts",
+        "  attempt 1: paused (aborted), execution/segments/bass_morph/attempts/20261224T233542Z-d5e0-1-1",
+        "  attempt 2: aborted (aborted), execution/segments/bass_morph/attempts/20261224T233542Z-d5e0-1-2",
+        "segment preset_change: not_run, 0 attempts",
+        "Findings: none",
+        "Warnings",
+        "notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment the_mass): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment bass_morph): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment bass_morph): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording"
+      ]
+    },
+    {
+      "label": "profundum-resume",
+      "project": "profundum",
+      "group": "resume",
+      "ordinal": 1,
+      "pid": 23848,
+      "args": [
+        "run",
+        "F:/tmp/krate-demo-phase10/profundum",
+        "--host",
+        "f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+        "--resume"
+      ],
+      "exit": {
+        "code": 0,
+        "signal": null,
+        "error": null,
+        "wallMs": 2401.3290999999736,
+        "endedAt": "2026-12-24T23:36:38.238Z"
+      },
+      "timedOut": false,
+      "runId": "20261224T233636Z-8d73",
+      "state": "completed",
+      "exitCode": 0,
+      "segments": [
+        {
+          "segmentId": "the_mass",
+          "segmentIndex": 0,
+          "outcome": "kept",
+          "category": null,
+          "reason": null,
+          "attempts": [],
+          "log": null,
+          "wav": null,
+          "wavSha256": null,
+          "wavMatchesLog": null
+        },
+        {
+          "segmentId": "bass_morph",
+          "segmentIndex": 1,
+          "outcome": "kept",
+          "category": null,
+          "reason": null,
+          "attempts": [],
+          "log": null,
+          "wav": null,
+          "wavSha256": null,
+          "wavMatchesLog": null
+        },
+        {
+          "segmentId": "preset_change",
+          "segmentIndex": 2,
+          "outcome": "kept",
+          "category": null,
+          "reason": null,
+          "attempts": [],
+          "log": null,
+          "wav": null,
+          "wavSha256": null,
+          "wavMatchesLog": null
+        }
+      ],
+      "hostSessions": [
+        {
+          "number": 1,
+          "recordDir": "execution/runs/20261224T233636Z-8d73/host-sessions/1/record",
+          "endedAt": "2026-12-24T23:36:38.215Z",
+          "outcome": "stopped",
+          "seeds": [
+            {
+              "relativePath": "Krate Audio/Profundum/update_state.json",
+              "sha256Before": "384dd332bcdf64ceb9bf36cffc594e18d8d0aba9694a2d569d5fe0f094ab6da1",
+              "sha256After": "384dd332bcdf64ceb9bf36cffc594e18d8d0aba9694a2d569d5fe0f094ab6da1"
+            }
+          ],
+          "lastPanicReleased": [],
+          "protocolLog": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\runs\\20261224T233636Z-8d73\\host-sessions\\1\\work\\protocol.jsonl",
+          "hostLog": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\runs\\20261224T233636Z-8d73\\host-sessions\\1\\work\\host-log.jsonl",
+          "wavPaths": []
+        }
+      ],
+      "sessionsObserved": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-h4fPps",
+          "markerPresent": true,
+          "marker": {
+            "schemaVersion": 1,
+            "createdEpochSeconds": 1798155397,
+            "adapterPid": 23848
+          },
+          "adapterPid": 23848,
+          "ours": true,
+          "underTmpdir": true,
+          "firstSeenAt": "2026-12-24T23:36:37.661Z",
+          "existsAfterRun": false
+        }
+      ],
+      "problems": [],
+      "logTail": [
+        "  3300 ms  wait  /segments/2/actions/9",
+        "  3900 ms to 4400 ms  set_parameter  /segments/2/actions/10",
+        "  3900 ms to 5000 ms  midi play_note  /segments/2/actions/11",
+        "  3900 ms  wait  /segments/2/actions/12",
+        "  4900 ms to 5600 ms  midi play_note  /segments/2/actions/13",
+        "  4900 ms  wait  /segments/2/actions/14",
+        "krate-demo run report: run 20261224T233636Z-8d73 completed, exit 0",
+        "demo.json sha256 d3124c180a48e942ed6eaa61cbf1c9aed37aa6036c813c378c11cd77c75dc052",
+        "run configuration sha256 a9d31a6b81a7e7a6b6a8ca240b3aadaec4d383a9d32df4a4cbbcadd9f6dcdde8",
+        "Segments",
+        "segment the_mass: kept, 0 attempts",
+        "  recorded execution/segments/the_mass/execution-log.json",
+        "  recorded media/segments/the_mass/screen-recording.mkv",
+        "  recorded media/segments/the_mass/plugin-audio.wav",
+        "segment bass_morph: kept, 0 attempts",
+        "  recorded execution/segments/bass_morph/execution-log.json",
+        "  recorded media/segments/bass_morph/screen-recording.mkv",
+        "  recorded media/segments/bass_morph/plugin-audio.wav",
+        "segment preset_change: kept, 0 attempts",
+        "  recorded execution/segments/preset_change/execution-log.json",
+        "  recorded media/segments/preset_change/screen-recording.mkv",
+        "  recorded media/segments/preset_change/plugin-audio.wav",
+        "Findings: none",
+        "Warnings",
+        "notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording"
+      ]
+    },
+    {
+      "label": "profundum-hard-kill",
+      "project": "profundum",
+      "group": "hard-kill",
+      "ordinal": 1,
+      "pid": 55048,
+      "args": [
+        "run",
+        "F:/tmp/krate-demo-phase10/profundum",
+        "--host",
+        "f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe"
+      ],
+      "exit": {
+        "code": 1,
+        "signal": null,
+        "error": null,
+        "wallMs": 8480.353900000104,
+        "endedAt": "2026-12-24T23:36:30.532Z"
+      },
+      "timedOut": false,
+      "runId": "20261224T233622Z-5020",
+      "state": "interrupted",
+      "exitCode": null,
+      "segments": [
+        {
+          "segmentId": "the_mass",
+          "segmentIndex": 0,
+          "outcome": "interrupted",
+          "category": null,
+          "reason": null,
+          "attempts": [
+            {
+              "attemptId": "20261224T233622Z-5020-0-1",
+              "attempt": 1,
+              "outcome": "interrupted",
+              "category": null,
+              "reason": null,
+              "captureOutcome": null,
+              "captureCategory": null,
+              "dir": "F:/tmp/krate-demo-phase10/profundum/execution/segments/the_mass/attempts/20261224T233622Z-5020-0-1",
+              "logPath": null,
+              "captureFile": null
+            }
+          ],
+          "log": null,
+          "wav": null,
+          "wavSha256": null,
+          "wavMatchesLog": null
+        },
+        {
+          "segmentId": "bass_morph",
+          "segmentIndex": 1,
+          "outcome": "pending",
+          "category": null,
+          "reason": null,
+          "attempts": [],
+          "log": null,
+          "wav": null,
+          "wavSha256": null,
+          "wavMatchesLog": null
+        },
+        {
+          "segmentId": "preset_change",
+          "segmentIndex": 2,
+          "outcome": "pending",
+          "category": null,
+          "reason": null,
+          "attempts": [],
+          "log": null,
+          "wav": null,
+          "wavSha256": null,
+          "wavMatchesLog": null
+        }
+      ],
+      "hostSessions": [
+        {
+          "number": 1,
+          "recordDir": "execution/runs/20261224T233622Z-5020/host-sessions/1/record",
+          "endedAt": null,
+          "outcome": null,
+          "seeds": null,
+          "lastPanicReleased": null,
+          "protocolLog": null,
+          "hostLog": null,
+          "wavPaths": []
+        }
+      ],
+      "sessionsObserved": [
+        {
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-26aj4U",
+          "markerPresent": true,
+          "marker": {
+            "schemaVersion": 1,
+            "createdEpochSeconds": 1798155383,
+            "adapterPid": 55048
+          },
+          "adapterPid": 55048,
+          "ours": true,
+          "underTmpdir": true,
+          "firstSeenAt": "2026-12-24T23:36:24.156Z",
+          "existsAfterRun": true
+        }
+      ],
+      "problems": [],
+      "logTail": [
+        "krate-demo run: segment the_mass started, attempt 1"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "setup.profundum",
+      "sc": "SC-001",
+      "title": "profundum project: init, reference inputs, metadata and validate exit 0",
+      "pass": true,
+      "detail": {
+        "steps": [
+          {
+            "name": "init",
+            "code": 0,
+            "logTail": [
+              "initialised F:\\tmp\\krate-demo-phase10\\profundum for F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3"
+            ]
+          },
+          {
+            "name": "copy",
+            "code": null,
+            "logTail": null
+          },
+          {
+            "name": "metadata",
+            "code": 0,
+            "logTail": [
+              "plugin: Profundum (Krate Audio) class 94C64960F7E844BEB439A0F395AF84C9 version 1.1.3.1",
+              "parameters: 91 (continuous 62, discrete 1, boolean 0, enumerated 28)",
+              "hidden, left out: ParamID 4 \"Pitch Bend\", ParamID 5 \"Sustain Pedal\", ParamID 6 \"Mod Wheel\", ParamID 7 \"Channel Pressure\"",
+              "pages 5, features 15, presets 73, hints 10, patterns 3",
+              "work directory: C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-metadata-BqHpSH"
+            ]
+          },
+          {
+            "name": "validate",
+            "code": 0,
+            "logTail": [
+              "  0 ms to 600 ms  midi play_note  /segments/2/actions/0",
+              "  0 ms to 400 ms  set_parameter  /segments/2/actions/1",
+              "  0 ms  wait  /segments/2/actions/2",
+              "  3000 ms  load_preset  /segments/2/actions/3",
+              "  3000 ms  wait  /segments/2/actions/4",
+              "  3300 ms  set_parameter  /segments/2/actions/5",
+              "  3300 ms  set_parameter  /segments/2/actions/6",
+              "  3300 ms  set_parameter  /segments/2/actions/7",
+              "  3300 ms  set_parameter  /segments/2/actions/8",
+              "  3300 ms  wait  /segments/2/actions/9",
+              "  3900 ms to 4400 ms  set_parameter  /segments/2/actions/10",
+              "  3900 ms to 5000 ms  midi play_note  /segments/2/actions/11",
+              "  3900 ms  wait  /segments/2/actions/12",
+              "  4900 ms to 5600 ms  midi play_note  /segments/2/actions/13",
+              "  4900 ms  wait  /segments/2/actions/14"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "sc001.runs",
+      "sc": "SC-001",
+      "title": "5 complete profundum runs: exit 0, every segment's kept take completed (1 retried)",
+      "pass": true,
+      "detail": {
+        "runs": [
+          {
+            "label": "profundum-full-1",
+            "pass": true,
+            "why": [],
+            "retried": []
+          },
+          {
+            "label": "profundum-full-2",
+            "pass": true,
+            "why": [],
+            "retried": []
+          },
+          {
+            "label": "profundum-full-3",
+            "pass": true,
+            "why": [],
+            "retried": []
+          },
+          {
+            "label": "profundum-full-4",
+            "pass": true,
+            "why": [],
+            "retried": [
+              "preset_change attempt 1: capture_failed (latency_drift)"
+            ]
+          },
+          {
+            "label": "profundum-full-5",
+            "pass": true,
+            "why": [],
+            "retried": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "setup.fixture",
+      "sc": "SC-019",
+      "title": "fixture project: init, reference inputs, metadata and validate exit 0",
+      "pass": true,
+      "detail": {
+        "steps": [
+          {
+            "name": "init",
+            "code": 0,
+            "logTail": [
+              "initialised F:\\tmp\\krate-demo-phase10\\fixture for F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\KrateDemoFixture.vst3"
+            ]
+          },
+          {
+            "name": "copy",
+            "code": null,
+            "logTail": null
+          },
+          {
+            "name": "metadata",
+            "code": 0,
+            "logTail": [
+              "plugin: KrateDemoFixture (Krate Audio) class E6E4FE57C136AA06A827A45704697E0B version 0.1.0",
+              "parameters: 2 (continuous 1, discrete 0, boolean 1, enumerated 0)",
+              "hidden, left out: none",
+              "pages 1, features 1, presets 0, hints 0, patterns 3",
+              "work directory: C:\\Users\\scab\\AppData\\Local\\Temp\\krate-demo-metadata-EYLwHQ"
+            ]
+          },
+          {
+            "name": "validate",
+            "code": 0,
+            "logTail": [
+              "segment gain_ramp \"A gain ramp\": starts 0 ms, lasts 4000 ms",
+              "  purpose: Raise the Gain while a note holds, then set it lower for a second note.",
+              "  0 ms to 1500 ms  midi play_note  /segments/0/actions/0",
+              "  0 ms to 1000 ms  set_parameter  /segments/0/actions/1",
+              "  0 ms  wait  /segments/0/actions/2",
+              "  1500 ms  set_parameter  /segments/0/actions/3",
+              "  1500 ms to 2000 ms  midi play_note  /segments/0/actions/4",
+              "  1500 ms  wait  /segments/0/actions/5",
+              "segment gain_sweep \"A gain sweep\": starts 4000 ms, lasts 3500 ms",
+              "  purpose: Sweep the Gain up and down while a chord holds.",
+              "  0 ms to 1500 ms  midi play_chord  /segments/1/actions/0",
+              "  0 ms to 1200 ms  sweep_parameter  /segments/1/actions/1",
+              "  0 ms  wait  /segments/1/actions/2",
+              "  3500 ms  capture_marker  /segments/1/actions/3",
+              "  marker sweep_done at 3500 ms, holdable"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "sc019.runs",
+      "sc": "SC-019",
+      "title": "3 complete fixture runs: exit 0, every segment's kept take completed (0 retried)",
+      "pass": true,
+      "detail": {
+        "runs": [
+          {
+            "label": "fixture-full-1",
+            "pass": true,
+            "why": [],
+            "retried": []
+          },
+          {
+            "label": "fixture-full-2",
+            "pass": true,
+            "why": [],
+            "retried": []
+          },
+          {
+            "label": "fixture-full-3",
+            "pass": true,
+            "why": [],
+            "retried": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "sc003.fixture.run",
+      "sc": "SC-003",
+      "title": "fixture: run --segment gain_sweep exits 0 with only that segment run, completed",
+      "pass": true,
+      "detail": {
+        "why": [],
+        "retried": [],
+        "ran": [
+          "gain_sweep"
+        ]
+      }
+    },
+    {
+      "id": "sc003.profundum.run",
+      "sc": "SC-003",
+      "title": "profundum: run --segment bass_morph exits 0 with only that segment run, completed",
+      "pass": true,
+      "detail": {
+        "why": [],
+        "retried": [],
+        "ran": [
+          "bass_morph"
+        ]
+      }
+    },
+    {
+      "id": "sc020.sequence",
+      "sc": "SC-020",
+      "title": "pause at the second take, continue at paused, abort at the next take; a continued event",
+      "pass": true,
+      "detail": {
+        "phase": "done",
+        "takeStarts": 3,
+        "events": [
+          "run_started",
+          "host_started",
+          "gate_passed",
+          "segment_started",
+          "entry_applied",
+          "take_started",
+          "action_started",
+          "action_started",
+          "action_started",
+          "action_started",
+          "action_started",
+          "action_started",
+          "action_started",
+          "take_finished",
+          "action_ended",
+          "action_ended",
+          "action_ended",
+          "action_ended",
+          "action_ended",
+          "action_ended",
+          "action_ended",
+          "segment_ended",
+          "segment_started",
+          "entry_applied",
+          "take_started",
+          "action_started",
+          "action_started",
+          "action_started",
+          "action_started",
+          "action_started",
+          "action_started",
+          "action_started",
+          "action_started",
+          "take_finished",
+          "action_ended",
+          "action_ended",
+          "action_ended",
+          "action_ended",
+          "action_ended",
+          "action_ended",
+          "action_ended",
+          "action_ended",
+          "segment_ended",
+          "paused",
+          "continued",
+          "segment_started",
+          "entry_applied",
+          "take_started",
+          "action_started",
+          "action_started",
+          "action_started",
+          "action_started",
+          "action_started",
+          "action_started",
+          "action_started",
+          "action_started",
+          "take_finished",
+          "action_ended",
+          "action_ended",
+          "action_ended",
+          "action_ended",
+          "action_ended",
+          "action_ended",
+          "action_ended",
+          "action_ended",
+          "segment_ended",
+          "run_ended"
+        ],
+        "hookErrors": []
+      }
+    },
+    {
+      "id": "sc020.pausePanic",
+      "sc": "SC-020",
+      "title": "transport.panic within 1000 ms of the pause write (14 ms)",
+      "pass": true,
+      "detail": {
+        "pausePanicMs": 14,
+        "protocolLogs": [
+          "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261224T233542Z-d5e0/host-sessions/1/work/protocol.jsonl"
+        ]
+      }
+    },
+    {
+      "id": "sc020.abortPanic",
+      "sc": "SC-020",
+      "title": "transport.panic within 1000 ms of the abort write (4.9 ms)",
+      "pass": true,
+      "detail": {
+        "abortPanicMs": 4.9
+      }
+    },
+    {
+      "id": "sc020.abortStop",
+      "sc": "SC-020",
+      "title": "after abort, every recorder exited and the loop stopped within quitGraceMs + 2000 ms (loop 1381.7 ms, recorders 5.2; bar 17000 ms)",
+      "pass": true,
+      "detail": {
+        "loopStopMs": 1381.7,
+        "recorders": [
+          {
+            "name": "ffmpeg.exe",
+            "pid": 57332,
+            "parentPid": 56348,
+            "created": "2026-12-25T00:36:17.4445560+01:00",
+            "exitedAfterAbortMs": 5.2
+          }
+        ],
+        "recorderListError": null,
+        "barMs": 17000
+      }
+    },
+    {
+      "id": "sc020.notes",
+      "sc": "SC-020",
+      "title": "0 sounding notes after each cleanup (stop summary releasedNotes empty; lastPanicReleased recorded)",
+      "pass": true,
+      "detail": {
+        "pauseStopReleased": [],
+        "abortStopReleased": [],
+        "sessions": [
+          {
+            "number": 1,
+            "lastPanicReleased": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "sc020.exit",
+      "sc": "SC-020",
+      "title": "the run exits 5 with its record aborted (exit 5, record aborted)",
+      "pass": true,
+      "detail": {
+        "exit": {
+          "code": 5,
+          "signal": null,
+          "error": null,
+          "wallMs": 39860.02669999993,
+          "endedAt": "2026-12-24T23:36:21.455Z"
+        },
+        "state": "aborted",
+        "exitCode": 5
+      }
+    },
+    {
+      "id": "sc011.hardKill",
+      "sc": "SC-011",
+      "title": "no krate_demo_host.exe or ffmpeg.exe of the killed run 5000 ms after taskkill /F (0 left)",
+      "pass": true,
+      "detail": {
+        "remaining": [],
+        "errors": []
+      }
+    },
+    {
+      "id": "sc011.resume",
+      "sc": "SC-011",
+      "title": "run --resume after the kill exits 0 with its record completed (exit 0, record completed)",
+      "pass": true,
+      "detail": {
+        "exit": {
+          "code": 0,
+          "signal": null,
+          "error": null,
+          "wallMs": 2401.3290999999736,
+          "endedAt": "2026-12-24T23:36:38.238Z"
+        },
+        "state": "completed",
+        "killedRunStateAfterRecovery": "interrupted"
+      }
+    },
+    {
+      "id": "sc016.listings",
+      "sc": "SC-016",
+      "title": "system-listing.mjs --compare prints identical",
+      "pass": true,
+      "detail": {
+        "identical": true,
+        "lines": [
+          "identical"
+        ]
+      }
+    },
+    {
+      "id": "sc016.seeds",
+      "sc": "SC-016",
+      "title": "every host-session record's seeds unchanged (sha256Before == sha256After; 12 sessions)",
+      "pass": true,
+      "detail": {
+        "changed": [],
+        "withoutRecord": [
+          {
+            "run": "profundum-hard-kill",
+            "project": "profundum",
+            "number": 1,
+            "outcome": null,
+            "seeds": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "sc016.profundumSeeded",
+      "sc": "SC-016",
+      "title": "every Profundum session seeded with Krate Audio/Profundum/update_state.json (8 sessions)",
+      "pass": true,
+      "detail": {
+        "unseeded": []
+      }
+    },
+    {
+      "id": "sc016.sessionDirs",
+      "sc": "SC-016",
+      "title": "every session directory of every run under os.tmpdir() with its marker present",
+      "pass": true,
+      "detail": {
+        "runs": [
+          {
+            "run": "profundum-full-1",
+            "recordSessions": 1,
+            "observed": 1,
+            "dirs": [
+              {
+                "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-b73hPa",
+                "underTmpdir": true,
+                "markerPresent": true,
+                "existsAfterRun": false
+              }
+            ]
+          },
+          {
+            "run": "profundum-full-2",
+            "recordSessions": 1,
+            "observed": 1,
+            "dirs": [
+              {
+                "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-92Cedm",
+                "underTmpdir": true,
+                "markerPresent": true,
+                "existsAfterRun": false
+              }
+            ]
+          },
+          {
+            "run": "profundum-full-3",
+            "recordSessions": 1,
+            "observed": 1,
+            "dirs": [
+              {
+                "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-dCunwT",
+                "underTmpdir": true,
+                "markerPresent": true,
+                "existsAfterRun": false
+              }
+            ]
+          },
+          {
+            "run": "profundum-full-4",
+            "recordSessions": 1,
+            "observed": 1,
+            "dirs": [
+              {
+                "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-FfZExm",
+                "underTmpdir": true,
+                "markerPresent": true,
+                "existsAfterRun": false
+              }
+            ]
+          },
+          {
+            "run": "profundum-full-5",
+            "recordSessions": 1,
+            "observed": 1,
+            "dirs": [
+              {
+                "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-HCPzll",
+                "underTmpdir": true,
+                "markerPresent": true,
+                "existsAfterRun": false
+              }
+            ]
+          },
+          {
+            "run": "fixture-full-1",
+            "recordSessions": 1,
+            "observed": 1,
+            "dirs": [
+              {
+                "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-VvkYJM",
+                "underTmpdir": true,
+                "markerPresent": true,
+                "existsAfterRun": false
+              }
+            ]
+          },
+          {
+            "run": "fixture-full-2",
+            "recordSessions": 1,
+            "observed": 1,
+            "dirs": [
+              {
+                "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-ZPZ7oG",
+                "underTmpdir": true,
+                "markerPresent": true,
+                "existsAfterRun": false
+              }
+            ]
+          },
+          {
+            "run": "fixture-full-3",
+            "recordSessions": 1,
+            "observed": 1,
+            "dirs": [
+              {
+                "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-59MJDC",
+                "underTmpdir": true,
+                "markerPresent": true,
+                "existsAfterRun": false
+              }
+            ]
+          },
+          {
+            "run": "fixture-segment",
+            "recordSessions": 1,
+            "observed": 1,
+            "dirs": [
+              {
+                "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-xe5cD5",
+                "underTmpdir": true,
+                "markerPresent": true,
+                "existsAfterRun": false
+              }
+            ]
+          },
+          {
+            "run": "profundum-segment",
+            "recordSessions": 1,
+            "observed": 1,
+            "dirs": [
+              {
+                "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-OqfAp0",
+                "underTmpdir": true,
+                "markerPresent": true,
+                "existsAfterRun": false
+              }
+            ]
+          },
+          {
+            "run": "profundum-pause-abort",
+            "recordSessions": 1,
+            "observed": 1,
+            "dirs": [
+              {
+                "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-NPmNZg",
+                "underTmpdir": true,
+                "markerPresent": true,
+                "existsAfterRun": false
+              }
+            ]
+          },
+          {
+            "run": "profundum-resume",
+            "recordSessions": 1,
+            "observed": 1,
+            "dirs": [
+              {
+                "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-h4fPps",
+                "underTmpdir": true,
+                "markerPresent": true,
+                "existsAfterRun": false
+              }
+            ]
+          },
+          {
+            "run": "profundum-hard-kill",
+            "recordSessions": 1,
+            "observed": 1,
+            "dirs": [
+              {
+                "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-26aj4U",
+                "underTmpdir": true,
+                "markerPresent": true,
+                "existsAfterRun": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "sc016.paths",
+      "sc": "SC-016",
+      "title": "every path the run records name lies inside the lane's project directory",
+      "pass": true,
+      "detail": {
+        "outside": []
+      }
+    },
+    {
+      "id": "sc001.null",
+      "sc": "SC-001",
+      "title": "Profundum, every segment, the 10 run pairs null <= -80 dB with every rms(a) >= -60 dBFS (30/30)",
+      "pass": true,
+      "detail": {
+        "summary": {
+          "pass": true,
+          "comparisons": 30,
+          "passed": 30,
+          "problems": []
+        },
+        "nullExit": 0
+      }
+    },
+    {
+      "id": "sc019.null",
+      "sc": "SC-019",
+      "title": "fixture, every segment, the 3 run pairs null <= -80 dB with every rms(a) >= -60 dBFS (6/6)",
+      "pass": true,
+      "detail": {
+        "summary": {
+          "pass": true,
+          "comparisons": 6,
+          "passed": 6,
+          "problems": []
+        },
+        "nullExit": 0
+      }
+    },
+    {
+      "id": "sc003.fixture.null",
+      "sc": "SC-003",
+      "title": "fixture segment 2 alone nulls <= -80 dB against every complete run (3/3)",
+      "pass": true,
+      "detail": {
+        "summary": {
+          "pass": true,
+          "comparisons": 3,
+          "passed": 3,
+          "problems": []
+        },
+        "nullExit": 0
+      }
+    },
+    {
+      "id": "sc003.profundum.null",
+      "sc": "SC-003",
+      "title": "Profundum segment 2 alone nulls <= -80 dB against every complete run (5/5)",
+      "pass": true,
+      "detail": {
+        "summary": {
+          "pass": true,
+          "comparisons": 5,
+          "passed": 5,
+          "problems": []
+        },
+        "nullExit": 0
+      }
+    },
+    {
+      "id": "sc001.views",
+      "sc": "SC-001",
+      "title": "the deterministic views of the 5 Profundum logs of each segment are equal (30/30 equal)",
+      "pass": true,
+      "detail": {
+        "problems": [],
+        "differing": []
+      }
+    },
+    {
+      "id": "sc019.views",
+      "sc": "SC-019",
+      "title": "the deterministic views of the 3 fixture logs of each segment are equal (6/6 equal)",
+      "pass": true,
+      "detail": {
+        "problems": [],
+        "differing": []
+      }
+    },
+    {
+      "id": "sc003.fixture.view",
+      "sc": "SC-003",
+      "title": "the fixture re-run's view equals segment 2's in every complete run (3/3 equal)",
+      "pass": true,
+      "detail": {
+        "problems": [],
+        "differing": []
+      }
+    },
+    {
+      "id": "sc003.profundum.view",
+      "sc": "SC-003",
+      "title": "the Profundum re-run's view equals segment 2's in every complete run (5/5 equal)",
+      "pass": true,
+      "detail": {
+        "problems": [],
+        "differing": []
+      }
+    }
+  ],
+  "listingBefore": {
+    "code": 0,
+    "error": null
+  },
+  "listingAfter": {
+    "code": 0,
+    "error": null
+  },
+  "null": {
+    "command": "node specs/krate-demo-phase10/evidence/null.mjs",
+    "exit": 0,
+    "error": null,
+    "lastLines": [
+      "PASS SC-003 profundum bass_morph profundum-full-5 vs profundum-segment: worst exact",
+      "window profundum-full-1 preset_change /segments/2/actions/3 (load_preset): issued 3010.7 ms, completed 3026.7 ms, window [2600, 3900) ms, inside",
+      "window profundum-full-2 preset_change /segments/2/actions/3 (load_preset): issued 3005.3 ms, completed 3021.3 ms, window [2600, 3900) ms, inside",
+      "window profundum-full-3 preset_change /segments/2/actions/3 (load_preset): issued 3010.7 ms, completed 3026.7 ms, window [2600, 3900) ms, inside",
+      "window profundum-full-4 preset_change /segments/2/actions/3 (load_preset): issued 3010.7 ms, completed 3026.7 ms, window [2600, 3900) ms, inside",
+      "window profundum-full-5 preset_change /segments/2/actions/3 (load_preset): issued 3010.7 ms, completed 3026.7 ms, window [2600, 3900) ms, inside",
+      "record specs/krate-demo-phase10/evidence/records/lane-c10/null.json",
+      "null: PASS 44/44 comparisons"
+    ]
+  },
+  "sc": {
+    "SC-001": true,
+    "SC-003": true,
+    "SC-011 (hard kill)": true,
+    "SC-016": true,
+    "SC-019": true,
+    "SC-020 (real timings)": true
+  },
+  "finishedAt": "2026-12-24T23:36:39.497Z",
+  "pass": true,
+  "lastLine": "lane-c10: PASS 27/27 checks"
+}
