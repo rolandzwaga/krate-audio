@@ -267,7 +267,7 @@ describe('verification 5, readable (FR-044, FR-037)', () => {
 });
 
 describe('verification 6, duration (FR-045)', () => {
-  // The standard take: first frame at 1000 ms, q at 4667 ms, start delay 400 ms, 220 frames at 60 fps.
+  // The standard take: first frame at 1000 ms, q and the exit at 4667 ms, start delay 400 ms, 220 frames at 60 fps.
   const elapsed = 3667;
 
   it('passes inside [lo, hi] with lo and hi in the measured values', () => {
@@ -288,6 +288,19 @@ describe('verification 6, duration (FR-045)', () => {
     expect(shaped(verifyDuration(withFrames(Math.ceil(lo)))).pass).toBe(true);
     expect(shaped(verifyDuration(withFrames(Math.floor(lo * 0.99))))).toMatchObject({ pass: false,
       category: 'duration_implausible' });
+  });
+
+  it('the frames recorded between q and the exit count: hi moves with the exit, lo does not (A-13)', () => {
+    const lagMs = 500;
+    const hi = (elapsed + 400 + lagMs) * 0.06 * 1.005;
+    const lagged = (frames: number): TakeFacts => {
+      const f = withFrames(frames);
+      return { ...f, recorder: { ...f.recorder, exitAtMs: Number(f.recorder.quitAtMs) + lagMs } };
+    };
+    expect(shaped(verifyDuration(lagged(Math.floor(hi)))).pass).toBe(true);
+    expect(shaped(verifyDuration(lagged(Math.floor(hi) + 1)))).toMatchObject({ pass: false,
+      category: 'duration_implausible' });
+    expect(shaped(verifyDuration(lagged(220))).measured['lo']).toBeCloseTo(elapsed * 0.06 * 0.995, 9);
   });
 
   it('a frame count above hi fails with duration_implausible', () => {

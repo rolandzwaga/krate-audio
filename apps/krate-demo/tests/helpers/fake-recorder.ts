@@ -33,6 +33,8 @@ export interface FakeRecorderScript {
   readonly exitCode?: number;
   /** Never answer `q` (default false). */
   readonly ignoreQ?: boolean;
+  /** Keep recording this long after `q`, as FFmpeg does until its next `-stats_period` poll of stdin (default 0). */
+  readonly quitLagMs?: number;
   /** The exit code after `q` (default 0). */
   readonly quitExitCode?: number;
   /** Write the placeholder video file at spawn (default true). */
@@ -85,8 +87,13 @@ export class FakeRecorder extends EventEmitter implements RecorderProcessLike {
       if (!chunk.includes('q') || this.receivedQ) return;
       this.receivedQ = true;
       if (script.ignoreQ === true || this.exited) return;
-      this.#writeReport('end');
-      this.exitWith(script.quitExitCode ?? 0);
+      const end = (): void => {
+        if (this.exited) return;
+        this.#writeReport('end');
+        this.exitWith(script.quitExitCode ?? 0);
+      };
+      if (script.quitLagMs === undefined) end();
+      else clock.setTimeout(end, script.quitLagMs);
     });
 
     this.#schedule(script.firstReportAtMs ?? 500);

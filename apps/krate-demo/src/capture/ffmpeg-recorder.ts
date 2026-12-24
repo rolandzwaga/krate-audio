@@ -177,7 +177,10 @@ export function recordedArgs(region: RecorderRegion, frameRate: number, videoPat
 }
 
 type DetectedFailure = 'recorder_start_timeout' | 'recorder_exited' | 'recorder_stalled' | 'frames_dropped';
-interface Exit { readonly code: number | null; readonly signal: NodeJS.Signals | null }
+interface Exit { readonly code: number | null; readonly signal: NodeJS.Signals | null; readonly atMs: number }
+/** `quitAtMs`: `q` written; `exitAtMs`: the process ended (both on the injected clock). */
+interface QuitResult { readonly exitCode: number | null; readonly killed: boolean; readonly progressEnded: boolean;
+  readonly quitAtMs: number; readonly exitAtMs: number }
 
 /**
  * One spawned recorder, owned by the controller. While recording it detects (FR-012, FR-014) no first frame within
@@ -210,7 +213,7 @@ export class FfmpegRecording {
   #killedByUs = false;
   #startTimer: unknown = null;
   #stallTimer: unknown = null;
-  #quit: Promise<{ exitCode: number | null; killed: boolean; progressEnded: boolean; quitAtMs: number }> | null = null;
+  #quit: Promise<QuitResult> | null = null;
 
   constructor(
     launch: RecorderLauncher,
@@ -245,7 +248,7 @@ export class FfmpegRecording {
 
     this.#exited = new Promise<Exit>((resolve) => {
       child.once('exit', (code, signal) => {
-        const exit = { code, signal };
+        const exit = { code, signal, atMs: clock.now() };
         this.#exit = exit;
         process.removeListener('exit', this.#onNodeExit);
         this.#clearTimers();
@@ -304,7 +307,7 @@ export class FfmpegRecording {
   }
 
   /** FR-013: `q` on stdin, then `progress=end` and the exit within `quitGraceMs`; past it the child is killed. */
-  quit(): Promise<{ exitCode: number | null; killed: boolean; progressEnded: boolean; quitAtMs: number }> {
+  quit(): Promise<QuitResult> {
     this.#quit ??= this.#stop();
     return this.#quit;
   }
@@ -324,7 +327,7 @@ export class FfmpegRecording {
       reports: this.#reports.length };
   }
 
-  async #stop(): Promise<{ exitCode: number | null; killed: boolean; progressEnded: boolean; quitAtMs: number }> {
+  async #stop(): Promise<QuitResult> {
     const quitAtMs = this.#clock.now();
     this.#quitting = true;
     this.#clearTimers();
@@ -337,7 +340,7 @@ export class FfmpegRecording {
     }
     const exit = await this.#exited;
     return { exitCode: exit.code, killed: this.#killedByUs, progressEnded: this.#reports.at(-1)?.progress === 'end',
-      quitAtMs };
+      quitAtMs, exitAtMs: exit.atMs };
   }
 
   /** True when `promise` settles within `ms` on the injected clock. */

@@ -395,6 +395,16 @@ describe('FfmpegRecording (FR-012 to FR-015)', () => {
     expect(failures).toEqual([]);
   });
 
+  it('quit() reports when q was written and when the recorder exited (A-13)', async () => {
+    const { recording } = start({ quitLagMs: 400 });
+    await advance(500); // the first report, frame 1
+    await recording.firstFrame;
+    const before = performance.now();
+    const quitting = recording.quit();
+    await advance(400);
+    expect(await quitting).toMatchObject({ exitCode: 0, killed: false, quitAtMs: before, exitAtMs: before + 400 });
+  });
+
   it('quit() writes q and resolves exit 0, progress=end, not killed', async () => {
     const { recording, fake, failures } = start({ dupFrames: () => 2 });
     await advance(500); // the first report, frame 1
@@ -404,7 +414,7 @@ describe('FfmpegRecording (FR-012 to FR-015)', () => {
     const result = await recording.quit();
     expect(fake.last().receivedQ).toBe(true);
     expect(fake.last().stdinText).toBe('q');
-    expect(result).toEqual({ exitCode: 0, progressEnded: true, killed: false, quitAtMs: before });
+    expect(result).toEqual({ exitCode: 0, progressEnded: true, killed: false, quitAtMs: before, exitAtMs: before });
     expect(recording.reports.at(-1)?.progress).toBe('end');
     expect(recording.status()).toMatchObject({ dupFrames: 2, reports: recording.reports.length });
     expect(failures).toEqual([]);

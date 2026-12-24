@@ -525,8 +525,11 @@ fails the take.
   FR-083 :945; the editor-rectangle run measured 2 of 4036, results.md:498); above it the take fails with
   `frames_dropped`, the same category FR-014 uses for the bar while recording. Source: plan §13.3 :782; roadmap :1273.
 - **FR-045 (6, duration plausible).** The counted frames lie within ±0.5 % of the bounds the wall clock sets: at
-  least (quit time − first-frame time) × frameRate, at most that plus the start delay (the P1-15 rule,
-  results.md:499; Phase 1 FR-083 :946); else `duration_implausible`. (The agreement of the video and WAV intervals
+  least (quit time − first-frame time) × frameRate, at most (exit time − spawn time) × frameRate (the P1-15 rule,
+  results.md:499; Phase 1 FR-083 :946); else `duration_implausible`. **Amendment A-13 (user ruling 2026-12-25, Phase
+  10 lane C10 run 2):** the upper bound ended at the quit time, but FFmpeg reads `q` only once per `-stats_period`
+  (0.5 s) and records until it does (measured 48 to 527 ms after `q`), so all 53 finished takes of that run failed by
+  1 to 11 frames. It now ends at the recorder's exit. The lower bound and the 0.5 % tolerance are unchanged. (The agreement of the video and WAV intervals
   between the two slates is the `latency` check of FR-036, category `latency_drift`, not part of this one.) Source:
   plan §13.3 :783.
 - **FR-046 (not clipped).** The WAV's absolute sample peak is below full scale (|x| < 1.0) on every channel.
