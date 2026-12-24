@@ -58,6 +58,8 @@ export interface RecorderFacts {
   readonly firstFrameAtMs: number | null;
   /** The clock's time at which `q` was written; null when the take never quit the recorder. */
   readonly quitAtMs: number | null;
+  /** The clock's time at its exit: FFmpeg records until it reads `q`, up to one `-stats_period` later. */
+  readonly exitAtMs: number | null;
   /** Node's exit code; null when the process ended by a signal or never exited. */
   readonly exitCode: number | null;
   readonly progressEnded: boolean;
@@ -567,14 +569,14 @@ export function verifyReadable(f: TakeFacts): CheckResult {
 }
 
 /**
- * FR-045: lo = (quitAtMs − firstFrameAtMs) × frameRate ÷ 1000 × (1 − tolerance), hi = (quitAtMs − firstFrameAtMs +
- * startDelayMs) × frameRate ÷ 1000 × (1 + tolerance); the counted frames lie in [lo, hi], else `duration_implausible`.
+ * FR-045: lo = (quitAtMs − firstFrameAtMs) × frameRate ÷ 1000 × (1 − tolerance), hi = (exitAtMs − firstFrameAtMs +
+ * startDelayMs) × frameRate ÷ 1000 × (1 + tolerance) (A-13: spawn to exit); the counted frames lie in [lo, hi], else `duration_implausible`.
  */
 export function verifyDuration(f: TakeFacts): CheckResult {
   const tolerance = FIXED_BARS.durationTolerance;
   const bar = { tolerance };
   const r = f.recorder;
-  if (r.firstFrameAtMs === null || r.quitAtMs === null || r.startDelayMs === null) {
+  if (r.firstFrameAtMs === null || r.quitAtMs === null || r.exitAtMs === null || r.startDelayMs === null) {
     return notRun('duration', bar, 'the recorder has no first frame or was never quit');
   }
   if (!f.stream.ok) return notRun('duration', bar, 'output_unreadable (no counted frames)');
@@ -582,7 +584,7 @@ export function verifyDuration(f: TakeFacts): CheckResult {
   const elapsed = r.quitAtMs - r.firstFrameAtMs;
   const fr = f.configuration.frameRate;
   const lo = ((elapsed * fr) / 1000) * (1 - tolerance);
-  const hi = (((elapsed + r.startDelayMs) * fr) / 1000) * (1 + tolerance);
+  const hi = (((r.exitAtMs - r.firstFrameAtMs + r.startDelayMs) * fr) / 1000) * (1 + tolerance);
   const measured = { frames, lo, hi };
   const range = `[${fmt(lo)}, ${fmt(hi)}]`;
   if (frames < lo || frames > hi) {

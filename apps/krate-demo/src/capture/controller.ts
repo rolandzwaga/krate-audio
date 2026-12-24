@@ -837,6 +837,7 @@ class Controller implements CaptureController {
       startDelayMs: t.firstFrame?.startDelayMs ?? null,
       firstFrameAtMs: t.firstFrame?.atMs ?? null,
       quitAtMs: t.quit?.quitAtMs ?? null,
+      exitAtMs: t.quit?.exitAtMs ?? null,
       exitCode: t.quit?.exitCode ?? null,
       progressEnded: t.quit?.progressEnded ?? false,
       killed: t.quit?.killed ?? false,

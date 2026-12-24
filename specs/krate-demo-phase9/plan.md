@@ -480,7 +480,7 @@ export class FfmpegRecording {                                     // one spawne
     limits: { startTimeoutMs: number; quitGraceMs: number; stallMs: number; maxDropRatio: number },
     onFailure: (category: 'recorder_start_timeout' | 'recorder_exited' | 'recorder_stalled' | 'frames_dropped', message: string) => void);
   readonly firstFrame: Promise<{ startDelayMs: number; atMs: number }>;   // FR-012
-  quit(): Promise<{ exitCode: number | null; killed: boolean; progressEnded: boolean; quitAtMs: number }>; // FR-013
+  quit(): Promise<{ exitCode: number | null; killed: boolean; progressEnded: boolean; quitAtMs: number; exitAtMs: number }>; // FR-013
   kill(): void;                                                    // FR-015 (1)
   status(): { frames: number; dropFrames: number; dupFrames: number; reports: number };
   readonly reports: readonly ProgressReport[]; readonly stderrTail: string;  // last 64 KiB (ffmpeg-probe.mjs:44)
@@ -616,8 +616,8 @@ Rules, in the record's terms:
 - **Readable (FR-044):** one video stream; `codec_name` `h264`; `pix_fmt` `yuv444p`; width × height = `videoSize`;
   `avg_frame_rate` = `<frameRate>/1`; `nb_read_frames` = recorder's final `frame` = pipe count = timestamp count;
   ratio `drop ÷ (frames + drop)` ≤ 0.001 else `frames_dropped`.
-- **Duration (FR-045):** `lo = (quitAtMs − firstFrameAtMs) × fr ÷ 1000 × 0.995`, `hi = (quitAtMs − firstFrameAtMs +
-  startDelayMs) × fr ÷ 1000 × 1.005`; frames ∈ [lo, hi].
+- **Duration (FR-045):** `lo = (quitAtMs − firstFrameAtMs) × fr ÷ 1000 × 0.995`, `hi = (exitAtMs − firstFrameAtMs +
+  startDelayMs) × fr ÷ 1000 × 1.005`; frames ∈ [lo, hi] (amendment A-13: FFmpeg records until it reads `q`).
 - **UI updates (FR-048):** F = the first frame after the pre-roll slate whose full-frame decode no longer finds the
   token; pairs (j − 1, j) with j − 1 ≥ F + 1 and tVideo(j) < tVideo of the content start (content start sample mapped
   by the pre-roll offset); fewer than `minSettlePairs` pairs ⇒ `settle_too_short`; threshold = max diff over them;
@@ -1193,6 +1193,8 @@ The build stage re-runs the search and `lint-odr` before each class is written.
 | A-9 | FR-020 | The bars of FR-041 (c), FR-044 and FR-045 (and the other bars of 3.3) are fixed and recorded in the record's `bars`, never configurable, so no caller can relax a verification bar; a configuration naming one is refused `invalid_configuration` |
 | A-10 | FR-053, FR-005, FR-025, FR-047 | FR-053's table gains these producers (no new category; the closed list of 27 and the schema enum are unchanged): `window_closed` from an editor not open at `start` (`window.info` `open` false) or no window with the title at start step 5, from `slate.drawn ok: false, reason: editor_closed`, and from a finish `window.info` with `visible` false (FR-047 "stayed open, visible"; evidence `visibleFinish`); `slate_not_found` from `slate.drawn ok: false` with `editor_unavailable`, `not_reached`, `signal_overflow` or `compositor_failed`, from no `slate.drawn` within its timeout, and from a second `ScheduleInPast` refusal of a slate upload, the host's reason or error kept verbatim in the failure message, in `slates.<slate>.hostReason` and in the take log; `size_mismatch` from an `unsupported` `setContentScale` answer at start step 4. FR-025: a notification query that fails or times out is `unknown` and counts as not suppressed (`warn`: the warning; `refuse`: the preflight fails). FR-005: `abort` with no take is the refusal `no_take` and writes no record (no record path exists). Each producer has a `capture-controller.test.ts` or `capture-notifications.test.ts` case (7.2) |
 | A-11 | FR-021 / FR-004 | The post-roll slate is placed at `max(contentEnd + settleMs, loopSample + slateLeadMs)` (3.12 finish step 1): `settleMs` is the minimum gap between content and slate, and a `finish` called after the content has played out places the slate at the earliest sample the loop can still take, instead of an upload the host refuses `ScheduleInPast`. No new name |
+| A-12 | FR-021 | User ruling 2026-12-24: the content starts on the first whole second of the host's sample clock at or after the pre-roll slate's removal + `settleMs` (3.12 start step 12), so every take of a demo starts at the same sample |
+| A-13 | FR-045 | User ruling 2026-12-25: the duration check's upper bound runs to the recorder's exit instead of the moment `q` was written, because FFmpeg reads `q` once per `-stats_period` and records until then; the lower bound and the tolerance are unchanged |
 
 ---
 

@@ -633,6 +633,12 @@ describe('the post-roll slate\'s placement (FR-021, A-11) and ScheduleInPast (A-
     expect(new Set(starts).size).toBe(1);
   });
 
+  it('a recorder that keeps recording for one stats period after q completes the take (FR-045, A-13)', async () => {
+    const r = await rig({ recorder: { quitLagMs: 500 } });
+    const started = await startTake(r);
+    expectCompleted(await finishTake(r, contentOf(started)));
+  });
+
   it('one ScheduleInPast at start step 10 is retried and the take proceeds', async () => {
     const r = await rig({ host: { forceScheduleInPast: 1 } });
     const started = await startTake(r);
