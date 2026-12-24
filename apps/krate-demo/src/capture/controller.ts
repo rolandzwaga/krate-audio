@@ -491,7 +491,9 @@ class Controller implements CaptureController {
     const pre = await this.#placeSlate(t, 1, (loop) => loop + msToSamples(c.slateLeadMs, rate), 'start');
     const drawn = await this.#awaitSlate(t, 1, pre.at, c.slateLeadMs + c.holdMs + c.slateMarginMs +
       SLATE_WAIT_EXTRA_MS, 'start');
-    t.contentStart = drawn.removedSample + msToSamples(c.settleMs, rate);
+    // FR-021 A-12: on a whole second of the sample clock, so every take starts its content at the same sample and
+    // renders the same audio (block-rate parameter work and free-running plugin state both depend on it).
+    t.contentStart = Math.ceil((drawn.removedSample + msToSamples(c.settleMs, rate)) / rate) * rate;
     return { takeId: r.takeId, contentStartSample: t.contentStart, sampleRate: rate, blockSize: this.#blockSize(t) };
   }
 

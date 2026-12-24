@@ -688,7 +688,8 @@ slate's position inside the frame.
     `signal_overflow`, `compositor_failed`) or no notification in time ⇒ `slate_not_found`. In each case the failure
     message carries the host's `reason` verbatim (or "no slate.drawn within <n> ms"), and the take log holds the
     notification, so a host drawing failure is told apart from a recording-side miss by its evidence (A-10).
-12. Resolve `{ contentStartSample: removedSample + msToSamples(settleMs), sampleRate, blockSize }`.
+12. Resolve `{ contentStartSample, sampleRate, blockSize }`, `contentStartSample` = `removedSample + msToSamples(settleMs)`
+    rounded up to a whole second (a multiple of `sampleRate`; FR-021 amendment A-12, user ruling 2026-12-24).
 
 **`finish(content)`** (`recording` → `finishing`; refusals: `no_take`; `outside_content` for any marker, interval or
 visible change outside [contentStart, contentEnd]):

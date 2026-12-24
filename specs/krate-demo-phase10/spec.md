@@ -442,6 +442,9 @@ Non-goals:
     - every action's `live` sub-object, which holds the run-variable facts of a live action as a whole: its issue
       sample, its issue and completion wall times and its lateness (FR-025). A live `load_preset` lands on whichever
       block the poll meets, so these differ run to run by design; its content-relative compiled `sample` stays;
+    - for an action that has a `live` sub-object, and for no other, the `sample` of its `started` and `ended` records:
+      they repeat the measured issue and completion samples (user ruling 2026-12-24, lane C10). A scheduled action's
+      `started.sample` and `ended.sample` stay compared;
     - from the embedded capture record (`contracts/capture/capture-record.schema.json`, required members): `takeId`,
       `failures`, `warnings`, `tools`, `recorder`, `host`, `files`, `content`, `slates`, `latency`, `markers`,
       `audio`, `notificationState`, `outputIdx`, and in each `checks` entry its `message` and `measured`. What stays is
@@ -459,6 +462,8 @@ Non-goals:
   then the log, so a log never names media that has not been recorded.
 - **DS14, determinism scope.**
   - **What is compared:** the plugin audio inside each take's content interval, aligned at `contentStartSample`.
+  - **Where the content starts:** on a whole second of the host's sample clock (Phase 9 FR-021 amendment A-12, user
+    ruling 2026-12-24), so every take of a demo starts its content at the same sample.
   - **What may differ per take and is recorded:** the audio before the content start and the transport position.
   - **The reference file** keeps away from sources whose output depends on wall time or a seed. It leaves Profundum's
     Motion Source Off (`plugins/profundum/MANUAL.md:405`), Field Motion Depth at 0 % (:325) and Cycle Retrigger On
@@ -692,7 +697,8 @@ Non-goals:
   printed run report renders the findings in the validation report's text form. Source: roadmap :1309-1310.
 - **FR-038.** The deterministic view (DS12) is a function exported by the engine, together with its list of excluded
   members. The list is DS12's closed list and nothing else: wall-clock times, `runId` / `attemptId` / `takeId` /
-  `attempt`, `hostSessionNumber`, absolute host samples, every action's `live` sub-object, the embedded capture
+  `attempt`, `hostSessionNumber`, absolute host samples, every action's `live` sub-object, the `started` and `ended`
+  content-relative samples of an action that has one (user ruling 2026-12-24), the embedded capture
   record's run-variable members as DS12 names them, `hostEvents[]` wall times and the host pid, media hashes, and paths
   that contain a `runId` or `attemptId`. Every other member stays compared, in particular `outcome`, `category`,
   `reason`, each check's `name`, `pass`, `category` and `bar`, the capture record's `bars`, `entry.baselineSha256` and
@@ -943,7 +949,10 @@ gate and never by an agent.
 - **SC-001 (Milestone 2 exit). Lane C10.**
   - **Method:** the Profundum reference file (FR-064) is replayed 5 complete times in one project.
   - **Bars:**
-    - all 5 runs exit 0, and every take's capture record has `outcome: completed`;
+    - all 5 runs exit 0, and every segment's kept take has `outcome: completed` in its execution log and its capture
+      record. An earlier attempt that failed and was retried within the run configuration's `retries` does not fail the
+      bar; the lane lists every such retry with its category (user ruling 2026-12-24). No capture bar changes: a take
+      that fails one is never kept;
     - for each segment and each of the 10 run pairs (a, b) with a the lower-numbered run, the plugin audio over the
       whole content interval nulls to at most −80 dB: 20·log10(rms(a − b) / rms(a)) per channel, aligned at each
       take's `contentStartSample`, the worst channel reported. That is Phase 5's form
@@ -1099,7 +1108,8 @@ gate and never by an agent.
 - **SC-019 (determinism, fixture). Lane C10.** The fixture reference file (FR-065) is replayed 3 complete times with
   `krate-demo run`, the real host, the fixture plugin and the real capture controller. It opens the fixture's editor on
   the desktop, so it is a lane case (FR-065). The bars:
-  - every run exits 0 and every take's capture record has `outcome: completed`;
+  - every run exits 0 and every segment's kept take is `completed`, retries listed, as in SC-001 (user ruling
+    2026-12-24);
   - content audio nulls ≤ −80 dB pairwise with SC-001's form and reference floor;
   - the deterministic views are equal, `entry.baselineSha256` included; a differing member is reported by its path
     (FR-076).
@@ -1343,7 +1353,8 @@ The run record holds the members DS10 lists, among them `hostSessions[]` (each e
 - **`output_unreadable` is never retried; `recorder_killed` is retried (DS7).** Noted for the grill, with the reasons
   DS7 gives.
 - **Bar-anchored content starts** (the transport at the same position for every take) were considered for DS14 and
-  rejected: the null is taken over the content interval only.
+  rejected: the null is taken over the content interval only. SUPERSEDED 2026-12-24: lane C10's nulls failed (-4 to
+  -56 dB) because the start sample differed per take; the user ruled a start on a whole second (DS14, Phase 9 A-12).
 - **Review round 1 (2026-12-19), roadmap citations.** Re-reading roadmap Phase 10 showed several component citations
   about five lines early (the engine is :1297-1299, the plan §18 list :1300-1303, the modes :1304-1306, the
   invariant :1307, entry states :1308, failed actions :1309-1310, jobs :1311); they were corrected in place.
@@ -1381,3 +1392,12 @@ The run record holds the members DS10 lists, among them `hostSessions[]` (each e
   stays `completed` and recorded, the session is aborted and the next segment opens a new one. [FR-071, SC-004]
 - Q: May `--resume` be combined with `--segment`? → A: no: a usage error, exit 2, like `--dry-run --resume`; `mode`
   stays one value. [FR-013, FR-077, SC-002, SC-015]
+
+### Session 2026-12-24 (user rulings, after lane C10's first run)
+
+- Q: When does the demo content start, so that repeated takes render the same audio? → A: on the next whole second of
+  the host's sample clock after the settle time. [DS14, Phase 9 FR-021 A-12, SC-001, SC-003, SC-019]
+- Q: Are a live action's `started` and `ended` samples compared? → A: no, for live actions only; a scheduled action's
+  stay compared. [DS12, FR-038, SC-027]
+- Q: Does a take that failed and was retried fail SC-001? → A: no: the kept take counts, within `retries`, and every
+  retry is listed; the one-frame drift bar is unchanged. [SC-001, SC-003, SC-019]

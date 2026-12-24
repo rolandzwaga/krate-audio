@@ -30,14 +30,16 @@ import { useTempDir } from '../helpers/temp-dir.ts';
 const LOG_FIXTURE = new URL('../../contracts/execution/fixtures/valid/execution-log/completed.json', import.meta.url);
 const CAPTURE_FIXTURE = new URL('../../contracts/capture/fixtures/valid/completed.json', import.meta.url);
 
-/** Plan section 3.10's `DETERMINISTIC_VIEW_EXCLUSIONS` block, in order (DS12's closed list, user ruling 2026-12-19). */
+/** Plan section 3.10's `DETERMINISTIC_VIEW_EXCLUSIONS` block, in order (DS12's closed list, user rulings 2026-12-19
+ * and 2026-12-24). `*[live]` names only the entries with a `live` member. */
 const PINNED_EXCLUSIONS: readonly string[] = [
   '/runId', '/attemptId', '/attempt', '/hostSessionNumber', '/startedAt', '/endedAt', '/runRecordPath',
   '/captureRecordPath', '/captureLogPath',
   '/take/takeId', '/take/contentStartSample', '/take/wavStartSample', '/take/startedAt',
   '/uploads/*/atSample', '/uploads/*/result/firstSample', '/uploads/*/result/lastSample',
   '/actions/*/absoluteSample', '/actions/*/started/wallTime', '/actions/*/started/absoluteSample',
-  '/actions/*/ended/wallTime', '/actions/*/ended/absoluteSample', '/actions/*/midi/*/absoluteSample', '/actions/*/live',
+  '/actions/*/ended/wallTime', '/actions/*/ended/absoluteSample', '/actions/*/midi/*/absoluteSample',
+  '/actions/*[live]/started/sample', '/actions/*[live]/ended/sample', '/actions/*/live',
   '/hostEvents/*/wallTime', '/hostEvents/*/params/pid',
   '/artifacts/*/sha256',
   '/cleanup/*/at',
@@ -64,11 +66,9 @@ function leaves(value: unknown, at = ''): [string, unknown][] {
   return Object.keys(value).flatMap((key) => leaves(Reflect.get(value, key), `${at}/${escapeToken(key)}`));
 }
 
-/** True when `pointer` is at or below a member that `pattern` names (`*` = any key or index). */
-function excludedBy(pattern: string, pointer: string): boolean {
-  const want = pattern.split('/').slice(1);
-  const have = pointer.split('/').slice(1);
-  return want.length <= have.length && want.every((token, i) => token === '*' || token === have[i]);
+/** True when `pointer` is at or below a member of `root` that `pattern` names (`*` = any key or index). */
+function excludedBy(pattern: string, pointer: string, root: unknown): boolean {
+  return matches(root, pattern).some((named) => pointer === named || pointer.startsWith(`${named}/`));
 }
 
 /** The concrete pointers of `value` that `pattern` names. */
@@ -77,7 +77,9 @@ function matches(value: unknown, pattern: string): string[] {
     const [head, ...rest] = tokens;
     if (head === undefined) return [at];
     if (!isContainer(node)) return [];
-    const keys = head === '*' ? Object.keys(node) : Object.hasOwn(node, head) ? [head] : [];
+    const keys = head === '*' ? Object.keys(node)
+      : head === '*[live]' ? Object.keys(node).filter((k) => Object.hasOwn(Reflect.get(node, k) as object, 'live'))
+        : Object.hasOwn(node, head) ? [head] : [];
     return keys.flatMap((key) => walk(Reflect.get(node, key), rest, `${at}/${key}`));
   };
   return walk(value, pattern.split('/').slice(1), '');
@@ -178,8 +180,14 @@ describe('execution log: the deterministic view (SC-027, DS12, FR-038)', () => {
 
   it('the view is the log without exactly the excluded members', () => {
     const log = firstLog();
-    const kept = leaves(log).filter(([pointer]) => !PINNED_EXCLUSIONS.some((p) => excludedBy(p, pointer)));
-    expect(leaves(deterministicView(log))).toEqual(kept);
+    const kept = leaves(log).filter(([pointer]) => !PINNED_EXCLUSIONS.some((p) => excludedBy(p, pointer, log)));
+    // A live action's `started` and `ended` lose every member, so the view holds them as empty objects.
+    const inLog = new Set(leaves(log).map(([pointer]) => pointer));
+    const inView = leaves(deterministicView(log));
+    const live = String(log.actions.findIndex((a) => Object.hasOwn(a, 'live')));
+    expect(inView.filter(([pointer]) => !inLog.has(pointer)))
+      .toEqual([[`/actions/${live}/started`, {}], [`/actions/${live}/ended`, {}]]);
+    expect(inView.filter(([pointer]) => inLog.has(pointer))).toEqual(kept);
     expect(kept.length).toBeLessThan(leaves(log).length);
   });
 
@@ -211,6 +219,20 @@ describe('execution log: the deterministic view (SC-027, DS12, FR-038)', () => {
     const first = firstLog();
     expect(compareDeterministicViews(first, withChanges(first, [[pointer, value]])))
       .toEqual({ equal: false, pointer });
+  });
+
+  it('a live action\'s started and ended samples may differ, a scheduled action\'s may not (lane C10 run 1)', () => {
+    const first = firstLog();
+    const isLive = first.actions.map((a) => Object.hasOwn(a, 'live'));
+    const live = isLive.indexOf(true);
+    const scheduled = isLive.indexOf(false);
+    expect([live, scheduled]).not.toContain(-1);
+    for (const member of ['started/sample', 'ended/sample']) {
+      expect(compareDeterministicViews(first, withChanges(first, [[`/actions/${String(live)}/${member}`, 144589]])))
+        .toEqual({ equal: true });
+      const pointer = `/actions/${String(scheduled)}/${member}`;
+      expect(compareDeterministicViews(first, withChanges(first, [[pointer, 144589]]))).toEqual({ equal: false, pointer });
+    }
   });
 
   it('the comparison names the first differing member in member order', () => {

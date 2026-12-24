@@ -49,3 +49,6 @@ apps/krate-demo/authoring/** text eol=lf
 apps/krate-demo/contracts/catalog/fixtures/** text eol=lf
 apps/krate-demo/tests/fixtures/authoring/** text eol=lf
 specs/krate-demo/trials/** -text
+# Golden files compared byte for byte by capture-slate.test.ts and metadata-cli.test.ts (Krate Demo Phases 9 and 6).
+apps/krate-demo/host/tests/data/slate-pattern-golden.json text eol=lf
+apps/krate-demo/tests/fixtures/metadata/init-manifest.phase4.json text eol=lf

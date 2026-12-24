@@ -617,6 +617,22 @@ describe('the post-roll slate\'s placement (FR-021, A-11) and ScheduleInPast (A-
     expect(record.slates.postRoll?.scheduledSample).toBe(expected);
   });
 
+  it('the content starts on the next whole second, the same sample whatever the recorder\'s start-up delay (A-12)', async () => {
+    const starts: number[] = [];
+    for (const firstReportAtMs of [FIRST_REPORT_MS, FIRST_REPORT_MS + 37]) {
+      const r = await rig({ recorder: { firstReportAtMs } });
+      const started = await startTake(r);
+      const record = await finishTake(r, contentOf(started));
+      expectCompleted(record);
+      const settled = Number(record.slates.preRoll?.removedSample) + (500 * RATE) / 1000;
+      expect(started.contentStartSample % RATE).toBe(0);
+      expect(started.contentStartSample).toBeGreaterThanOrEqual(settled);
+      expect(started.contentStartSample - settled).toBeLessThan(RATE);
+      starts.push(started.contentStartSample);
+    }
+    expect(new Set(starts).size).toBe(1);
+  });
+
   it('one ScheduleInPast at start step 10 is retried and the take proceeds', async () => {
     const r = await rig({ host: { forceScheduleInPast: 1 } });
     const started = await startTake(r);

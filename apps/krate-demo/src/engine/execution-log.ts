@@ -209,7 +209,8 @@ export const DETERMINISTIC_VIEW_EXCLUSIONS: readonly string[] = Object.freeze([
   '/take/takeId', '/take/contentStartSample', '/take/wavStartSample', '/take/startedAt',
   '/uploads/*/atSample', '/uploads/*/result/firstSample', '/uploads/*/result/lastSample',
   '/actions/*/absoluteSample', '/actions/*/started/wallTime', '/actions/*/started/absoluteSample',
-  '/actions/*/ended/wallTime', '/actions/*/ended/absoluteSample', '/actions/*/midi/*/absoluteSample', '/actions/*/live',
+  '/actions/*/ended/wallTime', '/actions/*/ended/absoluteSample', '/actions/*/midi/*/absoluteSample',
+  '/actions/*[live]/started/sample', '/actions/*[live]/ended/sample', '/actions/*/live',
   '/hostEvents/*/wallTime', '/hostEvents/*/params/pid',
   '/artifacts/*/sha256',
   '/cleanup/*/at',
@@ -224,11 +225,16 @@ export function deterministicViewExclusions(): readonly string[] {
   return DETERMINISTIC_VIEW_EXCLUSIONS;
 }
 
+/** `*[live]`: every entry that has a `live` member (a live action's measured samples; user ruling 2026-12-24). */
+const LIVE_ENTRIES = '*[live]';
+
 /** Deletes every object member the pattern's tokens name below `node`; `*` walks every key or index. */
 function removeMatching(node: unknown, tokens: readonly string[]): void {
   const [head, ...rest] = tokens;
   if (head === undefined || typeof node !== 'object' || node === null) return;
-  const keys = head === '*' ? Object.keys(node) : [head];
+  const keys = head === '*' ? Object.keys(node)
+    : head === LIVE_ENTRIES ? Object.entries(node).filter(([, v]) => isRecord(v) && Object.hasOwn(v, 'live')).map(([k]) => k)
+      : [head];
   for (const key of keys) {
     if (rest.length > 0) removeMatching(Reflect.get(node, key), rest);
     else if (!Array.isArray(node)) Reflect.deleteProperty(node, key);
