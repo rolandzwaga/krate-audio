@@ -1,0 +1,390 @@
+{
+  "schemaVersion": 1,
+  "takeId": "20261224T232622Z-72b1-1-1",
+  "outcome": "completed",
+  "category": null,
+  "failures": [],
+  "warnings": [
+    {
+      "name": "notifications_not_suppressed",
+      "message": "notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording"
+    }
+  ],
+  "configuration": {
+    "videoSize": {
+      "width": 960,
+      "height": 600
+    },
+    "frameRate": 60,
+    "contentScale": 1,
+    "slateLeadMs": 500,
+    "holdMs": 500,
+    "settleMs": 500,
+    "minSettlePairs": 15,
+    "slateMarginMs": 1000,
+    "uiResponseMs": 500,
+    "startTimeoutMs": 10000,
+    "quitGraceMs": 15000,
+    "stallMs": 3000,
+    "hostPollMs": 500,
+    "audioFloorDbfs": -60,
+    "notificationPolicy": "warn"
+  },
+  "bars": {
+    "maxDropRatio": 0.001,
+    "durationTolerance": 0.005,
+    "residualMs": 16.666666666666668,
+    "rmsWindowMs": 50,
+    "uniformTolerance": 2,
+    "changeTolerance": 2,
+    "purity": 0.98
+  },
+  "tools": {
+    "ffmpeg": {
+      "path": "C:\\Users\\scab\\AppData\\Local\\Microsoft\\WinGet\\Links\\ffmpeg.exe",
+      "version": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers"
+    },
+    "ffprobe": {
+      "path": "C:\\Users\\scab\\AppData\\Local\\Microsoft\\WinGet\\Links\\ffprobe.exe",
+      "version": "ffprobe version 9.1-full_build-www.gyan.dev Copyright (c) 2007-2026 the FFmpeg developers"
+    }
+  },
+  "recorder": {
+    "args": [
+      {
+        "arg": "-hide_banner"
+      },
+      {
+        "arg": "-f"
+      },
+      {
+        "arg": "lavfi"
+      },
+      {
+        "arg": "-i"
+      },
+      {
+        "source": "ddagrab",
+        "output_idx": 0,
+        "framerate": 240,
+        "draw_mouse": 0,
+        "video_size": {
+          "width": 960,
+          "height": 600
+        }
+      },
+      {
+        "arg": "-vf"
+      },
+      {
+        "arg": "fps=60,hwdownload,format=bgra"
+      },
+      {
+        "arg": "-c:v"
+      },
+      {
+        "arg": "libx264"
+      },
+      {
+        "arg": "-preset"
+      },
+      {
+        "arg": "ultrafast"
+      },
+      {
+        "arg": "-crf"
+      },
+      {
+        "arg": "0"
+      },
+      {
+        "arg": "-pix_fmt"
+      },
+      {
+        "arg": "yuv444p"
+      },
+      {
+        "arg": "-an"
+      },
+      {
+        "arg": "-progress"
+      },
+      {
+        "arg": "pipe:1"
+      },
+      {
+        "arg": "-y"
+      },
+      {
+        "arg": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\bass_morph\\attempts\\20261224T232622Z-72b1-1-1\\screen-recording.mkv"
+      }
+    ],
+    "startDelayMs": 610.9830000000002,
+    "exitCode": 0,
+    "killed": false,
+    "progressEnded": true,
+    "frames": 549,
+    "dropFrames": 0,
+    "dupFrames": 0,
+    "reports": 18
+  },
+  "host": {
+    "pacing": "realtime",
+    "sampleRate": 48000,
+    "blockSize": 256,
+    "channels": "stereo",
+    "hostVersion": "0.2.0",
+    "slateVersion": 1,
+    "sessionRecord": null
+  },
+  "files": {
+    "video": {
+      "path": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\bass_morph\\attempts\\20261224T232622Z-72b1-1-1\\screen-recording.mkv",
+      "bytes": 1233313,
+      "sha256": "24705716fed28ab0089c33d15f1fec77708fa7abd75d0250e4b370b0d71f4830"
+    },
+    "wav": {
+      "path": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\bass_morph\\attempts\\20261224T232622Z-72b1-1-1\\plugin-audio.wav",
+      "bytes": 4108346,
+      "sha256": "f379ddde6aeb64c2b17419177f836c36cf7b9ed6069efb09bd279449664ef677"
+    },
+    "log": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\bass_morph\\attempts\\20261224T232622Z-72b1-1-1\\capture-log.jsonl"
+  },
+  "content": {
+    "startSample": 144000,
+    "endSample": 384000
+  },
+  "slates": {
+    "preRoll": {
+      "slateId": 1,
+      "scheduledSample": 53696,
+      "drawnSample": 54044,
+      "removedSample": 77650,
+      "firstFrame": 61,
+      "firstFrameMs": 1017,
+      "lastFrame": 90,
+      "lastFrameMs": 1500,
+      "consecutiveFrames": 30,
+      "offsetMs": -108.91666666666674,
+      "size": {
+        "width": 960,
+        "height": 600
+      },
+      "hostReason": null
+    },
+    "postRoll": {
+      "slateId": 2,
+      "scheduledSample": 408256,
+      "drawnSample": 408600,
+      "removedSample": 432594,
+      "firstFrame": 504,
+      "firstFrameMs": 8400,
+      "lastFrame": 533,
+      "lastFrameMs": 8883,
+      "consecutiveFrames": 30,
+      "offsetMs": -112.5,
+      "size": {
+        "width": 960,
+        "height": 600
+      },
+      "hostReason": null
+    }
+  },
+  "latency": {
+    "preRollOffsetMs": -108.91666666666674,
+    "postRollOffsetMs": -112.5,
+    "residualMs": -3.5833333333332575
+  },
+  "markers": [],
+  "checks": [
+    {
+      "name": "preflight",
+      "pass": true,
+      "category": null,
+      "message": "ffmpeg and ffprobe found; ddagrab lists every required option",
+      "measured": {},
+      "bar": {}
+    },
+    {
+      "name": "start",
+      "pass": true,
+      "category": null,
+      "message": "editor window 960 x 600 on output 0; slate capability 1",
+      "measured": {},
+      "bar": {}
+    },
+    {
+      "name": "recording",
+      "pass": true,
+      "category": null,
+      "message": "no failure detected while recording",
+      "measured": {},
+      "bar": {}
+    },
+    {
+      "name": "started",
+      "pass": true,
+      "category": null,
+      "message": "first frame after 610.983 ms",
+      "measured": {
+        "startDelayMs": 610.9830000000002
+      },
+      "bar": {
+        "startTimeoutMs": 10000
+      }
+    },
+    {
+      "name": "source",
+      "pass": true,
+      "category": null,
+      "message": "both slates found (30 and 30 frames); no uniform frame between them",
+      "measured": {
+        "preConsecutive": 30,
+        "postConsecutive": 30,
+        "preFirstMs": 1017,
+        "uniformFrames": 0
+      },
+      "bar": {
+        "minConsecutive": 28,
+        "firstWithinMs": 2000
+      }
+    },
+    {
+      "name": "audio",
+      "pass": true,
+      "category": null,
+      "message": "513536 frames at 48000 Hz, 2 channels, every sample finite, audible where expected",
+      "measured": {
+        "frames": 513536,
+        "expectedFrames": 513536,
+        "sampleRate": 48000,
+        "channels": 2,
+        "finite": true,
+        "quietWindows": 0
+      },
+      "bar": {
+        "floorDbfs": -60
+      }
+    },
+    {
+      "name": "completed",
+      "pass": true,
+      "category": null,
+      "message": "exit code 0 after progress=end",
+      "measured": {
+        "exitCode": 0,
+        "progressEnded": true,
+        "killed": false,
+        "hostOutcome": null
+      },
+      "bar": {}
+    },
+    {
+      "name": "readable",
+      "pass": true,
+      "category": null,
+      "message": "h264 yuv444p 960 x 600 at 60/1, 549 frames",
+      "measured": {
+        "codec": "h264",
+        "pixFmt": "yuv444p",
+        "width": 960,
+        "height": 600,
+        "frameRate": "60/1",
+        "frames": 549,
+        "dropRatio": 0
+      },
+      "bar": {
+        "width": 960,
+        "height": 600,
+        "frameRate": 60,
+        "maxDropRatio": 0.001
+      }
+    },
+    {
+      "name": "duration",
+      "pass": true,
+      "category": null,
+      "message": "549 frames within [501.54, 562.086]",
+      "measured": {
+        "frames": 549,
+        "lo": 501.5403507300003,
+        "hi": 562.0861364400001
+      },
+      "bar": {
+        "tolerance": 0.005
+      }
+    },
+    {
+      "name": "latency",
+      "pass": true,
+      "category": null,
+      "message": "residual -3.583 ms within one frame period",
+      "measured": {
+        "residualMs": -3.5833333333332575
+      },
+      "bar": {
+        "maxMs": 16.666666666666668
+      }
+    },
+    {
+      "name": "not_clipped",
+      "pass": true,
+      "category": null,
+      "message": "peak 0.8912386298179626 below full scale",
+      "measured": {
+        "peak": 0.8912386298179626
+      },
+      "bar": {
+        "below": 1
+      }
+    },
+    {
+      "name": "window_kept",
+      "pass": true,
+      "category": null,
+      "message": "editor open, visible and 960 x 600 at start and finish",
+      "measured": {
+        "sizeStart": {
+          "width": 960,
+          "height": 600
+        },
+        "sizeFinish": {
+          "width": 960,
+          "height": 600
+        },
+        "visibleFinish": true,
+        "movedBetween": false,
+        "slateMoved": false
+      },
+      "bar": {}
+    },
+    {
+      "name": "ui_updates",
+      "pass": true,
+      "category": null,
+      "message": "threshold 0 over 80 settle pairs; 0 of 0 visible changes seen",
+      "measured": {
+        "threshold": 0,
+        "pairs": 80,
+        "seen": 0,
+        "missed": 0
+      },
+      "bar": {
+        "minPairs": 15,
+        "responseMs": 500
+      }
+    }
+  ],
+  "audio": {
+    "peak": [
+      0.8875948786735535,
+      0.8912386298179626
+    ],
+    "rmsDbfs": -21.768378999006224,
+    "frames": 513536,
+    "sampleRate": 48000,
+    "channels": 2
+  },
+  "notificationState": "QUNS_ACCEPTS_NOTIFICATIONS",
+  "outputIdx": 0
+}

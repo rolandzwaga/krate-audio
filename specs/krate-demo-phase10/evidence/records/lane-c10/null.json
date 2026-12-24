@@ -1,0 +1,1725 @@
+{
+  "script": "specs/krate-demo-phase10/evidence/null.mjs",
+  "command": "node specs/krate-demo-phase10/evidence/null.mjs",
+  "task": "T042 (lane C10 step 8; plan §10.2 \"null.mjs\")",
+  "startedAt": "2026-12-24T23:36:38.766Z",
+  "barDb": -80,
+  "floorDbfs": -60,
+  "form": "20·log10(rms(a - b) / rms(a)) per channel over [contentStart, contentEnd), aligned at contentStartSample - wavStartSample; worst channel",
+  "comparisons": [
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "the_mass",
+      "a": "profundum-full-1",
+      "b": "profundum-full-2",
+      "pass": true,
+      "reason": null,
+      "frames": 264000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -12.64201853330037,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -12.64157845012992,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "the_mass",
+      "a": "profundum-full-1",
+      "b": "profundum-full-3",
+      "pass": true,
+      "reason": null,
+      "frames": 264000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -12.64201853330037,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -12.64157845012992,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "the_mass",
+      "a": "profundum-full-1",
+      "b": "profundum-full-4",
+      "pass": true,
+      "reason": null,
+      "frames": 264000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -12.64201853330037,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -12.64157845012992,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "the_mass",
+      "a": "profundum-full-1",
+      "b": "profundum-full-5",
+      "pass": true,
+      "reason": null,
+      "frames": 264000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -12.64201853330037,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -12.64157845012992,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "the_mass",
+      "a": "profundum-full-2",
+      "b": "profundum-full-3",
+      "pass": true,
+      "reason": null,
+      "frames": 264000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -12.64201853330037,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -12.64157845012992,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "the_mass",
+      "a": "profundum-full-2",
+      "b": "profundum-full-4",
+      "pass": true,
+      "reason": null,
+      "frames": 264000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -12.64201853330037,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -12.64157845012992,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "the_mass",
+      "a": "profundum-full-2",
+      "b": "profundum-full-5",
+      "pass": true,
+      "reason": null,
+      "frames": 264000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -12.64201853330037,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -12.64157845012992,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "the_mass",
+      "a": "profundum-full-3",
+      "b": "profundum-full-4",
+      "pass": true,
+      "reason": null,
+      "frames": 264000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -12.64201853330037,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -12.64157845012992,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "the_mass",
+      "a": "profundum-full-3",
+      "b": "profundum-full-5",
+      "pass": true,
+      "reason": null,
+      "frames": 264000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -12.64201853330037,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -12.64157845012992,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "the_mass",
+      "a": "profundum-full-4",
+      "b": "profundum-full-5",
+      "pass": true,
+      "reason": null,
+      "frames": 264000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -12.64201853330037,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -12.64157845012992,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-1",
+      "b": "profundum-full-2",
+      "pass": true,
+      "reason": null,
+      "frames": 240000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -18.62883629085693,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -18.30670084561661,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-1",
+      "b": "profundum-full-3",
+      "pass": true,
+      "reason": null,
+      "frames": 240000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -18.62883629085693,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -18.30670084561661,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-1",
+      "b": "profundum-full-4",
+      "pass": true,
+      "reason": null,
+      "frames": 240000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -18.62883629085693,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -18.30670084561661,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-1",
+      "b": "profundum-full-5",
+      "pass": true,
+      "reason": null,
+      "frames": 240000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -18.62883629085693,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -18.30670084561661,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-2",
+      "b": "profundum-full-3",
+      "pass": true,
+      "reason": null,
+      "frames": 240000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -18.62883629085693,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -18.30670084561661,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-2",
+      "b": "profundum-full-4",
+      "pass": true,
+      "reason": null,
+      "frames": 240000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -18.62883629085693,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -18.30670084561661,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-2",
+      "b": "profundum-full-5",
+      "pass": true,
+      "reason": null,
+      "frames": 240000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -18.62883629085693,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -18.30670084561661,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-3",
+      "b": "profundum-full-4",
+      "pass": true,
+      "reason": null,
+      "frames": 240000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -18.62883629085693,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -18.30670084561661,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-3",
+      "b": "profundum-full-5",
+      "pass": true,
+      "reason": null,
+      "frames": 240000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -18.62883629085693,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -18.30670084561661,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-4",
+      "b": "profundum-full-5",
+      "pass": true,
+      "reason": null,
+      "frames": 240000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -18.62883629085693,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -18.30670084561661,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "preset_change",
+      "a": "profundum-full-1",
+      "b": "profundum-full-2",
+      "pass": true,
+      "reason": null,
+      "frames": 364800,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -13.185314796966184,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -13.202278687858842,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "preset_change",
+      "a": "profundum-full-1",
+      "b": "profundum-full-3",
+      "pass": true,
+      "reason": null,
+      "frames": 364800,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -13.185314796966184,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -13.202278687858842,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "preset_change",
+      "a": "profundum-full-1",
+      "b": "profundum-full-4",
+      "pass": true,
+      "reason": null,
+      "frames": 364800,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -13.185314796966184,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -13.202278687858842,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "preset_change",
+      "a": "profundum-full-1",
+      "b": "profundum-full-5",
+      "pass": true,
+      "reason": null,
+      "frames": 364800,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -13.185314796966184,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -13.202278687858842,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "preset_change",
+      "a": "profundum-full-2",
+      "b": "profundum-full-3",
+      "pass": true,
+      "reason": null,
+      "frames": 364800,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -13.185314796966184,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -13.202278687858842,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "preset_change",
+      "a": "profundum-full-2",
+      "b": "profundum-full-4",
+      "pass": true,
+      "reason": null,
+      "frames": 364800,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -13.185314796966184,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -13.202278687858842,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "preset_change",
+      "a": "profundum-full-2",
+      "b": "profundum-full-5",
+      "pass": true,
+      "reason": null,
+      "frames": 364800,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -13.185314796966184,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -13.202278687858842,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "preset_change",
+      "a": "profundum-full-3",
+      "b": "profundum-full-4",
+      "pass": true,
+      "reason": null,
+      "frames": 364800,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -13.185314796966184,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -13.202278687858842,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "preset_change",
+      "a": "profundum-full-3",
+      "b": "profundum-full-5",
+      "pass": true,
+      "reason": null,
+      "frames": 364800,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -13.185314796966184,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -13.202278687858842,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "preset_change",
+      "a": "profundum-full-4",
+      "b": "profundum-full-5",
+      "pass": true,
+      "reason": null,
+      "frames": 364800,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -13.185314796966184,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -13.202278687858842,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-019",
+      "project": "fixture",
+      "segmentId": "gain_ramp",
+      "a": "fixture-full-1",
+      "b": "fixture-full-2",
+      "pass": true,
+      "reason": null,
+      "frames": 192000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -30.645405866988217,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -30.645405866988217,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-019",
+      "project": "fixture",
+      "segmentId": "gain_ramp",
+      "a": "fixture-full-1",
+      "b": "fixture-full-3",
+      "pass": true,
+      "reason": null,
+      "frames": 192000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -30.645405866988217,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -30.645405866988217,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-019",
+      "project": "fixture",
+      "segmentId": "gain_ramp",
+      "a": "fixture-full-2",
+      "b": "fixture-full-3",
+      "pass": true,
+      "reason": null,
+      "frames": 192000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -30.645405866988217,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -30.645405866988217,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-019",
+      "project": "fixture",
+      "segmentId": "gain_sweep",
+      "a": "fixture-full-1",
+      "b": "fixture-full-2",
+      "pass": true,
+      "reason": null,
+      "frames": 168000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -30.285943639513388,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -30.285943639513388,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-019",
+      "project": "fixture",
+      "segmentId": "gain_sweep",
+      "a": "fixture-full-1",
+      "b": "fixture-full-3",
+      "pass": true,
+      "reason": null,
+      "frames": 168000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -30.285943639513388,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -30.285943639513388,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-019",
+      "project": "fixture",
+      "segmentId": "gain_sweep",
+      "a": "fixture-full-2",
+      "b": "fixture-full-3",
+      "pass": true,
+      "reason": null,
+      "frames": 168000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -30.285943639513388,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -30.285943639513388,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-003",
+      "project": "fixture",
+      "segmentId": "gain_sweep",
+      "a": "fixture-full-1",
+      "b": "fixture-segment",
+      "pass": true,
+      "reason": null,
+      "frames": 168000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -30.285943639513388,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -30.285943639513388,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-003",
+      "project": "fixture",
+      "segmentId": "gain_sweep",
+      "a": "fixture-full-2",
+      "b": "fixture-segment",
+      "pass": true,
+      "reason": null,
+      "frames": 168000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -30.285943639513388,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -30.285943639513388,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-003",
+      "project": "fixture",
+      "segmentId": "gain_sweep",
+      "a": "fixture-full-3",
+      "b": "fixture-segment",
+      "pass": true,
+      "reason": null,
+      "frames": 168000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -30.285943639513388,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -30.285943639513388,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-003",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-1",
+      "b": "profundum-segment",
+      "pass": true,
+      "reason": null,
+      "frames": 240000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -18.62883629085693,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -18.30670084561661,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-003",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-2",
+      "b": "profundum-segment",
+      "pass": true,
+      "reason": null,
+      "frames": 240000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -18.62883629085693,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -18.30670084561661,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-003",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-3",
+      "b": "profundum-segment",
+      "pass": true,
+      "reason": null,
+      "frames": 240000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -18.62883629085693,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -18.30670084561661,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-003",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-4",
+      "b": "profundum-segment",
+      "pass": true,
+      "reason": null,
+      "frames": 240000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -18.62883629085693,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -18.30670084561661,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-003",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-5",
+      "b": "profundum-segment",
+      "pass": true,
+      "reason": null,
+      "frames": 240000,
+      "sampleRate": 48000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -18.62883629085693,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -18.30670084561661,
+          "floorOk": true,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    }
+  ],
+  "silentWindows": [
+    {
+      "run": "profundum-full-1",
+      "segmentId": "preset_change",
+      "path": "/segments/2/actions/3",
+      "type": "load_preset",
+      "cursorMs": 3000,
+      "issueSample": 288512,
+      "completionSample": 289280,
+      "issueMs": 3010.6666666666665,
+      "completionMs": 3026.6666666666665,
+      "latenessMs": 10.666666666666666,
+      "window": {
+        "fromMs": 2600,
+        "toMs": 3900,
+        "source": "plan §3.14 \"The silent window of j3\"; apps/krate-demo/tests/fixtures/demo-files/profundum-reference/README.md"
+      },
+      "insideWindow": true
+    },
+    {
+      "run": "profundum-full-2",
+      "segmentId": "preset_change",
+      "path": "/segments/2/actions/3",
+      "type": "load_preset",
+      "cursorMs": 3000,
+      "issueSample": 288256,
+      "completionSample": 289024,
+      "issueMs": 3005.3333333333335,
+      "completionMs": 3021.3333333333335,
+      "latenessMs": 5.333333333333333,
+      "window": {
+        "fromMs": 2600,
+        "toMs": 3900,
+        "source": "plan §3.14 \"The silent window of j3\"; apps/krate-demo/tests/fixtures/demo-files/profundum-reference/README.md"
+      },
+      "insideWindow": true
+    },
+    {
+      "run": "profundum-full-3",
+      "segmentId": "preset_change",
+      "path": "/segments/2/actions/3",
+      "type": "load_preset",
+      "cursorMs": 3000,
+      "issueSample": 288512,
+      "completionSample": 289280,
+      "issueMs": 3010.6666666666665,
+      "completionMs": 3026.6666666666665,
+      "latenessMs": 10.666666666666666,
+      "window": {
+        "fromMs": 2600,
+        "toMs": 3900,
+        "source": "plan §3.14 \"The silent window of j3\"; apps/krate-demo/tests/fixtures/demo-files/profundum-reference/README.md"
+      },
+      "insideWindow": true
+    },
+    {
+      "run": "profundum-full-4",
+      "segmentId": "preset_change",
+      "path": "/segments/2/actions/3",
+      "type": "load_preset",
+      "cursorMs": 3000,
+      "issueSample": 288512,
+      "completionSample": 289280,
+      "issueMs": 3010.6666666666665,
+      "completionMs": 3026.6666666666665,
+      "latenessMs": 10.666666666666666,
+      "window": {
+        "fromMs": 2600,
+        "toMs": 3900,
+        "source": "plan §3.14 \"The silent window of j3\"; apps/krate-demo/tests/fixtures/demo-files/profundum-reference/README.md"
+      },
+      "insideWindow": true
+    },
+    {
+      "run": "profundum-full-5",
+      "segmentId": "preset_change",
+      "path": "/segments/2/actions/3",
+      "type": "load_preset",
+      "cursorMs": 3000,
+      "issueSample": 288512,
+      "completionSample": 289280,
+      "issueMs": 3010.6666666666665,
+      "completionMs": 3026.6666666666665,
+      "latenessMs": 10.666666666666666,
+      "window": {
+        "fromMs": 2600,
+        "toMs": 3900,
+        "source": "plan §3.14 \"The silent window of j3\"; apps/krate-demo/tests/fixtures/demo-files/profundum-reference/README.md"
+      },
+      "insideWindow": true
+    }
+  ],
+  "summary": {
+    "SC-001 profundum": {
+      "pass": true,
+      "comparisons": 30,
+      "passed": 30,
+      "problems": []
+    },
+    "SC-019 fixture": {
+      "pass": true,
+      "comparisons": 6,
+      "passed": 6,
+      "problems": []
+    },
+    "SC-003 fixture": {
+      "pass": true,
+      "comparisons": 3,
+      "passed": 3,
+      "problems": []
+    },
+    "SC-003 profundum": {
+      "pass": true,
+      "comparisons": 5,
+      "passed": 5,
+      "problems": []
+    }
+  },
+  "readme": [
+    {
+      "segmentId": "preset_change",
+      "fromMs": 2600,
+      "toMs": 3900,
+      "file": "apps/krate-demo/tests/fixtures/demo-files/profundum-reference/README.md",
+      "namesBoth": true
+    }
+  ],
+  "pass": true,
+  "finishedAt": "2026-12-24T23:36:39.441Z",
+  "lastLine": "null: PASS 44/44 comparisons"
+}

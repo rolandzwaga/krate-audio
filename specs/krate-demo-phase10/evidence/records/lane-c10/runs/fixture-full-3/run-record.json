@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "runId": "20261224T233432Z-cb36",
+  "pid": 5424,
+  "mode": "full",
+  "segmentIds": [
+    "gain_ramp",
+    "gain_sweep"
+  ],
+  "commandLine": [
+    "krate-demo",
+    "run",
+    "F:/tmp/krate-demo-phase10/fixture",
+    "--host",
+    "f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe"
+  ],
+  "state": "completed",
+  "category": null,
+  "reason": null,
+  "startedAt": "2026-12-24T23:34:32.139Z",
+  "endedAt": "2026-12-24T23:34:58.257Z",
+  "demoSha256": "e244e521ac2a4c6adbfd3f590254073cc53f53aa2aff6adecb953a2f76fd421e",
+  "runConfigurationSha256": "b2ede97a777f4b73c94b833dde0360eca182813007c504b771f60455643d78a3",
+  "segments": [
+    {
+      "id": "gain_ramp",
+      "index": 0,
+      "outcome": "completed",
+      "category": null,
+      "reason": null,
+      "attempts": [
+        {
+          "attemptId": "20261224T233432Z-cb36-0-1",
+          "attempt": 1,
+          "dir": "execution/segments/gain_ramp/attempts/20261224T233432Z-cb36-0-1",
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "countsAsRetry": false,
+          "hostSessionNumber": 1,
+          "logPath": "execution/segments/gain_ramp/attempts/20261224T233432Z-cb36-0-1/execution-log.json"
+        }
+      ]
+    },
+    {
+      "id": "gain_sweep",
+      "index": 1,
+      "outcome": "completed",
+      "category": null,
+      "reason": null,
+      "attempts": [
+        {
+          "attemptId": "20261224T233432Z-cb36-1-1",
+          "attempt": 1,
+          "dir": "execution/segments/gain_sweep/attempts/20261224T233432Z-cb36-1-1",
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "countsAsRetry": false,
+          "hostSessionNumber": 1,
+          "logPath": "execution/segments/gain_sweep/attempts/20261224T233432Z-cb36-1-1/execution-log.json"
+        }
+      ]
+    }
+  ],
+  "hostSessions": [
+    {
+      "number": 1,
+      "recordDir": "execution/runs/20261224T233432Z-cb36/host-sessions/1/record",
+      "endedAt": "2026-12-24T23:34:58.252Z",
+      "record": {
+        "schemaVersion": 1,
+        "hostExe": "f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+        "hostSha256": "fe265d25e37ff5060803d598c239e441ae96604189fb6196d7ec217957d5c17d",
+        "modulePath": "F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\KrateDemoFixture.vst3",
+        "protocol": 1,
+        "startedAt": "2026-12-24T23:34:33.279Z",
+        "endedAt": "2026-12-24T23:34:58.252Z",
+        "outcome": "stopped",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "ok": true,
+        "failures": [],
+        "hostLog": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\runs\\20261224T233432Z-cb36\\host-sessions\\1\\work\\host-log.jsonl",
+        "protocolLog": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\runs\\20261224T233432Z-cb36\\host-sessions\\1\\work\\protocol.jsonl",
+        "runs": [
+          {
+            "wavPath": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_ramp\\attempts\\20261224T233432Z-cb36-0-1\\plugin-audio.wav",
+            "frames": 401152
+          },
+          {
+            "wavPath": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_sweep\\attempts\\20261224T233432Z-cb36-1-1\\plugin-audio.wav",
+            "frames": 377344
+          }
+        ],
+        "lastStats": {
+          "blocks": 1329,
+          "droppedLogRecords": 0,
+          "lastBlock": {
+            "index": 1328,
+            "projectTimeSamples": 339968
+          },
+          "lastLatenessNs": "182434",
+          "lateBlocks": 2,
+          "latencySamples": 0,
+          "maxLatenessNs": "11624600",
+          "mirrorOverflows": 0,
+          "processing": true,
+          "run": 2,
+          "samples": 340224,
+          "wavFrames": 340224,
+          "wavRingOverflows": 0
+        },
+        "lastPanicReleased": [],
+        "seeds": [],
+        "wavMayBeTruncated": false,
+        "sessionStartEpochSeconds": 1798155273
+      }
+    }
+  ],
+  "forgotten": [],
+  "findings": [],
+  "warnings": [
+    {
+      "name": "notifications_not_suppressed",
+      "message": "notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+      "segmentId": null
+    },
+    {
+      "name": "notifications_not_suppressed",
+      "message": "notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+      "segmentId": "gain_ramp"
+    },
+    {
+      "name": "notifications_not_suppressed",
+      "message": "notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+      "segmentId": "gain_sweep"
+    }
+  ],
+  "exitCode": 0
+}

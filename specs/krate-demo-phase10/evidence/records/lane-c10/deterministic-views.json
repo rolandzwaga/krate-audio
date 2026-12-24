@@ -1,0 +1,448 @@
+{
+  "exclusions": [
+    "/runId",
+    "/attemptId",
+    "/attempt",
+    "/hostSessionNumber",
+    "/startedAt",
+    "/endedAt",
+    "/runRecordPath",
+    "/captureRecordPath",
+    "/captureLogPath",
+    "/take/takeId",
+    "/take/contentStartSample",
+    "/take/wavStartSample",
+    "/take/startedAt",
+    "/uploads/*/atSample",
+    "/uploads/*/result/firstSample",
+    "/uploads/*/result/lastSample",
+    "/actions/*/absoluteSample",
+    "/actions/*/started/wallTime",
+    "/actions/*/started/absoluteSample",
+    "/actions/*/ended/wallTime",
+    "/actions/*/ended/absoluteSample",
+    "/actions/*/midi/*/absoluteSample",
+    "/actions/*[live]/started/sample",
+    "/actions/*[live]/ended/sample",
+    "/actions/*/live",
+    "/hostEvents/*/wallTime",
+    "/hostEvents/*/params/pid",
+    "/artifacts/*/sha256",
+    "/cleanup/*/at",
+    "/capture/takeId",
+    "/capture/failures",
+    "/capture/warnings",
+    "/capture/tools",
+    "/capture/recorder",
+    "/capture/host",
+    "/capture/files",
+    "/capture/content",
+    "/capture/slates",
+    "/capture/latency",
+    "/capture/markers",
+    "/capture/audio",
+    "/capture/notificationState",
+    "/capture/outputIdx",
+    "/capture/checks/*/message",
+    "/capture/checks/*/measured"
+  ],
+  "route": "apps/krate-demo/src/engine/execution-log.ts compareDeterministicViews on logs read by readExecutionLog",
+  "comparisons": [
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "the_mass",
+      "a": "profundum-full-1",
+      "b": "profundum-full-2",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "the_mass",
+      "a": "profundum-full-1",
+      "b": "profundum-full-3",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "the_mass",
+      "a": "profundum-full-1",
+      "b": "profundum-full-4",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "the_mass",
+      "a": "profundum-full-1",
+      "b": "profundum-full-5",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "the_mass",
+      "a": "profundum-full-2",
+      "b": "profundum-full-3",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "the_mass",
+      "a": "profundum-full-2",
+      "b": "profundum-full-4",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "the_mass",
+      "a": "profundum-full-2",
+      "b": "profundum-full-5",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "the_mass",
+      "a": "profundum-full-3",
+      "b": "profundum-full-4",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "the_mass",
+      "a": "profundum-full-3",
+      "b": "profundum-full-5",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "the_mass",
+      "a": "profundum-full-4",
+      "b": "profundum-full-5",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-1",
+      "b": "profundum-full-2",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-1",
+      "b": "profundum-full-3",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-1",
+      "b": "profundum-full-4",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-1",
+      "b": "profundum-full-5",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-2",
+      "b": "profundum-full-3",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-2",
+      "b": "profundum-full-4",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-2",
+      "b": "profundum-full-5",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-3",
+      "b": "profundum-full-4",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-3",
+      "b": "profundum-full-5",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-4",
+      "b": "profundum-full-5",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "preset_change",
+      "a": "profundum-full-1",
+      "b": "profundum-full-2",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "preset_change",
+      "a": "profundum-full-1",
+      "b": "profundum-full-3",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "preset_change",
+      "a": "profundum-full-1",
+      "b": "profundum-full-4",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "preset_change",
+      "a": "profundum-full-1",
+      "b": "profundum-full-5",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "preset_change",
+      "a": "profundum-full-2",
+      "b": "profundum-full-3",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "preset_change",
+      "a": "profundum-full-2",
+      "b": "profundum-full-4",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "preset_change",
+      "a": "profundum-full-2",
+      "b": "profundum-full-5",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "preset_change",
+      "a": "profundum-full-3",
+      "b": "profundum-full-4",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "preset_change",
+      "a": "profundum-full-3",
+      "b": "profundum-full-5",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-001",
+      "project": "profundum",
+      "segmentId": "preset_change",
+      "a": "profundum-full-4",
+      "b": "profundum-full-5",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-019",
+      "project": "fixture",
+      "segmentId": "gain_ramp",
+      "a": "fixture-full-1",
+      "b": "fixture-full-2",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-019",
+      "project": "fixture",
+      "segmentId": "gain_ramp",
+      "a": "fixture-full-1",
+      "b": "fixture-full-3",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-019",
+      "project": "fixture",
+      "segmentId": "gain_ramp",
+      "a": "fixture-full-2",
+      "b": "fixture-full-3",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-019",
+      "project": "fixture",
+      "segmentId": "gain_sweep",
+      "a": "fixture-full-1",
+      "b": "fixture-full-2",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-019",
+      "project": "fixture",
+      "segmentId": "gain_sweep",
+      "a": "fixture-full-1",
+      "b": "fixture-full-3",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-019",
+      "project": "fixture",
+      "segmentId": "gain_sweep",
+      "a": "fixture-full-2",
+      "b": "fixture-full-3",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-003",
+      "project": "fixture",
+      "segmentId": "gain_sweep",
+      "a": "fixture-full-1",
+      "b": "fixture-segment",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-003",
+      "project": "fixture",
+      "segmentId": "gain_sweep",
+      "a": "fixture-full-2",
+      "b": "fixture-segment",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-003",
+      "project": "fixture",
+      "segmentId": "gain_sweep",
+      "a": "fixture-full-3",
+      "b": "fixture-segment",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-003",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-1",
+      "b": "profundum-segment",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-003",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-2",
+      "b": "profundum-segment",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-003",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-3",
+      "b": "profundum-segment",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-003",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-4",
+      "b": "profundum-segment",
+      "equal": true,
+      "pointer": null
+    },
+    {
+      "sc": "SC-003",
+      "project": "profundum",
+      "segmentId": "bass_morph",
+      "a": "profundum-full-5",
+      "b": "profundum-segment",
+      "equal": true,
+      "pointer": null
+    }
+  ]
+}

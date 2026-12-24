@@ -1,0 +1,754 @@
+{
+  "schemaVersion": 1,
+  "runId": "20261224T233402Z-2028",
+  "attemptId": "20261224T233402Z-2028-1-1",
+  "attempt": 1,
+  "segment": {
+    "id": "gain_sweep",
+    "index": 1,
+    "path": "/segments/1"
+  },
+  "demoSha256": "e244e521ac2a4c6adbfd3f590254073cc53f53aa2aff6adecb953a2f76fd421e",
+  "snapshotSha256": "bb0d819f6cfc143d073c2da45037b2470d479c7407cc7531c3dbad56a57e5d53",
+  "validationReportSha256": "39702ff193cdf85da5c148dbb4156f560c6f42f55c9298309c1d8491e87a5905",
+  "pluginBuild": {
+    "pluginVersion": "0.1.0",
+    "bundleSha256": "eeb04a15b2a80d5b692cec35bff391d0d343d565732d261bdcd36c43081658a9"
+  },
+  "host": {
+    "version": "0.2.0",
+    "exeSha256": "fe265d25e37ff5060803d598c239e441ae96604189fb6196d7ec217957d5c17d"
+  },
+  "runConfiguration": {
+    "schemaVersion": 1,
+    "process": {
+      "sampleRate": 48000,
+      "blockSize": 256,
+      "channels": "stereo"
+    },
+    "capture": {
+      "videoSize": {
+        "width": 600,
+        "height": 400
+      }
+    },
+    "retries": 1,
+    "audibleWindowMs": 250
+  },
+  "runConfigurationSha256": "b2ede97a777f4b73c94b833dde0360eca182813007c504b771f60455643d78a3",
+  "outcome": "completed",
+  "category": null,
+  "reason": null,
+  "startedAt": "2026-12-24T23:34:18.860Z",
+  "endedAt": "2026-12-24T23:34:31.262Z",
+  "entry": {
+    "resetVerified": true,
+    "baselineSha256": "afebd6cfffd5d97cc1ca9f3f276ec01bd4e3705b9bb2cf2360c1437e4d7314e4",
+    "parameters": [
+      {
+        "parameterId": "output.gain",
+        "value": 0.5
+      }
+    ],
+    "state": {
+      "sha256": "1a4ed94659f580bc461b08ee6e978ad29477742a6a24d53ed1060fe4ca621070",
+      "component": {
+        "base64": "AAAAPwAAAAA=",
+        "bytes": 8,
+        "sha256": "f8165c9d0cf6c4ea37064066919ab06804e3fc92d92d84a32288f8e61d005b64"
+      },
+      "controller": {
+        "base64": "",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  },
+  "runTimeStarts": [],
+  "uploads": [
+    {
+      "index": 0,
+      "actionPaths": [
+        "/segments/1/actions/0",
+        "/segments/1/actions/1"
+      ],
+      "baseMs": 0,
+      "atSample": 144000,
+      "result": {
+        "accepted": 905,
+        "transitionCount": 1,
+        "firstSample": 144000,
+        "lastSample": 216000
+      }
+    }
+  ],
+  "take": {
+    "takeId": "20261224T233402Z-2028-1-1",
+    "contentStartSample": 144000,
+    "wavStartSample": 0,
+    "sampleRate": 48000,
+    "blockSize": 256,
+    "startedAt": "2026-12-24T23:34:21.774Z"
+  },
+  "actions": [
+    {
+      "path": "/segments/1/actions/0",
+      "type": "midi",
+      "timingClass": "fixed",
+      "cursorMs": 0,
+      "sample": 0,
+      "absoluteSample": 144000,
+      "status": "ok",
+      "started": {
+        "wallTime": "2026-12-24T23:34:21.777Z",
+        "sample": 0,
+        "absoluteSample": 144000
+      },
+      "ended": {
+        "wallTime": "2026-12-24T23:34:31.262Z",
+        "sample": 72000,
+        "absoluteSample": 216000
+      },
+      "midi": [
+        {
+          "type": "noteOn",
+          "note": 60,
+          "velocity": 100,
+          "channel": 0,
+          "sample": 0,
+          "absoluteSample": 144000
+        },
+        {
+          "type": "noteOn",
+          "note": 67,
+          "velocity": 100,
+          "channel": 0,
+          "sample": 0,
+          "absoluteSample": 144000
+        },
+        {
+          "type": "noteOff",
+          "note": 60,
+          "velocity": 0,
+          "channel": 0,
+          "sample": 72000,
+          "absoluteSample": 216000
+        },
+        {
+          "type": "noteOff",
+          "note": 67,
+          "velocity": 0,
+          "channel": 0,
+          "sample": 72000,
+          "absoluteSample": 216000
+        }
+      ]
+    },
+    {
+      "path": "/segments/1/actions/1",
+      "type": "sweep_parameter",
+      "timingClass": "fixed",
+      "cursorMs": 0,
+      "sample": 0,
+      "absoluteSample": 144000,
+      "status": "ok",
+      "started": {
+        "wallTime": "2026-12-24T23:34:21.777Z",
+        "sample": 0,
+        "absoluteSample": 144000
+      },
+      "ended": {
+        "wallTime": "2026-12-24T23:34:31.262Z",
+        "sample": 57600,
+        "absoluteSample": 201600
+      },
+      "before": {
+        "value": 0.5,
+        "valueString": "0.5000",
+        "source": "read_stopped"
+      },
+      "after": {
+        "value": 0.8,
+        "valueString": null,
+        "source": "scheduled",
+        "confirmed": true,
+        "readback": {
+          "value": 0.8,
+          "valueString": "0.8000",
+          "source": "read_after_take"
+        }
+      }
+    },
+    {
+      "path": "/segments/1/actions/2",
+      "type": "wait",
+      "timingClass": "fixed",
+      "cursorMs": 0,
+      "sample": 0,
+      "absoluteSample": 144000,
+      "status": "ok",
+      "started": {
+        "wallTime": "2026-12-24T23:34:21.777Z",
+        "sample": 0,
+        "absoluteSample": 144000
+      },
+      "ended": {
+        "wallTime": "2026-12-24T23:34:31.262Z",
+        "sample": 0,
+        "absoluteSample": 144000
+      }
+    },
+    {
+      "path": "/segments/1/actions/3",
+      "type": "capture_marker",
+      "timingClass": "delayable",
+      "cursorMs": 3500,
+      "sample": 168000,
+      "absoluteSample": 312000,
+      "status": "ok",
+      "started": {
+        "wallTime": "2026-12-24T23:34:21.777Z",
+        "sample": 168000,
+        "absoluteSample": 312000
+      },
+      "ended": {
+        "wallTime": "2026-12-24T23:34:31.262Z",
+        "sample": 168000,
+        "absoluteSample": 312000
+      },
+      "live": {
+        "effectiveSample": 312000,
+        "delayedBy": 0
+      }
+    }
+  ],
+  "hostSessionNumber": 1,
+  "runRecordPath": "execution/runs/20261224T233402Z-2028/run-record.json",
+  "hostEvents": [
+    {
+      "method": "host.ready",
+      "wallTime": "2026-12-24T23:34:03.943Z",
+      "params": {
+        "capabilities": {
+          "blockSize": {
+            "max": 4096,
+            "min": 32
+          },
+          "hostVersion": "0.2.0",
+          "methods": [
+            "host.capabilities",
+            "host.ping",
+            "plugin.load",
+            "plugin.unload",
+            "plugin.listParameters",
+            "process.configure",
+            "process.start",
+            "process.stop",
+            "process.stats",
+            "param.set",
+            "param.get",
+            "schedule.upload",
+            "schedule.clear",
+            "transport.panic",
+            "preset.load",
+            "state.capture",
+            "state.apply",
+            "state.reset",
+            "editor.open",
+            "editor.close",
+            "window.focus",
+            "window.setContentScale",
+            "window.setSize",
+            "window.info",
+            "window.setTheme",
+            "host.shutdown"
+          ],
+          "midi": {
+            "supported": [
+              "noteOn",
+              "noteOff"
+            ],
+            "unsupported": [
+              "controlChange",
+              "pitchBend"
+            ]
+          },
+          "pacing": [
+            "realtime",
+            "unpaced"
+          ],
+          "presentation": {
+            "rung": 1
+          },
+          "sampleRates": [
+            44100,
+            48000,
+            88200,
+            96000,
+            176400,
+            192000
+          ],
+          "slate": {
+            "version": 1
+          }
+        },
+        "hostVersion": "0.2.0",
+        "pid": 62272
+      }
+    },
+    {
+      "method": "editor.closed",
+      "wallTime": "2026-12-24T23:34:31.252Z",
+      "params": {
+        "byUser": false
+      }
+    }
+  ],
+  "capture": {
+    "schemaVersion": 1,
+    "takeId": "20261224T233402Z-2028-1-1",
+    "outcome": "completed",
+    "category": null,
+    "failures": [],
+    "warnings": [
+      {
+        "name": "notifications_not_suppressed",
+        "message": "notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording"
+      }
+    ],
+    "configuration": {
+      "videoSize": {
+        "width": 600,
+        "height": 400
+      },
+      "frameRate": 60,
+      "contentScale": 1,
+      "slateLeadMs": 500,
+      "holdMs": 500,
+      "settleMs": 500,
+      "minSettlePairs": 15,
+      "slateMarginMs": 1000,
+      "uiResponseMs": 500,
+      "startTimeoutMs": 10000,
+      "quitGraceMs": 15000,
+      "stallMs": 3000,
+      "hostPollMs": 500,
+      "audioFloorDbfs": -60,
+      "notificationPolicy": "warn"
+    },
+    "bars": {
+      "maxDropRatio": 0.001,
+      "durationTolerance": 0.005,
+      "residualMs": 16.666666666666668,
+      "rmsWindowMs": 50,
+      "uniformTolerance": 2,
+      "changeTolerance": 2,
+      "purity": 0.98
+    },
+    "tools": {
+      "ffmpeg": {
+        "path": "C:\\Users\\scab\\AppData\\Local\\Microsoft\\WinGet\\Links\\ffmpeg.exe",
+        "version": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "ffprobe": {
+        "path": "C:\\Users\\scab\\AppData\\Local\\Microsoft\\WinGet\\Links\\ffprobe.exe",
+        "version": "ffprobe version 9.1-full_build-www.gyan.dev Copyright (c) 2007-2026 the FFmpeg developers"
+      }
+    },
+    "recorder": {
+      "args": [
+        {
+          "arg": "-hide_banner"
+        },
+        {
+          "arg": "-f"
+        },
+        {
+          "arg": "lavfi"
+        },
+        {
+          "arg": "-i"
+        },
+        {
+          "source": "ddagrab",
+          "output_idx": 0,
+          "framerate": 240,
+          "draw_mouse": 0,
+          "video_size": {
+            "width": 600,
+            "height": 400
+          }
+        },
+        {
+          "arg": "-vf"
+        },
+        {
+          "arg": "fps=60,hwdownload,format=bgra"
+        },
+        {
+          "arg": "-c:v"
+        },
+        {
+          "arg": "libx264"
+        },
+        {
+          "arg": "-preset"
+        },
+        {
+          "arg": "ultrafast"
+        },
+        {
+          "arg": "-crf"
+        },
+        {
+          "arg": "0"
+        },
+        {
+          "arg": "-pix_fmt"
+        },
+        {
+          "arg": "yuv444p"
+        },
+        {
+          "arg": "-an"
+        },
+        {
+          "arg": "-progress"
+        },
+        {
+          "arg": "pipe:1"
+        },
+        {
+          "arg": "-y"
+        },
+        {
+          "arg": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_sweep\\attempts\\20261224T233402Z-2028-1-1\\screen-recording.mkv"
+        }
+      ],
+      "startDelayMs": 638.980599999999,
+      "exitCode": 0,
+      "killed": false,
+      "progressEnded": true,
+      "frames": 459,
+      "dropFrames": 0,
+      "dupFrames": 0,
+      "reports": 15
+    },
+    "host": {
+      "pacing": "realtime",
+      "sampleRate": 48000,
+      "blockSize": 256,
+      "channels": "stereo",
+      "hostVersion": "0.2.0",
+      "slateVersion": 1,
+      "sessionRecord": null
+    },
+    "files": {
+      "video": {
+        "path": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_sweep\\attempts\\20261224T233402Z-2028-1-1\\screen-recording.mkv",
+        "bytes": 514356,
+        "sha256": "2ff65f1c9c4e8c52fe6f278f6f317127d7b6f9587fdcec945d84ee0badaad8cf"
+      },
+      "wav": {
+        "path": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_sweep\\attempts\\20261224T233402Z-2028-1-1\\plugin-audio.wav",
+        "bytes": 3029050,
+        "sha256": "f732b769e1f3fc44af5e94a3a4dbef596e323fd4f46d9840a36df5ae4ac1b214"
+      },
+      "log": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_sweep\\attempts\\20261224T233402Z-2028-1-1\\capture-log.jsonl"
+    },
+    "content": {
+      "startSample": 144000,
+      "endSample": 312000
+    },
+    "slates": {
+      "preRoll": {
+        "slateId": 1,
+        "scheduledSample": 54976,
+        "drawnSample": 55156,
+        "removedSample": 79636,
+        "firstFrame": 60,
+        "firstFrameMs": 1000,
+        "lastFrame": 90,
+        "lastFrameMs": 1500,
+        "consecutiveFrames": 31,
+        "offsetMs": -149.08333333333326,
+        "size": {
+          "width": 600,
+          "height": 400
+        },
+        "hostReason": null
+      },
+      "postRoll": {
+        "slateId": 2,
+        "scheduledSample": 336320,
+        "drawnSample": 336510,
+        "removedSample": 360916,
+        "firstFrame": 412,
+        "firstFrameMs": 6867,
+        "lastFrame": 442,
+        "lastFrameMs": 7367,
+        "consecutiveFrames": 31,
+        "offsetMs": -143.625,
+        "size": {
+          "width": 600,
+          "height": 400
+        },
+        "hostReason": null
+      }
+    },
+    "latency": {
+      "preRollOffsetMs": -149.08333333333326,
+      "postRollOffsetMs": -143.625,
+      "residualMs": 5.4583333333332575
+    },
+    "markers": [
+      {
+        "path": "/segments/1/actions/3",
+        "marker": "sweep_done",
+        "sample": 312000,
+        "videoMs": 6350.916666666667,
+        "frameIndex": 381
+      }
+    ],
+    "checks": [
+      {
+        "name": "preflight",
+        "pass": true,
+        "category": null,
+        "message": "ffmpeg and ffprobe found; ddagrab lists every required option",
+        "measured": {},
+        "bar": {}
+      },
+      {
+        "name": "start",
+        "pass": true,
+        "category": null,
+        "message": "editor window 600 x 400 on output 0; slate capability 1",
+        "measured": {},
+        "bar": {}
+      },
+      {
+        "name": "recording",
+        "pass": true,
+        "category": null,
+        "message": "no failure detected while recording",
+        "measured": {},
+        "bar": {}
+      },
+      {
+        "name": "started",
+        "pass": true,
+        "category": null,
+        "message": "first frame after 638.981 ms",
+        "measured": {
+          "startDelayMs": 638.980599999999
+        },
+        "bar": {
+          "startTimeoutMs": 10000
+        }
+      },
+      {
+        "name": "source",
+        "pass": true,
+        "category": null,
+        "message": "both slates found (31 and 31 frames); no uniform frame between them",
+        "measured": {
+          "preConsecutive": 31,
+          "postConsecutive": 31,
+          "preFirstMs": 1000,
+          "uniformFrames": 0
+        },
+        "bar": {
+          "minConsecutive": 28,
+          "firstWithinMs": 2000
+        }
+      },
+      {
+        "name": "audio",
+        "pass": true,
+        "category": null,
+        "message": "378624 frames at 48000 Hz, 2 channels, every sample finite, audible where expected",
+        "measured": {
+          "frames": 378624,
+          "expectedFrames": 378624,
+          "sampleRate": 48000,
+          "channels": 2,
+          "finite": true,
+          "quietWindows": 0
+        },
+        "bar": {
+          "floorDbfs": -60
+        }
+      },
+      {
+        "name": "completed",
+        "pass": true,
+        "category": null,
+        "message": "exit code 0 after progress=end",
+        "measured": {
+          "exitCode": 0,
+          "progressEnded": true,
+          "killed": false,
+          "hostOutcome": null
+        },
+        "bar": {}
+      },
+      {
+        "name": "readable",
+        "pass": true,
+        "category": null,
+        "message": "h264 yuv444p 600 x 400 at 60/1, 459 frames",
+        "measured": {
+          "codec": "h264",
+          "pixFmt": "yuv444p",
+          "width": 600,
+          "height": 400,
+          "frameRate": "60/1",
+          "frames": 459,
+          "dropRatio": 0
+        },
+        "bar": {
+          "width": 600,
+          "height": 400,
+          "frameRate": 60,
+          "maxDropRatio": 0.001
+        }
+      },
+      {
+        "name": "duration",
+        "pass": true,
+        "category": null,
+        "message": "459 frames within [410.559, 474.287]",
+        "measured": {
+          "frames": 459,
+          "lo": 410.55940740000005,
+          "hi": 474.28708724999996
+        },
+        "bar": {
+          "tolerance": 0.005
+        }
+      },
+      {
+        "name": "latency",
+        "pass": true,
+        "category": null,
+        "message": "residual 5.458 ms within one frame period",
+        "measured": {
+          "residualMs": 5.4583333333332575
+        },
+        "bar": {
+          "maxMs": 16.666666666666668
+        }
+      },
+      {
+        "name": "not_clipped",
+        "pass": true,
+        "category": null,
+        "message": "peak 0.1259784996509552 below full scale",
+        "measured": {
+          "peak": 0.1259784996509552
+        },
+        "bar": {
+          "below": 1
+        }
+      },
+      {
+        "name": "window_kept",
+        "pass": true,
+        "category": null,
+        "message": "editor open, visible and 600 x 400 at start and finish",
+        "measured": {
+          "sizeStart": {
+            "width": 600,
+            "height": 400
+          },
+          "sizeFinish": {
+            "width": 600,
+            "height": 400
+          },
+          "visibleFinish": true,
+          "movedBetween": false,
+          "slateMoved": false
+        },
+        "bar": {}
+      },
+      {
+        "name": "ui_updates",
+        "pass": true,
+        "category": null,
+        "message": "threshold 0 over 78 settle pairs; 0 of 0 visible changes seen",
+        "measured": {
+          "threshold": 0,
+          "pairs": 78,
+          "seen": 0,
+          "missed": 0
+        },
+        "bar": {
+          "minPairs": 15,
+          "responseMs": 500
+        }
+      }
+    ],
+    "audio": {
+      "peak": [
+        0.1259784996509552,
+        0.1259784996509552
+      ],
+      "rmsDbfs": -33.814932215342154,
+      "frames": 378624,
+      "sampleRate": 48000,
+      "channels": 2
+    },
+    "notificationState": "QUNS_ACCEPTS_NOTIFICATIONS",
+    "outputIdx": 0
+  },
+  "captureRecordPath": "execution/segments/gain_sweep/attempts/20261224T233402Z-2028-1-1/capture-record.json",
+  "captureLogPath": "execution/segments/gain_sweep/attempts/20261224T233402Z-2028-1-1/capture-log.jsonl",
+  "artifacts": [
+    {
+      "kind": "screen-recording",
+      "path": "media/segments/gain_sweep/screen-recording.mkv",
+      "sha256": "2ff65f1c9c4e8c52fe6f278f6f317127d7b6f9587fdcec945d84ee0badaad8cf"
+    },
+    {
+      "kind": "plugin-audio",
+      "path": "media/segments/gain_sweep/plugin-audio.wav",
+      "sha256": "f732b769e1f3fc44af5e94a3a4dbef596e323fd4f46d9840a36df5ae4ac1b214"
+    }
+  ],
+  "findings": [],
+  "warnings": [
+    {
+      "name": "notifications_not_suppressed",
+      "message": "notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+      "segmentId": "gain_sweep"
+    }
+  ],
+  "cleanup": {
+    "scheduleCleared": {
+      "result": "not_applicable",
+      "at": null
+    },
+    "notesReleased": {
+      "result": "not_applicable",
+      "at": null
+    },
+    "captureStopped": {
+      "result": "not_applicable",
+      "at": null
+    },
+    "processStopped": {
+      "result": "not_applicable",
+      "at": null
+    },
+    "editorClosed": {
+      "result": "not_applicable",
+      "at": null
+    },
+    "stateReset": {
+      "result": "not_applicable",
+      "at": null
+    },
+    "presentationReset": "not_applicable"
+  }
+}
