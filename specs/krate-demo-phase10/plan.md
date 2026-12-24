@@ -743,7 +743,7 @@ export function compareDeterministicViews(a: ExecutionLog, b: ExecutionLog): { e
 
 **Action timestamps (FR-031).** `started.sample` and `ended.sample` are content-relative:
 - a scheduled action uses its compiled sample (start) and its last item's sample (end);
-- a live action uses its compiled sample, and the completion is in `live`;
+- a live action uses its measured issue and completion samples (the same facts as in `live`), so the deterministic view leaves both out for live actions (user ruling 2026-12-24); its compiled sample is the action's own `sample`;
 - a wait or marker uses its cursor.
 
 The wall times are taken when the engine sends or observes:
@@ -764,7 +764,8 @@ The wall times are taken when the engine sends or observes:
 /take/takeId  /take/contentStartSample  /take/wavStartSample  /take/startedAt
 /uploads/*/atSample  /uploads/*/result/firstSample  /uploads/*/result/lastSample
 /actions/*/absoluteSample  /actions/*/started/wallTime  /actions/*/started/absoluteSample
-/actions/*/ended/wallTime  /actions/*/ended/absoluteSample  /actions/*/midi/*/absoluteSample  /actions/*/live
+/actions/*/ended/wallTime  /actions/*/ended/absoluteSample  /actions/*/midi/*/absoluteSample
+/actions/*[live]/started/sample  /actions/*[live]/ended/sample  /actions/*/live
 /hostEvents/*/wallTime  /hostEvents/*/params/pid
 /artifacts/*/sha256
 /cleanup/*/at
@@ -772,6 +773,8 @@ The wall times are taken when the engine sends or observes:
 /capture/content /capture/slates /capture/latency /capture/markers /capture/audio /capture/notificationState
 /capture/outputIdx /capture/checks/*/message /capture/checks/*/measured
 ```
+
+`*[live]` names only the entries that have a `live` member, so a scheduled action's samples stay compared (user ruling 2026-12-24).
 
 Each entry is one of DS12's classes:
 - wall times;

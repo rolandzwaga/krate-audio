@@ -372,6 +372,12 @@ In scope (roadmap :1247-1267):
   slateLeadMs)` (plan 3.12 finish step 1): `settleMs` is the minimum gap between content and slate, and a `finish`
   called after the content has played out places the slate at the earliest sample the loop can still take, instead of
   an upload the host refuses `ScheduleInPast`. No new name.
+  **Amendment A-12 (user ruling 2026-12-24, Phase 10 lane C10):** the content starts on the first whole second of the
+  host's sample clock at or after the pre-roll slate's removal + `settleMs`, so `settleMs` is the minimum gap here too.
+  Every take of a demo then starts its content at the same sample, whatever the recorder's start-up delay was. Lane C10
+  measured why: a start that moves inside the audio block shifts block-rate parameter work (nulls of -3 to -30 dB),
+  and a plugin's state also moves with the time since the loop started (-54 dB at the same place in the block). With
+  one common start sample the renders were identical. No new name and no new configuration member.
 - **FR-022.** The recorded region is the editor's client rectangle, and only that (user ruling 2026-12-18; Phase 1
   measured it at 2 of 4036 frames dropped, P1-15 `ddagrab-crop`, results.md:494-503, inside the 0.1 % bar). There is
   no `editor-margin` mode, no `monitor` mode and no monitor-wide recording, so the desktop around the editor is never

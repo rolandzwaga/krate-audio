@@ -395,15 +395,15 @@ async function driveRun(m, label, projectDir, extraArgs, hooks = {}) {
           continue;
         }
         const seq = st.protocolSeq++;
-        if (rec.dir === 'out' && typeof msg.method === 'string') {
+        if (rec.dir === 'in' && typeof msg.method === 'string') {   // 'in' / 'out' are the host's view: 'in' = engine to host
           if (msg.id !== undefined) s.requests.set(msg.id, msg.method);
           if (WATCHED_METHODS.has(msg.method)) {
-            st.protocolLines.push({ file: slash(file), seq, dir: 'out', kind: 'request', method: msg.method, id: msg.id ?? null, ...t });
+            st.protocolLines.push({ file: slash(file), seq, dir: 'in', kind: 'request', method: msg.method, id: msg.id ?? null, ...t });
           }
-        } else if (rec.dir === 'in' && msg.id !== undefined && s.requests.has(msg.id)) {
+        } else if (rec.dir === 'out' && msg.id !== undefined && s.requests.has(msg.id)) {
           const method = s.requests.get(msg.id);
           if (WATCHED_METHODS.has(method)) {
-            st.protocolLines.push({ file: slash(file), seq, dir: 'in', kind: 'response', method, id: msg.id,
+            st.protocolLines.push({ file: slash(file), seq, dir: 'out', kind: 'response', method, id: msg.id,
               result: msg.result ?? null, error: msg.error ?? null, ...t });
           }
         }
@@ -568,11 +568,13 @@ function collectRun(m, st, project, group, ordinal) {
   return run;
 }
 
-// Every take of a run completed: exit 0, record completed, every selected segment completed, every attempt and every
-// capture record completed (SC-001, SC-019: "every take's capture record has outcome: completed"), and no segment
-// outside the selection ran an attempt.
-function runCompleted(run, selectedIds) {
+// Every kept take of a run completed: exit 0, record completed, every selected segment completed, its last attempt and
+// that attempt's capture record completed, no more attempts than `retries` allows (SC-001, SC-019, user ruling
+// 2026-12-24: the kept take counts), and no segment outside the selection ran an attempt. Every retried attempt is
+// listed in `retried`.
+function runCompleted(run, selectedIds, retries) {
   const why = [...run.problems];
+  const retried = [];
   if (run.exit?.code !== 0 || run.timedOut) why.push(`exit ${run.exit?.code}${run.timedOut ? ' (hang guard)' : ''}`);
   if (run.record === null) why.push('no run record');
   else {
@@ -586,16 +588,20 @@ function runCompleted(run, selectedIds) {
         continue;
       }
       if (s.outcome !== 'completed') why.push(`${s.segmentId} ${s.outcome}`);
-      for (const a of s.attempts) {
-        if (a.outcome !== 'completed' || a.captureOutcome !== 'completed') {
-          why.push(`${s.segmentId} attempt ${a.attempt}: ${a.outcome}, capture record ${a.captureOutcome ?? 'none'}`);
-        }
+      const kept = s.attempts.at(-1);
+      if (kept === undefined) why.push(`${s.segmentId} ran no attempt`);
+      else if (kept.outcome !== 'completed' || kept.captureOutcome !== 'completed') {
+        why.push(`${s.segmentId} attempt ${kept.attempt}: ${kept.outcome}, capture record ${kept.captureOutcome ?? 'none'}`);
       }
+      for (const a of s.attempts.slice(0, -1)) {
+        retried.push(`${s.segmentId} attempt ${a.attempt}: ${a.category ?? a.outcome}${a.reason ? ` (${a.reason})` : ''}`);
+      }
+      if (s.attempts.length > retries + 1) why.push(`${s.segmentId}: ${s.attempts.length} attempts with retries ${retries}`);
       if (s.log === null) why.push(`${s.segmentId}: no execution log`);
       if (s.wavMatchesLog !== true) why.push(`${s.segmentId}: WAV copy ${s.wav === null ? 'missing' : 'differs from the log'}`);
     }
   }
-  return { pass: why.length === 0, why };
+  return { pass: why.length === 0, why, retried };
 }
 
 // ---- main -------------------------------------------------------------------------------------------------------------
@@ -763,8 +769,9 @@ async function main(argv) {
       const id = key === 'profundum' ? 'sc001.runs' : 'sc019.runs';
       if (!good) notRun(id, sc, `${p.fullRuns} complete ${key} runs`, 'the project setup failed');
       else {
-        const rows = full.map((r) => ({ label: r.label, ...runCompleted(r, refs[key].segmentIds) }));
-        check(id, sc, `${p.fullRuns} complete ${key} runs: exit 0, every segment and every take's capture record completed`,
+        const rows = full.map((r) => ({ label: r.label, ...runCompleted(r, refs[key].segmentIds, refs[key].configuration.retries) }));
+        const retriedCount = rows.reduce((n, r) => n + r.retried.length, 0);
+        check(id, sc, `${p.fullRuns} complete ${key} runs: exit 0, every segment's kept take completed (${retriedCount} retried)`,
           rows.length === p.fullRuns && rows.every((r) => r.pass), { runs: rows });
       }
     }
@@ -780,10 +787,10 @@ async function main(argv) {
       const st = await driveRun(m, `${key}-segment`, PROJECTS[key].dir, ['--segment', seg2]);
       const run = collectRun(m, st, key, 'segment', 1);
       collected.push(run);
-      const c = runCompleted(run, [seg2]);
+      const c = runCompleted(run, [seg2], refs[key].configuration.retries);
       const ran = run.segments.filter((s) => s.attempts.length > 0).map((s) => s.segmentId);
       check(id, 'SC-003', `${key}: run --segment ${seg2} exits 0 with only that segment run, completed`,
-        c.pass && ran.length === 1 && ran[0] === seg2, { why: c.why, ran });
+        c.pass && ran.length === 1 && ran[0] === seg2, { why: c.why, retried: c.retried, ran });
     }
 
     // ---- (5) pause, continue and abort through stdin (SC-020) -------------------------------------------------------
