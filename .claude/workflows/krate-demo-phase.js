@@ -150,7 +150,7 @@ REPO FACTS (verify each against the file before relying on it; quote file:line):
   three (with their self-tests) and adds the native target to tools/run-clang-tidy.ps1 AND tools/run-clang-tidy.sh.
 - The root CMakeLists.txt has no apps/ entry. A plugin bundle target copies itself into the system VST3 folder after
   every build (cmake/KratePlugin.cmake: VSTWORK_COPY_TO_VST3_FOLDER and VSTWORK_INSTALL_PRESETS, both ON by default).
-- Not installed on the dev box at the survey of 2026-12-13: FFmpeg, OBS Studio. pandoc is on PATH.
+- FFmpeg 9.1 (gyan.dev full build) and pandoc are on PATH (2026-12-25).
 - Helper scripts and tooling in this repo are Node.js, never Python.
 
 CROSS-CUTTING CONSTRAINTS (violations are defects at every stage; the roadmap's "Cross-Cutting Constraints" section is
