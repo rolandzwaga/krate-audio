@@ -476,10 +476,13 @@ describe('SC-023: the host does not change for window moves (FR-023)', () => {
       'process.start', 'process.stop', 'process.stats', 'param.set', 'param.get', 'schedule.upload', 'schedule.clear',
       'transport.panic', 'preset.load', 'state.capture', 'state.apply', 'state.reset', 'editor.open', 'editor.close',
       'window.focus', 'window.setContentScale', 'window.setSize', 'window.info', 'window.setTheme', 'host.shutdown',
+      'presentation.getSchema', 'presentation.getState', 'presentation.getCapabilities', 'presentation.performAction',
+      'presentation.setState', 'presentation.clearAllHighlights', 'presentation.resetState',
+      'presentation.waitForOperation',
     ]);
     expect(lock.notifications).toEqual([
       'host.ready', 'host.heartbeat', 'host.log', 'schedule.applied', 'plugin.edit', 'plugin.restart', 'editor.closed',
-      'host.error', 'host.exiting', 'slate.drawn',
+      'host.error', 'host.exiting', 'slate.drawn', 'presentation.events',
     ]);
     for (const name of [...lock.methods, ...lock.notifications]) expect(name).not.toMatch(/move|position|rect/i);
   });

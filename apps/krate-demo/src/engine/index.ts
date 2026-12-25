@@ -8,7 +8,7 @@ import type { ValidatedDemo } from '../validator/gate.ts';
 import type { ValidationReport } from '../validator/report.ts';
 import type { Warning } from './categories.ts';
 import { compile } from './compile.ts';
-import type { CompiledDemo, CompileOptions } from './compile.ts';
+import type { CompiledDemo, CompileOptions, LiveAction } from './compile.ts';
 import { RunControl } from './control.ts';
 import * as defaults from './defaults.ts';
 import { EngineError } from './errors.ts';
@@ -45,7 +45,7 @@ export interface DryRunOutline {                                                
   readonly segments: readonly {
     readonly id: string; readonly index: number; readonly durationMs: number; readonly durationSamples: number;
     readonly actionCount: number;
-    readonly liveActions: readonly { readonly path: string; readonly type: 'load_preset'; readonly atMs: number }[];
+    readonly liveActions: readonly { readonly path: string; readonly type: LiveAction['type']; readonly atMs: number }[];
     readonly runTimeStarts: readonly { readonly path: string; readonly parameter: string; readonly clearedBy: string }[];
     readonly markers: readonly { readonly path: string; readonly marker: string; readonly atMs: number }[];
     readonly narration: NarrationTiming;                                            // krate-demo-phase14 FR-024

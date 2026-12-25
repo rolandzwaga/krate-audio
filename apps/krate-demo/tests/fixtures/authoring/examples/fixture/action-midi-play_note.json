@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "One note",
+  "targetDurationMs": 4500,
+  "segments": [
+    {
+      "id": "one_note",
+      "title": "One note",
+      "purpose": "Let one note ring on the default sound.",
+      "documentationReferences": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_note", "note": 57, "velocity": 110, "durationMs": 2000 },
+        { "type": "wait", "durationMs": 4500 }
+      ],
+      "narrationSegmentId": "one_note_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "one_note_voice",
+      "demoSegmentId": "one_note",
+      "text": "This is the default sound, one note at a time.",
+      "estimatedDurationMs": 3000,
+      "references": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }]
+    }
+  ]
+}

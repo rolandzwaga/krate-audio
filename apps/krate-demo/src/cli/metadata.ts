@@ -37,6 +37,8 @@ export interface MetadataDeps {
 const BUILD_PATH = expectedPath('plugin-build', undefined);
 const SNAPSHOT_PATH = expectedPath('plugin-metadata', undefined);
 const STAMP_MEMBERS = ['module', 'pluginVersion', 'bundleSha256'] as const;
+/** specs/krate-demo-phase12/spec.md FR-018. */
+const NO_PRESENTATION_LINE = 'the plugin has no Presentation API: the snapshot has no presentation schema\n';
 
 // Phase 4 PD12, as manifest.ts renames project.json: an indexer or antivirus holding the file open is retried; any
 // other error fails at once.
@@ -188,7 +190,8 @@ export async function metadataCommand(args: readonly string[], io: CliIo, deps?:
     await pm.record({ kind: 'plugin-build', path: BUILD_PATH });
     await pm.record({ kind: 'plugin-metadata', path: SNAPSHOT_PATH });
 
-    io.stdout(`${result.report}${changes}work directory: ${workDir}\n`);
+    const noPresentation = snapshot.presentation === undefined ? NO_PRESENTATION_LINE : '';
+    io.stdout(`${result.report}${noPresentation}${changes}work directory: ${workDir}\n`);
     return 0;
   } catch (error) {
     const name = errorName(error);

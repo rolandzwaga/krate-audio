@@ -15,16 +15,16 @@ export interface HostProfile {
   readonly midi: { readonly supported: readonly ('noteOn' | 'noteOff')[]; readonly unsupported: readonly ('controlChange' | 'pitchBend')[] };
   readonly sampleRates: readonly number[];
   readonly blockSize: { readonly min: number; readonly max: number };
-  readonly presentationRung: 1;
-  readonly pageSelection: false; // no page method in host protocol v1
+  readonly presentationRung: 2;
+  readonly pageSelection: true; // by the tabs of the plugin's presentation schema
 }
 
 export const HOST_PROFILE: HostProfile = deepFreeze({
   midi: { supported: ['noteOn', 'noteOff'], unsupported: ['controlChange', 'pitchBend'] },
   sampleRates: [44100, 48000, 88200, 96000, 176400, 192000],
   blockSize: { min: 32, max: 4096 },
-  presentationRung: 1,
-  pageSelection: false,
+  presentationRung: 2,
+  pageSelection: true,
 });
 
 export interface RunConfiguration { readonly sampleRate: number; readonly blockSize: number; readonly channels: 'stereo' | 'mono' }

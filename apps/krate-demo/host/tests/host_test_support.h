@@ -8,6 +8,8 @@
 // counters and the pending-reply count.
 
 #include "host_app.h"
+#include "scoped_settings_dir.h"
+#include "scoped_user_profile.h"
 #include "test_seams.h"
 #include "test_double_plugin.h"
 
@@ -33,6 +35,7 @@
 #include <vector>
 
 namespace Krate::DemoFixture {
+class FixtureController; // fixture-plugin/src/fixture_controller.h
 class FixtureProcessor; // fixture-plugin/src/fixture_processor.h
 } // namespace Krate::DemoFixture
 
@@ -155,9 +158,17 @@ public:
 
     nlohmann::json loadFixture();                                  // plugin.load of fixtureBundlePath()
     TestDoubleHandle& loadDouble(const TestDoubleOptions& options); // the in-process double (DS15)
+    // specs/krate-demo-phase12 plan §7.1: the fixture plugin's core linked into this executable, loaded through an
+    // in-process factory, so a case reaches its seams. The result is plugin.load's.
+    nlohmann::json loadFixtureCore();
+    // The controller of the instance the host holds now, for FixtureTestAccess::seams (fixture_test_support.h) on the UI
+    // thread. nullptr before loadFixtureCore. state.reset and state.apply make another one, whose seams hold their
+    // defaults: ask again after each.
+    [[nodiscard]] Krate::DemoFixture::FixtureController* newestController();
     nlohmann::json loadProfundum(); // hidden cases only; FAILs when KRATE_DEMO_PROFUNDUM_VST3 is unset
 
     [[nodiscard]] std::vector<nlohmann::json> notifications(std::string_view method) const;
+    [[nodiscard]] std::vector<std::string> writtenLines() const; // every line the host wrote, in order, without '\n'
     [[nodiscard]] std::vector<std::string> hostLogEvents(std::string_view event) const; // lines of the --log JSONL
     [[nodiscard]] std::filesystem::path path(std::string_view name) const;               // <temp dir>/<name>
 
@@ -172,6 +183,35 @@ public:
 
 private:
     struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+// ------------------------------------------------------------------------------
+// HeadlessEditor (specs/krate-demo-phase12 plan §7.1)
+// ------------------------------------------------------------------------------
+
+// APPDATA and USERPROFILE on one temp directory. A case declares it before its HostSessionFixture, so the session's
+// threads have joined before the restore (scoped_settings_dir.h:80-81).
+struct RedirectedSettings {
+    Krate::TestSupport::ScopedSettingsDirRedirect redirect;
+    ScopedUserProfile profile{redirect.root()};
+};
+
+// The loaded plugin's editor view, attached without a window through PluginUiCalls on the session's UI thread, as
+// settings_test.cpp does. The host's own EditorWindow knows nothing of it, so state.reset does not close it: close()
+// first, and make another after. Declared after the HostSessionFixture; the settings argument proves the redirect.
+class HeadlessEditor {
+public:
+    HeadlessEditor(HostSessionFixture& session, const RedirectedSettings& settings); // REQUIREs the attach
+    ~HeadlessEditor();                                                               // close()
+    HeadlessEditor(const HeadlessEditor&) = delete;
+    HeadlessEditor& operator=(const HeadlessEditor&) = delete;
+
+    void close(); // PluginUiCalls::removed, then the view's release; idempotent
+    [[nodiscard]] bool isOpen() const noexcept;
+
+private:
+    struct Impl; // host_test_support.cpp
     std::unique_ptr<Impl> impl_;
 };
 

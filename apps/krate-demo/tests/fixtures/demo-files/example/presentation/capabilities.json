@@ -1,0 +1,26 @@
+{
+  "apiVersion": { "major": 1, "minor": 0 },
+  "pluginId": "example_synth",
+  "capabilities": [
+    "tab_selection",
+    "popup_control",
+    "panel_expansion",
+    "highlighting",
+    "tooltip_control",
+    "scroll_to_element",
+    "state_inspection",
+    "state_restoration",
+    "async_completion",
+    "event_notifications"
+  ],
+  "highlightStyles": ["demo_focus"],
+  "maxHighlights": 2,
+  "editorIndependentOperations": [
+    "negotiate_presentation_version",
+    "get_presentation_capabilities",
+    "get_lifecycle_status",
+    "get_presentation_schema",
+    "get_operation_status",
+    "cancel_operation"
+  ]
+}

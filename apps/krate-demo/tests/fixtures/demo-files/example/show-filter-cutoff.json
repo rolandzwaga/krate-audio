@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "The filter cutoff",
+  "targetDurationMs": 5300,
+  "segments": [
+    {
+      "id": "show_filter_cutoff",
+      "title": "The filter cutoff",
+      "purpose": "Demonstrate the filter cutoff control",
+      "documentationReferences": [
+        {
+          "catalog": "filter.cutoff"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "select",
+          "elementId": "main.filter_tab"
+        },
+        {
+          "type": "wait",
+          "durationMs": 300
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "filter.cutoff_control",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "filter.cutoff",
+          "value": 0.75
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 36,
+          "velocity": 100,
+          "durationMs": 3000
+        },
+        {
+          "type": "wait",
+          "durationMs": 5000
+        },
+        {
+          "type": "presentation",
+          "action": "clear_highlight",
+          "elementId": "filter.cutoff_control"
+        }
+      ],
+      "narrationSegmentId": "show_filter_cutoff_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "show_filter_cutoff_voice",
+      "demoSegmentId": "show_filter_cutoff",
+      "text": "This is the filter cutoff.",
+      "estimatedDurationMs": 2000,
+      "references": [
+        {
+          "catalog": "filter.cutoff"
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 // The adapter's schema checks (specs/krate-demo-phase5/plan.md section 3.21 `schemas.ts`, PD14, section 4): Ajv2020
-// strict over every schema of contracts/host-protocol/ and contracts/host-session/, compiled once per process and
-// resolved from import.meta.url (T062).
+// strict over every schema of contracts/host-protocol/, contracts/host-session/ and contracts/presentation/ (the
+// documents the `presentation.*` methods carry, specs/krate-demo-phase12/plan.md section 3.5), compiled once per process
+// and resolved from import.meta.url (T062).
 
 import * as fs from 'node:fs';
 import { Ajv2020 } from 'ajv/dist/2020.js';
@@ -21,7 +22,7 @@ export interface ProtocolValidators {
   validateSessionMarker(marker: unknown): SchemaCheck;
 }
 
-const CONTRACT_DIRS = ['host-protocol', 'host-session'] as const;
+const CONTRACT_DIRS = ['host-protocol', 'host-session', 'presentation'] as const;
 const SCHEMA_SUFFIX = '.schema.json';
 const PROTOCOL_ID = 'urn:krate-demo:host-protocol:v1:';
 const SESSION_RECORD_ID = 'urn:krate-demo:host-session:v1';

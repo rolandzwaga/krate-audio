@@ -4,12 +4,21 @@
 // specs/krate-demo-phase14/plan.md section 3.6). The `expectTypeOf` lines are checked by
 // `npm run typecheck` (tsc reads tests/); vitest runs the file so the case is listed.
 
-import { describe, expectTypeOf, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import type { ExitCode } from '../../src/cli/run.ts';
-import type { CompiledDemo, CompileOptions } from '../../src/engine/compile.ts';
-import type { EngineDeps, ExecutionEngine, RunMode, RunRequest, RunResult } from '../../src/engine/index.ts';
+import type { RetryVerdict, retryVerdictOf, SegmentFailure } from '../../src/engine/categories.ts';
+import type { CompiledDemo, CompiledSegment, CompileOptions, LiveAction } from '../../src/engine/compile.ts';
+import type { DryRunOutline, EngineDeps, ExecutionEngine, RunMode, RunRequest, RunResult } from '../../src/engine/index.ts';
+import type { blockingActions } from '../../src/engine/pieces.ts';
+import * as presentation from '../../src/engine/presentation.ts';
+import type { ActionEnd, InitialState, PresentationIo, ResetResult, RunningAction, StepName, StepResult }
+  from '../../src/engine/presentation.ts';
+import * as tracker from '../../src/engine/presentation-tracker.ts';
+import type { RunContext, SessionHandle } from '../../src/engine/segment.ts';
+import type { ContractErrorCode, PresentationStateDocument, StateChangeRequest } from '../../src/host/presentation-types.ts';
 import type { ValidatedDemo } from '../../src/validator/gate.ts';
+import type { PresentationIndex } from '../../src/validator/presentation-state.ts';
 
 /** Depth countdown, so a recursive type ends the walk. */
 type Prev = [never, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -86,5 +95,73 @@ describe('SC-023 and FR-012: the engine API types', () => {
       'usage' | 'stage1_failed' | 'dry_run' | 'dry_run_refused' | 'lock_held' | 'ran'
     >();
     expectTypeOf<ExitCode>().toEqualTypeOf<0 | 1 | 2 | 3 | 4 | 5 | 6>();
+  });
+});
+
+// The exports later tasks of Phase 12 are written against (specs/krate-demo-phase12/plan.md sections 3.10 to 3.13;
+// tasks.md rule 7 and T003).
+describe('krate-demo-phase12: the frozen engine signatures', () => {
+  it('presentation-tracker.ts, and presentation.ts, which re-exports it', () => {
+    const pure = ['PresentationTracker', 'expectedState', 'restoreRequests'];
+    expect(Object.keys(tracker).sort()).toEqual(pure);
+    expect(Object.keys(presentation).sort()).toEqual([...pure, 'issueAction', 'queryState', 'resetAndRestore', 'runInitialSteps'].sort());
+    expect(presentation.PresentationTracker).toBe(tracker.PresentationTracker);
+
+    expectTypeOf<keyof tracker.PresentationTracker>().toEqualTypeOf<
+      'onEvents' | 'needsResync' | 'resync' | 'changedVisibly' | 'takeUnexpected' | 'expectExpiry'
+    >();
+    expectTypeOf(tracker.expectedState).toEqualTypeOf<
+      (index: PresentationIndex, a: LiveAction) => (s: PresentationStateDocument) => string | null
+    >();
+    expectTypeOf(tracker.restoreRequests).toEqualTypeOf<
+      (index: PresentationIndex, captured: PresentationStateDocument) => readonly StateChangeRequest[]
+    >();
+  });
+
+  it('the steps, the actions and the reset (section 3.12)', () => {
+    expectTypeOf<keyof PresentationIo>().toEqualTypeOf<'api' | 'index' | 'identity' | 'clock' | 'sampleNow'>();
+    expectTypeOf<StepName>().toEqualTypeOf<
+      'open_editor' | 'discover_schema' | 'query_state' | 'clear_highlights' | 'close_popups' | 'select_page' | 'set_panels'
+      | 'verify'
+    >();
+    expectTypeOf<StepResult['result']>().toEqualTypeOf<'ok' | 'failed' | 'not_requested' | 'not_supported' | 'not_reached'>();
+    expectTypeOf(presentation.runInitialSteps).toEqualTypeOf<
+      (io: PresentationIo, seg: CompiledSegment) => Promise<InitialState>
+    >();
+    expectTypeOf(presentation.issueAction).toEqualTypeOf<
+      (io: PresentationIo, a: LiveAction, timeoutMs: number) => RunningAction
+    >();
+    expectTypeOf<ActionEnd['kind']>().toEqualTypeOf<'completed' | 'failed' | 'host_error'>();
+    expectTypeOf(presentation.queryState).toEqualTypeOf<(io: PresentationIo) => Promise<PresentationStateDocument | null>>();
+    expectTypeOf(presentation.resetAndRestore).toEqualTypeOf<
+      (io: PresentationIo, captured: PresentationStateDocument | null) => Promise<ResetResult>
+    >();
+  });
+
+  it('the compiled members and the dry run (section 3.10)', () => {
+    expectTypeOf<LiveAction['pageTabs']>().toEqualTypeOf<readonly string[] | undefined>();
+    expectTypeOf<CompiledSegment['entry']['page']>().toEqualTypeOf<
+      { readonly pageId: string; readonly tabs: readonly string[] } | undefined
+    >();
+    expectTypeOf<CompiledSegment['entry']['panels']>().toEqualTypeOf<
+      readonly { readonly elementId: string; readonly expanded: boolean }[] | undefined
+    >();
+    expectTypeOf<CompiledDemo['presentation']>().toEqualTypeOf<ValidatedDemo['presentation']>();
+    expectTypeOf<typeof blockingActions>().toEqualTypeOf<(seg: CompiledSegment) => readonly LiveAction[]>();
+    expectTypeOf<DryRunOutline['segments'][number]['liveActions'][number]['type']>().toEqualTypeOf<
+      'load_preset' | 'select_page' | 'presentation'
+    >();
+  });
+
+  it('failures, verdicts and the second stage 2 (sections 3.11, 3.13)', () => {
+    expectTypeOf<SegmentFailure['contractError']>().toEqualTypeOf<
+      { readonly code: ContractErrorCode; readonly reason?: string } | undefined
+    >();
+    expectTypeOf<SegmentFailure['presentation']>().toEqualTypeOf<
+      { readonly action: string; readonly elementId?: string } | undefined
+    >();
+    expectTypeOf<RetryVerdict>().toEqualTypeOf<'retry' | 'retry_once_per_code' | 'revalidate_then_retry' | 'never'>();
+    expectTypeOf<typeof retryVerdictOf>().toEqualTypeOf<(f: SegmentFailure) => RetryVerdict>();
+    expectTypeOf<NonNullable<RunContext['revalidate']>>().parameters.toEqualTypeOf<[session: SessionHandle]>();
   });
 });

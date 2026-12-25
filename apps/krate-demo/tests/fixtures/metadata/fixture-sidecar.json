@@ -11,7 +11,7 @@
       "vstId": 0,
       "title": "Gain",
       "description": "The output level of the fixture.",
-      "page": "page.main",
+      "page": "main.controls_tab",
       "documentationSectionIds": [
         "output-gain"
       ]
@@ -21,7 +21,7 @@
       "vstId": 1,
       "title": "Bypass",
       "description": "Passes the input through unchanged.",
-      "page": "page.main",
+      "page": "main.controls_tab",
       "documentationSectionIds": [
         "output-bypass"
       ]
@@ -29,15 +29,24 @@
   ],
   "pages": [
     {
-      "id": "page.main",
-      "name": "Main",
+      "id": "main.controls_tab",
+      "name": "Controls",
       "parameterIds": [
         "output.gain",
         "output.bypass"
       ],
-      "description": "The fixture has one page.",
+      "description": "The gain and bypass controls.",
       "documentationSectionIds": [
-        "main-page"
+        "controls-page"
+      ]
+    },
+    {
+      "id": "main.about_tab",
+      "name": "About",
+      "parameterIds": [],
+      "description": "Text about the fixture. It has no parameter.",
+      "documentationSectionIds": [
+        "about-page"
       ]
     }
   ],
@@ -51,7 +60,7 @@
         "output.bypass"
       ],
       "relatedPageIds": [
-        "page.main"
+        "main.controls_tab"
       ],
       "documentationSectionIds": [
         "output"

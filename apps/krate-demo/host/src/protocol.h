@@ -23,11 +23,11 @@ enum class On : std::uint8_t { Ipc, Ui };
 
 struct MethodSpec {
     std::string_view name;
-    On thread;        // where the request's handler (its first step, for the three continuations) runs
+    On thread;        // where the request's handler (its first step, for the continuations) runs
     bool needsPlugin; // refused no_plugin_loaded without a loaded plugin
 };
 
-[[nodiscard]] std::span<const MethodSpec> methodTable() noexcept; // the 26 of PD3, in that order
+[[nodiscard]] std::span<const MethodSpec> methodTable() noexcept; // PD3's 26 in order, then phase 12's 8
 
 struct Request {
     nlohmann::json id;

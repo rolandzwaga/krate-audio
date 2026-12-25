@@ -34,8 +34,14 @@ const SCHEMAS = [
   { file: path.join(CONTRACT_DIR, 'sidecar.schema.json'), id: SIDECAR_ID },
 ];
 
+// What the snapshot's optional `presentation` refs (Phase 12 FR-018): the plugin's own two answers.
+const PRESENTATION_SCHEMA_FILES = ['element', 'get-presentation-capabilities', 'get-presentation-schema']
+  .map((stem) => path.join(CONTRACT_DIR, '..', 'presentation', `${stem}.schema.json`));
+
+// `snapshot` was written before Phase 12 and has no `presentation`; it must stay valid as it is.
 const FIXTURES = {
   snapshot: { file: 'snapshot.json', id: SNAPSHOT_ID },
+  snapshotWithPresentation: { file: 'snapshot-with-presentation.json', id: SNAPSHOT_ID },
   authoring: { file: 'authoring-view.json', id: AUTHORING_ID },
   sidecar: { file: 'sidecar.json', id: SIDECAR_ID },
 };
@@ -217,12 +223,31 @@ function pronunciationRows() {
   });
 }
 
+// The snapshot's `presentation` (Phase 12 FR-018, SC-009): both answers, closed at every level.
+const PRESENTATION_ROWS = [
+  { name: 'no capabilities', pointer: '/presentation/capabilities', remove: true, keyword: 'required',
+    instancePath: '/presentation' },
+  { name: 'no schema', pointer: '/presentation/schema', remove: true, keyword: 'required',
+    instancePath: '/presentation' },
+  { name: 'a third member', pointer: '/presentation/state', value: {}, keyword: 'additionalProperties',
+    instancePath: '/presentation' },
+  { name: 'capabilities without maxHighlights', pointer: '/presentation/capabilities/maxHighlights', remove: true,
+    keyword: 'required', instancePath: '/presentation/capabilities' },
+  { name: 'a schema without elements', pointer: '/presentation/schema/elements', remove: true, keyword: 'required',
+    instancePath: '/presentation/schema' },
+  { name: 'an element with a coordinate', pointer: '/presentation/schema/elements/0/x', value: 12,
+    keyword: 'additionalProperties', instancePath: '/presentation/schema/elements/0' },
+  { name: 'null, no way to say "no API"', pointer: '/presentation', value: null, keyword: 'type',
+    instancePath: '/presentation' },
+].map((row) => ({ ...row, name: `snapshot presentation: ${row.name}`, fixture: 'snapshotWithPresentation' }));
+
 const MUTATIONS = [
   ...plantRows(),
   ...parameterRows('authoring', ''),
   ...parameterRows('snapshot', '/authoring'),
   ...idRows(),
   ...pronunciationRows(),
+  ...PRESENTATION_ROWS,
   { name: 'snapshot: schemaVersion 2', fixture: 'snapshot', pointer: '/schemaVersion', value: 2, keyword: 'const',
     instancePath: '/schemaVersion' },
   { name: 'sidecar: schemaVersion 2', fixture: 'sidecar', pointer: '/schemaVersion', value: 2, keyword: 'const',
@@ -267,7 +292,7 @@ const VALID_VARIANTS = [
 
 // Compiled once, strict: a strict-mode objection to any schema fails the run here, before any fixture.
 const ajv = new Ajv2020({ strict: true, allErrors: true });
-for (const { file } of SCHEMAS) ajv.addSchema(readJson(file));
+for (const file of [...SCHEMAS.map((s) => s.file), ...PRESENTATION_SCHEMA_FILES]) ajv.addSchema(readJson(file));
 const validators = new Map(Object.values(FIXTURES).map(({ id }) => [id, ajv.compile({ $ref: id })]));
 
 function validatorFor(fixtureName) {
@@ -330,6 +355,14 @@ test('the fixtures carry every level SC-003 plants at, and the snapshot\'s autho
   assert.deepEqual(snapshot.authoring, view);
   assert.deepEqual(snapshot.patterns, view.patterns);
   assert.ok(fixture('sidecar').scenarioHints.length > 0, 'sidecar: scenarioHints is empty');
+});
+
+test('the two snapshot fixtures differ in `presentation` only (Phase 12 FR-018)', () => {
+  const { presentation, ...rest } = fixture('snapshotWithPresentation');
+  assert.ok(presentation.schema.elements.length > 0, 'no element');
+  const old = fixture('snapshot');
+  assert.equal('presentation' in old, false);
+  assert.deepEqual(rest, old);
 });
 
 test('the 64- and 65-emoji names are 128 and 130 UTF-16 units (the code-point rows prove what they claim)', () => {

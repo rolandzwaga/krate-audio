@@ -1,0 +1,114 @@
+{
+  "apiVersion": { "major": 1, "minor": 0 },
+  "pluginId": "example_synth",
+  "schemaRevision": 1,
+  "schemaGeneration": 1,
+  "elements": [
+    {
+      "id": "page.main",
+      "type": "tab",
+      "label": "Main",
+      "description": "Shows the main page",
+      "actions": ["select", "highlight", "clear_highlight"],
+      "default": { "selected": true }
+    },
+    {
+      "id": "page.filter",
+      "type": "tab",
+      "label": "Filter",
+      "description": "Shows the filter page",
+      "actions": ["select", "highlight", "clear_highlight"]
+    },
+    {
+      "id": "main.filter_tab",
+      "type": "tab",
+      "label": "Filter controls",
+      "description": "Shows the filter controls on the filter page",
+      "parent": "page.filter",
+      "actions": ["select", "highlight", "clear_highlight"],
+      "default": { "selected": true }
+    },
+    {
+      "id": "filter.cutoff_control",
+      "type": "control",
+      "label": "Cutoff",
+      "parent": "main.filter_tab",
+      "actions": ["highlight", "clear_highlight"],
+      "relatedParameters": ["filter.cutoff"]
+    },
+    {
+      "id": "filter.cutoff_control.tooltip",
+      "type": "tooltip",
+      "label": "Cutoff help",
+      "parent": "filter.cutoff_control",
+      "actions": ["show_tooltip", "hide_tooltip"]
+    },
+    {
+      "id": "osc.wave_popup",
+      "type": "popup",
+      "label": "Wave",
+      "description": "Lists the waveforms",
+      "parent": "page.main",
+      "actions": ["open", "close", "highlight", "clear_highlight"],
+      "relatedParameters": ["osc.wave"]
+    },
+    {
+      "id": "env.envelope_panel",
+      "type": "panel",
+      "label": "Envelope",
+      "description": "Holds the envelope controls",
+      "parent": "page.main",
+      "actions": ["open", "close", "expand", "collapse", "highlight", "clear_highlight"],
+      "default": { "expanded": false }
+    },
+    {
+      "id": "env.attack_control",
+      "type": "control",
+      "label": "Attack",
+      "parent": "env.envelope_panel",
+      "actions": ["highlight", "clear_highlight"],
+      "relatedParameters": ["env.attack"]
+    },
+    {
+      "id": "main.voice_scroll",
+      "type": "scroll_container",
+      "label": "Voice settings",
+      "parent": "page.main",
+      "actions": ["highlight", "clear_highlight"]
+    },
+    {
+      "id": "main.voice_region",
+      "type": "region",
+      "label": "Voice",
+      "description": "The octave and voice mode area",
+      "parent": "main.voice_scroll",
+      "actions": ["highlight", "clear_highlight", "scroll_to"],
+      "relatedParameters": ["osc.octave", "voice.mode"]
+    }
+  ],
+  "actionTypes": [
+    "select",
+    "open",
+    "close",
+    "expand",
+    "collapse",
+    "highlight",
+    "clear_highlight",
+    "show_tooltip",
+    "hide_tooltip",
+    "scroll_to"
+  ],
+  "capabilities": [
+    "tab_selection",
+    "popup_control",
+    "panel_expansion",
+    "highlighting",
+    "tooltip_control",
+    "scroll_to_element",
+    "state_inspection",
+    "state_restoration",
+    "async_completion",
+    "event_notifications"
+  ],
+  "highlightStyles": ["demo_focus"]
+}

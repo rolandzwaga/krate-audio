@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "Back to the start",
+  "targetDurationMs": 2500,
+  "segments": [
+    {
+      "id": "back",
+      "title": "Back to the start",
+      "purpose": "Show the About page, then bring the editor back to its start.",
+      "documentationReferences": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "select_page", "pageId": "main.about_tab" },
+        { "type": "wait", "durationMs": 1500 },
+        { "type": "presentation", "action": "reset_presentation_state" },
+        { "type": "wait", "durationMs": 1000 }
+      ],
+      "narrationSegmentId": "back_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "back_voice",
+      "demoSegmentId": "back",
+      "text": "From the About page, back to the Controls page.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }]
+    }
+  ]
+}

@@ -19,6 +19,7 @@ export function createAuthoringPackExporter(): AuthoringPackExporter {
 }
 
 export type { BuildPackInput, PackFile } from './build-pack.ts';
+export type { AuthoringCatalog, CatalogElement } from './catalog.ts';
 export type { ExportPackOptions, ExportPackResult, PackFileFacts } from './export.ts';
 export { PackError } from './errors.ts';
 export type { PackErrorCode } from './errors.ts';

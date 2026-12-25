@@ -1,8 +1,9 @@
 // The attempt cleanup (specs/krate-demo-phase10/spec.md FR-042, FR-043, FR-050, FR-051; plan section 3.8, PD18;
 // tasks.md correction 15: `TakeHandle`). `fireClearAndPanic` puts `schedule.clear` and `transport.panic` on the wire in
-// one event-loop turn; `cleanupAttempt` then ends the capture, stops the loop, closes the editor and verifies the reset,
-// aborting the session at the first failed step. It adds no wait of its own: the recorder quit and the loop stop happen
-// inside `capture.abort`, bounded by the controller's `quitGraceMs` (FR-051).
+// one event-loop turn; `cleanupAttempt` then ends the capture, stops the loop, resets the presentation state
+// (specs/krate-demo-phase12/spec.md FR-048), closes the editor and verifies the reset, aborting the session at the first
+// failed step. It adds no wait of its own: the recorder quit and the loop stop happen inside `capture.abort`, bounded by
+// the controller's `quitGraceMs` (FR-051), and the presentation reset has its own limit (presentation.ts).
 
 import { createHash } from 'node:crypto';
 
@@ -10,20 +11,38 @@ import { CaptureRefusal } from '../capture/errors.ts';
 import type { Clock } from '../host/clock.ts';
 import { HostAdapterError } from '../host/errors.ts';
 import type { HostAdapter } from '../host/index.ts';
+import type { PresentationStateDocument } from '../host/presentation-types.ts';
 import type { StateBlob } from '../host/types.ts';
+import { resetAndRestore } from './presentation.ts';
+import type { PresentationIo } from './presentation.ts';
 import type { RunContext, SessionHandle } from './segment.ts';
 
 export type CleanupStepName = 'scheduleCleared' | 'notesReleased' | 'captureStopped' | 'processStopped'
   | 'editorClosed' | 'stateReset';
 export interface CleanupStepResult { readonly result: 'ok' | 'failed' | 'skipped' | 'not_applicable';
   readonly at: string | null; readonly detail?: string }
-export type CleanupRecord = Readonly<Record<CleanupStepName, CleanupStepResult>> & { readonly presentationReset: 'not_applicable' };
+/** `presentationReset` is the constant when no Presentation API was in use (specs/krate-demo-phase12/plan.md PD14). */
+export type CleanupRecord = Readonly<Record<CleanupStepName, CleanupStepResult>>
+  & { readonly presentationReset: 'not_applicable' | CleanupStepResult };
+
+/** The Presentation API of one attempt: what its reset needs, and what it gave. */
+export interface TakePresentation {
+  readonly io: PresentationIo;
+  /** The state before the attempt changed anything, which the reset brings back; null when it was not queried. */
+  captured: PresentationStateDocument | null;
+  /** Null until the reset has run. */
+  reset: CleanupStepResult | null;
+  /** The state after the reset; null when it was not queried. */
+  restored: PresentationStateDocument | null;
+}
 
 /** What the attempt had reached when cleanup started. */
 export interface TakeHandle {
   readonly captureStarted: boolean;
   readonly editorOpen: boolean;
   readonly hostFailed: boolean;
+  /** Absent without the Presentation API, and outside an attempt. */
+  readonly presentation?: TakePresentation;
 }
 
 const SKIPPED: CleanupStepResult = { result: 'skipped', at: null };
@@ -82,16 +101,35 @@ async function stopCapture(ctx: RunContext, reason: string): Promise<string> {
 }
 
 /**
+ * Resets the presentation state and restores the captured one, once per attempt: after a completed take the attempt calls
+ * it, after any other end `cleanupAttempt` does (specs/krate-demo-phase12/spec.md FR-048). Without an open editor it is
+ * `skipped`. It never rejects. The detail carries no duration: a completed attempt's log has it, and two logs of the same
+ * run must compare equal.
+ */
+export async function resetPresentation(p: TakePresentation, editorOpen: boolean): Promise<CleanupStepResult> {
+  if (p.reset !== null) return p.reset;
+  if (!editorOpen) return SKIPPED;
+  const { result, detail, restoredState } = await resetAndRestore(p.io, p.captured);
+  p.restored = restoredState;
+  p.reset = { result, at: new Date().toISOString(), ...(detail === undefined ? {} : { detail }) };
+  return p.reset;
+}
+
+/**
  * FR-042 steps 1 to 6 after a failed, aborted or paused take (`early` is the hook's `fireClearAndPanic`, when it
- * fired). The first failed step aborts the session (`host.abort`, outcome `killed`) and the later steps are `skipped`.
- * After `host_failed` the session has ended: nothing is sent to it, only step 3 runs. On return FR-043 holds:
- * `sessionEnded`, or steps 4 to 6 `ok` with the reset's hash equal to the session's baseline.
+ * fired), with the presentation reset between steps 4 and 5. The first failed step aborts the session (`host.abort`,
+ * outcome `killed`) and the later steps are `skipped`. After `host_failed` the session has ended: nothing is sent to
+ * it, only step 3 runs. On return FR-043 holds: `sessionEnded`, or steps 4 to 6 `ok` with the reset's hash equal
+ * to the session's baseline.
  */
 export async function cleanupAttempt(ctx: RunContext, session: SessionHandle, take: TakeHandle,
   early: Promise<{ cleared: CleanupStepResult; released: CleanupStepResult }> | null,
   reason: string): Promise<{ record: CleanupRecord; sessionEnded: boolean }> {
   const { clock } = ctx.deps;
   const { host } = session;
+  const p = take.presentation;
+  const presentationReset = (): CleanupRecord['presentationReset'] =>
+    (p === undefined ? 'not_applicable' : p.reset ?? SKIPPED);
 
   if (take.hostFailed) {
     const captureStopped = await step(clock, () => stopCapture(ctx, reason), (d) => d);
@@ -99,7 +137,7 @@ export async function cleanupAttempt(ctx: RunContext, session: SessionHandle, ta
     return {
       record: { scheduleCleared: NOT_APPLICABLE, notesReleased: NOT_APPLICABLE, captureStopped,
         processStopped: NOT_APPLICABLE, editorClosed: NOT_APPLICABLE, stateReset: NOT_APPLICABLE,
-        presentationReset: 'not_applicable' },
+        presentationReset: presentationReset() },
       sessionEnded: true,
     };
   }
@@ -107,13 +145,14 @@ export async function cleanupAttempt(ctx: RunContext, session: SessionHandle, ta
   const { cleared, released } = await (early ?? fireClearAndPanic(host, clock));
   const results: Record<CleanupStepName, CleanupStepResult> = { scheduleCleared: cleared, notesReleased: released,
     captureStopped: SKIPPED, processStopped: SKIPPED, editorClosed: SKIPPED, stateReset: SKIPPED };
-  const later: readonly [CleanupStepName, () => Promise<CleanupStepResult>][] = [
+  const later: readonly [CleanupStepName | 'presentationReset', () => Promise<CleanupStepResult>][] = [
     ['captureStopped', () => step(clock, () => stopCapture(ctx, reason), (d) => d)],
     ['processStopped', () => step(clock, async () => {
       if (!(await host.stats()).processing) return 'the loop was not running';
       await host.stop();
       return 'stopped the loop';
     }, (d) => d)],
+    ['presentationReset', () => (p === undefined ? Promise.resolve(NOT_APPLICABLE) : resetPresentation(p, take.editorOpen))],
     ['editorClosed', () => step(clock, async () => {
       if (!take.editorOpen) return 'the editor was not open';
       await host.presentation.closeEditor();
@@ -129,13 +168,13 @@ export async function cleanupAttempt(ctx: RunContext, session: SessionHandle, ta
     }, (d) => d)],
   ];
 
-  let failed: CleanupStepName | null = null;
+  let failed: CleanupStepName | 'presentationReset' | null = null;
   if (cleared.result === 'failed') failed = 'scheduleCleared';
   else if (released.result === 'failed') failed = 'notesReleased';
   for (const [name, runStep] of later) {
     if (failed !== null) break;
     const result = await runStep();
-    results[name] = result;
+    if (name !== 'presentationReset') results[name] = result; // that one is kept in `p`
     if (result.result === 'failed') failed = name;
   }
 
@@ -143,5 +182,5 @@ export async function cleanupAttempt(ctx: RunContext, session: SessionHandle, ta
     await host.abort(`cleanup step ${failed} failed (${reason})`);
     session.ended = true;
   }
-  return { record: { ...results, presentationReset: 'not_applicable' }, sessionEnded: failed !== null };
+  return { record: { ...results, presentationReset: presentationReset() }, sessionEnded: failed !== null };
 }

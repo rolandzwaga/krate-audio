@@ -122,6 +122,8 @@ describe('SC-026 entry', () => {
     for (const s of none.compiled.segments) {
       expect(s.entry).toEqual({ parameters: [] });
       expect('presetId' in s.entry).toBe(false);
+      // krate-demo-phase12 FR-022: no member for what the file does not name.
+      expect('page' in s.entry || 'panels' in s.entry).toBe(false);
     }
 
     const entry = { presetId: 'preset.pad.wide', parameters: [{ parameterId: 'filter.cutoff', value: 0.3 }] };
@@ -315,6 +317,9 @@ describe('SC-012 the Profundum fixture compiled', () => {
     const seen = { ramps: 0, runTimeRamps: 0, sweeps: 0, notes: 0, markers: 0, liveActions: 0 };
     for (const s of compiled.segments) {
       expect(s.durationSamples).toBe(at48k(s.durationMs));
+      // krate-demo-phase12 T062: a file without presentation actions gets none of their members.
+      expect('page' in s.entry || 'panels' in s.entry, s.id).toBe(false);
+      for (const a of s.liveActions) expect('pageTabs' in a, a.path).toBe(false);
 
       // Every action and marker position.
       for (const a of s.liveActions) {

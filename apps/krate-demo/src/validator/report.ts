@@ -8,6 +8,7 @@ import type { RunConfiguration } from './host-profile.ts';
 import { LIMITS } from './limits.ts';
 import type { Limits } from './limits.ts';
 import { comparePointers, pointer } from './pointer.ts';
+import type { PresentationSchemaIdentity } from './presentation-intake.ts';
 import type { ResolvedAction, ResolvedSegment } from './timeline.ts';
 import type { ActionType, DemoFile, DemoFileAction } from './types.ts';
 
@@ -23,6 +24,8 @@ export interface ValidationReport {
   readonly demoFile: { readonly sha256: string; readonly bytes: number };
   readonly snapshot: { readonly sha256: string; readonly pluginId: string; readonly pluginVersion: string };
   readonly pluginBuild: { readonly pluginVersion: string; readonly bundleSha256: string };
+  /** The accepted presentation schema the file was checked against; absent without one (krate-demo-phase12 FR-029). */
+  readonly presentationSchema?: PresentationSchemaIdentity;
   readonly limits: Limits; readonly runConfiguration: RunConfiguration;
   readonly outline: readonly OutlineSegment[]; readonly findings: readonly Finding[]; readonly omittedFindings: number;
   readonly reviewItems: readonly ReviewItem[];
@@ -46,6 +49,7 @@ export function buildReport(
     demoFile: parts.demoFile,
     snapshot: parts.snapshot,
     pluginBuild: parts.pluginBuild,
+    ...(parts.presentationSchema === undefined ? {} : { presentationSchema: parts.presentationSchema }),
     limits: parts.limits,
     runConfiguration: parts.runConfiguration,
     outline: parts.outline,

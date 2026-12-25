@@ -1,6 +1,7 @@
 // The generator (specs/krate-demo-phase6/plan.md section 3.16; FR-020 to FR-039, FR-050): sidecar, patterns, presets,
 // the dump session, the join, the sampling session, the snapshot and the report. It writes nothing itself: the two
-// host sessions write their records and host logs in `<workDir>/dump` and `<workDir>/sampling` (FR-020).
+// host sessions write their records and host logs in `<workDir>/dump` and `<workDir>/sampling` (FR-020). Phase 12 adds the
+// plugin's presentation schema, asked for in the dump session (specs/krate-demo-phase12/plan.md section 3.7).
 
 import * as path from 'node:path';
 
@@ -14,6 +15,7 @@ import type {
   ParameterIdMap,
   PluginInfo,
 } from '../host/index.ts';
+import type { RefusedAnswer } from '../host/errors.ts';
 import type { HostLauncher } from '../host/launcher.ts';
 import type { SeedFile, VstParamId } from '../host/types.ts';
 import { bundleSha256 } from './bundle-hash.ts';
@@ -24,6 +26,9 @@ import type { DriftFinding } from './errors.ts';
 import { joinParameters } from './join.ts';
 import type { JoinedParameter } from './join.ts';
 import { loadPatterns } from './patterns.ts';
+import { presentationProblems } from './presentation-check.ts';
+import { schemaRefusal } from './presentation-refusal.ts';
+import type { Problem } from './presentation-refusal.ts';
 import { joinPresets, listPresetFiles } from './presets.ts';
 import { checkIdentifiers, checkReferences } from './references.ts';
 import { validateAuthoringViewShape, validateSnapshotShape } from './schemas.ts';
@@ -37,7 +42,9 @@ import type {
   DemoParameter,
   DisplayFormat,
   ParameterType,
+  Sidecar,
   Snapshot,
+  SnapshotPresentation,
 } from './types.ts';
 
 export interface GenerateOptions {
@@ -115,15 +122,63 @@ function classMismatch(detail: string, data?: Record<string, unknown>): Metadata
   return new MetadataError('class_mismatch', formatDrift([finding]).trimEnd(), { findings: [finding], ...data });
 }
 
+/** FR-019 of Phase 12: one line per problem. */
+function presentationSchemaInvalid(problems: readonly Problem[]): MetadataError {
+  return new MetadataError(
+    'presentation_schema_invalid',
+    `the plugin's presentation schema cannot be stored:\n${problems.map((p) => `  ${p.text}`).join('\n')}`,
+    { problems },
+  );
+}
+
+/**
+ * The host connection checks every answer against the contract, so it refuses a malformed schema first, by its place in the
+ * message. This says it as FR-019 does, with the element; undefined when `error` is about anything else.
+ */
+function malformedSchema(error: unknown, pluginId: string): MetadataError | undefined {
+  if (!(error instanceof HostAdapterError) || error.name_ !== 'host_protocol_violation') return undefined;
+  const refused = (error.data as { readonly refusedAnswer?: RefusedAnswer } | undefined)?.refusedAnswer;
+  if (refused?.method !== 'presentation.getSchema') return undefined;
+  const response = (refused.result as { readonly response?: unknown } | null)?.response;
+  const problem = response === undefined ? undefined : schemaRefusal(response, pluginId);
+  return problem === undefined ? undefined : presentationSchemaInvalid([problem]);
+}
+
+/**
+ * The plugin's own two answers, unchanged; undefined when it has no Presentation API of a major this host knows (Phase 12
+ * FR-018). Neither needs an editor. An answer that is a contract error says nothing to store, so it is a host error, as
+ * `getCapabilities` makes of its own.
+ */
+async function presentationOf(session: HostAdapter, pluginId: string): Promise<SnapshotPresentation | undefined> {
+  const api = session.presentationApi;
+  const answer = await api.getCapabilities();
+  if (!answer.supported) return undefined;
+  const schema = await api.getSchema().catch((error: unknown) => {
+    throw malformedSchema(error, pluginId) ?? error;
+  });
+  if (!schema.ok) {
+    const { code, message } = schema.error;
+    throw new HostAdapterError(
+      'presentation_transport_failed',
+      `presentation.getSchema: the plugin answered ${code}: ${message}`,
+      { contractError: schema.error },
+    );
+  }
+  return { capabilities: answer.capabilities, schema: schema.value };
+}
+
+interface DumpSession {
+  readonly dump: readonly ParameterDumpEntry[];
+  readonly info: PluginInfo;
+  readonly presentation: SnapshotPresentation | undefined;
+}
+
 /** Step 2: the dump session. A `class_not_found` from its open becomes `class_mismatch`; every other error passes. */
-async function dumpSession(
-  options: GenerateOptions,
-  classId: string,
-): Promise<{ readonly dump: readonly ParameterDumpEntry[]; readonly info: PluginInfo }> {
+async function dumpSession(options: GenerateOptions, { id, classId }: Sidecar['plugin']): Promise<DumpSession> {
   try {
     return await inSession(sessionOptions(options, classId, { entries: [] }, 'dump'), async (session) => {
       const dump = await session.listParameters();
-      return { dump, info: session.pluginInfo() };
+      return { dump, info: session.pluginInfo(), presentation: await presentationOf(session, id) };
     });
   } catch (error: unknown) {
     if (error instanceof HostAdapterError && error.name_ === 'class_not_found') {
@@ -243,7 +298,7 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
   const classId = sidecar.plugin.classId;
 
   // Steps 2 and 3.
-  const { dump, info } = await dumpSession(options, classId);
+  const { dump, info, presentation } = await dumpSession(options, sidecar.plugin);
   const { classInfo } = info;
   if (classInfo.classId !== classId) throw classMismatch(`sidecar ${classId}; loaded ${classInfo.classId}`);
 
@@ -311,7 +366,7 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
   };
 
   // Step 9.
-  const snapshot = buildSnapshot({
+  const withoutPresentation = buildSnapshot({
     plugin: {
       id: sidecar.plugin.id,
       name: classInfo.name,
@@ -326,6 +381,14 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
     adapter,
     patterns: patterns.patterns,
   });
+  if (presentation !== undefined) {
+    const problems = presentationProblems(presentation, withoutPresentation);
+    if (problems.length > 0) {
+      throw presentationSchemaInvalid(problems);
+    }
+  }
+  const snapshot: Snapshot =
+    presentation === undefined ? withoutPresentation : { ...withoutPresentation, presentation };
   const issues = validateSnapshotShape(snapshot);
   if (issues.length > 0) {
     throw new MetadataError('snapshot_invalid', `the generated snapshot fails its schema:\n${issueLines(issues)}`, {

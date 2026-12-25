@@ -1,0 +1,4 @@
+{
+  "presentationSchema": "example/presentation/schema.json",
+  "presentationCapabilities": "example/presentation/capabilities.json"
+}

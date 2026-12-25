@@ -54,3 +54,5 @@ apps/krate-demo/host/tests/data/slate-pattern-golden.json text eol=lf
 apps/krate-demo/tests/fixtures/metadata/init-manifest.phase4.json text eol=lf
 # The expected narration scripts are compared byte for byte (Krate Demo Phase 14, plan section 8.1).
 apps/krate-demo/tests/fixtures/narration/** text eol=lf
+# A metadata snapshot records the SHA-256 of each pattern file's bytes (Krate Demo Phase 12, T040).
+apps/krate-demo/patterns/** text eol=lf

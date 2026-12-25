@@ -40,7 +40,8 @@ using Clock = std::chrono::steady_clock;
 namespace Limits = Presentation::PresentationLimits;
 
 // ------------------------------------------------------------------------------
-// The element table (FR-004, FR-005; plan §3.4 for the probe build)
+// The element table (FR-004, FR-005; plan §3.4 for the probe build; specs/krate-demo-phase12 plan §3.15 for the panel
+// and the scroll container)
 // ------------------------------------------------------------------------------
 
 constexpr std::string_view kControlsTab = "main.controls_tab";
@@ -48,22 +49,26 @@ constexpr std::string_view kAboutTab = "main.about_tab";
 constexpr std::string_view kModePopup = "controls.mode_popup";
 constexpr std::string_view kGainControl = "controls.gain_control";
 constexpr std::string_view kGainTooltip = "controls.gain_control.tooltip";
+constexpr std::string_view kTonePanel = "controls.tone_panel";
+constexpr std::string_view kScrollArea = "about.scroll_area";
+constexpr std::string_view kNotesRegion = "about.notes_region";
 
 #ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS   // the probe variant only (FR-103)
 constexpr std::string_view kProbeNativePopup = "probe.native_popup";
 constexpr std::string_view kProbeGenericPopup = "probe.generic_popup";
-constexpr std::string_view kPluginId = "krate_demo_fixture_probe";
+constexpr std::string_view kPluginId = "fixture_probe";
 #else
-constexpr std::string_view kPluginId = "krate_demo_fixture";
+constexpr std::string_view kPluginId = "fixture";
 #endif
 constexpr std::string_view kDefaultStyle = "demo_focus";
 constexpr std::int64_t kSchemaGeneration = 1;
-// Every element that allows highlight can be highlighted at once: two tabs, the popup and the gain control.
+// Fewer than the elements that allow highlight (seven, nine in the probe build), so the limit can be reached.
 constexpr std::int64_t kMaxHighlights = 4;
 // Notes are pruned (those whose tracker record is gone) once this many are kept; the tracker keeps at most 512.
 constexpr std::size_t kNotesPruneAt = 1024;
 // Operations failed in their own response whose terminal event waits for the next drain.
 constexpr std::size_t kMaxDeferredTerminal = 1024;
+constexpr bool kPanelDefaultExpanded = false;
 
 struct ElementSpec {
     std::string_view id;
@@ -76,7 +81,8 @@ struct ElementSpec {
     std::string_view relatedParameter;       // empty: none
 };
 
-// Per type, exactly the actions its row allows minus scroll_to (FR-005; plan §7.1 SchemaValidatesAgainstHelpers).
+// The actions an element advertises, in add. §4.3 order: for the tabs, the popups, the control and the tooltip exactly
+// what the type's row allows minus scroll_to (FR-005; plan §7.1 SchemaValidatesAgainstHelpers).
 constexpr std::array<ActionType, 4> kTabActions{ActionType::Select, ActionType::Highlight, ActionType::ClearHighlight,
                                                 ActionType::Select};
 constexpr std::array<ActionType, 4> kPopupActions{ActionType::Open, ActionType::Close, ActionType::Highlight,
@@ -85,14 +91,23 @@ constexpr std::array<ActionType, 4> kControlActions{ActionType::Highlight, Actio
                                                     ActionType::Highlight, ActionType::Highlight};
 constexpr std::array<ActionType, 4> kTooltipActions{ActionType::ShowTooltip, ActionType::HideTooltip,
                                                     ActionType::ShowTooltip, ActionType::ShowTooltip};
+constexpr std::array<ActionType, 4> kPanelActions{ActionType::Expand, ActionType::Collapse, ActionType::Highlight,
+                                                  ActionType::ClearHighlight};
+constexpr std::array<ActionType, 4> kScrollAreaActions{ActionType::Highlight, ActionType::ClearHighlight,
+                                                       ActionType::Highlight, ActionType::Highlight};
+constexpr std::array<ActionType, 4> kRegionActions{ActionType::Highlight, ActionType::ClearHighlight,
+                                                   ActionType::ScrollTo, ActionType::Highlight};
 
 // Schema order (PD6); a parent always precedes its children.
 constexpr std::array kElements{
     ElementSpec{.id = kControlsTab, .type = ElementType::Tab, .label = "Controls", .parent = {}, .actions = kTabActions, .actionCount = 3, .defaultSelected = true, .relatedParameter = {}},
     ElementSpec{.id = kAboutTab, .type = ElementType::Tab, .label = "About", .parent = {}, .actions = kTabActions, .actionCount = 3, .defaultSelected = false, .relatedParameter = {}},
     ElementSpec{.id = kModePopup, .type = ElementType::Popup, .label = "Mode", .parent = kControlsTab, .actions = kPopupActions, .actionCount = 4, .defaultSelected = false, .relatedParameter = {}},
-    ElementSpec{.id = kGainControl, .type = ElementType::Control, .label = "Gain", .parent = kControlsTab, .actions = kControlActions, .actionCount = 2, .defaultSelected = false, .relatedParameter = "gain"},
+    ElementSpec{.id = kGainControl, .type = ElementType::Control, .label = "Gain", .parent = kControlsTab, .actions = kControlActions, .actionCount = 2, .defaultSelected = false, .relatedParameter = "output.gain"},
     ElementSpec{.id = kGainTooltip, .type = ElementType::Tooltip, .label = "Gain tooltip", .parent = kGainControl, .actions = kTooltipActions, .actionCount = 2, .defaultSelected = false, .relatedParameter = {}},
+    ElementSpec{.id = kTonePanel, .type = ElementType::Panel, .label = "Tone", .parent = kControlsTab, .actions = kPanelActions, .actionCount = 4, .defaultSelected = false, .relatedParameter = {}},
+    ElementSpec{.id = kScrollArea, .type = ElementType::ScrollContainer, .label = "About text", .parent = kAboutTab, .actions = kScrollAreaActions, .actionCount = 2, .defaultSelected = false, .relatedParameter = {}},
+    ElementSpec{.id = kNotesRegion, .type = ElementType::Region, .label = "Notes", .parent = kScrollArea, .actions = kRegionActions, .actionCount = 3, .defaultSelected = false, .relatedParameter = {}},
 #ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS
     ElementSpec{kProbeNativePopup, ElementType::Popup, "Native menu probe", kControlsTab, kPopupActions, 4, false, {}},
     ElementSpec{kProbeGenericPopup, ElementType::Popup, "Generic menu probe", kControlsTab, kPopupActions, 4, false,
@@ -177,13 +192,14 @@ void closePopupIn(FixtureViewHost& host, std::size_t index) {
 #endif
 }
 
-// Does a set_presentation_state property apply to the type (presentation-api.md "State")?
+// Does a set_presentation_state property apply to the type (presentation-api.md "State")? Open: popups only, never a
+// panel, whose one state is expanded ("Element types", Q2).
 [[nodiscard]] bool propertyApplies(ElementType type, StateProperty property) noexcept {
     switch (property) {
     case StateProperty::Selected:
         return type == ElementType::Tab;
     case StateProperty::Open:
-        return type == ElementType::Popup || type == ElementType::Panel;
+        return type == ElementType::Popup;
     case StateProperty::Expanded:
         return type == ElementType::Panel || type == ElementType::Section;
     case StateProperty::Highlighted:
@@ -211,7 +227,7 @@ void closePopupIn(FixtureViewHost& host, std::size_t index) {
     return ActionType::Select;
 }
 
-// The property and value a perform action sets.
+// The property and value a perform action sets. scroll_to sets none: applyEntry handles it before it asks.
 [[nodiscard]] std::pair<StateProperty, bool> changeForAction(ActionType action) noexcept {
     switch (action) {
     case ActionType::Select:
@@ -235,7 +251,7 @@ void closePopupIn(FixtureViewHost& host, std::size_t index) {
     case ActionType::ScrollTo:
         break;
     }
-    return {StateProperty::Expanded, true};   // never advertised: refused at step 5 before it is applied
+    return {StateProperty::Expanded, true};   // never reached (above)
 }
 
 // ------------------------------------------------------------------------------
@@ -245,9 +261,9 @@ void closePopupIn(FixtureViewHost& host, std::size_t index) {
 [[nodiscard]] constexpr CapabilitySet fixtureCapabilities() noexcept {
     CapabilitySet set;
     for (const Capability capability :
-         {Capability::TabSelection, Capability::PopupControl, Capability::Highlighting, Capability::TooltipControl,
-          Capability::StateInspection, Capability::StateRestoration, Capability::AsyncCompletion,
-          Capability::EventNotifications})
+         {Capability::TabSelection, Capability::PopupControl, Capability::PanelExpansion, Capability::Highlighting,
+          Capability::TooltipControl, Capability::ScrollToElement, Capability::StateInspection,
+          Capability::StateRestoration, Capability::AsyncCompletion, Capability::EventNotifications})
         set.addCapability(capability);
     return set;
 }
@@ -275,6 +291,10 @@ void closePopupIn(FixtureViewHost& host, std::size_t index) {
         if (spec.type == ElementType::Tab) {
             Presentation::ElementDefault defaults;
             defaults.selected = spec.defaultSelected;
+            definition.defaultState = defaults;
+        } else if (spec.type == ElementType::Panel) {
+            Presentation::ElementDefault defaults;
+            defaults.expanded = kPanelDefaultExpanded;
             definition.defaultState = defaults;
         }
         schema.elements.push_back(std::move(definition));
@@ -390,7 +410,12 @@ void closePopupIn(FixtureViewHost& host, std::size_t index) {
     if (a.highlighted.has_value() &&
         (a.highlighted->style != b.highlighted->style || a.highlighted->persistent != b.highlighted->persistent))
         return false;
-    return a.scrollFraction.has_value() == b.scrollFraction.has_value();
+    if (a.scrollFraction.has_value() != b.scrollFraction.has_value())
+        return false;
+    // By value: a scroll is a state change of its container (specs/krate-demo-phase12 plan §3.15). Both sides are the
+    // view's own position, so an unmoved view compares equal.
+    return !a.scrollFraction.has_value() || (a.scrollFraction->vertical == b.scrollFraction->vertical &&
+                                             a.scrollFraction->horizontal == b.scrollFraction->horizontal);
 }
 
 // Contract emission rules 1 and 2 for one changed element.
@@ -1020,6 +1045,12 @@ Presentation::PresentationState FixtureProvider::buildState(const FixtureViewSta
         case ElementType::Tooltip:
             element.tooltipVisible = views.tooltipShown;
             break;
+        case ElementType::Panel:
+            element.expanded = views.panelExpanded;
+            break;
+        case ElementType::ScrollContainer:   // its content is as wide as its view: no horizontal scroll range
+            element.scrollFraction = Presentation::ScrollFraction{.vertical = views.scrollVertical, .horizontal = 0.0};
+            break;
         default:
             break;
         }
@@ -1223,6 +1254,8 @@ void FixtureProvider::applyEntry(const FixtureQueuedOperation& entry) {
         } else if (seams_.failApplyOn.has_value() && *seams_.failApplyOn == action->elementId) {
             error = elementError(ErrorCode::ActionExecutionFailed, "the apply failed", action->elementId,
                                  action->action);
+        } else if (action->action == ActionType::ScrollTo) {
+            scrollRegionIntoView(events, id);   // only about.notes_region advertises it (step 5)
         } else {
             const auto [property, value] = changeForAction(action->action);
             std::string style(kDefaultStyle);
@@ -1282,7 +1315,8 @@ void FixtureProvider::applyEntry(const FixtureQueuedOperation& entry) {
             clearHighlightOf(i, events, id);
         highlights_.clear();
     } else {
-        // DS5: every popup closed, every tooltip hidden, every highlight cleared, each tab group at its default.
+        // DS5: every popup closed, every tooltip hidden, every highlight cleared, the panel at its default, the scroll
+        // container at its start, each tab group at its default.
         for (std::size_t i = 0; i < kElementCount; ++i) {
             if (kElements[i].type == ElementType::Popup)
                 (void)setPopupOpen(i, false, events, id);
@@ -1292,6 +1326,8 @@ void FixtureProvider::applyEntry(const FixtureQueuedOperation& entry) {
         for (std::size_t i = 0; i < kElementCount; ++i)
             clearHighlightOf(i, events, id);
         highlights_.clear();
+        setPanelExpanded(kPanelDefaultExpanded, events, id);
+        resetScroll(events, id);
         (void)selectTab(kDefaultTab, events, id);
     }
 
@@ -1323,7 +1359,8 @@ FixtureProvider::applyProperty(std::size_t index, StateProperty property, bool v
     case StateProperty::TooltipVisible:
         return setTooltipVisible(index, value, events, id);
     case StateProperty::Expanded:
-        break;
+        setPanelExpanded(value, events, id);
+        return std::nullopt;
     }
     return makeError(ErrorCode::InvalidActionArguments, "the property does not apply to the element");
 }
@@ -1405,6 +1442,30 @@ FixtureProvider::setTooltipVisible(std::size_t index, bool visible, EventList& e
         views_.hideTooltip();
     step(events, id);
     return std::nullopt;
+}
+
+// The fixture has one panel (specs/krate-demo-phase12 plan §3.15).
+void FixtureProvider::setPanelExpanded(bool expanded, EventList& events,
+                                       std::optional<Presentation::OperationId> id) {
+    if (views_.readViews().panelExpanded == expanded)
+        return;   // no-op success (FR-039)
+    views_.setPanelExpanded(expanded);
+    step(events, id);
+}
+
+// The fixture has one scroll container with one region in it (specs/krate-demo-phase12 plan §3.15).
+void FixtureProvider::scrollRegionIntoView(EventList& events, std::optional<Presentation::OperationId> id) {
+    if (views_.readViews().regionInView)
+        return;   // no-op success (FR-039)
+    views_.scrollRegionIntoView();
+    step(events, id);
+}
+
+void FixtureProvider::resetScroll(EventList& events, std::optional<Presentation::OperationId> id) {
+    if (views_.readViews().scrollVertical == 0.0)
+        return;   // no-op success (FR-039)
+    views_.resetScroll();
+    step(events, id);
 }
 
 std::optional<Presentation::PresentationError>

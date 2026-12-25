@@ -1,4 +1,7 @@
 {
+  "element-default-unknown-member.json": [["additionalProperties","/elements/0/default"]],
+  "element-label-for-name.json": [["additionalProperties","/elements/0"],["required","/elements/0"]],
+  "max-highlights-zero.json": [["minimum","/maxHighlights"]],
   "missing-actions.json": [["required",""]],
   "missing-features.json": [["required",""]],
   "missing-formatVersion.json": [["required",""]],
@@ -29,6 +32,7 @@
   "planted-width-parameter.json": [["additionalProperties","/parameters/0"]],
   "planted-width-preset.json": [["additionalProperties","/presets/0"]],
   "planted-width-top.json": [["additionalProperties",""]],
+  "planted-x-element.json": [["additionalProperties","/elements/0"]],
   "planted-x-parameter.json": [["additionalProperties","/parameters/0"]],
   "planted-x-preset.json": [["additionalProperties","/presets/0"]],
   "planted-x-top.json": [["additionalProperties",""]],

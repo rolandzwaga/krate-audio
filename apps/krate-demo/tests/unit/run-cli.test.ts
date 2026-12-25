@@ -17,6 +17,7 @@ import {
 } from '../../src/cli/run-command.ts';
 import { RUN_USAGE } from '../../src/cli/usage.ts';
 import { systemClock } from '../../src/host/clock.ts';
+import type { LoggedFinding } from '../../src/engine/execution-log.ts';
 import type { DryRunOutline } from '../../src/engine/index.ts';
 import { parseRunEvent, readRunRecord } from '../../src/engine/jobs.ts';
 import type { RunEvent, RunRecord } from '../../src/engine/jobs.ts';
@@ -277,6 +278,37 @@ describe('the run report and the progress lines (FR-063, SC-018, SC-021)', () =>
     // The fixture is a record the engine could write.
     expect(readRunRecord(JSON.stringify(REPORT_RECORD))).toEqual(REPORT_RECORD);
     expect(renderRunReport(REPORT_RECORD)).toBe(PINNED_REPORT);
+  });
+
+  // specs/krate-demo-phase12/spec.md FR-051: the user pastes the report back to the file's author.
+  it('a finding of a failed presentation action or initial step has its action, element and error code', () => {
+    const report = (finding: Partial<LoggedFinding>): string => {
+      const record = { ...REPORT_RECORD, findings: [{ ruleId: 'action_failed', severity: 'error', path: '/segments/1/actions/4',
+        allowed: { description: 'the action completes at run time' }, fixHint: 'Put a longer `wait` before it.',
+        message: 'The highlight could not be drawn.', ...finding }] };
+      return renderRunReport(readRunRecord(JSON.stringify(record)));
+    };
+    expect(report({ presentation: { action: 'highlight', elementId: 'filter.cutoff_control',
+      errorCode: 'action_execution_failed', reason: 'paint_failed' } })).toContain([
+      'ERROR action_failed at /segments/1/actions/4',
+      '  value: (absent)',
+      '  action: highlight',
+      '  element: filter.cutoff_control',
+      '  error: action_execution_failed: paint_failed',
+      '  allowed: the action completes at run time',
+      '  fix: Put a longer `wait` before it.',
+      '  The highlight could not be drawn.',
+      '',
+    ].join('\n'));
+    expect(report({ ruleId: 'entry_state_failed', path: '/segments/1',
+      presentation: { action: 'clear_all_highlights', errorCode: 'operation_timeout' } })).toContain([
+      'ERROR entry_state_failed at /segments/1',
+      '  value: (absent)',
+      '  action: clear_all_highlights',
+      '  error: operation_timeout',
+      '  allowed: the action completes at run time',
+      '',
+    ].join('\n'));
   });
 
   it('a record with no segments, findings or warnings says none', () => {

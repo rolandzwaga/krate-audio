@@ -13,6 +13,9 @@ import type { CaptureRecord, TakeContent, TakeRequest, TakeStarted } from '../ca
 import { HostAdapterError } from '../host/errors.ts';
 import type { HostAdapter } from '../host/index.ts';
 import { expandMidi } from '../host/midi.ts';
+import type {
+  ContractErrorCode, PresentationOperationStatus, PresentationStateDocument,
+} from '../host/presentation-types.ts';
 import { msToSamples } from '../host/transitions.ts';
 import type { HostEvent, ParameterDisplay, StateBlob } from '../host/types.ts';
 import { bundleSha256 } from '../metadata/bundle-hash.ts';
@@ -24,28 +27,32 @@ import { sha256Hex } from '../project/hash.ts';
 import { expectedPath } from '../project/kinds.ts';
 import type { PluginBuildFacts } from '../cli/validation-inputs.ts';
 import { indexCatalog } from '../validator/catalog.ts';
-import type { RunTimeFinding } from '../validator/findings.ts';
 import { LIMITS } from '../validator/limits.ts';
+import { indexSchema } from '../validator/presentation-state.ts';
 import { releaseModel, resolveSegment } from '../validator/timeline.ts';
 import type { ResolvedAction } from '../validator/timeline.ts';
 import type { DemoFile } from '../validator/types.ts';
 import { applyHolds } from './apply-holds.ts';
-import { classifyCaptureCategory, classifyHostOutcome, retryClassOf } from './categories.ts';
-import type { SegmentFailure, Warning } from './categories.ts';
-import { cleanupAttempt, fireClearAndPanic } from './cleanup.ts';
-import type { CleanupRecord, CleanupStepResult } from './cleanup.ts';
+import { classifyCaptureCategory, classifyHostOutcome, retryVerdictOf } from './categories.ts';
+import type { RunStop, SegmentFailure, Warning } from './categories.ts';
+import { cleanupAttempt, fireClearAndPanic, resetPresentation } from './cleanup.ts';
+import type { CleanupRecord, CleanupStepResult, TakePresentation } from './cleanup.ts';
 import type { CompiledDemo, CompiledSegment, LiveAction } from './compile.ts';
 import type { RunControl } from './control.ts';
 import { EngineError } from './errors.ts';
 import { buildExecutionLog, emptyCleanupRecord, writeExecutionLog } from './execution-log.ts';
-import type { ActionRecord, ExecutionLog, ExecutionLogParts, LoggedHostEvent } from './execution-log.ts';
+import type {
+  ActionRecord, ExecutionLog, ExecutionLogParts, LoggedFinding, LoggedHostEvent, PresentationLog, PresentationView,
+} from './execution-log.ts';
 import { failureOutcome } from './failure.ts';
 import { writeFileAtomic } from './fs.ts';
 import type { EngineDeps, RunRequest } from './index.ts';
 import { attemptIdOf } from './jobs.ts';
 import type { RunJournal, RunRecordDraft } from './jobs.ts';
-import { audibleIntervals, cutPieces } from './pieces.ts';
+import { audibleIntervals, blockingActions, cutPieces } from './pieces.ts';
 import type { Piece } from './pieces.ts';
+import { issueAction, PresentationTracker, queryState, runInitialSteps } from './presentation.ts';
+import type { ActionEnd, PresentationIo, RunningAction, StepName, StepResult } from './presentation.ts';
 import type { RunConfigurationFile } from './run-configuration.ts';
 import { resolveStartValues, restingValue } from './start-values.ts';
 import type { StartValuesResult } from './start-values.ts';
@@ -75,6 +82,11 @@ export interface RunContext {
   readonly narration: ReadonlyMap<string, NarrationTiming>;
   /** By segment ID: the `narration_does_not_fit` warning of a segment that has one (FR-022). */
   readonly narrationWarnings: ReadonlyMap<string, Warning>;
+  /**
+   * Stage 2 again on this session: the plugin's live schema, validation, narration and compile
+   * (specs/krate-demo-phase12/plan.md section 3.11; FR-050).
+   */
+  readonly revalidate: (session: SessionHandle) => Promise<{ readonly ok: true } | { readonly stop: RunStop }>;
 }
 
 export interface SessionHandle {
@@ -100,8 +112,13 @@ const KEPT_METHODS: ReadonlySet<string> = new Set([...LOGGED_METHODS, 'host.log'
 /** The adapter's errors that mean the session has ended (FR-091). */
 const HOST_END: ReadonlySet<string> = new Set(['host_crashed', 'host_hung', 'host_aborted', 'host_protocol_violation']);
 
-/** FR-025: a live action whose issue would come later than this after its target is not issued. */
+/**
+ * FR-025: a live action whose issue would come later than this after the sample it is due at is not issued. It is also how
+ * long after the content's end a visible change still belongs to it (specs/krate-demo-phase12/spec.md FR-046).
+ */
 const LATE_MS = 50;
+/** How long a take that the closed editor ended waits for the end of its presentation actions. */
+const CUT_OFF_MS = 300;
 /** PD4: the take poll's period. */
 const POLL_MS = 10;
 
@@ -115,6 +132,11 @@ const hostExeHashes = new WeakMap<RunContext, Promise<string>>();
 const nextCountsAsRetry = new WeakMap<RunContext, boolean>();
 /** Set by `runSegmentWithRetries` when it read demo.json for a retry's step 0 already (one read per attempt, FR-007). */
 const nextDemoBytes = new WeakMap<RunContext, Uint8Array>();
+/**
+ * The runs whose plugin has another presentation schema than the validated one, as a `schema_changed` or a
+ * `schema_revision_mismatch` said: stage 2 runs again before the next attempt, in whichever segment (FR-050, FR-052).
+ */
+const schemaOutdated = new WeakSet<RunContext>();
 
 /** The wall time on the run's clock (as src/engine/jobs.ts `wallClockOn`): never backwards, driven by a fake clock. */
 function wallNow(ctx: RunContext): string {
@@ -214,6 +236,53 @@ function hostExeSha256(ctx: RunContext): Promise<string> {
   return hash;
 }
 
+/** The initial steps after `open_editor`, for an attempt that did not reach them. */
+const STEPS_IN_THE_EDITOR: readonly StepName[] = ['discover_schema', 'query_state', 'clear_highlights', 'close_popups',
+  'select_page', 'set_panels', 'verify'];
+
+/** What the log keeps of a state (specs/krate-demo-phase12/spec.md FR-037). */
+function viewOf({ state: { elements } }: PresentationStateDocument): PresentationView {
+  const states = Object.entries(elements);
+  return { selected: states.flatMap(([id, s]) => (s.selected === true ? [id] : [])),
+    expanded: Object.fromEntries(states.flatMap(([id, { expanded }]) => (expanded === undefined ? [] : [[id, expanded]]))) };
+}
+
+/** What the file's author can do about each contract error (a mapped type: a new code fails typecheck). */
+const FIX_HINT: { readonly [K in ContractErrorCode]: string } = {
+  action_execution_failed: 'The plugin could not do it, or the editor did not show the result in time. Put a longer ' +
+    '`wait` before it, or change less at the same moment; when it fails at the same place again, leave it out.',
+  operation_timeout: 'The plugin did not finish in time. Put a longer `wait` before it, or change less at the same moment.',
+  editor_unavailable: 'The plugin had no open editor. Leave the editor window open during the run and replay the file.',
+  schema_revision_mismatch: 'The plugin has other elements than the file was checked against. Run `krate-demo metadata` ' +
+    'again, check the file against the new catalog and replay it.',
+  unknown_element: 'Use an element ID of this plugin build: run `krate-demo metadata` again and take the ID from the new ' +
+    'catalog.',
+  unsupported_action: 'Use an action that the catalog lists for this element.',
+  invalid_action_arguments: 'Give only arguments that the action takes, with a highlight style that the catalog lists.',
+  element_unavailable: 'Make the element visible first: select its page or tab, or expand its panel, in an earlier ' +
+    'action or in the segment\'s entry.',
+  operation_cancelled: 'It was cut off, and the reason says by what. Leave the editor window open during the run, and put ' +
+    'a `wait` between it and the action that takes its place.',
+  unsupported_api_version: 'This plugin build has another version of the presentation interface. Use a build that this ' +
+    'version of krate-demo supports, or leave the presentation actions out.',
+};
+
+/** What a finding says of a failed initial step or presentation action; null for any other failure (FR-051). */
+function presentationFinding({ contractError, presentation, message }: SegmentFailure):
+Pick<LoggedFinding, 'fixHint' | 'message' | 'presentation'> | null {
+  if (contractError === undefined || presentation === undefined) return null;
+  const { code: errorCode, ...reason } = contractError;
+  return { fixHint: FIX_HINT[errorCode], message, presentation: { ...presentation, errorCode, ...reason } };
+}
+
+/** The statuses of an operation that has ended. */
+const ENDED: ReadonlySet<PresentationOperationStatus> = new Set(['completed', 'failed', 'cancelled']);
+
+/** The element a presentation action names; for a `select_page` the page's own tab, which has the page's ID. */
+function elementIdOf({ presentation, pageId }: LiveAction): string | undefined {
+  return presentation?.elementId ?? pageId;
+}
+
 function segmentEntry(draft: RunRecordDraft, seg: CompiledSegment): RunRecordDraft['segments'][number] {
   let entry = draft.segments.find((s) => s.id === seg.id);
   if (entry === undefined) {
@@ -261,6 +330,9 @@ export async function openSession(ctx: RunContext): Promise<SessionHandle> {
     recordDir, workDir, env: ctx.request.env, clock: ctx.deps.clock,
     onEvent: (event) => {
       if (KEPT_METHODS.has(event.method)) seen.push({ wallTime: wallNow(ctx), event });
+      if (event.method === 'presentation.events' && event.params.events.some((e) => e.type === 'schema_changed')) {
+        schemaOutdated.add(ctx);
+      }
     },
   });
   let baseline: StateBlob;
@@ -342,6 +414,22 @@ type LiveRecord = NonNullable<ActionRecord['live']>;
 type Mark = { wallTime: string; sample: number };
 type AttemptOutcome = AttemptResult['outcome'];
 
+/** An issued live action. */
+interface Issued {
+  readonly action: LiveAction;
+  /** The transport sample of its cursor time. */
+  readonly target: number;
+  readonly record: LiveRecord;
+  /** Null for a `load_preset`, and until the plugin's first answer. */
+  operationId: () => number | null;
+  /**
+   * Null while it runs. `completionSample` is null for a `load_preset`: the look that sees the end gives it. `error` is
+   * what the attempt ends with.
+   */
+  settled: { readonly ok: true; readonly at: string; readonly completionSample: number | null }
+    | { readonly ok: false; readonly error: unknown } | null;
+}
+
 class Attempt {
   readonly #ctx: RunContext;
   readonly #session: SessionHandle;
@@ -357,6 +445,8 @@ class Attempt {
   readonly #dir: string;
   readonly #paths: TakeRequest['paths'];
   readonly #liveIndices: readonly number[];
+  /** Those of the live actions at which `cutPieces` cuts the schedule. */
+  readonly #blockingIndices: readonly number[];
 
   #startedAt = '';
   #eventsFrom = 0;
@@ -371,6 +461,20 @@ class Attempt {
   #endedSeen = new Map<string, string>();
   #transitionNumbers = new Map<number, string>();
   #editorOpen = false;
+  readonly #io: PresentationIo;
+  /** Null when the file was validated without a presentation schema: the plugin has no such API. */
+  readonly #presentation: TakePresentation | null;
+  #openStep: StepResult = { name: 'open_editor', at: null, result: 'not_reached' };
+  /** Steps 2 to 8 (specs/krate-demo-phase12/spec.md FR-036). */
+  #steps: readonly StepResult[];
+  #verifiedState: PresentationStateDocument | null = null;
+  /** What the plugin reports from the verified state on; null before it and after the take. */
+  #tracker: PresentationTracker | null = null;
+  /** The presentation events that never arrived while the tracker ran. */
+  #droppedEvents = 0;
+  /** The operations that ran while the state of the tracker was not known. */
+  #ranInGap: readonly number[] = [];
+  #unsubscribe: (() => void) | null = null;
   #captureStarted = false;
   #finished = false;
   #take: TakeStarted | null = null;
@@ -379,6 +483,8 @@ class Attempt {
   #takeCompleted = false;
   #record: CaptureRecord | null = null;
   #lastLoop = -1;
+  /** The clock's time at the look that read `#lastLoop`. */
+  #lastLookMs = 0;
   #live = new Map<string, { status: 'ok' | 'failed'; record: LiveRecord; started: Mark | null; ended: Mark | null }>();
   #completions = new Map<string, number>();
   #markers = new Map<string, LiveRecord>();
@@ -392,12 +498,16 @@ class Attempt {
   #stopped: 'aborted' | 'paused' | null = null;
   #hostFailed = false;
   #abortSession = false;
-  #abortAfterPromotion = false;
+  /** Why the session is aborted after the promotion; null when it stays. */
+  #abortAfterPromotion: string | null = null;
   #logUnwritable = false;
   #artifacts: ExecutionLog['artifacts'] = [];
   #exeSha256 = '';
-  /** The live call issued and not yet answered when the attempt stopped; it never rejects. */
+  /** The preset load issued and not yet answered when the attempt stopped; it never rejects. */
   #inFlight: Promise<void> | null = null;
+  /** One per issued presentation action, resolved when its end is in its log record; none rejects. */
+  readonly #presentationEnds: Promise<void>[] = [];
+  readonly #presentationIssued: Issued[] = [];
   #warnings: Warning[];
 
   constructor(ctx: RunContext, session: SessionHandle, seg: CompiledSegment, attemptId: string, attempt: number,
@@ -418,9 +528,20 @@ class Attempt {
     this.#paths = { video: path.join(this.#dir, 'screen-recording.mkv'), wav: path.join(this.#dir, 'plugin-audio.wav'),
       record: path.join(this.#dir, 'capture-record.json'), log: path.join(this.#dir, 'capture-log.jsonl') };
     this.#liveIndices = seg.liveActions.map((l) => actionIndexOf(l.path));
+    this.#blockingIndices = blockingActions(seg).map((l) => actionIndexOf(l.path));
     // The run's list holds this one already: the run adds it once, before the first take (FR-022 of phase 14).
     const narrationWarning = ctx.narrationWarnings.get(seg.id);
     this.#warnings = narrationWarning === undefined ? [] : [narrationWarning];
+
+    const { host } = session;
+    const { presentation: validated, presentationSchema: identity } = ctx.compiled;
+    const seams = { api: host.presentationApi, clock: ctx.deps.clock,
+      sampleNow: async () => Number((await host.stats()).samples) };
+    this.#io = validated === undefined || identity === undefined ? { ...seams, index: null, identity: null }
+      : { ...seams, index: indexSchema(validated.schema), identity };
+    const supported = this.#io.index !== null;
+    this.#presentation = supported ? { io: this.#io, captured: null, reset: null, restored: null } : null;
+    this.#steps = STEPS_IN_THE_EDITOR.map((name) => ({ name, at: null, result: supported ? 'not_reached' : 'not_supported' }));
   }
 
   async run(): Promise<AttemptResult> {
@@ -433,6 +554,7 @@ class Attempt {
       await this.#classify(error);
     }
     if (this.#failure === null) {
+      await this.#resetPresentation();
       await this.#closeEditor();
       await this.#checkFiles();
     }
@@ -441,6 +563,7 @@ class Attempt {
       else await this.#promote();
     }
     if (this.#failure !== null) await this.#runCleanup();
+    this.#unsubscribe?.();
     return this.#finish();
   }
 
@@ -564,12 +687,18 @@ class Attempt {
     } catch (error) {
       if (!(error instanceof HostAdapterError) || isHostEnd(error)) throw error;
       this.#abortSession = true;
+      this.#openStep = { name: 'open_editor', at: new Date().toISOString(), result: 'failed', detail: messageOf(error) };
       // FR-071: the finding's value is the host error's name and message.
       throw new AttemptFailed({ category: 'editor_unavailable', reason: 'open', path: this.#segPath,
         message: `the editor could not be opened: ${messageOf(error)}` }, { name: error.name_, message: error.message });
     }
     this.#editorOpen = true;
+    this.#unsubscribe = host.onEvent((event) => {
+      this.#onHostEvent(event);
+    });
+    this.#openStep = { name: 'open_editor', at: new Date().toISOString(), result: 'ok' };
     this.#checkStop();
+    await this.#enterPresentation();
 
     const request: TakeRequest = { takeId: this.#attemptId, host, editorTitle,
       process: { ...ctx.cfg.process, pacing: 'realtime' }, env: ctx.request.env, paths: this.#paths,
@@ -596,7 +725,57 @@ class Attempt {
     await this.#finishTake();
   }
 
-  /** Steps 9 and 10's uploads: the piece at `contentStartSample + baseSamples`, after a check in the same turn. */
+  /** Steps 2 to 8 of the initial presentation state (specs/krate-demo-phase12/spec.md FR-036 to FR-039). */
+  async #enterPresentation(): Promise<void> {
+    const { steps, capturedState, verifiedState, failure } = await runInitialSteps(this.#io, this.#seg);
+    this.#steps = steps;
+    this.#verifiedState = verifiedState;
+    if (this.#presentation !== null) this.#presentation.captured = capturedState;
+    this.#checkStop();
+    if (failure !== null) throw new AttemptFailed(failure);
+    if (this.#io.index !== null && verifiedState !== null) {
+      this.#tracker = new PresentationTracker(this.#io.index, verifiedState);
+    }
+  }
+
+  /** While the editor is open: the plugin's presentation events, and a window that somebody closed. */
+  #onHostEvent(event: HostEvent): void {
+    if (event.method === 'editor.closed') {
+      this.#editorOpen = false;
+    } else if (event.method === 'presentation.events' && this.#tracker !== null) {
+      const { events, dropped = 0 } = event.params;
+      this.#tracker.onEvents(events, { ms: this.#ctx.deps.clock.now() }, dropped);
+      this.#droppedEvents += dropped;
+    }
+  }
+
+  /**
+   * The tracking ends with the take: one warning for each element that changed without an action of the file (FR-069), and
+   * one when events were lost, since a change in that gap cannot be told from the file's own.
+   */
+  #endTracking(): void {
+    const tracker = this.#tracker;
+    const take = this.#take;
+    this.#tracker = null;
+    if (tracker === null || take === null || this.#lastLoop < 0) return; // the poll never looked: nothing was recorded
+    const lookMs = ((this.#lastLoop - take.contentStartSample) * 1000) / this.#rate;
+    const inSegment = (ms: number): string => `${String(Math.round(lookMs + ms - this.#lastLookMs))} ms`;
+    for (const { elementId, properties, count, firstMs, lastMs } of tracker.takeUnexpected()) {
+      const when = count === 1 ? `at ${inSegment(firstMs)}`
+        : `${String(count)} times, first at ${inSegment(firstMs)} and last at ${inSegment(lastMs)}`;
+      this.#warn('presentation_changed_unexpectedly',
+        `${elementId} changed (${properties.join(', ')}) ${when} of the segment, and no action of the file asked for it`);
+    }
+    if (this.#droppedEvents > 0) {
+      this.#warn('presentation_events_dropped', `${String(this.#droppedEvents)} presentation events of the plugin were ` +
+        'lost during the take: a change that no action asked for may have gone unnoticed');
+    }
+  }
+
+  /**
+   * Steps 9 and 10's uploads: piece `k`, after a check in the same turn. A later piece without an item is not sent: its
+   * base is the content end, which has passed when a must-complete action at the final cursor completes.
+   */
   async #upload(k: number): Promise<void> {
     const piece = this.#pieces[k];
     const entry = this.#uploads[k];
@@ -604,6 +783,19 @@ class Attempt {
       throw new EngineError('invariant', `there is no piece ${String(k)} to upload`);
     }
     this.#checkStop();
+    if (k === 0 || piece.items.length > 0) await this.#send(piece, entry);
+    this.#uploaded.add(k);
+    this.#pieceStarted.set(k, wallNow(this.#ctx));
+    for (const a of this.#actions) {
+      if (this.#pieceOf(a) === k) {
+        this.#ctx.journal.emit({ type: 'action_started', attemptId: this.#attemptId, path: a.path,
+          sample: this.#sampleOf(a.atMs) });
+      }
+    }
+  }
+
+  /** The upload of `piece` at `contentStartSample + baseSamples`; its result goes into `entry`. */
+  async #send(piece: Piece, entry: UploadEntry): Promise<void> {
     let summary;
     try {
       summary = await this.#session.host.uploadSchedule(piece.items, { atSample: entry.atSample });
@@ -619,24 +811,20 @@ class Attempt {
     entry.result = { accepted: summary.accepted, transitionCount: summary.transitions.length,
       firstSample: Number(summary.firstSample), lastSample: Number(summary.lastSample) };
     if (summary.transitions.length !== piece.transitionPaths.length) {
-      throw new EngineError('invariant', `upload ${String(k)} numbered ${String(summary.transitions.length)} ` +
+      throw new EngineError('invariant', `upload ${String(piece.index)} numbered ${String(summary.transitions.length)} ` +
         `transitions for ${String(piece.transitionPaths.length)} transition forms`);
     }
     summary.transitions.forEach((n, i) => {
       const p = piece.transitionPaths[i];
       if (p !== undefined) this.#transitionNumbers.set(n, p);
     });
-    this.#uploaded.add(k);
-    this.#pieceStarted.set(k, wallNow(this.#ctx));
-    for (const a of this.#actions) {
-      if (this.#pieceOf(a) === k) {
-        this.#ctx.journal.emit({ type: 'action_started', attemptId: this.#attemptId, path: a.path,
-          sample: this.#sampleOf(a.atMs) });
-      }
-    }
   }
 
-  /** Step 10 (FR-025, PD4): the take poll; each live action issued on time, its completion read, the next piece sent. */
+  /**
+   * Step 10 (FR-025, PD4; specs/krate-demo-phase12/spec.md FR-040 to FR-044): the take poll. It issues the live actions
+   * in file order. A must-complete one holds back every later one and the next piece until it has succeeded. Only two
+   * things wait for a concurrent one: a presentation reset, which would cancel it, and the end of the take.
+   */
   async #poll(): Promise<void> {
     const ctx = this.#ctx;
     const { host } = this.#session;
@@ -644,88 +832,184 @@ class Attempt {
     if (take === null) throw new EngineError('invariant', 'the take poll runs only during a take');
     const cs = take.contentStartSample;
     const end = cs + this.#seg.durationSamples;
-    const settle = msToSamples(LIMITS.settleMs, this.#rate);
     const lives = this.#seg.liveActions;
     let next = 0;
-    type Pending = { readonly action: LiveAction; readonly target: number; readonly record: LiveRecord;
-      settled: { ok: true; at: string } | { ok: false; error: unknown } | null };
-    let pending: Pending | null = null;
+    let piece = 0;
+    let blocking: Issued | null = null;
+    const concurrent = new Set<Issued>();
+    /** The success of the last must-complete action, and the end of the last concurrent one. */
+    let releaseSample = cs;
+    let concurrentEndSample = cs;
 
     for (;;) {
       this.#checkStop();
       const stats = await host.stats();
       const loop = Number(stats.samples);
       this.#lastLoop = loop;
+      this.#lastLookMs = ctx.deps.clock.now();
       this.#checkStop();
       if (ctx.capture.status().state === 'failed') throw new CaptureEnded();
       this.#observeEnds(cs, loop);
-      if (pending !== null) {
-        const p: Pending = pending;
-        if (p.settled !== null) {
-          pending = null;
-          next += 1;
-          if (!p.settled.ok) {
-            const { error } = p.settled;
-            if (isHostEnd(error)) throw error;
-            this.#failLive(p.action.path);
-            throw new AttemptFailed({ category: 'action_failed', path: p.action.path,
-              message: `${p.action.type} at ${p.action.path} was refused: ${messageOf(error)}` });
-          }
-          p.record.completedAt = p.settled.at;
-          p.record.completionSample = loop;
-          if (loop - p.target > settle) {
-            this.#failLive(p.action.path);
-            throw new AttemptFailed({ category: 'action_failed', path: p.action.path, message: `${p.action.type} at ` +
-              `${p.action.path} completed ${String(Math.round(((loop - p.target) * 1000) / this.#rate))} ms after its ` +
-              `time, more than the ${String(LIMITS.settleMs)} ms settle time` });
-          }
-          const live = this.#live.get(p.action.path);
-          if (live !== undefined) {
-            live.status = 'ok';
-            live.ended = { wallTime: p.settled.at, sample: loop - cs };
-          }
-          this.#completions.set(p.action.path, loop);
-          await this.#upload(next);
-        } else if (loop - p.target > settle) {
-          this.#failLive(p.action.path);
-          throw new AttemptFailed({ category: 'action_failed', path: p.action.path,
-            message: `${p.action.type} at ${p.action.path} did not complete within the ${String(LIMITS.settleMs)} ms ` +
-              'settle time' });
-        }
-      } else if (next < lives.length) {
-        const action = lives[next];
-        if (action === undefined) throw new EngineError('invariant', `no live action ${String(next)}`);
-        const target = cs + action.sample;
-        if (loop >= target) {
-          const latenessMs = ((loop - target) * 1000) / this.#rate;
-          if (latenessMs > LATE_MS) {
-            this.#live.set(action.path, { status: 'failed', record: { latenessMs }, started: null, ended: null });
-            throw new AttemptFailed({ category: 'action_failed', path: action.path, message: `${action.type} at ` +
-              `${action.path} would be issued ${latenessMs.toFixed(1)} ms late (more than ${String(LATE_MS)} ms): ` +
-              'not issued' });
-          }
-          if (action.type !== 'load_preset' || action.presetId === undefined) {
-            throw new EngineError('invariant', `the live ${action.type} at ${action.path} is not replayed by this phase`);
-          }
-          this.#checkStop();
-          const issuedAt = wallNow(ctx);
-          const record: LiveRecord = { issueSample: loop, issuedAt, latenessMs };
-          const p: Pending = { action, target, record, settled: null };
-          this.#live.set(action.path, { status: 'failed', record, started: { wallTime: issuedAt, sample: loop - cs },
-            ended: null });
-          ctx.journal.emit({ type: 'action_started', attemptId: this.#attemptId, path: action.path,
-            sample: action.sample });
-          this.#inFlight = host.loadPreset(action.presetId).then(() => {
-            p.settled = { ok: true, at: wallNow(ctx) };
-          }, (error: unknown) => {
-            p.settled = { ok: false, error };
-          });
-          pending = p;
+      if (this.#tracker?.needsResync === true) {
+        const running = blocking === null ? [...concurrent] : [blocking, ...concurrent];
+        if (await this.#resync(this.#tracker, running)) continue; // the query took time, as an upload does
+      }
+
+      if (blocking !== null) {
+        const success = this.#settle(blocking, loop);
+        if (success !== null) {
+          this.#completions.set(blocking.action.path, success);
+          releaseSample = success;
+          blocking = null;
+          piece += 1;
+          await this.#upload(piece);
+          continue; // the upload took time: whether the next action is due is for a new look
         }
       }
-      if (pending === null && next >= lives.length && loop >= end) return;
+      for (const issued of concurrent) {
+        const ended = this.#settle(issued, loop);
+        if (ended === null) continue;
+        concurrent.delete(issued);
+        concurrentEndSample = Math.max(concurrentEndSample, ended);
+      }
+      for (let action = lives[next]; action !== undefined && blocking === null; action = lives[next]) {
+        const blocks = action.timingClass === 'must_complete';
+        const resets = action.presentation?.action === 'reset_presentation_state';
+        if (resets && concurrent.size > 0) break;
+        const target = cs + action.sample;
+        const due = resets ? Math.max(target, concurrentEndSample) : blocks ? target : Math.max(target, releaseSample);
+        if (loop < due) break;
+        this.#checkStop();
+        const issued = this.#issue(action, target, due, loop);
+        next += 1;
+        if (blocks) blocking = issued;
+        else concurrent.add(issued);
+      }
+      if (blocking === null && concurrent.size === 0 && next >= lives.length && loop >= end) return;
       await sleep(ctx, POLL_MS);
     }
+  }
+
+  /**
+   * Issues `action`, which fell due at the sample `due`, unless that is too long ago. A must-complete action has
+   * `settleMs` from its cursor time, also when it had to wait; a concurrent one has them from its issue (FR-041, FR-043).
+   */
+  #issue(action: LiveAction, target: number, due: number, loop: number): Issued {
+    const ctx = this.#ctx;
+    const ms = (samples: number): number => (samples * 1000) / this.#rate;
+    const latenessMs = ms(loop - due);
+    const leftMs = action.timingClass === 'must_complete' ? LIMITS.settleMs - ms(loop - target) : LIMITS.settleMs;
+    if (latenessMs > LATE_MS || leftMs < 1) {
+      this.#live.set(action.path, { status: 'failed', record: { latenessMs }, started: null, ended: null });
+      const name = action.presentation?.action ?? action.type;
+      const elementId = elementIdOf(action);
+      const why = latenessMs > LATE_MS ? `would be issued ${latenessMs.toFixed(1)} ms late (more than ${String(LATE_MS)} ms)`
+        : `had to wait until nothing was left of its ${String(LIMITS.settleMs)} ms settle time`;
+      throw new AttemptFailed({ category: 'action_failed', path: action.path,
+        message: `${name} at ${action.path} ${why}: not issued`,
+        ...(action.type === 'load_preset' ? {} : {
+          contractError: { code: 'action_execution_failed', reason: 'issued_late' },
+          presentation: { action: name, ...(elementId === undefined ? {} : { elementId }) } }) });
+    }
+
+    const { presetId } = action;
+    if (action.type === 'load_preset' && presetId === undefined) {
+      throw new EngineError('invariant', `the load_preset at ${action.path} names no preset`);
+    }
+    const issuedAt = wallNow(ctx);
+    const sample = loop - target + action.sample;
+    const issued: Issued = { action, target, record: { issueSample: loop, issuedAt, latenessMs },
+      operationId: () => null, settled: null };
+    this.#live.set(action.path, { status: 'failed', record: issued.record, started: { wallTime: issuedAt, sample },
+      ended: null });
+    ctx.journal.emit({ type: 'action_started', attemptId: this.#attemptId, path: action.path,
+      sample: presetId === undefined ? sample : action.sample });
+    if (presetId === undefined) {
+      const { elementId, arguments: args } = action.presentation ?? {};
+      if (elementId !== undefined && args?.durationMs !== undefined) {
+        this.#tracker?.expectExpiry(elementId, ctx.deps.clock.now() + args.durationMs);
+      }
+      this.#presentationIssued.push(issued);
+      const running = issueAction(this.#io, action, leftMs);
+      issued.operationId = () => running.operationId;
+      this.#presentationEnds.push(running.ended.then((ended) => {
+        this.#presentationEnded(issued, running, ended);
+      }));
+    } else {
+      this.#inFlight = this.#session.host.loadPreset(presetId).then(() => {
+        issued.settled = { ok: true, at: wallNow(ctx), completionSample: null };
+      }, (error: unknown) => {
+        issued.settled = { ok: false, error: isHostEnd(error) ? error : new AttemptFailed({ category: 'action_failed',
+          path: action.path, message: `${action.type} at ${action.path} was refused: ${messageOf(error)}` }) };
+      });
+    }
+    return issued;
+  }
+
+  /** Takes the end of a presentation action into its log record (FR-047) and for the poll's next look. */
+  #presentationEnded(issued: Issued, { operationId }: RunningAction, end: ActionEnd): void {
+    if (end.kind === 'host_error') {
+      issued.settled = { ok: false, error: end.error };
+      return;
+    }
+    const { action, record } = issued;
+    const at = wallNow(this.#ctx);
+    const { completionSample, record: operation, checkedState } = end;
+    issued.settled = end.kind === 'completed' ? { ok: true, at, completionSample }
+      : { ok: false, error: new AttemptFailed(end.failure) };
+
+    const completed = operation !== null && ENDED.has(operation.status) ? { completedAt: at } : {};
+    Object.assign(record, completed, completionSample === null ? {} : { completionSample });
+    if (operationId === null) return; // refused without an operation: only the failure names the error
+    const elementId = elementIdOf(action);
+    const failure = end.kind === 'failed' ? end.failure : undefined;
+    const error = operation?.error
+      ?? (failure?.contractError === undefined ? undefined : { ...failure.contractError, message: failure.message });
+    record.presentation = { ...(elementId === undefined ? {} : { elementId }), operationId,
+      status: operation?.status ?? 'accepted', ...completed,
+      ...(checkedState === null ? {} : { checkedState: checkedState.state.elements }),
+      ...(error === undefined ? {} : { error }) };
+  }
+
+  /**
+   * The sample at which `issued` completed, null while it runs; throws what it failed with. `issueAction` holds a
+   * presentation action to its limit, so only a preset load is measured here.
+   */
+  #settle(issued: Issued, loop: number): number | null {
+    const { action: { path: at, type }, target, record, settled } = issued;
+    const overdue = type === 'load_preset' && loop - target > msToSamples(LIMITS.settleMs, this.#rate);
+    if (settled === null) {
+      if (!overdue) return null;
+      throw new AttemptFailed({ category: 'action_failed', path: at,
+        message: `${type} at ${at} did not complete within the ${String(LIMITS.settleMs)} ms settle time` });
+    }
+    if (!settled.ok) throw settled.error;
+    const completionSample = settled.completionSample ?? loop;
+    record.completedAt = settled.at;
+    record.completionSample = completionSample;
+    if (overdue) {
+      throw new AttemptFailed({ category: 'action_failed', path: at, message: `${type} at ${at} completed ` +
+        `${String(Math.round(((loop - target) * 1000) / this.#rate))} ms after its time, more than the ` +
+        `${String(LIMITS.settleMs)} ms settle time` });
+    }
+    const live = this.#live.get(at);
+    if (live !== undefined) {
+      live.status = 'ok';
+      live.ended = { wallTime: settled.at, sample: completionSample - target + issued.action.sample };
+    }
+    return completionSample;
+  }
+
+  /**
+   * The tracker takes the state of every element after lost events (specs/krate-demo-phase12/spec.md FR-008); false when
+   * the plugin did not give it, and the next look asks again. `running`: the actions the poll has not settled.
+   */
+  async #resync(tracker: PresentationTracker, running: readonly Issued[]): Promise<boolean> {
+    const state = await queryState(this.#io);
+    const operations = [...this.#ranInGap, ...running.flatMap(({ operationId }) => operationId() ?? [])];
+    this.#ranInGap = state === null ? operations : [];
+    if (state !== null) tracker.resync(state, operations);
+    return state !== null;
   }
 
   /** FR-031: the wall time of each uploaded action whose end the loop has reached since the last poll. */
@@ -755,14 +1039,31 @@ class Attempt {
       this.#markers.set(m.path, { effectiveSample, delayedBy: effectiveSample - own });
       return { path: m.path, marker: m.marker, sample: effectiveSample };
     });
-    const content: TakeContent = { contentEndSample: cs + this.#seg.durationSamples, markers,
-      audibleIntervals: audibleIntervals(this.#seg, cs, this.#rate, ctx.cfg.audibleWindowMs), visibleChanges: [] };
+    // A marker that waited for an action at the final cursor lies after it; the recorder refuses one outside the content.
+    const contentEndSample = Math.max(cs + this.#seg.durationSamples, ...markers.map((m) => m.sample));
+    const content: TakeContent = { contentEndSample, markers,
+      audibleIntervals: audibleIntervals(this.#seg, cs, this.#rate, ctx.cfg.audibleWindowMs),
+      visibleChanges: this.#visibleChanges(contentEndSample) };
     const record = await ctx.capture.finish(content);
     this.#finished = true;
+    this.#endTracking();
     delete ctx.control.onAbortOrPause;
     this.#takeRecord(record);
     if (record.outcome !== 'completed') throw new CaptureTakeFailed(record);
     this.#takeCompleted = true;
+  }
+
+  /**
+   * One entry for each action that changed something that shows (specs/krate-demo-phase12/spec.md FR-046), at its issue:
+   * the recording is compared from there on. A change issued well after the content's end is no part of it.
+   */
+  #visibleChanges(contentEndSample: number): TakeContent['visibleChanges'] {
+    const latest = contentEndSample + msToSamples(LATE_MS, this.#rate);
+    return this.#presentationIssued.flatMap(({ action: { path: label }, record: { issueSample, presentation } }) => {
+      if (issueSample === undefined || issueSample > latest || presentation === undefined) return [];
+      if (this.#tracker?.changedVisibly(presentation.operationId) !== true) return [];
+      return [{ sample: Math.min(issueSample, contentEndSample), label }];
+    });
   }
 
   /** Step 13 (DS5, FR-032): the readbacks, once the loop has stopped, on each parameter's last uncleared change. */
@@ -781,6 +1082,23 @@ class Attempt {
 
   // ---- Steps 14 to 16 ----------------------------------------------------------------------------------------------
 
+  /**
+   * Before step 14 (specs/krate-demo-phase12/spec.md FR-048): the presentation state reset in the editor that is still
+   * open. A failure is a warning; the recording stays valid and the session is aborted after the promotion.
+   */
+  async #resetPresentation(): Promise<void> {
+    if (this.#presentation === null) return;
+    const reset = await resetPresentation(this.#presentation, this.#editorOpen);
+    this.#cleanup = { ...this.#cleanup, presentationReset: reset };
+    if (reset.result !== 'failed') return;
+    this.#warnOfReset(reset);
+    this.#abortAfterPromotion = 'the presentation state could not be reset after the take';
+  }
+
+  #warnOfReset(reset: CleanupStepResult): void {
+    this.#warn('presentation_reset_failed', `the presentation state could not be reset: ${reset.detail ?? 'no detail'}`);
+  }
+
   /** Step 14 (FR-071): a refusal after a completed take is a warning; the session is aborted after the promotion. */
   async #closeEditor(): Promise<void> {
     try {
@@ -788,7 +1106,7 @@ class Attempt {
       this.#editorOpen = false;
     } catch (error) {
       this.#warn('editor_unavailable_close', `the editor could not be closed after the take: ${messageOf(error)}`);
-      this.#abortAfterPromotion = true;
+      this.#abortAfterPromotion = 'the editor could not be closed after the take (FR-071)';
     }
   }
 
@@ -924,6 +1242,7 @@ class Attempt {
   /** Plan section 3.9's error table: one segment failure for whatever ended the attempt. */
   async #classify(error: unknown): Promise<void> {
     delete this.#ctx.control.onAbortOrPause;
+    this.#endTracking();
     if (error instanceof StopRequested) {
       this.#stop();
     } else if (error instanceof AttemptFailed) {
@@ -952,8 +1271,27 @@ class Attempt {
       await this.#hostEnded();
     } else {
       const f = classifyCaptureCategory(category, () => 'killed');
-      this.#failure = { ...f, path: this.#segPath, message: record.failures[0]?.message ?? f.message };
+      this.#failure = (category === 'window_closed' ? await this.#cutOff() : null)
+        ?? { ...f, path: this.#segPath, message: record.failures[0]?.message ?? f.message };
     }
+  }
+
+  /**
+   * The failure of the first presentation action that the closed editor cut off, or null
+   * (specs/krate-demo-phase12/plan.md PD13): it names the action, which the capture's record cannot.
+   */
+  async #cutOff(): Promise<SegmentFailure | null> {
+    const unfinished = this.#presentationIssued.filter(({ action }) => this.#live.get(action.path)?.status !== 'ok');
+    if (unfinished.length === 0) return null;
+    await Promise.race([Promise.all(this.#presentationEnds), sleep(this.#ctx, CUT_OFF_MS)]);
+    for (const { settled } of unfinished) {
+      if (settled?.ok !== false || !(settled.error instanceof AttemptFailed)) continue;
+      const { failure } = settled.error;
+      const code = failure.contractError?.code;
+      // The plugin ends what runs as cancelled; what reaches it after the close finds no editor.
+      if (code === 'operation_cancelled' || code === 'editor_unavailable') return failure;
+    }
+    return null;
   }
 
   /** A host-end error (FR-045): the session has ended; the outcome comes from its record. */
@@ -984,7 +1322,10 @@ class Attempt {
     if (this.#stopRequested()) throw new StopRequested();
   }
 
-  /** FR-042 steps 1 to 6 (cleanup.ts), then the session aborted for an engine defect or an editor that never opened. */
+  /**
+   * FR-042 steps 1 to 6 with the presentation reset (cleanup.ts), then the session aborted for an engine defect or an
+   * editor that never opened.
+   */
   async #runCleanup(): Promise<void> {
     const ctx = this.#ctx;
     delete ctx.control.onAbortOrPause;
@@ -996,13 +1337,19 @@ class Attempt {
       this.#early ??= fireClearAndPanic(this.#session.host, ctx.deps.clock);
       await this.#inFlight;
     }
+    const p = this.#presentation;
+    const resetBefore = p?.reset ?? null;
     const { record } = await cleanupAttempt(ctx, this.#session, { captureStarted: this.#captureStarted,
-      editorOpen: this.#editorOpen, hostFailed: this.#hostFailed }, this.#early, reason);
+      editorOpen: this.#editorOpen, hostFailed: this.#hostFailed, ...(p === null ? {} : { presentation: p }) },
+    this.#early, reason);
     this.#cleanup = record;
+    if (resetBefore === null && p?.reset?.result === 'failed') this.#warnOfReset(p.reset);
     if (this.#abortSession && !this.#session.ended) {
       await this.#session.host.abort(reason);
       this.#session.ended = true;
     }
+    // The presentation reset cancelled what still ran, or the session has ended: the log gets those ends too.
+    await Promise.all(this.#presentationEnds);
     if (this.#captureStarted && this.#record === null) {
       try {
         this.#takeRecord(readCaptureRecord(this.#paths.record));
@@ -1075,8 +1422,8 @@ class Attempt {
     }
     ctx.journal.emit({ type: 'segment_ended', segmentId: this.#seg.id, attemptId: this.#attemptId, outcome,
       category: failure?.category ?? null, reason: reasonOf(failure) });
-    if (this.#abortAfterPromotion && !this.#session.ended) {
-      await this.#session.host.abort('the editor could not be closed after the take (FR-071)');
+    if (this.#abortAfterPromotion !== null && !this.#session.ended) {
+      await this.#session.host.abort(this.#abortAfterPromotion);
       this.#session.ended = true;
     }
     return { attemptId: this.#attemptId, attempt: this.#attempt, countsAsRetry: this.#countsAsRetry, outcome,
@@ -1084,9 +1431,17 @@ class Attempt {
       warnings: [...this.#warnings] };
   }
 
-  #findings(): RunTimeFinding[] {
+  #findings(): LoggedFinding[] {
     const f = this.#failure;
-    if (f?.category === 'action_failed') return [...failureOutcome(this.#ctx.compiled, [f.path]).findings];
+    const ofPresentation = f === null ? null : presentationFinding(f);
+    if (f?.category === 'action_failed') {
+      return failureOutcome(this.#ctx.compiled, [f.path]).findings.map((finding) => ({ ...finding, ...ofPresentation }));
+    }
+    if (f?.category === 'entry_state_failed' && ofPresentation !== null) {
+      return [{ ruleId: 'entry_state_failed', severity: 'error', path: f.path,
+        allowed: { description: 'the editor reaches the segment\'s first page and panels before the recording starts' },
+        ...ofPresentation }];
+    }
     if (f?.category === 'entry_state_failed') {
       return [{ ruleId: 'entry_state_failed', severity: 'error', path: f.path,
         ...(this.#findingValue === undefined ? {} : { value: this.#findingValue }),
@@ -1109,15 +1464,30 @@ class Attempt {
 
   // ---- The log ------------------------------------------------------------------------------------------------------
 
+  #presentationLog(): PresentationLog {
+    const schema = this.#io.identity;
+    const captured = this.#presentation?.captured ?? null;
+    const verified = this.#verifiedState;
+    const restored = this.#presentation?.restored ?? null;
+    return {
+      ...(schema === null ? {} : { schema }),
+      steps: [this.#openStep, ...this.#steps],
+      ...(captured === null ? {} : { capturedState: viewOf(captured) }),
+      ...(verified === null ? {} : { verifiedState: viewOf(verified) }),
+      ...(restored === null ? {} : { restoredState: viewOf(restored) }),
+    };
+  }
+
   #seen(): readonly SeenEvent[] {
     return sessionEvents.get(this.#session) ?? [];
   }
 
+  /** The piece that carries `a`; null for a live action, which is in none. */
   #pieceOf(a: ResolvedAction): number | null {
     const j = actionIndexOf(a.path);
     if (this.#liveIndices.includes(j)) return null;
-    const k = this.#liveIndices.findIndex((l) => j < l);
-    return k === -1 ? this.#liveIndices.length : k;
+    const k = this.#blockingIndices.findIndex((l) => j < l);
+    return k === -1 ? this.#blockingIndices.length : k;
   }
 
   #sampleOf(ms: number): number {
@@ -1179,7 +1549,7 @@ class Attempt {
     return out;
   }
 
-  #parts(outcome: ExecutionLog['outcome'], findings: readonly RunTimeFinding[] = []): ExecutionLogParts {
+  #parts(outcome: ExecutionLog['outcome'], findings: readonly LoggedFinding[] = []): ExecutionLogParts {
     const ctx = this.#ctx;
     const seen = this.#seen();
     const window = seen.slice(this.#eventsFrom);
@@ -1240,6 +1610,7 @@ class Attempt {
       findings, warnings: this.#warnings,
       cleanup: this.#cleanup,
       ...(narrationTiming === undefined ? {} : { narrationTiming }),
+      presentation: this.#presentationLog(),
     };
   }
 
@@ -1258,16 +1629,39 @@ export interface SegmentRunResult {
   readonly attempts: readonly AttemptResult[];
   readonly failure?: SegmentFailure;
   readonly runEnding: boolean;
+  /** What ends the run when stage 2, run again, did not accept the file; `failure` is then the last attempt's, if any. */
+  readonly stop?: RunStop;
+}
+
+function compiledSegment(ctx: RunContext, segIndex: number): CompiledSegment {
+  const seg = ctx.compiled.segments[segIndex];
+  if (seg === undefined) throw new EngineError('invariant', `the compiled demo has no segment ${String(segIndex)}`);
+  return seg;
+}
+
+/**
+ * Stage 2 again, before an attempt, when the plugin's schema is not the validated one any more. Null: the attempt can
+ * start. A host that cannot be asked is `host_start_failed`, as it is before the run's first stage 2.
+ */
+async function revalidateIfOutdated(ctx: RunContext, session: SessionHandle): Promise<RunStop | null> {
+  if (!schemaOutdated.delete(ctx)) return null;
+  try {
+    const result = await ctx.revalidate(session);
+    return 'stop' in result ? result.stop : null;
+  } catch (error) {
+    if (!(error instanceof HostAdapterError)) throw error;
+    return { kind: 'precondition', reason: 'host_start_failed' };
+  }
 }
 
 /**
  * The retry loop (FR-044 to FR-046, FR-075): a session for each attempt (the current one, or a new one after the last
  * ended), a paused attempt waits for `continue` (no retry used) or ends the segment aborted, a run-ending failure
- * returns at once, and a `retried` category gets up to `cfg.retries` more attempts.
+ * returns at once, and any other failure is judged by `retryVerdictOf`. All further attempts share the one budget
+ * `cfg.retries`; a contract error code gets at most one of them (specs/krate-demo-phase12/spec.md FR-050).
  */
 export async function runSegmentWithRetries(ctx: RunContext, segIndex: number): Promise<SegmentRunResult> {
-  const seg = ctx.compiled.segments[segIndex];
-  if (seg === undefined) throw new EngineError('invariant', `the compiled demo has no segment ${String(segIndex)}`);
+  const seg = compiledSegment(ctx, segIndex);
   const segPath = `/segments/${String(segIndex)}`;
   const attempts: AttemptResult[] = [];
   const end = async (outcome: SegmentRunResult['outcome'], failure: SegmentFailure | undefined,
@@ -1283,6 +1677,8 @@ export async function runSegmentWithRetries(ctx: RunContext, segIndex: number): 
   };
 
   let retriesUsed = 0;
+  const retriedCodes = new Set<ContractErrorCode>();
+  let lastFailure: SegmentFailure | undefined;
   let countsAsRetry = false;
   for (let n = 1; ; n += 1) {
     let session = ctx.session;
@@ -1297,8 +1693,14 @@ export async function runSegmentWithRetries(ctx: RunContext, segIndex: number): 
         return end('not_run', failure, true);
       }
     }
+    const stop = await revalidateIfOutdated(ctx, session);
+    if (stop !== null) {
+      nextDemoBytes.delete(ctx);
+      return { ...await end(lastFailure === undefined ? 'not_run' : 'failed', lastFailure, true), stop };
+    }
     nextCountsAsRetry.set(ctx, countsAsRetry);
-    const r = await runAttempt(ctx, session, seg, attemptIdOf(ctx.runId, segIndex, n), n);
+    // Read again for each attempt: a revalidation replaces the compile result.
+    const r = await runAttempt(ctx, session, compiledSegment(ctx, segIndex), attemptIdOf(ctx.runId, segIndex, n), n);
     if (r.sessionEnded) await retireSession(ctx, session);
     const failure = r.failure;
     if (failure?.category === 'precondition_failed' && failure.reason === 'demo_file_changed' && r.log === null) {
@@ -1326,7 +1728,10 @@ export async function runSegmentWithRetries(ctx: RunContext, segIndex: number): 
     if (r.outcome === 'aborted') return end('aborted', failure, true);
     if (failure === undefined) throw new EngineError('invariant', `attempt ${r.attemptId} failed without a failure`);
     if (failure.category === 'precondition_failed') return end('not_run', failure, true);
-    if (retryClassOf(failure) !== 'retried' || retriesUsed >= ctx.cfg.retries) return end('failed', failure, false);
+    const code = failure.contractError?.code;
+    if (code === 'schema_revision_mismatch') schemaOutdated.add(ctx); // also without a retry: the next segment needs it
+    const retried = retryVerdictOf(failure) !== 'never' && (code === undefined || !retriedCodes.has(code));
+    if (!retried || retriesUsed >= ctx.cfg.retries) return end('failed', failure, false);
     // The retry's step 0 (the rehash) runs before it is announced: a changed file schedules no retry (SC-006).
     const demoBytes = await ctx.deps.fs.readFile(ctx.demoFilePath);
     const demoSha256 = sha256Hex(demoBytes);
@@ -1336,6 +1741,8 @@ export async function runSegmentWithRetries(ctx: RunContext, segIndex: number): 
     }
     nextDemoBytes.set(ctx, demoBytes);
     retriesUsed += 1;
+    if (code !== undefined) retriedCodes.add(code);
+    lastFailure = failure;
     countsAsRetry = true;
     ctx.journal.emit({ type: 'retry_scheduled', segmentId: seg.id, nextAttempt: n + 1, category: failure.category,
       reason: reasonOf(failure) });

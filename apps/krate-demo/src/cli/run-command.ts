@@ -10,6 +10,7 @@ import { createInterface } from 'node:readline';
 import { createExecutionEngine } from '../engine/index.ts';
 import type { DryRunOutline, EngineDeps, ExecutionEngine, RunRequest, RunResult } from '../engine/index.ts';
 import type { Warning } from '../engine/categories.ts';
+import type { LoggedFinding } from '../engine/execution-log.ts';
 import { lockHeldLine, readLockState } from '../engine/jobs.ts';
 import type { RunEvent, RunRecord } from '../engine/jobs.ts';
 import { readRunConfiguration } from '../engine/run-configuration.ts';
@@ -17,7 +18,6 @@ import { canonicalJson } from '../project/canonical.ts';
 import { ProjectError } from '../project/errors.ts';
 import { expectedPath } from '../project/kinds.ts';
 import type { Allowed } from '../validator/findings.ts';
-import type { RunTimeFinding } from '../validator/findings.ts';
 import { renderReportText } from '../validator/render-text.ts';
 import type { CliIo, ExitCode } from './run.ts';
 import { parseCommand, RUN_USAGE, UsageError } from './usage.ts';
@@ -249,11 +249,21 @@ function renderAllowed(allowed: Allowed): string {
   return allowed.description;
 }
 
-/** FR-037: the validation report's text form of a finding (src/validator/render-text.ts `findingBlock`). */
-function findingLines(f: RunTimeFinding): string[] {
+/**
+ * FR-037: the validation report's text form of a finding (src/validator/render-text.ts `findingBlock`), with the action,
+ * its element and the contract's error code when a presentation action or an initial step failed
+ * (specs/krate-demo-phase12/spec.md FR-051).
+ */
+function findingLines(f: LoggedFinding): string[] {
+  const p = f.presentation;
   return [
     `${f.severity.toUpperCase()} ${f.ruleId} at ${f.path}`,
     `  value: ${f.value === undefined ? '(absent)' : canonicalJson(f.value)}`,
+    ...(p === undefined ? [] : [
+      `  action: ${p.action}`,
+      ...(p.elementId === undefined ? [] : [`  element: ${p.elementId}`]),
+      `  error: ${categoryText(p.errorCode, p.reason ?? null)}`,
+    ]),
     `  allowed: ${renderAllowed(f.allowed)}`,
     `  fix: ${f.fixHint}`,
     `  ${f.message}`,

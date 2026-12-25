@@ -9,15 +9,20 @@ import * as path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import type { CaptureRecord } from '../capture/types.ts';
+import type {
+  ContractError, ContractErrorCode, PresentationElementState, PresentationOperationStatus,
+} from '../host/presentation-types.ts';
 import type { HostEvent, StateBytes } from '../host/types.ts';
 import type { NarrationTiming } from '../narration/index.ts';
 import { ProjectError } from '../project/errors.ts';
 import type { RunTimeFinding } from '../validator/findings.ts';
+import type { PresentationSchemaIdentity } from '../validator/gate.ts';
 import type { TimingClass } from '../validator/types.ts';
 import type { RunCategory, Warning } from './categories.ts';
 import type { CleanupRecord, CleanupStepResult } from './cleanup.ts';
 import { EngineError } from './errors.ts';
 import type { EngineFs } from './fs.ts';
+import type { StepResult } from './presentation.ts';
 import type { RunConfigurationFile } from './run-configuration.ts';
 import { validatorFor } from './schemas.ts';
 
@@ -48,11 +53,41 @@ export interface ExecutionLog {
   readonly capture: CaptureRecord | null;            // $ref urn:krate-demo:capture-record:v1 (PD14: null when no take)
   readonly captureRecordPath: string | null; readonly captureLogPath: string | null;
   readonly artifacts: readonly { kind: 'screen-recording' | 'plugin-audio'; path: string; sha256: string }[];
-  readonly findings: readonly RunTimeFinding[]; readonly warnings: readonly Warning[];
+  readonly findings: readonly LoggedFinding[]; readonly warnings: readonly Warning[];
   readonly cleanup: CleanupRecord;
   /** Absent: file timing, no holds (specs/krate-demo-phase14/spec.md FR-023). */
   readonly narrationTiming?: NarrationTiming;
+  /** Absent in a log written before specs/krate-demo-phase12 (its FR-037). */
+  readonly presentation?: PresentationLog;
 }
+
+/** A state as the log holds it: the selected tabs (the builder sorts them) and the expansion of every panel and section. */
+export interface PresentationView {
+  readonly selected: readonly string[]; readonly expanded: Readonly<Record<string, boolean>>;
+}
+
+/** The eight initial steps in order, and the states of steps 3 and 8 and of the cleanup; one never queried is absent. */
+export interface PresentationLog {
+  readonly schema?: PresentationSchemaIdentity;
+  readonly steps: readonly StepResult[];
+  readonly capturedState?: PresentationView; readonly verifiedState?: PresentationView;
+  readonly restoredState?: PresentationView;
+}
+
+/** What the plugin answered to a presentation action (specs/krate-demo-phase12/spec.md FR-047). */
+export interface ActionPresentation {
+  readonly elementId?: string; readonly operationId: number; readonly status: PresentationOperationStatus;
+  readonly completedAt?: string;
+  /** The queried properties of the elements concerned, by element ID. */
+  readonly checkedState?: Readonly<Record<string, PresentationElementState>>;
+  readonly error?: ContractError;
+}
+
+/** A run-time finding; `presentation` when a presentation action or an initial step failed (FR-051). */
+export type LoggedFinding = RunTimeFinding & {
+  readonly presentation?: { readonly action: string; readonly elementId?: string; readonly errorCode: ContractErrorCode;
+    readonly reason?: string };
+};
 
 export interface ActionRecord {
   readonly path: string; readonly type: string; readonly timingClass: TimingClass;
@@ -66,7 +101,7 @@ export interface ActionRecord {
   readonly midi?: readonly { type: 'noteOn' | 'noteOff'; note: number; velocity: number; channel: number;
     sample: number; absoluteSample: number | null }[];
   readonly live?: { issueSample?: number; issuedAt?: string; completedAt?: string; completionSample?: number;
-    latenessMs?: number; effectiveSample?: number; delayedBy?: number };
+    latenessMs?: number; effectiveSample?: number; delayedBy?: number; presentation?: ActionPresentation };
 }
 
 /** The six listed notifications, each with the closed `params` of its HostEvent member (src/host/types.ts:243-282). */
@@ -106,6 +141,41 @@ export function emptyCleanupRecord(): CleanupRecord {
     editorClosed: step(), stateReset: step(), presentationReset: 'not_applicable' };
 }
 
+/** `value` with `order`'s members first, in that order; any other member stays behind them, for the schema to judge. */
+function inOrder<T extends object>(value: T, order: readonly (keyof T & string)[]): T {
+  const keys = new Set<string>([...order.filter((k) => Object.hasOwn(value, k)), ...Object.keys(value)]);
+  return Object.fromEntries([...keys].map((k) => [k, Reflect.get(value, k) as unknown])) as T;
+}
+
+function orderedView(view: PresentationView): PresentationView {
+  return inOrder({ ...view, selected: [...view.selected].sort() }, ['selected', 'expanded']);
+}
+
+/** The `presentation` member in the schema's order, each state's selected tabs sorted. */
+function orderedPresentation(p: PresentationLog): PresentationLog {
+  return inOrder({
+    ...p,
+    ...(p.schema === undefined ? {} : { schema: inOrder(p.schema, ['pluginId', 'schemaRevision', 'schemaGeneration']) }),
+    steps: p.steps.map((s) => inOrder(s, ['name', 'result', 'at', 'detail'])),
+    ...(p.capturedState === undefined ? {} : { capturedState: orderedView(p.capturedState) }),
+    ...(p.verifiedState === undefined ? {} : { verifiedState: orderedView(p.verifiedState) }),
+    ...(p.restoredState === undefined ? {} : { restoredState: orderedView(p.restoredState) }),
+  }, ['schema', 'steps', 'capturedState', 'verifiedState', 'restoredState']);
+}
+
+function orderedAction(a: ActionRecord): ActionRecord {
+  if (a.live?.presentation === undefined) return a;
+  const { presentation, ...live } = a.live;
+  return { ...a, live: { ...live, presentation: inOrder(presentation,
+    ['elementId', 'operationId', 'status', 'completedAt', 'checkedState', 'error']) } };
+}
+
+function orderedFinding(f: LoggedFinding): LoggedFinding {
+  if (f.presentation === undefined) return f;
+  const { presentation, ...finding } = f;
+  return { ...finding, presentation: inOrder(presentation, ['action', 'elementId', 'errorCode', 'reason']) };
+}
+
 /**
  * Assembles the log in the schema's member order with `schemaVersion` 1, keeping only `accepted`, `transitionCount`,
  * `firstSample` and `lastSample` of an accepted upload's result (PD19), and validates it: a log that fails its own
@@ -130,15 +200,16 @@ export function buildExecutionLog(parts: ExecutionLogParts): ExecutionLog {
       : { accepted: u.result.accepted, transitionCount: u.result.transitionCount, firstSample: u.result.firstSample,
           lastSample: u.result.lastSample } })),
     take: p.take,
-    actions: p.actions,
+    actions: p.actions.map(orderedAction),
     hostSessionNumber: p.hostSessionNumber, runRecordPath: p.runRecordPath,
     hostEvents: p.hostEvents,
     capture: p.capture,
     captureRecordPath: p.captureRecordPath, captureLogPath: p.captureLogPath,
     artifacts: p.artifacts,
-    findings: p.findings, warnings: p.warnings,
+    findings: p.findings.map(orderedFinding), warnings: p.warnings,
     cleanup: p.cleanup,
     ...(p.narrationTiming === undefined ? {} : { narrationTiming: p.narrationTiming }),
+    ...(p.presentation === undefined ? {} : { presentation: orderedPresentation(p.presentation) }),
   };
   requireValid(log, 'the execution log');
   return log;
@@ -206,7 +277,8 @@ export async function writeExecutionLog(file: string, log: ExecutionLog, fs: Eng
 /** DS12's closed list as JSON Pointer patterns, `*` = any key or index (plan section 3.10, SC-027, user ruling
  * 2026-12-19): wall times, ids and the attempt number, `hostSessionNumber`, absolute samples, `live`, the capture
  * record's run-variable members, host event wall times and the pid, media hashes, and paths holding a run or attempt
- * id. */
+ * id; and the times and operation identifiers of the presentation members (specs/krate-demo-phase12/plan.md section 4.5;
+ * those of an action are listed before `live`, which holds them). */
 export const DETERMINISTIC_VIEW_EXCLUSIONS: readonly string[] = Object.freeze([
   '/runId', '/attemptId', '/attempt', '/hostSessionNumber', '/startedAt', '/endedAt', '/runRecordPath',
   '/captureRecordPath', '/captureLogPath',
@@ -214,7 +286,9 @@ export const DETERMINISTIC_VIEW_EXCLUSIONS: readonly string[] = Object.freeze([
   '/uploads/*/atSample', '/uploads/*/result/firstSample', '/uploads/*/result/lastSample',
   '/actions/*/absoluteSample', '/actions/*/started/wallTime', '/actions/*/started/absoluteSample',
   '/actions/*/ended/wallTime', '/actions/*/ended/absoluteSample', '/actions/*/midi/*/absoluteSample',
-  '/actions/*[live]/started/sample', '/actions/*[live]/ended/sample', '/actions/*/live',
+  '/actions/*[live]/started/sample', '/actions/*[live]/ended/sample',
+  '/actions/*/live/presentation/operationId', '/actions/*/live/presentation/completedAt', '/actions/*/live',
+  '/presentation/steps/*/at',
   '/hostEvents/*/wallTime', '/hostEvents/*/params/pid',
   '/artifacts/*/sha256',
   '/cleanup/*/at',

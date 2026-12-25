@@ -30,10 +30,13 @@ import { ProjectError } from '../../src/project/index.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
 
 const LOG_FIXTURE = new URL('../../contracts/execution/fixtures/valid/execution-log/completed.json', import.meta.url);
+const PRESENTATION_FIXTURE
+  = new URL('../../contracts/execution/fixtures/valid/execution-log/presentation.json', import.meta.url);
 const CAPTURE_FIXTURE = new URL('../../contracts/capture/fixtures/valid/completed.json', import.meta.url);
 
 /** Plan section 3.10's `DETERMINISTIC_VIEW_EXCLUSIONS` block, in order (DS12's closed list, user rulings 2026-12-19
- * and 2026-12-24). `*[live]` names only the entries with a `live` member. */
+ * and 2026-12-24) with the three patterns of specs/krate-demo-phase12/plan.md section 4.5. `*[live]` names only the
+ * entries with a `live` member. */
 const PINNED_EXCLUSIONS: readonly string[] = [
   '/runId', '/attemptId', '/attempt', '/hostSessionNumber', '/startedAt', '/endedAt', '/runRecordPath',
   '/captureRecordPath', '/captureLogPath',
@@ -41,7 +44,9 @@ const PINNED_EXCLUSIONS: readonly string[] = [
   '/uploads/*/atSample', '/uploads/*/result/firstSample', '/uploads/*/result/lastSample',
   '/actions/*/absoluteSample', '/actions/*/started/wallTime', '/actions/*/started/absoluteSample',
   '/actions/*/ended/wallTime', '/actions/*/ended/absoluteSample', '/actions/*/midi/*/absoluteSample',
-  '/actions/*[live]/started/sample', '/actions/*[live]/ended/sample', '/actions/*/live',
+  '/actions/*[live]/started/sample', '/actions/*[live]/ended/sample',
+  '/actions/*/live/presentation/operationId', '/actions/*/live/presentation/completedAt', '/actions/*/live',
+  '/presentation/steps/*/at',
   '/hostEvents/*/wallTime', '/hostEvents/*/params/pid',
   '/artifacts/*/sha256',
   '/cleanup/*/at',
@@ -120,13 +125,17 @@ function sha256Hex(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-/** The first log of the pair: the contract fixture with the Phase 9 valid capture record and an `editor.closed`. */
+/** The first log of the pair: the contract fixture with the Phase 9 valid capture record, an `editor.closed`, and the
+ * `select_page` and `presentation` of the Phase 12 fixture. */
 function firstLog(): ExecutionLog {
   const fixture = JSON.parse(fs.readFileSync(LOG_FIXTURE, 'utf8')) as ExecutionLog;
+  const presented = JSON.parse(fs.readFileSync(PRESENTATION_FIXTURE, 'utf8')) as Required<ExecutionLog>;
   const capture = JSON.parse(fs.readFileSync(CAPTURE_FIXTURE, 'utf8')) as CaptureRecord;
   const parts = partsOf(fixture);
   return buildExecutionLog({
     ...parts,
+    actions: [...parts.actions, ...presented.actions.filter((a) => a.type === 'select_page')],
+    presentation: presented.presentation,
     capture,
     hostEvents: [...parts.hostEvents,
       { method: 'editor.closed', wallTime: '2026-12-19T10:01:20.000Z', params: { byUser: false } }],
@@ -153,6 +162,9 @@ function secondLog(first: ExecutionLog): ExecutionLog {
     ['/actions/0/midi/1/absoluteSample', 168000],
     ['/actions/2/live', { issueSample: 192256, issuedAt: '2026-12-20T09:01:04.512Z', completedAt: '2026-12-20T09:01:04.640Z',
       completionSample: 198400, latenessMs: 5.3, effectiveSample: 192256, delayedBy: 256 }],
+    ['/actions/3/live/presentation/operationId', 9],
+    ['/actions/3/live/presentation/completedAt', '2026-12-20T09:01:05.640Z'],
+    ['/presentation/steps/0/at', '2026-12-20T09:00:59.120Z'], ['/presentation/steps/7/at', '2026-12-20T09:00:59.480Z'],
     ['/hostEvents/0/wallTime', '2026-12-20T09:00:30.000Z'], ['/hostEvents/0/params/pid', 40404],
     ['/hostEvents/1/wallTime', '2026-12-20T09:01:20.500Z'],
     ['/artifacts/0/sha256', '7'.repeat(64)], ['/artifacts/1/sha256', '8'.repeat(64)],
@@ -203,9 +215,10 @@ describe('execution log: the deterministic view (SC-027, DS12, FR-038)', () => {
     // A live action's `started` and `ended` lose every member, so the view holds them as empty objects.
     const inLog = new Set(leaves(log).map(([pointer]) => pointer));
     const inView = leaves(deterministicView(log));
-    const live = String(log.actions.findIndex((a) => Object.hasOwn(a, 'live')));
+    const live = log.actions.flatMap((a, i) => (Object.hasOwn(a, 'live') ? [String(i)] : []));
+    expect(live).toEqual(['2', '3']);
     expect(inView.filter(([pointer]) => !inLog.has(pointer)))
-      .toEqual([[`/actions/${live}/started`, {}], [`/actions/${live}/ended`, {}]]);
+      .toEqual(live.flatMap((i) => [[`/actions/${i}/started`, {}], [`/actions/${i}/ended`, {}]]));
     expect(inView.filter(([pointer]) => inLog.has(pointer))).toEqual(kept);
     expect(kept.length).toBeLessThan(leaves(log).length);
   });
@@ -278,7 +291,7 @@ describe('execution log: buildExecutionLog and emptyCleanupRecord', () => {
     const log = firstLog();
     const fixture = JSON.parse(fs.readFileSync(LOG_FIXTURE, 'utf8')) as ExecutionLog;
     expect(log.schemaVersion).toBe(1);
-    expect(Object.keys(log)).toEqual(Object.keys(fixture));
+    expect(Object.keys(log)).toEqual([...Object.keys(fixture), 'presentation']);
   });
 
   it('keeps accepted, transitionCount, firstSample and lastSample only in an upload result (PD19)', () => {
@@ -306,7 +319,7 @@ describe('execution log: buildExecutionLog and emptyCleanupRecord', () => {
     expect(JSON.stringify(bad)).toBe(before);
   });
 
-  it('emptyCleanupRecord() has the six steps not_applicable and validates in a log', () => {
+  it('emptyCleanupRecord() has the seven steps not_applicable and validates in a log', () => {
     const empty = emptyCleanupRecord();
     const step = { result: 'not_applicable', at: null };
     expect(empty).toEqual({ scheduleCleared: step, notesReleased: step, captureStopped: step, processStopped: step,

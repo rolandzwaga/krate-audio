@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:presentation-getState",
+  "$comment": "presentation.getState: the contract's own get_presentation_state documents, unchanged (FR-009). A contract error is a response document; a plugin without the API and a failed transport are host errors (FR-010). Plan specs/krate-demo-phase12/plan.md section 3.4.",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "method": { "const": "presentation.getState" },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": { "request": { "$ref": "urn:krate-demo:presentation:v1:get-presentation-state#/$defs/request" } }
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "result"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["response"],
+          "properties": { "response": { "$ref": "urn:krate-demo:presentation:v1:get-presentation-state#/$defs/response" } }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,344 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "profundum",
+  "pluginVersion": "1.1.3.1",
+  "title": "Profundum: a tour of the editor",
+  "targetDurationMs": 36000,
+  "demoType": "short_feature_walkthrough",
+  "segments": [
+    {
+      "id": "the_mass",
+      "title": "The Mass",
+      "purpose": "Highlight the Mass knob while it turns from light to heavy under one low C, then clear the highlight.",
+      "documentationReferences": [
+        {
+          "catalog": "hint.mass_light_to_heavy"
+        },
+        {
+          "manual": "the-mass"
+        }
+      ],
+      "startTimeMs": 0,
+      "featureIds": [
+        "feature.the_mass"
+      ],
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "macro.mass",
+            "value": 0.2
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "the_mass.macro_mass",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.single_low_note"
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "macro.mass",
+          "value": 0.8,
+          "rampDurationMs": 2500
+        },
+        {
+          "type": "wait",
+          "durationMs": 3500
+        },
+        {
+          "type": "presentation",
+          "action": "clear_highlight",
+          "elementId": "the_mass.macro_mass"
+        },
+        {
+          "type": "wait",
+          "durationMs": 3000
+        }
+      ],
+      "narrationSegmentId": "the_mass_voice"
+    },
+    {
+      "id": "the_anchor",
+      "title": "The Anchor",
+      "purpose": "Show the help text of the Anchor Waveform menu, open and close the menu, then play the Triangle.",
+      "documentationReferences": [
+        {
+          "catalog": "anchor.waveform"
+        },
+        {
+          "manual": "the-anchor"
+        }
+      ],
+      "startTimeMs": 8000,
+      "featureIds": [
+        "feature.the_anchor"
+      ],
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "show_tooltip",
+          "elementId": "the_anchor.anchor_waveform.tooltip"
+        },
+        {
+          "type": "wait",
+          "durationMs": 2500
+        },
+        {
+          "type": "presentation",
+          "action": "hide_tooltip",
+          "elementId": "the_anchor.anchor_waveform.tooltip"
+        },
+        {
+          "type": "wait",
+          "durationMs": 300
+        },
+        {
+          "type": "presentation",
+          "action": "open",
+          "elementId": "the_anchor.anchor_waveform"
+        },
+        {
+          "type": "wait",
+          "durationMs": 2000
+        },
+        {
+          "type": "presentation",
+          "action": "close",
+          "elementId": "the_anchor.anchor_waveform"
+        },
+        {
+          "type": "wait",
+          "durationMs": 300
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "anchor.waveform",
+          "value": 0.25
+        },
+        {
+          "type": "wait",
+          "durationMs": 200
+        },
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.single_low_note"
+        },
+        {
+          "type": "wait",
+          "durationMs": 6200
+        }
+      ],
+      "narrationSegmentId": "the_anchor_voice"
+    },
+    {
+      "id": "motion",
+      "title": "Motion",
+      "purpose": "Go to the Modulation tab and raise Motion Amount from 0 while a Cycle is the source.",
+      "documentationReferences": [
+        {
+          "catalog": "hint.motion_needs_amount"
+        },
+        {
+          "manual": "the-modulation-tab"
+        }
+      ],
+      "startTimeMs": 20000,
+      "featureIds": [
+        "feature.motion"
+      ],
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "motion.source",
+            "value": 0.6666666666666666
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "select_page",
+          "pageId": "page.modulation"
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "motion.motion_source"
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "motion.motion_amount"
+        },
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.single_low_note"
+        },
+        {
+          "type": "wait",
+          "durationMs": 1500
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "motion.amount",
+          "value": 0.9,
+          "rampDurationMs": 2000
+        },
+        {
+          "type": "wait",
+          "durationMs": 3000
+        },
+        {
+          "type": "presentation",
+          "action": "clear_all_highlights"
+        },
+        {
+          "type": "wait",
+          "durationMs": 3000
+        }
+      ],
+      "narrationSegmentId": "motion_voice"
+    },
+    {
+      "id": "bass_morph",
+      "title": "Bass Morph",
+      "purpose": "Back on the Main page, sweep Morph Position from endpoint A to endpoint B under one low C.",
+      "documentationReferences": [
+        {
+          "catalog": "hint.sweep_the_morph"
+        },
+        {
+          "manual": "bass-morph"
+        }
+      ],
+      "startTimeMs": 28500,
+      "featureIds": [
+        "feature.bass_morph"
+      ],
+      "entry": {
+        "presetId": "preset.harmonic.morph_span"
+      },
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "bass_morph.macro_morph_position",
+          "arguments": {
+            "style": "demo_focus",
+            "durationMs": 4000
+          }
+        },
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.single_low_note"
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "sweep_parameter",
+          "parameterId": "macro.morph_position",
+          "from": 0,
+          "to": 1,
+          "durationMs": 2500,
+          "halfCycles": 1
+        },
+        {
+          "type": "wait",
+          "durationMs": 6500
+        }
+      ],
+      "narrationSegmentId": "bass_morph_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "the_mass_voice",
+      "demoSegmentId": "the_mass",
+      "text": "Mass makes one note lighter or heavier: here it turns from 20 to 80 under one low C.",
+      "estimatedDurationMs": 6000,
+      "references": [
+        {
+          "catalog": "macro.mass"
+        },
+        {
+          "catalog": "hint.mass_light_to_heavy"
+        },
+        {
+          "manual": "the-mass"
+        }
+      ]
+    },
+    {
+      "id": "the_anchor_voice",
+      "demoSegmentId": "the_anchor",
+      "text": "The Anchor is the stable sub tone under the Mass. This menu sets its waveform, and here it is the Triangle.",
+      "estimatedDurationMs": 7500,
+      "references": [
+        {
+          "catalog": "feature.the_anchor"
+        },
+        {
+          "catalog": "anchor.waveform"
+        },
+        {
+          "manual": "the-anchor"
+        }
+      ]
+    },
+    {
+      "id": "motion_voice",
+      "demoSegmentId": "motion",
+      "text": "On the Modulation tab the source is a Cycle, but nothing moves until Motion Amount leaves zero.",
+      "estimatedDurationMs": 6500,
+      "references": [
+        {
+          "catalog": "page.modulation"
+        },
+        {
+          "catalog": "hint.motion_needs_amount"
+        },
+        {
+          "manual": "the-modulation-tab"
+        }
+      ]
+    },
+    {
+      "id": "bass_morph_voice",
+      "demoSegmentId": "bass_morph",
+      "text": "In the Morph Span preset, Morph Position carries the note from a clean sub to a driven growl.",
+      "estimatedDurationMs": 6500,
+      "references": [
+        {
+          "catalog": "preset.harmonic.morph_span"
+        },
+        {
+          "catalog": "macro.morph_position"
+        },
+        {
+          "manual": "bass-morph"
+        }
+      ]
+    }
+  ]
+}

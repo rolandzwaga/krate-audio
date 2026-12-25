@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "The gain help",
+  "targetDurationMs": 2500,
+  "segments": [
+    {
+      "id": "gain_help",
+      "title": "Gain help",
+      "purpose": "Show the help text of the gain control.",
+      "documentationReferences": [{ "catalog": "output.gain" }, { "manual": "output-gain" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "presentation", "action": "show_tooltip", "elementId": "controls.gain_control.tooltip" },
+        { "type": "wait", "durationMs": 2500 }
+      ],
+      "narrationSegmentId": "gain_help_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "gain_help_voice",
+      "demoSegmentId": "gain_help",
+      "text": "The tooltip belongs to the gain control.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "output.gain" }, { "manual": "output-gain" }]
+    }
+  ]
+}

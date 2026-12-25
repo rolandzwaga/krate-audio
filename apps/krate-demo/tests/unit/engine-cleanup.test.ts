@@ -2,20 +2,28 @@
 // FR-051; plan section 3.8, PD18; tasks.md T033 and correction 15). Every case runs on a `RunContext` from
 // `makeRunContext` (tests/helpers/engine-run-context.ts): the fake engine host (T018), the scripted capture (T019) and
 // vitest fake timers. Order is read from the fake's `received[]` (every request the session got, in order); the
-// FR-043 invariant is checked on every result `cleanupAttempt` returns.
+// FR-043 invariant is checked on every result `cleanupAttempt` returns. The presentation reset between the loop's stop and
+// the editor's close is specs/krate-demo-phase12/spec.md FR-048 (plan section 3.13; its tasks.md T070).
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { TakeStarted } from '../../src/capture/types.ts';
-import { cleanupAttempt, fireClearAndPanic } from '../../src/engine/cleanup.ts';
-import type { CleanupRecord, CleanupStepName, CleanupStepResult, TakeHandle } from '../../src/engine/cleanup.ts';
+import { cleanupAttempt, fireClearAndPanic, resetPresentation } from '../../src/engine/cleanup.ts';
+import type {
+  CleanupRecord, CleanupStepName, CleanupStepResult, TakeHandle, TakePresentation,
+} from '../../src/engine/cleanup.ts';
 import type { SessionHandle } from '../../src/engine/segment.ts';
+import { systemClock } from '../../src/host/clock.ts';
+import type { PresentationSchemaDocument, PresentationStateDocument } from '../../src/host/presentation-types.ts';
+import { indexSchema } from '../../src/validator/presentation-state.ts';
+import { readFixtureJson } from '../helpers/demo-files.ts';
 import { makeRunContext, openTestSession } from '../helpers/engine-run-context.ts';
 import type { TestRunContext } from '../helpers/engine-run-context.ts';
 import { FAKE_CRASH_EXIT_CODE } from '../helpers/fake-engine-host.ts';
 import type { FakeEngineHostOptions, FakeEngineSession } from '../helpers/fake-engine-host.ts';
+import type { FakePresentationOptions } from '../helpers/fake-presentation.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
 
 const temp = useTempDir('krate-demo-p10-cleanup-');
@@ -114,16 +122,20 @@ function stepsOf(record: CleanupRecord): CleanupStepResult[] {
   return STEPS.map((name) => record[name]);
 }
 
-/** FR-043: `sessionEnded`, or the last three steps `ok`, the reset verified and the fake in its baseline state. */
+/**
+ * FR-043: `sessionEnded`, or the last three steps `ok`, the reset verified and the fake in its baseline state.
+ * `reset`: the result of the presentation reset, for a take with the Presentation API.
+ */
 function expectInvariant(result: { record: CleanupRecord; sessionEnded: boolean }, session: SessionHandle,
-  fake: FakeEngineSession): void {
+  fake: FakeEngineSession, reset?: CleanupStepResult['result']): void {
   const { record, sessionEnded } = result;
   const alive = record.processStopped.result === 'ok' && record.editorClosed.result === 'ok'
     && record.stateReset.result === 'ok' && fake.stateHash() === session.baselineSha256
     && fake.soundingNotes().length === 0;
   expect(sessionEnded || alive).toBe(true);
   expect(sessionEnded).toBe(session.ended);
-  expect(record.presentationReset).toBe('not_applicable');
+  if (reset === undefined) expect(record.presentationReset).toBe('not_applicable');
+  else expect(record.presentationReset).toMatchObject({ result: reset });
 }
 
 beforeEach(() => {
@@ -220,6 +232,8 @@ describe('cleanupAttempt', () => {
     expect(sent.lastIndexOf('state.capture')).toBeGreaterThan(sent.indexOf('state.apply'));
     // Step 6: the reset is verified by hash.
     expect(fake.stateHash()).toBe(session.baselineSha256);
+    // Without the Presentation API there is nothing to reset, and nothing was asked.
+    expect(sent.filter((m) => m.startsWith('presentation.'))).toEqual([]);
     expect(fake.value(GAIN)).not.toBe(0.123);
     expectInvariant(result, session, fake);
   });
@@ -326,5 +340,114 @@ describe('cleanupAttempt', () => {
     expect(result.sessionEnded).toBe(true);
     expect(session.ended).toBe(true);
     expectInvariant(result, session, fake);
+  });
+});
+
+// ---- The presentation reset (specs/krate-demo-phase12/spec.md FR-048) ----------------------------------------------
+
+describe('cleanupAttempt with the Presentation API', () => {
+  const SCHEMA = readFixtureJson('example/presentation/schema.json') as PresentationSchemaDocument;
+  const REASON = 'action_failed at /segments/0/actions/3';
+  const MID_TAKE = { captureStarted: true, editorOpen: true, hostFailed: false };
+
+  /** A plugin with the API, mid-take; `presentation` is what the attempt knows of it, nothing captured. */
+  async function midPresentation(plugin: Partial<FakePresentationOptions> = {}, host: FakeEngineHostOptions = {}):
+  Promise<Awaited<ReturnType<typeof context>> & { readonly presentation: TakePresentation }> {
+    const at = await context({ ...host, presentation: { schema: SCHEMA, ...plugin } });
+    await midTake(at.rc, at.session, at.fake);
+    const { pluginId, schemaRevision, schemaGeneration } = SCHEMA;
+    const io = { api: at.session.host.presentationApi, clock: systemClock, index: indexSchema(SCHEMA),
+      identity: { pluginId, schemaRevision, schemaGeneration }, sampleNow: () => Promise.resolve(0) };
+    return { ...at, presentation: { io, captured: null, reset: null, restored: null } };
+  }
+
+  async function stateNow(session: SessionHandle): Promise<PresentationStateDocument> {
+    const state = await run(session.host.presentationApi.getState());
+    if (!state.ok) throw new Error('the scripted plugin refused its state');
+    return state.value;
+  }
+
+  it('runs seven steps: the reset comes after the loop has stopped and before the editor closes', async () => {
+    const { rc, session, fake, presentation } = await midPresentation();
+    fake.presentation?.change('filter.cutoff_control', 'highlighted', true);
+    const mark = fake.received.length;
+    const result = await run(cleanupAttempt(rc.ctx, session, { ...MID_TAKE, presentation }, null, REASON));
+
+    expect(Object.keys(result.record)).toEqual([...STEPS, 'presentationReset']);
+    expect(stepsOf(result.record).map((s) => s.result)).toEqual(STEPS.map(() => 'ok'));
+    expect(result.record.presentationReset).toEqual({ result: 'ok', at: expect.stringMatching(WALL_TIME) as string });
+    expect(presentation.restored?.state.elements['filter.cutoff_control']?.highlighted).toBeUndefined();
+
+    const sent = methodsAfter(fake, mark);
+    const order = ['schedule.clear', 'transport.panic', 'process.stop', 'presentation.resetState', 'editor.close',
+      'state.apply'].map((m) => sent.indexOf(m));
+    expect(order.every((i) => i >= 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(sent.lastIndexOf('process.stats')).toBeLessThan(sent.indexOf('presentation.resetState'));
+    expectInvariant(result, session, fake, 'ok');
+  });
+
+  it('brings back the captured state', async () => {
+    const { rc, session, fake, presentation } = await midPresentation();
+    fake.presentation?.change('page.filter', 'selected', true);
+    presentation.captured = await stateNow(session);
+    fake.presentation?.change('page.main', 'selected', true);
+    const { record } = await run(cleanupAttempt(rc.ctx, session, { ...MID_TAKE, presentation }, null, REASON));
+    expect(record.presentationReset).toMatchObject({ result: 'ok' });
+    expect(presentation.restored?.state.elements['page.filter']?.selected).toBe(true);
+  });
+
+  it('a failed reset aborts the session at once: the editor and state steps are skipped', async () => {
+    const { rc, session, fake, presentation } = await midPresentation({ script: (call) =>
+      (call.method === 'presentation.resetState' ? { transportFails: true } : undefined) });
+    const mark = fake.received.length;
+    const result = await run(cleanupAttempt(rc.ctx, session, { ...MID_TAKE, presentation }, null, REASON));
+    const { record } = result;
+    expect(record.presentationReset).toEqual({ result: 'failed', at: expect.stringMatching(WALL_TIME) as string,
+      detail: expect.stringContaining('presentation_transport_failed') as string });
+    expect(record.processStopped.result).toBe('ok');
+    expect(record.editorClosed).toEqual({ result: 'skipped', at: null });
+    expect(record.stateReset).toEqual({ result: 'skipped', at: null });
+    expect(methodsAfter(fake, mark)).not.toContain('editor.close');
+    expect((await run(session.host.shutdown())).outcome).toBe('killed');
+    expectInvariant(result, session, fake, 'failed');
+  });
+
+  it('is skipped without an open editor, and the later steps run', async () => {
+    const { rc, session, fake, presentation } = await midPresentation();
+    const mark = fake.received.length;
+    const { record } = await run(cleanupAttempt(rc.ctx, session, { ...MID_TAKE, editorOpen: false, presentation }, null,
+      REASON));
+    expect(record.presentationReset).toEqual({ result: 'skipped', at: null });
+    expect(record.stateReset.result).toBe('ok');
+    expect(methodsAfter(fake, mark).filter((m) => m.startsWith('presentation.'))).toEqual([]);
+  });
+
+  it('is skipped after a failed earlier step and after the host failed', async () => {
+    const { rc, session, fake, presentation } = await midPresentation();
+    const gone = await run(cleanupAttempt(rc.ctx, { ...session }, { ...MID_TAKE, hostFailed: true, presentation }, null,
+      REASON));
+    expect(gone.record.presentationReset).toEqual({ result: 'skipped', at: null });
+
+    fake.core.on('transport.panic', (_params, id) => {
+      fake.core.replyError(id, -32603, 'Internal error');
+      return 'none';
+    });
+    const mark = fake.received.length;
+    const { record } = await run(cleanupAttempt(rc.ctx, session, { ...MID_TAKE, presentation }, null, REASON));
+    expect(record.notesReleased.result).toBe('failed');
+    expect(record.presentationReset).toEqual({ result: 'skipped', at: null });
+    expect(methodsAfter(fake, mark).filter((m) => m.startsWith('presentation.'))).toEqual([]);
+  });
+
+  it('is not run again when it ran after the take', async () => {
+    const { rc, session, fake, presentation } = await midPresentation();
+    const first = await run(resetPresentation(presentation, true));
+    const mark = fake.received.length;
+    const { record } = await run(cleanupAttempt(rc.ctx, session, { ...MID_TAKE, editorOpen: false, presentation }, null,
+      REASON));
+    expect(record.presentationReset).toBe(first);
+    expect(first.result).toBe('ok');
+    expect(methodsAfter(fake, mark)).not.toContain('presentation.resetState');
   });
 });

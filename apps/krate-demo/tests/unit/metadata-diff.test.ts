@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 
+import type { PresentationElement } from '../../src/host/presentation-types.ts';
 import { diffSnapshots, formatChanges, readOldSnapshot } from '../../src/metadata/diff.ts';
 import type { OldSnapshot } from '../../src/metadata/diff.ts';
 import type {
@@ -306,6 +307,49 @@ describe('FR-038: pages, features, hints and patterns, matched by ID, compared o
     const two = withPages([page, { id: 'page.more', name: 'More', parameterIds: [] }]);
     const swapped = withPages([{ id: 'page.more', name: 'More', parameterIds: [] }, page]);
     expect(reportFrom(two, swapped)).toBe('no change\n');
+  });
+});
+
+// specs/krate-demo-phase12/spec.md FR-020, SC-009.
+describe('Phase 12 FR-020: the elements of the presentation schema, matched by ID', () => {
+  const withElements = (elements: readonly PresentationElement[]) => (s: Snapshot): Snapshot => ({
+    ...s,
+    presentation: {
+      capabilities: {
+        apiVersion: { major: 1, minor: 0 }, pluginId: 'fixture', capabilities: [], highlightStyles: [], maxHighlights: 1,
+        editorIndependentOperations: [],
+      },
+      schema: {
+        apiVersion: { major: 1, minor: 0 }, pluginId: 'fixture', schemaRevision: 1, schemaGeneration: 1, elements,
+        actionTypes: [], capabilities: [], highlightStyles: [],
+      },
+    },
+  });
+  const tab: PresentationElement = { id: 'main.first_tab', type: 'tab', label: 'First', actions: ['select'], default: { selected: true } };
+  const knob: PresentationElement = { id: 'first.level_control', type: 'control', label: 'Level', actions: ['highlight'] };
+  const region: PresentationElement = { id: 'first.new_region', type: 'region', label: 'New', actions: [] };
+
+  it('one added, one removed and one changed element: one line each, by ID', () => {
+    const next = withElements([{ ...tab, label: 'Start' }, region]);
+    expect(reportFrom(withElements([tab, knob]), next)).toBe(
+      'element removed: first.level_control\n' + 'element added: first.new_region\n' + 'element changed: main.first_tab\n',
+    );
+    expect(diffSnapshots(ok(withElements([tab, knob])(minimalSnapshot())), next(minimalSnapshot()))).toEqual([
+      { entity: 'element', change: 'removed', id: 'first.level_control' },
+      { entity: 'element', change: 'added', id: 'first.new_region' },
+      { entity: 'element', change: 'changed', id: 'main.first_tab' },
+    ]);
+  });
+
+  it('a schema on one side only: every element added, or every element removed', () => {
+    expect(report(withElements([tab, knob]))).toBe('element added: first.level_control\nelement added: main.first_tab\n');
+    expect(formatChanges(diffSnapshots(ok(withElements([tab, knob])(minimalSnapshot())), minimalSnapshot()))).toBe(
+      'element removed: first.level_control\nelement removed: main.first_tab\n',
+    );
+  });
+
+  it('the same elements in another order: no change', () => {
+    expect(reportFrom(withElements([tab, knob]), withElements([knob, tab]))).toBe('no change\n');
   });
 });
 

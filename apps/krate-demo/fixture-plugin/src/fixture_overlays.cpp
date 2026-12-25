@@ -146,6 +146,10 @@ FixtureHighlightOverlay::FixtureHighlightOverlay(const VSTGUI::CRect& size, std:
 
 void FixtureHighlightOverlay::draw(VSTGUI::CDrawContext* context) {
     VSTGUI::CRect frameRect = getViewSize();
+    if (frameRect.isEmpty()) {   // the highlighted view is scrolled out of view
+        setDirty(false);
+        return;
+    }
     frameRect.inset(kHighlightLineWidth / 2.0, kHighlightLineWidth / 2.0);
     context->setDrawMode(VSTGUI::kAliasing);
     context->setLineStyle(VSTGUI::kLineSolid);

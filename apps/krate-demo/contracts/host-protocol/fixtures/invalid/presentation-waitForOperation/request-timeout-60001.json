@@ -1,0 +1,12 @@
+{
+  "$target": "request",
+  "$rejectedAt": "/params/timeoutMs",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 48,
+  "method": "presentation.waitForOperation",
+  "params": {
+    "operationId": 3,
+    "timeoutMs": 60001
+  }
+}

@@ -1,0 +1,201 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "Lane C12: the presentation actions of the fixture",
+  "targetDurationMs": 17500,
+  "segments": [
+    {
+      "id": "editor_tour",
+      "title": "Editor tour",
+      "purpose": "Show both pages, a scrolled region, a panel, a popup, a tooltip and two highlights while notes and a gain ramp play.",
+      "documentationReferences": [
+        {
+          "catalog": "main.about_tab"
+        },
+        {
+          "catalog": "main.controls_tab"
+        }
+      ],
+      "startTimeMs": 0,
+      "featureIds": [
+        "feature.output"
+      ],
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "output.gain",
+            "value": 0.5
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 60,
+          "velocity": 100,
+          "durationMs": 6000
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "capture_marker",
+          "marker": "about_page"
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "capture_marker",
+          "marker": "notes_region"
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "capture_marker",
+          "marker": "controls_page"
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "capture_marker",
+          "marker": "tone_panel_expanded"
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "capture_marker",
+          "marker": "tone_panel_highlight"
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 67,
+          "velocity": 100,
+          "durationMs": 6000
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "output.gain",
+          "value": 1,
+          "rampDurationMs": 2000
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "capture_marker",
+          "marker": "gain_highlight"
+        },
+        {
+          "type": "wait",
+          "durationMs": 1500
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "capture_marker",
+          "marker": "mode_popup"
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "capture_marker",
+          "marker": "gain_tooltip"
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "capture_marker",
+          "marker": "tone_panel_collapsed"
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        }
+      ],
+      "narrationSegmentId": "editor_tour_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "editor_tour_voice",
+      "demoSegmentId": "editor_tour",
+      "text": "Gain sets the output level. The Controls page holds it, and the About page describes the fixture.",
+      "estimatedDurationMs": 5000,
+      "references": [
+        {
+          "catalog": "output.gain"
+        },
+        {
+          "catalog": "main.about_tab"
+        }
+      ]
+    }
+  ]
+}

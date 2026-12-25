@@ -82,6 +82,28 @@ test('the valid report passes', () => {
   expectErrors(readJson(VALID_FILE), [], 'fixtures/valid/report.json');
 });
 
+// specs/krate-demo-phase12/spec.md FR-029, SC-020: optional, so fixtures/valid/report.json, written before it, passes.
+test('presentationSchema: exactly pluginId, schemaRevision and schemaGeneration', () => {
+  const dir = path.join(CONTRACT_DIR, 'fixtures');
+  assert.equal('presentationSchema' in readJson(VALID_FILE), false, 'report.json is a report without the member');
+  const file = path.join(dir, 'valid', 'presentation-schema.json');
+  const identity = readJson(file).presentationSchema;
+  assert.deepEqual(Object.keys(identity).sort(), ['pluginId', 'schemaGeneration', 'schemaRevision']);
+  expectErrors(readJson(file), [], 'fixtures/valid/presentation-schema.json');
+  expectErrors(readJson(path.join(dir, 'invalid', 'presentation-schema-fourth-member.json')),
+    [['additionalProperties', '/presentationSchema']], 'presentation-schema-fourth-member.json');
+  for (const member of Object.keys(identity)) {
+    const doc = readJson(file);
+    Reflect.deleteProperty(doc.presentationSchema, member);
+    expectErrors(doc, [['required', '/presentationSchema']], `without ${member}`);
+  }
+  for (const member of ['schemaRevision', 'schemaGeneration']) {
+    const doc = readJson(file);
+    doc.presentationSchema[member] = 0;
+    expectErrors(doc, [['minimum', `/presentationSchema/${member}`]], `${member} 0`);
+  }
+});
+
 test('REQUIRED equals the schema required lists, and the valid fixture carries every one', () => {
   const schema = readJson(SCHEMA_FILE);
   const where = {

@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "profundum",
+  "pluginVersion": "1.1.3.1",
+  "title": "Back to the Main page",
+  "targetDurationMs": 4000,
+  "segments": [
+    {
+      "id": "back_to_main",
+      "title": "Back to the Main page",
+      "purpose": "Show the Settings tab of the Advanced page, then bring the editor back to the Main page it starts on.",
+      "documentationReferences": [
+        {
+          "catalog": "page.settings"
+        },
+        {
+          "catalog": "page.main"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "select_page",
+          "pageId": "page.settings"
+        },
+        {
+          "type": "wait",
+          "durationMs": 2500
+        },
+        {
+          "type": "presentation",
+          "action": "reset_presentation_state"
+        },
+        {
+          "type": "wait",
+          "durationMs": 1500
+        }
+      ],
+      "narrationSegmentId": "back_to_main_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "back_to_main_voice",
+      "demoSegmentId": "back_to_main",
+      "text": "The Settings tab holds no parameter. Back to the Main page to play.",
+      "estimatedDurationMs": 3500,
+      "references": [
+        {
+          "catalog": "page.settings"
+        },
+        {
+          "catalog": "page.main"
+        }
+      ]
+    }
+  ]
+}

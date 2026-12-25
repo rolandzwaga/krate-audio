@@ -3,6 +3,7 @@
 // `host_failed` reason, and the run's exit code by precedence. Pure. Signatures frozen by tasks.md T002; bodies by T012.
 
 import type { FailureCategory, RecordWarning } from '../capture/types.ts';
+import type { ContractErrorCode } from '../host/presentation-types.ts';
 import type { HostSessionOutcome } from '../host/types.ts';
 
 /** The capture categories a take refuses with before recording, each run-ending as `precondition_failed` (DS7). */
@@ -16,7 +17,21 @@ export type RunCategory = 'validation_failed' | 'precondition_failed' | 'entry_s
   | 'capture_failed' | 'host_failed' | 'editor_unavailable' | 'artifact_write_failed' | 'engine_defect' | 'aborted'
   | 'interrupted';
 
-interface FailureAt { readonly path: string; readonly message: string }
+/** What ended the run before or between segments (plan section 3.9's run-level rows); segments add their own. */
+export type RunStop =
+  | { readonly kind: 'precondition'; readonly reason: PreconditionReason }
+  | { readonly kind: 'validation' }
+  | { readonly kind: 'failed'; readonly category: 'artifact_write_failed' | 'engine_defect' }
+  | { readonly kind: 'aborted' };
+
+interface FailureAt {
+  readonly path: string;
+  readonly message: string;
+  /** Of a presentation step or action (specs/krate-demo-phase12/plan.md section 3.13): what the retry is judged by. */
+  readonly contractError?: { readonly code: ContractErrorCode; readonly reason?: string };
+  /** The file's action, or the contract operation an initial step ran. */
+  readonly presentation?: { readonly action: string; readonly elementId?: string };
+}
 
 export type SegmentFailure =
   | ({ readonly category: 'precondition_failed'; readonly reason: PreconditionReason } & FailureAt)
@@ -32,10 +47,12 @@ export type RetryClass = 'retried' | 'never_retried' | 'configuration' | 'mapped
 /**
  * The closed list of warning names (plan section 4.4, last paragraph): the engine's own and the capture record's
  * (`contracts/capture/capture-record.schema.json` `$defs/warning`). `narration_does_not_fit` is
- * specs/krate-demo-phase14/spec.md FR-022.
+ * specs/krate-demo-phase14/spec.md FR-022, the four `presentation_*` names are specs/krate-demo-phase12/plan.md PD12.
  */
 export type WarningName = 'editor_unavailable_close' | 'listener_failed'
-  | 'recovered_lock_without_record' | 'promotion_rollback_failed' | 'narration_does_not_fit' | RecordWarning['name'];
+  | 'recovered_lock_without_record' | 'promotion_rollback_failed' | 'narration_does_not_fit'
+  | 'presentation_changed_unexpectedly' | 'presentation_schema_differs' | 'presentation_reset_failed'
+  | 'presentation_events_dropped' | RecordWarning['name'];
 export type Warning = { readonly name: WarningName; readonly message: string; readonly segmentId: string | null };
 
 /** DS7's four classes, one entry per capture category (a mapped type: a new category fails typecheck). */
@@ -113,6 +130,33 @@ export function retryClassOf(f: SegmentFailure): RetryClass {
     case 'aborted': return CAPTURE_CATEGORY_CLASS.aborted;
     default: return 'never_retried';
   }
+}
+
+/** `retry_once_per_code`: once for each contract error code of a segment. */
+export type RetryVerdict = 'retry' | 'retry_once_per_code' | 'revalidate_then_retry' | 'never';
+
+/** FR-050's reactions, one entry per contract error code (a mapped type: a new code fails typecheck). */
+const CONTRACT_ERROR_VERDICT: { readonly [K in ContractErrorCode]: RetryVerdict } = {
+  action_execution_failed: 'retry_once_per_code',
+  operation_timeout: 'retry_once_per_code',
+  editor_unavailable: 'retry_once_per_code',
+  schema_revision_mismatch: 'revalidate_then_retry',
+  unknown_element: 'never',
+  unsupported_action: 'never',
+  invalid_action_arguments: 'never',
+  element_unavailable: 'never',
+  operation_cancelled: 'never',
+  unsupported_api_version: 'never',
+};
+
+/**
+ * Whether another attempt may follow: by `contractError.code` when there is one, whatever the category, else by
+ * `retryClassOf` (specs/krate-demo-phase12/plan.md section 3.13; FR-050). The caller holds the `retries` budget and the
+ * codes a segment has already retried; `revalidate_then_retry` is once per segment too.
+ */
+export function retryVerdictOf(f: SegmentFailure): RetryVerdict {
+  if (f.contractError !== undefined) return CONTRACT_ERROR_VERDICT[f.contractError.code];
+  return retryClassOf(f) === 'retried' ? 'retry' : 'never';
 }
 
 /** Precedence 5, 6, 1, 4, 0 (DS6). */

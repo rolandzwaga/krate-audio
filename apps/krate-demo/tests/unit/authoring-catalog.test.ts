@@ -1,7 +1,9 @@
 // catalog.json (specs/krate-demo-phase8/tasks.md T020, correction 3; plan PD5 and section 3.3; spec FR-010, FR-011,
 // FR-013, FR-014, FR-015, SC-008): buildCatalog over the example pack input, its schema check and its serialisation,
 // and the committed valid contract fixture equal to the example catalog byte for byte. The pronunciation list
-// (specs/krate-demo-phase14/spec.md FR-040, SC-014): copied from the snapshot when it has one, absent otherwise.
+// (specs/krate-demo-phase14/spec.md FR-040, SC-014): copied from the snapshot when it has one, absent otherwise. The
+// example snapshot has no presentation schema, so elements is [] and the two highlight members are absent
+// (specs/krate-demo-phase12/spec.md FR-030; authoring-presentation.test.ts has the plugin with a schema).
 
 import * as fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -129,6 +131,12 @@ describe('buildCatalog and validateCatalogShape', () => {
     expect(actions.filter((a) => a.supported)).toHaveLength(9);
   });
 
+  it('krate-demo-phase12 FR-030 without a presentation schema elements is [], highlightStyles and maxHighlights are absent', () => {
+    expect(catalog.elements).toEqual([]);
+    expect('highlightStyles' in catalog).toBe(false);
+    expect('maxHighlights' in catalog).toBe(false);
+  });
+
   it("SC-014 the catalog carries the snapshot's list, same entries and order", () => {
     expect(catalogWithList.pronunciation).toEqual(PRONUNCIATION);
     expect(validateCatalogShape(catalogWithList)).toEqual([]);
@@ -159,7 +167,11 @@ describe('serializeCatalog', () => {
   });
 
   it('SC-014 the committed fixture with a list equals the example catalog with that list', () => {
+    // The fixture was written before Krate Demo Phase 12 and stays as it is, to show that such a catalog is still valid:
+    // it has no `elements`, which the catalog now always has.
+    const { elements, ...beforeElements } = catalogWithList;
+    expect(elements).toEqual([]);
     const bytes = new Uint8Array(fs.readFileSync(PRONUNCIATION_FIXTURE_FILE));
-    expect(new TextEncoder().encode(serializeCatalog(catalogWithList))).toEqual(bytes);
+    expect(new TextEncoder().encode(serializeCatalog(beforeElements))).toEqual(bytes);
   });
 });

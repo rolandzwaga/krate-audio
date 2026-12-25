@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "The notes",
+  "targetDurationMs": 2500,
+  "segments": [
+    {
+      "id": "notes",
+      "title": "Notes",
+      "purpose": "Scroll the About page to its notes and point at them.",
+      "documentationReferences": [{ "catalog": "main.about_tab" }, { "manual": "about-page" }],
+      "startTimeMs": 0,
+      "entry": { "pageId": "main.about_tab" },
+      "actions": [
+        { "type": "presentation", "action": "scroll_to", "elementId": "about.notes_region" },
+        { "type": "wait", "durationMs": 300 },
+        { "type": "presentation", "action": "highlight", "elementId": "about.notes_region" },
+        { "type": "wait", "durationMs": 2200 }
+      ],
+      "narrationSegmentId": "notes_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "notes_voice",
+      "demoSegmentId": "notes",
+      "text": "Further down the About page are the notes.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "main.about_tab" }, { "manual": "about-page" }]
+    }
+  ]
+}

@@ -56,6 +56,18 @@ export function exampleContext(overrides?: Partial<ValidationContext>): Validati
   };
 }
 
+/**
+ * The default context with the presentation documents of `example/presentation/` (specs/krate-demo-phase12/tasks.md
+ * T022): two pages with tabs, a popup, a tooltip, a collapsed panel and a scroll container.
+ */
+export function presentationContext(overrides?: Partial<ValidationContext>): ValidationContext {
+  return exampleContext({
+    presentationSchema: readFixtureJson('example/presentation/schema.json'),
+    presentationCapabilities: readFixtureJson('example/presentation/capabilities.json'),
+    ...overrides,
+  });
+}
+
 /** A JSON file below `tests/fixtures/demo-files/`, parsed. */
 export function readFixtureJson(relative: string): unknown {
   return JSON.parse(fs.readFileSync(path.join(DEMO_FILES_DIR, relative), 'utf8'));
@@ -135,13 +147,16 @@ export function listRuleFixtureDirs(root = RULES_DIR): string[] {
 
 type FixtureKind = 'accept' | 'reject' | 'flagged';
 
-const CONTEXT_MEMBERS = new Set(['presentationSchema', 'pluginFacts', 'runConfiguration', 'pluginBuild']);
+/** The context members that `context.json` gives as a file name. */
+const DOCUMENT_MEMBERS = ['presentationSchema', 'presentationCapabilities'] as const;
+const CONTEXT_MEMBERS = new Set<string>([...DOCUMENT_MEMBERS, 'pluginFacts', 'runConfiguration', 'pluginBuild']);
 const SECTIONS = new Set<string>(['accept', 'reject', 'flagged']);
 
 /**
  * One rule fixture directory (correction 8): the fixture bytes as written, `expect.json`'s `path`, and the context
- * for a fixture: `context.json`'s shared members, then that fixture's section over them. `presentationSchema` names a
- * file relative to the parent of `root` (`tests/fixtures/demo-files/` for the default root) and is read and parsed.
+ * for a fixture: `context.json`'s shared members, then that fixture's section over them. `presentationSchema` and
+ * `presentationCapabilities` each name a file relative to the parent of `root` (`tests/fixtures/demo-files/` for the
+ * default root) and are read and parsed.
  */
 export function loadRuleFixture(
   ruleId: string,
@@ -174,9 +189,10 @@ export function loadRuleFixture(
     for (const key of Object.keys(merged)) {
       if (!CONTEXT_MEMBERS.has(key)) throw new Error(`${ruleId}/context.json: unknown member ${key}`);
     }
-    if (merged.presentationSchema !== undefined) {
-      const relative = stringOf(merged.presentationSchema, `${ruleId}/context.json presentationSchema`);
-      merged.presentationSchema = JSON.parse(fs.readFileSync(path.join(path.dirname(root), relative), 'utf8'));
+    for (const member of DOCUMENT_MEMBERS) {
+      if (merged[member] === undefined) continue;
+      const relative = stringOf(merged[member], `${ruleId}/context.json ${member}`);
+      merged[member] = JSON.parse(fs.readFileSync(path.join(path.dirname(root), relative), 'utf8'));
     }
     return merged;
   };

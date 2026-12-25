@@ -19,17 +19,23 @@ import { FakeHostCore } from '../helpers/fake-host-core.ts';
 
 const FAKE_HOST = fileURLToPath(new URL('../helpers/fake-host.ts', import.meta.url));
 const PROTOCOL_DIR = fileURLToPath(new URL('../../contracts/host-protocol/', import.meta.url));
+const PRESENTATION_DIR = fileURLToPath(new URL('../../contracts/presentation/', import.meta.url));
 const ID_PREFIX = 'urn:krate-demo:host-protocol:v1:';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Every schema of contracts/host-protocol/ in one Ajv2020 strict instance (as the contract test loads them). */
+/**
+ * Every schema of contracts/host-protocol/ and of contracts/presentation/, whose documents the `presentation.*` methods
+ * carry, in one Ajv2020 strict instance (as the contract test loads them).
+ */
 function protocolAjv(): Ajv2020 {
   const ajv = new Ajv2020({ strict: true, allErrors: true });
-  for (const name of fs.readdirSync(PROTOCOL_DIR).filter((n) => n.endsWith('.schema.json'))) {
-    ajv.addSchema(JSON.parse(fs.readFileSync(path.join(PROTOCOL_DIR, name), 'utf8')) as AnySchemaObject);
+  for (const dir of [PROTOCOL_DIR, PRESENTATION_DIR]) {
+    for (const name of fs.readdirSync(dir).filter((n) => n.endsWith('.schema.json'))) {
+      ajv.addSchema(JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')) as AnySchemaObject);
+    }
   }
   return ajv;
 }
@@ -45,6 +51,14 @@ function schemaErrors(stem: string, def: string, message: unknown): string[] {
 }
 
 const stemOf = (method: string): string => method.replace('.', '-');
+
+/** True when the method's own `$defs.response` is an error reply (`window.setTheme`), as src/host/schemas.ts decides it. */
+function responseIsError(stem: string): boolean {
+  const schema = JSON.parse(fs.readFileSync(path.join(PROTOCOL_DIR, `${stem}.schema.json`), 'utf8')) as {
+    readonly $defs: { readonly response: { readonly required: readonly string[] } };
+  };
+  return schema.$defs.response.required.includes('error');
+}
 
 /** stdout lines of a child, read in order; `next` waits for the first line after the last one taken that matches. */
 class LineQueue {
@@ -175,6 +189,7 @@ describe("the fake host's own messages", () => {
 
     const failures: string[] = [];
     const answered = new Set<number>();
+    const answeredByError = new Set<string>();
     for (const line of out) {
       const message: unknown = JSON.parse(line);
       if (!isRecord(message)) {
@@ -183,12 +198,22 @@ describe("the fake host's own messages", () => {
         failures.push(...schemaErrors(stemOf(message.method), 'notification', message));
       } else if (typeof message.id === 'number' && pending.has(message.id)) {
         answered.add(message.id);
-        failures.push(...schemaErrors(stemOf(pending.get(message.id) ?? ''), 'response', message));
+        const method = pending.get(message.id) ?? '';
+        const byError = 'error' in message && !responseIsError(stemOf(method));
+        if (byError) answeredByError.add(method);
+        failures.push(...(byError
+          ? schemaErrors('common', 'error', message)
+          : schemaErrors(stemOf(method), 'response', message)));
       } else {
         failures.push(`unmatched line: ${line}`);
       }
     }
     expect(failures).toEqual([]);
     expect([...pending.keys()].filter((k) => !answered.has(k))).toEqual([]);
+    // The fake's plugin has no Presentation API: `getCapabilities` says so in its result, the other seven are refused.
+    expect([...answeredByError].sort()).toEqual([
+      'presentation.clearAllHighlights', 'presentation.getSchema', 'presentation.getState', 'presentation.performAction',
+      'presentation.resetState', 'presentation.setState', 'presentation.waitForOperation',
+    ]);
   });
 });

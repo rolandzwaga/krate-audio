@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "The gain and the About page",
+  "targetDurationMs": 9000,
+  "demoType": "short_feature_walkthrough",
+  "segments": [
+    {
+      "id": "gain_rise",
+      "title": "The gain rises",
+      "purpose": "Raise the gain while a note holds.",
+      "documentationReferences": [{ "catalog": "feature.output" }, { "manual": "output" }],
+      "startTimeMs": 0,
+      "featureIds": ["feature.output"],
+      "entry": { "parameters": [{ "parameterId": "output.gain", "value": 0.3 }] },
+      "actions": [
+        { "type": "presentation", "action": "highlight", "elementId": "controls.gain_control" },
+        { "type": "midi", "action": "play_note", "note": 48, "velocity": 100, "durationMs": 3000 },
+        { "type": "wait", "durationMs": 500 },
+        { "type": "set_parameter", "parameterId": "output.gain", "value": 0.9, "rampDurationMs": 2000 },
+        { "type": "wait", "durationMs": 2000 },
+        { "type": "presentation", "action": "clear_highlight", "elementId": "controls.gain_control" },
+        { "type": "wait", "durationMs": 2500 }
+      ],
+      "narrationSegmentId": "gain_rise_voice"
+    },
+    {
+      "id": "about",
+      "title": "The About page",
+      "purpose": "Show the About page and point at its notes.",
+      "documentationReferences": [{ "catalog": "main.about_tab" }, { "manual": "about-page" }],
+      "startTimeMs": 6000,
+      "actions": [
+        { "type": "select_page", "pageId": "main.about_tab" },
+        { "type": "wait", "durationMs": 500 },
+        { "type": "presentation", "action": "scroll_to", "elementId": "about.notes_region" },
+        { "type": "wait", "durationMs": 500 },
+        { "type": "presentation", "action": "highlight", "elementId": "about.notes_region" },
+        { "type": "wait", "durationMs": 2000 }
+      ],
+      "narrationSegmentId": "about_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "gain_rise_voice",
+      "demoSegmentId": "gain_rise",
+      "text": "The gain sets the output level: as it rises, the note gets louder.",
+      "estimatedDurationMs": 4000,
+      "references": [{ "catalog": "output.gain" }, { "manual": "output-gain" }]
+    },
+    {
+      "id": "about_voice",
+      "demoSegmentId": "about",
+      "text": "The About page holds notes about the plugin.",
+      "estimatedDurationMs": 2500,
+      "references": [{ "catalog": "main.about_tab" }, { "manual": "about-page" }]
+    }
+  ]
+}

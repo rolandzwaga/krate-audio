@@ -12,7 +12,9 @@ import ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import { openHostSession } from '../../src/host/index.ts';
-import type { HostAdapter, ParameterDumpEntry, ParameterIdMap, PluginControl } from '../../src/host/index.ts';
+import type { CapabilitiesAnswer, HostAdapter, HostPresentationApi, ParameterDumpEntry, ParameterIdMap, PluginAnswer,
+  PluginControl, WaitAnswer } from '../../src/host/index.ts';
+import type { ContractError, OperationRecord, PresentationCapabilities } from '../../src/host/presentation-types.ts';
 import type { VstParamId } from '../../src/host/types.ts';
 import type { PresentationAdapter } from '../../src/presentation/index.ts';
 import { FakeHostCore } from '../helpers/fake-host-core.ts';
@@ -81,6 +83,30 @@ describe('SC-031 type level', () => {
     expectTypeOf<MemberVerdicts<HostAdapter>>().toEqualTypeOf<{
       [K in keyof HostAdapter]-?: K extends 'listParameters' ? true : false;
     }>();
+    expectTypeOf<MemberVerdicts<HostPresentationApi>>().toEqualTypeOf<AllFalse<HostPresentationApi>>();
+  });
+
+  it('the Presentation API port (krate-demo-phase12 plan section 3.5, FR-014)', () => {
+    expectTypeOf<HostAdapter['presentationApi']>().toEqualTypeOf<HostPresentationApi>();
+    expectTypeOf<keyof HostPresentationApi>().toEqualTypeOf<
+      'rung' | 'hostVersion' | 'getSchema' | 'getState' | 'getCapabilities' | 'performAction' | 'setState'
+      | 'waitForOperation' | 'clearAllHighlights' | 'resetState'
+    >();
+    expectTypeOf<HostPresentationApi['rung']>().toEqualTypeOf<1 | 2>();
+    expectTypeOf<HostPresentationApi['waitForOperation']>().parameters.toEqualTypeOf<
+      [operationId: number, timeoutMs: number]
+    >();
+    expectTypeOf<PluginAnswer<string>>().toEqualTypeOf<
+      { readonly ok: true; readonly value: string } | { readonly ok: false; readonly error: ContractError }
+    >();
+    expectTypeOf<CapabilitiesAnswer>().toEqualTypeOf<
+      | { readonly supported: true; readonly capabilities: PresentationCapabilities }
+      | { readonly supported: false; readonly reason: 'no_interface' | 'unsupported_api_version' }
+    >();
+    expectTypeOf<WaitAnswer>().toEqualTypeOf<
+      | { readonly outcome: 'ended' | 'timed_out'; readonly record: OperationRecord }
+      | { readonly outcome: 'refused'; readonly error: ContractError }
+    >();
   });
 });
 
@@ -157,7 +183,8 @@ const INTERNAL_MODULES: readonly string[] = ['host/protocol.ts', 'host/transitio
 describe('SC-031 source scan of the exports of src/host/*.ts and src/presentation/*.ts', () => {
   it('scans the files the phase wrote (the scan is not vacuous)', () => {
     const rels = scannedFiles().map((f) => f.rel);
-    for (const expected of ['host/index.ts', 'host/types.ts', 'host/protocol.ts', 'host/adapter.ts', 'presentation/index.ts']) {
+    for (const expected of ['host/index.ts', 'host/types.ts', 'host/protocol.ts', 'host/adapter.ts',
+      'host/presentation-api.ts', 'host/presentation-types.ts', 'presentation/index.ts']) {
       expect(rels).toContain(expected);
     }
   });

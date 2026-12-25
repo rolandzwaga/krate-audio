@@ -49,8 +49,8 @@ export function dumpEntry(
 
 /**
  * The fixture plugin's sidecar: `output.gain` (VST ID 0) and `output.bypass` (VST ID 1), titled as the fixture's
- * controller registers them (fixture_controller.cpp:234-237); one page and one feature relating both; no preset, no
- * hint. Every entry that carries a description carries one anchor.
+ * controller registers them (FixtureController::initialize); two pages, named by the fixture's two tabs, the first with
+ * both parameters (specs/krate-demo-phase12 FR-059); one feature relating both; no preset, no hint. Every entry that carries a description carries one anchor.
  */
 export function fixtureSidecar(): Sidecar {
   return {
@@ -63,7 +63,7 @@ export function fixtureSidecar(): Sidecar {
         vstId: 0,
         title: 'Gain',
         description: 'The output level of the fixture.',
-        page: 'page.main',
+        page: 'main.controls_tab',
         documentationSectionIds: ['output-gain'],
       },
       {
@@ -71,17 +71,24 @@ export function fixtureSidecar(): Sidecar {
         vstId: 1,
         title: 'Bypass',
         description: 'Passes the input through unchanged.',
-        page: 'page.main',
+        page: 'main.controls_tab',
         documentationSectionIds: ['output-bypass'],
       },
     ],
     pages: [
       {
-        id: 'page.main',
-        name: 'Main',
+        id: 'main.controls_tab',
+        name: 'Controls',
         parameterIds: ['output.gain', 'output.bypass'],
-        description: 'The fixture has one page.',
-        documentationSectionIds: ['main-page'],
+        description: 'The gain and bypass controls.',
+        documentationSectionIds: ['controls-page'],
+      },
+      {
+        id: 'main.about_tab',
+        name: 'About',
+        parameterIds: [],
+        description: 'Text about the fixture. It has no parameter.',
+        documentationSectionIds: ['about-page'],
       },
     ],
     features: [
@@ -90,7 +97,7 @@ export function fixtureSidecar(): Sidecar {
         name: 'Output',
         description: 'Sets the output level or bypasses the fixture.',
         relatedParameterIds: ['output.gain', 'output.bypass'],
-        relatedPageIds: ['page.main'],
+        relatedPageIds: ['main.controls_tab'],
         documentationSectionIds: ['output'],
       },
     ],

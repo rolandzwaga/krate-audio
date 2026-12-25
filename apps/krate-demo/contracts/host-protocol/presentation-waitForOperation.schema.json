@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:presentation-waitForOperation",
+  "$comment": "presentation.waitForOperation: answers when the operation has ended, or at the deadline with timed_out and the last status; a deadline cancels nothing. An identifier neither the host nor the plugin knows is refused, with the contract's own error document (FR-011). Plan specs/krate-demo-phase12/plan.md section 3.4.",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "method": { "const": "presentation.waitForOperation" },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["operationId", "timeoutMs"],
+          "properties": {
+            "operationId": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/operationId" },
+            "timeoutMs": { "type": "integer", "minimum": 1, "maximum": 60000 }
+          }
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "id", "result"],
+      "properties": {
+        "jsonrpc": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/jsonrpc" },
+        "protocol": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/protocol" },
+        "id": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/requestId" },
+        "result": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["outcome", "record"],
+              "properties": {
+                "outcome": { "enum": ["ended", "timed_out"] },
+                "record": { "$ref": "urn:krate-demo:presentation:v1:get-operation-status#/$defs/response/oneOf/0" }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["outcome", "response"],
+              "properties": {
+                "outcome": { "const": "refused" },
+                "response": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/errorResponseV1" }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

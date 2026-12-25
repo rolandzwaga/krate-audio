@@ -329,11 +329,27 @@ TEST_CASE("KrateDemoHost_ProtocolLineCodec", "[krate-demo][host][protocol]")
         CHECK_FALSE(body.contains("id"));
     }
 
-    SECTION("methodTable holds the 26 methods of PD3 in order, with their threads")
+    SECTION("the two presentation errors have codes -32021 and -32022 (specs/krate-demo-phase12 FR-010)")
+    {
+        CHECK(codeOf(HostErrorName::PresentationNotSupported) == -32021);
+        CHECK(nameOf(HostErrorName::PresentationNotSupported) == "presentation_not_supported");
+        CHECK(codeOf(HostErrorName::PresentationTransportFailed) == -32022);
+        CHECK(nameOf(HostErrorName::PresentationTransportFailed) == "presentation_transport_failed");
+
+        const RpcError wire = toRpcError(HostError{.name = HostErrorName::PresentationNotSupported,
+                                                   .message = "the plugin has no presentation interface",
+                                                   .path = "/method"});
+        CHECK(wire.code == -32021);
+        CHECK(wire.data == json::parse(R"({"name":"presentation_not_supported","path":"/method"})"));
+    }
+
+    SECTION("methodTable holds the 26 methods of PD3 in order, then the 8 presentation methods, with their threads")
     {
         // plan PD3 (the order) and §3.4 (IPC-thread methods: the five, plus the first step of the three
         // continuations, protocol.h MethodSpec::thread; "UI-thread methods: every other").
-        const std::array<std::string_view, 26> expected = {
+        // Then the eight of specs/krate-demo-phase12 plan §3.4, in its order (FR-009).
+        constexpr std::size_t kFirstPresentationRow = 26;
+        const std::array<std::string_view, 34> expected = {
             "host.capabilities", "host.ping",      "plugin.load",     "plugin.unload",
             "plugin.listParameters", "process.configure", "process.start", "process.stop",
             "process.stats",     "param.set",      "param.get",       "schedule.upload",
@@ -341,6 +357,9 @@ TEST_CASE("KrateDemoHost_ProtocolLineCodec", "[krate-demo][host][protocol]")
             "state.apply",       "state.reset",    "editor.open",     "editor.close",
             "window.focus",      "window.setContentScale", "window.setSize", "window.info",
             "window.setTheme",   "host.shutdown",
+            "presentation.getSchema", "presentation.getState", "presentation.getCapabilities",
+            "presentation.performAction", "presentation.setState", "presentation.clearAllHighlights",
+            "presentation.resetState", "presentation.waitForOperation",
         };
         const std::set<std::string_view> ipcMethods = {
             "host.capabilities", "host.ping",     "process.stats", "schedule.upload",
@@ -354,6 +373,8 @@ TEST_CASE("KrateDemoHost_ProtocolLineCodec", "[krate-demo][host][protocol]")
             CHECK(table[i].name == expected[i]);
             const On want = ipcMethods.contains(expected[i]) ? On::Ipc : On::Ui;
             CHECK(table[i].thread == want);
+            if (i >= kFirstPresentationRow)
+                CHECK(table[i].needsPlugin);
         }
     }
 }

@@ -11,7 +11,14 @@ spec FR-071 and SC-003, tasks.md T060). `tests/unit/validator-profundum.test.ts`
   `d76dcdf0e15820902f8a7b1c4989e66d7e1619781df9e1feec14018b2f57d7d8` (Profundum 1.1.3.1: 91 parameters, of which only
   `morph.edit_target` is not automatable and none is read-only; 5 pages, 15 features, 73 presets, 3 patterns). It was
   copied with `cp` and its hash checked; the test checks it again. Never edit it: a new snapshot is a new copy, a new
-  hash here and in the test.
+  hash here and in the test. It has no presentation schema: it is the "snapshot without a schema" of the tests.
+- `plugin-metadata-presentation.json`: the second snapshot, with the presentation schema (Phase 12 FR-067, T040), SHA-256
+  `60689f790a8d323257b2bb9dd3c2ff4c849b9715444416ca808f934a395e40bf` (241555 bytes; Profundum 1.1.3.1: 275 elements,
+  schema revision 1). Written by `krate-demo metadata` from the bundle that lane B11 of Phase 11 built with the API on,
+  module SHA-256 `b658082a9edb0f18d20256e96b47a337f9a229ad01c2734971aecf961d792b4d` (record:
+  `specs/krate-demo-phase12/evidence/records/snapshots.md`). Its parameters, pages, features, presets, hints and patterns
+  equal those of the first; it also has the sidecar's pronunciation list, which is newer than the first. Never edit it: a
+  new snapshot is a new copy and a new hash here. `tests/unit/reference-files.test.ts` checks the hash and the schema.
 - `demo.json`: three segments, written against that snapshot.
   - `the_mass`: an entry preset (`preset.sub.heavy_mass`), `play_pattern` `pattern.low_octave_walk`, a ramp of
     `macro.mass` (run-time start: the entry preset clears every known value), `play_note`, a sweep of `core.edge`, and a

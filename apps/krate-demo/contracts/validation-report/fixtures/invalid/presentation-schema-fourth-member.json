@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "valid": true,
+  "demoFile": {
+    "sha256": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
+    "bytes": 2048
+  },
+  "snapshot": {
+    "sha256": "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d",
+    "pluginId": "fixture",
+    "pluginVersion": "1.0.0"
+  },
+  "pluginBuild": {
+    "pluginVersion": "1.0.0",
+    "bundleSha256": "2e7d2c03a9507ae265ecf5b5356885a53393a2029d241394997265a1a25aefc6"
+  },
+  "limits": {
+    "fileBytesMax": 1048576,
+    "segmentsMin": 1,
+    "segmentsMax": 64,
+    "actionsPerSegmentMax": 512,
+    "targetDurationMsMin": 1000,
+    "targetDurationMsMax": 600000,
+    "segmentDurationMsMin": 1000,
+    "segmentDurationMsMax": 120000,
+    "runDurationMsMax": 600000,
+    "waitMsMin": 1,
+    "waitMsMax": 60000,
+    "rampDurationMsMin": 10,
+    "rampDurationMsMax": 60000,
+    "sweepDurationMsMin": 100,
+    "sweepDurationMsMax": 60000,
+    "sweepHalfCyclesMin": 1,
+    "sweepHalfCyclesMax": 64,
+    "noteDurationMsMin": 10,
+    "noteDurationMsMax": 60000,
+    "chordNotesMin": 1,
+    "chordNotesMax": 16,
+    "playEventsMax": 4096,
+    "settleMs": 300,
+    "simultaneousParametersMax": 4,
+    "simultaneousWindowMs": 500,
+    "audibleWindowMs": 1000,
+    "releaseAllowanceMs": 2000,
+    "runDiffersFromTargetPercent": 25,
+    "titleMax": 128,
+    "purposeMax": 512,
+    "narrationTextMin": 1,
+    "narrationTextMax": 2000,
+    "pronunciationHintsMax": 32,
+    "pronunciationKeyMax": 64,
+    "pronunciationValueMax": 128,
+    "deliveryNotesMax": 512,
+    "referencesMax": 16,
+    "needsReviewReasonMax": 512,
+    "markersPerSegmentMax": 64,
+    "reportFindingsMax": 200
+  },
+  "runConfiguration": {
+    "sampleRate": 48000,
+    "blockSize": 256,
+    "channels": "stereo"
+  },
+  "outline": [
+    {
+      "id": "intro",
+      "title": "The filter",
+      "purpose": "Show the filter.",
+      "startTimeMs": 0,
+      "durationMs": 6000,
+      "actions": [
+        {
+          "path": "/segments/0/actions/0",
+          "type": "set_parameter",
+          "atMs": 0,
+          "endMs": 500
+        },
+        {
+          "path": "/segments/0/actions/1",
+          "type": "wait",
+          "atMs": 500
+        },
+        {
+          "path": "/segments/0/actions/2",
+          "type": "midi",
+          "action": "play_note",
+          "atMs": 1500,
+          "endMs": 2500
+        },
+        {
+          "path": "/segments/0/actions/3",
+          "type": "capture_marker",
+          "atMs": 2500
+        },
+        {
+          "path": "/segments/0/actions/4",
+          "type": "wait",
+          "atMs": 2500
+        },
+        {
+          "path": "/segments/0/actions/5",
+          "type": "capture_marker",
+          "atMs": 5000
+        }
+      ],
+      "markers": [
+        {
+          "marker": "note_end",
+          "path": "/segments/0/actions/3",
+          "atMs": 2500,
+          "holdable": false
+        },
+        {
+          "marker": "settled",
+          "path": "/segments/0/actions/5",
+          "atMs": 5000,
+          "holdable": true
+        }
+      ],
+      "shots": [
+        "Close-up of the filter section.",
+        "The whole editor."
+      ]
+    }
+  ],
+  "findings": [],
+  "omittedFindings": 0,
+  "reviewItems": [],
+  "conditionsNotChecked": [
+    "release_tail"
+  ],
+  "presentationSchema": {
+    "pluginId": "fixture",
+    "schemaRevision": 2,
+    "schemaGeneration": 1,
+    "apiVersion": {
+      "major": 1,
+      "minor": 0
+    }
+  }
+}

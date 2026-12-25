@@ -1,0 +1,82 @@
+{
+  "$target": "notification",
+  "$rejectedAt": "/params/capabilities/presentation/rung",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "host.ready",
+  "params": {
+    "hostVersion": "0.3.0",
+    "pid": 12345,
+    "capabilities": {
+      "hostVersion": "0.3.0",
+      "methods": [
+        "host.capabilities",
+        "host.ping",
+        "plugin.load",
+        "plugin.unload",
+        "plugin.listParameters",
+        "process.configure",
+        "process.start",
+        "process.stop",
+        "process.stats",
+        "param.set",
+        "param.get",
+        "schedule.upload",
+        "schedule.clear",
+        "transport.panic",
+        "preset.load",
+        "state.capture",
+        "state.apply",
+        "state.reset",
+        "editor.open",
+        "editor.close",
+        "window.focus",
+        "window.setContentScale",
+        "window.setSize",
+        "window.info",
+        "window.setTheme",
+        "host.shutdown",
+        "presentation.getSchema",
+        "presentation.getState",
+        "presentation.getCapabilities",
+        "presentation.performAction",
+        "presentation.setState",
+        "presentation.clearAllHighlights",
+        "presentation.resetState",
+        "presentation.waitForOperation"
+      ],
+      "midi": {
+        "supported": [
+          "noteOn",
+          "noteOff"
+        ],
+        "unsupported": [
+          "controlChange",
+          "pitchBend"
+        ]
+      },
+      "sampleRates": [
+        44100,
+        48000,
+        88200,
+        96000,
+        176400,
+        192000
+      ],
+      "blockSize": {
+        "min": 32,
+        "max": 4096
+      },
+      "pacing": [
+        "realtime",
+        "unpaced"
+      ],
+      "presentation": {
+        "rung": 3
+      },
+      "slate": {
+        "version": 1
+      }
+    }
+  }
+}

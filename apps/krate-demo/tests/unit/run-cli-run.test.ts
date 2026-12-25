@@ -135,8 +135,8 @@ interface Timed { readonly method: string; readonly atMs: number }
 function timed(host: HostAdapter, log: Timed[]): HostAdapter {
   const watched = new Set(['clearSchedule', 'panic', 'stop']);
   return new Proxy(host, {
-    get(target, prop, receiver) {
-      const value: unknown = Reflect.get(target, prop, receiver);
+    get(target, prop) {
+      const value: unknown = Reflect.get(target, prop, target);
       if (typeof value !== 'function') return value;
       const bound = (value as (...a: unknown[]) => unknown).bind(target);
       if (typeof prop !== 'string' || !watched.has(prop)) return bound;

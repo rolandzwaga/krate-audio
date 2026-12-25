@@ -33,7 +33,7 @@ function fullSidecar(): Sidecar {
     ...base,
     pages: [
       ...base.pages,
-      { id: 'page.extra', name: 'Extra', parameterIds: ['output.gain'], parentPageId: 'page.main' },
+      { id: 'page.extra', name: 'Extra', parameterIds: ['output.gain'], parentPageId: 'main.controls_tab' },
     ],
     features: [
       ...base.features,
@@ -152,8 +152,10 @@ describe('readSidecar: the pronunciation list (Phase 14 FR-038, SC-014)', () => 
     Array.from({ length: count }, (_, i) => ({ term: `term ${String(i)}`, sayAs: 'spoken' }));
 
   it('a sidecar without the list keeps its hash', () => {
-    // Measured before this phase changed the reader (specs/krate-demo-phase14/records/start.md "Sidecar hashes").
-    expect(readSidecar(FIXTURE_SIDECAR).sha256).toBe('9032ff5975c0cc4411be806d299395db9f1e1d3238d09f57e9c462ef87cd80e7');
+    // Measured with the reader as it was before Phase 14 changed it (commit d1a97a31d), on the two-page sidecar of
+    // Phase 12 FR-059. The same reader gives the one-page sidecar the hash of
+    // specs/krate-demo-phase14/evidence/records/start.md "Sidecar hashes".
+    expect(readSidecar(FIXTURE_SIDECAR).sha256).toBe('3cbdd88a68586fc885093a311e88ee09245566fb055add3d3e13225e5aec33da');
   });
 
   it('reordering the list leaves the hash unchanged', () => {

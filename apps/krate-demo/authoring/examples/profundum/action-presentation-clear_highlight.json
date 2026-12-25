@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "profundum",
+  "pluginVersion": "1.1.3.1",
+  "title": "Point at Depth, then at Body",
+  "targetDurationMs": 6000,
+  "segments": [
+    {
+      "id": "depth_then_body",
+      "title": "Depth and Body",
+      "purpose": "Highlight the Depth knob, clear that highlight and highlight the Body knob instead.",
+      "documentationReferences": [
+        {
+          "catalog": "core.depth"
+        },
+        {
+          "catalog": "core.body"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "the_mass.core_depth"
+        },
+        {
+          "type": "wait",
+          "durationMs": 3000
+        },
+        {
+          "type": "presentation",
+          "action": "clear_highlight",
+          "elementId": "the_mass.core_depth"
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "the_mass.core_body"
+        },
+        {
+          "type": "wait",
+          "durationMs": 3000
+        }
+      ],
+      "narrationSegmentId": "depth_then_body_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "depth_then_body_voice",
+      "demoSegmentId": "depth_then_body",
+      "text": "Depth sets how steeply the harmonics fall away. Body lifts the low ones.",
+      "estimatedDurationMs": 5000,
+      "references": [
+        {
+          "catalog": "core.depth"
+        },
+        {
+          "catalog": "core.body"
+        },
+        {
+          "manual": "the-mass"
+        }
+      ]
+    }
+  ]
+}

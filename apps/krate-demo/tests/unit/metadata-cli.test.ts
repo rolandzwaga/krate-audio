@@ -117,6 +117,7 @@ describe('krate-demo metadata: the command line (FR-051, FR-057, SC-015)', () =>
       // It sits right after init's line.
       const at = lines.indexOf(line ?? '');
       expect(lines[at - 1]?.startsWith('  init ')).toBe(true);
+      expect(lines.filter((l) => l.startsWith('  presentation '))).toHaveLength(1); // krate-demo-phase12 FR-054
     }
     // There is no `help` subcommand.
     const help = runCliChild(['help'], { cwd, env });

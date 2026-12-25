@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "Two controls",
+  "targetDurationMs": 2500,
+  "segments": [
+    {
+      "id": "two_controls",
+      "title": "Two controls",
+      "purpose": "Point at two parts of the Controls page, then remove both highlights.",
+      "documentationReferences": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "presentation", "action": "highlight", "elementId": "controls.gain_control" },
+        { "type": "presentation", "action": "highlight", "elementId": "controls.mode_popup" },
+        { "type": "wait", "durationMs": 1500 },
+        { "type": "presentation", "action": "clear_all_highlights" },
+        { "type": "wait", "durationMs": 1000 }
+      ],
+      "narrationSegmentId": "two_controls_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "two_controls_voice",
+      "demoSegmentId": "two_controls",
+      "text": "The gain and the mode share the Controls page.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }]
+    }
+  ]
+}

@@ -135,10 +135,14 @@ describe('PD19 and the presentation rules (FR-028, DS13)', () => {
 });
 
 describe('host support and the run configuration (FR-028, FR-029, DS13)', () => {
-  it('select_page of a known page → action_not_supported only', () => {
-    const result = validate([{ type: 'select_page', pageId: 'page.filter' }, SETTLE, NOTE, TAIL]);
-    expect(errorsOf(result)).toEqual(['action_not_supported /segments/0/actions/0/type']);
-    expect(findingAt(result, 'action_not_supported', '/segments/0/actions/0/type').value).toBe('select_page');
+  it('select_page of a known page → presentation_unavailable only without a schema, action_not_supported only without a tab', () => {
+    const actions = [{ type: 'select_page', pageId: 'page.filter' }, SETTLE, NOTE, TAIL];
+    const without = validate(actions);
+    expect(errorsOf(without)).toEqual(['presentation_unavailable /segments/0/actions/0/pageId']);
+    expect(findingAt(without, 'presentation_unavailable', '/segments/0/actions/0/pageId').value).toBe('page.filter');
+    const noTab = validate(actions, { presentationSchema: GOOD_SCHEMA });
+    expect(errorsOf(noTab)).toEqual(['action_not_supported /segments/0/actions/0/pageId']);
+    expect(findingAt(noTab, 'action_not_supported', '/segments/0/actions/0/pageId').value).toBe('page.filter');
   });
 
   it('block size 31 and 4097 → run_configuration_unsupported; 32 and 4096 accepted', () => {

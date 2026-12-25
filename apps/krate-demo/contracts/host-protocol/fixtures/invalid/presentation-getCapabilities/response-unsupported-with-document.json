@@ -1,0 +1,42 @@
+{
+  "$target": "response",
+  "$rejectedAt": "/result",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 43,
+  "result": {
+    "supported": false,
+    "reason": "no_interface",
+    "response": {
+      "apiVersion": {
+        "major": 1,
+        "minor": 0
+      },
+      "pluginId": "example_plugin",
+      "capabilities": [
+        "tab_selection",
+        "popup_control",
+        "panel_expansion",
+        "highlighting",
+        "tooltip_control",
+        "scroll_to_element",
+        "state_inspection",
+        "state_restoration",
+        "async_completion",
+        "event_notifications"
+      ],
+      "highlightStyles": [
+        "demo_focus"
+      ],
+      "maxHighlights": 4,
+      "editorIndependentOperations": [
+        "negotiate_presentation_version",
+        "get_presentation_capabilities",
+        "get_lifecycle_status",
+        "get_presentation_schema",
+        "get_operation_status",
+        "cancel_operation"
+      ]
+    }
+  }
+}

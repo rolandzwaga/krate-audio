@@ -30,7 +30,7 @@ export interface CliIo {
 }
 
 /** The commands with a module of their own that parses, prints and exits. */
-type OwnCommand = 'metadata' | 'validate' | 'run' | 'export-pack' | 'narration-script' | 'import-voice';
+type OwnCommand = 'metadata' | 'validate' | 'run' | 'export-pack' | 'narration-script' | 'import-voice' | 'presentation';
 
 async function runCommand(sub: Exclude<CommandName, OwnCommand>, args: readonly string[], io: CliIo): Promise<ExitCode> {
   let parsed;
@@ -78,6 +78,11 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<ExitCo
   if (first === 'import-voice') return importVoiceCommand(rest, io);
   if (first === 'validate') return validateCommand(rest, io);
   if (first === 'run') return runRunCommand(rest, io);
+  if (first === 'presentation') {
+    // Loaded only here: it reaches the host, which no other command but metadata and run needs.
+    const { presentationCommand } = await import('./presentation.ts');
+    return presentationCommand(rest, io);
+  }
 
   let problem: string;
   if (first === '--help' || first === '--version') problem = `unexpected argument '${rest[0] ?? ''}'`;

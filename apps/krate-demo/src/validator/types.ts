@@ -16,6 +16,9 @@ export interface Reference { readonly catalog?: string; readonly manual?: string
 export interface EntryState {
   readonly presetId?: string;
   readonly parameters?: readonly { readonly parameterId: string; readonly value: number }[];
+  /** The page the editor shows, and the panels' state, when the content starts (specs/krate-demo-phase12 FR-021). */
+  readonly pageId?: string;
+  readonly panels?: readonly { readonly elementId: string; readonly expanded: boolean }[];
 }
 export type DemoFileAction =
   | { readonly type: 'set_parameter'; readonly parameterId: string; readonly value: number; readonly rampDurationMs?: number }

@@ -13,7 +13,7 @@ import { DEFAULT_RUN_CONFIGURATION, HOST_PROFILE } from './host-profile.ts';
 import type { HostProfile, PluginFacts, RunConfiguration } from './host-profile.ts';
 import { LIMITS } from './limits.ts';
 import { presentationIntake } from './presentation-intake.ts';
-import type { PresentationSchemaIdentity } from './presentation-intake.ts';
+import type { AcceptedPresentationSchema, PresentationSchemaIdentity } from './presentation-intake.ts';
 import { qualityFindings } from './quality.ts';
 import { buildReport, outlineOf } from './report.ts';
 import type { OutlineSegment, ValidationReport } from './report.ts';
@@ -33,6 +33,12 @@ export interface ValidatedDemo {
   readonly demoSha256: string; readonly snapshotSha256: string; readonly runConfiguration: RunConfiguration;
   readonly pluginFacts: PluginFacts | undefined; readonly document: DemoFile; readonly snapshot: Snapshot;
   readonly presentationSchema: PresentationSchemaIdentity | undefined; // PD19: a supplied, accepted schema's identity
+  /**
+   * The accepted schema and what the capabilities add; without them `maxHighlights` is null and `capabilities` are the
+   * schema's own (specs/krate-demo-phase12/plan.md section 3.8). Undefined without an accepted schema.
+   */
+  readonly presentation: { readonly schema: AcceptedPresentationSchema; readonly maxHighlights: number | null;
+    readonly capabilities: readonly string[] } | undefined;
 }
 
 export interface ValidationContext {
@@ -40,6 +46,8 @@ export interface ValidationContext {
   readonly pluginBuild: { readonly pluginVersion: string; readonly bundleSha256: string };
   readonly hostProfile?: HostProfile; readonly runConfiguration?: RunConfiguration;
   readonly presentationSchema?: unknown; readonly pluginFacts?: PluginFacts;
+  /** The plugin's capabilities document, which belongs to `presentationSchema`; not read without one. */
+  readonly presentationCapabilities?: unknown;
 }
 
 export interface ValidationResult { readonly report: ValidationReport; readonly validated?: ValidatedDemo }
@@ -88,7 +96,7 @@ function resolveContext(context: ValidationContext): ResolvedContext {
     pluginBuild: { pluginVersion: context.pluginBuild.pluginVersion, bundleSha256: context.pluginBuild.bundleSha256 },
     hostProfile: context.hostProfile ?? HOST_PROFILE,
     runConfiguration,
-    presentation: presentationIntake(context.presentationSchema, context.snapshot.plugin.id),
+    presentation: presentationIntake(context.presentationSchema, context.snapshot.plugin.id, context.presentationCapabilities),
     ...(pluginFacts === undefined ? {} : { pluginFacts }),
     release: releaseModel(runConfiguration, pluginFacts),
   };
@@ -170,11 +178,13 @@ export function validateDemo(bytes: Uint8Array, context: ValidationContext): Val
   const resolved = resolveContext(context);
   const read = intake(bytes);
   const judged = 'stop' in read ? { findings: [read.stop], reviewItems: [], outline: [] } : judge(read.doc, resolved);
+  const presentation = resolved.presentation.status === 'accepted' ? resolved.presentation : undefined;
 
   const report = buildReport({
     demoFile: { sha256: sha256Hex(bytes), bytes: bytes.length },
     snapshot: { sha256: resolved.snapshotSha256, pluginId: context.snapshot.plugin.id, pluginVersion: context.snapshot.plugin.version },
     pluginBuild: resolved.pluginBuild,
+    ...(presentation === undefined ? {} : { presentationSchema: presentation.identity }),
     limits: LIMITS,
     runConfiguration: resolved.runConfiguration,
     outline: judged.outline,
@@ -186,7 +196,6 @@ export function validateDemo(bytes: Uint8Array, context: ValidationContext): Val
 
   // Every bound member is a copy taken here and deep-frozen, so nothing the caller still holds changes what was
   // validated (plan 3.14). The document is parsed again from the same bytes, so the report's values stay unfrozen.
-  const presentation = resolved.presentation;
   const validated = deepFreeze({
     demoSha256: report.demoFile.sha256,
     snapshotSha256: resolved.snapshotSha256,
@@ -194,10 +203,12 @@ export function validateDemo(bytes: Uint8Array, context: ValidationContext): Val
     pluginFacts: resolved.pluginFacts === undefined ? undefined : jsonCopy(resolved.pluginFacts),
     document: JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as DemoFile,
     snapshot: JSON.parse(canonicalJson(context.snapshot)) as Snapshot,
-    presentationSchema: presentation.status === 'accepted'
-      ? { pluginId: presentation.identity.pluginId, schemaRevision: presentation.identity.schemaRevision,
-        schemaGeneration: presentation.identity.schemaGeneration }
-      : undefined,
+    presentationSchema: presentation === undefined ? undefined : jsonCopy(presentation.identity),
+    presentation: presentation === undefined
+      ? undefined
+      : jsonCopy({
+        schema: presentation.schema, maxHighlights: presentation.maxHighlights, capabilities: presentation.capabilities,
+      }),
   }) as ValidatedDemo;
   issued.add(validated);
   return { report, validated };

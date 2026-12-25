@@ -2,8 +2,9 @@
 // §3.8; task T025), and under the Phase 3 fixture, Presentation API and lane scripts (specs/krate-demo-phase3 plan §6,
 // task T014), and under the Phase 9 orchestrator source, capture tests, host tests and lane scripts (specs/krate-demo-
 // phase9 plan 3.15, task T018), and under the Phase 10 lane scripts and records (specs/krate-demo-phase10 FR-067,
-// task T024). Usage: node no-input-injection.mjs [--self-test] [--repo <root>]
-// Prints each hit as `relPath:line: pattern` and exits 1 on any hit. Node built-ins only.
+// task T024), and under the host's production source and the Phase 12 lane scripts and records (specs/krate-demo-phase12
+// FR-061, task T024). Usage: node no-input-injection.mjs [--self-test] [--repo <root>]
+// Prints each root as `root: <path>`, each hit as `relPath:line: pattern`, and exits 1 on any hit. Node built-ins only.
 // The pattern table and the self-test fixtures are written so they do not match themselves (tasks.md rule 5): names
 // sit inside regex alternations, and fixture texts are joined from fragments.
 import fs from 'node:fs';
@@ -31,6 +32,10 @@ export const ROOTS = [
   { root: 'specs/krate-demo-phase9/evidence', exts: ['.js', '.mjs', '.json'] },
   // Phase 10 (specs/krate-demo-phase10 FR-067, SC-014): the Phase 10 lane scripts and records.
   { root: 'specs/krate-demo-phase10/evidence', exts: ['.js', '.mjs', '.json'] },
+  // Phase 12 (specs/krate-demo-phase12 FR-061, SC-022): the host's production source, and the Phase 12 lane scripts and
+  // records.
+  { root: 'apps/krate-demo/host/src', exts: ['.cpp', '.h'] },
+  { root: 'specs/krate-demo-phase12/evidence', exts: ['.js', '.mjs', '.json'] },
 ];
 
 const WIN32_MESSAGE_CALL = String.raw`\b(?:PostMessage[AW]?|SendMessage[AW]?|SendNotifyMessage[AW]?)\s*\([^;]*`;
@@ -175,6 +180,13 @@ export const ROOT_CASES = [
   // Phase 10 root (specs/krate-demo-phase10 FR-067, SC-014): the Phase 10 lane scripts and records.
   { relPath: 'specs/krate-demo-phase10/evidence/caught.mjs', expect: 'win32-input-call',
     text: j('const n = ', sendInput, '(1, inputs, size);') },
+  // Phase 12 roots (specs/krate-demo-phase12 FR-061, SC-022): the host's production source, and the lane scripts.
+  { relPath: 'apps/krate-demo/host/src/caught.cpp', expect: 'win32-message-mouse',
+    text: j(postMessage, '(hwnd, WM_', 'MOUSE', 'MOVE, 0, 0);') },
+  { relPath: 'apps/krate-demo/host/src/clean.h', expect: null, text: j(postMessage, '(hwnd, WM_APP + 1, 0, 0);') },
+  { relPath: 'specs/krate-demo-phase12/evidence/caught.mjs', expect: 'win32-input-call',
+    text: j('const n = ', sendInput, '(1, inputs, size);') },
+  { relPath: 'specs/krate-demo-phase12/evidence/clean.mjs', expect: null, text: 'import fs from \'node:fs\';' },
 ];
 
 function selfTestRoots() {
@@ -227,6 +239,7 @@ function main(argv) {
     console.log(`no-input-injection self-test: ${total - failures.length}/${total} ok`);
     return failures.length === 0 ? 0 : 1;
   }
+  for (const { root } of ROOTS) console.log(`root: ${root}`);
   const hits = scan({ repoRoot });
   for (const h of hits) console.log(`${h.relPath}:${h.line}: ${h.pattern}`);
   console.log(`no-input-injection: ${hits.length} hit(s)`);

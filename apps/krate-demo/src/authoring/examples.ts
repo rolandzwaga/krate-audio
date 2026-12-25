@@ -18,8 +18,8 @@ export const DEFAULT_EXAMPLES_ROOT: string = fileURLToPath(new URL('../../author
 
 type CatalogKind = AuthoringCatalog['actions'][number];
 
-/** `action-<type>.json` or `action-midi-<action>.json` (PD7 stage 1). */
-const ACTION_NAME = /^action-(?:midi-)?[a-z_]+\.json$/;
+/** `action-<type>.json`, `action-midi-<action>.json` or `action-presentation-<action>.json` (PD7 stage 1). */
+const ACTION_NAME = /^action-(?:midi-|presentation-)?[a-z_]+\.json$/;
 /** `walkthrough*.json`. */
 const WALKTHROUGH_NAME = /^walkthrough[^/]*\.json$/;
 
@@ -28,20 +28,14 @@ function ordinal(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** The file name a catalog kind's example has; none for a kind with an action that is not MIDI (presentation). */
-function fileNameOf(kind: CatalogKind): string | undefined {
-  if (kind.type === 'midi') return `action-midi-${String(kind.action)}.json`;
-  return kind.action === undefined ? `action-${kind.type}.json` : undefined;
+/** The file name a catalog kind's example has. */
+function fileNameOf(kind: CatalogKind): string {
+  return kind.action === undefined ? `action-${kind.type}.json` : `action-${kind.type}-${kind.action}.json`;
 }
 
 /** The catalog's kinds by their example file name. */
 function kindsByFileName(catalog: AuthoringCatalog): ReadonlyMap<string, CatalogKind> {
-  const kinds = new Map<string, CatalogKind>();
-  for (const kind of catalog.actions) {
-    const name = fileNameOf(kind);
-    if (name !== undefined) kinds.set(name, kind);
-  }
-  return kinds;
+  return new Map(catalog.actions.map((kind) => [fileNameOf(kind), kind]));
 }
 
 function labelOf(kind: CatalogKind): string {
@@ -73,6 +67,42 @@ export function loadExamples(examplesRoot: string, pluginId: string): readonly E
     .sort((a, b) => ordinal(a.name, b.name));
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Whether the document uses `select_page`, `presentation`, `entry.pageId` or `entry.panels`. Runs before validation, so
+ * nothing about the shape is known; false for bytes that are no JSON, which checkExamples then refuses.
+ */
+function usesPresentation(bytes: Uint8Array): boolean {
+  let doc: unknown;
+  try {
+    doc = JSON.parse(new TextDecoder('utf-8').decode(bytes));
+  } catch {
+    return false;
+  }
+  const segments: unknown = isRecord(doc) ? doc.segments : undefined;
+  if (!Array.isArray(segments)) return false;
+  return segments.some((segment: unknown) => {
+    if (!isRecord(segment)) return false;
+    const { entry, actions } = segment;
+    if (isRecord(entry) && ('pageId' in entry || 'panels' in entry)) return true;
+    return Array.isArray(actions)
+      && actions.some((a: unknown) => isRecord(a) && (a.type === 'select_page' || a.type === 'presentation'));
+  });
+}
+
+/**
+ * The examples that a plugin with this catalog can have: without elements (no presentation schema) none that uses
+ * `select_page`, `presentation`, `entry.pageId` or `entry.panels`; the others as they are, in their order
+ * (specs/krate-demo-phase12/plan.md section 3.9, DS11).
+ */
+export function fittingExamples(examples: readonly ExampleFile[], catalog: AuthoringCatalog): readonly ExampleFile[] {
+  if ((catalog.elements ?? []).length > 0) return examples;
+  return examples.filter((e) => !usesPresentation(e.bytes));
+}
+
 /** One problem per line, each naming its file; `subject` lists the files. */
 function refuse(code: 'E_EXAMPLE_COVERAGE' | 'E_EXAMPLE_INVALID', heading: string, problems: readonly { file: string; text: string }[]): never {
   throw new PackError(code, [heading, ...problems.map((p) => p.text)].join('\n'), problems.map((p) => p.file).join(', '));
@@ -89,7 +119,7 @@ function nameProblems(examples: readonly ExampleFile[], catalog: AuthoringCatalo
     } else if (WALKTHROUGH_NAME.test(name)) {
       continue;
     } else if (!ACTION_NAME.test(name)) {
-      problems.push({ file: name, text: `  ${name}: not an example name (walkthrough*.json, action-<type>.json or action-midi-<action>.json)` });
+      problems.push({ file: name, text: `  ${name}: not an example name (walkthrough*.json, action-<type>.json, action-midi-<action>.json or action-presentation-<action>.json)` });
     } else {
       const kind = kinds.get(name);
       if (kind === undefined) {

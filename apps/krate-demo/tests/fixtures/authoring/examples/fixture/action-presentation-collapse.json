@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "The Tone panel, collapsed",
+  "targetDurationMs": 2500,
+  "segments": [
+    {
+      "id": "tone_panel_brief",
+      "title": "Tone panel, collapsed",
+      "purpose": "Start with the Tone panel expanded, then collapse it.",
+      "documentationReferences": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }],
+      "startTimeMs": 0,
+      "entry": { "panels": [{ "elementId": "controls.tone_panel", "expanded": true }] },
+      "actions": [
+        { "type": "wait", "durationMs": 1000 },
+        { "type": "presentation", "action": "collapse", "elementId": "controls.tone_panel" },
+        { "type": "wait", "durationMs": 1500 }
+      ],
+      "narrationSegmentId": "tone_panel_brief_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "tone_panel_brief_voice",
+      "demoSegmentId": "tone_panel_brief",
+      "text": "Collapse the Tone panel when you do not need it.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }]
+    }
+  ]
+}

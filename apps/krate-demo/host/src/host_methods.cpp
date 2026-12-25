@@ -148,6 +148,10 @@ void HostMethods::bind(RpcServer& server, EditorWindow& editor) noexcept
 {
     server_ = &server;
     editor_ = &editor;
+    presentation_.bind(server);
+    bridge_.setSinks([&server](std::string_view method, const json& params) { server.notify(method, params); },
+                     [this](Pres::OperationId id) { presentation_.onOperationEnded(id); },
+                     [this] { presentation_.failWaiters(); });
 }
 
 // ------------------------------------------------------------------------------
@@ -224,12 +228,15 @@ HostMethods::Result HostMethods::handleOnUi(const Request& request)
         return hostShutdown();
     if (method == "editor.close" || method.starts_with("window."))
         return windowMethod(request);
+    if (method.starts_with("presentation."))
+        return presentation_.handle(request);
     return fail(HostErrorName::Unsupported, "unknown method " + method, "/method");
 }
 
 void HostMethods::pollOnIpc()
 {
     loop_.pollOnIpc();
+    presentation_.pollOnIpc();
 }
 
 void HostMethods::onInputClosed(std::string_view reason)
@@ -256,7 +263,7 @@ nlohmann::json HostMethods::capabilities()
                 {"sampleRates", json::array({44100, 48000, 88200, 96000, 176400, 192000})},
                 {"blockSize", {{"min", 32}, {"max", 4096}}},
                 {"pacing", json::array({"realtime", "unpaced"})},
-                {"presentation", {{"rung", 1}}},
+                {"presentation", {{"rung", 2}}}, // specs/krate-demo-phase12 FR-012
                 {"slate", {{"version", 1}}}}; // specs/krate-demo-phase9 PD3, FR-033: the slate pattern, format 1 (PD2)
 }
 

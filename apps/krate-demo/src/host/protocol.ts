@@ -17,22 +17,37 @@ import type {
   UploadSummary,
   VstParamId,
 } from './types.ts';
+import type {
+  ActionRequest,
+  ContractErrorDocument,
+  EmptyRequest,
+  OperationOptions,
+  OperationRecord,
+  PresentationCapabilities,
+  PresentationSchemaDocument,
+  PresentationStateDocument,
+  StartedOperation,
+  StateChangeRequest,
+  StateQuery,
+} from './presentation-types.ts';
 
 export const PROTOCOL_MAJOR = 1;
 
-/** PD3's 26 methods. */
+/** PD3's 26 methods, then the eight of specs/krate-demo-phase12/plan.md section 3.4 in its order. */
 export const METHODS = [
   'host.capabilities', 'host.ping', 'plugin.load', 'plugin.unload', 'plugin.listParameters', 'process.configure',
   'process.start', 'process.stop', 'process.stats', 'param.set', 'param.get', 'schedule.upload', 'schedule.clear',
   'transport.panic', 'preset.load', 'state.capture', 'state.apply', 'state.reset', 'editor.open', 'editor.close',
   'window.focus', 'window.setContentScale', 'window.setSize', 'window.info', 'window.setTheme', 'host.shutdown',
+  'presentation.getSchema', 'presentation.getState', 'presentation.getCapabilities', 'presentation.performAction',
+  'presentation.setState', 'presentation.clearAllHighlights', 'presentation.resetState', 'presentation.waitForOperation',
 ] as const;
 export type HostMethod = (typeof METHODS)[number];
 
-/** PD3's 9 notifications and Phase 9's `slate.drawn` (specs/krate-demo-phase9/plan.md PD3, section 3.13). */
+/** PD3's 9 notifications, Phase 9's `slate.drawn` (specs/krate-demo-phase9/plan.md PD3, section 3.13) and Phase 12's event. */
 export const NOTIFICATIONS = [
   'host.ready', 'host.heartbeat', 'host.log', 'schedule.applied', 'plugin.edit', 'plugin.restart', 'editor.closed',
-  'host.error', 'host.exiting', 'slate.drawn',
+  'host.error', 'host.exiting', 'slate.drawn', 'presentation.events',
 ] as const;
 export type HostNotificationMethod = (typeof NOTIFICATIONS)[number];
 
@@ -93,6 +108,14 @@ export interface WireParams {
   readonly 'window.info': NoParams;
   readonly 'window.setTheme': { readonly theme?: string };
   readonly 'host.shutdown': NoParams;
+  readonly 'presentation.getSchema': { readonly request: EmptyRequest };
+  readonly 'presentation.getState': { readonly request: StateQuery };
+  readonly 'presentation.getCapabilities': { readonly request: EmptyRequest };
+  readonly 'presentation.performAction': { readonly request: ActionRequest };
+  readonly 'presentation.setState': { readonly request: StateChangeRequest };
+  readonly 'presentation.clearAllHighlights': { readonly request: OperationOptions };
+  readonly 'presentation.resetState': { readonly request: OperationOptions };
+  readonly 'presentation.waitForOperation': { readonly operationId: number; readonly timeoutMs: number };
 }
 
 /** The `plugin.load` result. */
@@ -147,6 +170,18 @@ export interface WireResults {
   readonly 'window.info': EditorInfo;
   readonly 'window.setTheme': never;
   readonly 'host.shutdown': { readonly exiting: true };
+  readonly 'presentation.getSchema': { readonly response: PresentationSchemaDocument | ContractErrorDocument };
+  readonly 'presentation.getState': { readonly response: PresentationStateDocument | ContractErrorDocument };
+  readonly 'presentation.getCapabilities':
+    | { readonly supported: true; readonly response: PresentationCapabilities | ContractErrorDocument }
+    | { readonly supported: false; readonly reason: 'no_interface' | 'unsupported_api_version' };
+  readonly 'presentation.performAction': { readonly response: StartedOperation };
+  readonly 'presentation.setState': { readonly response: StartedOperation };
+  readonly 'presentation.clearAllHighlights': { readonly response: StartedOperation };
+  readonly 'presentation.resetState': { readonly response: StartedOperation };
+  readonly 'presentation.waitForOperation':
+    | { readonly outcome: 'ended' | 'timed_out'; readonly record: OperationRecord }
+    | { readonly outcome: 'refused'; readonly response: ContractErrorDocument };
 }
 
 /** A request line (the common envelope: `jsonrpc` "2.0", `protocol` 1). */

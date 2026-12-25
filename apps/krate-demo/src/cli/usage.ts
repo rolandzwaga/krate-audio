@@ -2,12 +2,16 @@
 // specs/krate-demo-phase6/plan.md section 3.20 adds `metadata`, FR-051, FR-057; Phase 7 specs/krate-demo-phase7/plan.md
 // section 3.18 adds `validate` and `run`, FR-060, FR-061; Phase 8 specs/krate-demo-phase8/plan.md section 3.9 adds
 // `export-pack`, FR-001; Phase 14 specs/krate-demo-phase14/plan.md section 3.13 adds `narration-script` and
-// `import-voice`, DS1).
+// `import-voice`, DS1; Phase 12 specs/krate-demo-phase12/plan.md section 3.14 adds `presentation`, whose arguments
+// presentation-args.ts parses).
 // util.parseArgs with strict: true (https://nodejs.org/docs/latest-v24.x/api/util.html, util.parseArgs([config])):
 // an unknown option throws ERR_PARSE_ARGS_UNKNOWN_OPTION, an option without its value
 // ERR_PARSE_ARGS_INVALID_OPTION_VALUE (both measured on Node v24.23.0).
 
 import { parseArgs } from 'node:util';
+
+import { parsePresentationArgs } from './presentation-args.ts';
+import type { ParsedPresentationCommand } from './presentation-args.ts';
 
 export const TOP_USAGE = 'Usage: krate-demo <subcommand> [options]';
 export const INIT_USAGE = 'Usage: krate-demo init <projectDir> --module <bundle.vst3>';
@@ -21,6 +25,9 @@ export const EXPORT_PACK_USAGE = 'Usage: krate-demo export-pack <projectDir> --o
 export const NARRATION_SCRIPT_USAGE = 'Usage: krate-demo narration-script <projectDir> --out <dir>';
 export const IMPORT_VOICE_USAGE =
   'Usage: krate-demo import-voice <projectDir> --from <dir> [--confirm-text <id>]...';
+export const PRESENTATION_USAGE = `Usage: krate-demo presentation <operation> <projectDir> --host <krate_demo_host.exe>
+  [--element <id>] [--action <action>] [--style <style>] [--duration-ms <n>] [--timeout-ms <n>] [--hold-ms <n>]
+  [--change <element>:<property>=<true|false>]... [--operation-id <id>] [--before <step>]...`;
 
 /** A command line the subcommand cannot run: `message` names the problem, `usage` is the subcommand's usage line. */
 export class UsageError extends Error {
@@ -34,7 +41,8 @@ export class UsageError extends Error {
 }
 
 export type CommandName =
-  | 'init' | 'status' | 'metadata' | 'validate' | 'run' | 'export-pack' | 'narration-script' | 'import-voice';
+  | 'init' | 'status' | 'metadata' | 'validate' | 'run' | 'export-pack' | 'narration-script' | 'import-voice'
+  | 'presentation';
 
 export type ParsedCommand =
   | { readonly sub: 'init'; readonly projectDir: string; readonly module: string }
@@ -46,7 +54,8 @@ export type ParsedCommand =
   | { readonly sub: 'export-pack'; readonly projectDir: string; readonly out: string }
   | { readonly sub: 'narration-script'; readonly projectDir: string; readonly out: string }
   | { readonly sub: 'import-voice'; readonly projectDir: string; readonly from: string;
-      readonly confirmText: readonly string[] };
+      readonly confirmText: readonly string[] }
+  | ParsedPresentationCommand;
 
 const USAGE: Readonly<Record<CommandName, string>> = {
   init: INIT_USAGE,
@@ -57,6 +66,7 @@ const USAGE: Readonly<Record<CommandName, string>> = {
   'export-pack': EXPORT_PACK_USAGE,
   'narration-script': NARRATION_SCRIPT_USAGE,
   'import-voice': IMPORT_VOICE_USAGE,
+  presentation: PRESENTATION_USAGE,
 };
 
 function errorCode(error: unknown): unknown {
@@ -64,7 +74,7 @@ function errorCode(error: unknown): unknown {
 }
 
 /** The problem a parseArgs error names, in this CLI's words. */
-function parseProblem(error: unknown): string {
+export function parseProblem(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   const quoted = /'([^']+)'/.exec(message)?.[1];
   const code = errorCode(error);
@@ -78,6 +88,7 @@ function parseProblem(error: unknown): string {
 /** Parses the arguments after `sub`; throws UsageError for anything FR-062 calls a usage error. */
 export function parseCommand<S extends CommandName>(sub: S, args: readonly string[]): Extract<ParsedCommand, { sub: S }>;
 export function parseCommand(sub: CommandName, args: readonly string[]): ParsedCommand {
+  if (sub === 'presentation') return parsePresentationArgs(args);
   const usage = USAGE[sub];
   const strictParse = <T>(parse: () => T): T => {
     try {

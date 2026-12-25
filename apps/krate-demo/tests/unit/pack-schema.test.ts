@@ -16,7 +16,9 @@ import { demoFileErrors } from '../../src/validator/schemas.ts';
 const CONTRACTS_DIR = fileURLToPath(new URL('../../contracts/', import.meta.url));
 const DEMO_FILE_SCHEMA = path.join(CONTRACTS_DIR, 'demo-file', 'demo-file.schema.json');
 const FIXTURES_DIR = path.join(CONTRACTS_DIR, 'demo-file', 'fixtures');
-const FIXTURE_COUNT = 142; // 15 valid, 127 invalid (plan PD1); invalid/index.json is the expectation table
+// 16 valid, 132 invalid: Phase 7's 142 (plan PD1) and six for entry.pageId and entry.panels (krate-demo-phase12 FR-022);
+// invalid/index.json is the expectation table.
+const FIXTURE_COUNT = 148;
 const URN_PREFIX = 'urn:krate-demo:';
 const PACK_PREFIX = 'urn:krate-demo:authoring-pack:';
 

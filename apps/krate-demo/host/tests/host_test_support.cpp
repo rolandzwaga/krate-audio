@@ -10,13 +10,23 @@
 
 #include "host_test_support.h"
 
+#include "editor_lifecycle_harness.h"
+#include "fixture_controller.h"
 #include "fixture_ids.h"
 #include "fixture_processor.h"
 #include "fixture_received_record.h"
 #include "fixture_test_support.h"
 #include "host_sync.h"
+#include "plugin_ui_calls.h"
 #include "protocol.h"
 #include "scoped_settings_dir.h"
+
+#include "pluginterfaces/base/ipluginbase.h"
+#include "pluginterfaces/gui/iplugview.h"
+#include "pluginterfaces/vst/ivstaudioprocessor.h"
+#include "pluginterfaces/vst/ivstcomponent.h"
+#include "pluginterfaces/vst/ivsteditcontroller.h"
+#include "public.sdk/source/main/pluginfactory.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -423,6 +433,90 @@ bool TestUiThread::loopReturned() const
 }
 
 // ------------------------------------------------------------------------------
+// The fixture core's in-process factory (specs/krate-demo-phase12 plan §7.1)
+// ------------------------------------------------------------------------------
+
+namespace {
+
+// The controller between its initialize and its terminate, else nullptr, so no caller gets a released one. Written on
+// the UI thread.
+struct FixtureCoreSlot {
+    std::atomic<Krate::DemoFixture::FixtureController*> newest{nullptr};
+};
+
+// The fixture's controller, which names itself in the slot. Its uidesc comes from the source tree: this executable has
+// no bundle resources.
+class FixtureCoreController final : public Krate::DemoFixture::FixtureController {
+public:
+    explicit FixtureCoreController(std::shared_ptr<FixtureCoreSlot> slot) : slot_(std::move(slot))
+    {
+        Krate::DemoFixture::FixtureTestAccess::setUidescPath(*this, KRATE_DEMO_FIXTURE_UIDESC);
+    }
+
+    // `context` is the factory's slot (FixtureCoreFactory::createContext).
+    static Steinberg::FUnknown* create(void* context)
+    {
+        return static_cast<Steinberg::Vst::IEditController*>(
+            new FixtureCoreController(*static_cast<const std::shared_ptr<FixtureCoreSlot>*>(context)));
+    }
+
+    Steinberg::tresult PLUGIN_API initialize(Steinberg::FUnknown* context) override
+    {
+        const Steinberg::tresult result = FixtureController::initialize(context);
+        if (result == Steinberg::kResultOk)
+            slot_->newest.store(this, std::memory_order_release);
+        return result;
+    }
+
+    Steinberg::tresult PLUGIN_API terminate() override
+    {
+        Krate::DemoFixture::FixtureController* self = this;
+        slot_->newest.compare_exchange_strong(self, nullptr, std::memory_order_acq_rel);
+        return FixtureController::terminate();
+    }
+
+private:
+    std::shared_ptr<FixtureCoreSlot> slot_;
+};
+
+// The classes of fixture_entry.cpp. The factory keeps the slot, its create context, alive while a host holds it.
+class FixtureCoreFactory final : public Steinberg::CPluginFactory {
+public:
+    FixtureCoreFactory(const Steinberg::PFactoryInfo& info, std::shared_ptr<FixtureCoreSlot> slot)
+        : CPluginFactory(info), slot_(std::move(slot))
+    {
+    }
+
+    [[nodiscard]] void* createContext() noexcept { return &slot_; }
+
+private:
+    std::shared_ptr<FixtureCoreSlot> slot_;
+};
+
+[[nodiscard]] VST3::Hosting::PluginFactory makeFixtureCoreFactory(std::shared_ptr<FixtureCoreSlot> slot)
+{
+    const Steinberg::PFactoryInfo info("Krate Audio", "", "", Steinberg::PFactoryInfo::kNoFlags);
+    auto* factory = new FixtureCoreFactory(info, std::move(slot));
+    // The SDK's reference-counted pattern: owned() adopts the one reference new returned (smartpointer.h).
+    const Steinberg::IPtr<Steinberg::IPluginFactory> adopted =
+        Steinberg::owned(static_cast<Steinberg::IPluginFactory*>(factory));
+
+    const Steinberg::PClassInfo2 processor(Krate::DemoFixture::kFixtureProcessorUID.toTUID(),
+                                           Steinberg::PClassInfo::kManyInstances, kVstAudioEffectClass,
+                                           Krate::DemoFixture::kFixtureName, Steinberg::Vst::kDistributable, "Fx",
+                                           "Krate Audio", "0.1.0", kVstVersionString);
+    factory->registerClass(&processor, &Krate::DemoFixture::FixtureProcessor::createInstance, nullptr);
+    const Steinberg::PClassInfo2 controller(Krate::DemoFixture::kFixtureControllerUID.toTUID(),
+                                            Steinberg::PClassInfo::kManyInstances, kVstComponentControllerClass,
+                                            Krate::DemoFixture::kFixtureControllerName, 0, "", "Krate Audio", "0.1.0",
+                                            kVstVersionString);
+    factory->registerClass(&controller, &FixtureCoreController::create, factory->createContext());
+    return VST3::Hosting::PluginFactory(adopted);
+}
+
+} // namespace
+
+// ------------------------------------------------------------------------------
 // HostSessionFixture
 // ------------------------------------------------------------------------------
 
@@ -436,6 +530,7 @@ struct HostSessionFixture::Impl {
     TestUiThread ui;
     std::unique_ptr<HostApp> app;
     std::vector<std::shared_ptr<TestDoubleHandle>> doubles; // every handle loadDouble returned stays valid
+    std::shared_ptr<FixtureCoreSlot> fixtureCore = std::make_shared<FixtureCoreSlot>(); // loadFixtureCore's controller
     std::atomic<std::int64_t> nextId{1};
     std::atomic<bool> inputClosed{false};
     std::atomic<bool> quitRequested{false};
@@ -629,6 +724,22 @@ TestDoubleHandle& HostSessionFixture::loadDouble(const TestDoubleOptions& option
     return *handle;
 }
 
+nlohmann::json HostSessionFixture::loadFixtureCore()
+{
+    Outcome<nlohmann::json> loaded =
+        HostTestAccess::loadFromFactory(app(), makeFixtureCoreFactory(impl_->fixtureCore), std::nullopt);
+    INFO("loadFixtureCore: " << (loaded.error ? loaded.error->message : std::string{}));
+    REQUIRE(loaded.ok());
+    nlohmann::json result = loaded.take();
+    impl_->noteLoadState("plugin.load", result); // PD13: the fixture's class, so fixtureProcessor() answers
+    return result;
+}
+
+Krate::DemoFixture::FixtureController* HostSessionFixture::newestController()
+{
+    return impl_->fixtureCore->newest.load(std::memory_order_acquire);
+}
+
 nlohmann::json HostSessionFixture::loadProfundum()
 {
     // Set by lanes P5 / W5 / T5 to the build tree's bundle (plan §6); never a system folder.
@@ -641,6 +752,11 @@ nlohmann::json HostSessionFixture::loadProfundum()
 std::vector<nlohmann::json> HostSessionFixture::notifications(std::string_view method) const
 {
     return impl_->inbox.notifications(method);
+}
+
+std::vector<std::string> HostSessionFixture::writtenLines() const
+{
+    return impl_->transport.written();
 }
 
 std::vector<std::string> HostSessionFixture::hostLogEvents(std::string_view event) const
@@ -732,6 +848,106 @@ std::uint64_t HostSessionFixture::audioBlock()
         }
     }
     return impl_->lastAudioBlock.load();
+}
+
+// ------------------------------------------------------------------------------
+// HeadlessEditor (specs/krate-demo-phase12 plan §7.1)
+// ------------------------------------------------------------------------------
+
+namespace {
+
+// Runs `fn` on the session's UI thread and waits for it. false = the dispatcher of a host that shut down dropped it
+// (at once, by the broken promise), or it did not run within the guard; it may still run later, so `fn` owns what it
+// reads. Any exception of `fn` is rethrown here.
+[[nodiscard]] bool runOnUi(HostApp& app, std::function<void()> fn)
+{
+    auto task = std::make_shared<std::packaged_task<void()>>(std::move(fn));
+    std::future<void> finished = task->get_future();
+    // The closure is the task's only owner, so dropping it breaks the promise.
+    HostTestAccess::postToUi(app, [task = std::move(task)] { (*task)(); });
+    if (finished.wait_for(kGuard) != std::future_status::ready)
+        return false;
+    try {
+        finished.get();
+    } catch (const std::future_error&) {
+        return false;
+    }
+    return true;
+}
+
+} // namespace
+
+struct HeadlessEditor::Impl {
+    HostApp* app = nullptr;               // the session's, which outlives this editor
+    Steinberg::IPlugView* view = nullptr; // the one reference createEditorView handed over; released on the UI thread
+};
+
+HeadlessEditor::HeadlessEditor(HostSessionFixture& session, const RedirectedSettings& settings)
+    : impl_(std::make_unique<Impl>())
+{
+    // Both variables name the case's temp directory before any editor code runs.
+    const std::optional<std::string> tempDir = settings.redirect.root().string();
+    REQUIRE(Krate::TestSupport::readEnv(Krate::TestSupport::kSettingsEnvVar) == tempDir);
+    REQUIRE(Krate::TestSupport::readEnv(ScopedUserProfile::kEnvVar) == tempDir);
+
+    // The fixture core draws with this executable's VSTGUI (a bundle initialises its own). Called on the test thread,
+    // the process's main thread: VSTGUI::exit runs at process exit there and belongs on the thread that called init.
+    Krate::TestSupport::ensureVstguiInitialized();
+
+    impl_->app = &session.app();
+    PluginUiCalls* ui = HostTestAccess::uiCalls(*impl_->app);
+    REQUIRE(ui != nullptr);
+
+    struct Attempt {
+        Steinberg::IPlugView* view = nullptr;
+        bool created = false;
+        Steinberg::tresult attached = Steinberg::kResultFalse;
+    };
+    const auto attempt = std::make_shared<Attempt>();
+    const bool ran = runOnUi(*impl_->app, [ui, attempt] {
+        attempt->view = ui->createEditorView();
+        attempt->created = attempt->view != nullptr;
+        if (!attempt->created)
+            return;
+        attempt->attached = ui->attached(attempt->view, nullptr, Krate::TestSupport::nativePlatformType());
+        if (attempt->attached != Steinberg::kResultTrue) {
+            attempt->view->release();
+            attempt->view = nullptr;
+        }
+    });
+    REQUIRE(ran);
+    REQUIRE(attempt->created); // else no plugin with an editor is loaded
+    REQUIRE(attempt->attached == Steinberg::kResultTrue);
+    impl_->view = attempt->view;
+}
+
+HeadlessEditor::~HeadlessEditor()
+{
+    try {
+        close();
+    } catch (...) {
+        FAIL_CHECK("HeadlessEditor: closing the editor threw");
+    }
+}
+
+void HeadlessEditor::close()
+{
+    if (impl_->view == nullptr)
+        return;
+    Steinberg::IPlugView* view = std::exchange(impl_->view, nullptr);
+    PluginUiCalls* ui = HostTestAccess::uiCalls(*impl_->app);
+    const bool closed = ui != nullptr && runOnUi(*impl_->app, [ui, view] {
+        ui->removed(view);
+        view->release();
+    });
+    // The view is leaked, never released off the UI thread, when that thread no longer runs.
+    if (!closed)
+        FAIL_CHECK("HeadlessEditor: the UI thread did not close the editor; close() it before the host shuts down");
+}
+
+bool HeadlessEditor::isOpen() const noexcept
+{
+    return impl_->view != nullptr;
 }
 
 // ------------------------------------------------------------------------------

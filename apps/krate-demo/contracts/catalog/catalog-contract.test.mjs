@@ -1,10 +1,14 @@
 // The catalog contract (Krate Demo Phase 8, T010): specs/krate-demo-phase8/spec.md FR-010, FR-012, FR-060's contract
 // half and SC-003; plan specs/krate-demo-phase8/plan.md PD5 and section 4 ("Catalog contract fixtures").
 // fixtures/valid/example-catalog.json passes, and so does example-catalog-pronunciation.json, the same catalog with the
-// optional pronunciation list (specs/krate-demo-phase14/spec.md FR-040). Every fixtures/invalid/*.json fails with
+// optional pronunciation list (specs/krate-demo-phase14/spec.md FR-040), and example-catalog-elements.json, the same
+// catalog with the optional elements, highlightStyles and maxHighlights (specs/krate-demo-phase12/spec.md FR-030).
+// Every fixtures/invalid/*.json fails with
 // exactly the [keyword, instancePath] pairs fixtures/invalid/index.json names for it: one file per required member
 // removed (15), one per forbidden member (vstId, index, x, y, width, height, path) planted at the top level, in
-// parameters[0] and in presets[0] (21), schema-version-2.json, and pronunciation-without-sayAs.json.
+// parameters[0] and in presets[0] (21), schema-version-2.json, pronunciation-without-sayAs.json, and four over the
+// elements catalog: planted-x-element.json, element-label-for-name.json (the presentation schema's own member name),
+// element-default-unknown-member.json and max-highlights-zero.json.
 // Run, no network: npm run test:contracts (from apps/krate-demo).
 // Built-ins only (node:test, node:assert/strict, node:fs, node:path, node:module) and the package's own Ajv.
 
@@ -29,11 +33,11 @@ const REFERENCED_SCHEMAS = [
   'validation-report/validation-report.schema.json',
 ];
 
-const VALID_FILES = ['example-catalog-pronunciation.json', 'example-catalog.json'];
-const INVALID_COUNT = 38;
+const VALID_FILES = ['example-catalog-elements.json', 'example-catalog-pronunciation.json', 'example-catalog.json'];
+const INVALID_COUNT = 42;
 
 /** The members a catalog may leave out: every other one is required. */
-const OPTIONAL_MEMBERS = ['pronunciation'];
+const OPTIONAL_MEMBERS = ['pronunciation', 'elements', 'highlightStyles', 'maxHighlights'];
 
 // Ajv from the orchestrator package, as contracts/demo-file/demo-file-contract.test.mjs does.
 const requireFromPackage = createRequire(new URL('../../package.json', import.meta.url));
@@ -93,6 +97,23 @@ for (const file of VALID_FILES) {
     assert.deepEqual(errorPairs(readJson(path.join(VALID_DIR, file))), []);
   });
 }
+
+test('example-catalog-elements.json has a selected tab, an expanded panel and a nested element', () => {
+  const { elements, highlightStyles, maxHighlights } = readJson(path.join(VALID_DIR, 'example-catalog-elements.json'));
+  assert.ok(elements.some((e) => e.type === 'tab' && e.default?.selected === true));
+  assert.ok(elements.some((e) => e.type === 'panel' && e.default?.expanded === true));
+  const ids = new Set(elements.map((e) => e.id));
+  assert.ok(elements.some((e) => e.parent !== undefined && ids.has(e.parent)));
+  assert.ok(highlightStyles.length > 0);
+  assert.ok(maxHighlights >= 1);
+});
+
+test('a plugin without a presentation schema: elements [] with neither highlight member is valid', () => {
+  const catalog = readJson(path.join(VALID_DIR, 'example-catalog.json'));
+  delete catalog.highlightStyles;
+  delete catalog.maxHighlights;
+  assert.deepEqual(errorPairs({ ...catalog, elements: [] }), []);
+});
 
 test('every invalid file is listed', () => {
   const index = readJson(path.join(INVALID_DIR, 'index.json'));

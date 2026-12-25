@@ -64,6 +64,10 @@ HostApp::~HostApp() noexcept
         } catch (...) { // NOLINT(bugprone-empty-catch) a destructor must not throw
         }
     }
+    // The members die in reverse order, methods_ (the bridge) before session_: a session that is still loaded, because
+    // the teardown threw, must not call the bridge from its destructor.
+    if (session_ != nullptr)
+        session_->setInstanceHooks(nullptr, nullptr);
 }
 
 int HostApp::checkStartup(const std::vector<std::string>& args, StartOptions& out)
@@ -123,6 +127,12 @@ bool HostApp::start(const StartOptions& options)
     handler_->bind(*server_, *loop_, *session_);
     loop_->bindServer(*server_);
     methods_->bind(*server_, *editor_);
+    // specs/krate-demo-phase12 plan §3.1: the bridge follows every controller from its birth to its release. An unload
+    // of the shutdown chain passes here too, so waits end before answerAllPending.
+    PresentationBridge& bridge = methods_->presentationBridge();
+    session_->setInstanceHooks([&bridge](Steinberg::Vst::IEditController* controller) { bridge.attach(controller); },
+                               [&bridge] { bridge.detach(); });
+    session_->ui().setRemovedObserver([&bridge] { bridge.editorRemoved(); });
     writer_ = std::make_unique<WriterThread>(log_, *loop_);
 
     // FR-081: host.ready is the first stdout line, written before the IPC thread (and its heartbeat) exists.

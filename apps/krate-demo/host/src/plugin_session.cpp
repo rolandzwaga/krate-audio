@@ -387,11 +387,15 @@ Outcome<void> PluginSession::setupInstance(const StateBlobs* apply, nlohmann::js
     dump_.setHasEventBus(eventInputs > 0);
     dump_.rebuild(ui_);
     dump_.publish();
+    if (onInstanceReady_)
+        onInstanceReady_(controller.get());
     return Outcome<void>::success();
 }
 
 nlohmann::json PluginSession::releaseInstance()
 {
+    if (beforeInstanceRelease_)
+        beforeInstanceRelease_(); // while the controller still lives
     nlohmann::json steps = nlohmann::json::array();
     // Plan §3.12: an upload arriving from now on is refused no_plugin_loaded, never validated against freed state.
     dump_.publishNull();

@@ -1,7 +1,7 @@
 // The validator's schema checks (specs/krate-demo-phase7/plan.md section 3.5): the Ajv idiom of
 // src/metadata/schemas.ts:14-53 with its own instance, `new Ajv2020({ strict: true, allErrors: true, discriminator: true,
-// verbose: true })` (PD2, PD3), over the presentation common, element and get-presentation-schema schemas, the demo file
-// and the validation report. Built on first use; a schema that fails to compile throws there (R1).
+// verbose: true })` (PD2, PD3), over the presentation common, element, get-presentation-schema and
+// get-presentation-capabilities schemas, the demo file and the validation report. Built on first use; a schema that fails to compile throws there (R1).
 
 import * as fs from 'node:fs';
 import { Ajv2020 } from 'ajv/dist/2020.js';
@@ -11,11 +11,12 @@ import type { SchemaIssue } from '../metadata/schemas.ts';
 
 export type { SchemaIssue } from '../metadata/schemas.ts';
 
-/** Added in this order: the demo file and the presentation response ref the common and element schemas. */
+/** Added in this order: the demo file and the presentation responses ref the common and element schemas. */
 const SCHEMA_FILES = [
   'presentation/common.schema.json',
   'presentation/element.schema.json',
   'presentation/get-presentation-schema.schema.json',
+  'presentation/get-presentation-capabilities.schema.json',
   'demo-file/demo-file.schema.json',
   'validation-report/validation-report.schema.json',
 ] as const;
@@ -23,6 +24,7 @@ const SCHEMA_FILES = [
 const DEMO_FILE_ID = 'urn:krate-demo:demo-file:v1';
 const REPORT_ID = 'urn:krate-demo:validation-report:v1';
 const PRESENTATION_RESPONSE_REF = 'urn:krate-demo:presentation:v1:get-presentation-schema#/$defs/response';
+const CAPABILITIES_RESPONSE_REF = 'urn:krate-demo:presentation:v1:get-presentation-capabilities#/$defs/response';
 
 let ajv: Ajv2020 | undefined;
 const compiled = new Map<string, ValidateFunction>();
@@ -76,6 +78,11 @@ export function validateReportShape(value: unknown): readonly SchemaIssue[] {
 /** PD19 and the fixtures (SC-001): `get-presentation-schema.schema.json#/$defs/response`. */
 export function validatePresentationSchemaShape(value: unknown): readonly SchemaIssue[] {
   return issuesOf(PRESENTATION_RESPONSE_REF, value);
+}
+
+/** `get-presentation-capabilities.schema.json#/$defs/response` (specs/krate-demo-phase12/plan.md section 3.8). */
+export function validatePresentationCapabilitiesShape(value: unknown): readonly SchemaIssue[] {
+  return issuesOf(CAPABILITIES_RESPONSE_REF, value);
 }
 
 function objectOf(value: unknown, what: string): Record<string, unknown> {

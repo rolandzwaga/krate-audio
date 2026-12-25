@@ -1,0 +1,31 @@
+{
+  "$target": "response",
+  "$rejectedAt": "/result/outcome",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 48,
+  "result": {
+    "outcome": "refused",
+    "record": {
+      "apiVersion": {
+        "major": 1,
+        "minor": 0
+      },
+      "operationId": 3,
+      "operation": "set_presentation_state",
+      "status": "completed",
+      "results": [
+        {
+          "elementId": "main.filter_tab",
+          "property": "selected",
+          "outcome": "applied"
+        },
+        {
+          "elementId": "filter.envelope_section",
+          "property": "expanded",
+          "outcome": "applied"
+        }
+      ]
+    }
+  }
+}

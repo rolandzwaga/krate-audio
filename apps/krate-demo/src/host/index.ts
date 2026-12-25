@@ -1,3 +1,4 @@
+import type { HostPresentationApi } from './presentation-api.ts';
 import type {
   HostCapabilities,
   HostEvent,
@@ -21,6 +22,7 @@ export type { PluginControl, HostSessionOptions, HostTimeouts, ParameterIdMap, P
   PluginInfo, ParameterDisplay }
   from './types.ts';
 export type { MidiEvent } from './midi.ts';
+export type { CapabilitiesAnswer, HostPresentationApi, PluginAnswer, WaitAnswer } from './presentation-api.ts';
 export { openHostSession } from './adapter.ts';
 export { HostAdapterError } from './errors.ts';
 export { expandMidi } from './midi.ts';
@@ -51,5 +53,7 @@ export interface HostAdapter extends PluginControl {
   abort(reason: string): Promise<HostOutcome>;
   /** The rung-1 calls `PresentationAdapter` delegates to. */
   readonly presentation: HostPresentationPort;
+  /** The plugin's own Presentation API (rung 2; specs/krate-demo-phase12/plan.md section 3.5). */
+  readonly presentationApi: HostPresentationApi;
   onEvent(listener: (event: HostEvent) => void): () => void;
 }

@@ -17,6 +17,8 @@ import { spawnHost } from './launcher.ts';
 import type { HostProcessLike } from './launcher.ts';
 import { expandMidi } from './midi.ts';
 import type { MidiForm } from './midi.ts';
+import { createPresentationApi } from './presentation-api.ts';
+import type { HostPresentationApi } from './presentation-api.ts';
 import { PROTOCOL_MAJOR } from './protocol.ts';
 import type { HostMethod, WireParams, WireResults, WireSlateEntry } from './protocol.ts';
 import { createSessionDir, removeSessionDir, seedHashes } from './session-dir.ts';
@@ -178,6 +180,8 @@ class HostSession implements HostAdapter {
   readonly #failures = new Map<FailureName, number>();
   readonly #outcome: Promise<HostOutcome>;
 
+  #readyCapabilities: HostCapabilities | undefined;
+  #presentationApi: HostPresentationApi | undefined;
   #baseline: StateBlob | undefined;
   #pluginInfo: PluginInfo | undefined;
   #pluginLoaded = false;
@@ -225,7 +229,7 @@ class HostSession implements HostAdapter {
 
   /** `host.ready` (version checked by the client, FR-082), `plugin.load`, the map check, the baseline. */
   async open(): Promise<void> {
-    await this.#client.ready();
+    this.#readyCapabilities = (await this.#client.ready()).capabilities;
     const { modulePath, classId } = this.#ctx;
     const loaded = await this.#call('plugin.load', classId === undefined ? { path: modulePath } : { path: modulePath, classId });
     this.#pluginLoaded = true;
@@ -248,6 +252,16 @@ class HostSession implements HostAdapter {
       );
     }
     this.#baseline = await this.captureState();
+  }
+
+  /** Built at its first use, from the capabilities `host.ready` carried. */
+  get presentationApi(): HostPresentationApi {
+    if (this.#readyCapabilities === undefined) throw new Error('presentationApi: the session is not open');
+    this.#presentationApi ??= createPresentationApi({
+      capabilities: this.#readyCapabilities,
+      call: (method, params) => this.#call(method, params),
+    });
+    return this.#presentationApi;
   }
 
   /** The caller of a failed open holds no adapter: end the host here, then report why the open failed. */
@@ -421,7 +435,7 @@ class HostSession implements HostAdapter {
       const { record } = await this.#outcome;
       throw endErrorOf(record.outcome, record.endReason);
     }
-    return this.#client.request(method, params, requestTimeoutMs(method, this.#ctx.timeouts));
+    return this.#client.request(method, params, requestTimeoutMs(method, this.#ctx.timeouts, params));
   }
 
   #vstId(semanticId: string): VstParamId {

@@ -16,7 +16,7 @@ import { serializeReport } from "../../src/validator/report.ts";
 import { RULES, ruleOf } from "../../src/validator/rules.ts";
 import type { RuleId } from "../../src/validator/rules.ts";
 import { ACTION_KINDS, TIMING_CLASS } from "../../src/validator/types.ts";
-import { exampleContext } from "../helpers/demo-files.ts";
+import { exampleContext, presentationContext } from "../helpers/demo-files.ts";
 
 const FORMAT_FILE = fileURLToPath(new URL("../../authoring/FORMAT.md", import.meta.url));
 const SCHEMA_FILE = fileURLToPath(new URL("../../contracts/demo-file/demo-file.schema.json", import.meta.url));
@@ -39,8 +39,8 @@ const REQUESTED_DURATION_SENTENCE =
   "Durations in the file are requested automation and note durations, measured on the host's sample clock.";
 const ENTRY_STATE_FAILED_SENTENCE =
   "A segment whose entry state cannot be reached runs no action and has no recording, and the later segments still run.";
-/** DS13: the action types the host refuses under the default context; they get an illustration, not an example. */
-const REFUSED_TYPES = new Set(["select_page", "presentation"]);
+/** The kinds with a worked example under a heading of their own: `select_page` and the twelve presentation actions. */
+const SCREEN_KINDS = ACTION_KINDS.filter((kind) => kind.type === "select_page" || kind.type === "presentation");
 
 type Json = Readonly<Record<string, unknown>>;
 
@@ -303,8 +303,8 @@ function blockBytes(body: readonly string[]): Uint8Array {
 }
 
 /** The distinct rule IDs of the report's findings of one severity, sorted. */
-function ruleIdsOf(bytes: Uint8Array, severity: "error" | "warning"): string[] {
-  const { report } = validateDemo(bytes, exampleContext());
+function ruleIdsOf(bytes: Uint8Array, severity: "error" | "warning", context = exampleContext()): string[] {
+  const { report } = validateDemo(bytes, context);
   return [...new Set(report.findings.filter((f) => f.severity === severity).map((f) => f.ruleId))].sort();
 }
 
@@ -325,6 +325,16 @@ function actionLabels(doc: unknown): string[] {
     }
   }
   return out;
+}
+
+/** The one worked example under the heading of a screen kind: `### select_page`, or `#### <action>` below `### presentation`. */
+function workedExample(kind: { readonly type: string; readonly action?: string }): MarkedBlock {
+  const lines = kind.action === undefined
+    ? sectionLines(formatText(), kind.type, 3)
+    : sectionLines(sectionLines(formatText(), kind.type, 3).join("\n"), kind.action, 4);
+  const [example, ...more] = markedBlocks(lines.join("\n")).filter((b) => b.kind === "example");
+  if (example === undefined || more.length > 0) throw new Error(`${kindLabel(kind)}: ${String(more.length + 1)} examples, not one`);
+  return example;
 }
 
 /** The plugin names `tools/lint-demo-plugin-names.js` uses: the directory names under plugins/ other than `shared`. */
@@ -378,6 +388,7 @@ describe("FORMAT.md rules and limits", () => {
 
   it("rules table equals the registry", () => {
     const table = tableUnder(formatText(), "Rules");
+    expect(table.rows).toHaveLength(58);
     for (const row of table.rows) expect(row.length, row.join(" | ")).toBe(RULES_HEADER.length);
     const documented = table.rows.map((row) => [cellPath(row[0] ?? ""), row[1] ?? ""]);
     const ids = documented.map(([id]) => id);
@@ -422,6 +433,14 @@ describe("FORMAT.md timeline", () => {
     // be reached fails with `entry_state_failed`.
     expect(failed).toContain("`entry_state_failed`");
     expect(failed).toContain(ENTRY_STATE_FAILED_SENTENCE);
+  });
+
+  it("Phase 12: the chapter \"Failed actions\", read alone, names the entry members, the error code and the engine's reasons", () => {
+    const failed = prose(sectionLines(formatText(), "Failed actions", 3));
+    for (const name of ["entry.pageId", "entry.panels", "action_execution_failed", "completed_late", "issued_late", "state_disagrees", "transport_failed"]) {
+      expect(failed, name).toContain(`\`${name}\``);
+    }
+    expect(failed).toContain("error code");
   });
 
   it("the timing-class table equals TIMING_CLASS", () => {
@@ -503,24 +522,39 @@ describe("FORMAT.md examples, illustrations and the report", () => {
     const examples = markedBlocks(formatText()).filter((b) => b.kind === "example");
     expect(examples.length).toBeGreaterThan(0);
     const failing = examples.flatMap((b, i) => {
-      const errors = ruleIdsOf(blockBytes(b.json), "error");
+      const errors = ruleIdsOf(blockBytes(b.json), "error", presentationContext());
       return errors.length === 0 ? [] : [`example ${String(i + 1)} under "${b.section}": ${errors.join(", ")}`];
     });
     expect(failing).toEqual([]);
   });
 
-  it("every action has a worked example, or an illustration when the host refuses it", () => {
-    const blocks = markedBlocks(formatText());
-    const labelsOf = (kind: MarkedBlock["kind"]): Set<string> =>
-      new Set(blocks.filter((b) => b.kind === kind).flatMap((b) => actionLabels(JSON.parse(b.json.join("\n")))));
-    const inExamples = labelsOf("example");
-    const inIllustrations = labelsOf("illustration");
-    const missing = ACTION_KINDS.filter((kind) =>
-      REFUSED_TYPES.has(kind.type)
-        ? ![...inIllustrations].some((label) => label === kind.type || label.startsWith(`${kind.type}:`))
-        : !inExamples.has(kindLabel(kind)),
-    );
-    expect(missing.map(kindLabel)).toEqual([]);
+  it("every action has a worked example", () => {
+    const examples = markedBlocks(formatText()).filter((b) => b.kind === "example");
+    const inExamples = new Set(examples.flatMap((b) => actionLabels(JSON.parse(b.json.join("\n")))));
+    expect(ACTION_KINDS.map(kindLabel).filter((label) => !inExamples.has(label))).toEqual([]);
+  });
+
+  it("SC-011 select_page and the 12 presentation actions each have a worked example with 0 findings", () => {
+    expect(SCREEN_KINDS).toHaveLength(13);
+    for (const kind of SCREEN_KINDS) {
+      const example = workedExample(kind);
+      expect(actionLabels(JSON.parse(example.json.join("\n"))), kindLabel(kind)).toContain(kindLabel(kind));
+      const { report } = validateDemo(blockBytes(example.json), presentationContext());
+      expect([...report.findings, ...report.reviewItems].map((f) => `${f.ruleId} ${f.path}`), kindLabel(kind)).toEqual([]);
+    }
+  });
+
+  it("the scroll_to example scrolls to an element before it highlights that element", () => {
+    const doc = JSON.parse(workedExample({ type: "presentation", action: "scroll_to" }).json.join("\n")) as {
+      segments: { actions: { type: string; action?: string; elementId?: string }[] }[];
+    };
+    const actions = doc.segments[0]?.actions ?? [];
+    const scroll = actions.findIndex((a) => a.action === "scroll_to");
+    const highlight = actions.findIndex((a) => a.action === "highlight");
+    expect(scroll).toBeGreaterThanOrEqual(0);
+    expect(highlight).toBeGreaterThan(scroll);
+    expect(actions[highlight]?.elementId).toBe(actions[scroll]?.elementId);
+    expect(actions.slice(scroll, highlight).map((a) => a.type)).toContain("wait");
   });
 
   it("every illustration yields exactly its rule, and its rule needs no context", () => {
@@ -558,7 +592,7 @@ describe("FORMAT.md examples, illustrations and the report", () => {
     const members = [
       "valid", "demoFile", "snapshot", "pluginBuild", "limits", "runConfiguration", "outline", "findings",
       "omittedFindings", "reviewItems", "conditionsNotChecked", "ruleId", "severity", "path", "value", "allowed",
-      "fixHint", "message", "holdable",
+      "fixHint", "message", "holdable", "presentationSchema",
     ];
     expect(members.filter((m) => !text.includes(`\`${m}\``))).toEqual([]);
   });

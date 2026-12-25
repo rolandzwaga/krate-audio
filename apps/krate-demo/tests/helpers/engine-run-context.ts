@@ -28,9 +28,11 @@ import { RunJournal } from '../../src/engine/jobs.ts';
 import type { RunEvent } from '../../src/engine/jobs.ts';
 import type { RunConfigurationFile } from '../../src/engine/run-configuration.ts';
 import type { RunContext, SessionHandle } from '../../src/engine/segment.ts';
+import type { Snapshot } from '../../src/metadata/types.ts';
 import { adapterMaps } from '../../src/metadata/views.ts';
 import { sha256Hex } from '../../src/project/hash.ts';
 import { validateDemo } from '../../src/validator/gate.ts';
+import type { ValidationContext } from '../../src/validator/gate.ts';
 import { DEFAULT_RUN_CONFIGURATION } from '../../src/validator/host-profile.ts';
 import { DEMO_FILES_DIR } from './demo-files.ts';
 import { buildEngineProject } from './engine-project.ts';
@@ -56,6 +58,13 @@ export const TEST_RUN_CONFIGURATION: RunConfigurationFile = {
 export interface RunContextOverrides {
   /** demo.json (as `buildEngineProject` writes it); default: the Profundum fixture's bytes. */
   readonly demo?: unknown;
+  /** The plugin's snapshot, the fake host's too (default: the Profundum copy). */
+  readonly snapshot?: Snapshot;
+  /**
+   * The presentation documents the demo is validated with (default: none, as for a plugin without the API). What the
+   * loaded plugin itself answers is `host.presentation`.
+   */
+  readonly live?: Pick<ValidationContext, 'presentationSchema' | 'presentationCapabilities'>;
   /** Members replacing `TEST_RUN_CONFIGURATION`'s. */
   readonly cfg?: Partial<RunConfigurationFile>;
   /** The fake engine host's options (its clock defaults to `clock`). */
@@ -101,7 +110,8 @@ export async function makeRunContext(root: string, overrides: RunContextOverride
   const clock = overrides.clock ?? systemClock;
   const cfg: RunConfigurationFile = { ...TEST_RUN_CONFIGURATION, ...overrides.cfg };
   const demo = overrides.demo ?? fs.readFileSync(path.join(DEMO_FILES_DIR, 'profundum', 'demo.json'));
-  const project = await buildEngineProject(root, { demo });
+  const given = overrides.snapshot === undefined ? {} : { snapshot: overrides.snapshot };
+  const project = await buildEngineProject(root, { demo, ...given });
 
   const { snapshot } = project;
   const pluginBuild = { pluginVersion: snapshot.build.pluginVersion, bundleSha256: snapshot.build.bundleSha256 };
@@ -110,6 +120,7 @@ export async function makeRunContext(root: string, overrides: RunContextOverride
     snapshotSha256: sha256Hex(fs.readFileSync(project.paths.snapshot)),
     pluginBuild,
     runConfiguration: cfg.process,
+    ...overrides.live,
   });
   if (result.validated === undefined) {
     throw new Error(`makeRunContext: the demo did not validate: ${JSON.stringify(result.report.findings)}`);
@@ -117,7 +128,7 @@ export async function makeRunContext(root: string, overrides: RunContextOverride
   const compiled = await compile(result.validated, { demoFilePath: project.paths.demo,
     sampleRate: cfg.process.sampleRate, blockSize: cfg.process.blockSize });
 
-  const host = fakeEngineHost({ clock, ...overrides.host });
+  const host = fakeEngineHost({ clock, ...given, ...overrides.host });
   const capture = overrides.capturePerTake === true ? perTakeCapture(overrides.capture ?? {}, clock)
     : scriptedCapture(overrides.capture ?? {}, { clock });
   const { wrapHost } = overrides;
@@ -173,6 +184,7 @@ export async function makeRunContext(root: string, overrides: RunContextOverride
     warnings: [],
     narration: new Map(),
     narrationWarnings: new Map(),
+    revalidate: () => Promise.resolve({ ok: true }),
   };
   return { ctx, project, host, capture, events, listenerErrors, report: result.report };
 }

@@ -1,0 +1,20 @@
+{
+  "$target": "request",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 44,
+  "method": "presentation.performAction",
+  "params": {
+    "request": {
+      "elementId": "filter.cutoff_control",
+      "action": "highlight",
+      "arguments": {
+        "style": "demo_focus",
+        "durationMs": 1500
+      },
+      "schemaRevision": 1,
+      "schemaGeneration": 1,
+      "timeoutMs": 300
+    }
+  }
+}

@@ -12,6 +12,8 @@
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
+#include <utility>
 
 namespace Krate::DemoHost {
 
@@ -55,6 +57,9 @@ public:
     virtual Steinberg::tresult isPlatformTypeSupported(Steinberg::IPlugView* view, Steinberg::FIDString type);
     virtual Steinberg::tresult attached(Steinberg::IPlugView* view, void* parent, Steinberg::FIDString type);
     virtual Steinberg::tresult removed(Steinberg::IPlugView* view);
+    // Called at the end of removed(), on the UI thread: every way an editor closes passes there
+    // (specs/krate-demo-phase12 plan §3.1 "Editor closed", FR-005). Set once by HostApp.
+    void setRemovedObserver(std::function<void()> observer) { removedObserver_ = std::move(observer); }
     virtual Steinberg::tresult getSize(Steinberg::IPlugView* view, Steinberg::ViewRect* size);
     virtual Steinberg::tresult onSize(Steinberg::IPlugView* view, Steinberg::ViewRect* newSize);
     virtual Steinberg::tresult onFocus(Steinberg::IPlugView* view, Steinberg::TBool state);
@@ -79,6 +84,7 @@ private:
     Steinberg::Vst::IEditController* controller_;
     std::atomic<std::uint64_t> scaleHostRequest_{0};
     std::atomic<std::uint64_t> scaleOther_{0};
+    std::function<void()> removedObserver_;
 };
 
 } // namespace Krate::DemoHost

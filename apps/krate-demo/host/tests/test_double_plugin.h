@@ -19,6 +19,8 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
+#include <thread>
 #include <vector>
 
 namespace Krate::DemoHost::Test {
@@ -35,6 +37,13 @@ struct TestDoubleParam {
 // kCanAutomate), 14 (stepCount 300, kCanAutomate), 15 (kCanAutomate | kIsHidden).
 [[nodiscard]] std::vector<TestDoubleParam> defaultTestDoubleParams();
 
+// The double's Presentation API (specs/krate-demo-phase12 tasks.md T004, T010; plan §7.1).
+enum class TestDoublePresentationMode : std::uint8_t {
+    Absent,        // the controller has no IPresentationTransport
+    RefusesMajor1, // it has one, and its negotiation answers unsupported_api_version
+    Scripted,      // it negotiates major 1 and answers from TestDoublePresentation
+};
+
 struct TestDoubleOptions {
     bool eventInput = true;
     bool audioInput = false;
@@ -44,6 +53,7 @@ struct TestDoubleOptions {
     std::uint32_t latencySamples = 0;
     // The processor's getState / setState carry one int32 (setComponentValue); false keeps the SDK's kNotImplemented.
     bool componentState = false;
+    TestDoublePresentationMode presentation = TestDoublePresentationMode::Absent;
 };
 
 // One process() call.
@@ -58,6 +68,49 @@ struct TestDoubleBlockRecord {
 class TestDoubleProcessor;
 class TestDoubleController;
 class TestDoubleHandle;
+
+// The scripted presentation side of the double, one object per handle, so its record spans every instance the host makes
+// (state.reset). Operations are named as on the wire ("get_presentation_schema"). Every member may be called from any
+// thread, except sendEvent and sendBurst: they deliver on the calling thread, which must be the host's UI thread
+// (HostTestAccess::postToUi).
+class TestDoublePresentation {
+public:
+    struct Call {
+        std::string operation;
+        std::thread::id thread;
+    };
+
+    TestDoublePresentation();
+    ~TestDoublePresentation();
+    TestDoublePresentation(const TestDoublePresentation&) = delete;
+    TestDoublePresentation& operator=(const TestDoublePresentation&) = delete;
+
+    // The response document of every later call of `operation`. Without one the double answers a small valid default,
+    // in which each started operation gets the next identifier; identifiers start at 1 in every new controller.
+    void setAnswer(std::string operation, std::string responseJson);
+    // SC-005 only: as setAnswer, with a document that is no valid contract answer. selfCheck() skips it.
+    void plantInvalidAnswer(std::string operation, std::string document);
+
+    // Delivers one event document to the registered receiver. The double writes the document's `sequence`: it rises by
+    // 1 with every event of the instance.
+    void sendEvent(const std::string& eventJson);
+    void sendBurst(std::size_t count); // `count` valid state events, one after another, before it returns
+
+    [[nodiscard]] std::vector<Call> calls() const; // every call of every instance, in order
+    [[nodiscard]] std::size_t callCount(std::string_view operation) const;
+    [[nodiscard]] std::size_t callsDuringDelivery() const; // calls that arrived while an event was being delivered
+    // What a wrong test did: an event before the negotiation or without a receiver, a document that does not decode.
+    [[nodiscard]] std::vector<std::string> errors() const;
+    // Every scripted and default document passes its decoder of presentation_wire_codec.h, and errors() is empty.
+    // Each case that uses the double REQUIREs it.
+    [[nodiscard]] bool selfCheck() const;
+
+private:
+    friend class TestDoubleController;
+
+    struct Impl; // test_double_plugin.cpp
+    std::unique_ptr<Impl> impl_;
+};
 
 // The factory over the options; `out` receives the handle the double's instances record into and take hooks from.
 [[nodiscard]] VST3::Hosting::PluginFactory makeTestDoubleFactory(const TestDoubleOptions& options,
@@ -99,6 +152,8 @@ public:
     void setValue(Steinberg::Vst::ParamID id, double value);                    // the controller's value
     void setComponentValue(std::int32_t value);  // the int32 the processor's state holds (options.componentState)
     void failNextSetComponentState();            // the controller's next setComponentState answers kResultFalse
+
+    [[nodiscard]] TestDoublePresentation& presentation() noexcept; // meaningful with options.presentation != Absent
 
 private:
     friend class TestDoubleProcessor;

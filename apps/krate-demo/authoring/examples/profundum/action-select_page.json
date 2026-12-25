@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "profundum",
+  "pluginVersion": "1.1.3.1",
+  "title": "Go to the Modulation tab",
+  "targetDurationMs": 4000,
+  "segments": [
+    {
+      "id": "modulation_tab",
+      "title": "The Modulation tab",
+      "purpose": "Go from the Main page straight to the Modulation tab of the Advanced page and point at the Motion section.",
+      "documentationReferences": [
+        {
+          "catalog": "page.modulation"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "select_page",
+          "pageId": "page.modulation"
+        },
+        {
+          "type": "wait",
+          "durationMs": 300
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "section.motion"
+        },
+        {
+          "type": "wait",
+          "durationMs": 3700
+        }
+      ],
+      "narrationSegmentId": "modulation_tab_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "modulation_tab_voice",
+      "demoSegmentId": "modulation_tab",
+      "text": "The Modulation tab holds Motion, one modulation source per voice.",
+      "estimatedDurationMs": 3500,
+      "references": [
+        {
+          "catalog": "page.modulation"
+        },
+        {
+          "catalog": "feature.motion"
+        },
+        {
+          "manual": "the-modulation-tab"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "$target": "response",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 42,
+  "result": {
+    "response": {
+      "apiVersion": {
+        "major": 1,
+        "minor": 0
+      },
+      "error": {
+        "code": "editor_unavailable",
+        "message": "The editor is closed.",
+        "reason": "editor_closed"
+      }
+    }
+  }
+}

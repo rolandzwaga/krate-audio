@@ -10,15 +10,18 @@ import * as path from 'node:path';
 import type { CaptureController } from '../capture/index.ts';
 import type { CliIo } from '../cli/run.ts';
 import { loadValidationInputs, recordValidation, requireCurrentInputs } from '../cli/validation-inputs.ts';
+import type { HostAdapter } from '../host/index.ts';
+import type { PresentationSchemaDocument } from '../host/presentation-types.ts';
 import { bundleSha256 } from '../metadata/bundle-hash.ts';
 import type { NarrationImporter, VoiceTimings } from '../narration/index.ts';
 import { openProject, ProjectError } from '../project/index.ts';
 import type { ArtifactKind, ProjectManager } from '../project/index.ts';
+import { canonicalJson } from '../project/canonical.ts';
 import { expectedPath } from '../project/kinds.ts';
 import type { ValidatedDemo, ValidationContext } from '../validator/gate.ts';
 import type { ValidationReport } from '../validator/report.ts';
 import { runExitCode } from './categories.ts';
-import type { PreconditionReason, RunCategory, Warning } from './categories.ts';
+import type { RunCategory, RunStop, Warning } from './categories.ts';
 import { cleanupAttempt } from './cleanup.ts';
 import { compiledFrom } from './compile.ts';
 import type { CompiledDemo, CompiledSegment } from './compile.ts';
@@ -38,12 +41,20 @@ import type { RunContext, SegmentRunResult, SessionHandle } from './segment.ts';
 /** The replay kinds a segment's triple is recorded as (DS13), in the order FR-070 forgets them. */
 const REPLAY_KINDS: readonly ArtifactKind[] = ['execution-log', 'plugin-audio', 'screen-recording'];
 
-/** What ended the run before or between segments (plan section 3.9's run-level rows); segments add their own. */
-type RunStop =
-  | { readonly kind: 'precondition'; readonly reason: PreconditionReason }
-  | { readonly kind: 'validation' }
-  | { readonly kind: 'failed'; readonly category: 'artifact_write_failed' | 'engine_defect' }
-  | { readonly kind: 'aborted' };
+/** What the loaded plugin says of its presentation. */
+interface LivePresentation {
+  /** Null when it gave none. */
+  readonly schema: PresentationSchemaDocument | null;
+  /** Its own documents for stage 2, in place of the snapshot's; both undefined without the API. */
+  readonly context: Required<Pick<ValidationContext, 'presentationSchema' | 'presentationCapabilities'>>;
+}
+
+/** What the segments run with after an accepted stage 2; a revalidation replaces all of it. */
+interface Stage2Accepted {
+  readonly narration: RunNarration;
+  readonly compiled: CompiledDemo;
+  readonly reportSha256: string;
+}
 
 function messageOf(error: unknown): string {
   if (error instanceof EngineError) return `${error.name_}: ${error.message}`;
@@ -272,11 +283,10 @@ async function afterLock(run: LockedRun): Promise<RunResult> {
     pid: process.pid });
 
   let stop: RunStop | null;
-  let stage2Report: ValidationReport | undefined;
   let pm: ProjectManager = inputs.pm;
-  let compiled: CompiledDemo | null = null;
-  let narration: RunNarration | null = null;
-  let reportSha256: string | null = null;
+  // The last stage 2's results (a box: TypeScript does not see a closure's assignment).
+  const stage2: { report: ValidationReport | undefined; accepted: Stage2Accepted | null } = { report: undefined,
+    accepted: null };
   let ctx: RunContext | null = null;
   const results: SegmentRunResult[] = [];
 
@@ -302,6 +312,27 @@ async function afterLock(run: LockedRun): Promise<RunResult> {
       const importer = await deps.createNarration();
       const voices = await importer.voiceTimings({ pm, demo: stage1Validated.document });
 
+      // Stage 2 (FR-004, FR-008): validation with the loaded plugin's facts and schema, narration, compile, then step
+      // 11, the report recorded (FR-005, tasks.md correction 6). A refused one leaves what was accepted before.
+      const runStage2 = async (host: HostAdapter, live: LivePresentation): Promise<{ readonly ok: true }
+        | { readonly stop: RunStop }> => {
+        warnOfOtherSchema(run, live.schema);
+        const info = host.pluginInfo();
+        const stage2Context: ValidationContext = { ...inputs.context, ...live.context,
+          pluginFacts: { buses: info.buses, tailSamples: info.tailSamples } };
+        const { report, validated } = deps.validate(inputs.demoBytes, stage2Context);
+        stage2.report = report;
+        if (!report.valid || validated === undefined) return { stop: { kind: 'validation' } };
+        const narration = planNarration(importer, validated, validated.document, voices);
+        const compiledNow = await compileStage2(run, validated, narration);
+        if ('stop' in compiledNow) return compiledNow;
+        const recorded = await recordReport(run, pm, report, stage2Context);
+        if ('stop' in recorded) return recorded;
+        pm = recorded.pm;
+        stage2.accepted = { narration, compiled: compiledNow.compiled, reportSha256: recorded.reportSha256 };
+        return { ok: true };
+      };
+
       const context: RunContext = {
         request, deps, cfg, cfgSha256, runId: run.runId, projectDir, demoFilePath: run.demoFilePath,
         get pm() {
@@ -311,69 +342,49 @@ async function afterLock(run: LockedRun): Promise<RunResult> {
         pluginBuild: inputs.context.pluginBuild,
         bundlePath: inputs.pm.pluginModule,
         get validationReportSha256() {
-          if (reportSha256 === null) throw new EngineError('invariant', 'the validation report is not recorded yet');
-          return reportSha256;
+          return acceptedOf(stage2.accepted).reportSha256;
         },
         get compiled() {
-          if (compiled === null) throw new EngineError('invariant', 'compile has not run yet');
-          return compiled;
+          return acceptedOf(stage2.accepted).compiled;
         },
         capture, control, journal, session: null, sessions: [], warnings,
         get narration() {
-          return planned(narration).timings;
+          return acceptedOf(stage2.accepted).narration.timings;
         },
         get narrationWarnings() {
-          return planned(narration).warnings;
+          return acceptedOf(stage2.accepted).narration.warnings;
+        },
+        // The reset comes first: a schema generation counts within one plugin instance, and the next attempt makes a new
+        // one (specs/krate-demo-phase12/plan.md PD22). A host that fails here rejects, as in every other host call.
+        revalidate: async ({ host }) => {
+          await host.resetToKnownState();
+          return runStage2(host, await livePresentation(host));
         },
       };
       ctx = context;
 
-      // 9. The session (plan section 3.5 `openSession`): any rejection is host_start_failed.
+      // 9. The session (plan section 3.5 `openSession`) and what stage 2 asks of its plugin: any rejection is
+      // host_start_failed.
       let session: SessionHandle | null = null;
+      let live: LivePresentation | null = null;
       try {
         session = await openSession(context);
+        live = await livePresentation(session.host);
       } catch {
         stop = { kind: 'precondition', reason: 'host_start_failed' };
       }
 
-      // 10. Stage 2 (FR-004, FR-008) and the one compile of the run (SC-023).
-      if (session !== null) {
-        const info = session.host.pluginInfo();
-        const stage2Context: ValidationContext = { ...inputs.context,
-          pluginFacts: { buses: info.buses, tailSamples: info.tailSamples } };
-        const stage2 = deps.validate(inputs.demoBytes, stage2Context);
-        stage2Report = stage2.report;
-        if (!stage2.report.valid || stage2.validated === undefined) {
-          stop = { kind: 'validation' };
-        } else {
-          narration = planNarration(importer, stage2.validated, stage2.validated.document, voices);
-          const compiledNow = await compileStage2(run, stage2.validated, narration);
-          if ('stop' in compiledNow) {
-            stop = compiledNow.stop;
-          } else {
-            compiled = compiledNow.compiled;
-          }
-          // 11. The report recorded (FR-005, tasks.md correction 6), then 12. the orphans forgotten (FR-070).
-          if (stop === null) {
-            const recorded = await recordReport(run, pm, stage2.report, stage2Context);
-            if ('stop' in recorded) {
-              stop = recorded.stop;
-            } else {
-              pm = recorded.pm;
-              reportSha256 = recorded.reportSha256;
-              stop = await forgetOrphans(run, pm, ids(compiled));
-            }
-          }
-        }
+      // 10. and 11. Stage 2 with its report, then 12. the orphans forgotten (FR-070).
+      if (session !== null && live !== null) {
+        const result = await runStage2(session.host, live);
+        stop = 'stop' in result ? result.stop : await forgetOrphans(run, pm, ids(context.compiled));
       }
 
       // 13. The selection, its narration warnings told before the first take, and 14. the segments.
-      if (stop === null && compiled !== null) {
+      if (stop === null) {
+        const { compiled, narration } = acceptedOf(stage2.accepted);
         const selected = await selection(run, pm, compiled, importer, voices);
-        for (const warning of warningsOf(planned(narration), selected)) {
-          warnings.push(warning);
-          deps.onWarning?.(warning);
-        }
+        for (const warning of warningsOf(narration, selected)) warn(run, warning);
         for (const { index } of selected) {
           if (await holdBetweenSegments(run) === 'abort') {
             stop = { kind: 'aborted' };
@@ -381,6 +392,7 @@ async function afterLock(run: LockedRun): Promise<RunResult> {
           }
           const result = await runSegmentWithRetries(context, index);
           results.push(result);
+          if (result.stop !== undefined) stop = result.stop;
           if (result.runEnding) break;
         }
       }
@@ -395,7 +407,7 @@ async function afterLock(run: LockedRun): Promise<RunResult> {
   await endSessions(run, ctx);
 
   // 16. The final state, `run_ended` and the exit code.
-  return finish(run, stop, results, stage2Report);
+  return finish(run, stop, results, stage2.report);
 }
 
 /** Step 8's first two checks (FR-003): the inputs current, then the bundle hash; null when both pass. */
@@ -414,6 +426,49 @@ async function preconditions(run: LockedRun, pm: ProjectManager): Promise<RunSto
   }
   if (actual !== run.inputs.context.pluginBuild.bundleSha256) return { kind: 'precondition', reason: 'plugin_build_changed' };
   return null;
+}
+
+/** Records a warning of the run and tells the CLI of it at once. */
+function warn(run: LockedRun, warning: Warning): void {
+  run.warnings.push(warning);
+  run.deps.onWarning?.(warning);
+}
+
+/**
+ * The presentation documents of the plugin instance that is loaded now (specs/krate-demo-phase12/plan.md section 3.11).
+ * Without the API, or with a host of rung 1, there are none, so stage 2 refuses a file with presentation actions and
+ * runs one without (FR-039). A plugin that refuses its schema gives its error document, which the validator refuses with
+ * the plugin's own message.
+ */
+async function livePresentation(host: HostAdapter): Promise<LivePresentation> {
+  const api = host.presentationApi;
+  const answer = api.rung === 2 ? await api.getCapabilities() : null;
+  if (answer?.supported !== true) {
+    return { schema: null, context: { presentationSchema: undefined, presentationCapabilities: undefined } };
+  }
+  const { capabilities } = answer;
+  const schema = await api.getSchema();
+  if (schema.ok) {
+    return { schema: schema.value, context: { presentationSchema: schema.value, presentationCapabilities: capabilities } };
+  }
+  const refusal = { apiVersion: capabilities.apiVersion, error: schema.error };
+  return { schema: null, context: { presentationSchema: refusal, presentationCapabilities: capabilities } };
+}
+
+/**
+ * FR-035: warns, once per run, when the snapshot's schema is not the live one, by its numbers or by its content. A
+ * snapshot or a plugin without a schema gives nothing to compare.
+ */
+function warnOfOtherSchema(run: LockedRun, live: PresentationSchemaDocument | null): void {
+  const name = 'presentation_schema_differs';
+  const stored = run.inputs.context.snapshot.presentation?.schema;
+  if (stored === undefined || live === null || run.warnings.some((w) => w.name === name)) return;
+  if (canonicalJson(stored) === canonicalJson(live)) return;
+  const numbers = (s: PresentationSchemaDocument): string =>
+    `revision ${String(s.schemaRevision)}, generation ${String(s.schemaGeneration)}`;
+  warn(run, { name, segmentId: null, message: `the stored presentation schema (${numbers(stored)}) differs from the ` +
+    `loaded plugin's (${numbers(live)}); the file is judged by the loaded plugin's. Run krate-demo metadata ` +
+    'to store it' });
 }
 
 /** Step 10's compile: `demo_file_changed` is run-ending precondition; any other refusal, or the R11 guard, a defect. */
@@ -455,13 +510,12 @@ async function recordReport(run: LockedRun, pm: ProjectManager, report: Validati
   }
 }
 
-function planned(narration: RunNarration | null): RunNarration {
-  if (narration === null) throw new EngineError('invariant', 'the narration is not planned yet');
-  return narration;
+function acceptedOf(accepted: Stage2Accepted | null): Stage2Accepted {
+  if (accepted === null) throw new EngineError('invariant', 'stage 2 has not accepted the file yet');
+  return accepted;
 }
 
-function ids(compiled: CompiledDemo | null): ReadonlySet<string> {
-  if (compiled === null) throw new EngineError('invariant', 'compile has not run yet');
+function ids(compiled: CompiledDemo): ReadonlySet<string> {
   return new Set(compiled.segments.map((s) => s.id));
 }
 

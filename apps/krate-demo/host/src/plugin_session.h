@@ -21,9 +21,11 @@
 #include <nlohmann/json.hpp>
 
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace Krate::DemoHost {
@@ -74,6 +76,18 @@ public:
     PluginUiCalls& ui();       // one object for the session's life (rebound on load / unload / recreate)
     ParameterDump& dump();     // one object for the session's life
 
+    // The birth and the death of every controller (specs/krate-demo-phase12 plan §3.1 "Attach", PD1): load, recreate,
+    // unload and shutdown all pass here. Set once by HostApp; both run on the UI thread. onInstanceReady: the end of
+    // setupInstance, after the dump is published. beforeInstanceRelease: the first statement of releaseInstance, while
+    // the controller still lives.
+    using InstanceReadyFn = std::function<void(Steinberg::Vst::IEditController* controller)>;
+    using InstanceReleaseFn = std::function<void()>;
+    void setInstanceHooks(InstanceReadyFn onInstanceReady, InstanceReleaseFn beforeInstanceRelease)
+    {
+        onInstanceReady_ = std::move(onInstanceReady);
+        beforeInstanceRelease_ = std::move(beforeInstanceRelease);
+    }
+
 private:
     friend struct HostTestAccess;
 
@@ -101,6 +115,8 @@ private:
     nlohmann::json unloadSteps_ = nlohmann::json::array();
     PluginUiCalls ui_{nullptr};
     ParameterDump dump_;
+    InstanceReadyFn onInstanceReady_;
+    InstanceReleaseFn beforeInstanceRelease_;
 };
 
 } // namespace Krate::DemoHost

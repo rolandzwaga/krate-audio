@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "The mode list",
+  "targetDurationMs": 2500,
+  "segments": [
+    {
+      "id": "mode_list",
+      "title": "Mode list",
+      "purpose": "Open the list of modes.",
+      "documentationReferences": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "presentation", "action": "open", "elementId": "controls.mode_popup" },
+        { "type": "wait", "durationMs": 2500 }
+      ],
+      "narrationSegmentId": "mode_list_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "mode_list_voice",
+      "demoSegmentId": "mode_list",
+      "text": "This list on the Controls page holds the modes.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }]
+    }
+  ]
+}

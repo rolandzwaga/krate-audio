@@ -64,6 +64,15 @@ describe('FR-024 presets, pages and patterns', () => {
     expect(familyFindings(oneSegmentFile([{ type: 'select_page', pageId: 'page.main' }, WAIT]))).toEqual([]);
   });
 
+  it('an entry pageId is resolved like a select_page: unknown_page at the entry, none for a known page', () => {
+    const entry = (pageId: string): unknown => oneSegmentFile([WAIT], { segment: { entry: { pageId } } });
+    const f = only(entry('page.filtr'), 'unknown_page');
+    expect(f.path).toBe('/segments/0/entry/pageId');
+    expect(f.value).toBe('page.filtr');
+    expect(f.allowed).toEqual({ values: ['page.filter', 'page.main'] });
+    expect(familyFindings(entry('page.filter'))).toEqual([]);
+  });
+
   it('a play_pattern of an unknown pattern is unknown_pattern at its patternId', () => {
     const doc = oneSegmentFile([{ type: 'midi', action: 'play_pattern', patternId: 'pattern.low_puls' }, { type: 'wait', durationMs: 3000 }]);
     const f = only(doc, 'unknown_pattern');

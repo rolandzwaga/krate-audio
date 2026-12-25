@@ -227,8 +227,96 @@ describe('the adapter carries the slate entry and slate.drawn (FR-034)', () => {
     const { adapter, events } = await open({ slate: false });
     const capabilities = await run(adapter.capabilities());
     expect(capabilities).not.toHaveProperty('slate');
-    expect(capabilities.presentation).toEqual({ rung: 1 });
+    expect(capabilities.presentation).toEqual({ rung: 2 });
+    expect(capabilities.methods).toHaveLength(34);
     expect(events).toEqual(expect.not.arrayContaining([expect.objectContaining({ method: 'host.error' })]));
+  });
+});
+
+// ---- The fake host's presentation answers (specs/krate-demo-phase12/tasks.md T002) -----------------------------------
+
+/** Valid parameters of `presentation.waitForOperation`. */
+const WAIT_PARAMS = { operationId: 3, timeoutMs: 5000 };
+
+/** The reply to `method`, sent straight to the fake: `result` or `error` as it stood on the line. */
+async function ask(core: FakeHostCore, lines: string[], method: string, params: unknown): Promise<Record<string, unknown>> {
+  const from = lines.length;
+  core.handleLine(JSON.stringify({ jsonrpc: '2.0', protocol: 1, id: 7, method, params }));
+  await flush(1);
+  const reply = lines.slice(from).map((line) => JSON.parse(line) as Record<string, unknown>).find((m) => m.id === 7);
+  if (reply === undefined) throw new Error(`${method} was not answered`);
+  return reply;
+}
+
+function attached(options: FakeHostOptions = {}): { core: FakeHostCore; lines: string[] } {
+  const core = new FakeHostCore({ heartbeatMs: null, ...options });
+  const lines: string[] = [];
+  core.attach((line) => {
+    lines.push(line);
+  });
+  return { core, lines };
+}
+
+describe('the fake host answers the presentation methods', () => {
+  it('rung: 1 is a host built before Phase 12: 26 methods, a valid host.ready, and no presentation method', async () => {
+    const { adapter } = await open({ rung: 1 });
+    const capabilities = await run(adapter.capabilities());
+    expect(capabilities.presentation).toEqual({ rung: 1 });
+    expect(capabilities.methods).toHaveLength(26);
+    expect(capabilities.methods.filter((m) => m.startsWith('presentation.'))).toEqual([]);
+
+    const { core, lines } = attached({ rung: 1 });
+    expect(await ask(core, lines, 'presentation.getSchema', { request: {} })).toMatchObject({ error: { code: -32601 } });
+  });
+
+  it('without a hook the plugin has no Presentation API', async () => {
+    const { core, lines } = attached();
+    expect(await ask(core, lines, 'presentation.getCapabilities', { request: {} }))
+      .toMatchObject({ result: { supported: false, reason: 'no_interface' } });
+    expect(await ask(core, lines, 'presentation.waitForOperation', WAIT_PARAMS))
+      .toMatchObject({ error: { code: -32021, data: { name: 'presentation_not_supported', path: '/method' } } });
+  });
+
+  it('onPresentation replaces the default: a result, a host error, a later answer, or none', async () => {
+    const seen: [string, unknown][] = [];
+    const { core, lines } = attached({
+      onPresentation: (method, params) => {
+        seen.push([method, params]);
+        switch (method) {
+          case 'presentation.getCapabilities':
+            return { result: { supported: false, reason: 'unsupported_api_version' } };
+          case 'presentation.waitForOperation':
+            return Promise.resolve({ result: { outcome: 'ended' } });
+          case 'presentation.getState':
+            return 'none';
+          default:
+            return { error: 'presentation_transport_failed' };
+        }
+      },
+    });
+    expect(await ask(core, lines, 'presentation.getCapabilities', { request: {} }))
+      .toMatchObject({ result: { supported: false, reason: 'unsupported_api_version' } });
+    expect(await ask(core, lines, 'presentation.waitForOperation', WAIT_PARAMS)).toMatchObject({ result: { outcome: 'ended' } });
+    expect(await ask(core, lines, 'presentation.getSchema', { request: {} }))
+      .toMatchObject({ error: { code: -32022, data: { name: 'presentation_transport_failed' } } });
+    await expect(ask(core, lines, 'presentation.getState', { request: {} })).rejects.toThrow('was not answered');
+    expect(seen).toEqual([
+      ['presentation.getCapabilities', { request: {} }],
+      ['presentation.waitForOperation', WAIT_PARAMS],
+      ['presentation.getSchema', { request: {} }],
+      ['presentation.getState', { request: {} }],
+    ]);
+  });
+
+  it('presentation.events reaches onEvent after its schema check', async () => {
+    const { h, adapter, events } = await open();
+    const params: Extract<HostEvent, { method: 'presentation.events' }>['params'] = {
+      events: [{ type: 'action_completed', sequence: 4, operationId: 1, status: 'completed' }], dropped: 2,
+    };
+    h.core.notify('presentation.events', params);
+    await until(() => events.some((e) => e.method === 'presentation.events'), 'presentation.events');
+    expect(events.filter((e) => e.method === 'presentation.events')).toEqual([{ method: 'presentation.events', params }]);
+    expect(await run(adapter.capabilities())).toHaveProperty('presentation', { rung: 2 }); // the session is alive
   });
 });
 

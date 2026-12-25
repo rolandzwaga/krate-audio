@@ -75,7 +75,7 @@ const SHAPES: readonly ShapeRow[] = [
   {
     source: 'plan :632-635', shape: 'select_page',
     actions: [{ type: 'select_page', pageId: 'page.filter' }],
-    trailingWaitMs: 1000, verdict: 'accepted', rules: ['action_not_supported'],
+    trailingWaitMs: 1000, verdict: 'accepted', rules: ['presentation_unavailable'],
   },
   {
     source: 'plan :636-640', shape: 'presentation with action and args, no elementId',

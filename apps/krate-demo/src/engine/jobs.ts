@@ -10,10 +10,10 @@ import * as path from 'node:path';
 import type { HostSessionRecord } from '../host/types.ts';
 import type { Clock } from '../host/clock.ts';
 import type { FailureCategory } from '../capture/types.ts';
-import type { RunTimeFinding } from '../validator/findings.ts';
 import type { RunCategory, Warning } from './categories.ts';
 import type { CleanupRecord } from './cleanup.ts';
 import { EngineError } from './errors.ts';
+import type { LoggedFinding } from './execution-log.ts';
 import { type EngineFs, nodeEngineFs, writeFileAtomic } from './fs.ts';
 import type { RunMode } from './index.ts';
 import { executionAjv, type ExecutionSchemaId, validatorFor } from './schemas.ts';
@@ -335,7 +335,7 @@ export interface RunRecord {
   readonly segments: readonly SegmentRecord[];
   readonly hostSessions: readonly HostSessionEntry[];
   readonly forgotten: readonly ForgottenEntry[];
-  readonly findings: readonly RunTimeFinding[];
+  readonly findings: readonly LoggedFinding[];
   readonly warnings: readonly Warning[];
   readonly exitCode: RunExitCode | null;
 }

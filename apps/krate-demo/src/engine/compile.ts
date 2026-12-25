@@ -17,10 +17,12 @@ import type { CatalogIndex } from '../validator/catalog.ts';
 import { isIssued } from '../validator/gate.ts';
 import type { PresentationSchemaIdentity, ValidatedDemo } from '../validator/gate.ts';
 import type { RunConfiguration } from '../validator/host-profile.ts';
+import { indexSchema } from '../validator/presentation-state.ts';
+import type { PresentationIndex } from '../validator/presentation-state.ts';
 import { liveHoldPoints, releaseModel, resolveSegment } from '../validator/timeline.ts';
 import type { ReleaseModel, ResolvedSegment, ResolvedTransition, SegmentHold } from '../validator/timeline.ts';
 import { TIMING_CLASS } from '../validator/types.ts';
-import type { DemoFile, DemoFileAction, DemoFileSegment, ElementAction, ElementlessAction, TimingClass } from '../validator/types.ts';
+import type { DemoFile, DemoFileAction, DemoFileSegment, ElementAction, ElementlessAction, EntryState, TimingClass } from '../validator/types.ts';
 import { applyHolds, holdMoments, shiftAt } from './apply-holds.ts';
 import { EngineError } from './errors.ts';
 
@@ -34,12 +36,15 @@ export type CompiledMidi = MidiForm & { readonly path: string };                
 export interface LiveAction {
   readonly path: string; readonly type: 'load_preset' | 'select_page' | 'presentation'; readonly atMs: number; readonly sample: number;
   readonly timingClass: TimingClass; readonly presetId?: string; readonly pageId?: string;
+  readonly pageTabs?: readonly string[];  // of a select_page: the page's tab and its ancestor tabs, outermost first
   readonly presentation?: { readonly action: ElementAction | ElementlessAction; readonly elementId?: string; readonly arguments?: { readonly style?: string; readonly durationMs?: number } };
 }
 export interface CompiledSegment {
   readonly id: string; readonly index: number; readonly startTimeMs: number; readonly actionCount: number;
   readonly durationMs: number; readonly durationSamples: number;
-  readonly entry: { readonly presetId?: string; readonly parameters: readonly { readonly parameterId: string; readonly value: number }[] };
+  readonly entry: { readonly presetId?: string; readonly parameters: readonly { readonly parameterId: string; readonly value: number }[];
+    readonly page?: { readonly pageId: string; readonly tabs: readonly string[] };
+    readonly panels?: readonly { readonly elementId: string; readonly expanded: boolean }[] };
   readonly transitions: readonly CompiledTransition[];            // file order; atMs absolute (segment-relative)
   readonly spans: readonly number[];                              // PD6: indices into transitions where a span starts (0 first)
   readonly midi: readonly CompiledMidi[];                         // file order; atMs absolute
@@ -51,6 +56,8 @@ export interface CompiledSegment {
 export interface CompiledDemo {
   readonly demoSha256: string; readonly snapshotSha256: string; readonly runConfiguration: RunConfiguration;
   readonly presentationSchema: PresentationSchemaIdentity | undefined; // copied from the ValidatedDemo (PD19)
+  /** Copied from the ValidatedDemo (specs/krate-demo-phase12/plan.md section 3.10); `compile` always sets the member. */
+  readonly presentation?: ValidatedDemo['presentation'];
   readonly segments: readonly CompiledSegment[];
 }
 
@@ -140,8 +147,28 @@ function lengthened(a: DemoFileAction, startMs: number, moments: ReturnType<type
   return { ...a, arguments: { ...a.arguments, durationMs: Math.min(durationMs + heldMs, HIGHLIGHT_MAX_MS) } };
 }
 
+/** The page's tab and its ancestor tabs, outermost first; the validator refused a page without one (action_not_supported). */
+function tabsOf(pageId: string, path: string, index: PresentationIndex | undefined): readonly string[] {
+  const tabs = index?.pageTabs(pageId);
+  if (tabs === undefined) throw invariant(`the page ${pageId} at ${path} has no tab in the validated presentation schema`);
+  return tabs;
+}
+
+/** What the editor shows when the content starts (specs/krate-demo-phase12/spec.md FR-022); no member the file lacks. */
+function shownAtEntry(
+  entry: EntryState | undefined, path: string, index: PresentationIndex | undefined,
+): Pick<CompiledSegment['entry'], 'page' | 'panels'> {
+  const { pageId, panels } = entry ?? {};
+  return {
+    ...(pageId === undefined ? {} : { page: { pageId, tabs: tabsOf(pageId, path, index) } }),
+    ...(panels === undefined ? {} : { panels: panels.map(({ elementId, expanded }) => ({ elementId, expanded })) }),
+  };
+}
+
 /** `load_preset`, `select_page` and `presentation` with their cursor time, sample and timing class (FR-051). */
-function liveActionOf(a: DemoFileAction, atMs: number, sample: number, path: string): LiveAction | undefined {
+function liveActionOf(
+  a: DemoFileAction, atMs: number, sample: number, path: string, index: PresentationIndex | undefined,
+): LiveAction | undefined {
   if (a.type !== 'load_preset' && a.type !== 'select_page' && a.type !== 'presentation') return undefined;
   const timingClass = TIMING_CLASS(a);
   if (timingClass === null) throw invariant(`the ${a.type} at ${path} has no timing class`);
@@ -150,7 +177,7 @@ function liveActionOf(a: DemoFileAction, atMs: number, sample: number, path: str
     case 'load_preset':
       return { ...base, presetId: a.presetId };
     case 'select_page':
-      return { ...base, pageId: a.pageId };
+      return { ...base, pageId: a.pageId, pageTabs: tabsOf(a.pageId, path, index) };
     case 'presentation':
       return {
         ...base,
@@ -234,7 +261,7 @@ function checkHolds(resolved: ResolvedSegment, holds: readonly SegmentHold[]): v
 /** `inFile` is the segment in the file's own times; what is compiled is in the times `holds` give it (DS7). */
 async function compileSegment(
   source: DemoFileSegment, inFile: ResolvedSegment, holds: readonly SegmentHold[], catalog: CatalogIndex,
-  run: RunConfiguration,
+  run: RunConfiguration, index: PresentationIndex | undefined,
 ): Promise<CompiledSegment> {
   const resolved = applyHolds(inFile, holds);
   const moments = holdMoments(inFile, holds);
@@ -249,7 +276,7 @@ async function compileSegment(
     if (at === undefined || fileMs === undefined) throw invariant(`action ${String(j)} of segment ${source.id} did not resolve`);
     const heldWithin = (timeMs: number): number => shiftAt(moments, j, fileMs + timeMs) - shiftAt(moments, j, fileMs);
     if (a.type === 'midi') midi.push(midiOf(a, at.atMs, at.path, catalog, heldWithin));
-    const live = liveActionOf(lengthened(a, fileMs, moments), at.atMs, samples(at.atMs), at.path);
+    const live = liveActionOf(lengthened(a, fileMs, moments), at.atMs, samples(at.atMs), at.path, index);
     if (live !== undefined) liveActions.push(live);
   });
 
@@ -263,7 +290,7 @@ async function compileSegment(
     actionCount: source.actions.length,
     durationMs: resolved.durationMs,
     durationSamples,
-    entry: resolved.entry,
+    entry: { ...resolved.entry, ...shownAtEntry(source.entry, `/segments/${String(resolved.index)}/entry`, index) },
     transitions,
     spans,
     midi,
@@ -316,6 +343,7 @@ export async function compile(validated: ValidatedDemo, options: CompileOptions)
 
   const catalog = indexCatalog(validated.snapshot);
   const release: ReleaseModel = releaseModel(run, validated.pluginFacts);
+  const index = validated.presentation === undefined ? undefined : indexSchema(validated.presentation.schema);
   for (const segmentId of options.holds?.keys() ?? []) {
     if (!doc.segments.some((s) => s.id === segmentId)) {
       throw new EngineError('invalid_request', `holds: the file has no segment ${segmentId}`, { segmentId });
@@ -327,13 +355,14 @@ export async function compile(validated: ValidatedDemo, options: CompileOptions)
     // A copy: the result is frozen, the caller's list is not.
     const holds = (options.holds?.get(segment.id) ?? []).map(({ actionIndex, holdMs }) => ({ actionIndex, holdMs }));
     checkHolds(resolved, holds);
-    segments.push(await compileSegment(segment, resolved, holds, catalog, run));
+    segments.push(await compileSegment(segment, resolved, holds, catalog, run, index));
   }
   const result: CompiledDemo = deepFreeze({
     demoSha256: validated.demoSha256,
     snapshotSha256: validated.snapshotSha256,
     runConfiguration: run,
     presentationSchema: validated.presentationSchema,
+    presentation: validated.presentation,
     segments,
   });
   issuedFor.set(result, validated);

@@ -4,7 +4,13 @@
   "schemaRevision": 1,
   "schemaGeneration": 1,
   "elements": [
-    { "id": "main.filter_tab", "type": "tab", "label": "Filter", "actions": ["select"] },
+    {
+      "id": "main.filter_tab",
+      "type": "tab",
+      "label": "Filter",
+      "actions": ["select"],
+      "default": { "selected": true }
+    },
     {
       "id": "filter.cutoff_control",
       "type": "control",

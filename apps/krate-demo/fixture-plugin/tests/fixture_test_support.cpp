@@ -24,6 +24,7 @@
 #endif
 #include <windows.h>
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/interfaces/catch_interfaces_capture.hpp>
 
@@ -60,6 +61,11 @@ constexpr std::string_view kAboutTab = "main.about_tab";
 constexpr std::string_view kModePopup = "controls.mode_popup";
 constexpr std::string_view kGainControl = "controls.gain_control";
 constexpr std::string_view kGainTooltip = "controls.gain_control.tooltip";
+// specs/krate-demo-phase12 plan §3.15.
+constexpr std::string_view kTonePanel = "controls.tone_panel";
+constexpr std::string_view kScrollArea = "about.scroll_area";
+constexpr std::string_view kNotesRegion = "about.notes_region";
+constexpr double kFractionTolerance = 1e-6;   // the view's position, sent through the codec
 
 // FR-054 issuer: alternating between the two tabs, starting away from the default (main.controls_tab, FR-004), so every
 // select is a real change.
@@ -728,9 +734,12 @@ void requireStateEqualsViews(FixtureSession& session) {
             REQUIRE(element.visible == std::optional<bool>{views.editorOpen});
             REQUIRE(element.selected.has_value());
             REQUIRE(*element.selected == (views.selectedTab == id));
-        } else if (id == kModePopup || id == kGainControl || id == kGainTooltip) {
+        } else if (id == kModePopup || id == kGainControl || id == kGainTooltip || id == kTonePanel) {
             // On the controls page (FR-004): visible exactly while that page is shown.
             REQUIRE(element.visible == std::optional<bool>{views.controlsPageVisible});
+        } else if (id == kScrollArea || id == kNotesRegion) {
+            // On the about page. Visibility follows the parents alone: scrolled out of view is still visible.
+            REQUIRE(element.visible == std::optional<bool>{views.selectedTab == kAboutTab});
         } else {
             FAIL("get_presentation_state names an element the fixture does not have");
         }
@@ -742,6 +751,15 @@ void requireStateEqualsViews(FixtureSession& session) {
 
         if (id == kGainTooltip)
             REQUIRE(element.tooltipVisible == std::optional<bool>{views.tooltipShown});
+
+        if (id == kTonePanel)
+            REQUIRE(element.expanded == std::optional<bool>{views.panelExpanded});
+
+        if (id == kScrollArea) {
+            REQUIRE(element.scrollFraction.has_value());
+            REQUIRE(requireValue(element.scrollFraction).vertical ==
+                    Catch::Approx(views.scrollVertical).margin(kFractionTolerance));
+        }
     }
 
     // Every highlight overlay attached in the views belongs to an element the answer lists.

@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "The gain and a pattern",
+  "targetDurationMs": 10500,
+  "demoType": "short_feature_walkthrough",
+  "segments": [
+    {
+      "id": "gain_rise",
+      "title": "The gain rises",
+      "purpose": "Raise the gain while a note holds.",
+      "documentationReferences": [{ "catalog": "feature.output" }, { "manual": "output" }],
+      "startTimeMs": 0,
+      "featureIds": ["feature.output"],
+      "entry": { "parameters": [{ "parameterId": "output.gain", "value": 0.3 }] },
+      "actions": [
+        { "type": "midi", "action": "play_note", "note": 48, "velocity": 100, "durationMs": 3000 },
+        { "type": "wait", "durationMs": 500 },
+        { "type": "set_parameter", "parameterId": "output.gain", "value": 0.9, "rampDurationMs": 2000 },
+        { "type": "wait", "durationMs": 4500 }
+      ],
+      "narrationSegmentId": "gain_rise_voice"
+    },
+    {
+      "id": "closing",
+      "title": "A closing pattern",
+      "purpose": "Play a short pattern at full gain.",
+      "documentationReferences": [{ "catalog": "pattern.low_octave_walk" }],
+      "startTimeMs": 6000,
+      "actions": [
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.low_octave_walk" },
+        { "type": "wait", "durationMs": 4500 }
+      ],
+      "narrationSegmentId": "closing_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "gain_rise_voice",
+      "demoSegmentId": "gain_rise",
+      "text": "The gain sets the output level: as it rises, the note gets louder.",
+      "estimatedDurationMs": 4000,
+      "references": [{ "catalog": "output.gain" }, { "manual": "output-gain" }]
+    },
+    {
+      "id": "closing_voice",
+      "demoSegmentId": "closing",
+      "text": "Four low notes at full gain close the demo.",
+      "estimatedDurationMs": 3000,
+      "references": [{ "catalog": "pattern.low_octave_walk" }]
+    }
+  ]
+}

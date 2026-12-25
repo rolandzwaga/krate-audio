@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "One chord",
+  "targetDurationMs": 4000,
+  "segments": [
+    {
+      "id": "chord",
+      "title": "A chord",
+      "purpose": "Play a minor chord on the default sound.",
+      "documentationReferences": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_chord", "notes": [57, 60, 64], "velocity": 100, "durationMs": 1500 },
+        { "type": "wait", "durationMs": 4000 }
+      ],
+      "narrationSegmentId": "chord_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "chord_voice",
+      "demoSegmentId": "chord",
+      "text": "Three notes together make a chord.",
+      "estimatedDurationMs": 2500,
+      "references": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }]
+    }
+  ]
+}

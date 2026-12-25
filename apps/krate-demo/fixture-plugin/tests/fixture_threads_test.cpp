@@ -69,6 +69,7 @@ constexpr int32 kBlockSamples = 128;
 constexpr double kGainTolerance = 1e-6;
 constexpr double kSliderTolerance = 1e-5;        // CSlider holds a float
 constexpr std::string_view kControlsTab = "main.controls_tab";
+constexpr std::string_view kAboutTab = "main.about_tab";
 constexpr std::string_view kTooManyPendingReason = "too_many_pending_operations";   // presentation-api.md:440
 
 // Multiples of 1/64 in (0, 1), never 0 or 1, so a default (1.0) or a cleared value (0.0) never matches by accident.
@@ -261,12 +262,12 @@ bool elementVisible(FixtureSession& session, const std::string& elementId) {
     return requireValue(response.result).state.elements.front().state.visible.value_or(false);
 }
 
-// A controls-page element is hidden while the about page is shown; the controls tab is always visible.
+// An element of one page is hidden while the other page is shown; the two tabs are always visible.
 void makeVisible(FixtureSession& session, const std::string& elementId) {
     if (elementVisible(session, elementId))
         return;
     Presentation::ActionRequest select;
-    select.elementId = std::string(kControlsTab);
+    select.elementId = std::string(elementId.starts_with("about.") ? kAboutTab : kControlsTab);
     select.action = ActionType::Select;
     performAndComplete(session, select);
     REQUIRE(elementVisible(session, elementId));

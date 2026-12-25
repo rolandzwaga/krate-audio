@@ -1,0 +1,53 @@
+{
+  "$target": "response",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 42,
+  "result": {
+    "response": {
+      "apiVersion": {
+        "major": 1,
+        "minor": 0
+      },
+      "schemaRevision": 1,
+      "schemaGeneration": 1,
+      "state": {
+        "selectedTab": "main.oscillator_tab",
+        "elements": {
+          "main.oscillator_tab": {
+            "selected": true,
+            "visible": true,
+            "available": true,
+            "highlighted": {
+              "style": "demo_focus",
+              "persistent": true
+            }
+          },
+          "oscillator.waveform_popup": {
+            "open": false,
+            "visible": true,
+            "available": true
+          },
+          "oscillator.routing_panel": {
+            "expanded": true,
+            "visible": true,
+            "available": true
+          },
+          "filter.cutoff_control.tooltip": {
+            "tooltipVisible": false,
+            "visible": false,
+            "available": false
+          },
+          "filter.advanced_scroll": {
+            "visible": false,
+            "available": false,
+            "scrollFraction": {
+              "vertical": 0.25,
+              "horizontal": 0
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,6 +1,8 @@
 // The neutral example tree and the authoring test helper (specs/krate-demo-phase8/tasks.md T015; plan PD7 last bullet,
 // tasks.md correction 7): the ten example files written for the example snapshot, each at the 0 / 0 / 0 bar, and the
-// helper every later exporter case uses to copy the tree and to build the example `BuildPackInput`.
+// helper every later exporter case uses to copy the tree and to build the example `BuildPackInput`. The fixture
+// plugin's tree (specs/krate-demo-phase12/tasks.md T060): its names and kinds; authoring-presentation.test.ts
+// validates its files.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -84,6 +86,47 @@ describe('the neutral example tree', () => {
 
   it('no file contains a CR byte', () => {
     for (const name of NAMES) expect(bytesOf(path.join(TREE, name)).includes(0x0d), name).toBe(false);
+  });
+});
+
+describe("the fixture plugin's example tree", () => {
+  const FIXTURE_TREE = path.join(FIXTURE_ROOT, 'fixture');
+  const files = fs.readdirSync(FIXTURE_TREE, { withFileTypes: true });
+
+  it('holds the ten names of the neutral tree, the thirteen presentation kinds and a walkthrough that uses them', () => {
+    for (const entry of files) expect(entry.isFile(), `${entry.name} is a regular file`).toBe(true);
+    expect(sorted(files.map((e) => e.name))).toEqual(sorted([
+      ...NAMES,
+      'action-select_page.json',
+      ...['select', 'open', 'close', 'expand', 'collapse', 'highlight', 'clear_highlight', 'show_tooltip', 'hide_tooltip',
+        'scroll_to', 'clear_all_highlights', 'reset_presentation_state'].map((a) => `action-presentation-${a}.json`),
+      'walkthrough-presentation.json',
+    ]));
+  });
+
+  it('each action-* file holds an action of its kind, and every file names the fixture plugin', () => {
+    for (const { name } of files) {
+      const doc = jsonOf(path.join(FIXTURE_TREE, name));
+      expect([doc.pluginId, doc.pluginVersion], name).toEqual(['fixture', '0.1.0']);
+      const kind = /^action-(?:(midi|presentation)-)?([a-z_]+)\.json$/.exec(name);
+      if (kind === null) continue;
+      const holds = actionsOf(doc).some((a) =>
+        kind[1] === undefined ? a.type === kind[2] : a.type === kind[1] && a.action === kind[2]);
+      expect(holds, name).toBe(true);
+    }
+  });
+
+  it('both walkthroughs have at least two segments, and one of them uses presentation actions', () => {
+    for (const [name, uses] of [['walkthrough.json', false], ['walkthrough-presentation.json', true]] as const) {
+      const doc = jsonOf(path.join(FIXTURE_TREE, name));
+      expect(doc.demoType, name).toBe('short_feature_walkthrough');
+      expect(Array.isArray(doc.segments) && doc.segments.length >= 2, name).toBe(true);
+      expect(actionsOf(doc).some((a) => a.type === 'presentation' || a.type === 'select_page'), name).toBe(uses);
+    }
+  });
+
+  it('no file contains a CR byte', () => {
+    for (const { name } of files) expect(bytesOf(path.join(FIXTURE_TREE, name)).includes(0x0d), name).toBe(false);
   });
 });
 

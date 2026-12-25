@@ -1,7 +1,8 @@
 // The demo-file contract (Krate Demo Phase 7, T010): specs/krate-demo-phase7/spec.md DS1, DS2, DS12, DS15, FR-001 to
 // FR-008, the schema halves of SC-026 (Q6) and SC-027 (Q7), and Q8; plan specs/krate-demo-phase7/plan.md section 4
 // ("Contract fixtures") and section 7.1 row 1.
-// Every fixtures/valid/*.json passes (one per action variant, plus with-entry.json and without-entry.json). Every
+// Every fixtures/valid/*.json passes (one per action variant, plus with-entry.json, without-entry.json and
+// entry-page-and-panels.json, the two entry members of specs/krate-demo-phase12/spec.md FR-022). Every
 // fixtures/invalid/*.json fails with exactly the [keyword, instancePath] pairs fixtures/invalid/index.json names for it
 // (one file per required member, per closed object and per count or length bound).
 // Run, no network: npm run test:contracts (from apps/krate-demo).
@@ -20,12 +21,12 @@ const VALID_DIR = path.join(CONTRACT_DIR, 'fixtures', 'valid');
 const INVALID_DIR = path.join(CONTRACT_DIR, 'fixtures', 'invalid');
 const DEMO_FILE_ID = 'urn:krate-demo:demo-file:v1';
 
-// One valid file per action variant of DS2 and DS13, plus the two entry files of SC-026.
+// One valid file per action variant of DS2 and DS13, plus the two entry files of SC-026 and Phase 12's.
 const VALID_FILES = [
   'set-parameter-instant.json', 'set-parameter-ramp.json', 'sweep-parameter.json', 'wait.json',
   'midi-play-note.json', 'midi-play-chord.json', 'midi-play-events.json', 'midi-play-pattern.json',
   'load-preset.json', 'select-page.json', 'presentation-element.json', 'presentation-elementless.json',
-  'capture-marker.json', 'with-entry.json', 'without-entry.json',
+  'capture-marker.json', 'with-entry.json', 'without-entry.json', 'entry-page-and-panels.json',
 ];
 
 // Ajv from the orchestrator package, as contracts/midi-pattern/midi-pattern-contract.test.mjs does.
@@ -147,7 +148,7 @@ test('Q7 narration text states minLength 1 and estimatedDurationMs is required',
   assert.ok(narration.required.includes('estimatedDurationMs'));
 });
 
-test('the valid fixture set is exactly one file per action variant plus the two entry files', () => {
+test('the valid fixture set is exactly one file per action variant plus the three entry files', () => {
   const files = fs.readdirSync(VALID_DIR).filter((f) => f.endsWith('.json')).sort();
   assert.deepEqual(files, [...VALID_FILES].sort());
 });
@@ -184,6 +185,21 @@ test('SC-026 / Q6 entry is optional: absent and present both pass, and no requir
   assert.deepEqual(errorPairs(withoutEntry), []);
   const requiring = schemaNodes(readJson(SCHEMA_FILE)).filter((n) => Array.isArray(n.required) && n.required.includes('entry'));
   assert.deepEqual(requiring, []);
+});
+
+test('Phase 12 FR-022 entry.pageId and entry.panels: each optional, 64 panels pass, one member of a panel may not be missing', () => {
+  const both = readJson(path.join(VALID_DIR, 'entry-page-and-panels.json'));
+  const [segment] = both.segments;
+  const { pageId, panels } = segment.entry;
+  for (const entry of [{ pageId }, { panels }]) {
+    assert.deepEqual(errorPairs({ ...both, segments: [{ ...segment, entry }] }), [], `only ${Object.keys(entry)[0]}`);
+  }
+  const over = readJson(path.join(INVALID_DIR, 'entry-panels-over-max.json'));
+  assert.equal(over.segments[0].entry.panels.length, 65);
+  over.segments[0].entry.panels.pop();
+  assert.deepEqual(errorPairs(over), []);
+  both.segments[0].entry.panels[0].expanded = 1;
+  assert.deepEqual(errorPairs(both), [['type', '/segments/0/entry/panels/0/expanded']]);
 });
 
 test('SC-027 / Q7 an empty text is minLength at /narration/0/text', () => {

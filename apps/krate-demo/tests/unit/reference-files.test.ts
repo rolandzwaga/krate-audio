@@ -2,6 +2,7 @@
 // test" and section 7.3 row FR-064 to FR-066; tasks.md T043): the Profundum and fixture reference projects under
 // tests/fixtures/demo-files/. Each validates with 0 errors against its committed snapshot, its run configuration reads
 // ok, and the Profundum file places its one live preset load inside the silence its README's table shows.
+// And the committed snapshots with a presentation schema (specs/krate-demo-phase12/spec.md FR-059, FR-067; tasks.md T040).
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -10,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 import { readRunConfiguration } from '../../src/engine/run-configuration.ts';
 import type { RunConfigurationFile } from '../../src/engine/run-configuration.ts';
+import { presentationProblems } from '../../src/metadata/presentation-check.ts';
 import { readSnapshot } from '../../src/metadata/snapshot.ts';
 import type { Snapshot } from '../../src/metadata/types.ts';
 import { sha256Hex } from '../../src/project/hash.ts';
@@ -44,6 +46,10 @@ const FIXTURE: ReferenceDir = {
   dir: path.join(DEMO_FILES_DIR, 'fixture-reference'),
   snapshotFile: path.join(DEMO_FILES_DIR, 'fixture-reference', 'plugin-metadata.json'),
 };
+
+/** The Phase 7 fixture directory: the snapshot without a presentation schema, and the one with it. */
+const PROFUNDUM_DIR = path.join(DEMO_FILES_DIR, 'profundum');
+const PROFUNDUM_WITH_SCHEMA = path.join(PROFUNDUM_DIR, 'plugin-metadata-presentation.json');
 
 /** DS14's entry values (plan section 3.14): Motion Source Off, Motion Depth 0 %, Cycle Retrigger On, Morph Mod Source Off. */
 const DS14_VALUES: Readonly<Record<string, number>> = {
@@ -268,5 +274,37 @@ describe('FR-065 the fixture reference', () => {
     const configuration = await configurationOf(FIXTURE);
     expect(configuration.capture.videoSize).toEqual({ width: 600, height: 400 });
     expect(configuration.seeds).toBeUndefined();
+  });
+});
+
+describe('Phase 12 FR-059, FR-067 the snapshots with a presentation schema', () => {
+  it('the fixture snapshot stores the schema, and its two pages are the two tabs', () => {
+    const snapshot = snapshotOf(FIXTURE);
+    const { presentation } = snapshot;
+    if (presentation === undefined) throw new Error('the fixture snapshot has no presentation schema');
+    expect(presentationProblems(presentation, snapshot)).toEqual([]);
+    expect(presentation.schema.pluginId).toBe('fixture');
+    expect(presentation.schema.schemaRevision).toBe(2);
+    expect(presentation.schema.elements).toHaveLength(8);
+    const tabs = presentation.schema.elements.filter((e) => e.type === 'tab').map((e) => e.id);
+    expect(tabs).toEqual(['main.controls_tab', 'main.about_tab']);
+    // A snapshot sorts its pages by ID; the elements keep the plugin's order.
+    expect(snapshot.authoring.pages.map((p) => p.id)).toEqual(tabs.toSorted());
+  });
+
+  it('the second Profundum snapshot hashes as its README states, and its schema has no problem', () => {
+    const readme = fs.readFileSync(path.join(PROFUNDUM_DIR, 'README.md'), 'utf8');
+    const stated = /`plugin-metadata-presentation\.json`[^]*?SHA-256\s+`([0-9a-f]{64})`/.exec(readme)?.[1];
+    expect(sha256Hex(fs.readFileSync(PROFUNDUM_WITH_SCHEMA))).toBe(stated);
+
+    const snapshot = readSnapshot(PROFUNDUM_WITH_SCHEMA);
+    const { presentation } = snapshot;
+    if (presentation === undefined) throw new Error('the second Profundum snapshot has no presentation schema');
+    expect(presentationProblems(presentation, snapshot)).toEqual([]);
+    expect(presentation.schema.elements).toHaveLength(275);
+  });
+
+  it('the first Profundum snapshot stays the one without a schema', () => {
+    expect(snapshotOf(PROFUNDUM).presentation).toBeUndefined();
   });
 });

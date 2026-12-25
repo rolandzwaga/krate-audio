@@ -138,7 +138,12 @@ tresult PluginUiCalls::attached(Steinberg::IPlugView* view, void* parent, Steinb
 tresult PluginUiCalls::removed(Steinberg::IPlugView* view)
 {
     requireUi("IPlugView::removed");
-    return view != nullptr ? view->removed() : Steinberg::kInvalidArgument;
+    if (view == nullptr)
+        return Steinberg::kInvalidArgument;
+    const tresult result = view->removed();
+    if (removedObserver_) // FR-005 of specs/krate-demo-phase12: every way an editor closes passes here
+        removedObserver_();
+    return result;
 }
 
 tresult PluginUiCalls::getSize(Steinberg::IPlugView* view, Steinberg::ViewRect* size)

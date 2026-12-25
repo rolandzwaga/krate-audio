@@ -1,0 +1,11 @@
+{
+  "$target": "response",
+  "$rejectedAt": "/result/reason",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 43,
+  "result": {
+    "supported": false,
+    "reason": "no_editor"
+  }
+}

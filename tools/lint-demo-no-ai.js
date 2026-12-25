@@ -19,11 +19,14 @@
 //   allowance-non-loopback      a file of RECORDER_ALLOWANCE (paths relative to apps/krate-demo/) names a host other
 //                               than the loopback address literal; in such a file network-module and network-global are
 //                               not reported.
+//   mcp-server                  a file whose name has the word `mcp`, or that holds one of the two MCP method names
+//                               (MCP_METHODS): a server written by hand needs no package (specs/krate-demo-phase12 FR-062).
 //
 // Scripts: .ts .mts .js .mjs .cjs under apps/krate-demo/, except its top-level node_modules, build, probes,
 // fixture-plugin and host directories and any deeper node_modules (src/host/ IS read). Natives: .cpp .h .hpp under
 // apps/krate-demo/host/. Every rule reads the source with comments removed; the identifier and call rules also blank
-// every string, template and regex body, so prose in a string ("fetch the schema again") is not a hit.
+// every string, template and regex body, so prose in a string ("fetch the schema again") is not a hit. Only mcp-server
+// differs: it reads the whole text, comments included, of every file under apps/krate-demo/ outside node_modules.
 //
 // --root <dir> (repeatable; resolved against the repository root, an existing directory) scans the scripts below <dir>
 // as well, any node_modules skipped, with the same deny-import, network-module and network-global rules and no recorder
@@ -67,6 +70,8 @@ const NETWORK_GLOBALS = ['fetch', 'WebSocket', 'EventSource', 'XMLHttpRequest'];
 const NATIVE_INCLUDES = ['winsock2.h', 'winsock.h', 'ws2tcpip.h', 'winhttp.h', 'wininet.h', 'urlmon.h', 'sys/socket.h'];
 const NATIVE_CALLS = ['WSAStartup', 'WinHttpOpen', 'InternetOpen', 'InternetOpenA', 'InternetOpenW',
                       'URLDownloadToFile', 'URLDownloadToFileA', 'URLDownloadToFileW'];
+// The method names an MCP server answers (specs/krate-demo-phase12 FR-062), built from fragments.
+const MCP_METHODS = ['tools/' + 'list', 'tools/' + 'call'];
 // FR-074, DS8: the files that may open the recorder's local control connection. Empty until Phase 9 needs one.
 const RECORDER_ALLOWANCE = [];
 
@@ -409,7 +414,27 @@ function lockfileHits(relPath, text) {
   return dedupe(hits);
 }
 
-/** Files below `rel` with one of `exts`, skipping any node_modules and the top-level `skipTop`; sorted, '/'-relative. */
+/** The words of a file name: split at every other character, at a digit and at a camelCase border; in lower case. */
+function nameWords(name) {
+  return (name.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z]+/g) || []).map((w) => w.toLowerCase());
+}
+
+/** The mcp-server hits of one file of the application, whatever its kind. */
+function mcpHits(relPath, text) {
+  const hits = [];
+  const name = path.posix.basename(relPath);
+  if (nameWords(name).includes('m' + 'cp')) hits.push({ relPath, line: 1, rule: 'mcp-server', match: name });
+  text.split('\n').forEach((line, i) => {
+    const method = MCP_METHODS.find((m) => line.includes(m));
+    if (method) hits.push({ relPath, line: i + 1, rule: 'mcp-server', match: method });
+  });
+  return dedupe(hits);
+}
+
+/**
+ * Files below `rel` with one of `exts` (null = every file), skipping any node_modules and the top-level `skipTop`;
+ * sorted, '/'-relative.
+ */
 function listFiles(repoRoot, rel, exts, skipTop) {
   const out = [];
   const visit = (dir, top) => {
@@ -424,7 +449,7 @@ function listFiles(repoRoot, rel, exts, skipTop) {
       const child = `${dir}/${e.name}`;
       if (e.isDirectory()) {
         if (e.name !== 'node_modules' && !(top && skipTop.has(e.name))) visit(child, false);
-      } else if (e.isFile() && exts.has(path.extname(e.name).toLowerCase())) {
+      } else if (e.isFile() && (exts === null || exts.has(path.extname(e.name).toLowerCase()))) {
         out.push(child);
       }
     }
@@ -439,33 +464,34 @@ function listFiles(repoRoot, rel, exts, skipTop) {
  */
 function scan(repoRoot, { allowance = RECORDER_ALLOWANCE, roots = [] } = {}) {
   const allowed = new Set(allowance.map((p) => `${APP}/${p}`));
-  const read = (rel) => fs.readFileSync(path.join(repoRoot, rel), 'utf8');
+  const filesRead = new Set();
+  const read = (rel) => {
+    filesRead.add(rel);
+    return fs.readFileSync(path.join(repoRoot, rel), 'utf8');
+  };
   const exists = (rel) => fs.existsSync(path.join(repoRoot, rel));
   const hits = [];
-  let files = 0;
   const pkg = `${APP}/package.json`;
-  if (exists(pkg)) { files++; hits.push(...packageJsonHits(pkg, read(pkg))); }
+  if (exists(pkg)) hits.push(...packageJsonHits(pkg, read(pkg)));
   for (const lock of LOCKFILES) {
-    if (exists(lock)) { files++; hits.push(...lockfileHits(lock, read(lock))); }
+    if (exists(lock)) hits.push(...lockfileHits(lock, read(lock)));
   }
   const scripts = new Set(listFiles(repoRoot, APP, SCRIPT_EXTS, TOP_LEVEL_SKIP));
   for (const f of scripts) {
-    files++;
     hits.push(...scanSource(f, read(f), 'js', allowed.has(f)));
   }
   for (const f of listFiles(repoRoot, `${APP}/host`, NATIVE_EXTS, new Set())) {
-    files++;
     hits.push(...scanSource(f, read(f), 'cpp', false));
   }
+  for (const f of listFiles(repoRoot, APP, null, new Set())) hits.push(...mcpHits(f, read(f)));
   for (const root of roots) {
     for (const f of listFiles(repoRoot, root, SCRIPT_EXTS, new Set())) {
       if (scripts.has(f)) continue;  // already read above (a root inside the application): report it once
       scripts.add(f);
-      files++;
       hits.push(...scanSource(f, read(f), 'js', false));
     }
   }
-  return { files, hits };
+  return { files: filesRead.size, hits };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -622,6 +648,29 @@ function selfTest() {
     inRepo({ 'src/capture/rec.ts': loopbackSocket, 'src/capture/other.ts': loopbackSocket }, ['src/capture/rec.ts']), 1,
     'network-global');
   add('repo: an empty tree', inRepo({}), 0);
+
+  // The MCP rule (specs/krate-demo-phase12 FR-062): every file of the application outside node_modules, whatever its kind.
+  const MCP = 'm' + 'cp';
+  const METHODS = ['tools/' + 'list', 'tools/' + 'call'];
+  addSame('the MCP method names are the two of FR-062', MCP_METHODS.join(','), METHODS.join(','));
+  for (const dir of ['src', 'fixture-plugin', 'host', 'probes']) {
+    add(`repo: a file name with the MCP word in ${dir}/`, inRepo({ [`${dir}/${MCP}-bridge.txt`]: 'a\n' }), 1, 'mcp-server');
+    for (const method of METHODS) {
+      add(`repo: a file in ${dir}/ that holds ${method}`, inRepo({ [`${dir}/a.json`]: `{\n  "method": "${method}"\n}\n` }), 1,
+        'mcp-server');
+    }
+    add(`repo: ${dir}/node_modules/ is not read by the MCP rule`,
+      inRepo({ [`${dir}/node_modules/a/${MCP}.js`]: `'${METHODS[0]}' '${METHODS[1]}'\n` }), 0);
+  }
+  add('repo: an MCP method name in a comment', inRepo({ 'host/src/a.cpp': `// ${METHODS[0]}\nint a;\n` }), 1, 'mcp-server');
+  add('repo: both MCP method names, on two lines', inRepo({ 'README.md': `${METHODS[0]}\n${METHODS[1]}\n` }), 2, 'mcp-server');
+  for (const name of [`${MCP}.ts`, `run_${MCP}.cpp`, `a.${MCP}.json`, `${MCP}2.mjs`, `${MCP.toUpperCase()}Server.h`,
+    'M' + 'cpServer.ts', 'runM' + 'cp.ts']) {
+    add(`repo: the MCP word in the file name ${name}`, inRepo({ [`src/${name}`]: 'a\n' }), 1, 'mcp-server');
+  }
+  for (const name of [`${MCP}herson.ts`, `d${MCP}.ts`, 'dhc' + 'pMac.ts']) {
+    add(`repo: only the letters in the file name ${name}`, inRepo({ [`src/${name}`]: 'a\n' }), 0);
+  }
 
   // --root (PD13, FR-055): an extra root is read with the application's rules and no recorder allowance.
   cases.push({

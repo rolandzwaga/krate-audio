@@ -3,6 +3,7 @@
 // VST IDs and preset paths the host needs.
 
 import type { MidiEvent } from '../host/index.ts';
+import type { PresentationCapabilities, PresentationSchemaDocument } from '../host/presentation-types.ts';
 
 export type ParameterType = 'continuous' | 'discrete' | 'boolean' | 'enumerated';
 
@@ -100,6 +101,12 @@ export interface AdapterView {
 
 export interface BuildIdentity { readonly module: string; readonly pluginVersion: string; readonly bundleSha256: string }
 
+/** The plugin's own two answers, unchanged (specs/krate-demo-phase12/plan.md section 3.7; FR-018). */
+export interface SnapshotPresentation {
+  readonly capabilities: PresentationCapabilities;
+  readonly schema: PresentationSchemaDocument;
+}
+
 export interface Snapshot {
   readonly schemaVersion: 1;
   readonly generatedBy: { readonly name: 'krate-demo'; readonly version: string };
@@ -116,6 +123,8 @@ export interface Snapshot {
   readonly authoring: AuthoringView;
   readonly adapter: AdapterView;
   readonly patterns: readonly DemoPattern[];
+  /** Absent when the plugin build has no Presentation API, and in a snapshot made before krate-demo stored one. */
+  readonly presentation?: SnapshotPresentation;
 }
 
 /** One sidecar parameter (plan section 3.3): the semantic facts only, no dump fact (FR-023). */
