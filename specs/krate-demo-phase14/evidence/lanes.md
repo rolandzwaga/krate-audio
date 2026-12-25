@@ -49,7 +49,7 @@
 | Record | `specs/krate-demo-phase14/evidence/records/lane-u14/record.json`: the list's hash and entry count, and each voice file's name, length and SHA-256, without the folder. The folder's path goes to the local file `F:/tmp/krate-demo-phase14/u14-voice-folder.json` only. |
 | Pass | Both scripts exit 0, with the last lines `u14-prepare: PASS 5/5 checks` and `u14-record: PASS 5/5 checks`. |
 | After it | The main loop runs, from `apps/krate-demo`, `npx vitest run tests/unit/metadata-profundum-sidecar.test.ts`, which holds the corrected list to SC-014: every term occurs in the sidecar or in `plugins/profundum/MANUAL.md` (:202). `u14-record.mjs` does not check that. Then it commits the corrected `plugins/profundum/demo/metadata.json` with `records/lane-u14/record.json`. |
-| Status | passed 2026-12-25: 5/5 checks. The user confirmed the pronunciation list without a change and recorded the three voice files; `plugins/profundum/demo/metadata.json` stays as committed in `c91dfcbdb`. |
+| Status | passed 2026-12-25: 5/5 checks. The user confirmed the pronunciation list without a change and supplied the three voice files (AI-generated speech, made outside the application, as ruling S2 allows); `plugins/profundum/demo/metadata.json` stays as committed in `c91dfcbdb`. |
 
 ## Lane B14 again, at the commit of the corrected list
 
