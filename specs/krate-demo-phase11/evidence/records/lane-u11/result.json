@@ -1,7 +1,7 @@
 {
   "script": "specs/krate-demo-phase11/evidence/lane-u11-off.mjs",
-  "startedAt": "2026-12-25T12:01:11.837Z",
-  "head": "4c29cc47f4f808befe0bb04c19586fd782acecf8",
+  "startedAt": "2026-12-25T12:59:51.794Z",
+  "head": "0de1ce6faeba5e2ce4d134f75aaede1097ff696d",
   "phaseBase": "c91dfcbdb168404528c1b2347d46b0f87ce5cbe4",
   "baseDir": "F:/tmp/krate-demo-phase11/base",
   "builds": {
@@ -83,70 +83,70 @@
         "file": "adv-core-spectrum.png",
         "inBase": true,
         "inRender": true,
-        "diff": 8,
+        "diff": 0,
         "error": null
       },
       {
         "file": "adv-excitation-fold.png",
         "inBase": true,
         "inRender": true,
-        "diff": 18,
+        "diff": 0,
         "error": null
       },
       {
         "file": "adv-mass.png",
         "inBase": true,
         "inRender": true,
-        "diff": 17,
+        "diff": 0,
         "error": null
       },
       {
         "file": "adv-modulation.png",
         "inBase": true,
         "inRender": true,
-        "diff": 40,
+        "diff": 0,
         "error": null
       },
       {
         "file": "adv-morph-behaviour.png",
         "inBase": true,
         "inRender": true,
-        "diff": 31,
+        "diff": 0,
         "error": null
       },
       {
         "file": "adv-pitch-envelopes.png",
         "inBase": true,
         "inRender": true,
-        "diff": 33,
+        "diff": 0,
         "error": null
       },
       {
         "file": "adv-settings.png",
         "inBase": true,
         "inRender": true,
-        "diff": 6,
+        "diff": 0,
         "error": null
       },
       {
         "file": "adv-shape-character.png",
         "inBase": true,
         "inRender": true,
-        "diff": 37,
+        "diff": 0,
         "error": null
       },
       {
         "file": "adv-stereo-output.png",
         "inBase": true,
         "inRender": true,
-        "diff": 1,
+        "diff": 0,
         "error": null
       },
       {
         "file": "adv-sub-anchor.png",
         "inBase": true,
         "inRender": true,
-        "diff": 18,
+        "diff": 0,
         "error": null
       },
       {
@@ -160,56 +160,56 @@
         "file": "editor-advanced.png",
         "inBase": true,
         "inRender": true,
-        "diff": 169,
+        "diff": 0,
         "error": null
       },
       {
         "file": "editor-main.png",
         "inBase": true,
         "inRender": true,
-        "diff": 76,
+        "diff": 0,
         "error": null
       },
       {
         "file": "header.png",
         "inBase": true,
         "inRender": true,
-        "diff": 6,
+        "diff": 0,
         "error": null
       },
       {
         "file": "hero.png",
         "inBase": true,
         "inRender": true,
-        "diff": 76,
+        "diff": 0,
         "error": null
       },
       {
         "file": "main-anchor.png",
         "inBase": true,
         "inRender": true,
-        "diff": 12,
+        "diff": 0,
         "error": null
       },
       {
         "file": "main-bass-morph.png",
         "inBase": true,
         "inRender": true,
-        "diff": 18,
+        "diff": 0,
         "error": null
       },
       {
         "file": "main-mass.png",
         "inBase": true,
         "inRender": true,
-        "diff": 40,
+        "diff": 0,
         "error": null
       },
       {
         "file": "og-image.png",
         "inBase": true,
         "inRender": true,
-        "diff": 34,
+        "diff": 0,
         "error": null
       }
     ],
@@ -218,70 +218,70 @@
         "file": "adv-core-spectrum.png",
         "inBase": true,
         "inRender": true,
-        "diff": 8,
+        "diff": 0,
         "error": null
       },
       {
         "file": "adv-excitation-fold.png",
         "inBase": true,
         "inRender": true,
-        "diff": 18,
+        "diff": 0,
         "error": null
       },
       {
         "file": "adv-mass.png",
         "inBase": true,
         "inRender": true,
-        "diff": 17,
+        "diff": 0,
         "error": null
       },
       {
         "file": "adv-modulation.png",
         "inBase": true,
         "inRender": true,
-        "diff": 40,
+        "diff": 0,
         "error": null
       },
       {
         "file": "adv-morph-behaviour.png",
         "inBase": true,
         "inRender": true,
-        "diff": 31,
+        "diff": 0,
         "error": null
       },
       {
         "file": "adv-pitch-envelopes.png",
         "inBase": true,
         "inRender": true,
-        "diff": 33,
+        "diff": 0,
         "error": null
       },
       {
         "file": "adv-settings.png",
         "inBase": true,
         "inRender": true,
-        "diff": 6,
+        "diff": 0,
         "error": null
       },
       {
         "file": "adv-shape-character.png",
         "inBase": true,
         "inRender": true,
-        "diff": 37,
+        "diff": 0,
         "error": null
       },
       {
         "file": "adv-stereo-output.png",
         "inBase": true,
         "inRender": true,
-        "diff": 1,
+        "diff": 0,
         "error": null
       },
       {
         "file": "adv-sub-anchor.png",
         "inBase": true,
         "inRender": true,
-        "diff": 18,
+        "diff": 0,
         "error": null
       },
       {
@@ -295,99 +295,62 @@
         "file": "editor-advanced.png",
         "inBase": true,
         "inRender": true,
-        "diff": 169,
+        "diff": 0,
         "error": null
       },
       {
         "file": "editor-main.png",
         "inBase": true,
         "inRender": true,
-        "diff": 76,
+        "diff": 0,
         "error": null
       },
       {
         "file": "header.png",
         "inBase": true,
         "inRender": true,
-        "diff": 6,
+        "diff": 0,
         "error": null
       },
       {
         "file": "hero.png",
         "inBase": true,
         "inRender": true,
-        "diff": 76,
+        "diff": 0,
         "error": null
       },
       {
         "file": "main-anchor.png",
         "inBase": true,
         "inRender": true,
-        "diff": 12,
+        "diff": 0,
         "error": null
       },
       {
         "file": "main-bass-morph.png",
         "inBase": true,
         "inRender": true,
-        "diff": 18,
+        "diff": 0,
         "error": null
       },
       {
         "file": "main-mass.png",
         "inBase": true,
         "inRender": true,
-        "diff": 40,
+        "diff": 0,
         "error": null
       },
       {
         "file": "og-image.png",
         "inBase": true,
         "inRender": true,
-        "diff": 34,
+        "diff": 0,
         "error": null
       }
     ]
   },
-  "passed": false,
-  "failures": [
-    "OFF render, adv-core-spectrum.png: 8 pixel(s) differ from the base",
-    "OFF render, adv-excitation-fold.png: 18 pixel(s) differ from the base",
-    "OFF render, adv-mass.png: 17 pixel(s) differ from the base",
-    "OFF render, adv-modulation.png: 40 pixel(s) differ from the base",
-    "OFF render, adv-morph-behaviour.png: 31 pixel(s) differ from the base",
-    "OFF render, adv-pitch-envelopes.png: 33 pixel(s) differ from the base",
-    "OFF render, adv-settings.png: 6 pixel(s) differ from the base",
-    "OFF render, adv-shape-character.png: 37 pixel(s) differ from the base",
-    "OFF render, adv-stereo-output.png: 1 pixel(s) differ from the base",
-    "OFF render, adv-sub-anchor.png: 18 pixel(s) differ from the base",
-    "OFF render, editor-advanced.png: 169 pixel(s) differ from the base",
-    "OFF render, editor-main.png: 76 pixel(s) differ from the base",
-    "OFF render, header.png: 6 pixel(s) differ from the base",
-    "OFF render, hero.png: 76 pixel(s) differ from the base",
-    "OFF render, main-anchor.png: 12 pixel(s) differ from the base",
-    "OFF render, main-bass-morph.png: 18 pixel(s) differ from the base",
-    "OFF render, main-mass.png: 40 pixel(s) differ from the base",
-    "OFF render, og-image.png: 34 pixel(s) differ from the base",
-    "ON render, adv-core-spectrum.png: 8 pixel(s) differ from the base",
-    "ON render, adv-excitation-fold.png: 18 pixel(s) differ from the base",
-    "ON render, adv-mass.png: 17 pixel(s) differ from the base",
-    "ON render, adv-modulation.png: 40 pixel(s) differ from the base",
-    "ON render, adv-morph-behaviour.png: 31 pixel(s) differ from the base",
-    "ON render, adv-pitch-envelopes.png: 33 pixel(s) differ from the base",
-    "ON render, adv-settings.png: 6 pixel(s) differ from the base",
-    "ON render, adv-shape-character.png: 37 pixel(s) differ from the base",
-    "ON render, adv-stereo-output.png: 1 pixel(s) differ from the base",
-    "ON render, adv-sub-anchor.png: 18 pixel(s) differ from the base",
-    "ON render, editor-advanced.png: 169 pixel(s) differ from the base",
-    "ON render, editor-main.png: 76 pixel(s) differ from the base",
-    "ON render, header.png: 6 pixel(s) differ from the base",
-    "ON render, hero.png: 76 pixel(s) differ from the base",
-    "ON render, main-anchor.png: 12 pixel(s) differ from the base",
-    "ON render, main-bass-morph.png: 18 pixel(s) differ from the base",
-    "ON render, main-mass.png: 40 pixel(s) differ from the base",
-    "ON render, og-image.png: 34 pixel(s) differ from the base"
-  ],
-  "finishedAt": "2026-12-25T12:01:40.289Z",
-  "lastLine": "lane-u11: FAIL OFF render, adv-core-spectrum.png: 8 pixel(s) differ from the base; OFF render, adv-excitation-fold.png: 18 pixel(s) differ from the base; OFF render, adv-mass.png: 17 pixel(s) differ from the base; OFF render, adv-modulation.png: 40 pixel(s) differ from the base; OFF render, adv-morph-behaviour.png: 31 pixel(s) differ from the base; OFF render, adv-pitch-envelopes.png: 33 pixel(s) differ from the base; OFF render, adv-settings.png: 6 pixel(s) differ from the base; OFF render, adv-shape-character.png: 37 pixel(s) differ from the base; OFF render, adv-stereo-output.png: 1 pixel(s) differ from the base; OFF render, adv-sub-anchor.png: 18 pixel(s) differ from the base; OFF render, editor-advanced.png: 169 pixel(s) differ from the base; OFF render, editor-main.png: 76 pixel(s) differ from the base; OFF render, header.png: 6 pixel(s) differ from the base; OFF render, hero.png: 76 pixel(s) differ from the base; OFF render, main-anchor.png: 12 pixel(s) differ from the base; OFF render, main-bass-morph.png: 18 pixel(s) differ from the base; OFF render, main-mass.png: 40 pixel(s) differ from the base; OFF render, og-image.png: 34 pixel(s) differ from the base; ON render, adv-core-spectrum.png: 8 pixel(s) differ from the base; ON render, adv-excitation-fold.png: 18 pixel(s) differ from the base; ON render, adv-mass.png: 17 pixel(s) differ from the base; ON render, adv-modulation.png: 40 pixel(s) differ from the base; ON render, adv-morph-behaviour.png: 31 pixel(s) differ from the base; ON render, adv-pitch-envelopes.png: 33 pixel(s) differ from the base; ON render, adv-settings.png: 6 pixel(s) differ from the base; ON render, adv-shape-character.png: 37 pixel(s) differ from the base; ON render, adv-stereo-output.png: 1 pixel(s) differ from the base; ON render, adv-sub-anchor.png: 18 pixel(s) differ from the base; ON render, editor-advanced.png: 169 pixel(s) differ from the base; ON render, editor-main.png: 76 pixel(s) differ from the base; ON render, header.png: 6 pixel(s) differ from the base; ON render, hero.png: 76 pixel(s) differ from the base; ON render, main-anchor.png: 12 pixel(s) differ from the base; ON render, main-bass-morph.png: 18 pixel(s) differ from the base; ON render, main-mass.png: 40 pixel(s) differ from the base; ON render, og-image.png: 34 pixel(s) differ from the base"
+  "passed": true,
+  "failures": [],
+  "finishedAt": "2026-12-25T13:00:16.112Z",
+  "lastLine": "lane-u11: PASS bundle check exit 0, pluginval exit 0, 19 images OFF and ON equal to the base"
 }

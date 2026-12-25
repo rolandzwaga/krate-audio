@@ -14,7 +14,8 @@
 //      file, nothing changed under B11_SOURCES since its HEAD. Else exit 2: lane B11 runs again first;
 //   2. the listing of the system folders;
 //   3. the object folders of the four targets deleted, so that the log holds every compile line and every warning; one
-//      capped build; tools/check-build-warnings.js on its log; a compile line for every C++ file the phase changed;
+//      capped build; tools/check-build-warnings.js on its log; a compile line for every C++ file the phase changed
+//      outside B11_SOURCES;
 //   4. the listing again, equal to the first; the bundle hashed again; the install switches read again;
 //   5. alone, after 20 s: KrateDemoHost_PresentationRealtimeBound by name.
 // Record: records/lane-b12/result.json (HEAD, phase base, the binaries of LANE_B12_BINARIES as { path, sha256 }, every
@@ -176,7 +177,8 @@ async function main(argv) {
     head = headCommit();
     base = phaseBase();
     requireCommittedSources();
-    changedSources = changedFiles(base, head, ['--diff-filter=d'], ['*.cpp']);
+    // Without the trees that this lane never builds: a change there is Phase 11's, and step 1 asks for a lane B11 after it.
+    changedSources = changedFiles(base, head, ['--diff-filter=d'], ['*.cpp', ...B11_SOURCES.map((p) => `:(exclude)${p}`)]);
 
     const open = openLanes(phase11Record('lane-w11'), readIfPresent(`${PHASE11_RECORDS}/lane-w11/judgement.md`) ?? '',
       phase11Record('lane-u11'));
