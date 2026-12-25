@@ -244,7 +244,7 @@ test('start refused: nothing started and nothing written', async (t) => {
 test('usage', async () => {
   const place = plantRepo();
   for (const argv of [[], ['start'], ['go'], ['toString'], ['round'], ['round', 'a.txt', 'b.txt'], ['finish', 'x'], ['finish', '--with-sentence'],
-    ['round', '--unknown'], ['finish', '--trial'], ['start', 'planted/alpha.json', '--trial', 'x'], ['check']]) {
+    ['round', '--unknown'], ['round', 'a.txt', '--file'], ['finish', '--file', 'demo.json'], ['finish', '--trial'], ['start', 'planted/alpha.json', '--trial', 'x'], ['check']]) {
     await refused(place, argv, /usage: /);
   }
   await refused(place, ['finish'], /no trial of this phase/);
@@ -370,6 +370,33 @@ test('a whole trial: rounds, a lost project, feedback, finish, confirm, --check'
   assert.ok(checked.lines.includes('paste-backs: 2'), checked.text);
   assert.equal(checked.lines.at(-1), 'lane-t16: PASS 1/1 checks');
   assert.deepEqual(listing(place.root), before, 'the check writes nothing');
+});
+
+test('a file the LLM saved itself: stored with its reply, and only when the reply has no block', async () => {
+  const place = plantRepo();
+  await passes(place, ['start', 'planted/alpha.json']);
+  const dir = path.join(place.trialsDir, `${DATE}-alpha-phase16-1`);
+  write(dir, 'request.md', read(dir, 'request.md').replace('Approximate duration:', 'Approximate duration: about 8 seconds'));
+  const demo = `${JSON.stringify(forAlpha(plantedDemo()), null, 1)}\n`;
+  const saved = write(place.root, 'saved/demo.json', demo);
+  const said = 'The demo is saved as demo.json.\n';
+
+  await refused(place, ['round', replyOf(place, forAlpha(plantedDemo())), '--file', saved], /holds a json block/);
+  await refused(place, ['round', replyOf(place, said), '--file', path.join(place.root, 'gone.json')], /gone\.json missing/);
+
+  const stored = await passes(place, ['round', replyOf(place, said), '--file', saved]);
+  assert.match(stored.text, /round 1 stored: valid, complete/);
+  assert.equal(read(dir, 'rounds/1/reply.txt'), said);
+  assert.equal(read(dir, 'rounds/1/demo.json'), demo);
+  assert.equal(readJson(dir, 'rounds/1/round.json').savedFile, true);
+
+  // The check says nothing about the reply; without the marker it does.
+  const check = async () => (await trial(place, ['--check'])).text;
+  assert.doesNotMatch(await check(), /reply\.txt/);
+  const { savedFile, ...unmarked } = readJson(dir, 'rounds/1/round.json');
+  assert.equal(savedFile, true);
+  write(dir, 'rounds/1/round.json', unmarked);
+  assert.match(await check(), /round 1: reply\.txt holds 0 json blocks/);
 });
 
 test('the project made again has other metadata: refused, and no round is stored', async () => {

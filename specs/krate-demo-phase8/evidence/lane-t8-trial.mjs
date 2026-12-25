@@ -162,7 +162,7 @@ function messageBytes(reportText, withSentence) {
 }
 
 /** Writes round k from its parts into rounds/<k> (built under a partial name, then renamed); updates trial.json. */
-function storeRound(recordDir, k, { reply, demo, report, reportText, withSentence }) {
+function storeRound(recordDir, k, { reply, demo, report, reportText, withSentence, savedFile }) {
   const prior = roundNumbers(recordDir).map((n) => readJson(path.join(roundDir(recordDir, n), 'round.json')));
   const counts = roundCounts(report);
   const polish = prior.some((r) => r.errors === 0);
@@ -173,6 +173,7 @@ function storeRound(recordDir, k, { reply, demo, report, reportText, withSentenc
     ...counts,
     polish,
     withSentence: counts.errors > 0 ? withSentence : null,
+    ...(savedFile === undefined ? {} : { savedFile: true }),
   };
   const rounds = path.join(recordDir, 'rounds');
   const partial = path.join(rounds, `.${k}.partial`);
@@ -198,11 +199,15 @@ function storeRound(recordDir, k, { reply, demo, report, reportText, withSentenc
  * One round (PD11 `round`, FR-056): extract the single fenced json block of the reply, validate it in-process and
  * through the `krate-demo validate` child on projectDir (env: the child's environment), and store the round.
  * Resolves { code, lines, round }: code 2 on a refused extraction (nothing stored, no round consumed), 1 on a lane
- * failure (nothing stored), 0 when round <k> is stored.
+ * failure (nothing stored), 0 when round <k> is stored. `savedFile` (Phase 16 FR-013): the demo file the LLM saved itself,
+ * for a reply without a json block; its bytes are the round's demo.json.
  */
-export async function runRound(recordDir, replyFile, { withSentence = false, projectDir, env }) {
+export async function runRound(recordDir, replyFile, { withSentence = false, projectDir, env, savedFile }) {
   if (!fs.existsSync(replyFile) || !fs.statSync(replyFile).isFile()) {
     return { code: 2, lines: [`reply file ${replyFile} missing`] };
+  }
+  if (savedFile !== undefined && !(fs.existsSync(savedFile) && fs.statSync(savedFile).isFile())) {
+    return { code: 2, lines: [`saved file ${savedFile} missing`] };
   }
   const reply = fs.readFileSync(replyFile);
   const stored = roundNumbers(recordDir);
@@ -215,7 +220,11 @@ export async function runRound(recordDir, replyFile, { withSentence = false, pro
     };
   }
 
-  const extract = extractJsonBlock(reply);
+  const block = extractJsonBlock(reply);
+  if (savedFile !== undefined && (block.ok || block.count > 0)) {
+    return { code: 2, lines: ['the reply holds a json block: it is the file, and no saved file is taken'] };
+  }
+  const extract = savedFile === undefined ? block : { ok: true, bytes: fs.readFileSync(savedFile) };
   if (!extract.ok) {
     return {
       code: 2,
@@ -251,7 +260,7 @@ export async function runRound(recordDir, replyFile, { withSentence = false, pro
   }
   if (report.demoFile.sha256 !== sha256(demo)) return { code: 1, lines: ['the report judges another demo.json'] };
 
-  const roundJson = storeRound(recordDir, k, { reply, demo, report, reportText: child.stdout, withSentence });
+  const roundJson = storeRound(recordDir, k, { reply, demo, report, reportText: child.stdout, withSentence, savedFile });
   const lines = [
     `round ${k} stored: ${roundJson.errors} errors, ${roundJson.warnings} warnings, ${roundJson.reviewItems} review items` +
       `${roundJson.countsAreLowerBounds ? ' (counts are lower bounds: findings omitted)' : ''}` +

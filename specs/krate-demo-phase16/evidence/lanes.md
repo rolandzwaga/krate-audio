@@ -79,7 +79,8 @@ The user's steps:
 1. After `start`: fill in the text after each ":" in the first lines of `<trial>/request.md`, and change no other line.
 2. Give the pack folder, the whole `manual.html` and `request.md` to a fresh chat.
 3. Save each reply whole and unchanged in a text file. `round` stores it. Exit 2 with a format reminder means that the reply
-   did not have exactly one `json` block; that is not a round.
+   did not have exactly one `json` block; that is not a round. When the LLM saved `demo.json` itself and its reply has no
+   block: `round <reply file> --file <demo.json>` (FR-013, the user's ruling of 2026-12-26).
 4. Send back only the `message.txt` that `round` names, unchanged, in the same chat. No other help before the first complete
    round.
 5. After a complete round: `finish`, or `feedback` when something the file shows or says should change. `feedback` puts the

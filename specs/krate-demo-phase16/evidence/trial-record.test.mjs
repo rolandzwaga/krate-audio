@@ -126,6 +126,9 @@ test('messages: what may have been sent back after each kind of round', () => {
 test('an edited reply, and a demo.json that is not its block', () => {
   finds('an edited reply', (d) => replace(d, 'rounds/2/reply.txt', 'That is all.', 'That is it.'), /^round 2: reply\.txt SHA-256/);
 
+  finds('the marker of a saved file on a reply with a block', (d) => change(d, 'rounds/2/round.json', { savedFile: true }),
+    /^round 2: round\.json says savedFile, and reply\.txt holds 1 json blocks/);
+
   // The file changed together with its recorded hash and its report: only the reply still tells.
   finds('demo.json is not the reply\'s block', (d) => {
     const demo = read(d, 'rounds/4/demo.json').replace('A slower one', 'Another title');
