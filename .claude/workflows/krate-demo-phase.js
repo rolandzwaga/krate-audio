@@ -191,9 +191,13 @@ the full list and binds as a whole):
 - One heavy job at a time on this machine, capped.
 
 DISCIPLINE: every claim about existing code cites a file:line you actually read this session. Every claim about a tool
-or library outside this repo (FFmpeg, OBS and its control API, an npm package, a JSON Schema validator) cites its
+or library outside this repo (FFmpeg, an npm package, a JSON Schema validator) cites its
 current docs page or source (version and URL); a claim about the VST3 SDK or VSTGUI cites the vendored file:line. Never
 invent an API.
+
+Scratch files: the session scratchpad and F:/tmp are shared with the main loop and with other agents. Make one new
+folder of your own there and delete only that folder, by its full name. Never delete with a wildcard, and never delete a
+file you did not create.
 `
 
 // Slim context for MECHANICAL roles (reporters, transcribers, gates): no roadmap or source-plan read.
@@ -206,6 +210,10 @@ files it names. Never build a plugin bundle target, never run pluginval, tools/g
 load a plugin from a system VST3 folder, never write to a system plug-in folder, ProgramData or the user's settings.
 
 DISCIPLINE: report only what you actually observed; quote real output verbatim, never paraphrase or invent.
+
+Scratch files: the session scratchpad and F:/tmp are shared with the main loop and with other agents. Make one new
+folder of your own there and delete only that folder, by its full name. Never delete with a wildcard, and never delete a
+file you did not create.
 `
 
 // ---------------------------------------------------------------------------
