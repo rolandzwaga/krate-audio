@@ -9,6 +9,7 @@
 
 #include "host_test_support.h"
 
+#include "editor_lifecycle_harness.h"
 #include "fixture_test_support.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -218,6 +219,8 @@ void presWindowRequireUnfinished(HostSessionFixture& host, std::int64_t operatio
 TEST_CASE("KrateDemoHostWindow_PresentationEditorClosed", "[.][krate-demo-host-window]")
 {
     RedirectedSettings settings;
+    // The fixture core draws with this executable's VSTGUI (a bundle initialises its own), as in HeadlessEditor.
+    Krate::TestSupport::ensureVstguiInitialized();
     HostSessionFixture host("KrateDemoHostWindow_PresentationEditorClosed");
     (void)host.loadFixtureCore();
     FixtureController* const controller = host.newestController();
