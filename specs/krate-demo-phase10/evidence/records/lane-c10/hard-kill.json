@@ -1,26 +1,26 @@
 {
   "run": "profundum-hard-kill",
-  "runId": "20261225T132922Z-e9ff",
-  "pid": 62552,
+  "runId": "20261225T143026Z-206d",
+  "pid": 30608,
   "take": {
-    "attemptId": "20261225T132922Z-e9ff-0-1",
-    "takeId": "20261225T132922Z-e9ff-0-1"
+    "attemptId": "20261225T143026Z-206d-0-1",
+    "takeId": "20261225T143026Z-206d-0-1"
   },
-  "takeStartedMs": 6674.4,
-  "killMs": 8682.7,
+  "takeStartedMs": 6791.7,
+  "killMs": 8796.7,
   "kill": {
-    "command": "taskkill /F /PID 62552",
+    "command": "taskkill /F /PID 30608",
     "code": 0,
     "output": [
-      "SUCCESS: The process with PID 62552 has been terminated."
+      "SUCCESS: The process with PID 30608 has been terminated."
     ]
   },
   "exit": {
     "code": 1,
     "signal": null,
     "error": null,
-    "wallMs": 8953.1642,
-    "endedAt": "2026-12-25T13:29:31.171Z"
+    "wallMs": 9083.989199999953,
+    "endedAt": "2026-12-25T14:30:35.138Z"
   },
   "processesBefore": {
     "list": [],
@@ -37,21 +37,21 @@
   },
   "remaining": [],
   "sessionDirsLeftByTheKill": [
-    "C:/Users/scab/AppData/Local/Temp/krate-demo-session-OGoalW"
+    "C:/Users/scab/AppData/Local/Temp/krate-demo-session-VHblha"
   ],
   "sessionDirsRemovedByTheLane": [
-    "C:/Users/scab/AppData/Local/Temp/krate-demo-session-OGoalW"
+    "C:/Users/scab/AppData/Local/Temp/krate-demo-session-VHblha"
   ],
   "killedRunStateAfterRecovery": "interrupted",
   "resume": {
     "label": "profundum-resume",
-    "runId": "20261225T132937Z-2c3e",
+    "runId": "20261225T143041Z-4376",
     "exit": {
       "code": 0,
       "signal": null,
       "error": null,
-      "wallMs": 3281.1055000000633,
-      "endedAt": "2026-12-25T13:29:39.780Z"
+      "wallMs": 3207.671699999948,
+      "endedAt": "2026-12-25T14:30:43.600Z"
     },
     "state": "completed"
   }

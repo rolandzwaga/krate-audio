@@ -57,6 +57,12 @@ What runs in such a gap: one more `the_mass` take under Node's CPU profiler had 
 JavaScript ran and the profiler itself got no sample for 6 to 11 ms: Windows did not run the thread. No code of the app
 was on the stack in any of the four, and no message was sent in them.
 
-So a poll every 5 ms gives a median of 5 ms and does not guarantee that no gap passes 10 ms. FR-025 says "at least every
-10 ms". That limit is not changed here: it is the user's ruling. Lane C10 from run 6 on writes the reading of every take
+So a poll every 5 ms gives a median of 5 ms and does not guarantee that no gap passes 10 ms. FR-025 said "at least every
+10 ms"; by the user ruling of 2026-12-25 it asks for a question every 5 ms and at least 99 % of each take's gaps at 10 ms
+or less. Lane C10 from run 6 on writes the reading of every take
 to `lane-c10/poll-period.json`.
+
+## Lane C10, run 6 (2026-12-25, at `121c2479b`)
+
+31660 gaps in 26 takes (every run but the killed one, which leaves no reading): 16 over 10 ms, the longest 19.34 ms. In
+the worst take 0.40 % of the gaps are over 10 ms; the bar of FR-025 is 1 % per take. Every take meets it.
