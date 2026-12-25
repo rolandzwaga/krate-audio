@@ -39,7 +39,7 @@
 | Record | `specs/krate-demo-phase15/evidence/records/lane-t15/result.json`: both times, ratios and video lengths, the recordings' bit rates, the FFmpeg version, HEAD. Each run that is not refused replaces it. |
 | Pass | Exit 0 and the last line `lane-t15: PASS 7/7 checks`: `bitrate` (every recording at least 1.2 Mbit/s), `preview` and `export` (exit 0), `format` (1920 x 1080, 60 fps, H.264, CRF 18, AAC 256 kbit/s), `length` (both videos at least 60 s), `preview.speed` (at most 25 % of the video's length), `export.speed` (at most 100 %). |
 | If it is red | First a look at the machine's load, and a run alone after it has idled. If it is still red: a defect, or a new ruling by the user. Never a moved bar, and neither CRF 18 nor the audio bit rate changes without a ruling (FR-070, `spec.md:450`). |
-| Status | pending: lane T15 |
+| Status | passed 2026-12-25 at af0351fc: 7/7 checks; preview 20.9 %, export 63.9 % of the video's length |
 
 ## Lane A15: the real demonstration
 

@@ -1,0 +1,307 @@
+{
+  "schemaVersion": 1,
+  "script": "specs/krate-demo-phase15/evidence/lane-t15-speed.mjs",
+  "command": "node specs/krate-demo-phase15/evidence/lane-t15-speed.mjs",
+  "task": "T036 (lane T15; plan §10; SC-023)",
+  "startedAt": "2026-12-25T17:41:22.024Z",
+  "head": "af0351fc4c6f21f5e9f73d9ef576fce6d1714396",
+  "phaseBase": "b93fca6674ca314d540bbd5e8eec8dc61bd07a66",
+  "environment": {
+    "node": "v24.23.0",
+    "ffmpeg": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+    "work": "F:/tmp/krate-demo-phase15/lane-t15"
+  },
+  "projectBuiltIn": "a child vitest run: tests/helpers/assembly-project.ts reaches a module that imports vitest",
+  "recordings": [
+    {
+      "id": "segment_1",
+      "frames": 553,
+      "frameRate": 60,
+      "videoSize": {
+        "width": 960,
+        "height": 600
+      },
+      "bitRate": 3714936
+    },
+    {
+      "id": "segment_2",
+      "frames": 553,
+      "frameRate": 60,
+      "videoSize": {
+        "width": 960,
+        "height": 600
+      },
+      "bitRate": 3714936
+    },
+    {
+      "id": "segment_3",
+      "frames": 553,
+      "frameRate": 60,
+      "videoSize": {
+        "width": 960,
+        "height": 600
+      },
+      "bitRate": 3714936
+    },
+    {
+      "id": "segment_4",
+      "frames": 553,
+      "frameRate": 60,
+      "videoSize": {
+        "width": 960,
+        "height": 600
+      },
+      "bitRate": 3714936
+    },
+    {
+      "id": "segment_5",
+      "frames": 553,
+      "frameRate": 60,
+      "videoSize": {
+        "width": 960,
+        "height": 600
+      },
+      "bitRate": 3714936
+    },
+    {
+      "id": "segment_6",
+      "frames": 553,
+      "frameRate": 60,
+      "videoSize": {
+        "width": 960,
+        "height": 600
+      },
+      "bitRate": 3714936
+    },
+    {
+      "id": "segment_7",
+      "frames": 553,
+      "frameRate": 60,
+      "videoSize": {
+        "width": 960,
+        "height": 600
+      },
+      "bitRate": 3714936
+    }
+  ],
+  "commands": {
+    "preview": {
+      "command": "node src/cli/main.ts preview F:\\tmp\\krate-demo-phase15\\lane-t15\\project-root\\project",
+      "wallS": 13.19,
+      "videoLengthS": 63,
+      "ratio": 0.20936507936507937,
+      "bar": 0.25
+    },
+    "export": {
+      "command": "node src/cli/main.ts export F:\\tmp\\krate-demo-phase15\\lane-t15\\project-root\\project",
+      "wallS": 40.27,
+      "videoLengthS": 63,
+      "ratio": 0.6392063492063492,
+      "bar": 1
+    }
+  },
+  "exportFormat": {
+    "audioBitRate": 256000,
+    "audioCodec": "aac",
+    "audioRate": 48000,
+    "crf": 18,
+    "frameRate": 60,
+    "height": 1080,
+    "videoCodec": "h264",
+    "videoPreset": "medium",
+    "width": 1920
+  },
+  "stopped": null,
+  "finishedAt": "2026-12-25T17:43:22.445Z",
+  "checks": [
+    {
+      "id": "bitrate",
+      "title": "every recording has at least 1.2 Mbit/s",
+      "pass": true,
+      "detail": [
+        {
+          "id": "segment_1",
+          "frames": 553,
+          "frameRate": 60,
+          "videoSize": {
+            "width": 960,
+            "height": 600
+          },
+          "bitRate": 3714936
+        },
+        {
+          "id": "segment_2",
+          "frames": 553,
+          "frameRate": 60,
+          "videoSize": {
+            "width": 960,
+            "height": 600
+          },
+          "bitRate": 3714936
+        },
+        {
+          "id": "segment_3",
+          "frames": 553,
+          "frameRate": 60,
+          "videoSize": {
+            "width": 960,
+            "height": 600
+          },
+          "bitRate": 3714936
+        },
+        {
+          "id": "segment_4",
+          "frames": 553,
+          "frameRate": 60,
+          "videoSize": {
+            "width": 960,
+            "height": 600
+          },
+          "bitRate": 3714936
+        },
+        {
+          "id": "segment_5",
+          "frames": 553,
+          "frameRate": 60,
+          "videoSize": {
+            "width": 960,
+            "height": 600
+          },
+          "bitRate": 3714936
+        },
+        {
+          "id": "segment_6",
+          "frames": 553,
+          "frameRate": 60,
+          "videoSize": {
+            "width": 960,
+            "height": 600
+          },
+          "bitRate": 3714936
+        },
+        {
+          "id": "segment_7",
+          "frames": 553,
+          "frameRate": 60,
+          "videoSize": {
+            "width": 960,
+            "height": 600
+          },
+          "bitRate": 3714936
+        }
+      ]
+    },
+    {
+      "id": "preview",
+      "title": "krate-demo preview exits 0",
+      "pass": true,
+      "detail": {
+        "exitCode": 0,
+        "tail": [
+          "rendering 19 %",
+          "rendering 29 %",
+          "rendering 39 %",
+          "rendering 47 %",
+          "rendering 56 %",
+          "rendering 66 %",
+          "rendering 75 %",
+          "rendering 84 %",
+          "rendering 100 %",
+          "video: render/preview.mp4",
+          "duration: 63.0 s",
+          "loudness: -14.0 LUFS",
+          "true peak: -11.4 dBTP",
+          "gains: voice -0.9 dB, plugin +2.9 dB, mix -0.1 dB",
+          "FFmpeg: ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers"
+        ]
+      }
+    },
+    {
+      "id": "export",
+      "title": "krate-demo export exits 0",
+      "pass": true,
+      "detail": {
+        "exitCode": 0,
+        "tail": [
+          "rendering 56 %",
+          "rendering 61 %",
+          "rendering 66 %",
+          "rendering 71 %",
+          "rendering 77 %",
+          "rendering 82 %",
+          "rendering 87 %",
+          "rendering 95 %",
+          "rendering 100 %",
+          "video: render/final-demo.mp4",
+          "duration: 63.0 s",
+          "loudness: -14.0 LUFS",
+          "true peak: -11.4 dBTP",
+          "gains: voice -0.9 dB, plugin +2.9 dB, mix -0.1 dB",
+          "FFmpeg: ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers"
+        ]
+      }
+    },
+    {
+      "id": "format",
+      "title": "the export has the format of Q7, CRF 18 and AAC at 256 kbit/s",
+      "pass": true,
+      "detail": {
+        "expected": {
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 60,
+          "videoCodec": "h264",
+          "crf": 18,
+          "audioCodec": "aac",
+          "audioBitRate": 256000
+        },
+        "found": {
+          "audioBitRate": 256000,
+          "audioCodec": "aac",
+          "audioRate": 48000,
+          "crf": 18,
+          "frameRate": 60,
+          "height": 1080,
+          "videoCodec": "h264",
+          "videoPreset": "medium",
+          "width": 1920
+        }
+      }
+    },
+    {
+      "id": "length",
+      "title": "both videos last at least 60 s",
+      "pass": true,
+      "detail": {
+        "preview": 63,
+        "export": 63
+      }
+    },
+    {
+      "id": "preview.speed",
+      "title": "the preview takes at most 25 % of the video's length",
+      "pass": true,
+      "detail": {
+        "command": "node src/cli/main.ts preview F:\\tmp\\krate-demo-phase15\\lane-t15\\project-root\\project",
+        "wallS": 13.19,
+        "videoLengthS": 63,
+        "ratio": 0.20936507936507937,
+        "bar": 0.25
+      }
+    },
+    {
+      "id": "export.speed",
+      "title": "the export takes at most 100 % of the video's length",
+      "pass": true,
+      "detail": {
+        "command": "node src/cli/main.ts export F:\\tmp\\krate-demo-phase15\\lane-t15\\project-root\\project",
+        "wallS": 40.27,
+        "videoLengthS": 63,
+        "ratio": 0.6392063492063492,
+        "bar": 1
+      }
+    }
+  ],
+  "pass": true,
+  "lastLine": "lane-t15: PASS 7/7 checks"
+}
