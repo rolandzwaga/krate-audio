@@ -18,6 +18,7 @@ import { NarrationError } from './errors.ts';
 import type {
   ImportVoiceOptions, ImportVoiceResult, NarrationProject, VoiceRefusal, VoiceRefusalReason, VoiceTiming, VoiceWarning,
 } from './index.ts';
+import { forgetRemovedVoices } from './track.ts';
 import { readVoiceAsset, VOICE_ASSET_SCHEMA_VERSION, voiceStates } from './voice-asset.ts';
 import type { VoiceAssetRecord } from './voice-asset.ts';
 import { floatWavHeader, writeBinaryAtomic } from './wav-writer.ts';
@@ -288,18 +289,13 @@ export async function importVoice(project: NarrationProject, options: ImportVoic
 
   // 7 to 9. Replace, then forget; the first failure stops.
   const replaced: string[] = [];
-  const forgotten: string[] = [];
+  let forgotten: readonly string[];
   try {
     for (const voice of converted) {
       await writeVoice(target, voice, ffmpeg, deps.fs);
       replaced.push(voice.entry.id);
     }
-    const ids = new Set(target.demo.narration.map((n) => n.id));
-    for (const { kind, key } of target.pm.entries()) {
-      if (kind !== 'voice-audio' || key === undefined || ids.has(key)) continue;
-      await target.pm.forget({ kind, key });
-      forgotten.push(key);
-    }
+    forgotten = await forgetRemovedVoices(target);
   } catch (error) {
     return {
       kind: 'stopped', replaced, notReplaced: converted.map((v) => v.entry.id).filter((id) => !replaced.includes(id)),

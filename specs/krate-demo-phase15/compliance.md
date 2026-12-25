@@ -171,11 +171,11 @@ Deviations from the plan or task text:
 
 Open points found during the build (none was judged a failed item):
 
-- **T010, path pattern.** The lookahead in `assembly.schema.json:40` does not match across a line break, so a hand-edited path such as `"a\n/../../b"` passes the schema and resolves outside the project. The pattern is unchanged. It needs a ruling on the plan text or a containment check in the renderer. This report did not check the renderer for such a check.
-- **T050, untested.** After a segment is removed and `run` has forgotten its log, a stale voice-audio manifest entry may make `export` fail with a ProjectError (exit 1) until the next `import-voice`. Found by reading the code only.
+- **T010, path pattern: closed 2026-12-25.** The lookahead in `assembly.schema.json:40` does not match across a line break, so `"a\n/../../b"` passes the schema. The renderer is the barrier: `requireInputs` (`src/assembly/render.ts:56-71`) resolves every listed file with `realpath`, refuses one outside the project folder and compares its hash, before the first and after the last use, and `loadAssembly` refuses a used file that is not in the list.
+- **T050: a real fault, fixed 2026-12-25.** After a segment was removed and `run` had forgotten its log, `export` ended with `E_INPUT_NOT_CURRENT: cannot record narration-track: voice-audio:<id> stale`. `buildNarrationTrack` now forgets the voices of removed narrations first, with the function `import-voice` uses. Red, then green: `assembly-readiness.test.ts` "once run has forgotten its log, export works although its voice file is still recorded".
 - **FR-071 limit.** With an invalid `render-configuration.json`, `status` prints only "assembly settings not checked", not the stale reason for an unreadable assembly. Seen in the code, not tested.
 - **T035, proof limits.** "SRT byte-equal" compares `srtText` of the two assemblies in the real cases; "prints the warning" is checked on `RenderResult.warnings` there.
-- **lanes.md wording (CC-lanes).** Its last paragraph cites `F:/tmp/krate-demo-phase15/test-assembly.log`, which T072 deleted (values are in `closing.md` section 4). A15's "What the user does first" reads as if U14 and C14 were already done; they are not.
+- **lanes.md wording (CC-lanes).** A15's "What the user does first" reads as if U14 and C14 were already done; they are not.
 - **Leftovers.** Throwaway scratch files from T003 and T016 remain in the session scratchpad, outside the repository.
 
 ## Checked while writing this report

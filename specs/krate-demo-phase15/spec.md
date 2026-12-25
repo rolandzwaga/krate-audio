@@ -264,7 +264,8 @@ Out of scope:
 
 ### Export steps
 
-- **FR-010** `export` MUST bring the narration track up to date with `buildNarrationTrack`, write and record
+- **FR-010** `export` MUST bring the narration track up to date with `buildNarrationTrack`, which first forgets the recorded
+  voices of narrations `demo.json` no longer has (their files stay in `voice/`, as with `import-voice`), write and record
   `media/subtitles.srt`, write and record `render/assembly.json`, render, check the result, and only then put
   `render/final-demo.mp4` in place and record it. [plan §16]
 - **FR-011** `export` MUST compute the assembly on every call. If its bytes equal the recorded ones and the final video is
@@ -487,7 +488,8 @@ source frames start at the pre-roll slate, and the same check on that render fin
   recording missing, `preview` exits 1 and names that segment. With every log current, one MKV changed by a byte and another
   segment's WAV deleted, both commands exit 1, name both segments, artifacts and states, and change 0 files. With a segment
   removed from `demo.json` whose execution log is still recorded, `export` exits 1, names the segment and the `run` command,
-  and changes 0 files, and `preview` exits 0. [R3] [FR-004, FR-005, FR-063]
+  and changes 0 files, and `preview` exits 0. [R3] Once `run` has forgotten that log, `export` exits 0 although the
+  removed segment's voice was still recorded. [FR-010] [FR-004, FR-005, FR-063]
 - **SC-003 Same project, same bytes.** Two assemblies of one project, built in two processes from two copies of the project
   in different folders, are byte-equal. The file contains no absolute path and no date. Changing one title, one setting or
   one recording changes the bytes. [FR-020, FR-022]
