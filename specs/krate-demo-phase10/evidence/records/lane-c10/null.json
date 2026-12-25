@@ -2,7 +2,7 @@
   "script": "specs/krate-demo-phase10/evidence/null.mjs",
   "command": "node specs/krate-demo-phase10/evidence/null.mjs",
   "task": "T042 (lane C10 step 8; plan §10.2 \"null.mjs\")",
-  "startedAt": "2026-12-25T13:29:40.286Z",
+  "startedAt": "2026-12-25T14:30:44.083Z",
   "barDb": -80,
   "floorDbfs": -60,
   "form": "20·log10(rms(a - b) / rms(a)) per channel over [contentStart, contentEnd), aligned at contentStartSample - wavStartSample; worst channel",
@@ -1618,9 +1618,9 @@
       "type": "load_preset",
       "cursorMs": 3000,
       "issueSample": 288000,
-      "completionSample": 288000,
+      "completionSample": 288256,
       "issueMs": 3000,
-      "completionMs": 3000,
+      "completionMs": 3005.3333333333335,
       "latenessMs": 0,
       "window": {
         "fromMs": 2600,
@@ -1636,9 +1636,9 @@
       "type": "load_preset",
       "cursorMs": 3000,
       "issueSample": 288000,
-      "completionSample": 288000,
+      "completionSample": 288256,
       "issueMs": 3000,
-      "completionMs": 3000,
+      "completionMs": 3005.3333333333335,
       "latenessMs": 0,
       "window": {
         "fromMs": 2600,
@@ -1672,9 +1672,9 @@
       "type": "load_preset",
       "cursorMs": 3000,
       "issueSample": 288000,
-      "completionSample": 288000,
+      "completionSample": 288256,
       "issueMs": 3000,
-      "completionMs": 3000,
+      "completionMs": 3005.3333333333335,
       "latenessMs": 0,
       "window": {
         "fromMs": 2600,
@@ -1720,6 +1720,6 @@
     }
   ],
   "pass": true,
-  "finishedAt": "2026-12-25T13:29:40.974Z",
+  "finishedAt": "2026-12-25T14:30:44.750Z",
   "lastLine": "null: PASS 44/44 comparisons"
 }

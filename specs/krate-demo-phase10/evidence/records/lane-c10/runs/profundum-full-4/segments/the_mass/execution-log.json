@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "runId": "20261225T132333Z-3788",
-  "attemptId": "20261225T132333Z-3788-0-1",
+  "runId": "20261225T142450Z-3ea9",
+  "attemptId": "20261225T142450Z-3ea9-0-1",
   "attempt": 1,
   "segment": {
     "id": "the_mass",
@@ -17,7 +17,7 @@
   },
   "host": {
     "version": "0.3.0",
-    "exeSha256": "95b3165dfdcb7a57f607faa38bcf89a8df975517ab9bea2505145f6ca841de50"
+    "exeSha256": "7a0edee6b1b1156771ffaafbce155e4a0ecbb23096f36791aaf710df6e65cecc"
   },
   "runConfiguration": {
     "schemaVersion": 1,
@@ -48,8 +48,8 @@
   "outcome": "completed",
   "category": null,
   "reason": null,
-  "startedAt": "2026-12-25T13:23:34.983Z",
-  "endedAt": "2026-12-25T13:23:59.774Z",
+  "startedAt": "2026-12-25T14:24:52.144Z",
+  "endedAt": "2026-12-25T14:25:17.077Z",
   "entry": {
     "resetVerified": true,
     "baselineSha256": "e6124824606dd638838e7b17cf8a891f6fd7dadc7b161c60b68a40e296156a1d",
@@ -115,12 +115,12 @@
     }
   ],
   "take": {
-    "takeId": "20261225T132333Z-3788-0-1",
+    "takeId": "20261225T142450Z-3ea9-0-1",
     "contentStartSample": 144000,
     "wavStartSample": 0,
     "sampleRate": 48000,
     "blockSize": 256,
-    "startedAt": "2026-12-25T13:23:39.030Z"
+    "startedAt": "2026-12-25T14:24:56.200Z"
   },
   "actions": [
     {
@@ -132,12 +132,12 @@
       "absoluteSample": 144000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T13:23:40.379Z",
+        "wallTime": "2026-12-25T14:24:57.518Z",
         "sample": 0,
         "absoluteSample": 144000
       },
       "ended": {
-        "wallTime": "2026-12-25T13:23:42.378Z",
+        "wallTime": "2026-12-25T14:24:59.518Z",
         "sample": 96000,
         "absoluteSample": 240000
       },
@@ -217,12 +217,12 @@
       "absoluteSample": 144000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T13:23:40.379Z",
+        "wallTime": "2026-12-25T14:24:57.519Z",
         "sample": 0,
         "absoluteSample": 144000
       },
       "ended": {
-        "wallTime": "2026-12-25T13:23:41.875Z",
+        "wallTime": "2026-12-25T14:24:59.015Z",
         "sample": 72000,
         "absoluteSample": 216000
       },
@@ -252,12 +252,12 @@
       "absoluteSample": 144000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T13:23:40.380Z",
+        "wallTime": "2026-12-25T14:24:57.519Z",
         "sample": 0,
         "absoluteSample": 144000
       },
       "ended": {
-        "wallTime": "2026-12-25T13:23:40.380Z",
+        "wallTime": "2026-12-25T14:24:57.519Z",
         "sample": 0,
         "absoluteSample": 144000
       }
@@ -271,12 +271,12 @@
       "absoluteSample": 240000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T13:23:42.378Z",
+        "wallTime": "2026-12-25T14:24:59.518Z",
         "sample": 96000,
         "absoluteSample": 240000
       },
       "ended": {
-        "wallTime": "2026-12-25T13:23:43.876Z",
+        "wallTime": "2026-12-25T14:25:01.017Z",
         "sample": 168000,
         "absoluteSample": 312000
       },
@@ -308,12 +308,12 @@
       "absoluteSample": 240000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T13:23:42.378Z",
+        "wallTime": "2026-12-25T14:24:59.518Z",
         "sample": 96000,
         "absoluteSample": 240000
       },
       "ended": {
-        "wallTime": "2026-12-25T13:23:43.577Z",
+        "wallTime": "2026-12-25T14:25:00.717Z",
         "sample": 153600,
         "absoluteSample": 297600
       },
@@ -343,12 +343,12 @@
       "absoluteSample": 240000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T13:23:42.378Z",
+        "wallTime": "2026-12-25T14:24:59.518Z",
         "sample": 96000,
         "absoluteSample": 240000
       },
       "ended": {
-        "wallTime": "2026-12-25T13:23:42.378Z",
+        "wallTime": "2026-12-25T14:24:59.518Z",
         "sample": 96000,
         "absoluteSample": 240000
       }
@@ -362,12 +362,12 @@
       "absoluteSample": 408000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T13:23:45.874Z",
+        "wallTime": "2026-12-25T14:25:03.017Z",
         "sample": 264000,
         "absoluteSample": 408000
       },
       "ended": {
-        "wallTime": "2026-12-25T13:23:45.874Z",
+        "wallTime": "2026-12-25T14:25:03.017Z",
         "sample": 264000,
         "absoluteSample": 408000
       },
@@ -378,11 +378,11 @@
     }
   ],
   "hostSessionNumber": 1,
-  "runRecordPath": "execution/runs/20261225T132333Z-3788/run-record.json",
+  "runRecordPath": "execution/runs/20261225T142450Z-3ea9/run-record.json",
   "hostEvents": [
     {
       "method": "host.ready",
-      "wallTime": "2026-12-25T13:23:34.403Z",
+      "wallTime": "2026-12-25T14:24:51.590Z",
       "params": {
         "capabilities": {
           "blockSize": {
@@ -456,12 +456,12 @@
           }
         },
         "hostVersion": "0.3.0",
-        "pid": 21220
+        "pid": 8092
       }
     },
     {
       "method": "editor.closed",
-      "wallTime": "2026-12-25T13:23:59.765Z",
+      "wallTime": "2026-12-25T14:25:17.062Z",
       "params": {
         "byUser": false
       }
@@ -469,7 +469,7 @@
   ],
   "capture": {
     "schemaVersion": 1,
-    "takeId": "20261225T132333Z-3788-0-1",
+    "takeId": "20261225T142450Z-3ea9-0-1",
     "outcome": "completed",
     "category": null,
     "failures": [],
@@ -585,14 +585,14 @@
           "arg": "-y"
         },
         {
-          "arg": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\the_mass\\attempts\\20261225T132333Z-3788-0-1\\screen-recording.mkv"
+          "arg": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\the_mass\\attempts\\20261225T142450Z-3ea9-0-1\\screen-recording.mkv"
         }
       ],
-      "startDelayMs": 651.7465000000002,
+      "startDelayMs": 657.5540000000001,
       "exitCode": 0,
       "killed": false,
       "progressEnded": true,
-      "frames": 583,
+      "frames": 582,
       "dropFrames": 0,
       "dupFrames": 0,
       "reports": 19
@@ -608,16 +608,16 @@
     },
     "files": {
       "video": {
-        "path": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\the_mass\\attempts\\20261225T132333Z-3788-0-1\\screen-recording.mkv",
-        "bytes": 1307376,
-        "sha256": "77a41a4b40d575c7a6ec7f4660f95b207597448f399de3f5e2c0977b2ba9aae9"
+        "path": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\the_mass\\attempts\\20261225T142450Z-3ea9-0-1\\screen-recording.mkv",
+        "bytes": 1308396,
+        "sha256": "ed2f79f9bcd33695a0e4f505188ec25863a683722c4807db7c528297fd2bec0e"
       },
       "wav": {
-        "path": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\the_mass\\attempts\\20261225T132333Z-3788-0-1\\plugin-audio.wav",
-        "bytes": 4433978,
-        "sha256": "70f77724271b6eb1804b94ec1e3b48639894f9a441dbb765c97b73ba50c73465"
+        "path": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\the_mass\\attempts\\20261225T142450Z-3ea9-0-1\\plugin-audio.wav",
+        "bytes": 4429882,
+        "sha256": "05be42d3059280d7a8f211ff65a7951043548db9038f2c03c044c643b99763bf"
       },
-      "log": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\the_mass\\attempts\\20261225T132333Z-3788-0-1\\capture-log.jsonl"
+      "log": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\the_mass\\attempts\\20261225T142450Z-3ea9-0-1\\capture-log.jsonl"
     },
     "content": {
       "startSample": 144000,
@@ -626,15 +626,15 @@
     "slates": {
       "preRoll": {
         "slateId": 1,
-        "scheduledSample": 55488,
-        "drawnSample": 55886,
-        "removedSample": 79285,
+        "scheduledSample": 55744,
+        "drawnSample": 56049,
+        "removedSample": 80684,
         "firstFrame": 61,
         "firstFrameMs": 1017,
-        "lastFrame": 90,
-        "lastFrameMs": 1500,
-        "consecutiveFrames": 30,
-        "offsetMs": -147.29166666666674,
+        "lastFrame": 91,
+        "lastFrameMs": 1517,
+        "consecutiveFrames": 31,
+        "offsetMs": -150.6875,
         "size": {
           "width": 960,
           "height": 600
@@ -644,14 +644,14 @@
       "postRoll": {
         "slateId": 2,
         "scheduledSample": 432064,
-        "drawnSample": 432243,
-        "removedSample": 455869,
+        "drawnSample": 432397,
+        "removedSample": 456812,
         "firstFrame": 532,
         "firstFrameMs": 8867,
         "lastFrame": 561,
         "lastFrameMs": 9350,
         "consecutiveFrames": 30,
-        "offsetMs": -138.0625,
+        "offsetMs": -141.27083333333394,
         "size": {
           "width": 960,
           "height": 600
@@ -660,17 +660,17 @@
       }
     },
     "latency": {
-      "preRollOffsetMs": -147.29166666666674,
-      "postRollOffsetMs": -138.0625,
-      "residualMs": 9.229166666666742
+      "preRollOffsetMs": -150.6875,
+      "postRollOffsetMs": -141.27083333333394,
+      "residualMs": 9.41666666666606
     },
     "markers": [
       {
         "path": "/segments/0/actions/6",
         "marker": "mass_heavy",
         "sample": 408000,
-        "videoMs": 8352.708333333334,
-        "frameIndex": 501
+        "videoMs": 8349.3125,
+        "frameIndex": 500
       }
     ],
     "checks": [
@@ -702,9 +702,9 @@
         "name": "started",
         "pass": true,
         "category": null,
-        "message": "first frame after 651.747 ms",
+        "message": "first frame after 657.554 ms",
         "measured": {
-          "startDelayMs": 651.7465000000002
+          "startDelayMs": 657.5540000000001
         },
         "bar": {
           "startTimeoutMs": 10000
@@ -714,9 +714,9 @@
         "name": "source",
         "pass": true,
         "category": null,
-        "message": "both slates found (30 and 30 frames); no uniform frame between them",
+        "message": "both slates found (31 and 30 frames); no uniform frame between them",
         "measured": {
-          "preConsecutive": 30,
+          "preConsecutive": 31,
           "postConsecutive": 30,
           "preFirstMs": 1017,
           "uniformFrames": 0
@@ -730,10 +730,10 @@
         "name": "audio",
         "pass": true,
         "category": null,
-        "message": "554240 frames at 48000 Hz, 2 channels, every sample finite, audible where expected",
+        "message": "553728 frames at 48000 Hz, 2 channels, every sample finite, audible where expected",
         "measured": {
-          "frames": 554240,
-          "expectedFrames": 554240,
+          "frames": 553728,
+          "expectedFrames": 553728,
           "sampleRate": 48000,
           "channels": 2,
           "finite": true,
@@ -760,14 +760,14 @@
         "name": "readable",
         "pass": true,
         "category": null,
-        "message": "h264 yuv444p 960 x 600 at 60/1, 583 frames",
+        "message": "h264 yuv444p 960 x 600 at 60/1, 582 frames",
         "measured": {
           "codec": "h264",
           "pixFmt": "yuv444p",
           "width": 960,
           "height": 600,
           "frameRate": "60/1",
-          "frames": 583,
+          "frames": 582,
           "dropRatio": 0
         },
         "bar": {
@@ -781,11 +781,11 @@
         "name": "duration",
         "pass": true,
         "category": null,
-        "message": "583 frames within [528.01, 598.181]",
+        "message": "582 frames within [528.847, 597.412]",
         "measured": {
-          "frames": 583,
-          "lo": 528.0096770399999,
-          "hi": 598.18093254
+          "frames": 582,
+          "lo": 528.8465934300001,
+          "hi": 597.4118844299999
         },
         "bar": {
           "tolerance": 0.005
@@ -795,9 +795,9 @@
         "name": "latency",
         "pass": true,
         "category": null,
-        "message": "residual 9.229 ms within one frame period",
+        "message": "residual 9.417 ms within one frame period",
         "measured": {
-          "residualMs": 9.229166666666742
+          "residualMs": 9.41666666666606
         },
         "bar": {
           "maxMs": 16.666666666666668
@@ -839,10 +839,10 @@
         "name": "ui_updates",
         "pass": true,
         "category": null,
-        "message": "threshold 0 over 78 settle pairs; 0 of 0 visible changes seen",
+        "message": "threshold 0 over 76 settle pairs; 0 of 0 visible changes seen",
         "measured": {
           "threshold": 0,
-          "pairs": 78,
+          "pairs": 76,
           "seen": 0,
           "missed": 0
         },
@@ -857,26 +857,26 @@
         0.8912229537963867,
         0.8912355899810791
       ],
-      "rmsDbfs": -15.862737877454622,
-      "frames": 554240,
+      "rmsDbfs": -15.858724064951694,
+      "frames": 553728,
       "sampleRate": 48000,
       "channels": 2
     },
     "notificationState": "QUNS_ACCEPTS_NOTIFICATIONS",
     "outputIdx": 0
   },
-  "captureRecordPath": "execution/segments/the_mass/attempts/20261225T132333Z-3788-0-1/capture-record.json",
-  "captureLogPath": "execution/segments/the_mass/attempts/20261225T132333Z-3788-0-1/capture-log.jsonl",
+  "captureRecordPath": "execution/segments/the_mass/attempts/20261225T142450Z-3ea9-0-1/capture-record.json",
+  "captureLogPath": "execution/segments/the_mass/attempts/20261225T142450Z-3ea9-0-1/capture-log.jsonl",
   "artifacts": [
     {
       "kind": "screen-recording",
       "path": "media/segments/the_mass/screen-recording.mkv",
-      "sha256": "77a41a4b40d575c7a6ec7f4660f95b207597448f399de3f5e2c0977b2ba9aae9"
+      "sha256": "ed2f79f9bcd33695a0e4f505188ec25863a683722c4807db7c528297fd2bec0e"
     },
     {
       "kind": "plugin-audio",
       "path": "media/segments/the_mass/plugin-audio.wav",
-      "sha256": "70f77724271b6eb1804b94ec1e3b48639894f9a441dbb765c97b73ba50c73465"
+      "sha256": "05be42d3059280d7a8f211ff65a7951043548db9038f2c03c044c643b99763bf"
     }
   ],
   "findings": [],
@@ -914,7 +914,7 @@
     },
     "presentationReset": {
       "result": "ok",
-      "at": "2026-12-25T13:23:59.744Z"
+      "at": "2026-12-25T14:25:17.032Z"
     }
   },
   "narrationTiming": {
@@ -940,27 +940,27 @@
       {
         "name": "open_editor",
         "result": "ok",
-        "at": "2026-12-25T13:23:35.728Z"
+        "at": "2026-12-25T14:24:52.874Z"
       },
       {
         "name": "discover_schema",
         "result": "ok",
-        "at": "2026-12-25T13:23:35.749Z"
+        "at": "2026-12-25T14:24:52.892Z"
       },
       {
         "name": "query_state",
         "result": "ok",
-        "at": "2026-12-25T13:23:35.754Z"
+        "at": "2026-12-25T14:24:52.900Z"
       },
       {
         "name": "clear_highlights",
         "result": "ok",
-        "at": "2026-12-25T13:23:35.766Z"
+        "at": "2026-12-25T14:24:52.904Z"
       },
       {
         "name": "close_popups",
         "result": "ok",
-        "at": "2026-12-25T13:23:35.780Z"
+        "at": "2026-12-25T14:24:52.932Z"
       },
       {
         "name": "select_page",
@@ -975,7 +975,7 @@
       {
         "name": "verify",
         "result": "ok",
-        "at": "2026-12-25T13:23:35.783Z"
+        "at": "2026-12-25T14:24:52.936Z"
       }
     ],
     "capturedState": {

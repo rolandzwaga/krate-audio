@@ -643,7 +643,9 @@ Non-goals:
   single upload would. No item of an action that follows a live action in file order is sent to the host before that
   live action has completed. Source: Phase 9 DS2; FORMAT.md "Failed actions" (`authoring/FORMAT.md:751`).
 - **FR-025.** Each live `load_preset` is issued when `stats()` shows the processed sample at or past the action's
-  absolute sample. The engine polls at least every 10 ms during a take.
+  absolute sample. During a take the engine asks for `stats()` every 5 ms, without waiting for an earlier answer, and
+  in each take at least 99 % of the times between two questions are 10 ms or less (user ruling 2026-12-25; before it:
+  "at least every 10 ms"). Lane C10 reads those times (`records/lane-c10/poll-period.json`).
   - It is `action_failed` at its path if it is issued more than 50 ms after its sample, if it has not completed within
     `settleMs` (default 300 ms) of its sample, or if the host refuses the next piece's upload as `schedule_in_past`
     (DS4 step 7).
@@ -1412,3 +1414,10 @@ The run record holds the members DS10 lists, among them `hostSessions[]` (each e
   stay compared. [DS12, FR-038, SC-027]
 - Q: Does a take that failed and was retried fail SC-001? → A: no: the kept take counts, within `retries`, and every
   retry is listed; the one-frame drift bar is unchanged. [SC-001, SC-003, SC-019]
+
+### Session 2026-12-25 (user ruling, after the poll period was measured in real takes)
+
+- Q: Must no two polls of a take ever be more than 10 ms apart? In real takes 9 of about 7,300 gaps were longer, the
+  longest 16.5 ms, with Windows not running the thread or Node collecting garbage in those looked into. → A: no: the
+  engine asks every 5 ms, and at least 99 % of the gaps are 10 ms or less. The 50 ms lateness bar of a live action is
+  unchanged. [FR-025]

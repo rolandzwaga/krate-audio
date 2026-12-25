@@ -120,7 +120,7 @@ const HOST_END: ReadonlySet<string> = new Set(['host_crashed', 'host_hung', 'hos
 const LATE_MS = 50;
 /** How long a take that the closed editor ended waits for the end of its presentation actions. */
 const CUT_OFF_MS = 300;
-/** PD4: the time from one question of the take poll to the next; FR-025 allows at most 10 ms. */
+/** FR-025, PD4: the time from one question of the take poll to the next. */
 const POLL_MS = 5;
 
 const REPLAY_KINDS = ['screen-recording', 'plugin-audio', 'execution-log'] as const;
