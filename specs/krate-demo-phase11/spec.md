@@ -348,7 +348,9 @@ Recommended answers, applied under the user's blanket approval of 2026-12-25 (no
 
 - **FR-023. Select.** The action performs the two calls that a click performs: `setActivePage` or `setActiveTab`, then
   the panel's `showSessionState` (`panel_sub_controller.cpp:298-305`). It sends no mouse event and sets no parameter.
-  Afterwards the container, the strip's selected segment and the controller agree.
+  Afterwards the container, the strip's selected segment and the controller agree. The segment that the strip **draws**
+  as selected is the same one: VSTGUI's `CSegmentButton` keeps it apart from its value and a value set from outside does
+  not move it (found by lane W11, 2026-12-25), so the editor lets both strips take their value over.
 - **FR-024.** When a page or tab is hidden, by the host or by the user, its open popup closes, its tooltip hides and its
   highlights are cleared, in this order, each with its own event. The events of the tab change follow.
 - **FR-025. Option menus.**
@@ -445,6 +447,8 @@ Recommended answers, applied under the user's blanket approval of 2026-12-25 (no
     background is `panel`, the text is `text`, the selected row's background is `accent`. Every other colour field of the
     theme also takes one of these three, so no default VSTGUI colour is left. The theme's font is the editor's
     `label-font`.
+  - Nothing behind an open menu shows through it. The installed theme's background therefore has alpha 254: VSTGUI leaves
+    out the background of the menu's list when its colour is fully opaque (found by lane W11, 2026-12-25).
   - The API tooltip is drawn to match: `panel` background, `text` text, `accent` frame, `label-font`.
 
 ### F. Operations and events
@@ -609,8 +613,8 @@ uses the real frame of DS12 and the session class of FR-056. Three terms are use
     | 7, 8 | `highlight` on an element of a hidden page while 8 highlights show |
 
 **Behaviour (add. §14.2)**
-- **SC-006.** `Profundum_PresentationTabSelection`: for all six combinations the visible container, the strip segment,
-  the controller and the reported state agree. On every page that is left, an open menu, a tooltip and a highlight are
+- **SC-006.** `Profundum_PresentationTabSelection`: for all six combinations the visible container, the strip segment, by
+  its value and as drawn, the controller and the reported state agree. On every page that is left, an open menu, a tooltip and a highlight are
   gone, in the order of FR-024 and each with its event, before the events of the tab change. The four departures are:
 
   | Open menu | Then select |
@@ -742,7 +746,8 @@ uses the real frame of DS12 and the session class of FR-056. Three terms are use
 - **SC-041.** `Profundum_PresentationLook`: every colour field of the menu theme equals the `panel`, `text` or `accent`
   colour read from the editor description (background `panel`, text `text`, selected background `accent`), and its font
   equals `label-font`. In an offscreen render the open menu's background and the shown tooltip's background are `panel`
-  within 8 of 255, the tooltip's frame is `accent`, its text colour is `text`, and its font is `label-font`. [FR-059]
+  within 8 of 255, the tooltip's frame is `accent`, its text colour is `text`, and its font is `label-font`. Beside the
+  menu's text no pixel of a control behind the menu is left (more than 0 such pixels before it opens). [FR-059]
 
 **Lifecycle (add. §14.3)**, also tagged `[lifecycle]`
 - **SC-015.** `Profundum_PresentationLifecycle`. [FR-042, FR-044, FR-045, FR-052]

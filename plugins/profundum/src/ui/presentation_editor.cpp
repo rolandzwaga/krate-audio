@@ -12,12 +12,14 @@
 
 #include "vstgui/lib/cframe.h"
 #include "vstgui/lib/controls/coptionmenu.h"
+#include "vstgui/lib/controls/csegmentbutton.h"
 #include "vstgui/lib/cview.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
 #include "vstgui/uidescription/uidescription.h"
 
 #include <algorithm>
 #include <cstdint>
+#include <string_view>
 #include <utility>
 
 namespace Profundum::UI {
@@ -131,6 +133,15 @@ bool PresentationEditor::isBound(std::size_t row) const noexcept { return bindin
 void PresentationEditor::selectPageAndTab(int page, int tab) {
     PresentationUiThreadCheck::note();
     controller_->showPageAndTab(page, tab);
+    // That sets the strips' values, but a CSegmentButton marks the segment it draws only in its own valueChanged, which a
+    // click reaches and a value set from outside does not. The page and tab it reports to the controller are the same.
+    for (const std::string_view strip : {"header.page_switch", "advanced.tab_switch"}) {
+        const std::optional<std::size_t> row = findPresentationElement(strip);
+        const BoundView* bound = row ? bindings_.find(*row) : nullptr;
+        if (auto* segments = bound == nullptr ? nullptr : dynamic_cast<VSTGUI::CSegmentButton*>(bound->view)) {
+            segments->valueChanged();
+        }
+    }
 }
 
 bool PresentationEditor::openPopup(std::size_t row) {

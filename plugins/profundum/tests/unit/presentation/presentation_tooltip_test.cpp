@@ -563,6 +563,7 @@ TEST_CASE("Profundum_PresentationLook", "[profundum][presentation]") {
 
     // Two pixels per design unit: a line one unit wide covers a whole pixel wherever it lies.
     constexpr double kScale = 2.0;
+    const RenderedFrame withoutMenu = renderFrame(frame, kScale);
 
     // The open menu. The section behind it is `panel` too, so the selected row is what shows that the menu was drawn
     // and that this theme is the installed one.
@@ -590,6 +591,32 @@ TEST_CASE("Profundum_PresentationLook", "[profundum][presentation]") {
               kColorTolerance);
         CHECK(channelDistance(colorAt(rendered, selectedCell.left + kInset, selectedCell.getCenter().y), accent) <=
               kColorTolerance);
+
+        // Nothing behind the menu shows through it: beside the text, every row but the selected one is `panel`, also
+        // where a control of another colour lies behind it.
+        constexpr double kMargin = 12.0;  // narrower than the check mark's column
+        int covered = 0;                  // pixels that had another colour before the menu opened
+        int shining = 0;                  // those of them that still have
+        for (std::int32_t row = 0; row < rows; ++row) {
+            if (row == selected) {
+                continue;
+            }
+            const VSTGUI::CRect cell = cellRect(*lists.front(), frame, row);
+            const auto firstX = static_cast<int>((cell.left + 1.0) * kScale);
+            const auto lastX = static_cast<int>((cell.left + kMargin) * kScale);
+            const auto firstY = static_cast<int>((cell.top + 1.0) * kScale);
+            const auto lastY = static_cast<int>((cell.bottom - 1.0) * kScale);
+            for (int y = firstY; y < lastY; ++y) {
+                for (int x = firstX; x < lastX; ++x) {
+                    if (channelDistance(pixelAt(withoutMenu, x, y), panel) > 3 * kColorTolerance) {
+                        ++covered;
+                        shining += channelDistance(pixelAt(rendered, x, y), panel) > kColorTolerance ? 1 : 0;
+                    }
+                }
+            }
+        }
+        CHECK(covered > 0);
+        CHECK(shining == 0);
     }
     act(session, kMenu, ActionType::Close);
     REQUIRE(frame->getModalView() == nullptr);

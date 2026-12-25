@@ -121,6 +121,18 @@ three files to LF and ran the commands of steps 2 and 3 again: every command exi
 `sources.patterns` hashes differ; `pattern.low_octave_walk` is `f7088074...` again, as in the older snapshots. The
 hashes in steps 2 and 3 above are those of the new files. `npx vitest run` afterwards: 200 files, 3668 tests passed.
 
+## Profundum's snapshot once more after the W11 fixes (main loop, 2026-12-25)
+
+Lane W11 of Phase 11 showed two drawing faults in the ON editor (`specs/krate-demo-phase11/evidence/lanes.md`, W11). Their
+fix gives the bundle another hash, so step 3 ran again, with `root` `F:/tmp/krate-demo-phase12`: `init` and `metadata` exit 0, `seedUnchanged
+true` twice. Only `build.bundleSha256` differs from the snapshot before.
+
+- Module: `385c35dd68affac6ff7f88bd89ad3abc19674acee85b148a4c9a3306dfdf500d`.
+- `build.bundleSha256`: `c01d123c078354080784e0708f921c5ff7ce9b69e4b8efc8ef12c574de14203f`.
+- Snapshot: `c5899b08eb7af763776023b7d04852a7e6ea2f20962ee2eb98b4fd39fd845fe9`, 241555 bytes.
+
+These replace the hashes of step 3 and of the section above.
+
 ## The TypeScript side after the copies
 
 From `apps/krate-demo`: `tsc --noEmit -p tsconfig.json` exit 0, `eslint --max-warnings 0` on the three test files exit 0,

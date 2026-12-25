@@ -20,6 +20,7 @@
 #include <array>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -265,6 +266,20 @@ void performAndSettle(PresentationSession& session, std::string_view elementId, 
     return static_cast<int>(strip->getSelectedSegment());
 }
 
+/// The segments the strip draws as selected. VSTGUI keeps them apart from the value, which getSelectedSegment reads.
+[[nodiscard]] std::vector<int> drawnSegments(PresentationSession& session, std::string_view stripId) {
+    INFO("strip " << stripId);
+    const auto* strip = dynamic_cast<VSTGUI::CSegmentButton*>(viewOf(session, stripId));
+    REQUIRE(strip != nullptr);
+    std::vector<int> drawn;
+    for (std::size_t i = 0; i < strip->getSegments().size(); ++i) {
+        if (strip->isSegmentSelected(static_cast<std::uint32_t>(i))) {
+            drawn.push_back(static_cast<int>(i));
+        }
+    }
+    return drawn;
+}
+
 /// The containers, the strips, the controller and the reported state all say `page` and `tab`.
 void checkShows(PresentationSession& session, int page, int tab) {
     CAPTURE(page, tab);
@@ -272,6 +287,8 @@ void checkShows(PresentationSession& session, int page, int tab) {
     CHECK(onlyVisibleContainer(session, kTabContent) == tab);
     CHECK(selectedSegment(session, "header.page_switch") == page);
     CHECK(selectedSegment(session, "advanced.tab_switch") == tab);
+    CHECK(drawnSegments(session, "header.page_switch") == std::vector<int>{page});
+    CHECK(drawnSegments(session, "advanced.tab_switch") == std::vector<int>{tab});
     CHECK(session.controller().activePage() == page);
     CHECK(session.controller().activeTab() == tab);
 
