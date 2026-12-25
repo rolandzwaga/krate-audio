@@ -30,6 +30,9 @@
 // ==============================================================================
 
 #include "controller/controller.h"
+#if KRATE_PRESENTATION_API
+#include "controller/presentation_service.h"  // Krate Demo Phase 11, Windows presentation builds only
+#endif
 #include "parameters/component_state.h"
 
 #include "parameters/endpoint_names.h"
@@ -95,6 +98,39 @@ namespace Profundum {
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
+#if KRATE_PRESENTATION_API
+Controller::Controller() : presentation_(std::make_unique<PresentationService>(*this)) {}
+
+Controller::~Controller() = default;
+
+tresult PLUGIN_API Controller::invokePresentationOperation(const char8* operationName, const char8* request,
+                                                           int32 requestBytes, IBStream* response) {
+    return presentation_->invoke(operationName, request, requestBytes, response);
+}
+
+tresult PLUGIN_API Controller::setPresentationEventReceiver(FUnknown* receiver) {
+    return presentation_->setReceiver(receiver);
+}
+
+void Controller::showPageAndTab(int page, int tab) {
+    setActivePage(page);
+    setActiveTab(tab);
+    if (panel_ != nullptr) {
+        panel_->showSessionState();
+    }
+}
+
+bool Controller::presetBrowserIsOpen() const noexcept {
+    return presetBrowserView_ != nullptr && presetBrowserView_->isOpen();
+}
+
+void Controller::closePresetBrowser() {
+    if (presetBrowserIsOpen()) {
+        presetBrowserView_->close();
+    }
+}
+#endif  // KRATE_PRESENTATION_API
+
 tresult PLUGIN_API Controller::initialize(FUnknown* context) {
     const tresult result = EditControllerEx1::initialize(context);
     if (result != kResultOk) {
@@ -120,6 +156,9 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context) {
     // registered defaults.
     field_ = std::make_unique<Krate::DSP::BassStereoField>();
     refreshSpreadModel();
+#if KRATE_PRESENTATION_API
+    presentation_->start();
+#endif
     return kResultOk;
 }
 
@@ -136,6 +175,10 @@ void Controller::createPresetManager(std::filesystem::path userDirOverride,
 }
 
 tresult PLUGIN_API Controller::terminate() {
+#if KRATE_PRESENTATION_API
+    // First, while the base class still holds the component handler: a menu pick that is still fading reaches the host.
+    presentation_->stop();
+#endif
     stopEditorSyncTimer();  // a host that tears down without willClose must not leave the timer firing
     // updateChecker_ and presetManager_ stay until the destructor: an editor a host has not
     // closed yet still polls the checker (update banner, Check for Updates button) and its
@@ -926,9 +969,17 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
     if (updateBannerView_ != nullptr) {
         updateBannerView_->startPolling();
     }
+#if KRATE_PRESENTATION_API
+    if (frame != nullptr) {
+        presentation_->editorOpened(*editor);
+    }
+#endif
 }
 
 void Controller::willClose(VSTGUI::VST3Editor* /*editor*/) {
+#if KRATE_PRESENTATION_API
+    presentation_->editorClosing();  // first: the views and the browser are still there
+#endif
     // Phase 13 FR-030 (Vorago controller.cpp:411-418): close() unhooks the frame's keyboard hook while the frame is
     // still alive; the frame owns and destroys the view.
     if (presetBrowserView_ != nullptr) {
@@ -950,6 +1001,11 @@ void Controller::willClose(VSTGUI::VST3Editor* /*editor*/) {
     panel_ = nullptr;
     morphIndicator_ = nullptr;
     activeEditor_ = nullptr;
+#if KRATE_PRESENTATION_API
+    // DS7: the next editor starts on MAIN / SECTIONS, also when the service is already stopped.
+    setActivePage(0);
+    setActiveTab(0);
+#endif
 }
 
 // R8 (specs/ui-zoom/plan.md section 7.9): the editor's own zoom menu offers the shared steps (vst3editor.cpp:867-883);
@@ -974,6 +1030,9 @@ void Controller::openPresetBrowser() {
     if (presetBrowserView_ == nullptr || presetBrowserView_->isOpen()) {
         return;
     }
+#if KRATE_PRESENTATION_API
+    presentation_->presetBrowserOpening();  // closes an open menu (FR-027)
+#endif
     presetBrowserView_->open();
 }
 

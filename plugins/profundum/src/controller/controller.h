@@ -40,6 +40,9 @@
 #include "update/update_checker.h"
 #include "processor/spectrum_frame.h"  // Phase 12 T021: POD only, shared like plugin_ids.h (FR-071)
 #include "ui/spread_curve_view.h"      // Phase 12 T024: UI::SpreadCurveModel (plan 4.6.8)
+#if KRATE_PRESENTATION_API
+#include "presentation/vst3/presentation_transport.h"  // plugins/shared/src (Krate Demo Phase 11)
+#endif
 
 #include "pluginterfaces/vst/ivstdataexchange.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
@@ -82,6 +85,10 @@ class HarmonicBarView;               // ui/harmonic_bar_view.h; held by pointer 
 class ProfundumPanelSubController;   // ui/panel_sub_controller.h; held by pointer only
 }  // namespace UI
 
+#if KRATE_PRESENTATION_API
+class PresentationService;  // controller/presentation_service.h; held by pointer only
+#endif
+
 // Phase 12 T021 (plan 4.6.1; FR-071, FR-076, FR-091): IDataExchangeReceiver consumer of the one-way 'PRFD'
 // ProfundumSpectrumFrame queue (Vorago controller.h:56-59 shape). The frame is cached on the UI thread whether or not
 // an editor is open; the VST3 MIDI-learn interface is NOT implemented (FR-098).
@@ -91,8 +98,35 @@ class ProfundumPanelSubController;   // ui/panel_sub_controller.h; held by point
 class Controller : public Steinberg::Vst::EditControllerEx1,
                    public Steinberg::Vst::IMidiMapping,              // FR-050
                    public Steinberg::Vst::IDataExchangeReceiver,     // FR-076
-                   public VSTGUI::VST3EditorDelegate {               // FR-092
+                   public VSTGUI::VST3EditorDelegate                 // FR-092
+#if KRATE_PRESENTATION_API
+                 , public Krate::Plugins::Presentation::IPresentationTransport
+#endif
+{
 public:
+#if KRATE_PRESENTATION_API
+    // ---- Krate Demo Phase 11 (specs/krate-demo-phase11 plan 3.1): Windows presentation builds only ----
+    Controller();
+    ~Controller() override;  // out of line: PresentationService is incomplete here
+    /// IPresentationTransport, forwarded to the service. Any non-audio thread.
+    Steinberg::tresult PLUGIN_API invokePresentationOperation(const Steinberg::char8* operationName,
+                                                              const Steinberg::char8* request,
+                                                              Steinberg::int32 requestBytes,
+                                                              Steinberg::IBStream* response) override;
+    /// UI thread.
+    Steinberg::tresult PLUGIN_API setPresentationEventReceiver(Steinberg::FUnknown* receiver) override;
+    /// The two calls a strip click makes: setActivePage / setActiveTab, then the panel's showSessionState.
+    void showPageAndTab(int page, int tab);
+    [[nodiscard]] bool presetBrowserIsOpen() const noexcept;
+    /// Closes the overlay when it is open; otherwise a no-op.
+    void closePresetBrowser();
+
+private:
+    friend struct PresentationTestAccess;  // defined only in plugins/profundum/tests
+    std::unique_ptr<PresentationService> presentation_;  // never null; started in initialize, stopped in terminate
+
+public:
+#endif
     /// FR-090 (D-10): the editor sync period, ruled 100 ms (<= 100 ms).
     static constexpr std::uint32_t kEditorSyncIntervalMs = 100;
     static constexpr int kNumPages = 2;  ///< Main, Advanced (session tag 9100)
@@ -217,6 +251,9 @@ public:
     DEFINE_INTERFACES
         DEF_INTERFACE(Steinberg::Vst::IMidiMapping)
         DEF_INTERFACE(Steinberg::Vst::IDataExchangeReceiver)
+#if KRATE_PRESENTATION_API
+        DEF_INTERFACE(Krate::Plugins::Presentation::IPresentationTransport)
+#endif
     END_DEFINE_INTERFACES(EditControllerEx1)
     REFCOUNT_METHODS(EditControllerEx1)
 

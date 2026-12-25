@@ -497,7 +497,8 @@ export function makeSpikeKiller(child) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// launchSpike: spawn the spike with a redirected APPDATA and connect an RpcClient (not unit-tested; T040's smoke).
+// launchSpike: spawn the spike with a redirected APPDATA and connect an RpcClient (T040's smoke; launch-env.test.mjs
+// covers only that seedFiles reach the APPDATA).
 // ---------------------------------------------------------------------------------------------------------------
 export async function launchSpike({
   exe,
@@ -508,13 +509,14 @@ export async function launchSpike({
   probeVersion = 1,
   recordDir,
   seed = steps?.seedUpdateCheck ?? false,
+  seedFiles,
   baseEnv,
   onStray = () => {},
   readyTimeoutMs = 10_000,
 }) {
   // Imported here, so this module and its test load without launch-env.mjs.
   const { makeLaunchEnv, snapshotAppData } = await import('./launch-env.mjs');
-  const launch = makeLaunchEnv({ plugin: steps.plugin, seed, ...(baseEnv ? { baseEnv } : {}) });
+  const launch = makeLaunchEnv({ plugin: steps.plugin, seed, seedFiles, ...(baseEnv ? { baseEnv } : {}) });
   launch.snapshotBefore = snapshotAppData(launch.appData, steps.plugin); // reading 1 (plan 3.4, PD16)
   launch.modulePath = path.resolve(REPO_ROOT, steps.module);
   fs.mkdirSync(recordDir, { recursive: true });

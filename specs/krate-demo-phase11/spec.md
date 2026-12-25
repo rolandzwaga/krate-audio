@@ -39,8 +39,9 @@ control, and can read back what the editor really shows.
 - With the option OFF, which is every published build, Profundum is the plugin it is today and holds no presentation
   code.
 - With the option ON it has the same parameters, the same state bytes, the same presets and the same sound.
-- Two editor behaviours differ in the ON build only, both required by the contract: option menus are drawn inside the
-  frame (DS5), and a reopened editor starts on MAIN / SECTIONS (DS7).
+- Three editor behaviours differ in the ON build only. The contract requires two: option menus are drawn inside the
+  frame (DS5), and a reopened editor starts on MAIN / SECTIONS (DS7). The third follows from the first: the SDK's
+  right-click menu is drawn inside the frame too, because the menu theme applies to the whole frame (plan PD16).
 
 ## Scope
 
@@ -188,6 +189,7 @@ Recommended answers, applied under the user's blanket approval of 2026-12-25 (no
 - Q6: What does `demo_focus` look like? → A: A bright cyan rectangle, `#40E0FF`, opaque, 2 design units wide, inside the element, square corners, nothing else. [FR-028, SC-033]
 - Q7: Which colours and font do the in-frame menus and API tooltips use? → A: Profundum's own palette and font for both: a `GenericOptionMenuTheme` filled from the editor's colours (`panel`, `text`, `accent`), and tooltips drawn to match. [FR-059, SC-041, SC-028]
 - Q8: Where does an API tooltip appear, and what may it cover? → A: Below the element, left edges aligned, wrapped at 320 design units; above it when there is no room below. It never covers its own element, and it lies above highlights but below an open menu and the preset browser. [FR-030, SC-011]
+- Q9: The identifier review (T070) found that `header.page_strip` and `advanced.tab_strip` name the look of a control, not its purpose. Rename them? → A: Yes: `header.page_switch` and `advanced.tab_switch`, and so their tooltips. Labels, descriptions, parents and view keys stay. The manual says "page switch" too. [FR-014, FR-055]
 
 ## Existing repo pieces
 
@@ -287,7 +289,8 @@ Recommended answers, applied under the user's blanket approval of 2026-12-25 (no
   - A control's actions are `highlight` and `clear_highlight`. A popup also has `open` and `close`.
   - The 14th popup is `header.preset_browser`, on the PRESETS button (:146), with no related parameter.
 - **FR-014. Regions (18).** Actions: `highlight`, `clear_highlight`; no related parameters.
-  - `header.page_strip`, `header.zoom`, `advanced.tab_strip`, `settings.zoom`, `settings.update_check`;
+  - `header.page_switch`, `header.zoom`, `advanced.tab_switch`, `settings.zoom`, `settings.update_check` (the two
+    switches were first named `page_strip` and `tab_strip`; renamed by the answer to Q9);
   - `the_mass.harmonic_display`, `core_spectrum.harmonic_display`, `stereo_output.spread_curve`;
   - `bass_morph.endpoint_name_a`, `.endpoint_name_b`, `.endpoint_caption_a`, `.endpoint_caption_b`;
   - `compare`, `copy_a_to_b` and `copy_b_to_a`, each under `bass_morph.` and under `morph_behaviour.`.
@@ -427,6 +430,9 @@ Recommended answers, applied under the user's blanket approval of 2026-12-25 (no
     does not wait for the fade-in.
   - The first operation then ends `cancelled`, with the error `operation_cancelled` and the reason `superseded`, and
     never `completed`. The contract's disposition for that code is "none", so a host (Phase 12) does not retry it.
+  - An `open` that shares its menu with another operation (the same menu opened twice while it fades in) ends
+    `cancelled`, `operation_cancelled`, `superseded` when that other operation's cancel or timeout closes the menu
+    (FR-058; plan PD8).
   - A later request that fails validation changes nothing and supersedes nothing. A close by the user stays
     `closed_by_user` (FR-025).
 - **FR-058. A pending open that times out or is cancelled leaves no menu.** When such an operation reaches its
@@ -513,8 +519,9 @@ Recommended answers, applied under the user's blanket approval of 2026-12-25 (no
 - **FR-049.** `demo-ci.yml`, job `native-windows`: build `profundum_tests` ON, run at least every non-hidden
   `[presentation]`, `[ui]` and `[lifecycle]` case of it, and add the ON Profundum bundle to the positive control. The
   commit gate's CI mirror is updated with it.
-- **FR-050.** `plugins/profundum/CLAUDE.md` gains a short section: the option, the files, the two ON-only editor
-  behaviours, and the rule of FR-017: a changed editor element needs a table row, and from the commit that closes
+- **FR-050.** `plugins/profundum/CLAUDE.md` gains a short section: the option, the files, the three ON-only editor
+  behaviours (DS5, DS7, and the SDK's right-click menu, which is drawn inside the frame because the menu theme applies
+  to the whole frame, plan PD16), and the rule of FR-017: a changed editor element needs a table row, and from the commit that closes
   Phase 11 on every commit that changes the listing raises `schemaRevision` by one and adds a new listing file. `MANUAL.md` and `CHANGELOG.md` do not change, because the published plugin does not.
 - **FR-051.** The conformance checks of this phase are written against a small hook structure (open and close the
   editor, drain the UI, reach the transport), so that Phase 17 can move them without rewriting. They stay in
@@ -535,7 +542,13 @@ Recommended answers, applied under the user's blanket approval of 2026-12-25 (no
 
 Unless a row says otherwise: a Catch2 case in `profundum_tests`, tags `[profundum][presentation]`, compiled only when the
 option is ON, built in `build/krate-demo-probes` and run with
-`node tools/run-gate.js --bin build/krate-demo-probes/bin/Release --share 4 --filter '[presentation]~[.]~[long]' profundum_tests`.
+
+```bash
+node specs/krate-demo-phase11/evidence/test-profile.mjs node tools/run-gate.js --bin build/krate-demo-probes/bin/Release \
+  --share 4 --filter '[presentation]~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.]' profundum_tests
+```
+
+(`tools/run-gate.js:91-93` refuses a filter without the four timing exclusions.)
 Requests go through the real transport and wire codec, not directly to the provider. Every case that opens an editor
 uses the real frame of DS12 and the session class of FR-056. Three terms are used below:
 - **A user-side change** is made in process, by a direct call on the live view: `setSelectedSegment` and `valueChanged`
@@ -652,7 +665,7 @@ uses the real frame of DS12 and the session class of FR-056. Three terms are use
     terminal event for each of the two operations.
   - Capture and restore give equal `selected` values for all six combinations, in the same editor and in a new one.
 - **SC-014.** `Profundum_PresentationOperations`: timeout, cancellation, the 257th open operation, 256 kept records,
-  rising identifiers across two editors. [FR-035]
+  rising identifiers across two editors, and all 300 terminal events of 300 requests refused without an editor. [FR-035]
 - **SC-031.** `Profundum_PresentationSetState`: one case per rule of FR-034, with every per-change result compared.
   [FR-034]
   - Valid: select `page.advanced`, select `page.modulation`, highlight `motion.motion_target`. All three `applied`, in
@@ -682,7 +695,7 @@ uses the real frame of DS12 and the session class of FR-056. Three terms are use
 
   Also refused: an unknown argument key, arguments on an action that takes none, and an operation name outside the
   eleven. Every response, event and error message of the case is searched for an address, a tag number from 9000 to
-  9999, a VSTGUI or Profundum view class name, a control-tag name and a hyphenated `uidesc-label`: 0 hits.
+  9999, a VSTGUI or Profundum view class name, a control-tag name and a hyphenated `uidesc-label`: 0 hits. One exemption, in the schema document only: the control-tag names `Character`, `Mass` and `Polyphony`, which are also the sidecar titles that FR-016 (Q2) makes labels word for word.
 - **SC-033.** `Profundum_PresentationHighlightPixels`: the frame is rendered offscreen with and without a highlight, for
   one element of each of the five types that can be highlighted. A pixel counts as changed when a channel differs by
   more than 2 of 255. [FR-028]
@@ -705,7 +718,7 @@ uses the real frame of DS12 and the session class of FR-056. Three terms are use
   sequence number and no `operationId`. Schema and state then report 2, and a request guarded with 1 fails with
   `schema_revision_mismatch` and both values. A source check finds no call of the seam outside the tests. [FR-054, DS11]
 - **SC-036.** `Profundum_PresentationElementText`: for all 275 elements the identifier passes `isValidElementId`, the
-  label has 1 to 64 and the description 1 to 512 characters, and the search of SC-032 finds nothing in any of the three.
+  label has 1 to 64 and the description 1 to 512 characters, and the search of SC-032 finds nothing in any of the three, with SC-032's exemption for exactly the titles `Character`, `Mass` and `Polyphony` (FR-016, Q2).
   A seeded negative for each search rule is found. [FR-016]
 - **SC-037.** Every presentation case ends with the check of FR-056: the seeded update state is byte-equal and the
   redirected folder holds no other file, so no update check ran. Seeded negatives: a changed seed and an extra file each
