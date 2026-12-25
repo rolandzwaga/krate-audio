@@ -1,0 +1,125 @@
+{
+  "script": "specs/krate-demo-phase11/evidence/lane-s11-base-shots.mjs",
+  "startedAt": "2026-12-25T02:13:59.197Z",
+  "head": "c91dfcbdb168404528c1b2347d46b0f87ce5cbe4",
+  "phaseBase": "c91dfcbdb168404528c1b2347d46b0f87ce5cbe4",
+  "build": {
+    "command": "\"C:/Program Files/CMake/bin/cmake.exe\" --build build/windows-x64-release --config Release --target profundum_tests -- -m:2 /nr:false",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase11/evidence/records/lane-s11/build.log"
+  },
+  "binary": {
+    "path": "build/windows-x64-release/bin/Release/profundum_tests.exe",
+    "sha256": "54c7822be7f673b2a2c97ab1ea57ef5446eee589566919b8a4add9c7821c5bb1"
+  },
+  "render": {
+    "command": "node tools/gen-screenshots.js profundum --no-build --out F:/tmp/krate-demo-phase11/base",
+    "exitCode": 0,
+    "error": null
+  },
+  "seedUnchanged": true,
+  "baseDir": "F:/tmp/krate-demo-phase11/base",
+  "images": [
+    {
+      "file": "adv-core-spectrum.png",
+      "sha256": "769d2f74187ebbc964de03e6cc8b4e14707b517ed9188d36d7ed977329a6da4b",
+      "equalsCommitted": false
+    },
+    {
+      "file": "adv-excitation-fold.png",
+      "sha256": "e6b56215195c0adacfe0ed2ac1923ef1d742b9f3e9a3cb3d68721f0564a462ac",
+      "equalsCommitted": false
+    },
+    {
+      "file": "adv-mass.png",
+      "sha256": "0fc5e95a38f9e600a2d98a63929fa4f3522b365855bb8b6a36b3fdd8f45def23",
+      "equalsCommitted": false
+    },
+    {
+      "file": "adv-modulation.png",
+      "sha256": "bd9eed61aeb6d797f74dea13327a6d87dd40a8c175556238a5d560c6f3ca8f51",
+      "equalsCommitted": false
+    },
+    {
+      "file": "adv-morph-behaviour.png",
+      "sha256": "7316d636da734988200d534b1978455fee9e7093c0f874d63c380e9a8fd3d78a",
+      "equalsCommitted": false
+    },
+    {
+      "file": "adv-pitch-envelopes.png",
+      "sha256": "43676ab70aee6cf18b09b59d97a00b9d18841b159629262906fe11bd1f7dc88d",
+      "equalsCommitted": false
+    },
+    {
+      "file": "adv-settings.png",
+      "sha256": "51100295abca0d41dd4ce687045415ec26f87c3db937f1b931b0df3675119a0e",
+      "equalsCommitted": false
+    },
+    {
+      "file": "adv-shape-character.png",
+      "sha256": "d35909ec660ec7031c7f2b610031cae595989d8b867afb4ac4788b7d8677b780",
+      "equalsCommitted": false
+    },
+    {
+      "file": "adv-stereo-output.png",
+      "sha256": "2e19c377078ec9f44dd63f0dfa1bfecb261f2a0f5130cdb061843bf50a1beed9",
+      "equalsCommitted": false
+    },
+    {
+      "file": "adv-sub-anchor.png",
+      "sha256": "35e585fa07489fdc1808c7685f584ab4ff4dcf6646c8f147b95ca78abae8a5bb",
+      "equalsCommitted": false
+    },
+    {
+      "file": "card.png",
+      "sha256": "d3e6b4e81fb288b6c5d2449490a20967308fc91b6a7e43f08455cdb1798dac9b",
+      "equalsCommitted": true
+    },
+    {
+      "file": "editor-advanced.png",
+      "sha256": "cad1aa6bc83174ebb709e39391979724b5b8bc0db19c4b7fe804f2a0106c4bf7",
+      "equalsCommitted": false
+    },
+    {
+      "file": "editor-main.png",
+      "sha256": "4e638c1e9d800e5087238a4f4f0c38b3d4e6ec09f80c4d09dbfa5597613f37a0",
+      "equalsCommitted": false
+    },
+    {
+      "file": "header.png",
+      "sha256": "16983faa1ce72602cb1deefe73e6a60e4c6203be7de16bdedbc0912601adb8d4",
+      "equalsCommitted": false
+    },
+    {
+      "file": "hero.png",
+      "sha256": "4e638c1e9d800e5087238a4f4f0c38b3d4e6ec09f80c4d09dbfa5597613f37a0",
+      "equalsCommitted": false
+    },
+    {
+      "file": "main-anchor.png",
+      "sha256": "9a12f1fc88f68491eae2c3e3f7c7e1b2470dbcc8fc0848986de152143975c80a",
+      "equalsCommitted": false
+    },
+    {
+      "file": "main-bass-morph.png",
+      "sha256": "a13fe96c2352a10e0d12b8da4920e49a4f9d4e0e7a8e000deea74f9717b3abba",
+      "equalsCommitted": false
+    },
+    {
+      "file": "main-mass.png",
+      "sha256": "fb1aa1265fd2b53cbda7d240b1ce21de91169ecdaefb08b267dd018072bf7a41",
+      "equalsCommitted": false
+    },
+    {
+      "file": "og-image.png",
+      "sha256": "253d7a69ca1bb8549b42b9691ce8d4a9bd3b69fdb08dee14004648037d0b6f71",
+      "equalsCommitted": false
+    }
+  ],
+  "committedNotRendered": [],
+  "finishedAt": "2026-12-25T02:15:12.031Z",
+  "failures": [],
+  "passed": true,
+  "lastLine": "lane-s11: PASS 19 images in F:/tmp/krate-demo-phase11/base, 1 equal to the committed image"
+}

@@ -1,10 +1,10 @@
 // Krate Demo fixture tests: the bundle cases (specs/krate-demo-phase3 tasks.md T062; plan §7.1 rows
-// DiscoverAndNegotiateThroughBundle, BundleLocatorRefusesSystemRoots, ProfundumNotSupported; PD7; FR-007, FR-017,
-// FR-019, FR-059, SC-002, SC-014).
+// DiscoverAndNegotiateThroughBundle, BundleLocatorRefusesSystemRoots; PD7; FR-007, FR-017, FR-019, SC-002; and
+// ProfundumThroughBundle, specs/krate-demo-phase11 tasks.md T083, FR-048, SC-026).
 //
 // Every bundle is loaded from the build tree by explicit path, through findFixtureBundle / checkBundlePath (PD7), never
-// from a system VST3 folder. KrateDemoFixture_ProfundumNotSupported is hidden ([.]) and runs only in lane P
-// (evidence/lane-p-profundum.mjs), by its case name; an agent never runs it.
+// from a system VST3 folder. KrateDemoFixture_ProfundumThroughBundle is hidden ([.]) and runs only in lane B11
+// (specs/krate-demo-phase11/evidence/lane-b11-build.mjs), by its case name; an agent never runs it.
 
 #include "fixture_test_optional.h"
 #include "fixture_test_support.h"
@@ -250,10 +250,11 @@ TEST_CASE("KrateDemoFixture_BundleLocatorRefusesSystemRoots", "[krate-demo][fixt
     REQUIRE(accepted.path == located.path);
 }
 
-// FR-059, SC-014, FR-017: unmodified Profundum, built by lane P in the phase tree with installs OFF, does not implement
-// the transport, and the host adapter reports "not supported". One allowed root only: <repo>/build/krate-demo-probes.
-// Hidden; lane P runs it by name (evidence/lane-p-profundum.mjs). Never run by an agent.
-TEST_CASE("KrateDemoFixture_ProfundumNotSupported", "[.][krate-demo-profundum]") {
+// Phase 11 FR-048, SC-026: Profundum, built by lane B11 in the phase tree with KRATE_PRESENTATION_API ON and installs
+// OFF, answers through the real module boundary: the interface is found, version 1.0 is agreed, the schema is read, and
+// the controller's reference count returns to its pre-query value. One allowed root only: <repo>/build/krate-demo-probes.
+// Hidden; lane B11 runs it by name (specs/krate-demo-phase11/evidence/lane-b11-build.mjs). Never run by an agent.
+TEST_CASE("KrateDemoFixture_ProfundumThroughBundle", "[.][krate-demo-profundum]") {
     const fs::path repoRoot(KRATE_DEMO_REPO_ROOT);
     const fs::path allowedRoot = repoRoot / "build" / "krate-demo-probes";
 
@@ -279,27 +280,49 @@ TEST_CASE("KrateDemoFixture_ProfundumNotSupported", "[.][krate-demo-profundum]")
     void* transport = nullptr;
     const tresult queryResult =
         loaded.controller->queryInterface(Plugins::Presentation::IPresentationTransport::iid, &transport);
-    REQUIRE(queryResult == Steinberg::kNoInterface);
-    REQUIRE(transport == nullptr);
+    REQUIRE(queryResult == Steinberg::kResultOk);
+    REQUIRE(transport != nullptr);
 
-    bool supported = true;
+    bool supported = false;
+    Plugins::Presentation::ApiVersion agreed;
+    Plugins::Presentation::PresentationSchema schema;
     {
         Plugins::Presentation::PresentationHostAdapter adapter(loaded.controller);
         supported = adapter.supported();
-        REQUIRE_FALSE(supported);
+        REQUIRE(supported);
+
         const auto negotiated = adapter.negotiatePresentationVersion(
             Plugins::Presentation::VersionRange{.min = {.major = 0, .minor = 0}, .max = {.major = 9, .minor = 9}});
-        REQUIRE_FALSE(negotiated.response.has_value());
-        REQUIRE(negotiated.failure == Plugins::Presentation::PresentationHostAdapter::HostCallError::NotSupported);
-    }
+        REQUIRE_FALSE(negotiated.failure.has_value());
+        REQUIRE_FALSE(requireValue(negotiated.response).error.has_value());
+        agreed = requireValue(requireValue(negotiated.response).result);
+        REQUIRE(agreed.major == 1);
+        REQUIRE(agreed.minor == 0);
+
+        const auto read = adapter.getPresentationSchema();
+        REQUIRE_FALSE(read.failure.has_value());
+        REQUIRE_FALSE(requireValue(read.response).error.has_value());
+        schema = requireValue(requireValue(read.response).result);
+        REQUIRE(schema.pluginId == "profundum");
+        REQUIRE(schema.schemaRevision == 1);
+        REQUIRE(schema.elements.size() == 275);
+    }   // the adapter releases what it holds here
+
+    static_cast<Plugins::Presentation::IPresentationTransport*>(transport)->release();
+    transport = nullptr;
     const uint32 countAfterRelease = referenceCount(loaded.controller);
 
     const nlohmann::json row = {
         {"entry", "P3-15"},
-        {"case", "KrateDemoFixture_ProfundumNotSupported"},
+        {"case", "KrateDemoFixture_ProfundumThroughBundle"},
         {"bundle", utf8(located.path)},
         {"queryInterface", resultText(queryResult)},
         {"adapterSupported", supported},
+        {"agreedVersion", {{"major", agreed.major}, {"minor", agreed.minor}}},
+        {"schema",
+         {{"pluginId", schema.pluginId},
+          {"schemaRevision", schema.schemaRevision},
+          {"elements", schema.elements.size()}}},
         {"controllerRefCountBeforeQuery", countBeforeQuery},
         {"controllerRefCountAfterRelease", countAfterRelease},
         {"callThread", "test main thread (the UI thread of this process)"},

@@ -49,11 +49,14 @@ const pluginSettingsDir = (appData, plugin) => path.join(appData, 'Krate Audio',
 /**
  * A fresh probe root `<TEMP>/krate-demo-appdata-XXXXXX/` holding the marker file and the empty directory `appdata/`,
  * which becomes APPDATA in the returned env (PD10). TEMP is read from baseEnv when it is given, so tests stay in their
- * own temp directory. With `seed`, update_state.json is written into it (FR-046).
- * -> { env, probeRoot, appData, seedPath|null, seedSha256|null, seedContent|null }
+ * own temp directory. With `seed`, update_state.json is written into it (FR-046). `seedFiles` is a list of
+ * { relativePath, content } written below appdata/ (specs/krate-demo-phase11 plan 3.12); a path outside it is refused
+ * before anything is created.
+ * -> { env, probeRoot, appData, seedPath|null, seedSha256|null, seedContent|null, seedFiles: [{ relPath, sha256 }] }
  */
-export function makeLaunchEnv({ plugin, seed, baseEnv = process.env, now = () => Date.now() }) {
+export function makeLaunchEnv({ plugin, seed, seedFiles = [], baseEnv = process.env, now = () => Date.now() }) {
   assertPluginName(plugin);
+  const filesToSeed = seedFiles.map(checkedSeedFile);
   const tmp = envValue(baseEnv, 'TEMP') || envValue(baseEnv, 'TMP') || os.tmpdir();
   const probeRoot = fs.mkdtempSync(path.join(tmp, PROBE_ROOT_PREFIX));
   fs.writeFileSync(path.join(probeRoot, MARKER), '');
@@ -68,7 +71,28 @@ export function makeLaunchEnv({ plugin, seed, baseEnv = process.env, now = () =>
 
   let seeded = { path: null, sha256: null, content: null };
   if (seed) seeded = seedUpdateState(appData, plugin, Math.floor(now() / 1000));
-  return { env, probeRoot, appData, seedPath: seeded.path, seedSha256: seeded.sha256, seedContent: seeded.content };
+  for (const { relPath, content } of filesToSeed) {
+    const file = path.join(appData, relPath);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, content);
+  }
+  return {
+    env, probeRoot, appData, seedPath: seeded.path, seedSha256: seeded.sha256, seedContent: seeded.content,
+    seedFiles: filesToSeed.map(({ relPath, content }) => ({ relPath, sha256: sha256(content) })),
+  };
+}
+
+// One seedFiles entry as { relPath, content }, relPath normalized with forward slashes; throws when the path is not
+// that of a file below the folder. `C:x` is refused by its drive: path.isAbsolute does not count it as absolute.
+function checkedSeedFile({ relativePath, content }) {
+  const refuse = (why) => { throw new Error(`launch-env: seed file ${JSON.stringify(relativePath)} ${why}`); };
+  if (typeof relativePath !== 'string') refuse('has no path');
+  if (path.isAbsolute(relativePath) || /^[A-Za-z]:/.test(relativePath)) refuse('is not a relative path');
+  const relPath = path.normalize(relativePath).replace(/\\/g, '/');
+  if (relPath === '..' || relPath.startsWith('../')) refuse('leaves the APPDATA folder');
+  if (relPath === '.' || relPath.endsWith('/')) refuse('does not name a file');
+  if (typeof content !== 'string' && !(content instanceof Uint8Array)) refuse('has no content (a string or bytes)');
+  return { relPath, content };
 }
 
 /**
@@ -141,18 +165,27 @@ export function snapshotAppData(appData, plugin) {
  * FR-046 / SC-034 evidence of one seeded run: the seed `launch` wrote (makeLaunchEnv's seedPath / seedContent /
  * seedSha256) and the update_state.json row of `listingAfter` (the stop reply's appDataListing, or a snapshot's
  * `files`; relPath with either slash). -> { path, content, sha256Before, sha256After, equal }, or null when unseeded.
+ * With launch.seedFiles it also holds `files`, one { relPath, sha256Before, sha256After, equal } per declared file, and
+ * `equal` covers them all; without the update-check seed the four fields before `equal` are then null.
  */
 export function seedEvidence(launch, listingAfter, plugin) {
-  if (!launch.seedPath) return null;
-  const rel = `Krate Audio/${plugin}/update_state.json`;
-  const row = Array.isArray(listingAfter)
-    ? listingAfter.find((f) => String(f.relPath).replace(/\\/g, '/') === rel)
-    : undefined;
-  const sha256After = !Array.isArray(listingAfter) ? 'absent: no listing after the run' : (row?.sha256 ?? 'absent');
-  return {
+  const seedFiles = launch.seedFiles ?? [];
+  if (!launch.seedPath && seedFiles.length === 0) return null;
+  const hashAfter = (rel) => {
+    if (!Array.isArray(listingAfter)) return 'absent: no listing after the run';
+    return listingAfter.find((f) => String(f.relPath).replace(/\\/g, '/') === rel)?.sha256 ?? 'absent';
+  };
+  const sha256After = launch.seedPath ? hashAfter(`Krate Audio/${plugin}/update_state.json`) : null;
+  const evidence = {
     path: launch.seedPath, content: launch.seedContent, sha256Before: launch.seedSha256, sha256After,
     equal: sha256After === launch.seedSha256,
   };
+  if (seedFiles.length === 0) return evidence;
+  const files = seedFiles.map(({ relPath, sha256: before }) => {
+    const after = hashAfter(relPath);
+    return { relPath, sha256Before: before, sha256After: after, equal: after === before };
+  });
+  return { ...evidence, equal: evidence.equal && files.every((f) => f.equal), files };
 }
 
 /** True when the probe root no longer exists (FR-012, SC-017). */

@@ -533,7 +533,7 @@ arguments on an action without any; an unknown operation name) and searches ever
 `Profundum_PresentationErrors`: `checkErrors`, then the spec's code table with Profundum's elements; `expand`, `collapse`, `scroll_to` and every
 unlisted action on one element of each type ⇒ `unsupported_action`; the seven pairs of SC-005 with both requests each; the state
 document after each failure equals the one before. `Profundum_PresentationBounds`: `checkBounds` with `forbiddenText` = the tag numbers
-9000 to 9999, the VSTGUI and Profundum view class names, the control-tag names and the hyphenated `uidesc-label`s of `editor.uidesc`.
+9000 to 9999, the VSTGUI and Profundum view class names, the control-tag names and the hyphenated `uidesc-label`s of `editor.uidesc`; the three titles that SC-032 exempts in the schema document are `forbiddenOutsideSchema`.
 
 ### T036 [P] — Tabs: SC-006
 
@@ -595,7 +595,7 @@ the tab change; with `operationId` in the host run, without it in the user run.
   new one.
 - `Profundum_PresentationOperations`: timeout and cancel; 256 open, the 257th `too_many_pending_operations`; 256 records, the oldest dropped;
   identifiers rise over two editors and over `reinitialize()` (PD14); 300 requests without an editor each fail in the response and
-  the next editor's first tick sends the last 256 terminal events in order before any other event; none after `terminate` (PD17).
+  the next editor's first tick sends all 300 terminal events in order before any other event; none after `terminate` (PD17).
 - `Profundum_PresentationSetState`: one section per bullet of SC-031, every per-change result compared.
 - `Profundum_PresentationSchemaChanged`: `raiseSchemaGeneration` through the access: one raw `schema_changed` document with revision 1,
   generation 2, the next sequence number, no `operationId`; schema and state report 2; a request guarded with 1 is refused with both
@@ -716,7 +716,7 @@ proves that the group compiles without a warning and breaks nothing.
 
 - 147 rows, order as plan §3.2: 5 tabs, 14 sections, then each section's children in `editor.uidesc` order (counts in T034), with the
   regions of FR-014 at their place. The keys are read from `editor.uidesc`; the views with the same label and tag differ by class (DS2).
-  The two DS9 sections use `UnionOfChildren`. `advanced.tab_strip` has the parent `page.advanced`, `settings.zoom` and `settings.update_check` the
+  The two DS9 sections use `UnionOfChildren`. `advanced.tab_switch` has the parent `page.advanced`, `settings.zoom` and `settings.update_check` the
   parent `page.settings`, `header.*` the parent `section.header`.
 - The parameter texts: a scratch script outside the repository writes the 91 rows from `plugins/profundum/demo/metadata.json` once,
   character for character. The ADSRDisplay lists VST IDs 420 to 426.
@@ -729,9 +729,9 @@ proves that the group compiles without a warning and breaks nothing.
 **Files:** `plugins/profundum/src/controller/presentation_operations.{h,cpp}`, `presentation_test_seams.{h,cpp}`.
 **Red cases:** SC-014, SC-020. **Proves:** FR-035; the counters of FR-038 and FR-040.
 
-Plan §3.4 and §3.7: rising identifiers from `firstId`; 256 not ended; 256 kept, the oldest dropped with its waiting event; one
+Plan §3.4 and §3.7: rising identifiers from `firstId`; 256 not ended; 256 kept, the oldest dropped but not its waiting event; one
 private way to end, which reports to `onOperationEnded`; `isValidStatusTransition` before every change; `requestCancel` as PD6; `cancelAll` without
-the waiting flag; `takeUnsentTerminals` in the order of ending. The tracked mutex reports to the lock probe; the UI-thread check
+a waiting event; `takeUnsentTerminals` in the order of ending. The tracked mutex reports to the lock probe; the UI-thread check
 asserts in a debug build unless a `ScopedExpectedUiThreadViolation` is active.
 
 ### T052 [P] — Bindings

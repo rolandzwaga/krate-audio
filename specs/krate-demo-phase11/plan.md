@@ -290,8 +290,8 @@ public:
     void cancelAll(const Presentation::PresentationError& error);     // editor_closed
     [[nodiscard]] std::optional<Presentation::OperationRecord> find(Presentation::OperationId id) const;
     [[nodiscard]] std::size_t notEnded() const noexcept;
-    /// Records whose terminal event still waits, in the order the operations ended; clears their flags.
-    std::vector<Presentation::OperationRecord> takeUnsentTerminals();
+    /// The terminal events that still wait, in the order the operations ended; none waits afterwards.
+    std::vector<TerminalEvent> takeUnsentTerminals();                 // identifier, status, error
     [[nodiscard]] Presentation::OperationId nextId() const noexcept;
 };
 ```
@@ -307,9 +307,9 @@ an operation ended even when the provider is destroyed right afterwards.
 event of an operation that ended outside a tick therefore waits: for the next tick, or, without an editor
 (`editor_unavailable`), for the first tick of the next editor. There the waiting events go out first, in the order the
 operations ended.
-- "Waits" is a flag on the kept record, not a second list. So at most 256 events wait, and when the oldest record is
-  dropped its event goes with it (PD17).
-- An operation that ends `cancelled` with `editor_closed` never gets the flag (contract, "Editor destruction").
+- The waiting events are a list of their own, apart from the 256 kept records: when the oldest record is dropped, its
+  event still waits (PD17).
+- An operation that ends `cancelled` with `editor_closed` never enters it (contract, "Editor destruction").
 - `terminate` drops the events that still wait.
 
 ### 3.5 `controller/presentation_provider.{h,cpp}`
@@ -814,7 +814,7 @@ real transport.
 | SC-004 (FR-017, 033) | `Profundum_PresentationSchemaRevision` | same | listing equality, file set `r1`..`rN`; seeded missing and surplus file |
 | SC-036 (FR-016) | `Profundum_PresentationElementText` | same | bounds and forbidden-text search over 275 elements; one seeded hit per rule |
 | SC-005 (FR-029, 032 to 034) | `Profundum_PresentationErrors` | `presentation_errors_test.cpp` | `checkErrors`; the spec's code table and all seven precedence pairs with the spec's own elements, each with its control request; state unchanged after each |
-| SC-032 (FR-053) | `Profundum_PresentationBounds` | same | `checkBounds`, with the tag numbers, class names and labels of SC-032 as `forbiddenText` |
+| SC-032 (FR-053) | `Profundum_PresentationBounds` | same | `checkBounds`, with the tag numbers, class names and labels of SC-032 as `forbiddenText`; the three titles that SC-032 exempts in the schema document as `forbiddenOutsideSchema` |
 | SC-006 (FR-020, 023, 024) | `Profundum_PresentationTabSelection` | `presentation_tabs_test.cpp` | six combinations; four departures by host and by user; exact event order |
 | SC-007 (FR-028) | `Profundum_PresentationHighlightRects` | `presentation_highlight_test.cpp` | 147 elements in groups of 8; each group stays shown through 5 zoom steps × 3 scales, so "follows without a new request" is what is measured; 0.01 units, 0.05 px |
 | SC-008 (FR-029) | `Profundum_PresentationHighlightLifecycle` | same | test clock; overlay count in the frame |
@@ -826,7 +826,7 @@ real transport.
 | SC-041 (FR-059) | `Profundum_PresentationLook` | same | `makeMenuTheme`: all seven colour fields and the font, one by one, against the editor description. Offscreen render: the open menu's background and its selected row show that this theme is the installed one; tooltip pixels; within 8 of 255 |
 | SC-012 (FR-019, 021, 036, 037) | `Profundum_PresentationStateAndEvents` | `presentation_state_test.cpp` | `checkStateEqualsViews`, `checkEventRules`; scripted sequence; reported state equals the oracle; exact event list |
 | SC-013 (FR-022, 031) | `Profundum_PresentationResetAndRestore` | same | 23 start states; six restores in the same and in a new editor |
-| SC-014 (FR-035) | `Profundum_PresentationOperations` | same | the 257th operation, 256 records, identifiers that rise over two editors and over `reinitialize()` (PD14). Waiting events (PD17): 300 mutating requests without an editor each fail in their response; the first tick of the next editor sends exactly the last 256 terminal events, in order, before any other event; after `terminate` none is sent |
+| SC-014 (FR-035) | `Profundum_PresentationOperations` | same | the 257th operation, 256 records, identifiers that rise over two editors and over `reinitialize()` (PD14). Waiting events (PD17): 300 mutating requests without an editor each fail in their response; the first tick of the next editor sends all 300 terminal events, in order, before any other event; after `terminate` none is sent |
 | SC-031 (FR-034) | `Profundum_PresentationSetState` | same | one section per rule, every result compared |
 | SC-035 (FR-054) | `Profundum_PresentationSchemaChanged` | same | `raiseSchemaGeneration` through the test access; the raw event document. That no product code calls it: source check in SC-030 |
 | SC-015 (FR-042, 044, 045, 052) | `Profundum_PresentationLifecycle` | `presentation_lifecycle_test.cpp` | `checkLifecycle`; the five-point table; both `terminate` paths. After `terminate` with the editor open, `onOperationEnded` has reported the open operation exactly once, `cancelled` / `operation_cancelled` / `editor_closed`. An operation that is dropped without being resolved is therefore red |
@@ -1076,9 +1076,10 @@ reason `gen-screenshots.js` always gets `--no-build`: the lane has built `profun
 - **PD16.** The SDK's right-click menu, which carries the editor's zoom menu, is drawn in the frame in the ON build too. It is
   the third ON-only editor behaviour, beside DS5 and DS7. VSTGUI has one theme per frame, so it cannot be left out. It has no
   element, and the API neither reports nor closes it. The plugin's `CLAUDE.md` and the spec name it (§3.12).
-- **PD17.** Terminal events that wait are bounded by the 256 kept records (§3.4). Only when more than 256 operations end
-  between two ticks does an event go missing, together with its record; the failure itself was already in the response. The
-  contract's rule 5 names no such exception, but its record limit gives the bound, and an unbounded list is worse.
+- **PD17.** Every terminal event that waits is sent, also when more than 256 operations end between two ticks (§3.4). The
+  contract's rule 5 names no exception for them, and its limit of 256 is on the records only. The list grows by one
+  identifier, status and error per ended request until the next tick. (Changed after the compliance review: the first
+  version dropped an event together with its record.)
 - **PD18.** Every run of `profundum_tests` and every load of the bundle gets a redirected, seeded profile from outside (§6 item
   2). The existing cases stay as they are.
 

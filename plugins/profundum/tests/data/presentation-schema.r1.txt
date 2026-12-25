@@ -1,0 +1,2201 @@
+schemaRevision 1
+[page.main]
+type tab
+label MAIN
+parent -
+actions select highlight clear_highlight
+related -
+default selected
+description The playing surface: THE MASS (the live harmonic display, six large knobs and the macros), THE ANCHOR and BASS MORPH. The header above it, with Voice Mode and the GLIDE knob, is shown on every page.
+[page.advanced]
+type tab
+label ADVANCED
+parent -
+actions select highlight clear_highlight
+related -
+default not_selected
+description Every parameter, in three tabs: SECTIONS, MODULATION and SETTINGS. Its parameters are listed by those tabs.
+[page.sections]
+type tab
+label SECTIONS
+parent page.advanced
+actions select highlight clear_highlight
+related -
+default selected
+description The SECTIONS tab of the Advanced page: Core Spectrum, Excitation & Fold, Shape & Character, Mass, Sub Anchor, Stereo & Output, Pitch & Envelopes and Morph Behaviour.
+[page.modulation]
+type tab
+label MODULATION
+parent page.advanced
+actions select highlight clear_highlight
+related -
+default not_selected
+description The MODULATION tab of the Advanced page: the Motion source in full (SOURCE, CYCLE and ENV & DRIFT) and the nine Morph Modulation controls.
+[page.settings]
+type tab
+label SETTINGS
+parent page.advanced
+actions select highlight clear_highlight
+related -
+default not_selected
+description The SETTINGS tab of the Advanced page: the second zoom selector and a note about the harmonic displays. It holds no parameter.
+[section.header]
+type section
+label Header
+parent -
+actions highlight clear_highlight
+related -
+default -
+description Shown on every page: Voice Mode, the GLIDE knob, the PRESETS button, the MAIN / ADVANCED page switch and the zoom selector.
+[section.the_mass]
+type section
+label The Mass
+parent page.main
+actions highlight clear_highlight
+related -
+default -
+description The main playing controls: the live harmonic display, six large knobs, three macros and the Motion Source.
+[section.the_anchor]
+type section
+label The Anchor
+parent page.main
+actions highlight clear_highlight
+related -
+default -
+description The stable sub tone under the Mass: how loud it is, its waveform and how it takes part in the morph.
+[section.bass_morph]
+type section
+label Bass Morph
+parent page.main
+actions highlight clear_highlight
+related -
+default -
+description Two complete sounds, endpoint A and endpoint B, and the travel between them. Name, compare, copy and edit the endpoints here, and let a source move the morph.
+[section.core_spectrum]
+type section
+label Core Spectrum
+parent page.sections
+actions highlight clear_highlight
+related -
+default -
+description The harmonic recipe of the Mass: how its harmonics are balanced, stretched and turned, with a display of the result.
+[section.excitation_fold]
+type section
+label Excitation & Fold
+parent page.sections
+actions highlight clear_highlight
+related -
+default -
+description Adds grit and new harmonics: how hard the excitation is driven, how much of it is heard, and how far the waveform is folded.
+[section.shape_character]
+type section
+label Shape & Character
+parent page.sections
+actions highlight clear_highlight
+related -
+default -
+description The curve of the shaping stage, and the Character colouring stage with its type, amount and tone.
+[section.mass]
+type section
+label Mass
+parent page.sections
+actions highlight clear_highlight
+related -
+default -
+description How each note hits: the level of its start and of the body that follows, in the dynamics stage that the Mass knob also drives.
+[section.sub_anchor]
+type section
+label Sub Anchor
+parent page.sections
+actions highlight clear_highlight
+related -
+default -
+description The Anchor in full: its waveform and level, how it tracks the note, the Punch and Ghost settings, its feed into the fold and its part in the morph.
+[section.stereo_output]
+type section
+label Stereo & Output
+parent page.sections
+actions highlight clear_highlight
+related -
+default -
+description How wide the sound is, from which frequency upward and how the width moves, and the output: its gain, its ceiling and the number of voices.
+[section.pitch_envelopes]
+type section
+label Pitch & Envelopes
+parent page.sections
+actions highlight clear_highlight
+related -
+default -
+description The pitch drop at the start of a note, the amp envelope, and how notes follow each other: priority, legato, glide, memory and retrigger.
+[section.morph_behaviour]
+type section
+label Morph Behaviour
+parent page.sections
+actions highlight clear_highlight
+related -
+default -
+description How the morph behaves: the Anchor's part in it and how quickly the sound follows, with the Compare and Copy controls of Bass Morph again.
+[section.motion]
+type section
+label Motion
+parent page.modulation
+actions highlight clear_highlight
+related -
+default -
+description One modulation source per voice, aimed at one target: an envelope, a repeating cycle or a random drift, with its amount, timing and polarity.
+[section.morph_modulation]
+type section
+label Morph Modulation
+parent page.modulation
+actions highlight clear_highlight
+related -
+default -
+description What moves the morph by itself and how far: the source, its amount, and the settings of the morph envelope and the morph cycle.
+[header.global_voice_mode]
+type control
+label Voice Mode
+parent section.header
+actions highlight clear_highlight
+related global.voice_mode
+default -
+description Mono plays one note at a time, with glide and legato; Poly plays chords, with the voice count set by Polyphony. The MONO / POLY switch in the header, visible on every page.
+[header.note_portamento]
+type control
+label Portamento
+parent section.header
+actions highlight clear_highlight
+related note.portamento
+default -
+description The glide time between notes in Mono, 0 to 10 000 ms: the GLIDE knob in the header, visible on every page. Its readout's unit follows Glide Mode.
+[header.note_portamento_readout]
+type control
+label GLIDE Readout
+parent section.header
+actions highlight clear_highlight
+related note.portamento
+default -
+description Shows the glide time that the GLIDE knob sets. Its unit follows Glide Mode.
+[header.page_switch]
+type region
+label Page Switch
+parent section.header
+actions highlight clear_highlight
+related -
+default -
+description Switches the editor between the Main page and the Advanced page.
+[header.zoom]
+type region
+label Zoom
+parent section.header
+actions highlight clear_highlight
+related -
+default -
+description Makes the whole editor larger or smaller. The choice is remembered on this computer, not saved with the project.
+[header.preset_browser]
+type popup
+label Preset Browser
+parent section.header
+actions open close highlight clear_highlight
+related -
+default -
+description Finds and loads factory and user presets by category, and saves the current sound as a user preset.
+[the_mass.harmonic_display]
+type region
+label Harmonic Display
+parent section.the_mass
+actions highlight clear_highlight
+related -
+default -
+description Shows the measured harmonics of the sound you hear, with the Anchor in its own lane.
+[the_mass.core_depth]
+type control
+label Depth
+parent section.the_mass
+actions highlight clear_highlight
+related core.depth
+default -
+description Per endpoint: how steeply the harmonics fall away above the fundamental, 0 to 100 %. High keeps the energy in the fundamental and is rounder; low spreads it up through the harmonics and is richer.
+[the_mass.core_body]
+type control
+label Body
+parent section.the_mass
+actions highlight clear_highlight
+related core.body
+default -
+description Per endpoint: lifts the low harmonics (about 2 to 8) that carry the bass's body and make the note sound full, 0 to 100 %.
+[the_mass.core_edge]
+type control
+label Edge
+parent section.the_mass
+actions highlight clear_highlight
+related core.edge
+default -
+description Per endpoint: lifts the upper harmonics that give the bass its bite, 0 to 100 %.
+[the_mass.fold_amount]
+type control
+label Harmonic Fold
+parent section.the_mass
+actions highlight clear_highlight
+related fold.amount
+default -
+description Per endpoint: folds the waveform back on itself to grow new harmonics, 0 to 100; 0 is clean. It is the FOLD knob of the Main page and appears in Core Spectrum and in Excitation & Fold; all three are the same parameter.
+[the_mass.macro_mass]
+type control
+label Mass
+parent section.the_mass
+actions highlight clear_highlight
+related macro.mass
+default -
+description Per endpoint: how heavy the note feels, 0 to 100: above 50 heavier, below 50 lighter, and 50 changes nothing. One knob moves the core Depth and Body, the transient length, the fold, the compression, the Anchor Level and an output trim together. A full sweep is smoothed over 40 ms; the mod wheel and channel pressure add to it while you play.
+[the_mass.drop_amount]
+type control
+label Drop Amount
+parent section.the_mass
+actions highlight clear_highlight
+related drop.amount
+default -
+description Per endpoint: how far the pitch falls into each note, 0 to 48 semitones: each note starts this many semitones above its pitch and falls onto it.
+[the_mass.macro_weight]
+type control
+label Weight
+parent section.the_mass
+actions highlight clear_highlight
+related macro.weight
+default -
+description A bipolar personality macro, neutral at 50 %. Toward 100 % it raises Depth, Body and Anchor Level (each by up to 56 %); toward 0 % it lowers them by the same amount. It offsets the sound the knobs describe and does not move the knobs.
+[the_mass.macro_dark_bright]
+type control
+label Dark/Bright
+parent section.the_mass
+actions highlight clear_highlight
+related macro.dark_bright
+default -
+description A bipolar personality macro, neutral at 50 %. Toward Bright it raises Edge and Spectral Shift (by up to 50 %) and Character Tone (by up to 30 %); toward Dark it lowers them by the same amount. It does not move the knobs.
+[the_mass.macro_clean_violent]
+type control
+label Clean/Violent
+parent section.the_mass
+actions highlight clear_highlight
+related macro.clean_violent
+default -
+description A bipolar personality macro, neutral at 50 %. Toward Violent it raises Excitation Mix, Excitation Drive and Character Amount (by up to 50 %) and Harmonic Fold (by up to 50); toward Clean it lowers them by the same amount. It does not move the knobs.
+[the_mass.motion_source]
+type control
+label Motion Source
+parent section.the_mass
+actions highlight clear_highlight
+related motion.source
+default -
+description Per endpoint: what moves the sound: Off, Env (an envelope), Cycle (a repeating cycle) or Drift (a random drift), one source per voice aimed at Motion Target. Nothing moves until Motion Amount is set away from 0. It is the MOTION selector of the Main page.
+[the_anchor.anchor_level]
+type control
+label Anchor Level
+parent section.the_anchor
+actions highlight clear_highlight
+related anchor.level
+default -
+description Per endpoint: how loud the stable sub tone under the Mass is, 0 to 100 %. Weight and Mass both reach it, so the balance between the two parts moves with them.
+[the_anchor.anchor_waveform]
+type popup
+label Anchor Waveform
+parent section.the_anchor
+actions open close highlight clear_highlight
+related anchor.waveform
+default -
+description Per endpoint: the shape of the sub tone: Sine, Triangle, Rounded Sine, Asymmetric Sine or Octave Down. It is the Main page's CHARACTER menu, not the Character colouring stage.
+[the_anchor.morph_anchor_mode]
+type control
+label Anchor Morph Mode
+parent section.the_anchor
+actions highlight clear_highlight
+related morph.anchor_mode
+default -
+description How the Anchor takes part in the morph. Hold keeps endpoint A's Anchor all the way to B; Blend moves it with the morph, like everything else; Yield keeps A's Anchor for most of the travel and hands over to B's late. It is the MORPH BEHAVIOUR menu of the Main page, and appears in Sub Anchor and Morph Behaviour.
+[bass_morph.endpoint_name_a]
+type region
+label Endpoint A Name
+parent section.bass_morph
+actions highlight clear_highlight
+related -
+default -
+description The name of endpoint A. It can be edited and is saved with the preset.
+[bass_morph.endpoint_name_b]
+type region
+label Endpoint B Name
+parent section.bass_morph
+actions highlight clear_highlight
+related -
+default -
+description The name of endpoint B. It can be edited and is saved with the preset.
+[bass_morph.endpoint_caption_a]
+type region
+label Endpoint A Caption
+parent section.bass_morph
+actions highlight clear_highlight
+related -
+default -
+description Describes how endpoint A sounds in three words: its shape, colour and force. It follows the endpoint's settings and is never stored.
+[bass_morph.endpoint_caption_b]
+type region
+label Endpoint B Caption
+parent section.bass_morph
+actions highlight clear_highlight
+related -
+default -
+description Describes how endpoint B sounds in three words: its shape, colour and force. It follows the endpoint's settings and is never stored.
+[bass_morph.macro_morph_position]
+type control
+label Morph Position
+parent section.bass_morph
+actions highlight clear_highlight
+related macro.morph_position
+default -
+description Moves the sound from endpoint A (0 %) to endpoint B (100 %). Continuous values move smoothly; stepped values change over once, near the middle of the travel. Morph Ramp Time sets how quickly the sound follows a change, and Morph Modulation can move it without changing the saved value.
+[bass_morph.macro_morph_position_readout]
+type control
+label Morph Position Readout
+parent section.bass_morph
+actions highlight clear_highlight
+related macro.morph_position
+default -
+description Shows Morph Position as it is set, from 0 % for endpoint A to 100 % for endpoint B.
+[bass_morph.compare]
+type region
+label Compare
+parent section.bass_morph
+actions highlight clear_highlight
+related -
+default -
+description Plays endpoint A alone, the morph, or endpoint B alone. Choosing A or B also switches Edit Target to that side.
+[bass_morph.copy_a_to_b]
+type region
+label Copy A → B
+parent section.bass_morph
+actions highlight clear_highlight
+related -
+default -
+description Copies endpoint A's sound onto endpoint B. The name is not copied.
+[bass_morph.copy_b_to_a]
+type region
+label Copy B → A
+parent section.bass_morph
+actions highlight clear_highlight
+related -
+default -
+description Copies endpoint B's sound onto endpoint A. The name is not copied.
+[bass_morph.morph_edit_target]
+type control
+label Edit Target
+parent section.bass_morph
+actions highlight clear_highlight
+related morph.edit_target
+default -
+description Which endpoint, A or B, the sound parameters show and write. Switching it never changes the sound. Host automation of a sound parameter writes the endpoint Edit Target selects at playback. Edit Target is not automatable and is saved with the project; COMPARE A or B also switches it to that side.
+[bass_morph.morph_mod_source]
+type popup
+label Morph Mod Source
+parent section.bass_morph
+actions open close highlight clear_highlight
+related morph.mod_source
+default -
+description What moves the morph by itself: Off, Envelope, Cycle, Velocity or Mod Wheel. One source shared by every voice; it moves Morph Position without changing the saved value. With Mod Wheel and a non-zero Morph Mod Amount the wheel moves the morph and stops pushing Mass. Also MORPH MOD on the Main page.
+[bass_morph.morph_mod_amount]
+type control
+label Morph Mod Amount
+parent section.bass_morph
+actions highlight clear_highlight
+related morph.mod_amount
+default -
+description How far and in which direction the source moves the morph, -100 to +100 %: the morph travels toward Morph Position plus Amount times the source, held inside 0 to 100 %. A positive Amount pushes toward B, a negative one pulls back toward A. Also MORPH MOD on the Main page.
+[bass_morph.morph_mod_amount_readout]
+type control
+label Morph Mod Amount Readout
+parent section.bass_morph
+actions highlight clear_highlight
+related morph.mod_amount
+default -
+description Shows how far and in which direction the source moves the morph, as Morph Mod Amount is set.
+[advanced.tab_switch]
+type region
+label Advanced Tabs
+parent page.advanced
+actions highlight clear_highlight
+related -
+default -
+description Switches the Advanced page between its SECTIONS, MODULATION and SETTINGS tabs.
+[core_spectrum.harmonic_display]
+type region
+label Harmonic Display
+parent section.core_spectrum
+actions highlight clear_highlight
+related -
+default -
+description Shows the measured harmonics of the sounding note after Fold and Character and before the amp envelope, with the morph, the macros and Motion included.
+[core_spectrum.core_depth]
+type control
+label Depth
+parent section.core_spectrum
+actions highlight clear_highlight
+related core.depth
+default -
+description Per endpoint: how steeply the harmonics fall away above the fundamental, 0 to 100 %. High keeps the energy in the fundamental and is rounder; low spreads it up through the harmonics and is richer.
+[core_spectrum.core_body]
+type control
+label Body
+parent section.core_spectrum
+actions highlight clear_highlight
+related core.body
+default -
+description Per endpoint: lifts the low harmonics (about 2 to 8) that carry the bass's body and make the note sound full, 0 to 100 %.
+[core_spectrum.core_body_curvature]
+type control
+label Body Curvature
+parent section.core_spectrum
+actions highlight clear_highlight
+related core.body_curvature
+default -
+description Per endpoint: narrows or broadens the region Body lifts, 0 to 100 %.
+[core_spectrum.core_body_emphasis]
+type control
+label Body Emphasis
+parent section.core_spectrum
+actions highlight clear_highlight
+related core.body_emphasis
+default -
+description Per endpoint: at 0 % all harmonics sound; toward -100 % the even harmonics fade for a hollower tone.
+[core_spectrum.core_edge]
+type control
+label Edge
+parent section.core_spectrum
+actions highlight clear_highlight
+related core.edge
+default -
+description Per endpoint: lifts the upper harmonics that give the bass its bite, 0 to 100 %.
+[core_spectrum.core_shift]
+type control
+label Spectral Shift
+parent section.core_spectrum
+actions highlight clear_highlight
+related core.shift
+default -
+description Per endpoint: moves the Body and Edge regions down (darker) or up (brighter) together, -100 to +100 %; the centre is no change.
+[core_spectrum.core_stiffness]
+type control
+label Stiffness
+parent section.core_spectrum
+actions highlight clear_highlight
+related core.stiffness
+default -
+description Per endpoint: bends the upper harmonics sharp of the harmonic series, as a stiff string or a metal bar does, for a metallic, bell-edged bass. Higher notes are stiffer, as on a piano; 0 keeps the exact series.
+[core_spectrum.core_phase]
+type control
+label Phase
+parent section.core_spectrum
+actions highlight clear_highlight
+related core.phase
+default -
+description Per endpoint: turns the upper harmonics against the fundamental. The clean tone hardly changes, but the waveform grows peakier, so Harmonic Fold and Character bite harder. 0 is the smoothest; a change on a held note glides over at most 100 ms.
+[core_spectrum.fold_amount]
+type control
+label Harmonic Fold
+parent section.core_spectrum
+actions highlight clear_highlight
+related fold.amount
+default -
+description Per endpoint: folds the waveform back on itself to grow new harmonics, 0 to 100; 0 is clean. It is the FOLD knob of the Main page and appears in Core Spectrum and in Excitation & Fold; all three are the same parameter.
+[core_spectrum.macro_tight_loose]
+type control
+label Tight/Loose
+parent section.core_spectrum
+actions highlight clear_highlight
+related macro.tight_loose
+default -
+description The fourth personality macro, neutral at 50 %, in the Core Spectrum section. Toward Tight: shorter attack, decay and release, a harder transient and more compression; toward Loose the reverse. At 100 % the amp times are multiplied by 32 and Transient Attack is lowered by 15 dB.
+[excitation_fold.core_excitation_drive]
+type control
+label Excitation Drive
+parent section.excitation_fold
+actions highlight clear_highlight
+related core.excitation_drive
+default -
+description Per endpoint: how hard the excitation stage is driven, 0 to 100 %.
+[excitation_fold.core_excitation_mix]
+type control
+label Excitation Mix
+parent section.excitation_fold
+actions highlight clear_highlight
+related core.excitation_mix
+default -
+description Per endpoint: blends the driven excitation into the clean tone, 0 to 100 %; 0 is clean.
+[excitation_fold.core_excitation_asymmetry]
+type control
+label Excitation Asymmetry
+parent section.excitation_fold
+actions highlight clear_highlight
+related core.excitation_asymmetry
+default -
+description Per endpoint: biases the drive for uneven, even-harmonic grit, 0 to 100 %.
+[excitation_fold.fold_amount]
+type control
+label Harmonic Fold
+parent section.excitation_fold
+actions highlight clear_highlight
+related fold.amount
+default -
+description Per endpoint: folds the waveform back on itself to grow new harmonics, 0 to 100; 0 is clean. It is the FOLD knob of the Main page and appears in Core Spectrum and in Excitation & Fold; all three are the same parameter.
+[shape_character.fold_shape]
+type control
+label Shape
+parent section.shape_character
+actions highlight clear_highlight
+related fold.shape
+default -
+description Per endpoint: morphs the curve of the shaping stage, 0 to 100 %.
+[shape_character.character_type]
+type popup
+label Character
+parent section.shape_character
+actions open close highlight clear_highlight
+related character.type
+default -
+description Per endpoint: the type of colouring stage: Tube, Wavefold, Rectify, Bite, Crush or Fracture. In the Wide image mode it adds a small offset between the two channels. It is not the Main page's CHARACTER menu, which is Anchor Waveform.
+[shape_character.character_amount]
+type control
+label Character Amount
+parent section.shape_character
+actions highlight clear_highlight
+related character.amount
+default -
+description Per endpoint: how much of the Character stage is heard, 0 to 100 %.
+[shape_character.character_tone]
+type control
+label Character Tone
+parent section.shape_character
+actions highlight clear_highlight
+related character.tone
+default -
+description Per endpoint: darkens or brightens the Character stage, 0 to 100 %.
+[mass.dynamics_transient_attack]
+type control
+label Transient Attack
+parent section.mass
+actions highlight clear_highlight
+related dynamics.transient_attack
+default -
+description Per endpoint: boosts or softens the start of each note, -12 to +12 dB, in the dynamics stage that Mass also drives.
+[mass.dynamics_transient_sustain]
+type control
+label Transient Sustain
+parent section.mass
+actions highlight clear_highlight
+related dynamics.transient_sustain
+default -
+description Per endpoint: boosts or softens the body that follows the start of each note, -12 to +12 dB, in the dynamics stage that Mass also drives.
+[sub_anchor.anchor_waveform]
+type popup
+label Anchor Waveform
+parent section.sub_anchor
+actions open close highlight clear_highlight
+related anchor.waveform
+default -
+description Per endpoint: the shape of the sub tone: Sine, Triangle, Rounded Sine, Asymmetric Sine or Octave Down. It is the Main page's CHARACTER menu, not the Character colouring stage.
+[sub_anchor.anchor_level]
+type control
+label Anchor Level
+parent section.sub_anchor
+actions highlight clear_highlight
+related anchor.level
+default -
+description Per endpoint: how loud the stable sub tone under the Mass is, 0 to 100 %. Weight and Mass both reach it, so the balance between the two parts moves with them.
+[sub_anchor.anchor_fold_feed]
+type control
+label Anchor Fold Feed
+parent section.sub_anchor
+actions highlight clear_highlight
+related anchor.fold_feed
+default -
+description Per endpoint: sends the sub tone into Harmonic Fold, the one route by which the Anchor reaches a nonlinear stage. At 0 the fold never touches the Anchor; turned up, the sub tone itself is folded with the Mass.
+[sub_anchor.anchor_mode]
+type control
+label Anchor Mode
+parent section.sub_anchor
+actions highlight clear_highlight
+related anchor.mode
+default -
+description Per endpoint: how the sub tone tracks the note. Lock holds it steady on the played pitch; Follow tracks the Mass's pitch, so the Drop and the glide move it too; Punch adds Punch Boost to the start of each note for Punch Time; Ghost dips it at the start of each note for Ghost Time, a kick-like thump.
+[sub_anchor.anchor_punch_boost]
+type control
+label Punch Boost
+parent section.sub_anchor
+actions highlight clear_highlight
+related anchor.punch_boost
+default -
+description Per endpoint: extra sub level at the note start in Punch mode, 0 to 12 dB.
+[sub_anchor.anchor_punch_time]
+type control
+label Punch Time
+parent section.sub_anchor
+actions highlight clear_highlight
+related anchor.punch_time
+default -
+description Per endpoint: how long the Punch boost lasts, 5 to 250 ms.
+[sub_anchor.anchor_ghost_time]
+type control
+label Ghost Time
+parent section.sub_anchor
+actions highlight clear_highlight
+related anchor.ghost_time
+default -
+description Per endpoint: the timing of the dip in Ghost mode, 1 to 100 ms.
+[sub_anchor.morph_anchor_mode]
+type control
+label Anchor Morph Mode
+parent section.sub_anchor
+actions highlight clear_highlight
+related morph.anchor_mode
+default -
+description How the Anchor takes part in the morph. Hold keeps endpoint A's Anchor all the way to B; Blend moves it with the morph, like everything else; Yield keeps A's Anchor for most of the travel and hands over to B's late. It is the MORPH BEHAVIOUR menu of the Main page, and appears in Sub Anchor and Morph Behaviour.
+[stereo_output.field_image_mode]
+type control
+label Image Mode
+parent section.stereo_output
+actions highlight clear_highlight
+related field.image_mode
+default -
+description Per endpoint: Solid is mono, Spread widens above the crossover, Wide also adds the Character offsets. In every mode the band below the crossover stays centred and the Anchor is identical in both channels.
+[stereo_output.spread_curve]
+type region
+label Spread Curve
+parent section.stereo_output
+actions highlight clear_highlight
+related -
+default -
+description Shows how wide each frequency is for the endpoint being edited, from mono to fully wide. Field Motion is not drawn.
+[stereo_output.field_spread]
+type control
+label Spread
+parent section.stereo_output
+actions highlight clear_highlight
+related field.spread
+default -
+description Per endpoint: the overall stereo width above the crossover, 0 to 100 %.
+[stereo_output.field_gravity]
+type control
+label Gravity
+parent section.stereo_output
+actions highlight clear_highlight
+related field.gravity
+default -
+description Per endpoint: how far below the crossover the width begins, 0 to 100 %. At 0 the width reaches lowest.
+[stereo_output.field_crossover]
+type control
+label Crossover
+parent section.stereo_output
+actions highlight clear_highlight
+related field.crossover
+default -
+description Per endpoint: the frequency below which the bass stays centred, 60 to 250 Hz.
+[stereo_output.field_curve]
+type control
+label Curve
+parent section.stereo_output
+actions highlight clear_highlight
+related field.curve
+default -
+description Per endpoint: how quickly the width rises between the low and high knees, 0 to 100 %.
+[stereo_output.field_motion_depth]
+type control
+label Field Motion Depth
+parent section.stereo_output
+actions highlight clear_highlight
+related field.motion_depth
+default -
+description Per endpoint: how much the width moves over time, 0 to 100 %.
+[stereo_output.field_motion_rate]
+type control
+label Field Motion Rate
+parent section.stereo_output
+actions highlight clear_highlight
+related field.motion_rate
+default -
+description Per endpoint: the speed of the width movement, 0 to 100 %.
+[stereo_output.field_motion_source]
+type control
+label Field Motion Source
+parent section.stereo_output
+actions highlight clear_highlight
+related field.motion_source
+default -
+description Per endpoint: what moves the width: Drift wanders, Cycle repeats.
+[stereo_output.field_sync]
+type control
+label Field Sync
+parent section.stereo_output
+actions highlight clear_highlight
+related field.sync
+default -
+description Per endpoint: Off or On. On locks the width movement to the host tempo.
+[stereo_output.field_sync_rate]
+type popup
+label Field Sync Rate
+parent section.stereo_output
+actions open close highlight clear_highlight
+related field.sync_rate
+default -
+description Per endpoint: the note value of the synced width movement. Synced rates above 1 Hz fold into 0.5 to 1 Hz.
+[stereo_output.global_output_gain]
+type control
+label Output Gain
+parent section.stereo_output
+actions highlight clear_highlight
+related global.output_gain
+default -
+description The final output level, from -inf to 0 dB, applied after the true-peak limiter at Output Ceiling.
+[stereo_output.global_polyphony]
+type popup
+label Polyphony
+parent section.stereo_output
+actions open close highlight clear_highlight
+related global.polyphony
+default -
+description How many notes can sound at once in Poly, 1 to 8. It is the CPU lever in Poly; Mono costs one voice.
+[stereo_output.global_output_ceiling]
+type control
+label Output Ceiling
+parent section.stereo_output
+actions highlight clear_highlight
+related global.output_ceiling
+default -
+description The highest true-peak level the output reaches, -12 to 0 dBTP. The output always ends in a true-peak limiter at this ceiling.
+[pitch_envelopes.drop_amount]
+type control
+label Drop Amount
+parent section.pitch_envelopes
+actions highlight clear_highlight
+related drop.amount
+default -
+description Per endpoint: how far the pitch falls into each note, 0 to 48 semitones: each note starts this many semitones above its pitch and falls onto it.
+[pitch_envelopes.drop_time]
+type control
+label Drop Time
+parent section.pitch_envelopes
+actions highlight clear_highlight
+related drop.time
+default -
+description Per endpoint: how long the pitch drop takes, 1 to 4000 ms.
+[pitch_envelopes.drop_shape]
+type control
+label Drop Shape
+parent section.pitch_envelopes
+actions highlight clear_highlight
+related drop.shape
+default -
+description Per endpoint: the curve of the pitch drop, 0 to 100 %.
+[pitch_envelopes.drop_rebound]
+type control
+label Drop Rebound
+parent section.pitch_envelopes
+actions highlight clear_highlight
+related drop.rebound
+default -
+description Per endpoint: how much the pitch overshoots and settles at the end of the drop, 0 to 100 %.
+[pitch_envelopes.amp_envelope_display]
+type control
+label Amp Envelope
+parent section.pitch_envelopes
+actions highlight clear_highlight
+related amp.attack amp.decay amp.sustain amp.release amp.attack_curve amp.decay_curve amp.release_curve
+default -
+description Draws the amp envelope with its three curves. Drag its points to set Attack, Decay, Sustain and Release.
+[pitch_envelopes.amp_attack]
+type control
+label Attack
+parent section.pitch_envelopes
+actions highlight clear_highlight
+related amp.attack
+default -
+description Per endpoint: the amp envelope's time to full level, 0.1 to 10 000 ms. The amp envelope is one per voice and shapes the Mass and the Anchor together.
+[pitch_envelopes.amp_decay]
+type control
+label Decay
+parent section.pitch_envelopes
+actions highlight clear_highlight
+related amp.decay
+default -
+description Per endpoint: the amp envelope's time to fall to the Sustain level, 0.1 to 10 000 ms.
+[pitch_envelopes.amp_sustain]
+type control
+label Sustain
+parent section.pitch_envelopes
+actions highlight clear_highlight
+related amp.sustain
+default -
+description Per endpoint: the level the amp envelope holds while the key is down, 0 to 100 %.
+[pitch_envelopes.amp_release]
+type control
+label Release
+parent section.pitch_envelopes
+actions highlight clear_highlight
+related amp.release
+default -
+description Per endpoint: the amp envelope's time to silence after the key is released, 0.1 to 10 000 ms. The reported tail follows the longer of the two endpoints' Release.
+[pitch_envelopes.amp_attack_curve]
+type control
+label Attack Curve
+parent section.pitch_envelopes
+actions highlight clear_highlight
+related amp.attack_curve
+default -
+description Per endpoint: bends the attack segment of the amp envelope, -100 to +100 %.
+[pitch_envelopes.amp_decay_curve]
+type control
+label Decay Curve
+parent section.pitch_envelopes
+actions highlight clear_highlight
+related amp.decay_curve
+default -
+description Per endpoint: bends the decay segment of the amp envelope, -100 to +100 %.
+[pitch_envelopes.amp_release_curve]
+type control
+label Release Curve
+parent section.pitch_envelopes
+actions highlight clear_highlight
+related amp.release_curve
+default -
+description Per endpoint: bends the release segment of the amp envelope, -100 to +100 %.
+[pitch_envelopes.note_pitch_bend_range]
+type control
+label Pitch Bend Range
+parent section.pitch_envelopes
+actions highlight clear_highlight
+related note.pitch_bend_range
+default -
+description The bend wheel range, 0 to 24 semitones.
+[pitch_envelopes.note_mono_priority]
+type control
+label Mono Priority
+parent section.pitch_envelopes
+actions highlight clear_highlight
+related note.mono_priority
+default -
+description Which held note sounds in Mono: Last, Low or High.
+[pitch_envelopes.note_legato]
+type control
+label Legato
+parent section.pitch_envelopes
+actions highlight clear_highlight
+related note.legato
+default -
+description Off or On. On lets overlapping notes glide without restarting the envelope.
+[pitch_envelopes.note_portamento]
+type control
+label Portamento
+parent section.pitch_envelopes
+actions highlight clear_highlight
+related note.portamento
+default -
+description The glide time between notes in Mono, 0 to 10 000 ms: the GLIDE knob in the header, visible on every page. Its readout's unit follows Glide Mode.
+[pitch_envelopes.note_portamento_mode]
+type control
+label Portamento Mode
+parent section.pitch_envelopes
+actions highlight clear_highlight
+related note.portamento_mode
+default -
+description Always glides on every note; Legato Only glides only between overlapping notes.
+[pitch_envelopes.note_glide_mode]
+type control
+label Glide Mode
+parent section.pitch_envelopes
+actions highlight clear_highlight
+related note.glide_mode
+default -
+description How the glide is timed: Constant Time, Constant Rate or Quantized. The GLIDE readout's unit follows it.
+[pitch_envelopes.note_memory]
+type popup
+label Note Memory
+parent section.pitch_envelopes
+actions open close highlight clear_highlight
+related note.memory
+default -
+description What carries over from one note to the next in Mono. Always Retrigger restarts the note from the start every time; Legato carries the phase on across overlapping notes; Envelope Retrigger restarts the envelope but not the oscillator; Oscillator Continuous lets the oscillator run on through every note.
+[pitch_envelopes.note_retrigger]
+type control
+label Note Retrigger
+parent section.pitch_envelopes
+actions highlight clear_highlight
+related note.retrigger
+default -
+description Reset restarts the note's movement; Continue carries it on.
+[morph_behaviour.morph_anchor_mode]
+type control
+label Anchor Morph Mode
+parent section.morph_behaviour
+actions highlight clear_highlight
+related morph.anchor_mode
+default -
+description How the Anchor takes part in the morph. Hold keeps endpoint A's Anchor all the way to B; Blend moves it with the morph, like everything else; Yield keeps A's Anchor for most of the travel and hands over to B's late. It is the MORPH BEHAVIOUR menu of the Main page, and appears in Sub Anchor and Morph Behaviour.
+[morph_behaviour.compare]
+type region
+label Compare
+parent section.morph_behaviour
+actions highlight clear_highlight
+related -
+default -
+description Plays endpoint A alone, the morph, or endpoint B alone. Choosing A or B also switches Edit Target to that side.
+[morph_behaviour.morph_ramp_time]
+type control
+label Morph Ramp Time
+parent section.morph_behaviour
+actions highlight clear_highlight
+related morph.ramp_time
+default -
+description How quickly the sound follows a change of Morph Position, 5 to 2000 ms, including the movement of Morph Modulation: a full A-to-B move takes at least this long.
+[morph_behaviour.copy_a_to_b]
+type region
+label Copy A → B
+parent section.morph_behaviour
+actions highlight clear_highlight
+related -
+default -
+description Copies endpoint A's sound onto endpoint B. The name is not copied.
+[morph_behaviour.copy_b_to_a]
+type region
+label Copy B → A
+parent section.morph_behaviour
+actions highlight clear_highlight
+related -
+default -
+description Copies endpoint B's sound onto endpoint A. The name is not copied.
+[motion.motion_source]
+type control
+label Motion Source
+parent section.motion
+actions highlight clear_highlight
+related motion.source
+default -
+description Per endpoint: what moves the sound: Off, Env (an envelope), Cycle (a repeating cycle) or Drift (a random drift), one source per voice aimed at Motion Target. Nothing moves until Motion Amount is set away from 0. It is the MOTION selector of the Main page.
+[motion.motion_target]
+type popup
+label Motion Target
+parent section.motion
+actions open close highlight clear_highlight
+related motion.target
+default -
+description Per endpoint: what Motion moves: Mass, Depth, Body, Edge or Shift.
+[motion.motion_amount]
+type control
+label Motion Amount
+parent section.motion
+actions highlight clear_highlight
+related motion.amount
+default -
+description Per endpoint: how far and in which direction Motion moves its target, -100 to +100 %. At 0 Motion does nothing, whatever the source.
+[motion.motion_depth]
+type control
+label Motion Depth
+parent section.motion
+actions highlight clear_highlight
+related motion.depth
+default -
+description Per endpoint: the overall Motion depth, 0 to 100 %.
+[motion.motion_cycle_rate]
+type control
+label Cycle Rate
+parent section.motion
+actions highlight clear_highlight
+related motion.cycle_rate
+default -
+description Per endpoint: the speed of the Cycle source, 0.01 to 20 Hz.
+[motion.motion_cycle_phase]
+type control
+label Cycle Phase
+parent section.motion
+actions highlight clear_highlight
+related motion.cycle_phase
+default -
+description Per endpoint: the start phase of the Cycle, 0 to 360 degrees.
+[motion.motion_cycle_shape]
+type popup
+label Cycle Shape
+parent section.motion
+actions open close highlight clear_highlight
+related motion.cycle_shape
+default -
+description Per endpoint: the waveform of the Cycle source: Sine, Triangle, Sawtooth, Square, S&H or Smooth Random.
+[motion.motion_cycle_sync]
+type control
+label Cycle Sync
+parent section.motion
+actions highlight clear_highlight
+related motion.cycle_sync
+default -
+description Per endpoint: Off or On. On locks the Cycle to the host tempo.
+[motion.motion_cycle_sync_rate]
+type popup
+label Cycle Sync Rate
+parent section.motion
+actions open close highlight clear_highlight
+related motion.cycle_sync_rate
+default -
+description Per endpoint: the note value of the synced Cycle.
+[motion.motion_cycle_retrigger]
+type control
+label Cycle Retrigger
+parent section.motion
+actions highlight clear_highlight
+related motion.cycle_retrigger
+default -
+description Per endpoint: Off or On. On restarts the Cycle on each note.
+[motion.motion_cycle_fade_in]
+type control
+label Cycle Fade-In
+parent section.motion
+actions highlight clear_highlight
+related motion.cycle_fade_in
+default -
+description Per endpoint: the time for the Cycle to reach full depth, 0 to 5000 ms.
+[motion.motion_polarity]
+type control
+label Motion Polarity
+parent section.motion
+actions highlight clear_highlight
+related motion.polarity
+default -
+description Per endpoint: Bipolar or Unipolar. A Bipolar Env rests at minus the amount between notes; a Unipolar one rests at the set value.
+[motion.motion_env_attack]
+type control
+label Env Attack
+parent section.motion
+actions highlight clear_highlight
+related motion.env_attack
+default -
+description Per endpoint: the rise time of the Env source, 0.1 to 10 000 ms.
+[motion.motion_env_decay]
+type control
+label Env Decay
+parent section.motion
+actions highlight clear_highlight
+related motion.env_decay
+default -
+description Per endpoint: the fall time of the Env source, 0.1 to 10 000 ms.
+[motion.motion_drift_smoothness]
+type control
+label Drift Smoothness
+parent section.motion
+actions highlight clear_highlight
+related motion.drift_smoothness
+default -
+description Per endpoint: how smoothly the Drift source wanders, 0 to 100 %.
+[morph_modulation.morph_mod_source]
+type popup
+label Morph Mod Source
+parent section.morph_modulation
+actions open close highlight clear_highlight
+related morph.mod_source
+default -
+description What moves the morph by itself: Off, Envelope, Cycle, Velocity or Mod Wheel. One source shared by every voice; it moves Morph Position without changing the saved value. With Mod Wheel and a non-zero Morph Mod Amount the wheel moves the morph and stops pushing Mass. Also MORPH MOD on the Main page.
+[morph_modulation.morph_mod_amount]
+type control
+label Morph Mod Amount
+parent section.morph_modulation
+actions highlight clear_highlight
+related morph.mod_amount
+default -
+description How far and in which direction the source moves the morph, -100 to +100 %: the morph travels toward Morph Position plus Amount times the source, held inside 0 to 100 %. A positive Amount pushes toward B, a negative one pulls back toward A. Also MORPH MOD on the Main page.
+[morph_modulation.morph_mod_attack]
+type control
+label Morph Env Attack
+parent section.morph_modulation
+actions highlight clear_highlight
+related morph.mod_attack
+default -
+description The rise time of the morph envelope after each note starts, 0.1 to 10 000 ms. The envelope restarts from 0 on every note-on the instrument accepts and has no release.
+[morph_modulation.morph_mod_decay]
+type control
+label Morph Env Decay
+parent section.morph_modulation
+actions highlight clear_highlight
+related morph.mod_decay
+default -
+description The fall time of the morph envelope, 0.1 to 10 000 ms, for a full 100 % to 0 % fall; it stops early at the Sustain level.
+[morph_modulation.morph_mod_sustain]
+type control
+label Morph Env Sustain
+parent section.morph_modulation
+actions highlight clear_highlight
+related morph.mod_sustain
+default -
+description The level the morph envelope rests at until the next note, 0 to 100 %.
+[morph_modulation.morph_mod_cycle_shape]
+type popup
+label Morph Cycle Shape
+parent section.morph_modulation
+actions open close highlight clear_highlight
+related morph.mod_cycle_shape
+default -
+description The waveform of the morph Cycle: Sine, Triangle, Sawtooth, Square, S&H or Smooth Random. The morph Cycle is free-running: no note restarts it.
+[morph_modulation.morph_mod_cycle_rate]
+type control
+label Morph Cycle Rate
+parent section.morph_modulation
+actions highlight clear_highlight
+related morph.mod_cycle_rate
+default -
+description The speed of the morph Cycle when Morph Cycle Sync is Off, 0.01 to 20 Hz.
+[morph_modulation.morph_mod_cycle_sync]
+type control
+label Morph Cycle Sync
+parent section.morph_modulation
+actions highlight clear_highlight
+related morph.mod_cycle_sync
+default -
+description Off or On. On locks the morph Cycle to the host tempo at Morph Cycle Sync Rate, and Morph Cycle Rate is not used.
+[morph_modulation.morph_mod_cycle_sync_rate]
+type popup
+label Morph Cycle Sync Rate
+parent section.morph_modulation
+actions open close highlight clear_highlight
+related morph.mod_cycle_sync_rate
+default -
+description The note value of one synced morph Cycle, 1/64T to 4/1D.
+[settings.zoom]
+type region
+label Zoom
+parent page.settings
+actions highlight clear_highlight
+related -
+default -
+description Makes the whole editor larger or smaller. The choice is remembered on this computer, not saved with the project.
+[settings.update_check]
+type region
+label Check for Updates
+parent page.settings
+actions highlight clear_highlight
+related -
+default -
+description Checks online for a newer version of Profundum. The editor also checks once a day when it opens.
+[header.global_voice_mode.tooltip]
+type tooltip
+label Voice Mode tooltip
+parent header.global_voice_mode
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Voice Mode.
+[header.note_portamento.tooltip]
+type tooltip
+label Portamento tooltip
+parent header.note_portamento
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Portamento.
+[header.note_portamento_readout.tooltip]
+type tooltip
+label GLIDE Readout tooltip
+parent header.note_portamento_readout
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for GLIDE Readout.
+[header.page_switch.tooltip]
+type tooltip
+label Page Switch tooltip
+parent header.page_switch
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Page Switch.
+[header.zoom.tooltip]
+type tooltip
+label Zoom tooltip
+parent header.zoom
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Zoom.
+[header.preset_browser.tooltip]
+type tooltip
+label Preset Browser tooltip
+parent header.preset_browser
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Preset Browser.
+[the_mass.harmonic_display.tooltip]
+type tooltip
+label Harmonic Display tooltip
+parent the_mass.harmonic_display
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Harmonic Display.
+[the_mass.core_depth.tooltip]
+type tooltip
+label Depth tooltip
+parent the_mass.core_depth
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Depth.
+[the_mass.core_body.tooltip]
+type tooltip
+label Body tooltip
+parent the_mass.core_body
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Body.
+[the_mass.core_edge.tooltip]
+type tooltip
+label Edge tooltip
+parent the_mass.core_edge
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Edge.
+[the_mass.fold_amount.tooltip]
+type tooltip
+label Harmonic Fold tooltip
+parent the_mass.fold_amount
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Harmonic Fold.
+[the_mass.macro_mass.tooltip]
+type tooltip
+label Mass tooltip
+parent the_mass.macro_mass
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Mass.
+[the_mass.drop_amount.tooltip]
+type tooltip
+label Drop Amount tooltip
+parent the_mass.drop_amount
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Drop Amount.
+[the_mass.macro_weight.tooltip]
+type tooltip
+label Weight tooltip
+parent the_mass.macro_weight
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Weight.
+[the_mass.macro_dark_bright.tooltip]
+type tooltip
+label Dark/Bright tooltip
+parent the_mass.macro_dark_bright
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Dark/Bright.
+[the_mass.macro_clean_violent.tooltip]
+type tooltip
+label Clean/Violent tooltip
+parent the_mass.macro_clean_violent
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Clean/Violent.
+[the_mass.motion_source.tooltip]
+type tooltip
+label Motion Source tooltip
+parent the_mass.motion_source
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Motion Source.
+[the_anchor.anchor_level.tooltip]
+type tooltip
+label Anchor Level tooltip
+parent the_anchor.anchor_level
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Anchor Level.
+[the_anchor.anchor_waveform.tooltip]
+type tooltip
+label Anchor Waveform tooltip
+parent the_anchor.anchor_waveform
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Anchor Waveform.
+[the_anchor.morph_anchor_mode.tooltip]
+type tooltip
+label Anchor Morph Mode tooltip
+parent the_anchor.morph_anchor_mode
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Anchor Morph Mode.
+[bass_morph.endpoint_name_a.tooltip]
+type tooltip
+label Endpoint A Name tooltip
+parent bass_morph.endpoint_name_a
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Endpoint A Name.
+[bass_morph.endpoint_name_b.tooltip]
+type tooltip
+label Endpoint B Name tooltip
+parent bass_morph.endpoint_name_b
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Endpoint B Name.
+[bass_morph.endpoint_caption_a.tooltip]
+type tooltip
+label Endpoint A Caption tooltip
+parent bass_morph.endpoint_caption_a
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Endpoint A Caption.
+[bass_morph.endpoint_caption_b.tooltip]
+type tooltip
+label Endpoint B Caption tooltip
+parent bass_morph.endpoint_caption_b
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Endpoint B Caption.
+[bass_morph.macro_morph_position.tooltip]
+type tooltip
+label Morph Position tooltip
+parent bass_morph.macro_morph_position
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Position.
+[bass_morph.macro_morph_position_readout.tooltip]
+type tooltip
+label Morph Position Readout tooltip
+parent bass_morph.macro_morph_position_readout
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Position Readout.
+[bass_morph.compare.tooltip]
+type tooltip
+label Compare tooltip
+parent bass_morph.compare
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Compare.
+[bass_morph.copy_a_to_b.tooltip]
+type tooltip
+label Copy A → B tooltip
+parent bass_morph.copy_a_to_b
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Copy A → B.
+[bass_morph.copy_b_to_a.tooltip]
+type tooltip
+label Copy B → A tooltip
+parent bass_morph.copy_b_to_a
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Copy B → A.
+[bass_morph.morph_edit_target.tooltip]
+type tooltip
+label Edit Target tooltip
+parent bass_morph.morph_edit_target
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Edit Target.
+[bass_morph.morph_mod_source.tooltip]
+type tooltip
+label Morph Mod Source tooltip
+parent bass_morph.morph_mod_source
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Mod Source.
+[bass_morph.morph_mod_amount.tooltip]
+type tooltip
+label Morph Mod Amount tooltip
+parent bass_morph.morph_mod_amount
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Mod Amount.
+[bass_morph.morph_mod_amount_readout.tooltip]
+type tooltip
+label Morph Mod Amount Readout tooltip
+parent bass_morph.morph_mod_amount_readout
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Mod Amount Readout.
+[advanced.tab_switch.tooltip]
+type tooltip
+label Advanced Tabs tooltip
+parent advanced.tab_switch
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Advanced Tabs.
+[core_spectrum.harmonic_display.tooltip]
+type tooltip
+label Harmonic Display tooltip
+parent core_spectrum.harmonic_display
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Harmonic Display.
+[core_spectrum.core_depth.tooltip]
+type tooltip
+label Depth tooltip
+parent core_spectrum.core_depth
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Depth.
+[core_spectrum.core_body.tooltip]
+type tooltip
+label Body tooltip
+parent core_spectrum.core_body
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Body.
+[core_spectrum.core_body_curvature.tooltip]
+type tooltip
+label Body Curvature tooltip
+parent core_spectrum.core_body_curvature
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Body Curvature.
+[core_spectrum.core_body_emphasis.tooltip]
+type tooltip
+label Body Emphasis tooltip
+parent core_spectrum.core_body_emphasis
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Body Emphasis.
+[core_spectrum.core_edge.tooltip]
+type tooltip
+label Edge tooltip
+parent core_spectrum.core_edge
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Edge.
+[core_spectrum.core_shift.tooltip]
+type tooltip
+label Spectral Shift tooltip
+parent core_spectrum.core_shift
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Spectral Shift.
+[core_spectrum.core_stiffness.tooltip]
+type tooltip
+label Stiffness tooltip
+parent core_spectrum.core_stiffness
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Stiffness.
+[core_spectrum.core_phase.tooltip]
+type tooltip
+label Phase tooltip
+parent core_spectrum.core_phase
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Phase.
+[core_spectrum.fold_amount.tooltip]
+type tooltip
+label Harmonic Fold tooltip
+parent core_spectrum.fold_amount
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Harmonic Fold.
+[core_spectrum.macro_tight_loose.tooltip]
+type tooltip
+label Tight/Loose tooltip
+parent core_spectrum.macro_tight_loose
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Tight/Loose.
+[excitation_fold.core_excitation_drive.tooltip]
+type tooltip
+label Excitation Drive tooltip
+parent excitation_fold.core_excitation_drive
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Excitation Drive.
+[excitation_fold.core_excitation_mix.tooltip]
+type tooltip
+label Excitation Mix tooltip
+parent excitation_fold.core_excitation_mix
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Excitation Mix.
+[excitation_fold.core_excitation_asymmetry.tooltip]
+type tooltip
+label Excitation Asymmetry tooltip
+parent excitation_fold.core_excitation_asymmetry
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Excitation Asymmetry.
+[excitation_fold.fold_amount.tooltip]
+type tooltip
+label Harmonic Fold tooltip
+parent excitation_fold.fold_amount
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Harmonic Fold.
+[shape_character.fold_shape.tooltip]
+type tooltip
+label Shape tooltip
+parent shape_character.fold_shape
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Shape.
+[shape_character.character_type.tooltip]
+type tooltip
+label Character tooltip
+parent shape_character.character_type
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Character.
+[shape_character.character_amount.tooltip]
+type tooltip
+label Character Amount tooltip
+parent shape_character.character_amount
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Character Amount.
+[shape_character.character_tone.tooltip]
+type tooltip
+label Character Tone tooltip
+parent shape_character.character_tone
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Character Tone.
+[mass.dynamics_transient_attack.tooltip]
+type tooltip
+label Transient Attack tooltip
+parent mass.dynamics_transient_attack
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Transient Attack.
+[mass.dynamics_transient_sustain.tooltip]
+type tooltip
+label Transient Sustain tooltip
+parent mass.dynamics_transient_sustain
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Transient Sustain.
+[sub_anchor.anchor_waveform.tooltip]
+type tooltip
+label Anchor Waveform tooltip
+parent sub_anchor.anchor_waveform
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Anchor Waveform.
+[sub_anchor.anchor_level.tooltip]
+type tooltip
+label Anchor Level tooltip
+parent sub_anchor.anchor_level
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Anchor Level.
+[sub_anchor.anchor_fold_feed.tooltip]
+type tooltip
+label Anchor Fold Feed tooltip
+parent sub_anchor.anchor_fold_feed
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Anchor Fold Feed.
+[sub_anchor.anchor_mode.tooltip]
+type tooltip
+label Anchor Mode tooltip
+parent sub_anchor.anchor_mode
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Anchor Mode.
+[sub_anchor.anchor_punch_boost.tooltip]
+type tooltip
+label Punch Boost tooltip
+parent sub_anchor.anchor_punch_boost
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Punch Boost.
+[sub_anchor.anchor_punch_time.tooltip]
+type tooltip
+label Punch Time tooltip
+parent sub_anchor.anchor_punch_time
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Punch Time.
+[sub_anchor.anchor_ghost_time.tooltip]
+type tooltip
+label Ghost Time tooltip
+parent sub_anchor.anchor_ghost_time
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Ghost Time.
+[sub_anchor.morph_anchor_mode.tooltip]
+type tooltip
+label Anchor Morph Mode tooltip
+parent sub_anchor.morph_anchor_mode
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Anchor Morph Mode.
+[stereo_output.field_image_mode.tooltip]
+type tooltip
+label Image Mode tooltip
+parent stereo_output.field_image_mode
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Image Mode.
+[stereo_output.spread_curve.tooltip]
+type tooltip
+label Spread Curve tooltip
+parent stereo_output.spread_curve
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Spread Curve.
+[stereo_output.field_spread.tooltip]
+type tooltip
+label Spread tooltip
+parent stereo_output.field_spread
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Spread.
+[stereo_output.field_gravity.tooltip]
+type tooltip
+label Gravity tooltip
+parent stereo_output.field_gravity
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Gravity.
+[stereo_output.field_crossover.tooltip]
+type tooltip
+label Crossover tooltip
+parent stereo_output.field_crossover
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Crossover.
+[stereo_output.field_curve.tooltip]
+type tooltip
+label Curve tooltip
+parent stereo_output.field_curve
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Curve.
+[stereo_output.field_motion_depth.tooltip]
+type tooltip
+label Field Motion Depth tooltip
+parent stereo_output.field_motion_depth
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Field Motion Depth.
+[stereo_output.field_motion_rate.tooltip]
+type tooltip
+label Field Motion Rate tooltip
+parent stereo_output.field_motion_rate
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Field Motion Rate.
+[stereo_output.field_motion_source.tooltip]
+type tooltip
+label Field Motion Source tooltip
+parent stereo_output.field_motion_source
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Field Motion Source.
+[stereo_output.field_sync.tooltip]
+type tooltip
+label Field Sync tooltip
+parent stereo_output.field_sync
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Field Sync.
+[stereo_output.field_sync_rate.tooltip]
+type tooltip
+label Field Sync Rate tooltip
+parent stereo_output.field_sync_rate
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Field Sync Rate.
+[stereo_output.global_output_gain.tooltip]
+type tooltip
+label Output Gain tooltip
+parent stereo_output.global_output_gain
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Output Gain.
+[stereo_output.global_polyphony.tooltip]
+type tooltip
+label Polyphony tooltip
+parent stereo_output.global_polyphony
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Polyphony.
+[stereo_output.global_output_ceiling.tooltip]
+type tooltip
+label Output Ceiling tooltip
+parent stereo_output.global_output_ceiling
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Output Ceiling.
+[pitch_envelopes.drop_amount.tooltip]
+type tooltip
+label Drop Amount tooltip
+parent pitch_envelopes.drop_amount
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Drop Amount.
+[pitch_envelopes.drop_time.tooltip]
+type tooltip
+label Drop Time tooltip
+parent pitch_envelopes.drop_time
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Drop Time.
+[pitch_envelopes.drop_shape.tooltip]
+type tooltip
+label Drop Shape tooltip
+parent pitch_envelopes.drop_shape
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Drop Shape.
+[pitch_envelopes.drop_rebound.tooltip]
+type tooltip
+label Drop Rebound tooltip
+parent pitch_envelopes.drop_rebound
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Drop Rebound.
+[pitch_envelopes.amp_envelope_display.tooltip]
+type tooltip
+label Amp Envelope tooltip
+parent pitch_envelopes.amp_envelope_display
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Amp Envelope.
+[pitch_envelopes.amp_attack.tooltip]
+type tooltip
+label Attack tooltip
+parent pitch_envelopes.amp_attack
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Attack.
+[pitch_envelopes.amp_decay.tooltip]
+type tooltip
+label Decay tooltip
+parent pitch_envelopes.amp_decay
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Decay.
+[pitch_envelopes.amp_sustain.tooltip]
+type tooltip
+label Sustain tooltip
+parent pitch_envelopes.amp_sustain
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Sustain.
+[pitch_envelopes.amp_release.tooltip]
+type tooltip
+label Release tooltip
+parent pitch_envelopes.amp_release
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Release.
+[pitch_envelopes.amp_attack_curve.tooltip]
+type tooltip
+label Attack Curve tooltip
+parent pitch_envelopes.amp_attack_curve
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Attack Curve.
+[pitch_envelopes.amp_decay_curve.tooltip]
+type tooltip
+label Decay Curve tooltip
+parent pitch_envelopes.amp_decay_curve
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Decay Curve.
+[pitch_envelopes.amp_release_curve.tooltip]
+type tooltip
+label Release Curve tooltip
+parent pitch_envelopes.amp_release_curve
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Release Curve.
+[pitch_envelopes.note_pitch_bend_range.tooltip]
+type tooltip
+label Pitch Bend Range tooltip
+parent pitch_envelopes.note_pitch_bend_range
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Pitch Bend Range.
+[pitch_envelopes.note_mono_priority.tooltip]
+type tooltip
+label Mono Priority tooltip
+parent pitch_envelopes.note_mono_priority
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Mono Priority.
+[pitch_envelopes.note_legato.tooltip]
+type tooltip
+label Legato tooltip
+parent pitch_envelopes.note_legato
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Legato.
+[pitch_envelopes.note_portamento.tooltip]
+type tooltip
+label Portamento tooltip
+parent pitch_envelopes.note_portamento
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Portamento.
+[pitch_envelopes.note_portamento_mode.tooltip]
+type tooltip
+label Portamento Mode tooltip
+parent pitch_envelopes.note_portamento_mode
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Portamento Mode.
+[pitch_envelopes.note_glide_mode.tooltip]
+type tooltip
+label Glide Mode tooltip
+parent pitch_envelopes.note_glide_mode
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Glide Mode.
+[pitch_envelopes.note_memory.tooltip]
+type tooltip
+label Note Memory tooltip
+parent pitch_envelopes.note_memory
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Note Memory.
+[pitch_envelopes.note_retrigger.tooltip]
+type tooltip
+label Note Retrigger tooltip
+parent pitch_envelopes.note_retrigger
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Note Retrigger.
+[morph_behaviour.morph_anchor_mode.tooltip]
+type tooltip
+label Anchor Morph Mode tooltip
+parent morph_behaviour.morph_anchor_mode
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Anchor Morph Mode.
+[morph_behaviour.compare.tooltip]
+type tooltip
+label Compare tooltip
+parent morph_behaviour.compare
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Compare.
+[morph_behaviour.morph_ramp_time.tooltip]
+type tooltip
+label Morph Ramp Time tooltip
+parent morph_behaviour.morph_ramp_time
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Ramp Time.
+[morph_behaviour.copy_a_to_b.tooltip]
+type tooltip
+label Copy A → B tooltip
+parent morph_behaviour.copy_a_to_b
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Copy A → B.
+[morph_behaviour.copy_b_to_a.tooltip]
+type tooltip
+label Copy B → A tooltip
+parent morph_behaviour.copy_b_to_a
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Copy B → A.
+[motion.motion_source.tooltip]
+type tooltip
+label Motion Source tooltip
+parent motion.motion_source
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Motion Source.
+[motion.motion_target.tooltip]
+type tooltip
+label Motion Target tooltip
+parent motion.motion_target
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Motion Target.
+[motion.motion_amount.tooltip]
+type tooltip
+label Motion Amount tooltip
+parent motion.motion_amount
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Motion Amount.
+[motion.motion_depth.tooltip]
+type tooltip
+label Motion Depth tooltip
+parent motion.motion_depth
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Motion Depth.
+[motion.motion_cycle_rate.tooltip]
+type tooltip
+label Cycle Rate tooltip
+parent motion.motion_cycle_rate
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Cycle Rate.
+[motion.motion_cycle_phase.tooltip]
+type tooltip
+label Cycle Phase tooltip
+parent motion.motion_cycle_phase
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Cycle Phase.
+[motion.motion_cycle_shape.tooltip]
+type tooltip
+label Cycle Shape tooltip
+parent motion.motion_cycle_shape
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Cycle Shape.
+[motion.motion_cycle_sync.tooltip]
+type tooltip
+label Cycle Sync tooltip
+parent motion.motion_cycle_sync
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Cycle Sync.
+[motion.motion_cycle_sync_rate.tooltip]
+type tooltip
+label Cycle Sync Rate tooltip
+parent motion.motion_cycle_sync_rate
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Cycle Sync Rate.
+[motion.motion_cycle_retrigger.tooltip]
+type tooltip
+label Cycle Retrigger tooltip
+parent motion.motion_cycle_retrigger
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Cycle Retrigger.
+[motion.motion_cycle_fade_in.tooltip]
+type tooltip
+label Cycle Fade-In tooltip
+parent motion.motion_cycle_fade_in
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Cycle Fade-In.
+[motion.motion_polarity.tooltip]
+type tooltip
+label Motion Polarity tooltip
+parent motion.motion_polarity
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Motion Polarity.
+[motion.motion_env_attack.tooltip]
+type tooltip
+label Env Attack tooltip
+parent motion.motion_env_attack
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Env Attack.
+[motion.motion_env_decay.tooltip]
+type tooltip
+label Env Decay tooltip
+parent motion.motion_env_decay
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Env Decay.
+[motion.motion_drift_smoothness.tooltip]
+type tooltip
+label Drift Smoothness tooltip
+parent motion.motion_drift_smoothness
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Drift Smoothness.
+[morph_modulation.morph_mod_source.tooltip]
+type tooltip
+label Morph Mod Source tooltip
+parent morph_modulation.morph_mod_source
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Mod Source.
+[morph_modulation.morph_mod_amount.tooltip]
+type tooltip
+label Morph Mod Amount tooltip
+parent morph_modulation.morph_mod_amount
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Mod Amount.
+[morph_modulation.morph_mod_attack.tooltip]
+type tooltip
+label Morph Env Attack tooltip
+parent morph_modulation.morph_mod_attack
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Env Attack.
+[morph_modulation.morph_mod_decay.tooltip]
+type tooltip
+label Morph Env Decay tooltip
+parent morph_modulation.morph_mod_decay
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Env Decay.
+[morph_modulation.morph_mod_sustain.tooltip]
+type tooltip
+label Morph Env Sustain tooltip
+parent morph_modulation.morph_mod_sustain
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Env Sustain.
+[morph_modulation.morph_mod_cycle_shape.tooltip]
+type tooltip
+label Morph Cycle Shape tooltip
+parent morph_modulation.morph_mod_cycle_shape
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Cycle Shape.
+[morph_modulation.morph_mod_cycle_rate.tooltip]
+type tooltip
+label Morph Cycle Rate tooltip
+parent morph_modulation.morph_mod_cycle_rate
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Cycle Rate.
+[morph_modulation.morph_mod_cycle_sync.tooltip]
+type tooltip
+label Morph Cycle Sync tooltip
+parent morph_modulation.morph_mod_cycle_sync
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Cycle Sync.
+[morph_modulation.morph_mod_cycle_sync_rate.tooltip]
+type tooltip
+label Morph Cycle Sync Rate tooltip
+parent morph_modulation.morph_mod_cycle_sync_rate
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Cycle Sync Rate.
+[settings.zoom.tooltip]
+type tooltip
+label Zoom tooltip
+parent settings.zoom
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Zoom.
+[settings.update_check.tooltip]
+type tooltip
+label Check for Updates tooltip
+parent settings.update_check
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Check for Updates.

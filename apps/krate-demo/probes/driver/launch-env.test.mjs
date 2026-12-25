@@ -21,6 +21,7 @@ import {
   compareListings,
   parseTasklistCsv,
 } from './launch-env.mjs';
+import { launchSpike } from './probe-driver.mjs';
 
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
 
@@ -141,6 +142,105 @@ test('seedEvidence: path, content and the seed hash before and after, from a lis
   assert.equal(seedEvidence(seed, [], 'Fixture').equal, false);
   assert.equal(seedEvidence(seed, undefined, 'Fixture').sha256After, 'absent: no listing after the run');
   assert.equal(seedEvidence({ seedPath: null, seedContent: null, seedSha256: null }, [], 'Fixture'), null, 'unseeded');
+});
+
+// seedFiles (specs/krate-demo-phase11 plan 3.12, task T043): declared files in the redirected APPDATA before the launch.
+const UI_STATE = 'Krate Audio/Profundum/ui_state.json';
+
+test('seedFiles: the bytes are written below the new APPDATA, beside the update-check seed', (t) => {
+  const content = '{"zoom_percent":150}';
+  const launch = makeLaunchEnv({
+    plugin: 'Profundum', seed: true, baseEnv: fakeBaseEnv(t), now: () => 0,
+    seedFiles: [{ relativePath: UI_STATE, content }, { relativePath: 'a/../raw.bin', content: Buffer.from([0, 255, 13, 10]) }],
+  });
+  assert.equal(fs.readFileSync(path.join(launch.appData, 'Krate Audio', 'Profundum', 'ui_state.json'), 'utf8'), content);
+  assert.deepEqual([...fs.readFileSync(path.join(launch.appData, 'raw.bin'))], [0, 255, 13, 10]);
+  const snap = snapshotAppData(launch.appData, 'Profundum');
+  assert.equal(snap.uiState.sha256, sha256(content));
+  assert.equal(snap.updateState.sha256, launch.seedSha256);
+  assert.deepEqual(snap.files.map((f) => f.relPath), [UI_STATE, 'Krate Audio/Profundum/update_state.json', 'raw.bin']);
+});
+
+test('without seedFiles, or with an empty list, the listing and the evidence record are what they were', (t) => {
+  for (const extra of [{}, { seedFiles: undefined }, { seedFiles: [] }]) {
+    const unseeded = makeLaunchEnv({ plugin: 'Profundum', seed: false, baseEnv: fakeBaseEnv(t), ...extra });
+    assert.deepEqual(snapshotAppData(unseeded.appData, 'Profundum').files, []);
+    assert.equal(seedEvidence(unseeded, [], 'Profundum'), null);
+    const seeded = makeLaunchEnv({ plugin: 'Profundum', seed: true, baseEnv: fakeBaseEnv(t), ...extra });
+    const { files } = snapshotAppData(seeded.appData, 'Profundum');
+    assert.deepEqual(files.map((f) => f.relPath), ['Krate Audio/Profundum/update_state.json']);
+    assert.deepEqual(Object.keys(seedEvidence(seeded, files, 'Profundum')),
+      ['path', 'content', 'sha256Before', 'sha256After', 'equal']);
+  }
+});
+
+test('seedFiles refuses by name a path that is absolute, has a drive or leaves the folder; nothing is left behind', (t) => {
+  const outer = tempDir(t, 'krate-demo-seedfiles');
+  const tmp = path.join(outer, 'tmp');
+  fs.mkdirSync(tmp);
+  const baseEnv = { TEMP: tmp, TMP: tmp };
+  const refused = [
+    path.join(outer, 'x.json'), 'C:x.json', '/x.json', '\\x.json', '\\\\server\\share\\x.json',
+    '../x.json', '..\\x.json', 'Krate Audio/../../x.json', '..', '.', '', 'Krate Audio/', undefined,
+  ];
+  for (const relativePath of refused) {
+    const seedFiles = [{ relativePath: UI_STATE, content: '{}' }, { relativePath, content: '{}' }];
+    assert.throws(() => makeLaunchEnv({ plugin: 'Profundum', seed: true, baseEnv, seedFiles }), (err) => {
+      assert.ok(err.message.includes(`seed file ${JSON.stringify(relativePath)}`), `"${err.message}" names the path`);
+      return true;
+    });
+    assert.deepEqual(fs.readdirSync(tmp), [], `nothing is left after ${JSON.stringify(relativePath)}`);
+    assert.deepEqual(fs.readdirSync(outer), ['tmp']);
+  }
+  assert.throws(() => makeLaunchEnv({ plugin: 'Profundum', baseEnv, seedFiles: [{ relativePath: UI_STATE }] }),
+    /ui_state\.json.*content/);
+  assert.deepEqual(fs.readdirSync(tmp), []);
+});
+
+test('seedEvidence: a declared seed file is expected; a changed or missing one is unequal', (t) => {
+  const seedFiles = [{ relativePath: UI_STATE, content: '{"zoom_percent":150}' }];
+  const launch = makeLaunchEnv({ plugin: 'Profundum', seed: true, baseEnv: fakeBaseEnv(t), seedFiles });
+  const listing = () => snapshotAppData(launch.appData, 'Profundum').files;
+  const before = sha256('{"zoom_percent":150}');
+
+  const same = seedEvidence(launch, listing(), 'Profundum');
+  assert.equal(same.equal, true);
+  assert.equal(same.sha256After, launch.seedSha256);
+  assert.deepEqual(same.files, [{ relPath: UI_STATE, sha256Before: before, sha256After: before, equal: true }]);
+
+  const uiState = path.join(launch.appData, ...UI_STATE.split('/'));
+  fs.writeFileSync(uiState, '{"zoom_percent":100}');
+  const changed = seedEvidence(launch, listing(), 'Profundum');
+  assert.equal(changed.equal, false);
+  assert.equal(changed.sha256After, launch.seedSha256, 'the update-check seed itself is unchanged');
+  assert.deepEqual(changed.files,
+    [{ relPath: UI_STATE, sha256Before: before, sha256After: sha256('{"zoom_percent":100}'), equal: false }]);
+
+  fs.rmSync(uiState);
+  const missing = seedEvidence(launch, listing(), 'Profundum');
+  assert.equal(missing.files[0].sha256After, 'absent');
+  assert.equal(missing.equal, false);
+  assert.equal(seedEvidence(launch, undefined, 'Profundum').equal, false);
+
+  // Seed files without the update-check seed are evidence too.
+  const only = makeLaunchEnv({ plugin: 'Profundum', seed: false, baseEnv: fakeBaseEnv(t), seedFiles });
+  const onlyEvidence = seedEvidence(only, snapshotAppData(only.appData, 'Profundum').files, 'Profundum');
+  assert.equal(onlyEvidence.path, null);
+  assert.equal(onlyEvidence.equal, true);
+  assert.equal(seedEvidence(only, [], 'Profundum').equal, false);
+});
+
+// node itself stands in for the spike: it refuses --module and exits before "ready", leaving the APPDATA it was given.
+test('launchSpike writes seedFiles into the APPDATA it starts the spike with', async (t) => {
+  const baseEnv = fakeBaseEnv(t);
+  const recordDir = path.join(baseEnv.TEMP, 'record');
+  const steps = { plugin: 'Profundum', module: 'none.vst3' };
+  const seedFiles = [{ relativePath: UI_STATE, content: '{"zoom_percent":100}' }];
+  await assert.rejects(launchSpike({ exe: process.execPath, steps, recordDir, baseEnv, seedFiles }), (err) => {
+    assert.match(err.message, /before ready/);
+    assert.deepEqual(snapshotAppData(err.launch.appData, 'Profundum').files.map((f) => f.relPath), [UI_STATE]);
+    return true;
+  });
 });
 
 test('checkRemoved: false while the probe root exists, true after it is deleted', (t) => {
