@@ -1,5 +1,5 @@
 Filters: "KrateDemoFixture_ProfundumThroughBundle"
-Randomness seeded to: 3052638874
+Randomness seeded to: 3615762622
 FIXTURE-BUNDLE F:\projects\iterum\build\krate-demo-probes\VST3\Release\Profundum.vst3
 P3-15-ROW {"adapterSupported":true,"agreedVersion":{"major":1,"minor":0},"bundle":"F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3","callThread":"test main thread (the UI thread of this process)","case":"KrateDemoFixture_ProfundumThroughBundle","controllerRefCountAfterRelease":1,"controllerRefCountBeforeQuery":1,"entry":"P3-15","queryInterface":"0x00000000","schema":{"elements":275,"pluginId":"profundum","schemaRevision":1}}
 ===============================================================================
