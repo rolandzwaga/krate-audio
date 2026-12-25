@@ -98,7 +98,7 @@
 | Pass | Exit 0, last line `lane-w11: PASS 2 runs of 14 frames; now fill in .../judgement.md`, **and** 28 answers "yes". Exit 0 alone does not prove SC-028 |
 | Record | `records/lane-w11/`: `result.json`, `zoom-100/` and `zoom-150/` with the PNGs and the spike's log, `judgement.md` |
 | On a red | The last line names the zoom, the step and the reason. Judge the frames only after exit 0: a new run replaces the folder, `judgement.md` included. An answer "no" is a red like any other. A notification or another window over the editor spoils a frame: run again, no code change |
-| Status | pending: lane W11, run 2, after B11 at the commit of the fixes. Run 1 (2026-12-25, at `b010e829d`): the script passed, the judgement did not. 1. After `select` the page and tab strips still marked MAIN and SECTIONS (`page-sections`, `page-modulation`, `page-settings` and the frames on those pages). 2. Controls behind an open menu showed through it (`menu-anchor-waveform`, `menu-character-type`). Both at both zooms, both in the ON-only code, both fixed test-first (FR-023, FR-059, SC-006, SC-041) |
+| Status | **Passed 2026-12-25** (run 2, at `4c29cc47f`): `lane-w11: PASS 2 runs of 14 frames`, 28 of 28 answers "yes". Run 1 (2026-12-25, at `b010e829d`): the script passed, the judgement did not. 1. After `select` the page and tab strips still marked MAIN and SECTIONS (`page-sections`, `page-modulation`, `page-settings` and the frames on those pages). 2. Controls behind an open menu showed through it (`menu-anchor-waveform`, `menu-character-type`). Both at both zooms, both in the ON-only code, both fixed test-first (FR-023, FR-059, SC-006, SC-041) |
 
 ## Lane U11: the published bundle is unchanged
 
@@ -114,7 +114,7 @@
 | Record | `records/lane-u11/`: `result.json` with a row per image, and the logs. The two renders are deleted on a pass and kept on a red |
 | Afterwards | Tell the user that Profundum can be loaded again; the installed plugin is then the OFF build of HEAD, also after a red that came later than the build |
 | On a red | A failed copy into the VST3 folder means that a host still holds the plugin: ask the user again. An image that differs: compare the kept render with the base. A difference in the OFF render means that the published look changed, which this phase forbids. Never render a new base to make it pass |
-| Status | pending: lane U11 |
+| Status | **Failed 2026-12-25** at `4c29cc47f`; open, the user decides. Builds, warnings, bundle check and pluginval passed. 18 of 19 images differ from the base (1 to 169 pixels each, at most 45 of 255 per channel), with the same counts OFF and ON. OFF and ON are equal in every pixel. 14 of the 19 are also equal to the images committed before this phase (`plugins/profundum/images/`), and the other 5 differ from them only at the version label. The code of the phase base, rendered again the same afternoon, equals HEAD in 19 of 19 images, so the base of 03:15 is off and the code is not (`records/u11-diagnosis.md`). The base was not touched and no tolerance changed |
 
 ## Lane CI: Windows CI on the roadmap pull request
 

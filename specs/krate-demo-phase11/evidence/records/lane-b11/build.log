@@ -8,18 +8,14 @@ MSBuild version 17.14.60+43b635718 for .NET Framework
   base.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\base.lib
   vstgui.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui.lib
   sdk_common.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_common.lib
-  vstgui_uidescription.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_uidescription.lib
-  vstgui_support.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_support.lib
-  sdk_hosting.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_hosting.lib
   sdk.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk.lib
+  vstgui_uidescription.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_uidescription.lib
+  sdk_hosting.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_hosting.lib
   krate_presentation_vst3.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_presentation_vst3.lib
   KratePluginsShared.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\KratePluginsShared.lib
-  profundum_core.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\profundum_core.lib
+  vstgui_support.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_support.lib
   moduleinfotool.vcxproj -> F:\projects\iterum\build\krate-demo-probes\bin\Release\moduleinfotool.exe
-  entry.cpp
-  memorystream.cpp
-  dllmain.cpp
-     Creating library F:/projects/iterum/build/krate-demo-probes/lib/Release/Profundum.lib and object F:/projects/iterum/build/krate-demo-probes/lib/Release/Profundum.exp
+  profundum_core.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\profundum_core.lib
   Profundum.vcxproj -> F:\projects\iterum\build\krate-demo-probes\VST3\Release\Profundum.vst3\Contents\x86_64-win\Profundum.vst3
   [SMTG] Copy PlugIn.ico and desktop.ini and change their attributes.	
 MSBuild version 17.14.60+43b635718 for .NET Framework
@@ -35,8 +31,8 @@ MSBuild version 17.14.60+43b635718 for .NET Framework
   krate_presentation_vst3.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_presentation_vst3.lib
   vstgui.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui.lib
   sdk_hosting.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_hosting.lib
-  moduleinfotool.vcxproj -> F:\projects\iterum\build\krate-demo-probes\bin\Release\moduleinfotool.exe
   vstgui_uidescription.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_uidescription.lib
+  moduleinfotool.vcxproj -> F:\projects\iterum\build\krate-demo-probes\bin\Release\moduleinfotool.exe
   KratePluginsShared.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\KratePluginsShared.lib
   vstgui_support.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_support.lib
   krate_demo_fixture_core.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_demo_fixture_core.lib
@@ -53,30 +49,7 @@ MSBuild version 17.14.60+43b635718 for .NET Framework
   base.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\base.lib
   sdk_common.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_common.lib
   sdk_hosting.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_hosting.lib
-  Building Custom Rule F:/projects/iterum/apps/krate-demo/probes/host-spike/CMakeLists.txt
-  plugprovider.cpp
-  module_win32.cpp
-  memorystream.cpp
-  platform.cpp
-  window.cpp
   krate_demo_spike_sdk_glue.vcxproj -> F:\projects\iterum\build\krate-demo-probes\apps\krate-demo\probes\host-spike\krate_demo_spike_sdk_glue.dir\Release\krate_demo_spike_sdk_glue.lib
   sdk.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk.lib
   krate_presentation_vst3.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_presentation_vst3.lib
-  Building Custom Rule F:/projects/iterum/apps/krate-demo/probes/host-spike/CMakeLists.txt
-  spike_app.cpp
-  spike_options.cpp
-  module_path_guard.cpp
-  thread_log.cpp
-  spike_plug_provider.cpp
-  logging_component_handler.cpp
-  plugin_session.cpp
-  process_loop.cpp
-  wav_writer.cpp
-  ui_dispatcher.cpp
-  spike_window_controller.cpp
-  client_capture.cpp
-  rpc_server.cpp
-  rpc_channels.cpp
-  rpc_methods.cpp
-  presentation_methods.cpp
   krate_demo_host_spike.vcxproj -> F:\projects\iterum\build\krate-demo-probes\bin\Release\krate_demo_host_spike.exe

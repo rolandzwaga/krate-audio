@@ -1,0 +1,19 @@
+render [screenshots] -> ..\..\tmp\krate-demo-phase11\off
+  editor-main.png: 960 x 600 at (0, 0), 106497 bytes
+  editor-advanced.png: 960 x 600 at (0, 0), 268699 bytes
+  header.png: 960 x 56 at (0, 0), 20314 bytes
+  main-mass.png: 944 x 316 at (8, 64), 42346 bytes
+  main-anchor.png: 300 x 204 at (8, 388), 14499 bytes
+  main-bass-morph.png: 636 x 204 at (316, 388), 27225 bytes
+  adv-core-spectrum.png: 304 x 246 at (8, 84), 33991 bytes
+  adv-excitation-fold.png: 304 x 76 at (8, 338), 13952 bytes
+  adv-shape-character.png: 304 x 76 at (8, 422), 14162 bytes
+  adv-mass.png: 304 x 50 at (8, 506), 8041 bytes
+  adv-sub-anchor.png: 304 x 180 at (328, 84), 30382 bytes
+  adv-stereo-output.png: 304 x 302 at (328, 272), 45195 bytes
+  adv-pitch-envelopes.png: 304 x 402 at (648, 84), 74901 bytes
+  adv-morph-behaviour.png: 304 x 102 at (648, 494), 17312 bytes
+  adv-settings.png: 960 x 516 at (0, 84), 27623 bytes
+  adv-modulation.png: 960 x 516 at (0, 84), 87593 bytes
+  19 shots written to F:\tmp\krate-demo-phase11\off
+  All tests passed (76 assertions in 1 test case)
