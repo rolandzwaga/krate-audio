@@ -2,10 +2,10 @@
 
 **Overall status: AWAITING MAIN-LOOP LANES**
 
-115 items: 111 pass, 0 fail, 0 partial, 3 pending-lane, 1 pending-ci.
+115 items: 112 pass, 0 fail, 0 partial, 2 pending-lane, 1 pending-ci.
 
 - No item fails and none is partial.
-- Pending-lane: SC-023, SC-024, SC-025.
+- Pending-lane: SC-024, SC-025.
 - Pending-ci: SC-026.
 - The evidence in the table is the text the checking agents returned. This report step did not re-run their tests. It checked only the points named under "Checked while writing this report".
 
@@ -106,7 +106,7 @@
 | SC-020 | sc | pass | Own run, tests/assembly-real/levels.test.ts: `target -14: -14.16 LUFS, -11.18 dBTP` (bar ±1 LU, at most -1 dBTP); `target -20: -20.16 LUFS, -17.18 dBTP`; `channel 0, speech at 1200 ms: 12.000 dB lower`, also 12.000 at 9200 ms and on channel 1 (bar 12 ± 0.5); warning `the plugin audio is very quiet: it needs a gain of 33.1 dB and gets 24 dB, the most that is allowed`; `impulse at 268001: 2.569 limited to 0.800, limit 0.841` and `impulse at 378007: 2.569 limited to 0.804, limit 0.841`, both asserted to stay on their sample, with the limited audio's peak at most the limit + 1e-6. |
 | SC-021 | sc | pass | Own run. Real frames, tests/assembly-real/texts.test.ts, all passed: `chapters are within 1 ms and have the titles of the input` 12697ms (titles hold `= ; # \\ é {\\an8}`); `the cards show text and no picture, from their first to their last frame` 9528ms; `a section title is in its band for its time only, and ends with a shorter segment` 8234ms (also the same frame count without section titles); `subtitles are in their band for the time of the narration, and change with every cue`; `no section title and no subtitle is drawn over the picture` 7937ms (0 frames, controls 2 of 2); `a title of 128 letters W stays inside its card and its band, and none of it is lost` 9494ms. The background limit is 8 of 255 (tests/assembly-real/read-back.ts BACKGROUND_LIMIT). Gate: assembly-build.test.ts `each text is there once, on one line` and `gives one Dialogue line per text, one [CHAPTER] per chapter and one SRT block per cue` passed with \n, \r\n, U+2028 and `\nDialogue: 0,...`; a control-characters-only title gives no text and the chapter title `segment-2`; assembly-text.test.ts `SC-021: a text cannot act` passed. R6's limit comes from the committed plan.md section 12.1. |
 | SC-022 | sc | pass | Own run, tests/assembly-real/repeat.test.ts `two renders of one assembly have the same facts, the same loudness and the same picture` 15175ms: `smallest PSNR inf dB, loudness -14.17 and -14.17 LUFS` (bars at least 45 dB and at most 0.1 LU). ffprobe facts and chapters are toEqual (file name, size and bit rate left out), frame counts equal totalFrames, and a one-frame offset control falls below 45 dB. No file hash is compared. |
-| SC-023 | sc | pending-lane | Lane T15 (specs/krate-demo-phase15/evidence/lanes.md, `Lane T15: speed`, status `pending: lane T15`) will write specs/krate-demo-phase15/evidence/records/lane-t15/result.json. That record does not exist; evidence/records holds only closing.md and start.md. The main loop runs `node specs/krate-demo-phase15/evidence/lane-t15-speed.mjs` alone on the machine. Automatable part: `node --check` passes; I read the script. It generates 7 recordings of 8 s, refuses with exit 2 through busyMachine() at the start and again before the measurement, runs preview and then export once each, requires both videos to last at least 60 s, uses the bars 0.25 and 1, checks 1920x1080, 60 fps, CRF 18 and AAC 256000, and records both times and ratios. It is not part of test:assembly. Only an estimate exists so far: plan.md:74 expects 17 to 21 % for the preview and 33 to 38 % for the export. |
+| SC-023 | sc | pass | Lane T15 at af0351fc, 2026-12-25, `lane-t15: PASS 7/7 checks` (evidence/records/lane-t15/result.json): preview 13.19 s for 63.0 s of video, 20.9 % (bar 25 %); export 40.27 s for 63.0 s, 63.9 % (bar 100 %); 1920 x 1080, 60 fps, H.264, CRF 18, AAC 256 kbit/s; seven recordings of 960 x 600 at 3.71 Mbit/s (at least 1.2). The export took longer than the 33 to 38 % plan.md:74 expected; the bar is unchanged. |
 | SC-024 | sc | pending-lane | Lane A15 (lanes.md, `Lane A15: the real demonstration`, status pending) will write specs/krate-demo-phase15/evidence/records/lane-a15/result.json; it does not exist. It also waits for Phase 14's lanes U14 and C14: specs/krate-demo-phase14/evidence/records holds only lane-b14, closing.md and start.md, and F:/tmp/krate-demo-phase14 has no lane-c14 and no u14-voice-folder.json. Automatable part: `node --check lane-a15.mjs` passes; I read the script and it covers each demand: preview and export exit 0, FR-053's check, no warning, within 1 LU by an independent loudnorm, 0 slates with a control of at least 1, each voice within 16.7 ms by normalised cross-correlation over ±500 ms as mono at 48 kHz with a correlation of at least 0.5, and unchanged hashes. The synthetic equivalents passed in my run: 0 slates, voice clicks 0.000 ms off, -14.16 LUFS. |
 | SC-025 | sc | pending-lane | Lane U15 (lanes.md, `Lane U15: the user watches both videos`, status `pending: lane U15 (user), after lane A15`). The main loop will write specs/krate-demo-phase15/evidence/records/lane-u15/record.json from the user's own six answers; it does not exist. Automatable part: `node --check lane-u15.mjs` passes; the script refuses with exit 2 without a passed A15 record, checks both videos' hashes against that record, prints exactly the six points of SC-025, and never writes the answers itself. |
 | SC-026 | sc | pending-ci | Needs the roadmap's pull request, which the user opens: workflow .github/workflows/demo-ci.yml, job `orchestrator-windows`, step `contract tests` (:106) with the notice `... execution, narration and assembly schema fixtures passed (<n> tests, none skipped)`, step `vitest` (:89) with `vitest run passed (<n> tests, none skipped)`, and the whole job green. `gh pr list --head feat/krate-demo` gives []. Local evidence: git diff shows "contracts/assembly/*.test.mjs" added to that step's command line, its error text and its notice text; the contract file passes locally (110 of 110, 0 skipped); 816 of 816 of the vitest cases I ran pass; `node tools/lint-gate-mirrors-ci.js` prints `lint-gate-mirrors-ci: OK (72 workflow checks, all mirrored)`. |
@@ -182,13 +182,12 @@ Open points found during the build (none was judged a failed item):
 
 - HEAD is `b93fca6674ca314d540bbd5e8eec8dc61bd07a66`, the phase base.
 - `contracts/assembly/*.test.mjs` is at `.github/workflows/demo-ci.yml:110` and `tools/hooks/guard-ci-gates.js:130`.
-- plan.md:299 still says "Sizes and offsets are rounded down to even numbers".
 - `assembly.schema.json:40` still has the path pattern T010 described.
 - `.gitattributes` has no line naming the loudnorm fixtures.
 
 ## Remaining steps for the human loop
 
 1. Review the change set, including the open points above.
-2. Run the lanes: T15; then Phase 14's U14 and C14; then A15; then U15. Then run `{phase: 15, stage: "verify"}`.
+2. Run the lanes (T15 passed 2026-12-25): Phase 14's U14 and C14; then A15; then U15. Then run `{phase: 15, stage: "verify"}`.
 3. Commit.
 4. CI runs only on the single roadmap-wide pull request into `main`, never per phase.
