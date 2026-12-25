@@ -88,7 +88,7 @@
 | What it runs | Nothing. The user rules on voice first (shipped: on) and, if wanted, on the three limits (shipped: 300 ms pause, 10000 ms longest live hold, 3000 ms longest freeze hold). |
 | Record | The ruling, with the numbers it rests on, in `specs/krate-demo-phase14/spec.md` (SC-018), written by the main loop. |
 | Pass | All three parts of SC-018 hold: the numbers exist, the ruling is in the spec, and the shipped constants equal it. |
-| Status | pending: the user's ruling, after lane C14 |
+| Status | done 2026-12-26: the user keeps voice first as the default and changed no limit; recorded in SC-018 |
 
 ## Lane CI: Windows CI on the roadmap pull request
 
