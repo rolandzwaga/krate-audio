@@ -53,7 +53,7 @@
 | Record | `specs/krate-demo-phase15/evidence/records/lane-a15/`: `result.json`, `assembly.json`, `logs/` (the commands' output, the voice folder's path replaced). Each run that is not refused replaces the folder. The videos stay in the scratch folder for lane U15. |
 | Pass | Exit 0 and the last line `lane-a15: PASS <n>/<n> checks`; `<n>` is 9 plus one per voice file, so 12 with U14's three. The checks: `preview`, `export` (exit 0), `export.again` (exit 0, "up to date", the same file), `warnings` (none), `file` (FR-053's check), `loudness` (within 1 LU of the target), `slates` (0 found), `slates.control` (at least 1 found), `voice.<id>` (within 16.7 ms of its planned place, highest normalised correlation at least 0.5), `hashes` (nothing changed). A check that could not run counts as failed and names the reason. |
 | If the recordings are gone | If lane C14's project no longer exists, or a ruling after C14 changed how `run` records, lane C14 runs again first, under its own rules: the phase tree's binaries, the desktop unlocked, notifications off (`spec.md:677-679`). |
-| Status | pending: lane A15, waiting for lanes U14 and C14 of Phase 14 |
+| Status | passed 2026-12-25 at d339c381: 12/12 checks, on the recordings of C14's second run |
 
 ## Lane U15: the user watches both videos
 

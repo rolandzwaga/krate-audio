@@ -1,0 +1,7 @@
+imported bass_morph_voice from bass_morph_voice.wav: 6540 ms, estimated 4500 ms
+unchanged the_mass_voice (the_mass_voice.wav)
+unchanged preset_change_voice (preset_change_voice.wav)
+segment the_mass: starts at 0 ms; no holds; fits
+segment bass_morph: starts at 9293 ms; no holds; fits
+segment preset_change: starts at 16134 ms; no holds; fits
+narration track media/narration.wav: 27270 ms

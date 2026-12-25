@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "narrationSegmentId": "preset_change_voice",
+  "wav": {
+    "sha256": "8fa6e35df9547d150389ae5c20ed04421505c11487f09a6aa13acd9d957a68c4",
+    "frames": 534492,
+    "channels": 1,
+    "sampleRate": 48000,
+    "durationMs": 11135.25
+  },
+  "measured": {
+    "leadingSilenceMs": 0,
+    "trailingSilenceMs": 24.375,
+    "peakDbfs": -0.34842494029254534
+  },
+  "source": {
+    "fileName": "preset_change_voice.wav",
+    "sha256": "82a31cd9d0aee4093e70ef3755180326505764b780c8b26c6037226428eda5a3",
+    "container": "wav",
+    "codec": "pcm_s16le"
+  },
+  "textSha256": "f0b86ce61874bac8430587e920ee4fbdd3b10986bce7d9cf329224569ea02f4b",
+  "tools": {
+    "ffmpeg": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+    "krateDemo": "0.1.0"
+  }
+}

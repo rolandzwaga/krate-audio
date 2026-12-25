@@ -35,7 +35,7 @@
 | What it runs | (1) `"C:/Program Files/CMake/bin/cmake.exe" --build build/krate-demo-probes --config Release --target Profundum krate_demo_host KrateDemoFixture -- -m:2 /nr:false`; (2) `node tools/check-build-warnings.js <log>`; (3) finds `krate_demo_host.exe`, `KrateDemoFixture.vst3` and `Profundum.vst3` in the phase tree and records path, size, time and SHA-256 of each. |
 | Record | `specs/krate-demo-phase14/evidence/records/lane-b14/`: `build.log`, `result.json` (HEAD, the three binaries, pass or fail per check). Each run that passes the preconditions replaces it. |
 | Pass | Exit 0 and the last line `lane-b14-build: PASS 5/5 checks`: the build exits 0, its log has no warning, each of the three binaries exists exactly once. |
-| Status | pending: lane B14 (first run, for U14) |
+| Status | passed 2026-12-25 at c91dfcbd: 5/5 checks |
 
 ## Lane U14: the pronunciation list and the voice
 
@@ -62,7 +62,7 @@
 | What it runs | As lane B14; the build is incremental. |
 | Record | `specs/krate-demo-phase14/evidence/records/lane-b14/`, replaced. It is committed only after lane C14 has run: a commit in between moves HEAD, and C14 then refuses. |
 | Pass | As lane B14. |
-| Status | pending: lane B14 (second run, for C14) |
+| Status | passed 2026-12-25 at d339c381: 5/5 checks |
 
 ## Lane C14: both approaches on the desktop
 
@@ -75,7 +75,7 @@
 | What it runs | The five steps of `spec.md:707-716`, every command as `node src/cli/main.ts ...` from `apps/krate-demo`: (1) the system listing before; in projects A and B `init`, `metadata`, `validate`, `export-pack`; (2) project A, estimates first: `run` without voice files, `import-voice`, the fit, each segment marked `needs_rerecording` recorded again with `run --segment`, the fit again; (3) project B, voice first: `import-voice`, `run`, `import-voice`, the fit; (4) in project B the second segment's voice replaced by a copy with 1000 ms of silence added, imported, the fit; (5) `comparison.json`, the system listing after, and the comparison of both listings. A failed step ends its own project only. |
 | Record | `specs/krate-demo-phase14/evidence/records/lane-c14/` (replaced by each run that passes the preconditions): `comparison.json`, `fits/`, `runs/` (run records and execution logs), `voices/` (voice records), `result.json`. `listing-before.json` and `listing-after.json` stay local (`.gitignore:112`). Projects, voice copies, recordings and command logs stay in `F:/tmp/krate-demo-phase14/lane-c14/`. |
 | Pass | Exit 0 and the last line `lane-c14: PASS <n>/<n> checks`. The checks are those of the table in `plan.md` §10.3: `commands`, `fits.result`, `fits.overlap`, `duration.<id>`, `replace.fit`, `replace.hashes`, `content.<id>`, `pack.list`, `listings` (SC-017) and `comparison.complete` (SC-018). `<n>` varies, because a segment recorded without live holds has no `content.<id>` check; `result.json` holds the number of recordings with live holds. A check that could not run counts as failed and names the reason. The numbers in `comparison.json` have no bar: they are for the ruling. |
-| Status | pending: lane C14 |
+| Status | passed 2026-12-25 at d339c381: 15/15 checks, no failed take. The second run: the first one, at 7999a48d, also passed 15/15 (one take of the first approach repeated after `latency_drift`), but its picture showed the desktop in the window's round corners; the host was fixed and the order started again at B14. |
 
 ## Lane Ruling: voice first, and the three limits
 

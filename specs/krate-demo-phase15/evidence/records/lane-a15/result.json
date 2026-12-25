@@ -1,0 +1,292 @@
+{
+  "schemaVersion": 1,
+  "script": "specs/krate-demo-phase15/evidence/lane-a15.mjs",
+  "command": "node specs/krate-demo-phase15/evidence/lane-a15.mjs",
+  "task": "T036 (lane A15; plan §10; SC-024)",
+  "startedAt": "2026-12-25T20:40:08.486Z",
+  "head": "d339c381d9179ad73daaf805533d52c7bb9170ba",
+  "phaseBase": "b93fca6674ca314d540bbd5e8eec8dc61bd07a66",
+  "environment": {
+    "node": "v24.23.0",
+    "work": "F:/tmp/krate-demo-phase15/lane-a15"
+  },
+  "source": "F:/tmp/krate-demo-phase14/lane-c14/project-b",
+  "voiceSources": [
+    {
+      "narrationSegmentId": "the_mass_voice",
+      "name": "the_mass_voice.wav",
+      "bytes": 793206,
+      "sha256": "cf01759980bf889def8ee2cc710bc3849b95ff44e6c04a42088a0ee75d47616c"
+    },
+    {
+      "narrationSegmentId": "bass_morph_voice",
+      "name": "bass_morph_voice.wav",
+      "bytes": 576888,
+      "sha256": "660334fce77e47261cc90027de6747e5bfb5355c3983134da91229b3c3cb926c"
+    },
+    {
+      "narrationSegmentId": "preset_change_voice",
+      "name": "preset_change_voice.wav",
+      "bytes": 982172,
+      "sha256": "82a31cd9d0aee4093e70ef3755180326505764b780c8b26c6037226428eda5a3"
+    }
+  ],
+  "commands": [
+    {
+      "name": "import-voice",
+      "command": "node src/cli/main.ts import-voice F:/tmp/krate-demo-phase15/lane-a15/project --from <voice folder>",
+      "exitCode": 0,
+      "wallMs": 1596
+    },
+    {
+      "name": "preview",
+      "command": "node src/cli/main.ts preview F:/tmp/krate-demo-phase15/lane-a15/project",
+      "exitCode": 0,
+      "wallMs": 9728
+    },
+    {
+      "name": "export",
+      "command": "node src/cli/main.ts export F:/tmp/krate-demo-phase15/lane-a15/project",
+      "exitCode": 0,
+      "wallMs": 15784
+    },
+    {
+      "name": "export-again",
+      "command": "node src/cli/main.ts export F:/tmp/krate-demo-phase15/lane-a15/project",
+      "exitCode": 0,
+      "wallMs": 1296
+    }
+  ],
+  "videos": {
+    "final": {
+      "path": "F:/tmp/krate-demo-phase15/lane-a15/project/render/final-demo.mp4",
+      "bytes": 1631131,
+      "sha256": "009832d8218454471b40b431857ab8c0c22ca542faaf66e2db2a5e957fc87c78"
+    },
+    "preview": {
+      "path": "F:/tmp/krate-demo-phase15/lane-a15/project/render/preview.mp4",
+      "bytes": 1091021,
+      "sha256": "8e7676cae6868f4b252974463e3669acb11c034e89bb0100bfc1a09283881642"
+    }
+  },
+  "keptFiles": {
+    "media/segments/bass_morph/plugin-audio.wav": "14ca9939fd0db5381a3037aabd6438ec5ce3868a3f4f138937549247a3bc0853",
+    "media/segments/bass_morph/screen-recording.mkv": "7c223575f24050f82e0aeed80e61e7dcd426b5614c2ba12a344f63a7f5a24d8b",
+    "media/segments/preset_change/plugin-audio.wav": "0eb47e7ba0a6cc0b2054114ff1ad70ea4f85f5c0127a87bf6474eb959e49493f",
+    "media/segments/preset_change/screen-recording.mkv": "e18d6b1399a992ec024827058b04cde914a1b704abce08ee6f7232f7111a0bff",
+    "media/segments/the_mass/plugin-audio.wav": "75ac2ee0c2301c204280b3553b6e8b903e6aa6904fce5a0cb2b4871cee13f530",
+    "media/segments/the_mass/screen-recording.mkv": "3930ceec5de24d0a37179d9c4ddfcb852ba8579632e79db73621db2e08a3ad0f",
+    "execution/runs/20261225T203819Z-7265/run-events.jsonl": "4aa2966d430e9d0390e7b5de03351c7c76e4a5f9654ac0aa3d564be825da9708",
+    "execution/runs/20261225T203819Z-7265/run-record.json": "844015592464976b8bc1414d45d7d37c1a74f38f7b2acd013ac4f6429808f43d",
+    "execution/segments/bass_morph/execution-log.json": "be0b997ee3f22d8556b5f59b28288b9ce98c107e6808a41f71991b939cbc53aa",
+    "execution/segments/preset_change/execution-log.json": "885364cd2774bb2849ff2a1f748f23ac21c1e1bad96b2fbe7358ac396770537d",
+    "execution/segments/the_mass/execution-log.json": "21de9e518e16621f5e7ec634594d64143c779e0b593f681bdb209c244b687634",
+    "execution/segments/bass_morph/attempts/20261225T203819Z-7265-1-1/capture-log.jsonl": "75db201327435adec6bcde3febb79694390de537980f99881974f49e2e017549",
+    "execution/segments/bass_morph/attempts/20261225T203819Z-7265-1-1/capture-record.json": "81946fcedf151bd517df1b71d52b28e56a710573d4f527e7f54ff8a1004dff62",
+    "execution/segments/bass_morph/attempts/20261225T203819Z-7265-1-1/execution-log.json": "be0b997ee3f22d8556b5f59b28288b9ce98c107e6808a41f71991b939cbc53aa",
+    "execution/segments/preset_change/attempts/20261225T203819Z-7265-2-1/capture-log.jsonl": "b00733798d5be67be04e4966c44fac51a4fa7dc55c0749fb07f1ceacd6faec8e",
+    "execution/segments/preset_change/attempts/20261225T203819Z-7265-2-1/capture-record.json": "6f6bec0100615e374c6ff2fa810d897e842a437a8250dbc062328a3810f42190",
+    "execution/segments/preset_change/attempts/20261225T203819Z-7265-2-1/execution-log.json": "885364cd2774bb2849ff2a1f748f23ac21c1e1bad96b2fbe7358ac396770537d",
+    "execution/segments/the_mass/attempts/20261225T203819Z-7265-0-1/capture-log.jsonl": "f752095ffa241684fb94b2c718b76b9763fcfbb0c437be6dc08d50a015af3263",
+    "execution/segments/the_mass/attempts/20261225T203819Z-7265-0-1/capture-record.json": "627b74c4eb75b2372b78753e56b561197e13c83b8cd037d03b19cc98ed8d66af",
+    "execution/segments/the_mass/attempts/20261225T203819Z-7265-0-1/execution-log.json": "21de9e518e16621f5e7ec634594d64143c779e0b593f681bdb209c244b687634",
+    "execution/runs/20261225T203819Z-7265/host-sessions/1/record/host-session.json": "b7cdc0a18befc4184e915fccf3bb0613590d2ca73738c3894198ff98ca1450df",
+    "execution/runs/20261225T203819Z-7265/host-sessions/1/work/host-log.jsonl": "98835f3a03dbe407317a5383580354e1743e9cb9f2611b48329aff1c4daefce4",
+    "execution/runs/20261225T203819Z-7265/host-sessions/1/work/host-stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "execution/runs/20261225T203819Z-7265/host-sessions/1/work/protocol.jsonl": "05586e922effd881f5c59b5a3d83937d6c06c12f3d86c8c755fa0f933e071395",
+    "voice/bass_morph_voice.json": "4ac9f9770b4dcdde307de7a6f17121ddc1f1947d8e56cab11ae895912c56e77e",
+    "voice/bass_morph_voice.wav": "8677dee3ef59cebafb5284c496176621b673a5ec75b211b882d0693362ae32bd",
+    "voice/preset_change_voice.json": "4a98358130c08ec3a9867bbbac0ffed3a9517d0eef7bf4746ff4e9f85084c516",
+    "voice/preset_change_voice.wav": "8fa6e35df9547d150389ae5c20ed04421505c11487f09a6aa13acd9d957a68c4",
+    "voice/the_mass_voice.json": "afc3cf07aedaa3722063ea22af852896bbfcc812030a311bf961cb99f49e296b",
+    "voice/the_mass_voice.wav": "cea2a8c80a32eec12406794974aac7621daaa9d469956a2afca441d799ef7dc3"
+  },
+  "stopped": null,
+  "finishedAt": "2026-12-25T20:41:36.491Z",
+  "checks": [
+    {
+      "id": "preview",
+      "title": "krate-demo preview exits 0",
+      "pass": true,
+      "detail": {
+        "exitCode": 0,
+        "tail": [
+          "rendering 13 %",
+          "rendering 27 %",
+          "rendering 40 %",
+          "rendering 52 %",
+          "rendering 61 %",
+          "rendering 76 %",
+          "rendering 100 %",
+          "video: render/preview.mp4",
+          "duration: 34.3 s",
+          "loudness: -14.0 LUFS",
+          "true peak: -2.0 dBTP",
+          "gains: voice -2.5 dB, plugin -3.0 dB, mix -0.1 dB",
+          "FFmpeg: ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers"
+        ]
+      }
+    },
+    {
+      "id": "export",
+      "title": "krate-demo export exits 0",
+      "pass": true,
+      "detail": {
+        "exitCode": 0,
+        "tail": [
+          "rendering 48 %",
+          "rendering 53 %",
+          "rendering 59 %",
+          "rendering 66 %",
+          "rendering 71 %",
+          "rendering 77 %",
+          "rendering 83 %",
+          "rendering 92 %",
+          "rendering 100 %",
+          "video: render/final-demo.mp4",
+          "duration: 34.3 s",
+          "loudness: -14.0 LUFS",
+          "true peak: -2.0 dBTP",
+          "gains: voice -2.5 dB, plugin -3.0 dB, mix -0.1 dB",
+          "FFmpeg: ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers"
+        ]
+      }
+    },
+    {
+      "id": "export.again",
+      "title": "a second export exits 0, says \"up to date\" and leaves the video",
+      "pass": true,
+      "detail": {
+        "sameVideo": true,
+        "exitCode": 0,
+        "tail": [
+          "up to date"
+        ]
+      }
+    },
+    {
+      "id": "warnings",
+      "title": "the export prints no warning",
+      "pass": true,
+      "detail": {
+        "lines": []
+      }
+    },
+    {
+      "id": "file",
+      "title": "the final video passes the check of FR-053",
+      "pass": true,
+      "detail": {
+        "problem": null
+      }
+    },
+    {
+      "id": "loudness",
+      "title": "the final video is within 1 LU of the target",
+      "pass": true,
+      "detail": {
+        "targetLufs": -14,
+        "lufs": -14.03,
+        "truePeakDbtp": -1.98
+      }
+    },
+    {
+      "id": "slates",
+      "title": "no frame of the final video shows a slate",
+      "pass": true,
+      "detail": {
+        "frames": 2056,
+        "searched": 1636,
+        "found": []
+      }
+    },
+    {
+      "id": "slates.control",
+      "title": "the slate check finds a slate in a render that starts at one",
+      "pass": true,
+      "detail": {
+        "segmentId": "the_mass",
+        "sourceFrom": {
+          "real": 170,
+          "control": 62
+        },
+        "frames": 2056,
+        "searched": 1636,
+        "found": [
+          180,
+          181,
+          182,
+          183,
+          184,
+          185,
+          186,
+          187,
+          188,
+          189,
+          190,
+          191,
+          192,
+          193,
+          194,
+          195,
+          196,
+          197,
+          198,
+          199,
+          200,
+          201,
+          202,
+          203,
+          204,
+          205,
+          206,
+          207,
+          208,
+          209,
+          210
+        ]
+      }
+    },
+    {
+      "id": "voice.the_mass_voice",
+      "title": "the voice is within 16.7 ms of its place",
+      "pass": true,
+      "detail": {
+        "plannedMs": 3000,
+        "errorMs": 0,
+        "correlation": 0.9758200998469538
+      }
+    },
+    {
+      "id": "voice.bass_morph_voice",
+      "title": "the voice is within 16.7 ms of its place",
+      "pass": true,
+      "detail": {
+        "plannedMs": 12293,
+        "errorMs": 0,
+        "correlation": 0.990532357720798
+      }
+    },
+    {
+      "id": "voice.preset_change_voice",
+      "title": "the voice is within 16.7 ms of its place",
+      "pass": true,
+      "detail": {
+        "plannedMs": 19134,
+        "errorMs": 0,
+        "correlation": 0.9774059299606681
+      }
+    },
+    {
+      "id": "hashes",
+      "title": "no recording, log or voice file changed",
+      "pass": true,
+      "detail": {
+        "files": 30,
+        "changed": []
+      }
+    }
+  ],
+  "pass": true,
+  "lastLine": "lane-a15: PASS 12/12 checks"
+}
