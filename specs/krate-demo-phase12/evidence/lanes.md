@@ -40,7 +40,7 @@ Defined in `specs/krate-demo-phase11/evidence/lanes.md`; B12 checks them and ref
 | W11 | `node specs/krate-demo-phase11/evidence/lane-w11-window.mjs`, then the 28 answers in its `judgement.md` | pending | First look at the ON editor in a real window. The user: desktop unlocked, notifications off, hands off |
 | U11 | `node specs/krate-demo-phase11/evidence/lane-u11-off.mjs --plugin-unloaded` | pending | Builds the OFF bundle that C12 uses. The user: Profundum unloaded from every host, and said so |
 
-If the new B11 gives the bundle another SHA-256 than `b658082a9edb0f18d20256e96b47a337f9a229ad01c2734971aecf961d792b4d`,
+If the new B11 gives the bundle another SHA-256 than `385c35dd68affac6ff7f88bd89ad3abc19674acee85b148a4c9a3306dfdf500d`,
 write the snapshot of FR-067 again before B12 (`records/snapshots.md`, step 3).
 
 ## Lane B12: clean build, nothing installed, the timed case

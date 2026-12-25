@@ -2,11 +2,11 @@
   "script": "specs/krate-demo-phase10/evidence/lane-b10-build.mjs",
   "command": "node specs/krate-demo-phase10/evidence/lane-b10-build.mjs",
   "task": "T024 (lane B10; plan §10.1)",
-  "startedAt": "2026-12-24T23:24:17.690Z",
-  "head": "52b55cb69412778bd984a03dd4e277eb63a217e5",
+  "startedAt": "2026-12-25T11:34:31.798Z",
+  "head": "b010e829d406096d83140dcdd1c6f82447c32136",
   "phaseBase": "fc2b66d8e0495b356982066add6099ccbc2021e2",
   "environment": {
-    "trackedChanges": false,
+    "trackedChanges": true,
     "windowsBuild": "10.0.26200",
     "node": "v24.23.0",
     "cmake": "cmake version 3.31.3",
@@ -21,18 +21,18 @@
     "exitCode": 0,
     "signal": null,
     "error": null,
-    "wallMs": 9617,
+    "wallMs": 10295,
     "timedOut": false,
     "log": "specs/krate-demo-phase10/evidence/records/lane-b10/build.log",
     "logTail": [
+      "  sdk_common.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk_common.lib",
+      "  vstgui_uidescription.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\vstgui_uidescription.lib",
+      "  sdk_hosting.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk_hosting.lib",
       "  sdk.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk.lib",
       "  krate_presentation_vst3.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\krate_presentation_vst3.lib",
-      "  vstgui.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\vstgui.lib",
-      "  sdk_hosting.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk_hosting.lib",
-      "  vstgui_uidescription.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\vstgui_uidescription.lib",
+      "  vstgui_support.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\vstgui_support.lib",
       "  moduleinfotool.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\moduleinfotool.exe",
       "  KratePluginsShared.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\KratePluginsShared.lib",
-      "  vstgui_support.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\vstgui_support.lib",
       "  krate_demo_fixture_core.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\krate_demo_fixture_core.lib",
       "  Generating ../../../VST3/Release/KrateDemoFixture.vst3/Contents/Resources/editor.uidesc",
       "  [SMTG] Copied F:/projects/iterum/apps/krate-demo/fixture-plugin/resources/editor.uidesc to F:/projects/iterum/build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/Resources/editor.uidesc",
@@ -52,14 +52,14 @@
       "  pluginterfaces.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\pluginterfaces.lib",
       "  base.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\base.lib",
       "  vstgui.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\vstgui.lib",
-      "  vstgui_uidescription.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\vstgui_uidescription.lib",
       "  sdk_common.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk_common.lib",
       "  sdk.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk.lib",
+      "  vstgui_uidescription.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\vstgui_uidescription.lib",
       "  sdk_hosting.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk_hosting.lib",
-      "  krate_presentation_vst3.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\krate_presentation_vst3.lib",
-      "  KratePluginsShared.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\KratePluginsShared.lib",
       "  vstgui_support.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\vstgui_support.lib",
       "  moduleinfotool.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\moduleinfotool.exe",
+      "  krate_presentation_vst3.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\krate_presentation_vst3.lib",
+      "  KratePluginsShared.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\KratePluginsShared.lib",
       "  krate_demo_fixture_core.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\krate_demo_fixture_core.lib",
       "  Generating ../../../VST3/Release/KrateDemoFixture.vst3/Contents/Resources/editor.uidesc",
       "  [SMTG] Copied F:/projects/iterum/apps/krate-demo/fixture-plugin/resources/editor.uidesc to F:/projects/iterum/build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/Resources/editor.uidesc",
@@ -71,7 +71,7 @@
     "command": "node tools/check-build-warnings.js specs/krate-demo-phase10/evidence/records/lane-b10/build.log",
     "exitCode": 0,
     "output": [
-      "check-build-warnings: OK (no warnings in f:\\projects\\iterum\\specs\\krate-demo-phase10\\evidence\\records\\lane-b10\\build.log)"
+      "check-build-warnings: OK (no warnings in F:\\projects\\iterum\\specs\\krate-demo-phase10\\evidence\\records\\lane-b10\\build.log)"
     ]
   },
   "binaries": {
@@ -79,33 +79,33 @@
       "name": "krate_demo_host.exe",
       "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
       "present": true,
-      "size": 904192,
-      "mtime": "2026-12-24T21:47:14.845Z",
-      "sha256": "fe265d25e37ff5060803d598c239e441ae96604189fb6196d7ec217957d5c17d"
+      "size": 1182720,
+      "mtime": "2026-12-25T10:53:08.150Z",
+      "sha256": "cc3f46364ec45c8031cb2eebd8b51b856e5ee632312f4aea977ff648ec725e44"
     },
     "krateDemoHostTests": {
       "name": "krate_demo_host_tests.exe",
       "path": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe",
       "present": true,
-      "size": 6745600,
-      "mtime": "2026-12-24T21:48:32.536Z",
-      "sha256": "7bd537ca5478f0ab30bd05fcf0a1ac6c5bd15a68e18d1304f46fe4cf70660293"
+      "size": 7388160,
+      "mtime": "2026-12-25T10:53:16.243Z",
+      "sha256": "550227bb06954dc34f43c19b80d16b5252bc395f9edcd50e7101b562733f0276"
     },
     "fixture": {
       "name": "KrateDemoFixture.vst3",
       "path": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/x86_64-win/KrateDemoFixture.vst3",
       "present": true,
-      "size": 4768256,
-      "mtime": "2026-12-24T21:47:32.388Z",
-      "sha256": "df18ea903211072e7870d856b3132ba40d76bc58ff469295ab43a9ee42df35ac"
+      "size": 4781056,
+      "mtime": "2026-12-25T08:42:26.182Z",
+      "sha256": "2184881a3e43405979d305b8a8afd1d886833c466019deb7e2dc109d949c62d4"
     },
     "profundum": {
       "name": "Profundum.vst3",
       "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
       "present": true,
-      "size": 5229056,
-      "mtime": "2026-12-24T21:46:51.334Z",
-      "sha256": "957ae2213fbc604d4cba77217efda4211fcdb5940f3c819fe08616a478a361c9"
+      "size": 6001664,
+      "mtime": "2026-12-25T06:29:54.320Z",
+      "sha256": "b658082a9edb0f18d20256e96b47a337f9a229ad01c2734971aecf961d792b4d"
     }
   },
   "checks": [
@@ -118,7 +118,7 @@
         "signal": null,
         "error": null,
         "timedOut": false,
-        "wallMs": 9617
+        "wallMs": 10295
       }
     },
     {
@@ -128,7 +128,7 @@
       "detail": {
         "exitCode": 0,
         "output": [
-          "check-build-warnings: OK (no warnings in f:\\projects\\iterum\\specs\\krate-demo-phase10\\evidence\\records\\lane-b10\\build.log)"
+          "check-build-warnings: OK (no warnings in F:\\projects\\iterum\\specs\\krate-demo-phase10\\evidence\\records\\lane-b10\\build.log)"
         ]
       }
     },
@@ -140,9 +140,9 @@
         "name": "krate_demo_host.exe",
         "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
         "present": true,
-        "size": 904192,
-        "mtime": "2026-12-24T21:47:14.845Z",
-        "sha256": "fe265d25e37ff5060803d598c239e441ae96604189fb6196d7ec217957d5c17d"
+        "size": 1182720,
+        "mtime": "2026-12-25T10:53:08.150Z",
+        "sha256": "cc3f46364ec45c8031cb2eebd8b51b856e5ee632312f4aea977ff648ec725e44"
       }
     },
     {
@@ -153,9 +153,9 @@
         "name": "krate_demo_host_tests.exe",
         "path": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe",
         "present": true,
-        "size": 6745600,
-        "mtime": "2026-12-24T21:48:32.536Z",
-        "sha256": "7bd537ca5478f0ab30bd05fcf0a1ac6c5bd15a68e18d1304f46fe4cf70660293"
+        "size": 7388160,
+        "mtime": "2026-12-25T10:53:16.243Z",
+        "sha256": "550227bb06954dc34f43c19b80d16b5252bc395f9edcd50e7101b562733f0276"
       }
     },
     {
@@ -166,9 +166,9 @@
         "name": "KrateDemoFixture.vst3",
         "path": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/x86_64-win/KrateDemoFixture.vst3",
         "present": true,
-        "size": 4768256,
-        "mtime": "2026-12-24T21:47:32.388Z",
-        "sha256": "df18ea903211072e7870d856b3132ba40d76bc58ff469295ab43a9ee42df35ac"
+        "size": 4781056,
+        "mtime": "2026-12-25T08:42:26.182Z",
+        "sha256": "2184881a3e43405979d305b8a8afd1d886833c466019deb7e2dc109d949c62d4"
       }
     },
     {
@@ -179,13 +179,13 @@
         "name": "Profundum.vst3",
         "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
         "present": true,
-        "size": 5229056,
-        "mtime": "2026-12-24T21:46:51.334Z",
-        "sha256": "957ae2213fbc604d4cba77217efda4211fcdb5940f3c819fe08616a478a361c9"
+        "size": 6001664,
+        "mtime": "2026-12-25T06:29:54.320Z",
+        "sha256": "b658082a9edb0f18d20256e96b47a337f9a229ad01c2734971aecf961d792b4d"
       }
     }
   ],
-  "finishedAt": "2026-12-24T23:24:27.398Z",
+  "finishedAt": "2026-12-25T11:34:42.216Z",
   "pass": true,
   "lastLine": "lane-b10-build: PASS 6/6 checks"
 }

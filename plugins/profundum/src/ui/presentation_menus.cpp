@@ -13,6 +13,8 @@
 #include "vstgui/lib/cviewcontainer.h"
 #include "vstgui/lib/platform/iplatformframe.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <utility>
 
 namespace Profundum::UI {
@@ -61,6 +63,9 @@ void PresentationMenus::installTheme(const VSTGUI::IUIDescription& description) 
         return;
     }
     VSTGUI::GenericOptionMenuTheme theme = makeMenuTheme(description);
+    // The menu's list is a transparent container, and CViewContainer::drawBackgroundRect leaves out the background of one
+    // whose colour is fully opaque: what lies behind the menu would show through it.
+    theme.backgroundColor.alpha = std::min<std::uint8_t>(theme.backgroundColor.alpha, 254);
     platformFrame->setupGenericOptionMenu(true, &theme);  // copies the theme
 }
 

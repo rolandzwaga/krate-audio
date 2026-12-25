@@ -13,9 +13,9 @@ spec FR-071 and SC-003, tasks.md T060). `tests/unit/validator-profundum.test.ts`
   copied with `cp` and its hash checked; the test checks it again. Never edit it: a new snapshot is a new copy, a new
   hash here and in the test. It has no presentation schema: it is the "snapshot without a schema" of the tests.
 - `plugin-metadata-presentation.json`: the second snapshot, with the presentation schema (Phase 12 FR-067, T040), SHA-256
-  `60689f790a8d323257b2bb9dd3c2ff4c849b9715444416ca808f934a395e40bf` (241555 bytes; Profundum 1.1.3.1: 275 elements,
+  `c5899b08eb7af763776023b7d04852a7e6ea2f20962ee2eb98b4fd39fd845fe9` (241555 bytes; Profundum 1.1.3.1: 275 elements,
   schema revision 1). Written by `krate-demo metadata` from the bundle that lane B11 of Phase 11 built with the API on,
-  module SHA-256 `b658082a9edb0f18d20256e96b47a337f9a229ad01c2734971aecf961d792b4d` (record:
+  as fixed after the first look at lane W11, module SHA-256 `385c35dd68affac6ff7f88bd89ad3abc19674acee85b148a4c9a3306dfdf500d` (record:
   `specs/krate-demo-phase12/evidence/records/snapshots.md`). Its parameters, pages, features, presets, hints and patterns
   equal those of the first; it also has the sidecar's pronunciation list, which is newer than the first. Never edit it: a
   new snapshot is a new copy and a new hash here. `tests/unit/reference-files.test.ts` checks the hash and the schema.

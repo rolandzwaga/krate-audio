@@ -1,26 +1,26 @@
 {
   "run": "profundum-hard-kill",
-  "runId": "20261224T233622Z-5020",
-  "pid": 55048,
+  "runId": "20261225T114542Z-fda3",
+  "pid": 34488,
   "take": {
-    "attemptId": "20261224T233622Z-5020-0-1",
-    "takeId": "20261224T233622Z-5020-0-1"
+    "attemptId": "20261225T114542Z-fda3-0-1",
+    "takeId": "20261225T114542Z-fda3-0-1"
   },
-  "takeStartedMs": 6237.8,
-  "killMs": 8239.9,
+  "takeStartedMs": 6832.4,
+  "killMs": 8843.4,
   "kill": {
-    "command": "taskkill /F /PID 55048",
+    "command": "taskkill /F /PID 34488",
     "code": 0,
     "output": [
-      "SUCCESS: The process with PID 55048 has been terminated."
+      "SUCCESS: The process with PID 34488 has been terminated."
     ]
   },
   "exit": {
     "code": 1,
     "signal": null,
     "error": null,
-    "wallMs": 8480.353900000104,
-    "endedAt": "2026-12-24T23:36:30.532Z"
+    "wallMs": 9064.912799999933,
+    "endedAt": "2026-12-25T11:45:51.189Z"
   },
   "processesBefore": {
     "list": [],
@@ -37,21 +37,21 @@
   },
   "remaining": [],
   "sessionDirsLeftByTheKill": [
-    "C:/Users/scab/AppData/Local/Temp/krate-demo-session-26aj4U"
+    "C:/Users/scab/AppData/Local/Temp/krate-demo-session-anawid"
   ],
   "sessionDirsRemovedByTheLane": [
-    "C:/Users/scab/AppData/Local/Temp/krate-demo-session-26aj4U"
+    "C:/Users/scab/AppData/Local/Temp/krate-demo-session-anawid"
   ],
   "killedRunStateAfterRecovery": "interrupted",
   "resume": {
     "label": "profundum-resume",
-    "runId": "20261224T233636Z-8d73",
+    "runId": "20261225T114557Z-bbca",
     "exit": {
       "code": 0,
       "signal": null,
       "error": null,
-      "wallMs": 2401.3290999999736,
-      "endedAt": "2026-12-24T23:36:38.238Z"
+      "wallMs": 3136.4290000000037,
+      "endedAt": "2026-12-25T11:45:59.624Z"
     },
     "state": "completed"
   }

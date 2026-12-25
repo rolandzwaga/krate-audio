@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "runId": "20261224T233402Z-2028",
-  "attemptId": "20261224T233402Z-2028-1-1",
+  "runId": "20261225T114305Z-bee8",
+  "attemptId": "20261225T114305Z-bee8-1-1",
   "attempt": 1,
   "segment": {
     "id": "gain_sweep",
@@ -9,15 +9,15 @@
     "path": "/segments/1"
   },
   "demoSha256": "e244e521ac2a4c6adbfd3f590254073cc53f53aa2aff6adecb953a2f76fd421e",
-  "snapshotSha256": "bb0d819f6cfc143d073c2da45037b2470d479c7407cc7531c3dbad56a57e5d53",
-  "validationReportSha256": "39702ff193cdf85da5c148dbb4156f560c6f42f55c9298309c1d8491e87a5905",
+  "snapshotSha256": "1e5fde7938554356c31778092729eb5cc42756cd47841a864a3069fdadce045a",
+  "validationReportSha256": "0017457b5abf7141d2bc12fb99cf204ac2f66af463f59456df915074fcc2818f",
   "pluginBuild": {
     "pluginVersion": "0.1.0",
-    "bundleSha256": "eeb04a15b2a80d5b692cec35bff391d0d343d565732d261bdcd36c43081658a9"
+    "bundleSha256": "7703cc5872f8bed28b14733c5b5ca73dc7bb95376df0c9b194e627af08cd8b25"
   },
   "host": {
-    "version": "0.2.0",
-    "exeSha256": "fe265d25e37ff5060803d598c239e441ae96604189fb6196d7ec217957d5c17d"
+    "version": "0.3.0",
+    "exeSha256": "cc3f46364ec45c8031cb2eebd8b51b856e5ee632312f4aea977ff648ec725e44"
   },
   "runConfiguration": {
     "schemaVersion": 1,
@@ -39,8 +39,8 @@
   "outcome": "completed",
   "category": null,
   "reason": null,
-  "startedAt": "2026-12-24T23:34:18.860Z",
-  "endedAt": "2026-12-24T23:34:31.262Z",
+  "startedAt": "2026-12-25T11:43:21.315Z",
+  "endedAt": "2026-12-25T11:43:33.918Z",
   "entry": {
     "resetVerified": true,
     "baselineSha256": "afebd6cfffd5d97cc1ca9f3f276ec01bd4e3705b9bb2cf2360c1437e4d7314e4",
@@ -83,12 +83,12 @@
     }
   ],
   "take": {
-    "takeId": "20261224T233402Z-2028-1-1",
+    "takeId": "20261225T114305Z-bee8-1-1",
     "contentStartSample": 144000,
     "wavStartSample": 0,
     "sampleRate": 48000,
     "blockSize": 256,
-    "startedAt": "2026-12-24T23:34:21.774Z"
+    "startedAt": "2026-12-25T11:43:24.354Z"
   },
   "actions": [
     {
@@ -100,12 +100,12 @@
       "absoluteSample": 144000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-24T23:34:21.777Z",
+        "wallTime": "2026-12-25T11:43:24.357Z",
         "sample": 0,
         "absoluteSample": 144000
       },
       "ended": {
-        "wallTime": "2026-12-24T23:34:31.262Z",
+        "wallTime": "2026-12-25T11:43:27.188Z",
         "sample": 72000,
         "absoluteSample": 216000
       },
@@ -153,12 +153,12 @@
       "absoluteSample": 144000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-24T23:34:21.777Z",
+        "wallTime": "2026-12-25T11:43:24.357Z",
         "sample": 0,
         "absoluteSample": 144000
       },
       "ended": {
-        "wallTime": "2026-12-24T23:34:31.262Z",
+        "wallTime": "2026-12-25T11:43:26.880Z",
         "sample": 57600,
         "absoluteSample": 201600
       },
@@ -188,12 +188,12 @@
       "absoluteSample": 144000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-24T23:34:21.777Z",
+        "wallTime": "2026-12-25T11:43:24.357Z",
         "sample": 0,
         "absoluteSample": 144000
       },
       "ended": {
-        "wallTime": "2026-12-24T23:34:31.262Z",
+        "wallTime": "2026-12-25T11:43:25.683Z",
         "sample": 0,
         "absoluteSample": 144000
       }
@@ -207,12 +207,12 @@
       "absoluteSample": 312000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-24T23:34:21.777Z",
+        "wallTime": "2026-12-25T11:43:24.357Z",
         "sample": 168000,
         "absoluteSample": 312000
       },
       "ended": {
-        "wallTime": "2026-12-24T23:34:31.262Z",
+        "wallTime": "2026-12-25T11:43:29.181Z",
         "sample": 168000,
         "absoluteSample": 312000
       },
@@ -223,18 +223,18 @@
     }
   ],
   "hostSessionNumber": 1,
-  "runRecordPath": "execution/runs/20261224T233402Z-2028/run-record.json",
+  "runRecordPath": "execution/runs/20261225T114305Z-bee8/run-record.json",
   "hostEvents": [
     {
       "method": "host.ready",
-      "wallTime": "2026-12-24T23:34:03.943Z",
+      "wallTime": "2026-12-25T11:43:06.655Z",
       "params": {
         "capabilities": {
           "blockSize": {
             "max": 4096,
             "min": 32
           },
-          "hostVersion": "0.2.0",
+          "hostVersion": "0.3.0",
           "methods": [
             "host.capabilities",
             "host.ping",
@@ -261,7 +261,15 @@
             "window.setSize",
             "window.info",
             "window.setTheme",
-            "host.shutdown"
+            "host.shutdown",
+            "presentation.getSchema",
+            "presentation.getState",
+            "presentation.getCapabilities",
+            "presentation.performAction",
+            "presentation.setState",
+            "presentation.clearAllHighlights",
+            "presentation.resetState",
+            "presentation.waitForOperation"
           ],
           "midi": {
             "supported": [
@@ -278,7 +286,7 @@
             "unpaced"
           ],
           "presentation": {
-            "rung": 1
+            "rung": 2
           },
           "sampleRates": [
             44100,
@@ -292,13 +300,13 @@
             "version": 1
           }
         },
-        "hostVersion": "0.2.0",
-        "pid": 62272
+        "hostVersion": "0.3.0",
+        "pid": 26720
       }
     },
     {
       "method": "editor.closed",
-      "wallTime": "2026-12-24T23:34:31.252Z",
+      "wallTime": "2026-12-25T11:43:33.910Z",
       "params": {
         "byUser": false
       }
@@ -306,7 +314,7 @@
   ],
   "capture": {
     "schemaVersion": 1,
-    "takeId": "20261224T233402Z-2028-1-1",
+    "takeId": "20261225T114305Z-bee8-1-1",
     "outcome": "completed",
     "category": null,
     "failures": [],
@@ -422,14 +430,14 @@
           "arg": "-y"
         },
         {
-          "arg": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_sweep\\attempts\\20261224T233402Z-2028-1-1\\screen-recording.mkv"
+          "arg": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_sweep\\attempts\\20261225T114305Z-bee8-1-1\\screen-recording.mkv"
         }
       ],
-      "startDelayMs": 638.980599999999,
+      "startDelayMs": 657.234199999999,
       "exitCode": 0,
       "killed": false,
       "progressEnded": true,
-      "frames": 459,
+      "frames": 456,
       "dropFrames": 0,
       "dupFrames": 0,
       "reports": 15
@@ -439,22 +447,22 @@
       "sampleRate": 48000,
       "blockSize": 256,
       "channels": "stereo",
-      "hostVersion": "0.2.0",
+      "hostVersion": "0.3.0",
       "slateVersion": 1,
       "sessionRecord": null
     },
     "files": {
       "video": {
-        "path": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_sweep\\attempts\\20261224T233402Z-2028-1-1\\screen-recording.mkv",
-        "bytes": 514356,
-        "sha256": "2ff65f1c9c4e8c52fe6f278f6f317127d7b6f9587fdcec945d84ee0badaad8cf"
+        "path": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_sweep\\attempts\\20261225T114305Z-bee8-1-1\\screen-recording.mkv",
+        "bytes": 495193,
+        "sha256": "0c49fa0111b0561f308a666928d1123d14f1e0d5abb13202347f083260c4b0a3"
       },
       "wav": {
-        "path": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_sweep\\attempts\\20261224T233402Z-2028-1-1\\plugin-audio.wav",
-        "bytes": 3029050,
-        "sha256": "f732b769e1f3fc44af5e94a3a4dbef596e323fd4f46d9840a36df5ae4ac1b214"
+        "path": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_sweep\\attempts\\20261225T114305Z-bee8-1-1\\plugin-audio.wav",
+        "bytes": 3002426,
+        "sha256": "9d8293f07e1837cf248728477ddd9c17c471ed48c23096e505bbb5f174e8903b"
       },
-      "log": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_sweep\\attempts\\20261224T233402Z-2028-1-1\\capture-log.jsonl"
+      "log": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_sweep\\attempts\\20261225T114305Z-bee8-1-1\\capture-log.jsonl"
     },
     "content": {
       "startSample": 144000,
@@ -463,15 +471,15 @@
     "slates": {
       "preRoll": {
         "slateId": 1,
-        "scheduledSample": 54976,
-        "drawnSample": 55156,
-        "removedSample": 79636,
-        "firstFrame": 60,
-        "firstFrameMs": 1000,
+        "scheduledSample": 56000,
+        "drawnSample": 56217,
+        "removedSample": 80220,
+        "firstFrame": 61,
+        "firstFrameMs": 1017,
         "lastFrame": 90,
         "lastFrameMs": 1500,
-        "consecutiveFrames": 31,
-        "offsetMs": -149.08333333333326,
+        "consecutiveFrames": 30,
+        "offsetMs": -154.1875,
         "size": {
           "width": 600,
           "height": 400
@@ -480,15 +488,15 @@
       },
       "postRoll": {
         "slateId": 2,
-        "scheduledSample": 336320,
-        "drawnSample": 336510,
-        "removedSample": 360916,
+        "scheduledSample": 336064,
+        "drawnSample": 336369,
+        "removedSample": 360797,
         "firstFrame": 412,
         "firstFrameMs": 6867,
         "lastFrame": 442,
         "lastFrameMs": 7367,
         "consecutiveFrames": 31,
-        "offsetMs": -143.625,
+        "offsetMs": -140.6875,
         "size": {
           "width": 600,
           "height": 400
@@ -497,17 +505,17 @@
       }
     },
     "latency": {
-      "preRollOffsetMs": -149.08333333333326,
-      "postRollOffsetMs": -143.625,
-      "residualMs": 5.4583333333332575
+      "preRollOffsetMs": -154.1875,
+      "postRollOffsetMs": -140.6875,
+      "residualMs": 13.5
     },
     "markers": [
       {
         "path": "/segments/1/actions/3",
         "marker": "sweep_done",
         "sample": 312000,
-        "videoMs": 6350.916666666667,
-        "frameIndex": 381
+        "videoMs": 6345.8125,
+        "frameIndex": 380
       }
     ],
     "checks": [
@@ -539,9 +547,9 @@
         "name": "started",
         "pass": true,
         "category": null,
-        "message": "first frame after 638.981 ms",
+        "message": "first frame after 657.234 ms",
         "measured": {
-          "startDelayMs": 638.980599999999
+          "startDelayMs": 657.234199999999
         },
         "bar": {
           "startTimeoutMs": 10000
@@ -551,11 +559,11 @@
         "name": "source",
         "pass": true,
         "category": null,
-        "message": "both slates found (31 and 31 frames); no uniform frame between them",
+        "message": "both slates found (30 and 31 frames); no uniform frame between them",
         "measured": {
-          "preConsecutive": 31,
+          "preConsecutive": 30,
           "postConsecutive": 31,
-          "preFirstMs": 1000,
+          "preFirstMs": 1017,
           "uniformFrames": 0
         },
         "bar": {
@@ -567,10 +575,10 @@
         "name": "audio",
         "pass": true,
         "category": null,
-        "message": "378624 frames at 48000 Hz, 2 channels, every sample finite, audible where expected",
+        "message": "375296 frames at 48000 Hz, 2 channels, every sample finite, audible where expected",
         "measured": {
-          "frames": 378624,
-          "expectedFrames": 378624,
+          "frames": 375296,
+          "expectedFrames": 375296,
           "sampleRate": 48000,
           "channels": 2,
           "finite": true,
@@ -597,14 +605,14 @@
         "name": "readable",
         "pass": true,
         "category": null,
-        "message": "h264 yuv444p 600 x 400 at 60/1, 459 frames",
+        "message": "h264 yuv444p 600 x 400 at 60/1, 456 frames",
         "measured": {
           "codec": "h264",
           "pixFmt": "yuv444p",
           "width": 600,
           "height": 400,
           "frameRate": "60/1",
-          "frames": 459,
+          "frames": 456,
           "dropRatio": 0
         },
         "bar": {
@@ -618,11 +626,11 @@
         "name": "duration",
         "pass": true,
         "category": null,
-        "message": "459 frames within [410.559, 474.287]",
+        "message": "456 frames within [409.253, 470.069]",
         "measured": {
-          "frames": 459,
-          "lo": 410.55940740000005,
-          "hi": 474.28708724999996
+          "frames": 456,
+          "lo": 409.2530400599999,
+          "hi": 470.06942786999986
         },
         "bar": {
           "tolerance": 0.005
@@ -632,9 +640,9 @@
         "name": "latency",
         "pass": true,
         "category": null,
-        "message": "residual 5.458 ms within one frame period",
+        "message": "residual 13.5 ms within one frame period",
         "measured": {
-          "residualMs": 5.4583333333332575
+          "residualMs": 13.5
         },
         "bar": {
           "maxMs": 16.666666666666668
@@ -676,10 +684,10 @@
         "name": "ui_updates",
         "pass": true,
         "category": null,
-        "message": "threshold 0 over 78 settle pairs; 0 of 0 visible changes seen",
+        "message": "threshold 0 over 77 settle pairs; 0 of 0 visible changes seen",
         "measured": {
           "threshold": 0,
-          "pairs": 78,
+          "pairs": 77,
           "seen": 0,
           "missed": 0
         },
@@ -694,26 +702,26 @@
         0.1259784996509552,
         0.1259784996509552
       ],
-      "rmsDbfs": -33.814932215342154,
-      "frames": 378624,
+      "rmsDbfs": -33.77659017842432,
+      "frames": 375296,
       "sampleRate": 48000,
       "channels": 2
     },
     "notificationState": "QUNS_ACCEPTS_NOTIFICATIONS",
     "outputIdx": 0
   },
-  "captureRecordPath": "execution/segments/gain_sweep/attempts/20261224T233402Z-2028-1-1/capture-record.json",
-  "captureLogPath": "execution/segments/gain_sweep/attempts/20261224T233402Z-2028-1-1/capture-log.jsonl",
+  "captureRecordPath": "execution/segments/gain_sweep/attempts/20261225T114305Z-bee8-1-1/capture-record.json",
+  "captureLogPath": "execution/segments/gain_sweep/attempts/20261225T114305Z-bee8-1-1/capture-log.jsonl",
   "artifacts": [
     {
       "kind": "screen-recording",
       "path": "media/segments/gain_sweep/screen-recording.mkv",
-      "sha256": "2ff65f1c9c4e8c52fe6f278f6f317127d7b6f9587fdcec945d84ee0badaad8cf"
+      "sha256": "0c49fa0111b0561f308a666928d1123d14f1e0d5abb13202347f083260c4b0a3"
     },
     {
       "kind": "plugin-audio",
       "path": "media/segments/gain_sweep/plugin-audio.wav",
-      "sha256": "f732b769e1f3fc44af5e94a3a4dbef596e323fd4f46d9840a36df5ae4ac1b214"
+      "sha256": "9d8293f07e1837cf248728477ddd9c17c471ed48c23096e505bbb5f174e8903b"
     }
   ],
   "findings": [],
@@ -749,6 +757,95 @@
       "result": "not_applicable",
       "at": null
     },
-    "presentationReset": "not_applicable"
+    "presentationReset": {
+      "result": "ok",
+      "at": "2026-12-25T11:43:33.862Z"
+    }
+  },
+  "narrationTiming": {
+    "narrationSegmentId": "gain_sweep_voice",
+    "voiceState": "missing",
+    "holdPoints": [
+      {
+        "actionIndex": null,
+        "marker": null
+      }
+    ],
+    "source": "file",
+    "reason": "no_current_voice",
+    "holds": []
+  },
+  "presentation": {
+    "schema": {
+      "pluginId": "fixture",
+      "schemaRevision": 2,
+      "schemaGeneration": 1
+    },
+    "steps": [
+      {
+        "name": "open_editor",
+        "result": "ok",
+        "at": "2026-12-25T11:43:21.368Z"
+      },
+      {
+        "name": "discover_schema",
+        "result": "ok",
+        "at": "2026-12-25T11:43:21.371Z"
+      },
+      {
+        "name": "query_state",
+        "result": "ok",
+        "at": "2026-12-25T11:43:21.375Z"
+      },
+      {
+        "name": "clear_highlights",
+        "result": "ok",
+        "at": "2026-12-25T11:43:21.393Z"
+      },
+      {
+        "name": "close_popups",
+        "result": "ok",
+        "at": "2026-12-25T11:43:21.408Z"
+      },
+      {
+        "name": "select_page",
+        "result": "not_requested",
+        "at": null
+      },
+      {
+        "name": "set_panels",
+        "result": "not_requested",
+        "at": null
+      },
+      {
+        "name": "verify",
+        "result": "ok",
+        "at": "2026-12-25T11:43:21.410Z"
+      }
+    ],
+    "capturedState": {
+      "selected": [
+        "main.controls_tab"
+      ],
+      "expanded": {
+        "controls.tone_panel": false
+      }
+    },
+    "verifiedState": {
+      "selected": [
+        "main.controls_tab"
+      ],
+      "expanded": {
+        "controls.tone_panel": false
+      }
+    },
+    "restoredState": {
+      "selected": [
+        "main.controls_tab"
+      ],
+      "expanded": {
+        "controls.tone_panel": false
+      }
+    }
   }
 }
