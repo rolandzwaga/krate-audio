@@ -226,10 +226,11 @@ function main(argv) {
     return 2;
   }
 
-  fs.rmSync(abs(OUT), { recursive: true, force: true });
-  fs.mkdirSync(abs(OUT), { recursive: true });
+  // Before the old record is deleted: it is a tracked file, so deleting it is a tracked change.
   const status = spawnSync('git', ['status', '--porcelain', '--untracked-files=no'],
     { cwd: REPO_ROOT, encoding: 'utf8', windowsHide: true });
+  fs.rmSync(abs(OUT), { recursive: true, force: true });
+  fs.mkdirSync(abs(OUT), { recursive: true });
   const record = {
     script: SCRIPT,
     startedAt: new Date().toISOString(),
