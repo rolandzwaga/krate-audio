@@ -284,7 +284,10 @@ function checkRound(dir, n, trial, context, problems) {
   if (sha256(reply) !== stored.replySha256) say('reply.txt SHA-256 differs from the recorded one');
   if (sha256(demo) !== stored.demoSha256) say('demo.json SHA-256 differs from the recorded one');
   const block = extractJsonBlock(reply);
-  if (!block.ok) say(`reply.txt holds ${block.count} json blocks`);
+  const blocks = block.ok ? 1 : block.count;
+  if (stored.savedFile === true) {   // FR-013: the LLM saved the file itself
+    if (blocks > 0) say(`round.json says savedFile, and reply.txt holds ${blocks} json blocks`);
+  } else if (!block.ok) say(`reply.txt holds ${blocks} json blocks`);
   else if (!demo.equals(block.bytes)) say('demo.json is not the json block of reply.txt');
   if (report.demoFile?.sha256 !== sha256(demo)) say('validation-report.json judges another demo.json');
   if (report.snapshot?.sha256 !== context.snapshotSha256) {

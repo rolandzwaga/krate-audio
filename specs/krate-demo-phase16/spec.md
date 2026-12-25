@@ -61,6 +61,15 @@ your recommend Answers"). None of them is a specific user ruling on its question
   the user names outside the repository and `F:/tmp`, and checks the hashes. The record says that a copy was made, never
   where. [FR-034, SC-023]
 
+### Session 2026-12-26
+
+- The user's own ruling: a `demo.json` that the LLM saved to disk is its output and counts as the round's file ("the
+  demo.json that you read IS the file that the claude session created, so it doesn't make sense to have it output that
+  file again"). [FR-013, SC-010]
+- The user's own ruling: the first file written for the trial is not used, because its session had read a conversation
+  about the project and told the writer that it was a trial. One clean run in a folder outside the repository, with only
+  the pack, the manual and the request, takes its place. [FR-013]
+
 ## Scope and non-goals
 
 **In scope:** the five items above, the launcher `krate-demo.cmd` (FR-032), and corrections to existing commands where the
@@ -239,6 +248,11 @@ defect. The LLM of the trial runs in the user's own tool.
     above, adds the list of missing items to `round.json`, and writes the message of an incomplete round itself. It prints
     its own line about what to do next, not `runRound`'s.
   - The last round MUST be complete too, because its file is the acceptance file.
+  - **A file the LLM saved itself.** An LLM with file access may save `demo.json` instead of printing it. The user's
+    ruling, 2026-12-26: that file is the LLM's output, so it is not asked for again. `round <reply file> --file <demo.json>`
+    then stores the whole reply as `reply.txt` and the bytes of the saved file as the round's `demo.json`, and `round.json`
+    says `savedFile: true`. The option is refused when the reply holds a `json` block. `--check` accepts a reply without a
+    block only with that marker. A reply without a block and without a saved file is refused as before.
   - The bar and its five paste-backs are measured without help: no content feedback (FR-028) goes to the LLM before the
     bar round, and the paste-backs after it are not counted in the five.
 

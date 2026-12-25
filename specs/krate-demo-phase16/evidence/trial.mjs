@@ -3,11 +3,12 @@
 // user and the main loop; never by an agent, never in a gate. Asks nothing, opens no socket, sends nothing to the LLM.
 //
 // CLI: node specs/krate-demo-phase16/evidence/trial.mjs start <data file>
-//      ... round <reply file> [--with-sentence] | feedback <text file> | finish | confirm | --check   [--trial <record folder>]
+//      ... round <reply file> [--file <demo.json>] [--with-sentence] | feedback <text file> | finish | confirm | --check   [--trial <record folder>]
 //
 // start     checks the data file, its manual, its run configuration and lane B16's record, makes a project with the phase
 //           tree's plugin, and stores all that the LLM gets in specs/krate-demo/trials/<date>-<plugin>-phase16-<n>/.
-// round     stores a whole reply, validates its file and writes message.txt, which goes back to the LLM.
+// round     stores a whole reply, validates its file and writes message.txt, which goes back to the LLM. --file names the
+//           demo file when the LLM saved it itself and its reply holds no json block (FR-013).
 // feedback  after a complete round: the text file's bytes go back. Takes back finish and confirm.
 // finish    writes record.md with the user's fields.
 // confirm   prints the outline and the narration, and stores that the user agrees with them.
@@ -41,7 +42,8 @@ const app = await loadApp({
 
 const LANE = 'lane-t16';
 const SCRIPT = 'specs/krate-demo-phase16/evidence/trial.mjs';
-const USAGE = `usage: node ${SCRIPT} start <data file> | round <reply file> [--with-sentence] | feedback <text file> | finish `
+const USAGE = `usage: node ${SCRIPT} start <data file> | round <reply file> [--file <demo.json>] `
+  + '[--with-sentence] | feedback <text file> | finish '
   + '| confirm | --check, all but start also with [--trial <record folder>]';
 // How many operands each command takes.
 const OPERANDS = { start: 1, round: 1, feedback: 1, finish: 0, confirm: 0, '--check': 0 };
@@ -61,12 +63,13 @@ function parse(argv) {
   const take = (option, count) => (args.includes(option) ? args.splice(args.indexOf(option), count) : null);
   const trial = take('--trial', 2);
   const withSentence = take('--with-sentence', 1) !== null;
+  const saved = take('--file', 2);
   const [command = '', ...operands] = args;
   if (!Object.hasOwn(OPERANDS, command) || operands.length !== OPERANDS[command] || operands.some((o) => o.startsWith('--'))
-    || (withSentence && command !== 'round') || (trial !== null && (command === 'start' || trial.length !== 2))) {
+    || (withSentence && command !== 'round') || (saved !== null && (command !== 'round' || saved.length !== 2)) || (trial !== null && (command === 'start' || trial.length !== 2))) {
     throw new Error(USAGE);
   }
-  return { command, operand: operands[0], trial: trial?.[1], withSentence };
+  return { command, operand: operands[0], trial: trial?.[1], withSentence, savedFile: saved?.[1] };
 }
 
 // ---- the trials and their projects ------------------------------------------------------------------------------------
@@ -254,11 +257,12 @@ async function roundContext(dir, seams) {
 
 async function round(dir, reply, seams) {
   const { say, withSentence } = seams;
+  const savedFile = seams.savedFile === undefined ? undefined : path.resolve(seams.savedFile);
   const before = roundsOf(dir).at(-1);
   if (before !== undefined && isComplete(before) && !before.feedback) {
     throw new Error(`round ${before.round} is complete and nothing was sent back: finish, or give feedback first`);
   }
-  const result = await runRound(dir, path.resolve(reply), { withSentence, ...await roundContext(dir, seams) });
+  const result = await runRound(dir, path.resolve(reply), { withSentence, savedFile, ...await roundContext(dir, seams) });
   if (result.code !== 0) {
     const why = result.lines.join('\n');   // for a reply without exactly one json block with the format reminder
     throw result.code === 2 ? new Error(why) : new StepFailed(why);
@@ -348,8 +352,8 @@ export async function main(argv, {
 } = {}) {
   const at = (p) => path.resolve(repo, p);
   try {
-    const { command, operand, trial, withSentence } = parse(argv);
-    const seams = { at, say, today, attempt, makeProject: make, trialsDir: at(trialsDir), scratch, busy, problems, withSentence };
+    const { command, operand, trial, withSentence, savedFile } = parse(argv);
+    const seams = { at, say, today, attempt, makeProject: make, trialsDir: at(trialsDir), scratch, busy, problems, withSentence, savedFile };
     if (command === 'start') return await start(operand, seams);
 
     const dir = trial === undefined ? newestTrial(seams.trialsDir) : at(trial);
