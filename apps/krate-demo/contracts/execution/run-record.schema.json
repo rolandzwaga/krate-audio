@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:krate-demo:run-record:v1",
-  "$comment": "execution/runs/<runId>/run-record.json, rewritten atomically by RunJournal.update (specs/krate-demo-phase10/spec.md DS6, DS10, FR-039, FR-056, FR-069; plan.md sections 3.3, 4.4). hostSessions[].record embeds the Phase 5 host-session record by $ref. categoryReason is copied as a local $def in execution-log.schema.json; the contract test keeps the two copies equal.",
+  "$comment": "execution/runs/<runId>/run-record.json, rewritten atomically by RunJournal.update (specs/krate-demo-phase10/spec.md DS6, DS10, FR-039, FR-056, FR-069; plan.md sections 3.3, 4.4). hostSessions[].record embeds the Phase 5 host-session record by $ref. hostSessions[].cleanup is FR-042's cleanup of a session still live at the end of the run. categoryReason is copied as a local $def in execution-log.schema.json, and cleanup and cleanupStep are copied from it; the contract test keeps the copies equal.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "runId", "pid", "mode", "segmentIds", "commandLine", "state", "category", "reason",
@@ -30,7 +30,8 @@
           "number": { "type": "integer", "minimum": 1 },
           "recordDir": { "type": "string" },
           "endedAt": { "type": ["string", "null"] },
-          "record": { "oneOf": [{ "$ref": "urn:krate-demo:host-session:v1" }, { "type": "null" }] }
+          "record": { "oneOf": [{ "$ref": "urn:krate-demo:host-session:v1" }, { "type": "null" }] },
+          "cleanup": { "$ref": "#/$defs/cleanup" }
         }
       }
     },
@@ -50,6 +51,28 @@
   },
   "allOf": [{ "$ref": "#/$defs/categoryReason" }],
   "$defs": {
+    "cleanup": {
+      "type": "object", "additionalProperties": false,
+      "required": ["scheduleCleared", "notesReleased", "captureStopped", "processStopped", "editorClosed", "stateReset",
+        "presentationReset"],
+      "properties": {
+        "scheduleCleared": { "$ref": "#/$defs/cleanupStep" },
+        "notesReleased": { "$ref": "#/$defs/cleanupStep" },
+        "captureStopped": { "$ref": "#/$defs/cleanupStep" },
+        "processStopped": { "$ref": "#/$defs/cleanupStep" },
+        "editorClosed": { "$ref": "#/$defs/cleanupStep" },
+        "stateReset": { "$ref": "#/$defs/cleanupStep" },
+        "presentationReset": { "const": "not_applicable" }
+      }
+    },
+    "cleanupStep": {
+      "type": "object", "additionalProperties": false, "required": ["result", "at"],
+      "properties": {
+        "result": { "enum": ["ok", "failed", "skipped", "not_applicable"] },
+        "at": { "type": ["string", "null"], "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$" },
+        "detail": { "type": "string" }
+      }
+    },
     "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
     "timestamp": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$" },
     "pointer": { "type": "string", "pattern": "^(?:/[^/]*)*$" },

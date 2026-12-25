@@ -499,6 +499,26 @@ test('the run record\'s and the execution log\'s categoryReason $defs are deep-e
   assert.deepEqual(schemas.get('execution-log').$defs.categoryReason, schemas.get('run-record').$defs.categoryReason);
 });
 
+test('the run record\'s hostSessions[].cleanup is the execution log\'s cleanup: optional, closed, six steps (FR-042)', () => {
+  setup();
+  const record = schemas.get('run-record');
+  const log = schemas.get('execution-log');
+  assert.deepEqual(record.$defs.cleanup, log.properties.cleanup);
+  assert.deepEqual(record.$defs.cleanupStep, log.$defs.cleanupStep);
+  const v = validator('run-record');
+  const base = fixture('valid', 'run-record', 'completed.json');
+  assert.ok(v(base), describeErrors(v.errors)); // a record written before the member existed
+  const { cleanup } = fixture('valid', 'execution-log', 'completed.json');
+  const withCleanup = clone(base);
+  withCleanup.hostSessions[0].cleanup = cleanup;
+  assert.ok(v(withCleanup), describeErrors(v.errors));
+  const partial = clone(withCleanup);
+  delete partial.hostSessions[0].cleanup.stateReset;
+  assert.equal(v(partial), false, 'a cleanup without stateReset was accepted');
+  assert.ok(v.errors.some((e) => e.instancePath === '/hostSessions/0/cleanup' && e.params.missingProperty === 'stateReset'),
+    describeErrors(v.errors));
+});
+
 test('audibleWindowMs -1, 1.5 and "250" fail at /audibleWindowMs (SC-026); 0 and 600 pass', () => {
   const v = validator('run-configuration');
   const base = fixture('valid', 'run-configuration', 'full.json');

@@ -404,7 +404,9 @@ Non-goals:
     - `runId`, `pid`, `mode` and `state` (`running`, `paused`, `completed`, `failed`, `aborted`, `interrupted`);
     - per segment, the outcome, the attempts and the category (DS6 form);
     - `hostSessions[]`: per host session, its number, its `recordDir` (DS1) and, once the session has ended, its
-      host-session record embedded by `$ref` (`urn:krate-demo:host-session:v1`). A session outlives the attempts it
+      host-session record embedded by `$ref` (`urn:krate-demo:host-session:v1`); for a session still alive at the end
+      of the run, also `cleanup`, FR-042's steps in the execution log's form (optional, so `schemaVersion` stays 1 and
+      earlier records still validate). A session outlives the attempts it
       serves (DS4 step 1), so its record lands here, in the record that is rewritten at every state change, and never
       in an execution log that has already been written and recorded;
     - `forgotten[]`: the replay entries FR-070 removed from the manifest;
@@ -569,7 +571,10 @@ Non-goals:
 - **FR-010.** `validate` and `run` both validate with the run configuration's `process` member, so a report written by
   `validate` and the stage-1 report of `run` are made under the same configuration. Source: DS3.
 - **FR-011.** The run configuration's `seeds` and `zoomSeed` are passed to `openHostSession` unchanged. Neither the
-  engine nor the host interprets them. Source: the no-plugin-knowledge rule.
+  engine nor the host interprets them. `krate-demo metadata` passes the `seeds` to its two host sessions as well when
+  the project already has a `run-configuration.json`; without the file it seeds nothing, and an unreadable or invalid
+  one is refused with exit 1 before any host starts, as `validate` refuses it (FR-009). Source: the no-plugin-knowledge
+  rule; SC-016 ("every Profundum session of the lane was seeded").
 
 ### C. The engine API and the modes
 
@@ -604,7 +609,8 @@ Non-goals:
 
 - **FR-019.** Before each segment's entry, the loop is stopped and `resetToKnownState()` is called. The state that
   `captureState()` returns afterwards must hash equal to the baseline's state. Otherwise the result is
-  `entry_state_failed` at `/segments/<i>` (R10). The baseline is the session's own post-load state (FR-076). Source:
+  `entry_state_failed` at `/segments/<i>` (R10), and so is a host refusal of the reset, of a state capture or of a
+  run-time start read (DS4 step 5) before the take; a host that ended is `host_failed` (FR-044). The baseline is the session's own post-load state (FR-076). Source:
   DS4 step 3; Phase 5 FR-145.
 - **FR-020.** The entry preset and entry parameters are applied in Phase 7 DS5's order. A refusal
   (`preset_refused`, an adapter error on a parameter) is `entry_state_failed` at:
@@ -741,7 +747,8 @@ Non-goals:
 - **FR-041.** An `entry_state_failed` segment runs no action. All of its actions are `not_run`, it has no recording,
   the later segments still run, and the run ends `failed`. Source: R10.
 - **FR-042.** **Cleanup** runs after every failed, aborted or paused take, and at the end of every run. Its steps,
-  each with its result in the log:
+  each with its result in the log (the attempt's execution log; at the end of the run, for a session that is still
+  alive, `hostSessions[].cleanup` of the run record, DS10):
   1. `clearSchedule()`, so that no resident item (an earlier action's later note-on, a pending piece) can apply after
      step 2;
   2. `panic()`, which releases every note (Phase 5 FR-054);
@@ -786,8 +793,10 @@ Non-goals:
   `presentation.closeEditor` after it or in cleanup (DS4 step 9, FR-042 step 5) are presentation operations whose
   failure is never ignored (add. §11, plan :1798, :1805-1807):
   - a rejection with a `HostAdapterError` is `editor_unavailable(open)` or `editor_unavailable(close)`, a finding at
-    `/segments/<i>` carrying the host error's name and message; a request that times out is a hang,
-    `host_failed(hung)` (Phase 5 FR-112);
+    `/segments/<i>` carrying the host error's name and message; an `openEditor` request that times out is a hang,
+    `host_failed(hung)` (Phase 5 FR-112). A `closeEditor` that times out follows the close rule below (user ruling
+    2026-12-19: a failed close after a completed take is a warning), its message and the session's record naming the
+    hang;
   - `editor_unavailable(open)` fails the segment before `capture.start`: no take, every action `not_run`, never
     retried (DS7; a plugin whose editor cannot be created does not create it on a repeat). The cleanup runs, and the
     session is then aborted, because the editor's state is unknown; the next segment opens a new session;
@@ -1095,10 +1104,12 @@ gate and never by an agent.
     `%CommonProgramFiles(x86)%\VST3` and `Documents\Krate Audio` (`system-listing.mjs:4-5`), as lane C9 did.
   - Every host-session record of the lane's runs (the run records' `hostSessions[]`) has, for each seed,
     `sha256Before` equal to `sha256After` (`contracts/host-session/host-session.schema.json`, `seeds`), and every
-    session directory lies under `os.tmpdir()` with its marker present.
+    session directory lies under `os.tmpdir()` with its marker present. The host-session records of the lane's two
+    `metadata` commands are held to the same seed checks.
   - Every Profundum session of the lane was seeded with the update-state seed (FR-064); the lane refuses, exit 2 and
     nothing launched, when the reference project's `run-configuration.json` lacks it.
-  - Every written path lies under the lane's temporary project directory or the marked session directories.
+  - Every written path lies under the lane's temporary project directory or the marked session directories. The
+    `metadata` commands run with `TEMP` and `TMP` inside the lane's directory, so their work directories lie there too.
 - **SC-017 (CI). PENDING-CI, `orchestrator-windows`.** typecheck, lint, test and test:contracts are green on the
   roadmap PR. `native-windows` needs no change (no C++).
 - **SC-018 (progress and report). vitest.**

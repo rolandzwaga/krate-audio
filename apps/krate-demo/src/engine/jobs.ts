@@ -12,6 +12,7 @@ import type { Clock } from '../host/clock.ts';
 import type { FailureCategory } from '../capture/types.ts';
 import type { RunTimeFinding } from '../validator/findings.ts';
 import type { RunCategory, Warning } from './categories.ts';
+import type { CleanupRecord } from './cleanup.ts';
 import { EngineError } from './errors.ts';
 import { type EngineFs, nodeEngineFs, writeFileAtomic } from './fs.ts';
 import type { RunMode } from './index.ts';
@@ -319,6 +320,8 @@ interface SegmentRecord {
 interface HostSessionEntry {
   readonly number: number; readonly recordDir: string; readonly endedAt: string | null;
   readonly record: HostSessionRecord | null;
+  /** FR-042 at the end of the run, for a session still live then; absent for one that ended during the run. */
+  readonly cleanup?: CleanupRecord;
 }
 interface ForgottenEntry { readonly kind: ForgottenKind; readonly key: string }
 

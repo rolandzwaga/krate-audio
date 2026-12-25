@@ -54,7 +54,8 @@
 //       `hostSessions[].record.seeds` has sha256Before == sha256After, every Profundum session was seeded, and every
 //       session directory (watched in os.tmpdir() while each run ran: `krate-demo-session-*` with its
 //       `.krate-demo-session` marker naming the run's pid, src/host/session-dir.ts:14-15, :54) lies under os.tmpdir()
-//       with its marker present (SC-016);
+//       with its marker present (SC-016); the two `metadata` commands run with TEMP and TMP under the lane's scratch, and
+//       their dump and sampling sessions' records are checked for the same seeds;
 //   (8) node specs/krate-demo-phase10/evidence/null.mjs over the recorded WAVs (records/lane-c10/takes.json in,
 //       null.json out): the worst-channel null per pair and segment, the reference floors, the live actions' silent
 //       windows;
@@ -99,6 +100,10 @@ const MAIN_TS = 'src/cli/main.ts';
 const WORK = 'F:/tmp/krate-demo-phase10';
 const MEDIA_DIR = `${WORK}/lane-c10-media`;
 const LOG_DIR = `${WORK}/lane-c10-logs`;
+// TEMP and TMP of the two `metadata` commands: their work and session directories lie here, not in the user's temp
+// (SC-016 "Every written path").
+const METADATA_TMP = `${WORK}/metadata-tmp`;
+const METADATA_PREFIX = 'krate-demo-metadata-';   // src/cli/metadata.ts, the work directory's mkdtemp prefix
 
 const PROJECTS = Object.freeze({
   profundum: {
@@ -211,13 +216,14 @@ function processesOrError() {
 // ---- the orchestrator's CLI -------------------------------------------------------------------------------------------
 
 // Spawns `node src/cli/main.ts <args>` from apps/krate-demo with stdout and stderr to a log; stdin piped.
-function startCli(label, args) {
+function startCli(label, args, env = process.env) {
   const logFile = `${LOG_DIR}/${label}.log`;
   fs.mkdirSync(path.dirname(logFile), { recursive: true });
   const out = fs.createWriteStream(logFile);
   const t0 = performance.now();
   const startedAt = new Date().toISOString();
-  const child = spawn(process.execPath, [MAIN_TS, ...args], { cwd: APP_DIR, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [MAIN_TS, ...args], { cwd: APP_DIR, env, windowsHide: true,
+    stdio: ['pipe', 'pipe', 'pipe'] });
   child.stdin.on('error', () => {});   // a write after the child ended is recorded by the caller, not thrown
   child.stdout.pipe(out, { end: false });
   child.stderr.pipe(out, { end: false });
@@ -241,8 +247,8 @@ function startCli(label, args) {
 }
 
 // init / metadata / validate: { command, code, wallMs, log, logTail }.
-async function runCommand(label, args) {
-  const cli = startCli(label, args);
+async function runCommand(label, args, env) {
+  const cli = startCli(label, args, env);
   cli.child.stdin.end();
   const guard = setTimeout(() => killTree(cli.pid), COMMAND_GUARD_MS);
   const r = await cli.exited;
@@ -254,6 +260,21 @@ async function runCommand(label, args) {
 
 function killTree(pid) {
   return spawnSync('taskkill', ['/F', '/T', '/PID', String(pid)], { encoding: 'utf8', windowsHide: true, timeout: TOOL_GUARD_MS });
+}
+
+// What one `metadata` command wrote outside its project: the work directory it printed, the host-session record of its
+// dump and sampling sessions, and any work directory it left in the user's temp directory instead.
+function metadataRow(project, step, strayInTmpdir) {
+  const workDir = /^work directory: (.+)$/m.exec((step.logTail ?? []).join('\n'))?.[1]?.trim() ?? null;
+  const sessions = workDir === null ? [] : listDir(workDir).sort().flatMap((name) => {
+    try {
+      const r = JSON.parse(fs.readFileSync(path.join(workDir, name, 'host-session.json'), 'utf8'));
+      return [{ session: name, schemaVersion: r.schemaVersion, outcome: r.outcome, seeds: r.seeds }];
+    } catch (err) {
+      return [{ session: name, error: errText(err) }];   // the session wrote no record, or it cannot be read
+    }
+  });
+  return { project, code: step.code, workDir: workDir === null ? null : slash(workDir), sessions, strayInTmpdir };
 }
 
 // One `krate-demo run`, watched while it runs: its run directory (the new execution/runs/<runId>/ whose run_started
@@ -687,7 +708,7 @@ async function main(argv) {
   // ---- the lane's own records and scratch (replaced) ----------------------------------------------------------------
   fs.rmSync(abs(OUT), { recursive: true, force: true });
   fs.mkdirSync(abs(OUT), { recursive: true });
-  for (const d of [PROJECTS.profundum.dir, PROJECTS.fixture.dir, MEDIA_DIR, LOG_DIR]) fs.rmSync(d, { recursive: true, force: true });
+  for (const d of [PROJECTS.profundum.dir, PROJECTS.fixture.dir, MEDIA_DIR, LOG_DIR, METADATA_TMP]) fs.rmSync(d, { recursive: true, force: true });
   fs.mkdirSync(WORK, { recursive: true });
   let base = null;
   try {
@@ -735,11 +756,12 @@ async function main(argv) {
 
     // ---- (2), (3) the two projects: init, inputs, metadata, validate, complete runs --------------------------------
     const ready = {};
+    const metadataRows = [];
     for (const key of ['profundum', 'fixture']) {
       const p = PROJECTS[key];
       const steps = [];
-      const ok = async (name, args) => {
-        const r = await runCommand(`${key}-${name}`, args);
+      const ok = async (name, args, env) => {
+        const r = await runCommand(`${key}-${name}`, args, env);
         steps.push({ name, ...r });
         return r.code === 0;
       };
@@ -747,7 +769,13 @@ async function main(argv) {
       if (good) {
         for (const f of ['demo.json', 'run-configuration.json']) fs.copyFileSync(abs(`${p.reference}/${f}`), path.join(p.dir, f));
         steps.push({ name: 'copy', files: ['demo.json', 'run-configuration.json'], from: p.reference });
-        good = await ok('metadata', ['metadata', p.dir, '--host', m.hostExe, '--sidecar', abs(p.sidecar)]);
+        fs.mkdirSync(METADATA_TMP, { recursive: true });
+        const temp = path.resolve(METADATA_TMP);
+        const before = new Set(listDir(os.tmpdir()));
+        good = await ok('metadata', ['metadata', p.dir, '--host', m.hostExe, '--sidecar', abs(p.sidecar)],
+          { ...process.env, TEMP: temp, TMP: temp });
+        metadataRows.push(metadataRow(key, steps.at(-1),
+          listDir(os.tmpdir()).filter((n) => n.startsWith(METADATA_PREFIX) && !before.has(n))));
       }
       if (good) good = await ok('validate', ['validate', p.dir]);
       record.setup[key] = steps;
@@ -988,6 +1016,18 @@ async function main(argv) {
     check('sc016.profundumSeeded', 'SC-016', `every Profundum session seeded with ${refs.seedPaths.join(', ')} (${profundumSessions.length} sessions)`,
       profundumSessions.length > 0 && unseeded.length === 0, { unseeded });
 
+    // The `metadata` commands' own sessions: their directories under the lane's temporary directory, their seeds.
+    const metadataBad = metadataRows.filter((r) => r.workDir === null || !isInside(r.workDir, path.resolve(METADATA_TMP))
+      || r.strayInTmpdir.length > 0);
+    check('sc016.metadataPaths', 'SC-016', `every metadata work directory lies under ${METADATA_TMP}, none in os.tmpdir()`,
+      metadataRows.length === 2 && metadataBad.length === 0, { rows: metadataRows });
+    const metadataSeeds = metadataRows.flatMap((r) => r.sessions.map((s) => ({ project: r.project, ...s })));
+    const metadataSeedsBad = metadataSeeds.filter((s) => s.schemaVersion !== 1 || !Array.isArray(s.seeds)
+      || s.seeds.some((x) => !(typeof x.sha256Before === 'string' && x.sha256Before === x.sha256After))
+      || (s.project === 'profundum' && !refs.seedPaths.every((p) => s.seeds.some((x) => x.relativePath === p))));
+    check('sc016.metadataSeeds', 'SC-016', `every metadata host session: seeds unchanged, each Profundum one seeded (${metadataSeeds.length} sessions)`,
+      metadataSeeds.some((s) => s.project === 'profundum') && metadataSeedsBad.length === 0, { bad: metadataSeedsBad });
+
     const dirRows = collected.map((r) => ({ run: r.label,
       recordSessions: r.hostSessions.length, observed: r.sessionsObserved.length,
       dirs: r.sessionsObserved.map((s) => ({ dir: s.dir, underTmpdir: s.underTmpdir, markerPresent: s.markerPresent,
@@ -1006,7 +1046,7 @@ async function main(argv) {
       for (const p of paths.filter((x) => typeof x === 'string')) if (!isInside(p, dir)) outside.push({ run: r.label, path: slash(p) });
     }
     check('sc016.paths', 'SC-016', 'every path the run records name lies inside the lane\'s project directory', outside.length === 0, { outside });
-    writeJson(`${OUT}/sessions.json`, { tmpdir: slash(os.tmpdir()), runs: dirRows, sessions: sessionRows });
+    writeJson(`${OUT}/sessions.json`, { tmpdir: slash(os.tmpdir()), runs: dirRows, sessions: sessionRows, metadata: metadataRows });
 
     // ---- (8) the null (null.mjs) -------------------------------------------------------------------------------------
     const takeRuns = collected.filter((r) => r.group === 'full' || r.group === 'segment');

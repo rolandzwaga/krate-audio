@@ -52,8 +52,10 @@ const HOLD_MS = 3000;
 /** FR-063's progress lines of a completed two-segment run, the test's own copy. */
 const PINNED_PROGRESS: readonly string[] = [
   'krate-demo run: segment the_mass started, attempt 1\n',
+  'krate-demo run: segment the_mass entry applied\n',
   'krate-demo run: segment the_mass completed\n',
   'krate-demo run: segment bass_morph started, attempt 1\n',
+  'krate-demo run: segment bass_morph entry applied\n',
   'krate-demo run: segment bass_morph completed\n',
 ];
 

@@ -274,6 +274,54 @@ describe('SC-004 at the run level (FR-016, FR-041, FR-048)', () => {
   });
 });
 
+// ---- FR-042 at the end of the run ----------------------------------------------------------------------------------------
+
+const CLEANUP_STEPS = ['scheduleCleared', 'notesReleased', 'captureStopped', 'processStopped', 'editorClosed',
+  'stateReset'] as const;
+
+describe('FR-042 at the end of the run', () => {
+  it('a completed run cleans its live session up, each step with its result in the run record', async () => {
+    const r = await rig();
+    const result = await r.run();
+    expect(result.exitCode).toBe(0);
+    const entry = result.record.hostSessions[0];
+    for (const step of CLEANUP_STEPS) {
+      expect(entry?.cleanup?.[step].result, step).toBe('ok');
+      expect(entry?.cleanup?.[step].at, step).not.toBeNull();
+    }
+    expect(entry?.record?.outcome).toBe('stopped');
+    // On the wire: the steps after the last take, before the session's shutdown.
+    const sent = (r.host.sessions[0]?.received ?? []).map((m) => m.method);
+    const tail = sent.slice(sent.lastIndexOf('editor.close') + 1);
+    const order = ['schedule.clear', 'transport.panic', 'state.apply', 'state.capture'].map((m) => tail.indexOf(m));
+    expect(order.every((i) => i >= 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('a session that ended during the run gets no step and carries no cleanup', async () => {
+    const r = await rig({ capturePerTake: true, host: { crashAtSample: [MID_TAKE_SAMPLE, null] } });
+    const { record } = await r.run();
+    expect(record.hostSessions.map((h) => h.cleanup === undefined)).toEqual([true, false]);
+  });
+
+  it('a step that fails at the end aborts the session: killed', async () => {
+    let ended = 0;
+    const r = await rig({
+      onEvent: (e) => {
+        if (e.type === 'segment_ended') ended += 1;
+      },
+      wrapHost: wrapWith((host) => ({
+        resetToKnownState: () => (ended === IDS.length ? Promise.reject(new Error('refused by the test'))
+          : host.resetToKnownState()),
+      })),
+    });
+    const result = await r.run();
+    expect(result.record.hostSessions[0]?.cleanup?.stateReset.result).toBe('failed');
+    expect(result.record.hostSessions[0]?.record?.outcome).toBe('killed');
+    expect(result.exitCode).toBe(0); // every segment's recording is whole
+  });
+});
+
 // ---- SC-028 -----------------------------------------------------------------------------------------------------------
 
 describe('SC-028 at the run level', () => {

@@ -153,6 +153,29 @@ describe('log completeness (SC-005)', () => {
       }
     });
 
+  it("an action's end wall time is its own, not the attempt's (FR-031)", async () => {
+    const rc = await context();
+    for (const index of [THE_MASS, GLIDE_LINE]) {
+      const log = logOf(await runSegment(rc.ctx, index));
+      // A live action's end pairs its answer's wall time with the next poll's sample: only its order is checked below.
+      const live = log.actions.filter((a) => a.live?.issueSample !== undefined);
+      for (const a of live) {
+        expect(Date.parse(a.ended.wallTime)).toBeLessThan(Date.parse(log.endedAt) - 1000);
+      }
+      const ends = log.actions.filter((a) => !live.includes(a)).map((a) => ({ path: a.path, wall: Date.parse(a.ended.wallTime), sample: a.ended.sample,
+        started: Date.parse(a.started?.wallTime ?? '') }));
+      const first = at(ends, 0);
+      for (const e of ends) {
+        expect(e.wall, e.path).toBeGreaterThanOrEqual(e.started);
+        // The loop runs at 48 kHz on the same clock. An end is seen late by the poll's round trip, which `driveEngine`
+        // moves in 10 ms steps; the fixture's shortest gap between two ends is 300 ms.
+        const offsetMs = (e.wall - first.wall) - (e.sample - first.sample) / 48;
+        expect(Math.abs(offsetMs), e.path).toBeLessThanOrEqual(50);
+      }
+      expect(new Set(ends.map((e) => e.wall)).size).toBeGreaterThan(1);
+    }
+  });
+
   it('host.ready copied into every attempt log', async () => {
     const rc = await context({ capturePerTake: true, host: { crashAtSample: [MID_TAKE_SAMPLE, null] } });
     const result = await runSegment(rc.ctx, THE_MASS);

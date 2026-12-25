@@ -15,7 +15,7 @@ import type {
   PluginInfo,
 } from '../host/index.ts';
 import type { HostLauncher } from '../host/launcher.ts';
-import type { VstParamId } from '../host/types.ts';
+import type { SeedFile, VstParamId } from '../host/types.ts';
 import { bundleSha256 } from './bundle-hash.ts';
 import { sampleDisplayTables } from './display.ts';
 import { driftFindings, formatDrift } from './drift.ts';
@@ -46,6 +46,8 @@ export interface GenerateOptions {
   readonly sidecarPath: string;
   readonly patternDir: string;
   readonly workDir: string;
+  /** Written into both sessions' settings directories before the host starts (Phase 10 FR-011). */
+  readonly seeds?: readonly SeedFile[];
   readonly launcher?: HostLauncher;
   readonly clock?: Clock;
   readonly env?: NodeJS.ProcessEnv;
@@ -99,6 +101,7 @@ function sessionOptions(
     presetMap: { entries: [] },
     workDir: dir,
     recordDir: dir,
+    ...(options.seeds === undefined ? {} : { seeds: options.seeds }),
     ...(options.launcher === undefined ? {} : { launcher: options.launcher }),
     ...(options.clock === undefined ? {} : { clock: options.clock }),
     ...(options.env === undefined ? {} : { env: options.env }),
