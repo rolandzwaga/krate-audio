@@ -5,8 +5,19 @@
   "plugin": "profundum",
   "packListingSha256": "c1c1f53ced39448c753aeecaf7c8be8a171c47f548176ad9f6386d576badc76c",
   "manualSha256": "5fef2f69aa45787c5b7c1209551171ab31d0903bd2f548c61217b0e7d98567ff",
-  "rounds": [],
+  "rounds": [
+    {
+      "round": 1,
+      "errors": 0,
+      "polish": false
+    }
+  ],
   "dataFile": "specs/krate-demo-phase16/evidence/acceptance-profundum.json",
   "manualUrl": "https://krateaudio.com/profundum/manual.html",
-  "runConfigurationSha256": "a9d31a6b81a7e7a6b6a8ca240b3aadaec4d383a9d32df4a4cbbcadd9f6dcdde8"
+  "runConfigurationSha256": "a9d31a6b81a7e7a6b6a8ca240b3aadaec4d383a9d32df4a4cbbcadd9f6dcdde8",
+  "finishedAt": "2026-12-25T23:33:53.084Z",
+  "confirmation": {
+    "demoSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+    "at": "2026-12-25T23:35:00.720Z"
+  }
 }

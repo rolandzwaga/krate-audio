@@ -1,0 +1,25 @@
+I'll read the request, the manual and the authoring pack first.
+
+The file passes the schema, but the Anchor drop comes about a bar before its line of narration. I'll add one more folded bar to line them up.
+
+I've written the demo file, `demo.json`, next to `request.md` in your `profundum-demo` folder. It runs 46.5 seconds, within the checker's 25% margin around the 45-second target.
+
+It passes the pack's JSON Schema. It also passes a script I wrote for the timing, ID, note, highlight and visible-change rules that apply here. The real `krate-demo` checker isn't in the pack, so **run that before you record**. I also haven't heard any of it.
+
+The two features are the ideas the manual says carry the instrument:
+
+| Start | Segment | What happens |
+|---|---|---|
+| 0.0 s | Opening | A drum and bass line on the Folded Mass preset, with no changes to the sound. |
+| 8.2 s | The Anchor | Starts clean, then Harmonic Fold ramps from 0 to 80. Anchor Level drops from 80% to 0%, then returns to 80%. |
+| 23.1 s | Bass Morph | On the Morph Span preset, Morph Position travels from A to B, then jumps back to A and to B again on the same bar. |
+| 38.3 s | Closing | The opening line returns, with the Morph Position slider highlighted. |
+
+- **Music:** short notes in C minor at about 172 BPM, between G1 and F2. The Anchor drop will be hard to hear on laptop speakers, so judge it on headphones or monitors.
+- **Visible changes:** Harmonic Fold, Anchor Level and Morph Position all meet your on-screen rule. Everything stays on the Main page, and each control is highlighted before it moves.
+
+**Check these when you run it:**
+- **Narration timing:** the durations are my estimates, at about 2.5 words per second. The delivery notes say when the key phrases should land, such as "Pull it out" at about 7 seconds into its segment.
+- **Preset release times:** the pack doesn't give these for Folded Mass or Morph Span. I left about 2.7 seconds after the last note, against the assumed 2. If you get `segment_not_ended`, lengthen that segment's last `wait` and move the later start times by the same amount.
+
+If the checker reports anything, paste the report here and I'll correct the file.

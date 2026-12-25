@@ -1,0 +1,2193 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "profundum",
+  "pluginVersion": "1.1.3.1",
+  "title": "Profundum: the Anchor and Bass Morph",
+  "targetDurationMs": 45000,
+  "demoType": "short_feature_walkthrough",
+  "segments": [
+    {
+      "id": "opening",
+      "title": "One bass voice",
+      "purpose": "Set the scene: a drum and bass line on the Folded Mass preset, with no change to the sound.",
+      "documentationReferences": [
+        {
+          "catalog": "preset.driven.folded_mass"
+        },
+        {
+          "manual": "introduction"
+        }
+      ],
+      "startTimeMs": 0,
+      "entry": {
+        "presetId": "preset.driven.folded_mass"
+      },
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 157,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 261,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 331,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 522,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 679,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 696,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 766,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 870,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 1027,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 1218,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 1288,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1392,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 1549,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1653,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 1723,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1914,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2071,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 2088,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2158,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 2262,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 2419,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 2523,
+              "type": "noteOn",
+              "note": 31,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2680,
+              "type": "noteOff",
+              "note": 31
+            },
+            {
+              "timeMs": 2784,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 2941,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 3045,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 3115,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 3306,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 3463,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 3480,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 3550,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 3654,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 3811,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 4002,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 4072,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 4176,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 4333,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 4437,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 4507,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 4698,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 100
+            },
+            {
+              "timeMs": 4855,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 4872,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 4942,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 5046,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 5203,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 5307,
+              "type": "noteOn",
+              "note": 31,
+              "velocity": 100
+            },
+            {
+              "timeMs": 5464,
+              "type": "noteOff",
+              "note": 31
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 5200
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "section.the_anchor",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "section.bass_morph",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 1968
+        }
+      ],
+      "narrationSegmentId": "opening_voice"
+    },
+    {
+      "id": "the_anchor",
+      "title": "The Anchor",
+      "purpose": "Fold the Mass hard over a steady Anchor, then take the Anchor out and bring it back under the same line.",
+      "documentationReferences": [
+        {
+          "catalog": "feature.the_anchor"
+        },
+        {
+          "catalog": "hint.fold_keeps_the_floor"
+        },
+        {
+          "manual": "the-anchor"
+        }
+      ],
+      "startTimeMs": 8168,
+      "featureIds": [
+        "feature.the_anchor"
+      ],
+      "entry": {
+        "parameters": [
+          {
+            "parameterId": "fold.amount",
+            "value": 0
+          },
+          {
+            "parameterId": "anchor.level",
+            "value": 0.8
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 157,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 261,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 331,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 522,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 679,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 696,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 766,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 870,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 1027,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 1218,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 1288,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1392,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 1549,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1653,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 1723,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1914,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2071,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 2088,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2158,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 2262,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 2419,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 2523,
+              "type": "noteOn",
+              "note": 31,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2680,
+              "type": "noteOff",
+              "note": 31
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 2000
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "the_mass.fold_amount",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 784
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "fold.amount",
+          "value": 0.8,
+          "rampDurationMs": 1392
+        },
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 157,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 261,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 331,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 522,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 679,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 696,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 766,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 870,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 1027,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 1218,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 1288,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1392,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 1549,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1653,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 1723,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1914,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2071,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 2088,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2158,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 2262,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 2419,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 2523,
+              "type": "noteOn",
+              "note": 31,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2680,
+              "type": "noteOff",
+              "note": 31
+            },
+            {
+              "timeMs": 2784,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 2941,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 3045,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 3115,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 3306,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 3463,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 3480,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 3550,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 3654,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 3811,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 4002,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 4072,
+              "type": "noteOff",
+              "note": 36
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 3392
+        },
+        {
+          "type": "presentation",
+          "action": "clear_highlight",
+          "elementId": "the_mass.fold_amount"
+        },
+        {
+          "type": "wait",
+          "durationMs": 400
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "the_anchor.anchor_level",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 344
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "anchor.level",
+          "value": 0
+        },
+        {
+          "type": "wait",
+          "durationMs": 40
+        },
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 157,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 261,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 331,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 522,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 679,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 696,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 766,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 870,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 1027,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 1218,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 1288,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1392,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 1549,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1653,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 1723,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1914,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2071,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 2088,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2158,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 2262,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 2419,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 2523,
+              "type": "noteOn",
+              "note": 31,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2680,
+              "type": "noteOff",
+              "note": 31
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 2744
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "anchor.level",
+          "value": 0.8
+        },
+        {
+          "type": "wait",
+          "durationMs": 40
+        },
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 157,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 261,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 331,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 522,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 679,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 696,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 766,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 870,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 1027,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 1218,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 1288,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1392,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 1549,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1653,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 1723,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1914,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2071,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 2088,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2158,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 2262,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 2419,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 2523,
+              "type": "noteOn",
+              "note": 31,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2680,
+              "type": "noteOff",
+              "note": 31
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 5184
+        }
+      ],
+      "narrationSegmentId": "the_anchor_voice"
+    },
+    {
+      "id": "bass_morph",
+      "title": "Bass Morph",
+      "purpose": "Travel from endpoint A to endpoint B of the Morph Span preset, then jump to A and back to B on the same bar.",
+      "documentationReferences": [
+        {
+          "catalog": "feature.bass_morph"
+        },
+        {
+          "catalog": "hint.sweep_the_morph"
+        },
+        {
+          "manual": "bass-morph"
+        }
+      ],
+      "startTimeMs": 23096,
+      "featureIds": [
+        "feature.bass_morph"
+      ],
+      "entry": {
+        "presetId": "preset.harmonic.morph_span",
+        "parameters": [
+          {
+            "parameterId": "macro.morph_position",
+            "value": 0
+          }
+        ]
+      },
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 157,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 261,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 331,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 522,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 679,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 696,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 766,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 870,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 1027,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 1218,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 1288,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1392,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 1549,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1653,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 1723,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1914,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2071,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 2088,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2158,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 2262,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 2419,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 2523,
+              "type": "noteOn",
+              "note": 31,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2680,
+              "type": "noteOff",
+              "note": 31
+            },
+            {
+              "timeMs": 2784,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 2941,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 3045,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 3115,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 3306,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 3463,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 3480,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 3550,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 3654,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 3811,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 4002,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 4072,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 4176,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 4333,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 4437,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 4507,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 4698,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 100
+            },
+            {
+              "timeMs": 4855,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 4872,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 4942,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 5046,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 5203,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 5307,
+              "type": "noteOn",
+              "note": 31,
+              "velocity": 100
+            },
+            {
+              "timeMs": 5464,
+              "type": "noteOff",
+              "note": 31
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 4600
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "bass_morph.macro_morph_position",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 968
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "macro.morph_position",
+          "value": 1,
+          "rampDurationMs": 2784
+        },
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 157,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 261,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 331,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 522,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 679,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 696,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 766,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 870,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 1027,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 1218,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 1288,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1392,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 1549,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1653,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 1723,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1914,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2071,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 2088,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2158,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 2262,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 2419,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 2523,
+              "type": "noteOn",
+              "note": 31,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2680,
+              "type": "noteOff",
+              "note": 31
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 2784
+        },
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 157,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 261,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 331,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 522,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 679,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 696,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 766,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 870,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 1027,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 1218,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 1288,
+              "type": "noteOff",
+              "note": 36
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 1352
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "macro.morph_position",
+          "value": 0
+        },
+        {
+          "type": "wait",
+          "durationMs": 40
+        },
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 157,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 261,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 331,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 522,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 679,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 696,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 766,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 870,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 1027,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 1218,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 1288,
+              "type": "noteOff",
+              "note": 36
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 1352
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "macro.morph_position",
+          "value": 1
+        },
+        {
+          "type": "wait",
+          "durationMs": 40
+        },
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 157,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 261,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 331,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 522,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 679,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 696,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 766,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 870,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 1027,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 1218,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 1288,
+              "type": "noteOff",
+              "note": 36
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 4092
+        }
+      ],
+      "narrationSegmentId": "bass_morph_voice"
+    },
+    {
+      "id": "closing",
+      "title": "Your turn",
+      "purpose": "Play the opening sound again and point at the Morph Position slider.",
+      "documentationReferences": [
+        {
+          "catalog": "preset.driven.folded_mass"
+        },
+        {
+          "manual": "factory-library"
+        }
+      ],
+      "startTimeMs": 38324,
+      "entry": {
+        "presetId": "preset.driven.folded_mass"
+      },
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_events",
+          "events": [
+            {
+              "timeMs": 0,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 157,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 261,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 331,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 522,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 679,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 696,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 766,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 870,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 1027,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 1218,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 1288,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1392,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 1549,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1653,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 1723,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 1914,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2071,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 2088,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2158,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 2262,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 2419,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 2523,
+              "type": "noteOn",
+              "note": 31,
+              "velocity": 100
+            },
+            {
+              "timeMs": 2680,
+              "type": "noteOff",
+              "note": 31
+            },
+            {
+              "timeMs": 2784,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 2941,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 3045,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 3115,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 3306,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 3463,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 3480,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 3550,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 3654,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 3811,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 4002,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 4072,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 4176,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 118
+            },
+            {
+              "timeMs": 4333,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 4437,
+              "type": "noteOn",
+              "note": 36,
+              "velocity": 100
+            },
+            {
+              "timeMs": 4507,
+              "type": "noteOff",
+              "note": 36
+            },
+            {
+              "timeMs": 4698,
+              "type": "noteOn",
+              "note": 41,
+              "velocity": 100
+            },
+            {
+              "timeMs": 4855,
+              "type": "noteOff",
+              "note": 41
+            },
+            {
+              "timeMs": 4872,
+              "type": "noteOn",
+              "note": 39,
+              "velocity": 100
+            },
+            {
+              "timeMs": 4942,
+              "type": "noteOff",
+              "note": 39
+            },
+            {
+              "timeMs": 5046,
+              "type": "noteOn",
+              "note": 34,
+              "velocity": 118
+            },
+            {
+              "timeMs": 5203,
+              "type": "noteOff",
+              "note": 34
+            },
+            {
+              "timeMs": 5307,
+              "type": "noteOn",
+              "note": 31,
+              "velocity": 100
+            },
+            {
+              "timeMs": 5464,
+              "type": "noteOff",
+              "note": 31
+            }
+          ]
+        },
+        {
+          "type": "wait",
+          "durationMs": 2400
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "bass_morph.macro_morph_position",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 5768
+        }
+      ],
+      "narrationSegmentId": "closing_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "opening_voice",
+      "demoSegmentId": "opening",
+      "text": "This is Profundum. No stacked layers. One bass voice. Two ideas carry it: the Anchor, and Bass Morph.",
+      "estimatedDurationMs": 7300,
+      "pronunciationHints": {
+        "Bass": "base",
+        "Profundum": "pro-FUN-dum"
+      },
+      "deliveryNotes": "Energetic and direct. Hit the two names at the end.",
+      "references": [
+        {
+          "manual": "introduction"
+        }
+      ]
+    },
+    {
+      "id": "the_anchor_voice",
+      "demoSegmentId": "the_anchor",
+      "text": "First, the Anchor. A clean line. Now fold the Mass. Hard. New harmonics. But the Anchor stays clean. Pull it out. Sub tone gone. Bring it back. There is your floor.",
+      "estimatedDurationMs": 12500,
+      "deliveryNotes": "Punchy, with a short breath after each sentence. Land \"Pull it out\" at about 7 seconds and \"Bring it back\" at about 9.7 seconds.",
+      "references": [
+        {
+          "catalog": "feature.the_anchor"
+        },
+        {
+          "catalog": "fold.amount"
+        },
+        {
+          "catalog": "anchor.level"
+        },
+        {
+          "catalog": "anchor.fold_feed"
+        },
+        {
+          "manual": "the-anchor"
+        },
+        {
+          "manual": "sub-anchor"
+        },
+        {
+          "manual": "the-mass"
+        }
+      ]
+    },
+    {
+      "id": "bass_morph_voice",
+      "demoSegmentId": "bass_morph",
+      "text": "Next, Bass Morph. Every sound parameter holds two values. A is a clean sub. Now travel to B. A driven growl. Or just jump. Back to A. And B again.",
+      "estimatedDurationMs": 12300,
+      "pronunciationHints": {
+        "Bass": "base"
+      },
+      "deliveryNotes": "Punchy. Land \"Now travel\" at about 5.5 seconds, \"Back to A\" at about 9.7 seconds and \"And B again\" at about 11 seconds.",
+      "references": [
+        {
+          "catalog": "feature.bass_morph"
+        },
+        {
+          "catalog": "macro.morph_position"
+        },
+        {
+          "catalog": "preset.harmonic.morph_span"
+        },
+        {
+          "manual": "bass-morph"
+        },
+        {
+          "manual": "harmonic"
+        }
+      ]
+    },
+    {
+      "id": "closing_voice",
+      "demoSegmentId": "closing",
+      "text": "Every factory preset holds two designed sounds. Load one. Sweep the morph. That is Profundum. Free and open source, from Krate Audio.",
+      "estimatedDurationMs": 7900,
+      "pronunciationHints": {
+        "Krate Audio": "crate audio",
+        "Profundum": "pro-FUN-dum"
+      },
+      "deliveryNotes": "Confident finish. Do not rush the name.",
+      "references": [
+        {
+          "manual": "factory-library"
+        },
+        {
+          "manual": "bass-morph"
+        },
+        {
+          "manual": "tips-tricks"
+        }
+      ]
+    }
+  ],
+  "shots": [
+    {
+      "segmentId": "opening",
+      "description": "The Main page while the line plays. The Anchor section, then the Bass Morph section, light up as they are named."
+    },
+    {
+      "segmentId": "the_anchor",
+      "description": "The FOLD knob highlighted as it climbs from 0 to 80, then the Anchor LEVEL control highlighted as it drops to 0 % and returns to 80 %."
+    },
+    {
+      "segmentId": "bass_morph",
+      "description": "The Morph Position slider highlighted as it travels from A to B, then jumps to A and back to B."
+    },
+    {
+      "segmentId": "closing",
+      "description": "The Main page with the Morph Position slider highlighted while the opening line returns."
+    }
+  ],
+  "provenance": {
+    "manualUrl": "https://krateaudio.com/profundum/manual.html",
+    "manualSha256": "5fef2f69aa45787c5b7c1209551171ab31d0903bd2f548c61217b0e7d98567ff",
+    "model": "Claude Opus 5.6",
+    "request": "A short feature walkthrough of about 45 seconds for producers who already use bass synths: two features, driving drum and bass lines in a minor key."
+  }
+}
