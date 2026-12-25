@@ -83,7 +83,7 @@
 | Pass | Exit 0, last line `lane-b11: PASS bundle check exit 1, KrateDemoFixture_ProfundumThroughBundle passed, pluginval exit 0, system folders identical` |
 | Record | `records/lane-b11/`: `result.json` with path and SHA-256 of the three binaries that W11 checks, and the logs. The two `listing-*.json` hold real paths of this machine and stay local (`.gitignore:112`) |
 | On a red | Pluginval's exit code is the verdict. Bundle check exit 0: the option did not reach the bundle; exit 2: the bundle is missing. System folders not identical: stop and tell the user which paths changed, before anything else runs |
-| Status | **Passed 2026-12-25** at `b7d49710e`: `lane-b11: PASS bundle check exit 1, KrateDemoFixture_ProfundumThroughBundle passed, pluginval exit 0, system folders identical` |
+| Status | **Passed 2026-12-25** (last run at `4c29cc47f`): `lane-b11: PASS bundle check exit 1, KrateDemoFixture_ProfundumThroughBundle passed, pluginval exit 0, system folders identical` |
 
 ## Lane W11: the ON bundle in a real window
 
