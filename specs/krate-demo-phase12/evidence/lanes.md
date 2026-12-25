@@ -56,7 +56,7 @@ write the snapshot of FR-067 again before B12 (`records/snapshots.md`, step 3).
 | Pass | Exit 0, last line `lane-b12: PASS <n> changed C++ files compiled, 0 warnings, system folders and Profundum bundle identical, KrateDemoHost_PresentationRealtimeBound passed` |
 | Record | `records/lane-b12/`: `result.json` with path and SHA-256 of five binaries, `build.log`, `warnings.log`, `timed-case.log`, the two listings |
 | On a red | A warning or a missing compile line: fix the code or the source list. System folders not identical: stop and tell the user which paths changed, before anything else runs. The timed case: make sure that nothing else ran, let the machine idle and run the lane once more; red again is a defect. Never raise a bar or cut the 200 operations |
-| Status | pending: lane B12 |
+| Status | pending: lane B12, run 2. Run 1 (2026-12-25, at `0de1ce6fa`) failed on its own source list: it asked for compile lines of the four Profundum files of the W11 fixes (`4c29cc47f`), a Phase 11 commit after this phase's base, and this lane never builds Profundum. The list now leaves out `plugins dsp cmake extern CMakeLists.txt`; for a change there the lane still refuses until B11 has run after it. Their warning-free compile is on record in `specs/krate-demo-phase11/evidence/records/w11-fix-builds/` |
 
 ## Lane C12: presentation actions in real recordings
 
