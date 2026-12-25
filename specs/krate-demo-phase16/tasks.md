@@ -617,7 +617,7 @@ is a defect of the application: T021's rule holds here too.
   not change and `--check` accepts the record; before the bar, after an incomplete or invalid round, or an empty file: exit 2 and nothing changes;
   after `finish` it removes `finishedAt` and `confirmation`;
 - "finish" refuses an incomplete last round; prints paste-backs, `demoType` and `targetDurationMs` next to the request's fields;
-- "confirm" prints every segment title and every narration text of the last round and stores its hash and time;
+- "confirm" prints every segment's title, purpose and duration and every narration text of the last round and stores its hash and time;
 - "--check": exit 0 only after `confirm`; it prints the number of paste-backs;
 - "two candidates of one date" without `--trial`: exit 2 and the option's name; "no plugin name" with its positive control.
 

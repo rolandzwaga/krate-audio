@@ -434,6 +434,13 @@ describe('recordingProblems', () => {
     return recordingProblems(project.dir, demo, await pm.status());
   }
 
+  /** The whole line: the segment, its problems, then the one command that repairs them all (Phase 16 FR-007). */
+  function lineOf(project: AssemblyTestProject, id: string, problems: RegExp): unknown {
+    const run = `; run krate-demo run "${project.dir}" --host <exe> --segment ${id}`;
+    const literal = run.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return expect.stringMatching(new RegExp(`^segment ${id}: ${problems.source}${literal}$`));
+  }
+
   it('one line for each segment with a problem, and the recordings of the others', async () => {
     const ids = ['newer_log', 'newer_capture', 'broken', 'no_content', 'no_latency', 'video', 'audio', 'gone',
       'unrecorded', 'newer_changed', 'both', 'good'];
@@ -453,19 +460,20 @@ describe('recordingProblems', () => {
     await project.replaceRecording('both', 'audio', 'deleted');
 
     const { lines, recordings } = await problemsOf(project);
-    expect(lines).toEqual([
-      /^segment newer_log: execution-log\.json: schemaVersion 2, this build reads 1$/,
-      /^segment newer_capture: the capture record in execution-log\.json: schemaVersion 2, this build reads 1$/,
-      /^segment broken: execution-log\.json is not JSON: .+$/,
-      /^segment no_content: .* no content range$/,
-      /^segment no_latency: .* no latency$/,
-      /^segment video: screen-recording is modified$/,
-      /^segment audio: plugin-audio is missing$/,
-      /^segment gone: execution-log is missing$/,
-      /^segment unrecorded: execution-log is not-recorded; screen-recording is not-recorded; plugin-audio is not-recorded$/,
-      /^segment newer_changed: execution-log\.json: schemaVersion 3, this build reads 1$/,
-      /^segment both: screen-recording is modified; plugin-audio is missing$/,
-    ].map((line) => expect.stringMatching(line) as unknown));
+    const expected: readonly (readonly [string, RegExp])[] = [
+      ['newer_log', /execution-log\.json: schemaVersion 2, this build reads 1/],
+      ['newer_capture', /the capture record in execution-log\.json: schemaVersion 2, this build reads 1/],
+      ['broken', /execution-log\.json is not JSON: .+/],
+      ['no_content', /.* no content range/],
+      ['no_latency', /.* no latency/],
+      ['video', /screen-recording is modified/],
+      ['audio', /plugin-audio is missing/],
+      ['gone', /execution-log is missing/],
+      ['unrecorded', /execution-log is not-recorded; screen-recording is not-recorded; plugin-audio is not-recorded/],
+      ['newer_changed', /execution-log\.json: schemaVersion 3, this build reads 1/],
+      ['both', /screen-recording is modified; plugin-audio is missing/],
+    ];
+    expect(lines).toEqual(expected.map(([id, problems]) => lineOf(project, id, problems)));
     expect([...recordings.keys()]).toEqual(['good']);
   });
 
@@ -477,8 +485,10 @@ describe('recordingProblems', () => {
       segments: demo.segments.map((s) => (s.id === 'two' ? { ...s, actions: [{ type: 'wait', durationMs: 5001 }] } : s)),
     }));
     const { lines } = await problemsOf(project);
-    expect(lines).toEqual(['segment one: execution-log is modified', expect.stringMatching(
-      /^segment two: execution-log is stale \(.+\); screen-recording is stale \(.+\); plugin-audio is stale \(.+\)$/)]);
+    expect(lines).toEqual([
+      lineOf(project, 'one', /execution-log is modified/),
+      lineOf(project, 'two', /execution-log is stale \(.+\); screen-recording is stale \(.+\); plugin-audio is stale \(.+\)/),
+    ]);
   });
 
   it('a recording holds the facts of its capture record', async () => {

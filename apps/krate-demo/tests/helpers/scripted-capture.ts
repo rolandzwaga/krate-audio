@@ -34,6 +34,12 @@ export interface AttemptScript {
   readonly onStart?: (take: TakeRequest) => void | Promise<void>;
   /** Runs inside `finish`, after the record is written and before `finish` resolves. */
   readonly onFinish?: (record: CaptureRecord) => void | Promise<void>;
+  /**
+   * Writes the take's WAV instead of the stub text; the file facts are taken from what it wrote. Not called for a take
+   * without a content range (aborted, or failed before `finish`).
+   */
+  readonly writeWav?: (file: string, take: { readonly sampleRate: number; readonly contentStartSample: number;
+    readonly contentEndSample: number }) => void;
 }
 
 export interface CaptureScript {
@@ -91,9 +97,15 @@ function failedChecks(at: CheckName, category: FailureCategory, message: string)
   });
 }
 
+/** The facts of `file` as it is on disk. */
+function factsOf(file: string): RecordFile {
+  const data = fs.readFileSync(file);
+  return { path: file, bytes: data.length, sha256: createHash('sha256').update(data).digest('hex') };
+}
+
 function fileFacts(file: string, bytes: string): RecordFile {
   fs.writeFileSync(file, bytes);
-  return { path: file, bytes: Buffer.byteLength(bytes), sha256: createHash('sha256').update(bytes).digest('hex') };
+  return factsOf(file);
 }
 
 interface Take {
@@ -147,11 +159,19 @@ export function scriptedCapture(script: CaptureScript, options: { readonly clock
     message: string } | null, withMedia: boolean): CaptureRecord => {
     const r = t.request;
     const base = failed === null || withMedia ? COMPLETED : NOT_STARTED;
-    const files = withMedia
-      ? { video: fileFacts(r.paths.video, `scripted capture video ${r.takeId}\n`),
-          wav: fileFacts(r.paths.wav, `scripted capture audio ${r.takeId}\n`), log: r.paths.log }
-      : { video: null, wav: null, log: r.paths.log };
     const start = t.contentStart;
+    const wavFacts = (): RecordFile => {
+      const { writeWav } = t.script;
+      if (writeWav === undefined || content === null || start === null) {
+        return fileFacts(r.paths.wav, `scripted capture audio ${r.takeId}\n`);
+      }
+      writeWav(r.paths.wav, { sampleRate: t.sampleRate, contentStartSample: start,
+        contentEndSample: content.contentEndSample });
+      return factsOf(r.paths.wav);
+    };
+    const files = withMedia
+      ? { video: fileFacts(r.paths.video, `scripted capture video ${r.takeId}\n`), wav: wavFacts(), log: r.paths.log }
+      : { video: null, wav: null, log: r.paths.log };
     const record: CaptureRecord = {
       ...base,
       takeId: r.takeId,

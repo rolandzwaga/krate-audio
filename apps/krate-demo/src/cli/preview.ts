@@ -5,6 +5,7 @@
 import * as path from 'node:path';
 
 import { assemblyText } from '../assembly/schemas.ts';
+import { notRecordedLine } from '../narration/readiness.ts';
 import { hashFile } from '../project/hash.ts';
 import { writeFileAtomic } from '../project/manifest.ts';
 import {
@@ -25,7 +26,7 @@ async function makePreview(ready: ReadyProject, io: CliIo): Promise<ExitCode> {
   const { projectDir, demo, status } = inputs;
   const { previewAllowed, missingRecordings, exportRefusals } = await importer.readiness(inputs);
   if (!previewAllowed) {
-    io.stderr(textOf(missingRecordings.map((id) => `segment ${id}: it has no current recording`)));
+    io.stderr(textOf(missingRecordings.map((id) => notRecordedLine(projectDir, id))));
     return 1;
   }
 

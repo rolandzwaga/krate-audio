@@ -16,11 +16,14 @@ import type { WavData } from '../../src/capture/wav.ts';
 import { loadNarrationProject } from '../../src/cli/narration-inputs.ts';
 import { readExecutionLog } from '../../src/engine/execution-log.ts';
 import type { ExecutionLog } from '../../src/engine/execution-log.ts';
+import { readSnapshot } from '../../src/metadata/snapshot.ts';
+import type { Snapshot } from '../../src/metadata/types.ts';
 import { createNarrationImporter } from '../../src/narration/importer.ts';
 import type { FitSegment } from '../../src/narration/index.ts';
 import type { StatusLine } from '../../src/project/index.ts';
 import { buildAssemblyProject } from '../helpers/assembly-project.ts';
 import type { AssemblyTestProject } from '../helpers/assembly-project.ts';
+import { DEMO_FILES_DIR } from '../helpers/demo-files.ts';
 import { fakeFfmpeg } from '../helpers/fake-ffmpeg.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
 
@@ -162,6 +165,25 @@ describe('the options', () => {
     expect(JSON.parse(fs.readFileSync(settings, 'utf8'))).toEqual({ schemaVersion: 1, openingTitleMs: 0 });
     project.writeSettings('{ no json');
     expect(fs.readFileSync(settings, 'utf8')).toBe('{ no json');
+  });
+
+  it('buildAssemblyProject takes a snapshot', async () => {
+    const readFixture = (name: string): Snapshot => readSnapshot(path.join(DEMO_FILES_DIR, name, 'plugin-metadata.json'));
+    const written = (project: AssemblyTestProject): Snapshot => readSnapshot(file(project, 'metadata/plugin-metadata.json'));
+
+    const snapshot = readFixture('fixture-reference');
+    const project = await buildAssemblyProject(path.join(temp.path, 'given'), { ...ONE, snapshot });
+    const elements = written(project).presentation?.schema.elements;
+    expect(elements?.map((e) => e.id)).toContain('main.controls_tab');
+    expect(elements).toEqual(snapshot.presentation?.schema.elements);
+    const current = (await lines(project)).filter((l) => l.state === 'current').map(idOf);
+    expect(current).toEqual(expect.arrayContaining(['demo-file', 'plugin-build', 'plugin-metadata', 'validation-report',
+      'voice-audio:one_voice', ...REPLAY_KINDS.map((k) => `${k}:one`)]));
+    expect(await problems(project)).toEqual({});
+
+    // Without the option: the Profundum snapshot as before, only its `build` replaced.
+    const plain = await buildAssemblyProject(path.join(temp.path, 'plain'), ONE);
+    expect(written(plain)).toEqual({ ...readFixture('profundum'), build: plain.snapshot.build });
   });
 
   it('a segment without a recording, recorded later', async () => {

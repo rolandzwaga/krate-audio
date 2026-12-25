@@ -66,8 +66,13 @@ describe('narrations that are not ready (FR-004, FR-005)', () => {
       { id: 'good' },
     ] });
     const { exportRefusals } = await createNarrationImporter().readiness(await project.open());
-    expect(exportRefusals).toEqual([/^segment gone: .* is missing$/, /^segment old: .* is stale: /,
-      /^segment long: its narration does not fit, /].map((line) => expect.stringMatching(line) as unknown));
+    const importVoice = `run krate-demo import-voice "${project.dir}" --from <dir>`;
+    expect(exportRefusals).toEqual([
+      `segment gone: voice file gone_voice is missing; ${importVoice}`,
+      `segment old: voice file old_voice is stale: the text changed since the import; ${importVoice}, `
+        + 'with --confirm-text old_voice if the old recording still fits the new text',
+      expect.stringMatching(/^segment long: its narration does not fit, /),
+    ]);
 
     expect(await refused(project, 'export')).toEqual(exportRefusals);
     expect(await previewed(project)).toEqual(exportRefusals);
@@ -88,8 +93,9 @@ describe('recordings that are not current (FR-005, FR-063)', () => {
     const logs = (await pm.status()).lines.filter((l) => l.kind === 'execution-log');
     expect(logs.map((l) => [l.key, l.state])).toEqual([['first', 'current'], ['second', 'current'], ['third', 'current']]);
 
-    expect(await refused(project, command))
-      .toEqual(['segment first: screen-recording is modified', 'segment third: plugin-audio is missing']);
+    const run = `run krate-demo run "${project.dir}" --host <exe> --segment`;
+    expect(await refused(project, command)).toEqual([
+      `segment first: screen-recording is modified; ${run} first`, `segment third: plugin-audio is missing; ${run} third`]);
   });
 });
 

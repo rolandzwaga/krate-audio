@@ -279,7 +279,8 @@ describe('FR-005: a segment without a recording', () => {
       ...importer,
       readiness: async (p) => ({ ...await importer.readiness(p), previewAllowed: false, missingRecordings: ['two'] }),
     }) });
-    expect({ code, out, err }).toEqual({ code: 1, out: [], err: 'segment two: it has no current recording\n' });
+    expect({ code, out, err }).toEqual({ code: 1, out: [],
+      err: `segment two: it has no current recording; run krate-demo run "${project.dir}" --host <exe> --segment two\n` });
     expect(project.snapshotOfFiles('contents')).toEqual(before);
   });
 });

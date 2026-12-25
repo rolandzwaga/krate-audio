@@ -95,7 +95,9 @@ defect. The LLM of the trial runs in the user's own tool.
 - **DS1: no new subcommand, schema or artifact kind.** The commands of the ten steps are all in `runCli`
   (`apps/krate-demo/src/cli/run.ts:60-91`). Three changes to the application are planned: the help text (FR-006), the
   repair command in the refusal lines for recordings and voices, which name none today (FR-007), and the launcher
-  `krate-demo.cmd` (FR-032). Any other change needs a failing test first and is a defect fix.
+  `krate-demo.cmd` (FR-032). The second one also changes `src/cli/preview.ts`, whose own refusal for a segment without a
+  recording names no command either, and its pinned case in `assembly-preview.test.ts`. [R5] Any other change needs a failing
+  test first and is a defect fix.
 - **DS2: the workflow includes `metadata`.** The roadmap's table names `init` and `export-pack` for step 1. In between,
   `metadata` makes the snapshot that the pack and the validator read (`apps/krate-demo/src/cli/help.ts:10-12`). The guide
   and both scripts name it under step 1. It is not an eleventh step.
@@ -203,6 +205,8 @@ defect. The LLM of the trial runs in the user's own tool.
   `render-configuration.json`); preparing the desktop for a recording; stopping a run; the two regeneration paths,
   with what to do when a changed narration no longer fits (FR-003); and what the application never does (no AI, no speech,
   no publishing). It MUST be written for any plugin and name none. It MUST say that a plugin is loaded by its path.
+  The section "Configuration files" MUST also contain `seeds` and "network" (SC-009): without a seed with `sessionStartKeys` the
+  editor makes an update check on the network. [R10]
   [roadmap :1652; cross-cutting: no plugin-specific knowledge]
 
 ### The acceptance demonstration
@@ -212,13 +216,16 @@ defect. The LLM of the trial runs in the user's own tool.
   (`specs/krate-demo-phase8/evidence/lane-common.mjs:191-203`) followed by fixed lines that ask for:
   - at least one page or control shown through a presentation or `select_page` action;
   - at least two different parameters changed;
-  - for at least two of the parameters that change: the page with the parameter's control shown before the change and until
-    at least half a second after it, and the parameter left with a clearly visible change from the value it had (the request
-    uses the words "a clearly visible change");
+  - for at least two of the parameters that change, one change that a viewer can see: the page with the parameter's
+    control shown from at least 0.1 seconds before the change until at least 0.6 seconds after it, in the same segment, with
+    no popup open, no other change of the same parameter, no preset load and no set of a parameter that is not automatable in
+    that time; and the parameter left with a clearly visible change from the value it had, which is unknown after a preset
+    load or such a set (the request uses the words "a clearly visible change"); [R7]
   - a MIDI phrase;
   - `demoType`, with the video type of the request;
   - `provenance` with the manual's URL and SHA-256, both given in the request, and the model's name.
 
+  The request and the fixed text of point 3 (FR-014) name every condition the script checks, without a plugin name. [R7]
   Phase 8's rule that no field names a catalog entry stays in force. [roadmap :1646-1648; plan §19.5 (1) to (5)]
 - **FR-013** The trial MUST follow Phase 8's rules with one exception. The LLM gets the pack, the whole manual and the
   request; every reply is stored whole and never edited; only the round's `message.txt` goes back; there are at most five
@@ -241,11 +248,16 @@ defect. The LLM of the trial runs in the user's own tool.
   1. at least one `presentation` or `select_page` action;
   2. `set_parameter` or `sweep_parameter` on at least two different parameters;
   3. for at least two of these parameters, a change that can be seen:
-     - an element with this parameter in its `relatedParameters` is visible at the change and at every moment until 500 ms
-       after its end, inside the same segment. Visible means what the validator's own walk says (`followView`,
+     - an element with this parameter in its `relatedParameters`, the control, is visible at the change. The control is visible
+       from 100 ms before the change until 600 ms after its end, all inside the segment. The frame before the change (SC-015)
+       needs the 100 ms. The frame after it is the first one at least 500 ms after the end; it can be up to two frames late, so
+       the control stays 100 ms longer. [R1] Visible means what the validator's own walk says (`followView`,
        `apps/krate-demo/src/validator/presentation-walk.ts:50`; `visibleIn`, `presentation-state.ts:104`). That a page is on
        screen before the change follows from `settle_too_short`, which keeps 300 ms after a page or panel action
        (`timeline.ts:337-347`);
+     - No popup that the file opened is open in that time. The walk does not follow popups. [R2]
+     - In that time no other action changes the parameter, and no other action makes its value unknown: no preset load, and no
+       set of a parameter that is not automatable. [R3]
      - the parameter rests at a value that differs visibly from the one it had before: for a continuous parameter by at
        least 0.10 of the normalised range (0 to 1), for a stepped parameter by any other step. A smaller change is reported
        as missing. The value before is the last one the file gives, or the catalog's default. After a preset it is unknown,
@@ -265,7 +277,10 @@ defect. The LLM of the trial runs in the user's own tool.
   either Phase 8's message or, for a valid but incomplete round, exactly the sentence of FR-014 with the items that the
   check finds again itself, or, for a round at or after the bar round that `round.json` marks as feedback, the user's stored
   feedback text. The record names the model, how the pack and manual were supplied, and every lesson with its
-  resolution, and `--check` fails when one of these is empty. No trial folder that existed before this trial may be changed. [roadmap :1647-1648]
+  resolution, and `--check` fails when one of these is empty. `--check` also fails when the record has no confirmation (FR-029),
+  or one for another `demo.json` than the last round's. [R11] The trial record's version is 1, `schemaVersion` first in
+  `trial.json`; another or a missing version is refused by every reader with both versions named. [R13] No trial folder
+  that existed before this trial may be changed. [roadmap :1647-1648]
 - **FR-016** If a trial misses the bar, the format specification or the catalog is at fault. It is corrected, the pack is
   written again and a new attempt starts. The bar and the acceptance file are never adjusted by hand.
   [Phase 8 FR-053, `specs/krate-demo-phase8/spec.md:540`]
@@ -287,12 +302,25 @@ defect. The LLM of the trial runs in the user's own tool.
 - **FR-018** Everything that depends on the plugin MUST come from a data file, which the acceptance script and the trial
   script (FR-033) both read: the plugin's name as used in the trial folder's name, plugin bundle, host, sidecar, demo file,
   trial record, run configuration, manual file, manual URL, the edit used for the one-segment check, and the new text used for the narration
-  check. The demo file and the trial record are filled in after T16; the trial script needs
-  neither. The script MUST contain no plugin name, no parameter ID and no element ID. The folder with the voice files is not in
+  check. The demo file, the trial record and both edits are filled in after T16; the trial script needs none of them. [R4]
+  The script MUST contain no plugin name, no parameter ID and no element ID. The folder with the voice files is not in
   the data file, because its path may be in no file of the repository: it is a required argument, `--voices <folder>`.
+  - The rules both scripts share are in `evidence/trial-rules.mjs`. The manual file of Profundum is
+    `evidence/projects/profundum/manual.html`, in the repository. The tests use `evidence/planted-project.mjs` and
+    `apps/krate-demo/tests/helpers/workflow-chain.ts`. [R5]
+  - The record folders carry the plugin's name: `evidence/records/lane-b16-<plugin>/`, `lane-v16-<plugin>/record.json`,
+    `lane-a16-<plugin>/`, `lane-u16-<plugin>/record.json`. Every lane script takes the data file:
+    `acceptance.mjs <data file> --judge`, `lane-u16.mjs <data file>`, `lane-u16.mjs <data file> --keep <folder>`,
+    `lane-b16-build.mjs <data file>`. A lane for one plugin changes no record of another. [R8]
+  - Both scripts copy the run configuration into the project after `init` and before `metadata`. They exit 2, with nothing
+    started, when the application's reader refuses it or when it has no seed with `sessionStartKeys`: without one the editor
+    makes an update check on the network. [R10]
+
   [roadmap Phase 18: the acceptance script is used for Seraphis and again for Profundum]
 - **FR-019** The script MUST be repeatable on a later build without a new trial. All its inputs are the data file, the files
-  it names, all in the repository or the build tree, V16's record, and the folder given with `--voices`. It MUST need nothing
+  it names, all in the repository or the build tree, V16's record of the data file's plugin
+  (`evidence/records/lane-v16-<plugin>/record.json`), and the folder given with `--voices`. A lane for one plugin changes no
+  record of another. [R8] It MUST need nothing
   that an earlier lane left in `F:/tmp`. Before it starts anything it MUST compare the files in the folder with the names and
   SHA-256 values in V16's record, and exit 2 when one is missing or differs. It writes `<voices>` in place of the path in
   every record and log. [roadmap Phase 18: "still passes on the same build"; goal 13]
@@ -301,7 +329,7 @@ defect. The LLM of the trial runs in the user's own tool.
   | Step of §19.5 | Evidence |
   |---|---|
   | 1 Ingest the manual | The trial record, and `provenance` of the finished project's manifest: manual hash and model |
-  | 2 Load the plugin in the host | Every execution log names the build and host the data file points to, by hash |
+  | 2 Load the plugin in the host | Every execution log names the build and host the data file points to, by hash. Step 2's evidence includes that every host session of every run held each seed, unchanged [R10] |
   | 3 Set two parameters | In the logs, at least two different parameters whose change has status `ok` and is confirmed (`after.confirmed`, `apps/krate-demo/src/engine/execution-log.ts:99`) |
   | 4 The UI shows it without the mouse | For two parameters that meet FR-014 point 3, one frame before and one after the change, looked at by the main loop (`--judge`). No code path that could synthesise input (the host source rules) |
   | 5 Deterministic MIDI phrase | What the host and the recording say, for every segment with a MIDI action: each MIDI action has status `ok`; every upload that carries one has a result from the host, neither `refused` nor `not_sent` (`execution-log.ts:45-47`), whose `accepted` is at least the number of that upload's note events; and the capture check `audio` passed with audible intervals, so sound was measured while the notes play (`apps/krate-demo/src/capture/verify.ts:473-507`). The log's demo-file hash is the acceptance file's |
@@ -368,10 +396,11 @@ defect. The LLM of the trial runs in the user's own tool.
 - **FR-033** `trial.mjs` MUST take every plugin-dependent value from the data file of FR-018. It copies the manual the data
   file names into the trial record itself, byte for byte, records its SHA-256, and exits 2 when the file is missing. It
   MUST contain no plugin name, so that Phase 18 runs it unchanged with another data file. [Q5]
-- **FR-034** `lane-u16.mjs --keep <folder>` MUST copy the whole finished project of A16 to the folder the user names, and
-  check that every file of the copy has the SHA-256 of its source. It exits 2, copying nothing, for a folder inside the
-  repository or inside `F:/tmp`, or one that is not empty, and exits 1 when a file is missing or differs. Lane U16's record
-  says whether a checked copy was made. The folder's path is in no record, log or file of the repository. [Q6]
+- **FR-034** `lane-u16.mjs <data file> --keep <folder>` [R8] MUST copy the whole finished project of A16 to the folder the user
+  names, and check that every file of the copy has the SHA-256 of its source. It exits 2, copying nothing, for a folder inside the
+  repository or inside `F:/tmp`, or one that is not empty, and exits 1 when a file is missing or differs. Lane U16's record,
+  `evidence/records/lane-u16-<plugin>/record.json` [R8], says whether a checked copy was made. The folder's path is in no
+  record, log or file of the repository. [Q6]
 
 ### The acceptance record
 
@@ -380,7 +409,9 @@ defect. The LLM of the trial runs in the user's own tool.
   the first clause marked as happening outside the application. Goals 1, 2, 4 and 5 rest on the trial record, all others on
   the application. [roadmap :1676-1683]
 - **FR-027** A script MUST check this record: every row is there, every cited file exists, every cited JSON record says it
-  passed. A row without evidence stays open. It is never filled from memory. [`CLAUDE.md` "Completion Honesty"]
+  passed. The cited records belong together: V16's and A16's demo-file hash is the hash of the trial's last `demo.json`, and
+  U16's video hash is the hash of the video in A16's record. [R12] A row without evidence stays open. It is never filled from
+  memory. [`CLAUDE.md` "Completion Honesty"]
 
 ## Success Criteria
 
@@ -428,7 +459,8 @@ recorder or FFmpeg. File names of new tests are proposals for the plan.
   folder is unchanged; 0 FFmpeg renders. The one row without a command is `does_not_fit`, whose message says what to change
   in the file. A row that an existing test holds with all these bars is cited in the table, not
   written twice. The existing cases that pin the lines of points 4 and 5 without a command are changed first and seen to
-  fail: `assembly-readiness.test.ts:69-70`, `:92`, `assembly-inputs.test.ts:456-481`, `engine-narration-seam.test.ts:167`.
+  fail: `assembly-readiness.test.ts:69-70`, `:92`, `assembly-inputs.test.ts:456-481`, `engine-narration-seam.test.ts:167`,
+  `assembly-preview.test.ts:282` (the line of `src/cli/preview.ts`) [R5].
   [FR-007]
 - **SC-007 (no approval)** Vitest: no property name in `contracts/project/project.schema.json` and no subcommand or option in
   the parser contains "approv" or "publish", and a manifest with an added `approval` member is refused. [FR-008]
@@ -459,7 +491,7 @@ recorder or FFmpeg. File names of new tests are proposals for the plan.
   | Read the outline and the review flags | "outline", `REVIEW`, "by hand", `krate-demo validate` | FR-010 |
   | Record the voice files | `narration-script.txt`, the file name `<narration id>.wav`, `.flac`, `.mp3`, `.m4a` | FR-010 |
   | What you need | Node.js, FFmpeg, `KRATE_DEMO_FFMPEG` | FR-011 |
-  | Configuration files | `run-configuration.json`, `render-configuration.json`, an example of each | FR-011 |
+  | Configuration files | `run-configuration.json`, `render-configuration.json`, an example of each, `seeds`, "network" [R10] | FR-011 |
   | Which plugin is loaded | `--module`, "path" | FR-011 |
   | Prepare the desktop | "unlock", "notifications", "mouse" | FR-011 |
   | Stop a run | `Ctrl+C`, `abort` | FR-011 |
@@ -481,7 +513,10 @@ recorder or FFmpeg. File names of new tests are proposals for the plan.
     holds no plugin name, by the same rule as SC-009;
   - each missing item of FR-014 is found and gives the fixed sentence with that item. Point 3 has four planted files: the
     control's page is never shown; it is left less than 500 ms after the change; the value does not change; and one
-    parameter is right but not two. Points 5 and 6 have a missing `demoType`, a wrong manual hash and an empty model;
+    parameter is right but not two. Point 3 has six more planted files, each reported as missing: a change at time 0; a change
+    while a popup is open; a second `set_parameter` of the same parameter 200 ms after the change; a `load_preset` 200 ms after
+    it; a page that is left exactly 500 ms after it; a change after a `load_preset` with no set of the parameter in
+    between. [R6] Points 5 and 6 have a missing `demoType`, a wrong manual hash and an empty model;
   - the count: complete in round 6 passes and in round 7 fails; valid in round 1, 2 or 3 and complete only in round 7
     fails; valid in round 3 and complete in round 5 passes with 4 paste-backs, and rounds 4 and 5 are not polish rounds; a last round that
     is not complete fails;
@@ -490,10 +525,22 @@ recorder or FFmpeg. File names of new tests are proposals for the plan.
   - an edited reply is found;
   - `start` with an existing record folder exits 2 and changes nothing in it;
   - `--check` fails on an empty model, an empty field about how the pack was supplied, a manual supply other than `whole`,
-    and a lesson without a resolution.
+    and a lesson without a resolution;
+  - a `trial.json` without `schemaVersion`, and one of another version than 1, is refused by every reader with both versions
+    named. [R13]
 - **SC-011 (acceptance script)** The same command. No plugin, host or FFmpeg is started. [FR-017 to FR-023]
   - Each check of FR-020 to FR-023 fails on a planted project that breaks exactly that check. For step 5 these are a
     refused upload, one that was not sent, one with fewer accepted entries than note events, and a failed `audio` check.
+  - Each check of FR-020 to FR-023 that rests on files is run on a planted project whose files break it: collecting and
+    judging together. Only facts from child processes are given as data. Where one planted fault breaks two checks by their
+    definition, the case names both. Beside it, `runApp`, `runChild` and `hostProcesses` have cases of their own. [R14]
+  - The seeds: a run configuration without seeds is refused with exit 2 and nothing started, and a finished project without
+    the file fails the check of step 2. [R10]
+  - The frame pair: a change just after a frame's timestamp takes the frame before that one; a gap in the timestamps;
+    timestamps that do not start at 0; a gap that swallows the frame before or after is a problem, never a guess. [R9]
+  - Two data files in turn: V16's record for plugin B leaves plugin A's record and A's preconditions as they were. The
+    records of plugin B change nothing in plugin A's record folders, and `--judge` reads the record of the plugin its data
+    file names. [R8]
   - The verdict: a run whose checks all pass is `pending-judgement` and exits 1; `--judge` then exits 0 with every answer
     yes, and 1 with a "no", a missing answer or a failed check of the run.
   - The inputs: with an empty work folder and no trial project left, the script finds every input from the data file, the
@@ -502,7 +549,8 @@ recorder or FFmpeg. File names of new tests are proposals for the plan.
   - The script holds no plugin name, by the same rule as SC-009. A data file of another version is refused with both
     versions named.
 - **SC-012 (record check)** The same command: a missing row, a missing file and a record that did not pass are each reported.
-  [FR-027]
+  So is each mismatch between the records, one case each: V16's demo-file hash is not the hash of the trial's last
+  `demo.json`; A16's is not; U16's video hash is not the hash of the video in A16's record. [R12] [FR-027]
 
 - **SC-021 (feedback and confirmation)** The same command, on planted records: [FR-013, FR-015, FR-028, FR-029]
   - feedback after the bar round becomes that round's `message.txt` byte for byte, the next round is a polish round, the
@@ -510,12 +558,15 @@ recorder or FFmpeg. File names of new tests are proposals for the plan.
   - feedback before the bar round, or after an incomplete or invalid latest round, exits 2 and changes nothing;
   - feedback after `finish` removes the finished state and the confirmation;
   - `--check` refuses an unmarked `message.txt` with a free text, and a feedback marker before the bar round;
+  - `--check` fails on a finished record without a confirmation, and on one whose confirmation names another `demo.json` than
+    the last round's; [R11]
   - the V16 script exits 2 without a confirmation and with one for another `demo.json`, and writes nothing.
 - **SC-022 (only changed voices)** The same command: with an earlier V16 record and a new acceptance file that changes one
   narration text, V16 asks for exactly that entry. It accepts the unchanged files by their recorded hashes and refuses one
-  that differs. [FR-030]
-- **SC-023 (keep)** The same command, on a planted project: `--keep` with an empty folder copies every file, the hashes
-  match, and the record says a copy was made. A folder inside the repository, inside `F:/tmp` or not empty exits 2 with
+  that differs. V16's record for plugin B leaves plugin A's record and A's preconditions as they were: V16 for plugin B asks
+  for all of B's entries. [R8] [FR-030]
+- **SC-023 (keep)** The same command, on a planted project: `lane-u16.mjs <data file> --keep <folder>` [R8] with an
+  empty folder copies every file, the hashes match, and the record says a copy was made. A folder inside the repository, inside `F:/tmp` or not empty exits 2 with
   nothing copied. A copy changed before the hash check exits 1 and records no copy. The folder's path is in no file the
   script writes and in none of its output. [FR-034]
 
@@ -531,10 +582,12 @@ recorder or FFmpeg. File names of new tests are proposals for the plan.
 - **SC-013 (trial, lane T16)** The user's LLM writes the acceptance file. The script's `--check` exits 0: the record is
   complete, the bar round is round 6 or earlier (at most 5 paste-backs, counted as FR-013 says), and the last round has 0
   errors and every item of FR-014. It prints the number of paste-backs. The record holds the user's confirmation of the last
-  round (FR-029). Record:
+  round (FR-029): `--check` also fails when the record has no confirmation, or one for another `demo.json` than the last
+  round's. [R11] Record:
   `specs/krate-demo/trials/<date>-profundum-phase16-<n>/`. [FR-012 to FR-016, FR-028, FR-029]
 - **SC-014 (acceptance, lane A16)** On Profundum, with the user's voice files, every check of the run passes, and after the
-  frames were looked at `node specs/krate-demo-phase16/evidence/acceptance.mjs --judge` exits 0. That covers steps 1 to 9.
+  frames were looked at `node specs/krate-demo-phase16/evidence/acceptance.mjs <data file> --judge` [R8] exits 0. That covers
+  steps 1 to 9.
   Bars, beside those of FR-020 to FR-023:
   - every command of the roadmap's workflow table ran in the finished project, and `preview` exited 0 and wrote its video
     before `export` started;
@@ -544,13 +597,14 @@ recorder or FFmpeg. File names of new tests are proposals for the plan.
   - no narration segment is `does_not_fit`. A segment marked `needs_rerecording` is recorded once more with
     `run --segment`, and must then fit.
 
-  Record: `specs/krate-demo-phase16/evidence/records/lane-a16/`. [FR-001, FR-017 to FR-024]
+  Record: `specs/krate-demo-phase16/evidence/records/lane-a16-<plugin>/` [R8]. [FR-001, FR-017 to FR-024]
 - **SC-015 (frames, lane A16)** For at least two different parameters the main loop looks at the pair of frames and answers
   two questions with yes: "Does the control for this parameter show another value in the second frame?" and "Is the
   editor free of any other window?" The recorder never draws the mouse pointer
-  (`apps/krate-demo/src/capture/ffmpeg-recorder.ts:161`). The pairs are the last frame before the change and the first frame at least
-  500 ms after its end. The parameters are chosen by FR-014 point 3, which T16 has already checked, so a file that cannot
-  meet this never reaches A16. The script applies the rule again to the current snapshot before the first recording and
+  (`apps/krate-demo/src/capture/ffmpeg-recorder.ts:161`). The pairs are a frame before the change and the first frame at least
+  500 ms after its end. The frame before the change is the last one before the change minus one frame period, because picture
+  and sound are aligned only to one frame. Frame times are the recording's timestamps. [R9] The parameters are chosen by
+  FR-014 point 3, which T16 has already checked, so a file that cannot meet this never reaches A16. The script applies the rule again to the current snapshot before the first recording and
   stops if fewer than two parameters are left. The answers are in `judgement.md`, and `--judge` reads them.
   [FR-014, FR-017, FR-020 step 4, DS7]
 - **SC-016 (review, lane U16)** The user answers these questions with yes, after watching the whole final video:
@@ -561,7 +615,7 @@ recorder or FFmpeg. File names of new tests are proposals for the plan.
   5. Are the voice and the subtitles easy to follow?
   6. Do you accept this as the first prototype's demonstration?
 
-  Record: `specs/krate-demo-phase16/evidence/records/lane-u16/record.json`, with the hash of the video. [FR-025]
+  Record: `specs/krate-demo-phase16/evidence/records/lane-u16-<plugin>/record.json` [R8], with the hash of the video. [FR-025]
 - **SC-017 (acceptance record)** `node specs/krate-demo-phase16/evidence/check-acceptance.mjs` exits 0 on the finished
   `acceptance.md`: 10 of 10 steps, 13 of 13 goals, and every clause of the §24 sentence. The main loop runs it, after U16.
   [FR-026, FR-027]
@@ -583,11 +637,11 @@ do not depend on them and can come earlier.
 
 | Lane | Who | What the user does first | What is run | Record |
 |---|---|---|---|---|
-| B16 | main loop | Nothing. Installs are OFF in the phase tree, checked first | One capped build of `Profundum` and `krate_demo_host` in `build/krate-demo-probes`; the warning check on its log | `evidence/records/lane-b16/` (paths, sizes, SHA-256) |
+| B16 | main loop | Nothing. Installs are OFF in the phase tree, checked first | `lane-b16-build.mjs <data file>` [R8]: one capped build of `Profundum` and `krate_demo_host` in `build/krate-demo-probes`; the warning check on its log | `evidence/records/lane-b16-<plugin>/` [R8] (paths, sizes, SHA-256) |
 | T16 | user | Chooses an LLM. After `start`: fills the request's fields, gives the pack, the manual and the request to a fresh chat, saves each reply whole, and sends only `message.txt` back. May give content feedback after the bar round, and confirms the outline and narration before V16 | The trial script: `start`, `round <reply>`, `feedback <text file>`, `finish`, `confirm`, `--check` | `specs/krate-demo/trials/<date>-profundum-phase16-<n>/` (SC-013) |
-| V16 | user | Reads the narration script of the acceptance file. Records one voice file per narration segment (after a U16 "no": only for changed texts, FR-030) into a folder outside the repository, every project and `F:/tmp`, and keeps it | A script that writes the narration script, and one that checks and hashes the files | `evidence/records/lane-v16/record.json`: names, lengths, hashes. Never the folder |
-| A16 | main loop, on the user's desktop | Unlocks the desktop, turns notifications off and leaves mouse and keyboard alone. FFmpeg is installed | `acceptance.mjs <data file> --voices <folder>`; then the main loop answers the frame questions in `judgement.md` and runs `acceptance.mjs --judge` | `evidence/records/lane-a16/` (SC-014, SC-015, SC-018) |
-| U16 | user | Watches the final video to the end, with sound. Names a folder to keep the project in | A script that prints the path and hash of the video of A16 and the six questions; then `lane-u16.mjs --keep <folder>` | `evidence/records/lane-u16/record.json` (SC-016) |
+| V16 | user | Reads the narration script of the acceptance file. Records one voice file per narration segment (after a U16 "no": only for changed texts, FR-030) into a folder outside the repository, every project and `F:/tmp`, and keeps it | A script that writes the narration script, and one that checks and hashes the files; both take the data file [R8] | `evidence/records/lane-v16-<plugin>/record.json` [R8]: names, lengths, hashes. Never the folder |
+| A16 | main loop, on the user's desktop | Unlocks the desktop, turns notifications off and leaves mouse and keyboard alone. FFmpeg is installed | `acceptance.mjs <data file> --voices <folder>`; then the main loop answers the frame questions in `judgement.md` and runs `acceptance.mjs <data file> --judge` [R8] | `evidence/records/lane-a16-<plugin>/` [R8] (SC-014, SC-015, SC-018) |
+| U16 | user | Watches the final video to the end, with sound. Names a folder to keep the project in | `lane-u16.mjs <data file>`, which prints the path and hash of the video of A16 and the six questions; then `lane-u16.mjs <data file> --keep <folder>` [R8] | `evidence/records/lane-u16-<plugin>/record.json` [R8] (SC-016) |
 | CI | user | Opens the one pull request of the roadmap | `demo-ci.yml` | The run's log lines, quoted in `compliance.md` (SC-019) |
 
 `evidence/` is `specs/krate-demo-phase16/evidence/`.
@@ -612,8 +666,8 @@ voice (V16 again) or the application (a defect)?
 |---|---|---|---|---|
 | Demo file, metadata, catalog, report, execution log, capture record, voice record, assembly, project manifest, run and render configuration | 1 each | None | as before | as before |
 | Acceptance data file (evidence, not application) | 1 | New: the plugin-dependent values of FR-018, `schemaVersion` first | main loop, by hand | The trial script and the acceptance script, each of which refuses another version before it starts anything |
-| Lane records of B16, V16, A16, U16 | 1 | New, `schemaVersion` first; U16 says whether a checked copy was made | the lane scripts; U16: the main loop, from the user's answers | The next lane's script, and `check-acceptance.mjs` |
-| Trial record | Phase 8's layout | One more fixed message (FR-014); the missing items in `round.json`; the polish marker counts from the bar round (FR-013); a feedback marker (FR-028) and the confirmation (FR-029) | the trial script and the user | This phase's own `--check`, not Phase 8's |
+| Lane records of B16, V16, A16, U16 | 1 | New, `schemaVersion` first; U16 says whether a checked copy was made | the lane scripts; U16: the main loop, from the user's answers | The next lane's script, and `check-acceptance.mjs`, which reads the lane records of B16 and V16 too [R13] |
+| Trial record | 1 [R13] | Phase 8's layout with `schemaVersion` first in `trial.json` [R13]; one more fixed message (FR-014); the missing items in `round.json`; the polish marker counts from the bar round (FR-013); a feedback marker (FR-028) and the confirmation (FR-029) | the trial script and the user | This phase's own `--check`, not Phase 8's. Another or a missing version is refused by every reader with both versions named [R13] |
 
 The demo-file schema does not change, so `FORMAT.md` does not either. If a trial lesson changes one of them, both change in
 one step and every example is validated again.
@@ -678,7 +732,7 @@ one step and every example is validated again.
 | `apps/krate-demo/src/cli/metadata.ts` | 32-35, 127 | Reuse: `MetadataDeps`, the seam for the fake host |
 | `apps/krate-demo/src/cli/run-command.ts` | 100-122 | Reuse: `RunCommandDeps.engine`, the seam for the fake host and recorder |
 | `apps/krate-demo/src/cli/narration-inputs.ts` | 26-105 | Reuse: the refusals for the file, the snapshot and the report |
-| `apps/krate-demo/src/cli/export.ts`, `preview.ts` | 31-86; 23-48 | Reuse: the export steps; both print the refusal lines |
+| `apps/krate-demo/src/cli/export.ts`, `preview.ts` | 31-86; 23-48 | Reuse: the export steps; both print the refusal lines. **Change** (FR-007): `preview.ts` names the `run` command in its own refusal for a segment without a recording (:28) [R5] |
 | `apps/krate-demo/src/cli/assembly-inputs.ts` | 122-298 | **Change** (FR-007): `recordingProblems` names the `run` command. Reuse: `removedSegmentLines` as the model |
 | `apps/krate-demo/src/narration/readiness.ts` | 1-38 | **Change** (FR-007): `refusalsOf` names the command |
 | `apps/krate-demo/src/narration/fit.ts`, `voice-asset.ts` | 68-171; 61-120 | Reuse: the fit results and the voice states |
@@ -691,10 +745,10 @@ one step and every example is validated again.
 | `apps/krate-demo/src/engine/run-configuration.ts` | 62-123 | Reuse: the reader, for A16 and the guide's example |
 | `apps/krate-demo/src/narration/constants.ts` | 5-11 | Reuse: `VOICE_FIRST` |
 | `apps/krate-demo/host/tests/host-source-rules.test.mjs` | 87-89, 352-369 | Reuse: no input-synthesis call in the host (step 4) |
-| `apps/krate-demo/tests/helpers/` | exports of `engine-project`, `fake-engine-host`, `fake-ffmpeg`, `fake-audio-tool`, `scripted-capture`, `narration-project`, `assembly-project`, `cli`, `listing` | Reuse for SC-001 to SC-006 |
+| `apps/krate-demo/tests/helpers/` | exports of `engine-project`, `fake-engine-host`, `fake-ffmpeg`, `fake-audio-tool`, `scripted-capture`, `narration-project`, `assembly-project`, `cli`, `listing` | Reuse for SC-001 to SC-006. **Change:** `scripted-capture.ts` and `assembly-project.ts` [R5] |
 | `apps/krate-demo/tests/unit/regenerate.test.ts`, `narration-refit.test.ts`, `assembly-readiness.test.ts`, `assembly-export.test.ts`, `run-gate-cli.test.ts` | case lists | Reuse: they hold parts of SC-003 to SC-006. None goes from `init` to `export` |
 | `apps/krate-demo/tests/unit/cli.test.ts` | 69-104 | **Change:** the pinned help text |
-| `apps/krate-demo/tests/unit/assembly-readiness.test.ts`, `assembly-inputs.test.ts`, `engine-narration-seam.test.ts` | 60-94; 440-482; 155-168 | **Change:** the pinned refusal lines without a command (SC-006) |
+| `apps/krate-demo/tests/unit/assembly-readiness.test.ts`, `assembly-inputs.test.ts`, `engine-narration-seam.test.ts`, `assembly-preview.test.ts` | 60-94; 440-482; 155-168; 271-284 | **Change:** the pinned refusal lines without a command (SC-006); the last file is added by [R5] |
 | `tools/lint-demo-plugin-names.js` | 21-109 | Reuse: its rule for plugin names, `shared` excluded |
 | `apps/krate-demo/tests/fixtures/demo-files/profundum-reference/run-configuration.json` | whole | Reuse: the model for A16's run configuration, with the update-state seed |
 | `specs/krate-demo-phase8/evidence/lane-common.mjs`, `lane-t8-trial.mjs` | 57-268; 1-660 | Reuse by import, with the counting of FR-013; not changed (DS6) |
@@ -712,15 +766,23 @@ one step and every example is validated again.
 | `apps/krate-demo/krate-demo.cmd` | The launcher (FR-032) |
 | `apps/krate-demo/tests/unit/launcher.test.ts` | SC-020 |
 | `apps/krate-demo/tests/unit/workflow-chain.test.ts` | SC-001 to SC-005, on one helper that builds the project through the commands |
+| `apps/krate-demo/tests/helpers/workflow-chain.ts` | The helper of `workflow-chain.test.ts` [R5] |
 | `apps/krate-demo/tests/unit/export-refusals.test.ts` | SC-006, SC-007 |
 | `apps/krate-demo/tests/unit/guide-doc.test.ts` | SC-009 |
 | `specs/krate-demo-phase16/evidence/lane-common.mjs` | This phase's paths, phase base and record helpers |
-| `specs/krate-demo-phase16/evidence/lane-b16-build.mjs` | Lane B16 |
+| `specs/krate-demo-phase16/evidence/lane-b16-build.mjs` | Lane B16: `<data file>`; record `records/lane-b16-<plugin>/` [R8] |
 | `specs/krate-demo-phase16/evidence/trial.mjs` | Lane T16: manual copy, request, rounds, the check of FR-014, the count of FR-013, feedback, confirmation, record, `--check` |
-| `specs/krate-demo-phase16/evidence/v16-voice.mjs` | Lane V16: the confirmation check, the script to record from (only changed texts on a repeat), and the check of the files |
-| `specs/krate-demo-phase16/evidence/acceptance.mjs` | The acceptance script (FR-017 to FR-024): the run with `--voices <folder>`, and `--judge` |
+| `specs/krate-demo-phase16/evidence/trial-rules.mjs` | The rules the trial and the acceptance script share: the request, the fixed texts, a change that can be seen, the count [R5] |
+| `specs/krate-demo-phase16/evidence/trial-record.mjs` | Reading, settling and checking the trial record; `trial.mjs` re-exports it [tasks] |
+| `specs/krate-demo-phase16/evidence/planted-trial.mjs` | Test code: builds a trial record round by round [tasks] |
+| `specs/krate-demo-phase16/evidence/v16-voice.mjs` | Lane V16: the confirmation check, the script to record from (only changed texts on a repeat), and the check of the files; record `records/lane-v16-<plugin>/record.json` [R8] |
+| `specs/krate-demo-phase16/evidence/acceptance.mjs` | The acceptance script (FR-017 to FR-024): the run with `<data file> --voices <folder>`, and `<data file> --judge`; record `records/lane-a16-<plugin>/` [R8] |
+| `specs/krate-demo-phase16/evidence/acceptance-checks.mjs` | The planned checks, collecting the facts and judging them; `acceptance.mjs` re-exports it [tasks] |
+| `specs/krate-demo-phase16/evidence/acceptance-frames.mjs` | The frame pairs, `judgement.md` and the verdict; `acceptance.mjs` re-exports it [tasks] |
+| `specs/krate-demo-phase16/evidence/planted-project.mjs` | Test code: a finished project for SC-011 [R5] |
 | `specs/krate-demo-phase16/evidence/acceptance-profundum.json`, `projects/profundum/run-configuration.json` | The data of Profundum |
-| `specs/krate-demo-phase16/evidence/lane-u16.mjs` | Lane U16: the video's path and hash, the questions, `--keep <folder>` |
+| `specs/krate-demo-phase16/evidence/projects/profundum/manual.html` | The manual page of Profundum, generated once and committed [R5] |
+| `specs/krate-demo-phase16/evidence/lane-u16.mjs` | Lane U16: the video's path and hash, the questions, `<data file> --keep <folder>`; record `records/lane-u16-<plugin>/record.json` [R8] |
 | `specs/krate-demo-phase16/evidence/acceptance.md`, `check-acceptance.mjs` | The acceptance record and its check |
 | `specs/krate-demo-phase16/evidence/*.test.mjs` | SC-010 to SC-012, SC-021 to SC-023 |
 | `specs/krate-demo-phase16/evidence/lanes.md` | The lane register |
@@ -750,6 +812,23 @@ one step and every example is validated again.
     (`apps/krate-demo/src/engine/segment.ts:874-877`), so a completed log implies it.
   - A narration change that no longer fits the recording is a refusal with a named repair, as Phase 14 FR-032 rules
     (FR-003). The host is still not started.
+- **Refinements of the plan** (`plan.md` §12.1), written into the rows by task T002. No threshold was lowered. A file marked
+  `[tasks]` comes from the corrections in `tasks.md`.
+  - [R1] FR-014 point 3: the control stays on screen from 100 ms before the change until 600 ms after its end, instead of 500 ms.
+  - [R2] FR-014 point 3: no popup is open in that time.
+  - [R3] FR-014 point 3: no other action changes the parameter or makes its value unknown in that time.
+  - [R4] FR-018: both edits are filled in after T16 too.
+  - [R5] FR-018, DS1, SC-006, "Existing repo pieces", "New components": the added files, and `preview.ts` with its test.
+  - [R6] SC-010: six more planted files for point 3.
+  - [R7] FR-012: the request names every condition of a change that can be seen.
+  - [R8] FR-018, FR-019, FR-034, SC-011, SC-014, SC-016, SC-022, SC-023, the lanes table, "New components": record folders per
+    plugin, and the data file as an argument of every lane script.
+  - [R9] SC-015, SC-011: the frame before the change is chosen one frame period earlier, by the recording's timestamps.
+  - [R10] FR-011, FR-018, FR-020, SC-009, SC-011: the run configuration with its seeds is copied into the project and checked.
+  - [R11] FR-015, SC-013, SC-021: `--check` needs the user's confirmation of the last round.
+  - [R12] FR-027, SC-012: the cited records belong together, by hash.
+  - [R13] FR-015, SC-010, Contracts: the trial record has version 1.
+  - [R14] SC-011: the checks that rest on files run on planted projects.
 - **Not run while writing this spec:** no test, build, lint, recording or export. Statements about code come from reading it
   at the commit above.
 - **Outside tools.** This phase names no new tool or library. FFmpeg 9.1 and its documentation are cited in Phase 15's spec

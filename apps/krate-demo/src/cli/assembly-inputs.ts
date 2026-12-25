@@ -26,6 +26,7 @@ import { readSnapshot } from '../metadata/snapshot.ts';
 import { NarrationError } from '../narration/errors.ts';
 import { createNarrationImporter } from '../narration/importer.ts';
 import type { NarrationFit, NarrationImporter } from '../narration/index.ts';
+import { runSegmentCommand } from '../narration/readiness.ts';
 import { ProjectError } from '../project/index.ts';
 import type { ArtifactKind, StatusReport } from '../project/index.ts';
 import { expectedPath } from '../project/kinds.ts';
@@ -261,7 +262,10 @@ function readRecording(projectDir: string, segmentId: string): SegmentRecording 
   };
 }
 
-/** Every line starts with `segment <id>:`; `recordings` holds the segments without a problem, by demo segment ID. */
+/**
+ * Every line starts with `segment <id>:` and ends with the one command that repairs it (Phase 16 FR-007); `recordings`
+ * holds the segments without a problem, by demo segment ID.
+ */
 export function recordingProblems(projectDir: string, demo: DemoFile, status: StatusReport):
   { readonly lines: readonly string[]; readonly recordings: ReadonlyMap<string, SegmentRecording> } {
   const lines: string[] = [];
@@ -282,7 +286,7 @@ export function recordingProblems(projectDir: string, demo: DemoFile, status: St
       ...notCurrent('screen-recording'),
       ...notCurrent('plugin-audio'),
     ];
-    if (problems.length > 0) lines.push(`segment ${id}: ${problems.join('; ')}`);
+    if (problems.length > 0) lines.push(`segment ${id}: ${problems.join('; ')}; run ${runSegmentCommand(projectDir, id)}`);
     else if (typeof recording === 'object') recordings.set(id, recording);
   }
   return { lines, recordings };
@@ -291,7 +295,7 @@ export function recordingProblems(projectDir: string, demo: DemoFile, status: St
 /** One line per removed segment that still has a recorded log (PD4, R3). */
 export function removedSegmentLines(demo: DemoFile, status: StatusReport, projectDir: string): readonly string[] {
   // A run of any segment forgets the removed ones (Phase 10 FR-070).
-  const run = `krate-demo run "${projectDir}" --host <exe> --segment ${demo.segments[0]?.id ?? '<id>'}`;
+  const run = runSegmentCommand(projectDir, demo.segments[0]?.id ?? '<id>');
   return status.lines.flatMap(({ kind, key }) =>
     (kind === 'execution-log' && key !== undefined && !demo.segments.some((s) => s.id === key)
       ? [`segment ${key}: removed from demo.json but still recorded; run ${run}`] : []));

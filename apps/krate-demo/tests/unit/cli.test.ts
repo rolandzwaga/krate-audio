@@ -14,6 +14,21 @@ import { stubVst3Roots } from '../helpers/vst3-stubs.ts';
 const TEN = ['init', 'export-pack', 'validate', 'run', 'presentation', 'narration-script', 'import-voice', 'preview', 'export',
   'status'];
 
+// krate-demo-phase16 FR-006, SC-008: the workflow steps (plan section 15) that each subcommand's help line names.
+const STEPS: readonly (readonly [string, readonly number[]])[] = [
+  ['init', [1]],
+  ['metadata', [1]],
+  ['export-pack', [1]],
+  ['validate', [5, 6]],
+  ['run', [7, 10]],
+  ['narration-script', [8]],
+  ['import-voice', [8, 10]],
+  ['preview', [9]],
+  ['export', [10]],
+  ['presentation', []],
+  ['status', []],
+];
+
 const TOP_USAGE = 'Usage: krate-demo <subcommand> [options]';
 const INIT_USAGE = 'Usage: krate-demo init <projectDir> --module <bundle.vst3>';
 const STATUS_USAGE = 'Usage: krate-demo status <projectDir>';
@@ -94,8 +109,20 @@ describe('SC-011 CLI', () => {
       expect(presentation).toContain('<operation> <projectDir> --host <exe>');
       expect(presentation).not.toContain('not implemented');
       // Phase 15 (krate-demo-phase15 plan section 3.11): the two render commands.
-      expect(lines).toContain('  preview <projectDir>  render a small preview, also while voice files are missing');
-      expect(lines).toContain('  export <projectDir>  render the final video with subtitles and chapters');
+      expect(lines).toContain('  preview <projectDir>  render a small preview, also while voice files are missing (step 9)');
+      expect(lines).toContain('  export <projectDir>  render the final video with subtitles and chapters (step 10)');
+      // Phase 16 (krate-demo-phase16 FR-006): the step of each subcommand, the guide and the launcher.
+      for (const [name, steps] of STEPS) {
+        const own = lines.filter((l) => l.startsWith(`  ${name} `));
+        expect(own, name).toHaveLength(1);
+        const named = [...(own[0] ?? '').matchAll(/\bsteps? (\d+)(?: and (\d+))?/g)]
+          .flatMap((m) => m.slice(1))
+          .filter(Boolean)
+          .map(Number);
+        expect(named, name).toEqual(steps);
+      }
+      expect(result.stdout).toContain('GUIDE.md');
+      expect(result.stdout).toContain('krate-demo.cmd');
       expect(result.stdout).toContain('steps 2 to 5');
       expect(result.stdout).toContain('calls no model');
     }

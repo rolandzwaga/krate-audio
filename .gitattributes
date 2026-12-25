@@ -58,3 +58,7 @@ apps/krate-demo/tests/fixtures/narration/** text eol=lf
 apps/krate-demo/patterns/** text eol=lf
 # The assembly fixtures are read byte for byte, line ends included (Krate Demo Phase 15, plan section 8.1).
 apps/krate-demo/contracts/assembly/fixtures/** text eol=lf
+# cmd.exe needs CRLF in a batch file, whatever core.autocrlf says (Krate Demo Phase 16, plan section 8.1).
+apps/krate-demo/krate-demo.cmd text eol=crlf
+# The manual and the run configuration are hashed byte for byte (Krate Demo Phase 16, plan section 8.1).
+specs/krate-demo-phase16/evidence/projects/** -text

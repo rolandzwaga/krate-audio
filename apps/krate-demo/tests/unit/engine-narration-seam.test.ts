@@ -164,7 +164,8 @@ describe('SC-015: a consumer of the interface', () => {
       subtitles: [['first_voice', 0, 7700], ['second_voice', 8000, 11_000]],
       voiceFiles: [expectedPath('voice-audio', 'first_voice')],
       previewAllowed: true,
-      exportRefusals: ['segment second: voice file second_voice is missing'],
+      exportRefusals: [
+        `segment second: voice file second_voice is missing; run krate-demo import-voice "${built.dir}" --from <dir>`],
     });
 
     // The results are plain data: a fixture that gives them back from JSON serves the same consumer.
