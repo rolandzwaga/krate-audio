@@ -69,7 +69,7 @@
 | Pass | Exit 0, last line `lane-a11: PASS <n> cases, 0 AddressSanitizer reports in <m> shard logs`. The gate ran as many cases as the executable lists for the filter, and the cases of SC-015, SC-016 and SC-017 are among them |
 | Record | `records/lane-a11/`: `result.json`, `configure.log`, `build.log`, `gate.log`. Shard logs: `F:/tmp/gate/krate-demo-phase11-asan` |
 | On a red | A report is a real memory error. `result.json` `reports` names the shard log and the line; read the stack there and fix the cause. Never exclude a case |
-| Status | **Passed 2026-12-25** at `b7d49710e`: `lane-a11: PASS 3 cases, 0 AddressSanitizer reports in 3 shard logs` |
+| Status | **Passed 2026-12-25** at `6a7d3ad0f`, after the W11 fixes: `lane-a11: PASS 3 cases, 0 AddressSanitizer reports in 3 shard logs`, `trackedChanges: false`. Two repeats before it passed too but did not count: the script deleted its committed record before it read the state of the tree, fixed in `6a7d3ad0f` (its own unit tests were not run, the test-scope hook refuses them for a file under `specs/`). First pass: at `b7d49710e` |
 
 ## Lane B11: the ON bundle
 
