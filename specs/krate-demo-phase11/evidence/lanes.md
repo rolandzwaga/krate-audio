@@ -55,7 +55,7 @@
 | Pass | Exit 0, last line `lane-o11: PASS GATE GREEN ...`. The gate must have run `Profundum_PresetStatePaths`, `Profundum_ProcessAllocatesNothing` and `Profundum_CommittedPresetTreeMatches`, and the OFF tree's cache must say `KRATE_PRESENTATION_API:BOOL=OFF` |
 | Record | `records/lane-o11/`: `result.json` and one log per step (`build`, `warnings`, `gate`, `fingerprint-off`, `fingerprint-on`, `compare`). Shard logs: `F:/tmp/gate/krate-demo-phase11-off` |
 | On a red | A red case or a warning means that the published build changed: fix the code, never an existing assertion. A fingerprint difference means that the ON build sounds different: `process()` must not change, so find the cause; never widen a tolerance |
-| Status | pending: lane O11 |
+| Status | **Passed 2026-12-25** at `b7d49710e`: `lane-o11: PASS GATE GREEN profundum_tests cases=247 assertions=6641565 wall=369.5s workers=7 logs=F:\tmp\gate\krate-demo-phase11-off \| compare-block-rate-fingerprints: OK - 91 scenarios within the B2 tolerances` |
 
 ## Lane A11: AddressSanitizer
 
@@ -69,7 +69,7 @@
 | Pass | Exit 0, last line `lane-a11: PASS <n> cases, 0 AddressSanitizer reports in <m> shard logs`. The gate ran as many cases as the executable lists for the filter, and the cases of SC-015, SC-016 and SC-017 are among them |
 | Record | `records/lane-a11/`: `result.json`, `configure.log`, `build.log`, `gate.log`. Shard logs: `F:/tmp/gate/krate-demo-phase11-asan` |
 | On a red | A report is a real memory error. `result.json` `reports` names the shard log and the line; read the stack there and fix the cause. Never exclude a case |
-| Status | pending: lane A11 |
+| Status | **Passed 2026-12-25** at `b7d49710e`: `lane-a11: PASS 3 cases, 0 AddressSanitizer reports in 3 shard logs` |
 
 ## Lane B11: the ON bundle
 
@@ -83,7 +83,7 @@
 | Pass | Exit 0, last line `lane-b11: PASS bundle check exit 1, KrateDemoFixture_ProfundumThroughBundle passed, pluginval exit 0, system folders identical` |
 | Record | `records/lane-b11/`: `result.json` with path and SHA-256 of the three binaries that W11 checks, and the logs. The two `listing-*.json` hold real paths of this machine and stay local (`.gitignore:112`) |
 | On a red | Pluginval's exit code is the verdict. Bundle check exit 0: the option did not reach the bundle; exit 2: the bundle is missing. System folders not identical: stop and tell the user which paths changed, before anything else runs |
-| Status | pending: lane B11 |
+| Status | **Passed 2026-12-25** at `b7d49710e`: `lane-b11: PASS bundle check exit 1, KrateDemoFixture_ProfundumThroughBundle passed, pluginval exit 0, system folders identical` |
 
 ## Lane W11: the ON bundle in a real window
 

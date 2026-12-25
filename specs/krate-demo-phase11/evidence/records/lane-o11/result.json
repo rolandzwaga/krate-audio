@@ -1,0 +1,72 @@
+{
+  "script": "specs/krate-demo-phase11/evidence/lane-o11-off-tree.mjs",
+  "startedAt": "2026-12-25T06:14:41.996Z",
+  "head": "b7d49710ee67e60e1ac81f0e5f6c9600956164a7",
+  "phaseBase": "c91dfcbdb168404528c1b2347d46b0f87ce5cbe4",
+  "filter": "~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.]",
+  "build": {
+    "command": "C:/Program Files/CMake/bin/cmake.exe --build build/windows-x64-release --config Release --target profundum_tests -- -m:2 /nr:false",
+    "exitCode": 0,
+    "error": null,
+    "wallS": 74.763,
+    "log": "specs/krate-demo-phase11/evidence/records/lane-o11/build.log",
+    "lastLine": "profundum_tests.vcxproj -> F:\\projects\\iterum\\build\\windows-x64-release\\bin\\Release\\profundum_tests.exe"
+  },
+  "binaries": {
+    "off": {
+      "path": "build/windows-x64-release/bin/Release/profundum_tests.exe",
+      "sha256": "4df54c5c6cc73ce39b886de133e1e7c0306f6c2ecc9a80ccb6f001e568579da4"
+    },
+    "on": {
+      "path": "build/krate-demo-probes/bin/Release/profundum_tests.exe",
+      "sha256": "54846ee8e14e12b00a60fde1213b1f77b2918b1e60fb3affbeb8e3b3c539c882"
+    }
+  },
+  "warnings": {
+    "command": "C:\\Program Files\\nodejs\\node.exe tools/check-build-warnings.js specs/krate-demo-phase11/evidence/records/lane-o11/build.log",
+    "exitCode": 0,
+    "error": null,
+    "wallS": 0.059,
+    "log": "specs/krate-demo-phase11/evidence/records/lane-o11/warnings.log",
+    "lastLine": "check-build-warnings: OK (no warnings in specs/krate-demo-phase11/evidence/records/lane-o11/build.log)"
+  },
+  "gate": {
+    "command": "C:\\Program Files\\nodejs\\node.exe tools/run-gate.js --share 4 --base c91dfcbdb168404528c1b2347d46b0f87ce5cbe4 --bin build/windows-x64-release/bin/Release --filter ~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.] --out F:/tmp/gate/krate-demo-phase11-off profundum_tests",
+    "exitCode": 0,
+    "error": null,
+    "wallS": 374.807,
+    "log": "specs/krate-demo-phase11/evidence/records/lane-o11/gate.log",
+    "lastLine": "GATE GREEN profundum_tests cases=247 assertions=6641565 wall=369.5s workers=7 logs=F:\\tmp\\gate\\krate-demo-phase11-off"
+  },
+  "fingerprints": {
+    "off": {
+      "command": "F:\\projects\\iterum\\build\\windows-x64-release\\bin\\Release\\profundum_tests.exe Profundum_BlockRate_ReferenceFingerprint",
+      "exitCode": 0,
+      "error": null,
+      "wallS": 36.6,
+      "log": "specs/krate-demo-phase11/evidence/records/lane-o11/fingerprint-off.log",
+      "lastLine": "All tests passed (1464 assertions in 1 test case)"
+    },
+    "on": {
+      "command": "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\profundum_tests.exe Profundum_BlockRate_ReferenceFingerprint",
+      "exitCode": 0,
+      "error": null,
+      "wallS": 36.871,
+      "log": "specs/krate-demo-phase11/evidence/records/lane-o11/fingerprint-on.log",
+      "lastLine": "All tests passed (1464 assertions in 1 test case)"
+    }
+  },
+  "seedUnchanged": true,
+  "compare": {
+    "command": "C:\\Program Files\\nodejs\\node.exe tools/compare-block-rate-fingerprints.js F:/tmp/krate-demo-phase11/fingerprint-off/profundum-fingerprint.csv F:/tmp/krate-demo-phase11/fingerprint-on/profundum-fingerprint.csv",
+    "exitCode": 0,
+    "error": null,
+    "wallS": 0.063,
+    "log": "specs/krate-demo-phase11/evidence/records/lane-o11/compare.log",
+    "lastLine": "compare-block-rate-fingerprints: OK - 91 scenarios within the B2 tolerances"
+  },
+  "finishedAt": "2026-12-25T06:23:25.206Z",
+  "failures": [],
+  "passed": true,
+  "lastLine": "lane-o11: PASS GATE GREEN profundum_tests cases=247 assertions=6641565 wall=369.5s workers=7 logs=F:\\tmp\\gate\\krate-demo-phase11-off | compare-block-rate-fingerprints: OK - 91 scenarios within the B2 tolerances"
+}
