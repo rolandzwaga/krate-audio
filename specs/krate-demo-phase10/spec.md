@@ -649,8 +649,9 @@ Non-goals:
   - It is `action_failed` at its path if it is issued more than 50 ms after its sample, if it has not completed within
     `settleMs` (default 300 ms) of its sample, or if the host refuses the next piece's upload as `schedule_in_past`
     (DS4 step 7).
-  - After an `action_failed`, the engine uploads no further piece and issues no further live action; the actions after
-    it are `not_run` (FR-040), which holds because none of their items was ever sent.
+  - After an `action_failed`, the engine uploads no further piece and issues no further live action. After the
+    `action_failed` of a must-complete live action the actions after it are `not_run` (FR-040), which holds because
+    the host accepted none of their items.
   - Its log record carries, in its `live` sub-object (DS12), the issue sample, the issue and completion wall times
     and the lateness.
 
@@ -742,10 +743,19 @@ Non-goals:
   `precondition_failed(<category>)`), host session outcomes as `host_failed(<outcome>)`, editor failures as
   `editor_unavailable(open|close)`, and a changed demo file as `precondition_failed(demo_file_changed)`. Source: plan
   §18 "clear error categories" (plan :911).
-- **FR-040.** Every `action_failed` goes through `failureOutcome(compiled, paths)` (failure.ts): it supplies the
-  segment's not-run indices, `recordingUsable: false` and the findings. An action logged `not_run` was never sent to
-  the host: its items belong to a piece that was not uploaded (FR-024, FR-025). Source: Phase 7 DS9; FORMAT.md
-  :746-758.
+- **FR-040.** Every `action_failed` goes through `failureOutcome(compiled, paths)` (failure.ts), which supplies the
+  findings. An action is logged `not_run` when the engine did not see it start:
+  - a live action that was never issued, except one that failed because it was too late to issue: that one is
+    `failed` (FR-025);
+  - a scheduled action whose piece the host did not accept, which always holds after a failed must-complete live
+    action (FR-024, FR-025);
+  - a scheduled action whose piece was uploaded, but whose sample the engine had not seen the loop reach when the
+    take ended (an abort, a pause, a capture failure, a host crash or hang, a failed concurrent action).
+
+  `uploads[]` gives each piece's result: accepted, refused or `not_sent`. A piece whose upload the host's end cut
+  off, and an empty later piece, stay `not_sent`. A live action's status comes from its issue and its outcome, a
+  scheduled one's from the uploaded pieces and the last processed sample the engine saw. Source: Phase 7 DS9;
+  FORMAT.md :746-758; the clarification of 2026-12-25.
 - **FR-041.** An `entry_state_failed` segment runs no action. All of its actions are `not_run`, it has no recording,
   the later segments still run, and the run ends `failed`. Source: R10.
 - **FR-042.** **Cleanup** runs after every failed, aborted or paused take, and at the end of every run. Its steps,
@@ -1421,3 +1431,12 @@ The run record holds the members DS10 lists, among them `hostSessions[]` (each e
   longest 16.5 ms, with Windows not running the thread or Node collecting garbage in those looked into. → A: no: the
   engine asks every 5 ms, and at least 99 % of the gaps are 10 ms or less. The 50 ms lateness bar of a live action is
   unchanged. [FR-025]
+
+### 2026-12-25: a recommended answer, not a user ruling
+
+Applied by the main loop under the user's blanket approval of 2026-12-25 ("Assume I use all your recommend Answers") and
+listed for the user's second look.
+
+- Q: Does `not_run` also name an action that was sent to the host but that the engine had not seen start when the
+  take ended? → A: yes; `uploads[]` gives each piece's result. This corrects the sentence "was never sent to the
+  host", which did not cover a take that ends early. No code change. [FR-025, FR-040]

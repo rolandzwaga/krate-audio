@@ -1283,6 +1283,8 @@ Needs from the user: a real desktop session for the recorder cases.
 
 ### Phase 10: Execution Engine, Observability and Recovery
 
+**Status: ✅ COMPLETE (PENDING-CI: 1 item(s)) (2026-12-25)** — see specs/krate-demo-phase10/compliance.md
+
 **Spec:** `krate-demo-phase10`
 
 The Demo execution engine (plan §4, §18): "Execute validated actions deterministically." Closes Milestone 2:

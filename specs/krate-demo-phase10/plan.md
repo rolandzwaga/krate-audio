@@ -685,7 +685,7 @@ export function runExitCode(r: { aborted: boolean; precondition: boolean; valida
 | `pm.forget` | refusal | `artifact_write_failed` (run-ending) | `/` |
 | anything else | an unexpected throw in the attempt, or an engine defect in the run loop (a `compile` row above) | cleanup, `host.abort`, `host_failed(killed)` (Q1); outside an attempt it is run-ending and every remaining segment is `not_run` | `/segments/<i>`, or `/` outside an attempt |
 
-**Findings.** Every `action_failed` goes through `failureOutcome(compiled, [path])` (`src/engine/failure.ts:32-69`), which supplies the not-run indices and the finding (FR-040). `entry_state_failed` builds its own `RunTimeFinding` with `ruleId: 'entry_state_failed'`. For that, `src/validator/findings.ts:24-27` widens `ruleId` to `'action_failed' | 'entry_state_failed'`. Messages hold no measured times; those live in `live` (DS12).
+**Findings.** Every `action_failed` goes through `failureOutcome(compiled, [path])` (`src/engine/failure.ts:32-69`), which supplies the finding; `#statusOf` decides the statuses (FR-040). `entry_state_failed` builds its own `RunTimeFinding` with `ruleId: 'entry_state_failed'`. For that, `src/validator/findings.ts:24-27` widens `ruleId` to `'action_failed' | 'entry_state_failed'`. Messages hold no measured times; those live in `live` (DS12).
 
 ### 3.10 `src/engine/execution-log.ts` (new, FR-031 to FR-038, FR-076)
 
