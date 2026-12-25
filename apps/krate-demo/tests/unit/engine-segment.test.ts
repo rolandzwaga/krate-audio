@@ -97,9 +97,9 @@ function wrapWith(override: (host: HostAdapter) => Partial<HostAdapter>): (host:
   return (host) => {
     const replaced = override(host);
     return new Proxy(host, {
-      get(target, prop, receiver) {
+      get(target, prop) {
         if (Object.hasOwn(replaced, prop)) return (replaced as Record<string | symbol, unknown>)[prop];
-        const value: unknown = Reflect.get(target, prop, receiver);
+        const value: unknown = Reflect.get(target, prop, target);
         return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(target) : value;
       },
     });

@@ -1,15 +1,24 @@
 import { HostAdapterError } from '../host/errors.ts';
-import type { HostAdapter, ZoomSeedDescriptor } from '../host/index.ts';
+import type { HostAdapter, HostPresentationApi, ZoomSeedDescriptor } from '../host/index.ts';
 import { rewriteSeedKey } from '../host/session-dir.ts';
 import type { EditorInfo, EditorSize } from '../host/types.ts';
 
 /**
  * Presentation adapter: handle visual-only host / plugin presentation actions (roadmap component table,
- * `Krate-demo-roadmap.md:260`). Built in Phases 5 (host level), 11 and 12; Phase 5 defines its operations.
+ * `Krate-demo-roadmap.md:260`). Built in Phases 5 (host level), 11 and 12; Phase 5 defines its operations. Window
+ * operations go by rung 1, presentation actions by rung 2, and a rung that fails never falls through to another
+ * (specs/krate-demo-phase12/spec.md FR-016).
  */
 export interface PresentationAdapter {
   readonly component: 'presentation';
-  readonly rungs: { readonly 1: 'host'; readonly 2: 'not_available'; readonly 3: 'refused'; readonly 4: 'refused' };
+  readonly rungs: {
+    readonly 1: 'host';
+    readonly 2: 'plugin_api' | 'not_available';
+    readonly 3: 'refused';
+    readonly 4: 'refused';
+  };
+  /** Rung 2, or a rejection naming it. Never another rung. */
+  readonly api: HostPresentationApi;
   openEditor(title: string): Promise<EditorSize>;
   closeEditor(): Promise<void>;
   focusWindow(): Promise<{ readonly foreground: boolean }>;
@@ -20,13 +29,12 @@ export interface PresentationAdapter {
   setTheme(theme: string): Promise<never>;
   /** Close, rewrite the seed key to `round(steps[step] * 100)`, reopen; rejects `unsupported` without a descriptor. */
   setZoomStep(step: number): Promise<EditorInfo>;
-  /** Rung 2 rejects `not_available`; rungs 3 and 4 are refused by name. */
-  requestRung(rung: 2 | 3 | 4): Promise<never>;
+  /** Rungs 3 and 4 are refused by name. */
+  requestRung(rung: 3 | 4): Promise<never>;
 }
 
-/** Plan section 8 (specs/ai_vst_demo_production_system_plan.md, "Preferred order"): what each higher rung would be. */
+/** Plan section 8 (specs/ai_vst_demo_production_system_plan.md, "Preferred order"): what each refused rung would be. */
 const RUNG_NAMES = {
-  2: 'a dedicated control API exposed by the plugin',
   3: 'accessibility / UI automation',
   4: 'coordinate-based GUI automation',
 } as const;
@@ -35,16 +43,19 @@ const RUNG_NAMES = {
 const DEFAULT_TITLE = 'Krate Demo';
 
 /**
- * The host-level adapter (plan section 3.22, FR-107): every rung-1 operation delegates to `host.presentation`, which
- * reports the observed outcome. Window sizes and scales only, never a position.
+ * The adapter over one host session (plan section 3.22, FR-107): every rung-1 operation delegates to
+ * `host.presentation`, which reports the observed outcome; rung 2 is `host.presentationApi`. Window sizes and scales
+ * only, never a position.
  */
 export function createHostPresentationAdapter(host: HostAdapter, zoomSeed?: ZoomSeedDescriptor): PresentationAdapter {
   const port = host.presentation;
+  const api = host.presentationApi;
   let title = DEFAULT_TITLE;
 
   return {
     component: 'presentation',
-    rungs: { 1: 'host', 2: 'not_available', 3: 'refused', 4: 'refused' },
+    rungs: { 1: 'host', 2: api.rung === 2 ? 'plugin_api' : 'not_available', 3: 'refused', 4: 'refused' },
+    api,
 
     openEditor(editorTitle: string): Promise<EditorSize> {
       title = editorTitle;
@@ -102,11 +113,10 @@ export function createHostPresentationAdapter(host: HostAdapter, zoomSeed?: Zoom
       return port.info();
     },
 
-    requestRung(rung: 2 | 3 | 4): Promise<never> {
-      const answer = rung === 2 ? 'not_available' : 'refused';
-      const why = rung === 2 ? 'until Phase 12' : 'Krate Demo never injects input or uses screen coordinates';
+    requestRung(rung: 3 | 4): Promise<never> {
+      const why = 'Krate Demo never injects input or uses screen coordinates';
       return Promise.reject(
-        new HostAdapterError('unsupported', `rung ${String(rung)} (${RUNG_NAMES[rung]}) ${answer}: ${why}`, { rung, answer }),
+        new HostAdapterError('unsupported', `rung ${String(rung)} (${RUNG_NAMES[rung]}) refused: ${why}`, { rung, answer: 'refused' }),
       );
     },
   };

@@ -144,6 +144,8 @@
 
    | File | Change | Task |
    |---|---|---|
+   | `tests/unit/capture-region.test.ts` (the lock case, Phase 9 SC-023) | the two expected lists gain the 8 `presentation.*` methods in the order of plan §3.4 and `presentation.events`. The `not.toMatch(/move\|position\|rect/i)` check stays and covers the new names | T002 |
+   | `tests/unit/host-fake-spawn.test.ts` | `protocolAjv()` also loads `contracts/presentation/*.schema.json`; a reply with an `error` member is checked against `common#/$defs/error`, except for a method whose own response schema is an error (the rule of `src/host/schemas.ts`, `responseIsError`). Every line stays schema-checked, and the last case also asserts that only the seven `presentation.*` methods answered with such an error | T002 |
    | `tests/unit/cli.test.ts`, `metadata-cli.test.ts` | the command list and the help rows gain `presentation` | T003 |
    | `tests/unit/{interfaces,host-api-types,engine-api-types}.test.ts` | new exports and members in the pinned lists | T003 |
    | `tests/unit/source-scan.test.ts:193` | `ALLOWED_PRESENTATION_CALLS` stays as it is. The scan gains one case: only `src/engine/{presentation,run}.ts` call a member of `HostPresentationApi` (`.performAction(`, `.setState(`, `.getSchema(` and the other five); `segment.ts` only passes the object on | T003 |
@@ -154,6 +156,17 @@
    | `tests/unit/{metadata-schemas,validator-schemas,pack-schema,validation-inputs-export}.test.ts` | only a pinned list of schema files or context members | the task that changes the list |
    | engine and metadata tests that assert the exact list of host requests | the list gains `presentation.getCapabilities`, nothing else | T035, T051, T070 |
    | `contracts/execution/execution-contract.test.mjs` | the fixture lists, the pinned required lists, seven cleanup steps | T019 |
+   | `tests/unit/presentation-state.test.ts`, `engine-presentation-tracker.test.ts` | FR-026 as corrected on 2026-12-25: a panel or section that cannot collapse has no expansion. The test schema's `lfo.section` offers `expand` and `collapse`; three cases are new; every older assertion stays. Done by the main loop | T061 |
+   | `tests/unit/authoring-pack-profundum.test.ts` | the pack of the snapshot without a schema holds today's ten examples (FR-033). Done by the main loop; T081 adds the pack with a schema | T061, T081 |
+   | `tests/unit/{engine-failures,engine-pause-abort,engine-run-failures,engine-segment,run-cli-run}.test.ts` | the Proxy around the host adapter reads a property with the adapter itself as `this` (`Reflect.get(target, prop, target)`), because `presentationApi` is a getter over private fields. No assertion changes. Done by the main loop on 2026-12-25 | T051 |
+   | `tests/unit/engine-api-types.test.ts` | `presentation.ts` also exports `queryState` (the full query after lost events, FR-008), because `source-scan.test.ts` allows the call only there. Done by the main loop, with the poll loop's resync in `segment.ts` | T072 |
+   | `tests/unit/engine-presentation-initial.test.ts` | its failing steps run with `retries: 0`, because FR-050 now gives them a second attempt; the attempt counts are asserted in `engine-presentation-failures.test.ts`. `run.ts` ends the run with the `stop` of a refused revalidation. Done by the main loop | T073 |
+
+   **Any other existing test** that goes red only because it pins a closed list, a count, a set of schema files or a host
+   version that an FR of this phase extends may be extended by the task that causes it: entries are added, no assertion is
+   removed or loosened, and the task's notes name the file, the lines and the FR. A **test double, fixture or helper** that
+   goes red only because it does not know a member this phase adds may be adapted in the same way: every assertion and its
+   meaning stay, and the notes name the file and the lines. Any other change to an unlisted test is still a planned stop.
 
    `page.main` of the example synth and of Profundum stays. Only the **fixture plugin's** `page.main` is replaced.
 3. **`METHODS` and the nine new contract files land in one task** (T002): `src/host/schemas.ts` compiles one schema per
@@ -174,6 +187,10 @@
    were written before this phase and must stay valid.
 10. **The parser of the `presentation` command** is `src/cli/presentation-args.ts` (T042). `usage.ts` only calls it, so the
     shared file is finished in G2.
+11. **`operationId` is a number** in every TypeScript signature and document type, as the frozen contract says
+    (`contracts/presentation/common.schema.json`, `$defs.operationId`, an integer). Only the parser of `--operation-id`
+    turns text into that integer, and refuses anything else with exit 2. The wait's `params.operationId` refers to the same
+    definition.
 
 ### Expected reds, by gate (for the gate reporter)
 
@@ -264,7 +281,8 @@ G10 (seq) T090 HOST-REAL, lanes.md, PENDING-CI   T091 closing checks
 
 **Files:** `contracts/host-protocol/`: 9 new schemas, `common.schema.json`, `host-capabilities.schema.json`,
 `host-ready.schema.json`, `host-protocol.lock.json`, `host-protocol-contract.test.mjs`, `fixtures/**`;
-`src/host/{protocol,errors,schemas,types,client}.ts`; `tests/helpers/fake-host-core.ts`; `tests/unit/host-slate.test.ts`.
+`src/host/{protocol,errors,schemas,types,client}.ts`; new `src/host/presentation-types.ts`; `tests/helpers/fake-host-core.ts`;
+`tests/unit/{host-slate,capture-region,host-fake-spawn}.test.ts` (the last two as correction 2 says).
 **Needs:** T001. **Proves:** SC-007; FR-009, FR-012, FR-063 (protocol).
 
 **Failing test first**, in `host-protocol-contract.test.mjs`:
@@ -478,7 +496,7 @@ another rung. A 60000 ms wait on the fake clock does not end a host that lives; 
 **Files:** `src/validator/presentation-state.ts`; new `tests/unit/presentation-state.test.ts`. **Needs:** T003.
 **Serves:** SC-010, SC-015, SC-035.
 **Failing test first**, on schemas built in the test: ancestors nearest first; a tab group by parent; `defaultTabs`,
-`defaultExpanded` with an absent default as false; `pageTabs` outermost first, and `undefined` for a page without a tab, for
+`defaultExpanded` with an absent default as false (only for a panel or section that can collapse, FR-026); `pageTabs` outermost first, and `undefined` for a page without a tab, for
 an element of the page's ID that is no tab, and for a tab without `select`; `applyToView` for each `ViewStep`, and
 `select_page` of a nested page under a hidden page; `visibleIn` naming the tab or the panel that is needed, outermost
 first; a panel is not inside itself. `highlightsAt`: counts at `t + d + 300`, not at `t + d + 301`; without a duration

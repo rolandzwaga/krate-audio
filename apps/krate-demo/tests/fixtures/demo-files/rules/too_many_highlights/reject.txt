@@ -1,0 +1,21 @@
+krate-demo validation report: INVALID (1 errors, 0 warnings, 0 review items)
+demo.json sha256 f4f517f684d7a62ee5cf1f05eb29a1c589b1beaa5a0d018c5785d4e4f43de924 (1326 bytes)
+snapshot sha256 66437772bd8ca62ae9e523f651f52770c2f6b907d50d1d28e677892a871825a4: plugin example_synth 1.2.0.0; plugin build 1.2.0.0, bundle sha256 5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e
+run configuration 48000 Hz, block 256, stereo
+
+ERROR too_many_highlights at /segments/0/actions/2/elementId
+  value: "page.filter"
+  allowed: at most 2 highlights at once; showing: osc.wave_popup, main.voice_region
+  fix: Remove a highlight that `allowed` names first (`clear_highlight`, `clear_all_highlights`), or give it a `durationMs` that ends earlier.
+  the plugin shows at most 2 highlights at once, and at this point it shows osc.wave_popup, main.voice_region
+
+Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail
+
+Outline
+segment intro "Intro": starts 0 ms, lasts 3000 ms
+  purpose: Show the filter.
+  0 ms  presentation highlight  /segments/0/actions/0
+  0 ms  presentation highlight  /segments/0/actions/1
+  0 ms  presentation highlight  /segments/0/actions/2
+  0 ms to 500 ms  midi play_note  /segments/0/actions/3
+  0 ms  wait  /segments/0/actions/4

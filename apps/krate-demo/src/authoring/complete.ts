@@ -1,6 +1,8 @@
 // Completeness: the catalog against the validator's tables, both directions per list (specs/krate-demo-phase8/plan.md
-// section 3.4 and PD6; FR-021 to FR-023). Implemented by tasks.md T021.
+// section 3.4 and PD6; FR-021 to FR-023). Implemented by tasks.md T021. The elements, their actions, the highlight styles
+// and the highlight limit: specs/krate-demo-phase12/plan.md section 3.9, FR-032.
 
+import { canonicalJson } from '../project/canonical.ts';
 import { stepsOf } from '../validator/catalog.ts';
 import type { Steps } from '../validator/catalog.ts';
 import { HOST_PROFILE } from '../validator/host-profile.ts';
@@ -10,10 +12,12 @@ import type { AuthoringCatalog } from './catalog.ts';
 
 export interface CatalogDifference {
   readonly list: 'parameters' | 'presets' | 'pages' | 'features' | 'patterns' | 'scenarioHints' | 'actions'
-    | 'midiEventTypes' | 'limits';
-  readonly id: string; // the entry's ID, `<type>` or `<type>/<action>`, a MIDI type or a limit key
+    | 'midiEventTypes' | 'limits' | 'elements' | 'elementActions' | 'highlightStyles' | 'maxHighlights';
+  // the entry's ID, `<type>` or `<type>/<action>`, a MIDI type, a limit key, `<element>/<action>`, a style or `maxHighlights`
+  readonly id: string;
   readonly kind: 'missing' | 'extra' | 'differs';
-  readonly member?: string; // for `differs`: type | isAutomatable | isReadOnly | steps | timingClass | supported | value
+  // for `differs`: type | isAutomatable | isReadOnly | steps | timingClass | supported | value | parent | relatedParameters | default
+  readonly member?: string;
   readonly message: string; // one line, for E_CATALOG_INCOMPLETE
 }
 
@@ -124,6 +128,37 @@ function limitDifferences(catalog: AuthoringCatalog, tables: AuthoringTables): C
   return out;
 }
 
+function elementDifferences(catalog: AuthoringCatalog, tables: AuthoringTables): CatalogDifference[] {
+  const inCatalog = catalog.elements ?? [];
+  const inTables = tables.presentation.elements;
+  const out = membership('elements', inCatalog.map((e) => e.id), inTables.map((e) => e.id));
+  const entries = new Map(inCatalog.map((e) => [e.id, e] as const));
+  for (const table of inTables) {
+    const entry = entries.get(table.id);
+    if (entry === undefined) continue; // reported by membership
+    for (const member of ['type', 'parent', 'relatedParameters', 'default'] as const) {
+      const values = { catalog: entry[member] ?? null, tables: table[member] ?? null };
+      if (canonicalJson(values.catalog) !== canonicalJson(values.tables)) out.push(differs('elements', table.id, member, values));
+    }
+    const actionIds = (actions: readonly string[]): string[] => actions.map((action) => `${table.id}/${action}`);
+    out.push(...membership('elementActions', actionIds(entry.actions), actionIds(table.actions)));
+  }
+  return out;
+}
+
+function highlightDifferences(catalog: AuthoringCatalog, tables: AuthoringTables): CatalogDifference[] {
+  const { highlightStyles, maxHighlights } = tables.presentation;
+  const out = membership('highlightStyles', catalog.highlightStyles ?? [], highlightStyles);
+  const entry = catalog.maxHighlights ?? null;
+  const id = 'maxHighlights';
+  if (entry === null || maxHighlights === null) {
+    out.push(...membership(id, entry === null ? [] : [id], maxHighlights === null ? [] : [id]));
+  } else if (entry !== maxHighlights) {
+    out.push(differs(id, id, 'value', { catalog: entry, tables: maxHighlights }));
+  }
+  return out;
+}
+
 function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
@@ -138,6 +173,8 @@ export function checkCatalogComplete(
     ...actionDifferences(catalog, tables),
     ...midiDifferences(catalog, hostProfile),
     ...limitDifferences(catalog, tables),
+    ...elementDifferences(catalog, tables),
+    ...highlightDifferences(catalog, tables),
   ];
   // Sorted (list, id, member) by code unit, so the order never depends on the locale.
   return differences.sort((a, b) =>

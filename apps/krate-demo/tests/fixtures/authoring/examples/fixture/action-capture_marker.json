@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "Markers",
+  "targetDurationMs": 3600,
+  "segments": [
+    {
+      "id": "marked",
+      "title": "Marked note",
+      "purpose": "Mark the note's start and the moment after its release.",
+      "documentationReferences": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_note", "note": 60, "velocity": 100, "durationMs": 1000 },
+        { "type": "capture_marker", "marker": "note_start" },
+        { "type": "wait", "durationMs": 3200 },
+        { "type": "capture_marker", "marker": "after_release" },
+        { "type": "wait", "durationMs": 400 }
+      ],
+      "narrationSegmentId": "marked_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "marked_voice",
+      "demoSegmentId": "marked",
+      "text": "One note, from its start to the end of its release.",
+      "estimatedDurationMs": 2500,
+      "references": [{ "catalog": "main.controls_tab" }, { "manual": "controls-page" }]
+    }
+  ]
+}

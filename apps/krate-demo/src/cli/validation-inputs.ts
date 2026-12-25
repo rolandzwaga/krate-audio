@@ -1,6 +1,7 @@
 // The inputs `validate` and `run` share (specs/krate-demo-phase7/plan.md section 3.18; spec DS17, FR-060, FR-061): the
-// project, the current snapshot and plugin build, and the bytes of demo.json, with DEFAULT_RUN_CONFIGURATION, no
-// presentation schema and no plugin facts. Both refuse before any write when either input is not current.
+// project, the current snapshot and plugin build, and the bytes of demo.json, with DEFAULT_RUN_CONFIGURATION, the
+// snapshot's presentation schema and capabilities when it has them (specs/krate-demo-phase12/plan.md section 3.8) and no
+// plugin facts. Both refuse before any write when either input is not current.
 // run-command.ts imports this module at run time, so it reaches no host module (PD14).
 
 import * as fs from 'node:fs';
@@ -141,6 +142,10 @@ function readInputs(pm: ProjectManager, runConfiguration: RunConfiguration | und
       snapshotSha256,
       pluginBuild,
       runConfiguration: runConfiguration ?? DEFAULT_RUN_CONFIGURATION,
+      ...(snapshot.presentation === undefined ? {} : {
+        presentationSchema: snapshot.presentation.schema,
+        presentationCapabilities: snapshot.presentation.capabilities,
+      }),
     },
   };
 }
@@ -221,7 +226,7 @@ export async function recordValidation(
  * PackError names its code as a ProjectError does (Phase 8 PD3).
  */
 export function failureLine(
-  command: 'validate' | 'run' | 'export-pack' | 'narration-script' | 'import-voice', error: unknown,
+  command: 'validate' | 'run' | 'export-pack' | 'narration-script' | 'import-voice' | 'presentation', error: unknown,
 ): string {
   const name =
     error instanceof ProjectError || error instanceof PackError

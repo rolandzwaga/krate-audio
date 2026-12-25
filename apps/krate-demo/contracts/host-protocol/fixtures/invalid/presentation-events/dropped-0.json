@@ -1,0 +1,44 @@
+{
+  "$target": "notification",
+  "$rejectedAt": "/params/dropped",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "presentation.events",
+  "params": {
+    "events": [
+      {
+        "type": "selected_tab_changed",
+        "sequence": 2,
+        "elementId": "main.filter_tab",
+        "state": {
+          "selected": true,
+          "visible": true,
+          "available": true
+        }
+      },
+      {
+        "type": "action_completed",
+        "sequence": 4,
+        "operationId": 1,
+        "status": "completed"
+      },
+      {
+        "type": "action_failed",
+        "sequence": 5,
+        "operationId": 4,
+        "status": "failed",
+        "error": {
+          "code": "operation_timeout",
+          "message": "The operation did not finish before its timeout."
+        }
+      },
+      {
+        "type": "schema_changed",
+        "sequence": 6,
+        "schemaRevision": 1,
+        "schemaGeneration": 2
+      }
+    ],
+    "dropped": 0
+  }
+}

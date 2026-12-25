@@ -3,7 +3,7 @@
 // thread and timer"; FR-003, FR-004). It implements the one transport P3-01 chose, the shipped IPresentationTransport
 // (candidate (a), FR-013, FR-106); T100 removed the evaluation's candidate interface and responder.
 // It owns the provider and implements FixtureViewHost over its views. Frozen; T091 added private members only, T100
-// the arrival-thread record.
+// the arrival-thread record, specs/krate-demo-phase12 T033 the panel and the scroll container (private members only).
 
 #include "fixture_live_objects.h"
 #include "fixture_provider.h"
@@ -14,6 +14,7 @@
 #include "presentation/vst3/presentation_transport.h"
 
 #include "public.sdk/source/vst/vsteditcontroller.h"
+#include "vstgui/lib/crect.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
 
 #include <array>
@@ -92,6 +93,9 @@ private:
     void clearHighlight(std::string_view elementId) noexcept override;
     void showTooltip() noexcept override;
     void hideTooltip() noexcept override;
+    void setPanelExpanded(bool expanded) noexcept override;
+    void scrollRegionIntoView() noexcept override;
+    void resetScroll() noexcept override;
 #ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS   // the probe variant only (FR-103)
     bool openProbePopup(std::string_view elementId) noexcept override;
     void closeProbePopup(std::string_view elementId) noexcept override;
@@ -106,6 +110,9 @@ private:
     [[nodiscard]] VSTGUI::CView* viewOf(std::string_view elementId) const;
     [[nodiscard]] VSTGUI::CFrame* editorFrame() const noexcept;
     void removeEditorOverlays() noexcept;
+    // Where the highlight of `target` is drawn, and the highlights moved there when a panel or a scroll moved the target.
+    [[nodiscard]] VSTGUI::CRect highlightRectOf(const VSTGUI::CFrame& frame, const VSTGUI::CView& target) const;
+    void placeHighlights() noexcept;
 
     std::thread::id uiThread_;
     std::string uidescPath_ = "editor.uidesc";

@@ -1,6 +1,7 @@
 // The real metadata generator on the fixture plugin (specs/krate-demo-phase6/spec.md FR-071; the native halves of
 // SC-008, SC-013 and SC-017; plan.md section 7.3 row `metadata-fixture.test.ts` and "Planted copies keep a valid preset
-// root"; tasks.md T032).
+// root"; tasks.md T032), and the presentation schema it stores (specs/krate-demo-phase12/spec.md FR-018, FR-058 to
+// FR-060, SC-009; tasks.md T040).
 //
 // OPT-IN: collected only by vitest.host.config.ts (`npm run test:host -- tests/host-real/metadata-fixture.test.ts`),
 // never by the gate (vitest.config.ts includes tests/unit/ only). Run by T052's opt-in step (plan section 8.4) and CI
@@ -40,6 +41,18 @@ const OTHER_CLASS_ID = '94C64960F7E844BEB439A0F395AF84C9';
 /** The fixture's Gain (fixture_ids.h `kGainId = 0`) and Bypass (`kBypassId = 1`) ParamIDs. */
 const GAIN_VST_ID = 0;
 const BYPASS_VST_ID = 1;
+
+/** The elements of fixture_provider.cpp `kElements`, in its order: the plugin's own, never sorted. */
+const FIXTURE_ELEMENT_IDS = [
+  'main.controls_tab', 'main.about_tab', 'controls.mode_popup', 'controls.gain_control', 'controls.gain_control.tooltip',
+  'controls.tone_panel', 'about.scroll_area', 'about.notes_region',
+];
+
+/** fixture_provider.cpp `fixtureCapabilities`: all ten of the contract. */
+const FIXTURE_CAPABILITIES = [
+  'tab_selection', 'popup_control', 'panel_expansion', 'highlighting', 'tooltip_control', 'scroll_to_element',
+  'state_inspection', 'state_restoration', 'async_completion', 'event_notifications',
+];
 
 /** SC-017: the read-back tolerance of a continuous parameter. */
 const READBACK_TOLERANCE = 1e-6;
@@ -147,6 +160,16 @@ function dumpEntryAt(dump: readonly ParameterDumpEntry[], vstId: number): Parame
   return entry;
 }
 
+/** The records of a `.jsonl` file in one of the two session directories of the generation `name`. */
+function sessionLines(name: string, session: 'dump' | 'sampling', file: string): readonly Record<string, unknown>[] {
+  return fs
+    .readFileSync(path.join(temp.path, name, session, file), 'utf8')
+    .split('\n')
+    .filter((line) => line !== '')
+    .map((line) => JSON.parse(line) as unknown)
+    .filter(isRecord);
+}
+
 // ---- Cases ----------------------------------------------------------------------------------------------------------
 
 describe('metadata generator on the real fixture (FR-071)', () => {
@@ -205,6 +228,37 @@ describe('metadata generator on the real fixture (FR-071)', () => {
 
     openSessions.delete(adapter);
     expect((await adapter.shutdown()).outcome).toBe('stopped');
+  });
+
+  it('stores the plugin\'s two presentation answers, and neither session opens an editor (Phase 12 SC-009)', async () => {
+    const { snapshot } = await generateFrom(FIXTURE_SIDECAR, 'work');
+    const { presentation } = snapshot;
+    if (presentation === undefined) throw new Error('the snapshot has no presentation schema');
+    const { capabilities, schema } = presentation;
+
+    expect(schema.pluginId).toBe('fixture');
+    expect(schema.schemaRevision).toBe(2);
+    expect(schema.elements).toHaveLength(8);
+    expect(schema.elements.map((e) => e.id)).toEqual(FIXTURE_ELEMENT_IDS);
+    expect(schema.elements.find((e) => e.id === 'controls.gain_control')?.relatedParameters).toEqual(['output.gain']);
+    expect(schema.capabilities).toEqual(FIXTURE_CAPABILITIES);
+
+    expect(capabilities.pluginId).toBe('fixture');
+    expect(capabilities.capabilities).toEqual(FIXTURE_CAPABILITIES);
+    expect(capabilities.highlightStyles).toEqual(schema.highlightStyles);
+    expect(capabilities.maxHighlights).toBe(4);
+
+    for (const session of ['dump', 'sampling'] as const) {
+      // Both files must hold something, or the two absences below would prove nothing.
+      const requests = sessionLines('work', session, 'protocol.jsonl')
+        .filter((record) => record.dir === 'in')
+        .map((record) => (JSON.parse(String(record.line)) as { readonly method: string }).method);
+      expect(requests, session).toContain('plugin.load');
+      expect(requests.filter((method) => method.startsWith('editor.')), session).toEqual([]);
+      const events = sessionLines('work', session, 'host-log.jsonl').map((line) => line.event);
+      expect(events, session).toContain('load');
+      expect(events.filter((e) => typeof e === 'string' && e.startsWith('editor_')), session).toEqual([]);
+    }
   });
 
   it('two generations give byte-identical snapshots (SC-013)', async () => {

@@ -46,6 +46,14 @@ describe('metadata schemas', () => {
     expect(validatePatternShape(contractFixture('midi-pattern/fixtures/valid/low-pulse.json'))).toEqual([]);
   });
 
+  // specs/krate-demo-phase12/plan.md section 4.3: the refs into contracts/presentation/ resolve in this instance too.
+  it("a snapshot with the plugin's presentation answers validates, and one with only one of them does not", () => {
+    const snapshot = contractFixture('plugin-metadata/fixtures/valid/snapshot-with-presentation.json');
+    expect(validateSnapshotShape(snapshot)).toEqual([]);
+    const { schema } = snapshot.presentation as Record<string, unknown>;
+    expect(pairs(validateSnapshotShape({ ...snapshot, presentation: { schema } }))).toEqual([['required', '/presentation']]);
+  });
+
   it('each validator refuses what its schema refuses, with keyword, instance path and message', () => {
     const issues = validatePatternShape({ ...contractFixture('midi-pattern/fixtures/valid/low-pulse.json'), schemaVersion: 2 });
     expect(pairs(issues)).toContainEqual(['const', '/schemaVersion']);

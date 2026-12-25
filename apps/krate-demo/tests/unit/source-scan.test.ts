@@ -210,6 +210,24 @@ function secondParameterPaths(text: string): string[] {
   return [...hits, ...Array.from({ length: reads }, () => 'getParameter(')];
 }
 
+/** The two engine files that may call the plugin's Presentation API (specs/krate-demo-phase12/tasks.md correction 2). */
+const PRESENTATION_API_FILES: readonly string[] = ['engine/presentation.ts', 'engine/run.ts'];
+/**
+ * A call of a member of `HostPresentationApi` (src/host/presentation-api.ts). `getSchema` counts only without an
+ * argument: the API's takes none, and Ajv's method of the same name, which the engine calls too, always takes one.
+ */
+const PRESENTATION_API_CALL =
+  /\.\s*(getState|getCapabilities|performAction|setState|waitForOperation|clearAllHighlights|resetState|getSchema(?=\s*\(\s*\)))\s*\(/g;
+
+/**
+ * The calls in an engine module's text that reach the plugin's Presentation API, from any file but the two above;
+ * `segment.ts` only passes the object on.
+ */
+function presentationApiCallsAt(srcPath: string, text: string): string[] {
+  if (PRESENTATION_API_FILES.includes(srcPath)) return [];
+  return [...stripComments(text).matchAll(PRESENTATION_API_CALL)].map((match) => `.${match[1] ?? ''}(`);
+}
+
 function srcRelative(file: string): string {
   return path.relative(SRC_DIR, file).split(path.sep).join('/');
 }
@@ -307,6 +325,37 @@ describe('FR-028 one parameter path', () => {
     expect(secondParameterPaths(`const v = await host.${read}('p');`)).toEqual([`${read}(`]);
     expect(secondParameterPaths(`const d = await host.${read}Display('p');`)).toEqual([]);
     expect(secondParameterPaths(`// await host.${pres}.setSize(1, 2); host.${read}('p');`)).toEqual([]);
+  });
+});
+
+describe('krate-demo-phase12: one way to the Presentation API in the engine', () => {
+  it('only presentation.ts and run.ts call a member of HostPresentationApi', () => {
+    const hits: string[] = [];
+    for (const file of engineTsFiles()) {
+      const srcPath = srcRelative(file);
+      for (const hit of presentationApiCallsAt(srcPath, fs.readFileSync(file, 'utf8'))) hits.push(`${srcPath}: ${hit}`);
+    }
+    expect(hits).toEqual([]);
+    for (const allowed of PRESENTATION_API_FILES) expect(fs.existsSync(path.join(SRC_DIR, allowed)), allowed).toBe(true);
+  });
+
+  it.each([
+    ['getSchema', ''], ['getState', "['a']"], ['getCapabilities', ''], ['performAction', 'request'], ['setState', 'request'],
+    ['waitForOperation', '1, 300'], ['clearAllHighlights', ''], ['resetState', ''],
+  ])('a planted call of %s is found', (member, args) => {
+    const segment = fs.readFileSync(path.join(SRC_DIR, 'engine', 'segment.ts'), 'utf8');
+    const planted = (call: string): string => `${segment}\nexport const planted = async () => { await ${call}; };\n`;
+    const call = `io.api.${member}(${args})`;
+    expect(presentationApiCallsAt('engine/segment.ts', planted(call))).toEqual([`.${member}(`]);
+    expect(presentationApiCallsAt('engine/cleanup.ts', planted(`api\n  ?.${member} (${args})`))).toEqual([`.${member}(`]);
+    expect(presentationApiCallsAt('engine/presentation.ts', planted(call))).toEqual([]);
+    expect(presentationApiCallsAt('engine/run.ts', planted(call))).toEqual([]);
+    expect(presentationApiCallsAt('engine/segment.ts', `${segment}\n// await ${call};\n`)).toEqual([]);
+  });
+
+  it('passing the object on, and the schema lookup of Ajv, are no calls of it', () => {
+    expect(presentationApiCallsAt('engine/segment.ts', 'await runInitialSteps({ api: host.presentationApi }, seg);')).toEqual([]);
+    expect(presentationApiCallsAt('engine/segment.ts', 'const validate = executionAjv().getSchema(id);')).toEqual([]);
   });
 });
 

@@ -10,7 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { compile } from '../../src/engine/compile.ts';
 import type { CompiledDemo, CompiledMidi, CompiledSegment, CompiledTransition } from '../../src/engine/compile.ts';
-import { audibleIntervals, cutPieces, gridMs } from '../../src/engine/pieces.ts';
+import { audibleIntervals, blockingActions, cutPieces, gridMs } from '../../src/engine/pieces.ts';
 import type { Piece } from '../../src/engine/pieces.ts';
 import type { StartValue } from '../../src/engine/start-values.ts';
 import { expandMidi } from '../../src/host/midi.ts';
@@ -22,11 +22,14 @@ import type { ScheduleItem, VstParamId } from '../../src/host/types.ts';
 import { readSnapshot } from '../../src/metadata/snapshot.ts';
 import { sha256Hex } from '../../src/project/hash.ts';
 import { validateDemo } from '../../src/validator/gate.ts';
-import { DEMO_FILES_DIR } from '../helpers/demo-files.ts';
+import { DEMO_FILES_DIR, demoBytes, oneSegmentFile, presentationContext, readFixtureJson } from '../helpers/demo-files.ts';
+import { useTempDir } from '../helpers/temp-dir.ts';
 
 const RATES = [44100, 48000, 96000] as const;
 const BLOCK = 256;
 const CONTENT_START = 123457; // any content start sample: every bar is relative to it
+
+const tmp = useTempDir('krate-demo-p12-pieces-');
 
 let compiled: CompiledDemo;
 
@@ -187,6 +190,92 @@ describe('T013 cutPieces on the Profundum fixture (FR-024, DS4 step 5)', () => {
     const pieces = cutPieces(seg, startsOf(seg), 44100);
     expect(JSON.stringify(seg)).toBe(before);
     expect(pieces[1]?.baseMs).toBeGreaterThan(0); // a rebased piece: its items are new objects
+  });
+});
+
+/** The one segment of `doc`, validated with `presentationContext()` without a finding, and compiled. */
+async function presentedSegment(doc: unknown): Promise<CompiledSegment> {
+  const bytes = demoBytes(doc);
+  const { report, validated } = validateDemo(bytes, presentationContext());
+  expect(report.findings).toEqual([]);
+  if (validated === undefined) throw new Error('not issued');
+  const demoFilePath = path.join(tmp.path, 'demo.json');
+  fs.writeFileSync(demoFilePath, bytes);
+  const { sampleRate, blockSize } = validated.runConfiguration;
+  const [seg] = (await compile(validated, { demoFilePath, sampleRate, blockSize })).segments;
+  if (seg === undefined) throw new Error('no segment');
+  return seg;
+}
+
+describe('krate-demo-phase12 T062: only a must-complete live action cuts (FR-044, PD10)', () => {
+  const wait = (durationMs: number): unknown => ({ type: 'wait', durationMs });
+  const note = (n: number): unknown => ({ type: 'midi', action: 'play_note', note: n, velocity: 100, durationMs: 200 });
+  const act = (action: string, elementId?: string): unknown =>
+    ({ type: 'presentation', action, ...(elementId === undefined ? {} : { elementId }) });
+  const highlight = act('highlight', 'osc.wave_popup');
+  const clear = act('clear_highlight', 'osc.wave_popup');
+
+  it('blockingActions: load_preset, select_page, the eight must-complete element actions and the reset', async () => {
+    const live = [
+      { type: 'load_preset', presetId: 'preset.bass.round' }, highlight, clear, act('clear_all_highlights'),
+      act('open', 'osc.wave_popup'), act('close', 'osc.wave_popup'),
+      act('expand', 'env.envelope_panel'), act('collapse', 'env.envelope_panel'), act('scroll_to', 'main.voice_region'),
+      { type: 'select_page', pageId: 'page.filter' }, act('select', 'main.filter_tab'),
+      act('show_tooltip', 'filter.cutoff_control.tooltip'), act('hide_tooltip', 'filter.cutoff_control.tooltip'),
+      act('reset_presentation_state'),
+    ];
+    const seg = await presentedSegment(oneSegmentFile([...live.flatMap((a) => [a, wait(300)]), note(60), wait(3000)]));
+    expect(seg.liveActions).toHaveLength(live.length);
+    expect(blockingActions(seg).map((a) => a.presentation?.action ?? a.type)).toEqual([
+      'load_preset', 'open', 'close', 'expand', 'collapse', 'scroll_to', 'select_page', 'select', 'show_tooltip',
+      'hide_tooltip', 'reset_presentation_state',
+    ]);
+  });
+
+  it('a file with only concurrent actions is 1 piece, with every item at its own time', async () => {
+    const seg = await presentedSegment(oneSegmentFile([
+      note(60), highlight, wait(500), note(62), clear, wait(500), act('clear_all_highlights'), note(64), wait(3000),
+    ]));
+    expect(seg.liveActions).toHaveLength(3);
+    expect(blockingActions(seg)).toEqual([]);
+    const pieces = cutPieces(seg, [], 48000);
+    expect(pieces).toHaveLength(1);
+    expect(pieces[0]).toMatchObject({ index: 0, afterLiveAction: null, baseMs: 0,
+      actionPaths: ['/segments/0/actions/0', '/segments/0/actions/3', '/segments/0/actions/7'] });
+    expect(pieces[0]?.items).toMatchObject([{ note: 60, atMs: 0 }, { note: 62, atMs: 500 }, { note: 64, atMs: 1000 }]);
+  });
+
+  it('a must-complete action cuts where it stands, with concurrent actions on both sides', async () => {
+    const seg = await presentedSegment(oneSegmentFile([
+      note(60), highlight, wait(500), note(62), act('open', 'osc.wave_popup'), wait(300), clear, note(64), wait(3000),
+    ]));
+    const pieces = cutPieces(seg, [], 48000);
+    expect(pieces.map((p) => [p.afterLiveAction, p.actionPaths, p.baseMs])).toEqual([
+      [null, ['/segments/0/actions/0', '/segments/0/actions/3'], 0],
+      ['/segments/0/actions/4', ['/segments/0/actions/7'], 800],
+    ]);
+  });
+});
+
+describe('krate-demo-phase12 T062: spanning-actions.json, the engine fixture for SC-017', () => {
+  it('a ramp, a sweep and a chord run from 0 to 4000 ms across every presentation action; every piece has an item', async () => {
+    const seg = await presentedSegment(readFixtureJson('example/spanning-actions.json'));
+    expect(seg.transitions.slice(0, 2)).toMatchObject([
+      { kind: 'ramp', atMs: 0, durationMs: 4000 }, { kind: 'sweep', atMs: 0, durationMs: 4000 },
+    ]);
+    expect(seg.midi[0]).toMatchObject({ kind: 'chord', atMs: 0, durationMs: 4000 });
+    expect(seg.liveActions.map((a) => a.presentation)).toEqual([
+      { action: 'select', elementId: 'page.filter' },
+      { action: 'select', elementId: 'main.filter_tab' },
+      { action: 'highlight', elementId: 'filter.cutoff_control', arguments: { style: 'demo_focus' } },
+      { action: 'reset_presentation_state' },
+    ]);
+    for (const a of seg.liveActions) expect(a.atMs > 0 && a.atMs < 4000, a.path).toBe(true);
+
+    const pieces = cutPieces(seg, startsOf(seg), 48000);
+    expect(pieces.map((p) => p.afterLiveAction)).toEqual(
+      [null, '/segments/0/actions/4', '/segments/0/actions/8', '/segments/0/actions/13']);
+    for (const p of pieces) expect(p.items.length, `piece ${String(p.index)}`).toBeGreaterThan(0);
   });
 });
 

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "profundum",
+  "pluginVersion": "1.1.3.1",
+  "title": "Show the help text of Mass",
+  "targetDurationMs": 4000,
+  "segments": [
+    {
+      "id": "mass_help",
+      "title": "The help text of Mass",
+      "purpose": "Show the help text of the Mass knob on the Main page.",
+      "documentationReferences": [
+        {
+          "catalog": "macro.mass"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "show_tooltip",
+          "elementId": "the_mass.macro_mass.tooltip"
+        },
+        {
+          "type": "wait",
+          "durationMs": 4000
+        }
+      ],
+      "narrationSegmentId": "mass_help_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "mass_help_voice",
+      "demoSegmentId": "mass_help",
+      "text": "The Mass knob has its own help text in the editor.",
+      "estimatedDurationMs": 3000,
+      "references": [
+        {
+          "catalog": "macro.mass"
+        },
+        {
+          "manual": "the-mass"
+        }
+      ]
+    }
+  ]
+}

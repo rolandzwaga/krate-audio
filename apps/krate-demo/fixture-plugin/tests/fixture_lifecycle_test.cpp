@@ -818,7 +818,7 @@ TEST_CASE("KrateDemoFixture_StateRestorationRoundTrip", "[krate-demo][fixture][l
         REQUIRE(controls.selected == std::optional<bool>{true});
     }
 
-    // Restore: each tab captured as selected (the fixture has no `expanded` property, FR-047).
+    // Restore: each tab captured as selected (the panel was captured at its default, FR-047).
     Presentation::StateChangeRequest restore;
     for (const Presentation::ElementStateEntry& entry : captured.state.elements) {
         if (entry.state.selected == std::optional<bool>{true})

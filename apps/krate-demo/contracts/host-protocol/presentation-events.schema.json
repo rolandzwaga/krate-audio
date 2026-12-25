@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:host-protocol:v1:presentation-events",
+  "$comment": "presentation.events, the plugin's presentation events in their order, at most 512 per notification (specs/krate-demo-phase12/spec.md FR-008; plan.md section 3.4). Order (plan PD3): an operation's events are sent before the answer to a wait for that operation. dropped counts the events that were lost before this notification.",
+  "$defs": {
+    "notification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "protocol", "method", "params"],
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "protocol": { "const": 1 },
+        "method": { "const": "presentation.events" },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["events"],
+          "properties": {
+            "events": { "type": "array", "maxItems": 512, "items": { "$ref": "urn:krate-demo:presentation:v1:event" } },
+            "dropped": { "type": "integer", "minimum": 1 }
+          },
+          "not": {
+            "$comment": "events may be empty only when dropped is present.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["events"],
+            "properties": { "events": { "type": "array", "maxItems": 0 } }
+          }
+        }
+      }
+    }
+  }
+}

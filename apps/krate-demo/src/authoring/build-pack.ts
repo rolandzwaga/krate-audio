@@ -10,11 +10,12 @@ import { DEFAULT_RUN_CONFIGURATION } from '../validator/host-profile.ts';
 import { tables } from '../validator/tables.ts';
 import { bundleDemoFileSchema } from './bundle-schema.ts';
 import { buildCatalog, serializeCatalog } from './catalog.ts';
+import type { AuthoringCatalog } from './catalog.ts';
 // The two checks are called through their module bindings so that authoring-pack-refusals.test.ts can replace each.
 import { validateCatalogShape } from './catalog-schema.ts';
 import { checkCatalogComplete } from './complete.ts';
 import { PackError } from './errors.ts';
-import { checkExamples, DEFAULT_EXAMPLES_ROOT, loadExamples } from './examples.ts';
+import { checkExamples, DEFAULT_EXAMPLES_ROOT, fittingExamples, loadExamples } from './examples.ts';
 
 export interface BuildPackInput {
   readonly snapshot: Snapshot;
@@ -26,6 +27,14 @@ export interface BuildPackInput {
 
 /** One pack file: `path` is `/`-separated and relative to the pack directory. */
 export interface PackFile { readonly path: string; readonly bytes: Uint8Array }
+
+export interface TextSize { readonly bytes: number; readonly characters: number }
+
+/** The pack, and what the elements add to its catalog.json (specs/krate-demo-phase12/spec.md FR-034). */
+export interface BuiltPack {
+  readonly files: readonly PackFile[];
+  readonly catalogSize: { readonly withElements: TextSize; readonly withoutElements: TextSize };
+}
 
 function readAuthoringDoc(name: string): Uint8Array {
   return new Uint8Array(fs.readFileSync(new URL(`../../authoring/${name}`, import.meta.url)));
@@ -43,8 +52,19 @@ function formatVersion(): number {
 
 const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text);
 
+/** The characters are PD8's: Unicode code points of the UTF-8 decoding; `ignoreBOM: true` keeps a leading BOM, so it is counted. */
+export function textSize(bytes: Uint8Array): TextSize {
+  // Array.from iterates a string by code point, as the spread of PD8 does.
+  const characters = Array.from(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)).length;
+  return { bytes: bytes.byteLength, characters };
+}
+
 /** The five parts in PD8's order (ordinal by pack path): the two documents, the catalog, the schema, the examples. */
 export function buildPack(input: BuildPackInput): readonly PackFile[] {
+  return buildPackWithSizes(input).files;
+}
+
+export function buildPackWithSizes(input: BuildPackInput): BuiltPack {
   const { snapshot } = input;
   const view = authoringView(snapshot);
   const authoringTables = tables(snapshot);
@@ -73,19 +93,30 @@ export function buildPack(input: BuildPackInput): readonly PackFile[] {
     );
   }
 
-  const examples = loadExamples(input.examplesRoot ?? DEFAULT_EXAMPLES_ROOT, snapshot.plugin.id);
+  // Before the check, so that the coverage rule sees the set that is exported (specs/krate-demo-phase12/spec.md DS11).
+  const examples = fittingExamples(loadExamples(input.examplesRoot ?? DEFAULT_EXAMPLES_ROOT, snapshot.plugin.id), catalog);
   checkExamples(examples, catalog, {
     snapshot,
     snapshotSha256: input.snapshotSha256,
     pluginBuild: input.pluginBuild,
     runConfiguration: DEFAULT_RUN_CONFIGURATION,
+    ...(snapshot.presentation === undefined ? {} : {
+      presentationSchema: snapshot.presentation.schema,
+      presentationCapabilities: snapshot.presentation.capabilities,
+    }),
   });
 
-  return [
-    { path: 'AUTHORING.md', bytes: readAuthoringDoc('AUTHORING.md') },
-    { path: 'FORMAT.md', bytes: readAuthoringDoc('FORMAT.md') },
-    { path: 'catalog.json', bytes: utf8(serializeCatalog(catalog)) },
-    { path: 'demo-file.schema.json', bytes: utf8(`${JSON.stringify(bundleDemoFileSchema(), null, 2)}\n`) },
-    ...examples.map((e) => ({ path: `examples/${e.name}`, bytes: e.bytes })),
-  ];
+  const catalogBytes = utf8(serializeCatalog(catalog));
+  const withoutElements: { -readonly [K in keyof AuthoringCatalog]: AuthoringCatalog[K] } = { ...catalog };
+  delete withoutElements.elements;
+  return {
+    files: [
+      { path: 'AUTHORING.md', bytes: readAuthoringDoc('AUTHORING.md') },
+      { path: 'FORMAT.md', bytes: readAuthoringDoc('FORMAT.md') },
+      { path: 'catalog.json', bytes: catalogBytes },
+      { path: 'demo-file.schema.json', bytes: utf8(`${JSON.stringify(bundleDemoFileSchema(), null, 2)}\n`) },
+      ...examples.map((e) => ({ path: `examples/${e.name}`, bytes: e.bytes })),
+    ],
+    catalogSize: { withElements: textSize(catalogBytes), withoutElements: textSize(utf8(serializeCatalog(withoutElements))) },
+  };
 }

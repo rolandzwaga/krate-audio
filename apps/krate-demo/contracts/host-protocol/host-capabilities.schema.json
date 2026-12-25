@@ -37,10 +37,11 @@
           "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
         },
         "methods": {
+          "$comment": "26 methods and rung 1: a host built before Phase 12; 34 and rung 2: this one (specs/krate-demo-phase12/plan.md section 4.2).",
           "type": "array",
           "items": { "$ref": "urn:krate-demo:host-protocol:v1:common#/$defs/methodName" },
           "minItems": 26,
-          "maxItems": 26,
+          "maxItems": 34,
           "uniqueItems": true
         },
         "midi": {
@@ -67,7 +68,7 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["rung"],
-          "properties": { "rung": { "type": "integer", "const": 1 } }
+          "properties": { "rung": { "type": "integer", "enum": [1, 2] } }
         },
         "slate": {
           "$comment": "The sync slate, version 1 = the pattern format of specs/krate-demo-phase9/plan.md PD2 (FR-033, PD3). Optional: a host built before Phase 9 omits it and the capture controller refuses the take with slate_unsupported.",

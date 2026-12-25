@@ -8,6 +8,18 @@ import type { HostProfile } from '../validator/host-profile.ts';
 import type { Limits } from '../validator/limits.ts';
 import type { AuthoringTables } from '../validator/tables.ts';
 
+/** One element of the plugin's presentation schema, as an author names it (specs/krate-demo-phase12/plan.md section 3.8). */
+export interface CatalogElement {
+  readonly id: string;
+  readonly type: string;
+  readonly name: string;
+  readonly description?: string;
+  readonly parent?: string;
+  readonly actions: readonly string[];
+  readonly relatedParameters: readonly string[];
+  readonly default?: { readonly selected?: boolean; readonly expanded?: boolean };
+}
+
 export interface AuthoringCatalog {
   readonly schemaVersion: 1;
   readonly generatedBy: { readonly name: 'krate-demo'; readonly version: string };
@@ -23,6 +35,10 @@ export interface AuthoringCatalog {
   readonly patterns: AuthoringView['patterns'];
   /** Absent when the snapshot has no list (specs/krate-demo-phase14/spec.md FR-040). */
   readonly pronunciation?: NonNullable<AuthoringView['pronunciation']>;
+  /** The plugin's elements, `[]` without a schema; the next two are absent without one (krate-demo-phase12 FR-030). */
+  readonly elements?: readonly CatalogElement[];
+  readonly highlightStyles?: readonly string[];
+  readonly maxHighlights?: number;
   readonly actions: AuthoringTables['actions'];
   readonly midiEventTypes: HostProfile['midi'];
   readonly limits: Limits;
@@ -30,7 +46,8 @@ export interface AuthoringCatalog {
 
 /**
  * PD5's members: the authoring view's lists and `tables.actions` as they are, the snapshot identity the validator writes,
- * the plugin build, a copy of the host profile's MIDI types (`HOST_PROFILE` by default) and of the limits.
+ * the plugin build, a copy of the host profile's MIDI types (`HOST_PROFILE` by default) and of the limits. The elements,
+ * the highlight styles and the highlight limit are the tables' too (specs/krate-demo-phase12/plan.md section 3.9).
  */
 export function buildCatalog(input: {
   readonly view: AuthoringView;
@@ -42,6 +59,7 @@ export function buildCatalog(input: {
   readonly hostProfile?: HostProfile;
 }): AuthoringCatalog {
   const { view, tables } = input;
+  const { elements, highlightStyles, maxHighlights } = tables.presentation;
   const hostProfile = input.hostProfile ?? HOST_PROFILE;
   return {
     schemaVersion: 1,
@@ -57,6 +75,9 @@ export function buildCatalog(input: {
     scenarioHints: view.scenarioHints,
     patterns: view.patterns,
     ...(view.pronunciation === undefined ? {} : { pronunciation: view.pronunciation }),
+    elements,
+    // The tables have no limit exactly when the snapshot has no presentation schema.
+    ...(maxHighlights === null ? {} : { highlightStyles, maxHighlights }),
     actions: tables.actions,
     midiEventTypes: { ...hostProfile.midi },
     limits: { ...tables.limits },

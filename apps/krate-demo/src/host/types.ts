@@ -6,6 +6,7 @@
 import type { Clock } from './clock.ts';
 import type { HostLauncher } from './launcher.ts';
 import type { MidiForm } from './midi.ts';
+import type { PresentationEvent } from './presentation-types.ts';
 import type { TransitionForm } from './transitions.ts';
 
 export type VstParamId = number & { readonly __vstParamId: unique symbol };
@@ -212,7 +213,8 @@ export interface HostCapabilities {
   readonly sampleRates: readonly number[];
   readonly blockSize: { readonly min: number; readonly max: number };
   readonly pacing: readonly ('realtime' | 'unpaced')[];
-  readonly presentation: { readonly rung: 1 };
+  /** 2: the host offers the `presentation.*` methods; 1: a host built before Phase 12. */
+  readonly presentation: { readonly rung: 1 | 2 };
   /** The slate pattern format the host draws (Phase 9 PD3); absent on a host built before it. */
   readonly slate?: { readonly version: 1 };
 }
@@ -287,7 +289,12 @@ export type HostEvent =
   | { readonly method: 'editor.closed'; readonly params: { readonly byUser: boolean } }
   | { readonly method: 'host.error'; readonly params: { readonly name: string; readonly message: string } }
   | { readonly method: 'host.exiting'; readonly params: { readonly reason: 'shutdown' | 'stdin_closed' | 'framing_error' } }
-  | { readonly method: 'slate.drawn'; readonly params: SlateDrawn };
+  | { readonly method: 'slate.drawn'; readonly params: SlateDrawn }
+  /** The plugin's presentation events in order; `dropped` counts events lost before this notification. */
+  | {
+      readonly method: 'presentation.events';
+      readonly params: { readonly events: readonly PresentationEvent[]; readonly dropped?: number };
+    };
 
 /** The rung-1 window calls the `PresentationAdapter` delegates to (plan section 3.22). */
 export interface HostPresentationPort {

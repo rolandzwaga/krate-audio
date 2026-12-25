@@ -1,0 +1,10 @@
+{
+  "$target": "request",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 41,
+  "method": "presentation.getSchema",
+  "params": {
+    "request": {}
+  }
+}

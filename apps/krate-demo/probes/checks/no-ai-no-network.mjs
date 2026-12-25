@@ -5,9 +5,10 @@
 //   Scans apps/krate-demo/probes/ (.mjs .js .cpp .h .json CMakeLists.txt) and the .js / .mjs / .json files of
 //   specs/krate-demo-phase1/evidence/, and (specs/krate-demo-phase3 plan §6, task T014) apps/krate-demo/fixture-plugin/
 //   (.cpp .h .mjs CMakeLists.txt), plugins/shared/src/presentation/ (.cpp .h) and the .js / .mjs / .json files of
-//   specs/krate-demo-phase3/evidence/. Prints each hit as `relPath:line: pattern (match)` and exits 1 on any hit,
-//   0 when clean, 2 on a usage error. --self-test runs the pattern table on in-memory fixtures and one caught and one
-//   clean file per Phase 3 root through scan() in a temporary repo it removes.
+//   specs/krate-demo-phase3/evidence/ and specs/krate-demo-phase12/evidence/ (its FR-062, task T024). Prints each root
+//   as `root: <path>` and each hit as `relPath:line: pattern (match)`; exits 1 on any hit, 0 when clean, 2 on a usage
+//   error. --self-test runs the pattern table on in-memory fixtures and one caught and one clean file per Phase 3 and
+//   Phase 12 root through scan() in a temporary repo it removes.
 //
 // Every rule reads code with comments stripped (lib/scan.mjs; strings are kept), so a doc URL in a comment is allowed.
 // The tables below are built from fragments so this file does not match itself (tasks.md rule 5).
@@ -29,6 +30,8 @@ export const ROOTS = [
   { root: 'apps/krate-demo/fixture-plugin', exts: ['.cpp', '.h', '.mjs', 'CMakeLists.txt'] },
   { root: 'plugins/shared/src/presentation', exts: ['.cpp', '.h'] },
   { root: 'specs/krate-demo-phase3/evidence', exts: ['.js', '.mjs', '.json'] },
+  // Phase 12 (specs/krate-demo-phase12 FR-062, SC-023): its lane scripts and records.
+  { root: 'specs/krate-demo-phase12/evidence', exts: ['.js', '.mjs', '.json'] },
 ];
 
 // Model, speech and MCP package or SDK names (plan §3.8), matched as words in any case.
@@ -208,7 +211,7 @@ export const SELF_TEST_CASES = Object.freeze([
   { name: 'loopback host value', lang: 'js', text: `net.connect({ ${'ho' + 'st'}: '${LOOPBACK}', port });`, expect: null },
 ]);
 
-// Per Phase 3 root, one caught and one clean file (specs/krate-demo-phase3 plan §6): scanned from a temporary repo,
+// Per Phase 3 and Phase 12 root, one caught and one clean file (specs/krate-demo-phase3 plan §6): scanned from a temporary repo,
 // so a root missing from ROOTS fails its caught case.
 const MODEL_PACKAGE = 'open' + 'ai';
 export const ROOT_CASES = Object.freeze([
@@ -222,6 +225,9 @@ export const ROOT_CASES = Object.freeze([
   { relPath: 'plugins/shared/src/presentation/caught.cpp', text: `inet_pton(AF_INET, "${'0.0.' + '0.0'}", &a);`,
     expect: 'bind-any-v4' },
   { relPath: 'plugins/shared/src/presentation/clean.cpp', text: 'const char* kVersion = "1.0.0.0";', expect: null },
+  { relPath: 'specs/krate-demo-phase12/evidence/caught.mjs', text: `import sdk from '${MODEL_PACKAGE}';`,
+    expect: `name:${MODEL_PACKAGE}` },
+  { relPath: 'specs/krate-demo-phase12/evidence/clean.mjs', text: 'import fs from \'node:fs\';', expect: null },
 ]);
 
 function selfTestRoots() {
@@ -276,6 +282,7 @@ function main(argv) {
     console.log(`no-ai-no-network self-test: ${SELF_TEST_CASES.length + ROOT_CASES.length} cases, ${failures.length} failed`);
     return failures.length === 0 ? 0 : 1;
   }
+  for (const { root } of ROOTS) console.log(`root: ${root}`);
   const hits = scan({ repoRoot });
   for (const h of hits) console.log(`${h.relPath}:${h.line}: ${h.pattern} (${h.match})`);
   console.log(`no-ai-no-network: ${hits.length} hit(s)`);

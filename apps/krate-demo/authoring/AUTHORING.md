@@ -27,8 +27,8 @@ person who asked you for the file.
 - Parameter metadata: `catalog.json`, its `parameters`.
 - Page/section metadata: `catalog.json`, its `pages`, and each parameter's `page` and `section`.
 - Available presets: `catalog.json`, its `presets`.
-- Available execution actions and capabilities: `catalog.json`, its `actions`, `midiEventTypes`, `patterns` and
-  `limits`.
+- Available execution actions and capabilities: `catalog.json`, its `actions`, `elements`, `midiEventTypes`,
+  `patterns` and `limits`.
 - Target video type and approximate duration: the request.
 - Optional editorial preferences (audience, tone, depth, musical style): the request.
 
@@ -209,7 +209,7 @@ of a member that takes several forms by `[<kind>]`):
 | `parameters[].relatedParameterIds` | Parameters that work together with this one. |
 | `parameters[].documentationSectionIds` | Manual heading anchors that describe the parameter; cite one as `{ "manual": "<anchor>" }`. |
 | `pages` | The plugin's pages. Selecting a page is an action the host may not support: see `actions`. |
-| `pages[].id` | The page's ID, to cite as a catalog reference. |
+| `pages[].id` | The page's ID: write it as the `pageId` of a `select_page` action, or cite it as a catalog reference. |
 | `pages[].name` | The page's name as the plugin shows it. |
 | `pages[].parameterIds` | The parameters the page shows. |
 | `pages[].description` | What the page is for. |
@@ -247,6 +247,19 @@ of a member that takes several forms by `[<kind>]`):
 | `pronunciation` | How to say names a reader can mispronounce, one entry per name. Absent when the plugin has no such list. |
 | `pronunciation[].term` | The name as it is written. |
 | `pronunciation[].sayAs` | How to say it, spelled out for the reader. |
+| `elements` | The parts of the plugin's editor a `presentation` action may name (see Reading the elements below). Empty when the pack has none: then use neither `presentation` nor `select_page`. |
+| `elements[].id` | The ID to write as `elementId`. |
+| `elements[].type` | What the element is: `tab`, `popup`, `panel`, `section`, `control`, `tooltip`, `scroll_container` or `region`. |
+| `elements[].name` | The element's name; say this name in the narration. |
+| `elements[].description` | What the element is for. |
+| `elements[].parent` | The ID of the element this one sits inside; absent for one at the top of the editor. |
+| `elements[].actions` | The `presentation` actions this element accepts. |
+| `elements[].relatedParameters` | The parameters the element shows or changes: highlight it while one of them changes. |
+| `elements[].default` | What the element shows when a segment starts; only a tab, a panel or a section has one. |
+| `elements[].default.selected` | `true`: this tab is the selected one among the tabs with the same `parent`. |
+| `elements[].default.expanded` | Whether the panel or section is expanded; without it, it starts collapsed if its `actions` have `expand` or `collapse`. One that has neither cannot collapse, and what is inside it shows. |
+| `highlightStyles` | The styles a `highlight` may have. Absent when `elements` is empty. |
+| `maxHighlights` | The most highlights that may show at once. Absent when `elements` is empty. |
 | `actions` | Every action kind of the format, and whether the host can perform it. |
 | `actions[].type` | The action's `type`. |
 | `actions[].action` | The `action` of a `midi` or `presentation` kind; absent for the others. |
@@ -261,6 +274,30 @@ When the catalog has a `pronunciation` list, look in it for the names each narra
 `term` occurs in the narration entry's `text` into that entry's `pronunciationHints`, with the `term` as the member's
 name and its `sayAs` as the value, both exactly as the catalog has them. The person who reads the narration aloud gets
 these hints with the text.
+
+### Reading the elements
+
+An element is a part of the plugin's editor that a `presentation` action can name: a tab, a panel, a control. Use the
+elements to show the viewer where the thing you talk about is.
+
+- An element's `actions` are the only actions it accepts. The catalog's own `actions` list says which kinds of action
+  can be used at all; the element says which of them can be used on it.
+- An element's `parent` is the element it sits inside. Follow `parent` from element to element to find every tab, panel
+  and section around the one you want to use.
+- An element's `default` is what the editor shows when a segment starts: which tab of each group is selected, and
+  which panels and sections are expanded. Every segment starts from the defaults again, whatever the segment before it
+  showed, unless its `entry` names another page (`pageId`) or another state of a panel (`panels`).
+- An element on a tab that is not selected, or in a collapsed panel, cannot be used before that is changed: the checker
+  refuses the action (`element_unavailable`). A collapsed section counts as a collapsed panel. Change it with an earlier
+  action of the same segment: `select_page` shows a page of `pages` with every tab above it, `select` selects one tab,
+  and `expand` expands a panel or section. Put a `wait` of at least `settleMs` after it, as after every must-complete
+  action. When the change is not worth showing, make it in the segment's `entry` instead.
+- `highlightStyles` lists the only values for the `style` of a `highlight`.
+- `maxHighlights` is how many highlights may show at the same time. End one with `clear_highlight`, or give it a
+  `durationMs`, before you add one more than that: the checker refuses a file that goes over (`too_many_highlights`).
+
+For `example_synth`, the element `filter.cutoff_control` has the `parent` `main.filter_tab`: it can be highlighted only
+while that tab is selected, and the time to highlight it is while `filter.cutoff`, its related parameter, changes.
 
 ## The validation round trip
 

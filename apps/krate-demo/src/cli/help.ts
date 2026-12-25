@@ -12,6 +12,7 @@ Usage: krate-demo <subcommand> [options]
   export-pack <projectDir> --out <parentDir>   write the authoring pack an LLM writes demo.json from
   validate <projectDir>  validate demo.json and write validation/validation-report.json
   run <projectDir> --host <exe> [--dry-run] [--segment <id>]... [--resume]   validate demo.json, then replay it
+  presentation <operation> <projectDir> --host <exe> [options]   run one operation of the plugin's Presentation API
   narration-script <projectDir> --out <dir>   write the narration script to record the voice files from
   import-voice <projectDir> --from <dir> [--confirm-text <id>]...   import the recorded voice files
   preview            render a preview (not implemented yet, roadmap Phase 15)

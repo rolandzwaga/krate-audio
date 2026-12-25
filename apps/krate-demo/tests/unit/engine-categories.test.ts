@@ -1,14 +1,16 @@
 // The error model, the retry classes and the exit code (specs/krate-demo-phase10/spec.md DS6, DS7, FR-039, FR-062,
 // FR-072; plan section 3.9 and its class table; tasks.md T012; Q1 and Q2 as ruled 2026-12-19). SC-012: every
-// FailureCategory is classified exactly once.
+// FailureCategory is classified exactly once. The retry verdicts: specs/krate-demo-phase12/plan.md section 3.13 (its
+// SC-018, FR-050; tasks.md T037).
 
 import { describe, expect, it, vi } from 'vitest';
 
 import type { FailureCategory } from '../../src/capture/types.ts';
 import {
-  CAPTURE_CATEGORY_CLASS, classifyCaptureCategory, classifyHostOutcome, retryClassOf, runExitCode,
+  CAPTURE_CATEGORY_CLASS, classifyCaptureCategory, classifyHostOutcome, retryClassOf, retryVerdictOf, runExitCode,
 } from '../../src/engine/categories.ts';
-import type { HostFailedReason, RetryClass, SegmentFailure } from '../../src/engine/categories.ts';
+import type { HostFailedReason, RetryClass, RetryVerdict, SegmentFailure } from '../../src/engine/categories.ts';
+import type { ContractErrorCode } from '../../src/host/presentation-types.ts';
 import type { HostSessionOutcome } from '../../src/host/types.ts';
 
 // The test's own copy of the 26 names (src/capture/types.ts:9-14), so a category the module drops or adds is seen here.
@@ -149,6 +151,66 @@ describe('retryClassOf (DS7, Q1)', () => {
     expect(exitFor(defect)).toBe(4);
     expect(exitFor(defect)).toBe(exitFor(action));
     expect(retryClassOf(defect)).toBe(retryClassOf(action));
+  });
+});
+
+describe('retryVerdictOf (Phase 12 SC-018, FR-050)', () => {
+  const at = { path: '/segments/0/actions/1', message: 'm' } as const;
+  // The test's own copy of the plan's table; a mapped type, so a new contract code is a type error here too.
+  const VERDICTS: { readonly [K in ContractErrorCode]: RetryVerdict } = {
+    action_execution_failed: 'retry_once_per_code',
+    operation_timeout: 'retry_once_per_code',
+    editor_unavailable: 'retry_once_per_code',
+    schema_revision_mismatch: 'revalidate_then_retry',
+    unknown_element: 'never',
+    unsupported_action: 'never',
+    invalid_action_arguments: 'never',
+    element_unavailable: 'never',
+    operation_cancelled: 'never',
+    unsupported_api_version: 'never',
+  };
+  const codes = Object.keys(VERDICTS) as ContractErrorCode[];
+
+  it('covers the ten contract codes', () => {
+    expect(codes).toHaveLength(10);
+  });
+
+  it.each(codes)('%s: the code decides, for an action and an entry state alike', (code) => {
+    for (const category of ['action_failed', 'entry_state_failed'] as const) {
+      expect(retryVerdictOf({ category, ...at, contractError: { code } }), category).toBe(VERDICTS[code]);
+      expect(retryVerdictOf({ category, ...at, contractError: { code, reason: 'superseded' },
+        presentation: { action: 'select', elementId: 'tab.a' } }), category).toBe(VERDICTS[code]);
+    }
+  });
+
+  it('the code wins over a category that is retried without one', () => {
+    expect(retryVerdictOf({ category: 'host_failed', reason: 'crashed', ...at,
+      contractError: { code: 'operation_cancelled' } })).toBe('never');
+  });
+
+  it.each(['entry_state_failed', 'action_failed', 'artifact_write_failed', 'engine_defect', 'aborted'] as const)(
+    '%s without a code is never', (category) => {
+      expect(retryVerdictOf({ category, ...at })).toBe('never');
+      expect(retryVerdictOf({ category, ...at, presentation: { action: 'select' } })).toBe('never');
+    });
+
+  it('host_failed without a code is retry', () => {
+    for (const reason of ['crashed', 'hung', 'killed'] as const) {
+      expect(retryVerdictOf({ category: 'host_failed', reason, ...at }), reason).toBe('retry');
+    }
+  });
+
+  it('the category editor_unavailable without a code is never, unlike the contract code of that name', () => {
+    for (const reason of ['open', 'close'] as const) {
+      expect(retryVerdictOf({ category: 'editor_unavailable', reason, ...at }), reason).toBe('never');
+    }
+  });
+
+  it('every capture category without a code: retry when its class is retried, else never', () => {
+    for (const c of ALL) {
+      const expected = CLASSES.retried.includes(c) ? 'retry' : 'never';
+      expect(retryVerdictOf(classifyCaptureCategory(c, () => 'killed')), c).toBe(expected);
+    }
   });
 });
 

@@ -25,6 +25,7 @@ import { DEMO_FILES_DIR, demoBytes } from '../helpers/demo-files.ts';
 const PROFUNDUM_DIR = path.join(DEMO_FILES_DIR, 'profundum');
 const DEMO_FILE = path.join(PROFUNDUM_DIR, 'demo.json');
 const SNAPSHOT_FILE = path.join(PROFUNDUM_DIR, 'plugin-metadata.json');
+const PRESENTATION_SNAPSHOT_FILE = path.join(PROFUNDUM_DIR, 'plugin-metadata-presentation.json');
 const README_FILE = path.join(PROFUNDUM_DIR, 'README.md');
 
 /** The committed record the snapshot is copied from, and its SHA-256 (spec FR-071, tasks.md T060). */
@@ -42,6 +43,16 @@ function profundumContext(): ValidationContext {
     snapshot: s,
     snapshotSha256: sha256Hex(fs.readFileSync(SNAPSHOT_FILE)),
     pluginBuild: { pluginVersion: s.build.pluginVersion, bundleSha256: s.build.bundleSha256 },
+  };
+}
+
+/** The stored presentation schema of the second snapshot, with the tab of `page.settings` no longer selectable. */
+function schemaWithoutSettingsTab(): unknown {
+  const schema = readSnapshot(PRESENTATION_SNAPSHOT_FILE).presentation?.schema;
+  if (schema === undefined) throw new Error('the snapshot has no presentation schema');
+  return {
+    ...schema,
+    elements: schema.elements.map((e) => (e.id === 'page.settings' ? { ...e, actions: e.actions.filter((a) => a !== 'select') } : e)),
   };
 }
 
@@ -98,6 +109,7 @@ interface Mutation {
   readonly planCheck: number;   // plan section 11 check
   readonly mutate: (doc: Record<string, unknown>) => void;
   readonly rule: RuleId;
+  readonly presentationSchema?: () => unknown;   // none: the first snapshot stores no schema
 }
 
 // The fixture's layout the rows edit (demo.json): segment 0 `the_mass` (entry preset; 0 play_pattern, 1 ramp of
@@ -141,8 +153,10 @@ const MUTATIONS: readonly Mutation[] = [
   { name: 'select_page of an unknown page', planCheck: 8, rule: 'unknown_page',
     mutate: (d) => { insertAt(d, '/segments/2/actions/-', { type: 'select_page', pageId: 'page.mian' }); } },
   // Check 9.
-  { name: 'select_page of a known page', planCheck: 9, rule: 'action_not_supported',
+  { name: 'select_page of a known page without a presentation schema', planCheck: 9, rule: 'presentation_unavailable',
     mutate: (d) => { insertAt(d, '/segments/2/actions/-', { type: 'select_page', pageId: 'page.main' }); } },
+  { name: 'select_page of a page without a tab', planCheck: 9, rule: 'action_not_supported', presentationSchema: schemaWithoutSettingsTab,
+    mutate: (d) => { insertAt(d, '/segments/2/actions/-', { type: 'select_page', pageId: 'page.settings' }); } },
   { name: 'controlChange in play_events', planCheck: 9, rule: 'midi_type_not_supported',
     mutate: (d) => {
       insertAt(d, '/segments/1/actions/4/events/1', { timeMs: 500, type: 'controlChange', channel: 0, controller: 1, value: 64 });
@@ -193,7 +207,8 @@ const MUTATIONS: readonly Mutation[] = [
 function validateMutation(row: Mutation): ValidationResult {
   const doc = fixtureDoc();
   row.mutate(doc);
-  return validateDemo(demoBytes(doc), profundumContext());
+  const schema = row.presentationSchema?.();
+  return validateDemo(demoBytes(doc), { ...profundumContext(), ...(schema === undefined ? {} : { presentationSchema: schema }) });
 }
 
 describe('SC-003 the Profundum fixture', () => {
@@ -281,13 +296,12 @@ describe('SC-003 mutations', () => {
     const rowsOf = (planCheck: number, rule: RuleId): readonly Mutation[] =>
       MUTATIONS.filter((row) => row.planCheck === planCheck && row.rule === rule);
 
-    // Check 8: an unknown pageId gives unknown_page beside action_not_supported.
+    // Check 8: an unknown pageId gives unknown_page alone (krate-demo-phase12 FR-023, PD8).
     const page = rowsOf(8, 'unknown_page');
     expect(page.length).toBeGreaterThanOrEqual(1);
     for (const row of page) {
-      const rules = validateMutation(row).report.findings.map((f) => f.ruleId);
-      expect(rules).toContain('unknown_page');
-      expect(rules).toContain('action_not_supported');
+      const errors = validateMutation(row).report.findings.filter((f) => f.severity === 'error').map((f) => f.ruleId);
+      expect(errors).toEqual(['unknown_page']);
     }
 
     // Check 9's three rows.

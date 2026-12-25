@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:krate-demo:catalog:v1",
   "title": "Krate Demo authoring catalog, schemaVersion 1",
-  "description": "The catalog.json of an authoring pack (specs/krate-demo-phase8/spec.md FR-010 to FR-015; plan PD5). Every object is closed and every top-level member but pronunciation is required (Krate Demo Phase 14, FR-040: absent when the snapshot has no list), so no member can hold a VST parameter ID, an index, a screen coordinate, a size or a file path (FR-012). The snapshot, pluginBuild and limits members reuse the validation report's definitions, the authoring lists the authoring view's.",
+  "description": "The catalog.json of an authoring pack (specs/krate-demo-phase8/spec.md FR-010 to FR-015; plan PD5). Every object is closed and every top-level member is required but pronunciation (Krate Demo Phase 14, FR-040: absent when the snapshot has no list) and elements, highlightStyles and maxHighlights (Krate Demo Phase 12, FR-030: from the stored presentation schema and capabilities), so no member can hold a VST parameter ID, an index, a screen coordinate, a size or a file path (FR-012). The snapshot, pluginBuild and limits members reuse the validation report's definitions, the authoring lists the authoring view's.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "generatedBy", "formatVersion", "snapshot", "pluginBuild", "plugin", "parameters", "pages",
@@ -29,6 +29,14 @@
     "scenarioHints": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/scenarioHints" },
     "patterns": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/patterns" },
     "pronunciation": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/pronunciation" },
+    "elements": { "type": "array", "maxItems": 4096, "items": { "$ref": "#/$defs/element" } },
+    "highlightStyles": {
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/segmentId" }
+    },
+    "maxHighlights": { "type": "integer", "minimum": 1, "maximum": 32 },
     "actions": { "type": "array", "minItems": 1, "maxItems": 64, "items": { "$ref": "#/$defs/action" } },
     "midiEventTypes": {
       "type": "object",
@@ -42,6 +50,37 @@
     "limits": { "$ref": "urn:krate-demo:validation-report:v1#/properties/limits" }
   },
   "$defs": {
+    "element": {
+      "description": "One element of the plugin's presentation schema as an author names it: name is the schema's label, relatedParameters is always written, and the schema's tags are left out.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "name", "actions", "relatedParameters"],
+      "properties": {
+        "id": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementId" },
+        "type": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementType" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "description": { "type": "string", "maxLength": 512 },
+        "parent": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementId" },
+        "actions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/actionType" }
+        },
+        "relatedParameters": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementId" }
+        },
+        "default": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "selected": { "type": "boolean" },
+            "expanded": { "type": "boolean" }
+          }
+        }
+      }
+    },
     "action": {
       "description": "One action kind of the demo file: its type, its action where the kind has one, its timing class (null for wait) and whether the host supports it.",
       "type": "object",

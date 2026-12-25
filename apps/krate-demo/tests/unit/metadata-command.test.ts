@@ -78,10 +78,16 @@ function sidecar(): Sidecar {
     plugin: { id: 'fixture', classId: CLASS_ID },
     presetRoot: '../presets',
     parameters: [
-      { id: 'output.gain', vstId: GAIN, title: 'Gain', description: 'The output level.', page: 'page.main' },
-      { id: 'output.bypass', vstId: BYPASS, title: 'Bypass', description: 'Passes the input through.', page: 'page.main' },
+      { id: 'output.gain', vstId: GAIN, title: 'Gain', description: 'The output level.', page: 'main.controls_tab' },
+      {
+        id: 'output.bypass', vstId: BYPASS, title: 'Bypass', description: 'Passes the input through.',
+        page: 'main.controls_tab',
+      },
     ],
-    pages: [{ id: 'page.main', name: 'Main', parameterIds: ['output.gain', 'output.bypass'] }],
+    pages: [
+      { id: 'main.controls_tab', name: 'Controls', parameterIds: ['output.gain', 'output.bypass'] },
+      { id: 'main.about_tab', name: 'About', parameterIds: [] },
+    ],
     features: [
       {
         id: 'feature.output', name: 'Output', description: 'Sets the output level.',
@@ -254,12 +260,16 @@ describe('metadataCommand (FR-051, FR-055, SC-008, SC-009, SC-015, SC-016)', () 
     return fs.readFileSync(path.join(s.projectDir, ...parts));
   }
 
-  /** The stdout lines between the report's counts line and the work directory line: the change list. */
+  /**
+   * The stdout lines between the report's counts line and the work directory line: the change list, after the one line
+   * that the fake's plugin has no Presentation API (Phase 12 FR-018).
+   */
   function changeLines(stdout: string): string[] {
     const lines = stdout.split('\n');
     const counts = lines.findIndex((l) => l.startsWith('pages '));
     const work = lines.findIndex((l) => l.startsWith('work directory: '));
-    return lines.slice(counts + 1, work);
+    expect(lines[counts + 1]).toBe('the plugin has no Presentation API: the snapshot has no presentation schema');
+    return lines.slice(counts + 2, work);
   }
 
   it("the project's run-configuration.json seeds both host sessions (Phase 10 FR-011); an invalid one refuses", async () => {
@@ -307,7 +317,7 @@ describe('metadataCommand (FR-051, FR-055, SC-008, SC-009, SC-015, SC-016)', () 
     const lines = result.stdout.split('\n');
     expect(lines[0]).toBe(`plugin: Fake Fixture (Krate Audio Test) class ${CLASS_ID} version 1.2.3`);
     expect(lines[1]).toBe('parameters: 2 (continuous 1, discrete 0, boolean 1, enumerated 0)');
-    expect(lines[3]).toMatch(/^pages 1, features 1, presets 1, hints 0, patterns \d+$/);
+    expect(lines[3]).toMatch(/^pages 2, features 1, presets 1, hints 0, patterns \d+$/);
     // A first generation has no old snapshot: no change list.
     expect(changeLines(result.stdout)).toEqual([]);
     expect(result.stdout.endsWith(`work directory: ${result.workDir ?? '?'}\n`)).toBe(true);

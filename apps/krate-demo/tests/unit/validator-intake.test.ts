@@ -227,6 +227,8 @@ describe('PD19 the presentation schema intake', () => {
       status: 'accepted',
       identity: { pluginId: 'example_synth', schemaRevision: 1, schemaGeneration: 1 },
       schema: good,
+      maxHighlights: null,
+      capabilities: (good as { capabilities: unknown }).capabilities,
     });
 
     const major2 = presentationIntake(schemaOf('presentation-schema-major2.json'), 'example_synth');
@@ -254,5 +256,34 @@ describe('PD19 the presentation schema intake', () => {
     const validated = validateDemo(demoBytes(VALID), exampleContext({ presentationSchema: good })).validated;
     expect(validated?.presentationSchema).toEqual({ pluginId: 'example_synth', schemaRevision: 1, schemaGeneration: 1 });
     expect(Object.isFrozen(validated?.presentationSchema)).toBe(true);
+  });
+
+  it('krate-demo-phase12: the capabilities document gives the limit and the capabilities, or refuses', () => {
+    const schema = schemaOf('presentation/schema.json');
+    const capabilities = schemaOf('presentation/capabilities.json') as Record<string, unknown>;
+    const intake = (value: unknown): ReturnType<typeof presentationIntake> =>
+      presentationIntake(schema, 'example_synth', value);
+    const reasonOf = (value: unknown): string => {
+      const result = intake(value);
+      return result.status === 'refused' ? result.reason : `not refused: ${result.status}`;
+    };
+
+    expect(intake(capabilities)).toEqual({
+      status: 'accepted',
+      identity: { pluginId: 'example_synth', schemaRevision: 1, schemaGeneration: 1 },
+      schema,
+      maxHighlights: 2,
+      capabilities: capabilities.capabilities,
+    });
+    expect(presentationIntake(undefined, 'example_synth', capabilities)).toEqual({ status: 'absent' });
+
+    const other = reasonOf({ ...capabilities, pluginId: 'other_synth' });
+    expect(other).toContain('capabilities');
+    expect(other).toContain('other_synth');
+    expect(other).toContain('example_synth');
+    expect(reasonOf({ ...capabilities, apiVersion: { major: 2, minor: 0 } })).toMatch(/capabilities.*\b2\b/);
+    expect(reasonOf({ ...capabilities, maxHighlights: 0 })).toMatch(/capabilities.*maxHighlights/);
+    expect(reasonOf({ apiVersion: { major: 1, minor: 0 }, error: { code: 'editor_unavailable', message: 'editor closed' } }))
+      .toMatch(/capabilities.*editor_unavailable/);
   });
 });

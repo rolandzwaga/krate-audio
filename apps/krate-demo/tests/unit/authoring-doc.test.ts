@@ -132,6 +132,26 @@ const JSON_BLOCK_SENTENCE = "Return the whole file in one fenced code block mark
 /** Phase 14 FR-040: the catalog paths of the optional pronunciation list. */
 const PRONUNCIATION_PATHS = ["pronunciation", "pronunciation[].term", "pronunciation[].sayAs"];
 
+/** Phase 12 FR-030: the catalog paths of the optional elements, highlight styles and highlight limit. */
+const ELEMENT_PATHS = [
+  "elements",
+  "elements[].id",
+  "elements[].type",
+  "elements[].name",
+  "elements[].description",
+  "elements[].parent",
+  "elements[].actions",
+  "elements[].relatedParameters",
+  "elements[].default",
+  "elements[].default.selected",
+  "elements[].default.expanded",
+  "highlightStyles",
+  "maxHighlights",
+];
+
+/** Phase 12 FR-027: the part of the catalog chapter that explains the elements. */
+const ELEMENTS_HEADING = "Reading the elements";
+
 /** Phase 14 plan section 4.5: the introduction's sentence on the pauses the program may add, verbatim. */
 const ADDED_PAUSES_SENTENCE =
   "It does exactly what the file says and nothing else, apart from the pauses it may add so that a longer narration " +
@@ -269,6 +289,43 @@ const LITERALS: readonly RequiredLiteral[] = [
     heading: "Demo types",
     place: { kind: "prose", sub: TEMPLATE_HEADING },
     text: "This is the short form of a full feature walkthrough.",
+  },
+  // Phase 12 FR-027, FR-030: what the element members mean for the author.
+  {
+    name: "the elements' actions point",
+    heading: "Reading catalog.json",
+    place: { kind: "prose", sub: ELEMENTS_HEADING },
+    text: "An element's `actions` are the only actions it accepts",
+  },
+  {
+    name: "the elements' parent point",
+    heading: "Reading catalog.json",
+    place: { kind: "prose", sub: ELEMENTS_HEADING },
+    text: "An element's `parent` is the element it sits inside",
+  },
+  {
+    name: "the elements' default point",
+    heading: "Reading catalog.json",
+    place: { kind: "prose", sub: ELEMENTS_HEADING },
+    text: "An element's `default` is what the editor shows when a segment starts",
+  },
+  {
+    name: "the hidden-element point",
+    heading: "Reading catalog.json",
+    place: { kind: "prose", sub: ELEMENTS_HEADING },
+    text: "An element on a tab that is not selected, or in a collapsed panel, cannot be used before that is changed",
+  },
+  {
+    name: "the highlightStyles point",
+    heading: "Reading catalog.json",
+    place: { kind: "prose", sub: ELEMENTS_HEADING },
+    text: "`highlightStyles` lists the only values for the `style` of a `highlight`",
+  },
+  {
+    name: "the maxHighlights point",
+    heading: "Reading catalog.json",
+    place: { kind: "prose", sub: ELEMENTS_HEADING },
+    text: "`maxHighlights` is how many highlights may show at the same time",
   },
 ];
 
@@ -1054,6 +1111,20 @@ describe("AUTHORING.md content (SC-012)", () => {
     expect(naming).toHaveLength(1);
     expect(naming[0]).toContain("`pronunciation`");
     expect(listsIn(linesOf(naming[0] ?? ""))).toEqual([]);
+    expect(firstList(under(C), true)?.items).toHaveLength(11);
+  });
+
+  it("Phase 12 SC-012 the table covers the elements and the highlight members, after the pronunciation list", () => {
+    expect(catalogPaths(readJson(CATALOG_SCHEMA), readJson(AUTHORING_VIEW_SCHEMA))).toEqual(
+      expect.arrayContaining(ELEMENT_PATHS),
+    );
+    const documented = (firstTable(under("Reading catalog.json"))?.rows ?? []).map((row) => cellPath(row[0] ?? ""));
+    const start = documented.indexOf("pronunciation[].sayAs") + 1;
+    expect(documented.slice(start, start + ELEMENT_PATHS.length)).toEqual(ELEMENT_PATHS);
+  });
+
+  it("Phase 12 FR-027 the elements are explained under one heading of the catalog chapter, not as a constraint", () => {
+    expect(subsectionTitles(under("Reading catalog.json"))).toEqual([ELEMENTS_HEADING]);
     expect(firstList(under(C), true)?.items).toHaveLength(11);
   });
 

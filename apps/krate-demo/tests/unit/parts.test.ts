@@ -2,6 +2,7 @@
 // Expected fingerprints are node:crypto digests of canonical strings written by hand here.
 
 import { createHash } from 'node:crypto';
+import * as fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -237,6 +238,18 @@ describe('snapshotPartFingerprint', () => {
       adapter: { ...ADAPTER, parameters: [{ semanticId: 'output.gain', vstId: 0, title: 'Level' }] },
     };
     expect(snapshotPartFingerprint(snapshotOf(retitled), 'replay-map')).not.toBe(before);
+  });
+
+  // Phase 12 SC-009: the snapshot's only part, so a stored presentation schema makes no recording stale.
+  it('is the same with and without `presentation`, whatever the schema holds', () => {
+    const file = new URL('../../contracts/plugin-metadata/fixtures/valid/snapshot-with-presentation.json', import.meta.url);
+    const { presentation, ...rest } = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>;
+    expect(presentation).toBeDefined();
+    const without = snapshotPartFingerprint(snapshotOf(rest), 'replay-map');
+    expect(without).toMatch(/^[0-9a-f]{64}$/);
+    for (const stored of [presentation, {}]) {
+      expect(snapshotPartFingerprint(snapshotOf({ ...rest, presentation: stored }), 'replay-map')).toBe(without);
+    }
   });
 
   it('a missing patterns member is left out of the hashed value', () => {

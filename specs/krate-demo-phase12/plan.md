@@ -309,7 +309,7 @@ export interface HostPresentationApi {
   getCapabilities(): Promise<CapabilitiesAnswer>;
   performAction(request: ActionRequest): Promise<PluginAnswer<StartedOperation>>;
   setState(request: StateChangeRequest): Promise<PluginAnswer<StartedOperation>>;
-  waitForOperation(operationId: string, timeoutMs: number): Promise<WaitAnswer>;
+  waitForOperation(operationId: number, timeoutMs: number): Promise<WaitAnswer>;
   clearAllHighlights(options?: OperationOptions): Promise<PluginAnswer<StartedOperation>>;
   resetState(options?: OperationOptions): Promise<PluginAnswer<StartedOperation>>;
 }
@@ -361,6 +361,10 @@ export function presentationProblems(p: SnapshotPresentation, snapshot: Snapshot
   snapshot's plugin ID; the two documents name the same plugin; every parent exists; no cycle; exactly one default tab per
   tab group (tabs with the same parent); every `relatedParameters` entry is a parameter ID of the snapshot. Any problem
   throws `MetadataError('presentation_schema_invalid', …)`, one line per problem with the element ID.
+- The host connection checks every answer against the contract and refuses a malformed schema first
+  (`host_protocol_violation`, which ends the host). That error carries the refused answer (`data.refusedAnswer`), and
+  `generate.ts` turns it into the same `presentation_schema_invalid` with the element ID (`presentation-refusal.ts`, which
+  `presentation-check.ts` uses too).
 - Elements keep the plugin's order. The document is canonicalised like the rest of the snapshot, so two generations are
   byte-equal.
 - `diff.ts:12`: `ChangeEntity` gains `element`; lines come from the existing `byIdLines`.
@@ -377,7 +381,7 @@ export interface PresentationIndex {
   ancestors(id: string): readonly string[];                    // nearest first
   tabGroup(id: string): readonly string[];                     // the tabs with the same parent, own included
   readonly defaultTabs: ReadonlySet<string>;
-  readonly defaultExpanded: ReadonlyMap<string, boolean>;      // every panel and section; absent default = false
+  readonly defaultExpanded: ReadonlyMap<string, boolean>;      // panels and sections that declare or can change it; absent default = false
   /** The page's tab with its ancestor tabs, outermost first; undefined when no tab shows the page (DS7). */
   pageTabs(pageId: string): readonly string[] | undefined;
 }
@@ -536,9 +540,9 @@ export class PresentationTracker {
   onEvents(events: readonly PresentationEvent[], at: { readonly ms: number }, dropped?: number): void;
   readonly needsResync: boolean;
   /** Takes a full state after dropped events. `running`: the operations that are not settled yet. */
-  resync(state: PresentationStateDocument, running: readonly string[]): void;
+  resync(state: PresentationStateDocument, running: readonly number[]): void;
   /** True when an event of the operation was about an element visible before or after it (FR-046). */
-  changedVisibly(operationId: string): boolean;
+  changedVisibly(operationId: number): boolean;
   takeUnexpected(): readonly { readonly elementId: string; readonly properties: readonly string[];      // FR-069
     readonly count: number; readonly firstMs: number; readonly lastMs: number }[];
   expectExpiry(elementId: string, notBeforeMs: number): void;
@@ -689,7 +693,8 @@ the captured selections.
 
 **Findings.** `failureOutcome` keeps its signature. `Attempt.#findings()` adds the optional member
 `presentation { action, elementId?, errorCode, reason? }`, the plugin's message and a hint per code. `ruleId` stays
-`action_failed` or `entry_state_failed`.
+`action_failed` or `entry_state_failed`. The run report (`src/cli/run-command.ts` `findingLines`) prints the member as the
+lines `action:`, `element:` and `error: <code>[: <reason>]` after `value:`.
 
 ### 3.14 `src/cli/presentation.ts` and `usage.ts` (FR-054 to FR-057, FR-070)
 

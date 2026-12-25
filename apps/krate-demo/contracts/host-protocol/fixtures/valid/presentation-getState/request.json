@@ -1,0 +1,15 @@
+{
+  "$target": "request",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 42,
+  "method": "presentation.getState",
+  "params": {
+    "request": {
+      "elementIds": [
+        "main.oscillator_tab",
+        "oscillator.waveform_popup"
+      ]
+    }
+  }
+}

@@ -1,6 +1,7 @@
 // `krate-demo export-pack <projectDir> --out <parentDir>`: parse, export the authoring pack, print PD8's listing
-// (specs/krate-demo-phase8/plan.md section 3.9, PD8 and PD9; FR-001, FR-006). `CliIo` and `ExitCode` are type-only
-// imports (an erased edge), so this module's runtime graph reaches no host module (SC-013).
+// (specs/krate-demo-phase8/plan.md section 3.9, PD8 and PD9; FR-001, FR-006), with the catalog's size with and without
+// its elements and a line when there are none (specs/krate-demo-phase12/spec.md FR-033, FR-034). `CliIo` and
+// `ExitCode` are type-only imports (an erased edge), so this module's runtime graph reaches no host module (SC-013).
 
 import * as path from 'node:path';
 
@@ -62,8 +63,14 @@ export async function exportPackCommand(args: readonly string[], io: CliIo, deps
     bytes += file.bytes;
     characters += file.characters;
   }
+  const { withElements, withoutElements } = result.catalogSize;
   lines.push(
     `total files=${String(result.files.length)} bytes=${String(bytes)} characters=${String(characters)}`,
+    `catalog.json with elements bytes=${String(withElements.bytes)} characters=${String(withElements.characters)}, ` +
+      `without elements bytes=${String(withoutElements.bytes)} characters=${String(withoutElements.characters)}`,
+    ...(result.hasPresentationSchema
+      ? []
+      : ['the snapshot has no presentation schema: the pack lists no element and no presentation example']),
     `snapshot sha256=${result.snapshotSha256}`,
     `plugin ${result.pluginId} ${result.pluginVersion}`,
   );

@@ -13,7 +13,8 @@
 
 namespace Krate::DemoHost {
 
-// The 20 FR-084 names, codes -32001 to -32020 in this order (plan §3.3's table), then InvalidParams: the JSON-RPC
+// The 20 FR-084 names, codes -32001 to -32020 in this order (plan §3.3's table), the two presentation names of
+// specs/krate-demo-phase12 (FR-010), codes -32021 and -32022, then InvalidParams: the JSON-RPC
 // reserved -32602 (a missing `transition`, SC-005; an unknown `kind`; a malformed field), which a validator such as
 // validateUpload returns through the same Outcome. Its error answers `data` = {path} only, no `name` (plan §4: `data`
 // of a reserved code is `{path}` closed).
@@ -38,6 +39,8 @@ enum class HostErrorName : std::uint8_t {
     EditorUnavailable,       // -32018
     Unsupported,             // -32019
     InvalidConfiguration,    // -32020
+    PresentationNotSupported,    // -32021 (the plugin has no Presentation API of major 1)
+    PresentationTransportFailed, // -32022 (no valid contract document came back, or the instance is gone)
     InvalidParams,           // -32602 (JSON-RPC reserved; data = {path})
 };
 

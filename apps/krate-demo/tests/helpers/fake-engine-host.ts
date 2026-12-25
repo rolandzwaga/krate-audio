@@ -15,7 +15,10 @@
 // - `host.log` `start` with `fields.startSample` before the `process.start` reply, as the real host sends it
 //   (apps/krate-demo/host/src/process_loop.cpp:792-794, PD15);
 // - scripted failures: `presetLoadDelayMs`, `refusePresets`, `crashAtSample`, `hangAt`, `editorOpenError`,
-//   `editorCloseError`, and per-session baselines (`baselineBySession`).
+//   `editorCloseError`, and per-session baselines (`baselineBySession`);
+// - with the option `presentation`, a scripted plugin with the Presentation API per session (fake-presentation.ts,
+//   specs/krate-demo-phase12/tasks.md T023): it sees the editor open and close, and `state.reset` and `state.apply` make
+//   a new instance of it. Without the option a session's plugin has no such API (the core's default).
 //
 // The parameter dump comes from a snapshot's adapter maps (`adapterMaps`, src/metadata/views.ts:24) and its authoring
 // facts, so the adapter's map check (src/host/adapter.ts:235-247) passes. No real process starts and nothing is written
@@ -39,6 +42,8 @@ import { FakeHostCore } from './fake-host-core.ts';
 import type { FakeUpload } from './fake-host-core.ts';
 import { fakeLauncher } from './fake-host-process.ts';
 import type { createFakeHostProcess } from './fake-host-process.ts';
+import { FakePresentation } from './fake-presentation.ts';
+import type { FakePresentationOptions } from './fake-presentation.ts';
 
 /** The Profundum snapshot copy (tests/fixtures/demo-files/profundum/), the default snapshot. */
 export const PROFUNDUM_SNAPSHOT_FILE = fileURLToPath(
@@ -82,6 +87,10 @@ export interface FakeEngineHostOptions {
   readonly baselineBySession?: readonly string[];
   /** Transition numbers `schedule.applied` never lists in `completedTransitions` (default: none withheld). */
   readonly withholdTransitions?: readonly number[];
+  /** The plugin's Presentation API, for every session or by session index (undefined: that session's plugin has none). */
+  readonly presentation?: FakePresentationOptions | ((session: number) => FakePresentationOptions | undefined);
+  /** `presentation.rung` of the capabilities (default 2); 1 is a host built before Phase 12. */
+  readonly rung?: 1 | 2;
 }
 
 export interface FakeEngineSession {
@@ -97,6 +106,8 @@ export interface FakeEngineSession {
   readonly exited: boolean;
   /** `hangAt` was reached: the session answers nothing. */
   readonly hung: boolean;
+  /** The session's scripted Presentation API; null without one. */
+  readonly presentation: FakePresentation | null;
   /** The notes sounding now. */
   soundingNotes(): readonly NoteRef[];
   /** The engine's state hash of the current state: SHA-256 of `<component sha256>\n<controller sha256>` (plan 3.5). */
@@ -108,6 +119,8 @@ export interface FakeEngineSession {
 export interface FakeEngineHost {
   /** `openHostSession` with the helper's launcher and clock in place of the caller's. */
   readonly openHost: (options: HostSessionOptions) => Promise<HostAdapter>;
+  /** The launcher `openHost` uses, for a test that talks to a session without the adapter. */
+  readonly launcher: HostLauncher;
   /** One per spawn, in spawn order. */
   readonly sessions: readonly FakeEngineSession[];
   /** The launcher's spawn records. */
@@ -239,6 +252,7 @@ class EngineSession implements FakeEngineSession {
   process!: ReturnType<typeof createFakeHostProcess>;
   exited = false;
   hung = false;
+  readonly presentation: FakePresentation | null;
 
   readonly #plan: Plan;
   readonly #initial: StateModel;
@@ -256,7 +270,23 @@ class EngineSession implements FakeEngineSession {
   constructor(plan: Plan, index: number) {
     this.#plan = plan;
     this.index = index;
-    this.core = new FakeHostCore({ dump: plan.dump, clock: plan.clock });
+    const { rung, presentation } = plan.options;
+    const plugin = typeof presentation === 'function' ? presentation(index) : presentation;
+    const scripted = plugin === undefined ? null : new FakePresentation(plugin, {
+      clock: plan.clock,
+      sample: () => {
+        const { processing, loopSample } = this.core.sampleClock();
+        return processing ? loopSample : null;
+      },
+      notify: (params) => {
+        this.core.notify('presentation.events', params);
+      },
+    });
+    this.presentation = scripted;
+    this.core = new FakeHostCore({
+      dump: plan.dump, clock: plan.clock, ...(rung === undefined ? {} : { rung }),
+      ...(scripted === null ? {} : { onPresentation: (method, params) => scripted.handle(method, params) }),
+    });
     for (const entry of plan.dump) this.#values.set(entry.id, entry.value);
     this.#initial = { baseline: plan.options.baselineBySession?.[index] ?? '', preset: null, values: this.#sortedValues() };
     for (const method of METHODS) {
@@ -367,14 +397,17 @@ class EngineSession implements FakeEngineSession {
           this.core.replyError(id, -32602, 'Invalid params', { path: '/params/component' });
           return 'none';
         }
-        this.core.reply(id, { ...this.#stateResult(), editorReopened: false });
+        this.#replyNewInstance(id);
         return 'none';
       case 'state.reset':
         this.#apply(this.#initial);
-        this.core.reply(id, { ...this.#stateResult(), editorReopened: false });
+        this.#replyNewInstance(id);
         return 'none';
       case 'editor.open':
-        if (forSession(options.editorOpenError, this.index) !== true) return 'auto';
+        if (forSession(options.editorOpenError, this.index) !== true) {
+          this.presentation?.editorOpened();
+          return 'auto';
+        }
         this.core.replyError(id, -32018, 'editor_unavailable');
         return 'none';
       case 'editor.close':
@@ -384,7 +417,10 @@ class EngineSession implements FakeEngineSession {
           this.core.stopHeartbeats();
           return 'none';
         }
-        if (forSession(options.editorCloseError, this.index) !== true) return 'auto';
+        if (forSession(options.editorCloseError, this.index) !== true) {
+          this.presentation?.editorClosed();
+          return 'auto';
+        }
         this.core.replyError(id, -32018, 'editor_unavailable');
         return 'none';
       default:
@@ -458,6 +494,19 @@ class EngineSession implements FakeEngineSession {
 
   #stateResult(): { component: ReturnType<typeof stateBytes>; controller: ReturnType<typeof stateBytes> } {
     return { component: stateBytes(this.#componentBase64()), controller: stateBytes('') };
+  }
+
+  /** The answer of `state.reset` and `state.apply`. What the old plugin instance still had to say is written before it. */
+  #replyNewInstance(id: unknown): void {
+    const result = { ...this.#stateResult(), editorReopened: false };
+    if (this.presentation === null) {
+      this.core.reply(id, result);
+      return;
+    }
+    this.presentation.newInstance();
+    queueMicrotask(() => { // after the waits that newInstance() answered, whose promises settle in the same turn
+      this.core.reply(id, result);
+    });
   }
 
   #apply(model: StateModel): void {
@@ -636,6 +685,7 @@ class EngineSession implements FakeEngineSession {
     this.#clearRunTimers();
     for (const timer of this.#timers) this.#plan.clock.clearTimeout(timer);
     this.#timers.clear();
+    this.presentation?.stop();
   }
 }
 
@@ -657,6 +707,7 @@ export function fakeEngineHost(options: FakeEngineHostOptions = {}): FakeEngineH
   };
   return {
     openHost: (sessionOptions) => openHostSession({ ...sessionOptions, launcher, clock: plan.clock }),
+    launcher,
     sessions,
     spawns: fake.spawns,
   };

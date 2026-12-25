@@ -1,0 +1,10 @@
+{
+  "$target": "notification",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "presentation.events",
+  "params": {
+    "events": [],
+    "dropped": 3
+  }
+}

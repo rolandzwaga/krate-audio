@@ -17,8 +17,8 @@
       "startTimeMs": 0,
       "actions": [
         {
-          "type": "load_preset",
-          "presetId": "preset.bass.round"
+          "type": "select_page",
+          "pageId": "page.filter"
         },
         {
           "type": "wait",

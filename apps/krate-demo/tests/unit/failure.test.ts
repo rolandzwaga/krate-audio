@@ -1,10 +1,11 @@
 // The failed-action outcome (specs/krate-demo-phase7/spec.md DS9, FR-054, SC-005 (6) on a hand-built schedule; plan
 // 3.16; tasks.md T023). Every expectation is written by hand from the spec and the plan, never from the code under test.
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import type { CompiledDemo, CompiledSegment } from '../../src/engine/compile.ts';
 import { failureOutcome } from '../../src/engine/failure.ts';
+import type { FailureOutcome } from '../../src/engine/failure.ts';
 
 function segment(id: string, index: number, actionCount: number): CompiledSegment {
   return {
@@ -47,6 +48,18 @@ describe('failureOutcome (DS9, FR-054)', () => {
     expect(f?.allowed).toStrictEqual({ description: expect.any(String) as unknown });
     expect(f?.fixHint.length).toBeGreaterThan(0);
     expect(f?.message).toContain('/segments/0/actions/3');
+  });
+
+  it('keeps its signature and the exact finding (specs/krate-demo-phase12/plan.md section 3.13)', () => {
+    expectTypeOf(failureOutcome).toEqualTypeOf<(compiled: CompiledDemo, paths: readonly string[]) => FailureOutcome>();
+    expect(failureOutcome(demo(), ['/segments/0/actions/3']).findings).toStrictEqual([{
+      ruleId: 'action_failed', severity: 'error', path: '/segments/0/actions/3',
+      allowed: { description: 'the action completes at run time (a timed action within its settle time)' },
+      fixHint: 'Check that the action\'s target exists in this plugin build and that its settle time is long enough; '
+        + 'the segment\'s later actions did not run and its recording is not usable, so replay the run.',
+      message: 'The action at /segments/0/actions/3 failed at run time; its segment stopped there and its recording is '
+        + 'not usable.',
+    }]);
   });
 
   it('the last action failing leaves nothing not run, and the recording still unusable', () => {

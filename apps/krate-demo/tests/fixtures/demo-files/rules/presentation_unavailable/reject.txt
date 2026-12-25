@@ -6,7 +6,7 @@ run configuration 48000 Hz, block 256, stereo
 ERROR presentation_unavailable at /segments/0/actions/0/action
   value: "highlight"
   allowed: a presentation schema of API version 1 for plugin example_synth
-  fix: Remove the presentation actions, or use them only when the authoring pack includes the plugin's presentation schema.
+  fix: The snapshot has no presentation schema: it was made before Krate Demo stored one, or the plugin build has no Presentation API. Run `krate-demo metadata` again with a build that has it, or remove the presentation actions.
   the highlight cannot be checked or performed: no presentation schema was supplied
 
 Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail

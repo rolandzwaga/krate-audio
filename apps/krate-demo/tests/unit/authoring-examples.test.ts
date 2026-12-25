@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { AuthoringCatalog } from '../../src/authoring/catalog.ts';
 import { PackError } from '../../src/authoring/errors.ts';
-import { checkExamples, loadExamples } from '../../src/authoring/examples.ts';
+import { checkExamples, fittingExamples, loadExamples } from '../../src/authoring/examples.ts';
+import type { ExampleFile } from '../../src/authoring/examples.ts';
 import { validateDemo } from '../../src/validator/gate.ts';
 import { renderReportText } from '../../src/validator/render-text.ts';
 import { AUTHORING_EXAMPLES_DIR, writeExampleTree } from '../helpers/authoring-fixtures.ts';
@@ -135,6 +136,138 @@ describe('checkExamples stage 1 names', () => {
     for (const file of ['notes.txt', 'action-foo.json', 'action-select_page.json', 'action-wait.json', 'walkthrough']) {
       expect(lines.filter((line) => line.startsWith(`  ${file}`)), file).toHaveLength(1);
     }
+  });
+});
+
+// specs/krate-demo-phase12/tasks.md T026; plan section 3.9.
+describe('checkExamples stage 1 names of the presentation kinds', () => {
+  /** The example catalog with `select_page` and every presentation kind supported. */
+  const presentationCatalog: AuthoringCatalog = {
+    ...catalog,
+    actions: catalog.actions.map((kind) =>
+      kind.type === 'select_page' || kind.type === 'presentation' ? { ...kind, supported: true } : kind),
+  };
+  const PRESENTATION_NAMES = [
+    'action-presentation-clear_all_highlights.json',
+    'action-presentation-clear_highlight.json',
+    'action-presentation-close.json',
+    'action-presentation-collapse.json',
+    'action-presentation-expand.json',
+    'action-presentation-hide_tooltip.json',
+    'action-presentation-highlight.json',
+    'action-presentation-open.json',
+    'action-presentation-reset_presentation_state.json',
+    'action-presentation-scroll_to.json',
+    'action-presentation-select.json',
+    'action-presentation-show_tooltip.json',
+    'action-select_page.json',
+  ];
+  /** The refusal of the neutral tree plus the files `added`, none of which is JSON. */
+  const nameRefusal = (used: AuthoringCatalog, added: readonly string[]): PackError => {
+    writeExampleTree(tmp.path, { add: Object.fromEntries(added.map((name) => [name, 'not json'])) });
+    const examples = loadExamples(tmp.path, PLUGIN_ID);
+    return packErrorOf(() => { checkExamples(examples, used, context); });
+  };
+
+  it('a presentation kind needs action-presentation-<action>.json, and select_page action-select_page.json', () => {
+    const error = nameRefusal(presentationCatalog, []);
+    expect(error.code).toBe('E_EXAMPLE_COVERAGE');
+    const lines = problemLines(error);
+    expect(lines.map((line) => line.trim().split(':')[0])).toEqual(PRESENTATION_NAMES);
+    for (const line of lines) expect(line).toContain(': missing;');
+  });
+
+  it('the name check accepts both forms: with every file there, stage 2 is reached', () => {
+    const error = nameRefusal(presentationCatalog, PRESENTATION_NAMES);
+    expect(error.code).toBe('E_EXAMPLE_INVALID');
+    for (const name of PRESENTATION_NAMES) expect(error.message).toContain(name);
+  });
+
+  it.each(['action-foo.json', 'action-presentation-foo.json', 'action-presentation.json'])('%s is still refused', (name) => {
+    const error = nameRefusal(presentationCatalog, [...PRESENTATION_NAMES, name]);
+    expect(error.code).toBe('E_EXAMPLE_COVERAGE');
+    expect(problemLines(error)).toEqual([`  ${name}: names no action kind of the catalog`]);
+  });
+
+  it('a presentation file whose kind the catalog marks unsupported is refused as unsupported', () => {
+    const error = nameRefusal(catalog, ['action-presentation-select.json']);
+    expect(error.code).toBe('E_EXAMPLE_COVERAGE');
+    expect(problemLines(error)).toEqual([
+      '  action-presentation-select.json: names the action kind presentation select, which the catalog marks unsupported',
+    ]);
+  });
+});
+
+describe('fittingExamples', () => {
+  const withElements: AuthoringCatalog = {
+    ...catalog,
+    elements: [{ id: 'page.filter', type: 'page', name: 'Filter', actions: [], relatedParameters: [] }],
+  };
+  const example = (name: string, content: string | Uint8Array): ExampleFile =>
+    ({ name, bytes: typeof content === 'string' ? new TextEncoder().encode(content) : new Uint8Array(content) });
+  /** The neutral walkthrough with `edit` applied to its last segment, so that reading the first one is not enough. */
+  const edited = (edit: (segment: Record<string, unknown>) => void): string => {
+    const doc = sourceDoc('walkthrough.json');
+    const segment = (doc.segments as Record<string, unknown>[]).at(-1);
+    if (segment === undefined) throw new Error('walkthrough.json has no segment');
+    edit(segment);
+    return text(doc);
+  };
+  const withAction = (action: Record<string, unknown>): string => edited((segment) => {
+    segment.actions = [...(segment.actions as unknown[]), action];
+  });
+  const withEntry = (entry: Record<string, unknown>): string => edited((segment) => {
+    segment.entry = { ...(segment.entry as Record<string, unknown> | undefined), ...entry };
+  });
+
+  const DROPPED: readonly ExampleFile[] = [
+    example('action-select_page.json', withAction({ type: 'select_page', pageId: 'page.filter' })),
+    example('action-presentation-select.json', withAction({ type: 'presentation', action: 'select', elementId: 'page.filter' })),
+    example('action-presentation-clear_all_highlights.json', withAction({ type: 'presentation', action: 'clear_all_highlights' })),
+    example('walkthrough-page.json', withEntry({ pageId: 'page.filter' })),
+    example('walkthrough-panels.json', withEntry({ panels: [{ elementId: 'panel.filter', expanded: true }] })),
+  ];
+  const KEPT: readonly ExampleFile[] = [
+    ...NAMES.map((name) => example(name, sourceBytes(name))),
+    example('walkthrough-entry.json', withEntry({ parameters: [] })),
+  ];
+  /** The two lists interleaved, in no name order. */
+  const mixed: readonly ExampleFile[] = KEPT.flatMap((file, i) => {
+    const dropped = DROPPED[i];
+    return dropped === undefined ? [file] : [dropped, file];
+  });
+
+  it.each([
+    ['no elements member', catalog],
+    ['an empty elements list', { ...catalog, elements: [] }],
+  ] as const)('with %s it drops every presentation file and keeps the others in order, byte for byte', (_label, used) => {
+    expect(mixed).toHaveLength(DROPPED.length + KEPT.length);
+    const expected = KEPT.map((file) => ({ name: file.name, bytes: Buffer.from(file.bytes) }));
+    const fitting = fittingExamples(mixed, used);
+    expect(fitting.map((file) => ({ name: file.name, bytes: Buffer.from(file.bytes) }))).toEqual(expected);
+  });
+
+  it('drops nothing when the catalog has elements', () => {
+    expect(fittingExamples(mixed, withElements)).toEqual(mixed);
+  });
+
+  it('keeps a file it cannot read as a demo file, so that checkExamples refuses it', () => {
+    const unreadable = [
+      example('sub/', ''),
+      example('notes.txt', 'notes'),
+      example('action-wait.json', 'not json'),
+      example('walkthrough-1.json', 'null'),
+      example('walkthrough-2.json', '{}'),
+      example('walkthrough-3.json', '{"segments":[null,{"actions":[null],"entry":null},{"actions":{}}]}'),
+    ];
+    expect(fittingExamples(unreadable, catalog)).toEqual(unreadable);
+  });
+
+  it('what it leaves of a tree with presentation files passes checkExamples for a catalog without elements', () => {
+    writeExampleTree(tmp.path, { add: Object.fromEntries(DROPPED.map((file) => [file.name, file.bytes])) });
+    const fitting = fittingExamples(loadExamples(tmp.path, PLUGIN_ID), catalog);
+    expect(fitting.map((file) => file.name)).toEqual(NAMES);
+    expect(() => { checkExamples(fitting, catalog, context); }).not.toThrow();
   });
 });
 

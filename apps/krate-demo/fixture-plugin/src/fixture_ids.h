@@ -28,7 +28,8 @@ enum : Steinberg::Vst::ParamID {
     kBypassId = 1,
 };
 
-// The schema revision the fixture publishes (FR-005, DS11).
-inline constexpr std::int64_t kFixtureSchemaRevision = 1;
+// The schema revision the fixture publishes (FR-005, DS11). 2: specs/krate-demo-phase12 FR-058 and FR-060 (the plugin
+// id, the related parameter, the panel and the scroll container).
+inline constexpr std::int64_t kFixtureSchemaRevision = 2;
 
 } // namespace Krate::DemoFixture

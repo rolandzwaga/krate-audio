@@ -329,7 +329,9 @@ decision above.
   [add. §4.1 capabilities]
 - **FR-026** New rule `element_unavailable` (error): the action's element is on a tab that is not selected at that point
   of the segment, or is inside a collapsed panel or section (any ancestor through `parent`; the panel itself is not inside
-  itself). The validator starts from the schema's default tabs and default expansions, applies `entry.pageId` and then
+  itself). A panel or section that neither declares `default.expanded` nor offers an action that changes its expansion
+  cannot collapse: it hides nothing, and no check expects an `expanded` value of it (all 14 sections of Profundum; Phase 11
+  `spec.md:345`, "Profundum has no `expanded` property"). The validator starts from the schema's default tabs and default expansions, applies `entry.pageId` and then
   `entry.panels`, and follows `select_page` (the page's tab and all its ancestor tabs become selected), `select` of a tab
   (that tab only), `expand` and `collapse`, `open` and `close` of a panel (their synonyms), and
   `reset_presentation_state` (all defaults). A `select` of a tab is judged by the contract's own rule, that its group's

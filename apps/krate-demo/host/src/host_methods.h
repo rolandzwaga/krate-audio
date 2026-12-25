@@ -1,4 +1,4 @@
-// Krate Demo host: the 26 methods of protocol v1 mapped to the modules (plan §3.20, §3.4, §3.5, PD3; FR-081, FR-086,
+// Krate Demo host: the 34 methods of protocol v1 mapped to the modules (plan §3.20, §3.4, §3.5, PD3; FR-081, FR-086,
 // FR-089). `params` are validated by hand (InvalidParams -32602 or the FR-084 name, with JSON-pointer paths); every UI
 // method is wrapped in RpcServer::setUiBusy (DS11); a refused needsPlugin method answers no_plugin_loaded.
 //
@@ -12,6 +12,8 @@
 #pragma once
 
 #include "errors.h"
+#include "presentation_bridge.h"
+#include "presentation_methods.h"
 #include "protocol.h"
 
 #include "public.sdk/source/vst/hosting/module.h"
@@ -67,6 +69,9 @@ public:
     // {event, thread, fields} (plan §3.5; fields closed per event, contracts/host-protocol/host-log.schema.json).
     void lifecycle(std::string_view event, nlohmann::json fields);
 
+    // UI thread: what HostApp attaches, detaches and tells of a closed editor (specs/krate-demo-phase12 plan §3.1).
+    [[nodiscard]] PresentationBridge& presentationBridge() noexcept { return bridge_; }
+
 private:
     friend struct HostTestAccess;
 
@@ -114,6 +119,10 @@ private:
     std::string editorTitle_;                       // UI thread: the last editor.open title (FR-066 reopen)
     std::atomic<bool> inputClosed_{false};          // the shutdown chain is posted once from the IPC thread
     std::atomic<std::int64_t> runStartSample_{0};   // the startSample of the run being started (param.set's reply)
+
+    // specs/krate-demo-phase12 plan §3.3. After log_ and dispatcher_, which the bridge keeps references to.
+    PresentationBridge bridge_{log_, dispatcher_};
+    PresentationMethods presentation_{bridge_, dispatcher_};
 };
 
 } // namespace Krate::DemoHost

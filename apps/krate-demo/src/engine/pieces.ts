@@ -1,19 +1,19 @@
-// Cutting a segment's schedule into pieces at each live action, rebasing each piece on the `gridMs` grid, mapping its
-// transitions to the upload summary, and the take's audible intervals (specs/krate-demo-phase10/spec.md DS4 step 5,
-// DS9, FR-024, FR-074; plan section 3.7, PD1, PD2; tasks.md correction 14). Pure: every item is a new object, the
-// compiled (frozen) forms are only read. Signatures frozen by tasks.md T002; bodies are T013's.
+// Cutting a segment's schedule into pieces at each blocking live action, rebasing each piece on the `gridMs` grid,
+// mapping its transitions to the upload summary, and the take's audible intervals (specs/krate-demo-phase10/spec.md
+// DS4 step 5, DS9, FR-024, FR-074; plan section 3.7, PD1, PD2; tasks.md correction 14). Pure: every item is a new
+// object, the compiled (frozen) forms are only read. Signatures frozen by tasks.md T002; bodies are T013's.
 
 import { expandMidi } from '../host/midi.ts';
 import type { MidiForm } from '../host/midi.ts';
 import { msToSamples } from '../host/transitions.ts';
 import type { TransitionForm } from '../host/transitions.ts';
 import type { ScheduleItem } from '../host/types.ts';
-import type { CompiledMidi, CompiledSegment, CompiledTransition } from './compile.ts';
+import type { CompiledMidi, CompiledSegment, CompiledTransition, LiveAction } from './compile.ts';
 import type { StartValue } from './start-values.ts';
 
 export interface Piece {
   readonly index: number;
-  readonly afterLiveAction: string | null;        // the live action's path this piece waits for (null for piece 0)
+  readonly afterLiveAction: string | null;        // the blocking live action's path this piece waits for (null for piece 0)
   readonly actionPaths: readonly string[];        // the actions whose items it carries, file order
   readonly baseMs: number;                        // B: 0 for piece 0
   readonly baseSamples: number;                   // B * sr / 1000, an exact integer
@@ -22,6 +22,14 @@ export interface Piece {
 }
 
 type ParameterForm = TransitionForm & { readonly kind: 'immediate' | 'ramp' | 'sweep' };
+
+/**
+ * The must-complete live actions, in file order: the schedule is cut at these and at no other (FR-044 and PD10 of
+ * specs/krate-demo-phase12). A concurrent one (a highlight, its removal) runs beside the schedule and divides nothing.
+ */
+export function blockingActions(seg: CompiledSegment): readonly LiveAction[] {
+  return seg.liveActions.filter((a) => a.timingClass === 'must_complete');
+}
 
 /** An action's pointer, canonical indices only (as src/engine/failure.ts:20). */
 const ACTION_PATH = /^\/segments\/(0|[1-9][0-9]*)\/actions\/(0|[1-9][0-9]*)$/;
@@ -98,18 +106,19 @@ function startsByTransition(seg: CompiledSegment, starts: readonly StartValue[])
 }
 
 /**
- * DS4 step 5: piece 0 holds the items of the actions before the first live action, piece k+1 those after live action k
- * and before live action k+1 (by action index `j`), an action's items staying in its piece. Piece k ≥ 1 is rebased on
- * `B`, the largest multiple of `gridMs(sampleRate)` at or below its earliest `atMs` (PD1), so `atSample = contentStart +
- * baseSamples` places every item on the sample one whole upload would. An empty later piece takes `B` from the content
- * end (it carries nothing, and the content end is the latest base that is still inside the take). Items: transitions
- * first, then MIDI, each in file order; `transitionPaths` lists one path per transition the adapter numbers, a
- * `together` member each (PD2). Throws `RangeError` when a ramp still lacks `from`, so no upload needs a `param.get`.
+ * DS4 step 5: piece 0 holds the items of the actions before the first of `blockingActions`, piece k+1 those after
+ * blocking action k and before blocking action k+1 (by action index `j`), an action's items staying in its piece.
+ * Piece k ≥ 1 is rebased on `B`, the largest multiple of `gridMs(sampleRate)` at or below its earliest `atMs` (PD1),
+ * so `atSample = contentStart + baseSamples` places every item on the sample one whole upload would. An empty later
+ * piece takes `B` from the content end (it carries nothing, and the content end is the latest base that is still
+ * inside the take). Items: transitions first, then MIDI, each in file order; `transitionPaths` lists one path per
+ * transition the adapter numbers, a `together` member each (PD2). Throws `RangeError` when a ramp still lacks `from`,
+ * so no upload needs a `param.get`.
  */
 export function cutPieces(seg: CompiledSegment, starts: readonly StartValue[], sampleRate: number): readonly Piece[] {
   const grid = gridMs(sampleRate);
   const runTimeFrom = startsByTransition(seg, starts);
-  const live = seg.liveActions.map((a) => ({ path: a.path, j: actionIndexOf(a.path) }));
+  const live = blockingActions(seg).map((a) => ({ path: a.path, j: actionIndexOf(a.path) }));
   const pieceOf = (path: string): number => {
     const j = actionIndexOf(path);
     const k = live.findIndex((l) => j < l.j);

@@ -28,7 +28,15 @@
     "window.setSize",
     "window.info",
     "window.setTheme",
-    "host.shutdown"
+    "host.shutdown",
+    "presentation.getSchema",
+    "presentation.getState",
+    "presentation.getCapabilities",
+    "presentation.performAction",
+    "presentation.setState",
+    "presentation.clearAllHighlights",
+    "presentation.resetState",
+    "presentation.waitForOperation"
   ],
   "notifications": [
     "host.ready",
@@ -40,6 +48,7 @@
     "editor.closed",
     "host.error",
     "host.exiting",
-    "slate.drawn"
+    "slate.drawn",
+    "presentation.events"
   ]
 }

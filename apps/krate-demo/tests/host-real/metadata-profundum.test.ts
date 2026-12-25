@@ -1,6 +1,7 @@
 // The real metadata generator on Profundum (specs/krate-demo-phase6/spec.md FR-072; the Profundum halves of SC-001 to
 // SC-006, SC-008, SC-009, SC-012, SC-013, SC-017 and SC-024 to SC-026; plan.md section 7.3 row
-// `metadata-profundum.test.ts`, "Planted copies keep a valid preset root" and PD17; tasks.md T032).
+// `metadata-profundum.test.ts`, "Planted copies keep a valid preset root" and PD17; tasks.md T032), and the
+// presentation schema it stores (specs/krate-demo-phase12/spec.md FR-018, SC-009; tasks.md T040).
 //
 // OPT-IN: collected only by vitest.host.config.ts (`npm run test:host -- tests/host-real/metadata-profundum.test.ts`),
 // never by the gate. Run by lane P6 (specs/krate-demo-phase6/evidence/lanes.md), which builds Profundum in the phase
@@ -84,6 +85,9 @@ const CATEGORY_COUNTS: Readonly<Record<string, number>> = {
   Animated: 9, Driven: 15, Harmonic: 10, Kicks: 11, Plucked: 8, Resonant: 8, Sub: 12,
 };
 const PRESET_COUNT = 73;
+
+/** The elements of Profundum's presentation schema (specs/krate-demo-phase11). */
+const PRESENTATION_ELEMENT_COUNT = 275;
 
 /** Profundum's update-check state (Phase 5 plan section 6 "Settings redirection"; update_checker.cpp `loadState`). */
 const UPDATE_STATE_SEED: SeedFile = {
@@ -532,6 +536,15 @@ describe('metadata generator on the real Profundum (FR-072)', () => {
     expect(Buffer.compare(fs.readFileSync(snapshotFile), snapshotBytes)).toBe(0);
     expect(Buffer.compare(fs.readFileSync(buildFile), buildBytes)).toBe(0);
   }, 3 * GENERATION_TIMEOUT_MS);
+
+  it('Phase 12 SC-009: the snapshot holds the plugin\'s presentation schema, 275 elements', async () => {
+    const { snapshot } = await profundumGeneration();
+    const { presentation } = snapshot;
+    if (presentation === undefined) throw new Error('the snapshot has no presentation schema');
+    expect(presentation.schema.elements).toHaveLength(PRESENTATION_ELEMENT_COUNT);
+    expect(presentation.schema.pluginId).toBe(snapshot.plugin.id);
+    expect(presentation.capabilities.pluginId).toBe(snapshot.plugin.id);
+  }, GENERATION_TIMEOUT_MS);
 
   it('SC-012: every suggestedMidiPatternId resolves to a pattern of the snapshot', async () => {
     const { snapshot } = await profundumGeneration();

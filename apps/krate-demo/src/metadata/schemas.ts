@@ -1,6 +1,6 @@
 // The catalog's schema checks (specs/krate-demo-phase6/plan.md section 3.2): one Ajv2020, strict, built on first use
-// (the idiom of src/project/schema.ts), over the presentation common schema, the MIDI pattern, the authoring view, the
-// snapshot and the sidecar. Each validator compiles `{ $ref: <$id> }`; refs resolve against `$id`, never the file
+// (the idiom of src/project/schema.ts), over the presentation schemas the snapshot refs, the MIDI pattern, the authoring
+// view, the snapshot and the sidecar. Each validator compiles `{ $ref: <$id> }`; refs resolve against `$id`, never the file
 // location (https://ajv.js.org/guide/combining-schemas.html).
 
 import * as fs from 'node:fs';
@@ -10,9 +10,15 @@ import type { AnySchemaObject, ValidateFunction } from 'ajv/dist/2020.js';
 /** One schema issue (the project's `SchemaIssue` shape, repeated so `src/project` is not imported). */
 export interface SchemaIssue { readonly keyword: string; readonly instancePath: string; readonly message: string }
 
-/** Added in this order: the authoring view refs the pattern schema's `$defs/event`, the snapshot and sidecar the view. */
+/**
+ * Added in this order: the authoring view refs the pattern schema's `$defs/event`, the snapshot and sidecar the view, and
+ * the snapshot's `presentation` the two presentation answers (specs/krate-demo-phase12/plan.md section 4.3).
+ */
 const SCHEMA_FILES = [
   'presentation/common.schema.json',
+  'presentation/element.schema.json',
+  'presentation/get-presentation-capabilities.schema.json',
+  'presentation/get-presentation-schema.schema.json',
   'midi-pattern/midi-pattern.schema.json',
   'plugin-metadata/authoring-view.schema.json',
   'plugin-metadata/plugin-metadata.schema.json',

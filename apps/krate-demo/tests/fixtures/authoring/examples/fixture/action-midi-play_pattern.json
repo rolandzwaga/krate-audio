@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "A low octave walk",
+  "targetDurationMs": 4500,
+  "segments": [
+    {
+      "id": "walk",
+      "title": "Low octave walk",
+      "purpose": "Play the low octave walk pattern.",
+      "documentationReferences": [{ "catalog": "pattern.low_octave_walk" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_pattern", "patternId": "pattern.low_octave_walk" },
+        { "type": "wait", "durationMs": 4500 }
+      ],
+      "narrationSegmentId": "walk_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "walk_voice",
+      "demoSegmentId": "walk",
+      "text": "Four quarter notes in the low octave.",
+      "estimatedDurationMs": 2500,
+      "references": [{ "catalog": "pattern.low_octave_walk" }]
+    }
+  ]
+}

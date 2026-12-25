@@ -157,7 +157,8 @@ TEST_CASE("KrateDemoHost_SlateNotReachedReported", "[krate-demo][host][schedule]
     checkNotDrawn(drawn.front(), 3, run, kLateSample, "not_reached");
 }
 
-// FR-033, PD3: host.ready and host.capabilities advertise slate {version: 1}; the host version is 0.2.0.
+// FR-033, PD3: host.ready and host.capabilities advertise slate {version: 1}; the host version is 0.3.0
+// (raised by specs/krate-demo-phase12 FR-012).
 TEST_CASE("KrateDemoHost_CapabilitiesAdvertiseSlate", "[krate-demo][host][protocol]")
 {
     HostSessionFixture fx("KrateDemoHost_CapabilitiesAdvertiseSlate");
@@ -165,7 +166,7 @@ TEST_CASE("KrateDemoHost_CapabilitiesAdvertiseSlate", "[krate-demo][host][protoc
     // host.capabilities first: its reply follows host.ready on the same stream (FR-081), so host.ready is in by then.
     const json capabilities = fx.call("host.capabilities");
     INFO(capabilities.dump());
-    CHECK(capabilities.value("hostVersion", std::string{}) == "0.2.0");
+    CHECK(capabilities.value("hostVersion", std::string{}) == "0.3.0");
     REQUIRE(capabilities.contains("slate"));
     CHECK(capabilities.at("slate") == json{{"version", 1}});
 
@@ -173,7 +174,7 @@ TEST_CASE("KrateDemoHost_CapabilitiesAdvertiseSlate", "[krate-demo][host][protoc
     REQUIRE(ready.size() == 1u);
     const json& readyParams = ready.front();
     INFO(readyParams.dump());
-    CHECK(readyParams.value("hostVersion", std::string{}) == "0.2.0");
+    CHECK(readyParams.value("hostVersion", std::string{}) == "0.3.0");
     REQUIRE(readyParams.contains("capabilities"));
     const json& readyCapabilities = readyParams.at("capabilities");
     REQUIRE(readyCapabilities.contains("slate"));

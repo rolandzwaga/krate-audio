@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "Sweep the gain",
+  "targetDurationMs": 6500,
+  "segments": [
+    {
+      "id": "sweep",
+      "title": "Gain sweep",
+      "purpose": "Sweep the gain up and down twice under a held chord.",
+      "documentationReferences": [{ "catalog": "output.gain" }, { "manual": "output-gain" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "midi", "action": "play_chord", "notes": [48, 55, 60], "velocity": 90, "durationMs": 4000 },
+        { "type": "sweep_parameter", "parameterId": "output.gain", "from": 0.2, "to": 0.8, "durationMs": 4000, "halfCycles": 4 },
+        { "type": "wait", "durationMs": 6500 }
+      ],
+      "narrationSegmentId": "sweep_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "sweep_voice",
+      "demoSegmentId": "sweep",
+      "text": "A sweep of the gain makes the chord swell and fade twice.",
+      "estimatedDurationMs": 4000,
+      "references": [{ "catalog": "output.gain" }, { "manual": "output-gain" }]
+    }
+  ]
+}

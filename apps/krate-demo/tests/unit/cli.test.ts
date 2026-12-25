@@ -18,11 +18,16 @@ const STUBS: readonly (readonly [string, number])[] = [
   ['export', 15],
 ];
 
-const NINE = ['init', 'export-pack', 'validate', 'run', 'narration-script', 'import-voice', 'preview', 'export', 'status'];
+const TEN = ['init', 'export-pack', 'validate', 'run', 'presentation', 'narration-script', 'import-voice', 'preview', 'export',
+  'status'];
 
 const TOP_USAGE = 'Usage: krate-demo <subcommand> [options]';
 const INIT_USAGE = 'Usage: krate-demo init <projectDir> --module <bundle.vst3>';
 const STATUS_USAGE = 'Usage: krate-demo status <projectDir>';
+// krate-demo-phase12 plan section 3.14.
+const PRESENTATION_USAGE = `Usage: krate-demo presentation <operation> <projectDir> --host <krate_demo_host.exe>
+  [--element <id>] [--action <action>] [--style <style>] [--duration-ms <n>] [--timeout-ms <n>] [--hold-ms <n>]
+  [--change <element>:<property>=<true|false>]... [--operation-id <id>] [--before <step>]...`;
 
 function packageVersion(): string {
   const file = fileURLToPath(new URL('../../package.json', import.meta.url));
@@ -89,14 +94,14 @@ describe('SC-011 CLI', () => {
     expect(fs.existsSync(dir)).toBe(false);
   });
 
-  it('--help and no arguments list nine subcommands', () => {
+  it('--help and no arguments list ten subcommands', () => {
     const { cwd, env } = setup();
     for (const args of [['--help'], []]) {
       const result = runCliChild(args, { cwd, env });
       expect(result.status).toBe(0);
       expect(result.stderr).toBe('');
       const lines = result.stdout.split('\n');
-      for (const name of NINE) {
+      for (const name of TEN) {
         expect(lines.some((line) => line.startsWith(`  ${name} `))).toBe(true);
       }
       for (const [stub, phase] of STUBS) {
@@ -116,6 +121,10 @@ describe('SC-011 CLI', () => {
         expect(line).toContain(usage);
         expect(line).not.toContain('not implemented');
       }
+      // Phase 12 (krate-demo-phase12 FR-054): one Presentation API operation from the command line.
+      const presentation = lines.find((l) => l.startsWith('  presentation '));
+      expect(presentation).toContain('<operation> <projectDir> --host <exe>');
+      expect(presentation).not.toContain('not implemented');
       expect(result.stdout).toContain('steps 2 to 5');
       expect(result.stdout).toContain('calls no model');
     }
@@ -128,6 +137,16 @@ describe('SC-011 CLI', () => {
     expect(result.stdout).toBe(`${packageVersion()}\n`);
     expect(result.stdout).toBe('0.1.0\n');
     expect(result.stderr).toBe('');
+  });
+
+  it('presentation without arguments exits 2 with its usage', () => {
+    const { cwd, env } = setup();
+    const before = listTree(cwd);
+    const result = runCliChild(['presentation'], { cwd, env });
+    expect(result.status).toBe(2);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toBe(`krate-demo presentation: missing <operation>\n${PRESENTATION_USAGE}\n`);
+    expect(listTree(cwd)).toEqual(before);
   });
 
   // [args, subcommand, what the first line must name]

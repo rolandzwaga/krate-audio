@@ -31,3 +31,6 @@ export type { OutlineSegment, ValidationReport } from './report.ts';
 export type { HostProfile, PluginFacts, RunConfiguration } from './host-profile.ts';
 export type { Limits } from './limits.ts';
 export type { RuleId, Severity } from './rules.ts';
+export type { AcceptedPresentationSchema } from './presentation-intake.ts';
+export type { HighlightModel, PresentationIndex, ViewModel, ViewStep } from './presentation-state.ts';
+export type { WalkProblem } from './presentation-walk.ts';

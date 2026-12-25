@@ -9,7 +9,7 @@ import * as path from 'node:path';
 
 import type { Clock } from './clock.ts';
 import { HostAdapterError } from './errors.ts';
-import type { HostErrorName } from './errors.ts';
+import type { HostErrorName, RefusedAnswer } from './errors.ts';
 import type { HostProcessLike } from './launcher.ts';
 import { PROTOCOL_MAJOR } from './protocol.ts';
 import type { HostMethod, WireError, WireParams, WireRequest, WireResults } from './protocol.ts';
@@ -56,8 +56,15 @@ export const LONG_TIMEOUT_METHODS: ReadonlySet<HostMethod> = new Set<HostMethod>
   'host.shutdown',
 ]);
 
-/** A request's own timeout (FR-112, PD18): DS11 rule 3 kills the host when a request waits longer. */
-export function requestTimeoutMs(method: HostMethod, timeouts: HostTimeouts): number {
+/**
+ * A request's own timeout (FR-112, PD18): DS11 rule 3 kills the host when a request waits longer. A
+ * `presentation.waitForOperation` may take its `timeoutMs` before the host answers, so that comes on top of the default
+ * (specs/krate-demo-phase12/spec.md FR-015).
+ */
+export function requestTimeoutMs(method: HostMethod, timeouts: HostTimeouts, params?: WireParams[HostMethod]): number {
+  if (method === 'presentation.waitForOperation' && params !== undefined && 'timeoutMs' in params) {
+    return params.timeoutMs + timeouts.defaultMs;
+  }
   return LONG_TIMEOUT_METHODS.has(method) ? timeouts.longMs : timeouts.defaultMs;
 }
 
@@ -84,9 +91,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function endError(cause: Cause, endReason: string | null): HostAdapterError {
+function endError(cause: Cause, endReason: string | null, refusedAnswer?: RefusedAnswer): HostAdapterError {
   const message = endReason ?? 'the host exited or closed its stdout without being asked to';
-  return new HostAdapterError(END_ERROR[cause], message, { cause, endReason });
+  return new HostAdapterError(END_ERROR[cause], message, {
+    cause, endReason, ...(refusedAnswer === undefined ? {} : { refusedAnswer }),
+  });
 }
 
 /**
@@ -276,7 +285,10 @@ export class HostClient {
     const pending = id === undefined ? undefined : this.#pending.get(id);
     const check = validateIncoming(message, pending?.method);
     if (!check.ok) {
-      this.#violation(check.path, check.message);
+      const refusedAnswer = pending !== undefined && isRecord(message) && 'result' in message
+        ? { method: pending.method, result: message.result }
+        : undefined;
+      this.#violation(check.path, check.message, refusedAnswer);
       return;
     }
     const valid = message as Record<string, unknown>; // the schema accepted an object
@@ -346,16 +358,18 @@ export class HostClient {
   // ---- Ending -------------------------------------------------------------------------------------------------------
 
   /** PD14: a message that fails its schema is a contract failure of FR-082's kind. */
-  #violation(instancePath: string, message: string): void {
-    this.#terminate('version_mismatch', `protocol_violation: ${[instancePath, message].filter((s) => s !== '').join(' ')}`);
+  #violation(instancePath: string, message: string, refusedAnswer?: RefusedAnswer): void {
+    this.#terminate(
+      'version_mismatch', `protocol_violation: ${[instancePath, message].filter((s) => s !== '').join(' ')}`, refusedAnswer,
+    );
   }
 
   /** The client's own end of the host: the first cause wins, pending calls are rejected at once, then the kill. */
-  #terminate(cause: Exclude<Cause, 'exited'>, endReason: string): void {
+  #terminate(cause: Exclude<Cause, 'exited'>, endReason: string, refusedAnswer?: RefusedAnswer): void {
     if (this.#cause !== undefined || this.#finished) return;
     this.#cause = cause;
     this.#endReason = endReason;
-    this.#endError = endError(cause, endReason);
+    this.#endError = endError(cause, endReason, refusedAnswer);
     this.#stopWatching();
     this.#rejectAll(this.#endError);
     if (this.#exit === undefined) this.#process.kill();

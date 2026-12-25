@@ -36,6 +36,7 @@ export type {
   SidecarParameter,
   SidecarPreset,
   Snapshot,
+  SnapshotPresentation,
 } from './types.ts';
 
 /**

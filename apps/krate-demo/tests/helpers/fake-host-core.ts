@@ -7,11 +7,20 @@
 // Phase 9 (specs/krate-demo-phase9/plan.md section 3.13, tasks.md T030): the slate capability, a sample clock that
 // advances with the injected clock while processing (`process.stats`), one `slate.drawn` per accepted slate entry on
 // that clock, and the real host's `schedule_in_past` refusal (apps/krate-demo/host/src/schedule.cpp:279-287).
+//
+// Phase 12 (specs/krate-demo-phase12/tasks.md T002): 34 methods and rung 2, or the answer of an older host (`rung: 1`).
+// The fake's plugin has no Presentation API unless `onPresentation` answers for one.
 
 import { createHash } from 'node:crypto';
 
 import type { Clock } from '../../src/host/clock.ts';
 import { METHODS } from '../../src/host/protocol.ts';
+
+/** The answer to one `presentation.*` request: the method's `result`, one of the two host errors, or no answer at all. */
+export type FakePresentationAnswer =
+  | { readonly result: unknown }
+  | { readonly error: 'presentation_not_supported' | 'presentation_transport_failed' }
+  | 'none';
 
 /** What the fake does with a slate: draw it (`ok`), report it not drawn (`editor_closed`), or send nothing (`none`). */
 export type FakeSlateOutcome = 'ok' | 'editor_closed' | 'none';
@@ -33,6 +42,13 @@ export interface FakeHostOptions {
   slateReason?: (slateId: number) => string;
   /** Refuses the next n uploads that carry a slate entry with `schedule_in_past` (default 0). */
   forceScheduleInPast?: number;
+  /** `presentation.rung` (default 2); 1 is a host built before Phase 12, without the `presentation.*` methods. */
+  rung?: 1 | 2;
+  /**
+   * Answers every `presentation.*` request in place of the default (a plugin without the API). A promise answers when it
+   * resolves, which is how a wait is held open; `notify('presentation.events', …)` sends the events.
+   */
+  onPresentation?: (method: string, params: unknown) => FakePresentationAnswer | Promise<FakePresentationAnswer>;
 }
 
 /** One `schedule.upload` the fake answered by default, as the adapter sent it. */
@@ -73,6 +89,15 @@ type Json = Record<string, unknown>;
 
 const RESERVED_CODES = new Set([-32700, -32600, -32601, -32602, -32603]);
 const EDITOR = { width: 960, height: 600 };
+const PRESENTATION_PREFIX = 'presentation.';
+const PRESENTATION_ERROR_CODES = { presentation_not_supported: -32021, presentation_transport_failed: -32022 } as const;
+
+/** A plugin without the Presentation API (specs/krate-demo-phase12/spec.md FR-010). */
+function withoutPresentation(method: string): FakePresentationAnswer {
+  return method === 'presentation.getCapabilities'
+    ? { result: { supported: false, reason: 'no_interface' } }
+    : { error: 'presentation_not_supported' };
+}
 
 function isRecord(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -91,6 +116,10 @@ export class FakeHostCore {
   readonly uploads: FakeUpload[] = [];
 
   private readonly protocol: number;
+  private readonly rung: 1 | 2;
+  /** The methods this host knows: all, or those of a host built before Phase 12. */
+  private readonly methods: readonly string[];
+  private readonly onPresentation: NonNullable<FakeHostOptions['onPresentation']>;
   private readonly slate: boolean;
   private readonly slateDrawDelaySamples: number;
   private readonly slateOutcome: (slateId: number) => FakeSlateOutcome;
@@ -131,6 +160,9 @@ export class FakeHostCore {
     this.dump = options?.dump ?? [];
     this.clock = options?.clock ?? globalClock;
     this.pid = options?.pid ?? FAKE_HOST_PID;
+    this.rung = options?.rung ?? 2;
+    this.methods = this.rung === 2 ? METHODS : METHODS.filter((m) => !m.startsWith(PRESENTATION_PREFIX));
+    this.onPresentation = options?.onPresentation ?? withoutPresentation;
     this.slate = options?.slate ?? true;
     this.slateDrawDelaySamples = options?.slateDrawDelaySamples ?? 480;
     this.slateOutcome = options?.slateOutcome ?? ((): FakeSlateOutcome => 'ok');
@@ -185,7 +217,7 @@ export class FakeHostCore {
       });
       return;
     }
-    if (!(METHODS as readonly string[]).includes(method)) {
+    if (!this.methods.includes(method)) {
       this.replyError(id, -32601, 'Method not found', { path: '/method' });
       return;
     }
@@ -275,12 +307,12 @@ export class FakeHostCore {
   private capabilities(): Json {
     return {
       hostVersion: '0.0.0',
-      methods: [...METHODS],
+      methods: [...this.methods],
       midi: { supported: ['noteOn', 'noteOff'], unsupported: ['controlChange', 'pitchBend'] },
       sampleRates: [44100, 48000, 88200, 96000, 176400, 192000],
       blockSize: { min: 32, max: 4096 },
       pacing: ['realtime', 'unpaced'],
-      presentation: { rung: 1 },
+      presentation: { rung: this.rung },
       ...(this.slate ? { slate: { version: 1 } } : {}),
     };
   }
@@ -374,8 +406,25 @@ export class FakeHostCore {
     return { width: this.editor.width, height: this.editor.height, contentScale: this.editor.contentScale };
   }
 
+  private replyPresentation(id: unknown, answer: FakePresentationAnswer): void {
+    if (answer === 'none') return;
+    if ('result' in answer) this.reply(id, answer.result);
+    else this.replyError(id, PRESENTATION_ERROR_CODES[answer.error], answer.error, { path: '/method' });
+  }
+
   /** The default answer of plan section 3.5, from the fake's small state. */
   private answer(method: string, params: Json, id: unknown): void {
+    if (method.startsWith(PRESENTATION_PREFIX)) {
+      const answer = this.onPresentation(method, params);
+      if (answer instanceof Promise) {
+        void answer.then((late) => {
+          this.replyPresentation(id, late);
+        });
+      } else {
+        this.replyPresentation(id, answer);
+      }
+      return;
+    }
     switch (method) {
       case 'window.setTheme':
         this.replyError(id, -32019, 'unsupported', { path: '/params/theme' });

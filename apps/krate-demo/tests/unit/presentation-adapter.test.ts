@@ -1,7 +1,7 @@
 // SC-021 headless: the host-level PresentationAdapter (specs/krate-demo-phase5/spec.md FR-107, SC-021 "Gate
-// (headless)"; plan.md section 3.22 and section 7.3 row "SC-021 headless"; tasks.md T039). Rung 1 only (plan :508):
-// rung 2 answers `not_available` until Phase 12, rungs 3 and 4 are refused by name, `setTheme` always rejects
-// `unsupported`, and `setZoomStep` is a close / reseed / reopen from a zoom-seed descriptor given as data. Driven through
+// (headless)"; plan.md section 3.22 and section 7.3 row "SC-021 headless"; tasks.md T039), and SC-008's rungs
+// (specs/krate-demo-phase12/spec.md FR-016, FR-017; plan.md section 3.6): rung 2 is the plugin's own API, or
+// `not_available` on an older host; rungs 3 and 4 are refused by name, `setTheme` always rejects `unsupported`, and `setZoomStep` is a close / reseed / reopen from a zoom-seed descriptor given as data. Driven through
 // `openHostSession` on the in-memory fake host with vitest fake timers (no real process, no window).
 
 import * as fs from 'node:fs';
@@ -13,6 +13,7 @@ import type { HostAdapter, ParameterIdMap, SeedFile, ZoomSeedDescriptor } from '
 import type { EditorInfo, VstParamId } from '../../src/host/types.ts';
 import { createHostPresentationAdapter } from '../../src/presentation/index.ts';
 import { FakeHostCore } from '../helpers/fake-host-core.ts';
+import type { FakeHostOptions } from '../helpers/fake-host-core.ts';
 import { fakeLauncher } from '../helpers/fake-host-process.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
 import { stubVst3Roots } from '../helpers/vst3-stubs.ts';
@@ -86,7 +87,10 @@ describe('SC-021 headless: the host-level PresentationAdapter (FR-107)', () => {
   });
 
   /** One session on the fake host; the shutdown answer ends the fake child as a real host would. */
-  async function openSession(extra: { readonly seeds?: readonly SeedFile[]; readonly zoomSeed?: ZoomSeedDescriptor } = {}): Promise<{
+  async function openSession(
+    extra: { readonly seeds?: readonly SeedFile[]; readonly zoomSeed?: ZoomSeedDescriptor } = {},
+    fakeOptions: Pick<FakeHostOptions, 'rung' | 'onPresentation'> = {},
+  ): Promise<{
     readonly host: HostAdapter;
     readonly core: FakeHostCore;
   }> {
@@ -94,7 +98,7 @@ describe('SC-021 headless: the host-level PresentationAdapter (FR-107)', () => {
     const hostExe = path.join(makeDir(path.join(temp.path, 'bin')), 'krate_demo_host.exe');
     fs.writeFileSync(hostExe, 'stand-in bytes: the launcher is a fake\n');
 
-    const core = new FakeHostCore({ dump: FIXTURE_DUMP });
+    const core = new FakeHostCore({ dump: FIXTURE_DUMP, ...fakeOptions });
     const fake = fakeLauncher(() => core);
     core.on('host.shutdown', (_params, id) => {
       core.reply(id, { exiting: true });
@@ -120,12 +124,55 @@ describe('SC-021 headless: the host-level PresentationAdapter (FR-107)', () => {
     return { host, core };
   }
 
-  it('names the plan section 8 rungs: 1 host, 2 not available, 3 and 4 refused', async () => {
-    const { host } = await openSession();
+  it.each([
+    [2, 'plugin_api'], [1, 'not_available'],
+  ] as const)('names the plan section 8 rungs; with a rung-%i host, rung 2 is %s', async (rung, second) => {
+    const { host } = await openSession({}, { rung });
     const presentation = createHostPresentationAdapter(host);
     expect(presentation.component).toBe('presentation');
-    expect(presentation.rungs).toEqual({ 1: 'host', 2: 'not_available', 3: 'refused', 4: 'refused' });
+    expect(presentation.rungs).toEqual({ 1: 'host', 2: second, 3: 'refused', 4: 'refused' });
   });
+
+  it('with a rung-2 host the adapter performs an action by the API of the plugin (SC-008)', async () => {
+    const started = { apiVersion: { major: 1, minor: 0 }, operationId: 1, status: 'accepted' };
+    const { host, core } = await openSession({}, { onPresentation: () => ({ result: { response: started } }) });
+    const presentation = createHostPresentationAdapter(host);
+    const before = core.received.length;
+    const request = { elementId: 'main.filter_tab', action: 'select' } as const;
+    expect(await presentation.api.performAction(request)).toEqual({ ok: true, value: started });
+    expect(core.received.slice(before).map(({ method, params }) => ({ method, params }))).toEqual([
+      { method: 'presentation.performAction', params: { request } },
+    ]);
+  });
+
+  it('with a rung-1 host rung 2 rejects not_available, sends nothing, and window operations still work (SC-008)', async () => {
+    const { host, core } = await openSession({}, { rung: 1 });
+    const presentation = createHostPresentationAdapter(host);
+    const before = core.received.length;
+    const error = await rejectionOf(presentation.api.performAction({ elementId: 'main.filter_tab', action: 'select' }));
+    expect(error).toMatchObject({ name_: 'unsupported', data: { rung: 2, answer: 'not_available', hostVersion: '0.0.0' } });
+    expect(core.received.slice(before)).toEqual([]);
+
+    expect(await presentation.openEditor('krate-demo-rung-test')).toEqual({ width: 960, height: 600, contentScale: 1 });
+    expect(await presentation.focusWindow()).toEqual({ foreground: true });
+    expect((await presentation.editorSize()).open).toBe(true);
+    await presentation.closeEditor();
+    expect(core.received.slice(before).map((r) => r.method)).toEqual([
+      'editor.open', 'window.focus', 'window.info', 'editor.close',
+    ]);
+  });
+
+  it.each(['presentation_not_supported', 'presentation_transport_failed'] as const)(
+    'a rung-2 call that fails with %s makes no call on another rung (SC-008)',
+    async (name) => {
+      const { host, core } = await openSession({}, { onPresentation: () => ({ error: name }) });
+      const presentation = createHostPresentationAdapter(host);
+      const before = core.received.length;
+      await expect(presentation.api.performAction({ elementId: 'main.filter_tab', action: 'select' }))
+        .rejects.toMatchObject({ name_: name });
+      expect(core.received.slice(before).map((r) => r.method)).toEqual(['presentation.performAction']);
+    },
+  );
 
   it('setZoomStep without a descriptor rejects unsupported and sends nothing', async () => {
     const { host, core } = await openSession();
@@ -137,7 +184,7 @@ describe('SC-021 headless: the host-level PresentationAdapter (FR-107)', () => {
     expect(core.received.slice(before)).toEqual([]);
   });
 
-  it('requestRung(3) and requestRung(4) are refused naming the rung; requestRung(2) rejects not_available; nothing is sent', async () => {
+  it('requestRung(3) and requestRung(4) are refused naming the rung; nothing is sent', async () => {
     const { host, core } = await openSession();
     const presentation = createHostPresentationAdapter(host);
     const before = core.received.length;
@@ -146,8 +193,6 @@ describe('SC-021 headless: the host-level PresentationAdapter (FR-107)', () => {
       expect(error.message, `rung ${String(rung)}`).toContain('refused');
       expect(error.message, `rung ${String(rung)}`).toMatch(new RegExp(String.raw`\brung ${String(rung)}\b`, 'i'));
     }
-    const notAvailable = await rejectionOf(presentation.requestRung(2));
-    expect(notAvailable.message).toContain('not_available');
     expect(core.received.slice(before)).toEqual([]);
   });
 

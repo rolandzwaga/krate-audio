@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import {
   demoFileErrors,
   discriminatorValues,
+  validatePresentationCapabilitiesShape,
   validatePresentationSchemaShape,
   validateReportShape,
 } from '../../src/validator/schemas.ts';
@@ -99,6 +100,16 @@ describe('validatePresentationSchemaShape', () => {
 
   it('example/presentation-schema-malformed.json (no elements) has issues', () => {
     expect(validatePresentationSchemaShape(readFixtureJson('example/presentation-schema-malformed.json')).length).toBeGreaterThan(0);
+  });
+});
+
+describe('validatePresentationCapabilitiesShape', () => {
+  it('example/presentation/capabilities.json has no issue; without maxHighlights it has', () => {
+    const capabilities = readFixtureJson('example/presentation/capabilities.json') as Record<string, unknown>;
+    expect(validatePresentationCapabilitiesShape(capabilities)).toEqual([]);
+    const without = { ...capabilities };
+    delete without.maxHighlights;
+    expect(validatePresentationCapabilitiesShape(without).length).toBeGreaterThan(0);
   });
 });
 

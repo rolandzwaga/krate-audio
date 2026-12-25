@@ -27,6 +27,8 @@ const AUDIO_LOOP_FILES = [
 ];
 // PD2: the core never names IPlatform; app_main.cpp (the exe's TU) receives the quit function from it.
 const PLATFORM_FILE = 'app_main.cpp';
+// specs/krate-demo-phase12 plan §3.3: only the bridge names the plugin side's host adapter.
+const PRESENTATION_BRIDGE_FILES = new Set(['presentation_bridge.h', 'presentation_bridge.cpp']);
 
 // FR-124's list. The std names match exactly (std::condition_variable never matches std::condition_variable_any); the
 // Win32 SRW / condition-variable / wait names match as prefixes, since the functions are AcquireSRWLockExclusive /
@@ -183,6 +185,7 @@ function scanHostSources(root) {
     }
     for (const { name, re } of INJECTION_NAMES) report('FR-088 input injection', name, re);
     if (base !== PLATFORM_FILE) report(`PD2 IPlatform outside ${PLATFORM_FILE}`, 'IPlatform', /\bIPlatform\b/);
+    if (!PRESENTATION_BRIDGE_FILES.has(base)) report('phase 12 adapter boundary outside presentation_bridge.{h,cpp}', 'PresentationHostAdapter', /\bPresentationHostAdapter\b/);
   }
   return hits;
 }
@@ -226,10 +229,10 @@ function assertNoHit(file, line) {
 // ---------------------------------------------------------------------------------------------------------------------
 // The real tree
 
-test('1: the host sources exist and name the wrapper and audio-loop files of PD10 and PD2', () => {
+test('1: the host sources exist and name the wrapper, audio-loop and bridge files of PD10, PD2 and phase 12', () => {
   const files = walk(path.join(HOST_ROOT, 'src')).map((f) => path.basename(f));
   assert.ok(files.length >= 20, `expected the host sources under ${path.join(HOST_ROOT, 'src')}, found ${files.length}`);
-  for (const name of [...SYNC_WRAPPER_FILES, UI_CALL_WRAPPER_FILE, PLATFORM_FILE, ...AUDIO_LOOP_FILES]) {
+  for (const name of [...SYNC_WRAPPER_FILES, UI_CALL_WRAPPER_FILE, PLATFORM_FILE, ...AUDIO_LOOP_FILES, ...PRESENTATION_BRIDGE_FILES]) {
     assert.ok(files.includes(name), `src/${name} is missing: a rename would let a rule pass vacuously`);
   }
 });
@@ -372,4 +375,12 @@ test('8: self-test, IPlatform only in app_main.cpp (PD2)', () => {
   assertOneHit('editor_window.h', 'using SeededPlatform = Steinberg::Vst::EditorHost::IPlatform;', `PD2 IPlatform outside ${PLATFORM_FILE}`, 'IPlatform');
   assertNoHit(PLATFORM_FILE, line);
   assertNoHit('host_app.cpp', `// ${line}`);
+});
+
+test('9: self-test, PresentationHostAdapter only in presentation_bridge.{h,cpp} (specs/krate-demo-phase12 plan §3.3)', () => {
+  const line = 'static void seeded(Krate::Plugins::Presentation::PresentationHostAdapter& adapter) { (void)adapter; }';
+  assertOneHit('host_methods.cpp', line, 'phase 12 adapter boundary outside presentation_bridge.{h,cpp}', 'PresentationHostAdapter');
+  for (const file of PRESENTATION_BRIDGE_FILES) assertNoHit(file, line);
+  assertNoHit('host_methods.cpp', `// ${line}`);
+  assertNoHit('host_methods.cpp', `/* ${line} */`);
 });

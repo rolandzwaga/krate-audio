@@ -1,0 +1,21 @@
+{
+  "$target": "notification",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "method": "presentation.events",
+  "params": {
+    "events": [
+      {
+        "type": "selected_tab_changed",
+        "sequence": 2,
+        "elementId": "main.filter_tab",
+        "state": {
+          "selected": true,
+          "visible": true,
+          "available": true
+        }
+      }
+    ],
+    "dropped": 12
+  }
+}

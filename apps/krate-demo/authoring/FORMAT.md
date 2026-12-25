@@ -19,8 +19,18 @@ and `1` (Square); the discrete `osc.octave` with 301 steps `k / 300`; the enumer
 `page.main` and `page.filter`; the features `feature.filter` (related parameters `filter.cutoff` and
 `filter.resonance`) and `feature.oscillator` (`osc.wave` and `osc.octave`); the scenario hint `hint.filter_sweep`;
 and the patterns `pattern.chord_stab` (a three-note chord from 0 to 800 ms) and `pattern.low_pulse` (two notes, the
-last released at 900 ms). Every block introduced as an example is a complete file that the checker accepts with no
-error against that catalog.
+last released at 900 ms).
+
+Its editor has the elements below. `page.main` and `main.filter_tab` are selected and `env.envelope_panel` is collapsed
+when a segment starts. The one highlight style is `demo_focus`, and at most 2 highlights may show at once.
+
+- `page.main` and `page.filter`: the tabs of the two pages.
+- On the main page: the popup `osc.wave_popup`; the panel `env.envelope_panel` with `env.attack_control` in it; and the
+  scroll container `main.voice_scroll` with the region `main.voice_region` in it.
+- On the filter page: the tab `main.filter_tab`, on it `filter.cutoff_control`, and that control's tooltip,
+  `filter.cutoff_control.tooltip`.
+
+Every block introduced as an example is a complete file that the checker accepts with no error against that catalog.
 
 ## Encoding
 
@@ -122,9 +132,9 @@ of an array; `[<type>]` is the item form an action's `type` selects (`segments[]
 every presentation action that names an element and `elementless` the two that name none); `.*` is any value of a map.
 Every object is closed: a member not listed here is an error. **Required** is `yes` when the member must be present
 in its object (or in its action form), `no` when it may be left out. **Names from** says where a valid name comes from:
-a list of the plugin's `catalog.json`, the plugin's presentation schema, or the demo ID grammar (lowercase letters and
-digits, starting with a letter, words joined by single `_` or `-`, at most 48 characters, never a Windows device name
-such as `con`, `aux` or `nul`).
+a list of the plugin's `catalog.json`, or the demo ID grammar (lowercase letters and digits, starting with a letter,
+words joined by single `_` or `-`, at most 48 characters, never a Windows device name such as `con`, `aux` or `nul`).
+The catalog's `elements` and `highlightStyles` are those of the plugin's presentation schema.
 
 | Path | Type | Required | Allowed | Names from |
 |---|---|---|---|---|
@@ -148,6 +158,10 @@ such as `con`, `aux` or `nul`).
 | `segments[].entry.parameters` | array of objects | no | applied in listed order, after `presetId` | - |
 | `segments[].entry.parameters[].parameterId` | string | yes | a parameter that is not read-only | `catalog.json` `parameters` |
 | `segments[].entry.parameters[].value` | number | yes | 0 to 1 (normalized); on a stepped parameter, one step's value within 0.000001 | - |
+| `segments[].entry.pageId` | string | no | a page of the catalog that has a tab; absent means the default tabs | `catalog.json` `pages` |
+| `segments[].entry.panels` | array of objects | no | 1 to 64 items; a panel not listed starts as the catalog says | - |
+| `segments[].entry.panels[].elementId` | string | yes | a panel or section on the start page, each listed once; it must allow `expand` (for `true`) or `collapse` (for `false`) | `catalog.json` `elements` |
+| `segments[].entry.panels[].expanded` | boolean | yes | `true` or `false` | - |
 | `segments[].actions` | array of action objects | yes | 1 to 512 items, run in file order; `type` selects the form | - |
 | `segments[].actions[set_parameter].type` | string | yes | `set_parameter` | - |
 | `segments[].actions[set_parameter].parameterId` | string | yes | a parameter that is not read-only | `catalog.json` `parameters` |
@@ -188,13 +202,13 @@ such as `con`, `aux` or `nul`).
 | `segments[].actions[midi:play_pattern].patternId` | string | yes | a pattern of the catalog | `catalog.json` `patterns` |
 | `segments[].actions[load_preset].type` | string | yes | `load_preset` | - |
 | `segments[].actions[load_preset].presetId` | string | yes | a preset of the catalog | `catalog.json` `presets` |
-| `segments[].actions[select_page].type` | string | yes | `select_page` (refused by the current host, which cannot select a page) | - |
-| `segments[].actions[select_page].pageId` | string | yes | a page of the catalog | `catalog.json` `pages` |
+| `segments[].actions[select_page].type` | string | yes | `select_page` | - |
+| `segments[].actions[select_page].pageId` | string | yes | a page of the catalog that has a tab | `catalog.json` `pages` |
 | `segments[].actions[presentation:element].type` | string | yes | `presentation` | - |
 | `segments[].actions[presentation:element].action` | string | yes | `select`, `open`, `close`, `expand`, `collapse`, `highlight`, `clear_highlight`, `show_tooltip`, `hide_tooltip` or `scroll_to`; the element must allow it | - |
-| `segments[].actions[presentation:element].elementId` | string | yes | an element of the plugin's presentation schema | the plugin's presentation schema (`elements[].id`) |
+| `segments[].actions[presentation:element].elementId` | string | yes | an element of the catalog that shows at that point | `catalog.json` `elements` |
 | `segments[].actions[presentation:element].arguments` | object | no | only on `highlight` | - |
-| `segments[].actions[presentation:element].arguments.style` | string | no | one of the presentation schema's highlight styles | the plugin's presentation schema (`highlightStyles`) |
+| `segments[].actions[presentation:element].arguments.style` | string | no | one of the highlight styles of the catalog | `catalog.json` `highlightStyles` |
 | `segments[].actions[presentation:element].arguments.durationMs` | integer | no | 1 to 600000 | - |
 | `segments[].actions[presentation:elementless].type` | string | yes | `presentation` | - |
 | `segments[].actions[presentation:elementless].action` | string | yes | `clear_all_highlights` or `reset_presentation_state` | - |
@@ -572,34 +586,563 @@ and no ramp or sweep may still run when it happens.
 
 ### select_page
 
-Shows a page of the catalog. The current host cannot select a page, so every `select_page` is refused as
-`action_not_supported` (see its illustration under Report illustrations); its `pageId` is still checked against the
-catalog (`unknown_page`). Do not use it yet: show the page's controls with narration and a shot description instead.
-Its form, for reference:
+Shows a page of the catalog. A page is shown by its tab, the element with the same ID; a page without such a tab cannot
+be selected (`action_not_supported`). `select_page` also selects every tab above the page's own tab, so it works
+from any page. That is the difference from the `presentation` action `select`, which selects one tab and needs the
+page that holds it to show already. It must complete: put a `wait` of at least `settleMs` after it. To start a segment
+on a page without showing the change, use `entry.pageId` instead.
 
+<!-- example -->
 ```json
-{ "type": "select_page", "pageId": "page.filter" }
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "The filter page",
+  "targetDurationMs": 2500,
+  "segments": [
+    {
+      "id": "filter_page",
+      "title": "Filter page",
+      "purpose": "Go to the filter page and point at the cutoff control.",
+      "documentationReferences": [{ "catalog": "page.filter" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "select_page", "pageId": "page.filter" },
+        { "type": "wait", "durationMs": 300 },
+        { "type": "presentation", "action": "highlight", "elementId": "filter.cutoff_control" },
+        { "type": "wait", "durationMs": 2200 }
+      ],
+      "narrationSegmentId": "filter_page_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "filter_page_voice",
+      "demoSegmentId": "filter_page",
+      "text": "The filter page holds the cutoff control.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "page.filter" }]
+    }
+  ]
+}
 ```
 
 ### presentation
 
-Changes what the plugin's editor shows: selects, opens, closes, expands, collapses or scrolls to an element, highlights
-it or clears its highlight, shows or hides its tooltip (the element form, with `elementId`), or clears every highlight
-or resets the editor's presentation state (the element-less form). A presentation action is checked against the
-plugin's presentation schema: `elementId` must name one of its elements, the action must be one that element allows,
-and only `highlight` takes `arguments` (a `style` from the schema's highlight styles and a `durationMs`). A highlight
-that is showing where the program adds time for the narration lasts longer by that time (see Capture markers and
-narration). When the authoring pack carries no presentation schema, every `presentation` action is refused as
-`presentation_unavailable` (see its illustration under Report illustrations), so leave them out. `highlight`,
-`clear_highlight` and `clear_all_highlights` run alongside the next actions; every other presentation action must
-complete, with a `wait` of at least `settleMs` after it. The two forms:
+Changes what the plugin's editor shows. It never changes the sound. Ten actions name an element (the element form, with
+`elementId`): `select`, `open`, `close`, `expand`, `collapse`, `highlight`, `clear_highlight`, `show_tooltip`,
+`hide_tooltip` and `scroll_to`. Two name none (the element-less form): `clear_all_highlights` and
+`reset_presentation_state`. The elements, and the actions each one allows, are the catalog's `elements`:
+`elementId` must name one of them (`unknown_element`), the action must be one that element allows
+(`unsupported_action`), and only `highlight` takes `arguments` (`invalid_action_arguments`). When the catalog lists no
+element, every `presentation` action is refused as `presentation_unavailable` (see its illustration under Report
+illustrations), so leave them out.
 
+**The element must show.** The checker follows the editor from the segment's start through its actions, and refuses an
+action on an element that does not show at that point (`element_unavailable`): one on a tab that is not selected, or
+one in a collapsed panel or section. Select the tab or expand the panel first, or start the segment that way with its
+`entry`. A tab itself can be selected as soon as the element that holds it shows.
+
+**Counting highlights.** At most `maxHighlights` of the catalog may show at once (`too_many_highlights`). A highlight
+counts from its start until a `clear_highlight` of its element, a `clear_all_highlights`, a
+`reset_presentation_state` or a change of tab that hides it. One with a `durationMs` counts until `settleMs` after
+its end, because it is drawn a little after its cursor time. A second highlight of the same element replaces the first.
+Collapsing a panel ends no highlight.
+
+`highlight`, `clear_highlight` and `clear_all_highlights` run alongside the next actions; every other presentation
+action must complete, with a `wait` of at least `settleMs` after it.
+
+#### select
+
+Selects a tab, and with it whatever the tab shows. The element that holds the tab must show. When it may not, use
+`select_page`.
+
+<!-- example -->
 ```json
-{ "type": "presentation", "action": "highlight", "elementId": "filter.cutoff_control", "arguments": { "style": "demo_focus", "durationMs": 2000 } }
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "The filter tab",
+  "targetDurationMs": 2500,
+  "segments": [
+    {
+      "id": "filter_tab",
+      "title": "Filter tab",
+      "purpose": "Select the tab of the filter page.",
+      "documentationReferences": [{ "catalog": "page.filter" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "presentation", "action": "select", "elementId": "page.filter" },
+        { "type": "wait", "durationMs": 300 },
+        { "type": "presentation", "action": "highlight", "elementId": "filter.cutoff_control" },
+        { "type": "wait", "durationMs": 2200 }
+      ],
+      "narrationSegmentId": "filter_tab_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "filter_tab_voice",
+      "demoSegmentId": "filter_tab",
+      "text": "This tab shows the filter.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "page.filter" }]
+    }
+  ]
+}
 ```
 
+#### open
+
+Opens a popup, such as a menu or a list. On a panel it does what `expand` does.
+
+<!-- example -->
 ```json
-{ "type": "presentation", "action": "clear_all_highlights" }
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "The wave list",
+  "targetDurationMs": 2500,
+  "segments": [
+    {
+      "id": "wave_list",
+      "title": "Wave list",
+      "purpose": "Open the list of waveforms.",
+      "documentationReferences": [{ "catalog": "osc.wave" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "presentation", "action": "open", "elementId": "osc.wave_popup" },
+        { "type": "wait", "durationMs": 2500 }
+      ],
+      "narrationSegmentId": "wave_list_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "wave_list_voice",
+      "demoSegmentId": "wave_list",
+      "text": "The wave list holds the four waveforms.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "osc.wave" }]
+    }
+  ]
+}
+```
+
+#### close
+
+Closes a popup. On a panel it does what `collapse` does. Popups are also closed before each segment starts.
+
+<!-- example -->
+```json
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "Choosing a wave",
+  "targetDurationMs": 4800,
+  "segments": [
+    {
+      "id": "choose_wave",
+      "title": "Choose a wave",
+      "purpose": "Open the list of waveforms, close it and play the square wave.",
+      "documentationReferences": [{ "catalog": "osc.wave" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "presentation", "action": "open", "elementId": "osc.wave_popup" },
+        { "type": "wait", "durationMs": 1500 },
+        { "type": "presentation", "action": "close", "elementId": "osc.wave_popup" },
+        { "type": "wait", "durationMs": 300 },
+        { "type": "set_parameter", "parameterId": "osc.wave", "value": 1 },
+        { "type": "midi", "action": "play_note", "note": 48, "velocity": 100, "durationMs": 1000 },
+        { "type": "wait", "durationMs": 3000 }
+      ],
+      "narrationSegmentId": "choose_wave_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "choose_wave_voice",
+      "demoSegmentId": "choose_wave",
+      "text": "Pick a wave from the list. This is the square.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "osc.wave" }]
+    }
+  ]
+}
+```
+
+#### expand
+
+Expands a panel or section, so the elements in it show.
+
+<!-- example -->
+```json
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "The envelope panel",
+  "targetDurationMs": 2500,
+  "segments": [
+    {
+      "id": "envelope",
+      "title": "Envelope",
+      "purpose": "Expand the envelope panel and point at the attack control.",
+      "documentationReferences": [{ "catalog": "env.attack" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "presentation", "action": "expand", "elementId": "env.envelope_panel" },
+        { "type": "wait", "durationMs": 300 },
+        { "type": "presentation", "action": "highlight", "elementId": "env.attack_control" },
+        { "type": "wait", "durationMs": 2200 }
+      ],
+      "narrationSegmentId": "envelope_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "envelope_voice",
+      "demoSegmentId": "envelope",
+      "text": "The envelope panel holds the attack control.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "env.attack" }]
+    }
+  ]
+}
+```
+
+#### collapse
+
+Collapses a panel or section. The elements in it do not show until it is expanded again. This segment starts with the
+panel already expanded, through its `entry`:
+
+<!-- example -->
+```json
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "Closing the envelope panel",
+  "targetDurationMs": 2500,
+  "segments": [
+    {
+      "id": "envelope_away",
+      "title": "Envelope away",
+      "purpose": "Show the open envelope panel, then collapse it.",
+      "documentationReferences": [{ "catalog": "env.attack" }],
+      "startTimeMs": 0,
+      "entry": { "panels": [{ "elementId": "env.envelope_panel", "expanded": true }] },
+      "actions": [
+        { "type": "wait", "durationMs": 1500 },
+        { "type": "presentation", "action": "collapse", "elementId": "env.envelope_panel" },
+        { "type": "wait", "durationMs": 1000 }
+      ],
+      "narrationSegmentId": "envelope_away_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "envelope_away_voice",
+      "demoSegmentId": "envelope_away",
+      "text": "Collapse the envelope panel when you are done.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "env.attack" }]
+    }
+  ]
+}
+```
+
+#### highlight
+
+Highlights an element, in a `style` of the catalog's `highlightStyles` when one is given. With a `durationMs` it ends
+by itself; without one it stays until it is cleared. A highlight that is showing where the program adds time for the
+narration lasts longer by that time (see Capture markers and narration). Highlight a control while its parameter
+changes:
+
+<!-- example -->
+```json
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "The cutoff control",
+  "targetDurationMs": 4000,
+  "segments": [
+    {
+      "id": "cutoff_control",
+      "title": "Cutoff control",
+      "purpose": "Highlight the cutoff control while the cutoff rises.",
+      "documentationReferences": [{ "catalog": "filter.cutoff" }],
+      "startTimeMs": 0,
+      "entry": { "pageId": "page.filter" },
+      "actions": [
+        { "type": "presentation", "action": "highlight", "elementId": "filter.cutoff_control", "arguments": { "style": "demo_focus", "durationMs": 2000 } },
+        { "type": "midi", "action": "play_note", "note": 48, "velocity": 100, "durationMs": 2000 },
+        { "type": "set_parameter", "parameterId": "filter.cutoff", "value": 0.9, "rampDurationMs": 1500 },
+        { "type": "wait", "durationMs": 4000 }
+      ],
+      "narrationSegmentId": "cutoff_control_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "cutoff_control_voice",
+      "demoSegmentId": "cutoff_control",
+      "text": "Raise the cutoff and the sound gets brighter.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "filter.cutoff" }]
+    }
+  ]
+}
+```
+
+#### clear_highlight
+
+Ends the highlight of one element. The others stay.
+
+<!-- example -->
+```json
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "One highlight at a time",
+  "targetDurationMs": 2500,
+  "segments": [
+    {
+      "id": "one_by_one",
+      "title": "One by one",
+      "purpose": "Point at the wave list, then at the voice settings.",
+      "documentationReferences": [{ "catalog": "osc.wave" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "presentation", "action": "highlight", "elementId": "osc.wave_popup" },
+        { "type": "wait", "durationMs": 1200 },
+        { "type": "presentation", "action": "clear_highlight", "elementId": "osc.wave_popup" },
+        { "type": "presentation", "action": "highlight", "elementId": "main.voice_scroll" },
+        { "type": "wait", "durationMs": 1300 }
+      ],
+      "narrationSegmentId": "one_by_one_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "one_by_one_voice",
+      "demoSegmentId": "one_by_one",
+      "text": "First the wave, then the voice settings.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "osc.wave" }]
+    }
+  ]
+}
+```
+
+#### show_tooltip
+
+Shows an element's tooltip. The tooltip is an element of its own.
+
+<!-- example -->
+```json
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "The cutoff help",
+  "targetDurationMs": 2500,
+  "segments": [
+    {
+      "id": "cutoff_help",
+      "title": "Cutoff help",
+      "purpose": "Show the help text of the cutoff control.",
+      "documentationReferences": [{ "catalog": "filter.cutoff" }],
+      "startTimeMs": 0,
+      "entry": { "pageId": "page.filter" },
+      "actions": [
+        { "type": "presentation", "action": "show_tooltip", "elementId": "filter.cutoff_control.tooltip" },
+        { "type": "wait", "durationMs": 2500 }
+      ],
+      "narrationSegmentId": "cutoff_help_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "cutoff_help_voice",
+      "demoSegmentId": "cutoff_help",
+      "text": "The tooltip says what the cutoff does.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "filter.cutoff" }]
+    }
+  ]
+}
+```
+
+#### hide_tooltip
+
+Hides a tooltip that `show_tooltip` showed.
+
+<!-- example -->
+```json
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "The cutoff help, briefly",
+  "targetDurationMs": 2500,
+  "segments": [
+    {
+      "id": "cutoff_help_brief",
+      "title": "Cutoff help, briefly",
+      "purpose": "Show the help text of the cutoff control and hide it again.",
+      "documentationReferences": [{ "catalog": "filter.cutoff" }],
+      "startTimeMs": 0,
+      "entry": { "pageId": "page.filter" },
+      "actions": [
+        { "type": "presentation", "action": "show_tooltip", "elementId": "filter.cutoff_control.tooltip" },
+        { "type": "wait", "durationMs": 1500 },
+        { "type": "presentation", "action": "hide_tooltip", "elementId": "filter.cutoff_control.tooltip" },
+        { "type": "wait", "durationMs": 1000 }
+      ],
+      "narrationSegmentId": "cutoff_help_brief_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "cutoff_help_brief_voice",
+      "demoSegmentId": "cutoff_help_brief",
+      "text": "Hold the pointer over a control to read its help.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "filter.cutoff" }]
+    }
+  ]
+}
+```
+
+#### scroll_to
+
+Scrolls to an element inside a scroll container. Scroll to such an element before you highlight it, and `wait` at least
+`settleMs` between the two: a highlight that nobody can see fails the take when it is recorded. The checker cannot see
+how far a container is scrolled, so it does not find this mistake for you.
+
+<!-- example -->
+```json
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "The voice settings",
+  "targetDurationMs": 2500,
+  "segments": [
+    {
+      "id": "voice_settings",
+      "title": "Voice settings",
+      "purpose": "Scroll to the voice settings and point at them.",
+      "documentationReferences": [{ "catalog": "voice.mode" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "presentation", "action": "scroll_to", "elementId": "main.voice_region" },
+        { "type": "wait", "durationMs": 300 },
+        { "type": "presentation", "action": "highlight", "elementId": "main.voice_region" },
+        { "type": "wait", "durationMs": 2200 }
+      ],
+      "narrationSegmentId": "voice_settings_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "voice_settings_voice",
+      "demoSegmentId": "voice_settings",
+      "text": "Further down are the voice settings.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "voice.mode" }]
+    }
+  ]
+}
+```
+
+#### clear_all_highlights
+
+Ends every highlight at once. A plugin that shows no highlights does not take it (`unsupported_action`).
+
+<!-- example -->
+```json
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "Two controls",
+  "targetDurationMs": 2500,
+  "segments": [
+    {
+      "id": "two_controls",
+      "title": "Two controls",
+      "purpose": "Point at two parts of the main page, then remove both highlights.",
+      "documentationReferences": [{ "catalog": "osc.wave" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "presentation", "action": "highlight", "elementId": "osc.wave_popup" },
+        { "type": "presentation", "action": "highlight", "elementId": "main.voice_scroll" },
+        { "type": "wait", "durationMs": 1500 },
+        { "type": "presentation", "action": "clear_all_highlights" },
+        { "type": "wait", "durationMs": 1000 }
+      ],
+      "narrationSegmentId": "two_controls_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "two_controls_voice",
+      "demoSegmentId": "two_controls",
+      "text": "The wave and the voice settings share the main page.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "osc.wave" }]
+    }
+  ]
+}
+```
+
+#### reset_presentation_state
+
+Brings the editor back to how a segment without an `entry` starts: the default tabs and panels, and no popup, tooltip
+or highlight. It also undoes `entry.pageId` and `entry.panels`. No parameter changes.
+
+<!-- example -->
+```json
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "Back to the start",
+  "targetDurationMs": 2500,
+  "segments": [
+    {
+      "id": "back",
+      "title": "Back to the start",
+      "purpose": "Show the filter page, then bring the editor back to its start.",
+      "documentationReferences": [{ "catalog": "page.main" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "select_page", "pageId": "page.filter" },
+        { "type": "wait", "durationMs": 1500 },
+        { "type": "presentation", "action": "reset_presentation_state" },
+        { "type": "wait", "durationMs": 1000 }
+      ],
+      "narrationSegmentId": "back_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "back_voice",
+      "demoSegmentId": "back",
+      "text": "From the filter page, back to the main page.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "page.main" }]
+    }
+  ]
+}
 ```
 
 ### capture_marker
@@ -661,11 +1204,29 @@ segment, actions carry no time of their own: an action happens at the segment's 
 - **fixed**: placed on its exact sample by the host's schedule; it moves only with time added for the narration (see
   Capture markers and narration).
 - **must_complete**: must finish before the next fixed-time or must-complete action, which therefore comes at least
-  `settleMs` later (see Waits and settling). At run time, one that has not finished by then is a failed action.
-- **concurrent**: runs alongside the next actions and needs no settle time.
+  `settleMs` later (see Waits and settling). At run time, one that has not finished by then is a failed action, also
+  when no action follows it.
+- **concurrent**: runs alongside the next actions and needs no settle time. It starts at its cursor time or, when a
+  must-complete action before it has not finished, as soon as that one has. It is a failed action when it has not
+  finished within `settleMs` of its start.
 - **delayable**: takes effect at the later of its cursor time and the completion of the must-complete action before
   it. It changes no sound, so a delay is harmless.
 - **none**: `wait` only moves the cursor.
+
+Three more things follow at run time. A `reset_presentation_state` waits until every concurrent action before it has
+finished; it still has only `settleMs` from its cursor time. An action at the very end of a segment is waited for, so
+the recording may run up to `settleMs` and a little more past the segment's end; no `wait` is needed for that. And the
+plugin's answer is not enough for a must-complete presentation action or a `select_page`: it has completed when the
+editor then also shows its result.
+
+- `select`: the tab is selected. `select_page`: the page's tab and every tab above it are selected.
+- `open` and `close`: the popup is open, or closed. On a panel: as `expand` and `collapse`.
+- `expand` and `collapse`: the panel or section is expanded, or collapsed.
+- `show_tooltip` and `hide_tooltip`: the tooltip shows, or no longer shows.
+- `scroll_to`: the element shows.
+- `reset_presentation_state`: the default tabs and panels show, and no highlight, popup or tooltip.
+
+A concurrent action has completed when the plugin says so. A highlight that a later action removes has still completed.
 
 **Same time.** Actions with no `wait` between them share one cursor time, and the parameter and MIDI actions among
 them start on the same sample. Among the parameter actions (`set_parameter`, `sweep_parameter` and an entry's parameters) file order holds on that sample, and
@@ -693,7 +1254,13 @@ any parameter still running when one of the three happens is refused (`transitio
 over from the segment before it. A segment's optional `entry` is applied after that reset, off camera and before the
 segment's first action: first its `presetId`, then its `parameters` in listed order. Use `entry` to start a segment
 from a preset or from set values without showing the change. Entry values are not recorded and do not count as
-changes for `too_many_simultaneous_changes`.
+changes for `too_many_simultaneous_changes`. The editor is prepared too: `entry.pageId` names the page it shows, with
+every tab above it, and then `entry.panels` says which panels and sections are expanded. What they leave out starts as
+the catalog marks it: a tab with `default.selected` is selected, and a panel or section is expanded only with
+`default.expanded`. A panel or section that allows neither `expand` nor `collapse` cannot collapse: what is inside it
+shows. Every member of `entry.panels` must be on the page the segment starts with, the default page or
+the one of `entry.pageId` (`element_unavailable`), and may be named once (`duplicate_id`). Expand a panel on another
+page with an action, after the page shows.
 
 ### Timestamps relative to segment start
 
@@ -745,12 +1312,14 @@ A must-complete action needs time to finish: the first later fixed-time or must-
 comes at least `settleMs` after it (`settle_too_short`). The rule compares cursor times. A `wait` is not an action for
 it (it only moves the cursor), and a `capture_marker` or a concurrent action is exempt. So `load_preset`, `wait` of
 300, `play_note` is accepted; `load_preset`, `wait` of 299, `play_note` is refused; and `load_preset` followed at once
-by a `highlight` is accepted.
+by a `highlight` is accepted. The checker also accepts a `reset_presentation_state` right after a `highlight`, but the
+reset then waits for the highlight to finish, so put a `wait` between the two.
 
 ### Failed actions
 
-The checker checks everything it can before the run, but an action can still fail when the demo is replayed, for
-example a preset that has not finished loading within `settleMs`. Then:
+The checker checks everything it can before the run, but an action can still fail when the demo is replayed: a preset
+has not finished loading within `settleMs`, or a `presentation` or `select_page` action is refused by the plugin,
+completes too late, or completes without the editor showing its result. Then:
 
 - the segment stops at the failed action, and its later actions do not run;
 - every note is released and the editor's presentation state is reset;
@@ -759,13 +1328,32 @@ example a preset that has not finished loading within `settleMs`. Then:
 - the run ends as failed, and its result names each failed action by its JSON Pointer path with the rule
   `action_failed`, in the same form as a checker finding.
 
-A segment can also fail before its first action, when its entry state cannot be reached: the plugin's default state
-is not recreated, or the plugin refuses the entry's `presetId` or one of its `parameters`. A segment whose entry state
-cannot be reached runs no action and has no recording, and the later segments still run. The run ends as failed, and
+A segment can also fail before its first action, when its entry state cannot be reached:
+
+- the plugin's default state is not recreated, or the plugin refuses the entry's `presetId` or one of its `parameters`;
+- the editor's presentation schema or its present state cannot be read, or the schema is not the one the file was
+  checked against;
+- the highlights are not cleared, or the popups are not closed;
+- the page of `entry.pageId` or a member of `entry.panels` is not reached;
+- the last check before the recording finds the editor in another state than the entry asks for.
+
+A segment whose entry state cannot be reached runs no action and has no recording, and the later segments still run. The run ends as failed, and
 its result names the segment, or the refused entry member, by its JSON Pointer path with the rule
 `entry_state_failed`, which also happens only at run time and is not in the rules table either.
 
 `action_failed` happens only at run time: the checker never reports it, so it is not in the rules table.
+
+A failure of the editor, under either rule, also carries an error code of the plugin's presentation interface, which
+says what went wrong. When the plugin refused the request, it is the plugin's own code. When the plugin did not refuse
+but the result did not come as it must, the code is `action_execution_failed`, with one of four reasons:
+
+- `completed_late`: it was not finished in time. Give it more room: a longer `wait` before the action, or fewer
+  changes at the same moment.
+- `issued_late`: it could not start in time, because what comes before it took too long. Put a `wait` before it.
+- `state_disagrees`: the plugin said it was done, but the editor does not show the result.
+- `transport_failed`: the plugin gave no readable answer.
+
+After the last two, replay the file once more; when it fails again at the same place, leave the action out.
 
 ### Capture markers and narration
 
@@ -826,13 +1414,15 @@ demo is recorded.
 | `not_a_step_value` | error | The value of a discrete, enumerated or boolean parameter is not within 1e-6 of one of its steps. | Use one of the step values `allowed` lists, written as the normalized number (a step's name is not accepted). |
 | `ramp_on_stepped_parameter` | error | A ramp or sweep targets a discrete, enumerated or boolean parameter. | Set the parameter instantly to one of its step values: ramps and sweeps apply to continuous parameters only. |
 | `unknown_preset` | error | A `presetId` (in a segment's `entry` or a `load_preset` action) names no preset of the catalog. | Use a preset ID from the catalog; `allowed` lists the nearest ones. |
-| `unknown_page` | error | A `select_page` action's `pageId` names no page of the catalog. | Use a page ID from the catalog; `allowed` lists the nearest ones. |
-| `action_not_supported` | error | The host cannot perform this action type, for example `select_page`, for which the host has no method yet. | Remove the action, or reach the same result with an action type the host supports. |
+| `unknown_page` | error | A `pageId` (in a segment's `entry` or a `select_page` action) names no page of the catalog. | Use a page ID from the catalog; `allowed` lists the nearest ones. |
+| `action_not_supported` | error | A `pageId` (in a segment's `entry` or a `select_page` action) names a page that no tab of the plugin's presentation schema shows. | Use a page `allowed` lists, or remove the `pageId` or the action: this page cannot be selected. |
 | `midi_type_not_supported` | error | An event of `play_events` or of a pattern is a `controlChange` or `pitchBend`; the host sends `noteOn` and `noteOff` only. | Use only `noteOn` and `noteOff` events; make the change with a parameter action instead. |
-| `presentation_unavailable` | error | A `presentation` action is used, but no presentation schema of API version 1 for this plugin is available to check it against. | Remove the presentation actions, or use them only when the authoring pack includes the plugin's presentation schema. |
-| `unknown_element` | error | A presentation action's `elementId` names no element of the plugin's presentation schema. | Use an element ID from the presentation schema; `allowed` lists the nearest ones. |
-| `unsupported_action` | error | The presentation action is not one of the actions its element allows. | Use an action the element allows (`allowed` lists them), or target another element. |
+| `presentation_unavailable` | error | A `presentation` or `select_page` action, or a segment's `entry.pageId` or `entry.panels`, is used, but no presentation schema of API version 1 for this plugin is available to check it against: the catalog lists no `elements`. | The snapshot has no presentation schema: it was made before Krate Demo stored one, or the plugin build has no Presentation API. Run `krate-demo metadata` again with a build that has it, or remove the presentation actions. |
+| `unknown_element` | error | An `elementId` (in a presentation action or a member of a segment's `entry.panels`) names no element of the plugin's presentation schema. | Use an element ID from the presentation schema; `allowed` lists the nearest ones. |
+| `unsupported_action` | error | The presentation action is not one of the actions its element allows; a member of `entry.panels` needs an element that allows `expand` or `collapse`; or `clear_all_highlights` is used with a plugin that shows no highlights. | Use an action the element allows (`allowed` lists them), or target another element. |
 | `invalid_action_arguments` | error | A presentation action carries `arguments` it does not take: only `highlight` takes them, a `style` from the schema's highlight styles and a `durationMs` from 1 to 600000. | Remove `arguments`, or give `highlight` a `style` from the schema's highlight styles and a `durationMs` in range. |
+| `element_unavailable` | error | The element does not show at that point of the segment: a tab above it is not selected, or a panel around it is collapsed. | Select the tab or expand the panel `allowed` names in an earlier action, or start the segment with it (`entry.pageId`, `entry.panels`). |
+| `too_many_highlights` | error | A `highlight` starts while as many other elements are highlighted as the plugin allows (`maxHighlights` of the catalog). A highlight with a `durationMs` counts until `settleMs` after its end. | Remove a highlight that `allowed` names first (`clear_highlight`, `clear_all_highlights`), or give it a `durationMs` that ends earlier. |
 | `midi_value_out_of_range` | error | A MIDI number is outside its range: note 0 to 127, velocity 1 to 127 (0 to 127 on a note-off), channel 0 to 15. | Bring the number into the range `allowed` states. |
 | `midi_events_out_of_order` | error | The `timeMs` values of one `play_events` list, or of a pattern, decrease. | Order the events by `timeMs`, never decreasing. |
 | `unmatched_note_off` | error | A `noteOff` has no earlier held `noteOn` of the same channel and note in the same action. | Remove the note-off, or add the matching note-on before it in the same action. |
@@ -855,7 +1445,7 @@ demo is recorded.
 | `unknown_narration_segment` | error | A segment's `narrationSegmentId` names no narration entry. | Set `narrationSegmentId` to the `id` of the segment's narration entry, or add that entry. |
 | `unknown_demo_segment` | error | A narration entry's `demoSegmentId`, or a shot's `segmentId`, names no segment. | Use the `id` of an existing segment. |
 | `narration_link_mismatch` | error | A segment and its narration entry do not name each other. | Link each segment to exactly one narration entry, and that entry's `demoSegmentId` back to the segment. |
-| `duplicate_id` | error | Two segments, or two narration entries, have the same ID, ignoring case. | Give each segment and each narration entry its own ID. |
+| `duplicate_id` | error | Two segments, or two narration entries, have the same ID, ignoring case; or two members of one `entry.panels` name the same element. | Give each segment and each narration entry its own ID. |
 | `unsafe_key` | error | A segment, narration or marker ID is a Windows reserved device name, such as `con`, `nul` or `com1`. | Choose another ID. |
 | `unknown_reference` | error | A `{ "catalog": ... }` reference names no entry of the catalog. | Reference an existing catalog ID, or cite the manual with a `{ "manual": ... }` anchor instead. |
 | `unknown_feature` | error | A segment's `featureIds` names no feature of the catalog. | Use a feature ID from the catalog; `allowed` lists the nearest ones. |
@@ -929,6 +1519,9 @@ true; then read the warnings and the review items. The report's members, and wha
 - `snapshot`: the catalog the file was checked against (`sha256`, `pluginId`, `pluginVersion`). If it is not the
   catalog you wrote from, get the current authoring pack.
 - `pluginBuild`: the plugin build the file is judged for (`pluginVersion`, `bundleSha256`).
+- `presentationSchema`: the presentation schema the elements were checked against (`pluginId`, `schemaRevision`,
+  `schemaGeneration`). Absent when there was none: then every action and entry member that needs the editor is refused
+  as `presentation_unavailable`.
 - `limits`: the Limits table.
 - `runConfiguration`: the sample rate, block size and channels the timeline was judged at.
 - `outline`: every segment with its `id`, `title`, `purpose`, `startTimeMs` and `durationMs`; every action with its
@@ -1254,9 +1847,9 @@ A segment ends only after the last release (`releaseAllowanceMs` after the note-
 }
 ```
 
-The current host cannot select a page:
+A page is named by its ID in the catalog, and this one is misspelled:
 
-<!-- illustration: action_not_supported -->
+<!-- illustration: unknown_page -->
 ```json
 {
   "schemaVersion": 1,
@@ -1272,7 +1865,7 @@ The current host cannot select a page:
       "documentationReferences": [{ "catalog": "page.filter" }],
       "startTimeMs": 0,
       "actions": [
-        { "type": "select_page", "pageId": "page.filter" },
+        { "type": "select_page", "pageId": "page.filtre" },
         { "type": "wait", "durationMs": 300 },
         { "type": "midi", "action": "play_note", "note": 48, "velocity": 100, "durationMs": 1000 },
         { "type": "wait", "durationMs": 3000 }

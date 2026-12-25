@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "profundum",
+  "pluginVersion": "1.1.3.1",
+  "title": "Select the Advanced page",
+  "targetDurationMs": 4000,
+  "segments": [
+    {
+      "id": "advanced_page",
+      "title": "The Advanced page",
+      "purpose": "Select the Advanced tab, which opens on its Sections tab, and point at Core Spectrum.",
+      "documentationReferences": [
+        {
+          "catalog": "page.advanced"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "select",
+          "elementId": "page.advanced"
+        },
+        {
+          "type": "wait",
+          "durationMs": 300
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "section.core_spectrum"
+        },
+        {
+          "type": "wait",
+          "durationMs": 3700
+        }
+      ],
+      "narrationSegmentId": "advanced_page_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "advanced_page_voice",
+      "demoSegmentId": "advanced_page",
+      "text": "The Advanced page opens on the Sections tab, with Core Spectrum on it.",
+      "estimatedDurationMs": 3500,
+      "references": [
+        {
+          "catalog": "page.advanced"
+        },
+        {
+          "catalog": "page.sections"
+        },
+        {
+          "manual": "core-spectrum"
+        }
+      ]
+    }
+  ]
+}

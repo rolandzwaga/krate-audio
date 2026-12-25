@@ -20,7 +20,9 @@ const EVIDENCE = 'specs/krate-demo-phase1/evidence';
 const FIXTURE = 'apps/krate-demo/fixture-plugin';
 const PRESENTATION = 'plugins/shared/src/presentation';
 const EVIDENCE3 = 'specs/krate-demo-phase3/evidence';
-const ALL_ROOTS = [PROBES, EVIDENCE, FIXTURE, PRESENTATION, EVIDENCE3];
+// Phase 12 (specs/krate-demo-phase12 FR-062, SC-023): its lane scripts and records.
+const EVIDENCE12 = 'specs/krate-demo-phase12/evidence';
+const ALL_ROOTS = [PROBES, EVIDENCE, FIXTURE, PRESENTATION, EVIDENCE3, EVIDENCE12];
 
 // The names of plan §3.8 "no-ai-no-network.mjs", in fragments.
 const PLAN_NAMES = ['@anthrop' + 'ic-ai', 'anthrop' + 'ic', 'open' + 'ai', '@modelcontext' + 'protocol',
@@ -200,13 +202,14 @@ test('the probes root scans .h and CMakeLists.txt', (t) => {
   assert.ok(caughtOn(hits, `${PROBES}/host-spike/src/a.h`, 2, 'url-non-local'));
 });
 
-test('ROOTS are the Phase 1 roots and the three Phase 3 roots of plan §6, with their file kinds', () => {
+test('ROOTS are the roots of Phases 1, 3 and 12, with their file kinds', () => {
   assert.deepEqual(ROOTS, [
     { root: PROBES, exts: ['.mjs', '.js', '.cpp', '.h', '.json', 'CMakeLists.txt'] },
     { root: EVIDENCE, exts: ['.js', '.mjs', '.json'] },
     { root: FIXTURE, exts: ['.cpp', '.h', '.mjs', 'CMakeLists.txt'] },
     { root: PRESENTATION, exts: ['.cpp', '.h'] },
     { root: EVIDENCE3, exts: ['.js', '.mjs', '.json'] },
+    { root: EVIDENCE12, exts: ['.js', '.mjs', '.json'] },
   ]);
 });
 
@@ -225,6 +228,8 @@ const NEW_ROOT_CAUGHT = [
     line: `set(U "${SCHEME_HTTPS}${FAR_HOST}")`, pattern: 'url-non-local' },
   { name: 'phase 3 evidence: a non-local host in a record', rel: `${EVIDENCE3}/records/r.json`,
     line: `{ "${HOST_KEY}": "192.168.` + '1.2" }', pattern: 'host-non-local' },
+  { name: 'phase 12 evidence: a model package import', rel: `${EVIDENCE12}/lane-x.mjs`,
+    line: `import sdk from '${MODEL_PACKAGE}';`, pattern: `name:${MODEL_PACKAGE}` },
 ];
 for (const c of NEW_ROOT_CAUGHT) {
   test(`new root: ${c.name} is caught`, (t) => {
@@ -248,8 +253,8 @@ for (const c of NEW_ROOT_CLEAN) {
   });
 }
 
-test('the self-test has a caught and a clean file in each Phase 3 root', () => {
-  for (const root of [FIXTURE, PRESENTATION, EVIDENCE3]) {
+test('the self-test has a caught and a clean file in each Phase 3 and Phase 12 root', () => {
+  for (const root of [FIXTURE, PRESENTATION, EVIDENCE3, EVIDENCE12]) {
     const own = ROOT_CASES.filter((c) => c.relPath.startsWith(`${root}/`));
     assert.ok(own.some((c) => c.expect !== null), `no caught root case in ${root}`);
     assert.ok(own.some((c) => c.expect === null), `no clean root case in ${root}`);
@@ -281,6 +286,12 @@ test('CLI: exits 1 and prints relPath:line: pattern on a hit, exits 0 on a clean
   assert.equal(good.status, 0, good.stdout + good.stderr);
 });
 
+test('CLI: prints one line per root, in the order of ROOTS', (t) => {
+  const r = spawnSync(process.execPath, [SCRIPT, '--repo', makeRepo(t, {})], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(r.stdout.split(/\r?\n/).filter((l) => l.startsWith('root: ')), ALL_ROOTS.map((root) => `root: ${root}`));
+});
+
 test('CLI: an unknown option is a usage error (exit 2)', () => {
   const r = spawnSync(process.execPath, [SCRIPT, '--bogus'], { encoding: 'utf8' });
   assert.equal(r.status, 2);
@@ -291,6 +302,6 @@ test('--self-test exits 0', () => {
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
-test('real tree scans clean (all five roots)', () => {
+test('real tree scans clean (every root)', () => {
   assert.deepEqual(scan({ repoRoot: REAL_REPO }), []);
 });

@@ -26,6 +26,15 @@
       "type": "object", "additionalProperties": false, "required": ["pluginVersion", "bundleSha256"],
       "properties": { "pluginVersion": { "type": "string", "minLength": 1 }, "bundleSha256": { "$ref": "#/$defs/sha256" } }
     },
+    "presentationSchema": {
+      "description": "The accepted presentation schema the file was checked against; absent when there was none (specs/krate-demo-phase12/spec.md FR-029). The bounds are those of contracts/presentation/common.schema.json.",
+      "type": "object", "additionalProperties": false, "required": ["pluginId", "schemaRevision", "schemaGeneration"],
+      "properties": {
+        "pluginId": { "type": "string", "minLength": 1 },
+        "schemaRevision": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "schemaGeneration": { "type": "integer", "minimum": 1, "maximum": 2147483647 }
+      }
+    },
     "limits": {
       "description": "DS15's limits, one integer per key of LIMITS (src/validator/limits.ts); tests/unit/validation-report-limits.test.ts keeps the two equal.",
       "type": "object", "additionalProperties": false,

@@ -1,0 +1,14 @@
+{
+  "$target": "error",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 1,
+  "error": {
+    "code": -32022,
+    "message": "presentation_transport_failed test",
+    "data": {
+      "name": "presentation_transport_failed",
+      "path": "/method"
+    }
+  }
+}

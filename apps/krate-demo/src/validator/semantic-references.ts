@@ -54,8 +54,10 @@ export function referenceFindings(input: FamilyInput): readonly Finding[] {
       if (valid(path)) resolve('unknown_feature', path, featureId, catalog.features.keys(), 'feature');
     });
     const entry: unknown = segment.entry;
-    if (isObject(entry) && valid(pointer('segments', i, 'entry', 'presetId'))) {
-      resolve('unknown_preset', pointer('segments', i, 'entry', 'presetId'), entry.presetId, catalog.presets, 'preset');
+    if (isObject(entry)) {
+      const at = (member: string): string => pointer('segments', i, 'entry', member);
+      if (valid(at('presetId'))) resolve('unknown_preset', at('presetId'), entry.presetId, catalog.presets, 'preset');
+      if (valid(at('pageId'))) resolve('unknown_page', at('pageId'), entry.pageId, catalog.pages, 'page');
     }
     arrayOf(segment.actions).forEach((action, j) => {
       if (!isObject(action) || !valid(pointer('segments', i, 'actions', j))) return;

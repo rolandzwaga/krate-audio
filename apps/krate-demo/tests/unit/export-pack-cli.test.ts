@@ -2,7 +2,8 @@
 // 3.9, PD8 and section 7.2 row `export-pack-cli.test.ts`; spec FR-001 to FR-003, FR-005, FR-006, FR-008, SC-001,
 // SC-005, SC-009, SC-010, SC-013). Projects come from `buildFixtureProject` with the example snapshot whose `build` is
 // the fixture's (plugin version 1.0.0), examples from a copy of the neutral tree with that `pluginVersion`, passed as
-// `deps.examplesRoot`. Every command runs in process with an in-memory `io` whose `cwd` is the temp root.
+// `deps.examplesRoot`. Every command runs in process with an in-memory `io` whose `cwd` is the temp root. The size of
+// catalog.json with and without its elements: specs/krate-demo-phase12/tasks.md T060, FR-033, FR-034.
 
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
@@ -39,6 +40,9 @@ const PACK_NAME = `${PLUGIN_ID}-authoring-pack`;
 const NEUTRAL = path.join(AUTHORING_EXAMPLES_DIR, PLUGIN_ID);
 const PACKAGE_DIR = fileURLToPath(new URL('../..', import.meta.url));
 const PROFUNDUM_SNAPSHOT_FILE = path.join(DEMO_FILES_DIR, 'profundum', 'plugin-metadata.json');
+
+const FIXTURE_SNAPSHOT_FILE = path.join(DEMO_FILES_DIR, 'fixture-reference', 'plugin-metadata.json');
+const NO_SCHEMA_LINE = 'the snapshot has no presentation schema: the pack lists no element and no presentation example';
 
 const temp = useTempDir('krate-demo-p8-export-pack-');
 
@@ -128,6 +132,15 @@ function packFiles(packDir: string): { readonly path: string; readonly bytes: Ui
     .filter((e) => e.kind === 'file')
     .map((e) => ({ path: e.path, bytes: new Uint8Array(fs.readFileSync(path.join(packDir, ...e.path.split('/')))) }))
     .sort((a, b) => ordinal(a.path, b.path));
+}
+
+/** FR-034's line, computed from the written catalog.json: its size, and that of the same catalog without `elements`. */
+function catalogLine(bytes: Uint8Array): string {
+  const doc = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
+  delete doc.elements;
+  const without = new TextEncoder().encode(text(doc));
+  return `catalog.json with elements bytes=${String(bytes.byteLength)} characters=${String(characters(bytes))}, ` +
+    `without elements bytes=${String(without.byteLength)} characters=${String(characters(without))}`;
 }
 
 /** The `file <path> ...` line of stdout for `packPath`, parsed. */
@@ -332,10 +345,13 @@ describe('SC-010 and PD8 what export-pack prints (FR-006)', () => {
     const pluginLine = `plugin ${snapshot.plugin.id} ${snapshot.plugin.version}`;
     const totalBytes = files.reduce((n, f) => n + f.bytes.byteLength, 0);
     const totalCharacters = files.reduce((n, f) => n + characters(f.bytes), 0);
+    const catalogBytes = files.find((f) => f.path === 'catalog.json')?.bytes ?? new Uint8Array();
     const expected = [
       `pack ${PACK_NAME}`,
       ...files.map((f) => `file ${f.path} bytes=${String(f.bytes.byteLength)} characters=${String(characters(f.bytes))} sha256=${sha256(f.bytes)}`),
       `total files=${String(files.length)} bytes=${String(totalBytes)} characters=${String(totalCharacters)}`,
+      catalogLine(catalogBytes),
+      NO_SCHEMA_LINE,
       snapshotLine,
       pluginLine,
     ];
@@ -347,6 +363,30 @@ describe('SC-010 and PD8 what export-pack prints (FR-006)', () => {
     // No absolute path.
     expect(result.stdout).not.toContain(temp.path);
     expect(result.stdout).not.toMatch(/(?<![A-Za-z0-9])[A-Za-z]:[\\/]/);
+  });
+
+  it('krate-demo-phase12 FR-034 with a presentation schema it prints how much of catalog.json the elements are', async () => {
+    // The fixture plugin has no preset; its examples load `preset.init`.
+    const committed = readSnapshot(FIXTURE_SNAPSHOT_FILE);
+    const fix = await versionedProject({
+      ...committed,
+      authoring: { ...committed.authoring, presets: [{ id: 'preset.init', name: 'Init', category: 'Basic' }] },
+      adapter: {
+        ...committed.adapter,
+        presets: [{ presetId: 'preset.init', path: 'C:/presets/Init.vstpreset', sha256: 'cd'.repeat(32) }],
+      },
+    }, committed.build.pluginVersion);
+
+    const result = await exportPackRun(fix, { examplesRoot: AUTHORING_EXAMPLES_DIR });
+    expect([result.code, result.stderr]).toEqual([0, '']);
+    const catalogBytes = new Uint8Array(
+      fs.readFileSync(path.join(temp.path, 'out', 'fixture-authoring-pack', 'catalog.json')));
+    const lines = result.stdout.split('\n');
+    expect(lines.filter((l) => l.startsWith('catalog.json '))).toEqual([catalogLine(catalogBytes)]);
+    expect(lines).not.toContain(NO_SCHEMA_LINE);
+    // The 8 elements are a real part of the first size.
+    const [withElements, without] = [...catalogLine(catalogBytes).matchAll(/bytes=(\d+)/g)].map((m) => Number(m[1]));
+    expect((withElements ?? 0) - (without ?? 0)).toBeGreaterThan(1000);
   });
 
   it('PD8 a leading BOM is counted', async () => {

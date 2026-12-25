@@ -1,12 +1,14 @@
 // The host control protocol v1 contract test (Krate Demo Phase 5, tasks.md T010): specs/krate-demo-phase5/spec.md
 // FR-080 to FR-089, FR-139, SC-026 (schema half), SC-005 (a `param` entry without `transition`); plan
 // specs/krate-demo-phase5/plan.md PD3 (the 26 methods and 9 notifications), section 3.3 (error names and codes),
-// section 3.5 (payloads) and section 4 (contract layout, "No open object anywhere").
+// section 3.5 (payloads) and section 4 (contract layout, "No open object anywhere"). Phase 12 adds the eight
+// `presentation.*` methods and `presentation.events` (specs/krate-demo-phase12/plan.md sections 3.4, 4.2; SC-007,
+// FR-009, FR-012, FR-063); their documents are `$ref`s into contracts/presentation/, so those schemas are loaded too.
 //
 // Layout: one `<stem>.schema.json` per method and notification (stem = the name with `.` -> `-`), `$id`
 // `urn:krate-demo:host-protocol:v1:<stem>`, `$defs.request` / `$defs.response` (methods) or `$defs.notification`;
 // `common.schema.json` holds the envelope, the shared types, the error response (`$defs.error`) and `$defs.request`, the
-// dispatch over the 26 method requests. Fixtures live in `fixtures/{valid,invalid}/<dir>/*.json`, where `<dir>` is a
+// dispatch over the 34 method requests. Fixtures live in `fixtures/{valid,invalid}/<dir>/*.json`, where `<dir>` is a
 // schema stem, `error` (common's `$defs.error`) or `common`. Each fixture names its `$defs` target in a top-level
 // `"$target"` key (`request`, `response`, `notification` or `error`); an invalid fixture may add `"$rejectedAt"`, an
 // instance path at which Ajv must report an error, so it cannot pass by failing for an unrelated reason. Both keys are
@@ -22,9 +24,11 @@ import { createRequire } from 'node:module';
 
 const CONTRACT_DIR = import.meta.dirname;
 const FIXTURES_DIR = path.join(CONTRACT_DIR, 'fixtures');
+const PRESENTATION_DIR = path.join(CONTRACT_DIR, '..', 'presentation');
 const LOCK_FILE = path.join(CONTRACT_DIR, 'host-protocol.lock.json');
 const SCHEMA_SUFFIX = '.schema.json';
 const ID_PREFIX = 'urn:krate-demo:host-protocol:v1:';
+const PRESENTATION_ID_PREFIX = 'urn:krate-demo:presentation:v1:';
 const DRAFT = 'https://json-schema.org/draft/2020-12/schema';
 
 // Ajv from the orchestrator package (as contracts/project/project-contract.test.mjs does): a bare 'ajv' from this
@@ -33,23 +37,29 @@ const requireFromPackage = createRequire(new URL('../../package.json', import.me
 const ajvModule = requireFromPackage('ajv/dist/2020.js');
 const Ajv2020 = ajvModule.default ?? ajvModule;
 
-// Plan PD3, in its order, plus `slate.drawn` (specs/krate-demo-phase9/plan.md PD3, section 4.2; FR-032, FR-061). The
-// test holds its own copy so the lock file cannot drift from the plan unnoticed.
+// Phase 12's eight methods, in the order of its plan section 3.4.
+const PRESENTATION_METHODS = [
+  'presentation.getSchema', 'presentation.getState', 'presentation.getCapabilities', 'presentation.performAction',
+  'presentation.setState', 'presentation.clearAllHighlights', 'presentation.resetState', 'presentation.waitForOperation',
+];
+// Plan PD3, in its order, plus `slate.drawn` (specs/krate-demo-phase9/plan.md PD3, section 4.2; FR-032, FR-061) and
+// Phase 12's names. The test holds its own copy so the lock file cannot drift from the plan unnoticed.
 const PD3_METHODS = [
   'host.capabilities', 'host.ping', 'plugin.load', 'plugin.unload', 'plugin.listParameters', 'process.configure',
   'process.start', 'process.stop', 'process.stats', 'param.set', 'param.get', 'schedule.upload', 'schedule.clear',
   'transport.panic', 'preset.load', 'state.capture', 'state.apply', 'state.reset', 'editor.open', 'editor.close',
   'window.focus', 'window.setContentScale', 'window.setSize', 'window.info', 'window.setTheme', 'host.shutdown',
+  ...PRESENTATION_METHODS,
 ];
 const PD3_NOTIFICATIONS = [
   'host.ready', 'host.heartbeat', 'host.log', 'schedule.applied', 'plugin.edit', 'plugin.restart', 'editor.closed',
-  'host.error', 'host.exiting', 'slate.drawn',
+  'host.error', 'host.exiting', 'slate.drawn', 'presentation.events',
 ];
 
 // Plan section 4: "No schema defines x, y, left, top, right, bottom, rect or position" (FR-088, DS12).
 const POSITIONAL = new Set(['x', 'y', 'left', 'top', 'right', 'bottom', 'rect', 'position']);
 const TARGETS = new Set(['request', 'response', 'notification', 'error']);
-// The invalid fixtures tasks.md T010 names (directory/file).
+// The invalid fixtures tasks.md T010 names (directory/file), then those of Phase 12's T002.
 const REQUIRED_INVALID = [
   'common/unknown-method.json',
   'common/missing-protocol.json',
@@ -59,9 +69,22 @@ const REQUIRED_INVALID = [
   'process-start/negative-start.json',
   'window-info/position.json',
   'error/position.json',
+  'host-capabilities/rung-3.json',
+  'host-ready/rung-3.json',
+  ...PRESENTATION_METHODS.map((m) => `${stemOf(m)}/request-extra-member.json`),
+  ...PRESENTATION_METHODS.filter((m) => m !== 'presentation.waitForOperation')
+    .map((m) => `${stemOf(m)}/request-without-request.json`),
+  'presentation-waitForOperation/request-timeout-0.json',
+  'presentation-waitForOperation/request-timeout-60001.json',
+  'presentation-events/extra-member.json',
+  'presentation-events/events-513.json',
+  'presentation-events/dropped-0.json',
+  'presentation-events/empty-without-dropped.json',
 ];
 
-const stemOf = (name) => name.replaceAll('.', '-');
+function stemOf(name) {
+  return name.replaceAll('.', '-');
+}
 
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -114,6 +137,11 @@ for (const stem of schemaStems()) {
   schemas.set(stem, schema);
   ajv.addSchema(schema);
 }
+// The contract documents the presentation methods refer to. Ajv refuses a second schema with the same $id, so the
+// directory is added once per instance.
+const presentationSchemas = fs.readdirSync(PRESENTATION_DIR).filter((f) => f.endsWith(SCHEMA_SUFFIX)).sort()
+  .map((f) => readJson(path.join(PRESENTATION_DIR, f)));
+for (const schema of presentationSchemas) ajv.addSchema(schema);
 
 const targetValidators = new Map();
 function validatorFor(stem, target) {
@@ -166,8 +194,10 @@ test('every schema compiles and its $id is urn:krate-demo:host-protocol:v1:<stem
   }
 });
 
-test('the lock file lists exactly the 26 methods and 10 notifications', () => {
+test('the lock file lists exactly the 34 methods and 11 notifications', () => {
   const lock = readJson(LOCK_FILE);
+  assert.equal(PD3_METHODS.length, 34);
+  assert.equal(PD3_NOTIFICATIONS.length, 11);
   assert.equal(lock.schemaVersion, 1);
   assert.equal(lock.protocol, 1);
   assert.equal(lock.idPrefix, ID_PREFIX);
@@ -192,9 +222,10 @@ test('the lock file lists exactly the 26 methods and 10 notifications', () => {
     assert.equal(schema.$defs.response, undefined, `${name}: a notification file holds no response`);
   }
 
-  // FR-089: no method outside the 26, in the name enum and in common's request dispatch.
+  // FR-089: no method outside the 34, in both copies of the name enum and in common's request dispatch.
   const common = schemas.get('common');
   assert.deepEqual(common.$defs.methodName.enum, PD3_METHODS);
+  assert.deepEqual(schemas.get('host-ready').$defs.methodName.enum, PD3_METHODS);
   assert.deepEqual(common.$defs.request.oneOf.map((b) => b.$ref),
     PD3_METHODS.map((m) => `${ID_PREFIX}${stemOf(m)}#/$defs/request`));
 });
@@ -217,6 +248,71 @@ test('every method and notification has its valid fixtures, and the named invali
   assert.ok(targetsOf('error').has('error'), 'error: needs a valid error fixture');
   const invalidNames = new Set(invalid.map((f) => `${f.dir}/${f.file}`));
   for (const name of REQUIRED_INVALID) assert.ok(invalidNames.has(name), `invalid fixture ${name} is missing`);
+});
+
+test('the presentation documents are references into the contract, loaded once, and every $ref of the new files resolves', () => {
+  assert.ok(presentationSchemas.length > 0, 'no presentation schemas');
+  for (const schema of presentationSchemas) {
+    assert.ok(schema.$id.startsWith(PRESENTATION_ID_PREFIX), `${schema.$id}: $id prefix`);
+    assert.throws(() => ajv.addSchema(schema), /already exists/, `${schema.$id} is not loaded in this instance`);
+  }
+  for (const name of [...PRESENTATION_METHODS, 'presentation.events']) {
+    const refs = [];
+    for (const [node] of walkSchema(schemas.get(stemOf(name)), '')) {
+      if (typeof node.$ref === 'string') refs.push(node.$ref);
+    }
+    assert.ok(refs.some((r) => r.startsWith(PRESENTATION_ID_PREFIX)), `${name}: refers to no contract document`);
+    for (const ref of refs) {
+      const absolute = ref.startsWith('#') ? `${ID_PREFIX}${stemOf(name)}${ref}` : ref;
+      assert.doesNotThrow(() => ajv.compile({ $ref: absolute }), `${name}: ${ref} does not resolve`);
+    }
+  }
+  // Plan section 3.4: seven methods carry the contract's own documents under `request` and `response`, never a copy.
+  const documents = {
+    'presentation.getSchema': 'get-presentation-schema',
+    'presentation.getState': 'get-presentation-state',
+    'presentation.getCapabilities': 'get-presentation-capabilities',
+    'presentation.performAction': 'perform-presentation-action',
+    'presentation.setState': 'set-presentation-state',
+    'presentation.clearAllHighlights': 'clear-all-highlights',
+    'presentation.resetState': 'reset-presentation-state',
+  };
+  for (const [method, document] of Object.entries(documents)) {
+    const { request, response } = schemas.get(stemOf(method)).$defs;
+    assert.deepEqual(request.properties.params.properties,
+      { request: { $ref: `${PRESENTATION_ID_PREFIX}${document}#/$defs/request` } }, `${method}: params`);
+    const responses = [...walkSchema(response, '')].map(([node]) => node.properties?.response).filter((r) => r !== undefined);
+    assert.deepEqual(responses, [{ $ref: `${PRESENTATION_ID_PREFIX}${document}#/$defs/response` }], `${method}: response`);
+  }
+});
+
+test('an old host (26 methods, rung 1) and a new one (34, rung 2) are both valid in host.capabilities and host.ready', () => {
+  const capabilitiesOf = {
+    'host-capabilities': (message) => message.result,
+    'host-ready': (message) => message.params.capabilities,
+  };
+  for (const [dir, of] of Object.entries(capabilitiesOf)) {
+    const seen = listFixtures('valid').filter((f) => f.dir === dir).map(splitFixture)
+      .filter(({ target }) => target !== 'request').map(({ message }) => of(message));
+    const shapes = new Set(seen.map((c) => `${String(c.methods.length)} methods, rung ${String(c.presentation.rung)}`));
+    assert.deepEqual([...shapes].sort(), ['26 methods, rung 1', '34 methods, rung 2'], dir);
+    assert.deepEqual(seen.find((c) => c.methods.length === 34).methods, PD3_METHODS, dir);
+  }
+});
+
+test('presentation.events: 512 events pass, 513 do not; empty only with dropped; the order rule is written down', () => {
+  const tooMany = listFixtures('invalid').find((f) => f.dir === 'presentation-events' && f.file === 'events-513.json');
+  assert.ok(tooMany, 'invalid fixture presentation-events/events-513.json is missing');
+  const { message } = splitFixture(tooMany);
+  assert.equal(message.params.events.length, 513);
+  const validate = validatorFor('presentation-events', 'notification');
+  const withParams = (params) => ({ ...message, params });
+  const full = withParams({ events: message.params.events.slice(0, 512) });
+  assert.ok(validate(full), `512 events were rejected: ${describeErrors(validate.errors)}`);
+  assert.ok(validate(withParams({ events: [], dropped: 1 })), `empty with dropped: ${describeErrors(validate.errors)}`);
+  assert.equal(validate(withParams({ events: [] })), false, 'empty without dropped was accepted');
+  // Phase 12 plan PD3: a client relies on this order, so it is part of the contract's text.
+  assert.match(schemas.get('presentation-events').$comment, /before the answer to a wait/);
 });
 
 test('every valid fixture validates', () => {

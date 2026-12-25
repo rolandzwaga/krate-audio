@@ -34,7 +34,7 @@ function fixtureView(): AuthoringView {
     },
     isAutomatable: gainDump.canAutomate,
     isReadOnly: gainDump.isReadOnly,
-    page: 'page.main',
+    page: 'main.controls_tab',
     documentationSectionIds: ['output-gain'],
   };
   const bypass: DemoParameter = {
@@ -53,7 +53,7 @@ function fixtureView(): AuthoringView {
       { index: 0, name: 'Off', normalizedValue: 0 },
       { index: 1, name: 'On', normalizedValue: 1 },
     ],
-    page: 'page.main',
+    page: 'main.controls_tab',
     documentationSectionIds: ['output-bypass'],
   };
   return {
@@ -68,7 +68,7 @@ function fixtureView(): AuthoringView {
 }
 
 /**
- * The fixture view with every relation of FR-032 in use and valid: a child page under `page.main`, a preset, a hint
+ * The fixture view with every relation of FR-032 in use and valid: a child page under `main.controls_tab`, a preset, a hint
  * naming the feature, both parameters and a pattern, and the pattern itself.
  */
 function richView(): AuthoringView {
@@ -78,7 +78,7 @@ function richView(): AuthoringView {
     parameters: base.parameters.map((p) =>
       p.id === 'output.gain' ? { ...p, relatedParameterIds: ['output.bypass'] } : p,
     ),
-    pages: [...base.pages, { id: 'page.detail', name: 'Detail', parameterIds: ['output.gain'], parentPageId: 'page.main' }],
+    pages: [...base.pages, { id: 'page.detail', name: 'Detail', parameterIds: ['output.gain'], parentPageId: 'main.controls_tab' }],
     presets: [{ id: 'init.default', name: 'Default', category: '' }],
     scenarioHints: [
       {
@@ -142,20 +142,20 @@ describe('checkIdentifiers (FR-011)', () => {
   });
 
   it('page and preset sharing an ID → duplicate_id naming both', () => {
-    const view: AuthoringView = { ...fixtureView(), presets: [{ id: 'page.main', name: 'Main', category: '' }] };
+    const view: AuthoringView = { ...fixtureView(), presets: [{ id: 'main.controls_tab', name: 'Main', category: '' }] };
     const error = caught(() => {
       checkIdentifiers(view);
     });
     expect(error.name_).toBe('duplicate_id');
     expect(error.data).toEqual({
-      id: 'page.main',
+      id: 'main.controls_tab',
       entries: [
-        { kind: 'page', id: 'page.main' },
-        { kind: 'preset', id: 'page.main' },
+        { kind: 'page', id: 'main.controls_tab' },
+        { kind: 'preset', id: 'main.controls_tab' },
       ],
     });
-    expect(error.message).toContain('page page.main');
-    expect(error.message).toContain('preset page.main');
+    expect(error.message).toContain('page main.controls_tab');
+    expect(error.message).toContain('preset main.controls_tab');
   });
 
   it('two entries of one kind sharing an ID → duplicate_id', () => {
@@ -242,7 +242,7 @@ describe('checkReferences (FR-032)', () => {
   it("a page's parameterIds naming an unknown parameter", () => {
     expectUnknown(
       withPages(fixtureView(), (p) => ({ ...p, parameterIds: [...p.parameterIds, 'output.missing'] })),
-      'page.main',
+      'main.controls_tab',
       'parameterIds',
       'output.missing',
     );
@@ -271,7 +271,7 @@ describe('checkReferences (FR-032)', () => {
   it("a page's parentPageId naming an unknown page", () => {
     expectUnknown(
       withPages(fixtureView(), (p) => ({ ...p, parentPageId: 'page.missing' })),
-      'page.main',
+      'main.controls_tab',
       'parentPageId',
       'page.missing',
     );
@@ -313,9 +313,9 @@ describe('checkReferences (FR-032)', () => {
       checkReferences(view);
     });
     expect(error.name_).toBe('unknown_reference');
-    expect(error.data).toEqual({ entry: 'output.bypass', field: 'page', id: 'page.main' });
+    expect(error.data).toEqual({ entry: 'output.bypass', field: 'page', id: 'main.controls_tab' });
     expect(error.message).toContain('output.bypass');
-    expect(error.message).toContain('page.main');
+    expect(error.message).toContain('main.controls_tab');
     expect(error.message).toContain('parameterIds');
   });
 
@@ -326,7 +326,7 @@ describe('checkReferences (FR-032)', () => {
       parameters: base.parameters.map((p) => {
         if (p.id !== 'output.gain') return p;
         const { page, ...rest } = p;
-        expect(page).toBe('page.main'); // the home dropped here is the page that lists it
+        expect(page).toBe('main.controls_tab'); // the home dropped here is the page that lists it
         return rest;
       }),
     };
@@ -337,7 +337,7 @@ describe('checkReferences (FR-032)', () => {
 
   it('parentPageId cycle → page_cycle', () => {
     const base = richView();
-    const view = withPages(base, (p) => (p.id === 'page.main' ? { ...p, parentPageId: 'page.detail' } : p));
+    const view = withPages(base, (p) => (p.id === 'main.controls_tab' ? { ...p, parentPageId: 'page.detail' } : p));
     const error = caught(() => {
       checkReferences(view);
     });
@@ -345,10 +345,10 @@ describe('checkReferences (FR-032)', () => {
     expect(error.data).toEqual({
       entry: 'page.detail',
       field: 'parentPageId',
-      id: 'page.main',
-      cycle: ['page.main', 'page.detail'],
+      id: 'main.controls_tab',
+      cycle: ['main.controls_tab', 'page.detail'],
     });
-    expect(error.message).toContain('page.main');
+    expect(error.message).toContain('main.controls_tab');
     expect(error.message).toContain('page.detail');
   });
 
@@ -358,6 +358,6 @@ describe('checkReferences (FR-032)', () => {
       checkReferences(view);
     });
     expect(error.name_).toBe('page_cycle');
-    expect(error.data).toEqual({ entry: 'page.main', field: 'parentPageId', id: 'page.main', cycle: ['page.main'] });
+    expect(error.data).toEqual({ entry: 'main.controls_tab', field: 'parentPageId', id: 'main.controls_tab', cycle: ['main.controls_tab'] });
   });
 });

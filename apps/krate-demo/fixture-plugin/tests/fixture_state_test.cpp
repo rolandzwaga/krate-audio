@@ -394,8 +394,8 @@ TEST_CASE("KrateDemoFixture_CompleteState", "[krate-demo][fixture][state]") {
         REQUIRE(state.selected.has_value() == (definition.type == ElementType::Tab));
         REQUIRE(state.open.has_value() == (definition.type == ElementType::Popup));
         REQUIRE(state.tooltipVisible.has_value() == (definition.type == ElementType::Tooltip));
-        REQUIRE_FALSE(state.expanded.has_value());        // no panel or section in the fixture
-        REQUIRE_FALSE(state.scrollFraction.has_value());  // no scroll container in the fixture
+        REQUIRE(state.expanded.has_value() == (definition.type == ElementType::Panel));   // the fixture has no section
+        REQUIRE(state.scrollFraction.has_value() == (definition.type == ElementType::ScrollContainer));
         REQUIRE_FALSE(state.highlighted.has_value());     // nothing highlighted in the default state
     }
 

@@ -6,13 +6,14 @@ import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { readSnapshot } from '../../src/metadata/snapshot.ts';
+import type { Snapshot, SnapshotPresentation } from '../../src/metadata/types.ts';
 import { indexCatalog, stepsOf } from '../../src/validator/catalog.ts';
 import { createDemoFileValidator } from '../../src/validator/index.ts';
 import { LIMITS } from '../../src/validator/limits.ts';
 import { RULES } from '../../src/validator/rules.ts';
 import { tables } from '../../src/validator/tables.ts';
 import { ACTION_KINDS, TIMING_CLASS } from '../../src/validator/types.ts';
-import { DEMO_FILES_DIR, exampleSnapshot } from '../helpers/demo-files.ts';
+import { DEMO_FILES_DIR, exampleSnapshot, readFixtureJson } from '../helpers/demo-files.ts';
 
 const snapshot = exampleSnapshot();
 const t = tables(snapshot);
@@ -52,7 +53,7 @@ describe('tables(exampleSnapshot()).limits and .rules', () => {
     expect(t.rules).toEqual(
       RULES.map((r) => ({ id: r.id, severity: r.severity, trigger: r.trigger, fixHint: r.fixHint })),
     );
-    expect(t.rules).toHaveLength(56);
+    expect(t.rules).toHaveLength(58);
   });
 });
 
@@ -124,6 +125,73 @@ describe('tables().catalog.scenarioHints (Phase 8 FR-020)', () => {
         tt.catalog.scenarioHints.length,
       ]).toEqual([91, 73, 5, 15, 3, 10]);
     }
+  });
+});
+
+describe('tables().presentation and its action support (krate-demo-phase12 FR-031)', () => {
+  const documents: SnapshotPresentation = {
+    schema: readFixtureJson('example/presentation/schema.json') as SnapshotPresentation['schema'],
+    capabilities: readFixtureJson('example/presentation/capabilities.json') as SnapshotPresentation['capabilities'],
+  };
+  const withDocuments = (change: Partial<SnapshotPresentation> = {}): Snapshot =>
+    ({ ...exampleSnapshot(), presentation: { ...documents, ...change } });
+  /** The presentation kinds and select_page that are not supported. */
+  const unsupported = (s: Snapshot): string[] =>
+    tables(s).actions.filter((a) => !a.supported).map((a) => a.action ?? a.type);
+  const withElements = (change: (e: SnapshotPresentation['schema']['elements'][number]) => SnapshotPresentation['schema']['elements'][number]): Snapshot =>
+    withDocuments({ schema: { ...documents.schema, elements: documents.schema.elements.map(change) } });
+
+  it('lists the elements in the schema\'s order with name, actions and defaults, the styles and the limit', () => {
+    const { presentation } = tables(withDocuments());
+    expect(presentation.elements.map((e) => e.id)).toEqual([
+      'page.main', 'page.filter', 'main.filter_tab', 'filter.cutoff_control', 'filter.cutoff_control.tooltip',
+      'osc.wave_popup', 'env.envelope_panel', 'env.attack_control', 'main.voice_scroll', 'main.voice_region',
+    ]);
+    expect(presentation.elements[0]).toStrictEqual({
+      id: 'page.main', type: 'tab', name: 'Main', description: 'Shows the main page',
+      actions: ['select', 'highlight', 'clear_highlight'], relatedParameters: [], default: { selected: true },
+    });
+    expect(presentation.elements[3]).toStrictEqual({
+      id: 'filter.cutoff_control', type: 'control', name: 'Cutoff', parent: 'main.filter_tab',
+      actions: ['highlight', 'clear_highlight'], relatedParameters: ['filter.cutoff'],
+    });
+    expect(presentation.elements[6]?.default).toStrictEqual({ expanded: false });
+    expect(presentation.highlightStyles).toEqual(['demo_focus']);
+    expect(presentation.maxHighlights).toBe(2);
+  });
+
+  it('supports every kind the example documents offer', () => {
+    expect(unsupported(withDocuments())).toEqual([]);
+  });
+
+  it('does not support scroll_to when no element offers it', () => {
+    expect(unsupported(withElements((e) => ({ ...e, actions: e.actions.filter((a) => a !== 'scroll_to') }))))
+      .toEqual(['scroll_to']);
+  });
+
+  it('does not support clear_all_highlights without the capability highlighting', () => {
+    const { capabilities } = documents;
+    expect(unsupported(withDocuments({
+      capabilities: { ...capabilities, capabilities: capabilities.capabilities.filter((c) => c !== 'highlighting') },
+    }))).toEqual(['clear_all_highlights']);
+  });
+
+  it('does not support select_page when no page has a tab; one page is enough', () => {
+    const noSelect = (ids: readonly string[]): Snapshot => withElements((e) =>
+      (ids.includes(e.id) ? { ...e, actions: e.actions.filter((a) => a !== 'select') } : e));
+    expect(unsupported(noSelect(['page.main', 'page.filter']))).toEqual(['select_page']);
+    expect(unsupported(noSelect(['page.main']))).toEqual([]);
+  });
+
+  it('without a schema: no element, no style, no limit, no presentation action', () => {
+    expect(t.presentation).toEqual({ elements: [], highlightStyles: [], maxHighlights: null });
+    expect(unsupported(snapshot)).toHaveLength(13);
+  });
+
+  it('with documents the rules refuse, the same as without', () => {
+    const s = withDocuments({ capabilities: { ...documents.capabilities, pluginId: 'other_synth' } });
+    expect(tables(s).presentation).toEqual(t.presentation);
+    expect(unsupported(s)).toEqual(unsupported(snapshot));
   });
 });
 

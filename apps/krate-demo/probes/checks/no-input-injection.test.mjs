@@ -19,7 +19,16 @@ const EVIDENCE = 'specs/krate-demo-phase1/evidence';
 const FIXTURE = 'apps/krate-demo/fixture-plugin';
 const PRESENTATION = 'plugins/shared/src/presentation';
 const EVIDENCE3 = 'specs/krate-demo-phase3/evidence';
-const ALL_ROOTS = [PROBES, EVIDENCE, FIXTURE, PRESENTATION, EVIDENCE3];
+// The roots of Phases 9, 10 and 12 (specs/krate-demo-phase12 FR-061, SC-022: the host's production source).
+const ORCHESTRATOR = 'apps/krate-demo/src';
+const CAPTURE_TESTS = 'apps/krate-demo/tests/capture-real';
+const HOST_TESTS = 'apps/krate-demo/host/tests';
+const EVIDENCE9 = 'specs/krate-demo-phase9/evidence';
+const EVIDENCE10 = 'specs/krate-demo-phase10/evidence';
+const HOST_SRC = 'apps/krate-demo/host/src';
+const EVIDENCE12 = 'specs/krate-demo-phase12/evidence';
+const ALL_ROOTS = [PROBES, EVIDENCE, FIXTURE, PRESENTATION, EVIDENCE3, ORCHESTRATOR, CAPTURE_TESTS, HOST_TESTS, EVIDENCE9,
+  EVIDENCE10, HOST_SRC, EVIDENCE12];
 
 const WIN32_CALLS = ['Send' + 'Input', 'mouse' + '_event', 'keybd' + '_event', 'SetCursor' + 'Pos'];
 const MESSAGE_FNS = ['Post', 'Send', 'SendNotify']
@@ -88,6 +97,12 @@ addCaught(`presentation: ->${VIEW_EVENTS[0]}( call`, 'cpp', `owner->${VIEW_EVENT
   'vstgui-view-event-call', PRESENTATION);
 addCaught('phase 3 evidence: user32 FFI string', 'mjs', `const lib = koffi.load('${USER32}');`, 'node-user32-ffi',
   EVIDENCE3);
+
+// Per Phase 12 root, one caught file.
+addCaught('host source: Win32 input call', 'cpp', `UINT n = ::${WIN32_CALLS[0]}(1, &in, sizeof(in));`, 'win32-input-call',
+  HOST_SRC);
+addCaught('phase 12 evidence: user32 FFI string', 'mjs', `const lib = koffi.load('${USER32}');`, 'node-user32-ffi',
+  EVIDENCE12);
 
 const fnPost = MESSAGE_FNS[0];
 const callFn = WIN32_CALLS[0];
@@ -158,18 +173,25 @@ test('every pattern of the table has a caught fixture here and in the self-test'
   for (const id of ids) assert.ok(SELF_TEST_CASES.some((c) => c.expect === id), `self-test has no caught case for ${id}`);
 });
 
-test('ROOTS are the Phase 1 roots and the three Phase 3 roots of plan §6, with their file kinds', () => {
+test('ROOTS are the roots of Phases 1, 3, 9, 10 and 12, with their file kinds', () => {
   assert.deepEqual(ROOTS, [
     { root: PROBES, exts: ['.mjs', '.js', '.cjs', '.cpp', '.h', '.hpp', '.json', 'CMakeLists.txt'] },
     { root: EVIDENCE, exts: ['.js', '.mjs', '.json'] },
     { root: FIXTURE, exts: ['.cpp', '.h', '.mjs', 'CMakeLists.txt'] },
     { root: PRESENTATION, exts: ['.cpp', '.h'] },
     { root: EVIDENCE3, exts: ['.js', '.mjs', '.json'] },
+    { root: ORCHESTRATOR, exts: ['.ts'] },
+    { root: CAPTURE_TESTS, exts: ['.ts'], optional: true },
+    { root: HOST_TESTS, exts: ['.cpp', '.h'] },
+    { root: EVIDENCE9, exts: ['.js', '.mjs', '.json'] },
+    { root: EVIDENCE10, exts: ['.js', '.mjs', '.json'] },
+    { root: HOST_SRC, exts: ['.cpp', '.h'] },
+    { root: EVIDENCE12, exts: ['.js', '.mjs', '.json'] },
   ]);
 });
 
-test('the self-test has a caught and a clean file in each Phase 3 root', () => {
-  for (const root of [FIXTURE, PRESENTATION, EVIDENCE3]) {
+test('the self-test has a caught and a clean file in each Phase 3 and Phase 12 root', () => {
+  for (const root of [FIXTURE, PRESENTATION, EVIDENCE3, HOST_SRC, EVIDENCE12]) {
     const own = ROOT_CASES.filter((c) => c.relPath.startsWith(`${root}/`));
     assert.ok(own.some((c) => c.expect !== null), `no caught root case in ${root}`);
     assert.ok(own.some((c) => c.expect === null), `no clean root case in ${root}`);
@@ -202,6 +224,12 @@ test('second root: a forbidden import in a lane script under the evidence folder
     [`${EVIDENCE}/notes.md`]: `const auto = require('${NODE_PACKAGES[0]}');\n`,
   });
   assert.deepEqual(scan({ repoRoot }), [{ relPath: rel, line: 2, pattern: 'node-input-package' }]);
+});
+
+test('CLI prints one line per root, in the order of ROOTS', () => {
+  const r = spawnSync(process.execPath, [SCRIPT, '--repo', tempRepo({})], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(r.stdout.split(/\r?\n/).filter((l) => l.startsWith('root: ')), ALL_ROOTS.map((root) => `root: ${root}`));
 });
 
 test('CLI prints relPath:line: pattern and exits 1 on a hit, exits 0 on a clean repo', () => {

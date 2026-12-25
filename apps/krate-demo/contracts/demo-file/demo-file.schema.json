@@ -59,6 +59,21 @@
                   "value": { "type": "number" }
                 }
               }
+            },
+            "pageId": { "$ref": "#/$defs/catalogId" },
+            "panels": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 64,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["elementId", "expanded"],
+                "properties": {
+                  "elementId": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementId" },
+                  "expanded": { "type": "boolean" }
+                }
+              }
             }
           }
         },

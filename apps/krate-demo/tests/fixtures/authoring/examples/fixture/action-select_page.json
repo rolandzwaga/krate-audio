@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "fixture",
+  "pluginVersion": "0.1.0",
+  "title": "The About page",
+  "targetDurationMs": 2500,
+  "segments": [
+    {
+      "id": "about_page",
+      "title": "About page",
+      "purpose": "Go to the About page and point at its text.",
+      "documentationReferences": [{ "catalog": "main.about_tab" }, { "manual": "about-page" }],
+      "startTimeMs": 0,
+      "actions": [
+        { "type": "select_page", "pageId": "main.about_tab" },
+        { "type": "wait", "durationMs": 300 },
+        { "type": "presentation", "action": "highlight", "elementId": "about.scroll_area" },
+        { "type": "wait", "durationMs": 2200 }
+      ],
+      "narrationSegmentId": "about_page_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "about_page_voice",
+      "demoSegmentId": "about_page",
+      "text": "The About page describes the plugin.",
+      "estimatedDurationMs": 2000,
+      "references": [{ "catalog": "main.about_tab" }, { "manual": "about-page" }]
+    }
+  ]
+}

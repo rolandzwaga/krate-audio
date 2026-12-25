@@ -1,0 +1,21 @@
+{
+  "$target": "response",
+  "$rejectedAt": "/result/response",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 45,
+  "result": {
+    "response": {
+      "apiVersion": {
+        "major": 1,
+        "minor": 0
+      },
+      "operationId": 1,
+      "status": "accepted",
+      "position": {
+        "left": 0,
+        "top": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,543 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": {
+    "name": "krate-demo",
+    "version": "0.1.0"
+  },
+  "plugin": {
+    "id": "fixture",
+    "name": "Contract Fixture",
+    "vendor": "Krate Audio",
+    "category": "Audio Module Class",
+    "classId": "0123456789ABCDEF0123456789ABCDEF",
+    "version": "1.0.0.1"
+  },
+  "build": {
+    "module": "C:\\KrateDemo\\ContractFixture.vst3",
+    "pluginVersion": "1.0.0.1",
+    "bundleSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "sources": {
+    "sidecarSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+    "patterns": [
+      {
+        "id": "pattern.low_pulse",
+        "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+      }
+    ]
+  },
+  "authoring": {
+    "plugin": {
+      "id": "fixture",
+      "name": "Contract Fixture",
+      "vendor": "Krate Audio",
+      "version": "1.0.0.1"
+    },
+    "parameters": [
+      {
+        "id": "output.gain",
+        "name": "Gain",
+        "description": "The output level.",
+        "type": "continuous",
+        "normalizedRange": [
+          0,
+          1
+        ],
+        "defaultNormalizedValue": 0.5,
+        "displayUnit": "dB",
+        "displayFormat": {
+          "kind": "table",
+          "default": "-6.0",
+          "points": [
+            {
+              "normalizedValue": 0,
+              "display": "-inf"
+            },
+            {
+              "normalizedValue": 0.1,
+              "display": "-40.0"
+            },
+            {
+              "normalizedValue": 0.2,
+              "display": "-28.0"
+            },
+            {
+              "normalizedValue": 0.3,
+              "display": "-20.9"
+            },
+            {
+              "normalizedValue": 0.4,
+              "display": "-12.0"
+            },
+            {
+              "normalizedValue": 0.5,
+              "display": "-6.0"
+            },
+            {
+              "normalizedValue": 0.6,
+              "display": "-4.4"
+            },
+            {
+              "normalizedValue": 0.7,
+              "display": "-3.1"
+            },
+            {
+              "normalizedValue": 0.8,
+              "display": "-1.9"
+            },
+            {
+              "normalizedValue": 0.9,
+              "display": "-0.9"
+            },
+            {
+              "normalizedValue": 1,
+              "display": "0.0"
+            }
+          ]
+        },
+        "isAutomatable": true,
+        "isReadOnly": false,
+        "page": "page.main",
+        "section": "Output",
+        "relatedParameterIds": [
+          "output.mode"
+        ],
+        "documentationSectionIds": [
+          "output-gain"
+        ]
+      },
+      {
+        "id": "output.mode",
+        "name": "Mode",
+        "description": "How the output stage shapes the signal.",
+        "type": "discrete",
+        "normalizedRange": [
+          0,
+          1
+        ],
+        "defaultNormalizedValue": 0,
+        "displayUnit": "",
+        "displayFormat": {
+          "kind": "values"
+        },
+        "isAutomatable": true,
+        "isReadOnly": false,
+        "stepCount": 2,
+        "values": [
+          {
+            "index": 0,
+            "name": "Clean",
+            "normalizedValue": 0
+          },
+          {
+            "index": 1,
+            "name": "Warm",
+            "normalizedValue": 0.5
+          },
+          {
+            "index": 2,
+            "name": "Hot",
+            "normalizedValue": 1
+          }
+        ],
+        "page": "page.advanced",
+        "section": "Output",
+        "documentationSectionIds": [
+          "output-mode"
+        ]
+      },
+      {
+        "id": "output.bypass",
+        "name": "Bypass",
+        "description": "Passes the input through unchanged.",
+        "type": "boolean",
+        "normalizedRange": [
+          0,
+          1
+        ],
+        "defaultNormalizedValue": 0,
+        "displayUnit": "",
+        "displayFormat": {
+          "kind": "values"
+        },
+        "isAutomatable": true,
+        "isReadOnly": false,
+        "stepCount": 1,
+        "values": [
+          {
+            "index": 0,
+            "name": "Off",
+            "normalizedValue": 0
+          },
+          {
+            "index": 1,
+            "name": "On",
+            "normalizedValue": 1
+          }
+        ],
+        "page": "page.main"
+      },
+      {
+        "id": "meter.level",
+        "name": "Level",
+        "description": "The output meter, read-only.",
+        "type": "continuous",
+        "normalizedRange": [
+          0,
+          1
+        ],
+        "defaultNormalizedValue": 0,
+        "displayUnit": "dB",
+        "displayFormat": {
+          "kind": "current",
+          "display": "-inf"
+        },
+        "isAutomatable": false,
+        "isReadOnly": true
+      }
+    ],
+    "pages": [
+      {
+        "id": "page.main",
+        "name": "Main",
+        "parameterIds": [
+          "output.gain",
+          "output.bypass"
+        ],
+        "description": "The page the editor opens on.",
+        "documentationSectionIds": [
+          "the-main-page"
+        ]
+      },
+      {
+        "id": "page.advanced",
+        "name": "Advanced",
+        "parameterIds": [
+          "output.mode"
+        ],
+        "parentPageId": "page.main"
+      }
+    ],
+    "features": [
+      {
+        "id": "feature.output",
+        "name": "Output stage",
+        "description": "Sets the output level and character, or bypasses the plugin.",
+        "relatedParameterIds": [
+          "output.gain",
+          "output.mode",
+          "output.bypass"
+        ],
+        "relatedPageIds": [
+          "page.main",
+          "page.advanced"
+        ],
+        "documentationSectionIds": [
+          "output"
+        ],
+        "demonstrationHints": [
+          "Raise the gain while a note sounds, then switch the mode."
+        ]
+      }
+    ],
+    "presets": [
+      {
+        "id": "preset.bass.round_one",
+        "name": "Round One",
+        "category": "Bass",
+        "description": "A round, quiet starting point.",
+        "tags": [
+          "round",
+          "quiet"
+        ],
+        "useCases": [
+          "A first sound before any change."
+        ]
+      }
+    ],
+    "scenarioHints": [
+      {
+        "id": "hint.output_walkthrough",
+        "title": "Output walkthrough",
+        "description": "Play the pulse and walk through the output stage.",
+        "relatedFeatureIds": [
+          "feature.output"
+        ],
+        "requiredParameterIds": [
+          "output.gain"
+        ],
+        "suggestedMidiPatternId": "pattern.low_pulse"
+      }
+    ],
+    "patterns": [
+      {
+        "id": "pattern.low_pulse",
+        "name": "Low pulse",
+        "description": "Two short notes on one low pitch, half a second apart.",
+        "durationMs": 1000,
+        "events": [
+          {
+            "timeMs": 0,
+            "type": "noteOn",
+            "channel": 0,
+            "note": 36,
+            "velocity": 100
+          },
+          {
+            "timeMs": 400,
+            "type": "noteOff",
+            "channel": 0,
+            "note": 36,
+            "velocity": 0
+          },
+          {
+            "timeMs": 500,
+            "type": "noteOn",
+            "channel": 0,
+            "note": 36,
+            "velocity": 90
+          },
+          {
+            "timeMs": 900,
+            "type": "noteOff",
+            "channel": 0,
+            "note": 36
+          }
+        ]
+      }
+    ],
+    "pronunciation": [
+      {
+        "term": "Bypass",
+        "sayAs": "by-pass"
+      },
+      {
+        "term": "output",
+        "sayAs": "out-put"
+      }
+    ]
+  },
+  "adapter": {
+    "parameters": [
+      {
+        "semanticId": "output.gain",
+        "vstId": 0,
+        "title": "Gain"
+      },
+      {
+        "semanticId": "output.mode",
+        "vstId": 2,
+        "title": "Mode"
+      },
+      {
+        "semanticId": "output.bypass",
+        "vstId": 1,
+        "title": "Bypass"
+      },
+      {
+        "semanticId": "meter.level",
+        "vstId": 3,
+        "title": "Level"
+      }
+    ],
+    "presets": [
+      {
+        "presetId": "preset.bass.round_one",
+        "path": "C:\\KrateDemo\\presets\\Bass\\Round One.vstpreset",
+        "sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+      }
+    ]
+  },
+  "patterns": [
+    {
+      "id": "pattern.low_pulse",
+      "name": "Low pulse",
+      "description": "Two short notes on one low pitch, half a second apart.",
+      "durationMs": 1000,
+      "events": [
+        {
+          "timeMs": 0,
+          "type": "noteOn",
+          "channel": 0,
+          "note": 36,
+          "velocity": 100
+        },
+        {
+          "timeMs": 400,
+          "type": "noteOff",
+          "channel": 0,
+          "note": 36,
+          "velocity": 0
+        },
+        {
+          "timeMs": 500,
+          "type": "noteOn",
+          "channel": 0,
+          "note": 36,
+          "velocity": 90
+        },
+        {
+          "timeMs": 900,
+          "type": "noteOff",
+          "channel": 0,
+          "note": 36
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "capabilities": {
+      "apiVersion": {
+        "major": 1,
+        "minor": 0
+      },
+      "pluginId": "fixture",
+      "capabilities": [
+        "tab_selection",
+        "panel_expansion",
+        "highlighting",
+        "tooltip_control",
+        "state_inspection",
+        "state_restoration"
+      ],
+      "highlightStyles": [
+        "demo_focus"
+      ],
+      "maxHighlights": 4,
+      "editorIndependentOperations": [
+        "get_presentation_capabilities",
+        "get_presentation_schema"
+      ]
+    },
+    "schema": {
+      "apiVersion": {
+        "major": 1,
+        "minor": 0
+      },
+      "pluginId": "fixture",
+      "schemaRevision": 1,
+      "schemaGeneration": 1,
+      "elements": [
+        {
+          "id": "page.main",
+          "type": "tab",
+          "label": "Main",
+          "actions": [
+            "select",
+            "highlight",
+            "clear_highlight"
+          ],
+          "default": {
+            "selected": true
+          }
+        },
+        {
+          "id": "page.advanced",
+          "type": "tab",
+          "label": "Advanced",
+          "actions": [
+            "select",
+            "highlight",
+            "clear_highlight"
+          ]
+        },
+        {
+          "id": "advanced.shape_tab",
+          "type": "tab",
+          "label": "Shape",
+          "parent": "page.advanced",
+          "actions": [
+            "select"
+          ],
+          "default": {
+            "selected": true
+          }
+        },
+        {
+          "id": "advanced.meter_tab",
+          "type": "tab",
+          "label": "Meter",
+          "parent": "page.advanced",
+          "actions": [
+            "select"
+          ]
+        },
+        {
+          "id": "main.output_panel",
+          "type": "panel",
+          "label": "Output",
+          "description": "The output stage.",
+          "parent": "page.main",
+          "actions": [
+            "expand",
+            "collapse",
+            "highlight",
+            "clear_highlight"
+          ],
+          "default": {
+            "expanded": true
+          }
+        },
+        {
+          "id": "output.gain_control",
+          "type": "control",
+          "label": "Gain",
+          "parent": "main.output_panel",
+          "actions": [
+            "highlight",
+            "clear_highlight"
+          ],
+          "relatedParameters": [
+            "output.gain"
+          ],
+          "tags": [
+            "level"
+          ]
+        },
+        {
+          "id": "output.gain_tooltip",
+          "type": "tooltip",
+          "label": "Gain help",
+          "parent": "output.gain_control",
+          "actions": [
+            "show_tooltip",
+            "hide_tooltip"
+          ]
+        },
+        {
+          "id": "output.mode_control",
+          "type": "control",
+          "label": "Mode",
+          "parent": "advanced.shape_tab",
+          "actions": [
+            "highlight",
+            "clear_highlight"
+          ],
+          "relatedParameters": [
+            "output.mode"
+          ]
+        }
+      ],
+      "actionTypes": [
+        "select",
+        "expand",
+        "collapse",
+        "highlight",
+        "clear_highlight",
+        "show_tooltip",
+        "hide_tooltip"
+      ],
+      "capabilities": [
+        "tab_selection",
+        "panel_expansion",
+        "highlighting",
+        "tooltip_control",
+        "state_inspection",
+        "state_restoration"
+      ],
+      "highlightStyles": [
+        "demo_focus"
+      ]
+    }
+  }
+}

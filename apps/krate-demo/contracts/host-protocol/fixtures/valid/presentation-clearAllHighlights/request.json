@@ -1,0 +1,10 @@
+{
+  "$target": "request",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 46,
+  "method": "presentation.clearAllHighlights",
+  "params": {
+    "request": {}
+  }
+}

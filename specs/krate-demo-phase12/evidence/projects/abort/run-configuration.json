@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "process": {
+    "sampleRate": 48000,
+    "blockSize": 256,
+    "channels": "stereo"
+  },
+  "capture": {
+    "videoSize": {
+      "width": 960,
+      "height": 600
+    }
+  },
+  "seeds": [
+    {
+      "relativePath": "Krate Audio/Profundum/update_state.json",
+      "content": "{\"last_check_epoch\": 0}\n",
+      "sessionStartKeys": [
+        "last_check_epoch"
+      ]
+    }
+  ],
+  "retries": 1,
+  "audibleWindowMs": 250
+}

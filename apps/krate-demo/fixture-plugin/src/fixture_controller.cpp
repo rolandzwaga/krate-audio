@@ -2,6 +2,8 @@
 // FR-022, FR-023, FR-042, FR-043, FR-047, FR-048, FR-090, DS7). It owns the provider and the adapter, builds the
 // uidesc's custom views by semantic id, and implements FixtureViewHost over them: every view mutation first passes
 // FixtureUiThreadCheck::checkMutation (DS7). The tab selection is the page the views show, never a parameter (FR-004).
+// The panel and the scroll container (specs/krate-demo-phase12 plan §3.15) are built here, inside the two pages; the
+// uidesc does not name them.
 
 #include "fixture_controller.h"
 
@@ -25,6 +27,7 @@
 #include "vstgui/lib/controls/cslider.h"
 #include "vstgui/lib/cpoint.h"
 #include "vstgui/lib/crect.h"
+#include "vstgui/lib/cscrollview.h"
 #include "vstgui/lib/cviewcontainer.h"
 
 #include <algorithm>
@@ -50,6 +53,9 @@ constexpr std::string_view kPagesId = "fixture.pages";
 constexpr std::string_view kModePopupId = "controls.mode_popup";
 constexpr std::string_view kGainControlId = "controls.gain_control";
 constexpr std::string_view kGainTooltipId = "controls.gain_control.tooltip";
+constexpr std::string_view kTonePanelId = "controls.tone_panel";
+constexpr std::string_view kScrollAreaId = "about.scroll_area";
+constexpr std::string_view kNotesRegionId = "about.notes_region";
 #ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS
 constexpr std::string_view kProbeNativePopupId = "probe.native_popup";
 constexpr std::string_view kProbeGenericPopupId = "probe.generic_popup";
@@ -62,6 +68,20 @@ constexpr VSTGUI::CCoord kTooltipGap = 2.0;
 constexpr VSTGUI::CCoord kTooltipWidth = 180.0;
 constexpr VSTGUI::CCoord kTooltipHeight = 18.0;
 #endif
+
+// The panel and the scroll container, in their page's coordinates (internal only, never on the wire). The panel lies
+// below everything the uidescs put on the controls page.
+constexpr VSTGUI::CCoord kPanelLeft = 20.0;
+constexpr VSTGUI::CCoord kPanelTop = 160.0;
+constexpr VSTGUI::CCoord kPanelWidth = 300.0;
+constexpr VSTGUI::CCoord kPanelHeaderHeight = 24.0;
+constexpr VSTGUI::CCoord kPanelRegionHeight = 80.0;
+constexpr VSTGUI::CRect kScrollAreaRect{20.0, 20.0, 420.0, 180.0};
+constexpr VSTGUI::CCoord kScrollbarWidth = 16.0;
+// As wide as the area beside its scrollbar, three times as high: it scrolls vertically only.
+constexpr VSTGUI::CRect kScrollContentRect{0.0, 0.0, 384.0, 480.0};
+constexpr VSTGUI::CRect kAboutTextRect{10.0, 10.0, 374.0, 70.0};
+constexpr VSTGUI::CRect kNotesRegionRect{10.0, 400.0, 374.0, 460.0};   // below the visible part at the start
 
 constexpr VSTGUI::CColor kButtonIdle{42, 42, 50, 255};
 constexpr VSTGUI::CColor kButtonActive{122, 140, 168, 255};
@@ -117,18 +137,119 @@ private:
     bool active_ = false;
 };
 
+// A drawn box with one line of text.
+class FixtureTextView final : public VSTGUI::CView {
+public:
+    FixtureTextView(const VSTGUI::CRect& size, std::string text) : CView(size), text_(std::move(text)) {}
+
+private:
+    void draw(VSTGUI::CDrawContext* context) override {
+        const VSTGUI::CRect& size = getViewSize();
+        context->setDrawMode(VSTGUI::kAliasing);
+        context->setLineWidth(1.0);
+        context->setFillColor(kButtonIdle);
+        context->setFrameColor(kButtonBorder);
+        context->drawRect(size, VSTGUI::kDrawFilledAndStroked);
+        context->setFont(VSTGUI::kNormalFontSmall);
+        context->setFontColor(kButtonText);
+        context->drawString(text_.c_str(), size, VSTGUI::kCenterText);
+        setDirty(false);
+    }
+
+    std::string text_;
+};
+
+// controls.tone_panel: a header the user can click and, below it, the region that shows only while the panel is
+// expanded. The panel is as high as what it shows. Collapsed at first (FR-060).
+class FixturePanelView final : public VSTGUI::CViewContainer {
+public:
+    explicit FixturePanelView(std::function<void()> onHeaderClick)
+        : CViewContainer(VSTGUI::CRect(kPanelLeft, kPanelTop, kPanelLeft + kPanelWidth, kPanelTop + kPanelHeaderHeight)),
+          header_(new FixtureButtonView("Tone", false, std::move(onHeaderClick))),
+          region_(new FixtureTextView(
+              VSTGUI::CRect(0.0, kPanelHeaderHeight, kPanelWidth, kPanelHeaderHeight + kPanelRegionHeight),
+              "The tone settings")) {
+        CViewContainer::setTransparency(true);
+        const VSTGUI::CRect headerRect(0.0, 0.0, kPanelWidth, kPanelHeaderHeight);
+        header_->setViewSize(headerRect);
+        header_->setMouseableArea(headerRect);
+        region_->setVisible(false);
+        CViewContainer::addView(header_, nullptr);   // the container owns each view from here
+        CViewContainer::addView(region_, nullptr);
+    }
+
+    void setExpanded(bool expanded) {
+        if (expanded == expanded_)
+            return;
+        expanded_ = expanded;
+        invalid();   // the area it had
+        header_->setActive(expanded);
+        region_->setVisible(expanded);
+        VSTGUI::CRect size = getViewSize();
+        size.setHeight(expanded ? kPanelHeaderHeight + kPanelRegionHeight : kPanelHeaderHeight);
+        setViewSize(size, true);
+        setMouseableArea(size);
+        invalid();   // the area it has now
+    }
+
+    [[nodiscard]] bool expanded() const noexcept { return expanded_; }
+    [[nodiscard]] bool regionShown() const noexcept { return region_->isVisible(); }
+
+private:
+    FixtureButtonView* header_;   // owned by this container
+    FixtureTextView* region_;     // owned by this container
+    bool expanded_ = false;
+};
+
+// about.scroll_area: content three times as high as the view, and in it about.notes_region, out of view at the start
+// (FR-060). CScrollView moves its children itself (cscrollview.cpp, CScrollContainer::setScrollOffset), attached to a
+// window or not, so the region's view size is its place in the visible part.
+class FixtureScrollArea final : public VSTGUI::CScrollView {
+public:
+    FixtureScrollArea()
+        : CScrollView(kScrollAreaRect, kScrollContentRect, kVerticalScrollbar | kDontDrawFrame, kScrollbarWidth),
+          region_(new FixtureTextView(kNotesRegionRect, "Notes: the fixture is a test tool")) {
+        CScrollView::setBackgroundColor(kButtonIdle);
+        // Two children: with exactly one, CScrollContainer::attached takes that child's size as the content size.
+        CScrollView::addView(new FixtureTextView(kAboutTextRect, "About the Krate Demo fixture"), nullptr);
+        CScrollView::addView(region_, nullptr);
+    }
+
+    void showRegion() { makeRectVisible(region_->getViewSize()); }
+
+    [[nodiscard]] FixtureTextView* region() const noexcept { return region_; }
+
+    [[nodiscard]] bool regionInView() const {
+        const VSTGUI::CRect& region = region_->getViewSize();
+        return region.top >= 0.0 && region.bottom <= getVisibleClientRect().getHeight();
+    }
+
+    // 0 = top, 1 = bottom.
+    [[nodiscard]] double scrollPosition() const {
+        const double range = getContainerSize().getHeight() - getVisibleClientRect().getHeight();
+        return range > 0.0 ? std::clamp(getScrollOffset().y / range, 0.0, 1.0) : 0.0;
+    }
+
+private:
+    FixtureTextView* region_;   // owned by the scroll view's container
+};
+
 // The page host fixture.pages: two FixtureTabPage children, the controls page and the about page, one shown at a time.
-// The uidesc's views inside fixture.pages belong to the controls page (FR-004), so the host adds each one there
-// (uidescription.cpp:699-714 adds a node's children through the virtual addView).
+// The panel is on the first and the scroll container on the second. The uidesc's views inside fixture.pages belong to
+// the controls page (FR-004), so the host adds each one there (uidescription.cpp:699-714 adds a node's children through
+// the virtual addView).
 class FixturePageHost final : public VSTGUI::CViewContainer {
 public:
-    FixturePageHost()
+    explicit FixturePageHost(std::function<void()> onPanelClick)
         : CViewContainer(VSTGUI::CRect(0.0, 0.0, 0.0, 0.0)),
           controlsPage_(new FixtureTabPage(VSTGUI::CRect(0.0, 0.0, 0.0, 0.0))),
-          aboutPage_(new FixtureTabPage(VSTGUI::CRect(0.0, 0.0, 0.0, 0.0))) {
+          aboutPage_(new FixtureTabPage(VSTGUI::CRect(0.0, 0.0, 0.0, 0.0))),
+          tonePanel_(new FixturePanelView(std::move(onPanelClick))), scrollArea_(new FixtureScrollArea()) {
         controlsPage_->setTransparency(true);
         aboutPage_->setTransparency(true);
         aboutPage_->setVisible(false);
+        controlsPage_->addView(tonePanel_, nullptr);
+        aboutPage_->addView(scrollArea_, nullptr);
         CViewContainer::addView(controlsPage_, nullptr);   // the container owns each page from here
         CViewContainer::addView(aboutPage_, nullptr);
     }
@@ -150,10 +271,14 @@ public:
     }
 
     [[nodiscard]] bool controlsPageShown() const noexcept { return controlsPage_->isVisible(); }
+    [[nodiscard]] FixturePanelView* tonePanel() const noexcept { return tonePanel_; }
+    [[nodiscard]] FixtureScrollArea* scrollArea() const noexcept { return scrollArea_; }
 
 private:
-    FixtureTabPage* controlsPage_;   // owned by this container
-    FixtureTabPage* aboutPage_;      // owned by this container
+    FixtureTabPage* controlsPage_;    // owned by this container
+    FixtureTabPage* aboutPage_;       // owned by this container
+    FixturePanelView* tonePanel_;     // owned by the controls page
+    FixtureScrollArea* scrollArea_;   // owned by the about page
 };
 
 // The rectangle of `target` in frame coordinates, by walking the view tree down from `container` (whose children are
@@ -300,7 +425,11 @@ VSTGUI::CView* FixtureController::createCustomView(VSTGUI::UTF8StringPtr name,
         view = new FixtureButtonView(id == kControlsTabId ? "Controls" : "About", id == kControlsTabId,
                                      [this, tab = std::string(id)] { selectTab(tab); });
     } else if (id == kPagesId) {
-        view = new FixturePageHost();
+        auto* pages = new FixturePageHost([this] { setPanelExpanded(!readViews().panelExpanded); });
+        views_[std::string(kTonePanelId)] = pages->tonePanel();
+        views_[std::string(kScrollAreaId)] = pages->scrollArea();
+        views_[std::string(kNotesRegionId)] = pages->scrollArea()->region();
+        view = pages;
     } else if (id == kGainControlId) {
         // The uidesc's CSlider attributes (control-tag Gain) are applied after this returns, and VST3Editor binds the
         // slider to the gain parameter (vst3editor.cpp:1042-1063): the host's parameter path is its only value source.
@@ -365,10 +494,12 @@ tresult PLUGIN_API FixtureController::setPresentationEventReceiver(FUnknown* rec
     return adapterHolder_->adapter.setPresentationEventReceiver(receiver);
 }
 
-// UI thread: the editor's timer, or a test's explicit drain (DS6).
+// UI thread: the editor's timer, or a test's explicit drain (DS6). The highlights follow what the drain, or the user's
+// click or wheel since the last tick, moved.
 void FixtureController::onUiTick() noexcept {
     if (provider_)
         provider_->onUiTick();
+    placeHighlights();
 }
 
 std::thread::id FixtureController::uiThread() const noexcept {
@@ -407,6 +538,34 @@ void FixtureController::removeEditorOverlays() noexcept {
 #endif
 }
 
+// The target's rectangle; the region's is cut to the scroll area, so its highlight never covers what is around the area
+// (empty while the region is scrolled out of view).
+VSTGUI::CRect FixtureController::highlightRectOf(const VSTGUI::CFrame& frame, const VSTGUI::CView& target) const {
+    VSTGUI::CRect rect = frameRectOf(frame, target);
+    const VSTGUI::CView* area = viewOf(kScrollAreaId);
+    if (area != nullptr && &target == viewOf(kNotesRegionId))
+        rect.bound(frameRectOf(frame, *area));
+    return rect;
+}
+
+void FixtureController::placeHighlights() noexcept {
+    const VSTGUI::CFrame* frame = editorFrame();
+    if (frame == nullptr)
+        return;
+    for (const auto& [elementId, highlight] : highlights_) {
+        const VSTGUI::CView* target = viewOf(elementId);
+        if (target == nullptr)
+            continue;
+        const VSTGUI::CRect rect = highlightRectOf(*frame, *target);
+        if (rect == highlight.view->getViewSize())
+            continue;
+        uiCheck_.checkMutation("FixtureController::placeHighlights");
+        highlight.view->invalid();   // where it was
+        highlight.view->setViewSize(rect);
+        highlight.view->invalid();   // where it is now
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // FixtureViewHost (UI thread). Each mutation passes the DS7 check first.
 
@@ -414,8 +573,8 @@ bool FixtureController::viewsExist() const noexcept {
     return editor_ != nullptr && viewOf(kPagesId) != nullptr;
 }
 
-// FR-035: leaving the controls page closes its popup, hides its tooltip and clears its highlights, so the views never
-// show anything of a hidden element. The two tabs stay visible.
+// FR-035: leaving the controls page closes its popup and hides its tooltip, and leaving either page clears its
+// highlights, so the views never show anything of a hidden element. The two tabs stay visible.
 void FixtureController::selectTab(std::string_view tabId) noexcept {
     uiCheck_.checkMutation("FixtureController::selectTab");
     auto* host = dynamic_cast<FixturePageHost*>(viewOf(kPagesId));
@@ -425,14 +584,17 @@ void FixtureController::selectTab(std::string_view tabId) noexcept {
     if (!controls) {
         closeModePopup();
         hideTooltip();
-        std::vector<std::string> hidden;
-        for (const auto& entry : highlights_) {
-            if (entry.first != kControlsTabId && entry.first != kAboutTabId)
-                hidden.push_back(entry.first);
-        }
-        for (const std::string& elementId : hidden)
-            clearHighlight(elementId);
     }
+    std::vector<std::string> hidden;
+    for (const auto& entry : highlights_) {
+        if (entry.first == kControlsTabId || entry.first == kAboutTabId)
+            continue;
+        const bool onAboutPage = entry.first == kScrollAreaId || entry.first == kNotesRegionId;
+        if (onAboutPage == controls)
+            hidden.push_back(entry.first);
+    }
+    for (const std::string& elementId : hidden)
+        clearHighlight(elementId);
     host->showControlsPage(controls);
     for (const std::string_view tab : {kControlsTabId, kAboutTabId}) {
         if (auto* button = dynamic_cast<FixtureButtonView*>(viewOf(tab)))
@@ -483,7 +645,7 @@ void FixtureController::showHighlight(std::string_view elementId, std::string_vi
         highlights_.erase(it);
         removeOverlay(frame, old);
     }
-    auto* overlay = new (std::nothrow) FixtureHighlightOverlay(frameRectOf(*frame, *target), std::string(style));
+    auto* overlay = new (std::nothrow) FixtureHighlightOverlay(highlightRectOf(*frame, *target), std::string(style));
     if (overlay == nullptr)
         return;   // out of memory: the element is left without a highlight
     addOverlay(*frame, overlay);
@@ -543,6 +705,25 @@ void FixtureController::hideTooltip() noexcept {
     removeOverlay(editorFrame(), tooltip);
 }
 
+// specs/krate-demo-phase12 FR-060: the panel really shows and hides its region.
+void FixtureController::setPanelExpanded(bool expanded) noexcept {
+    uiCheck_.checkMutation("FixtureController::setPanelExpanded");
+    if (auto* panel = dynamic_cast<FixturePanelView*>(viewOf(kTonePanelId)))
+        panel->setExpanded(expanded);
+}
+
+void FixtureController::scrollRegionIntoView() noexcept {
+    uiCheck_.checkMutation("FixtureController::scrollRegionIntoView");
+    if (auto* area = dynamic_cast<FixtureScrollArea*>(viewOf(kScrollAreaId)))
+        area->showRegion();
+}
+
+void FixtureController::resetScroll() noexcept {
+    uiCheck_.checkMutation("FixtureController::resetScroll");
+    if (auto* area = dynamic_cast<FixtureScrollArea*>(viewOf(kScrollAreaId)))
+        area->resetScrollOffset();
+}
+
 #ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS
 // Probe build only (plan §3.4; the standard build has neither function, FR-103). The native menu's popup() returns
 // when the menu has closed (TrackPopupMenu's modal loop), so it is open only inside the call; the generic menu returns
@@ -593,6 +774,14 @@ FixtureViewState FixtureController::readViews() const noexcept {
     state.tooltipShown = tooltipView_ != nullptr;
     if (const auto* slider = dynamic_cast<const VSTGUI::CControl*>(viewOf(kGainControlId)))
         state.gainSliderValue = static_cast<double>(slider->getValueNormalized());
+    if (const auto* panel = dynamic_cast<const FixturePanelView*>(viewOf(kTonePanelId))) {
+        state.panelExpanded = panel->expanded();
+        state.panelRegionVisible = state.controlsPageVisible && panel->regionShown();
+    }
+    if (const auto* area = dynamic_cast<const FixtureScrollArea*>(viewOf(kScrollAreaId))) {
+        state.regionInView = !controlsShown && area->regionInView();
+        state.scrollVertical = area->scrollPosition();
+    }
 #ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS
     state.tooltipShown = state.tooltipShown || platformTooltipShown_;
     state.probeNativePopupOpen = probeNativeOpen_;

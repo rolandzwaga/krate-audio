@@ -1,15 +1,15 @@
-// The rule registry (specs/krate-demo-phase7/plan.md section 3.3, PD17; spec FR-033). The 56 rule IDs: 48 errors,
-// 6 warnings, 2 review items. `action_failed` is not in the registry (DS9): it is a run-time finding.
+// The rule registry (specs/krate-demo-phase7/plan.md section 3.3, PD17; spec FR-033; specs/krate-demo-phase12/plan.md
+// section 3.8). The 58 rule IDs: 50 errors, 6 warnings, 2 review items. `action_failed` is not in the registry (DS9): it is a run-time finding.
 
 export type RuleId =
-  // Errors (48).
+  // Errors (50).
   | 'file_too_large' | 'not_json' | 'schema_version_unsupported' | 'schema_violation' | 'noncanonical_name'
   | 'plugin_mismatch' | 'plugin_version_incompatible'
   | 'unknown_parameter' | 'parameter_read_only' | 'ramp_not_automatable' | 'value_out_of_range' | 'not_a_step_value'
   | 'ramp_on_stepped_parameter'
   | 'unknown_preset' | 'unknown_page'
   | 'action_not_supported' | 'midi_type_not_supported' | 'presentation_unavailable' | 'unknown_element'
-  | 'unsupported_action' | 'invalid_action_arguments'
+  | 'unsupported_action' | 'invalid_action_arguments' | 'element_unavailable' | 'too_many_highlights'
   | 'midi_value_out_of_range' | 'midi_events_out_of_order' | 'unmatched_note_off' | 'note_retriggered' | 'unknown_pattern'
   | 'missing_note_off' | 'note_past_segment_end'
   | 'segments_out_of_order' | 'segments_overlap' | 'contradictory_parameter' | 'transition_past_segment_end'
@@ -34,7 +34,7 @@ export interface RuleDef {
   readonly fixHint: string;            // the default fix hint; a finding may name the canonical form or value
 }
 
-/** One row; `needsContext` last because only FR-070's eight rules set it. */
+/** One row; `needsContext` last because only eleven rules set it. */
 function rule(
   id: RuleId, severity: Severity, phase: RulePhase, planCheck: number | null, constraint: number | null,
   trigger: string, fixHint: string, needsContext = false,
@@ -93,29 +93,38 @@ export const RULES: readonly RuleDef[] = Object.freeze([
     'A `presetId` (in a segment\'s `entry` or a `load_preset` action) names no preset of the catalog.',
     'Use a preset ID from the catalog; `allowed` lists the nearest ones.'),
   rule('unknown_page', 'error', 'semantic', 8, null,
-    'A `select_page` action\'s `pageId` names no page of the catalog.',
+    'A `pageId` (in a segment\'s `entry` or a `select_page` action) names no page of the catalog.',
     'Use a page ID from the catalog; `allowed` lists the nearest ones.'),
   // Check 9: what the host supports.
   rule('action_not_supported', 'error', 'semantic', 9, 1,
-    'The host cannot perform this action type, for example `select_page`, for which the host has no method yet.',
-    'Remove the action, or reach the same result with an action type the host supports.'),
+    'A `pageId` (in a segment\'s `entry` or a `select_page` action) names a page that no tab of the plugin\'s presentation schema shows.',
+    'Use a page `allowed` lists, or remove the `pageId` or the action: this page cannot be selected.',
+    true),
   rule('midi_type_not_supported', 'error', 'semantic', 9, null,
     'An event of `play_events` or of a pattern is a `controlChange` or `pitchBend`; the host sends `noteOn` and `noteOff` only.',
     'Use only `noteOn` and `noteOff` events; make the change with a parameter action instead.'),
   rule('presentation_unavailable', 'error', 'semantic', 9, null,
-    'A `presentation` action is used, but no presentation schema of API version 1 for this plugin is available to check it against.',
-    'Remove the presentation actions, or use them only when the authoring pack includes the plugin\'s presentation schema.'),
+    'A `presentation` or `select_page` action, or a segment\'s `entry.pageId` or `entry.panels`, is used, but no presentation schema of API version 1 for this plugin is available to check it against: the catalog lists no `elements`.',
+    'The snapshot has no presentation schema: it was made before Krate Demo stored one, or the plugin build has no Presentation API. Run `krate-demo metadata` again with a build that has it, or remove the presentation actions.'),
   rule('unknown_element', 'error', 'semantic', 9, 2,
-    'A presentation action\'s `elementId` names no element of the plugin\'s presentation schema.',
+    'An `elementId` (in a presentation action or a member of a segment\'s `entry.panels`) names no element of the plugin\'s presentation schema.',
     'Use an element ID from the presentation schema; `allowed` lists the nearest ones.',
     true),
   rule('unsupported_action', 'error', 'semantic', 9, null,
-    'The presentation action is not one of the actions its element allows.',
+    'The presentation action is not one of the actions its element allows; a member of `entry.panels` needs an element that allows `expand` or `collapse`; or `clear_all_highlights` is used with a plugin that shows no highlights.',
     'Use an action the element allows (`allowed` lists them), or target another element.',
     true),
   rule('invalid_action_arguments', 'error', 'semantic', 9, null,
     'A presentation action carries `arguments` it does not take: only `highlight` takes them, a `style` from the schema\'s highlight styles and a `durationMs` from 1 to 600000.',
     'Remove `arguments`, or give `highlight` a `style` from the schema\'s highlight styles and a `durationMs` in range.',
+    true),
+  rule('element_unavailable', 'error', 'semantic', 9, null,
+    'The element does not show at that point of the segment: a tab above it is not selected, or a panel around it is collapsed.',
+    'Select the tab or expand the panel `allowed` names in an earlier action, or start the segment with it (`entry.pageId`, `entry.panels`).',
+    true),
+  rule('too_many_highlights', 'error', 'semantic', 9, null,
+    'A `highlight` starts while as many other elements are highlighted as the plugin allows (`maxHighlights` of the catalog). A highlight with a `durationMs` counts until `settleMs` after its end.',
+    'Remove a highlight that `allowed` names first (`clear_highlight`, `clear_all_highlights`), or give it a `durationMs` that ends earlier.',
     true),
   // Checks 10 and 11: MIDI.
   rule('midi_value_out_of_range', 'error', 'semantic', 10, null,
@@ -192,7 +201,7 @@ export const RULES: readonly RuleDef[] = Object.freeze([
     'A segment and its narration entry do not name each other.',
     'Link each segment to exactly one narration entry, and that entry\'s `demoSegmentId` back to the segment.'),
   rule('duplicate_id', 'error', 'semantic', 15, null,
-    'Two segments, or two narration entries, have the same ID, ignoring case.',
+    'Two segments, or two narration entries, have the same ID, ignoring case; or two members of one `entry.panels` name the same element.',
     'Give each segment and each narration entry its own ID.'),
   rule('unsafe_key', 'error', 'semantic', 15, null,
     'A segment, narration or marker ID is a Windows reserved device name, such as `con`, `nul` or `com1`.',

@@ -12,7 +12,7 @@
       "maximum": 9007199254740991
     },
     "methodName": {
-      "$comment": "Plan PD3's 26 methods (FR-089: no method outside them).",
+      "$comment": "Plan PD3's 26 methods, then the eight of specs/krate-demo-phase12/plan.md section 3.4 (FR-089: no method outside them).",
       "enum": [
         "host.capabilities",
         "host.ping",
@@ -39,7 +39,15 @@
         "window.setSize",
         "window.info",
         "window.setTheme",
-        "host.shutdown"
+        "host.shutdown",
+        "presentation.getSchema",
+        "presentation.getState",
+        "presentation.getCapabilities",
+        "presentation.performAction",
+        "presentation.setState",
+        "presentation.clearAllHighlights",
+        "presentation.resetState",
+        "presentation.waitForOperation"
       ]
     },
     "sampleCount": {
@@ -115,7 +123,7 @@
       "pattern": "^(?:/(?:[^~/]|~[01])*)*$"
     },
     "request": {
-      "$comment": "Any v1 request, dispatched on `method` over the 26 method files (a request naming no method fails).",
+      "$comment": "Any v1 request, dispatched on `method` over the 34 method files (a request naming no method fails).",
       "oneOf": [
         { "$ref": "urn:krate-demo:host-protocol:v1:host-capabilities#/$defs/request" },
         { "$ref": "urn:krate-demo:host-protocol:v1:host-ping#/$defs/request" },
@@ -142,7 +150,15 @@
         { "$ref": "urn:krate-demo:host-protocol:v1:window-setSize#/$defs/request" },
         { "$ref": "urn:krate-demo:host-protocol:v1:window-info#/$defs/request" },
         { "$ref": "urn:krate-demo:host-protocol:v1:window-setTheme#/$defs/request" },
-        { "$ref": "urn:krate-demo:host-protocol:v1:host-shutdown#/$defs/request" }
+        { "$ref": "urn:krate-demo:host-protocol:v1:host-shutdown#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:presentation-getSchema#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:presentation-getState#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:presentation-getCapabilities#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:presentation-performAction#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:presentation-setState#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:presentation-clearAllHighlights#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:presentation-resetState#/$defs/request" },
+        { "$ref": "urn:krate-demo:host-protocol:v1:presentation-waitForOperation#/$defs/request" }
       ]
     },
     "error": {
@@ -183,7 +199,9 @@
         { "$ref": "#/$defs/error_preset_refused" },
         { "$ref": "#/$defs/error_editor_unavailable" },
         { "$ref": "#/$defs/error_unsupported" },
-        { "$ref": "#/$defs/error_invalid_configuration" }
+        { "$ref": "#/$defs/error_invalid_configuration" },
+        { "$ref": "#/$defs/error_presentation_not_supported" },
+        { "$ref": "#/$defs/error_presentation_transport_failed" }
       ]
     },
     "error_reserved": {
@@ -567,6 +585,44 @@
           "required": ["name", "path"],
           "properties": {
             "name": { "const": "invalid_configuration" },
+            "path": { "$ref": "#/$defs/jsonPointer" }
+          }
+        }
+      }
+    },
+    "error_presentation_not_supported": {
+      "$comment": "The plugin has no Presentation API of major 1 (specs/krate-demo-phase12/spec.md FR-010).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32021 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path"],
+          "properties": {
+            "name": { "const": "presentation_not_supported" },
+            "path": { "$ref": "#/$defs/jsonPointer" }
+          }
+        }
+      }
+    },
+    "error_presentation_transport_failed": {
+      "$comment": "No valid contract document came back, or the plugin instance is gone (specs/krate-demo-phase12/spec.md FR-010).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": { "type": "integer", "const": -32022 },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "path"],
+          "properties": {
+            "name": { "const": "presentation_transport_failed" },
             "path": { "$ref": "#/$defs/jsonPointer" }
           }
         }

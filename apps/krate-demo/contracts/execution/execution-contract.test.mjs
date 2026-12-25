@@ -86,9 +86,10 @@ const VALID = {
   'run-configuration': ['full.json', 'minimal.json'],
   'run-lock': ['lock.json'],
   'run-event': Object.keys(EVENT_EXTRA).map((t) => `${t}.json`),
-  'run-record': ['completed.json', 'precondition-demo-file-changed.json', 'running.json',
+  'run-record': ['completed.json', 'precondition-demo-file-changed.json', 'presentation.json', 'running.json',
     'warning-narration-does-not-fit.json'],
-  'execution-log': ['completed.json', 'entry-state-failed.json', 'narration-file.json', 'narration-voice.json'],
+  'execution-log': ['completed.json', 'entry-state-failed.json', 'narration-file.json', 'narration-voice.json',
+    'presentation.json'],
 };
 
 // Every invalid fixture and the error Ajv must report for it: the instance path, plus the member a `required` or an
@@ -128,7 +129,12 @@ const INVALID = {
     'slate-drawn-event.json': { instancePath: '/hostEvents/1/method' },
     'not-run-with-started.json': { instancePath: '/actions/0/started' },
     'after-value-string.json': { instancePath: '/actions/0/after/valueString' },
-    'cleanup-presentation-reset.json': { instancePath: '/cleanup/presentationReset' },
+    // specs/krate-demo-phase12/plan.md section 4.5 (FR-037, FR-048).
+    'cleanup-presentation-reset.json': { instancePath: '/cleanup/presentationReset/result' },
+    'presentation-steps-7.json': { instancePath: '/presentation/steps' },
+    'presentation-steps-9.json': { instancePath: '/presentation/steps' },
+    'presentation-step-unknown-name.json': { instancePath: '/presentation/steps/4/name' },
+    'presentation-unknown-member.json': { instancePath: '/presentation', additionalProperty: 'note' },
     // specs/krate-demo-phase14/plan.md section 4.3 (FR-023).
     'narration-voice-with-reason.json': { instancePath: '/narrationTiming/reason' },
     'narration-voice-without-hash.json': { instancePath: '/narrationTiming', missingProperty: 'voiceSha256' },
@@ -156,6 +162,8 @@ for (const [type, members] of Object.entries(EVENT_EXTRA)) {
 // Plan section 4.4: FR-053's 26 capture categories minus the six configuration names, host_failed and aborted.
 const CONFIGURATION_CATEGORIES = ['recorder_unavailable', 'host_not_realtime', 'size_mismatch', 'window_off_output',
   'settle_too_short', 'slate_unsupported'];
+// Objects keyed by element ID (krate-demo-phase12 plan section 4.5): closed by the pattern of their keys, not by a list.
+const ELEMENT_MAPS = ['/$defs/presentationView/properties/expanded', '/$defs/actionPresentation/properties/checkedState'];
 const POSITIONAL = new Set(['x', 'y', 'left', 'top', 'right', 'bottom', 'rect', 'position', 'offset_x', 'offset_y',
   'offsetX', 'offsetY']);
 
@@ -294,10 +302,14 @@ test('every object is closed and no property holds a screen position (FR-069; ru
       const open = (name === 'run-configuration' && pointer === '/properties/capture')
         || pointer.startsWith('/$defs/categoryReason') || /\/(if|then)$/.test(pointer)
         || (name === 'execution-log' && /^\/properties\/narrationTiming\/oneOf\/[01]$/.test(pointer));
-      if (typesOf(node).includes('object') && !open) {
+      const elementMap = name === 'execution-log' && ELEMENT_MAPS.includes(pointer);
+      if (elementMap) {
+        assert.deepEqual(node.propertyNames, { $ref: '#/$defs/elementId' }, `${where}: the keys are element IDs`);
+        assert.equal(typeof node.additionalProperties, 'object', `${where}: every value has a schema`);
+      } else if (typesOf(node).includes('object') && !open) {
         assert.equal(node.additionalProperties, false, `${where}: an object without additionalProperties: false`);
       }
-      for (const key of ['patternProperties', 'unevaluatedProperties', 'propertyNames']) {
+      for (const key of ['patternProperties', 'unevaluatedProperties', ...(elementMap ? [] : ['propertyNames'])]) {
         assert.equal(node[key], undefined, `${where}: ${key} is not used`);
       }
       for (const prop of [...Object.keys(node.properties ?? {}), ...(node.required ?? [])]) {
@@ -450,6 +462,131 @@ test('a log and a run record carry the warning narration_does_not_fit (krate-dem
   }
 });
 
+// ---- Phase 12: presentation (specs/krate-demo-phase12/plan.md sections 3.13, 4.5; SC-020) ---------------------------
+
+const NEW_WARNINGS = ['presentation_changed_unexpectedly', 'presentation_schema_differs', 'presentation_reset_failed',
+  'presentation_events_dropped'];
+
+/** `node` with every local `$ref` of `root` replaced by what it names. */
+function inlined(node, root) {
+  if (Array.isArray(node)) return node.map((n) => inlined(n, root));
+  if (node === null || typeof node !== 'object') return node;
+  if (typeof node.$ref === 'string' && node.$ref.startsWith('#/$defs/')) {
+    return inlined(root.$defs[node.$ref.slice('#/$defs/'.length)], root);
+  }
+  return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, inlined(value, root)]));
+}
+
+test('a log with the eight steps, the three states, live.presentation, a finding with presentation and a reset passes', () => {
+  const v = validator('execution-log');
+  const log = fixture('valid', 'execution-log', 'presentation.json');
+  assert.deepEqual(log.presentation.steps.map((s) => s.name), ['open_editor', 'discover_schema', 'query_state',
+    'clear_highlights', 'close_popups', 'select_page', 'set_panels', 'verify']);
+  assert.deepEqual(Object.keys(log.presentation), ['schema', 'steps', 'capturedState', 'verifiedState', 'restoredState']);
+  assert.equal(log.actions.filter((a) => a.live?.presentation !== undefined).length, 2);
+  assert.equal(log.findings[0].presentation.errorCode, 'action_execution_failed');
+  assert.equal(log.cleanup.presentationReset.result, 'ok');
+  assert.ok(v(log), describeErrors(v.errors));
+
+  // Every member but `steps` may be absent: a state that was never queried is not there (FR-037).
+  const steps = log.presentation.steps
+    .map(({ name }) => ({ name, result: name === 'open_editor' ? 'ok' : 'not_supported', at: null }));
+  assert.ok(v({ ...log, presentation: { steps } }), describeErrors(v.errors));
+  assert.equal(v({ ...log, presentation: { schema: log.presentation.schema } }), false, 'presentation without steps was accepted');
+  assert.ok(hasExpectedError(v.errors, { instancePath: '/presentation', missingProperty: 'steps' }), describeErrors(v.errors));
+
+  // The unknown member is what refuses presentation-unknown-member.json, not the order of the others.
+  const unknown = fixture('invalid', 'execution-log', 'presentation-unknown-member.json');
+  delete unknown.presentation.note;
+  assert.notDeepEqual(Object.keys(unknown.presentation), Object.keys(log.presentation));
+  assert.ok(v(unknown), describeErrors(v.errors));
+});
+
+test('the new members are closed: an element state, an error code or a member outside the contract fails', () => {
+  const v = validator('execution-log');
+  const base = fixture('valid', 'execution-log', 'presentation.json');
+  const refused = (what, expected, change) => {
+    const log = clone(base);
+    change(log);
+    assert.equal(v(log), false, `${what} was accepted`);
+    assert.ok(hasExpectedError(v.errors, expected), `${what}: ${describeErrors(v.errors)}`);
+  };
+  const live = '/actions/2/live/presentation';
+  refused('live.presentation without operationId', { instancePath: live, missingProperty: 'operationId' },
+    (l) => { delete l.actions[2].live.presentation.operationId; });
+  refused('live.presentation without status', { instancePath: live, missingProperty: 'status' },
+    (l) => { delete l.actions[2].live.presentation.status; });
+  refused('a checked state with a position', { instancePath: `${live}/checkedState/page.filter`, additionalProperty: 'x' },
+    (l) => { l.actions[2].live.presentation.checkedState['page.filter'].x = 12; });
+  refused('a checked state of no element ID', { instancePath: `${live}/checkedState` },
+    (l) => { l.actions[2].live.presentation.checkedState['Page 1'] = {}; });
+  refused('an unknown contract code', { instancePath: '/actions/3/live/presentation/error/code' },
+    (l) => { l.actions[3].live.presentation.error.code = 'paint_failed'; });
+  refused('a finding without errorCode', { instancePath: '/findings/0/presentation', missingProperty: 'errorCode' },
+    (l) => { delete l.findings[0].presentation.errorCode; });
+  refused('a step result outside the list', { instancePath: '/presentation/steps/0/result' },
+    (l) => { l.presentation.steps[0].result = 'skipped'; });
+  refused('an expansion that is no boolean', { instancePath: '/presentation/verifiedState/expanded/main.mod_panel' },
+    (l) => { l.presentation.verifiedState.expanded['main.mod_panel'] = 1; });
+});
+
+test('presentationReset is not_applicable or a cleanup step in the log and the run record; the bare string ok fails', () => {
+  const vLog = validator('execution-log');
+  const vRecord = validator('run-record');
+  const log = fixture('valid', 'execution-log', 'completed.json');
+  const record = fixture('valid', 'run-record', 'presentation.json');
+  const check = (presentationReset, ok) => {
+    const cleanup = { ...log.cleanup, presentationReset };
+    const what = JSON.stringify(presentationReset);
+    assert.equal(vLog({ ...log, cleanup }), ok, `log ${what}: ${describeErrors(vLog.errors)}`);
+    const withCleanup = clone(record);
+    withCleanup.hostSessions[0].cleanup = cleanup;
+    assert.equal(vRecord(withCleanup), ok, `run record ${what}: ${describeErrors(vRecord.errors)}`);
+  };
+  const at = '2026-12-19T10:01:29.250Z';
+  check('not_applicable', true);
+  check({ result: 'ok', at }, true);
+  check({ result: 'failed', at, detail: 'main.mod_panel: expanded is true' }, true);
+  check({ result: 'skipped', at: null }, true);
+  check('ok', false);
+  check({ result: 'done', at }, false);
+});
+
+test('a log and a run record carry each of the four presentation warnings (PD12); another name fails', () => {
+  for (const name of ['execution-log', 'run-record']) {
+    const v = validator(name);
+    const value = fixture('valid', name, 'presentation.json');
+    for (const warning of NEW_WARNINGS) {
+      const warnings = [{ name: warning, message: 'main.mod_panel', segmentId: 'intro' }];
+      assert.ok(v({ ...value, warnings }), `${name} ${warning}: ${describeErrors(v.errors)}`);
+    }
+    assert.equal(v({ ...value, warnings: [{ name: 'presentation_changed', message: 'x', segmentId: null }] }), false,
+      `${name}: the warning name presentation_changed was accepted`);
+  }
+});
+
+test('the run record\'s finding and warning are the execution log\'s', () => {
+  setup();
+  const log = schemas.get('execution-log');
+  const record = schemas.get('run-record');
+  for (const def of ['runTimeFinding', 'warning']) {
+    assert.deepEqual(inlined(record.$defs[def], record), inlined(log.$defs[def], log), def);
+  }
+});
+
+test('the copies of the presentation contract\'s definitions are equal to it', () => {
+  setup();
+  const log = schemas.get('execution-log');
+  const contract = readJson(path.join(CONTRACTS_ROOT, 'presentation', 'common.schema.json'));
+  for (const [copy, original] of [['elementId', 'elementId'], ['elementState', 'elementState'], ['contractError', 'error'],
+    ['errorCode', 'errorCode'], ['contractSegmentId', 'segmentId'], ['operationId', 'operationId'],
+    ['schemaRevision', 'schemaRevision'], ['schemaGeneration', 'schemaGeneration']]) {
+    assert.ok(log.$defs[copy], `execution-log: $defs/${copy} is missing`);
+    assert.deepEqual(inlined(log.$defs[copy], log), inlined(contract.$defs[original], contract), copy);
+  }
+  assert.deepEqual(log.$defs.actionPresentation.properties.status, contract.$defs.operationStatus);
+});
+
 test('the execution log has no hostSession member and requires hostSessionNumber', () => {
   const v = validator('execution-log');
   const log = fixture('valid', 'execution-log', 'completed.json');
@@ -525,11 +662,13 @@ test('the run record\'s and the execution log\'s categoryReason $defs are deep-e
   assert.deepEqual(schemas.get('execution-log').$defs.categoryReason, schemas.get('run-record').$defs.categoryReason);
 });
 
-test('the run record\'s hostSessions[].cleanup is the execution log\'s cleanup: optional, closed, six steps (FR-042)', () => {
+test('the run record\'s hostSessions[].cleanup is the execution log\'s cleanup: optional, closed, seven steps (FR-042)', () => {
   setup();
   const record = schemas.get('run-record');
   const log = schemas.get('execution-log');
   assert.deepEqual(record.$defs.cleanup, log.properties.cleanup);
+  assert.deepEqual(log.properties.cleanup.required, ['scheduleCleared', 'notesReleased', 'captureStopped',
+    'processStopped', 'editorClosed', 'stateReset', 'presentationReset']);
   assert.deepEqual(record.$defs.cleanupStep, log.$defs.cleanupStep);
   const v = validator('run-record');
   const base = fixture('valid', 'run-record', 'completed.json');

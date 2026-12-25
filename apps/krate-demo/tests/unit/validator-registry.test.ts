@@ -11,7 +11,8 @@ import type { RuleId } from '../../src/validator/rules.ts';
 import { ACTION_KINDS, TIMING_CLASS } from '../../src/validator/types.ts';
 import type { TimingClass } from '../../src/validator/types.ts';
 
-// Plan 3.3: the 48 errors, 6 warnings and 2 review rules.
+// Plan 3.3: the 48 errors, 6 warnings and 2 review rules; the last two errors are specs/krate-demo-phase12 FR-026 and
+// FR-068.
 const ERRORS = [
   'file_too_large', 'not_json', 'schema_version_unsupported', 'schema_violation', 'noncanonical_name',
   'plugin_mismatch', 'plugin_version_incompatible', 'unknown_parameter', 'parameter_read_only', 'ramp_not_automatable',
@@ -24,6 +25,7 @@ const ERRORS = [
   'duration_out_of_limits', 'run_configuration_unsupported', 'plugin_has_no_event_input',
   'plugin_has_no_audio_output', 'unknown_narration_segment', 'unknown_demo_segment', 'narration_link_mismatch',
   'duplicate_id', 'unsafe_key', 'unknown_reference', 'unknown_feature', 'provenance_out_of_bounds',
+  'element_unavailable', 'too_many_highlights',
 ] as const;
 const WARNINGS = [
   'plugin_version_differs', 'run_differs_from_target', 'too_many_simultaneous_changes', 'feature_not_demonstrated',
@@ -43,7 +45,7 @@ const CHECKS: Readonly<Record<number, readonly string[]>> = {
   7: ['unknown_preset'],
   8: ['unknown_page'],
   9: ['action_not_supported', 'midi_type_not_supported', 'presentation_unavailable', 'unknown_element',
-    'unsupported_action', 'invalid_action_arguments'],
+    'unsupported_action', 'invalid_action_arguments', 'element_unavailable', 'too_many_highlights'],
   10: ['midi_value_out_of_range', 'midi_events_out_of_order', 'unmatched_note_off', 'note_retriggered',
     'unknown_pattern'],
   11: ['missing_note_off', 'note_past_segment_end'],
@@ -65,11 +67,11 @@ const CONSTRAINTS: Readonly<Record<number, readonly string[]>> = {
   8: ['too_many_simultaneous_changes'],
 };
 
-// FR-070's eight rules whose fixture carries a context.json.
+// FR-070's eight rules whose fixture carries a context.json, and Phase 12's three.
 const NEEDS_CONTEXT = [
   'unknown_element', 'unsupported_action', 'invalid_action_arguments', 'plugin_has_no_event_input',
   'plugin_has_no_audio_output', 'run_configuration_unsupported', 'plugin_version_incompatible',
-  'plugin_version_differs',
+  'plugin_version_differs', 'action_not_supported', 'element_unavailable', 'too_many_highlights',
 ];
 
 const sorted = (xs: readonly string[]): string[] => [...xs].sort();
@@ -83,12 +85,12 @@ function pluginNames(): readonly string[] {
 }
 
 describe('the rule registry (FR-033, plan 3.3)', () => {
-  it('exactly the 56 rule IDs', () => {
-    expect(ALL_IDS).toHaveLength(56);
-    expect(new Set(ALL_IDS).size).toBe(56);
+  it('exactly the 58 rule IDs', () => {
+    expect(ALL_IDS).toHaveLength(58);
+    expect(new Set(ALL_IDS).size).toBe(58);
     const ids = RULES.map((r) => r.id);
-    expect(ids).toHaveLength(56);
-    expect(new Set(ids).size).toBe(56);
+    expect(ids).toHaveLength(58);
+    expect(new Set(ids).size).toBe(58);
     expect(sorted(ids)).toEqual(sorted(ALL_IDS));
   });
 
@@ -126,7 +128,7 @@ describe('the rule registry (FR-033, plan 3.3)', () => {
     }
   });
 
-  it('needsContext is true exactly for FR-070\'s eight rules', () => {
+  it('needsContext is true exactly for FR-070\'s eight rules and Phase 12\'s three', () => {
     expect(sorted(RULES.filter((r) => r.needsContext).map((r) => r.id))).toEqual(sorted(NEEDS_CONTEXT));
   });
 

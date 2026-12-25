@@ -744,6 +744,9 @@
       "result": "ok",
       "at": "2026-12-19T10:01:29.400Z"
     },
-    "presentationReset": "ok"
+    "presentationReset": {
+      "result": "done",
+      "at": "2026-12-19T10:01:29.250Z"
+    }
   }
 }

@@ -16,6 +16,7 @@ interface CapabilitiesSchema {
         readonly midi: { readonly properties: { readonly supported: { readonly const: unknown }; readonly unsupported: { readonly const: unknown } } };
         readonly sampleRates: { readonly const: unknown };
         readonly blockSize: { readonly properties: { readonly min: { readonly const: unknown }; readonly max: { readonly const: unknown } } };
+        readonly presentation: { readonly properties: { readonly rung: { readonly enum: readonly unknown[] } } };
       };
     };
   };
@@ -32,6 +33,12 @@ describe('host profile', () => {
     expect(HOST_PROFILE.sampleRates).toEqual([44100, 48000, 88200, 96000, 176400, 192000]);
     expect(HOST_PROFILE.blockSize.min).toBe(capabilities.blockSize.properties.min.const);
     expect(HOST_PROFILE.blockSize.max).toBe(capabilities.blockSize.properties.max.const);
+  });
+
+  it('Phase 12: rung 2, which the host may report, and page selection', () => {
+    expect(HOST_PROFILE.presentationRung).toBe(2);
+    expect(HOST_PROFILE.pageSelection).toBe(true);
+    expect(capabilities.presentation.properties.rung.enum).toContain(HOST_PROFILE.presentationRung);
   });
 
   it('DS17 the default run configuration is 48 kHz, block 256, stereo', () => {

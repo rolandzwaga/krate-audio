@@ -1,0 +1,20 @@
+{
+  "$target": "response",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 48,
+  "result": {
+    "outcome": "refused",
+    "response": {
+      "apiVersion": {
+        "major": 1,
+        "minor": 0
+      },
+      "error": {
+        "code": "invalid_action_arguments",
+        "message": "No operation has this identifier.",
+        "operationId": 99
+      }
+    }
+  }
+}

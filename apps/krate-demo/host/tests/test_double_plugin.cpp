@@ -7,7 +7,12 @@
 
 #include "test_double_plugin.h"
 
+#include "presentation/presentation_contract.h"
+#include "presentation/presentation_wire_codec.h"
+#include "presentation/vst3/presentation_transport.h"
+
 #include "pluginterfaces/base/funknown.h"
+#include "pluginterfaces/base/ibstream.h"
 #include "pluginterfaces/base/ipluginbase.h"
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
 #include "pluginterfaces/vst/ivstcomponent.h"
@@ -18,18 +23,25 @@
 #include "public.sdk/source/vst/vstaudioeffect.h"
 #include "public.sdk/source/vst/vsteditcontroller.h"
 
+#include <nlohmann/json.hpp>
+
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <thread>
 #include <utility>
+#include <variant>
 
 namespace Krate::DemoHost::Test {
 
 namespace {
+
+namespace Pres = Krate::Plugins::Presentation;
+namespace Wire = Krate::Plugins::Presentation::Wire;
 
 using Steinberg::int32;
 using Steinberg::tresult;
@@ -81,6 +93,566 @@ std::vector<TestDoubleParam> defaultTestDoubleParams()
 }
 
 // ------------------------------------------------------------------------------
+// TestDoublePresentation (specs/krate-demo-phase12 tasks.md T010)
+// ------------------------------------------------------------------------------
+
+namespace {
+
+using Operation = Pres::PresentationOperation;
+
+constexpr std::string_view kTabId = "main_tab";
+constexpr std::string_view kPopupId = "main_tab.mode_popup";
+constexpr std::string_view kControlId = "main_tab.level";
+
+// What the double remembers of one controller. A new controller starts with a new one.
+struct PresentationInstance {
+    const void* owner = nullptr; // the controller; nullptr: none is initialized
+    std::thread::id uiThread;    // the thread that called its initialize()
+    Pres::ApiVersion pluginVersion = Pres::kApiVersion;
+    bool negotiated = false;
+    Steinberg::IPtr<Pres::IPresentationEventReceiver> receiver;
+    std::uint64_t sequence = 0; // of the last event delivered
+    std::int64_t schemaRevision = 1;
+    std::int64_t schemaGeneration = 1;
+    Pres::OperationId lastOperation = 0;
+    std::map<Pres::OperationId, Pres::OperationRecord> operations;
+};
+
+[[nodiscard]] bool isEnded(Pres::OperationStatus status) noexcept
+{
+    return status != Pres::OperationStatus::Accepted && status != Pres::OperationStatus::Pending;
+}
+
+[[nodiscard]] Pres::PresentationError contractError(Pres::ErrorCode code, std::string message)
+{
+    Pres::PresentationError error;
+    error.code = code;
+    error.message = std::move(message);
+    return error;
+}
+
+// Why a document did not decode; empty when it did.
+template <typename T>
+[[nodiscard]] std::string problemOf(const Wire::Decoded<T>& decoded)
+{
+    if (decoded.value.has_value())
+        return {};
+    if (decoded.error.has_value() && !decoded.error->message.empty())
+        return decoded.error->message;
+    return "decode failed";
+}
+
+[[nodiscard]] std::string responseProblem(Operation operation, std::string_view document)
+{
+    switch (operation) {
+    case Operation::NegotiatePresentationVersion: return problemOf(Wire::decodeNegotiateResponse(document));
+    case Operation::GetPresentationCapabilities: return problemOf(Wire::decodeCapabilitiesResponse(document));
+    case Operation::GetLifecycleStatus: return problemOf(Wire::decodeLifecycleResponse(document));
+    case Operation::GetPresentationSchema: return problemOf(Wire::decodeSchemaResponse(document));
+    case Operation::GetPresentationState: return problemOf(Wire::decodeStateResponse(document));
+    case Operation::GetOperationStatus: return problemOf(Wire::decodeOperationStatusResponse(document));
+    case Operation::CancelOperation: return problemOf(Wire::decodeCancelResponse(document));
+    case Operation::SetPresentationState: return problemOf(Wire::decodeStateChangeResponse(document));
+    case Operation::PerformPresentationAction:
+    case Operation::ClearAllHighlights:
+    case Operation::ResetPresentationState: return problemOf(Wire::decodeActionResponse(document));
+    }
+    return "unknown operation";
+}
+
+// ---- The default answers ------------------------------------------------------
+
+[[nodiscard]] Pres::CapabilitySet defaultCapabilities()
+{
+    using Pres::Capability;
+    Pres::CapabilitySet set;
+    for (const Capability capability :
+         {Capability::TabSelection, Capability::PopupControl, Capability::Highlighting, Capability::StateInspection,
+          Capability::StateRestoration, Capability::AsyncCompletion, Capability::EventNotifications})
+        set.addCapability(capability);
+    return set;
+}
+
+[[nodiscard]] Pres::CapabilitiesResponse defaultCapabilitiesResponse()
+{
+    Pres::PresentationCapabilities capabilities;
+    capabilities.pluginId = "test_double";
+    capabilities.capabilities = defaultCapabilities();
+    capabilities.highlightStyles = {"demo_focus"};
+    capabilities.maxHighlights = 4;
+    capabilities.editorIndependentOperations = {
+        Operation::NegotiatePresentationVersion, Operation::GetPresentationCapabilities,
+        Operation::GetLifecycleStatus,           Operation::GetPresentationSchema,
+        Operation::GetOperationStatus,           Operation::CancelOperation};
+    Pres::CapabilitiesResponse response;
+    response.result = std::move(capabilities);
+    return response;
+}
+
+[[nodiscard]] Pres::ElementDefinition defaultElement(std::string_view id, Pres::ElementType type, std::string label,
+                                                     std::vector<Pres::ActionType> actions)
+{
+    Pres::ElementDefinition element;
+    element.elementId = std::string(id);
+    element.type = type;
+    element.label = std::move(label);
+    element.actions = std::move(actions);
+    if (type == Pres::ElementType::Tab)
+        element.defaultState = Pres::ElementDefault{.selected = true, .expanded = std::nullopt};
+    else
+        element.parent = std::string(kTabId);
+    return element;
+}
+
+[[nodiscard]] Pres::SchemaResponse defaultSchemaResponse(const PresentationInstance& instance)
+{
+    using Pres::ActionType;
+    Pres::PresentationSchema schema;
+    schema.pluginId = "test_double";
+    schema.schemaRevision = instance.schemaRevision;
+    schema.schemaGeneration = instance.schemaGeneration;
+    schema.elements.push_back(defaultElement(kTabId, Pres::ElementType::Tab, "Main",
+                                             {ActionType::Select, ActionType::Highlight, ActionType::ClearHighlight}));
+    schema.elements.push_back(
+        defaultElement(kPopupId, Pres::ElementType::Popup, "Mode", {ActionType::Open, ActionType::Close}));
+    schema.elements.push_back(defaultElement(kControlId, Pres::ElementType::Control, "Level",
+                                             {ActionType::Highlight, ActionType::ClearHighlight}));
+    schema.actionTypes = {ActionType::Select, ActionType::Open, ActionType::Close, ActionType::Highlight,
+                          ActionType::ClearHighlight};
+    schema.capabilities = defaultCapabilities();
+    schema.highlightStyles = {"demo_focus"};
+    Pres::SchemaResponse response;
+    response.result = std::move(schema);
+    return response;
+}
+
+[[nodiscard]] Pres::StateResponse defaultStateResponse(const PresentationInstance& instance,
+                                                       const Pres::StateQuery& query)
+{
+    std::vector<Pres::ElementStateEntry> elements(3);
+    elements[0].elementId = std::string(kTabId);
+    elements[0].state.selected = true;
+    elements[0].state.visible = true;
+    elements[1].elementId = std::string(kPopupId);
+    elements[1].state.open = false;
+    elements[1].state.visible = false;
+    elements[2].elementId = std::string(kControlId);
+    elements[2].state.visible = true;
+    for (Pres::ElementStateEntry& entry : elements)
+        entry.state.available = true;
+
+    Pres::StateResponse response;
+    if (query.elementIds.has_value()) {
+        const std::vector<std::string>& wanted = *query.elementIds;
+        for (const std::string& id : wanted) {
+            if (std::ranges::find(elements, id, &Pres::ElementStateEntry::elementId) == elements.end()) {
+                Pres::PresentationError error =
+                    contractError(Pres::ErrorCode::UnknownElement, "elementIds[]: unknown element");
+                error.elementId = id;
+                response.error = std::move(error);
+                return response;
+            }
+        }
+        std::erase_if(elements, [&wanted](const Pres::ElementStateEntry& entry) {
+            return std::ranges::find(wanted, entry.elementId) == wanted.end();
+        });
+    }
+    Pres::StateReport report;
+    report.schemaRevision = instance.schemaRevision;
+    report.schemaGeneration = instance.schemaGeneration;
+    report.state.elements = std::move(elements);
+    report.state.selectedTab = std::string(kTabId);
+    response.result = std::move(report);
+    return response;
+}
+
+// The contract's action_failed event of a cancelled operation is the test's to send (sendEvent).
+[[nodiscard]] Pres::CancelResponse defaultCancelResponse(PresentationInstance& instance, Pres::OperationId id)
+{
+    Pres::CancelResponse response;
+    const auto found = instance.operations.find(id);
+    if (found == instance.operations.end()) {
+        response.error = contractError(Pres::ErrorCode::InvalidActionArguments, "operationId: unknown");
+        return response;
+    }
+    Pres::OperationRecord& record = found->second;
+    const bool alreadyTerminal = isEnded(record.status);
+    if (!alreadyTerminal) {
+        Pres::PresentationError error = contractError(Pres::ErrorCode::OperationCancelled, "cancelled by the host");
+        error.operationId = id;
+        record.status = Pres::OperationStatus::Cancelled;
+        record.error = std::move(error);
+    }
+    response.result =
+        Pres::CancelResult{.operationId = id, .status = record.status, .alreadyTerminal = alreadyTerminal};
+    return response;
+}
+
+// The document for one decoded request, or the contract's error document for one that did not decode.
+template <typename T, typename Answer>
+[[nodiscard]] std::string answerTo(const Wire::Decoded<T>& request, Answer answer)
+{
+    if (!request.value.has_value())
+        return Wire::encodePresentationError(
+            contractError(Pres::ErrorCode::InvalidActionArguments, problemOf(request)));
+    return answer(*request.value);
+}
+
+// A started operation is `accepted` and stays so until an event or a cancel ends it.
+[[nodiscard]] std::string defaultAnswer(PresentationInstance& instance, Operation operation, std::string_view request)
+{
+    const auto started = [&instance](const auto& /*request*/) {
+        Pres::ActionResponse response;
+        response.operationId = instance.lastOperation + 1;
+        return Wire::encodePresentationResponse(response);
+    };
+    switch (operation) {
+    case Operation::NegotiatePresentationVersion:
+        return answerTo(Wire::decodeNegotiateRequest(request), [&instance](const Pres::VersionRange& offered) {
+            const Pres::NegotiationOutcome outcome = Pres::negotiateVersion(offered, instance.pluginVersion);
+            Pres::NegotiateResponse response;
+            response.apiVersion = instance.pluginVersion;
+            if (outcome.error.has_value())
+                response.error = contractError(*outcome.error, "no common API version");
+            else
+                response.result = outcome.agreed;
+            return Wire::encodePresentationResponse(response);
+        });
+    case Operation::GetPresentationCapabilities:
+        return answerTo(Wire::decodeEmptyRequest(request), [](const std::monostate& /*request*/) {
+            return Wire::encodePresentationResponse(defaultCapabilitiesResponse());
+        });
+    case Operation::GetLifecycleStatus:
+        return answerTo(Wire::decodeEmptyRequest(request), [&instance](const std::monostate& /*request*/) {
+            Pres::LifecycleStatus status;
+            status.editorExists = true;
+            status.editorVisible = true;
+            status.operationsAvailable = true;
+            status.nonTerminalOperations = std::ranges::count_if(
+                instance.operations, [](const auto& entry) { return !isEnded(entry.second.status); });
+            Pres::LifecycleResponse response;
+            response.result = status;
+            return Wire::encodePresentationResponse(response);
+        });
+    case Operation::GetPresentationSchema:
+        return answerTo(Wire::decodeEmptyRequest(request), [&instance](const std::monostate& /*request*/) {
+            return Wire::encodePresentationResponse(defaultSchemaResponse(instance));
+        });
+    case Operation::GetPresentationState:
+        return answerTo(Wire::decodeStateQueryRequest(request), [&instance](const Pres::StateQuery& query) {
+            return Wire::encodePresentationResponse(defaultStateResponse(instance, query));
+        });
+    case Operation::GetOperationStatus:
+        return answerTo(Wire::decodeOperationIdRequest(request), [&instance](Pres::OperationId id) {
+            Pres::OperationStatusResponse response;
+            if (const auto found = instance.operations.find(id); found != instance.operations.end())
+                response.result = found->second;
+            else
+                response.error = contractError(Pres::ErrorCode::InvalidActionArguments, "operationId: unknown");
+            return Wire::encodePresentationResponse(response);
+        });
+    case Operation::CancelOperation:
+        return answerTo(Wire::decodeOperationIdRequest(request), [&instance](Pres::OperationId id) {
+            return Wire::encodePresentationResponse(defaultCancelResponse(instance, id));
+        });
+    case Operation::PerformPresentationAction: return answerTo(Wire::decodeActionRequest(request), started);
+    case Operation::SetPresentationState: return answerTo(Wire::decodeStateChangeRequest(request), started);
+    case Operation::ClearAllHighlights:
+    case Operation::ResetPresentationState:
+        return answerTo(Wire::decodeOperationOptionsRequest(request), started);
+    }
+    return {};
+}
+
+// ---- What an answer or an event changes in the instance -----------------------
+
+void recordStarted(PresentationInstance& instance, Pres::OperationKind kind, std::string_view request,
+                   Pres::OperationId id, Pres::OperationStatus status,
+                   const std::optional<Pres::PresentationError>& error)
+{
+    Pres::OperationRecord record;
+    record.operationId = id;
+    record.operation = kind;
+    record.status = status;
+    record.error = error;
+    if (kind == Pres::OperationKind::PerformPresentationAction) {
+        if (const auto action = Wire::decodeActionRequest(request); action.value.has_value()) {
+            record.elementId = action.value->elementId;
+            record.action = action.value->action;
+        }
+    }
+    instance.lastOperation = std::max(instance.lastOperation, id);
+    instance.operations[id] = std::move(record);
+}
+
+// Reads a scripted answer as it reads a default one, so both leave the same record behind.
+void applyAnswer(PresentationInstance& instance, Operation operation, std::string_view request,
+                 std::string_view document)
+{
+    const auto startedAction = [&](Pres::OperationKind kind) {
+        if (const auto decoded = Wire::decodeActionResponse(document); decoded.value.has_value())
+            recordStarted(instance, kind, request, decoded.value->operationId, decoded.value->status,
+                          decoded.value->error);
+    };
+    switch (operation) {
+    case Operation::NegotiatePresentationVersion: {
+        const auto decoded = Wire::decodeNegotiateResponse(document);
+        instance.negotiated = decoded.value.has_value() && decoded.value->result.has_value();
+        break;
+    }
+    case Operation::PerformPresentationAction:
+        startedAction(Pres::OperationKind::PerformPresentationAction);
+        break;
+    case Operation::ClearAllHighlights: startedAction(Pres::OperationKind::ClearAllHighlights); break;
+    case Operation::ResetPresentationState: startedAction(Pres::OperationKind::ResetPresentationState); break;
+    case Operation::SetPresentationState:
+        if (const auto decoded = Wire::decodeStateChangeResponse(document); decoded.value.has_value())
+            recordStarted(instance, Pres::OperationKind::SetPresentationState, request, decoded.value->operationId,
+                          decoded.value->status, decoded.value->error);
+        break;
+    default: break; // a query, or the cancel, which changed its record already
+    }
+}
+
+void applyEvent(PresentationInstance& instance, const Pres::PresentationEvent& event)
+{
+    if (event.type == Pres::EventType::SchemaChanged) {
+        instance.schemaRevision = event.schemaRevision.value_or(instance.schemaRevision);
+        instance.schemaGeneration = event.schemaGeneration.value_or(instance.schemaGeneration);
+    }
+    if (!event.operationId.has_value() || !event.status.has_value())
+        return;
+    if (const auto found = instance.operations.find(*event.operationId); found != instance.operations.end()) {
+        found->second.status = *event.status;
+        found->second.error = event.error;
+    }
+}
+
+// A valid request of each operation, for selfCheck, which starts operation 1 first.
+[[nodiscard]] std::string sampleRequest(Operation operation)
+{
+    switch (operation) {
+    case Operation::NegotiatePresentationVersion:
+        return Wire::encodePresentationRequest(Pres::VersionRange{.min = Pres::kApiVersion, .max = Pres::kApiVersion});
+    case Operation::PerformPresentationAction: {
+        Pres::ActionRequest request;
+        request.elementId = std::string(kControlId);
+        request.action = Pres::ActionType::Highlight;
+        return Wire::encodePresentationRequest(request);
+    }
+    case Operation::SetPresentationState: {
+        Pres::StateChangeRequest request;
+        request.changes.push_back(Pres::StateChange{
+            .elementId = std::string(kPopupId), .property = Pres::StateProperty::Open, .value = true});
+        return Wire::encodePresentationRequest(request);
+    }
+    case Operation::GetOperationStatus:
+    case Operation::CancelOperation: return Wire::encodeOperationIdRequest(1);
+    default: return Wire::encodeEmptyRequest();
+    }
+}
+
+} // namespace
+
+struct TestDoublePresentation::Impl {
+    std::mutex mutex; // guards everything below; never held while the receiver runs
+    std::map<Operation, std::string> script;
+    std::vector<Call> calls;
+    std::vector<std::string> errors;
+    std::size_t callsWhileDelivering = 0;
+    bool delivering = false;
+    PresentationInstance instance;
+
+    void beginInstance(const void* owner, TestDoublePresentationMode mode)
+    {
+        const std::scoped_lock lock(mutex);
+        instance = PresentationInstance{};
+        instance.owner = owner;
+        instance.uiThread = std::this_thread::get_id();
+        if (mode == TestDoublePresentationMode::RefusesMajor1)
+            instance.pluginVersion = Pres::ApiVersion{.major = Pres::kApiVersion.major + 1, .minor = 0};
+    }
+
+    void endInstance(const void* owner)
+    {
+        const std::scoped_lock lock(mutex);
+        if (instance.owner == owner)
+            instance = PresentationInstance{};
+    }
+
+    // The argument checks and the stream protocol are PresentationControllerAdapter's.
+    tresult invoke(const Steinberg::char8* name, const Steinberg::char8* request, int32 bytes,
+                   Steinberg::IBStream* response)
+    {
+        if (name == nullptr)
+            return Steinberg::kInvalidArgument;
+        const Steinberg::FUnknownPtr<Steinberg::ISizeableStream> sizeable(response);
+        std::string document;
+        {
+            const std::scoped_lock lock(mutex);
+            calls.push_back(Call{.operation = name, .thread = std::this_thread::get_id()});
+            if (delivering)
+                ++callsWhileDelivering;
+            const std::optional<Operation> operation = Pres::parseWireName<Operation>(name);
+            if (!operation.has_value() || bytes < 0 || (request == nullptr && bytes > 0) || !sizeable)
+                return Steinberg::kInvalidArgument;
+            const std::string_view text =
+                request == nullptr ? std::string_view{} : std::string_view(request, static_cast<std::size_t>(bytes));
+            const auto scripted = script.find(*operation);
+            document = scripted != script.end() ? scripted->second : defaultAnswer(instance, *operation, text);
+            applyAnswer(instance, *operation, text, document);
+        }
+        const auto size = static_cast<int32>(document.size());
+        int32 written = 0;
+        if (sizeable->setStreamSize(size) != Steinberg::kResultOk ||
+            response->write(document.data(), size, &written) != Steinberg::kResultOk || written != size)
+            return Steinberg::kInternalError;
+        return Steinberg::kResultOk;
+    }
+
+    tresult setReceiver(const void* owner, Steinberg::FUnknown* receiver)
+    {
+        const std::scoped_lock lock(mutex);
+        if (instance.owner != owner || std::this_thread::get_id() != instance.uiThread)
+            return Steinberg::kResultFalse;
+        if (receiver == nullptr) {
+            instance.receiver.reset();
+            return Steinberg::kResultOk;
+        }
+        const Steinberg::FUnknownPtr<Pres::IPresentationEventReceiver> typed(receiver);
+        if (!typed)
+            return Steinberg::kNoInterface;
+        instance.receiver = typed;
+        return Steinberg::kResultOk;
+    }
+
+    // False when the event was refused; the reason is in `errors`.
+    bool deliver(const std::string& eventJson)
+    {
+        Steinberg::IPtr<Pres::IPresentationEventReceiver> receiver;
+        std::string document;
+        {
+            const std::scoped_lock lock(mutex);
+            const auto refuse = [this](const std::string& why) {
+                errors.push_back("event refused: " + why);
+                return false;
+            };
+            if (!instance.negotiated)
+                return refuse("no version is negotiated");
+            if (std::this_thread::get_id() != instance.uiThread)
+                return refuse("not on the UI thread");
+            if (!instance.receiver)
+                return refuse("no receiver is registered");
+            auto json = nlohmann::ordered_json::parse(eventJson, nullptr, false);
+            if (!json.is_object())
+                return refuse("the document is no JSON object");
+            json["sequence"] = instance.sequence + 1;
+            document = json.dump();
+            const auto event = Wire::decodePresentationEvent(document);
+            if (!event.value.has_value())
+                return refuse(problemOf(event));
+            ++instance.sequence;
+            applyEvent(instance, *event.value);
+            receiver = instance.receiver;
+            delivering = true;
+        }
+        receiver->onPresentationEventDocument(document.data(), static_cast<int32>(document.size()));
+        const std::scoped_lock lock(mutex);
+        delivering = false;
+        return true;
+    }
+};
+
+TestDoublePresentation::TestDoublePresentation() : impl_(std::make_unique<Impl>()) {}
+
+TestDoublePresentation::~TestDoublePresentation() = default;
+
+void TestDoublePresentation::setAnswer(std::string operation, std::string responseJson)
+{
+    const std::scoped_lock lock(impl_->mutex);
+    const std::optional<Operation> known = Pres::parseWireName<Operation>(operation);
+    if (!known.has_value()) {
+        impl_->errors.push_back("setAnswer: unknown operation " + std::move(operation));
+        return;
+    }
+    if (const std::string problem = responseProblem(*known, responseJson); !problem.empty())
+        impl_->errors.push_back(std::string("setAnswer: ").append(operation).append(": ").append(problem));
+    impl_->script[*known] = std::move(responseJson);
+}
+
+void TestDoublePresentation::plantInvalidAnswer(std::string operation, std::string document)
+{
+    const std::scoped_lock lock(impl_->mutex);
+    const std::optional<Operation> known = Pres::parseWireName<Operation>(operation);
+    if (!known.has_value()) {
+        impl_->errors.push_back("plantInvalidAnswer: unknown operation " + std::move(operation));
+        return;
+    }
+    impl_->script[*known] = std::move(document);
+}
+
+void TestDoublePresentation::sendEvent(const std::string& eventJson)
+{
+    static_cast<void>(impl_->deliver(eventJson)); // a refusal is in errors()
+}
+
+void TestDoublePresentation::sendBurst(std::size_t count)
+{
+    Pres::ElementState state;
+    state.visible = true;
+    state.available = true;
+    Pres::PresentationEvent event;
+    event.type = Pres::EventType::PresentationStateChanged;
+    event.elementId = std::string(kControlId);
+    event.state = std::move(state);
+    const std::string document = Wire::encodePresentationEvent(event);
+    for (std::size_t i = 0; i < count; ++i)
+        if (!impl_->deliver(document))
+            return; // one recorded error, not `count` of them
+}
+
+std::vector<TestDoublePresentation::Call> TestDoublePresentation::calls() const
+{
+    const std::scoped_lock lock(impl_->mutex);
+    return impl_->calls;
+}
+
+std::size_t TestDoublePresentation::callCount(std::string_view operation) const
+{
+    const std::scoped_lock lock(impl_->mutex);
+    return static_cast<std::size_t>(
+        std::ranges::count_if(impl_->calls, [operation](const Call& call) { return call.operation == operation; }));
+}
+
+std::size_t TestDoublePresentation::callsDuringDelivery() const
+{
+    const std::scoped_lock lock(impl_->mutex);
+    return impl_->callsWhileDelivering;
+}
+
+std::vector<std::string> TestDoublePresentation::errors() const
+{
+    const std::scoped_lock lock(impl_->mutex);
+    return impl_->errors;
+}
+
+// The scripted documents went through their decoder in setAnswer, which records a failure in errors().
+bool TestDoublePresentation::selfCheck() const
+{
+    if (!errors().empty())
+        return false;
+    PresentationInstance instance;
+    const std::string start = sampleRequest(Operation::PerformPresentationAction);
+    applyAnswer(instance, Operation::PerformPresentationAction, start,
+                defaultAnswer(instance, Operation::PerformPresentationAction, start));
+    return std::ranges::all_of(Pres::WireNameTable<Operation>::kNames, [&instance](std::string_view name) {
+        const std::optional<Operation> operation = Pres::parseWireName<Operation>(name);
+        return operation.has_value() &&
+               responseProblem(*operation, defaultAnswer(instance, *operation, sampleRequest(*operation))).empty();
+    });
+}
+
+// ------------------------------------------------------------------------------
 // The recorded data and the hooks
 // ------------------------------------------------------------------------------
 
@@ -114,13 +686,15 @@ struct TestDoubleHandle::State {
 
     std::atomic<std::int32_t> componentValue{0};          // options.componentState: the processor's state
     std::atomic<bool> failSetComponentState{false};       // failNextSetComponentState, taken by the next call
+
+    TestDoublePresentation presentation;
 };
 
 // ------------------------------------------------------------------------------
 // TestDoubleController
 // ------------------------------------------------------------------------------
 
-class TestDoubleController final : public Steinberg::Vst::EditController {
+class TestDoubleController final : public Steinberg::Vst::EditController, public Pres::IPresentationTransport {
 public:
     explicit TestDoubleController(std::shared_ptr<TestDoubleHandle> handle) : handle_(std::move(handle)) {}
 
@@ -137,6 +711,7 @@ public:
         for (const TestDoubleParam& param : handle_->state_->options.params)
             parameters.addParameter(param.title.c_str(), nullptr, param.stepCount, param.defaultValue, param.flags,
                                     static_cast<int32>(param.id));
+        presentation().beginInstance(this, handle_->state_->options.presentation);
         handle_->state_->controller.store(this, std::memory_order_release);
         return Steinberg::kResultOk;
     }
@@ -145,6 +720,7 @@ public:
     {
         TestDoubleController* self = this;
         handle_->state_->controller.compare_exchange_strong(self, nullptr, std::memory_order_acq_rel);
+        presentation().endInstance(this);
         return EditController::terminate();
     }
 
@@ -187,6 +763,31 @@ public:
         return EditController::setComponentState(state);
     }
 
+    // IPresentationTransport is there only when the options ask for it, so Absent is a plugin without the API.
+    tresult PLUGIN_API queryInterface(const Steinberg::TUID interfaceId, void** obj) override
+    {
+        if (obj != nullptr && handle_->state_->options.presentation != TestDoublePresentationMode::Absent &&
+            Steinberg::FUnknownPrivate::iidEqual(interfaceId, Pres::IPresentationTransport::iid)) {
+            addRef();
+            *obj = static_cast<Pres::IPresentationTransport*>(this);
+            return Steinberg::kResultOk;
+        }
+        return EditController::queryInterface(interfaceId, obj);
+    }
+    DELEGATE_REFCOUNT(EditController)
+
+    tresult PLUGIN_API invokePresentationOperation(const Steinberg::char8* operationName,
+                                                   const Steinberg::char8* request, int32 requestBytes,
+                                                   Steinberg::IBStream* response) override
+    {
+        return presentation().invoke(operationName, request, requestBytes, response);
+    }
+
+    tresult PLUGIN_API setPresentationEventReceiver(Steinberg::FUnknown* receiver) override
+    {
+        return presentation().setReceiver(this, receiver);
+    }
+
     void restartFromTest(int32 flags)
     {
         if (componentHandler)
@@ -194,6 +795,8 @@ public:
     }
 
 private:
+    [[nodiscard]] TestDoublePresentation::Impl& presentation() const { return *handle_->state_->presentation.impl_; }
+
     std::shared_ptr<TestDoubleHandle> handle_;
 };
 
@@ -437,6 +1040,11 @@ void TestDoubleHandle::setComponentValue(std::int32_t value)
 void TestDoubleHandle::failNextSetComponentState()
 {
     state_->failSetComponentState.store(true, std::memory_order_release);
+}
+
+TestDoublePresentation& TestDoubleHandle::presentation() noexcept
+{
+    return state_->presentation;
 }
 
 // ------------------------------------------------------------------------------

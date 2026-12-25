@@ -11,7 +11,8 @@ import { parseSnapshot } from '../metadata/snapshot.ts';
 import { sha256Hex } from '../project/hash.ts';
 import { openProject, ProjectError } from '../project/index.ts';
 import { expectedPath } from '../project/kinds.ts';
-import { buildPack } from './build-pack.ts';
+import { buildPackWithSizes, textSize } from './build-pack.ts';
+import type { BuiltPack } from './build-pack.ts';
 import { PackError } from './errors.ts';
 import { writePack } from './write-pack.ts';
 import type { PackFsOps } from './write-pack.ts';
@@ -40,6 +41,9 @@ export interface ExportPackResult {
   readonly snapshotSha256: string;
   readonly pluginId: string;
   readonly pluginVersion: string;
+  readonly catalogSize: BuiltPack['catalogSize'];
+  /** False: the pack lists no element and has no presentation example (specs/krate-demo-phase12/spec.md FR-033). */
+  readonly hasPresentationSchema: boolean;
 }
 
 const SNAPSHOT_PATH = expectedPath('plugin-metadata', undefined);
@@ -55,12 +59,6 @@ function pathExists(p: string): boolean {
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return false;
     throw error;
   }
-}
-
-/** PD8: Unicode code points of the UTF-8 decoding; `ignoreBOM: true` keeps a leading BOM, so it is counted. */
-function characterCount(bytes: Uint8Array): number {
-  // Array.from iterates a string by code point, as the spread of PD8 does.
-  return Array.from(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)).length;
 }
 
 export async function exportPack(options: ExportPackOptions): Promise<ExportPackResult> {
@@ -90,7 +88,7 @@ export async function exportPack(options: ExportPackOptions): Promise<ExportPack
     throw new PackError('E_PACK_EXISTS', `${packDirName} already exists in ${options.outDir}`, packDir);
   }
 
-  const files = buildPack({
+  const { files, catalogSize } = buildPackWithSizes({
     snapshot,
     snapshotSha256,
     pluginBuild,
@@ -103,12 +101,13 @@ export async function exportPack(options: ExportPackOptions): Promise<ExportPack
     packDirName,
     files: files.map((f) => ({
       path: f.path,
-      bytes: f.bytes.byteLength,
-      characters: characterCount(f.bytes),
+      ...textSize(f.bytes),
       sha256: sha256Hex(f.bytes),
     })),
     snapshotSha256,
     pluginId,
     pluginVersion: snapshot.plugin.version,
+    catalogSize,
+    hasPresentationSchema: snapshot.presentation !== undefined,
   };
 }

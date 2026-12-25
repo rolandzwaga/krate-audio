@@ -14,8 +14,8 @@ using nlohmann::json;
 // process.stop and transport.panic (plan §3.4); every other method runs on the UI thread. needsPlugin: refused
 // no_plugin_loaded without a loaded plugin. transport.panic answers {released: []} while stopped and schedule.clear
 // drops an empty queue, so neither needs one; window.info reports a closed editor; window.setTheme always answers
-// `unsupported`.
-constexpr std::array<MethodSpec, 26> kMethods = {{
+// `unsupported`. The last eight are the Presentation API's (specs/krate-demo-phase12 plan §3.4, FR-009).
+constexpr std::array<MethodSpec, 34> kMethods = {{
     {.name = "host.capabilities", .thread = On::Ipc, .needsPlugin = false},
     {.name = "host.ping", .thread = On::Ipc, .needsPlugin = false},
     {.name = "plugin.load", .thread = On::Ui, .needsPlugin = false},
@@ -42,6 +42,14 @@ constexpr std::array<MethodSpec, 26> kMethods = {{
     {.name = "window.info", .thread = On::Ui, .needsPlugin = false},
     {.name = "window.setTheme", .thread = On::Ui, .needsPlugin = false},
     {.name = "host.shutdown", .thread = On::Ui, .needsPlugin = false},
+    {.name = "presentation.getSchema", .thread = On::Ui, .needsPlugin = true},
+    {.name = "presentation.getState", .thread = On::Ui, .needsPlugin = true},
+    {.name = "presentation.getCapabilities", .thread = On::Ui, .needsPlugin = true},
+    {.name = "presentation.performAction", .thread = On::Ui, .needsPlugin = true},
+    {.name = "presentation.setState", .thread = On::Ui, .needsPlugin = true},
+    {.name = "presentation.clearAllHighlights", .thread = On::Ui, .needsPlugin = true},
+    {.name = "presentation.resetState", .thread = On::Ui, .needsPlugin = true},
+    {.name = "presentation.waitForOperation", .thread = On::Ui, .needsPlugin = true},
 }};
 
 [[nodiscard]] RpcError invalidRequest(std::string message, std::string_view path)

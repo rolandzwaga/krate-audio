@@ -1,0 +1,16 @@
+{
+  "$target": "response",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 47,
+  "result": {
+    "response": {
+      "apiVersion": {
+        "major": 1,
+        "minor": 0
+      },
+      "operationId": 7,
+      "status": "accepted"
+    }
+  }
+}

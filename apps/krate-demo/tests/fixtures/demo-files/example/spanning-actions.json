@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "example_synth",
+  "pluginVersion": "1.2.0.0",
+  "title": "Movements across page changes",
+  "targetDurationMs": 6000,
+  "segments": [
+    {
+      "id": "spanning_actions",
+      "title": "Movements across page changes",
+      "purpose": "Show the filter page while a ramp, a sweep and a chord run",
+      "documentationReferences": [
+        {
+          "catalog": "filter.cutoff"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "set_parameter",
+          "parameterId": "filter.cutoff",
+          "value": 0.9,
+          "rampDurationMs": 4000
+        },
+        {
+          "type": "sweep_parameter",
+          "parameterId": "filter.resonance",
+          "from": 0.2,
+          "to": 0.8,
+          "durationMs": 4000,
+          "halfCycles": 4
+        },
+        {
+          "type": "midi",
+          "action": "play_chord",
+          "notes": [
+            48,
+            55,
+            60
+          ],
+          "velocity": 90,
+          "durationMs": 4000
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "presentation",
+          "action": "select",
+          "elementId": "page.filter"
+        },
+        {
+          "type": "wait",
+          "durationMs": 300
+        },
+        {
+          "type": "set_parameter",
+          "parameterId": "amp.level",
+          "value": 0.6
+        },
+        {
+          "type": "wait",
+          "durationMs": 500
+        },
+        {
+          "type": "presentation",
+          "action": "select",
+          "elementId": "main.filter_tab"
+        },
+        {
+          "type": "wait",
+          "durationMs": 300
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 72,
+          "velocity": 100,
+          "durationMs": 400
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "filter.cutoff_control",
+          "arguments": {
+            "style": "demo_focus"
+          }
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        },
+        {
+          "type": "presentation",
+          "action": "reset_presentation_state"
+        },
+        {
+          "type": "wait",
+          "durationMs": 300
+        },
+        {
+          "type": "midi",
+          "action": "play_note",
+          "note": 76,
+          "velocity": 100,
+          "durationMs": 400
+        },
+        {
+          "type": "wait",
+          "durationMs": 3100
+        }
+      ],
+      "narrationSegmentId": "spanning_actions_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "spanning_actions_voice",
+      "demoSegmentId": "spanning_actions",
+      "text": "The filter keeps moving while the page changes.",
+      "estimatedDurationMs": 3000,
+      "references": [
+        {
+          "catalog": "filter.cutoff"
+        }
+      ]
+    }
+  ]
+}

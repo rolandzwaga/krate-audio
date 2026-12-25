@@ -107,6 +107,16 @@
       "type": "array",
       "maxItems": 256,
       "items": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/$defs/pattern" }
+    },
+    "presentation": {
+      "description": "The plugin's own two answers, unchanged. Absent when the plugin build has no Presentation API, and in a snapshot made before krate-demo stored them.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capabilities", "schema"],
+      "properties": {
+        "capabilities": { "$ref": "urn:krate-demo:presentation:v1:get-presentation-capabilities#/$defs/response" },
+        "schema": { "$ref": "urn:krate-demo:presentation:v1:get-presentation-schema#/$defs/response" }
+      }
     }
   },
   "$defs": {

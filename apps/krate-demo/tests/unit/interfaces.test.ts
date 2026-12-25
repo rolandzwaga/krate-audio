@@ -6,15 +6,24 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import type { AuthoringPackExporter } from '../../src/authoring/index.ts';
+import type { AuthoringCatalog, AuthoringPackExporter, CatalogElement } from '../../src/authoring/index.ts';
+import type { ExampleFile, fittingExamples } from '../../src/authoring/examples.ts';
 import type { CaptureController } from '../../src/capture/index.ts';
+import type { PresentationOutput } from '../../src/cli/presentation.ts';
+import type { PresentationOperation } from '../../src/cli/presentation-args.ts';
+import type { CommandName, ParsedCommand } from '../../src/cli/usage.ts';
 import type { ExecutionEngine } from '../../src/engine/index.ts';
 import type { HostAdapter } from '../../src/host/index.ts';
-import type { MetadataProvider } from '../../src/metadata/index.ts';
+import type { MetadataProvider, Snapshot, SnapshotPresentation } from '../../src/metadata/index.ts';
+import type { MetadataErrorName } from '../../src/metadata/errors.ts';
 import type { NarrationImporter } from '../../src/narration/index.ts';
 import type { PresentationAdapter } from '../../src/presentation/index.ts';
 import type { ProjectManager } from '../../src/project/index.ts';
-import type { DemoFileValidator } from '../../src/validator/index.ts';
+import type { AcceptedPresentationSchema, DemoFileValidator, HighlightModel, PresentationIndex, ViewModel, ViewStep,
+  WalkProblem } from '../../src/validator/index.ts';
+import type { ValidatedDemo, ValidationContext } from '../../src/validator/gate.ts';
+import type { WalkInput } from '../../src/validator/presentation-walk.ts';
+import type { EntryState } from '../../src/validator/types.ts';
 import type { VideoCompositor } from '../../src/assembly/index.ts';
 
 const SRC_DIR = fileURLToPath(new URL('../../src', import.meta.url));
@@ -110,5 +119,76 @@ describe('SC-013 interfaces', () => {
     expectTypeOf<AuthoringPackExporter['component']>().toEqualTypeOf<'authoring'>();
     // ProjectManager is the tenth and the complete one (its members are SC-031's case).
     expectTypeOf<ProjectManager>().not.toBeNever();
+  });
+});
+
+// The exports later tasks of Phase 12 are written against (specs/krate-demo-phase12/plan.md sections 3.7 to 3.9, 3.14;
+// tasks.md rule 7 and T003). The engine's are in engine-api-types.test.ts, the host's in host-api-types.test.ts.
+describe('krate-demo-phase12: the frozen presentation signatures', () => {
+  it.each([
+    ['validator/presentation-state.ts', ['applyToView', 'defaultView', 'highlightsAt', 'indexSchema', 'visibleIn']],
+    ['validator/presentation-walk.ts', ['followView', 'walkPresentation']],
+    ['metadata/presentation-check.ts', ['presentationProblems']],
+    ['cli/presentation.ts', ['presentationCommand']],
+    ['cli/presentation-args.ts', ['PRESENTATION_OPERATIONS', 'parsePresentationArgs']],
+  ] as const)('the value exports of src/%s', async (file, names) => {
+    const module = await import(new URL(`../../src/${file}`, import.meta.url).href) as Record<string, unknown>;
+    expect(Object.keys(module).sort()).toEqual([...names]);
+  });
+
+  it('the view model, the walk and what the gate binds (section 3.8)', () => {
+    expectTypeOf<keyof PresentationIndex>().toEqualTypeOf<
+      'byId' | 'ancestors' | 'tabGroup' | 'defaultTabs' | 'defaultExpanded' | 'pageTabs'
+    >();
+    expectTypeOf<ViewModel>().toEqualTypeOf<{
+      readonly selected: ReadonlySet<string>; readonly expanded: ReadonlyMap<string, boolean>;
+    }>();
+    expectTypeOf<ViewStep['kind']>().toEqualTypeOf<'select_page' | 'select' | 'expanded' | 'reset'>();
+    expectTypeOf<HighlightModel>().toEqualTypeOf<
+      ReadonlyMap<string, { readonly startMs: number; readonly durationMs: number | null }>
+    >();
+    expectTypeOf<keyof WalkInput>().toEqualTypeOf<
+      'index' | 'tables' | 'segment' | 'entry' | 'capabilities' | 'maxHighlights'
+    >();
+    expectTypeOf<WalkProblem['kind']>().toEqualTypeOf<
+      'element_unavailable' | 'too_many_highlights' | 'page_without_tab' | 'highlighting_not_offered'
+    >();
+    expectTypeOf<WalkProblem['at']>().toEqualTypeOf<
+      number | { readonly entry: 'pageId' } | { readonly entryPanel: number }
+    >();
+    expectTypeOf<ValidatedDemo['presentation']>().toEqualTypeOf<{
+      readonly schema: AcceptedPresentationSchema; readonly maxHighlights: number | null;
+      readonly capabilities: readonly string[];
+    } | undefined>();
+    expectTypeOf<ValidationContext['presentationCapabilities']>().toEqualTypeOf<unknown>();
+    expectTypeOf<keyof EntryState>().toEqualTypeOf<'presetId' | 'parameters' | 'pageId' | 'panels'>();
+  });
+
+  it('the snapshot, the catalog and the examples that fit (sections 3.7, 3.9)', () => {
+    expectTypeOf<Snapshot['presentation']>().toEqualTypeOf<SnapshotPresentation | undefined>();
+    expectTypeOf<keyof SnapshotPresentation>().toEqualTypeOf<'capabilities' | 'schema'>();
+    expectTypeOf<'presentation_schema_invalid'>().toExtend<MetadataErrorName>();
+    expectTypeOf<AuthoringCatalog['elements']>().toEqualTypeOf<readonly CatalogElement[] | undefined>();
+    expectTypeOf<AuthoringCatalog['highlightStyles']>().toEqualTypeOf<readonly string[] | undefined>();
+    expectTypeOf<AuthoringCatalog['maxHighlights']>().toEqualTypeOf<number | undefined>();
+    expectTypeOf<keyof CatalogElement>().toEqualTypeOf<
+      'id' | 'type' | 'name' | 'description' | 'parent' | 'actions' | 'relatedParameters' | 'default'
+    >();
+    expectTypeOf<typeof fittingExamples>().toEqualTypeOf<
+      (examples: readonly ExampleFile[], catalog: AuthoringCatalog) => readonly ExampleFile[]
+    >();
+  });
+
+  it('the command (section 3.14)', () => {
+    expectTypeOf<'presentation'>().toExtend<CommandName>();
+    expectTypeOf<PresentationOperation>().toEqualTypeOf<
+      'get_presentation_schema' | 'get_presentation_state' | 'get_presentation_capabilities'
+      | 'perform_presentation_action' | 'set_presentation_state' | 'wait_for_presentation_operation'
+      | 'clear_all_highlights' | 'reset_presentation_state'
+    >();
+    expectTypeOf<Extract<ParsedCommand, { sub: 'presentation' }>['operation']>().toEqualTypeOf<PresentationOperation>();
+    expectTypeOf<keyof PresentationOutput>().toEqualTypeOf<
+      'schemaVersion' | 'operation' | 'before' | 'answer' | 'record' | 'timedOut'
+    >();
   });
 });

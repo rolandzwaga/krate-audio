@@ -4,12 +4,15 @@
   "$comment": "host.ready, the host's first stdout line (specs/krate-demo-phase5/spec.md FR-081, FR-085; plan.md section 3.5 notification table, PD3). The protocol major is the envelope's protocol member; capabilities is the host.capabilities result (FR-051).",
   "$defs": {
     "methodName": {
-      "$comment": "PD3's 26 methods (FR-089: no method outside them).",
+      "$comment": "PD3's 26 methods, then the eight of specs/krate-demo-phase12/plan.md section 3.4 (FR-089: no method outside them).",
       "enum": [
         "host.capabilities", "host.ping", "plugin.load", "plugin.unload", "plugin.listParameters", "process.configure",
         "process.start", "process.stop", "process.stats", "param.set", "param.get", "schedule.upload", "schedule.clear",
         "transport.panic", "preset.load", "state.capture", "state.apply", "state.reset", "editor.open", "editor.close",
-        "window.focus", "window.setContentScale", "window.setSize", "window.info", "window.setTheme", "host.shutdown"
+        "window.focus", "window.setContentScale", "window.setSize", "window.info", "window.setTheme", "host.shutdown",
+        "presentation.getSchema", "presentation.getState", "presentation.getCapabilities",
+        "presentation.performAction", "presentation.setState", "presentation.clearAllHighlights",
+        "presentation.resetState", "presentation.waitForOperation"
       ]
     },
     "capabilities": {
@@ -19,9 +22,10 @@
       "properties": {
         "hostVersion": { "type": "string", "minLength": 1 },
         "methods": {
+          "$comment": "26 methods and rung 1: a host built before Phase 12; 34 and rung 2: this one (specs/krate-demo-phase12/plan.md section 4.2).",
           "type": "array",
           "minItems": 26,
-          "maxItems": 26,
+          "maxItems": 34,
           "uniqueItems": true,
           "items": { "$ref": "#/$defs/methodName" }
         },
@@ -54,7 +58,7 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["rung"],
-          "properties": { "rung": { "const": 1 } }
+          "properties": { "rung": { "enum": [1, 2] } }
         },
         "slate": {
           "$comment": "The sync slate, as host-capabilities.schema.json (specs/krate-demo-phase9/plan.md PD3): optional.",

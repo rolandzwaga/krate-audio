@@ -1,0 +1,10 @@
+{
+  "$target": "request",
+  "jsonrpc": "2.0",
+  "protocol": 1,
+  "id": 43,
+  "method": "presentation.getCapabilities",
+  "params": {
+    "request": {}
+  }
+}

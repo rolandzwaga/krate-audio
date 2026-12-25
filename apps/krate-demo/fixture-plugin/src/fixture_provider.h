@@ -2,7 +2,8 @@
 // Krate Demo fixture: the presentation provider (specs/krate-demo-phase3 plan §3.3 row fixture_provider, "UI thread and
 // timer", "Order of apply", "Drain and re-entry"; FR-030 to FR-041). Requests are checked on the calling thread against
 // the published snapshot; mutations are queued and applied on the UI thread through FixtureViewHost. It holds no
-// parameter state and changes no parameter (FR-040). Frozen; T090 added private members only.
+// parameter state and changes no parameter (FR-040). Frozen; T090 and specs/krate-demo-phase12 T033 added private members
+// only.
 
 #include "fixture_live_objects.h"
 #include "fixture_operation_tracker.h"
@@ -132,6 +133,9 @@ private:
     std::optional<Presentation::PresentationError> setTooltipVisible(std::size_t index, bool visible,
                                                                      EventList& events,
                                                                      std::optional<Presentation::OperationId> id);
+    void setPanelExpanded(bool expanded, EventList& events, std::optional<Presentation::OperationId> id);
+    void scrollRegionIntoView(EventList& events, std::optional<Presentation::OperationId> id);
+    void resetScroll(EventList& events, std::optional<Presentation::OperationId> id);
     std::optional<Presentation::PresentationError> setHighlight(std::size_t index, const std::string& style,
                                                                 bool persistent,
                                                                 std::chrono::steady_clock::time_point expiry,

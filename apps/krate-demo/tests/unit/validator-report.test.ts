@@ -96,6 +96,14 @@ describe('buildReport (DS16, FR-045)', () => {
     ]);
   });
 
+  it('FR-029 (krate-demo-phase12): presentationSchema as given, and no such member without one', () => {
+    const presentationSchema = { pluginId: 'profundum', schemaRevision: 4, schemaGeneration: 2 };
+    const r = buildReport({ ...parts([]), presentationSchema });
+    expect(r.presentationSchema).toEqual(presentationSchema);
+    expect(JSON.parse(serializeReport(r))).toHaveProperty('presentationSchema', presentationSchema);
+    expect(Object.hasOwn(buildReport(parts([])), 'presentationSchema')).toBe(false);
+  });
+
   it('does not reorder the caller\'s arrays', () => {
     const p = parts(threeHundred());
     const before = p.allFindings.map((f) => f.path);

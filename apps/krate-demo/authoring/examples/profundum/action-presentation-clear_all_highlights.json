@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "profundum",
+  "pluginVersion": "1.1.3.1",
+  "title": "Point at both endpoints",
+  "targetDurationMs": 5000,
+  "segments": [
+    {
+      "id": "both_endpoints",
+      "title": "Endpoint A and endpoint B",
+      "purpose": "Highlight the names of both endpoints, then remove both highlights at once.",
+      "documentationReferences": [
+        {
+          "catalog": "feature.bass_morph"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "bass_morph.endpoint_name_a"
+        },
+        {
+          "type": "presentation",
+          "action": "highlight",
+          "elementId": "bass_morph.endpoint_name_b"
+        },
+        {
+          "type": "wait",
+          "durationMs": 4000
+        },
+        {
+          "type": "presentation",
+          "action": "clear_all_highlights"
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        }
+      ],
+      "narrationSegmentId": "both_endpoints_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "both_endpoints_voice",
+      "demoSegmentId": "both_endpoints",
+      "text": "Bass Morph travels between two sounds, endpoint A and endpoint B.",
+      "estimatedDurationMs": 4000,
+      "references": [
+        {
+          "catalog": "feature.bass_morph"
+        },
+        {
+          "manual": "bass-morph"
+        }
+      ]
+    }
+  ]
+}

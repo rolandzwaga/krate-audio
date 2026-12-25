@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:krate-demo:execution-log:v1",
-  "$comment": "The execution log of one attempt, execution/runs/<runId>/<attemptId>/execution-log.json (specs/krate-demo-phase10/spec.md DS12, FR-031 to FR-038, FR-069, FR-076; plan.md sections 3.10, 4.5, PD14, PD15). It embeds the Phase 9 capture record and the run configuration by $ref, and each logged host notification's params by $ref to its host-protocol schema, so a logged event has the closed shape the protocol enforces. No hostSession member: the session is named by hostSessionNumber. categoryReason is a copy of run-record.schema.json's; the contract test keeps the two equal.",
+  "$comment": "The execution log of one attempt, execution/runs/<runId>/<attemptId>/execution-log.json (specs/krate-demo-phase10/spec.md DS12, FR-031 to FR-038, FR-069, FR-076; plan.md sections 3.10, 4.5, PD14, PD15). It embeds the Phase 9 capture record and the run configuration by $ref, and each logged host notification's params by $ref to its host-protocol schema, so a logged event has the closed shape the protocol enforces. No hostSession member: the session is named by hostSessionNumber. categoryReason is a copy of run-record.schema.json's; the contract test keeps the two equal. presentation, live.presentation, a finding's presentation and the reset step are specs/krate-demo-phase12/plan.md section 4.5; elementId, errorCode, contractSegmentId, elementState, contractError, operationId, schemaRevision and schemaGeneration are copies of contracts/presentation/common.schema.json's, which the contract test keeps equal.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "runId", "attemptId", "attempt", "segment", "demoSha256", "snapshotSha256",
@@ -162,7 +162,7 @@
         "processStopped": { "$ref": "#/$defs/cleanupStep" },
         "editorClosed": { "$ref": "#/$defs/cleanupStep" },
         "stateReset": { "$ref": "#/$defs/cleanupStep" },
-        "presentationReset": { "const": "not_applicable" }
+        "presentationReset": { "oneOf": [{ "const": "not_applicable" }, { "$ref": "#/$defs/cleanupStep" }] }
       }
     },
     "narrationTiming": {
@@ -210,6 +210,17 @@
           "properties": { "source": { "const": "file" }, "reason": true, "holds": { "type": "array", "maxItems": 0 } }
         }
       ]
+    },
+    "presentation": {
+      "description": "The initial steps of the attempt and the three states (specs/krate-demo-phase12/spec.md FR-037). Optional: a log written before that phase has none. A state that was never queried is absent.",
+      "type": "object", "additionalProperties": false, "required": ["steps"],
+      "properties": {
+        "schema": { "$ref": "#/$defs/presentationIdentity" },
+        "steps": { "type": "array", "minItems": 8, "maxItems": 8, "items": { "$ref": "#/$defs/presentationStep" } },
+        "capturedState": { "$ref": "#/$defs/presentationView" },
+        "verifiedState": { "$ref": "#/$defs/presentationView" },
+        "restoredState": { "$ref": "#/$defs/presentationView" }
+      }
     }
   },
   "allOf": [{ "$ref": "#/$defs/categoryReason" }],
@@ -270,6 +281,115 @@
           }
         }
       ]
+    },
+    "elementId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^(?!(?:[^.]*\\.){8})(?!.*[^.]{49})(?!.*[0-9]{3})(?!(?:.*[._])?[xywh][0-9]+(?:[._]|$))(?!.*_[0-9]+_[0-9]+(?:[._]|$))(?!(?:.*\\.)?x?(?=[0-9a-f]*[0-9])[0-9a-f]{6,}(?:\\.|$))[a-z](?:[a-z0-9]|_(?=[a-z0-9]))*(?:\\.[a-z](?:[a-z0-9]|_(?=[a-z0-9]))*)*$"
+    },
+    "errorCode": {
+      "enum": ["unsupported_api_version", "unknown_element", "unsupported_action", "invalid_action_arguments",
+        "editor_unavailable", "element_unavailable", "action_execution_failed", "operation_timeout",
+        "operation_cancelled", "schema_revision_mismatch"]
+    },
+    "contractSegmentId": {
+      "type": "string",
+      "maxLength": 48,
+      "pattern": "^(?!.*[0-9]{3})(?!(?:.*_)?[xywh][0-9]+(?:_|$))(?!.*_[0-9]+_[0-9]+(?:_|$))(?!x?(?=[0-9a-f]*[0-9])[0-9a-f]{6,}$)[a-z](?:[a-z0-9]|_(?=[a-z0-9]))*$"
+    },
+    "operationId": { "type": "integer", "minimum": 1 },
+    "schemaRevision": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+    "schemaGeneration": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+    "elementState": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "selected": { "type": "boolean" },
+        "open": { "type": "boolean" },
+        "expanded": { "type": "boolean" },
+        "visible": { "type": "boolean" },
+        "available": { "type": "boolean" },
+        "highlighted": {
+          "type": "object", "additionalProperties": false, "required": ["style", "persistent"],
+          "properties": { "style": { "$ref": "#/$defs/contractSegmentId" }, "persistent": { "type": "boolean" } }
+        },
+        "tooltipVisible": { "type": "boolean" },
+        "scrollFraction": {
+          "type": "object", "additionalProperties": false, "required": ["vertical", "horizontal"],
+          "properties": {
+            "vertical": { "type": "number", "minimum": 0, "maximum": 1 },
+            "horizontal": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        }
+      }
+    },
+    "contractError": {
+      "type": "object", "additionalProperties": false, "required": ["code", "message"],
+      "properties": {
+        "code": { "$ref": "#/$defs/errorCode" },
+        "message": { "type": "string", "maxLength": 512 },
+        "elementId": { "$ref": "#/$defs/elementId" },
+        "action": {
+          "enum": ["select", "open", "close", "expand", "collapse", "highlight", "clear_highlight", "show_tooltip",
+            "hide_tooltip", "scroll_to"]
+        },
+        "property": { "enum": ["selected", "open", "expanded", "highlighted", "tooltipVisible"] },
+        "operationId": { "$ref": "#/$defs/operationId" },
+        "reason": { "$ref": "#/$defs/contractSegmentId" },
+        "expectedSchemaRevision": { "$ref": "#/$defs/schemaRevision" },
+        "actualSchemaRevision": { "$ref": "#/$defs/schemaRevision" },
+        "expectedSchemaGeneration": { "$ref": "#/$defs/schemaGeneration" },
+        "actualSchemaGeneration": { "$ref": "#/$defs/schemaGeneration" }
+      }
+    },
+    "presentationIdentity": {
+      "description": "The schema the file was validated against (src/validator/presentation-intake.ts PresentationSchemaIdentity).",
+      "type": "object", "additionalProperties": false, "required": ["pluginId", "schemaRevision", "schemaGeneration"],
+      "properties": {
+        "pluginId": { "type": "string", "minLength": 1 },
+        "schemaRevision": { "$ref": "#/$defs/schemaRevision" },
+        "schemaGeneration": { "$ref": "#/$defs/schemaGeneration" }
+      }
+    },
+    "presentationStep": {
+      "description": "One of the eight initial steps (FR-036); at is when it ended, null for a step that did not run.",
+      "type": "object", "additionalProperties": false, "required": ["name", "result", "at"],
+      "properties": {
+        "name": {
+          "enum": ["open_editor", "discover_schema", "query_state", "clear_highlights", "close_popups", "select_page",
+            "set_panels", "verify"]
+        },
+        "result": { "enum": ["ok", "failed", "not_requested", "not_supported", "not_reached"] },
+        "at": { "type": ["string", "null"], "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$" },
+        "detail": { "type": "string" }
+      }
+    },
+    "presentationView": {
+      "description": "A state as the selected tabs, sorted, and the expansion of every panel and section by element ID.",
+      "type": "object", "additionalProperties": false, "required": ["selected", "expanded"],
+      "properties": {
+        "selected": { "type": "array", "items": { "$ref": "#/$defs/elementId" } },
+        "expanded": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/elementId" },
+          "additionalProperties": { "type": "boolean" }
+        }
+      }
+    },
+    "actionPresentation": {
+      "description": "What the plugin answered to a presentation action (FR-047). checkedState: the queried properties of the elements concerned, by element ID, scrollFraction of the container included.",
+      "type": "object", "additionalProperties": false, "required": ["operationId", "status"],
+      "properties": {
+        "elementId": { "$ref": "#/$defs/elementId" },
+        "operationId": { "$ref": "#/$defs/operationId" },
+        "status": { "enum": ["accepted", "pending", "completed", "failed", "cancelled"] },
+        "completedAt": { "$ref": "#/$defs/timestamp" },
+        "checkedState": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/elementId" },
+          "additionalProperties": { "$ref": "#/$defs/elementState" }
+        },
+        "error": { "$ref": "#/$defs/contractError" }
+      }
     },
     "sampleMark": {
       "type": "object", "additionalProperties": false, "required": ["wallTime", "sample", "absoluteSample"],
@@ -341,7 +461,8 @@
             "completionSample": { "$ref": "#/$defs/sample" },
             "latenessMs": { "type": "number" },
             "effectiveSample": { "$ref": "#/$defs/sample" },
-            "delayedBy": { "type": "number" }
+            "delayedBy": { "type": "number" },
+            "presentation": { "$ref": "#/$defs/actionPresentation" }
           }
         }
       },
@@ -454,7 +575,18 @@
         "value": true,
         "allowed": { "$ref": "#/$defs/allowed" },
         "fixHint": { "type": "string", "minLength": 1 },
-        "message": { "type": "string", "minLength": 1 }
+        "message": { "type": "string", "minLength": 1 },
+        "presentation": { "$ref": "#/$defs/findingPresentation" }
+      }
+    },
+    "findingPresentation": {
+      "description": "Of a failed presentation action or initial step (specs/krate-demo-phase12/spec.md FR-051). action: the file's action, or the contract operation the step ran.",
+      "type": "object", "additionalProperties": false, "required": ["action", "errorCode"],
+      "properties": {
+        "action": { "type": "string", "minLength": 1 },
+        "elementId": { "$ref": "#/$defs/elementId" },
+        "errorCode": { "$ref": "#/$defs/errorCode" },
+        "reason": { "$ref": "#/$defs/contractSegmentId" }
       }
     },
     "warning": {
@@ -462,7 +594,9 @@
       "properties": {
         "name": {
           "enum": ["notifications_not_suppressed", "editor_unavailable_close", "listener_failed",
-            "recovered_lock_without_record", "promotion_rollback_failed", "narration_does_not_fit"]
+            "recovered_lock_without_record", "promotion_rollback_failed", "narration_does_not_fit",
+            "presentation_changed_unexpectedly", "presentation_schema_differs", "presentation_reset_failed",
+            "presentation_events_dropped"]
         },
         "message": { "type": "string", "minLength": 1 },
         "segmentId": { "oneOf": [{ "$ref": "#/$defs/segmentId" }, { "type": "null" }] }

@@ -1,12 +1,16 @@
 // The authoring tables (specs/krate-demo-phase7/plan.md section 3.15; spec FR-040; tasks.md correction 3): the action
 // kinds with their timing class and host support, the limits, the rules and the snapshot's catalog, which Phase 8's
 // catalog.json reads. Phase 8 DS3 (specs/krate-demo-phase8, FR-020): the catalog also lists the scenario-hint IDs.
+// Phase 12 (specs/krate-demo-phase12, FR-031): the plugin's elements, highlight styles and highlight limit.
 
 import type { ParameterType, Snapshot } from '../metadata/types.ts';
 import { stepsOf } from './catalog.ts';
 import type { Steps } from './catalog.ts';
 import { LIMITS } from './limits.ts';
 import type { Limits } from './limits.ts';
+import { presentationIntake } from './presentation-intake.ts';
+import type { PresentationIntake } from './presentation-intake.ts';
+import { indexSchema } from './presentation-state.ts';
 import { RULES } from './rules.ts';
 import type { RuleId, Severity } from './rules.ts';
 import { ACTION_KINDS, TIMING_CLASS } from './types.ts';
@@ -21,24 +25,64 @@ export interface AuthoringTables {
     readonly presets: readonly string[]; readonly pages: readonly string[]; readonly features: readonly string[]; readonly patterns: readonly string[];
     readonly scenarioHints: readonly string[];
   };
+  /** Empty, with the limit null, when the snapshot has no presentation schema. */
+  readonly presentation: {
+    readonly elements: readonly { readonly id: string; readonly type: string; readonly name: string;
+      readonly description?: string; readonly parent?: string; readonly actions: readonly string[];
+      readonly relatedParameters: readonly string[]; readonly default?: { readonly selected?: boolean; readonly expanded?: boolean } }[];
+    readonly highlightStyles: readonly string[]; readonly maxHighlights: number | null;
+  };
 }
 
-/**
- * Host protocol v1 has no page selection, and no presentation schema exists before Phase 12 sets support from a
- * discovered one (plan 3.15), so those kinds are unsupported; every other kind is.
- */
-function isSupported(type: ActionType): boolean {
-  return type !== 'select_page' && type !== 'presentation';
+type Accepted = Extract<PresentationIntake, { status: 'accepted' }>;
+
+/** The snapshot's documents through the intake the rules use, so both judge by the same ones. */
+function acceptedPresentation(snapshot: Snapshot): Accepted | undefined {
+  const { presentation, plugin } = snapshot;
+  const intake = presentationIntake(presentation?.schema, plugin.id, presentation?.capabilities);
+  return intake.status === 'accepted' ? intake : undefined;
+}
+
+/** The names of the kinds that need a presentation schema and have what they need: an action, or `select_page` (FR-031). */
+function offeredBy(presentation: Accepted, pageIds: readonly string[]): ReadonlySet<string> {
+  const { schema, capabilities } = presentation;
+  const offered = new Set<string>(schema.elements.flatMap((e) => e.actions));
+  offered.add('reset_presentation_state');
+  if (capabilities.includes('highlighting')) offered.add('clear_all_highlights');
+  const index = indexSchema(schema);
+  if (pageIds.some((id) => index.pageTabs(id) !== undefined)) offered.add('select_page');
+  return offered;
+}
+
+function presentationTable(presentation: Accepted | undefined): AuthoringTables['presentation'] {
+  if (presentation === undefined) return { elements: [], highlightStyles: [], maxHighlights: null };
+  const { schema, maxHighlights } = presentation;
+  return {
+    elements: schema.elements.map((e) => ({
+      id: e.id,
+      type: e.type,
+      name: e.label,
+      ...(e.description === undefined ? {} : { description: e.description }),
+      ...(e.parent === undefined ? {} : { parent: e.parent }),
+      actions: [...e.actions],
+      relatedParameters: [...(e.relatedParameters ?? [])],
+      ...(e.default === undefined ? {} : { default: { ...e.default } }),
+    })),
+    highlightStyles: [...schema.highlightStyles],
+    maxHighlights,
+  };
 }
 
 export function tables(snapshot: Snapshot): AuthoringTables {
   const { authoring } = snapshot;
+  const presentation = acceptedPresentation(snapshot);
+  const offered = presentation === undefined ? new Set<string>() : offeredBy(presentation, authoring.pages.map((p) => p.id));
   return {
     actions: ACTION_KINDS.map((kind) => ({
       type: kind.type,
       ...(kind.action === undefined ? {} : { action: kind.action }),
       timingClass: TIMING_CLASS(kind),
-      supported: isSupported(kind.type),
+      supported: (kind.type !== 'select_page' && kind.type !== 'presentation') || offered.has(kind.action ?? kind.type),
     })),
     limits: { ...LIMITS },
     rules: RULES.map((r) => ({ id: r.id, severity: r.severity, trigger: r.trigger, fixHint: r.fixHint })),
@@ -56,5 +100,6 @@ export function tables(snapshot: Snapshot): AuthoringTables {
       patterns: authoring.patterns.map((p) => p.id),
       scenarioHints: authoring.scenarioHints.map((h) => h.id),
     },
+    presentation: presentationTable(presentation),
   };
 }
