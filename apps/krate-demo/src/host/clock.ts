@@ -10,6 +10,19 @@ export interface Clock {
 }
 
 /**
+ * Waits until `clock.now()` reaches `atMs`, without a timer: on Windows a timer of the event loop ends on the system's
+ * 15.6 ms tick, so a 10 ms one takes about 15 ms. Timers and I/O run between two looks at the clock, but the wait keeps
+ * one processor core busy: only for a short wait that has to be on time.
+ */
+export async function waitUntil(clock: Pick<Clock, 'now'>, atMs: number): Promise<void> {
+  while (clock.now() < atMs) {
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
+  }
+}
+
+/**
  * Node's `performance.now()` and the global timers. Each call reads the global at call time, so vitest's fake timers
  * (`toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance']`, plan section 3.21) drive it.
  */

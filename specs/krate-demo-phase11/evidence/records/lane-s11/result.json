@@ -23,53 +23,53 @@
   "images": [
     {
       "file": "adv-core-spectrum.png",
-      "sha256": "769d2f74187ebbc964de03e6cc8b4e14707b517ed9188d36d7ed977329a6da4b",
-      "equalsCommitted": false
+      "sha256": "6e30c259429a235e0f90141da8f483c1b16cdb8ee766c6ceb6e050ca3055f2ff",
+      "equalsCommitted": true
     },
     {
       "file": "adv-excitation-fold.png",
-      "sha256": "e6b56215195c0adacfe0ed2ac1923ef1d742b9f3e9a3cb3d68721f0564a462ac",
-      "equalsCommitted": false
+      "sha256": "f113d79ddb4c59b185cdd3debac5b57b249e98ae935f7ba7f9f09a6878692f39",
+      "equalsCommitted": true
     },
     {
       "file": "adv-mass.png",
-      "sha256": "0fc5e95a38f9e600a2d98a63929fa4f3522b365855bb8b6a36b3fdd8f45def23",
-      "equalsCommitted": false
+      "sha256": "8878bdf63328cc921f5142ed648acdcbb78163dd1186354495c1a12df6b4cad7",
+      "equalsCommitted": true
     },
     {
       "file": "adv-modulation.png",
-      "sha256": "bd9eed61aeb6d797f74dea13327a6d87dd40a8c175556238a5d560c6f3ca8f51",
-      "equalsCommitted": false
+      "sha256": "e644815cc9fd7dc9b36f675bd2ac96838b1907070c4bd9e10a4679c02dfa57a9",
+      "equalsCommitted": true
     },
     {
       "file": "adv-morph-behaviour.png",
-      "sha256": "7316d636da734988200d534b1978455fee9e7093c0f874d63c380e9a8fd3d78a",
-      "equalsCommitted": false
+      "sha256": "54d1b2a499d0662c48c25222e2ed018d69249ef8284f997bc33d57b0806404b6",
+      "equalsCommitted": true
     },
     {
       "file": "adv-pitch-envelopes.png",
-      "sha256": "43676ab70aee6cf18b09b59d97a00b9d18841b159629262906fe11bd1f7dc88d",
-      "equalsCommitted": false
+      "sha256": "fb8005b7d87b00af2de465654b3798c9162c21c54cbaae0240fcdce4fdeec852",
+      "equalsCommitted": true
     },
     {
       "file": "adv-settings.png",
-      "sha256": "51100295abca0d41dd4ce687045415ec26f87c3db937f1b931b0df3675119a0e",
-      "equalsCommitted": false
+      "sha256": "f3fa6daec145abf43f1b17249cbd2d4ca4c4736f0bb23c55968cbe5541faf612",
+      "equalsCommitted": true
     },
     {
       "file": "adv-shape-character.png",
-      "sha256": "d35909ec660ec7031c7f2b610031cae595989d8b867afb4ac4788b7d8677b780",
-      "equalsCommitted": false
+      "sha256": "4d12519cfa2226905ab0a2c386907366577283d8d45d5211792936d121aeff7e",
+      "equalsCommitted": true
     },
     {
       "file": "adv-stereo-output.png",
-      "sha256": "2e19c377078ec9f44dd63f0dfa1bfecb261f2a0f5130cdb061843bf50a1beed9",
-      "equalsCommitted": false
+      "sha256": "34dbc069b73b43b38fb9bb8b717c60b686cbc194331b9959078305f6da64bee3",
+      "equalsCommitted": true
     },
     {
       "file": "adv-sub-anchor.png",
-      "sha256": "35e585fa07489fdc1808c7685f584ab4ff4dcf6646c8f147b95ca78abae8a5bb",
-      "equalsCommitted": false
+      "sha256": "6c29d9ae6e64bb4d8106e882af5741322c4a9ce299e365ecf14e234085e9ca79",
+      "equalsCommitted": true
     },
     {
       "file": "card.png",
@@ -78,42 +78,42 @@
     },
     {
       "file": "editor-advanced.png",
-      "sha256": "cad1aa6bc83174ebb709e39391979724b5b8bc0db19c4b7fe804f2a0106c4bf7",
+      "sha256": "03c91562502266e5fb6db9e7ba3b1e3c46f34fac34a36331903dd8d80c220ca0",
       "equalsCommitted": false
     },
     {
       "file": "editor-main.png",
-      "sha256": "4e638c1e9d800e5087238a4f4f0c38b3d4e6ec09f80c4d09dbfa5597613f37a0",
+      "sha256": "9bf7ba7b82471dc655edbaf287a6168a5f6158a6c73b6a2899cb704a4e2d7f66",
       "equalsCommitted": false
     },
     {
       "file": "header.png",
-      "sha256": "16983faa1ce72602cb1deefe73e6a60e4c6203be7de16bdedbc0912601adb8d4",
+      "sha256": "fbf6e216494d67c22c316bb432c187d1ff30874b86b159279d58a607d7aed0f9",
       "equalsCommitted": false
     },
     {
       "file": "hero.png",
-      "sha256": "4e638c1e9d800e5087238a4f4f0c38b3d4e6ec09f80c4d09dbfa5597613f37a0",
+      "sha256": "9bf7ba7b82471dc655edbaf287a6168a5f6158a6c73b6a2899cb704a4e2d7f66",
       "equalsCommitted": false
     },
     {
       "file": "main-anchor.png",
-      "sha256": "9a12f1fc88f68491eae2c3e3f7c7e1b2470dbcc8fc0848986de152143975c80a",
-      "equalsCommitted": false
+      "sha256": "4ac70c7bee8bdd16c0da9a110d505212b216336ea198691e2578b619e05959f9",
+      "equalsCommitted": true
     },
     {
       "file": "main-bass-morph.png",
-      "sha256": "a13fe96c2352a10e0d12b8da4920e49a4f9d4e0e7a8e000deea74f9717b3abba",
-      "equalsCommitted": false
+      "sha256": "ca462ff6ff4b4ba30945a033faeddf4c61ff7dc9ab1976f2303530c446b1f7f9",
+      "equalsCommitted": true
     },
     {
       "file": "main-mass.png",
-      "sha256": "fb1aa1265fd2b53cbda7d240b1ce21de91169ecdaefb08b267dd018072bf7a41",
-      "equalsCommitted": false
+      "sha256": "894844608d416ae90553c0397ccb8e34e55c9a68798d222bf90da60cca681d8c",
+      "equalsCommitted": true
     },
     {
       "file": "og-image.png",
-      "sha256": "253d7a69ca1bb8549b42b9691ce8d4a9bd3b69fdb08dee14004648037d0b6f71",
+      "sha256": "7aba6dd9bf930fa335d92910ca7a9c7124eb5233763d665aa9d00d8f6b9e6646",
       "equalsCommitted": false
     }
   ],
@@ -121,5 +121,11 @@
   "finishedAt": "2026-12-25T02:15:12.031Z",
   "failures": [],
   "passed": true,
-  "lastLine": "lane-s11: PASS 19 images in F:/tmp/krate-demo-phase11/base, 1 equal to the committed image"
+  "lastLine": "lane-s11: PASS 19 images in F:/tmp/krate-demo-phase11/base, 1 equal to the committed image",
+  "replaced": {
+    "ruling": "the user, 2026-12-25: \"Yes, replace the baseline\"",
+    "what": "images only: the same commit, rendered again the same afternoon from its own checkout; build, binary, render and startedAt above are of the first run",
+    "firstRecord": "specs/krate-demo-phase11/evidence/records/lane-s11/result-0315.json",
+    "evidence": "specs/krate-demo-phase11/evidence/records/u11-diagnosis.md"
+  }
 }

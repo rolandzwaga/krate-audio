@@ -5,7 +5,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { TakeContent, TakeRequest } from '../../src/capture/types.ts';
 import { audibleIntervals } from '../../src/engine/pieces.ts';
@@ -15,13 +15,15 @@ import type { ExecutionLog } from '../../src/engine/execution-log.ts';
 import { nodeEngineFs } from '../../src/engine/fs.ts';
 import { attemptIdOf } from '../../src/engine/jobs.ts';
 import type { RunEvent } from '../../src/engine/jobs.ts';
+import { systemClock } from '../../src/host/clock.ts';
 import { HostAdapterError } from '../../src/host/errors.ts';
 import type { HostAdapter } from '../../src/host/index.ts';
 import { msToSamples } from '../../src/host/transitions.ts';
 import { adapterMaps } from '../../src/metadata/views.ts';
 import { sha256Hex } from '../../src/project/hash.ts';
 import { DEMO_FILES_DIR } from '../helpers/demo-files.ts';
-import { driveEngine, makeRunContext, prepareTestRun, testStateSha256, useEngineHarness } from '../helpers/engine-run-context.ts';
+import { driveEngine, makeRunContext, prepareTestRun, settleEngine, testStateSha256, useEngineHarness }
+  from '../helpers/engine-run-context.ts';
 import type { RunContextOverrides, TestRunContext } from '../helpers/engine-run-context.ts';
 import type { FakeEngineSession } from '../helpers/fake-engine-host.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
@@ -344,6 +346,43 @@ describe('take request and session options', () => {
 });
 
 // ---- SC-025, FR-025: the live action ------------------------------------------------------------------------------
+
+describe('the take poll (FR-025)', () => {
+  it('looks at the processed sample at least every 10 ms, the round trip included', async () => {
+    const ROUND_TRIP_MS = 4;
+    const looks: number[] = [];
+    const rc = await context({
+      wrapHost: wrapWith((host) => ({
+        stats: async () => {
+          await new Promise<void>((resolve) => {
+            systemClock.setTimeout(resolve, ROUND_TRIP_MS);
+          });
+          const stats = await host.stats();
+          looks.push(systemClock.now());
+          return stats;
+        },
+      })),
+    });
+    // The fake clock moves 1 ms at a time: `driveEngine`'s 10 ms steps would hide what the period really is.
+    let from = Number.POSITIVE_INFINITY;
+    const running = runSegmentWithRetries(rc.ctx, THE_MASS);
+    const settled = { done: false };
+    void running.finally(() => {
+      settled.done = true;
+    });
+    while (!settled.done) {
+      await vi.advanceTimersByTimeAsync(1);
+      await settleEngine(2);
+      if (eventsOf(rc, 'take_started').length > 0) from = Math.min(from, systemClock.now());
+    }
+    expect((await running).outcome).toBe('completed');
+    const to = rc.capture.calls.find((c) => c.method === 'finish')?.atMs ?? Number.NaN;
+    const during = looks.filter((ms) => ms > from && ms <= to);
+    const gaps = during.slice(1).map((ms, i) => ms - at(during, i));
+    expect(gaps.length).toBeGreaterThan(400); // the_mass has 5.5 s of content
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(10);
+  });
+});
 
 describe('the live load_preset', () => {
   it('late preset fails and later actions unrun', async () => {

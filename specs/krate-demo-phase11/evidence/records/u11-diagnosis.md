@@ -1,6 +1,6 @@
 # The red of lane U11 (2026-12-25): the base is off, the code is not
 
-Diagnosis only. Lane U11 stays failed. S11's base images, their record and the tolerance of 0 are untouched.
+The diagnosis changed nothing: not the base images, not their record, not the tolerance of 0.
 
 ## What was done
 
@@ -23,8 +23,9 @@ known**.
 
 ## What is open
 
-The lane's own rule says never to render a new base to make it pass. Whether today's render of the phase base may take
-the place of S11's base is the user's decision. Those images are in `F:/tmp/krate-demo-phase11/phase-base-rendered-today/`:
+Nothing. The lane's own rule says never to render a new base to make it pass, so the user was asked and ruled the same
+day: "Yes, replace the baseline". These images are the base now; S11's own are kept in `F:/tmp/krate-demo-phase11/base-0315/` and its record
+in `lane-s11/result-0315.json`. The images are also in `F:/tmp/krate-demo-phase11/phase-base-rendered-today/`:
 
 | Image | SHA-256 |
 |---|---|

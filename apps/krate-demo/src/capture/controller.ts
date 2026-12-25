@@ -321,11 +321,11 @@ class Controller implements CaptureController {
         msToSamples(c.settleMs, rate), loop + msToSamples(c.slateLeadMs, rate)), 'recording');
       const waitMs = ((post.at - post.loop) * 1000) / rate + c.holdMs + c.slateMarginMs + SLATE_WAIT_EXTRA_MS;
       await this.#awaitSlate(t, 2, post.at, waitMs, 'recording');
-      // Step 2: recorder, panic, stop, the finish snapshot and measurement 2 of 2.
+      // Step 2: recorder, clear and panic, stop, the finish snapshot and measurement 2 of 2.
       this.#stopPoll(t);
       const recording = t.recording;
       if (recording !== null) t.quit = await this.#guard(t, recording.quit());
-      await this.#host(t, t.host.panic());
+      await this.#host(t, this.#releaseAll(t));
       const summary = await this.#host(t, t.host.stop());
       t.loopStopped = true;
       const finishInfo = await this.#host(t, t.host.presentation.info());
@@ -651,8 +651,8 @@ class Controller implements CaptureController {
 
   // ---- Failure (plan 3.12 "Detected failure") -------------------------------------------------------------------------
 
-  /** The first detected failure ends the take at once: state `failed`, recorder killed, poll stopped, then panic and
-   *  stop when the host answers (FR-055). Later failures are ignored. */
+  /** The first detected failure ends the take at once: state `failed`, recorder killed, poll stopped, then clear,
+   *  panic and stop when the host answers (FR-055). Later failures are ignored. */
   #fail(t: Take, check: CheckName, category: FailureCategory, message: string): void {
     if (t.failure !== null || t.closed) return;
     t.failure = { check, category, message };
@@ -672,6 +672,15 @@ class Controller implements CaptureController {
     return new TakeEnded();
   }
 
+  /**
+   * What precedes a stop of the loop that the controller decides on (specs/krate-demo-phase10/spec.md FR-042 steps 1 and
+   * 2, SC-004): the schedule cleared, so that no item left in it sounds after the panic, then every note released; both
+   * sent in this turn, in this order. Whoever calls `abort` has cleared the schedule before it.
+   */
+  async #releaseAll(t: Take): Promise<void> {
+    await Promise.all([t.host.clearSchedule(), t.host.panic()]);
+  }
+
   async #cleanup(t: Take, category: FailureCategory | null): Promise<void> {
     await Promise.allSettled([...t.inFlight]);
     try {
@@ -679,7 +688,7 @@ class Controller implements CaptureController {
         t.hostOutcome = await t.host.abort('capture: host ended');
       } else if (t.loopRequested && !t.loopStopped) {
         try {
-          await t.host.panic();
+          await (category === 'aborted' ? t.host.panic() : this.#releaseAll(t));
           await t.host.stop();
           t.loopStopped = true;
         } catch (error) {

@@ -1,7 +1,7 @@
 // SC-033: what the recording is told about the changes that the plugin reported (specs/krate-demo-phase12/spec.md FR-046;
 // plan.md section 3.12 "Finish"; tasks.md T072). Every case drives `runSegmentWithRetries` on the fake engine host with the
 // scripted plugin (tests/helpers/fake-presentation.ts), the scripted capture and vitest's fake timers. A block is 10 ms, the
-// period of the poll, so the loop's sample and the clock agree at every look.
+// step of the clock, so the loop's sample and the clock agree at every look.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';

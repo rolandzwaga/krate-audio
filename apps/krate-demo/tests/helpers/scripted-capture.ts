@@ -1,8 +1,9 @@
 // The engine tests' capture fake (specs/krate-demo-phase10/plan.md section 7.1 row `scripted-capture.ts`; tasks.md
 // T019): a `CaptureController` whose takes end as a script says, one script entry per `start` call. It drives the host
 // loop through `take.host` as the real controller does (`process.configure` and `process.start` in `start`,
-// src/capture/controller.ts:454 and :468; `transport.panic` then `process.stop` in `finish`, :318-327, and when an
-// abort ends a take whose loop runs), writes a stub video and WAV at `take.paths`, and writes every record it returns at
+// src/capture/controller.ts `#startSteps`; `schedule.clear`, `transport.panic` and then `process.stop` in `finish` and
+// when a failure ends a take whose loop runs, without the clear when an abort does, `#cleanup`), writes a stub video and
+// WAV at `take.paths`, and writes every record it returns at
 // `take.paths.record` through `writeCaptureRecord`, so each one passes the capture-record schema. Records are built on
 // the Phase 9 valid fixtures (contracts/capture/fixtures/valid/) with the take's id, outcome, category, failures,
 // checks, files, content, markers and the preflight warnings set. No recorder, no tool and no window is involved.
@@ -22,10 +23,11 @@ export interface AttemptScript {
   /**
    * The take fails: `start` rejects `CaptureTakeFailed`, or `finish` resolves a failed record (default: completed).
    * `recording`: the take ends by itself `afterMs` (default 1000) after `start` resolved, as the real controller's
-   * `#fail` does: the state is `failed`, the loop stopped, nothing thrown; `finish` or `abort` returns the record.
+   * `#fail` does: the state is `failed`, the loop stopped, nothing thrown; `finish` or `abort` returns the record. With
+   * `afterMs: 'editor.closed'` it ends in the turn of that notification, as the real controller's `#onHostEvent` ends it.
    */
   readonly fail?: { readonly at: 'start' | 'recording' | 'finish'; readonly category: FailureCategory;
-    readonly afterMs?: number };
+    readonly afterMs?: number | 'editor.closed' };
   /** `start` settles no earlier than this many clock milliseconds after the call (default 0). */
   readonly startDelayMs?: number;
   /** Runs inside `start`, just before it resolves (or rejects with a scripted start failure). */
@@ -132,11 +134,11 @@ export function scriptedCapture(script: CaptureScript, options: { readonly clock
     fs.appendFileSync(t.request.paths.log, `${JSON.stringify({ t: event.atMs, type: 'state', to: state })}\n`, 'utf8');
   };
 
-  /** Stops a running loop: `transport.panic`, then `process.stop`. */
-  const stopLoop = async (t: Take): Promise<void> => {
+  /** Stops a running loop: `schedule.clear` (not on an abort) and `transport.panic` in one turn, then `process.stop`. */
+  const stopLoop = async (t: Take, aborted = false): Promise<void> => {
     if (!t.loopRunning) return;
     t.loopRunning = false;
-    await t.request.host.panic();
+    await Promise.all([...(aborted ? [] : [t.request.host.clearSchedule()]), t.request.host.panic()]);
     await t.request.host.stop();
   };
 
@@ -220,11 +222,18 @@ export function scriptedCapture(script: CaptureScript, options: { readonly clock
     setState(t, 'recording');
     await t.script.onStart?.(r);
     if (fail?.at === 'recording') {
-      clock.setTimeout(() => {
+      const endsItself = (): void => {
         if (t.completion !== null || t.state !== 'recording') return;
         t.ownEnd = stopLoop(t);
         setState(t, 'failed');
-      }, fail.afterMs ?? 1000);
+      };
+      if (fail.afterMs === 'editor.closed') {
+        r.host.onEvent((event) => {
+          if (event.method === 'editor.closed') endsItself();
+        });
+      } else {
+        clock.setTimeout(endsItself, fail.afterMs ?? 1000);
+      }
     }
     return { takeId: r.takeId, contentStartSample: t.contentStart, sampleRate: t.sampleRate,
       blockSize: effective.blockSize };
@@ -243,7 +252,7 @@ export function scriptedCapture(script: CaptureScript, options: { readonly clock
   const abortTake = async (t: Take, reason: string): Promise<CaptureRecord> => {
     const at: CheckName = t.state === 'starting' ? 'start' : 'recording';
     const hadLoop = t.loopRunning;
-    await stopLoop(t);
+    await stopLoop(t, true);
     return end(t, null, { at, category: 'aborted', message: `aborted: ${reason}` }, at === 'recording' && hadLoop);
   };
 
