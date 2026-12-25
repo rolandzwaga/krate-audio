@@ -35,6 +35,7 @@
 #include "public.sdk/samples/vst-hosting/editorhost/source/platform/win32/window.h"
 
 #include <commctrl.h>
+#include <dwmapi.h>
 
 #include <algorithm>
 #include <cmath>
@@ -173,6 +174,12 @@ Outcome<json> EditorWindow::open(const std::string& title)
         closeWindow();
         return openFailed("the editor window could not be subclassed");
     }
+
+    // FR-070: square corners, or Windows 11 rounds the window and the desktop behind shows in the recording's corners.
+    // Windows 10 has no such attribute and no round corners, so a failure changes nothing.
+    // https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwm_window_corner_preference
+    const DWM_WINDOW_CORNER_PREFERENCE corners = DWMWCP_DONOTROUND;
+    (void)DwmSetWindowAttribute(hwnd_, DWMWA_WINDOW_CORNER_PREFERENCE, &corners, sizeof corners);
 
     // view_ is set before attached(), as editorhost.cpp's plugView is: VSTGUI sizes its frame inside attached() through
     // IPlugFrame::resizeView (vst3editor.cpp beforeSizeChange -> requestResize), and resizeView refuses a view it does

@@ -530,6 +530,8 @@ External references (read 2026-12-17):
   (`removed()`, release) on the UI thread as for `editor.close`; processing and the schedule continue, and every later
   window operation answers `editor_unavailable` (FR-076) until the next `editor.open`. Source: roadmap :948 ("opens the
   real editor in a real window"); P1-04 (window session), P1-19 (runs unattended and on a locked workstation).
+  The window has square corners (added 2026-12-25): Windows 11 rounds a top-level window, and the desktop behind it showed in
+  the bottom corners of the first finished video.
 - **FR-071.** `window.focus` shows the window, raises it and requests the foreground; the reply states whether the
   window is the foreground window afterwards (`GetForegroundWindow`) and never claims success it did not observe
   (`SetForegroundWindow` may be denied, external reference above). The editor window is topmost (`HWND_TOPMOST`,

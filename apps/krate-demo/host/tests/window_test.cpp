@@ -27,6 +27,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <dwmapi.h>
+
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -344,6 +346,16 @@ TEST_CASE("KrateDemoHostWindow_ProfundumSizesAndScales", "[.][krate-demo-host-wi
         topmost = (static_cast<std::uint64_t>(exStyle) & WS_EX_TOPMOST) != 0;
     }));
     CHECK(topmost);
+
+    // FR-070: square corners. Windows 11 rounds a top-level window, and the desktop behind then shows in the recording.
+    HRESULT cornerRead = E_FAIL;
+    DWM_WINDOW_CORNER_PREFERENCE corners = DWMWCP_DEFAULT;
+    REQUIRE(windowRunOnUi(host.app(), [&host, &cornerRead, &corners] {
+        cornerRead = DwmGetWindowAttribute(HostTestAccess::editorHwnd(host.app()), DWMWA_WINDOW_CORNER_PREFERENCE,
+                                           &corners, sizeof corners);
+    }));
+    CHECK(cornerRead == S_OK);
+    CHECK(corners == DWMWCP_DONOTROUND);
 
     // window.focus reports what it observed (FR-071): the foreground window right after the call.
     const json focus = host.call("window.focus");
