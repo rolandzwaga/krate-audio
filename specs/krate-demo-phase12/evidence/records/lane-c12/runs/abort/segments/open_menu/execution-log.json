@@ -1,0 +1,843 @@
+{
+  "schemaVersion": 1,
+  "runId": "20261225T133758Z-eae9",
+  "attemptId": "20261225T133758Z-eae9-0-1",
+  "attempt": 1,
+  "segment": {
+    "id": "open_menu",
+    "index": 0,
+    "path": "/segments/0"
+  },
+  "demoSha256": "93964455717e170bf8ea33673aaf6a15695f24b5b62c7b5a209e81faa1e141bf",
+  "snapshotSha256": "c5899b08eb7af763776023b7d04852a7e6ea2f20962ee2eb98b4fd39fd845fe9",
+  "validationReportSha256": "42175fb2c3679a6d828e833cf61e8deb563d91bb7d5b967d672db5afdfce186d",
+  "pluginBuild": {
+    "pluginVersion": "1.1.3.1",
+    "bundleSha256": "c01d123c078354080784e0708f921c5ff7ce9b69e4b8efc8ef12c574de14203f"
+  },
+  "host": {
+    "version": "0.3.0",
+    "exeSha256": "7a0edee6b1b1156771ffaafbce155e4a0ecbb23096f36791aaf710df6e65cecc"
+  },
+  "runConfiguration": {
+    "schemaVersion": 1,
+    "process": {
+      "sampleRate": 48000,
+      "blockSize": 256,
+      "channels": "stereo"
+    },
+    "capture": {
+      "videoSize": {
+        "width": 960,
+        "height": 600
+      }
+    },
+    "seeds": [
+      {
+        "relativePath": "Krate Audio/Profundum/update_state.json",
+        "content": "{\"last_check_epoch\": 0}\n",
+        "sessionStartKeys": [
+          "last_check_epoch"
+        ]
+      }
+    ],
+    "retries": 1,
+    "audibleWindowMs": 250
+  },
+  "runConfigurationSha256": "a9d31a6b81a7e7a6b6a8ca240b3aadaec4d383a9d32df4a4cbbcadd9f6dcdde8",
+  "outcome": "aborted",
+  "category": "aborted",
+  "reason": null,
+  "startedAt": "2026-12-25T13:38:00.074Z",
+  "endedAt": "2026-12-25T13:38:08.268Z",
+  "entry": {
+    "resetVerified": true,
+    "baselineSha256": "e6124824606dd638838e7b17cf8a891f6fd7dadc7b161c60b68a40e296156a1d",
+    "parameters": [],
+    "state": {
+      "sha256": "e6124824606dd638838e7b17cf8a891f6fd7dadc7b161c60b68a40e296156a1d",
+      "component": {
+        "base64": "AwAAAAAAgD8AAAAABAAAAAAAgL8AAAA/AAAAPwAAAD8AAAA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAgQgEAAAAAAAAAVbQAAAEAAAA/AAAAPwAAAD8AAAAAAAAAPwAAAAAAAAAAAAAAPwAAAAAAAAAAAAAAAAAAAAAAAAAAPwAAAAAAAMhCAAAAAAAAAAAAACBBAABIQgAAAD8AAMhCMzMzPzMzMz8zMzM/AQAAAD8AAAA/AADwQgAAAD8AAAAAmpmZPgAAAwAAAAAAAAAAAIA/AACAPwAABQAAAAAAAQAAAAAAAAAAPwAAIEEAAJZDAABIQgAAwEAAAAAAAAAAAAA/AADAQAAAIEIAAHBBAAAAAAAAAAAAAAAAAQAAAD8AAAA/AAAAPwAAAAAAAAA/AAAAAAAAAAAAAAA/AAAAAAAAAAAAAAAAAAAAAAAAAAA/AAAAAAAAyEIAAAAAAAAAAAAAIEEAAEhCAAAAPwAAyEIzMzM/MzMzPzMzMz8BAAAAPwAAAD8AAPBCAAAAPwAAAACamZk+AAADAAAAAAAAAAAAgD8AAIA/AAAFAAAAAAABAAAAAAAAAAA/AAAgQQAAlkMAAEhCAADAQAAAAAAAAAAAAD8AAMBAAAAgQgAAcEEAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAQAAIEIAAAFBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIEEAAJZDAAAAAAAAAAAAAIA/AAAAAA0AAAA=",
+        "bytes": 626,
+        "sha256": "ae1daeb05bde1e5293a300810cc342370df40dab51665c5e1b669ef1fd5b62d8"
+      },
+      "controller": {
+        "base64": "",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  },
+  "runTimeStarts": [],
+  "uploads": [
+    {
+      "index": 0,
+      "actionPaths": [
+        "/segments/0/actions/0"
+      ],
+      "baseMs": 0,
+      "atSample": 144000,
+      "result": {
+        "accepted": 2,
+        "transitionCount": 0,
+        "firstSample": 144000,
+        "lastSample": 624000
+      }
+    },
+    {
+      "index": 1,
+      "actionPaths": [
+        "/segments/0/actions/4"
+      ],
+      "baseMs": 1000,
+      "atSample": 192000,
+      "result": {
+        "accepted": 1,
+        "transitionCount": 1,
+        "firstSample": 192000,
+        "lastSample": 192000
+      }
+    },
+    {
+      "index": 2,
+      "actionPaths": [],
+      "baseMs": 12000,
+      "atSample": 720000,
+      "result": "not_sent"
+    }
+  ],
+  "take": {
+    "takeId": "20261225T133758Z-eae9-0-1",
+    "contentStartSample": 144000,
+    "wavStartSample": 0,
+    "sampleRate": 48000,
+    "blockSize": 256,
+    "startedAt": "2026-12-25T13:38:04.075Z"
+  },
+  "actions": [
+    {
+      "path": "/segments/0/actions/0",
+      "type": "midi",
+      "timingClass": "fixed",
+      "cursorMs": 0,
+      "sample": 0,
+      "absoluteSample": 144000,
+      "status": "ok",
+      "started": {
+        "wallTime": "2026-12-25T13:38:05.420Z",
+        "sample": 0,
+        "absoluteSample": 144000
+      },
+      "ended": {
+        "wallTime": "2026-12-25T13:38:08.267Z",
+        "sample": 480000,
+        "absoluteSample": 624000
+      },
+      "midi": [
+        {
+          "type": "noteOn",
+          "note": 36,
+          "velocity": 100,
+          "channel": 0,
+          "sample": 0,
+          "absoluteSample": 144000
+        },
+        {
+          "type": "noteOff",
+          "note": 36,
+          "velocity": 0,
+          "channel": 0,
+          "sample": 480000,
+          "absoluteSample": 624000
+        }
+      ]
+    },
+    {
+      "path": "/segments/0/actions/1",
+      "type": "wait",
+      "timingClass": "fixed",
+      "cursorMs": 0,
+      "sample": 0,
+      "absoluteSample": 144000,
+      "status": "ok",
+      "started": {
+        "wallTime": "2026-12-25T13:38:05.420Z",
+        "sample": 0,
+        "absoluteSample": 144000
+      },
+      "ended": {
+        "wallTime": "2026-12-25T13:38:05.420Z",
+        "sample": 0,
+        "absoluteSample": 144000
+      }
+    },
+    {
+      "path": "/segments/0/actions/2",
+      "type": "presentation",
+      "timingClass": "must_complete",
+      "cursorMs": 500,
+      "sample": 24000,
+      "absoluteSample": 168000,
+      "status": "ok",
+      "started": {
+        "wallTime": "2026-12-25T13:38:05.919Z",
+        "sample": 24192,
+        "absoluteSample": 168192
+      },
+      "ended": {
+        "wallTime": "2026-12-25T13:38:06.070Z",
+        "sample": 31104,
+        "absoluteSample": 175104
+      },
+      "live": {
+        "issueSample": 168192,
+        "issuedAt": "2026-12-25T13:38:05.919Z",
+        "latenessMs": 4,
+        "completedAt": "2026-12-25T13:38:06.070Z",
+        "completionSample": 175104,
+        "presentation": {
+          "elementId": "the_anchor.anchor_waveform",
+          "operationId": 3,
+          "status": "completed",
+          "completedAt": "2026-12-25T13:38:06.070Z",
+          "checkedState": {
+            "the_anchor.anchor_waveform": {
+              "available": true,
+              "open": true,
+              "visible": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/segments/0/actions/3",
+      "type": "wait",
+      "timingClass": "fixed",
+      "cursorMs": 500,
+      "sample": 24000,
+      "absoluteSample": 168000,
+      "status": "ok",
+      "started": {
+        "wallTime": "2026-12-25T13:38:06.077Z",
+        "sample": 24000,
+        "absoluteSample": 168000
+      },
+      "ended": {
+        "wallTime": "2026-12-25T13:38:06.079Z",
+        "sample": 24000,
+        "absoluteSample": 168000
+      }
+    },
+    {
+      "path": "/segments/0/actions/4",
+      "type": "set_parameter",
+      "timingClass": "fixed",
+      "cursorMs": 1000,
+      "sample": 48000,
+      "absoluteSample": 192000,
+      "status": "ok",
+      "started": {
+        "wallTime": "2026-12-25T13:38:06.417Z",
+        "sample": 48000,
+        "absoluteSample": 192000
+      },
+      "ended": {
+        "wallTime": "2026-12-25T13:38:06.421Z",
+        "sample": 48000,
+        "absoluteSample": 192000
+      },
+      "before": {
+        "value": 0.5,
+        "valueString": "50",
+        "source": "read_stopped"
+      },
+      "after": {
+        "value": 0.7,
+        "valueString": null,
+        "source": "scheduled",
+        "confirmed": true
+      }
+    },
+    {
+      "path": "/segments/0/actions/5",
+      "type": "wait",
+      "timingClass": "fixed",
+      "cursorMs": 1000,
+      "sample": 48000,
+      "absoluteSample": 192000,
+      "status": "ok",
+      "started": {
+        "wallTime": "2026-12-25T13:38:06.417Z",
+        "sample": 48000,
+        "absoluteSample": 192000
+      },
+      "ended": {
+        "wallTime": "2026-12-25T13:38:06.417Z",
+        "sample": 48000,
+        "absoluteSample": 192000
+      }
+    },
+    {
+      "path": "/segments/0/actions/6",
+      "type": "presentation",
+      "timingClass": "must_complete",
+      "cursorMs": 7000,
+      "sample": 336000,
+      "absoluteSample": 480000,
+      "status": "not_run",
+      "started": null,
+      "ended": {
+        "wallTime": "2026-12-25T13:38:08.268Z",
+        "sample": 336000,
+        "absoluteSample": 480000
+      }
+    },
+    {
+      "path": "/segments/0/actions/7",
+      "type": "wait",
+      "timingClass": "fixed",
+      "cursorMs": 7000,
+      "sample": 336000,
+      "absoluteSample": 480000,
+      "status": "not_run",
+      "started": null,
+      "ended": {
+        "wallTime": "2026-12-25T13:38:08.268Z",
+        "sample": 336000,
+        "absoluteSample": 480000
+      }
+    }
+  ],
+  "hostSessionNumber": 1,
+  "runRecordPath": "execution/runs/20261225T133758Z-eae9/run-record.json",
+  "hostEvents": [
+    {
+      "method": "host.ready",
+      "wallTime": "2026-12-25T13:37:59.486Z",
+      "params": {
+        "capabilities": {
+          "blockSize": {
+            "max": 4096,
+            "min": 32
+          },
+          "hostVersion": "0.3.0",
+          "methods": [
+            "host.capabilities",
+            "host.ping",
+            "plugin.load",
+            "plugin.unload",
+            "plugin.listParameters",
+            "process.configure",
+            "process.start",
+            "process.stop",
+            "process.stats",
+            "param.set",
+            "param.get",
+            "schedule.upload",
+            "schedule.clear",
+            "transport.panic",
+            "preset.load",
+            "state.capture",
+            "state.apply",
+            "state.reset",
+            "editor.open",
+            "editor.close",
+            "window.focus",
+            "window.setContentScale",
+            "window.setSize",
+            "window.info",
+            "window.setTheme",
+            "host.shutdown",
+            "presentation.getSchema",
+            "presentation.getState",
+            "presentation.getCapabilities",
+            "presentation.performAction",
+            "presentation.setState",
+            "presentation.clearAllHighlights",
+            "presentation.resetState",
+            "presentation.waitForOperation"
+          ],
+          "midi": {
+            "supported": [
+              "noteOn",
+              "noteOff"
+            ],
+            "unsupported": [
+              "controlChange",
+              "pitchBend"
+            ]
+          },
+          "pacing": [
+            "realtime",
+            "unpaced"
+          ],
+          "presentation": {
+            "rung": 2
+          },
+          "sampleRates": [
+            44100,
+            48000,
+            88200,
+            96000,
+            176400,
+            192000
+          ],
+          "slate": {
+            "version": 1
+          }
+        },
+        "hostVersion": "0.3.0",
+        "pid": 55868
+      }
+    },
+    {
+      "method": "editor.closed",
+      "wallTime": "2026-12-25T13:38:07.938Z",
+      "params": {
+        "byUser": false
+      }
+    }
+  ],
+  "capture": {
+    "schemaVersion": 1,
+    "takeId": "20261225T133758Z-eae9-0-1",
+    "outcome": "failed",
+    "category": "aborted",
+    "failures": [
+      {
+        "check": "recording",
+        "category": "aborted",
+        "message": "aborted: abort: stdin abort"
+      }
+    ],
+    "warnings": [
+      {
+        "name": "notifications_not_suppressed",
+        "message": "notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording"
+      }
+    ],
+    "configuration": {
+      "videoSize": {
+        "width": 960,
+        "height": 600
+      },
+      "frameRate": 60,
+      "contentScale": 1,
+      "slateLeadMs": 500,
+      "holdMs": 500,
+      "settleMs": 500,
+      "minSettlePairs": 15,
+      "slateMarginMs": 1000,
+      "uiResponseMs": 500,
+      "startTimeoutMs": 10000,
+      "quitGraceMs": 15000,
+      "stallMs": 3000,
+      "hostPollMs": 500,
+      "audioFloorDbfs": -60,
+      "notificationPolicy": "warn"
+    },
+    "bars": {
+      "maxDropRatio": 0.001,
+      "durationTolerance": 0.005,
+      "residualMs": 16.666666666666668,
+      "rmsWindowMs": 50,
+      "uniformTolerance": 2,
+      "changeTolerance": 2,
+      "purity": 0.98
+    },
+    "tools": {
+      "ffmpeg": {
+        "path": "C:\\Users\\scab\\AppData\\Local\\Microsoft\\WinGet\\Links\\ffmpeg.exe",
+        "version": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "ffprobe": {
+        "path": "C:\\Users\\scab\\AppData\\Local\\Microsoft\\WinGet\\Links\\ffprobe.exe",
+        "version": "ffprobe version 9.1-full_build-www.gyan.dev Copyright (c) 2007-2026 the FFmpeg developers"
+      }
+    },
+    "recorder": {
+      "args": [
+        {
+          "arg": "-hide_banner"
+        },
+        {
+          "arg": "-f"
+        },
+        {
+          "arg": "lavfi"
+        },
+        {
+          "arg": "-i"
+        },
+        {
+          "source": "ddagrab",
+          "output_idx": 0,
+          "framerate": 240,
+          "draw_mouse": 0,
+          "video_size": {
+            "width": 960,
+            "height": 600
+          }
+        },
+        {
+          "arg": "-vf"
+        },
+        {
+          "arg": "fps=60,hwdownload,format=bgra"
+        },
+        {
+          "arg": "-c:v"
+        },
+        {
+          "arg": "libx264"
+        },
+        {
+          "arg": "-preset"
+        },
+        {
+          "arg": "ultrafast"
+        },
+        {
+          "arg": "-crf"
+        },
+        {
+          "arg": "0"
+        },
+        {
+          "arg": "-pix_fmt"
+        },
+        {
+          "arg": "yuv444p"
+        },
+        {
+          "arg": "-an"
+        },
+        {
+          "arg": "-progress"
+        },
+        {
+          "arg": "pipe:1"
+        },
+        {
+          "arg": "-y"
+        },
+        {
+          "arg": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum\\execution\\segments\\open_menu\\attempts\\20261225T133758Z-eae9-0-1\\screen-recording.mkv"
+        }
+      ],
+      "startDelayMs": 634.7904000000008,
+      "exitCode": null,
+      "killed": true,
+      "progressEnded": false,
+      "frames": 190,
+      "dropFrames": 0,
+      "dupFrames": 0,
+      "reports": 7
+    },
+    "host": {
+      "pacing": "realtime",
+      "sampleRate": 48000,
+      "blockSize": 256,
+      "channels": "stereo",
+      "hostVersion": "0.3.0",
+      "slateVersion": 1,
+      "sessionRecord": null
+    },
+    "files": {
+      "video": {
+        "path": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum\\execution\\segments\\open_menu\\attempts\\20261225T133758Z-eae9-0-1\\screen-recording.mkv",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "wav": {
+        "path": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum\\execution\\segments\\open_menu\\attempts\\20261225T133758Z-eae9-0-1\\plugin-audio.wav",
+        "bytes": 2068538,
+        "sha256": "980baf3f56260353db265afda098396f377d6752827d00582a5e556d11a26063"
+      },
+      "log": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum\\execution\\segments\\open_menu\\attempts\\20261225T133758Z-eae9-0-1\\capture-log.jsonl"
+    },
+    "content": null,
+    "slates": {
+      "preRoll": {
+        "slateId": 1,
+        "scheduledSample": 54720,
+        "drawnSample": 55006,
+        "removedSample": 79416,
+        "firstFrame": null,
+        "firstFrameMs": null,
+        "lastFrame": null,
+        "lastFrameMs": null,
+        "consecutiveFrames": 0,
+        "offsetMs": null,
+        "size": null,
+        "hostReason": null
+      },
+      "postRoll": null
+    },
+    "latency": null,
+    "markers": [],
+    "checks": [
+      {
+        "name": "preflight",
+        "pass": true,
+        "category": null,
+        "message": "ffmpeg and ffprobe found; ddagrab lists every required option",
+        "measured": {},
+        "bar": {}
+      },
+      {
+        "name": "start",
+        "pass": true,
+        "category": null,
+        "message": "editor window 960 x 600 on output 0; slate capability 1",
+        "measured": {},
+        "bar": {}
+      },
+      {
+        "name": "recording",
+        "pass": false,
+        "category": "aborted",
+        "message": "aborted: abort: stdin abort",
+        "measured": {},
+        "bar": {}
+      },
+      {
+        "name": "started",
+        "pass": true,
+        "category": null,
+        "message": "first frame after 634.79 ms",
+        "measured": {
+          "startDelayMs": 634.7904000000008
+        },
+        "bar": {
+          "startTimeoutMs": 10000
+        }
+      },
+      {
+        "name": "source",
+        "pass": false,
+        "category": null,
+        "message": "not run: aborted",
+        "measured": {},
+        "bar": {
+          "minConsecutive": 28,
+          "firstWithinMs": 2000
+        }
+      },
+      {
+        "name": "audio",
+        "pass": false,
+        "category": null,
+        "message": "not run: aborted",
+        "measured": {},
+        "bar": {
+          "floorDbfs": -60
+        }
+      },
+      {
+        "name": "completed",
+        "pass": false,
+        "category": null,
+        "message": "not run: aborted",
+        "measured": {},
+        "bar": {}
+      },
+      {
+        "name": "readable",
+        "pass": false,
+        "category": null,
+        "message": "not run: aborted",
+        "measured": {},
+        "bar": {
+          "width": 960,
+          "height": 600,
+          "frameRate": 60,
+          "maxDropRatio": 0.001
+        }
+      },
+      {
+        "name": "duration",
+        "pass": false,
+        "category": null,
+        "message": "not run: aborted",
+        "measured": {},
+        "bar": {
+          "tolerance": 0.005
+        }
+      },
+      {
+        "name": "latency",
+        "pass": false,
+        "category": null,
+        "message": "not run: aborted",
+        "measured": {},
+        "bar": {
+          "maxMs": 16.666666666666668
+        }
+      },
+      {
+        "name": "not_clipped",
+        "pass": false,
+        "category": null,
+        "message": "not run: aborted",
+        "measured": {},
+        "bar": {
+          "below": 1
+        }
+      },
+      {
+        "name": "window_kept",
+        "pass": false,
+        "category": null,
+        "message": "not run: aborted",
+        "measured": {},
+        "bar": {}
+      },
+      {
+        "name": "ui_updates",
+        "pass": false,
+        "category": null,
+        "message": "not run: aborted",
+        "measured": {},
+        "bar": {
+          "minPairs": 15,
+          "responseMs": 500
+        }
+      }
+    ],
+    "audio": null,
+    "notificationState": "QUNS_ACCEPTS_NOTIFICATIONS",
+    "outputIdx": 0
+  },
+  "captureRecordPath": "execution/segments/open_menu/attempts/20261225T133758Z-eae9-0-1/capture-record.json",
+  "captureLogPath": "execution/segments/open_menu/attempts/20261225T133758Z-eae9-0-1/capture-log.jsonl",
+  "artifacts": [],
+  "findings": [],
+  "warnings": [
+    {
+      "name": "notifications_not_suppressed",
+      "message": "notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+      "segmentId": "open_menu"
+    }
+  ],
+  "cleanup": {
+    "scheduleCleared": {
+      "result": "ok",
+      "at": "2026-12-25T13:38:06.430Z",
+      "detail": "dropped 1 entries (2 ms)"
+    },
+    "notesReleased": {
+      "result": "ok",
+      "at": "2026-12-25T13:38:06.437Z",
+      "detail": "released 1 notes (9 ms)"
+    },
+    "captureStopped": {
+      "result": "ok",
+      "at": "2026-12-25T13:38:06.437Z",
+      "detail": "no take in progress (failed) (0 ms)"
+    },
+    "processStopped": {
+      "result": "ok",
+      "at": "2026-12-25T13:38:07.802Z",
+      "detail": "stopped the loop (1365 ms)"
+    },
+    "editorClosed": {
+      "result": "ok",
+      "at": "2026-12-25T13:38:07.941Z",
+      "detail": "closed the editor (29 ms)"
+    },
+    "stateReset": {
+      "result": "ok",
+      "at": "2026-12-25T13:38:08.267Z",
+      "detail": "reset verified against the baseline (325 ms)"
+    },
+    "presentationReset": {
+      "result": "ok",
+      "at": "2026-12-25T13:38:07.912Z"
+    }
+  },
+  "narrationTiming": {
+    "narrationSegmentId": "open_menu_voice",
+    "voiceState": "missing",
+    "holdPoints": [
+      {
+        "actionIndex": null,
+        "marker": null
+      }
+    ],
+    "source": "file",
+    "reason": "no_current_voice",
+    "holds": []
+  },
+  "presentation": {
+    "schema": {
+      "pluginId": "profundum",
+      "schemaRevision": 1,
+      "schemaGeneration": 1
+    },
+    "steps": [
+      {
+        "name": "open_editor",
+        "result": "ok",
+        "at": "2026-12-25T13:38:00.803Z"
+      },
+      {
+        "name": "discover_schema",
+        "result": "ok",
+        "at": "2026-12-25T13:38:00.822Z"
+      },
+      {
+        "name": "query_state",
+        "result": "ok",
+        "at": "2026-12-25T13:38:00.828Z"
+      },
+      {
+        "name": "clear_highlights",
+        "result": "ok",
+        "at": "2026-12-25T13:38:00.845Z"
+      },
+      {
+        "name": "close_popups",
+        "result": "ok",
+        "at": "2026-12-25T13:38:00.859Z"
+      },
+      {
+        "name": "select_page",
+        "result": "not_requested",
+        "at": null
+      },
+      {
+        "name": "set_panels",
+        "result": "not_requested",
+        "at": null
+      },
+      {
+        "name": "verify",
+        "result": "ok",
+        "at": "2026-12-25T13:38:00.864Z"
+      }
+    ],
+    "capturedState": {
+      "selected": [
+        "page.main",
+        "page.sections"
+      ],
+      "expanded": {}
+    },
+    "verifiedState": {
+      "selected": [
+        "page.main",
+        "page.sections"
+      ],
+      "expanded": {}
+    },
+    "restoredState": {
+      "selected": [
+        "page.main",
+        "page.sections"
+      ],
+      "expanded": {}
+    }
+  }
+}

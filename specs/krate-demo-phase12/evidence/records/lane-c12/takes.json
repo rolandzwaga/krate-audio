@@ -1,0 +1,58 @@
+{
+  "format": "krate-demo-phase12-lane-c12-takes",
+  "version": 1,
+  "runs": [
+    {
+      "label": "profundum",
+      "project": "profundum",
+      "group": "presentation",
+      "segments": [
+        {
+          "segmentId": "editor_tour",
+          "log": "specs/krate-demo-phase12/evidence/records/lane-c12/runs/profundum/segments/editor_tour/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase12/lane-c12/media/profundum/editor_tour.wav",
+          "wavSha256": "e4e8435425b1b1e4d50c60565c94f960a421a992fdc98fa4f5b58f888923c352"
+        }
+      ]
+    },
+    {
+      "label": "profundum-plain",
+      "project": "profundum",
+      "group": "plain",
+      "segments": [
+        {
+          "segmentId": "editor_tour",
+          "log": "specs/krate-demo-phase12/evidence/records/lane-c12/runs/profundum-plain/segments/editor_tour/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase12/lane-c12/media/profundum-plain/editor_tour.wav",
+          "wavSha256": "99da5b6c9382b15b310dfcff058fc8a4daeee23c4677d7199f3e5b96301546fc"
+        }
+      ]
+    },
+    {
+      "label": "fixture",
+      "project": "fixture",
+      "group": "presentation",
+      "segments": [
+        {
+          "segmentId": "editor_tour",
+          "log": "specs/krate-demo-phase12/evidence/records/lane-c12/runs/fixture/segments/editor_tour/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase12/lane-c12/media/fixture/editor_tour.wav",
+          "wavSha256": "a79769f39fa07c03b098a29e2c0a411d29238694ccc6b52587ec418c63aab7b5"
+        }
+      ]
+    },
+    {
+      "label": "fixture-plain",
+      "project": "fixture",
+      "group": "plain",
+      "segments": [
+        {
+          "segmentId": "editor_tour",
+          "log": "specs/krate-demo-phase12/evidence/records/lane-c12/runs/fixture-plain/segments/editor_tour/execution-log.json",
+          "wav": "F:/tmp/krate-demo-phase12/lane-c12/media/fixture-plain/editor_tour.wav",
+          "wavSha256": "aca081e414ead78ad7d8e2ed1a4d324b8022bf8b32d24a2d71642169d79156a1"
+        }
+      ]
+    }
+  ]
+}

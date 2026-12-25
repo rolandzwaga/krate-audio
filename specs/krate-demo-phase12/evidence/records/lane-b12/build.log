@@ -1,0 +1,198 @@
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  base.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\base.lib
+  pluginterfaces.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\pluginterfaces.lib
+  sdk_common.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_common.lib
+  sdk_hosting.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_hosting.lib
+  krate_demo_host_sdk_glue.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_demo_host_sdk_glue.lib
+  krate_demo_host_platform_glue.vcxproj -> F:\projects\iterum\build\krate-demo-probes\apps\krate-demo\host\krate_demo_host_platform_glue.dir\Release\krate_demo_host_platform_glue.lib
+  sdk.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk.lib
+  krate_presentation_vst3.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_presentation_vst3.lib
+  Building Custom Rule F:/projects/iterum/apps/krate-demo/host/CMakeLists.txt
+  host_sync.cpp
+  host_log.cpp
+  errors.cpp
+  protocol.cpp
+  rpc_server.cpp
+  pipe_transport.cpp
+  module_path_guard.cpp
+  session_env.cpp
+  wav_writer.cpp
+  writer_thread.cpp
+  ui_dispatcher.cpp
+  plugin_session.cpp
+  parameter_dump.cpp
+  plugin_ui_calls.cpp
+  component_handler.cpp
+  state_blob.cpp
+  preset_loader.cpp
+  process_config.cpp
+  schedule.cpp
+  capacity_ledger.cpp
+  mirror.cpp
+  process_loop.cpp
+  editor_window.cpp
+  host_methods.cpp
+  host_app.cpp
+  slate_overlay.cpp
+  presentation_bridge.cpp
+  presentation_methods.cpp
+  krate_demo_host_core.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_demo_host_core.lib
+  Building Custom Rule F:/projects/iterum/apps/krate-demo/host/CMakeLists.txt
+  app_main.cpp
+  krate_demo_host.vcxproj -> F:\projects\iterum\build\krate-demo-probes\bin\Release\krate_demo_host.exe
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  PFFFT.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\pffft.lib
+  base.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\base.lib
+  hwy.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\hwy.lib
+  pluginterfaces.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\pluginterfaces.lib
+  vstgui.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui.lib
+  KrateDSP.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\KrateDSP.lib
+  vstgui_uidescription.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_uidescription.lib
+  sdk_common.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_common.lib
+  vstgui_support.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_support.lib
+  sdk_hosting.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_hosting.lib
+  sdk.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk.lib
+  krate_presentation_vst3.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_presentation_vst3.lib
+  KratePluginsShared.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\KratePluginsShared.lib
+  moduleinfotool.vcxproj -> F:\projects\iterum\build\krate-demo-probes\bin\Release\moduleinfotool.exe
+  Building Custom Rule F:/projects/iterum/apps/krate-demo/fixture-plugin/CMakeLists.txt
+  fixture_processor.cpp
+  fixture_controller.cpp
+  fixture_editor.cpp
+  fixture_provider.cpp
+  fixture_ui_dispatcher.cpp
+  fixture_operation_tracker.cpp
+  fixture_snapshot.cpp
+  fixture_overlays.cpp
+  fixture_ui_thread_check.cpp
+  fixture_test_seams.cpp
+  fixture_live_objects.cpp
+  krate_demo_fixture_core.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_demo_fixture_core.lib
+  Generating ../../../VST3/Release/KrateDemoFixture.vst3/Contents/Resources/editor.uidesc
+  [SMTG] Copied F:/projects/iterum/apps/krate-demo/fixture-plugin/resources/editor.uidesc to F:/projects/iterum/build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/Resources/editor.uidesc
+  Building Custom Rule F:/projects/iterum/apps/krate-demo/fixture-plugin/CMakeLists.txt
+  fixture_entry.cpp
+  dllmain.cpp
+     Creating library F:/projects/iterum/build/krate-demo-probes/lib/Release/KrateDemoFixture.lib and object F:/projects/iterum/build/krate-demo-probes/lib/Release/KrateDemoFixture.exp
+  KrateDemoFixture.vcxproj -> F:\projects\iterum\build\krate-demo-probes\VST3\Release\KrateDemoFixture.vst3\Contents\x86_64-win\KrateDemoFixture.vst3
+  [SMTG] Copy PlugIn.ico and desktop.ini and change their attributes.	
+  krate_demo_host_sdk_glue.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_demo_host_sdk_glue.lib
+  Catch2.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\Catch2.lib
+  krate_demo_host_platform_glue.vcxproj -> F:\projects\iterum\build\krate-demo-probes\apps\krate-demo\host\krate_demo_host_platform_glue.dir\Release\krate_demo_host_platform_glue.lib
+  krate_demo_host_core.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_demo_host_core.lib
+  krate_demo_host.vcxproj -> F:\projects\iterum\build\krate-demo-probes\bin\Release\krate_demo_host.exe
+  Building Custom Rule F:/projects/iterum/apps/krate-demo/host/tests/CMakeLists.txt
+  host_test_main.cpp
+  host_alloc_overrides.cpp
+  host_test_support.cpp
+  host_test_access.cpp
+  test_double_plugin.cpp
+  protocol_test.cpp
+  pipe_transport_test.cpp
+  sync_test.cpp
+  path_guard_test.cpp
+  session_env_test.cpp
+  load_test.cpp
+  dump_test.cpp
+  settings_test.cpp
+  param_test.cpp
+  handler_test.cpp
+  state_test.cpp
+  preset_test.cpp
+  process_test.cpp
+  stop_test.cpp
+  cycles_test.cpp
+  wav_test.cpp
+  render_test.cpp
+  schedule_test.cpp
+  midi_test.cpp
+  threads_test.cpp
+  alloc_test.cpp
+  mirror_test.cpp
+  ipc_test.cpp
+  window_headless_test.cpp
+  window_test.cpp
+  profundum_test.cpp
+  pacing_test.cpp
+  slate_test.cpp
+  slate_pattern_test.cpp
+  slate_drawn_test.cpp
+  slate_window_test.cpp
+  presentation_test.cpp
+  presentation_wait_test.cpp
+  presentation_audio_test.cpp
+  presentation_window_test.cpp
+  fixture_test_access.cpp
+  fixture_test_support.cpp
+  krate_demo_host_tests.vcxproj -> F:\projects\iterum\build\krate-demo-probes\bin\Release\krate_demo_host_tests.exe
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  PFFFT.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\pffft.lib
+  hwy.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\hwy.lib
+  KrateDSP.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\KrateDSP.lib
+  pluginterfaces.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\pluginterfaces.lib
+  base.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\base.lib
+  vstgui.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui.lib
+  sdk_common.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_common.lib
+  sdk.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk.lib
+  vstgui_uidescription.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_uidescription.lib
+  sdk_hosting.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_hosting.lib
+  vstgui_support.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_support.lib
+  moduleinfotool.vcxproj -> F:\projects\iterum\build\krate-demo-probes\bin\Release\moduleinfotool.exe
+  krate_presentation_vst3.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_presentation_vst3.lib
+  KratePluginsShared.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\KratePluginsShared.lib
+  krate_demo_fixture_core.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_demo_fixture_core.lib
+  Generating ../../../VST3/Release/KrateDemoFixture.vst3/Contents/Resources/editor.uidesc
+  [SMTG] Copied F:/projects/iterum/apps/krate-demo/fixture-plugin/resources/editor.uidesc to F:/projects/iterum/build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/Resources/editor.uidesc
+  KrateDemoFixture.vcxproj -> F:\projects\iterum\build\krate-demo-probes\VST3\Release\KrateDemoFixture.vst3\Contents\x86_64-win\KrateDemoFixture.vst3
+  [SMTG] Copy PlugIn.ico and desktop.ini and change their attributes.	
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  PFFFT.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\pffft.lib
+  base.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\base.lib
+  pluginterfaces.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\pluginterfaces.lib
+  hwy.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\hwy.lib
+  vstgui.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui.lib
+  sdk_common.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_common.lib
+  KrateDSP.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\KrateDSP.lib
+  sdk.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk.lib
+  sdk_hosting.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_hosting.lib
+  krate_presentation_vst3.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_presentation_vst3.lib
+  vstgui_uidescription.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_uidescription.lib
+  moduleinfotool.vcxproj -> F:\projects\iterum\build\krate-demo-probes\bin\Release\moduleinfotool.exe
+  vstgui_support.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_support.lib
+  KratePluginsShared.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\KratePluginsShared.lib
+  krate_demo_fixture_core.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_demo_fixture_core.lib
+  Generating ../../../VST3/Release/KrateDemoFixture.vst3/Contents/Resources/editor.uidesc
+  [SMTG] Copied F:/projects/iterum/apps/krate-demo/fixture-plugin/resources/editor.uidesc to F:/projects/iterum/build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/Resources/editor.uidesc
+  KrateDemoFixture.vcxproj -> F:\projects\iterum\build\krate-demo-probes\VST3\Release\KrateDemoFixture.vst3\Contents\x86_64-win\KrateDemoFixture.vst3
+  [SMTG] Copy PlugIn.ico and desktop.ini and change their attributes.	
+  Catch2.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\Catch2.lib
+  Building Custom Rule F:/projects/iterum/apps/krate-demo/fixture-plugin/tests/CMakeLists.txt
+  fixture_test_main.cpp
+  fixture_test_support.cpp
+  fixture_test_access.cpp
+  fixture_bundle_test.cpp
+  fixture_schema_test.cpp
+  fixture_state_test.cpp
+  fixture_events_test.cpp
+  fixture_errors_test.cpp
+  fixture_async_test.cpp
+  fixture_threads_test.cpp
+  fixture_lifecycle_test.cpp
+  fixture_timer_test.cpp
+  fixture_popup_test.cpp
+  fixture_timing_test.cpp
+  fixture_transport_test.cpp
+  fixture_transport_checks_test.cpp
+  fixture_voice_test.cpp
+  fixture_panel_scroll_test.cpp
+  module_win32.cpp
+  memorystream.cpp
+  krate_demo_fixture_tests.vcxproj -> F:\projects\iterum\build\krate-demo-probes\bin\Release\krate_demo_fixture_tests.exe

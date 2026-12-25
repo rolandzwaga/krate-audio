@@ -1,0 +1,99 @@
+{
+  "script": "specs/krate-demo-phase12/evidence/lane-b12-build.mjs",
+  "startedAt": "2026-12-25T13:31:21.952Z",
+  "head": "83848c33950b056ea7da9bba75c17f870a5b5670",
+  "phaseBase": "0573715300ca3a8a58e2acccf11f3d4ab594c1d4",
+  "laneB11": {
+    "head": "4c29cc47f4f808befe0bb04c19586fd782acecf8",
+    "finishedAt": "2026-12-25T11:58:06.101Z",
+    "lastLine": "lane-b11: PASS bundle check exit 1, KrateDemoFixture_ProfundumThroughBundle passed, pluginval exit 0, system folders identical"
+  },
+  "changedSources": [
+    "apps/krate-demo/fixture-plugin/src/fixture_controller.cpp",
+    "apps/krate-demo/fixture-plugin/src/fixture_overlays.cpp",
+    "apps/krate-demo/fixture-plugin/src/fixture_provider.cpp",
+    "apps/krate-demo/fixture-plugin/tests/fixture_lifecycle_test.cpp",
+    "apps/krate-demo/fixture-plugin/tests/fixture_panel_scroll_test.cpp",
+    "apps/krate-demo/fixture-plugin/tests/fixture_schema_test.cpp",
+    "apps/krate-demo/fixture-plugin/tests/fixture_state_test.cpp",
+    "apps/krate-demo/fixture-plugin/tests/fixture_test_support.cpp",
+    "apps/krate-demo/fixture-plugin/tests/fixture_threads_test.cpp",
+    "apps/krate-demo/host/src/errors.cpp",
+    "apps/krate-demo/host/src/host_app.cpp",
+    "apps/krate-demo/host/src/host_methods.cpp",
+    "apps/krate-demo/host/src/plugin_session.cpp",
+    "apps/krate-demo/host/src/plugin_ui_calls.cpp",
+    "apps/krate-demo/host/src/presentation_bridge.cpp",
+    "apps/krate-demo/host/src/presentation_methods.cpp",
+    "apps/krate-demo/host/src/protocol.cpp",
+    "apps/krate-demo/host/tests/host_test_support.cpp",
+    "apps/krate-demo/host/tests/presentation_audio_test.cpp",
+    "apps/krate-demo/host/tests/presentation_test.cpp",
+    "apps/krate-demo/host/tests/presentation_wait_test.cpp",
+    "apps/krate-demo/host/tests/presentation_window_test.cpp",
+    "apps/krate-demo/host/tests/protocol_test.cpp",
+    "apps/krate-demo/host/tests/slate_drawn_test.cpp",
+    "apps/krate-demo/host/tests/test_double_plugin.cpp"
+  ],
+  "build": {
+    "command": "\"C:/Program Files/CMake/bin/cmake.exe\" --build build/krate-demo-probes --config Release --target krate_demo_host krate_demo_host_tests KrateDemoFixture krate_demo_fixture_tests -- -m:2 /nr:false",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase12/evidence/records/lane-b12/build.log"
+  },
+  "warnings": {
+    "command": "\"C:\\Program Files\\nodejs\\node.exe\" tools/check-build-warnings.js specs/krate-demo-phase12/evidence/records/lane-b12/build.log",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase12/evidence/records/lane-b12/warnings.log"
+  },
+  "missingCompileLines": [],
+  "binaries": {
+    "krateDemoHost": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+      "sha256": "7a0edee6b1b1156771ffaafbce155e4a0ecbb23096f36791aaf710df6e65cecc"
+    },
+    "krateDemoHostTests": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe",
+      "sha256": "84f6d7672912f682a26551252f192c097400143f52c11790a8c22e127682a12d"
+    },
+    "fixture": {
+      "path": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/x86_64-win/KrateDemoFixture.vst3",
+      "sha256": "a7d907bea325b6de4e9e1af1017ae82e0c51c90faf27a43f1e5e3bcc681bae8f"
+    },
+    "krateDemoFixtureTests": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_fixture_tests.exe",
+      "sha256": "7e990063198467181089097bf408acb4af90aaef77c3c343260968d62f0d78ad"
+    },
+    "profundum": {
+      "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
+      "sha256": "385c35dd68affac6ff7f88bd89ad3abc19674acee85b148a4c9a3306dfdf500d"
+    }
+  },
+  "missingBinaries": [],
+  "listings": {
+    "identical": true,
+    "lines": [
+      "identical"
+    ]
+  },
+  "bundle": {
+    "before": "385c35dd68affac6ff7f88bd89ad3abc19674acee85b148a4c9a3306dfdf500d",
+    "after": "385c35dd68affac6ff7f88bd89ad3abc19674acee85b148a4c9a3306dfdf500d"
+  },
+  "installs": {
+    "VSTWORK_COPY_TO_VST3_FOLDER": "OFF",
+    "VSTWORK_INSTALL_PRESETS": "OFF"
+  },
+  "timedCase": {
+    "command": "\"F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_tests.exe\" KrateDemoHost_PresentationRealtimeBound",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase12/evidence/records/lane-b12/timed-case.log",
+    "cases": 1
+  },
+  "passed": true,
+  "failures": [],
+  "finishedAt": "2026-12-25T13:33:35.736Z",
+  "lastLine": "lane-b12: PASS 25 changed C++ files compiled, 0 warnings, system folders and Profundum bundle identical, KrateDemoHost_PresentationRealtimeBound passed"
+}

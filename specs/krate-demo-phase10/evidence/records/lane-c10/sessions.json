@@ -7,7 +7,7 @@
       "observed": 1,
       "dirs": [
         {
-          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-a8fJP6",
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-0YxZDW",
           "underTmpdir": true,
           "markerPresent": true,
           "existsAfterRun": false
@@ -20,7 +20,7 @@
       "observed": 1,
       "dirs": [
         {
-          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-fSpLFA",
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-J3K5zf",
           "underTmpdir": true,
           "markerPresent": true,
           "existsAfterRun": false
@@ -33,7 +33,7 @@
       "observed": 1,
       "dirs": [
         {
-          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-RYIBRX",
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-gKIid7",
           "underTmpdir": true,
           "markerPresent": true,
           "existsAfterRun": false
@@ -46,7 +46,7 @@
       "observed": 1,
       "dirs": [
         {
-          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-ESE3Jw",
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-iXSy45",
           "underTmpdir": true,
           "markerPresent": true,
           "existsAfterRun": false
@@ -59,7 +59,7 @@
       "observed": 1,
       "dirs": [
         {
-          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-WDQ62w",
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-aZREpy",
           "underTmpdir": true,
           "markerPresent": true,
           "existsAfterRun": false
@@ -72,7 +72,7 @@
       "observed": 1,
       "dirs": [
         {
-          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-tNCmeN",
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-e4NYOj",
           "underTmpdir": true,
           "markerPresent": true,
           "existsAfterRun": false
@@ -85,7 +85,7 @@
       "observed": 1,
       "dirs": [
         {
-          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-tzq5zU",
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-mZFFLQ",
           "underTmpdir": true,
           "markerPresent": true,
           "existsAfterRun": false
@@ -98,7 +98,7 @@
       "observed": 1,
       "dirs": [
         {
-          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-uAtlBg",
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-MGd9Tu",
           "underTmpdir": true,
           "markerPresent": true,
           "existsAfterRun": false
@@ -111,7 +111,7 @@
       "observed": 1,
       "dirs": [
         {
-          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-3cmMde",
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-bj6wX2",
           "underTmpdir": true,
           "markerPresent": true,
           "existsAfterRun": false
@@ -124,7 +124,7 @@
       "observed": 1,
       "dirs": [
         {
-          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-bkFcvR",
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-US1jWo",
           "underTmpdir": true,
           "markerPresent": true,
           "existsAfterRun": false
@@ -137,7 +137,7 @@
       "observed": 1,
       "dirs": [
         {
-          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-9Z4CUO",
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-BcvWmP",
           "underTmpdir": true,
           "markerPresent": true,
           "existsAfterRun": false
@@ -150,7 +150,7 @@
       "observed": 1,
       "dirs": [
         {
-          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-0o6WzE",
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-OTxIXG",
           "underTmpdir": true,
           "markerPresent": true,
           "existsAfterRun": false
@@ -163,7 +163,7 @@
       "observed": 1,
       "dirs": [
         {
-          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-anawid",
+          "dir": "C:/Users/scab/AppData/Local/Temp/krate-demo-session-OGoalW",
           "underTmpdir": true,
           "markerPresent": true,
           "existsAfterRun": true
@@ -180,8 +180,8 @@
       "seeds": [
         {
           "relativePath": "Krate Audio/Profundum/update_state.json",
-          "sha256Before": "fd1508713fee8d5a471bb3d893f227d937f366a7e901cfaaa7dec30a585cf049",
-          "sha256After": "fd1508713fee8d5a471bb3d893f227d937f366a7e901cfaaa7dec30a585cf049"
+          "sha256Before": "4c5908bd48f48ec94bba3cb9fa47ff2aa6d1ba6c491d518dfa110dfaed4e3346",
+          "sha256After": "4c5908bd48f48ec94bba3cb9fa47ff2aa6d1ba6c491d518dfa110dfaed4e3346"
         }
       ]
     },
@@ -193,8 +193,8 @@
       "seeds": [
         {
           "relativePath": "Krate Audio/Profundum/update_state.json",
-          "sha256Before": "f66effb24149c0dcb6d889696b0fee0ce20cf844cd7958c04e6b6b36f8555e44",
-          "sha256After": "f66effb24149c0dcb6d889696b0fee0ce20cf844cd7958c04e6b6b36f8555e44"
+          "sha256Before": "0ffc126c096a77be04f8ec19828d6f9c5e3123bdff094f056878771a6b371e9b",
+          "sha256After": "0ffc126c096a77be04f8ec19828d6f9c5e3123bdff094f056878771a6b371e9b"
         }
       ]
     },
@@ -206,8 +206,8 @@
       "seeds": [
         {
           "relativePath": "Krate Audio/Profundum/update_state.json",
-          "sha256Before": "4dd6c1ef1de6a758f1f1e966dd5c03380c1b07495d54eb01f1fdd1aee6512013",
-          "sha256After": "4dd6c1ef1de6a758f1f1e966dd5c03380c1b07495d54eb01f1fdd1aee6512013"
+          "sha256Before": "4aa1ea8b615f8aab01d6217e08ab41694fcc04f5a1718a0e5bd85216c4ed3426",
+          "sha256After": "4aa1ea8b615f8aab01d6217e08ab41694fcc04f5a1718a0e5bd85216c4ed3426"
         }
       ]
     },
@@ -219,8 +219,8 @@
       "seeds": [
         {
           "relativePath": "Krate Audio/Profundum/update_state.json",
-          "sha256Before": "e825014286f99c238f94732b9b80181da86d93614d502c9065133516e6ee01aa",
-          "sha256After": "e825014286f99c238f94732b9b80181da86d93614d502c9065133516e6ee01aa"
+          "sha256Before": "8f1bd3575afda8464edd4117c8fac2569ee66c745bbe78ed450e5378f65ad393",
+          "sha256After": "8f1bd3575afda8464edd4117c8fac2569ee66c745bbe78ed450e5378f65ad393"
         }
       ]
     },
@@ -232,8 +232,8 @@
       "seeds": [
         {
           "relativePath": "Krate Audio/Profundum/update_state.json",
-          "sha256Before": "8a95d0b8dab86e7a2dd3172be720b4ffc4f772ae4da4e89b6760f19f680c6ee5",
-          "sha256After": "8a95d0b8dab86e7a2dd3172be720b4ffc4f772ae4da4e89b6760f19f680c6ee5"
+          "sha256Before": "f9670c122a04864449565feebab9f72097ecc1f6219d7e33a0a8f2594fba0e1f",
+          "sha256After": "f9670c122a04864449565feebab9f72097ecc1f6219d7e33a0a8f2594fba0e1f"
         }
       ]
     },
@@ -273,8 +273,8 @@
       "seeds": [
         {
           "relativePath": "Krate Audio/Profundum/update_state.json",
-          "sha256Before": "fdbf1413489746d9aa39d90635504ea6b3b71dd9c49ac91f34c64b40e2b1e92b",
-          "sha256After": "fdbf1413489746d9aa39d90635504ea6b3b71dd9c49ac91f34c64b40e2b1e92b"
+          "sha256Before": "f38ebaa81ce5f1f7fa91f0ffc7c60ed237a50bfa1080b0aa7b78184032008451",
+          "sha256After": "f38ebaa81ce5f1f7fa91f0ffc7c60ed237a50bfa1080b0aa7b78184032008451"
         }
       ]
     },
@@ -286,8 +286,8 @@
       "seeds": [
         {
           "relativePath": "Krate Audio/Profundum/update_state.json",
-          "sha256Before": "f1e2bec6345479a41a7d58489a924af8c964da0cb444b40e198ffeb8523e4812",
-          "sha256After": "f1e2bec6345479a41a7d58489a924af8c964da0cb444b40e198ffeb8523e4812"
+          "sha256Before": "22fce2d7c7863ac56f542432565bfccf9f125ea313d5ef26d3a94bfa5c48833c",
+          "sha256After": "22fce2d7c7863ac56f542432565bfccf9f125ea313d5ef26d3a94bfa5c48833c"
         }
       ]
     },
@@ -299,8 +299,8 @@
       "seeds": [
         {
           "relativePath": "Krate Audio/Profundum/update_state.json",
-          "sha256Before": "e4a6c61a2b60a1560d090a19420c37e43be1396ab622cbb3d3af3384ff30732c",
-          "sha256After": "e4a6c61a2b60a1560d090a19420c37e43be1396ab622cbb3d3af3384ff30732c"
+          "sha256Before": "2985196ea6dbd9ad26a751a7f78dcc9c3a34a439ba1e0e5b18e31bfb6d25bce8",
+          "sha256After": "2985196ea6dbd9ad26a751a7f78dcc9c3a34a439ba1e0e5b18e31bfb6d25bce8"
         }
       ]
     },
@@ -316,7 +316,7 @@
     {
       "project": "profundum",
       "code": 0,
-      "workDir": "F:/tmp/krate-demo-phase10/metadata-tmp/krate-demo-metadata-myo41U",
+      "workDir": "F:/tmp/krate-demo-phase10/metadata-tmp/krate-demo-metadata-OHHLcj",
       "sessions": [
         {
           "session": "dump",
@@ -325,8 +325,8 @@
           "seeds": [
             {
               "relativePath": "Krate Audio/Profundum/update_state.json",
-              "sha256Before": "446d82224916f0edb523c0b6a58b451bdc3399cc3372ea0e1ed3e2658ef11634",
-              "sha256After": "446d82224916f0edb523c0b6a58b451bdc3399cc3372ea0e1ed3e2658ef11634"
+              "sha256Before": "0d80581c6890367aa3e33879b6187ec98c580dfcba079f8c49a4752bad913827",
+              "sha256After": "0d80581c6890367aa3e33879b6187ec98c580dfcba079f8c49a4752bad913827"
             }
           ]
         },
@@ -337,8 +337,8 @@
           "seeds": [
             {
               "relativePath": "Krate Audio/Profundum/update_state.json",
-              "sha256Before": "446d82224916f0edb523c0b6a58b451bdc3399cc3372ea0e1ed3e2658ef11634",
-              "sha256After": "446d82224916f0edb523c0b6a58b451bdc3399cc3372ea0e1ed3e2658ef11634"
+              "sha256Before": "7e824a428176f2fba8c44076186062fdde7a8d5290c8dd0cf753ebfe14198b63",
+              "sha256After": "7e824a428176f2fba8c44076186062fdde7a8d5290c8dd0cf753ebfe14198b63"
             }
           ]
         }
@@ -348,7 +348,7 @@
     {
       "project": "fixture",
       "code": 0,
-      "workDir": "F:/tmp/krate-demo-phase10/metadata-tmp/krate-demo-metadata-lo2Fkl",
+      "workDir": "F:/tmp/krate-demo-phase10/metadata-tmp/krate-demo-metadata-zDOFfV",
       "sessions": [
         {
           "session": "dump",
