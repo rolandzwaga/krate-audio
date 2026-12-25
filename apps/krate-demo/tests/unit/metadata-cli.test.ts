@@ -19,10 +19,9 @@ import { stubVst3Roots } from '../helpers/vst3-stubs.ts';
 const METADATA_USAGE = 'Usage: krate-demo metadata <projectDir> --host <krate_demo_host.exe> --sidecar <metadata.json>';
 const INIT_USAGE = 'Usage: krate-demo init <projectDir> --module <bundle.vst3>';
 
-// Phase 4 FR-059's table, copied by hand (export-pack left it in Phase 8, krate-demo-phase8 tasks.md T002).
+// Phase 4 FR-059's table, copied by hand (export-pack left it in Phase 8, krate-demo-phase8 tasks.md T002;
+// narration-script and import-voice in Phase 14, krate-demo-phase14 tasks.md T002).
 const STUBS: readonly (readonly [string, number])[] = [
-  ['narration-script', 14],
-  ['import-voice', 14],
   ['preview', 15],
   ['export', 15],
 ];
@@ -125,7 +124,7 @@ describe('krate-demo metadata: the command line (FR-051, FR-057, SC-015)', () =>
     expect(help.stderr).toContain("unknown subcommand 'help'");
   });
 
-  it('the four stubs still exit 3 with their lines', () => {
+  it('the two stubs still exit 3 with their lines', () => {
     const { cwd, env } = setup();
     for (const [stub, phase] of STUBS) {
       const result = runCliChild([stub], { cwd, env });

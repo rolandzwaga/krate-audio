@@ -589,7 +589,8 @@ the importer is this function without the record.
 `tests/fixtures/narration/{reference.txt,hints.txt,hints-demo.json}`; new `tests/unit/narration-script.test.ts`.
 **Needs:** T010, T012, T021. **Proves:** SC-001, SC-002, FR-001 to FR-006.
 
-**Failing test first:** `the reference file's script equals the committed text` (the Profundum fixture demo, byte for byte,
+**Failing test first:** `the reference file's script equals the committed text` (the Profundum reference file,
+`demo-files/profundum-reference/demo.json`, byte for byte,
 with "Pronunciation hints: none" and "Delivery notes: none"); `hints and notes appear unchanged` (`hints-demo.json`:
 several hints, a note of several lines, both forms); the JSON passes its schema and holds the seven items of FR-003 for all
 3 entries, `{}` and null when absent, and no date or absolute path; `two exports are byte-identical`; `a failed second write

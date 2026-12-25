@@ -1,7 +1,8 @@
 // Argument parsing for the working subcommands and the usage errors (plan §3.8; FR-062, FR-013; Phase 6
 // specs/krate-demo-phase6/plan.md section 3.20 adds `metadata`, FR-051, FR-057; Phase 7 specs/krate-demo-phase7/plan.md
 // section 3.18 adds `validate` and `run`, FR-060, FR-061; Phase 8 specs/krate-demo-phase8/plan.md section 3.9 adds
-// `export-pack`, FR-001).
+// `export-pack`, FR-001; Phase 14 specs/krate-demo-phase14/plan.md section 3.13 adds `narration-script` and
+// `import-voice`, DS1).
 // util.parseArgs with strict: true (https://nodejs.org/docs/latest-v24.x/api/util.html, util.parseArgs([config])):
 // an unknown option throws ERR_PARSE_ARGS_UNKNOWN_OPTION, an option without its value
 // ERR_PARSE_ARGS_INVALID_OPTION_VALUE (both measured on Node v24.23.0).
@@ -17,6 +18,9 @@ export const VALIDATE_USAGE = 'Usage: krate-demo validate <projectDir>';
 export const RUN_USAGE =
   'Usage: krate-demo run <projectDir> --host <krate_demo_host.exe> [--dry-run] [--segment <id>]... [--resume]';
 export const EXPORT_PACK_USAGE = 'Usage: krate-demo export-pack <projectDir> --out <parentDir>';
+export const NARRATION_SCRIPT_USAGE = 'Usage: krate-demo narration-script <projectDir> --out <dir>';
+export const IMPORT_VOICE_USAGE =
+  'Usage: krate-demo import-voice <projectDir> --from <dir> [--confirm-text <id>]...';
 
 /** A command line the subcommand cannot run: `message` names the problem, `usage` is the subcommand's usage line. */
 export class UsageError extends Error {
@@ -29,7 +33,8 @@ export class UsageError extends Error {
   }
 }
 
-export type CommandName = 'init' | 'status' | 'metadata' | 'validate' | 'run' | 'export-pack';
+export type CommandName =
+  | 'init' | 'status' | 'metadata' | 'validate' | 'run' | 'export-pack' | 'narration-script' | 'import-voice';
 
 export type ParsedCommand =
   | { readonly sub: 'init'; readonly projectDir: string; readonly module: string }
@@ -38,7 +43,10 @@ export type ParsedCommand =
   | { readonly sub: 'validate'; readonly projectDir: string }
   | { readonly sub: 'run'; readonly projectDir: string; readonly host: string; readonly dryRun: boolean;
       readonly segments: readonly string[]; readonly resume: boolean }
-  | { readonly sub: 'export-pack'; readonly projectDir: string; readonly out: string };
+  | { readonly sub: 'export-pack'; readonly projectDir: string; readonly out: string }
+  | { readonly sub: 'narration-script'; readonly projectDir: string; readonly out: string }
+  | { readonly sub: 'import-voice'; readonly projectDir: string; readonly from: string;
+      readonly confirmText: readonly string[] };
 
 const USAGE: Readonly<Record<CommandName, string>> = {
   init: INIT_USAGE,
@@ -47,6 +55,8 @@ const USAGE: Readonly<Record<CommandName, string>> = {
   validate: VALIDATE_USAGE,
   run: RUN_USAGE,
   'export-pack': EXPORT_PACK_USAGE,
+  'narration-script': NARRATION_SCRIPT_USAGE,
+  'import-voice': IMPORT_VOICE_USAGE,
 };
 
 function errorCode(error: unknown): unknown {
@@ -135,6 +145,27 @@ export function parseCommand(sub: CommandName, args: readonly string[]): ParsedC
     const projectDir = onePositional(positionals);
     if (values.out === undefined) throw new UsageError('missing --out <parentDir>', usage);
     return { sub, projectDir, out: values.out };
+  }
+  if (sub === 'narration-script') {
+    const { values, positionals } = strictParse(() =>
+      parseArgs({ args: [...args], options: { out: { type: 'string' } }, strict: true, allowPositionals: true }),
+    );
+    const projectDir = onePositional(positionals);
+    if (values.out === undefined) throw new UsageError('missing --out <dir>', usage);
+    return { sub, projectDir, out: values.out };
+  }
+  if (sub === 'import-voice') {
+    const { values, positionals } = strictParse(() =>
+      parseArgs({
+        args: [...args],
+        options: { from: { type: 'string' }, 'confirm-text': { type: 'string', multiple: true } },
+        strict: true,
+        allowPositionals: true,
+      }),
+    );
+    const projectDir = onePositional(positionals);
+    if (values.from === undefined) throw new UsageError('missing --from <dir>', usage);
+    return { sub, projectDir, from: values.from, confirmText: values['confirm-text'] ?? [] };
   }
   const { values, positionals } = strictParse(() =>
     parseArgs({ args: [...args], options: { module: { type: 'string' } }, strict: true, allowPositionals: true }),

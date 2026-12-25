@@ -144,5 +144,9 @@
         { "timeMs": 900, "type": "noteOff", "channel": 0, "note": 36 }
       ]
     }
+  ],
+  "pronunciation": [
+    { "term": "Bypass", "sayAs": "by-pass" },
+    { "term": "output", "sayAs": "out-put" }
   ]
 }

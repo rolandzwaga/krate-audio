@@ -117,5 +117,15 @@
       ],
       "suggestedMidiPatternId": "pattern.low_pulse"
     }
+  ],
+  "pronunciation": [
+    {
+      "term": "output",
+      "sayAs": "out-put"
+    },
+    {
+      "term": "Bypass",
+      "sayAs": "by-pass"
+    }
   ]
 }

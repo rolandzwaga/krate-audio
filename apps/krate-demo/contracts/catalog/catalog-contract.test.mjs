@@ -1,9 +1,10 @@
 // The catalog contract (Krate Demo Phase 8, T010): specs/krate-demo-phase8/spec.md FR-010, FR-012, FR-060's contract
 // half and SC-003; plan specs/krate-demo-phase8/plan.md PD5 and section 4 ("Catalog contract fixtures").
-// fixtures/valid/example-catalog.json passes. Every fixtures/invalid/*.json fails with exactly the
-// [keyword, instancePath] pairs fixtures/invalid/index.json names for it: one file per required member removed (15),
-// one per forbidden member (vstId, index, x, y, width, height, path) planted at the top level, in parameters[0] and in
-// presets[0] (21), and schema-version-2.json.
+// fixtures/valid/example-catalog.json passes, and so does example-catalog-pronunciation.json, the same catalog with the
+// optional pronunciation list (specs/krate-demo-phase14/spec.md FR-040). Every fixtures/invalid/*.json fails with
+// exactly the [keyword, instancePath] pairs fixtures/invalid/index.json names for it: one file per required member
+// removed (15), one per forbidden member (vstId, index, x, y, width, height, path) planted at the top level, in
+// parameters[0] and in presets[0] (21), schema-version-2.json, and pronunciation-without-sayAs.json.
 // Run, no network: npm run test:contracts (from apps/krate-demo).
 // Built-ins only (node:test, node:assert/strict, node:fs, node:path, node:module) and the package's own Ajv.
 
@@ -28,8 +29,11 @@ const REFERENCED_SCHEMAS = [
   'validation-report/validation-report.schema.json',
 ];
 
-const VALID_FILES = ['example-catalog.json'];
-const INVALID_COUNT = 37;
+const VALID_FILES = ['example-catalog-pronunciation.json', 'example-catalog.json'];
+const INVALID_COUNT = 38;
+
+/** The members a catalog may leave out: every other one is required. */
+const OPTIONAL_MEMBERS = ['pronunciation'];
 
 // Ajv from the orchestrator package, as contracts/demo-file/demo-file-contract.test.mjs does.
 const requireFromPackage = createRequire(new URL('../../package.json', import.meta.url));
@@ -72,10 +76,14 @@ test('catalog.schema.json: draft 2020-12, its $id, schemaVersion and formatVersi
   assert.deepEqual(schema.properties.schemaVersion, { const: 1 });
   assert.deepEqual(schema.properties.formatVersion, { const: 1 });
   assert.equal(schema.additionalProperties, false);
-  assert.deepEqual([...schema.required].sort(), Object.keys(schema.properties).sort());
+  for (const name of OPTIONAL_MEMBERS) assert.ok(name in schema.properties, `no optional member ${name}`);
+  assert.deepEqual(
+    [...schema.required].sort(),
+    Object.keys(schema.properties).filter((name) => !OPTIONAL_MEMBERS.includes(name)).sort(),
+  );
 });
 
-test('the valid fixture set is exactly example-catalog.json', () => {
+test(`the valid fixture set is exactly ${VALID_FILES.join(' and ')}`, () => {
   const files = fs.readdirSync(VALID_DIR).filter((f) => f.endsWith('.json')).sort();
   assert.deepEqual(files, VALID_FILES);
 });

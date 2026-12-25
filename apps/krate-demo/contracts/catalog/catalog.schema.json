@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:krate-demo:catalog:v1",
   "title": "Krate Demo authoring catalog, schemaVersion 1",
-  "description": "The catalog.json of an authoring pack (specs/krate-demo-phase8/spec.md FR-010 to FR-015; plan PD5). Every object is closed and every member required, so no member can hold a VST parameter ID, an index, a screen coordinate, a size or a file path (FR-012). The snapshot, pluginBuild and limits members reuse the validation report's definitions, the seven authoring lists the authoring view's.",
+  "description": "The catalog.json of an authoring pack (specs/krate-demo-phase8/spec.md FR-010 to FR-015; plan PD5). Every object is closed and every top-level member but pronunciation is required (Krate Demo Phase 14, FR-040: absent when the snapshot has no list), so no member can hold a VST parameter ID, an index, a screen coordinate, a size or a file path (FR-012). The snapshot, pluginBuild and limits members reuse the validation report's definitions, the authoring lists the authoring view's.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "generatedBy", "formatVersion", "snapshot", "pluginBuild", "plugin", "parameters", "pages",
@@ -28,6 +28,7 @@
     "presets": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/presets" },
     "scenarioHints": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/scenarioHints" },
     "patterns": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/patterns" },
+    "pronunciation": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/pronunciation" },
     "actions": { "type": "array", "minItems": 1, "maxItems": 64, "items": { "$ref": "#/$defs/action" } },
     "midiEventTypes": {
       "type": "object",

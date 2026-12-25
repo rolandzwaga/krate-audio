@@ -3,8 +3,10 @@
 import { ProjectError } from '../project/errors.ts';
 import { exportPackCommand } from './export-pack.ts';
 import { HELP_TEXT, packageVersion } from './help.ts';
+import { importVoiceCommand } from './import-voice.ts';
 import { initCommand } from './init.ts';
 import { metadataCommand } from './metadata.ts';
+import { narrationScriptCommand } from './narration-script.ts';
 import { runRunCommand } from './run-command.ts';
 import type { LineSource, SignalSeam } from './run-command.ts';
 import { statusCommand } from './status.ts';
@@ -27,7 +29,10 @@ export interface CliIo {
   readonly signals?: SignalSeam;
 }
 
-async function runCommand(sub: Exclude<CommandName, 'metadata' | 'validate' | 'run' | 'export-pack'>, args: readonly string[], io: CliIo): Promise<ExitCode> {
+/** The commands with a module of their own that parses, prints and exits. */
+type OwnCommand = 'metadata' | 'validate' | 'run' | 'export-pack' | 'narration-script' | 'import-voice';
+
+async function runCommand(sub: Exclude<CommandName, OwnCommand>, args: readonly string[], io: CliIo): Promise<ExitCode> {
   let parsed;
   try {
     parsed = parseCommand(sub, args);
@@ -69,6 +74,8 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<ExitCo
   if (first === 'init' || first === 'status') return runCommand(first, rest, io);
   if (first === 'metadata') return metadataCommand(rest, io);
   if (first === 'export-pack') return exportPackCommand(rest, io);
+  if (first === 'narration-script') return narrationScriptCommand(rest, io);
+  if (first === 'import-voice') return importVoiceCommand(rest, io);
   if (first === 'validate') return validateCommand(rest, io);
   if (first === 'run') return runRunCommand(rest, io);
 

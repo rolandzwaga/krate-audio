@@ -1,6 +1,7 @@
 // catalog.json (specs/krate-demo-phase8/tasks.md T020, correction 3; plan PD5 and section 3.3; spec FR-010, FR-011,
 // FR-013, FR-014, FR-015, SC-008): buildCatalog over the example pack input, its schema check and its serialisation,
-// and the committed valid contract fixture equal to the example catalog byte for byte.
+// and the committed valid contract fixture equal to the example catalog byte for byte. The pronunciation list
+// (specs/krate-demo-phase14/spec.md FR-040, SC-014): copied from the snapshot when it has one, absent otherwise.
 
 import * as fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildCatalog, serializeCatalog } from '../../src/authoring/catalog.ts';
 import { validateCatalogShape } from '../../src/authoring/catalog-schema.ts';
+import type { PronunciationEntry } from '../../src/metadata/types.ts';
 import { authoringView } from '../../src/metadata/views.ts';
 import { HOST_PROFILE } from '../../src/validator/host-profile.ts';
 import { LIMITS } from '../../src/validator/limits.ts';
@@ -20,11 +22,30 @@ const CATALOG_SCHEMA_FILE = fileURLToPath(new URL('../../contracts/catalog/catal
 const VALID_FIXTURE_FILE = fileURLToPath(
   new URL('../../contracts/catalog/fixtures/valid/example-catalog.json', import.meta.url),
 );
+const PRONUNCIATION_FIXTURE_FILE = fileURLToPath(
+  new URL('../../contracts/catalog/fixtures/valid/example-catalog-pronunciation.json', import.meta.url),
+);
 
 const input = examplePackInput();
 const view = authoringView(input.snapshot);
 const catalog = buildCatalog({
   view,
+  tables: tables(input.snapshot),
+  snapshotSha256: input.snapshotSha256,
+  pluginBuild: input.pluginBuild,
+  krateDemoVersion: '0.1.0',
+  formatVersion: 1,
+});
+
+/** A snapshot's list, in the snapshot's order (ordinal: an upper-case letter sorts before a lower-case one). */
+const PRONUNCIATION: readonly PronunciationEntry[] = [
+  { term: 'LFO', sayAs: 'el eff oh' },
+  { term: 'cutoff', sayAs: 'cut-off' },
+];
+
+/** The example catalog, from the example snapshot with `PRONUNCIATION` in its authoring view. */
+const catalogWithList = buildCatalog({
+  view: authoringView({ ...input.snapshot, authoring: { ...input.snapshot.authoring, pronunciation: PRONUNCIATION } }),
   tables: tables(input.snapshot),
   snapshotSha256: input.snapshotSha256,
   pluginBuild: input.pluginBuild,
@@ -107,6 +128,19 @@ describe('buildCatalog and validateCatalogShape', () => {
     expect(unsupported.filter((a) => a.type === 'presentation')).toHaveLength(12);
     expect(actions.filter((a) => a.supported)).toHaveLength(9);
   });
+
+  it("SC-014 the catalog carries the snapshot's list, same entries and order", () => {
+    expect(catalogWithList.pronunciation).toEqual(PRONUNCIATION);
+    expect(validateCatalogShape(catalogWithList)).toEqual([]);
+    const { pronunciation, ...rest } = catalogWithList;
+    expect(pronunciation).toHaveLength(2);
+    expect(rest).toEqual(catalog);
+  });
+
+  it('SC-014 without a list the member is absent', () => {
+    expect('pronunciation' in view).toBe(false);
+    expect('pronunciation' in catalog).toBe(false);
+  });
 });
 
 describe('serializeCatalog', () => {
@@ -122,5 +156,10 @@ describe('serializeCatalog', () => {
   it('the committed valid contract fixture equals the example catalog', () => {
     const bytes = new Uint8Array(fs.readFileSync(VALID_FIXTURE_FILE));
     expect(new TextEncoder().encode(serializeCatalog(catalog))).toEqual(bytes);
+  });
+
+  it('SC-014 the committed fixture with a list equals the example catalog with that list', () => {
+    const bytes = new Uint8Array(fs.readFileSync(PRONUNCIATION_FIXTURE_FILE));
+    expect(new TextEncoder().encode(serializeCatalog(catalogWithList))).toEqual(bytes);
   });
 });

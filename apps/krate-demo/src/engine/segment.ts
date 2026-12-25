@@ -18,6 +18,7 @@ import type { HostEvent, ParameterDisplay, StateBlob } from '../host/types.ts';
 import { bundleSha256 } from '../metadata/bundle-hash.ts';
 import type { Snapshot } from '../metadata/types.ts';
 import { adapterMaps } from '../metadata/views.ts';
+import type { NarrationTiming } from '../narration/index.ts';
 import type { ArtifactEntry, ProjectManager } from '../project/index.ts';
 import { sha256Hex } from '../project/hash.ts';
 import { expectedPath } from '../project/kinds.ts';
@@ -28,6 +29,7 @@ import { LIMITS } from '../validator/limits.ts';
 import { releaseModel, resolveSegment } from '../validator/timeline.ts';
 import type { ResolvedAction } from '../validator/timeline.ts';
 import type { DemoFile } from '../validator/types.ts';
+import { applyHolds } from './apply-holds.ts';
 import { classifyCaptureCategory, classifyHostOutcome, retryClassOf } from './categories.ts';
 import type { SegmentFailure, Warning } from './categories.ts';
 import { cleanupAttempt, fireClearAndPanic } from './cleanup.ts';
@@ -69,6 +71,10 @@ export interface RunContext {
   session: SessionHandle | null;
   sessions: SessionHandle[];
   warnings: Warning[];
+  /** By segment ID: what the log's `narrationTiming` holds (specs/krate-demo-phase14/spec.md FR-023). */
+  readonly narration: ReadonlyMap<string, NarrationTiming>;
+  /** By segment ID: the `narration_does_not_fit` warning of a segment that has one (FR-022). */
+  readonly narrationWarnings: ReadonlyMap<string, Warning>;
 }
 
 export interface SessionHandle {
@@ -321,8 +327,10 @@ export async function runAttempt(ctx: RunContext, session: SessionHandle, seg: C
   const demo = JSON.parse(Buffer.from(demoBytes).toString('utf8')) as DemoFile;
   const source = demo.segments[seg.index];
   if (source === undefined) throw new EngineError('invariant', `demo.json has no segment ${String(seg.index)}`);
-  // The release model only places note ends; the action list (paths, types, cursor times) does not depend on it.
-  const resolved = resolveSegment(source, seg.index, indexCatalog(ctx.snapshot), releaseModel(ctx.cfg.process, undefined));
+  // The release model only places note ends; the action list (paths, types, cursor times) does not depend on it. The
+  // compiled holds move it as `compile` moved the schedule (specs/krate-demo-phase14/plan.md PD1).
+  const resolved = applyHolds(resolveSegment(source, seg.index, indexCatalog(ctx.snapshot),
+    releaseModel(ctx.cfg.process, undefined)), seg.holds ?? []);
   const run = new Attempt(ctx, session, seg, attemptId, attempt, countsAsRetry, resolved.actions,
     resolved.transitions.map((t) => t.path), resolved.clears.map((c) => c.path));
   await run.prime();
@@ -390,7 +398,7 @@ class Attempt {
   #exeSha256 = '';
   /** The live call issued and not yet answered when the attempt stopped; it never rejects. */
   #inFlight: Promise<void> | null = null;
-  #warnings: Warning[] = [];
+  #warnings: Warning[];
 
   constructor(ctx: RunContext, session: SessionHandle, seg: CompiledSegment, attemptId: string, attempt: number,
     countsAsRetry: boolean, actions: readonly ResolvedAction[], transitionOrder: readonly string[],
@@ -410,6 +418,9 @@ class Attempt {
     this.#paths = { video: path.join(this.#dir, 'screen-recording.mkv'), wav: path.join(this.#dir, 'plugin-audio.wav'),
       record: path.join(this.#dir, 'capture-record.json'), log: path.join(this.#dir, 'capture-log.jsonl') };
     this.#liveIndices = seg.liveActions.map((l) => actionIndexOf(l.path));
+    // The run's list holds this one already: the run adds it once, before the first take (FR-022 of phase 14).
+    const narrationWarning = ctx.narrationWarnings.get(seg.id);
+    this.#warnings = narrationWarning === undefined ? [] : [narrationWarning];
   }
 
   async run(): Promise<AttemptResult> {
@@ -1195,6 +1206,7 @@ class Attempt {
     const record = this.#record;
     const state = this.#entryState;
     const { entry } = this.#seg;
+    const narrationTiming = ctx.narration.get(this.#seg.id);
     return {
       runId: ctx.runId, attemptId: this.#attemptId, attempt: this.#attempt,
       segment: { id: this.#seg.id, index: this.#seg.index, path: this.#segPath },
@@ -1227,6 +1239,7 @@ class Attempt {
       artifacts: outcome === 'completed' ? this.#artifacts : [],
       findings, warnings: this.#warnings,
       cleanup: this.#cleanup,
+      ...(narrationTiming === undefined ? {} : { narrationTiming }),
     };
   }
 

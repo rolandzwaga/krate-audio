@@ -234,23 +234,30 @@ describe('SC-002: the modes', () => {
 /**
  * The Profundum fixture's outline (tests/fixtures/demo-files/profundum/demo.json at 48 kHz): the_mass's Mass ramp
  * starts from its entry preset, bass_morph's Morph ramp from the set_parameter before it, glide_line's Glide ramp from
- * its live load_preset, the only live action.
+ * its live load_preset, the only live action. The project has no voice file, and only glide_line's first wait ends while
+ * nothing sounds.
  */
+const NO_VOICE = { voiceState: 'missing', source: 'file', reason: 'no_current_voice', holds: [] } as const;
 const PINNED_OUTLINE: Omit<DryRunOutline, 'demoSha256'> = {
   segments: [
     { id: 'the_mass', index: 0, durationMs: 5500, durationSamples: 264000, actionCount: 7, liveActions: [],
       runTimeStarts: [{ path: '/segments/0/actions/1', parameter: 'macro.mass', clearedBy: 'entry' }],
-      markers: [{ path: '/segments/0/actions/6', marker: 'mass_heavy', atMs: 5500 }] },
+      markers: [{ path: '/segments/0/actions/6', marker: 'mass_heavy', atMs: 5500 }],
+      narration: { ...NO_VOICE, narrationSegmentId: 'the_mass_voice', holdPoints: [{ actionIndex: null, marker: null }] } },
     { id: 'bass_morph', index: 1, durationMs: 5000, durationSamples: 240000, actionCount: 8, liveActions: [],
       runTimeStarts: [{ path: '/segments/1/actions/1', parameter: 'macro.morph_position',
         clearedBy: '/segments/1/actions/0' }],
-      markers: [] },
+      markers: [],
+      narration: { ...NO_VOICE, narrationSegmentId: 'bass_morph_voice', holdPoints: [{ actionIndex: null, marker: null }] } },
     { id: 'glide_line', index: 2, durationMs: 4000, durationSamples: 192000, actionCount: 7,
       liveActions: [{ path: '/segments/2/actions/0', type: 'load_preset', atMs: 0 }],
       runTimeStarts: [{ path: '/segments/2/actions/2', parameter: 'note.portamento',
         clearedBy: '/segments/2/actions/0' }],
-      markers: [] },
+      markers: [],
+      narration: { ...NO_VOICE, narrationSegmentId: 'glide_line_voice',
+        holdPoints: [{ actionIndex: 1, marker: null }, { actionIndex: null, marker: null }] } },
   ],
+  warnings: [],
 };
 
 describe('FR-014', () => {
@@ -260,7 +267,7 @@ describe('FR-014', () => {
     if (result.kind !== 'dry_run') throw new Error(`expected a dry run, got ${result.kind}`);
     expect(result.outline.demoSha256).toBe(
       (await import('node:crypto')).createHash('sha256').update(fs.readFileSync(project.paths.demo)).digest('hex'));
-    expect({ segments: result.outline.segments }).toEqual(PINNED_OUTLINE);
+    expect({ segments: result.outline.segments, warnings: result.outline.warnings }).toEqual(PINNED_OUTLINE);
   });
 });
 

@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 import { MetadataError } from '../../src/metadata/errors.ts';
 import { readSidecar } from '../../src/metadata/sidecar.ts';
-import type { Sidecar } from '../../src/metadata/types.ts';
+import type { PronunciationEntry, Sidecar } from '../../src/metadata/types.ts';
 import { fixtureSidecar, writeJsonFile } from '../helpers/metadata-fixtures.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
 
@@ -129,6 +129,75 @@ describe('readSidecar: the sorted-content hash (SC-013, plan section 3.5 step 4)
     expect(readSidecar(b).sha256).toBe(hashA);
     expect(readSidecar(c).sha256).not.toBe(hashA);
     expect(readSidecar(d).sha256).not.toBe(hashA);
+  });
+});
+
+// Phase 14 FR-038, SC-014 (specs/krate-demo-phase14/tasks.md T012).
+describe('readSidecar: the pronunciation list (Phase 14 FR-038, SC-014)', () => {
+  const tmp = useTempDir('krate-demo-p14-sidecar-');
+
+  const LIST: readonly PronunciationEntry[] = [
+    { term: 'mass', sayAs: 'mass, as in weight' },
+    { term: 'Sub Weight', sayAs: 'sub weight' },
+    { term: 'Growl', sayAs: 'growl' },
+  ];
+
+  function sidecarWith(name: string, pronunciation: readonly PronunciationEntry[]): string {
+    const file = path.join(tmp.path, name, 'demo', 'metadata.json');
+    writeJsonFile(file, { ...fixtureSidecar(), pronunciation });
+    return file;
+  }
+
+  const entries = (count: number): PronunciationEntry[] =>
+    Array.from({ length: count }, (_, i) => ({ term: `term ${String(i)}`, sayAs: 'spoken' }));
+
+  it('a sidecar without the list keeps its hash', () => {
+    // Measured before this phase changed the reader (specs/krate-demo-phase14/records/start.md "Sidecar hashes").
+    expect(readSidecar(FIXTURE_SIDECAR).sha256).toBe('9032ff5975c0cc4411be806d299395db9f1e1d3238d09f57e9c462ef87cd80e7');
+  });
+
+  it('reordering the list leaves the hash unchanged', () => {
+    const inOrder = readSidecar(sidecarWith('a', LIST));
+    const reordered = readSidecar(sidecarWith('b', [...LIST].reverse()));
+    expect(reordered.sha256).toBe(inOrder.sha256);
+    // Only the hash is sorted: the sidecar is returned as written.
+    expect(inOrder.sidecar.pronunciation).toEqual(LIST);
+    expect(inOrder.sha256).not.toBe(readSidecar(FIXTURE_SIDECAR).sha256);
+  });
+
+  it('a changed entry changes the hash', () => {
+    const [first, ...rest] = LIST;
+    if (first === undefined) throw new Error('LIST is empty');
+    const original = readSidecar(sidecarWith('a', LIST)).sha256;
+    expect(readSidecar(sidecarWith('b', [{ ...first, sayAs: 'mahss' }, ...rest])).sha256).not.toBe(original);
+    expect(readSidecar(sidecarWith('c', [{ ...first, term: 'Mass' }, ...rest])).sha256).not.toBe(original);
+    expect(readSidecar(sidecarWith('d', rest)).sha256).not.toBe(original);
+  });
+
+  it('the largest list with the longest members reads', () => {
+    const list = [{ term: 't'.repeat(64), sayAs: 's'.repeat(128) }, ...entries(255)];
+    expect(readSidecar(sidecarWith('a', list)).sidecar.pronunciation).toHaveLength(256);
+  });
+
+  describe('refusals', () => {
+    it.each([['Mass', 'mass'], ['Mass', 'Mass']])('a duplicate term: %s beside %s, both named', (a, b) => {
+      const file = sidecarWith('a', [{ term: a, sayAs: 'one' }, { term: 'Growl', sayAs: 'growl' }, { term: b, sayAs: 'two' }]);
+      const error = caught(() => readSidecar(file));
+      expect(error.name_).toBe('sidecar_invalid');
+      expect(error.message).toContain(file);
+      expect(error.message).toContain(`"${a}" and "${b}"`);
+      expect(error.message).not.toContain('Growl');
+    });
+
+    it.each([
+      ['a term of 65 characters', [{ term: 't'.repeat(65), sayAs: 'spoken' }], 'maxLength', '/pronunciation/0/term'],
+      ['a sayAs of 129 characters', [{ term: 'term', sayAs: 's'.repeat(129) }], 'maxLength', '/pronunciation/0/sayAs'],
+      ['a list of 257 entries', entries(257), 'maxItems', '/pronunciation'],
+    ])('%s', (_name, list, keyword, instancePath) => {
+      const error = caught(() => readSidecar(sidecarWith('a', list)));
+      expect(error.name_).toBe('sidecar_invalid');
+      expect((error.data as { issues: unknown }).issues).toEqual([expect.objectContaining({ keyword, instancePath })]);
+    });
   });
 });
 

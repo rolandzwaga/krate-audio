@@ -2,9 +2,10 @@
 
 This guide is for you, the author of a demo file (`demo.json`). Krate Demo replays the file on the real plugin,
 records the plugin's editor and its sound, and adds the narration you write. It does exactly what the file says and
-nothing else, and it refuses a file that names anything the plugin does not have. Your work is the plan: which
-features to show, with which notes and which changes, in which order, and what to say over each step, grounded in the
-plugin's manual and its catalog.
+nothing else, apart from the pauses it may add so that a longer narration fits (see Capture markers and narration in
+`FORMAT.md`), and it refuses a file that names anything the plugin does not have. Your work is the plan: which features
+to show, with which notes and which changes, in which order, and what to say over each step, grounded in the plugin's
+manual and its catalog.
 
 The authoring pack holds this guide; `FORMAT.md`, the file format (every member, every action, how time works, every
 rule the checker applies, the limits and the report); `demo-file.schema.json`, the same format as a JSON Schema;
@@ -243,6 +244,9 @@ of a member that takes several forms by `[<kind>]`):
 | `patterns[].description` | What the pattern plays. |
 | `patterns[].durationMs` | How long the pattern lasts; every one of its events falls within it. Leave time for the release after it. |
 | `patterns[].events` | The pattern's notes, as `noteOn` and `noteOff` events with their times. |
+| `pronunciation` | How to say names a reader can mispronounce, one entry per name. Absent when the plugin has no such list. |
+| `pronunciation[].term` | The name as it is written. |
+| `pronunciation[].sayAs` | How to say it, spelled out for the reader. |
 | `actions` | Every action kind of the format, and whether the host can perform it. |
 | `actions[].type` | The action's `type`. |
 | `actions[].action` | The `action` of a `midi` or `presentation` kind; absent for the others. |
@@ -252,6 +256,11 @@ of a member that takes several forms by `[<kind>]`):
 | `midiEventTypes.supported` | The event types the host sends; use only these. |
 | `midiEventTypes.unsupported` | Event types the format has but the host does not send. |
 | `limits` | Every limit the checker applies, key for key the Limits table of `FORMAT.md`, with this pack's values: durations, sizes and counts, the settle time, and the window and count of simultaneous changes. |
+
+When the catalog has a `pronunciation` list, look in it for the names each narration entry says. Copy every entry whose
+`term` occurs in the narration entry's `text` into that entry's `pronunciationHints`, with the `term` as the member's
+name and its `sayAs` as the value, both exactly as the catalog has them. The person who reads the narration aloud gets
+these hints with the text.
 
 ## The validation round trip
 

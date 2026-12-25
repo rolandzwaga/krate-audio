@@ -164,6 +164,52 @@
         "stateReset": { "$ref": "#/$defs/cleanupStep" },
         "presentationReset": { "const": "not_applicable" }
       }
+    },
+    "narrationTiming": {
+      "description": "Where the segment's timing came from (specs/krate-demo-phase14/spec.md FR-023, plan.md section 4.3). Optional: a log without it means file timing and no holds. voice has a current voice, its hash and duration, and no reason; file has a reason and no holds.",
+      "type": "object", "additionalProperties": false,
+      "required": ["narrationSegmentId", "voiceState", "source", "holdPoints", "holds"],
+      "properties": {
+        "narrationSegmentId": { "$ref": "#/$defs/segmentId" },
+        "voiceState": { "enum": ["current", "missing", "stale", "unusable"] },
+        "voiceSha256": { "$ref": "#/$defs/sha256" },
+        "voiceDurationMs": { "type": "number", "exclusiveMinimum": 0 },
+        "source": { "enum": ["voice", "file"] },
+        "reason": { "enum": ["no_current_voice", "live_bound", "segment_limit", "timeline_limit", "voice_first_off"] },
+        "holdPoints": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["actionIndex", "marker"],
+            "properties": {
+              "actionIndex": { "type": ["integer", "null"], "minimum": 0 },
+              "marker": { "oneOf": [{ "$ref": "#/$defs/segmentId" }, { "type": "null" }] }
+            }
+          }
+        },
+        "holds": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["actionIndex", "holdMs"],
+            "properties": {
+              "actionIndex": { "type": ["integer", "null"], "minimum": 0 },
+              "holdMs": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object", "required": ["voiceSha256", "voiceDurationMs"],
+          "properties": {
+            "source": { "const": "voice" }, "voiceState": { "const": "current" }, "reason": false,
+            "voiceSha256": true, "voiceDurationMs": true
+          }
+        },
+        {
+          "type": "object", "required": ["reason"],
+          "properties": { "source": { "const": "file" }, "reason": true, "holds": { "type": "array", "maxItems": 0 } }
+        }
+      ]
     }
   },
   "allOf": [{ "$ref": "#/$defs/categoryReason" }],
@@ -416,7 +462,7 @@
       "properties": {
         "name": {
           "enum": ["notifications_not_suppressed", "editor_unavailable_close", "listener_failed",
-            "recovered_lock_without_record", "promotion_rollback_failed"]
+            "recovered_lock_without_record", "promotion_rollback_failed", "narration_does_not_fit"]
         },
         "message": { "type": "string", "minLength": 1 },
         "segmentId": { "oneOf": [{ "$ref": "#/$defs/segmentId" }, { "type": "null" }] }

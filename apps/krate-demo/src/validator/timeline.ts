@@ -56,6 +56,62 @@ export interface ResolvedSegment {
   readonly entry: { readonly presetId?: string; readonly parameters: readonly { readonly parameterId: string; readonly value: number }[] };
 }
 
+/** A live hold point (krate-demo-phase14 DS6). `actionIndex` names a wait or a marker; null is the segment's end. */
+export interface HoldPointRef { readonly actionIndex: number | null; readonly marker: string | null }
+export interface HoldPoint extends HoldPointRef { readonly atMs: number }
+export interface SegmentHold { readonly actionIndex: number | null; readonly holdMs: number }
+
+/**
+ * The moment the wait at `actionIndex` ends: the next action's `atMs`, or the segment's `durationMs` for the last
+ * action. Only `wait` advances the cursor (DS4).
+ */
+export function waitEndMs(resolved: ResolvedSegment, actionIndex: number): number {
+  return resolved.actions[actionIndex + 1]?.atMs ?? resolved.durationMs;
+}
+
+/** The index of the action a path lies in: `/segments/<i>/actions/<j>`, or a member below it (a note's event). */
+function actionIndexOf(path: string): number {
+  return Number(path.split('/')[4]);
+}
+
+/**
+ * Whether nothing of an action before `actionIndex` runs at `t`: `holdable`'s three intervals (`resolveSegment`),
+ * without the actions that start right after the wait, because a hold moves those (DS6).
+ */
+function quietBefore(resolved: ResolvedSegment, actionIndex: number, t: number): boolean {
+  const earlier = (x: { readonly path: string }): boolean => actionIndexOf(x.path) < actionIndex;
+  return !resolved.notes.some((n) => earlier(n) && n.onMs <= t && t < n.soundsUntilMs) &&
+    !resolved.transitions.some((x) => earlier(x) && x.startMs <= t && t < x.endMs) &&
+    !resolved.actions.some((x) => x.timingClass === 'must_complete' && x.index < actionIndex &&
+      x.atMs <= t && t < x.atMs + LIMITS.settleMs);
+}
+
+/**
+ * Where time may be added while recording, in time order, one entry per moment (specs/krate-demo-phase14/plan.md
+ * section 3.2; spec DS6): the end of each quiet wait, each holdable marker and the segment's end. Points at one moment
+ * count once, as the end, else the first marker, else the wait.
+ */
+export function liveHoldPoints(resolved: ResolvedSegment): readonly HoldPoint[] {
+  const markers = new Map(resolved.markers.map((m) => [m.path, m]));
+  // In file order the moments never go back, so the insertion order is the time order.
+  const points = new Map<number, HoldPoint>();
+  for (const a of resolved.actions) {
+    if (a.type === 'wait') {
+      const atMs = waitEndMs(resolved, a.index);
+      if (!points.has(atMs) && quietBefore(resolved, a.index, atMs)) {
+        points.set(atMs, { actionIndex: a.index, marker: null, atMs });
+      }
+      continue;
+    }
+    const m = markers.get(a.path);
+    if (m?.holdable === true && (points.get(m.atMs)?.marker ?? null) === null) {
+      points.set(m.atMs, { actionIndex: a.index, marker: m.marker, atMs: m.atMs });
+    }
+  }
+  points.set(resolved.durationMs, { actionIndex: null, marker: null, atMs: resolved.durationMs });
+  return [...points.values()];
+}
+
 /**
  * Pairs each `noteOn` with the next `noteOff` of the same channel and note (plan 3.8); a note-on without one gives no
  * note (`missing_note_off` is the MIDI family's). Times are relative to the action's cursor time (DS4, SC-005 (4)).

@@ -41,7 +41,7 @@ const NINE: readonly Expected[] = [
 
 const TEN: readonly Expected[] = [...NINE, { dir: 'project', name: 'ProjectManager' }];
 const MARKER_ONLY = NINE.filter(
-  (e) => !['host', 'presentation', 'metadata', 'validator', 'engine', 'authoring', 'capture'].includes(e.dir),
+  (e) => !['host', 'presentation', 'metadata', 'validator', 'engine', 'authoring', 'capture', 'narration'].includes(e.dir),
 );
 
 function readEntry(dir: string): string {
@@ -75,8 +75,11 @@ describe('SC-013 interfaces', () => {
     // Phase 6 built the metadata provider and Phase 7 the validator: their comments describe the built component
     // (krate-demo-phase6 tasks.md T002, krate-demo-phase7 tasks.md T002), and Phase 8 the authoring pack exporter
     // (krate-demo-phase8 tasks.md T002), and Phase 9 the capture controller (krate-demo-phase9 tasks.md T002), and
-    // Phase 10 builds the engine (krate-demo-phase10 tasks.md T002, correction 4).
-    if (!['metadata', 'validator', 'authoring', 'capture', 'engine'].includes(expected.dir)) expect(lower).toContain('defines its operations');
+    // Phase 10 builds the engine (krate-demo-phase10 tasks.md T002, correction 4), and Phase 14 the narration importer
+    // (krate-demo-phase14 tasks.md T002, correction 2).
+    if (!['metadata', 'validator', 'authoring', 'capture', 'engine', 'narration'].includes(expected.dir)) {
+      expect(lower).toContain('defines its operations');
+    }
   });
 
   it('the marker-only interfaces have exactly the component member', () => {
@@ -96,7 +99,10 @@ describe('SC-013 interfaces', () => {
       'component' | 'preflight' | 'start' | 'finish' | 'abort' | 'status' | 'onEvent'
     >();
     expectTypeOf<CaptureController['component']>().toEqualTypeOf<'capture'>();
-    expectTypeOf<keyof NarrationImporter>().toEqualTypeOf<'component'>();
+    expectTypeOf<keyof NarrationImporter>().toEqualTypeOf<
+      'component' | 'writeScript' | 'importVoice' | 'voiceTimings' | 'planHolds' | 'segmentResult' | 'fit'
+      | 'buildNarrationTrack' | 'readiness'
+    >();
     expectTypeOf<NarrationImporter['component']>().toEqualTypeOf<'narration'>();
     expectTypeOf<keyof VideoCompositor>().toEqualTypeOf<'component'>();
     expectTypeOf<VideoCompositor['component']>().toEqualTypeOf<'assembly'>();

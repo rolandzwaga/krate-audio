@@ -190,11 +190,39 @@ function idRows() {
   return rows;
 }
 
+// The pronunciation list (Phase 14 FR-038): one definition in the authoring view, used by all three schemas. Each site
+// is refused at the same limits, and each reads without the member.
+const PRONUNCIATION_SITES = [
+  { fixture: 'sidecar', pointer: '/pronunciation' },
+  { fixture: 'authoring', pointer: '/pronunciation' },
+  { fixture: 'snapshot', pointer: '/authoring/pronunciation' },
+];
+const pronunciationEntries = (n) => Array.from({ length: n }, (_, i) => ({ term: `term ${i}`, sayAs: 'spoken' }));
+
+function pronunciationRows() {
+  return PRONUNCIATION_SITES.flatMap(({ fixture: name, pointer }) => {
+    const first = `${pointer}/0`;
+    return [
+      { name: 'a term of 65 characters', pointer: `${first}/term`, value: 't'.repeat(65), keyword: 'maxLength',
+        instancePath: `${first}/term` },
+      { name: 'an empty term', pointer: `${first}/term`, value: '', keyword: 'minLength', instancePath: `${first}/term` },
+      { name: 'a sayAs of 129 characters', pointer: `${first}/sayAs`, value: 's'.repeat(129), keyword: 'maxLength',
+        instancePath: `${first}/sayAs` },
+      { name: 'a list of 257 entries', pointer, value: pronunciationEntries(257), keyword: 'maxItems',
+        instancePath: pointer },
+      { name: 'an entry without sayAs', pointer: `${first}/sayAs`, remove: true, keyword: 'required', instancePath: first },
+      { name: 'an entry naming a voice', pointer: `${first}/voice`, value: 'any', keyword: 'additionalProperties',
+        instancePath: first },
+    ].map((row) => ({ ...row, name: `${name} pronunciation: ${row.name}`, fixture: name }));
+  });
+}
+
 const MUTATIONS = [
   ...plantRows(),
   ...parameterRows('authoring', ''),
   ...parameterRows('snapshot', '/authoring'),
   ...idRows(),
+  ...pronunciationRows(),
   { name: 'snapshot: schemaVersion 2', fixture: 'snapshot', pointer: '/schemaVersion', value: 2, keyword: 'const',
     instancePath: '/schemaVersion' },
   { name: 'sidecar: schemaVersion 2', fixture: 'sidecar', pointer: '/schemaVersion', value: 2, keyword: 'const',
@@ -230,6 +258,11 @@ const VALID_VARIANTS = [
         (_, i) => ({ normalizedValue: i / 10, display: String(i * 30) })) } }] },
   ...ID_SITES.flatMap((site) => ID_ACCEPTED.map((id) => ({ name: `${site.fixture}: ID ${id} accepted (SC-011)`,
     fixture: site.fixture, pointer: site.pointer, value: id }))),
+  ...PRONUNCIATION_SITES.flatMap(({ fixture: name, pointer }) => [
+    { name: `${name}: no pronunciation member (Phase 14 FR-038)`, fixture: name, pointer, remove: true },
+    { name: `${name}: 256 pronunciation entries, a term of 64 and a sayAs of 128 characters`, fixture: name, pointer,
+      value: [{ term: 't'.repeat(64), sayAs: 's'.repeat(128) }, ...pronunciationEntries(255)] },
+  ]),
 ];
 
 // Compiled once, strict: a strict-mode objection to any schema fails the run here, before any fixture.

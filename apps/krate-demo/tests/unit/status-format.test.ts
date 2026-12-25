@@ -30,6 +30,7 @@ const AFTER_CASE_7 = [
   'stale subtitles media/subtitles.srt (part timeline changed)',
   'stale assembly-config render/assembly.json (part titles changed)',
   'stale final-video render/final-demo.mp4 (assembly-config stale)',
+  'narration not checked: demo.json has schemaVersion missing, this build reads 1; run krate-demo validate',
   'summary: current 7, modified 1, missing 0, stale 8, not-recorded 0',
   '',
 ].join('\n');
@@ -56,6 +57,7 @@ const AFTER_CASE_11 = [
   'stale subtitles media/subtitles.srt (part timeline changed)',
   'stale assembly-config render/assembly.json (part titles changed)',
   'stale final-video render/final-demo.mp4 (assembly-config stale)',
+  'narration not checked: demo.json has schemaVersion missing, this build reads 1; run krate-demo validate',
   'summary: current 10, modified 1, missing 0, stale 5, not-recorded 3',
   '',
 ].join('\n');

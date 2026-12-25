@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": {
+    "name": "krate-demo",
+    "version": "0.1.0"
+  },
+  "pluginId": "example_plugin",
+  "title": "One low note",
+  "acceptedExtensions": [
+    ".wav",
+    ".flac",
+    ".mp3",
+    ".m4a"
+  ],
+  "pronunciation": [],
+  "segments": [
+    {
+      "narrationSegmentId": "the_mass_voice",
+      "demoSegmentId": "the_mass",
+      "demoSegmentTitle": "The Mass",
+      "text": "Mass makes one note lighter or heavier.",
+      "estimatedDurationMs": 5000,
+      "pronunciationHints": {},
+      "deliveryNotes": null,
+      "expectedFileName": "C:/voice/the_mass_voice.wav"
+    }
+  ]
+}

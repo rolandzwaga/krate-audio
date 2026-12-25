@@ -23,7 +23,21 @@
     "features": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/feature" } },
     "presets": { "type": "array", "maxItems": 4096, "items": { "$ref": "#/$defs/preset" } },
     "scenarioHints": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/hint" } },
-    "patterns": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/pattern" } }
+    "patterns": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/pattern" } },
+    "pronunciation": {
+      "description": "How to say names a reader can mispronounce (Krate Demo Phase 14, FR-038). Optional: absent when the sidecar has no list.",
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["term", "sayAs"],
+        "properties": {
+          "term": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "sayAs": { "type": "string", "minLength": 1, "maxLength": 128 }
+        }
+      }
+    }
   },
   "$defs": {
     "id": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/elementId" },

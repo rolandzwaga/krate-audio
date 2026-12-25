@@ -10,6 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 import type { CaptureRecord } from '../capture/types.ts';
 import type { HostEvent, StateBytes } from '../host/types.ts';
+import type { NarrationTiming } from '../narration/index.ts';
 import { ProjectError } from '../project/errors.ts';
 import type { RunTimeFinding } from '../validator/findings.ts';
 import type { TimingClass } from '../validator/types.ts';
@@ -49,6 +50,8 @@ export interface ExecutionLog {
   readonly artifacts: readonly { kind: 'screen-recording' | 'plugin-audio'; path: string; sha256: string }[];
   readonly findings: readonly RunTimeFinding[]; readonly warnings: readonly Warning[];
   readonly cleanup: CleanupRecord;
+  /** Absent: file timing, no holds (specs/krate-demo-phase14/spec.md FR-023). */
+  readonly narrationTiming?: NarrationTiming;
 }
 
 export interface ActionRecord {
@@ -135,6 +138,7 @@ export function buildExecutionLog(parts: ExecutionLogParts): ExecutionLog {
     artifacts: p.artifacts,
     findings: p.findings, warnings: p.warnings,
     cleanup: p.cleanup,
+    ...(p.narrationTiming === undefined ? {} : { narrationTiming: p.narrationTiming }),
   };
   requireValid(log, 'the execution log');
   return log;

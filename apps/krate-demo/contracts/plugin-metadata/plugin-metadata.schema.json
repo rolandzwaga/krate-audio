@@ -49,7 +49,7 @@
       "required": ["sidecarSha256", "patterns"],
       "properties": {
         "sidecarSha256": {
-          "description": "The sidecar's content hash: the SHA-256 of the canonical JSON of the parsed sidecar with its ID-keyed arrays sorted (parameters by vstId; pages, features, presets and scenarioHints by id), not the hash of the file's bytes.",
+          "description": "The sidecar's content hash: the SHA-256 of the canonical JSON of the parsed sidecar with its keyed arrays sorted (parameters by vstId; pages, features, presets and scenarioHints by id; pronunciation, when present, by term), not the hash of the file's bytes.",
           "$ref": "#/$defs/sha256"
         },
         "patterns": {

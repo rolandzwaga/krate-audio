@@ -2,9 +2,11 @@ import type { CaptureController } from '../capture/index.ts';
 import { systemClock } from '../host/clock.ts';
 import type { Clock } from '../host/clock.ts';
 import type { HostAdapter, HostSessionOptions } from '../host/index.ts';
+import type { NarrationImporter, NarrationTiming } from '../narration/index.ts';
 import { validateDemo } from '../validator/gate.ts';
 import type { ValidatedDemo } from '../validator/gate.ts';
 import type { ValidationReport } from '../validator/report.ts';
+import type { Warning } from './categories.ts';
 import { compile } from './compile.ts';
 import type { CompiledDemo, CompileOptions } from './compile.ts';
 import { RunControl } from './control.ts';
@@ -46,7 +48,10 @@ export interface DryRunOutline {                                                
     readonly liveActions: readonly { readonly path: string; readonly type: 'load_preset'; readonly atMs: number }[];
     readonly runTimeStarts: readonly { readonly path: string; readonly parameter: string; readonly clearedBy: string }[];
     readonly markers: readonly { readonly path: string; readonly marker: string; readonly atMs: number }[];
+    readonly narration: NarrationTiming;                                            // krate-demo-phase14 FR-024
   }[];
+  /** `narration_does_not_fit` of the outlined segments, in file order (specs/krate-demo-phase14/spec.md FR-024). */
+  readonly warnings: readonly Warning[];
 }
 
 /** FR-012: every seam as data; production passes nothing. */
@@ -57,6 +62,10 @@ export interface EngineDeps {
   readonly compile: typeof compile;
   readonly clock: Clock;                                                             // src/host/clock.ts:4-10
   readonly fs: EngineFs;                                                             // plan section 3.11
+  /** The engine's only way to narration (specs/krate-demo-phase14/spec.md FR-026). */
+  readonly createNarration: () => NarrationImporter | Promise<NarrationImporter>;
+  /** Told of a warning at once, for the CLI to print (specs/krate-demo-phase14/plan.md PD3). */
+  readonly onWarning?: (warning: Warning) => void;
 }
 
 /**
@@ -92,6 +101,8 @@ export function createExecutionEngine(deps?: Partial<EngineDeps>): ExecutionEngi
     compile: deps?.compile ?? compile,
     clock: deps?.clock ?? systemClock,
     fs: deps?.fs ?? nodeEngineFs,
+    createNarration: deps?.createNarration ?? defaults.createNarration,
+    ...(deps?.onWarning === undefined ? {} : { onWarning: deps.onWarning }),
   };
   const listenerSet = new Set<(event: RunEvent) => void>();
   let active: RunControl | null = null;

@@ -220,7 +220,9 @@ export async function recordValidation(
  * The stderr line of a failed command: `krate-demo <command>: <code or name_>: <message>` (metadata.ts's form); a
  * PackError names its code as a ProjectError does (Phase 8 PD3).
  */
-export function failureLine(command: 'validate' | 'run' | 'export-pack', error: unknown): string {
+export function failureLine(
+  command: 'validate' | 'run' | 'export-pack' | 'narration-script' | 'import-voice', error: unknown,
+): string {
   const name =
     error instanceof ProjectError || error instanceof PackError
       ? error.code

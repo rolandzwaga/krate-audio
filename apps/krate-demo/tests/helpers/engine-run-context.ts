@@ -37,6 +37,7 @@ import { buildEngineProject } from './engine-project.ts';
 import type { EngineProject } from './engine-project.ts';
 import { fakeEngineHost } from './fake-engine-host.ts';
 import type { FakeEngineHost, FakeEngineHostOptions } from './fake-engine-host.ts';
+import { fixtureImporter } from './fixture-importer.ts';
 import { scriptedCapture } from './scripted-capture.ts';
 import type { CaptureScript, ScriptedCapture } from './scripted-capture.ts';
 
@@ -132,6 +133,7 @@ export async function makeRunContext(root: string, overrides: RunContextOverride
     compile,
     clock,
     fs: nodeEngineFs,
+    createNarration: () => fixtureImporter(),
     ...overrides.deps,
   };
   const request: RunRequest = {
@@ -169,6 +171,8 @@ export async function makeRunContext(root: string, overrides: RunContextOverride
     session: null,
     sessions: [],
     warnings: [],
+    narration: new Map(),
+    narrationWarnings: new Map(),
   };
   return { ctx, project, host, capture, events, listenerErrors, report: result.report };
 }

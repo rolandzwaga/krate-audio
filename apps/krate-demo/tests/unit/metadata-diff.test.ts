@@ -14,6 +14,7 @@ import type {
   DemoPattern,
   DemoPreset,
   DemoScenarioHint,
+  PronunciationEntry,
   Snapshot,
 } from '../../src/metadata/types.ts';
 import { minimalSnapshot, snapshotPair } from '../helpers/metadata-fixtures.ts';
@@ -305,6 +306,62 @@ describe('FR-038: pages, features, hints and patterns, matched by ID, compared o
     const two = withPages([page, { id: 'page.more', name: 'More', parameterIds: [] }]);
     const swapped = withPages([{ id: 'page.more', name: 'More', parameterIds: [] }, page]);
     expect(reportFrom(two, swapped)).toBe('no change\n');
+  });
+});
+
+// Phase 14 FR-039, SC-014 (specs/krate-demo-phase14/tasks.md T012).
+describe('Phase 14 FR-039: the pronunciation list, matched by term', () => {
+  const withPronunciation = (pronunciation: readonly PronunciationEntry[]) => (s: Snapshot): Snapshot => ({
+    ...s,
+    authoring: { ...s.authoring, pronunciation },
+  });
+  const mass: PronunciationEntry = { term: 'Mass', sayAs: 'mass' };
+  const growl: PronunciationEntry = { term: 'Growl', sayAs: 'growl' };
+
+  it('an added term: one line', () => {
+    expect(reportFrom(withPronunciation([mass]), withPronunciation([growl, mass]))).toBe('pronunciation added: "Growl"\n');
+  });
+
+  it('a removed term: one line', () => {
+    expect(reportFrom(withPronunciation([growl, mass]), withPronunciation([mass]))).toBe('pronunciation removed: "Growl"\n');
+  });
+
+  it('a changed term: one line with both spoken forms', () => {
+    const next = withPronunciation([{ ...mass, sayAs: 'mahss' }]);
+    expect(reportFrom(withPronunciation([mass]), next)).toBe('pronunciation changed: "Mass": sayAs "mass" -> "mahss"\n');
+    expect(diffSnapshots(ok(withPronunciation([mass])(minimalSnapshot())), next(minimalSnapshot()))).toEqual([
+      { entity: 'pronunciation', change: 'changed', id: 'Mass', member: 'sayAs', from: '"mass"', to: '"mahss"' },
+    ]);
+  });
+
+  it('a list where the old snapshot has none: every term added, by term', () => {
+    expect(report(withPronunciation([mass, growl]))).toBe('pronunciation added: "Growl"\npronunciation added: "Mass"\n');
+  });
+
+  it('the same entries reordered: no change', () => {
+    expect(reportFrom(withPronunciation([growl, mass]), withPronunciation([mass, growl]))).toBe('no change\n');
+  });
+
+  it('a term is free text: one with a line break still takes one line', () => {
+    expect(report(withPronunciation([{ term: 'Sub\nWeight', sayAs: 'sub weight' }]))).toBe(
+      'pronunciation added: "Sub\\nWeight"\n',
+    );
+  });
+
+  it('printed after every other change', () => {
+    const change = (s: Snapshot): Snapshot => {
+      const changed = withPatterns([pattern])(withHints([hint])(withFeatures([feature])(withPages([page])(addBypass(s)))));
+      return withPronunciation([mass])({ ...changed, plugin: { ...s.plugin, version: '0.2.0' } });
+    };
+    expect(report(change)).toBe(
+      'plugin version: 0.1.0 -> 0.2.0\n' +
+        'parameter added: output.bypass\n' +
+        'page added: page.main\n' +
+        'feature added: feature.output\n' +
+        'hint added: hint.level\n' +
+        'pattern added: pattern.single\n' +
+        'pronunciation added: "Mass"\n',
+    );
   });
 });
 

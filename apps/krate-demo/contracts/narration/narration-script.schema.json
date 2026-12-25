@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:narration-script:v1",
+  "title": "Krate Demo narration script, schemaVersion 1",
+  "description": "narration-script.json, the machine-readable form of what has to be recorded (specs/krate-demo-phase14/spec.md FR-001 to FR-006; plan section 4.1). One entry per narration segment, in the demo file's segment order, with its texts, hints and notes unchanged. It holds no date and no path. The application writes it and never reads it back.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "generatedBy", "pluginId", "title", "acceptedExtensions", "pronunciation", "segments"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "generatedBy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "const": "krate-demo" },
+        "version": { "type": "string", "minLength": 1 }
+      }
+    },
+    "pluginId": { "$ref": "urn:krate-demo:presentation:v1:common#/$defs/segmentId" },
+    "title": { "type": "string" },
+    "acceptedExtensions": {
+      "description": "The file extensions import-voice accepts, for every entry.",
+      "const": [".wav", ".flac", ".mp3", ".m4a"]
+    },
+    "pronunciation": {
+      "description": "The plugin's own list, from the project's metadata snapshot; empty when the plugin has none.",
+      "type": "array",
+      "maxItems": 256,
+      "items": { "$ref": "#/$defs/term" }
+    },
+    "segments": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/entry" } }
+  },
+  "$defs": {
+    "demoId": { "type": "string", "maxLength": 48, "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$" },
+    "term": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["term", "sayAs"],
+      "properties": {
+        "term": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "sayAs": { "type": "string", "minLength": 1, "maxLength": 128 }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["narrationSegmentId", "demoSegmentId", "demoSegmentTitle", "text", "estimatedDurationMs",
+        "pronunciationHints", "deliveryNotes", "expectedFileName"],
+      "properties": {
+        "narrationSegmentId": { "$ref": "#/$defs/demoId" },
+        "demoSegmentId": { "$ref": "#/$defs/demoId" },
+        "demoSegmentTitle": { "type": "string", "minLength": 1 },
+        "text": { "type": "string", "minLength": 1 },
+        "estimatedDurationMs": { "type": "integer", "minimum": 1 },
+        "pronunciationHints": {
+          "description": "Term to spoken form, from the demo file's entry; {} when the entry has none.",
+          "type": "object",
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        },
+        "deliveryNotes": { "description": "null when the entry has none.", "type": ["string", "null"] },
+        "expectedFileName": {
+          "description": "<narrationSegmentId>.wav; a file name, never a path.",
+          "type": "string",
+          "pattern": "^[a-z0-9_-]+\\.wav$"
+        }
+      }
+    }
+  }
+}

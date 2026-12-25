@@ -261,7 +261,8 @@ const RENAME_ATTEMPTS = 5;
 const RENAME_RETRY_MS = 50;
 const TRANSIENT_RENAME_CODES = ['EPERM', 'EACCES', 'EBUSY'] as const;
 
-async function renameWithRetry(fsOps: FsOps, from: string, to: string): Promise<void> {
+/** Exported for the narration's binary writer (specs/krate-demo-phase14/plan.md section 3.10). */
+export async function renameWithRetry(fsOps: Pick<FsOps, 'rename'>, from: string, to: string): Promise<void> {
   for (let attempt = 1; ; attempt += 1) {
     try {
       await fsOps.rename(from, to);

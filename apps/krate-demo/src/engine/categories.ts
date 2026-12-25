@@ -31,10 +31,11 @@ export type RetryClass = 'retried' | 'never_retried' | 'configuration' | 'mapped
 
 /**
  * The closed list of warning names (plan section 4.4, last paragraph): the engine's own and the capture record's
- * (`contracts/capture/capture-record.schema.json` `$defs/warning`).
+ * (`contracts/capture/capture-record.schema.json` `$defs/warning`). `narration_does_not_fit` is
+ * specs/krate-demo-phase14/spec.md FR-022.
  */
 export type WarningName = 'editor_unavailable_close' | 'listener_failed'
-  | 'recovered_lock_without_record' | 'promotion_rollback_failed' | RecordWarning['name'];
+  | 'recovered_lock_without_record' | 'promotion_rollback_failed' | 'narration_does_not_fit' | RecordWarning['name'];
 export type Warning = { readonly name: WarningName; readonly message: string; readonly segmentId: string | null };
 
 /** DS7's four classes, one entry per capture category (a mapped type: a new category fails typecheck). */

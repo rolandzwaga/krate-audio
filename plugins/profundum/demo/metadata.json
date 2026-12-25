@@ -3029,5 +3029,43 @@
         "tips-tricks"
       ]
     }
+  ],
+  "pronunciation": [
+    {
+      "term": "Basalt",
+      "sayAs": "buh-SALT"
+    },
+    {
+      "term": "Bass",
+      "sayAs": "base"
+    },
+    {
+      "term": "dBTP",
+      "sayAs": "decibels true peak"
+    },
+    {
+      "term": "Env",
+      "sayAs": "envelope"
+    },
+    {
+      "term": "Gabber",
+      "sayAs": "GAB-er"
+    },
+    {
+      "term": "Krate Audio",
+      "sayAs": "crate audio"
+    },
+    {
+      "term": "Legato",
+      "sayAs": "leh-GAH-toe"
+    },
+    {
+      "term": "Portamento",
+      "sayAs": "por-tuh-MEN-toe"
+    },
+    {
+      "term": "Profundum",
+      "sayAs": "pro-FUN-dum"
+    }
   ]
 }
