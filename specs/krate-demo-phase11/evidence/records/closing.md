@@ -111,8 +111,17 @@ changed since HEAD. The two runs cover all 27 changed `.cpp` files.
 
 | Command | Files analyzed | Errors | Warnings | Finished |
 |---|---|---|---|---|
-| `pwsh -NoProfile -File tools/run-clang-tidy.ps1 -Target profundum -BuildDir build/windows-ninja -Jobs 4` | 26 | 0 | 0 | 07:01, after the last C++ edit |
+| `pwsh -NoProfile -File tools/run-clang-tidy.ps1 -Target profundum -BuildDir build/windows-ninja -Jobs 4` | 26 | 0 | 0 | 07:01, after the last C++ edit before the phase commit |
 | `pwsh -NoProfile -File tools/run-clang-tidy.ps1 -Target krate-demo -BuildDir build/windows-ninja -Jobs 4` | 1 (`fixture_bundle_test.cpp`) | 0 | 0 | 06:40; neither that file nor a header it includes changed since |
+
+**clang-tidy again, after the W11 fix.** Commit `4c29cc47f` (12:56) changed four Profundum `.cpp` files after the runs above:
+`src/ui/presentation_{editor,menus}.cpp` and `tests/unit/presentation/presentation_{tabs,tooltip}_test.cpp`. This run covers
+exactly those four, at HEAD `4534b63e902fa8287b9262233bc25c3af667019a`, same tree and switches; all four entries in the compile
+database carry `KRATE_PRESENTATION_API=1`. No later commit changes a file under `plugins/`.
+
+| Command | Files analyzed | Errors | Warnings | Finished |
+|---|---|---|---|---|
+| `pwsh -NoProfile -File tools/run-clang-tidy.ps1 -Target profundum -BuildDir build/windows-ninja -Jobs 4 -Base b010e829d` | 4 | 0 | 0 | 15:53, exit 0 |
 
 **Terminal events (FR-037, SC-014).** The first version kept at most 256 waiting terminal events and dropped the older ones
 with their records. Rule 5 of the contract allows no such loss, so the waiting events are now a list of their own
@@ -147,3 +156,8 @@ After the closing gate and the phase commit, one at a time, in the order of `evi
    `node specs/krate-demo-phase11/evidence/lane-u11-off.mjs --plugin-unloaded`
 
 Then the user's CI (SC-029): the one roadmap pull request into `main`, which the user opens (`lanes.md`, "PENDING-CI").
+
+**The ON gate again, after the W11 fix.** At `4534b63e9`, 2026-12-25, tree `build/krate-demo-probes` (option ON), through
+`test-profile.mjs`: `node tools/run-gate.js --share 4 --base c91dfcbdb168404528c1b2347d46b0f87ce5cbe4 --bin
+build/krate-demo-probes/bin/Release --filter '~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.]' profundum_tests
+krate_demo_fixture_tests`. Exit 0, `GATE GREEN profundum_tests cases=296 assertions=10489641 | krate_demo_fixture_tests cases=46 assertions=35943 wall=457.4s workers=7`.

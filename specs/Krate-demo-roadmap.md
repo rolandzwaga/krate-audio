@@ -1341,6 +1341,8 @@ particular GUI framework or AI orchestration protocol (add. §1).
 
 ### Phase 11: Presentation API Reference Implementation (Profundum)
 
+**Status: ✅ COMPLETE (PENDING-CI: 1 item(s)) (2026-12-25)** — see specs/krate-demo-phase11/compliance.md
+
 **Spec:** `krate-demo-phase11`
 
 The addendum's Phase C: implement the API in one representative Krate plugin. The implementation should cover tab
