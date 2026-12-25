@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "script": "specs/krate-demo-phase14/evidence/u14-record.mjs",
+  "command": "node specs/krate-demo-phase14/evidence/u14-record.mjs <folder>",
+  "task": "T022 (lane U14; plan §10.2)",
+  "recordedAt": "2026-12-25T20:16:54.370Z",
+  "head": "4e25f83b83e52c510f5bc2be5aa3fcec340df152",
+  "phaseBase": "79e48e401e770bf46675fc56598b4c61c054d77d",
+  "pronunciation": {
+    "entries": 9,
+    "sha256": "d74f7067f96138f8ec9a0edf29fdf7615ba215532626def7705b655c36cb505d"
+  },
+  "files": [
+    {
+      "narrationSegmentId": "the_mass_voice",
+      "name": "the_mass_voice.wav",
+      "bytes": 793206,
+      "sha256": "cf01759980bf889def8ee2cc710bc3849b95ff44e6c04a42088a0ee75d47616c"
+    },
+    {
+      "narrationSegmentId": "bass_morph_voice",
+      "name": "bass_morph_voice.wav",
+      "bytes": 576888,
+      "sha256": "660334fce77e47261cc90027de6747e5bfb5355c3983134da91229b3c3cb926c"
+    },
+    {
+      "narrationSegmentId": "preset_change_voice",
+      "name": "preset_change_voice.wav",
+      "bytes": 982172,
+      "sha256": "82a31cd9d0aee4093e70ef3755180326505764b780c8b26c6037226428eda5a3"
+    }
+  ],
+  "ignoredFiles": 0,
+  "checks": [
+    {
+      "id": "sidecar",
+      "title": "plugins/profundum/demo/metadata.json reads and has a pronunciation list",
+      "pass": true,
+      "detail": {
+        "entries": 9,
+        "sha256": "d74f7067f96138f8ec9a0edf29fdf7615ba215532626def7705b655c36cb505d"
+      }
+    },
+    {
+      "id": "file.the_mass_voice",
+      "title": "one voice file for the_mass_voice",
+      "pass": true,
+      "detail": {
+        "names": [
+          "the_mass_voice.wav"
+        ],
+        "problem": null
+      }
+    },
+    {
+      "id": "file.bass_morph_voice",
+      "title": "one voice file for bass_morph_voice",
+      "pass": true,
+      "detail": {
+        "names": [
+          "bass_morph_voice.wav"
+        ],
+        "problem": null
+      }
+    },
+    {
+      "id": "file.preset_change_voice",
+      "title": "one voice file for preset_change_voice",
+      "pass": true,
+      "detail": {
+        "names": [
+          "preset_change_voice.wav"
+        ],
+        "problem": null
+      }
+    },
+    {
+      "id": "files.refused",
+      "title": "no file import-voice would refuse by its name",
+      "pass": true,
+      "detail": {
+        "refused": []
+      }
+    }
+  ],
+  "pass": true,
+  "lastLine": "u14-record: PASS 5/5 checks"
+}
