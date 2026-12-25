@@ -15,8 +15,8 @@ Usage: krate-demo <subcommand> [options]
   presentation <operation> <projectDir> --host <exe> [options]   run one operation of the plugin's Presentation API
   narration-script <projectDir> --out <dir>   write the narration script to record the voice files from
   import-voice <projectDir> --from <dir> [--confirm-text <id>]...   import the recorded voice files
-  preview            render a preview (not implemented yet, roadmap Phase 15)
-  export             render the final video (not implemented yet, roadmap Phase 15)
+  preview <projectDir>  render a small preview, also while voice files are missing
+  export <projectDir>  render the final video with subtitles and chapters
   status <projectDir>  report every artifact: current, modified, missing, stale or not-recorded
 
 Outside the application (plan section 15, steps 2 to 5): provide the manual, choose the demonstration type and

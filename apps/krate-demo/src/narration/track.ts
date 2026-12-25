@@ -53,18 +53,23 @@ async function* trackParts(projectDir: string, fit: NarrationFit): AsyncGenerato
   yield* silence(total - written);
 }
 
+/** Writes the track to `file`, an absolute path inside the project, and records nothing. */
+export async function writeTrackTo(projectDir: string, fit: NarrationFit, file: string, fs: NarrationFs): Promise<void> {
+  try {
+    await fs.mkdir(path.dirname(file));
+    await writeBinaryAtomic(fs, file, trackParts(projectDir, fit));
+  } catch (error) {
+    const relative = path.relative(projectDir, file).split(path.sep).join('/');
+    const message = error instanceof Error ? error.message : String(error);
+    throw new NarrationError('track_write_failed', `${relative} could not be written: ${message}`, error);
+  }
+}
+
 /** Writes and records the track. A refusal by the project (a stale input) is its own `ProjectError`. */
 export async function buildNarrationTrack(project: NarrationProject, fit: NarrationFit,
   fs: NarrationFs): Promise<ArtifactEntry> {
   const { pm } = project;
   const relative = expectedPath('narration-track', undefined);
-  const target = path.join(pm.projectDir, ...relative.split('/'));
-  try {
-    await fs.mkdir(path.dirname(target));
-    await writeBinaryAtomic(fs, target, trackParts(pm.projectDir, fit));
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    throw new NarrationError('track_write_failed', `${relative} could not be written: ${message}`, error);
-  }
+  await writeTrackTo(pm.projectDir, fit, path.join(pm.projectDir, ...relative.split('/')), fs);
   return pm.record({ kind: 'narration-track', path: relative });
 }

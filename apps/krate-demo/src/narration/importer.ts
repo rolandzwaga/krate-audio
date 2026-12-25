@@ -11,7 +11,7 @@ import { importVoice } from './import.ts';
 import type { NarrationImporter, VoiceTiming } from './index.ts';
 import { readiness } from './readiness.ts';
 import { writeScript } from './script.ts';
-import { buildNarrationTrack } from './track.ts';
+import { buildNarrationTrack, writeTrackTo } from './track.ts';
 import { voiceStates } from './voice-asset.ts';
 import { nodeNarrationFs } from './wav-writer.ts';
 import type { NarrationFs } from './wav-writer.ts';
@@ -46,6 +46,7 @@ export function createNarrationImporter(
     segmentResult: (project, segmentId, voices) => segmentResult(project, segmentId, voices, voiceFirst),
     fit: (project) => fitNarration(project, voiceFirst),
     buildNarrationTrack: (project, fit) => buildNarrationTrack(project, fit, fs),
+    writeTrackTo: (project, fit, file) => writeTrackTo(project.pm.projectDir, fit, file, fs),
     readiness: (project) => readiness(project, voiceFirst),
   };
 }

@@ -1,5 +1,6 @@
 // The status text (plan §3.8; FR-050): one line per entry or implied key in manifest order, then the narration's lines
-// (specs/krate-demo-phase14/spec.md FR-037), then the summary.
+// (specs/krate-demo-phase14/spec.md FR-037), then why the assembly's settings were not checked
+// (specs/krate-demo-phase15/spec.md FR-062), then the summary.
 
 import type { Readiness } from '../narration/index.ts';
 import type { StatusReport } from '../project/index.ts';
@@ -8,10 +9,12 @@ import { expectedPath } from '../project/kinds.ts';
 /** The judged segments of demo.json, or why they could not be judged. */
 export type NarrationStatus = Pick<Readiness, 'segments'> | { readonly notChecked: string };
 
+/** One line, whatever the message holds. */
+const notCheckedLine = (what: string, message: string): string => `${what} not checked: ${message.replace(/\s+/g, ' ')}`;
+
 /** A line only for what the artifact lines do not say: an unusable voice, and a voice the recording has no room for. */
 function narrationLines(projectDir: string, narration: NarrationStatus): readonly string[] {
-  // One line, whatever the message holds.
-  if ('notChecked' in narration) return [`narration not checked: ${narration.notChecked.replace(/\s+/g, ' ')}`];
+  if ('notChecked' in narration) return [notCheckedLine('narration', narration.notChecked)];
   return narration.segments.flatMap((s) => {
     if (s.voiceState === 'unusable') {
       const id = s.narrationSegmentId;
@@ -26,7 +29,9 @@ function narrationLines(projectDir: string, narration: NarrationStatus): readonl
   });
 }
 
-export function formatStatus(projectDir: string, report: StatusReport, narration: NarrationStatus): string {
+/** `settingsNotChecked`: why the recorded assembly could not be compared with the settings of now. */
+export function formatStatus(projectDir: string, report: StatusReport, narration: NarrationStatus,
+  settingsNotChecked?: string): string {
   const lines = [`project ${projectDir}`];
   for (const line of report.lines) {
     const id = line.key === undefined ? line.kind : `${line.kind}:${line.key}`;
@@ -38,6 +43,7 @@ export function formatStatus(projectDir: string, report: StatusReport, narration
     lines.push(`${line.state} ${id} ${line.path ?? ''}${reason}`);
   }
   lines.push(...narrationLines(projectDir, narration));
+  if (settingsNotChecked !== undefined) lines.push(notCheckedLine('assembly settings', settingsNotChecked));
   const c = report.counts;
   lines.push(
     `summary: current ${String(c.current)}, modified ${String(c.modified)}, missing ${String(c.missing)}, ` +

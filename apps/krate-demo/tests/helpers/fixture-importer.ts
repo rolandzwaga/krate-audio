@@ -68,6 +68,7 @@ export function fixtureImporter(options: FixtureImporterOptions = {}): FixtureIm
     importVoice: options.members?.importVoice ?? notInFixture('importVoice'),
     fit: options.members?.fit ?? notInFixture('fit'),
     buildNarrationTrack: options.members?.buildNarrationTrack ?? notInFixture('buildNarrationTrack'),
+    writeTrackTo: options.members?.writeTrackTo ?? notInFixture('writeTrackTo'),
     readiness: options.members?.readiness ?? notInFixture('readiness'),
   };
 }

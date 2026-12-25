@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "openingTitleMs": 10000,
+  "closingCardMs": 10000,
+  "sectionTitleMs": 10000,
+  "closingLines": [
+    "Eighty characters in one line, words and spaces counted, up to the very last one",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞",
+    "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+  ],
+  "drawSubtitles": true,
+  "voiceLevelDb": 12,
+  "pluginLevelDb": 12,
+  "loweringDb": 40,
+  "targetLufs": -9,
+  "truePeakDbtp": -0.5,
+  "output": {
+    "size": {
+      "width": 2560,
+      "height": 1440
+    },
+    "frameRate": 60,
+    "codec": "hevc"
+  }
+}

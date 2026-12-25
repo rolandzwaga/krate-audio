@@ -56,3 +56,5 @@ apps/krate-demo/tests/fixtures/metadata/init-manifest.phase4.json text eol=lf
 apps/krate-demo/tests/fixtures/narration/** text eol=lf
 # A metadata snapshot records the SHA-256 of each pattern file's bytes (Krate Demo Phase 12, T040).
 apps/krate-demo/patterns/** text eol=lf
+# The assembly fixtures are read byte for byte, line ends included (Krate Demo Phase 15, plan section 8.1).
+apps/krate-demo/contracts/assembly/fixtures/** text eol=lf

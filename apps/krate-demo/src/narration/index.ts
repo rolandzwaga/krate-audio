@@ -127,7 +127,7 @@ export type ImportVoiceResult =
  *
  * The final timeline and `media/narration.wav` cover the demonstration only: `fit` and `buildNarrationTrack` take no
  * length for an opening title or a section card. Phase 15 shifts the picture, the narration, the subtitles and the
- * chapters together by the length of its opening title, and draws section titles over the picture or inside gaps.
+ * chapters together by the length of its opening title, and draws section titles in a title band of their own.
  */
 export interface NarrationImporter {
   readonly component: 'narration';
@@ -138,6 +138,8 @@ export interface NarrationImporter {
   segmentResult(project: NarrationProject, segmentId: string, voices?: VoiceTimings): Promise<SegmentFitResult>;
   fit(project: NarrationProject): Promise<NarrationFit>;
   buildNarrationTrack(project: NarrationProject, fit: NarrationFit): Promise<ArtifactEntry>;
+  /** The same track at the absolute path `file`; records nothing. */
+  writeTrackTo(project: NarrationProject, fit: NarrationFit, file: string): Promise<void>;
   readiness(project: NarrationProject): Promise<Readiness>;
 }
 

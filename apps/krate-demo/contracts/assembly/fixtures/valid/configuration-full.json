@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "openingTitleMs": 2500,
+  "closingCardMs": 5000,
+  "sectionTitleMs": 1000,
+  "closingLines": [
+    "Filter Synth",
+    "Version 1.2, out now",
+    "\tMade by\nExample Audio "
+  ],
+  "drawSubtitles": false,
+  "voiceLevelDb": 1.5,
+  "pluginLevelDb": -3,
+  "loweringDb": 9,
+  "targetLufs": -16,
+  "truePeakDbtp": -1.5,
+  "output": {
+    "size": {
+      "width": 2560,
+      "height": 1440
+    },
+    "frameRate": 30,
+    "codec": "hevc"
+  }
+}

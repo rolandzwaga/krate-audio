@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "format": {
+    "width": 1920,
+    "height": 1080,
+    "frameRate": 60,
+    "videoCodec": "h264",
+    "videoPreset": "medium",
+    "crf": 18,
+    "audioCodec": "aac",
+    "audioRate": 48000,
+    "audioBitRate": 256000
+  },
+  "totalFrames": 120,
+  "background": "#141414",
+  "files": [
+    {
+      "path": "media/narration.wav",
+      "sha256": "440f367c16b1d02d86c800596c819d01155e396ddf2fd4db1b2727971050db17"
+    },
+    {
+      "path": "media/segments/only/plugin-audio.wav",
+      "sha256": "fa2127218c0c82873da4fa16737641d7cfba77f07f56d12fa31e4826be2165c5"
+    },
+    {
+      "path": "media/segments/only/screen-recording.mkv",
+      "sha256": "e558c59dc226eda8e09b26e8f4f0d3fcb9d47bd73798ac412892d745c3746dba"
+    }
+  ],
+  "pieces": [
+    {
+      "kind": "run",
+      "fromFrame": 0,
+      "frames": 120,
+      "file": "media/segments/only/screen-recording.mkv",
+      "sourceFrameRate": 60,
+      "sourceFrom": 113,
+      "sourceFrames": 120,
+      "placement": {
+        "x": 240,
+        "y": 90,
+        "width": 1440,
+        "height": 900
+      }
+    }
+  ],
+  "font": "Segoe UI",
+  "texts": [],
+  "cues": [],
+  "chapters": [
+    {
+      "title": "only",
+      "startMs": 0,
+      "endMs": 2000
+    }
+  ],
+  "audio": {
+    "totalSamples": 96000,
+    "voice": {
+      "file": "media/narration.wav",
+      "atSample": 0
+    },
+    "plugin": [
+      {
+        "file": "media/segments/only/plugin-audio.wav",
+        "sourceRate": 48000,
+        "channels": 1,
+        "fromSample": 96000,
+        "toSample": 192000,
+        "atSample": 0,
+        "samples": 96000
+      }
+    ],
+    "joinFadeMs": 5,
+    "gainCurve": [],
+    "maxStemGainDb": 24
+  },
+  "settings": {
+    "openingTitleMs": 0,
+    "closingCardMs": 0,
+    "sectionTitleMs": 0,
+    "closingLines": [],
+    "drawSubtitles": false,
+    "voiceLevelDb": 0,
+    "pluginLevelDb": 0,
+    "loweringDb": 12,
+    "targetLufs": -14,
+    "truePeakDbtp": -1,
+    "output": {
+      "size": {
+        "width": 1920,
+        "height": 1080
+      },
+      "frameRate": 60,
+      "codec": "h264"
+    }
+  }
+}

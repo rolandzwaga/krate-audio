@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { runCli } from '../../src/cli/run.ts';
+import { standInAssembly } from '../helpers/assembly-project.ts';
 import { buildFixtureProject } from '../helpers/fixture-project.ts';
 import type { FixtureProject } from '../helpers/fixture-project.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
@@ -62,6 +63,18 @@ const AFTER_CASE_11 = [
   '',
 ].join('\n');
 
+/**
+ * The fixture project with a readable assembly: `status` reads it, and the fixture's own stand-in would be stale for
+ * that reason alone (Phase 15 FR-071). The video is recorded again because it depends on the assembly.
+ */
+async function buildProject(root: string): Promise<FixtureProject> {
+  const f = await buildFixtureProject(root);
+  f.writeArtifact('assembly-config', undefined, standInAssembly(f.snapshot().plugin));
+  await f.record('assembly-config');
+  await f.record('final-video');
+  return f;
+}
+
 /** `krate-demo status <dir>` in process; stdout with the project path replaced by `<project>`. */
 async function statusText(f: FixtureProject): Promise<string> {
   const out: string[] = [];
@@ -81,7 +94,7 @@ describe('SC-021 status text', () => {
   const tmp = useTempDir();
 
   it('after case 7', async () => {
-    const f = await buildFixtureProject(tmp.path);
+    const f = await buildProject(tmp.path);
     const doc = f.demo();
     doc.segments = doc.segments.filter((s) => s.id !== 's2');
     f.writeDemo(doc);
@@ -89,7 +102,7 @@ describe('SC-021 status text', () => {
   });
 
   it('after case 11', async () => {
-    const f = await buildFixtureProject(tmp.path);
+    const f = await buildProject(tmp.path);
     const doc = f.demo();
     doc.segments.push({ id: 's3', title: 'Third', startTimeMs: 24000, actions: [{ atMs: 0, set: 'p.level', value: 0.5 }] });
     f.writeDemo(doc);

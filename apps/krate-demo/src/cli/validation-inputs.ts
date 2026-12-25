@@ -226,7 +226,8 @@ export async function recordValidation(
  * PackError names its code as a ProjectError does (Phase 8 PD3).
  */
 export function failureLine(
-  command: 'validate' | 'run' | 'export-pack' | 'narration-script' | 'import-voice' | 'presentation', error: unknown,
+  command: 'validate' | 'run' | 'export-pack' | 'narration-script' | 'import-voice' | 'presentation' | 'preview' | 'export',
+  error: unknown,
 ): string {
   const name =
     error instanceof ProjectError || error instanceof PackError

@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { readWav } from '../../src/capture/wav.ts';
 import type { WavData } from '../../src/capture/wav.ts';
 import type { FitSegment, NarrationFit, NarrationProject } from '../../src/narration/index.ts';
-import { buildNarrationTrack } from '../../src/narration/track.ts';
+import { buildNarrationTrack, writeTrackTo } from '../../src/narration/track.ts';
 import { nodeNarrationFs } from '../../src/narration/wav-writer.ts';
 import type { NarrationFs } from '../../src/narration/wav-writer.ts';
 import { sha256Hex } from '../../src/project/hash.ts';
@@ -18,6 +18,7 @@ import { useTempDir } from '../helpers/temp-dir.ts';
 
 const RATE = 48_000;
 const TRACK = 'media/narration.wav';
+const PREVIEW_TRACK = 'render/preview-narration.wav';
 
 // The second start lies between two whole milliseconds, on sample 96001.
 const SECOND_START_MS = 96_001 / 48;
@@ -87,6 +88,15 @@ function failingRename(code: string, failures: number): { readonly seam: Narrati
 
 const temporaryFiles = (built: NarrationTestProject): string[] =>
   fs.readdirSync(path.join(built.dir, 'media')).filter((name) => name.endsWith('.tmp'));
+
+/** The SHA-256 of every file of the project, by its path in the project. */
+function fileHashes(built: NarrationTestProject): Record<string, string> {
+  const files = fs.readdirSync(built.dir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
+  return Object.fromEntries(files.map((entry) => {
+    const file = path.join(entry.parentPath, entry.name);
+    return [path.relative(built.dir, file).split(path.sep).join('/'), sha256Hex(fs.readFileSync(file))];
+  }));
+}
 
 describe('buildNarrationTrack (FR-034, SC-013)', () => {
   it('length, positions and silence', async () => {
@@ -197,5 +207,44 @@ describe('buildNarrationTrack (FR-034, SC-013)', () => {
     expect(fs.existsSync(path.join(built.dir, TRACK))).toBe(false);
     expect(temporaryFiles(built)).toEqual([]);
     expect(await trackState(project)).toBeUndefined(); // no entry, so no status line
+  });
+});
+
+describe('writeTrackTo (specs/krate-demo-phase15 T015, FR-018)', () => {
+  it('writeTrackTo writes the bytes buildNarrationTrack writes', async () => {
+    const built = await voicedProject();
+    const { sha256 } = await buildNarrationTrack(await built.open(), FIT, nodeNarrationFs);
+
+    await writeTrackTo(built.dir, FIT, path.join(built.dir, PREVIEW_TRACK), nodeNarrationFs);
+
+    expect(fileHashes(built)[PREVIEW_TRACK]).toBe(sha256);
+  });
+
+  it('writeTrackTo records nothing', async () => {
+    const built = await voicedProject();
+    const before = fileHashes(built);
+    expect(before).toHaveProperty(['project.json']);
+
+    await writeTrackTo(built.dir, FIT, path.join(built.dir, PREVIEW_TRACK), nodeNarrationFs);
+
+    const { [PREVIEW_TRACK]: written, ...others } = fileHashes(built);
+    expect(written).toBeDefined();
+    expect(others).toEqual(before);
+  });
+
+  it('a failed write is track_write_failed, names the file and leaves the previous one', async () => {
+    const built = await voicedProject();
+    const target = path.join(built.dir, PREVIEW_TRACK);
+    await writeTrackTo(built.dir, FIT, target, nodeNarrationFs);
+    const before = fileHashes(built);
+    const { seam, calls } = failingRename('EBUSY', Infinity);
+
+    await expect(writeTrackTo(built.dir, { ...FIT, durationMs: DURATION_MS + 1000 }, target, seam)).rejects.toMatchObject({
+      name_: 'track_write_failed',
+      message: `${PREVIEW_TRACK} could not be written: EBUSY: simulated`,
+    });
+
+    expect(calls()).toBeGreaterThan(1);
+    expect(fileHashes(built)).toEqual(before); // and so no temporary file either
   });
 });
