@@ -38,7 +38,7 @@ const ACTION_WAIT_MS = 5000;
 /** A segment whose entry asks for no page and no panel. */
 const SEGMENT: CompiledSegment = {
   id: 'round_trip', index: 0, startTimeMs: 0, actionCount: 0, durationMs: 1000, durationSamples: 48_000,
-  entry: { parameters: [] }, transitions: [], spans: [], midi: [], liveActions: [], markers: [],
+  entry: { parameters: [] }, transitions: [], spans: [], clears: [], midi: [], liveActions: [], markers: [],
   dry: { params: [], notes: [] },
 };
 

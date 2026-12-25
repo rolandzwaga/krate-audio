@@ -319,8 +319,8 @@ describe('retry classes (SC-012)', () => {
   it.each([
     ['frames_dropped retried', capture('frames_dropped', 1), 2, 'completed'],
     ['recorder_killed retried', capture('recorder_killed', 1), 2, 'completed'],
-    ['audio_invalid not retried', capture('audio_invalid', 1), 1, 'failed'],
-    ['output_unreadable not retried', capture('output_unreadable', 1), 1, 'failed'],
+    ['audio_invalid not retried', { ...capture('audio_invalid', 1), cfg: { retries: 3 } }, 1, 'failed'],
+    ['output_unreadable not retried', { ...capture('output_unreadable', 1), cfg: { retries: 3 } }, 1, 'failed'],
   ] as const)('%s', async (_name, overrides, dirs, outcome) => {
     const rc = await context(overrides);
     const result = await runSegment(rc, THE_MASS);
@@ -453,13 +453,36 @@ describe('host sessions (SC-028)', () => {
     expect(exitOf([first, next])).toBe(4);
   });
 
-  it('hung and killed retried', async () => {
-    const rc = await context({ capturePerTake: true, host: { hangAt: [MID_TAKE_SAMPLE, null] } });
-    const result = await runSegment(rc, THE_MASS);
+  /** the_mass with the first host session ending as `reason` in the middle of the take. */
+  async function endMidTake(reason: 'hung' | 'killed', retries: number): Promise<[TestRunContext, SegmentRunResult]> {
+    const rc = await context({ capturePerTake: true, cfg: { retries },
+      host: reason === 'hung' ? { hangAt: [MID_TAKE_SAMPLE, null] } : {} });
+    let killed = false;
+    const result = await runSegment(rc, THE_MASS, () => {
+      if (reason !== 'killed' || killed) return;
+      const first = rc.host.sessions[0];
+      if (first === undefined || first.core.sampleClock().loopSample < MID_TAKE_SAMPLE) return;
+      killed = true;
+      void at(rc.ctx.sessions, 0).host.abort('the test kills the host');
+    });
+    expect(at(result.attempts, 0).failure).toMatchObject({ category: 'host_failed', reason });
+    expect(at((await runRecord(rc)).hostSessions, 0).record?.outcome).toBe(reason);
+    return [rc, result];
+  }
+
+  it.each(['hung', 'killed'] as const)('hung and killed retried: %s', async (reason) => {
+    const [rc, result] = await endMidTake(reason, 1);
     expect(result.outcome).toBe('completed');
-    expect(at(result.attempts, 0).failure).toMatchObject({ category: 'host_failed', reason: 'hung' });
+    expect(result.attempts.map((a) => a.countsAsRetry)).toEqual([false, true]);
+    expect(attemptDirs(rc, 'the_mass')).toHaveLength(2);
     expect(rc.host.spawns).toHaveLength(2);
-    expect(at((await runRecord(rc)).hostSessions, 0).record?.outcome).toBe('hung');
+  });
+
+  it.each(['hung', 'killed'] as const)('retries 0: %s', async (reason) => {
+    const [rc, result] = await endMidTake(reason, 0);
+    expect(result.outcome).toBe('failed');
+    expect(result.attempts).toHaveLength(1);
+    expect(rc.host.spawns).toHaveLength(1);
   });
 
   it('retries 0', async () => {

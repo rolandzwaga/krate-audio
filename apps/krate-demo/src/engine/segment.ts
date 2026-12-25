@@ -120,10 +120,7 @@ const HOST_END: ReadonlySet<string> = new Set(['host_crashed', 'host_hung', 'hos
 const LATE_MS = 50;
 /** How long a take that the closed editor ended waits for the end of its presentation actions. */
 const CUT_OFF_MS = 300;
-/**
- * PD4: the time from one question of the take poll to the next. FR-025 allows at most 10 ms between two looks, and the
- * host's answer takes up to about 5 ms (p99, measured on the real host 2026-12-25).
- */
+/** PD4: the time from one question of the take poll to the next; FR-025 allows at most 10 ms. */
 const POLL_MS = 5;
 
 const REPLAY_KINDS = ['screen-recording', 'plugin-audio', 'execution-log'] as const;
@@ -434,6 +431,66 @@ interface Issued {
     | { readonly ok: false; readonly error: unknown } | null;
 }
 
+/** An answer of the host to the take poll: the processed sample, and the clock's time when it came. */
+interface Look { readonly loop: number; readonly atMs: number }
+
+/**
+ * FR-025: asks for `stats()` every `POLL_MS` until `stop`, also while an earlier answer is still to come: a slow answer
+ * of the host must not delay the next question.
+ */
+class TakePoll {
+  readonly #host: HostAdapter;
+  readonly #clock: EngineDeps['clock'];
+  #look: Look | null = null;
+  #failure: { readonly error: unknown } | null = null;
+  #wake: (() => void) | null = null;
+  #stopped = false;
+
+  constructor(host: HostAdapter, clock: EngineDeps['clock']) {
+    this.#host = host;
+    this.#clock = clock;
+    void this.#run();
+  }
+
+  /** The newest answer not yet taken, or the next one; rejects with what `stats()` rejected with. */
+  async next(): Promise<Look> {
+    for (;;) {
+      if (this.#failure !== null) throw this.#failure.error;
+      const look = this.#look;
+      if (look !== null) {
+        this.#look = null;
+        return look;
+      }
+      await new Promise<void>((resolve) => {
+        this.#wake = resolve;
+      });
+    }
+  }
+
+  stop(): void {
+    this.#stopped = true;
+  }
+
+  async #run(): Promise<void> {
+    while (!this.#stopped) {
+      const askedMs = this.#clock.now();
+      void this.#ask();
+      await waitUntil(this.#clock, askedMs + POLL_MS);
+    }
+  }
+
+  async #ask(): Promise<void> {
+    try {
+      const { samples } = await this.#host.stats();
+      this.#look = { loop: Number(samples), atMs: this.#clock.now() };
+    } catch (error) {
+      this.#failure ??= { error };
+      this.#stopped = true;
+    }
+    this.#wake?.();
+  }
+}
+
 class Attempt {
   readonly #ctx: RunContext;
   readonly #session: SessionHandle;
@@ -488,7 +545,7 @@ class Attempt {
   #takeCompleted = false;
   #record: CaptureRecord | null = null;
   #lastLoop = -1;
-  /** The clock's time at the look that read `#lastLoop`. */
+  /** The clock's time when the answer with `#lastLoop` came. */
   #lastLookMs = 0;
   #live = new Map<string, { status: 'ok' | 'failed'; record: LiveRecord; started: Mark | null; ended: Mark | null }>();
   #completions = new Map<string, number>();
@@ -719,7 +776,12 @@ class Attempt {
 
     try {
       await this.#upload(0);
-      await this.#poll();
+      const poll = new TakePoll(host, ctx.deps.clock);
+      try {
+        await this.#poll(poll);
+      } finally {
+        poll.stop();
+      }
     } catch (error) {
       // FR-045: when the capture ended the take, its record names the failure, whatever the engine ran into after it.
       if (!(error instanceof StopRequested) && !isHostEnd(error) && ctx.capture.status().state === 'failed') {
@@ -824,9 +886,8 @@ class Attempt {
    * in file order. A must-complete one holds back every later one and the next piece until it has succeeded. Only two
    * things wait for a concurrent one: a presentation reset, which would cancel it, and the end of the take.
    */
-  async #poll(): Promise<void> {
+  async #poll(poll: TakePoll): Promise<void> {
     const ctx = this.#ctx;
-    const { host } = this.#session;
     const take = this.#take;
     if (take === null) throw new EngineError('invariant', 'the take poll runs only during a take');
     const cs = take.contentStartSample;
@@ -842,11 +903,9 @@ class Attempt {
 
     for (;;) {
       this.#checkStop();
-      const lookMs = ctx.deps.clock.now();
-      const stats = await host.stats();
-      const loop = Number(stats.samples);
+      const { loop, atMs } = await poll.next();
       this.#lastLoop = loop;
-      this.#lastLookMs = ctx.deps.clock.now();
+      this.#lastLookMs = atMs;
       this.#observeStarts(cs);
       this.#checkStop();
       if (ctx.capture.status().state === 'failed') throw new CaptureEnded();
@@ -887,7 +946,6 @@ class Attempt {
         else concurrent.add(issued);
       }
       if (blocking === null && concurrent.size === 0 && next >= lives.length && loop >= end) return;
-      await waitUntil(ctx.deps.clock, lookMs + POLL_MS);
     }
   }
 

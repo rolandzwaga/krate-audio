@@ -112,8 +112,6 @@ export async function resolveStartValues(host: HostAdapter, seg: CompiledSegment
     }
     if (steps.length > 0) await host.captureState();
 
-    const clearedBy = clearingActionOf(seg, first, openingJ, loadsBefore.at(-1));
-
     // 3 and 4. The reads.
     const lastChange = new Map<string, number>();
     for (let i = first; i < end; i++) {
@@ -128,7 +126,9 @@ export async function resolveStartValues(host: HostAdapter, seg: CompiledSegment
       } else {
         const { value, valueString } = await read(parameter);
         before.set(i, { value, valueString, source: 'read_stopped' });
-        if (t.fromAtRunTime === true) starts.push({ transitionIndex: i, parameter, clearedBy, value, valueString });
+        if (t.fromAtRunTime === true) {
+          starts.push({ transitionIndex: i, parameter, clearedBy: clearingActionOf(seg, t.path), value, valueString });
+        }
       }
       lastChange.set(parameter, i);
       if (i === first && t.kind === 'immediate') {
@@ -142,20 +142,10 @@ export async function resolveStartValues(host: HostAdapter, seg: CompiledSegment
 }
 
 /**
- * The action that cleared the span starting at transition `first` (FR-022's `clearedBy`). The compiled segment does not
- * carry which parameters are automatable, so the clearing set is recognised from the span boundary: an instant set at
- * a boundary with no live load since the previous transition can only be the non-automatable set that opened it; at
- * the segment's first transition it is when the entry clears nothing (no preset, no parameters), since a run-time
- * start in that span needs a clear. Otherwise the latest live load before the span, else the entry.
+ * FR-022's `clearedBy` of the run-time start at `path`: the last action before it that cleared the known values, or
+ * 'entry' when none did.
  */
-function clearingActionOf(
-  seg: CompiledSegment, first: number, openingJ: number, lastLoad: { readonly j: number; readonly path: string } | undefined,
-): string {
-  const opening = seg.transitions[first];
-  const previous = first > 0 ? seg.transitions[first - 1] : undefined;
-  const previousJ = previous === undefined ? -1 : actionIndex(previous.path);
-  const loadSincePrevious = lastLoad !== undefined && lastLoad.j > previousJ && lastLoad.j < openingJ;
-  const entryClearsNothing = seg.entry.presetId === undefined && seg.entry.parameters.length === 0;
-  if (opening?.kind === 'immediate' && !loadSincePrevious && (first > 0 || entryClearsNothing)) return opening.path;
-  return lastLoad?.path ?? 'entry';
+export function clearingActionOf(seg: CompiledSegment, path: string): string {
+  const j = actionIndex(path);
+  return seg.clears.findLast((c) => actionIndex(c) < j) ?? 'entry';
 }

@@ -19,7 +19,7 @@ import { RUN_USAGE } from '../../src/cli/usage.ts';
 import { systemClock } from '../../src/host/clock.ts';
 import type { LoggedFinding } from '../../src/engine/execution-log.ts';
 import type { DryRunOutline } from '../../src/engine/index.ts';
-import { parseRunEvent, readRunRecord } from '../../src/engine/jobs.ts';
+import { lockHeldLine, parseRunEvent, readLockState, readRunRecord } from '../../src/engine/jobs.ts';
 import type { RunEvent, RunRecord } from '../../src/engine/jobs.ts';
 import { DEMO_FILES_DIR } from '../helpers/demo-files.ts';
 import { buildEngineProject } from '../helpers/engine-project.ts';
@@ -87,7 +87,7 @@ describe('usage and help (FR-061, SC-015)', () => {
   });
 });
 
-describe('refusals before any lock, host or write (FR-009, FR-062, FR-077, SC-015)', () => {
+describe('refusals before any host or write (FR-009, FR-053, FR-062, FR-077, SC-011, SC-015)', () => {
   const temp = useTempDir('krate-demo-p10-run-cli-');
 
   interface Rig {
@@ -121,6 +121,29 @@ describe('refusals before any lock, host or write (FR-009, FR-062, FR-077, SC-01
     expect(listTree(temp.path)).toEqual(before);
     expect(fs.existsSync(path.join(r.project.dir, 'execution', 'run.lock'))).toBe(false);
   };
+
+  it('SC-011 live lock refuses run: the test process pid -> exit 6, lock_held with the path and pid, nothing written',
+    async () => {
+      const r = await rig(TEST_RUN_CONFIGURATION);
+      const lockFile = path.join(r.project.dir, 'execution', 'run.lock');
+      fs.mkdirSync(path.dirname(lockFile), { recursive: true });
+      fs.writeFileSync(lockFile, `${JSON.stringify({ schemaVersion: 1, runId: '20261219T100000Z-a1b2', pid: process.pid,
+        startedAt: '2026-12-19T10:00:00.000Z', commandLine: ['krate-demo', 'run', r.project.dir] }, null, 2)}\n`);
+      const state = await readLockState(r.project.dir);
+      if (state.kind !== 'live') throw new Error(`expected a live lock, read ${state.kind}`);
+      const before = listTree(temp.path);
+
+      const result = await r.run([r.project.dir, '--host', r.project.hostExe]);
+      expect(result.code).toBe(6);
+      expect(result.stdout).toBe('');
+      expect(result.stderr).toBe(`${lockHeldLine('run', state)}\n`);
+      expect(result.stderr).toContain('precondition_failed: lock_held');
+      expect(result.stderr).toContain(lockFile);
+      expect(result.stderr).toContain(`pid ${String(process.pid)}`);
+      expect(r.host.spawns).toHaveLength(0);
+      expect(r.capture.calls).toHaveLength(0);
+      expect(listTree(temp.path)).toEqual(before);
+    });
 
   it('--dry-run --resume and --resume --segment x exit 2', async () => {
     const r = await rig(TEST_RUN_CONFIGURATION);

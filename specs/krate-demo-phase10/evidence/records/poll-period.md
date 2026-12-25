@@ -22,3 +22,41 @@ around an upload may be the upload of a later piece inside a take. The gaps over
 the first look and after the last one (post-roll, slates) are in the same span of the log.
 
 No live action of run 5 failed for lateness (bar: 50 ms).
+
+## After the second fix (2026-12-25): questions that do not wait for the last answer
+
+In run 5 the poll waited for each answer before it asked again, so a slow answer delayed the next question. The poll now
+asks every 5 ms whatever is still to come (`TakePoll`, `src/engine/segment.ts`).
+
+Measured on the real `krate_demo_host.exe` with the fixture plugin (48 kHz, block 256, realtime, no editor and no
+recorder), with a throwaway script that asks through the repo's `openHostSession`, `stats` and `waitUntil` in both ways,
+50 s each, twice, in turn:
+
+| Poll | Time between two questions | Gaps | p99 | Longest | Over 10 ms |
+|---|---|---|---|---|---|
+| Waits for the answer (run 5) | first run | 9943 | 5.37 ms | 27.30 ms | 10 |
+| Waits for the answer (run 5) | second run | 9965 | 5.27 ms | 13.07 ms | 5 |
+| Does not wait | first run | 9980 | 5.22 ms | 6.07 ms | 0 |
+| Does not wait | second run | 9980 | 5.22 ms | 6.32 ms | 0 |
+
+An answer of the host can still be late: between two answers the longest times were 16.05 and 14.95 ms, with 10 and 13
+over 10 ms. Not measured: the period in a real take, with the editor and the recorder. That is lane C10, run 6.
+
+## In real takes, after the second fix (2026-12-25)
+
+`poll-times.mjs` times each question of the take poll from outside the app, by its call stack, so the capture's own
+polls are told apart. One run each of the two reference projects, editor open, recorder running, before lane C10 run 6:
+
+| Project | Takes | Gaps | Median | Over 10 ms | Longest |
+|---|---|---|---|---|---|
+| Fixture | 3 | 2981 | 5.0 ms | 1 | 15.91 ms |
+| Profundum | 3 | 4359 | 5.0 ms | 8 | 16.51 ms |
+
+What runs in such a gap: one more `the_mass` take under Node's CPU profiler had 4 gaps over 9 ms in 1338 questions
+(9.5, 9.6, 11.5 and 14.3 ms). In the 14.3 ms one Node's garbage collector ran for 11.4 ms. In the other three no
+JavaScript ran and the profiler itself got no sample for 6 to 11 ms: Windows did not run the thread. No code of the app
+was on the stack in any of the four, and no message was sent in them.
+
+So a poll every 5 ms gives a median of 5 ms and does not guarantee that no gap passes 10 ms. FR-025 says "at least every
+10 ms". That limit is not changed here: it is the user's ruling. Lane C10 from run 6 on writes the reading of every take
+to `lane-c10/poll-period.json`.
