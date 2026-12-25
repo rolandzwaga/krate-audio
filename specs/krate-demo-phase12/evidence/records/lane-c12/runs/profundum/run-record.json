@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "runId": "20261225T133459Z-0aee",
+  "pid": 55536,
+  "mode": "full",
+  "segmentIds": [
+    "editor_tour"
+  ],
+  "commandLine": [
+    "krate-demo",
+    "run",
+    "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum",
+    "--host",
+    "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe"
+  ],
+  "state": "completed",
+  "category": null,
+  "reason": null,
+  "startedAt": "2026-12-25T13:34:59.441Z",
+  "endedAt": "2026-12-25T13:35:50.763Z",
+  "demoSha256": "ec81ad9371a352a95ddc656a7509b916a085e0e674aa1c822ce502aa3602e183",
+  "runConfigurationSha256": "a9d31a6b81a7e7a6b6a8ca240b3aadaec4d383a9d32df4a4cbbcadd9f6dcdde8",
+  "segments": [
+    {
+      "id": "editor_tour",
+      "index": 0,
+      "outcome": "completed",
+      "category": null,
+      "reason": null,
+      "attempts": [
+        {
+          "attemptId": "20261225T133459Z-0aee-0-1",
+          "attempt": 1,
+          "dir": "execution/segments/editor_tour/attempts/20261225T133459Z-0aee-0-1",
+          "outcome": "completed",
+          "category": null,
+          "reason": null,
+          "countsAsRetry": false,
+          "hostSessionNumber": 1,
+          "logPath": "execution/segments/editor_tour/attempts/20261225T133459Z-0aee-0-1/execution-log.json"
+        }
+      ]
+    }
+  ],
+  "hostSessions": [
+    {
+      "number": 1,
+      "recordDir": "execution/runs/20261225T133459Z-0aee/host-sessions/1/record",
+      "endedAt": "2026-12-25T13:35:50.757Z",
+      "record": {
+        "schemaVersion": 1,
+        "hostExe": "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+        "hostSha256": "7a0edee6b1b1156771ffaafbce155e4a0ecbb23096f36791aaf710df6e65cecc",
+        "modulePath": "F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3",
+        "protocol": 1,
+        "startedAt": "2026-12-25T13:35:00.639Z",
+        "endedAt": "2026-12-25T13:35:50.757Z",
+        "outcome": "stopped",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "ok": true,
+        "failures": [],
+        "hostLog": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum\\execution\\runs\\20261225T133459Z-0aee\\host-sessions\\1\\work\\host-log.jsonl",
+        "protocolLog": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum\\execution\\runs\\20261225T133459Z-0aee\\host-sessions\\1\\work\\protocol.jsonl",
+        "runs": [
+          {
+            "wavPath": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum\\execution\\segments\\editor_tour\\attempts\\20261225T133459Z-0aee-0-1\\plugin-audio.wav",
+            "frames": 1033728
+          }
+        ],
+        "lastStats": {
+          "blocks": 4038,
+          "droppedLogRecords": 0,
+          "lastBlock": {
+            "index": 4037,
+            "projectTimeSamples": 1033472
+          },
+          "lastLatenessNs": "407434",
+          "lateBlocks": 0,
+          "latencySamples": 70,
+          "maxLatenessNs": "3208567",
+          "mirrorOverflows": 0,
+          "processing": false,
+          "run": 1,
+          "samples": 1033728,
+          "wavFrames": 1033728,
+          "wavRingOverflows": 0
+        },
+        "lastPanicReleased": [],
+        "seeds": [
+          {
+            "relativePath": "Krate Audio/Profundum/update_state.json",
+            "sha256Before": "ff08f12620f43c6e8a5c603d84629648cb15c084cd6ff3945210483e27af1286",
+            "sha256After": "ff08f12620f43c6e8a5c603d84629648cb15c084cd6ff3945210483e27af1286"
+          }
+        ],
+        "wavMayBeTruncated": false,
+        "sessionStartEpochSeconds": 1798205700
+      },
+      "cleanup": {
+        "scheduleCleared": {
+          "result": "ok",
+          "at": "2026-12-25T13:35:50.336Z",
+          "detail": "dropped 0 entries (2 ms)"
+        },
+        "notesReleased": {
+          "result": "ok",
+          "at": "2026-12-25T13:35:50.336Z",
+          "detail": "released 0 notes (2 ms)"
+        },
+        "captureStopped": {
+          "result": "ok",
+          "at": "2026-12-25T13:35:50.337Z",
+          "detail": "no take in progress (completed) (0 ms)"
+        },
+        "processStopped": {
+          "result": "ok",
+          "at": "2026-12-25T13:35:50.338Z",
+          "detail": "the loop was not running (2 ms)"
+        },
+        "editorClosed": {
+          "result": "ok",
+          "at": "2026-12-25T13:35:50.338Z",
+          "detail": "the editor was not open (0 ms)"
+        },
+        "stateReset": {
+          "result": "ok",
+          "at": "2026-12-25T13:35:50.660Z",
+          "detail": "reset verified against the baseline (321 ms)"
+        },
+        "presentationReset": "not_applicable"
+      }
+    }
+  ],
+  "forgotten": [],
+  "findings": [],
+  "warnings": [
+    {
+      "name": "notifications_not_suppressed",
+      "message": "notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+      "segmentId": null
+    },
+    {
+      "name": "notifications_not_suppressed",
+      "message": "notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+      "segmentId": "editor_tour"
+    }
+  ],
+  "exitCode": 0
+}

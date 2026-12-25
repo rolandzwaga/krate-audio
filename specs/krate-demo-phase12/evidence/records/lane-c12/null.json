@@ -1,0 +1,92 @@
+{
+  "script": "specs/krate-demo-phase12/evidence/null.mjs",
+  "startedAt": "2026-12-25T13:37:56.951Z",
+  "barDb": -80,
+  "floorDbfs": -60,
+  "form": "20*log10(rms(a - b) / rms(a)) per channel over a's content, aligned at contentStartSample; worst channel",
+  "comparisons": [
+    {
+      "sc": "SC-025",
+      "project": "profundum",
+      "segmentId": "editor_tour",
+      "a": "profundum-plain",
+      "b": "profundum",
+      "pass": true,
+      "reason": null,
+      "frames": 768000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -16.330557177386197,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -16.492928374399355,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    },
+    {
+      "sc": "SC-026",
+      "project": "fixture",
+      "segmentId": "editor_tour",
+      "a": "fixture-plain",
+      "b": "fixture",
+      "pass": true,
+      "reason": null,
+      "frames": 840000,
+      "alignment": {
+        "a": 144000,
+        "b": 144000
+      },
+      "channels": [
+        {
+          "channel": 0,
+          "rmsADbfs": -29.276968981665846,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        },
+        {
+          "channel": 1,
+          "rmsADbfs": -29.276968981665846,
+          "nullDb": null,
+          "exactNull": true,
+          "pass": true,
+          "refused": null
+        }
+      ],
+      "worstNullDb": null
+    }
+  ],
+  "summary": {
+    "SC-025 profundum": {
+      "pass": true,
+      "comparisons": 1,
+      "passed": 1,
+      "problems": []
+    },
+    "SC-026 fixture": {
+      "pass": true,
+      "comparisons": 1,
+      "passed": 1,
+      "problems": []
+    }
+  },
+  "pass": true,
+  "finishedAt": "2026-12-25T13:37:57.422Z",
+  "lastLine": "null: PASS 2/2 comparisons"
+}

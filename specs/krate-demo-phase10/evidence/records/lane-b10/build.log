@@ -34,20 +34,20 @@ MSBuild version 17.14.60+43b635718 for .NET Framework
 MSBuild version 17.14.60+43b635718 for .NET Framework
 
   Checking File Globs
-  PFFFT.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\pffft.lib
-  hwy.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\hwy.lib
   base.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\base.lib
+  hwy.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\hwy.lib
   pluginterfaces.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\pluginterfaces.lib
-  vstgui.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui.lib
+  PFFFT.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\pffft.lib
   KrateDSP.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\KrateDSP.lib
   sdk_common.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_common.lib
-  vstgui_uidescription.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_uidescription.lib
-  sdk_hosting.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_hosting.lib
   sdk.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk.lib
   krate_presentation_vst3.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_presentation_vst3.lib
-  vstgui_support.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_support.lib
+  vstgui.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui.lib
+  sdk_hosting.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_hosting.lib
+  vstgui_uidescription.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_uidescription.lib
   moduleinfotool.vcxproj -> F:\projects\iterum\build\krate-demo-probes\bin\Release\moduleinfotool.exe
   KratePluginsShared.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\KratePluginsShared.lib
+  vstgui_support.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_support.lib
   krate_demo_fixture_core.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_demo_fixture_core.lib
   Generating ../../../VST3/Release/KrateDemoFixture.vst3/Contents/Resources/editor.uidesc
   [SMTG] Copied F:/projects/iterum/apps/krate-demo/fixture-plugin/resources/editor.uidesc to F:/projects/iterum/build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/Resources/editor.uidesc
@@ -68,14 +68,14 @@ MSBuild version 17.14.60+43b635718 for .NET Framework
   pluginterfaces.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\pluginterfaces.lib
   base.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\base.lib
   vstgui.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui.lib
+  vstgui_uidescription.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_uidescription.lib
   sdk_common.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_common.lib
   sdk.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk.lib
-  vstgui_uidescription.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_uidescription.lib
   sdk_hosting.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_hosting.lib
-  vstgui_support.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_support.lib
-  moduleinfotool.vcxproj -> F:\projects\iterum\build\krate-demo-probes\bin\Release\moduleinfotool.exe
   krate_presentation_vst3.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_presentation_vst3.lib
   KratePluginsShared.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\KratePluginsShared.lib
+  vstgui_support.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_support.lib
+  moduleinfotool.vcxproj -> F:\projects\iterum\build\krate-demo-probes\bin\Release\moduleinfotool.exe
   krate_demo_fixture_core.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_demo_fixture_core.lib
   Generating ../../../VST3/Release/KrateDemoFixture.vst3/Contents/Resources/editor.uidesc
   [SMTG] Copied F:/projects/iterum/apps/krate-demo/fixture-plugin/resources/editor.uidesc to F:/projects/iterum/build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/Resources/editor.uidesc

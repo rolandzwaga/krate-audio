@@ -1,0 +1,6 @@
+Filters: "KrateDemoHost_PresentationRealtimeBound"
+Randomness seeded to: 967834424
+P12-PRESENTATION-REALTIME-RESULT {"bars":{"lastBlockLatenessNs":50000000,"maxLatenessNs":50000000,"medianLatenessNs":1000000,"p99LatenessNs":20000000},"blocks":2000,"case":"KrateDemoHost_PresentationRealtimeBound","droppedLogRecords":0,"lastBlockLatenessNs":189934,"maxLatenessNs":12954800,"medianLatenessNs":962617,"operations":200,"p99LatenessNs":4631267,"skippedBlocks":0}
+===============================================================================
+All tests passed (1268 assertions in 1 test case)
+

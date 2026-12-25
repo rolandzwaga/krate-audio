@@ -1,0 +1,1470 @@
+{
+  "script": "specs/krate-demo-phase12/evidence/lane-c12.mjs",
+  "startedAt": "2026-12-25T13:34:24.059Z",
+  "head": "83848c33950b056ea7da9bba75c17f870a5b5670",
+  "phaseBase": "0573715300ca3a8a58e2acccf11f3d4ab594c1d4",
+  "binaries": {
+    "krateDemoHost": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+      "sha256": "7a0edee6b1b1156771ffaafbce155e4a0ecbb23096f36791aaf710df6e65cecc"
+    },
+    "krateDemoHostTests": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe",
+      "sha256": "84f6d7672912f682a26551252f192c097400143f52c11790a8c22e127682a12d"
+    },
+    "fixture": {
+      "path": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/x86_64-win/KrateDemoFixture.vst3",
+      "sha256": "a7d907bea325b6de4e9e1af1017ae82e0c51c90faf27a43f1e5e3bcc681bae8f"
+    },
+    "krateDemoFixtureTests": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_fixture_tests.exe",
+      "sha256": "7e990063198467181089097bf408acb4af90aaef77c3c343260968d62f0d78ad"
+    },
+    "profundum": {
+      "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
+      "sha256": "385c35dd68affac6ff7f88bd89ad3abc19674acee85b148a4c9a3306dfdf500d"
+    }
+  },
+  "offBundle": {
+    "path": "build/windows-x64-release/VST3/Release/Profundum.vst3",
+    "module": "build/windows-x64-release/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
+    "size": 5229056,
+    "time": "2026-12-25T12:01:18.638Z",
+    "sha256": "89e4cf4b62e789d09bb11b9011a4f56cf7d4c40406efe15545febd2fb93017d0"
+  },
+  "abortSignal": "/segments/0/actions/4",
+  "commands": [
+    {
+      "label": "profundum-init",
+      "command": "node.exe src/cli/main.ts init F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum --module F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/profundum-init.log",
+      "timedOut": false,
+      "tail": [
+        "initialised F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum for F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3"
+      ]
+    },
+    {
+      "label": "profundum-metadata",
+      "command": "node.exe src/cli/main.ts metadata F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe --sidecar F:\\projects\\iterum\\plugins\\profundum\\demo\\metadata.json",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/profundum-metadata.log",
+      "timedOut": false,
+      "tail": [
+        "plugin: Profundum (Krate Audio) class 94C64960F7E844BEB439A0F395AF84C9 version 1.1.3.1",
+        "parameters: 91 (continuous 62, discrete 1, boolean 0, enumerated 28)",
+        "hidden, left out: ParamID 4 \"Pitch Bend\", ParamID 5 \"Sustain Pedal\", ParamID 6 \"Mod Wheel\", ParamID 7 \"Channel Pressure\"",
+        "pages 5, features 15, presets 73, hints 10, patterns 3",
+        "work directory: F:\\tmp\\krate-demo-phase12\\lane-c12\\tmp\\krate-demo-metadata-jbR6mR"
+      ]
+    },
+    {
+      "label": "profundum-export-pack",
+      "command": "node.exe src/cli/main.ts export-pack F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum --out F:\\tmp\\krate-demo-phase12\\lane-c12\\packs\\profundum",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/profundum-export-pack.log",
+      "timedOut": false,
+      "tail": [
+        "file examples/action-presentation-select.json bytes=1399 characters=1399 sha256=254489e5d98fa2731295711b87dbcd5504e555a3a7bbf2fc8a2b2fee87dddd48",
+        "file examples/action-presentation-show_tooltip.json bytes=1078 characters=1078 sha256=075441f9ee0419ccc6700fba24e2ebb41d2a031f3b2526fb0a7d7ad16dcb5e34",
+        "file examples/action-select_page.json bytes=1391 characters=1391 sha256=6f207e8d2db4dff13a02ddec45f215ec29f4275fd63f8a54aeb6ef29aa07438e",
+        "file examples/action-set_parameter.json bytes=1279 characters=1279 sha256=06926334286a47cd671eeb6e204eb3d68bed6452b4cf763020592a5b33638ba1",
+        "file examples/action-sweep_parameter.json bytes=1394 characters=1394 sha256=f9718fc94a19a8bdbec16574dab019b33bb85b598f6fcc48cf2e62b7dfcacf89",
+        "file examples/action-wait.json bytes=1352 characters=1352 sha256=f0733d062f37ae1cb4708203aa342d2676be1cea28c7e488e2d6dbb8126b41eb",
+        "file examples/walkthrough-presentation.json bytes=8316 characters=8316 sha256=e0fc43704ed909b5e3b22cddbb51151220e35ec04da23447c43ecd564d2117e8",
+        "file examples/walkthrough.json bytes=6165 characters=6165 sha256=4d76d80a54b4dee3eeb9fc6a56237d4174349ac6912759d9e141db9651b7eeb1",
+        "total files=25 bytes=511753 characters=511729",
+        "catalog.json with elements bytes=332569 characters=332545, without elements bytes=222574 characters=222574",
+        "snapshot sha256=c5899b08eb7af763776023b7d04852a7e6ea2f20962ee2eb98b4fd39fd845fe9",
+        "plugin profundum 1.1.3.1"
+      ]
+    },
+    {
+      "label": "fixture-init",
+      "command": "node.exe src/cli/main.ts init F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture --module F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\KrateDemoFixture.vst3",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/fixture-init.log",
+      "timedOut": false,
+      "tail": [
+        "initialised F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture for F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\KrateDemoFixture.vst3"
+      ]
+    },
+    {
+      "label": "fixture-metadata",
+      "command": "node.exe src/cli/main.ts metadata F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe --sidecar F:\\projects\\iterum\\apps\\krate-demo\\tests\\fixtures\\metadata\\fixture-sidecar.json",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/fixture-metadata.log",
+      "timedOut": false,
+      "tail": [
+        "plugin: KrateDemoFixture (Krate Audio) class E6E4FE57C136AA06A827A45704697E0B version 0.1.0",
+        "parameters: 2 (continuous 1, discrete 0, boolean 1, enumerated 0)",
+        "hidden, left out: none",
+        "pages 2, features 1, presets 0, hints 0, patterns 3",
+        "work directory: F:\\tmp\\krate-demo-phase12\\lane-c12\\tmp\\krate-demo-metadata-3NLosb"
+      ]
+    },
+    {
+      "label": "cli-fixture-get_presentation_schema",
+      "command": "node.exe src/cli/main.ts presentation get_presentation_schema F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/cli-fixture-get_presentation_schema.log",
+      "timedOut": false,
+      "tail": [
+        "{\"answer\":{\"actionTypes\":[\"select\",\"open\",\"close\",\"expand\",\"collapse\",\"highlight\",\"clear_highlight\",\"show_tooltip\",\"hide_tooltip\",\"scroll_to\"],\"apiVersion\":{\"major\":1,\"minor\":0},\"capabilities\":[\"tab_selection\",\"popup_control\",\"panel_expansion\",\"highlighting\",\"tooltip_control\",\"scroll_to_element\",\"state_inspection\",\"state_restoration\",\"async_completion\",\"event_notifications\"],\"elements\":[{\"actions\""
+      ]
+    },
+    {
+      "label": "cli-fixture-get_presentation_state",
+      "command": "node.exe src/cli/main.ts presentation get_presentation_state F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/cli-fixture-get_presentation_state.log",
+      "timedOut": false,
+      "tail": [
+        "{\"answer\":{\"apiVersion\":{\"major\":1,\"minor\":0},\"schemaGeneration\":1,\"schemaRevision\":2,\"state\":{\"elements\":{\"about.notes_region\":{\"available\":false,\"visible\":false},\"about.scroll_area\":{\"available\":false,\"scrollFraction\":{\"horizontal\":0,\"vertical\":0},\"visible\":false},\"controls.gain_control\":{\"available\":true,\"visible\":true},\"controls.gain_control.tooltip\":{\"available\":true,\"tooltipVisible\":false,\"v"
+      ]
+    },
+    {
+      "label": "cli-fixture-get_presentation_capabilities",
+      "command": "node.exe src/cli/main.ts presentation get_presentation_capabilities F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/cli-fixture-get_presentation_capabilities.log",
+      "timedOut": false,
+      "tail": [
+        "{\"answer\":{\"apiVersion\":{\"major\":1,\"minor\":0},\"capabilities\":[\"tab_selection\",\"popup_control\",\"panel_expansion\",\"highlighting\",\"tooltip_control\",\"scroll_to_element\",\"state_inspection\",\"state_restoration\",\"async_completion\",\"event_notifications\"],\"editorIndependentOperations\":[\"negotiate_presentation_version\",\"get_presentation_capabilities\",\"get_lifecycle_status\",\"get_presentation_schema\",\"get_oper"
+      ]
+    },
+    {
+      "label": "cli-fixture-perform_presentation_action",
+      "command": "node.exe src/cli/main.ts presentation perform_presentation_action F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe --element controls.mode_popup --action open",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/cli-fixture-perform_presentation_action.log",
+      "timedOut": false,
+      "tail": [
+        "{\"answer\":{\"apiVersion\":{\"major\":1,\"minor\":0},\"operationId\":1,\"status\":\"accepted\"},\"before\":[],\"operation\":\"perform_presentation_action\",\"record\":{\"action\":\"open\",\"apiVersion\":{\"major\":1,\"minor\":0},\"elementId\":\"controls.mode_popup\",\"operation\":\"perform_presentation_action\",\"operationId\":1,\"status\":\"completed\"},\"schemaVersion\":1}"
+      ]
+    },
+    {
+      "label": "cli-fixture-set_presentation_state",
+      "command": "node.exe src/cli/main.ts presentation set_presentation_state F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe --change main.about_tab:selected=true",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/cli-fixture-set_presentation_state.log",
+      "timedOut": false,
+      "tail": [
+        "{\"answer\":{\"apiVersion\":{\"major\":1,\"minor\":0},\"operationId\":1,\"status\":\"accepted\"},\"before\":[],\"operation\":\"set_presentation_state\",\"record\":{\"apiVersion\":{\"major\":1,\"minor\":0},\"operation\":\"set_presentation_state\",\"operationId\":1,\"results\":[{\"elementId\":\"main.about_tab\",\"outcome\":\"applied\",\"property\":\"selected\"}],\"status\":\"completed\"},\"schemaVersion\":1}"
+      ]
+    },
+    {
+      "label": "cli-fixture-wait_for_presentation_operation",
+      "command": "node.exe src/cli/main.ts presentation wait_for_presentation_operation F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe --before perform_presentation_action:main.about_tab:select",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/cli-fixture-wait_for_presentation_operation.log",
+      "timedOut": false,
+      "tail": [
+        "{\"answer\":{\"action\":\"select\",\"apiVersion\":{\"major\":1,\"minor\":0},\"elementId\":\"main.about_tab\",\"operation\":\"perform_presentation_action\",\"operationId\":1,\"status\":\"completed\"},\"before\":[{\"answer\":{\"apiVersion\":{\"major\":1,\"minor\":0},\"operationId\":1,\"status\":\"accepted\"},\"step\":\"perform_presentation_action:main.about_tab:select\"}],\"operation\":\"wait_for_presentation_operation\",\"record\":{\"action\":\"select\""
+      ]
+    },
+    {
+      "label": "cli-fixture-clear_all_highlights",
+      "command": "node.exe src/cli/main.ts presentation clear_all_highlights F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe --before perform_presentation_action:controls.gain_control:highlight",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/cli-fixture-clear_all_highlights.log",
+      "timedOut": false,
+      "tail": [
+        "{\"answer\":{\"apiVersion\":{\"major\":1,\"minor\":0},\"operationId\":2,\"status\":\"accepted\"},\"before\":[{\"answer\":{\"apiVersion\":{\"major\":1,\"minor\":0},\"operationId\":1,\"status\":\"accepted\"},\"record\":{\"action\":\"highlight\",\"apiVersion\":{\"major\":1,\"minor\":0},\"elementId\":\"controls.gain_control\",\"operation\":\"perform_presentation_action\",\"operationId\":1,\"status\":\"completed\"},\"step\":\"perform_presentation_action:contro"
+      ]
+    },
+    {
+      "label": "cli-fixture-reset_presentation_state",
+      "command": "node.exe src/cli/main.ts presentation reset_presentation_state F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe --before perform_presentation_action:main.about_tab:select",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/cli-fixture-reset_presentation_state.log",
+      "timedOut": false,
+      "tail": [
+        "{\"answer\":{\"apiVersion\":{\"major\":1,\"minor\":0},\"operationId\":2,\"status\":\"accepted\"},\"before\":[{\"answer\":{\"apiVersion\":{\"major\":1,\"minor\":0},\"operationId\":1,\"status\":\"accepted\"},\"record\":{\"action\":\"select\",\"apiVersion\":{\"major\":1,\"minor\":0},\"elementId\":\"main.about_tab\",\"operation\":\"perform_presentation_action\",\"operationId\":1,\"status\":\"completed\"},\"step\":\"perform_presentation_action:main.about_tab:s"
+      ]
+    },
+    {
+      "label": "cli-profundum-get_presentation_schema",
+      "command": "node.exe src/cli/main.ts presentation get_presentation_schema F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/cli-profundum-get_presentation_schema.log",
+      "timedOut": false,
+      "tail": [
+        "{\"answer\":{\"actionTypes\":[\"select\",\"open\",\"close\",\"highlight\",\"clear_highlight\",\"show_tooltip\",\"hide_tooltip\"],\"apiVersion\":{\"major\":1,\"minor\":0},\"capabilities\":[\"tab_selection\",\"popup_control\",\"highlighting\",\"tooltip_control\",\"state_inspection\",\"state_restoration\",\"async_completion\",\"event_notifications\"],\"elements\":[{\"actions\":[\"select\",\"highlight\",\"clear_highlight\"],\"default\":{\"selected\":true},"
+      ]
+    },
+    {
+      "label": "cli-profundum-get_presentation_state",
+      "command": "node.exe src/cli/main.ts presentation get_presentation_state F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/cli-profundum-get_presentation_state.log",
+      "timedOut": false,
+      "tail": [
+        "{\"answer\":{\"apiVersion\":{\"major\":1,\"minor\":0},\"schemaGeneration\":1,\"schemaRevision\":1,\"state\":{\"elements\":{\"advanced.tab_switch\":{\"available\":false,\"visible\":false},\"advanced.tab_switch.tooltip\":{\"available\":false,\"tooltipVisible\":false,\"visible\":false},\"bass_morph.compare\":{\"available\":true,\"visible\":true},\"bass_morph.compare.tooltip\":{\"available\":true,\"tooltipVisible\":false,\"visible\":true},\"bass"
+      ]
+    },
+    {
+      "label": "cli-profundum-get_presentation_capabilities",
+      "command": "node.exe src/cli/main.ts presentation get_presentation_capabilities F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/cli-profundum-get_presentation_capabilities.log",
+      "timedOut": false,
+      "tail": [
+        "{\"answer\":{\"apiVersion\":{\"major\":1,\"minor\":0},\"capabilities\":[\"tab_selection\",\"popup_control\",\"highlighting\",\"tooltip_control\",\"state_inspection\",\"state_restoration\",\"async_completion\",\"event_notifications\"],\"editorIndependentOperations\":[\"negotiate_presentation_version\",\"get_presentation_capabilities\",\"get_lifecycle_status\",\"get_presentation_schema\",\"get_operation_status\",\"cancel_operation\"],\"hig"
+      ]
+    },
+    {
+      "label": "cli-profundum-perform_presentation_action",
+      "command": "node.exe src/cli/main.ts presentation perform_presentation_action F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe --element the_anchor.anchor_waveform --action open",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/cli-profundum-perform_presentation_action.log",
+      "timedOut": false,
+      "tail": [
+        "{\"answer\":{\"apiVersion\":{\"major\":1,\"minor\":0},\"operationId\":1,\"status\":\"pending\"},\"before\":[],\"operation\":\"perform_presentation_action\",\"record\":{\"action\":\"open\",\"apiVersion\":{\"major\":1,\"minor\":0},\"elementId\":\"the_anchor.anchor_waveform\",\"operation\":\"perform_presentation_action\",\"operationId\":1,\"status\":\"completed\"},\"schemaVersion\":1}"
+      ]
+    },
+    {
+      "label": "cli-profundum-set_presentation_state",
+      "command": "node.exe src/cli/main.ts presentation set_presentation_state F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe --change page.advanced:selected=true",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/cli-profundum-set_presentation_state.log",
+      "timedOut": false,
+      "tail": [
+        "{\"answer\":{\"apiVersion\":{\"major\":1,\"minor\":0},\"operationId\":1,\"status\":\"accepted\"},\"before\":[],\"operation\":\"set_presentation_state\",\"record\":{\"apiVersion\":{\"major\":1,\"minor\":0},\"operation\":\"set_presentation_state\",\"operationId\":1,\"results\":[{\"elementId\":\"page.advanced\",\"outcome\":\"applied\",\"property\":\"selected\"}],\"status\":\"completed\"},\"schemaVersion\":1}"
+      ]
+    },
+    {
+      "label": "cli-profundum-wait_for_presentation_operation",
+      "command": "node.exe src/cli/main.ts presentation wait_for_presentation_operation F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe --before perform_presentation_action:page.advanced:select",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/cli-profundum-wait_for_presentation_operation.log",
+      "timedOut": false,
+      "tail": [
+        "{\"answer\":{\"action\":\"select\",\"apiVersion\":{\"major\":1,\"minor\":0},\"elementId\":\"page.advanced\",\"operation\":\"perform_presentation_action\",\"operationId\":1,\"status\":\"completed\"},\"before\":[{\"answer\":{\"apiVersion\":{\"major\":1,\"minor\":0},\"operationId\":1,\"status\":\"accepted\"},\"step\":\"perform_presentation_action:page.advanced:select\"}],\"operation\":\"wait_for_presentation_operation\",\"record\":{\"action\":\"select\",\""
+      ]
+    },
+    {
+      "label": "cli-profundum-clear_all_highlights",
+      "command": "node.exe src/cli/main.ts presentation clear_all_highlights F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe --before perform_presentation_action:the_mass.core_depth:highlight",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/cli-profundum-clear_all_highlights.log",
+      "timedOut": false,
+      "tail": [
+        "{\"answer\":{\"apiVersion\":{\"major\":1,\"minor\":0},\"operationId\":2,\"status\":\"accepted\"},\"before\":[{\"answer\":{\"apiVersion\":{\"major\":1,\"minor\":0},\"operationId\":1,\"status\":\"accepted\"},\"record\":{\"action\":\"highlight\",\"apiVersion\":{\"major\":1,\"minor\":0},\"elementId\":\"the_mass.core_depth\",\"operation\":\"perform_presentation_action\",\"operationId\":1,\"status\":\"completed\"},\"step\":\"perform_presentation_action:the_mass"
+      ]
+    },
+    {
+      "label": "cli-profundum-reset_presentation_state",
+      "command": "node.exe src/cli/main.ts presentation reset_presentation_state F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe --before perform_presentation_action:page.advanced:select",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/cli-profundum-reset_presentation_state.log",
+      "timedOut": false,
+      "tail": [
+        "{\"answer\":{\"apiVersion\":{\"major\":1,\"minor\":0},\"operationId\":2,\"status\":\"accepted\"},\"before\":[{\"answer\":{\"apiVersion\":{\"major\":1,\"minor\":0},\"operationId\":1,\"status\":\"accepted\"},\"record\":{\"action\":\"select\",\"apiVersion\":{\"major\":1,\"minor\":0},\"elementId\":\"page.advanced\",\"operation\":\"perform_presentation_action\",\"operationId\":1,\"status\":\"completed\"},\"step\":\"perform_presentation_action:page.advanced:sel"
+      ]
+    },
+    {
+      "label": "cli-fixture-perform_presentation_action-unknown",
+      "command": "node.exe src/cli/main.ts presentation perform_presentation_action F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe --element lane_c12.no_such_element --action highlight",
+      "code": 1,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/cli-fixture-perform_presentation_action-unknown.log",
+      "timedOut": false,
+      "tail": [
+        "{\"answer\":{\"apiVersion\":{\"major\":1,\"minor\":0},\"error\":{\"action\":\"highlight\",\"code\":\"unknown_element\",\"elementId\":\"lane_c12.no_such_element\",\"message\":\"the element is not in the schema\"},\"operationId\":1,\"status\":\"failed\"},\"before\":[],\"operation\":\"perform_presentation_action\",\"record\":{\"action\":\"highlight\",\"apiVersion\":{\"major\":1,\"minor\":0},\"elementId\":\"lane_c12.no_such_element\",\"error\":{\"action\":\"h",
+        "krate-demo presentation: perform_presentation_action: operation 1 failed: unknown_element: the element is not in the schema"
+      ]
+    },
+    {
+      "label": "null",
+      "command": "node.exe specs/krate-demo-phase12/evidence/null.mjs",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/null.log",
+      "timedOut": false,
+      "tail": [
+        "PASS SC-025 profundum editor_tour profundum vs profundum-plain: worst exact",
+        "PASS SC-026 fixture editor_tour fixture vs fixture-plain: worst exact",
+        "record specs/krate-demo-phase12/evidence/records/lane-c12/null.json",
+        "null: PASS 2/2 comparisons"
+      ]
+    },
+    {
+      "label": "off-init",
+      "command": "node.exe src/cli/main.ts init F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\off --module F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/off-init.log",
+      "timedOut": false,
+      "tail": [
+        "initialised F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\off for F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Profundum.vst3"
+      ]
+    },
+    {
+      "label": "off-metadata",
+      "command": "node.exe src/cli/main.ts metadata F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\off --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe --sidecar F:\\projects\\iterum\\plugins\\profundum\\demo\\metadata.json",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/off-metadata.log",
+      "timedOut": false,
+      "tail": [
+        "plugin: Profundum (Krate Audio) class 94C64960F7E844BEB439A0F395AF84C9 version 1.1.3.1",
+        "parameters: 91 (continuous 62, discrete 1, boolean 0, enumerated 28)",
+        "hidden, left out: ParamID 4 \"Pitch Bend\", ParamID 5 \"Sustain Pedal\", ParamID 6 \"Mod Wheel\", ParamID 7 \"Channel Pressure\"",
+        "pages 5, features 15, presets 73, hints 10, patterns 3",
+        "the plugin has no Presentation API: the snapshot has no presentation schema",
+        "work directory: F:\\tmp\\krate-demo-phase12\\lane-c12\\tmp\\krate-demo-metadata-2nk2ql"
+      ]
+    },
+    {
+      "label": "cli-off-get_presentation_capabilities",
+      "command": "node.exe src/cli/main.ts presentation get_presentation_capabilities F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\off --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/cli-off-get_presentation_capabilities.log",
+      "timedOut": false,
+      "tail": [
+        "{\"answer\":{\"reason\":\"no_interface\",\"supported\":false},\"before\":[],\"operation\":\"get_presentation_capabilities\",\"schemaVersion\":1}"
+      ]
+    },
+    {
+      "label": "off-export-pack",
+      "command": "node.exe src/cli/main.ts export-pack F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\off --out F:\\tmp\\krate-demo-phase12\\lane-c12\\packs\\off",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/off-export-pack.log",
+      "timedOut": false,
+      "tail": [
+        "file examples/action-midi-play_events.json bytes=1691 characters=1691 sha256=bd46098274dfd7f4185a4af7ae19997fafcf636dadfae03743f853f15d30878b",
+        "file examples/action-midi-play_note.json bytes=1058 characters=1058 sha256=b91d2e850aa511a2db35efc5f07f571b81b14e72f51db0563e362080e3f6ca2d",
+        "file examples/action-midi-play_pattern.json bytes=1092 characters=1092 sha256=21e11baa30d2358cf37f19336933678e2d348e3ad34903baaa5c8af3f4f8c7b2",
+        "file examples/action-set_parameter.json bytes=1279 characters=1279 sha256=06926334286a47cd671eeb6e204eb3d68bed6452b4cf763020592a5b33638ba1",
+        "file examples/action-sweep_parameter.json bytes=1394 characters=1394 sha256=f9718fc94a19a8bdbec16574dab019b33bb85b598f6fcc48cf2e62b7dfcacf89",
+        "file examples/action-wait.json bytes=1352 characters=1352 sha256=f0733d062f37ae1cb4708203aa342d2676be1cea28c7e488e2d6dbb8126b41eb",
+        "file examples/walkthrough.json bytes=6165 characters=6165 sha256=4d76d80a54b4dee3eeb9fc6a56237d4174349ac6912759d9e141db9651b7eeb1",
+        "total files=14 bytes=379365 characters=379365",
+        "catalog.json with elements bytes=222535 characters=222535, without elements bytes=222517 characters=222517",
+        "the snapshot has no presentation schema: the pack lists no element and no presentation example",
+        "snapshot sha256=f244ecea9c897a015d4908209582b4ee151b3e46907df50bb7a3c399b57e0a6e",
+        "plugin profundum 1.1.3.1"
+      ]
+    }
+  ],
+  "errors": [],
+  "checks": [
+    {
+      "id": "sc003.hostCases",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc019.optIn",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc013.snapshot",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc013.elements",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc013.examples",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc013.sizes",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc021.fixture",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc021.profundum",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc021.unknownElement",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc025.exit",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc025.actions",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc025.mustComplete",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc025.concurrent",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc025.blocks",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc025.uiThread",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc025.noAudioThreadCall",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc025.null",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc026.exit",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc026.actions",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc026.mustComplete",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc026.concurrent",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc026.null",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc026.expanded",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc026.scroll",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc019.restored",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc027.bundle",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc027.report",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc027.catalog",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc027.plainRun",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc027.refused",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc028.popupOpen",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc028.exit",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc028.reset",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc028.notes",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "seeds",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "noHostLeft",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc025.frames",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "id": "sc026.frames",
+      "pass": true,
+      "problems": []
+    }
+  ],
+  "hostCases": [
+    {
+      "label": "KrateDemoHostWindow_PresentationEditorClosed",
+      "command": "krate_demo_host_tests.exe KrateDemoHostWindow_PresentationEditorClosed",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/KrateDemoHostWindow_PresentationEditorClosed.log",
+      "timedOut": false,
+      "tail": [
+        "Filters: \"KrateDemoHostWindow_PresentationEditorClosed\"",
+        "Randomness seeded to: 4130948419",
+        "===============================================================================",
+        "All tests passed (52 assertions in 1 test case)"
+      ],
+      "name": "KrateDemoHostWindow_PresentationEditorClosed",
+      "cases": 1
+    },
+    {
+      "label": "KrateDemoHostWindow_CloseDuringHighlight",
+      "command": "krate_demo_host_tests.exe KrateDemoHostWindow_CloseDuringHighlight",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/KrateDemoHostWindow_CloseDuringHighlight.log",
+      "timedOut": false,
+      "tail": [
+        "Filters: \"KrateDemoHostWindow_CloseDuringHighlight\"",
+        "Randomness seeded to: 1723497937",
+        "===============================================================================",
+        "All tests passed (46 assertions in 1 test case)"
+      ],
+      "name": "KrateDemoHostWindow_CloseDuringHighlight",
+      "cases": 1
+    }
+  ],
+  "optIn": [
+    {
+      "label": "presentation-fixture.test.ts",
+      "command": "node.exe node_modules/vitest/vitest.mjs run --config vitest.host.config.ts tests/host-real/presentation-fixture.test.ts --reporter=default --reporter=json --outputFile.json=F:\\tmp\\krate-demo-phase12\\lane-c12\\logs\\presentation-fixture.test.ts.json",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/presentation-fixture.test.ts.log",
+      "timedOut": false,
+      "tail": [
+        " RUN  v5.1.2 F:/projects/iterum/apps/krate-demo",
+        " ✓ tests/host-real/presentation-fixture.test.ts (1 test) 987ms",
+        "   ✓ the presentation state of the real fixture editor (opt-in) (1)",
+        "     ✓ SC-019: the engine brings back the captured tab and panel, which a reset alone does not 986ms",
+        " Test Files  1 passed (1)",
+        "      Tests  1 passed (1)",
+        "   Start at  14:34:25",
+        "   Duration  1.25s (tests 89%, import 7%, transform 3%)",
+        "JSON report written to F:/tmp/krate-demo-phase12/lane-c12/logs/presentation-fixture.test.ts.json"
+      ],
+      "name": "presentation-fixture.test.ts",
+      "numPassedTests": 1,
+      "numFailedTests": 0
+    },
+    {
+      "label": "host-real.test.ts",
+      "command": "node.exe node_modules/vitest/vitest.mjs run --config vitest.host.config.ts tests/host-real/host-real.test.ts -t spec B-13 --reporter=default --reporter=json --outputFile.json=F:\\tmp\\krate-demo-phase12\\lane-c12\\logs\\host-real.test.ts.json",
+      "code": 0,
+      "error": null,
+      "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/host-real.test.ts.log",
+      "timedOut": false,
+      "tail": [
+        " RUN  v5.1.2 F:/projects/iterum/apps/krate-demo",
+        " ✓ tests/host-real/host-real.test.ts (12 tests | 11 skipped) 717ms",
+        "   ✓ the real demo host on the fixture (opt-in) (12)",
+        "     ✓ FR-071 (spec B-13): launched hidden by spawnHost, the editor stays visible through window.focus 715ms",
+        " Test Files  1 passed (1)",
+        "      Tests  1 passed | 11 skipped (12)",
+        "   Start at  14:34:27",
+        "   Duration  993ms (tests 86%, import 11%, transform 3%, worker 1%)",
+        "JSON report written to F:/tmp/krate-demo-phase12/lane-c12/logs/host-real.test.ts.json"
+      ],
+      "name": "host-real.test.ts",
+      "numPassedTests": 1,
+      "numFailedTests": 0
+    }
+  ],
+  "examples": [
+    {
+      "name": "action-capture_marker.json",
+      "valid": true,
+      "omitted": 0,
+      "findings": []
+    },
+    {
+      "name": "action-load_preset.json",
+      "valid": true,
+      "omitted": 0,
+      "findings": []
+    },
+    {
+      "name": "action-midi-play_chord.json",
+      "valid": true,
+      "omitted": 0,
+      "findings": []
+    },
+    {
+      "name": "action-midi-play_events.json",
+      "valid": true,
+      "omitted": 0,
+      "findings": []
+    },
+    {
+      "name": "action-midi-play_note.json",
+      "valid": true,
+      "omitted": 0,
+      "findings": []
+    },
+    {
+      "name": "action-midi-play_pattern.json",
+      "valid": true,
+      "omitted": 0,
+      "findings": []
+    },
+    {
+      "name": "action-presentation-clear_all_highlights.json",
+      "valid": true,
+      "omitted": 0,
+      "findings": []
+    },
+    {
+      "name": "action-presentation-clear_highlight.json",
+      "valid": true,
+      "omitted": 0,
+      "findings": []
+    },
+    {
+      "name": "action-presentation-close.json",
+      "valid": true,
+      "omitted": 0,
+      "findings": []
+    },
+    {
+      "name": "action-presentation-hide_tooltip.json",
+      "valid": true,
+      "omitted": 0,
+      "findings": []
+    },
+    {
+      "name": "action-presentation-highlight.json",
+      "valid": true,
+      "omitted": 0,
+      "findings": []
+    },
+    {
+      "name": "action-presentation-open.json",
+      "valid": true,
+      "omitted": 0,
+      "findings": []
+    },
+    {
+      "name": "action-presentation-reset_presentation_state.json",
+      "valid": true,
+      "omitted": 0,
+      "findings": []
+    },
+    {
+      "name": "action-presentation-select.json",
+      "valid": true,
+      "omitted": 0,
+      "findings": []
+    },
+    {
+      "name": "action-presentation-show_tooltip.json",
+      "valid": true,
+      "omitted": 0,
+      "findings": []
+    },
+    {
+      "name": "action-select_page.json",
+      "valid": true,
+      "omitted": 0,
+      "findings": []
+    },
+    {
+      "name": "action-set_parameter.json",
+      "valid": true,
+      "omitted": 0,
+      "findings": []
+    },
+    {
+      "name": "action-sweep_parameter.json",
+      "valid": true,
+      "omitted": 0,
+      "findings": []
+    },
+    {
+      "name": "action-wait.json",
+      "valid": true,
+      "omitted": 0,
+      "findings": []
+    },
+    {
+      "name": "walkthrough-presentation.json",
+      "valid": true,
+      "omitted": 0,
+      "findings": []
+    },
+    {
+      "name": "walkthrough.json",
+      "valid": true,
+      "omitted": 0,
+      "findings": []
+    }
+  ],
+  "catalogSizes": {
+    "elements": 275,
+    "withElements": {
+      "bytes": 332569,
+      "characters": 332545
+    },
+    "withoutElements": {
+      "bytes": 139206,
+      "characters": 139206
+    }
+  },
+  "null": {
+    "SC-025 profundum": {
+      "pass": true,
+      "comparisons": 1,
+      "passed": 1,
+      "problems": []
+    },
+    "SC-026 fixture": {
+      "pass": true,
+      "comparisons": 1,
+      "passed": 1,
+      "problems": []
+    }
+  },
+  "cli": {
+    "fixture": [
+      {
+        "operation": "get_presentation_schema",
+        "code": 0
+      },
+      {
+        "operation": "get_presentation_state",
+        "code": 0
+      },
+      {
+        "operation": "get_presentation_capabilities",
+        "code": 0
+      },
+      {
+        "operation": "perform_presentation_action",
+        "code": 0
+      },
+      {
+        "operation": "set_presentation_state",
+        "code": 0
+      },
+      {
+        "operation": "wait_for_presentation_operation",
+        "code": 0
+      },
+      {
+        "operation": "clear_all_highlights",
+        "code": 0
+      },
+      {
+        "operation": "reset_presentation_state",
+        "code": 0
+      }
+    ],
+    "profundum": [
+      {
+        "operation": "get_presentation_schema",
+        "code": 0
+      },
+      {
+        "operation": "get_presentation_state",
+        "code": 0
+      },
+      {
+        "operation": "get_presentation_capabilities",
+        "code": 0
+      },
+      {
+        "operation": "perform_presentation_action",
+        "code": 0
+      },
+      {
+        "operation": "set_presentation_state",
+        "code": 0
+      },
+      {
+        "operation": "wait_for_presentation_operation",
+        "code": 0
+      },
+      {
+        "operation": "clear_all_highlights",
+        "code": 0
+      },
+      {
+        "operation": "reset_presentation_state",
+        "code": 0
+      }
+    ]
+  },
+  "runs": [
+    {
+      "label": "profundum",
+      "exit": {
+        "label": "run-profundum",
+        "command": "node.exe src/cli/main.ts run F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+        "code": 0,
+        "error": null,
+        "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/run-profundum.log",
+        "timedOut": false,
+        "tail": [
+          "segment editor_tour: completed, 1 attempt",
+          "  attempt 1: completed, execution/segments/editor_tour/attempts/20261225T133459Z-0aee-0-1",
+          "  recorded execution/segments/editor_tour/execution-log.json",
+          "  recorded media/segments/editor_tour/screen-recording.mkv",
+          "  recorded media/segments/editor_tour/plugin-audio.wav",
+          "Findings: none",
+          "Warnings",
+          "notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+          "notifications_not_suppressed (segment editor_tour): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+          "krate-demo run: segment editor_tour started, attempt 1",
+          "krate-demo run: segment editor_tour entry applied",
+          "krate-demo run: segment editor_tour completed"
+        ]
+      },
+      "state": "completed",
+      "runDir": "F:/tmp/krate-demo-phase12/lane-c12/projects/profundum/execution/runs/20261225T133459Z-0aee",
+      "sessions": [
+        {
+          "number": 1,
+          "seeds": [
+            {
+              "relativePath": "Krate Audio/Profundum/update_state.json",
+              "sha256Before": "ff08f12620f43c6e8a5c603d84629648cb15c084cd6ff3945210483e27af1286",
+              "sha256After": "ff08f12620f43c6e8a5c603d84629648cb15c084cd6ff3945210483e27af1286"
+            }
+          ],
+          "hostLog": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum\\execution\\runs\\20261225T133459Z-0aee\\host-sessions\\1\\work\\host-log.jsonl",
+          "protocolLog": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum\\execution\\runs\\20261225T133459Z-0aee\\host-sessions\\1\\work\\protocol.jsonl"
+        }
+      ],
+      "segments": [
+        {
+          "id": "editor_tour",
+          "kept": true,
+          "log": "specs/krate-demo-phase12/evidence/records/lane-c12/runs/profundum/segments/editor_tour/execution-log.json"
+        }
+      ]
+    },
+    {
+      "label": "profundum-plain",
+      "exit": {
+        "label": "run-profundum-plain",
+        "command": "node.exe src/cli/main.ts run F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+        "code": 0,
+        "error": null,
+        "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/run-profundum-plain.log",
+        "timedOut": false,
+        "tail": [
+          "segment editor_tour: completed, 1 attempt",
+          "  attempt 1: completed, execution/segments/editor_tour/attempts/20261225T133552Z-d156-0-1",
+          "  recorded execution/segments/editor_tour/execution-log.json",
+          "  recorded media/segments/editor_tour/screen-recording.mkv",
+          "  recorded media/segments/editor_tour/plugin-audio.wav",
+          "Findings: none",
+          "Warnings",
+          "notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+          "notifications_not_suppressed (segment editor_tour): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+          "krate-demo run: segment editor_tour started, attempt 1",
+          "krate-demo run: segment editor_tour entry applied",
+          "krate-demo run: segment editor_tour completed"
+        ]
+      },
+      "state": "completed",
+      "runDir": "F:/tmp/krate-demo-phase12/lane-c12/projects/profundum/execution/runs/20261225T133552Z-d156",
+      "sessions": [
+        {
+          "number": 1,
+          "seeds": [
+            {
+              "relativePath": "Krate Audio/Profundum/update_state.json",
+              "sha256Before": "036212fafe92839587e2e2d0a9da3b63e96e98c5fd4fdc3ab6a63b1357518d12",
+              "sha256After": "036212fafe92839587e2e2d0a9da3b63e96e98c5fd4fdc3ab6a63b1357518d12"
+            }
+          ],
+          "hostLog": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum\\execution\\runs\\20261225T133552Z-d156\\host-sessions\\1\\work\\host-log.jsonl",
+          "protocolLog": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum\\execution\\runs\\20261225T133552Z-d156\\host-sessions\\1\\work\\protocol.jsonl"
+        }
+      ],
+      "segments": [
+        {
+          "id": "editor_tour",
+          "kept": true,
+          "log": "specs/krate-demo-phase12/evidence/records/lane-c12/runs/profundum-plain/segments/editor_tour/execution-log.json"
+        }
+      ]
+    },
+    {
+      "label": "fixture",
+      "exit": {
+        "label": "run-fixture",
+        "command": "node.exe src/cli/main.ts run F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+        "code": 0,
+        "error": null,
+        "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/run-fixture.log",
+        "timedOut": false,
+        "tail": [
+          "segment editor_tour: completed, 1 attempt",
+          "  attempt 1: completed, execution/segments/editor_tour/attempts/20261225T133642Z-beba-0-1",
+          "  recorded execution/segments/editor_tour/execution-log.json",
+          "  recorded media/segments/editor_tour/screen-recording.mkv",
+          "  recorded media/segments/editor_tour/plugin-audio.wav",
+          "Findings: none",
+          "Warnings",
+          "notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+          "notifications_not_suppressed (segment editor_tour): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+          "krate-demo run: segment editor_tour started, attempt 1",
+          "krate-demo run: segment editor_tour entry applied",
+          "krate-demo run: segment editor_tour completed"
+        ]
+      },
+      "state": "completed",
+      "runDir": "F:/tmp/krate-demo-phase12/lane-c12/projects/fixture/execution/runs/20261225T133642Z-beba",
+      "sessions": [
+        {
+          "number": 1,
+          "seeds": [],
+          "hostLog": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture\\execution\\runs\\20261225T133642Z-beba\\host-sessions\\1\\work\\host-log.jsonl",
+          "protocolLog": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture\\execution\\runs\\20261225T133642Z-beba\\host-sessions\\1\\work\\protocol.jsonl"
+        }
+      ],
+      "segments": [
+        {
+          "id": "editor_tour",
+          "kept": true,
+          "log": "specs/krate-demo-phase12/evidence/records/lane-c12/runs/fixture/segments/editor_tour/execution-log.json"
+        }
+      ]
+    },
+    {
+      "label": "fixture-plain",
+      "exit": {
+        "label": "run-fixture-plain",
+        "command": "node.exe src/cli/main.ts run F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+        "code": 0,
+        "error": null,
+        "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/run-fixture-plain.log",
+        "timedOut": false,
+        "tail": [
+          "segment editor_tour: completed, 1 attempt",
+          "  attempt 1: completed, execution/segments/editor_tour/attempts/20261225T133721Z-5f84-0-1",
+          "  recorded execution/segments/editor_tour/execution-log.json",
+          "  recorded media/segments/editor_tour/screen-recording.mkv",
+          "  recorded media/segments/editor_tour/plugin-audio.wav",
+          "Findings: none",
+          "Warnings",
+          "notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+          "notifications_not_suppressed (segment editor_tour): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+          "krate-demo run: segment editor_tour started, attempt 1",
+          "krate-demo run: segment editor_tour entry applied",
+          "krate-demo run: segment editor_tour completed"
+        ]
+      },
+      "state": "completed",
+      "runDir": "F:/tmp/krate-demo-phase12/lane-c12/projects/fixture/execution/runs/20261225T133721Z-5f84",
+      "sessions": [
+        {
+          "number": 1,
+          "seeds": [],
+          "hostLog": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture\\execution\\runs\\20261225T133721Z-5f84\\host-sessions\\1\\work\\host-log.jsonl",
+          "protocolLog": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture\\execution\\runs\\20261225T133721Z-5f84\\host-sessions\\1\\work\\protocol.jsonl"
+        }
+      ],
+      "segments": [
+        {
+          "id": "editor_tour",
+          "kept": true,
+          "log": "specs/krate-demo-phase12/evidence/records/lane-c12/runs/fixture-plain/segments/editor_tour/execution-log.json"
+        }
+      ]
+    },
+    {
+      "label": "abort",
+      "exit": {
+        "label": "run-abort",
+        "command": "node.exe src/cli/main.ts run F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+        "code": 5,
+        "error": null,
+        "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/run-abort.log",
+        "timedOut": false,
+        "tail": [
+          "demo.json sha256 93964455717e170bf8ea33673aaf6a15695f24b5b62c7b5a209e81faa1e141bf",
+          "run configuration sha256 a9d31a6b81a7e7a6b6a8ca240b3aadaec4d383a9d32df4a4cbbcadd9f6dcdde8",
+          "Segments",
+          "segment open_menu: aborted (aborted), 1 attempt",
+          "  attempt 1: aborted (aborted), execution/segments/open_menu/attempts/20261225T133758Z-eae9-0-1",
+          "Findings: none",
+          "Warnings",
+          "notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+          "notifications_not_suppressed (segment open_menu): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+          "krate-demo run: segment open_menu started, attempt 1",
+          "krate-demo run: segment open_menu entry applied",
+          "krate-demo run: segment open_menu aborted (aborted)"
+        ]
+      },
+      "state": "aborted",
+      "runDir": "F:/tmp/krate-demo-phase12/lane-c12/projects/profundum/execution/runs/20261225T133758Z-eae9",
+      "sessions": [
+        {
+          "number": 1,
+          "seeds": [
+            {
+              "relativePath": "Krate Audio/Profundum/update_state.json",
+              "sha256Before": "1b452476c17175207c2134feda13ab77ab4fec6c9a973d856b6ed66d642b2090",
+              "sha256After": "1b452476c17175207c2134feda13ab77ab4fec6c9a973d856b6ed66d642b2090"
+            }
+          ],
+          "hostLog": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum\\execution\\runs\\20261225T133758Z-eae9\\host-sessions\\1\\work\\host-log.jsonl",
+          "protocolLog": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum\\execution\\runs\\20261225T133758Z-eae9\\host-sessions\\1\\work\\protocol.jsonl"
+        }
+      ],
+      "segments": [
+        {
+          "id": "open_menu",
+          "kept": false,
+          "log": "specs/krate-demo-phase12/evidence/records/lane-c12/runs/abort/segments/open_menu/execution-log.json"
+        }
+      ]
+    },
+    {
+      "label": "off",
+      "exit": {
+        "label": "run-off",
+        "command": "node.exe src/cli/main.ts run F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\off --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+        "code": 0,
+        "error": null,
+        "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/run-off.log",
+        "timedOut": false,
+        "tail": [
+          "segment mass_ramp: completed, 1 attempt",
+          "  attempt 1: completed, execution/segments/mass_ramp/attempts/20261225T133815Z-86b5-0-1",
+          "  recorded execution/segments/mass_ramp/execution-log.json",
+          "  recorded media/segments/mass_ramp/screen-recording.mkv",
+          "  recorded media/segments/mass_ramp/plugin-audio.wav",
+          "Findings: none",
+          "Warnings",
+          "notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+          "notifications_not_suppressed (segment mass_ramp): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+          "krate-demo run: segment mass_ramp started, attempt 1",
+          "krate-demo run: segment mass_ramp entry applied",
+          "krate-demo run: segment mass_ramp completed"
+        ]
+      },
+      "state": "completed",
+      "runDir": "F:/tmp/krate-demo-phase12/lane-c12/projects/off/execution/runs/20261225T133815Z-86b5",
+      "sessions": [
+        {
+          "number": 1,
+          "seeds": [
+            {
+              "relativePath": "Krate Audio/Profundum/update_state.json",
+              "sha256Before": "6ba60ad17e038656a589bf51b5b241f650f0de9734bbacb01efd1911466b8d34",
+              "sha256After": "6ba60ad17e038656a589bf51b5b241f650f0de9734bbacb01efd1911466b8d34"
+            }
+          ],
+          "hostLog": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\off\\execution\\runs\\20261225T133815Z-86b5\\host-sessions\\1\\work\\host-log.jsonl",
+          "protocolLog": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\off\\execution\\runs\\20261225T133815Z-86b5\\host-sessions\\1\\work\\protocol.jsonl"
+        }
+      ],
+      "segments": [
+        {
+          "id": "mass_ramp",
+          "kept": true,
+          "log": "specs/krate-demo-phase12/evidence/records/lane-c12/runs/off/segments/mass_ramp/execution-log.json"
+        }
+      ]
+    },
+    {
+      "label": "off-refused",
+      "exit": {
+        "label": "run-off-refused",
+        "command": "node.exe src/cli/main.ts run F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\off --host F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+        "code": 1,
+        "error": null,
+        "log": "F:/tmp/krate-demo-phase12/lane-c12/logs/run-off-refused.log",
+        "timedOut": false,
+        "tail": [
+          "  fix: The snapshot has no presentation schema: it was made before Krate Demo stored one, or the plugin build has no Presentation API. Run `krate-demo metadata` again with a build that has it, or remove the presentation actions.",
+          "  the highlight cannot be checked or performed: no presentation schema was supplied",
+          "Not checked: plugin_has_no_audio_output, plugin_has_no_event_input, release_tail",
+          "Outline",
+          "segment mass_ramp \"Mass ramp\": starts 0 ms, lasts 6000 ms",
+          "  purpose: Raise Mass under one note, then play a second one.",
+          "  0 ms  presentation highlight  /segments/0/actions/0",
+          "  0 ms to 2000 ms  midi play_note  /segments/0/actions/1",
+          "  0 ms to 1500 ms  set_parameter  /segments/0/actions/2",
+          "  0 ms  wait  /segments/0/actions/3",
+          "  2500 ms to 4000 ms  midi play_note  /segments/0/actions/4",
+          "  2500 ms  wait  /segments/0/actions/5"
+        ]
+      },
+      "state": null,
+      "runDir": null,
+      "sessions": [],
+      "segments": []
+    }
+  ],
+  "seedRows": [
+    {
+      "session": "profundum metadata dump",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Profundum/update_state.json",
+          "sha256Before": "ba7234abad80184c0f1c5623a12e2e3e8cd0de8efe276eb080c9e82fbe5baa96",
+          "sha256After": "ba7234abad80184c0f1c5623a12e2e3e8cd0de8efe276eb080c9e82fbe5baa96"
+        }
+      ]
+    },
+    {
+      "session": "profundum metadata sampling",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Profundum/update_state.json",
+          "sha256Before": "ba7234abad80184c0f1c5623a12e2e3e8cd0de8efe276eb080c9e82fbe5baa96",
+          "sha256After": "ba7234abad80184c0f1c5623a12e2e3e8cd0de8efe276eb080c9e82fbe5baa96"
+        }
+      ]
+    },
+    {
+      "session": "cli-profundum-get_presentation_state krate-demo-session-D99o1D",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Profundum/update_state.json",
+          "sha256Before": "df2e02e47dada86b72823fffe8b3bd94d63b8dde412362348c3d5b7029179939",
+          "samples": 19,
+          "sha256After": "df2e02e47dada86b72823fffe8b3bd94d63b8dde412362348c3d5b7029179939"
+        }
+      ]
+    },
+    {
+      "session": "cli-profundum-perform_presentation_action krate-demo-session-AyTjgG",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Profundum/update_state.json",
+          "sha256Before": "277fc0501ac5572fc57f3a46ca495b17f2e71bc702b5e8ec10ecf148d497a8dd",
+          "samples": 25,
+          "sha256After": "277fc0501ac5572fc57f3a46ca495b17f2e71bc702b5e8ec10ecf148d497a8dd"
+        }
+      ]
+    },
+    {
+      "session": "cli-profundum-set_presentation_state krate-demo-session-Ru66p0",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Profundum/update_state.json",
+          "sha256Before": "1d9090c45303084cba11ff8402c76db2b6595a5daba92518801a888283a25b24",
+          "samples": 16,
+          "sha256After": "1d9090c45303084cba11ff8402c76db2b6595a5daba92518801a888283a25b24"
+        }
+      ]
+    },
+    {
+      "session": "cli-profundum-wait_for_presentation_operation krate-demo-session-pXFy4h",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Profundum/update_state.json",
+          "sha256Before": "8dd00cb9dcb92ffd615a8bcab0b26f6853704f0ae608c1fc96195428821a3cf4",
+          "samples": 19,
+          "sha256After": "8dd00cb9dcb92ffd615a8bcab0b26f6853704f0ae608c1fc96195428821a3cf4"
+        }
+      ]
+    },
+    {
+      "session": "cli-profundum-clear_all_highlights krate-demo-session-BEggh3",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Profundum/update_state.json",
+          "sha256Before": "e2aaab3a3f8460c55efea82791348bfc9e70357d2ce48f3b4ad6225f9776aaa1",
+          "samples": 20,
+          "sha256After": "e2aaab3a3f8460c55efea82791348bfc9e70357d2ce48f3b4ad6225f9776aaa1"
+        }
+      ]
+    },
+    {
+      "session": "cli-profundum-reset_presentation_state krate-demo-session-B9hWP2",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Profundum/update_state.json",
+          "sha256Before": "f90cde6b4d985d24809afab32c19326b2375c59ecd4d88c59beeec38467e85a8",
+          "samples": 19,
+          "sha256After": "f90cde6b4d985d24809afab32c19326b2375c59ecd4d88c59beeec38467e85a8"
+        }
+      ]
+    },
+    {
+      "session": "run profundum session 1",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Profundum/update_state.json",
+          "sha256Before": "ff08f12620f43c6e8a5c603d84629648cb15c084cd6ff3945210483e27af1286",
+          "sha256After": "ff08f12620f43c6e8a5c603d84629648cb15c084cd6ff3945210483e27af1286"
+        }
+      ]
+    },
+    {
+      "session": "run profundum-plain session 1",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Profundum/update_state.json",
+          "sha256Before": "036212fafe92839587e2e2d0a9da3b63e96e98c5fd4fdc3ab6a63b1357518d12",
+          "sha256After": "036212fafe92839587e2e2d0a9da3b63e96e98c5fd4fdc3ab6a63b1357518d12"
+        }
+      ]
+    },
+    {
+      "session": "run abort session 1",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Profundum/update_state.json",
+          "sha256Before": "1b452476c17175207c2134feda13ab77ab4fec6c9a973d856b6ed66d642b2090",
+          "sha256After": "1b452476c17175207c2134feda13ab77ab4fec6c9a973d856b6ed66d642b2090"
+        }
+      ]
+    },
+    {
+      "session": "off metadata dump",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Profundum/update_state.json",
+          "sha256Before": "1f0195b400df3c3169214ba6ef74a93ad8f4fb8e22c495392249824189ad0d4b",
+          "sha256After": "1f0195b400df3c3169214ba6ef74a93ad8f4fb8e22c495392249824189ad0d4b"
+        }
+      ]
+    },
+    {
+      "session": "off metadata sampling",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Profundum/update_state.json",
+          "sha256Before": "4dc4153de941a82c78fea720ecad868e5aea95347ae09be2f7fe4efbd1f3ade1",
+          "sha256After": "4dc4153de941a82c78fea720ecad868e5aea95347ae09be2f7fe4efbd1f3ade1"
+        }
+      ]
+    },
+    {
+      "session": "run off session 1",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Profundum/update_state.json",
+          "sha256Before": "6ba60ad17e038656a589bf51b5b241f650f0de9734bbacb01efd1911466b8d34",
+          "sha256After": "6ba60ad17e038656a589bf51b5b241f650f0de9734bbacb01efd1911466b8d34"
+        }
+      ]
+    }
+  ],
+  "hostsLeft": [],
+  "frames": [
+    {
+      "run": "profundum",
+      "path": "/segments/0/actions/5",
+      "segmentId": "editor_tour",
+      "marker": "modulation_page",
+      "videoMs": 4356.875,
+      "frame": "frames/profundum-01-modulation_page.png",
+      "sha256": "62e9d53ae5610b76dce5719d55400c37631fd23d373f9943b3bbe72ddc5ca21c"
+    },
+    {
+      "run": "profundum",
+      "path": "/segments/0/actions/9",
+      "segmentId": "editor_tour",
+      "marker": "main_page",
+      "videoMs": 5856.875,
+      "frame": "frames/profundum-02-main_page.png",
+      "sha256": "fe1c2ec12c00dbf0da90b33612cf9fcef4ec6c5fa2dbe840cd03150332c463b1"
+    },
+    {
+      "run": "profundum",
+      "path": "/segments/0/actions/13",
+      "segmentId": "editor_tour",
+      "marker": "anchor_waveform_popup",
+      "videoMs": 7356.875,
+      "frame": "frames/profundum-03-anchor_waveform_popup.png",
+      "sha256": "62b5a085f2566733d4cdca9692ff9aaf7e5dbeca6eccca17eaa354b21be6eb3e"
+    },
+    {
+      "run": "profundum",
+      "path": "/segments/0/actions/19",
+      "segmentId": "editor_tour",
+      "marker": "mass_tooltip",
+      "videoMs": 9356.875,
+      "frame": "frames/profundum-04-mass_tooltip.png",
+      "sha256": "7f61aed9c0ee2de20270cd92491a67e12d686afe62d8208ad48845fe25c72c42"
+    },
+    {
+      "run": "profundum",
+      "path": "/segments/0/actions/27",
+      "segmentId": "editor_tour",
+      "marker": "dark_bright_highlight",
+      "videoMs": 11356.875,
+      "frame": "frames/profundum-05-dark_bright_highlight.png",
+      "sha256": "f9e107d0c51e6be9fc9e757ccad558e7acbf88ad12f5226b964444a195e9b19d"
+    },
+    {
+      "run": "profundum",
+      "path": "/segments/0/actions/34",
+      "segmentId": "editor_tour",
+      "marker": "mass_highlight",
+      "videoMs": 14356.875,
+      "frame": "frames/profundum-06-mass_highlight.png",
+      "sha256": "38137a974bf9333efc4452d2900e5ac1366d4778e79d93c0c8dc31803a642d0a"
+    },
+    {
+      "run": "fixture",
+      "path": "/segments/0/actions/4",
+      "segmentId": "editor_tour",
+      "marker": "about_page",
+      "videoMs": 4356.4375,
+      "frame": "frames/fixture-01-about_page.png",
+      "sha256": "b9a88fe5994edf2b6d375b192d60e4c9f2bec7e83a73047ab0c642d8f30104f7"
+    },
+    {
+      "run": "fixture",
+      "path": "/segments/0/actions/8",
+      "segmentId": "editor_tour",
+      "marker": "notes_region",
+      "videoMs": 5856.4375,
+      "frame": "frames/fixture-02-notes_region.png",
+      "sha256": "6e5398c826a58cc96af4c891736a210882345260d50808fd01f22f53b00459fe"
+    },
+    {
+      "run": "fixture",
+      "path": "/segments/0/actions/12",
+      "segmentId": "editor_tour",
+      "marker": "controls_page",
+      "videoMs": 7356.4375,
+      "frame": "frames/fixture-03-controls_page.png",
+      "sha256": "abd0e768adda14d4ee64121a227b69a6c102243a07840a40d953020fa97318d3"
+    },
+    {
+      "run": "fixture",
+      "path": "/segments/0/actions/16",
+      "segmentId": "editor_tour",
+      "marker": "tone_panel_expanded",
+      "videoMs": 8856.4375,
+      "frame": "frames/fixture-04-tone_panel_expanded.png",
+      "sha256": "f916dd735becef7fb97aadf3ea478498074070ebe1bf3ecde6d4904981fc872a"
+    },
+    {
+      "run": "fixture",
+      "path": "/segments/0/actions/20",
+      "segmentId": "editor_tour",
+      "marker": "tone_panel_highlight",
+      "videoMs": 10356.4375,
+      "frame": "frames/fixture-05-tone_panel_highlight.png",
+      "sha256": "6e16766255fda37bd8facdcadc83cbc6561719c03893c5a2fd16ca4c06cac146"
+    },
+    {
+      "run": "fixture",
+      "path": "/segments/0/actions/28",
+      "segmentId": "editor_tour",
+      "marker": "gain_highlight",
+      "videoMs": 12356.4375,
+      "frame": "frames/fixture-06-gain_highlight.png",
+      "sha256": "e5b5f7cb2f3bb5fc709a212d0db2e73a5efb291143e8de684575a54dae63719d"
+    },
+    {
+      "run": "fixture",
+      "path": "/segments/0/actions/34",
+      "segmentId": "editor_tour",
+      "marker": "mode_popup",
+      "videoMs": 15356.4375,
+      "frame": "frames/fixture-07-mode_popup.png",
+      "sha256": "b94f507d9d9875187c0a6ad7efb6dd6507b8770b0eb098dfd639ab2cc88f189c"
+    },
+    {
+      "run": "fixture",
+      "path": "/segments/0/actions/40",
+      "segmentId": "editor_tour",
+      "marker": "gain_tooltip",
+      "videoMs": 17356.4375,
+      "frame": "frames/fixture-08-gain_tooltip.png",
+      "sha256": "602006e74a58ea5adfbecbb2c932bdfee4bf9b98dde0b6e34fb8de5ef1b4f466"
+    },
+    {
+      "run": "fixture",
+      "path": "/segments/0/actions/46",
+      "segmentId": "editor_tour",
+      "marker": "tone_panel_collapsed",
+      "videoMs": 19356.4375,
+      "frame": "frames/fixture-09-tone_panel_collapsed.png",
+      "sha256": "392c3e002e17134c649a346ef3438ba14ddec5c43bc5d516817192b8b0f1256f"
+    }
+  ],
+  "verdict": "passed",
+  "passed": true,
+  "failed": [],
+  "pending": [],
+  "finishedAt": "2026-12-25T13:39:04.397Z",
+  "lastLine": "lane-c12: PASS 38/38 checks",
+  "judgedAt": "2026-12-25T13:39:04.396Z"
+}
