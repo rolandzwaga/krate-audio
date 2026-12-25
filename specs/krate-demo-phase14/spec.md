@@ -683,6 +683,11 @@ the audio bytes. No case needs FFmpeg, a plugin or a window, except SC-006, whic
   - The shipped default (the constant of FR-047) equals that ruling. The row stays open until all three hold.
   - If the user also changes one of the three limits of FR-045 on these numbers, that ruling is recorded here too, and
     the constants and `FORMAT.md` follow it. [FR-045, FR-047, roadmap :1575-1576, DS12]
+  - **The user's ruling, 2026-12-26: "keep voice first as the default".** The numbers it rests on, from lane C14 at
+    `d339c381` (`evidence/records/lane-c14/comparison.json`): voice first recorded for 103.8 s and no segment again;
+    estimates first recorded for 166.7 s, because 2 of the 3 segments had to be recorded again (85.6 s, then 81.1 s).
+    Neither had a failed take, and both final videos last 27.27 s. The constant stays `VOICE_FIRST = true`. The user
+    changed none of the three limits; they stay at 300 ms, 10 s and 3 s.
 - **SC-019 (CI). PENDING-CI.** `demo-ci.yml` job `orchestrator-windows` is green on the roadmap's pull request, including
   the new contract glob. [FR-044, FR-046]
 

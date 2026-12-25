@@ -1,11 +1,11 @@
 # Krate Demo Phase 15 (krate-demo-phase15): compliance report
 
-**Overall status: AWAITING MAIN-LOOP LANES**
+**Overall status: COMPLETE (PENDING-CI)** (`COMPLETE_PENDING_CI`, 2026-12-26)
 
-115 items: 113 pass, 0 fail, 0 partial, 1 pending-lane, 1 pending-ci.
+115 items: 114 pass, 0 fail, 0 partial, 0 pending-lane, 1 pending-ci.
 
 - No item fails and none is partial.
-- Pending-lane: SC-025.
+- SC-025 closed last: the user watched both videos of lane A15 and answered on 2026-12-26 (lane U15).
 - Pending-ci: SC-026.
 - The evidence in the table is the text the checking agents returned. This report step did not re-run their tests. It checked only the points named under "Checked while writing this report".
 
@@ -108,7 +108,7 @@
 | SC-022 | sc | pass | Own run, tests/assembly-real/repeat.test.ts `two renders of one assembly have the same facts, the same loudness and the same picture` 15175ms: `smallest PSNR inf dB, loudness -14.17 and -14.17 LUFS` (bars at least 45 dB and at most 0.1 LU). ffprobe facts and chapters are toEqual (file name, size and bit rate left out), frame counts equal totalFrames, and a one-frame offset control falls below 45 dB. No file hash is compared. |
 | SC-023 | sc | pass | Lane T15 at af0351fc, 2026-12-25, `lane-t15: PASS 7/7 checks` (evidence/records/lane-t15/result.json): preview 13.19 s for 63.0 s of video, 20.9 % (bar 25 %); export 40.27 s for 63.0 s, 63.9 % (bar 100 %); 1920 x 1080, 60 fps, H.264, CRF 18, AAC 256 kbit/s; seven recordings of 960 x 600 at 3.71 Mbit/s (at least 1.2). The export took longer than the 33 to 38 % plan.md:74 expected; the bar is unchanged. |
 | SC-024 | sc | pass | Lane A15 at d339c381, 2026-12-25, `lane-a15: PASS 12/12 checks` (evidence/records/lane-a15/result.json): preview and export exit 0 without a warning, a second export says "up to date", the file check of FR-053, the loudness within 1 LU, each of the three voices within 16.7 ms of its place, no slate frame (and the control finds one), no recording, log or voice file changed. |
-| SC-025 | sc | pending-lane | Lane U15 (lanes.md, `Lane U15: the user watches both videos`, status `pending: lane U15 (user), after lane A15`). The main loop will write specs/krate-demo-phase15/evidence/records/lane-u15/record.json from the user's own six answers; it does not exist. Automatable part: `node --check lane-u15.mjs` passes; the script refuses with exit 2 without a passed A15 record, checks both videos' hashes against that record, prints exactly the six points of SC-025, and never writes the answers itself. |
+| SC-025 | sc | pass | records/lane-u15/record.json: the user's own answers of 2026-12-26, six times "yes" (speech, plugin, subtitles, titles, joins, colours). `node specs/krate-demo-phase15/evidence/lane-u15.mjs` ran right before the answers: `lane-u15: PASS 2/2 checks`, so the videos are those of lane A15 (preview.mp4 8e7676cae686..., final-demo.mp4 009832d82184...). |
 | SC-026 | sc | pending-ci | Needs the roadmap's pull request, which the user opens: workflow .github/workflows/demo-ci.yml, job `orchestrator-windows`, step `contract tests` (:106) with the notice `... execution, narration and assembly schema fixtures passed (<n> tests, none skipped)`, step `vitest` (:89) with `vitest run passed (<n> tests, none skipped)`, and the whole job green. `gh pr list --head feat/krate-demo` gives []. Local evidence: git diff shows "contracts/assembly/*.test.mjs" added to that step's command line, its error text and its notice text; the contract file passes locally (110 of 110, 0 skipped); 816 of 816 of the vitest cases I ran pass; `node tools/lint-gate-mirrors-ci.js` prints `lint-gate-mirrors-ci: OK (72 workflow checks, all mirrored)`. |
 | SC-027 | sc | pass | Own run. tests/unit/assembly-loudness.test.ts: `over the limit once, then under it: exactly 2 encodes, the second limiter value lower by the excess` 237ms (limiter -1.5, then -2.2 for an excess of 0.7); `always over it: exactly 4 encodes, then peak_over_limit` 351ms; `a silent plugin stem gets no gain`, `a silent voice gets no gain`, `both silent: no gain at all and no loudness warning` passed. Through both commands, assembly-failures.test.ts `a peak always over the limit: exit 4, peak_over_limit` (encodes 4, renders 0, old video's hash unchanged, no work folder). assembly-preview.test.ts `without any voice the track is written and silent` exits 0. The committed tests do not assert exit 0 through a command for the over-once, silent-plugin and both-silent cases, so I checked it with a temporary Vitest file outside the repository: export and preview for all three cases, `Tests  6 passed (6)`, each asserting exit code 0 (file deleted afterwards). |
 | SC-028 | sc | pass | Own run, tests/assembly-real/texts.test.ts: `the export has an empty subtitle band and is otherwise unchanged, and the SRT text is the same` 15879ms (0 frames with a pixel more than 8 of 255 from the background in the band between the cards; SRT bytes equal; title band and picture rectangle unchanged; the assembly file holds drawSubtitles false); `the preview has an empty subtitle band too` 5923ms (section titles still there). Gate: tests/unit/assembly-export.test.ts `drawSubtitles false: the SRT file stays current and is not written again (SC-028)` 2400ms (assembly-config and final-video `stale`, subtitles `current`; log:250). |
@@ -131,7 +131,7 @@
 
 ## Lanes for the main loop
 
-Entries are in `F:/projects/iterum/specs/krate-demo-phase15/evidence/lanes.md`. No lane has run: `evidence/records` holds only `start.md` and `closing.md`. After the lanes ran, the main loop runs `{phase: 15, stage: "verify"}`.
+Entries are in `F:/projects/iterum/specs/krate-demo-phase15/evidence/lanes.md`. **All lanes but CI are done (2026-12-26).** The table and the notes below are the build stage's text.
 
 | Item | Entry in lanes.md | What the user does first | Command (from the repository root) | Record it will write (under specs/krate-demo-phase15/evidence/records/) |
 |---|---|---|---|---|
@@ -187,7 +187,4 @@ Open points found during the build (none was judged a failed item):
 
 ## Remaining steps for the human loop
 
-1. Review the change set, including the open points above.
-2. Run the lanes (T15 passed 2026-12-25): Phase 14's U14 and C14; then A15; then U15. Then run `{phase: 15, stage: "verify"}`.
-3. Commit.
-4. CI runs only on the single roadmap-wide pull request into `main`, never per phase.
+CI only (SC-026), on the single roadmap-wide pull request into `main`, never per phase.

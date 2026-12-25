@@ -68,7 +68,7 @@
 | Record | `specs/krate-demo-phase15/evidence/records/lane-u15/record.json`: the date, both videos with their hashes, the six answers. The main loop writes it, in the form the script printed, from the user's own answers only. |
 | Pass | The script exits 0 with the last line `lane-u15: PASS 2/2 checks`, **and** all six answers in the record are "yes". The script's PASS alone says only that the videos are the right ones. |
 | If an answer is no | A changed default is a ruling in `spec.md` first, then a change in the code. Then A15 runs again, and U15 with its new videos. |
-| Status | pending: lane U15 (user), after lane A15 |
+| Status | passed 2026-12-26: 2/2 checks, and the user answered all six questions with yes |
 
 ## Lane CI: Windows CI on the roadmap pull request
 
