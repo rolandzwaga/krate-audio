@@ -6,9 +6,9 @@
   §7.5 (`plan.md:1051`), §8.3 (:1090), §8.4 (:1106), §10 (:1168); the scripts of T025 and T066 and the demo files of T080.
   Form: `specs/krate-demo-phase11/evidence/lanes.md`.
 - **Phase base:** `0573715300ca3a8a58e2acccf11f3d4ab594c1d4` (`records/start.md:3`), read by `phaseBase()`
-  (`lane-common.mjs`). At this file's writing HEAD is `d967cebd587d34205d388d180a6748c4108707d3` and the phase is not
-  committed yet.
+  (`lane-common.mjs`). The phase is committed; each lane's Status names the HEAD it ran at.
 - **Order:** commit; Phase 11's B11 (again), W11 and U11; then B12, C12, CI.
+- **Open now:** CI only. B12 and C12 passed at `7db47080d`, and so have Phase 11's three lanes.
 
 ## Rules shared by the lanes
 
@@ -32,15 +32,17 @@
 
 ## Before B12: Phase 11's lanes
 
-Defined in `specs/krate-demo-phase11/evidence/lanes.md`; B12 checks them and refuses without them.
+Defined in `specs/krate-demo-phase11/evidence/lanes.md`; B12 checks them and refuses without them. **All three have passed and
+none has to run again before the next B12:** `git diff --name-only 4c29cc47f 7db47080d -- plugins dsp cmake extern
+CMakeLists.txt` is empty, and both Profundum bundles on disk still have the SHA-256 of the B11 and C12 records.
 
-| Lane | Command | State | Why now |
+| Lane | Command | State | Why it is needed |
 |---|---|---|---|
-| B11, again | `node specs/krate-demo-phase11/evidence/lane-b11-build.mjs` | Passed at `b7d49710e`; needed again for the committed HEAD of this phase | W11 needs it for the current HEAD, and this phase's builds replaced `krate_demo_fixture_tests` in the same tree |
-| W11 | `node specs/krate-demo-phase11/evidence/lane-w11-window.mjs`, then the 28 answers in its `judgement.md` | pending | First look at the ON editor in a real window. The user: desktop unlocked, notifications off, hands off |
-| U11 | `node specs/krate-demo-phase11/evidence/lane-u11-off.mjs --plugin-unloaded` | pending | Builds the OFF bundle that C12 uses. The user: Profundum unloaded from every host, and said so |
+| B11, again | `node specs/krate-demo-phase11/evidence/lane-b11-build.mjs` | **Passed 2026-12-25** at `4c29cc47f` | B12 reads its record |
+| W11 | `node specs/krate-demo-phase11/evidence/lane-w11-window.mjs`, then the 28 answers in its `judgement.md` | **Passed 2026-12-25** at `4c29cc47f`, 28 of 28 answers "yes" | First look at the ON editor in a real window. The user: desktop unlocked, notifications off, hands off |
+| U11 | `node specs/krate-demo-phase11/evidence/lane-u11-off.mjs --plugin-unloaded` | **Passed 2026-12-25** at `0de1ce6fa` | Builds the OFF bundle that C12 uses. The user: Profundum unloaded from every host, and said so |
 
-If the new B11 gives the bundle another SHA-256 than `385c35dd68affac6ff7f88bd89ad3abc19674acee85b148a4c9a3306dfdf500d`,
+If a later B11 gives the bundle another SHA-256 than `385c35dd68affac6ff7f88bd89ad3abc19674acee85b148a4c9a3306dfdf500d`,
 write the snapshot of FR-067 again before B12 (`records/snapshots.md`, step 3).
 
 ## Lane B12: clean build, nothing installed, the timed case
@@ -56,7 +58,7 @@ write the snapshot of FR-067 again before B12 (`records/snapshots.md`, step 3).
 | Pass | Exit 0, last line `lane-b12: PASS <n> changed C++ files compiled, 0 warnings, system folders and Profundum bundle identical, KrateDemoHost_PresentationRealtimeBound passed` |
 | Record | `records/lane-b12/`: `result.json` with path and SHA-256 of five binaries, `build.log`, `warnings.log`, `timed-case.log`, the two listings |
 | On a red | A warning or a missing compile line: fix the code or the source list. System folders not identical: stop and tell the user which paths changed, before anything else runs. The timed case: make sure that nothing else ran, let the machine idle and run the lane once more; red again is a defect. Never raise a bar or cut the 200 operations |
-| Status | **Passed 2026-12-25** (run 3, at `83848c339`): `lane-b12: PASS 25 changed C++ files compiled, 0 warnings, system folders and Profundum bundle identical, KrateDemoHost_PresentationRealtimeBound passed`. Run 2 (2026-12-25, at `3bf063c49`) passed: 25 changed C++ files compiled, 0 warnings. Run 1 (2026-12-25, at `0de1ce6fa`) failed on its own source list: it asked for compile lines of the four Profundum files of the W11 fixes (`4c29cc47f`), a Phase 11 commit after this phase's base, and this lane never builds Profundum. The list now leaves out `plugins dsp cmake extern CMakeLists.txt`; for a change there the lane still refuses until B11 has run after it. Their warning-free compile is on record in `specs/krate-demo-phase11/evidence/records/w11-fix-builds/` |
+| Status | **Passed 2026-12-25** (run 4, at `7db47080d`): `lane-b12: PASS 25 changed C++ files compiled, 0 warnings, system folders and Profundum bundle identical, KrateDemoHost_PresentationRealtimeBound passed`. Why it ran again: C12 accepts only a B12 record for its own HEAD. Before run 4: the record of run 3 is still valid for SC-029 and SC-006: `git diff --name-only 83848c339 7db47080d` is empty for every path that "Order and stop rule" item 3 lists for B12. But C12 has to run on a newer HEAD and accepts only a B12 record for that HEAD. **Passed 2026-12-25** (run 3, at `83848c339`): `lane-b12: PASS 25 changed C++ files compiled, 0 warnings, system folders and Profundum bundle identical, KrateDemoHost_PresentationRealtimeBound passed`. Run 2 (2026-12-25, at `3bf063c49`) passed: 25 changed C++ files compiled, 0 warnings. Run 1 (2026-12-25, at `0de1ce6fa`) failed on its own source list: it asked for compile lines of the four Profundum files of the W11 fixes (`4c29cc47f`), a Phase 11 commit after this phase's base, and this lane never builds Profundum. The list now leaves out `plugins dsp cmake extern CMakeLists.txt`; for a change there the lane still refuses until B11 has run after it. Their warning-free compile is on record in `specs/krate-demo-phase11/evidence/records/w11-fix-builds/` |
 
 ## Lane C12: presentation actions in real recordings
 
@@ -72,7 +74,7 @@ write the snapshot of FR-067 again before B12 (`records/snapshots.md`, step 3).
 | Pass | First run: exit 1 with the last line `lane-c12: pending-judgement: ...`; this is the expected end, not a red. After `--judge`: exit 0, last line `lane-c12: PASS 38/38 checks` |
 | Record | `records/lane-c12/`: `result.json` with every named check, `runs/` (run records, events, execution logs), `frames/`, `judgement.md`, `takes.json`, `null.json`, `catalog-sizes.json`. Projects, WAV copies and command logs stay in `F:/tmp/krate-demo-phase12/lane-c12` |
 | On a red | The last line names the failed checks and `result.json` holds their problems. A check that could not be made counts as failed. Answer the frames before a new run: it replaces the folder, `judgement.md` included. An answer "no" is a red like any other. A notification or another window over the editor spoils a frame: run again, no code change. `noHostLeft`: end the named process, then find out why it stayed |
-| Status | **Passed 2026-12-25** (run 2, at `83848c339`): `lane-c12: PASS 38/38 checks`, 15 of 15 frames "yes". 11 frames are byte-equal to those of run 1, which the main loop had looked at; it looked at the other 4 again. Run 1 (2026-12-25, at `3bf063c49`): 35 of 38 checks passed, the two frame checks were open, `sc003.hostCases` failed: `KrateDemoHostWindow_PresentationEditorClosed` got `internal error in editor.open`. The case draws with the test executable's own VSTGUI and never initialised it (`HeadlessEditor` does); no agent may run a window case, so nobody had run it. One call added, no assertion changed, then 3 of 3 runs passed, 52 assertions each. The main loop looked at all 15 frames of run 1: each shows what its marker names |
+| Status | **Passed 2026-12-25** (run 3, at `7db47080d`): `lane-c12: PASS 38/38 checks`, 15 of 15 frames "yes": 10 frames are byte-equal to those of run 2, which the main loop had judged; it looked at the other 5 again. Why it ran again: run 2 did not count for that HEAD: `121c2479b` (2026-12-25, after run 2) changed `src/engine/{compile,run,segment,start-values}.ts` and `tests/host-real/presentation-fixture.test.ts` under `apps/krate-demo/`, which this lane runs. In `segment.ts` it replaced the take poll, which starts the live presentation actions. Windows notifications were not off during run 3 (warning `notifications_not_suppressed` in every log); no toast shows in the frames. Run 2 (2026-12-25, at `83848c339`) passed: `lane-c12: PASS 38/38 checks`, 15 of 15 frames "yes". 11 frames are byte-equal to those of run 1, which the main loop had looked at; it looked at the other 4 again. Run 1 (2026-12-25, at `3bf063c49`): 35 of 38 checks passed, the two frame checks were open, `sc003.hostCases` failed: `KrateDemoHostWindow_PresentationEditorClosed` got `internal error in editor.open`. The case draws with the test executable's own VSTGUI and never initialised it (`HeadlessEditor` does); no agent may run a window case, so nobody had run it. One call added, no assertion changed, then 3 of 3 runs passed, 52 assertions each. The main loop looked at all 15 frames of run 1: each shows what its marker names |
 
 `node specs/krate-demo-phase12/evidence/null.mjs` runs inside the lane. Started alone it only reads what the lane left.
 
@@ -182,6 +184,8 @@ GATE GREEN krate_demo_host_tests cases=101 assertions=12700 | krate_demo_fixture
 | `bin/Release/krate_demo_host_tests.exe` | `550227bb06954dc34f43c19b80d16b5252bc395f9edcd50e7101b562733f0276` |
 | `bin/Release/krate_demo_fixture_tests.exe` | `176d39ff99a7950e3b972681da866154fbc110d40597cc73de379897e0e5bc32`, as in T040 |
 | `VST3/Release/KrateDemoFixture.vst3/Contents/x86_64-win/KrateDemoFixture.vst3` | `2184881a3e43405979d305b8a8afd1d886833c466019deb7e2dc109d949c62d4`, as in T040 |
+
+These are the hashes of that build. The binaries the lanes used are in `records/lane-b12/result.json`.
 
 **Once more at 12:30, by the main loop:** `presentation_bridge.cpp` was edited at 11:52 (a clang-tidy fix) and the
 host built again at 11:53, so the two hashes above are of that build. The same HOST-REAL command with

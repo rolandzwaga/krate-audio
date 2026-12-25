@@ -1,6 +1,6 @@
 {
   "script": "specs/krate-demo-phase12/evidence/null.mjs",
-  "startedAt": "2026-12-25T13:37:56.951Z",
+  "startedAt": "2026-12-25T15:29:25.824Z",
   "barDb": -80,
   "floorDbfs": -60,
   "form": "20*log10(rms(a - b) / rms(a)) per channel over a's content, aligned at contentStartSample; worst channel",
@@ -87,6 +87,6 @@
     }
   },
   "pass": true,
-  "finishedAt": "2026-12-25T13:37:57.422Z",
+  "finishedAt": "2026-12-25T15:29:26.322Z",
   "lastLine": "null: PASS 2/2 comparisons"
 }

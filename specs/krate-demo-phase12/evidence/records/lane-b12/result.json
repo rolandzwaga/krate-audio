@@ -1,7 +1,7 @@
 {
   "script": "specs/krate-demo-phase12/evidence/lane-b12-build.mjs",
-  "startedAt": "2026-12-25T13:31:21.952Z",
-  "head": "83848c33950b056ea7da9bba75c17f870a5b5670",
+  "startedAt": "2026-12-25T15:22:49.098Z",
+  "head": "7db47080d9db8633e0d026390127f005ff4e24a2",
   "phaseBase": "0573715300ca3a8a58e2acccf11f3d4ab594c1d4",
   "laneB11": {
     "head": "4c29cc47f4f808befe0bb04c19586fd782acecf8",
@@ -51,19 +51,19 @@
   "binaries": {
     "krateDemoHost": {
       "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
-      "sha256": "7a0edee6b1b1156771ffaafbce155e4a0ecbb23096f36791aaf710df6e65cecc"
+      "sha256": "da3398b538ec0d038718bc9498c7486902f0433cfcb90b249d1e54b882b79460"
     },
     "krateDemoHostTests": {
       "path": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe",
-      "sha256": "84f6d7672912f682a26551252f192c097400143f52c11790a8c22e127682a12d"
+      "sha256": "f99d82f90f2f51741c7a9ab5ad6f78bf0b48b6d286a9d465fc08fc7d4cd26bc3"
     },
     "fixture": {
       "path": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/x86_64-win/KrateDemoFixture.vst3",
-      "sha256": "a7d907bea325b6de4e9e1af1017ae82e0c51c90faf27a43f1e5e3bcc681bae8f"
+      "sha256": "8a7297dd535f3675364ea3aa820784ac89753d04452ea669f3084e329c8cef50"
     },
     "krateDemoFixtureTests": {
       "path": "build/krate-demo-probes/bin/Release/krate_demo_fixture_tests.exe",
-      "sha256": "7e990063198467181089097bf408acb4af90aaef77c3c343260968d62f0d78ad"
+      "sha256": "769eb61b8247a6b9c879e58ec79b57a9ddf2645e838e3e3319e17e8bf6be58b5"
     },
     "profundum": {
       "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
@@ -94,6 +94,6 @@
   },
   "passed": true,
   "failures": [],
-  "finishedAt": "2026-12-25T13:33:35.736Z",
+  "finishedAt": "2026-12-25T15:25:04.405Z",
   "lastLine": "lane-b12: PASS 25 changed C++ files compiled, 0 warnings, system folders and Profundum bundle identical, KrateDemoHost_PresentationRealtimeBound passed"
 }

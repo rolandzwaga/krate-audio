@@ -1406,6 +1406,8 @@ Needs from the user: Profundum unloaded from every host before the build that in
 
 ### Phase 12: Demo Host Presentation Integration
 
+**Status: ✅ COMPLETE (PENDING-CI: 2 item(s)) (2026-12-25)** — see specs/krate-demo-phase12/compliance.md
+
 **Spec:** `krate-demo-phase12`
 
 The addendum's Phase D: add presentation API discovery to the host; implement the host-level presentation
