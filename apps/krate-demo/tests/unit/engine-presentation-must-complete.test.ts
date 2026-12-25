@@ -1,7 +1,7 @@
 // SC-015: the must-complete live actions of a recording (specs/krate-demo-phase12/spec.md FR-040 to FR-043, FR-047;
 // plan.md section 3.12 "The poll loop"; tasks.md T071). Every case drives `runSegmentWithRetries` on the fake engine host
 // with the scripted plugin (tests/helpers/fake-presentation.ts), the scripted capture and vitest's fake timers. A block
-// is 10 ms, the period of the poll, so the loop's sample and the clock agree at every look.
+// is 10 ms, the step of the clock, so the loop's sample and the clock agree at every look.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';

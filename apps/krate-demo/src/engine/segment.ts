@@ -10,6 +10,7 @@ import { CaptureRefusal, CaptureTakeFailed } from '../capture/errors.ts';
 import type { CaptureController } from '../capture/index.ts';
 import { readCaptureRecord } from '../capture/record.ts';
 import type { CaptureRecord, TakeContent, TakeRequest, TakeStarted } from '../capture/types.ts';
+import { waitUntil } from '../host/clock.ts';
 import { HostAdapterError } from '../host/errors.ts';
 import type { HostAdapter } from '../host/index.ts';
 import { expandMidi } from '../host/midi.ts';
@@ -119,8 +120,11 @@ const HOST_END: ReadonlySet<string> = new Set(['host_crashed', 'host_hung', 'hos
 const LATE_MS = 50;
 /** How long a take that the closed editor ended waits for the end of its presentation actions. */
 const CUT_OFF_MS = 300;
-/** PD4: the take poll's period. */
-const POLL_MS = 10;
+/**
+ * PD4: the time from one question of the take poll to the next. FR-025 allows at most 10 ms between two looks, and the
+ * host's answer takes up to about 5 ms (p99, measured on the real host 2026-12-25).
+ */
+const POLL_MS = 5;
 
 const REPLAY_KINDS = ['screen-recording', 'plugin-audio', 'execution-log'] as const;
 type ReplayKind = (typeof REPLAY_KINDS)[number];
@@ -456,8 +460,9 @@ class Attempt {
   #pieces: readonly Piece[] = [];
   #uploads: UploadEntry[] = [];
   #uploaded = new Set<number>();
-  #pieceStarted = new Map<number, string>();
-  /** The wall time the take poll first saw the loop at or past each uploaded action's end (FR-031). */
+  /** The wall time the take poll first saw the loop at or past each uploaded action's start (FR-031). */
+  #startedSeen = new Map<string, string>();
+  /** The same for its end. */
   #endedSeen = new Map<string, string>();
   #transitionNumbers = new Map<number, string>();
   #editorOpen = false;
@@ -785,13 +790,7 @@ class Attempt {
     this.#checkStop();
     if (k === 0 || piece.items.length > 0) await this.#send(piece, entry);
     this.#uploaded.add(k);
-    this.#pieceStarted.set(k, wallNow(this.#ctx));
-    for (const a of this.#actions) {
-      if (this.#pieceOf(a) === k) {
-        this.#ctx.journal.emit({ type: 'action_started', attemptId: this.#attemptId, path: a.path,
-          sample: this.#sampleOf(a.atMs) });
-      }
-    }
+    this.#observeStarts(this.#take.contentStartSample); // a later piece's first actions may be due already
   }
 
   /** The upload of `piece` at `contentStartSample + baseSamples`; its result goes into `entry`. */
@@ -843,10 +842,12 @@ class Attempt {
 
     for (;;) {
       this.#checkStop();
+      const lookMs = ctx.deps.clock.now();
       const stats = await host.stats();
       const loop = Number(stats.samples);
       this.#lastLoop = loop;
       this.#lastLookMs = ctx.deps.clock.now();
+      this.#observeStarts(cs);
       this.#checkStop();
       if (ctx.capture.status().state === 'failed') throw new CaptureEnded();
       this.#observeEnds(cs, loop);
@@ -886,7 +887,7 @@ class Attempt {
         else concurrent.add(issued);
       }
       if (blocking === null && concurrent.size === 0 && next >= lives.length && loop >= end) return;
-      await sleep(ctx, POLL_MS);
+      await waitUntil(ctx.deps.clock, lookMs + POLL_MS);
     }
   }
 
@@ -1010,6 +1011,21 @@ class Attempt {
     this.#ranInGap = state === null ? operations : [];
     if (state !== null) tracker.resync(state, operations);
     return state !== null;
+  }
+
+  /**
+   * FR-031: `action_started` for each uploaded action whose sample the last look saw the loop reach. `#statusOf` uses the
+   * same comparison, so an action that ends `not_run` has no start.
+   */
+  #observeStarts(contentStartSample: number): void {
+    for (const a of this.#actions) {
+      const k = this.#pieceOf(a);
+      if (k === null || !this.#uploaded.has(k) || this.#startedSeen.has(a.path)) continue;
+      const sample = this.#sampleOf(a.atMs);
+      if (this.#lastLoop < contentStartSample + sample) continue;
+      this.#startedSeen.set(a.path, wallNow(this.#ctx));
+      this.#ctx.journal.emit({ type: 'action_started', attemptId: this.#attemptId, path: a.path, sample });
+    }
   }
 
   /** FR-031: the wall time of each uploaded action whose end the loop has reached since the last poll. */
@@ -1516,8 +1532,7 @@ class Attempt {
     const sample = this.#sampleOf(a.atMs);
     const status = this.#statusOf(a);
     const live = this.#live.get(a.path);
-    const k = this.#pieceOf(a);
-    const startWall = live?.started?.wallTime ?? (k === null ? undefined : this.#pieceStarted.get(k)) ?? endedAt;
+    const startWall = live?.started?.wallTime ?? this.#startedSeen.get(a.path) ?? endedAt;
     const started = status === 'not_run' ? null
       : { wallTime: startWall, sample: live?.started?.sample ?? sample, absoluteSample: absolute(live?.started?.sample ?? sample) };
     const endSample = this.#endSampleOf(a);

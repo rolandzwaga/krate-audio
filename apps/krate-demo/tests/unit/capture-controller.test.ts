@@ -344,6 +344,15 @@ function expectPanicBeforeStop(methods: readonly string[]): void {
   });
 }
 
+/** The schedule was cleared, then the notes were released, before the last stop (specs/krate-demo-phase10/spec.md SC-004). */
+function expectClearedBeforeStop(methods: readonly string[]): void {
+  const stop = methods.lastIndexOf('process.stop');
+  const clear = methods.indexOf('schedule.clear');
+  expect(clear).toBeGreaterThan(-1);
+  expect(methods.indexOf('transport.panic', clear)).toBeGreaterThan(clear);
+  expect(methods.indexOf('transport.panic', clear)).toBeLessThan(stop);
+}
+
 /** The editor's `window.info` answer at finish, from the fake's default with `changes`. */
 function answerInfo(r: Rig, changes: Record<string, unknown>): void {
   r.core.on('window.info', (_params, id) => {
@@ -491,6 +500,13 @@ describe('SC-018: one take at a time, its status, and the recorder failures', ()
     const methods = r.methods();
     expect(methods).toContain('process.stop');
     expectPanicBeforeStop(methods);
+    expectClearedBeforeStop(methods);
+  });
+
+  it('a failure found after the finish: the schedule was cleared before the stop too', async () => {
+    const r = await rig({ recorder: { ignoreQ: true } });
+    expectFailed(await fullTake(r, r.request({ quitGraceMs: 1000 })), 'recorder_killed', 'completed');
+    expectClearedBeforeStop(r.methods());
   });
 
   it('on host_failed no stop reaches the dead host, and every earlier stop came after a panic (FR-055, PD12)', async () => {

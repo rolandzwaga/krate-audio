@@ -815,7 +815,10 @@ uses the real frame of DS12 and the session class of FR-056. Three terms are use
 - **SC-027.** Lane U11: the OFF bundle holds nothing of the interface (exit 0); pluginval at strictness 5 exits 0 on it.
   The screenshot cases rendered by the OFF build and by the ON build are pixel-equal to the base render that lane S11
   made before the first code change. All three renders go to scratch folders with `--out`; nothing under
-  `plugins/profundum/images/` is written. [FR-001, FR-002]
+  `plugins/profundum/images/` is written. **User ruling, 2026-12-25:** the base render of 03:15 is replaced by a render
+  of the same code (the phase base, from its own checkout) made the same afternoon, because S11's render differed from
+  every later one, the phase base's own included (`evidence/records/u11-diagnosis.md`). The tolerance stays 0.
+  [FR-001, FR-002]
 - **SC-028.** Lane W11: the ON bundle in a real window. Every step of the lane's script completes, and the main loop
   marks each captured frame yes. The spike runs twice, on a redirected profile whose `ui_state.json` says `zoom_percent`
   100 and then 150. Each run must deliver these 14 frames, and a missing one fails the lane: [FR-023 to FR-030]

@@ -605,7 +605,7 @@ A failure of an action is one of these, all with the action's path:
 
 The four reasons are the engine's own. They keep the contract's grammar for a reason and are listed in `FORMAT.md`.
 
-**The poll loop** (`segment.ts:640-729`) keeps its shape: one look every 10 ms. New state:
+**The poll loop** (`segment.ts:640-729`) keeps its shape: one look at least every 10 ms. New state:
 
 ```ts
 blocking: Running | null;            // the one must-complete action in flight (load_preset or presentation)
@@ -1208,8 +1208,9 @@ each session.
 4. The eight CLI operations on the fixture and on Profundum; one unknown element (exit 1).
 5. Recorded runs: the Profundum file and its copy without presentation actions; the same pair on the fixture;
    `null.mjs` (at most -80 dB, floor -60 dBFS, in the form of Phase 10's `null.mjs`).
-6. The abort run. The signal is the `action_started` event of the fixed-time action that follows the `open` in the file. An
-   upload emits it, and that upload follows only a confirmed must-complete action (`segment.ts:624-637`, FR-042). The lane
+6. The abort run. The signal is the `action_started` event of the fixed-time action that follows the `open` in the file. It
+   is emitted when the loop reaches that action's sample, and its piece is uploaded only after a confirmed must-complete
+   action (`segment.ts` `#observeStarts`, FR-042). The lane
    reads it from `run-events.jsonl`, as lane C10 reads `take_started`, and then writes `abort` to stdin.
 7. The OFF bundle: empty report, empty `elements`, one good run, one refused file.
 8. The lane checks below, and one frame at each marker.

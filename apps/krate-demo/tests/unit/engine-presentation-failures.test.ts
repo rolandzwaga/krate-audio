@@ -2,7 +2,7 @@
 // sections 3.11 and 3.13; tasks.md T073). `runOne` drives `runSegmentWithRetries` on one segment, where stage 2 is a
 // counter; `runFile` drives `createExecutionEngine(deps).run` on a whole file, with the real stage 2. Both use the fake
 // engine host with the scripted plugin (tests/helpers/fake-presentation.ts), the scripted capture and vitest's fake
-// timers. A block is 10 ms, the period of the poll.
+// timers. A block is 10 ms, the step of the clock.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';

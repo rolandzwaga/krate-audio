@@ -702,7 +702,15 @@ async function finish(run: LockedRun, stop: RunStop | null, results: readonly Se
     d.warnings = structuredClone(run.warnings);
     written.draft = d;
   });
+  const warningsWritten = run.warnings.length;
   journal.emit({ type: 'run_ended', state, exitCode, category, reason });
+  if (run.warnings.length > warningsWritten) {
+    // A listener threw on this last event (FR-057): the record gets that warning too.
+    await journal.update((d) => {
+      d.warnings = structuredClone(run.warnings);
+      written.draft = d;
+    });
+  }
   if (written.draft === null) throw new EngineError('invariant', 'the final run record was not written');
   const record: RunRecord = structuredClone(written.draft);
   return { kind: 'ran', exitCode, record, recordPath: journal.recordPath,

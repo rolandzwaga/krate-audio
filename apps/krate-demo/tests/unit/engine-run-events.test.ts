@@ -137,6 +137,51 @@ describe('SC-018', () => {
   });
 });
 
+// ---- FR-031 -----------------------------------------------------------------------------------------------------------
+
+describe('FR-031: action_started', () => {
+  /** Every `action_started` with the content-relative loop sample at the moment it was emitted. */
+  function watch(r: Rig): { readonly path: string; readonly sample: number; readonly loop: number }[] {
+    const seen: { path: string; sample: number; loop: number }[] = [];
+    let contentStart = 0;
+    r.engine.onEvent((e) => {
+      if (e.type === 'take_started') contentStart = e.contentStartSample;
+      if (e.type !== 'action_started') return;
+      const loop = r.host.sessions.at(-1)?.core.sampleClock().loopSample ?? Number.NaN;
+      seen.push({ path: e.path, sample: e.sample, loop: loop - contentStart });
+    });
+    return seen;
+  }
+
+  it('is emitted when the loop reaches the sample of the action', async () => {
+    const r = rigOn(await buildProject());
+    const seen = watch(r);
+    expect(ran(await runOn(r)).exitCode).toBe(0);
+    expect(seen).toHaveLength(15); // the_mass has 7 actions, bass_morph 8
+    for (const { path: p, sample, loop } of seen) {
+      expect(loop, p).toBeGreaterThanOrEqual(sample);
+      expect(loop - sample, p).toBeLessThanOrEqual(48 * 50); // within 50 ms at 48 kHz, in 10 ms steps of the fake clock
+    }
+  });
+
+  it('is not emitted for an action that ends not_run', async () => {
+    const project = await buildProject();
+    const r = rigOn(project);
+    const seen = watch(r);
+    // The abort comes at the first action after the start of the content: the ones after it never start.
+    r.engine.onEvent((e) => {
+      if (e.type === 'action_started' && e.sample > 0) r.engine.abort('the test aborts');
+    });
+    const result = ran(await runOn(r));
+    expect(result.exitCode).toBe(5);
+    const ended = r.events.flatMap((e) => (e.type === 'action_ended' ? [e] : []));
+    const notRun = ended.filter((e) => e.status === 'not_run').map((e) => e.path);
+    expect(notRun.length).toBeGreaterThan(0);
+    expect(notRun.length).toBeLessThan(ended.length);
+    expect(seen.map((s) => s.path)).toEqual(ended.filter((e) => e.status !== 'not_run').map((e) => e.path));
+  });
+});
+
 // ---- FR-048 -----------------------------------------------------------------------------------------------------------
 
 describe('FR-048', () => {
@@ -269,5 +314,18 @@ describe('warnings on the record', () => {
     expect(failed).toHaveLength(1);
     expect(failed[0]?.message).toContain('the test listener throws');
     expect(failed[0]?.segmentId).toBeNull();
+  });
+
+  it('a listener that throws on run_ended, the last event, is a warning in the result and in the file', async () => {
+    const r = rigOn(await buildProject());
+    r.engine.onEvent((e) => {
+      if (e.type === 'run_ended') throw new Error('the test listener throws at the end');
+    });
+    const result = ran(await runOn(r));
+    expect(result.exitCode).toBe(0);
+    expect(result.record.state).toBe('completed');
+    expect(result.record.warnings).toEqual([{ name: 'listener_failed', segmentId: null,
+      message: expect.stringContaining('the test listener throws at the end') as unknown }]);
+    expect(readRunRecord(fs.readFileSync(result.recordPath, 'utf8'))).toEqual(result.record);
   });
 });

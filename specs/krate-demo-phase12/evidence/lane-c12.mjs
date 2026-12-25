@@ -24,8 +24,8 @@
 //     schema the CLI prints, its examples, catalog-sizes.json;
 //   4 the eight operations of `krate-demo presentation` on the fixture and on Profundum, and one unknown element;
 //   5 the recorded runs: each demo file and its plain copy; takes.json; null.mjs;
-//   6 the abort run: `abort` is written at the `action_started` event of the fixed-time action after the `open`. That
-//     action's upload emits the event, and it follows only a confirmed must-complete action;
+//   6 the abort run: `abort` is written at the `action_started` event of the fixed-time action after the `open`. The event
+//     comes when the loop reaches that action, whose upload follows only a confirmed must-complete action;
 //   7 the OFF bundle, by path from its own build tree, never built here: report, catalog, one good run, one refused file;
 //   8 the checks of CHECK_IDS, and one frame at each marker;
 //   9 the main loop looks at the frames and answers yes or no in judgement.md; --judge reads it. Until then the lane is

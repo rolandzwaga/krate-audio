@@ -124,6 +124,21 @@ function expectCleanupOrder(fake: FakeEngineSession, from: number): void {
   expect(order).toEqual([...order].sort((a, b) => a - b));
 }
 
+/** SC-004's capture failure, in every take: the last schedule.clear before process.stop, and a transport.panic between. */
+function expectClearAndPanicBeforeStop(fake: FakeEngineSession, takes: number): void {
+  const sent = methods(fake);
+  const starts = sent.flatMap((m, i) => (m === 'process.start' ? [i] : []));
+  expect(starts).toHaveLength(takes);
+  starts.forEach((start, k) => {
+    const take = sent.slice(start, starts[k + 1]);
+    const stop = take.indexOf('process.stop');
+    const clear = take.indexOf('schedule.clear');
+    expect(clear, take.join(' > ')).toBeGreaterThan(-1);
+    expect(take.indexOf('transport.panic', clear), take.join(' > ')).toBeGreaterThan(clear);
+    expect(take.indexOf('transport.panic', clear), take.join(' > ')).toBeLessThan(stop);
+  });
+}
+
 // ---- Q1: engine defects --------------------------------------------------------------------------------------------
 
 describe('engine_defect (Q1)', () => {
@@ -208,6 +223,11 @@ const FAILURE_CASES: readonly FailureCase[] = [
       { fail: { at: 'finish', category: 'recorder_exited' } }] } },
     outcome: 'failed', category: 'capture_failed', reason: 'recorder_exited', failedAttempt: 1, attempts: 2,
     cleanupOnWire: true, exit: 4 },
+  { name: 'capture failure mid-recording', segment: THE_MASS,
+    overrides: { capture: { attempts: [{ fail: { at: 'recording', category: 'recorder_exited' } },
+      { fail: { at: 'recording', category: 'recorder_exited' } }] } },
+    outcome: 'failed', category: 'capture_failed', reason: 'recorder_exited', failedAttempt: 1, attempts: 2,
+    cleanupOnWire: true, exit: 4 },
   { name: 'action timeout', segment: GLIDE_LINE, overrides: { host: { presetLoadDelayMs: 400 } },
     outcome: 'failed', category: 'action_failed', failedAttempt: 0, attempts: 1, cleanupOnWire: true, exit: 4 },
   { name: 'host crash', segment: THE_MASS, overrides: { capturePerTake: true,
@@ -258,6 +278,7 @@ describe('failure cases (SC-004, SC-010)', () => {
           expect(clear).toBeGreaterThan(-1);
           expect(sent[clear + 1]).toBe('transport.panic');
           if (c.category === 'action_failed') expectCleanupOrder(fake, clear);
+          if (c.category === 'capture_failed') expectClearAndPanicBeforeStop(fake, c.attempts);
         }
         await expectInvariant(rc, log.hostSessionNumber);
       } else {
@@ -364,6 +385,7 @@ describe('a take the capture ends mid-recording (FR-042, FR-045)', () => {
         expectCleanupOk(logOf(result, k));
       }
       expect(IN_PROGRESS).not.toContain(real.ctx.capture.status().state);
+      expectClearAndPanicBeforeStop(at(rc.host.sessions, 0), RETRIES + 1);
       await expectInvariant(real, 1);
       expect(exitOf([result])).toBe(4);
     });

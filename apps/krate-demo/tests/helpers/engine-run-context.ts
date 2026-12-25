@@ -268,8 +268,8 @@ export async function advanceEngineClock(ms: number): Promise<void> {
 }
 
 /**
- * Runs `promise` to settlement, moving the fake clock 10 ms at a time (the take poll's period); `each` runs after every
- * step (a test's hook at a moment it watches for). Real time only bounds it (60 s).
+ * Runs `promise` to settlement, moving the fake clock 10 ms at a time (the take poll looks once per step); `each` runs
+ * after every step (a test's hook at a moment it watches for). Real time only bounds it (60 s).
  */
 export async function driveEngine<T>(promise: Promise<T>, each?: () => void | Promise<void>): Promise<T> {
   let settled: { ok: true; value: T } | { ok: false; error: unknown } | undefined;

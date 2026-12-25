@@ -2,7 +2,7 @@
 // events that got lost (FR-008) and an editor that somebody closes (plan.md PD13; section 3.12 "Unexpected changes",
 // "Dropped events", "Closed editor"; tasks.md T072). Every case drives `runSegmentWithRetries` on the fake engine host with
 // the scripted plugin (tests/helpers/fake-presentation.ts), the scripted capture and vitest's fake timers. A block is
-// 10 ms, the period of the poll, so the loop's sample and the clock agree at every look.
+// 10 ms, the step of the clock, so the loop's sample and the clock agree at every look.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -269,8 +269,9 @@ describe('lost events', () => {
 });
 
 describe('an editor that somebody closes', () => {
-  /** The scripted capture's content starts 1500 ms after its start, so the take ends at 600 ms of the segment. */
-  const CLOSED = { capture: { attempts: [{ fail: { at: 'recording', category: 'window_closed', afterMs: 2100 } }] } } as const;
+  /** The capture ends the take in the turn of the host's `editor.closed`. */
+  const CLOSED = { capture: { attempts: [{ fail: { at: 'recording', category: 'window_closed',
+    afterMs: 'editor.closed' } }] } } as const;
   const ACTIONS = [wait(500), act('highlight', PANEL), wait(1000)];
   const neverEnds: Script = (call) => (call.method === 'presentation.performAction' ? { end: 'never' } : undefined);
   const windowCloses: Moment = (_, fake) => {
@@ -304,7 +305,8 @@ describe('an editor that somebody closes', () => {
   });
 
   it('the record is waited for 300 ms and no longer: without one the closed window is the failure', async () => {
-    // The host answers no wait any more, so the highlight has no end; the cleanup starts with the cleared schedule.
+    // The host answers no wait any more, so the highlight has no end. The capture clears the schedule when it
+    // ends the take; the cleanup, which waited, starts with the last clear.
     const cleanupAt: number[] = [];
     const { rc, result } = await run(ACTIONS, [
       [400, (_, fake) => {
@@ -318,7 +320,7 @@ describe('an editor that somebody closes', () => {
       },
     }) });
     expect(result.failure).toMatchObject({ category: 'capture_failed', reason: 'window_closed' });
-    const waitedMs = (cleanupAt[0] ?? NaN) - (rc.capture.calls.find((c) => c.method === 'abort')?.atMs ?? NaN);
+    const waitedMs = (cleanupAt.at(-1) ?? NaN) - (rc.capture.calls.find((c) => c.method === 'abort')?.atMs ?? NaN);
     expect(waitedMs).toBeGreaterThanOrEqual(300);
     expect(waitedMs).toBeLessThanOrEqual(330);
   });
