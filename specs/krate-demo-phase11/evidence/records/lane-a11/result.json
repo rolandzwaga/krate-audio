@@ -1,7 +1,7 @@
 {
   "script": "specs/krate-demo-phase11/evidence/asan-lifecycle.mjs",
-  "startedAt": "2026-12-25T06:24:12.331Z",
-  "head": "b7d49710ee67e60e1ac81f0e5f6c9600956164a7",
+  "startedAt": "2026-12-25T12:23:33.623Z",
+  "head": "6a7d3ad0f9444922ff85247558ffdfdf36eda93e",
   "phaseBase": "c91dfcbdb168404528c1b2347d46b0f87ce5cbe4",
   "trackedChanges": false,
   "filter": "[presentation][lifecycle]~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.]",
@@ -9,7 +9,7 @@
     "command": "C:/Program Files/CMake/bin/cmake.exe -S . -B build-asan -G Visual Studio 17 2022 -A x64 -DENABLE_ASAN=ON -DKRATE_PRESENTATION_API=ON -DVSTWORK_COPY_TO_VST3_FOLDER=OFF -DVSTWORK_INSTALL_PRESETS=OFF -DVSTWORK_BUILD_TESTS=ON",
     "exitCode": 0,
     "error": null,
-    "wallS": 14.805,
+    "wallS": 14.21,
     "log": "specs/krate-demo-phase11/evidence/records/lane-a11/configure.log",
     "lastLine": "-- Build files have been written to: F:/projects/iterum/build-asan"
   },
@@ -17,13 +17,13 @@
     "command": "C:/Program Files/CMake/bin/cmake.exe --build build-asan --config Release --target profundum_tests -- -m:2 /nr:false",
     "exitCode": 0,
     "error": null,
-    "wallS": 153.209,
+    "wallS": 2.917,
     "log": "specs/krate-demo-phase11/evidence/records/lane-a11/build.log",
     "lastLine": "profundum_tests.vcxproj -> F:\\projects\\iterum\\build-asan\\bin\\Release\\profundum_tests.exe"
   },
   "binary": {
     "path": "build-asan/bin/Release/profundum_tests.exe",
-    "sha256": "189315818207a4bb6172e6ad082b97249bdcc9ffa0b7012c9f032259d9860f6b"
+    "sha256": "813aa8c6f79d949bdcc189ab939798594cdf6285289e044e9fa688a083f4bd9e"
   },
   "listed": [
     "Profundum_PresentationLifecycle",
@@ -34,9 +34,9 @@
     "command": "C:\\Program Files\\nodejs\\node.exe tools/run-gate.js --share 4 --base c91dfcbdb168404528c1b2347d46b0f87ce5cbe4 --bin build-asan/bin/Release --filter [presentation][lifecycle]~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.] --out F:/tmp/gate/krate-demo-phase11-asan profundum_tests",
     "exitCode": 0,
     "error": null,
-    "wallS": 118.714,
+    "wallS": 206.107,
     "log": "specs/krate-demo-phase11/evidence/records/lane-a11/gate.log",
-    "lastLine": "GATE GREEN profundum_tests cases=3 assertions=16617 wall=111.8s workers=7 logs=F:\\tmp\\gate\\krate-demo-phase11-asan"
+    "lastLine": "GATE GREEN profundum_tests cases=3 assertions=16613 wall=109.3s workers=7 logs=F:\\tmp\\gate\\krate-demo-phase11-asan"
   },
   "seedUnchanged": true,
   "shardLogs": {
@@ -45,7 +45,7 @@
   },
   "cases": 3,
   "reports": [],
-  "finishedAt": "2026-12-25T06:28:59.294Z",
+  "finishedAt": "2026-12-25T12:27:17.064Z",
   "failures": [],
   "passed": true,
   "lastLine": "lane-a11: PASS 3 cases, 0 AddressSanitizer reports in 3 shard logs"
