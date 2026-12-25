@@ -9,6 +9,7 @@ import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { CaptureRecord } from '../../src/capture/types.ts';
+import type { Warning } from '../../src/engine/categories.ts';
 import { EngineError } from '../../src/engine/errors.ts';
 import {
   buildExecutionLog,
@@ -24,6 +25,7 @@ import {
 } from '../../src/engine/execution-log.ts';
 import { type EngineFs, nodeEngineFs } from '../../src/engine/fs.ts';
 import { validatorFor } from '../../src/engine/schemas.ts';
+import type { NarrationTiming } from '../../src/narration/index.ts';
 import { ProjectError } from '../../src/project/index.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
 
@@ -160,6 +162,23 @@ function secondLog(first: ExecutionLog): ExecutionLog {
     ['/capture/checks/3/measured', { startDelayMs: 412 }],
   ]);
   return buildExecutionLog(partsOf(changed));
+}
+
+// ---- narrationTiming (specs/krate-demo-phase14/spec.md FR-023) ----------------------------------------------------
+
+const VOICE_TIMING: NarrationTiming = {
+  narrationSegmentId: 'intro', voiceState: 'current', voiceSha256: '7'.repeat(64), voiceDurationMs: 4250.5,
+  source: 'voice',
+  holdPoints: [{ actionIndex: 1, marker: null }, { actionIndex: 4, marker: 'filter-open' }, { actionIndex: null, marker: null }],
+  holds: [{ actionIndex: 1, holdMs: 1200 }, { actionIndex: null, holdMs: 350 }],
+};
+const FILE_TIMING: NarrationTiming = {
+  narrationSegmentId: 'intro', voiceState: 'missing', source: 'file', reason: 'no_current_voice',
+  holdPoints: [{ actionIndex: null, marker: null }], holds: [],
+};
+
+function logWith(narrationTiming: NarrationTiming): ExecutionLog {
+  return buildExecutionLog({ ...partsOf(firstLog()), narrationTiming });
 }
 
 // ---- The cases ----------------------------------------------------------------------------------------------------
@@ -315,6 +334,37 @@ function recordingFs(overrides: Partial<EngineFs> = {}): { readonly seam: Engine
 function fsError(code: string): Error {
   return Object.assign(new Error(`${code}: simulated`), { code });
 }
+
+describe('execution log: narrationTiming (specs/krate-demo-phase14/spec.md FR-023, SC-008)', () => {
+  it('buildExecutionLog writes narrationTiming with source voice', () => {
+    const log = logWith(VOICE_TIMING);
+    expect(log.narrationTiming).toEqual(VOICE_TIMING);
+    expect(readExecutionLog(JSON.stringify(log))).toEqual(log);
+  });
+
+  it('buildExecutionLog writes narrationTiming with source file', () => {
+    const doesNotFit: Warning = { name: 'narration_does_not_fit', message: 'the narration does not fit', segmentId: 'intro' };
+    const log = buildExecutionLog({ ...partsOf(firstLog()), narrationTiming: FILE_TIMING, warnings: [doesNotFit] });
+    expect(log.narrationTiming).toEqual(FILE_TIMING);
+    expect(log.warnings).toEqual([doesNotFit]);
+    expect(readExecutionLog(JSON.stringify(log))).toEqual(log);
+  });
+
+  it('a Phase 10 log without narrationTiming still reads', () => {
+    const log = readExecutionLog(fs.readFileSync(LOG_FIXTURE, 'utf8'));
+    expect(Object.hasOwn(log, 'narrationTiming')).toBe(false);
+    // Built again it has no such member either, not one that is undefined.
+    expect(Object.hasOwn(buildExecutionLog(partsOf(log)), 'narrationTiming')).toBe(false);
+  });
+
+  it('two logs that differ only in narrationTiming differ in the deterministic view', () => {
+    const voice = logWith(VOICE_TIMING);
+    const longerHold = logWith({ ...VOICE_TIMING, holds: [{ actionIndex: 1, holdMs: 1300 }, { actionIndex: null, holdMs: 350 }] });
+    expect(compareDeterministicViews(voice, longerHold)).toEqual({ equal: false, pointer: '/narrationTiming/holds/0/holdMs' });
+    expect(compareDeterministicViews(firstLog(), voice)).toEqual({ equal: false, pointer: '/narrationTiming' });
+    expect(compareDeterministicViews(voice, logWith(VOICE_TIMING))).toEqual({ equal: true });
+  });
+});
 
 describe('execution log: write and read (FR-036, FR-069)', () => {
   const temp = useTempDir('krate-demo-p10-log-');

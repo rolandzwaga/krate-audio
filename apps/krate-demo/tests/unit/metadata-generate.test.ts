@@ -526,6 +526,30 @@ describe('generate(): the two-session generator (FR-020 to FR-039)', () => {
     expect(result.report).toContain('hints 0,');
   });
 
+  // Phase 14 FR-039, SC-014: ordinal order puts 'G' and 'S' before 'a' and 'm'.
+  it('the authoring view carries the pronunciation list sorted by term, in the same bytes for any sidecar order', async () => {
+    const mass = { term: 'mass', sayAs: 'mass, as in weight' };
+    const subWeight = { term: 'Sub Weight', sayAs: 'sub weight' };
+    const aliasing = { term: 'aliasing', sayAs: 'ay-lee-as-ing' };
+    const growl = { term: 'Growl', sayAs: 'growl' };
+    const tree = writeTree(temp.path, { ...sidecar(), pronunciation: [mass, subWeight, aliasing, growl] });
+    const first = await generate(options(tree, fakeHosts(), 'work-1'));
+
+    expect(first.snapshot.authoring.pronunciation).toEqual([growl, subWeight, aliasing, mass]);
+    expect(validateSnapshotShape(first.snapshot)).toEqual([]);
+
+    writeJsonFile(tree.sidecarPath, { ...sidecar(), pronunciation: [growl, aliasing, mass, subWeight] });
+    const second = await generate(options(tree, fakeHosts(), 'work-2'));
+    expect(serializeSnapshot(second.snapshot)).toBe(serializeSnapshot(first.snapshot));
+  });
+
+  it('without a pronunciation list the member is absent, not undefined', async () => {
+    const tree = writeTree(temp.path);
+    const result = await generate(options(tree, fakeHosts()));
+
+    expect(Object.keys(result.snapshot.authoring)).not.toContain('pronunciation');
+  });
+
   it('two generations byte-identical', async () => {
     const tree = writeTree(temp.path);
     const first = await generate(options(tree, fakeHosts(), 'work-1'));

@@ -44,6 +44,10 @@
       "type": "array",
       "maxItems": 256,
       "items": { "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/$defs/hint" }
+    },
+    "pronunciation": {
+      "description": "How to say names a reader can mispronounce (Krate Demo Phase 14, FR-038). Optional. No two terms may be equal ignoring case (checked by the reader).",
+      "$ref": "urn:krate-demo:plugin-metadata:v1:authoring-view#/properties/pronunciation"
     }
   },
   "$defs": {

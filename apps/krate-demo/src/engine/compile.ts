@@ -17,13 +17,18 @@ import type { CatalogIndex } from '../validator/catalog.ts';
 import { isIssued } from '../validator/gate.ts';
 import type { PresentationSchemaIdentity, ValidatedDemo } from '../validator/gate.ts';
 import type { RunConfiguration } from '../validator/host-profile.ts';
-import { releaseModel, resolveSegment } from '../validator/timeline.ts';
-import type { ReleaseModel, ResolvedSegment, ResolvedTransition } from '../validator/timeline.ts';
+import { liveHoldPoints, releaseModel, resolveSegment } from '../validator/timeline.ts';
+import type { ReleaseModel, ResolvedSegment, ResolvedTransition, SegmentHold } from '../validator/timeline.ts';
 import { TIMING_CLASS } from '../validator/types.ts';
 import type { DemoFile, DemoFileAction, DemoFileSegment, ElementAction, ElementlessAction, TimingClass } from '../validator/types.ts';
+import { applyHolds, holdMoments, shiftAt } from './apply-holds.ts';
 import { EngineError } from './errors.ts';
 
-export interface CompileOptions { readonly demoFilePath: string; readonly sampleRate: number; readonly blockSize: number }
+export interface CompileOptions {
+  readonly demoFilePath: string; readonly sampleRate: number; readonly blockSize: number;
+  /** Live holds by segment ID (specs/krate-demo-phase14/spec.md FR-021, DS7). */
+  readonly holds?: ReadonlyMap<string, readonly SegmentHold[]>;
+}
 export type CompiledTransition = TransitionForm & { readonly path: string; readonly fromAtRunTime?: true };  // src/host/transitions.ts:8-13
 export type CompiledMidi = MidiForm & { readonly path: string };                                           // src/host/midi.ts:18-22
 export interface LiveAction {
@@ -41,6 +46,7 @@ export interface CompiledSegment {
   readonly liveActions: readonly LiveAction[];
   readonly markers: readonly { readonly path: string; readonly marker: string; readonly atMs: number; readonly sample: number; readonly holdable: boolean }[];
   readonly dry: { readonly params: readonly WireParamEntry[]; readonly notes: readonly WireNoteEntry[] }; // src/host/protocol.ts
+  readonly holds?: readonly SegmentHold[];                        // the live holds applied; only when there are any
 }
 export interface CompiledDemo {
   readonly demoSha256: string; readonly snapshotSha256: string; readonly runConfiguration: RunConfiguration;
@@ -88,12 +94,20 @@ function transitionOf(t: ResolvedTransition): CompiledTransition {
   }
 }
 
-/** The steps of a `sequence` form: one `event` step per event, in order. */
-const eventSteps = (events: readonly MidiEvent[]): Extract<MidiForm, { kind: 'sequence' }>['steps'] =>
-  events.map((event) => ({ kind: 'event' as const, event }));
+/** The time the holds add between an action's start and `timeMs` into it (DS7). */
+type HeldWithin = (timeMs: number) => number;
+
+/** The steps of a `sequence` form: one `event` step per event, in order, each later by the holds inside the action. */
+const eventSteps = (events: readonly MidiEvent[], heldWithin: HeldWithin): Extract<MidiForm, { kind: 'sequence' }>['steps'] =>
+  events.map((event) => {
+    const heldMs = heldWithin(event.timeMs);
+    return { kind: 'event' as const, event: heldMs === 0 ? event : { ...event, timeMs: event.timeMs + heldMs } };
+  });
 
 /** `play_note` → `note`, `play_chord` → `chord`, `play_events` and `play_pattern` → `sequence` (plan 3.16 "Mapping"). */
-function midiOf(a: DemoFileAction & { readonly type: 'midi' }, atMs: number, path: string, catalog: CatalogIndex): CompiledMidi {
+function midiOf(
+  a: DemoFileAction & { readonly type: 'midi' }, atMs: number, path: string, catalog: CatalogIndex, heldWithin: HeldWithin,
+): CompiledMidi {
   const channel = 'channel' in a ? { channel: a.channel } : {};
   switch (a.action) {
     case 'play_note':
@@ -101,13 +115,29 @@ function midiOf(a: DemoFileAction & { readonly type: 'midi' }, atMs: number, pat
     case 'play_chord':
       return { kind: 'chord', atMs, notes: a.notes, velocity: a.velocity, durationMs: a.durationMs, ...channel, path };
     case 'play_events':
-      return { kind: 'sequence', atMs, steps: eventSteps(a.events), path };
+      return { kind: 'sequence', atMs, steps: eventSteps(a.events, heldWithin), path };
     case 'play_pattern': {
       const pattern = catalog.patterns.get(a.patternId);
       if (pattern === undefined) throw invariant(`the pattern ${a.patternId} at ${path} is not in the snapshot`);
-      return { kind: 'sequence', atMs, steps: eventSteps(pattern.events), path };
+      return { kind: 'sequence', atMs, steps: eventSteps(pattern.events, heldWithin), path };
     }
   }
+}
+
+/** The longest highlight (contracts/presentation/perform-presentation-action.schema.json:17). */
+const HIGHLIGHT_MAX_MS = 600_000;
+
+/**
+ * FR-050: a timed `highlight` lasts longer by every hold after its start and no later than its end, both in the file's
+ * own times (`startMs`, `moments`), so it keeps its place relative to the later actions.
+ */
+function lengthened(a: DemoFileAction, startMs: number, moments: ReturnType<typeof holdMoments>): DemoFileAction {
+  if (a.type !== 'presentation' || a.action !== 'highlight' || a.arguments?.durationMs === undefined) return a;
+  const { durationMs } = a.arguments;
+  const heldMs = moments.reduce(
+    (sum, h) => (h.atMs > startMs && h.atMs <= startMs + durationMs ? sum + h.holdMs : sum), 0);
+  if (heldMs === 0) return a;
+  return { ...a, arguments: { ...a.arguments, durationMs: Math.min(durationMs + heldMs, HIGHLIGHT_MAX_MS) } };
 }
 
 /** `load_preset`, `select_page` and `presentation` with their cursor time, sample and timing class (FR-051). */
@@ -183,9 +213,31 @@ function checkNotesEnd(notes: readonly WireNoteEntry[], durationSamples: number,
   });
 }
 
+/** FR-021: refuses a list with `invalid_request`; `resolved` is the segment without holds. */
+function checkHolds(resolved: ResolvedSegment, holds: readonly SegmentHold[]): void {
+  const allowed = new Set(liveHoldPoints(resolved).map((p) => p.actionIndex));
+  const seen = new Set<number | null>();
+  for (const { actionIndex, holdMs } of holds) {
+    const refusal = (why: string): EngineError => new EngineError(
+      'invalid_request', `holds of segment ${resolved.id}: ${why}`, { segmentId: resolved.id, actionIndex, holdMs });
+    const at = actionIndex === null ? 'the segment end' : `action ${String(actionIndex)}`;
+    if (actionIndex !== null && resolved.actions[actionIndex] === undefined) throw refusal(`there is no ${at}`);
+    if (!allowed.has(actionIndex)) throw refusal(`${at} is no hold point`);
+    if (seen.has(actionIndex)) throw refusal(`${at} has more than one hold`);
+    seen.add(actionIndex);
+    if (!Number.isSafeInteger(holdMs) || holdMs <= 0) {
+      throw refusal(`the hold at ${at} is ${String(holdMs)} ms, not a positive whole number`);
+    }
+  }
+}
+
+/** `inFile` is the segment in the file's own times; what is compiled is in the times `holds` give it (DS7). */
 async function compileSegment(
-  source: DemoFileSegment, resolved: ResolvedSegment, catalog: CatalogIndex, run: RunConfiguration,
+  source: DemoFileSegment, inFile: ResolvedSegment, holds: readonly SegmentHold[], catalog: CatalogIndex,
+  run: RunConfiguration,
 ): Promise<CompiledSegment> {
+  const resolved = applyHolds(inFile, holds);
+  const moments = holdMoments(inFile, holds);
   const samples = (ms: number): number => msToSamples(ms, run.sampleRate);
   const transitions = resolved.transitions.map(transitionOf);
   const spans = spansOf(resolved.transitions);
@@ -193,9 +245,11 @@ async function compileSegment(
   const liveActions: LiveAction[] = [];
   source.actions.forEach((a, j) => {
     const at = resolved.actions[j];
-    if (at === undefined) throw invariant(`action ${String(j)} of segment ${source.id} did not resolve`);
-    if (a.type === 'midi') midi.push(midiOf(a, at.atMs, at.path, catalog));
-    const live = liveActionOf(a, at.atMs, samples(at.atMs), at.path);
+    const fileMs = inFile.actions[j]?.atMs;
+    if (at === undefined || fileMs === undefined) throw invariant(`action ${String(j)} of segment ${source.id} did not resolve`);
+    const heldWithin = (timeMs: number): number => shiftAt(moments, j, fileMs + timeMs) - shiftAt(moments, j, fileMs);
+    if (a.type === 'midi') midi.push(midiOf(a, at.atMs, at.path, catalog, heldWithin));
+    const live = liveActionOf(lengthened(a, fileMs, moments), at.atMs, samples(at.atMs), at.path);
     if (live !== undefined) liveActions.push(live);
   });
 
@@ -216,6 +270,7 @@ async function compileSegment(
     liveActions,
     markers: resolved.markers.map((m) => ({ path: m.path, marker: m.marker, atMs: m.atMs, sample: samples(m.atMs), holdable: m.holdable })),
     dry: { params: await dryParams(transitions, spans, catalog, run), notes },
+    ...(holds.length === 0 ? {} : { holds }),
   };
 }
 
@@ -223,7 +278,8 @@ async function compileSegment(
  * Compiles an issued `ValidatedDemo` (PD20's order): `not_validated` unless `isIssued`; `run_configuration_changed`
  * when the options differ from the bound, frozen configuration; then the one file read, `options.demoFilePath`, whose
  * SHA-256 must be the validated one (`demo_file_changed`). Every catalog ID resolves from the snapshot copy the
- * `ValidatedDemo` carries; no snapshot is read from disk.
+ * `ValidatedDemo` carries; no snapshot is read from disk. `options.holds` adds time at live hold points; a list
+ * `checkHolds` refuses, or an unknown segment, is `invalid_request` (specs/krate-demo-phase14/spec.md FR-021).
  *
  * Handed to Phase 10 (plan section 11): R2, a run-time ramp's start is read when the schedule is expanded, so Phase 10
  * expands each of a segment's `spans` only after the clearing action that opens it has been applied, with
@@ -260,9 +316,18 @@ export async function compile(validated: ValidatedDemo, options: CompileOptions)
 
   const catalog = indexCatalog(validated.snapshot);
   const release: ReleaseModel = releaseModel(run, validated.pluginFacts);
+  for (const segmentId of options.holds?.keys() ?? []) {
+    if (!doc.segments.some((s) => s.id === segmentId)) {
+      throw new EngineError('invalid_request', `holds: the file has no segment ${segmentId}`, { segmentId });
+    }
+  }
   const segments: CompiledSegment[] = [];
   for (const [i, segment] of doc.segments.entries()) {
-    segments.push(await compileSegment(segment, resolveSegment(segment, i, catalog, release), catalog, run));
+    const resolved = resolveSegment(segment, i, catalog, release);
+    // A copy: the result is frozen, the caller's list is not.
+    const holds = (options.holds?.get(segment.id) ?? []).map(({ actionIndex, holdMs }) => ({ actionIndex, holdMs }));
+    checkHolds(resolved, holds);
+    segments.push(await compileSegment(segment, resolved, holds, catalog, run));
   }
   const result: CompiledDemo = deepFreeze({
     demoSha256: validated.demoSha256,

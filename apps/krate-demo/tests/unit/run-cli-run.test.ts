@@ -3,7 +3,8 @@
 // tasks.md T060). Every case calls `runRunCommand(args, io, { engine: { openHost, createCapture, clock } })` in-process
 // with the fake engine host, the scripted capture and vitest fake timers; `io.stdinLines` is a test line source the
 // case pushes lines into and `io.signals` a test seam (the production binding has its own case). The fake clock is
-// moved by `driveEngine`; every hook runs at a moment the case watches for, never at a call count.
+// moved by `driveEngine`; every hook runs at a moment the case watches for, never at a call count. The narration cases
+// (specs/krate-demo-phase14/spec.md FR-022, FR-024, SC-008) use a project with voices and the real importer.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -22,6 +23,8 @@ import type { EngineProject } from '../helpers/engine-project.ts';
 import { driveEngine, settleEngine, useEngineHarness } from '../helpers/engine-run-context.ts';
 import { fakeEngineHost } from '../helpers/fake-engine-host.ts';
 import type { FakeEngineHost } from '../helpers/fake-engine-host.ts';
+import { buildNarrationProject } from '../helpers/narration-project.ts';
+import type { NarrationSegmentOptions, NarrationTestProject } from '../helpers/narration-project.ts';
 import { scriptedCapture } from '../helpers/scripted-capture.ts';
 import type { CaptureScript, ScriptedCapture } from '../helpers/scripted-capture.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
@@ -145,17 +148,24 @@ function timed(host: HostAdapter, log: Timed[]): HostAdapter {
   });
 }
 
+/** What both kinds of test project have. */
+type RigProject = Omit<EngineProject, 'pm'>;
+
 interface RigOptions {
   readonly demo?: unknown;
+  /** Instead of a project built from `demo`. */
+  readonly project?: NarrationTestProject;
+  /** Options after `--host <exe>`. */
+  readonly flags?: readonly string[];
   readonly capture?: CaptureScript;
   /** false: no `signals` in the io (the production binding). Default: a test seam. */
   readonly signals?: boolean;
   /** Sees every stderr write as it happens (synchronously, inside the engine's event emission). */
-  readonly onStderr?: (text: string, project: EngineProject) => void;
+  readonly onStderr?: (text: string, project: RigProject) => void;
 }
 
 interface Rig {
-  readonly project: EngineProject;
+  readonly project: RigProject;
   readonly host: FakeEngineHost;
   readonly capture: ScriptedCapture;
   readonly lines: TestLines;
@@ -164,7 +174,7 @@ interface Rig {
   readonly stdout: () => string;
   /** Every stderr write, in order. */
   readonly stderr: string[];
-  /** Runs `krate-demo run <dir> --host <exe>` to its exit code, `each` after every 10 ms of the fake clock. */
+  /** Runs `krate-demo run <dir> --host <exe> [flags]` to its exit code, `each` after every 10 ms of the fake clock. */
   readonly run: (each?: () => void | Promise<void>) => Promise<number>;
 }
 
@@ -178,7 +188,8 @@ afterEach(async () => {
 });
 
 async function rig(o: RigOptions = {}): Promise<Rig> {
-  const project = await buildEngineProject(temp.path, { demo: o.demo ?? TWO, runConfiguration: RUN_CONFIGURATION });
+  const project: RigProject = o.project
+    ?? await buildEngineProject(temp.path, { demo: o.demo ?? TWO, runConfiguration: RUN_CONFIGURATION });
   const host = fakeEngineHost({ clock: systemClock });
   hosts.push(host);
   const capture = scriptedCapture(o.capture ?? {}, { clock: systemClock });
@@ -199,7 +210,7 @@ async function rig(o: RigOptions = {}): Promise<Rig> {
     ...(o.signals === false ? {} : { signals }),
   };
   const run = (each?: () => void | Promise<void>): Promise<number> => driveEngine(
-    runRunCommand([project.dir, '--host', project.hostExe], io, {
+    runRunCommand([project.dir, '--host', project.hostExe, ...(o.flags ?? [])], io, {
       engine: {
         openHost: async (options) => timed(await host.openHost(options), hostCalls),
         createCapture: () => capture,
@@ -471,5 +482,55 @@ describe('progress and report (FR-063, SC-018, SC-021)', () => {
     expect(record.warnings.map((w) => w.name)).toContain('notifications_not_suppressed');
     expectPrintedReport(r, record);
     expect(r.stdout()).toContain('notifications_not_suppressed');
+  });
+});
+
+// ---- krate-demo-phase14 SC-008: the narration warning and the dry run's text (FR-022, FR-024) --------------------------
+
+describe('narration (krate-demo-phase14 FR-022, FR-024, SC-008)', () => {
+  /** 5000 ms of content and one hold point, its end: 10000 ms of live holds at most. */
+  const segment = (id: string, voiceMs: number | null): NarrationSegmentOptions =>
+    ({ id, voice: voiceMs === null ? { state: 'missing' } : { durationMs: voiceMs }, recording: false });
+  /** 300 ms follow each narration but the last. */
+  const misfit = (neededMs: number): string =>
+    `narration_does_not_fit (segment second): the narration needs ${String(neededMs)} ms, the segment has 5000 ms and ` +
+    "live holds can add 10000 ms: recorded with the file's timing\n";
+  const PLUGIN_CAN_MOVE = "The loaded plugin's facts can still move a hold.\n";
+
+  it('the narration warning reaches stderr before the first take', async () => {
+    const project = await buildNarrationProject(temp.path, [segment('first', 7700), segment('second', 15_700)]);
+    const r = await rig({ project });
+    expect(await r.run()).toBe(0);
+    expect(r.stderr).toEqual([
+      `krate-demo run: warning ${misfit(15_700)}`,
+      'krate-demo run: segment first started, attempt 1\n',
+      'krate-demo run: segment first entry applied\n',
+      'krate-demo run: segment first completed\n',
+      'krate-demo run: segment second started, attempt 1\n',
+      'krate-demo run: segment second entry applied\n',
+      'krate-demo run: segment second completed\n',
+    ]);
+    expectPrintedReport(r, theRecord(r));
+    expect(r.stdout()).not.toContain(PLUGIN_CAN_MOVE);
+  });
+
+  it('--dry-run prints the narration timing and the warning', async () => {
+    const project = await buildNarrationProject(temp.path, [
+      segment('first', 7700), segment('second', 15_700), segment('third', null)]);
+    const r = await rig({ project, flags: ['--dry-run'] });
+    expect(await r.run()).toBe(0);
+    expect(r.stdout().split('\n').slice(1).join('\n')).toBe([
+      'segment first (index 0): 8000 ms, 384000 samples, 1 actions',
+      '  narration first_voice: voice current, timing from the voice',
+      '  hold 3000 ms at the end of the segment',
+      'segment second (index 1): 5000 ms, 240000 samples, 1 actions',
+      '  narration second_voice: voice current, timing from the file (live_bound)',
+      'segment third (index 2): 5000 ms, 240000 samples, 1 actions',
+      '  narration third_voice: voice missing, timing from the file (no_current_voice)',
+      `warning ${misfit(16_000)}${PLUGIN_CAN_MOVE}`,
+    ].join('\n'));
+    expect(r.stderr).toEqual([]);
+    expect(r.host.spawns).toHaveLength(0);
+    expect(fs.existsSync(runsDir(r))).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 // SC-023's type-level half and FR-012's seams (specs/krate-demo-phase10/spec.md FR-001, FR-012, FR-013, SC-023; plan
 // section 3.1; tasks.md T002): no engine operation but `compile` takes a ValidatedDemo or a CompiledDemo, a RunRequest
-// carries neither, and the dependency set is exactly the six seams. The `expectTypeOf` lines are checked by
+// carries neither, and the dependency set is exactly the eight seams (`createNarration` and `onWarning` since
+// specs/krate-demo-phase14/plan.md section 3.6). The `expectTypeOf` lines are checked by
 // `npm run typecheck` (tsc reads tests/); vitest runs the file so the case is listed.
 
 import { describe, expectTypeOf, it } from 'vitest';
@@ -73,8 +74,10 @@ describe('SC-023 and FR-012: the engine API types', () => {
     expectTypeOf<ExecutionEngine['compile']>().parameters.toEqualTypeOf<[ValidatedDemo, CompileOptions]>();
   });
 
-  it('EngineDeps is exactly the six seams (FR-012)', () => {
-    expectTypeOf<keyof EngineDeps>().toEqualTypeOf<'openHost' | 'createCapture' | 'validate' | 'compile' | 'clock' | 'fs'>();
+  it('EngineDeps is exactly the eight seams (FR-012; Phase 14 FR-026, PD3)', () => {
+    expectTypeOf<keyof EngineDeps>().toEqualTypeOf<
+      'openHost' | 'createCapture' | 'validate' | 'compile' | 'clock' | 'fs' | 'createNarration' | 'onWarning'
+    >();
   });
 
   it('the run modes, the result kinds and the exit codes (FR-013, FR-062)', () => {

@@ -35,5 +35,6 @@
   "planted-y-parameter.json": [["additionalProperties","/parameters/0"]],
   "planted-y-preset.json": [["additionalProperties","/presets/0"]],
   "planted-y-top.json": [["additionalProperties",""]],
+  "pronunciation-without-sayAs.json": [["required","/pronunciation/0"]],
   "schema-version-2.json": [["const","/schemaVersion"]]
 }

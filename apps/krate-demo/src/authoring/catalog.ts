@@ -21,6 +21,8 @@ export interface AuthoringCatalog {
   readonly presets: AuthoringView['presets'];
   readonly scenarioHints: AuthoringView['scenarioHints'];
   readonly patterns: AuthoringView['patterns'];
+  /** Absent when the snapshot has no list (specs/krate-demo-phase14/spec.md FR-040). */
+  readonly pronunciation?: NonNullable<AuthoringView['pronunciation']>;
   readonly actions: AuthoringTables['actions'];
   readonly midiEventTypes: HostProfile['midi'];
   readonly limits: Limits;
@@ -54,6 +56,7 @@ export function buildCatalog(input: {
     presets: view.presets,
     scenarioHints: view.scenarioHints,
     patterns: view.patterns,
+    ...(view.pronunciation === undefined ? {} : { pronunciation: view.pronunciation }),
     actions: tables.actions,
     midiEventTypes: { ...hostProfile.midi },
     limits: { ...tables.limits },

@@ -129,6 +129,15 @@ const CATALOG_HEADER = ["Path", "What it means for you"];
 /** The one-`json`-block sentence, verbatim: lane T8 extracts that block (FR-056; plan R3). */
 const JSON_BLOCK_SENTENCE = "Return the whole file in one fenced code block marked `json`, and no other `json` block.";
 
+/** Phase 14 FR-040: the catalog paths of the optional pronunciation list. */
+const PRONUNCIATION_PATHS = ["pronunciation", "pronunciation[].term", "pronunciation[].sayAs"];
+
+/** Phase 14 plan section 4.5: the introduction's sentence on the pauses the program may add, verbatim. */
+const ADDED_PAUSES_SENTENCE =
+  "It does exactly what the file says and nothing else, apart from the pauses it may add so that a longer narration " +
+  "fits (see Capture markers and narration in `FORMAT.md`), and it refuses a file that names anything the plugin does " +
+  "not have.";
+
 /** Where a required literal must stand. */
 type Place =
   | { readonly kind: "prose"; readonly sub?: string }
@@ -1028,6 +1037,30 @@ describe("AUTHORING.md content (SC-012)", () => {
   it("SC-012 every PD10 literal under its heading", () => {
     const missing = LITERALS.filter((literal) => !(placeText(lines(), literal) ?? "").includes(literal.text));
     expect(missing.map((literal) => literal.name)).toEqual([]);
+  });
+
+  it("Phase 14 SC-014 the table covers the pronunciation list, after the patterns", () => {
+    expect(catalogPaths(readJson(CATALOG_SCHEMA), readJson(AUTHORING_VIEW_SCHEMA))).toEqual(
+      expect.arrayContaining(PRONUNCIATION_PATHS),
+    );
+    const documented = (firstTable(under("Reading catalog.json"))?.rows ?? []).map((row) => cellPath(row[0] ?? ""));
+    const start = documented.indexOf("patterns[].events") + 1;
+    expect(documented.slice(start, start + PRONUNCIATION_PATHS.length)).toEqual(PRONUNCIATION_PATHS);
+  });
+
+  it("Phase 14 FR-040 one paragraph, not a constraint, says to copy matching entries into pronunciationHints", () => {
+    const paragraphs = under("Reading catalog.json").join("\n").split(/\n\s*\n/).filter((p) => !p.startsWith("|"));
+    const naming = paragraphs.filter((p) => p.includes("`pronunciationHints`"));
+    expect(naming).toHaveLength(1);
+    expect(naming[0]).toContain("`pronunciation`");
+    expect(listsIn(linesOf(naming[0] ?? ""))).toEqual([]);
+    expect(firstList(under(C), true)?.items).toHaveLength(11);
+  });
+
+  it("Phase 14 SC-016 AUTHORING.md names the added pauses", () => {
+    const all = lines();
+    const introduction = all.slice(0, all.findIndex((line) => line.startsWith("## ")));
+    expect(prose(introduction)).toContain(ADDED_PAUSES_SENTENCE);
   });
 });
 

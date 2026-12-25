@@ -587,11 +587,12 @@ Changes what the plugin's editor shows: selects, opens, closes, expands, collaps
 it or clears its highlight, shows or hides its tooltip (the element form, with `elementId`), or clears every highlight
 or resets the editor's presentation state (the element-less form). A presentation action is checked against the
 plugin's presentation schema: `elementId` must name one of its elements, the action must be one that element allows,
-and only `highlight` takes `arguments` (a `style` from the schema's highlight styles and a `durationMs`). When the
-authoring pack carries no presentation schema, every `presentation` action is refused as `presentation_unavailable`
-(see its illustration under Report illustrations), so leave them out. `highlight`, `clear_highlight` and
-`clear_all_highlights` run alongside the next actions; every other presentation action must complete, with a `wait` of
-at least `settleMs` after it. The two forms:
+and only `highlight` takes `arguments` (a `style` from the schema's highlight styles and a `durationMs`). A highlight
+that is showing where the program adds time for the narration lasts longer by that time (see Capture markers and
+narration). When the authoring pack carries no presentation schema, every `presentation` action is refused as
+`presentation_unavailable` (see its illustration under Report illustrations), so leave them out. `highlight`,
+`clear_highlight` and `clear_all_highlights` run alongside the next actions; every other presentation action must
+complete, with a `wait` of at least `settleMs` after it. The two forms:
 
 ```json
 { "type": "presentation", "action": "highlight", "elementId": "filter.cutoff_control", "arguments": { "style": "demo_focus", "durationMs": 2000 } }
@@ -657,7 +658,8 @@ segment, actions carry no time of their own: an action happens at the segment's 
 | delayable | `capture_marker` |
 | none | `wait` |
 
-- **fixed**: placed on its exact sample by the host's schedule and never delayed.
+- **fixed**: placed on its exact sample by the host's schedule; it moves only with time added for the narration (see
+  Capture markers and narration).
 - **must_complete**: must finish before the next fixed-time or must-complete action, which therefore comes at least
   `settleMs` later (see Waits and settling). At run time, one that has not finished by then is a failed action.
 - **concurrent**: runs alongside the next actions and needs no settle time.
@@ -702,7 +704,9 @@ between segments is allowed. A segment lasts until the cursor after its last act
 and at most `segmentDurationMsMax`. The run lasts until the last segment's `startTimeMs` plus its duration, at most
 `runDurationMsMax`, and should stay within `runDiffersFromTargetPercent` percent of `targetDurationMs`
 (`run_differs_from_target`). Milliseconds become samples once, rounded to the nearest sample at the run's sample rate.
-The report's outline prints the time of every action, so check it against what you meant.
+The report's outline prints the time of every action, so check it against what you meant. When the program adds time
+for a longer narration, a segment lasts longer than this and the later segments start later; the checks and limits
+here use the file's own times (see Capture markers and narration).
 
 ### Sequential order with non-blocking effects
 
@@ -768,8 +772,19 @@ its result names the segment, or the refused entry member, by its JSON Pointer p
 A `capture_marker` names a point in its segment for the video edit. Its `marker` follows the demo ID grammar and is
 unique within the segment (`duplicate_marker`), at most `markersPerSegmentMax` per segment. A marker is delayable and
 changes no sound. The report marks each marker `holdable` when, at its time, no note sounds (note-off plus release), no
-ramp or sweep runs and no must-complete action is settling; only a holdable marker may later be held longer to fit the
-narration. Holdability is computed, never declared.
+ramp or sweep runs and no must-complete action is settling.
+
+The program may add time to a segment whose recorded narration is longer than its room. It adds the time at the end of
+a `wait` where no earlier note sounds, no earlier ramp or sweep runs and no earlier must-complete action is settling,
+at a holdable marker, and at the segment's end. It keeps a pause of 300 ms after each narration. While recording it
+adds at most 10000 ms at each of these points; afterwards it can only freeze the picture, at a holdable marker or the
+segment's end, for at most 3000 ms each. Quiet waits and holdable markers inside a segment with a long narration
+spread the added time; without them it all falls at the segment's end. Holdability is computed, never declared.
+
+Everything after such a point moves later by the added time, including the later events of a `play_events` or
+`play_pattern` that began before it. A timed highlight that is showing at that point lasts longer by the same time.
+Later segments start later. The order of the actions, and the distances between actions on the same side of a point,
+do not change.
 
 Every segment has exactly one narration entry: the segment's `narrationSegmentId` names the entry and the entry's
 `demoSegmentId` names the segment (`unknown_narration_segment`, `unknown_demo_segment`, `narration_link_mismatch`).

@@ -157,7 +157,11 @@ describe('the stage-1 path of run reaches no host-starting module (PD7, PD14, FR
       'src/capture/controller.ts',
       'src/capture/seams.ts',
       'src/metadata/index.ts',
+      // Phase 14 plan section 2: narration is reached only through the lazy import of src/engine/defaults.ts.
+      'src/narration/importer.ts',
+      'src/narration/decode.ts',
     ]) {
+      expect(fs.existsSync(new URL(`../../${forbidden}`, import.meta.url)), `${forbidden} exists`).toBe(true);
       expect(graph.has(forbidden), forbidden).toBe(false);
     }
   });

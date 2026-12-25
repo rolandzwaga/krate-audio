@@ -3,7 +3,7 @@
 // preconditions, session, stage 2 and `compile`, record, forget orphans, selection, segments, end-of-run cleanup, the
 // final state and the exit code. `RunControl` lives in control.ts (tasks.md correction 1). Signature frozen by tasks.md
 // T002; the body is T050's. The host adapter and the capture controller are reached only through `deps` (PD7): this
-// module imports host and capture modules as types only.
+// module imports host and capture modules as types only, and narration likewise (specs/krate-demo-phase14/spec.md FR-026).
 
 import * as path from 'node:path';
 
@@ -11,7 +11,8 @@ import type { CaptureController } from '../capture/index.ts';
 import type { CliIo } from '../cli/run.ts';
 import { loadValidationInputs, recordValidation, requireCurrentInputs } from '../cli/validation-inputs.ts';
 import { bundleSha256 } from '../metadata/bundle-hash.ts';
-import { ProjectError } from '../project/index.ts';
+import type { NarrationImporter, VoiceTimings } from '../narration/index.ts';
+import { openProject, ProjectError } from '../project/index.ts';
 import type { ArtifactKind, ProjectManager } from '../project/index.ts';
 import { expectedPath } from '../project/kinds.ts';
 import type { ValidatedDemo, ValidationContext } from '../validator/gate.ts';
@@ -27,6 +28,8 @@ import { readExecutionLog } from './execution-log.ts';
 import type { DryRunOutline, EngineDeps, RunRequest, RunResult } from './index.ts';
 import { newRunId, readLockState, recoverStale, removeLock, RunJournal, takeLock } from './jobs.ts';
 import type { Listeners, LockState, RunLock, RunRecord, RunRecordDraft } from './jobs.ts';
+import { planNarration } from './narration-plan.ts';
+import type { RunNarration } from './narration-plan.ts';
 import { readRunConfiguration } from './run-configuration.ts';
 import type { RunConfigurationFile } from './run-configuration.ts';
 import { openSession, runSegmentWithRetries } from './segment.ts';
@@ -104,7 +107,17 @@ function clearedByOf(seg: CompiledSegment, i: number): string {
   return lastLoad?.path ?? 'entry';
 }
 
-function outlineOf(compiled: CompiledDemo, selected: readonly CompiledSegment[]): DryRunOutline {
+/** The `narration_does_not_fit` warnings of the given segments, in their order (specs/krate-demo-phase14/spec.md FR-022). */
+function warningsOf(narration: RunNarration, segments: readonly CompiledSegment[]): Warning[] {
+  return segments.flatMap((s) => narration.warnings.get(s.id) ?? []);
+}
+
+function outlineOf(compiled: CompiledDemo, selected: readonly CompiledSegment[], narration: RunNarration): DryRunOutline {
+  const timingOf = (id: string): DryRunOutline['segments'][number]['narration'] => {
+    const timing = narration.timings.get(id);
+    if (timing === undefined) throw new EngineError('invariant', `segment ${id} has no narration timing`);
+    return timing;
+  };
   return {
     demoSha256: compiled.demoSha256,
     segments: selected.map((seg) => ({
@@ -115,7 +128,9 @@ function outlineOf(compiled: CompiledDemo, selected: readonly CompiledSegment[])
       runTimeStarts: seg.transitions.flatMap((t, i) => (t.fromAtRunTime === true && 'parameter' in t
         ? [{ path: t.path, parameter: t.parameter, clearedBy: clearedByOf(seg, i) }] : [])),
       markers: seg.markers.map((m) => ({ path: m.path, marker: m.marker, atMs: m.atMs })),
+      narration: timingOf(seg.id),
     })),
+    warnings: warningsOf(narration, selected),
   };
 }
 
@@ -167,17 +182,22 @@ export async function runEngine(request: RunRequest, deps: EngineDeps, control: 
   const demoFilePath = path.join(projectDir, ...expectedPath('demo-file', undefined).split('/'));
   const compileOptions = { demoFilePath, sampleRate: cfg.process.sampleRate, blockSize: cfg.process.blockSize };
 
-  // 5. The dry run (FR-014): compile and the outline; no lock, no spawn, no write.
+  // 5. The dry run (FR-014): the narration planned with stage 1's facts, compile and the outline; no lock, no spawn, no
+  // write.
   if (request.dryRun) {
+    const demo = stage1Validated.document;
+    const importer = await deps.createNarration();
+    const narration = planNarration(importer, stage1Validated, demo, await importer.voiceTimings({ pm: inputs.pm, demo }));
     let compiled: CompiledDemo;
     try {
-      compiled = await deps.compile(stage1Validated, compileOptions);
+      compiled = await deps.compile(stage1Validated, { ...compileOptions, holds: narration.holds });
     } catch (error) {
       if (!isEngineError(error, 'demo_file_changed')) throw error;
       return { kind: 'dry_run_refused', exitCode: 6, reason: 'demo_file_changed', message: messageOf(error) };
     }
     requireIssuedFor(compiled, stage1Validated);
-    return { kind: 'dry_run', exitCode: 0, outline: outlineOf(compiled, compiled.segments.filter((s) => named.has(s.id))) };
+    return { kind: 'dry_run', exitCode: 0,
+      outline: outlineOf(compiled, compiled.segments.filter((s) => named.has(s.id)), narration) };
   }
 
   // 6. The lock (FR-053, FR-056).
@@ -255,12 +275,16 @@ async function afterLock(run: LockedRun): Promise<RunResult> {
   let stage2Report: ValidationReport | undefined;
   let pm: ProjectManager = inputs.pm;
   let compiled: CompiledDemo | null = null;
+  let narration: RunNarration | null = null;
   let reportSha256: string | null = null;
   let ctx: RunContext | null = null;
   const results: SegmentRunResult[] = [];
 
   try {
-    // 8. The preconditions (FR-003), in order, before any host.
+    // 8. The project as it is now that the lock is held: a manager writes back the manifest it opened, so the inputs' one
+    // would drop what another command recorded before the lock (specs/krate-demo-phase14/plan.md PD14). Then the
+    // preconditions (FR-003), in order, before any host.
+    pm = await openProject(projectDir, { env: request.env });
     stop = await preconditions(run, pm);
     let capture: CaptureController | null = null;
     if (stop === null) {
@@ -274,6 +298,10 @@ async function afterLock(run: LockedRun): Promise<RunResult> {
     }
 
     if (stop === null && capture !== null) {
+      // The voices, asked once for the whole run and before any host waits (specs/krate-demo-phase14/spec.md FR-019, PD11).
+      const importer = await deps.createNarration();
+      const voices = await importer.voiceTimings({ pm, demo: stage1Validated.document });
+
       const context: RunContext = {
         request, deps, cfg, cfgSha256, runId: run.runId, projectDir, demoFilePath: run.demoFilePath,
         get pm() {
@@ -291,6 +319,12 @@ async function afterLock(run: LockedRun): Promise<RunResult> {
           return compiled;
         },
         capture, control, journal, session: null, sessions: [], warnings,
+        get narration() {
+          return planned(narration).timings;
+        },
+        get narrationWarnings() {
+          return planned(narration).warnings;
+        },
       };
       ctx = context;
 
@@ -312,7 +346,8 @@ async function afterLock(run: LockedRun): Promise<RunResult> {
         if (!stage2.report.valid || stage2.validated === undefined) {
           stop = { kind: 'validation' };
         } else {
-          const compiledNow = await compileStage2(run, stage2.validated);
+          narration = planNarration(importer, stage2.validated, stage2.validated.document, voices);
+          const compiledNow = await compileStage2(run, stage2.validated, narration);
           if ('stop' in compiledNow) {
             stop = compiledNow.stop;
           } else {
@@ -332,10 +367,14 @@ async function afterLock(run: LockedRun): Promise<RunResult> {
         }
       }
 
-      // 13. The selection and 14. the segments.
+      // 13. The selection, its narration warnings told before the first take, and 14. the segments.
       if (stop === null && compiled !== null) {
-        const selected = await selection(run, pm, compiled);
-        for (const index of selected) {
+        const selected = await selection(run, pm, compiled, importer, voices);
+        for (const warning of warningsOf(planned(narration), selected)) {
+          warnings.push(warning);
+          deps.onWarning?.(warning);
+        }
+        for (const { index } of selected) {
           if (await holdBetweenSegments(run) === 'abort') {
             stop = { kind: 'aborted' };
             break;
@@ -378,11 +417,11 @@ async function preconditions(run: LockedRun, pm: ProjectManager): Promise<RunSto
 }
 
 /** Step 10's compile: `demo_file_changed` is run-ending precondition; any other refusal, or the R11 guard, a defect. */
-async function compileStage2(run: LockedRun, validated: ValidatedDemo):
+async function compileStage2(run: LockedRun, validated: ValidatedDemo, narration: RunNarration):
   Promise<{ readonly compiled: CompiledDemo } | { readonly stop: RunStop }> {
   let result: CompiledDemo;
   try {
-    result = await run.deps.compile(validated, run.compileOptions);
+    result = await run.deps.compile(validated, { ...run.compileOptions, holds: narration.holds });
   } catch (error) {
     if (isEngineError(error, 'demo_file_changed')) return { stop: { kind: 'precondition', reason: 'demo_file_changed' } };
     throw error;
@@ -414,6 +453,11 @@ async function recordReport(run: LockedRun, pm: ProjectManager, report: Validati
     case 'build_changed': return { stop: { kind: 'precondition', reason: 'plugin_build_changed' } };
     case 'provenance_bounds': return { stop: { kind: 'failed', category: 'artifact_write_failed' } };
   }
+}
+
+function planned(narration: RunNarration | null): RunNarration {
+  if (narration === null) throw new EngineError('invariant', 'the narration is not planned yet');
+  return narration;
 }
 
 function ids(compiled: CompiledDemo | null): ReadonlySet<string> {
@@ -449,26 +493,30 @@ async function forgetOrphans(run: LockedRun, pm: ProjectManager, segmentIds: Rea
 }
 
 /**
- * Step 13: the selected segment indices in file order. `resume` (FR-055) keeps a segment whose three replay kinds are
+ * Step 13: the selected segments in file order. `resume` (FR-055) keeps a segment whose three replay kinds are
  * `current` and whose recorded execution log names this run's demo and run-configuration hashes; a log that cannot be
- * read means "run it". Kept segments are recorded `kept`.
+ * read means "run it", and so does a voice that only a new recording can fit (specs/krate-demo-phase14/spec.md FR-025).
+ * Kept segments are recorded `kept`.
  */
-async function selection(run: LockedRun, pm: ProjectManager, compiled: CompiledDemo): Promise<number[]> {
+async function selection(run: LockedRun, pm: ProjectManager, compiled: CompiledDemo, importer: NarrationImporter,
+  voices: VoiceTimings): Promise<readonly CompiledSegment[]> {
   const listed = compiled.segments.filter((s) => run.named.has(s.id));
-  if (run.request.mode !== 'resume') return listed.map((s) => s.index);
+  if (run.request.mode !== 'resume') return listed;
   const status = await pm.status();
+  const project = { pm, demo: run.stage1Validated.document, status };
   const kept = new Set<string>();
   for (const seg of listed) {
     const current = REPLAY_KINDS.every((kind) =>
       status.lines.some((l) => l.kind === kind && l.key === seg.id && l.state === 'current'));
-    if (current && await logNamesThisRun(run, compiled, seg.id)) kept.add(seg.id);
+    if (current && await logNamesThisRun(run, compiled, seg.id)
+      && await importer.segmentResult(project, seg.id, voices) !== 'needs_rerecording') kept.add(seg.id);
   }
   if (kept.size > 0) {
     await run.journal.update((d) => {
       for (const s of d.segments) if (kept.has(s.id)) s.outcome = 'kept';
     });
   }
-  return listed.filter((s) => !kept.has(s.id)).map((s) => s.index);
+  return listed.filter((s) => !kept.has(s.id));
 }
 
 async function logNamesThisRun(run: LockedRun, compiled: CompiledDemo, segmentId: string): Promise<boolean> {

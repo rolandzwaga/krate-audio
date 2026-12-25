@@ -172,7 +172,7 @@ export type NarrationErrorName =
 - `ImportVoiceOptions = { fromDir, confirmText: readonly string[], env, beginWrite: () => Promise<NarrationProject | null> }`.
   `beginWrite` is called once, after the last check and before the first write (section 3.9). It returns the project to
   write through, or null when nothing may be written.
-- `ImportVoiceResult` is a union: `{ kind: 'refused', refusals }`, `{ kind: 'not_started' }` (`beginWrite` gave null), `{ kind: 'imported', imported, unchanged, skipped,
+- `ImportVoiceResult` is a union: `{ kind: 'refused', refusals, ignored }`, `{ kind: 'not_started' }` (`beginWrite` gave null), `{ kind: 'imported', imported, unchanged, skipped,
   ignored, warnings, stillMissing, forgotten }` and `{ kind: 'stopped', replaced, notReplaced, message }`.
 - `HoldPointRef`, `HoldPoint` and `SegmentHold` come from `src/validator/timeline.ts` (section 3.2), so engine and narration share them.
 
@@ -534,8 +534,8 @@ does not fit. A segment with two reasons has two lines.
 | `src/cli/run-command.ts` | Passes `onWarning` to stderr; the dry-run text shows source, reason, voice state, holds and warnings, and says the loaded plugin can still move a hold |
 | `src/engine/jobs.ts:184`, `src/cli/validation-inputs.ts:223` | The command unions of `lockHeldLine` and `failureLine` grow |
 
-**`status` without a demo file (PD9).** A project whose `demo.json` does not exist and was never recorded already prints
-`not-recorded demo-file`. That line is the "one line that says so". An existing file that cannot be read or fails its
+**`status` without a demo file (PD9).** A project whose `demo.json` does not exist gets no narration line: a file that was
+recorded and is gone already prints `missing demo-file`, and one that was never made leaves nothing to check. An existing file that cannot be read or fails its
 schema gets its own line. A project without narration problems prints exactly what it prints today.
 
 ### 3.14 Pronunciation list (FR-038 to FR-041)
@@ -559,7 +559,7 @@ Absent stays absent everywhere, so every existing hash, snapshot and pack keeps 
 | Live or unreadable run lock (`import-voice`), at the start or when the writing begins | `lockHeldLine` | 6 |
 | `demo.json` or a voice entry changed while the files were converted | one stderr line, nothing written | 1 |
 | No current valid report; folder inside the project; FFmpeg missing | one stderr line with the fix | 1 |
-| Refused voice files | all refusals, one line each: file, reason, detail | 1 |
+| Refused voice files | all refusals, one line each: file, reason, detail; then one line per ignored file | 1 |
 | Failure while replacing assets | replaced and not replaced assets | 1 |
 | Old recording for a new text | a line, not a failure | 0 |
 | Narration that live holds cannot fit | warning `narration_does_not_fit`; outcome and exit unchanged | as the run |
@@ -1055,7 +1055,7 @@ a code fix the order starts again at B14.
 | PD6 | Removed narration IDs are forgotten after the import and before the track is built, also when every file was unchanged or skipped | The track's input is the whole `voice-audio` set (`src/project/kinds.ts:93-106`), so an orphan would block it. A clash of letter case cannot occur: `demoId` is lower case only (`contracts/demo-file/demo-file.schema.json:22`) |
 | PD7 | Converted audio stays in memory until every file has passed | Nothing may be written before that, and the application writes in no other folder |
 | PD8 | The last segment's estimate is cut at the timeline's end | FR-031 names only "the next narration's start", which the last one lacks |
-| PD9 | `status` adds no line for a demo file that was never made | The present `not-recorded demo-file` line already says it |
+| PD9 | `status` adds no line for a demo file that was never made | There is nothing to check yet, and a recorded file that is gone has its `missing demo-file` line |
 | PD10 | A failure between the WAV and its record leaves a *replaced* asset `unusable`; a first import stays `missing` | FR-018: without an artifact entry the state is `missing` |
 | PD11 | Voice timings are asked after the lock, the input checks and the preflight, before the host starts | FR-019 asks for "after the lock"; this way no host waits and a refused run does no extra work |
 | PD12 | SC-006's listener is `specs/krate-demo-phase14/test-support/loopback-listener.mjs`, the only file of that folder, started by the test as a child process. It is the one deliberate listener of this phase: test-only, bound to 127.0.0.1, and outside the no-AI check by decision | The no-AI lint covers all of `apps/krate-demo/`, and no allowance may be added. Kept apart from `evidence/`, so that the check can run over every lane script (section 8.4) |

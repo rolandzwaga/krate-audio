@@ -377,7 +377,8 @@ The clarification session of 2026-12-25 (above) settled the open points.
 - **FR-025.** `run --resume` keeps the present checks (`src/engine/run.ts:455-481`) and adds one: a finished segment is
   recorded again when its result (DS8) is "needs re-recording". A take that fits, by its live holds or with freeze
   holds, is kept, whether the replaced voice became shorter or slightly longer. So is a take that does not fit, because
-  recording it again cannot help. Source: DS5, roadmap :1558-1560, :1570.
+  recording it again cannot help. A segment whose execution log cannot be read is recorded again, as in Phase 10, and
+  does not stop the check of the others. Source: DS5, roadmap :1558-1560, :1570.
 - **FR-026.** The engine reaches narration only through the `NarrationImporter` interface, as a member of `EngineDeps`
   (`src/engine/index.ts:53`). Its production default is a third lazy `import()` in `src/engine/defaults.ts`, beside those
   of the host and the capture controller. That is the only value import from `src/narration/` in `src/engine/`; every
@@ -434,8 +435,9 @@ The clarification session of 2026-12-25 (above) settled the open points.
   - `needs_rerecording`: the missing time and the command `krate-demo run <projectDir> --host <exe> --segment <id>`;
   - `does_not_fit`: the missing time and "shorten the text or lengthen the demonstration".
 
-  It still writes nothing. When `demo.json` cannot be read or fails its schema, the fit lines are left out and one line
-  says so. Source: roadmap :1561-1562, DS8.
+  It still writes nothing. When `demo.json` exists but cannot be read or fails its schema, the fit lines are left out and
+  one line says so. A project without a `demo.json` gets no narration line: there is nothing to check yet, and a recorded
+  file that is gone already has its `missing demo-file` line. Source: roadmap :1561-1562, DS8.
 
 ### Pronunciation list
 

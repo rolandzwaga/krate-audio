@@ -4,6 +4,7 @@
 // `readSidecar`, the presets through `listPresetFiles` over the repo tree, the patterns through `loadPatterns`. The A / B
 // oracle `tests/fixtures/metadata/profundum-ab-parameters.json` is the `SoundParamRow` packs' list (62, plan section 13
 // decision 3, ruled 2026-12-18), never a reading of the manual. Lane P6 proves the live halves against the built plugin.
+// Phase 14 SC-014, FR-041: `Profundum's list` holds the pronunciation list to the sidecar and the manual.
 
 import * as fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +18,7 @@ import { readSidecar } from '../../src/metadata/sidecar.ts';
 import type { AuthoringView, DemoParameter, SidecarParameter } from '../../src/metadata/types.ts';
 
 const SIDECAR = fileURLToPath(new URL('../../../../plugins/profundum/demo/metadata.json', import.meta.url));
+const MANUAL = fileURLToPath(new URL('../../../../plugins/profundum/MANUAL.md', import.meta.url));
 const ORACLE = fileURLToPath(new URL('../fixtures/metadata/profundum-ab-parameters.json', import.meta.url));
 const PARAMETER_IDS = fileURLToPath(new URL('../../host/tests/data/profundum-parameter-ids.json', import.meta.url));
 
@@ -195,6 +197,18 @@ describe('the Profundum sidecar', () => {
     expect(suggested.length).toBeGreaterThan(0);
     for (const id of suggested) expect(patternIds.has(id), id).toBe(true);
     for (const hint of sidecar.scenarioHints) expect(hint.relatedFeatureIds.length, hint.id).toBeGreaterThanOrEqual(1);
+  });
+
+  it("Profundum's list: every pronunciation term occurs in the sidecar or the manual, and no two are equal in lower case", () => {
+    const { pronunciation = [], ...rest } = sidecar;
+    expect(pronunciation.length).toBeGreaterThanOrEqual(1);
+    const texts = [JSON.stringify(rest), fs.readFileSync(MANUAL, 'utf8')];
+    for (const { term } of pronunciation) {
+      // A whole word, so that "Env" is not found inside "Envelope".
+      const word = new RegExp(`(?<![A-Za-z0-9])${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`);
+      expect(texts.some((text) => word.test(text)), term).toBe(true);
+    }
+    expect(new Set(pronunciation.map((e) => e.term.toLowerCase())).size).toBe(pronunciation.length);
   });
 
   it('identifiers are unique across kinds and every reference resolves (FR-011, FR-032)', () => {

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": {
+    "name": "krate-demo",
+    "version": "0.1.0"
+  },
+  "pluginId": "example_plugin",
+  "title": "One low note",
+  "acceptedExtensions": [
+    ".wav",
+    ".flac",
+    ".mp3",
+    ".m4a"
+  ],
+  "pronunciation": []
+}

@@ -78,6 +78,7 @@ describe('SC-029 not-recorded', () => {
     expect(run.lines.slice(1)).toEqual([
       ...ROOT_LINES,
       ...EIGHT_NOT_RECORDED,
+      'narration not checked: demo.json has schemaVersion missing, this build reads 1; run krate-demo validate',
       'summary: current 3, modified 0, missing 0, stale 0, not-recorded 8',
     ]);
     for (const kind of ABSENT_UNKEYED) {

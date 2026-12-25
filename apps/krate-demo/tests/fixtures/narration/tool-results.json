@@ -1,0 +1,154 @@
+{
+  "about": "Outcomes recorded from FFmpeg and ffprobe with the arguments of FR-011 (specs/krate-demo-phase14/spec.md), on generated 440 Hz tones: 1.25 s, and 5 s for the cut files, which hold the first half of the bytes. stderrWithExit0 was decoded without -xerror. The audio is not kept, only its byte count. The exit status is the 32-bit one Windows gives to Node; 3199971767 is the 183 of the spec, which a POSIX shell cuts to eight bits.",
+  "version": {
+    "exitCode": 0,
+    "stderr": "",
+    "stdout": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers\n"
+  },
+  "files": {
+    "wav": {
+      "probe": {
+        "exitCode": 0,
+        "stderr": "",
+        "stdout": "{\n    \"streams\": [\n        {\n            \"codec_name\": \"pcm_s16le\",\n            \"channels\": 1\n        }\n    ],\n    \"format\": {\n        \"format_name\": \"wav\",\n        \"duration\": \"1.250000\"\n    }\n}\n"
+      },
+      "decode": {
+        "exitCode": 0,
+        "stderr": "",
+        "stdoutBytes": 240000
+      }
+    },
+    "flac": {
+      "probe": {
+        "exitCode": 0,
+        "stderr": "",
+        "stdout": "{\n    \"streams\": [\n        {\n            \"codec_name\": \"flac\",\n            \"channels\": 1\n        }\n    ],\n    \"format\": {\n        \"format_name\": \"flac\",\n        \"duration\": \"1.250000\"\n    }\n}\n"
+      },
+      "decode": {
+        "exitCode": 0,
+        "stderr": "",
+        "stdoutBytes": 240000
+      }
+    },
+    "mp3": {
+      "probe": {
+        "exitCode": 0,
+        "stderr": "",
+        "stdout": "{\n    \"streams\": [\n        {\n            \"codec_name\": \"mp3\",\n            \"channels\": 1\n        }\n    ],\n    \"format\": {\n        \"format_name\": \"mp3\",\n        \"duration\": \"1.250000\"\n    }\n}\n"
+      },
+      "decode": {
+        "exitCode": 0,
+        "stderr": "",
+        "stdoutBytes": 240000
+      }
+    },
+    "m4a": {
+      "probe": {
+        "exitCode": 0,
+        "stderr": "",
+        "stdout": "{\n    \"streams\": [\n        {\n            \"codec_name\": \"aac\",\n            \"channels\": 1\n        }\n    ],\n    \"format\": {\n        \"format_name\": \"mov,mp4,m4a,3gp,3g2,mj2\",\n        \"duration\": \"1.250000\"\n    }\n}\n"
+      },
+      "decode": {
+        "exitCode": 0,
+        "stderr": "",
+        "stdoutBytes": 240000
+      }
+    },
+    "stereo": {
+      "probe": {
+        "exitCode": 0,
+        "stderr": "",
+        "stdout": "{\n    \"streams\": [\n        {\n            \"codec_name\": \"pcm_s16le\",\n            \"channels\": 2\n        }\n    ],\n    \"format\": {\n        \"format_name\": \"wav\",\n        \"duration\": \"1.250000\"\n    }\n}\n"
+      },
+      "decode": {
+        "exitCode": 0,
+        "stderr": "",
+        "stdoutBytes": 480000
+      }
+    },
+    "threeChannels": {
+      "probe": {
+        "exitCode": 0,
+        "stderr": "",
+        "stdout": "{\n    \"streams\": [\n        {\n            \"codec_name\": \"pcm_s16le\",\n            \"channels\": 3\n        }\n    ],\n    \"format\": {\n        \"format_name\": \"wav\",\n        \"duration\": \"1.250000\"\n    }\n}\n"
+      },
+      "decode": {
+        "exitCode": 0,
+        "stderr": "",
+        "stdoutBytes": 720000
+      }
+    },
+    "noDeclaredLength": {
+      "probe": {
+        "exitCode": 0,
+        "stderr": "",
+        "stdout": "{\n    \"streams\": [\n        {\n            \"codec_name\": \"flac\",\n            \"channels\": 1\n        }\n    ],\n    \"format\": {\n        \"format_name\": \"flac\"\n    }\n}\n"
+      },
+      "decode": {
+        "exitCode": 0,
+        "stderr": "",
+        "stdoutBytes": 192000
+      }
+    },
+    "cutFlac": {
+      "probe": {
+        "exitCode": 0,
+        "stderr": "",
+        "stdout": "{\n    \"streams\": [\n        {\n            \"codec_name\": \"flac\",\n            \"channels\": 1\n        }\n    ],\n    \"format\": {\n        \"format_name\": \"flac\",\n        \"duration\": \"5.000000\"\n    }\n}\n"
+      },
+      "decode": {
+        "exitCode": 3199971767,
+        "stderr": "[flac @ 000001cb0dd6b780] invalid residual\n[flac @ 000001cb0dd6b780] decode_frame() failed\n[aist#0:0/flac @ 000001cb0dd4e100] [dec:flac @ 000001cb0dd58a40] Decoding error: Invalid data found when processing input\n[aist#0:0/flac @ 000001cb0dd4e100] [dec:flac @ 000001cb0dd58a40] Error processing packet in decoder: Invalid data found when processing input\n[aist#0:0/flac @ 000001cb0dd4e100] [dec:flac @ 000001cb0dd58a40] Task finished with error: Invalid data found when processing input\n[aist#0:0/flac @ 000001cb0dd4e100] [dec:flac @ 000001cb0dd58a40] Terminating thread with error: Invalid data found when processing input\n",
+        "stdoutBytes": 410088
+      }
+    },
+    "stderrWithExit0": {
+      "probe": {
+        "exitCode": 0,
+        "stderr": "",
+        "stdout": "{\n    \"streams\": [\n        {\n            \"codec_name\": \"flac\",\n            \"channels\": 1\n        }\n    ],\n    \"format\": {\n        \"format_name\": \"flac\",\n        \"duration\": \"5.000000\"\n    }\n}\n"
+      },
+      "decode": {
+        "exitCode": 0,
+        "stderr": "[flac @ 000001f9f10a8340] invalid residual\n[flac @ 000001f9f10a8340] decode_frame() failed\n[aist#0:0/flac @ 000001f9f107d200] [dec:flac @ 000001f9f10805c0] Decoding error: Invalid data found when processing input\n",
+        "stdoutBytes": 410160
+      }
+    },
+    "cutMp3": {
+      "probe": {
+        "exitCode": 0,
+        "stderr": "",
+        "stdout": "{\n    \"streams\": [\n        {\n            \"codec_name\": \"mp3\",\n            \"channels\": 1\n        }\n    ],\n    \"format\": {\n        \"format_name\": \"mp3\",\n        \"duration\": \"5.000000\"\n    }\n}\n"
+      },
+      "decode": {
+        "exitCode": 0,
+        "stderr": "",
+        "stdoutBytes": 476680
+      }
+    },
+    "textFile": {
+      "probe": {
+        "exitCode": 1,
+        "stderr": "[wav @ 00000279d705af00] invalid start code this in RIFF header\ntext.wav: Invalid data found when processing input\n",
+        "stdout": "{\n\n}\n"
+      },
+      "decode": {
+        "exitCode": 3199971767,
+        "stderr": "[in#0 @ 000002030e1601c0] invalid start code this in RIFF header\n[in#0 @ 000002030e0b9cc0] Error opening input: Invalid data found when processing input\nError opening input file text.wav.\nError opening input files: Invalid data found when processing input\n",
+        "stdoutBytes": 0
+      }
+    },
+    "noAudioStream": {
+      "probe": {
+        "exitCode": 0,
+        "stderr": "",
+        "stdout": "{\n    \"streams\": [\n\n    ],\n    \"format\": {\n        \"format_name\": \"mov,mp4,m4a,3gp,3g2,mj2\",\n        \"duration\": \"1.000000\"\n    }\n}\n"
+      },
+      "decode": {
+        "exitCode": 4294967274,
+        "stderr": "Stream map '' matches no streams.\nTo ignore this, add a trailing '?' to the map.\nFailed to set value '0:a:0' for option 'map': Invalid argument\nError parsing options for output file pipe:1.\nError opening output files: Invalid argument\n",
+        "stdoutBytes": 0
+      }
+    }
+  }
+}

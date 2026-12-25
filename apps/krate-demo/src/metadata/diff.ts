@@ -6,13 +6,15 @@
 
 import { canonicalJson } from '../project/canonical.ts';
 import { validateSnapshotShape } from './schemas.ts';
-import type { DemoParameter, DemoPreset, Snapshot } from './types.ts';
+import type { DemoParameter, DemoPreset, PronunciationEntry, Snapshot } from './types.ts';
 
-export type ChangeEntity = 'plugin' | 'parameter' | 'preset' | 'page' | 'feature' | 'hint' | 'pattern';
+export type ChangeEntity =
+  | 'plugin' | 'parameter' | 'preset' | 'page' | 'feature' | 'hint' | 'pattern' | 'pronunciation';
 
 /**
  * One line of the report. `from` and `to` are the printed values; a `schema` line carries the reason in `from`. A
- * `changed` line of a page, feature, hint or pattern has no member (the entry is compared on its canonical JSON).
+ * `changed` line of a page, feature, hint or pattern has no member (the entry is compared on its canonical JSON). The
+ * `id` of a `pronunciation` line is its term.
  */
 export interface ChangeLine {
   readonly entity: ChangeEntity;
@@ -89,6 +91,11 @@ const PRESET_MEMBERS: readonly (readonly [string, (p: PresetSide) => string])[] 
   ['tags', (p) => list(p.preset?.tags)],
   ['description', (p) => text(p.preset?.description)],
   ['use cases', (p) => list(p.preset?.useCases)],
+];
+
+/** A pronunciation entry's one member besides its term (Phase 14 FR-039). */
+const PRONUNCIATION_MEMBERS: readonly (readonly [string, (e: PronunciationEntry) => string])[] = [
+  ['sayAs', (e) => text(e.sayAs)],
 ];
 
 /** The members whose printed values differ, one line each. */
@@ -184,9 +191,15 @@ function wholeEntryLines(
   return byIdLines(entity, byId(old), byId(next), (id, a, b) => (a === b ? [] : [{ entity, change: 'changed', id }]));
 }
 
+/** The pronunciation entries by term; a snapshot without the list has none. */
+function byTerm(s: Snapshot): Map<string, PronunciationEntry> {
+  return new Map((s.authoring.pronunciation ?? []).map((e) => [e.term, e]));
+}
+
 /**
  * FR-038's change list, in this order: plugin version, bundle hash, parameters (by VST ID), presets, pages,
- * features, hints, patterns (each by ID, ordinal). A failed old read gives its one `schema` line and nothing else.
+ * features, hints, patterns (each by ID, ordinal), then the pronunciation list (by term, Phase 14 FR-039). A failed
+ * old read gives its one `schema` line and nothing else.
  */
 export function diffSnapshots(old: OldSnapshot, next: Snapshot): readonly ChangeLine[] {
   if (!old.ok) return [{ entity: 'plugin', change: 'schema', from: old.reason }];
@@ -208,6 +221,11 @@ export function diffSnapshots(old: OldSnapshot, next: Snapshot): readonly Change
   lines.push(...wholeEntryLines('feature', prev.authoring.features, next.authoring.features));
   lines.push(...wholeEntryLines('hint', prev.authoring.scenarioHints, next.authoring.scenarioHints));
   lines.push(...wholeEntryLines('pattern', prev.patterns, next.patterns));
+  lines.push(
+    ...byIdLines('pronunciation', byTerm(prev), byTerm(next), (term, a, b) =>
+      memberLines('pronunciation', 'changed', term, PRONUNCIATION_MEMBERS, a, b),
+    ),
+  );
   return lines;
 }
 
@@ -220,7 +238,9 @@ function formatLine(line: ChangeLine): string {
     case 'bundle':
       return `bundle: ${line.from ?? ''} -> ${line.to ?? ''}`;
     default: {
-      const head = `${line.entity} ${line.change}: ${line.id ?? ''}`;
+      // A term is free text, so it is JSON-quoted as every other free text here; that keeps each change on one line.
+      const id = line.entity === 'pronunciation' ? text(line.id) : (line.id ?? '');
+      const head = `${line.entity} ${line.change}: ${id}`;
       return line.member === undefined ? head : `${head}: ${line.member} ${line.from ?? ''} -> ${line.to ?? ''}`;
     }
   }

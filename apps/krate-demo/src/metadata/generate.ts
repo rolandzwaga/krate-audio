@@ -28,7 +28,7 @@ import { joinPresets, listPresetFiles } from './presets.ts';
 import { checkIdentifiers, checkReferences } from './references.ts';
 import { validateAuthoringViewShape, validateSnapshotShape } from './schemas.ts';
 import type { SchemaIssue } from './schemas.ts';
-import { readSidecar } from './sidecar.ts';
+import { byKey, readSidecar } from './sidecar.ts';
 import { buildSnapshot } from './snapshot.ts';
 import type {
   AdapterView,
@@ -270,6 +270,9 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
     presets: presets.presets,
     scenarioHints: sidecar.scenarioHints,
     patterns: patterns.patterns,
+    ...(sidecar.pronunciation === undefined
+      ? {}
+      : { pronunciation: [...sidecar.pronunciation].sort(byKey((e) => e.term)) }),
   });
   const adapter: AdapterView = {
     parameters: joined.parameters.map((p) => ({ semanticId: p.id, vstId: p.vstId, title: p.title })),

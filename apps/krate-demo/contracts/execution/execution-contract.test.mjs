@@ -86,8 +86,9 @@ const VALID = {
   'run-configuration': ['full.json', 'minimal.json'],
   'run-lock': ['lock.json'],
   'run-event': Object.keys(EVENT_EXTRA).map((t) => `${t}.json`),
-  'run-record': ['completed.json', 'precondition-demo-file-changed.json', 'running.json'],
-  'execution-log': ['completed.json', 'entry-state-failed.json'],
+  'run-record': ['completed.json', 'precondition-demo-file-changed.json', 'running.json',
+    'warning-narration-does-not-fit.json'],
+  'execution-log': ['completed.json', 'entry-state-failed.json', 'narration-file.json', 'narration-voice.json'],
 };
 
 // Every invalid fixture and the error Ajv must report for it: the instance path, plus the member a `required` or an
@@ -128,6 +129,16 @@ const INVALID = {
     'not-run-with-started.json': { instancePath: '/actions/0/started' },
     'after-value-string.json': { instancePath: '/actions/0/after/valueString' },
     'cleanup-presentation-reset.json': { instancePath: '/cleanup/presentationReset' },
+    // specs/krate-demo-phase14/plan.md section 4.3 (FR-023).
+    'narration-voice-with-reason.json': { instancePath: '/narrationTiming/reason' },
+    'narration-voice-without-hash.json': { instancePath: '/narrationTiming', missingProperty: 'voiceSha256' },
+    'narration-file-with-hold.json': { instancePath: '/narrationTiming/holds' },
+    'narration-file-without-reason.json': { instancePath: '/narrationTiming', missingProperty: 'reason' },
+    'narration-unknown-reason.json': { instancePath: '/narrationTiming/reason' },
+    'narration-without-segment-id.json': { instancePath: '/narrationTiming', missingProperty: 'narrationSegmentId' },
+    'narration-empty-hold-points.json': { instancePath: '/narrationTiming/holdPoints' },
+    'narration-hold-point-at-ms.json': { instancePath: '/narrationTiming/holdPoints/0', additionalProperty: 'atMs' },
+    'narration-hold-ms-zero.json': { instancePath: '/narrationTiming/holds/0/holdMs' },
   },
 };
 for (const [name, members] of Object.entries(REQUIRED)) {
@@ -278,9 +289,11 @@ test('every object is closed and no property holds a screen position (FR-069; ru
       const where = `${name}.schema.json#${pointer}`;
       // Plan section 4.1: capture is left open here; resolveConfiguration owns its members. categoryReason and an
       // if/then pair only constrain members of an object that is closed where it is defined (their `type` is there
-      // for strict mode, plan section 4.4), so closing them would refuse every other member.
+      // for strict mode, plan section 4.4), so closing them would refuse every other member; the two source branches of
+      // narrationTiming (specs/krate-demo-phase14/plan.md section 4.3) are the same.
       const open = (name === 'run-configuration' && pointer === '/properties/capture')
-        || pointer.startsWith('/$defs/categoryReason') || /\/(if|then)$/.test(pointer);
+        || pointer.startsWith('/$defs/categoryReason') || /\/(if|then)$/.test(pointer)
+        || (name === 'execution-log' && /^\/properties\/narrationTiming\/oneOf\/[01]$/.test(pointer));
       if (typesOf(node).includes('object') && !open) {
         assert.equal(node.additionalProperties, false, `${where}: an object without additionalProperties: false`);
       }
@@ -422,6 +435,19 @@ test('a run-time finding editor_unavailable passes in the log and the run record
   assert.ok(vRecord({ ...record, findings: [finding] }), `run record: ${describeErrors(vRecord.errors)}`);
   assert.equal(vRecord({ ...record, findings: [{ ...finding, ruleId: 'editor_missing' }] }), false,
     'run record ruleId editor_missing was accepted');
+});
+
+test('a log and a run record carry the warning narration_does_not_fit (krate-demo-phase14 FR-022); another name fails', () => {
+  for (const [name, file] of [['execution-log', 'narration-file.json'], ['run-record', 'warning-narration-does-not-fit.json']]) {
+    const v = validator(name);
+    const value = fixture('valid', name, file);
+    assert.deepEqual(value.warnings.map((w) => w.name), ['narration_does_not_fit'], `${name}/${file}`);
+    assert.ok(v(value), `${name}/${file}: ${describeErrors(v.errors)}`);
+    const other = clone(value);
+    other.warnings[0].name = 'narration_too_long';
+    assert.equal(v(other), false, `${name}: the warning name narration_too_long was accepted`);
+    assert.ok(hasExpectedError(v.errors, { instancePath: '/warnings/0/name' }), describeErrors(v.errors));
+  }
 });
 
 test('the execution log has no hostSession member and requires hostSessionNumber', () => {

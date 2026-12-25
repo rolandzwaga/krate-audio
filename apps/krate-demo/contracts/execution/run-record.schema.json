@@ -210,7 +210,7 @@
       "properties": {
         "name": {
           "enum": ["notifications_not_suppressed", "editor_unavailable_close", "listener_failed",
-            "recovered_lock_without_record", "promotion_rollback_failed"]
+            "recovered_lock_without_record", "promotion_rollback_failed", "narration_does_not_fit"]
         },
         "message": { "type": "string", "minLength": 1 },
         "segmentId": { "oneOf": [{ "$ref": "#/$defs/segmentId" }, { "type": "null" }] }

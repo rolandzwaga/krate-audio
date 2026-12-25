@@ -9,6 +9,7 @@ import { createInterface } from 'node:readline';
 
 import { createExecutionEngine } from '../engine/index.ts';
 import type { DryRunOutline, EngineDeps, ExecutionEngine, RunRequest, RunResult } from '../engine/index.ts';
+import type { Warning } from '../engine/categories.ts';
 import { lockHeldLine, readLockState } from '../engine/jobs.ts';
 import type { RunEvent, RunRecord } from '../engine/jobs.ts';
 import { readRunConfiguration } from '../engine/run-configuration.ts';
@@ -172,7 +173,12 @@ export async function runRunCommand(args: readonly string[], io: CliIo, deps?: R
   }
 
   // 3. The engine; 4. the controls.
-  const engine = createExecutionEngine(deps?.engine);
+  const engine = createExecutionEngine({
+    onWarning: (warning) => {
+      io.stderr(`krate-demo run: warning ${warningText(warning)}\n`);
+    },
+    ...deps?.engine,
+  });
   const signals = io.signals ?? processSignals;
   const onSigint = (): void => {
     engine.abort('signal SIGINT');
@@ -254,6 +260,11 @@ function findingLines(f: RunTimeFinding): string[] {
   ];
 }
 
+/** `<name>[ (segment <id>)]: <message>`. */
+function warningText(w: Warning): string {
+  return `${w.name}${w.segmentId === null ? '' : ` (segment ${w.segmentId})`}: ${w.message}`;
+}
+
 const REPLAY_KINDS = ['execution-log', 'screen-recording', 'plugin-audio'] as const;
 
 /**
@@ -288,8 +299,7 @@ export function renderRunReport(record: RunRecord): string {
   sections.push(record.findings.length === 0 ? ['Findings: none'] : ['Findings', ...record.findings.flatMap(findingLines)]);
   sections.push(record.warnings.length === 0
     ? ['Warnings: none']
-    : ['Warnings', ...record.warnings.map((w) =>
-      `${w.name}${w.segmentId === null ? '' : ` (segment ${w.segmentId})`}: ${w.message}`)]);
+    : ['Warnings', ...record.warnings.map(warningText)]);
 
   return sections.map((lines) => lines.join('\n')).join('\n\n') + '\n';
 }
@@ -323,8 +333,31 @@ export function progressLine(event: RunEvent): string | null {
   }
 }
 
-/** FR-014's outline as text: per segment its duration, actions, live actions, run-time starts and markers. */
-function renderDryRunOutline(outline: DryRunOutline): string {
+type OutlineSegment = DryRunOutline['segments'][number];
+
+/** Where a hold is: at its marker, at the end of its wait, or at the segment's end. */
+function holdPlace(s: OutlineSegment, actionIndex: number | null): string {
+  if (actionIndex === null) return 'at the end of the segment';
+  const marker = s.narration.holdPoints.find((p) => p.actionIndex === actionIndex)?.marker ?? null;
+  const at = marker === null ? 'at the end of a wait' : `at marker ${marker}`;
+  return `${at}  /segments/${String(s.index)}/actions/${String(actionIndex)}`;
+}
+
+/** specs/krate-demo-phase14/spec.md FR-024: the voice state, what sets the timing and why, and each hold. */
+function narrationLines(s: OutlineSegment): string[] {
+  const n = s.narration;
+  const reason = n.reason === undefined ? '' : ` (${n.reason})`;
+  return [
+    `  narration ${n.narrationSegmentId}: voice ${n.voiceState}, timing from the ${n.source}${reason}`,
+    ...n.holds.map((h) => `  hold ${String(h.holdMs)} ms ${holdPlace(s, h.actionIndex)}`),
+  ];
+}
+
+/**
+ * FR-014's outline as text: per segment its duration, actions, live actions, run-time starts, markers and narration
+ * timing, then the warnings. The holds come from stage 1's facts, so the last line says that they can still move.
+ */
+export function renderDryRunOutline(outline: DryRunOutline): string {
   const lines = [`krate-demo run --dry-run: demo.json sha256 ${outline.demoSha256}, ${String(outline.segments.length)} segments`];
   for (const s of outline.segments) {
     lines.push(`segment ${s.id} (index ${String(s.index)}): ${String(s.durationMs)} ms, ${String(s.durationSamples)} ` +
@@ -332,6 +365,9 @@ function renderDryRunOutline(outline: DryRunOutline): string {
     for (const a of s.liveActions) lines.push(`  live ${a.type} at ${String(a.atMs)} ms  ${a.path}`);
     for (const r of s.runTimeStarts) lines.push(`  run-time start ${r.parameter}, cleared by ${r.clearedBy}  ${r.path}`);
     for (const m of s.markers) lines.push(`  marker ${m.marker} at ${String(m.atMs)} ms  ${m.path}`);
+    lines.push(...narrationLines(s));
   }
+  for (const w of outline.warnings) lines.push(`warning ${warningText(w)}`);
+  lines.push("The loaded plugin's facts can still move a hold.");
   return `${lines.join('\n')}\n`;
 }

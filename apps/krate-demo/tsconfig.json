@@ -18,5 +18,6 @@
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true
   },
-  "include": ["src", "tests", "vitest.config.ts", "vitest.host.config.ts", "vitest.capture.config.ts"]
+  "include": ["src", "tests", "vitest.config.ts", "vitest.host.config.ts", "vitest.capture.config.ts",
+    "vitest.narration.config.ts"]
 }

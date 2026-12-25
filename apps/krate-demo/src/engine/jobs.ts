@@ -181,7 +181,7 @@ export async function readLockState(projectDir: string, fs: EngineFs = nodeEngin
  * The refusal line (plan section 3.3): the lock path, the run, the pid and the exact command that removes the lock once
  * the user has checked that no `krate-demo run` with that pid is running (`del` works in cmd and in PowerShell).
  */
-export function lockHeldLine(command: 'run' | 'validate' | 'metadata',
+export function lockHeldLine(command: 'run' | 'validate' | 'metadata' | 'import-voice',
   s: Extract<LockState, { kind: 'live' | 'unreadable' }>): string {
   const head = `krate-demo ${command}: precondition_failed: lock_held: ${s.path}`;
   if (s.kind === 'unreadable') {

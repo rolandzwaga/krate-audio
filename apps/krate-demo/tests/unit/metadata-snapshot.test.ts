@@ -87,6 +87,27 @@ describe('readSnapshot', () => {
     expect(error.data).toEqual({ issues });
   });
 
+  // Phase 14 FR-038, SC-014: the member is optional, so a snapshot written before that phase still reads.
+  it('a snapshot without the pronunciation member still reads', () => {
+    const file = path.join(temp.path, 'plugin-metadata.json');
+    const snapshot = minimalSnapshot();
+    expect(Object.keys(snapshot.authoring)).not.toContain('pronunciation');
+    writeJsonFile(file, snapshot);
+
+    const read = readSnapshot(file);
+    expect(read).toStrictEqual(snapshot);
+    expect(serializeSnapshot(read)).not.toContain('pronunciation');
+  });
+
+  it('a snapshot with a pronunciation list reads with its entries', () => {
+    const file = path.join(temp.path, 'plugin-metadata.json');
+    const base = minimalSnapshot();
+    const pronunciation = [{ term: 'Growl', sayAs: 'growl' }, { term: 'Mass', sayAs: 'mass' }];
+    writeJsonFile(file, { ...base, authoring: { ...base.authoring, pronunciation } });
+
+    expect(readSnapshot(file).authoring.pronunciation).toEqual(pronunciation);
+  });
+
   it('readSnapshot of a non-JSON file throws snapshot_invalid', () => {
     const file = path.join(temp.path, 'plugin-metadata.json');
     fs.writeFileSync(file, '{"schemaVersion": 1, ');

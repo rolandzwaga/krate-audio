@@ -305,6 +305,16 @@
           }
         ]
       }
+    ],
+    "pronunciation": [
+      {
+        "term": "Bypass",
+        "sayAs": "by-pass"
+      },
+      {
+        "term": "output",
+        "sayAs": "out-put"
+      }
     ]
   },
   "adapter": {

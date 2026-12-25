@@ -79,6 +79,9 @@ export interface DemoPattern {
   readonly events: readonly MidiEvent[];
 }
 
+/** How to say a name a reader can mispronounce (specs/krate-demo-phase14/spec.md FR-038). */
+export interface PronunciationEntry { readonly term: string; readonly sayAs: string }
+
 export interface AuthoringView {
   readonly plugin: { readonly id: string; readonly name: string; readonly vendor: string; readonly version: string };
   readonly parameters: readonly DemoParameter[];
@@ -87,6 +90,7 @@ export interface AuthoringView {
   readonly presets: readonly DemoPreset[];
   readonly scenarioHints: readonly DemoScenarioHint[];
   readonly patterns: readonly DemoPattern[];
+  readonly pronunciation?: readonly PronunciationEntry[];
 }
 
 export interface AdapterView {
@@ -146,4 +150,5 @@ export interface Sidecar {
   readonly features: readonly DemoFeature[];
   readonly presets: readonly SidecarPreset[];
   readonly scenarioHints: readonly DemoScenarioHint[];
+  readonly pronunciation?: readonly PronunciationEntry[];
 }

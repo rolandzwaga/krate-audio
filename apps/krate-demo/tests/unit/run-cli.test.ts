@@ -13,10 +13,11 @@ import { HELP_TEXT } from '../../src/cli/help.ts';
 import { runCli } from '../../src/cli/run.ts';
 import type { CliIo } from '../../src/cli/run.ts';
 import {
-  handleStdinLine, processSignals, progressLine, readlineLines, renderRunReport, runRunCommand,
+  handleStdinLine, processSignals, progressLine, readlineLines, renderDryRunOutline, renderRunReport, runRunCommand,
 } from '../../src/cli/run-command.ts';
 import { RUN_USAGE } from '../../src/cli/usage.ts';
 import { systemClock } from '../../src/host/clock.ts';
+import type { DryRunOutline } from '../../src/engine/index.ts';
 import { parseRunEvent, readRunRecord } from '../../src/engine/jobs.ts';
 import type { RunEvent, RunRecord } from '../../src/engine/jobs.ts';
 import { DEMO_FILES_DIR } from '../helpers/demo-files.ts';
@@ -302,6 +303,49 @@ describe('the run report and the progress lines (FR-063, SC-018, SC-021)', () =>
       expect(parseRunEvent(JSON.stringify(event))).toEqual(event);
       expect(progressLine(event), `${event.type} #${String(event.seq)}`).toBe(line);
     }
+  });
+});
+
+// ---- The dry run's text (FR-014; specs/krate-demo-phase14/spec.md FR-024) ----------------------------------------------
+
+const OUTLINE: DryRunOutline = {
+  demoSha256: SHA_DEMO,
+  segments: [
+    { id: 'intro', index: 0, durationMs: 8500, durationSamples: 408000, actionCount: 5,
+      liveActions: [{ path: '/segments/0/actions/0', type: 'load_preset', atMs: 0 }],
+      runTimeStarts: [{ path: '/segments/0/actions/3', parameter: 'sub.level', clearedBy: '/segments/0/actions/0' }],
+      markers: [{ path: '/segments/0/actions/1', marker: 'mid', atMs: 2500 }],
+      narration: { narrationSegmentId: 'intro_voice', voiceState: 'current', voiceSha256: SHA_CFG, voiceDurationMs: 8200,
+        source: 'voice',
+        holdPoints: [{ actionIndex: 1, marker: 'mid' }, { actionIndex: 2, marker: null }, { actionIndex: null, marker: null }],
+        holds: [{ actionIndex: 1, holdMs: 1000 }, { actionIndex: 2, holdMs: 800 }, { actionIndex: null, holdMs: 1200 }] } },
+    { id: 'detail', index: 1, durationMs: 5000, durationSamples: 240000, actionCount: 1, liveActions: [], runTimeStarts: [],
+      markers: [], narration: { narrationSegmentId: 'detail_voice', voiceState: 'stale', source: 'file',
+        reason: 'no_current_voice', holdPoints: [{ actionIndex: null, marker: null }], holds: [] } },
+  ],
+  warnings: [{ name: 'narration_does_not_fit', segmentId: 'detail', message: 'the narration needs more time' }],
+};
+
+const PINNED_OUTLINE_TEXT = [
+  `krate-demo run --dry-run: demo.json sha256 ${SHA_DEMO}, 2 segments`,
+  'segment intro (index 0): 8500 ms, 408000 samples, 5 actions',
+  '  live load_preset at 0 ms  /segments/0/actions/0',
+  '  run-time start sub.level, cleared by /segments/0/actions/0  /segments/0/actions/3',
+  '  marker mid at 2500 ms  /segments/0/actions/1',
+  '  narration intro_voice: voice current, timing from the voice',
+  '  hold 1000 ms at marker mid  /segments/0/actions/1',
+  '  hold 800 ms at the end of a wait  /segments/0/actions/2',
+  '  hold 1200 ms at the end of the segment',
+  'segment detail (index 1): 5000 ms, 240000 samples, 1 actions',
+  '  narration detail_voice: voice stale, timing from the file (no_current_voice)',
+  'warning narration_does_not_fit (segment detail): the narration needs more time',
+  "The loaded plugin's facts can still move a hold.",
+  '',
+].join('\n');
+
+describe('the dry-run text (FR-014, krate-demo-phase14 FR-024)', () => {
+  it('dry-run text pinned', () => {
+    expect(renderDryRunOutline(OUTLINE)).toBe(PINNED_OUTLINE_TEXT);
   });
 });
 

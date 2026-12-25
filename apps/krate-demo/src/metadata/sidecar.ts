@@ -9,7 +9,7 @@ import { sha256Hex } from '../project/hash.ts';
 import { isInside } from '../project/paths.ts';
 import { MetadataError } from './errors.ts';
 import { validateSidecarShape } from './schemas.ts';
-import type { Sidecar } from './types.ts';
+import type { PronunciationEntry, Sidecar } from './types.ts';
 
 const SIDECAR_SCHEMA_VERSION = 1;
 
@@ -23,7 +23,7 @@ export interface LoadedSidecar {
 }
 
 /** Ordinal order (JS `<` on strings, plan section 3.15); `localeCompare` is not used. */
-function byKey<T>(key: (entry: T) => string | number): (a: T, b: T) => number {
+export function byKey<T>(key: (entry: T) => string | number): (a: T, b: T) => number {
   return (a, b) => {
     const ka = key(a);
     const kb = key(b);
@@ -32,8 +32,9 @@ function byKey<T>(key: (entry: T) => string | number): (a: T, b: T) => number {
 }
 
 /**
- * SHA-256 of the canonical JSON of the sidecar with `parameters` ordered by `vstId` and the other top-level arrays by
- * `id`; lists inside an entry keep their order, so reordering a top-level array leaves it unchanged (SC-013).
+ * SHA-256 of the canonical JSON of the sidecar with `parameters` ordered by `vstId`, `pronunciation` by `term` and the
+ * other top-level arrays by `id`; lists inside an entry keep their order, so reordering a top-level array leaves it
+ * unchanged (SC-013). An absent `pronunciation` stays absent, so such a sidecar keeps its hash (Phase 14 FR-038).
  */
 function contentHash(sidecar: Sidecar): string {
   const sorted: Sidecar = {
@@ -43,8 +44,27 @@ function contentHash(sidecar: Sidecar): string {
     features: [...sidecar.features].sort(byKey((f) => f.id)),
     presets: [...sidecar.presets].sort(byKey((p) => p.id)),
     scenarioHints: [...sidecar.scenarioHints].sort(byKey((h) => h.id)),
+    ...(sidecar.pronunciation === undefined
+      ? {}
+      : { pronunciation: [...sidecar.pronunciation].sort(byKey((e) => e.term)) }),
   };
   return sha256Hex(canonicalJson(sorted));
+}
+
+/** Refuses `sidecar_invalid`, naming both terms, for two terms equal ignoring case (Phase 14 FR-038). */
+function checkTerms(file: string, pronunciation: readonly PronunciationEntry[]): void {
+  const seen = new Map<string, string>();
+  for (const { term } of pronunciation) {
+    const key = term.toLowerCase();
+    const first = seen.get(key);
+    if (first !== undefined) {
+      throw new MetadataError(
+        'sidecar_invalid',
+        `${file}: the pronunciation terms "${first}" and "${term}" are the same term (case is ignored)`,
+      );
+    }
+    seen.set(key, term);
+  }
 }
 
 /**
@@ -97,6 +117,7 @@ export function readSidecar(file: string): LoadedSidecar {
     });
   }
   const sidecar = value as Sidecar;
+  checkTerms(absolute, sidecar.pronunciation ?? []);
 
   return {
     sidecar,

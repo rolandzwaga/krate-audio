@@ -11,10 +11,9 @@ import { listTree } from '../helpers/listing.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
 import { stubVst3Roots } from '../helpers/vst3-stubs.ts';
 
-// The test's own copy of FR-059's table (export-pack left it in Phase 8, krate-demo-phase8 tasks.md T002).
+// The test's own copy of FR-059's table (export-pack left it in Phase 8, krate-demo-phase8 tasks.md T002;
+// narration-script and import-voice in Phase 14, krate-demo-phase14 tasks.md T002).
 const STUBS: readonly (readonly [string, number])[] = [
-  ['narration-script', 14],
-  ['import-voice', 14],
   ['preview', 15],
   ['export', 15],
 ];
@@ -108,6 +107,15 @@ describe('SC-011 CLI', () => {
       const exportPack = lines.find((l) => l.startsWith('  export-pack '));
       expect(exportPack).toContain('<projectDir> --out <parentDir>');
       expect(exportPack).not.toContain('not implemented');
+      // Phase 14 (krate-demo-phase14 DS1): so are the two narration commands.
+      for (const [name, usage] of [
+        ['narration-script', '<projectDir> --out <dir>'],
+        ['import-voice', '<projectDir> --from <dir> [--confirm-text <id>]...'],
+      ] as const) {
+        const line = lines.find((l) => l.startsWith(`  ${name} `));
+        expect(line).toContain(usage);
+        expect(line).not.toContain('not implemented');
+      }
       expect(result.stdout).toContain('steps 2 to 5');
       expect(result.stdout).toContain('calls no model');
     }
