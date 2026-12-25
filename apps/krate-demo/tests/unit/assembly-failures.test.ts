@@ -220,14 +220,15 @@ describe('FR-028: a log that this build cannot use', () => {
   interface LogRow {
     readonly name: string; readonly says: RegExp; readonly change: (project: AssemblyTestProject) => Promise<void>;
   }
+  // `says` is the problem; the line then ends with the command that repairs it (Phase 16 FR-007).
   const LOGS: readonly LogRow[] = [
-    { name: 'an execution log of version 2', says: /^segment two: execution-log\.json: schemaVersion 2, this build reads 1\n$/,
+    { name: 'an execution log of version 2', says: /^segment two: execution-log\.json: schemaVersion 2, this build reads 1$/,
       change: (project) => project.writeLogVersion('two', 'log', 2) },
-    { name: 'a capture record of version 2', says: /^segment two: the capture record .*schemaVersion 2, this build reads 1\n$/,
+    { name: 'a capture record of version 2', says: /^segment two: the capture record .*schemaVersion 2, this build reads 1$/,
       change: (project) => project.writeLogVersion('two', 'capture', 2) },
-    { name: 'no content range', says: /^segment two: .*no content range\n$/,
+    { name: 'no content range', says: /^segment two: .*no content range$/,
       change: (project) => project.dropFromLog('two', 'content') },
-    { name: 'no latency', says: /^segment two: .*no latency\n$/,
+    { name: 'no latency', says: /^segment two: .*no latency$/,
       change: (project) => project.dropFromLog('two', 'latency') },
   ];
 
@@ -240,7 +241,9 @@ describe('FR-028: a log that this build cannot use', () => {
 
       const io = project.io();
       expect(await runCli([command, project.dir], io)).toBe(1);
-      expect(io.err()).toMatch(says);
+      const repair = `; run krate-demo run "${project.dir}" --host <exe> --segment two\n`;
+      expect(io.err().endsWith(repair), io.err()).toBe(true);
+      expect(io.err().slice(0, -repair.length)).toMatch(says);
       expect(io.out()).toBe('');
       expect(project.snapshotOfFiles('contents')).toEqual(before);
     });

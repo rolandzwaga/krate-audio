@@ -35,8 +35,10 @@ import { useTempDir } from '../helpers/temp-dir.ts';
 // The test's own copies: FR-061's usage line and plan section 3.12 row `help.ts:14`.
 const PINNED_USAGE =
   'Usage: krate-demo run <projectDir> --host <krate_demo_host.exe> [--dry-run] [--segment <id>]... [--resume]';
+// With the workflow steps of Phase 16 (specs/krate-demo-phase16/plan.md section 3.1, FR-006).
 const PINNED_HELP_LINE =
-  '  run <projectDir> --host <exe> [--dry-run] [--segment <id>]... [--resume]   validate demo.json, then replay it';
+  '  run <projectDir> --host <exe> [--dry-run] [--segment <id>]... [--resume]   validate demo.json, then replay it '
+  + '(step 7; with --segment also step 10)';
 
 interface CapturedIo {
   readonly io: CliIo;

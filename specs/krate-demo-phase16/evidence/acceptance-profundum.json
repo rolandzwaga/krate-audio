@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "plugin": "profundum",
+  "bundle": "build/krate-demo-probes/VST3/Release/Profundum.vst3",
+  "host": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+  "sidecar": "plugins/profundum/demo/metadata.json",
+  "runConfiguration": "specs/krate-demo-phase16/evidence/projects/profundum/run-configuration.json",
+  "manual": { "file": "specs/krate-demo-phase16/evidence/projects/profundum/manual.html",
+              "url": "https://krateaudio.com/profundum/manual.html" },
+  "demoFile": null,
+  "trialRecord": null,
+  "segmentEdit": null,
+  "narrationEdit": null
+}

@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CaptureRefusal, CaptureTakeFailed } from '../../src/capture/errors.ts';
 import { readCaptureRecord } from '../../src/capture/record.ts';
 import type { CaptureRecord, TakeRequest } from '../../src/capture/types.ts';
+import { readWav } from '../../src/capture/wav.ts';
 import { requireCurrentInputs } from '../../src/cli/validation-inputs.ts';
 import { openHostSession } from '../../src/host/adapter.ts';
 import type { Clock } from '../../src/host/clock.ts';
@@ -19,6 +20,7 @@ import type { HostAdapter } from '../../src/host/index.ts';
 import type { ParameterIdMap, VstParamId } from '../../src/host/types.ts';
 import { bundleSha256 } from '../../src/metadata/bundle-hash.ts';
 import { readSnapshot } from '../../src/metadata/snapshot.ts';
+import { sine, writeFloatWav } from '../helpers/capture-wav.ts';
 import { buildEngineProject } from '../helpers/engine-project.ts';
 import { FakeHostCore } from '../helpers/fake-host-core.ts';
 import { fakeLauncher } from '../helpers/fake-host-process.ts';
@@ -343,6 +345,44 @@ describe('scriptedCapture', () => {
     await value(second);
     await flush();
     expect(order).toEqual(['onFinish0 failed', 'finish resolved', 'onStart1 seg01.take02', 'start resolved']);
+  });
+
+  it('scriptedCapture writes a real WAV when asked', async () => {
+    const r = await hostRig();
+    const asked: { file: string; take: unknown; wrote: Buffer }[] = [];
+    const capture = scriptedCapture({ attempts: [
+      {
+        writeWav: (file, take) => {
+          writeFloatWav(file, { sampleRate: take.sampleRate, frames: take.contentEndSample, channels: [sine(-20), sine(-20)] });
+          asked.push({ file, take, wrote: fs.readFileSync(file) });
+        },
+      },
+      {},
+    ] }, { clock: fakeClock });
+    const record = async (take: TakeRequest): Promise<{ record: CaptureRecord; contentStartSample: number }> => {
+      const { contentStartSample } = await value(capture.start(take));
+      return { contentStartSample, record: await value(capture.finish({ contentEndSample: contentStartSample + 4800,
+        markers: [], audibleIntervals: [], visibleChanges: [] })) };
+    };
+
+    const real = r.request('seg01.take01');
+    const first = await record(real);
+    expect(asked.map(({ file, take }) => ({ file, take }))).toEqual([{ file: real.paths.wav, take: { sampleRate: 48000,
+      contentStartSample: first.contentStartSample, contentEndSample: first.contentStartSample + 4800 } }]);
+    const onDisk = fs.readFileSync(real.paths.wav);
+    expect(asked[0]?.wrote.equals(onDisk)).toBe(true);
+    expect(first.record.files.wav).toEqual({ path: real.paths.wav, bytes: onDisk.length, sha256: sha256(real.paths.wav) });
+    const read = await readWav(real.paths.wav);
+    expect(read.ok ? read.wav : read.reason).toMatchObject({ sampleRate: 48000, channels: 2,
+      frames: first.contentStartSample + 4800 });
+    expectOnDisk(real, first.record);
+
+    // The entry beside it has no `writeWav`: the stub text, as before.
+    const stub = r.request('seg01.take02');
+    const second = await record(stub);
+    expect(asked).toHaveLength(1);
+    expect(fs.readFileSync(stub.paths.wav, 'utf8')).toBe('scripted capture audio seg01.take02\n');
+    expect(second.record.files.wav).toEqual({ path: stub.paths.wav, bytes: 36, sha256: sha256(stub.paths.wav) });
   });
 
   it('calls lists the call order and preflight returns the scripted result', async () => {

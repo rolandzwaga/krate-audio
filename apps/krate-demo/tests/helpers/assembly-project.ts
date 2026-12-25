@@ -53,6 +53,8 @@ export interface AssemblyProjectOptions {
   readonly segments?: readonly AssemblySegmentOptions[];
   /** `render-configuration.json`, as `writeSettings` takes it. Default: no file. */
   readonly settings?: unknown;
+  /** Default: that of `buildNarrationProject`, which has no presentation elements. */
+  readonly snapshot?: Snapshot;
 }
 
 /** A `CliIo` that keeps what the command prints. */
@@ -142,7 +144,8 @@ function captureOf({ capture, segment }: ExecutionLog): CaptureRecord {
 
 export async function buildAssemblyProject(root: string, options: AssemblyProjectOptions = {}): Promise<AssemblyTestProject> {
   const segments = options.segments ?? DEFAULT_SEGMENTS;
-  const narration = await buildNarrationProject(root, segments);
+  const narration = await buildNarrationProject(root, segments,
+    options.snapshot === undefined ? {} : { snapshot: options.snapshot });
   const inProject = (relative: string): string => path.join(narration.dir, ...relative.split('/'));
   const write = (relative: string, data: string | Uint8Array): void => {
     fs.mkdirSync(path.dirname(inProject(relative)), { recursive: true });

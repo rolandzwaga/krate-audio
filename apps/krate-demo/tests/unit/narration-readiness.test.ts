@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createNarrationImporter } from '../../src/narration/importer.ts';
 import type { Readiness } from '../../src/narration/index.ts';
+import { notRecordedLine, runSegmentCommand } from '../../src/narration/readiness.ts';
 import { buildNarrationProject } from '../helpers/narration-project.ts';
 import type { NarrationTestProject } from '../helpers/narration-project.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
@@ -43,6 +44,13 @@ describe('readiness', () => {
       ['broken', /broken_voice is unusable: the WAV was changed/],
       ['again', /recorded again.*5000 ms/], ['never', /does not fit.*11000 ms/],
     ]);
+    // Each names the command that repairs it, but for the text, which only the user can shorten (Phase 16 FR-007).
+    const importVoice = `krate-demo import-voice "${project.dir}" --from <dir>`;
+    [importVoice, importVoice, importVoice, `krate-demo run "${project.dir}" --host <exe> --segment again`]
+      .forEach((command, i) => {
+        expect(ready.exportRefusals[i]).toContain(command);
+      });
+    expect(ready.exportRefusals[4]).not.toContain('krate-demo');
     expect(ready.previewAllowed).toBe(true);
     expect(ready.missingRecordings).toEqual([]);
     expect(ready.segments).toEqual([
@@ -62,6 +70,35 @@ describe('readiness', () => {
     expect(items.map((i) => (i.kind === 'segment' ? [i.segmentId, i.startMs] : i)))
       .toEqual([['gone', 0], ['old', 5000], ['broken', 10_000], ['again', 15_000], ['never', 25_000], ['good', 41_000]]);
     expect(durationMs).toBe(46_000);
+  });
+
+  it('each reason gives exactly its line (Phase 16 plan section 3.2)', async () => {
+    const project = await buildNarrationProject(temp.path, [
+      { id: 'unrecorded', recording: false },
+      { id: 'gone', voice: { state: 'missing' } },
+      { id: 'old', voice: { state: 'stale' } },
+      { id: 'broken', voice: { state: 'unusable' } },
+      { id: 'again', voice: { durationMs: 9700 } },
+      { id: 'never', voice: { durationMs: 15_700 } },
+      { id: 'good' },
+    ]);
+    const { exportRefusals } = await readinessOf(project);
+    const importVoice = `run krate-demo import-voice "${project.dir}" --from <dir>`;
+    const run = (id: string): string => `run krate-demo run "${project.dir}" --host <exe> --segment ${id}`;
+    expect(exportRefusals).toEqual([
+      `segment unrecorded: it has no current recording; ${run('unrecorded')}`,
+      `segment gone: voice file gone_voice is missing; ${importVoice}`,
+      `segment old: voice file old_voice is stale: the text changed since the import; ${importVoice}, `
+        + 'with --confirm-text old_voice if the old recording still fits the new text',
+      `segment broken: voice file broken_voice is unusable: the WAV was changed; ${importVoice}`,
+      `segment again: it has to be recorded again, its narration needs 5000 ms more; ${run('again')}`,
+      'segment never: its narration does not fit, it needs 11000 ms more: shorten the text or lengthen the demonstration',
+    ]);
+    expect(notRecordedLine(project.dir, 'unrecorded')).toBe(exportRefusals[0]);
+  });
+
+  it('runSegmentCommand quotes the project folder', () => {
+    expect(runSegmentCommand('C:\\a b', 'x')).toBe('krate-demo run "C:\\a b" --host <exe> --segment x');
   });
 
   it('one missing recording', async () => {
