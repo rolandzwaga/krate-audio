@@ -1,0 +1,939 @@
+{
+  "schemaVersion": 1,
+  "script": "specs/krate-demo-phase14/evidence/lane-c14.mjs",
+  "command": "node specs/krate-demo-phase14/evidence/lane-c14.mjs",
+  "task": "T044 (lane C14; plan §10.3)",
+  "startedAt": "2026-12-25T20:35:14.513Z",
+  "head": "d339c381d9179ad73daaf805533d52c7bb9170ba",
+  "phaseBase": "79e48e401e770bf46675fc56598b4c61c054d77d",
+  "environment": {
+    "windows": "Windows_NT 10.0.26200",
+    "node": "v24.23.0",
+    "work": "F:/tmp/krate-demo-phase14/lane-c14",
+    "notificationStateAtStart": "QUNS_ACCEPTS_NOTIFICATIONS"
+  },
+  "binaries": {
+    "krateDemoHost": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+      "sha256": "7f224bb826f5115f817bb5f1269b0d9bf7331cd983b3679cfb4d303c6e66af02"
+    },
+    "fixture": {
+      "path": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/x86_64-win/KrateDemoFixture.vst3",
+      "sha256": "8a7297dd535f3675364ea3aa820784ac89753d04452ea669f3084e329c8cef50"
+    },
+    "profundum": {
+      "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
+      "sha256": "385c35dd68affac6ff7f88bd89ad3abc19674acee85b148a4c9a3306dfdf500d"
+    }
+  },
+  "laneU14": {
+    "pronunciation": {
+      "entries": 9,
+      "sha256": "d74f7067f96138f8ec9a0edf29fdf7615ba215532626def7705b655c36cb505d"
+    },
+    "files": [
+      {
+        "narrationSegmentId": "the_mass_voice",
+        "name": "the_mass_voice.wav",
+        "bytes": 793206,
+        "sha256": "cf01759980bf889def8ee2cc710bc3849b95ff44e6c04a42088a0ee75d47616c"
+      },
+      {
+        "narrationSegmentId": "bass_morph_voice",
+        "name": "bass_morph_voice.wav",
+        "bytes": 576888,
+        "sha256": "660334fce77e47261cc90027de6747e5bfb5355c3983134da91229b3c3cb926c"
+      },
+      {
+        "narrationSegmentId": "preset_change_voice",
+        "name": "preset_change_voice.wav",
+        "bytes": 982172,
+        "sha256": "82a31cd9d0aee4093e70ef3755180326505764b780c8b26c6037226428eda5a3"
+      }
+    ]
+  },
+  "sources": {
+    "the_mass_voice": {
+      "name": "the_mass_voice.wav",
+      "sampleRate": 44100,
+      "channels": 1,
+      "samples": 396581,
+      "durationMs": 8992.766439909297
+    },
+    "bass_morph_voice": {
+      "name": "bass_morph_voice.wav",
+      "sampleRate": 44100,
+      "channels": 1,
+      "samples": 288422,
+      "durationMs": 6540.181405895692
+    },
+    "preset_change_voice": {
+      "name": "preset_change_voice.wav",
+      "sampleRate": 44100,
+      "channels": 1,
+      "samples": 491064,
+      "durationMs": 11135.238095238095
+    }
+  },
+  "replacement": {
+    "segmentId": "bass_morph",
+    "narrationSegmentId": "bass_morph_voice",
+    "sha256": "5e3f0fe9e35e1492e93a362eaa93a77356c4e8c80d1e43c5a06e50d5dc8070a4",
+    "sampleRate": 44100,
+    "channels": 1,
+    "samples": 332522,
+    "durationMs": 7540.181405895692
+  },
+  "commands": [
+    {
+      "project": "estimates_first",
+      "name": "init",
+      "command": "node src/cli/main.ts init F:/tmp/krate-demo-phase14/lane-c14/project-a --module f:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3",
+      "code": 0,
+      "error": null,
+      "timedOut": false,
+      "wallMs": 458,
+      "log": "F:/tmp/krate-demo-phase14/lane-c14/logs/estimates_first-init.log",
+      "tail": [
+        "initialised F:\\tmp\\krate-demo-phase14\\lane-c14\\project-a for F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3"
+      ]
+    },
+    {
+      "project": "estimates_first",
+      "name": "metadata",
+      "command": "node src/cli/main.ts metadata F:/tmp/krate-demo-phase14/lane-c14/project-a --host f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe --sidecar f:\\projects\\iterum\\plugins\\profundum\\demo\\metadata.json",
+      "code": 0,
+      "error": null,
+      "timedOut": false,
+      "wallMs": 3427,
+      "log": "F:/tmp/krate-demo-phase14/lane-c14/logs/estimates_first-metadata.log",
+      "tail": [
+        "plugin: Profundum (Krate Audio) class 94C64960F7E844BEB439A0F395AF84C9 version 1.1.3.1",
+        "parameters: 91 (continuous 62, discrete 1, boolean 0, enumerated 28)",
+        "hidden, left out: ParamID 4 \"Pitch Bend\", ParamID 5 \"Sustain Pedal\", ParamID 6 \"Mod Wheel\", ParamID 7 \"Channel Pressure\"",
+        "pages 5, features 15, presets 73, hints 10, patterns 3",
+        "work directory: F:\\tmp\\krate-demo-phase14\\lane-c14\\metadata-tmp\\krate-demo-metadata-H8YEjK"
+      ]
+    },
+    {
+      "project": "estimates_first",
+      "name": "validate",
+      "command": "node src/cli/main.ts validate F:/tmp/krate-demo-phase14/lane-c14/project-a",
+      "code": 0,
+      "error": null,
+      "timedOut": false,
+      "wallMs": 900,
+      "log": "F:/tmp/krate-demo-phase14/lane-c14/logs/estimates_first-validate.log",
+      "tail": [
+        "  2000 ms  set_parameter  /segments/1/actions/5",
+        "  2000 ms to 2800 ms  set_parameter  /segments/1/actions/6",
+        "  2000 ms  wait  /segments/1/actions/7",
+        "segment preset_change \"A live preset change\": starts 10500 ms, lasts 7600 ms",
+        "  purpose: Play Glide Path, load Legato Line in the silence after it, turn the GLIDE knob up and play two overlapping notes.",
+        "  0 ms to 600 ms  midi play_note  /segments/2/actions/0",
+        "  0 ms to 400 ms  set_parameter  /segments/2/actions/1",
+        "  0 ms  wait  /segments/2/actions/2",
+        "  3000 ms  load_preset  /segments/2/actions/3",
+        "  3000 ms  wait  /segments/2/actions/4",
+        "  3300 ms  set_parameter  /segments/2/actions/5",
+        "  3300 ms  set_parameter  /segments/2/actions/6",
+        "  3300 ms  set_parameter  /segments/2/actions/7",
+        "  3300 ms  set_parameter  /segments/2/actions/8",
+        "  3300 ms  wait  /segments/2/actions/9",
+        "  3900 ms to 4400 ms  set_parameter  /segments/2/actions/10",
+        "  3900 ms to 5000 ms  midi play_note  /segments/2/actions/11",
+        "  3900 ms  wait  /segments/2/actions/12",
+        "  4900 ms to 5600 ms  midi play_note  /segments/2/actions/13",
+        "  4900 ms  wait  /segments/2/actions/14"
+      ]
+    },
+    {
+      "project": "estimates_first",
+      "name": "export-pack",
+      "command": "node src/cli/main.ts export-pack F:/tmp/krate-demo-phase14/lane-c14/project-a --out F:/tmp/krate-demo-phase14/lane-c14/project-a-pack",
+      "code": 0,
+      "error": null,
+      "timedOut": false,
+      "wallMs": 1157,
+      "log": "F:/tmp/krate-demo-phase14/lane-c14/logs/estimates_first-export-pack.log",
+      "tail": [
+        "file examples/action-midi-play_pattern.json bytes=1092 characters=1092 sha256=21e11baa30d2358cf37f19336933678e2d348e3ad34903baaa5c8af3f4f8c7b2",
+        "file examples/action-presentation-clear_all_highlights.json bytes=1464 characters=1464 sha256=a18eb45d236217c7679449098595d74383377c13611df43291bb9f7dc0e42ae2",
+        "file examples/action-presentation-clear_highlight.json bytes=1593 characters=1593 sha256=39b4175c4e29120d2f2272b5c7b38a90d5730fe228889805c0c161e0760e0f49",
+        "file examples/action-presentation-close.json bytes=1761 characters=1761 sha256=4bd826339e61245aadd6a3d9bd95132bf5e4f29065b5313d60f456aa6c57b974",
+        "file examples/action-presentation-hide_tooltip.json bytes=1327 characters=1327 sha256=ce42fb6927abcdf24cc70a9a67f4bf62e1d7d3f7a437f5936e7fc26fc240df52",
+        "file examples/action-presentation-highlight.json bytes=1593 characters=1593 sha256=6206b32cc32bf1e96ef2d515dd52045518c721221b593567e91221ed51d66e65",
+        "file examples/action-presentation-open.json bytes=1096 characters=1096 sha256=1700e8710b8b78db02b3d51bb8a37bf8106aa6128162b5b73b6321041f72c03e",
+        "file examples/action-presentation-reset_presentation_state.json bytes=1336 characters=1336 sha256=c4a7363590c5bf8f27a4c20e7f205005b9be0621d118bdf7bf98795557b455c5",
+        "file examples/action-presentation-select.json bytes=1399 characters=1399 sha256=254489e5d98fa2731295711b87dbcd5504e555a3a7bbf2fc8a2b2fee87dddd48",
+        "file examples/action-presentation-show_tooltip.json bytes=1078 characters=1078 sha256=075441f9ee0419ccc6700fba24e2ebb41d2a031f3b2526fb0a7d7ad16dcb5e34",
+        "file examples/action-select_page.json bytes=1391 characters=1391 sha256=6f207e8d2db4dff13a02ddec45f215ec29f4275fd63f8a54aeb6ef29aa07438e",
+        "file examples/action-set_parameter.json bytes=1279 characters=1279 sha256=06926334286a47cd671eeb6e204eb3d68bed6452b4cf763020592a5b33638ba1",
+        "file examples/action-sweep_parameter.json bytes=1394 characters=1394 sha256=f9718fc94a19a8bdbec16574dab019b33bb85b598f6fcc48cf2e62b7dfcacf89",
+        "file examples/action-wait.json bytes=1352 characters=1352 sha256=f0733d062f37ae1cb4708203aa342d2676be1cea28c7e488e2d6dbb8126b41eb",
+        "file examples/walkthrough-presentation.json bytes=8316 characters=8316 sha256=e0fc43704ed909b5e3b22cddbb51151220e35ec04da23447c43ecd564d2117e8",
+        "file examples/walkthrough.json bytes=6165 characters=6165 sha256=4d76d80a54b4dee3eeb9fc6a56237d4174349ac6912759d9e141db9651b7eeb1",
+        "total files=25 bytes=511753 characters=511729",
+        "catalog.json with elements bytes=332569 characters=332545, without elements bytes=222574 characters=222574",
+        "snapshot sha256=1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+        "plugin profundum 1.1.3.1"
+      ]
+    },
+    {
+      "project": "voice_first",
+      "name": "init",
+      "command": "node src/cli/main.ts init F:/tmp/krate-demo-phase14/lane-c14/project-b --module f:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3",
+      "code": 0,
+      "error": null,
+      "timedOut": false,
+      "wallMs": 491,
+      "log": "F:/tmp/krate-demo-phase14/lane-c14/logs/voice_first-init.log",
+      "tail": [
+        "initialised F:\\tmp\\krate-demo-phase14\\lane-c14\\project-b for F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3"
+      ]
+    },
+    {
+      "project": "voice_first",
+      "name": "metadata",
+      "command": "node src/cli/main.ts metadata F:/tmp/krate-demo-phase14/lane-c14/project-b --host f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe --sidecar f:\\projects\\iterum\\plugins\\profundum\\demo\\metadata.json",
+      "code": 0,
+      "error": null,
+      "timedOut": false,
+      "wallMs": 3627,
+      "log": "F:/tmp/krate-demo-phase14/lane-c14/logs/voice_first-metadata.log",
+      "tail": [
+        "plugin: Profundum (Krate Audio) class 94C64960F7E844BEB439A0F395AF84C9 version 1.1.3.1",
+        "parameters: 91 (continuous 62, discrete 1, boolean 0, enumerated 28)",
+        "hidden, left out: ParamID 4 \"Pitch Bend\", ParamID 5 \"Sustain Pedal\", ParamID 6 \"Mod Wheel\", ParamID 7 \"Channel Pressure\"",
+        "pages 5, features 15, presets 73, hints 10, patterns 3",
+        "work directory: F:\\tmp\\krate-demo-phase14\\lane-c14\\metadata-tmp\\krate-demo-metadata-gbVAM4"
+      ]
+    },
+    {
+      "project": "voice_first",
+      "name": "validate",
+      "command": "node src/cli/main.ts validate F:/tmp/krate-demo-phase14/lane-c14/project-b",
+      "code": 0,
+      "error": null,
+      "timedOut": false,
+      "wallMs": 1000,
+      "log": "F:/tmp/krate-demo-phase14/lane-c14/logs/voice_first-validate.log",
+      "tail": [
+        "  2000 ms  set_parameter  /segments/1/actions/5",
+        "  2000 ms to 2800 ms  set_parameter  /segments/1/actions/6",
+        "  2000 ms  wait  /segments/1/actions/7",
+        "segment preset_change \"A live preset change\": starts 10500 ms, lasts 7600 ms",
+        "  purpose: Play Glide Path, load Legato Line in the silence after it, turn the GLIDE knob up and play two overlapping notes.",
+        "  0 ms to 600 ms  midi play_note  /segments/2/actions/0",
+        "  0 ms to 400 ms  set_parameter  /segments/2/actions/1",
+        "  0 ms  wait  /segments/2/actions/2",
+        "  3000 ms  load_preset  /segments/2/actions/3",
+        "  3000 ms  wait  /segments/2/actions/4",
+        "  3300 ms  set_parameter  /segments/2/actions/5",
+        "  3300 ms  set_parameter  /segments/2/actions/6",
+        "  3300 ms  set_parameter  /segments/2/actions/7",
+        "  3300 ms  set_parameter  /segments/2/actions/8",
+        "  3300 ms  wait  /segments/2/actions/9",
+        "  3900 ms to 4400 ms  set_parameter  /segments/2/actions/10",
+        "  3900 ms to 5000 ms  midi play_note  /segments/2/actions/11",
+        "  3900 ms  wait  /segments/2/actions/12",
+        "  4900 ms to 5600 ms  midi play_note  /segments/2/actions/13",
+        "  4900 ms  wait  /segments/2/actions/14"
+      ]
+    },
+    {
+      "project": "voice_first",
+      "name": "export-pack",
+      "command": "node src/cli/main.ts export-pack F:/tmp/krate-demo-phase14/lane-c14/project-b --out F:/tmp/krate-demo-phase14/lane-c14/project-b-pack",
+      "code": 0,
+      "error": null,
+      "timedOut": false,
+      "wallMs": 1134,
+      "log": "F:/tmp/krate-demo-phase14/lane-c14/logs/voice_first-export-pack.log",
+      "tail": [
+        "file examples/action-midi-play_pattern.json bytes=1092 characters=1092 sha256=21e11baa30d2358cf37f19336933678e2d348e3ad34903baaa5c8af3f4f8c7b2",
+        "file examples/action-presentation-clear_all_highlights.json bytes=1464 characters=1464 sha256=a18eb45d236217c7679449098595d74383377c13611df43291bb9f7dc0e42ae2",
+        "file examples/action-presentation-clear_highlight.json bytes=1593 characters=1593 sha256=39b4175c4e29120d2f2272b5c7b38a90d5730fe228889805c0c161e0760e0f49",
+        "file examples/action-presentation-close.json bytes=1761 characters=1761 sha256=4bd826339e61245aadd6a3d9bd95132bf5e4f29065b5313d60f456aa6c57b974",
+        "file examples/action-presentation-hide_tooltip.json bytes=1327 characters=1327 sha256=ce42fb6927abcdf24cc70a9a67f4bf62e1d7d3f7a437f5936e7fc26fc240df52",
+        "file examples/action-presentation-highlight.json bytes=1593 characters=1593 sha256=6206b32cc32bf1e96ef2d515dd52045518c721221b593567e91221ed51d66e65",
+        "file examples/action-presentation-open.json bytes=1096 characters=1096 sha256=1700e8710b8b78db02b3d51bb8a37bf8106aa6128162b5b73b6321041f72c03e",
+        "file examples/action-presentation-reset_presentation_state.json bytes=1336 characters=1336 sha256=c4a7363590c5bf8f27a4c20e7f205005b9be0621d118bdf7bf98795557b455c5",
+        "file examples/action-presentation-select.json bytes=1399 characters=1399 sha256=254489e5d98fa2731295711b87dbcd5504e555a3a7bbf2fc8a2b2fee87dddd48",
+        "file examples/action-presentation-show_tooltip.json bytes=1078 characters=1078 sha256=075441f9ee0419ccc6700fba24e2ebb41d2a031f3b2526fb0a7d7ad16dcb5e34",
+        "file examples/action-select_page.json bytes=1391 characters=1391 sha256=6f207e8d2db4dff13a02ddec45f215ec29f4275fd63f8a54aeb6ef29aa07438e",
+        "file examples/action-set_parameter.json bytes=1279 characters=1279 sha256=06926334286a47cd671eeb6e204eb3d68bed6452b4cf763020592a5b33638ba1",
+        "file examples/action-sweep_parameter.json bytes=1394 characters=1394 sha256=f9718fc94a19a8bdbec16574dab019b33bb85b598f6fcc48cf2e62b7dfcacf89",
+        "file examples/action-wait.json bytes=1352 characters=1352 sha256=f0733d062f37ae1cb4708203aa342d2676be1cea28c7e488e2d6dbb8126b41eb",
+        "file examples/walkthrough-presentation.json bytes=8316 characters=8316 sha256=e0fc43704ed909b5e3b22cddbb51151220e35ec04da23447c43ecd564d2117e8",
+        "file examples/walkthrough.json bytes=6165 characters=6165 sha256=4d76d80a54b4dee3eeb9fc6a56237d4174349ac6912759d9e141db9651b7eeb1",
+        "total files=25 bytes=511753 characters=511729",
+        "catalog.json with elements bytes=332569 characters=332545, without elements bytes=222574 characters=222574",
+        "snapshot sha256=1528c5d5536d05c8906527b40fcbdb8e8c8a5b233e72b54c48e17f55c03ea18e",
+        "plugin profundum 1.1.3.1"
+      ]
+    },
+    {
+      "project": "estimates_first",
+      "name": "run",
+      "command": "node src/cli/main.ts run F:/tmp/krate-demo-phase14/lane-c14/project-a --host f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+      "code": 0,
+      "error": null,
+      "timedOut": false,
+      "wallMs": 85617,
+      "log": "F:/tmp/krate-demo-phase14/lane-c14/logs/estimates_first-run.log",
+      "tail": [
+        "  attempt 1: completed, execution/segments/the_mass/attempts/20261225T203528Z-a78d-0-1",
+        "  recorded execution/segments/the_mass/execution-log.json",
+        "  recorded media/segments/the_mass/screen-recording.mkv",
+        "  recorded media/segments/the_mass/plugin-audio.wav",
+        "segment bass_morph: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/bass_morph/attempts/20261225T203528Z-a78d-1-1",
+        "  recorded execution/segments/bass_morph/execution-log.json",
+        "  recorded media/segments/bass_morph/screen-recording.mkv",
+        "  recorded media/segments/bass_morph/plugin-audio.wav",
+        "segment preset_change: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/preset_change/attempts/20261225T203528Z-a78d-2-1",
+        "  recorded execution/segments/preset_change/execution-log.json",
+        "  recorded media/segments/preset_change/screen-recording.mkv",
+        "  recorded media/segments/preset_change/plugin-audio.wav",
+        "Findings: none",
+        "Warnings",
+        "notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment the_mass): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment bass_morph): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment preset_change): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording"
+      ]
+    },
+    {
+      "project": "estimates_first",
+      "name": "import-voice",
+      "command": "node src/cli/main.ts import-voice F:/tmp/krate-demo-phase14/lane-c14/project-a --from <voice folder>",
+      "code": 0,
+      "error": null,
+      "timedOut": false,
+      "wallMs": 2071,
+      "log": "F:/tmp/krate-demo-phase14/lane-c14/logs/estimates_first-import-voice.log",
+      "tail": [
+        "imported the_mass_voice from the_mass_voice.wav: 8993 ms, estimated 5000 ms",
+        "imported bass_morph_voice from bass_morph_voice.wav: 6540 ms, estimated 4500 ms",
+        "imported preset_change_voice from preset_change_voice.wav: 11135 ms, estimated 6000 ms",
+        "segment the_mass: starts at 0 ms; holds 3793 ms at the end; needs_rerecording, 3793 ms missing: run krate-demo run <projectDir> --host <exe> --segment the_mass",
+        "segment bass_morph: starts at 9293 ms; holds 1841 ms at the end; fits",
+        "segment preset_change: starts at 16134 ms; holds 3536 ms at the end; needs_rerecording, 3536 ms missing: run krate-demo run <projectDir> --host <exe> --segment preset_change",
+        "narration track media/narration.wav: 27270 ms"
+      ]
+    },
+    {
+      "project": "estimates_first",
+      "name": "run-the_mass",
+      "command": "node src/cli/main.ts run F:/tmp/krate-demo-phase14/lane-c14/project-a --host f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe --segment the_mass",
+      "code": 0,
+      "error": null,
+      "timedOut": false,
+      "wallMs": 38173,
+      "log": "F:/tmp/krate-demo-phase14/lane-c14/logs/estimates_first-run-the_mass.log",
+      "tail": [
+        "  3300 ms  set_parameter  /segments/2/actions/8",
+        "  3300 ms  wait  /segments/2/actions/9",
+        "  3900 ms to 4400 ms  set_parameter  /segments/2/actions/10",
+        "  3900 ms to 5000 ms  midi play_note  /segments/2/actions/11",
+        "  3900 ms  wait  /segments/2/actions/12",
+        "  4900 ms to 5600 ms  midi play_note  /segments/2/actions/13",
+        "  4900 ms  wait  /segments/2/actions/14",
+        "krate-demo run report: run 20261225T203656Z-f001 completed, exit 0",
+        "demo.json sha256 d3124c180a48e942ed6eaa61cbf1c9aed37aa6036c813c378c11cd77c75dc052",
+        "run configuration sha256 a9d31a6b81a7e7a6b6a8ca240b3aadaec4d383a9d32df4a4cbbcadd9f6dcdde8",
+        "Segments",
+        "segment the_mass: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/the_mass/attempts/20261225T203656Z-f001-0-1",
+        "  recorded execution/segments/the_mass/execution-log.json",
+        "  recorded media/segments/the_mass/screen-recording.mkv",
+        "  recorded media/segments/the_mass/plugin-audio.wav",
+        "Findings: none",
+        "Warnings",
+        "notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment the_mass): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording"
+      ]
+    },
+    {
+      "project": "estimates_first",
+      "name": "run-preset_change",
+      "command": "node src/cli/main.ts run F:/tmp/krate-demo-phase14/lane-c14/project-a --host f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe --segment preset_change",
+      "code": 0,
+      "error": null,
+      "timedOut": false,
+      "wallMs": 42954,
+      "log": "F:/tmp/krate-demo-phase14/lane-c14/logs/estimates_first-run-preset_change.log",
+      "tail": [
+        "  3300 ms  set_parameter  /segments/2/actions/8",
+        "  3300 ms  wait  /segments/2/actions/9",
+        "  3900 ms to 4400 ms  set_parameter  /segments/2/actions/10",
+        "  3900 ms to 5000 ms  midi play_note  /segments/2/actions/11",
+        "  3900 ms  wait  /segments/2/actions/12",
+        "  4900 ms to 5600 ms  midi play_note  /segments/2/actions/13",
+        "  4900 ms  wait  /segments/2/actions/14",
+        "krate-demo run report: run 20261225T203734Z-c418 completed, exit 0",
+        "demo.json sha256 d3124c180a48e942ed6eaa61cbf1c9aed37aa6036c813c378c11cd77c75dc052",
+        "run configuration sha256 a9d31a6b81a7e7a6b6a8ca240b3aadaec4d383a9d32df4a4cbbcadd9f6dcdde8",
+        "Segments",
+        "segment preset_change: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/preset_change/attempts/20261225T203734Z-c418-2-1",
+        "  recorded execution/segments/preset_change/execution-log.json",
+        "  recorded media/segments/preset_change/screen-recording.mkv",
+        "  recorded media/segments/preset_change/plugin-audio.wav",
+        "Findings: none",
+        "Warnings",
+        "notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment preset_change): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording"
+      ]
+    },
+    {
+      "project": "voice_first",
+      "name": "import-voice-1",
+      "command": "node src/cli/main.ts import-voice F:/tmp/krate-demo-phase14/lane-c14/project-b --from <voice folder>",
+      "code": 0,
+      "error": null,
+      "timedOut": false,
+      "wallMs": 1476,
+      "log": "F:/tmp/krate-demo-phase14/lane-c14/logs/voice_first-import-voice-1.log",
+      "tail": [
+        "imported the_mass_voice from the_mass_voice.wav: 8993 ms, estimated 5000 ms",
+        "imported bass_morph_voice from bass_morph_voice.wav: 6540 ms, estimated 4500 ms",
+        "imported preset_change_voice from preset_change_voice.wav: 11135 ms, estimated 6000 ms",
+        "no narration track yet:",
+        "  no current recording: the_mass, bass_morph, preset_change; run krate-demo run <projectDir> --host <exe> --segment the_mass --segment bass_morph --segment preset_change, then import the same folder again"
+      ]
+    },
+    {
+      "project": "voice_first",
+      "name": "run",
+      "command": "node src/cli/main.ts run F:/tmp/krate-demo-phase14/lane-c14/project-b --host f:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+      "code": 0,
+      "error": null,
+      "timedOut": false,
+      "wallMs": 103775,
+      "log": "F:/tmp/krate-demo-phase14/lane-c14/logs/voice_first-run.log",
+      "tail": [
+        "  attempt 1: completed, execution/segments/the_mass/attempts/20261225T203819Z-7265-0-1",
+        "  recorded execution/segments/the_mass/execution-log.json",
+        "  recorded media/segments/the_mass/screen-recording.mkv",
+        "  recorded media/segments/the_mass/plugin-audio.wav",
+        "segment bass_morph: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/bass_morph/attempts/20261225T203819Z-7265-1-1",
+        "  recorded execution/segments/bass_morph/execution-log.json",
+        "  recorded media/segments/bass_morph/screen-recording.mkv",
+        "  recorded media/segments/bass_morph/plugin-audio.wav",
+        "segment preset_change: completed, 1 attempt",
+        "  attempt 1: completed, execution/segments/preset_change/attempts/20261225T203819Z-7265-2-1",
+        "  recorded execution/segments/preset_change/execution-log.json",
+        "  recorded media/segments/preset_change/screen-recording.mkv",
+        "  recorded media/segments/preset_change/plugin-audio.wav",
+        "Findings: none",
+        "Warnings",
+        "notifications_not_suppressed: notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment the_mass): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment bass_morph): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording",
+        "notifications_not_suppressed (segment preset_change): notifications are not suppressed (QUNS_ACCEPTS_NOTIFICATIONS): a toast may appear in the recording"
+      ]
+    },
+    {
+      "project": "voice_first",
+      "name": "import-voice-2",
+      "command": "node src/cli/main.ts import-voice F:/tmp/krate-demo-phase14/lane-c14/project-b --from <voice folder>",
+      "code": 0,
+      "error": null,
+      "timedOut": false,
+      "wallMs": 1231,
+      "log": "F:/tmp/krate-demo-phase14/lane-c14/logs/voice_first-import-voice-2.log",
+      "tail": [
+        "unchanged the_mass_voice (the_mass_voice.wav)",
+        "unchanged bass_morph_voice (bass_morph_voice.wav)",
+        "unchanged preset_change_voice (preset_change_voice.wav)",
+        "segment the_mass: starts at 0 ms; no holds; fits",
+        "segment bass_morph: starts at 9293 ms; no holds; fits",
+        "segment preset_change: starts at 16134 ms; no holds; fits",
+        "narration track media/narration.wav: 27270 ms"
+      ]
+    },
+    {
+      "project": "voice_first",
+      "name": "import-voice-replacement",
+      "command": "node src/cli/main.ts import-voice F:/tmp/krate-demo-phase14/lane-c14/project-b --from F:/tmp/krate-demo-phase14/lane-c14/replacement-voice",
+      "code": 0,
+      "error": null,
+      "timedOut": false,
+      "wallMs": 1570,
+      "log": "F:/tmp/krate-demo-phase14/lane-c14/logs/voice_first-import-voice-replacement.log",
+      "tail": [
+        "imported bass_morph_voice from bass_morph_voice.wav: 7540 ms, estimated 4500 ms",
+        "warning bass_morph_voice: voice_ends_with_silence: the file ends with 1000 ms of silence, which counts as speech time",
+        "segment the_mass: starts at 0 ms; no holds; fits",
+        "segment bass_morph: starts at 9293 ms; holds 1000 ms at the end; fits",
+        "segment preset_change: starts at 17134 ms; no holds; fits",
+        "narration track media/narration.wav: 28270 ms"
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "project": "estimates_first",
+      "run": "run",
+      "group": "first_full",
+      "runId": "20261225T203528Z-a78d",
+      "state": "completed",
+      "wallMs": 85617
+    },
+    {
+      "project": "estimates_first",
+      "run": "run-the_mass",
+      "group": "later",
+      "runId": "20261225T203656Z-f001",
+      "state": "completed",
+      "wallMs": 38173
+    },
+    {
+      "project": "estimates_first",
+      "run": "run-preset_change",
+      "group": "later",
+      "runId": "20261225T203734Z-c418",
+      "state": "completed",
+      "wallMs": 42954
+    },
+    {
+      "project": "voice_first",
+      "run": "run",
+      "group": "first_full",
+      "runId": "20261225T203819Z-7265",
+      "state": "completed",
+      "wallMs": 103775
+    }
+  ],
+  "takes": [
+    {
+      "project": "estimates_first",
+      "run": "run",
+      "segmentId": "the_mass",
+      "attempt": 1,
+      "outcome": "completed",
+      "category": null,
+      "reason": null,
+      "retry": false,
+      "repeats": null
+    },
+    {
+      "project": "estimates_first",
+      "run": "run",
+      "segmentId": "bass_morph",
+      "attempt": 1,
+      "outcome": "completed",
+      "category": null,
+      "reason": null,
+      "retry": false,
+      "repeats": null
+    },
+    {
+      "project": "estimates_first",
+      "run": "run",
+      "segmentId": "preset_change",
+      "attempt": 1,
+      "outcome": "completed",
+      "category": null,
+      "reason": null,
+      "retry": false,
+      "repeats": null
+    },
+    {
+      "project": "estimates_first",
+      "run": "run-the_mass",
+      "segmentId": "the_mass",
+      "attempt": 1,
+      "outcome": "completed",
+      "category": null,
+      "reason": null,
+      "retry": false,
+      "repeats": null
+    },
+    {
+      "project": "estimates_first",
+      "run": "run-preset_change",
+      "segmentId": "preset_change",
+      "attempt": 1,
+      "outcome": "completed",
+      "category": null,
+      "reason": null,
+      "retry": false,
+      "repeats": null
+    },
+    {
+      "project": "voice_first",
+      "run": "run",
+      "segmentId": "the_mass",
+      "attempt": 1,
+      "outcome": "completed",
+      "category": null,
+      "reason": null,
+      "retry": false,
+      "repeats": null
+    },
+    {
+      "project": "voice_first",
+      "run": "run",
+      "segmentId": "bass_morph",
+      "attempt": 1,
+      "outcome": "completed",
+      "category": null,
+      "reason": null,
+      "retry": false,
+      "repeats": null
+    },
+    {
+      "project": "voice_first",
+      "run": "run",
+      "segmentId": "preset_change",
+      "attempt": 1,
+      "outcome": "completed",
+      "category": null,
+      "reason": null,
+      "retry": false,
+      "repeats": null
+    }
+  ],
+  "stopped": {},
+  "listings": {
+    "before": {
+      "code": 0,
+      "error": null
+    },
+    "after": {
+      "code": 0,
+      "error": null
+    },
+    "identical": true,
+    "lines": [
+      "identical"
+    ]
+  },
+  "checks": [
+    {
+      "id": "commands",
+      "sc": "SC-017",
+      "title": "every krate-demo command exits 0 (16 run)",
+      "pass": true,
+      "detail": {
+        "notZero": [],
+        "notRun": []
+      }
+    },
+    {
+      "id": "fits.result",
+      "sc": "SC-017",
+      "title": "project B after step 3: every segment fits",
+      "pass": true,
+      "detail": {
+        "results": [
+          {
+            "segmentId": "the_mass",
+            "result": "fits",
+            "missingMs": 0
+          },
+          {
+            "segmentId": "bass_morph",
+            "result": "fits",
+            "missingMs": 0
+          },
+          {
+            "segmentId": "preset_change",
+            "result": "fits",
+            "missingMs": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "fits.overlap",
+      "sc": "SC-017",
+      "title": "project B after steps 3 and 4: no narration ends later than the next one starts",
+      "pass": true,
+      "detail": {
+        "overlaps": [],
+        "complete": true
+      }
+    },
+    {
+      "id": "duration.the_mass_voice",
+      "sc": "SC-017",
+      "title": "the stored duration is within 10 ms of the measured one (0.004 ms, 0.004 ms)",
+      "pass": true,
+      "detail": {
+        "measuredMs": 8992.766439909297,
+        "stored": [
+          {
+            "project": "estimates_first",
+            "durationMs": 8992.770833333334,
+            "differenceMs": 0.00439342403660703
+          },
+          {
+            "project": "voice_first",
+            "durationMs": 8992.770833333334,
+            "differenceMs": 0.00439342403660703
+          }
+        ]
+      }
+    },
+    {
+      "id": "duration.bass_morph_voice",
+      "sc": "SC-017",
+      "title": "the stored duration is within 10 ms of the measured one (0.006 ms, 0.006 ms)",
+      "pass": true,
+      "detail": {
+        "measuredMs": 6540.181405895692,
+        "stored": [
+          {
+            "project": "estimates_first",
+            "durationMs": 6540.1875,
+            "differenceMs": 0.00609410430843127
+          },
+          {
+            "project": "voice_first",
+            "durationMs": 6540.1875,
+            "differenceMs": 0.00609410430843127
+          }
+        ]
+      }
+    },
+    {
+      "id": "duration.preset_change_voice",
+      "sc": "SC-017",
+      "title": "the stored duration is within 10 ms of the measured one (0.012 ms, 0.012 ms)",
+      "pass": true,
+      "detail": {
+        "measuredMs": 11135.238095238095,
+        "stored": [
+          {
+            "project": "estimates_first",
+            "durationMs": 11135.25,
+            "differenceMs": 0.011904761904588668
+          },
+          {
+            "project": "voice_first",
+            "durationMs": 11135.25,
+            "differenceMs": 0.011904761904588668
+          }
+        ]
+      }
+    },
+    {
+      "id": "duration.bass_morph_voice.replacement",
+      "sc": "SC-017",
+      "title": "the stored duration is within 10 ms of the measured one (0.006 ms)",
+      "pass": true,
+      "detail": {
+        "measuredMs": 7540.181405895692,
+        "stored": [
+          {
+            "project": "voice_first",
+            "durationMs": 7540.1875,
+            "differenceMs": 0.00609410430843127
+          }
+        ]
+      }
+    },
+    {
+      "id": "replace.fit",
+      "sc": "SC-017",
+      "title": "replacing the voice of bass_morph leaves the fit of every other segment",
+      "pass": true,
+      "detail": {
+        "changed": [],
+        "compared": 2
+      }
+    },
+    {
+      "id": "replace.hashes",
+      "sc": "SC-017",
+      "title": "replacing one voice file changes no execution log and no recording (0 of 9 changed)",
+      "pass": true,
+      "detail": {
+        "changed": [],
+        "hashes": {
+          "execution/segments/the_mass/execution-log.json": "21de9e518e16621f5e7ec634594d64143c779e0b593f681bdb209c244b687634",
+          "media/segments/the_mass/screen-recording.mkv": "3930ceec5de24d0a37179d9c4ddfcb852ba8579632e79db73621db2e08a3ad0f",
+          "media/segments/the_mass/plugin-audio.wav": "75ac2ee0c2301c204280b3553b6e8b903e6aa6904fce5a0cb2b4871cee13f530",
+          "execution/segments/bass_morph/execution-log.json": "be0b997ee3f22d8556b5f59b28288b9ce98c107e6808a41f71991b939cbc53aa",
+          "media/segments/bass_morph/screen-recording.mkv": "7c223575f24050f82e0aeed80e61e7dcd426b5614c2ba12a344f63a7f5a24d8b",
+          "media/segments/bass_morph/plugin-audio.wav": "14ca9939fd0db5381a3037aabd6438ec5ce3868a3f4f138937549247a3bc0853",
+          "execution/segments/preset_change/execution-log.json": "885364cd2774bb2849ff2a1f748f23ac21c1e1bad96b2fbe7358ac396770537d",
+          "media/segments/preset_change/screen-recording.mkv": "e18d6b1399a992ec024827058b04cde914a1b704abce08ee6f7232f7111a0bff",
+          "media/segments/preset_change/plugin-audio.wav": "0eb47e7ba0a6cc0b2054114ff1ad70ea4f85f5c0127a87bf6474eb959e49493f"
+        }
+      }
+    },
+    {
+      "id": "content.the_mass",
+      "sc": "SC-017",
+      "title": "each recording with live holds is within 1 ms of the planned length (2)",
+      "pass": true,
+      "detail": {
+        "rows": [
+          {
+            "project": "estimates_first",
+            "run": "run-the_mass",
+            "holds": [
+              {
+                "actionIndex": null,
+                "holdMs": 3793
+              }
+            ],
+            "plannedMs": 9293,
+            "recordedMs": 9293
+          },
+          {
+            "project": "voice_first",
+            "run": "run",
+            "holds": [
+              {
+                "actionIndex": null,
+                "holdMs": 3793
+              }
+            ],
+            "plannedMs": 9293,
+            "recordedMs": 9293
+          }
+        ]
+      }
+    },
+    {
+      "id": "content.bass_morph",
+      "sc": "SC-017",
+      "title": "each recording with live holds is within 1 ms of the planned length (1)",
+      "pass": true,
+      "detail": {
+        "rows": [
+          {
+            "project": "voice_first",
+            "run": "run",
+            "holds": [
+              {
+                "actionIndex": null,
+                "holdMs": 1841
+              }
+            ],
+            "plannedMs": 6841,
+            "recordedMs": 6841
+          }
+        ]
+      }
+    },
+    {
+      "id": "content.preset_change",
+      "sc": "SC-017",
+      "title": "each recording with live holds is within 1 ms of the planned length (2)",
+      "pass": true,
+      "detail": {
+        "rows": [
+          {
+            "project": "estimates_first",
+            "run": "run-preset_change",
+            "holds": [
+              {
+                "actionIndex": 2,
+                "holdMs": 884
+              },
+              {
+                "actionIndex": 4,
+                "holdMs": 884
+              },
+              {
+                "actionIndex": 9,
+                "holdMs": 884
+              },
+              {
+                "actionIndex": null,
+                "holdMs": 884
+              }
+            ],
+            "plannedMs": 11136,
+            "recordedMs": 11136
+          },
+          {
+            "project": "voice_first",
+            "run": "run",
+            "holds": [
+              {
+                "actionIndex": 2,
+                "holdMs": 884
+              },
+              {
+                "actionIndex": 4,
+                "holdMs": 884
+              },
+              {
+                "actionIndex": 9,
+                "holdMs": 884
+              },
+              {
+                "actionIndex": null,
+                "holdMs": 884
+              }
+            ],
+            "plannedMs": 11136,
+            "recordedMs": 11136
+          }
+        ]
+      }
+    },
+    {
+      "id": "pack.list",
+      "sc": "SC-017",
+      "title": "the list in both exported packs has the hash of lane U14's record",
+      "pass": true,
+      "detail": {
+        "expected": "d74f7067f96138f8ec9a0edf29fdf7615ba215532626def7705b655c36cb505d",
+        "packs": [
+          {
+            "project": "estimates_first",
+            "sha256": "d74f7067f96138f8ec9a0edf29fdf7615ba215532626def7705b655c36cb505d"
+          },
+          {
+            "project": "voice_first",
+            "sha256": "d74f7067f96138f8ec9a0edf29fdf7615ba215532626def7705b655c36cb505d"
+          }
+        ]
+      }
+    },
+    {
+      "id": "listings",
+      "sc": "SC-017",
+      "title": "system-listing.mjs --compare finds the listings before and after identical",
+      "pass": true,
+      "detail": {
+        "before": {
+          "code": 0,
+          "error": null
+        },
+        "after": {
+          "code": 0,
+          "error": null
+        },
+        "identical": true,
+        "lines": [
+          "identical"
+        ]
+      }
+    },
+    {
+      "id": "comparison.complete",
+      "sc": "SC-018",
+      "title": "comparison.json holds both approaches with every segment and every member",
+      "pass": true,
+      "detail": {
+        "problems": []
+      }
+    }
+  ],
+  "recordingsWithLiveHolds": 5,
+  "finishedAt": "2026-12-25T20:40:06.195Z",
+  "pass": true,
+  "lastLine": "lane-c14: PASS 15/15 checks"
+}

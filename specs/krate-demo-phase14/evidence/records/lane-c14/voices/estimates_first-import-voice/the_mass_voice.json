@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "narrationSegmentId": "the_mass_voice",
+  "wav": {
+    "sha256": "cea2a8c80a32eec12406794974aac7621daaa9d469956a2afca441d799ef7dc3",
+    "frames": 431653,
+    "channels": 1,
+    "sampleRate": 48000,
+    "durationMs": 8992.770833333334
+  },
+  "measured": {
+    "leadingSilenceMs": 114.16666666666667,
+    "trailingSilenceMs": 2.1666666666666665,
+    "peakDbfs": -0.6801965192791747
+  },
+  "source": {
+    "fileName": "the_mass_voice.wav",
+    "sha256": "cf01759980bf889def8ee2cc710bc3849b95ff44e6c04a42088a0ee75d47616c",
+    "container": "wav",
+    "codec": "pcm_s16le"
+  },
+  "textSha256": "6883a97702e75f83a0abe8a6ada7fb41dd5aade02016bf387a4b8e51db1a7764",
+  "tools": {
+    "ffmpeg": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+    "krateDemo": "0.1.0"
+  }
+}

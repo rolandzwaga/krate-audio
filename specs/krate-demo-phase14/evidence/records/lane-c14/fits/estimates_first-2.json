@@ -1,0 +1,62 @@
+{
+  "items": [
+    {
+      "kind": "segment",
+      "segmentId": "the_mass",
+      "startMs": 0,
+      "contentMs": 9293,
+      "holds": [],
+      "narration": {
+        "narrationSegmentId": "the_mass_voice",
+        "source": "voice",
+        "startMs": 0,
+        "endMs": 8992.770833333334,
+        "voicePath": "voice/the_mass_voice.wav"
+      },
+      "voiceState": "current",
+      "result": "fits",
+      "missingMs": 0
+    },
+    {
+      "kind": "segment",
+      "segmentId": "bass_morph",
+      "startMs": 9293,
+      "contentMs": 5000,
+      "holds": [
+        {
+          "marker": null,
+          "atContentMs": 5000,
+          "holdMs": 1841
+        }
+      ],
+      "narration": {
+        "narrationSegmentId": "bass_morph_voice",
+        "source": "voice",
+        "startMs": 9293,
+        "endMs": 15833.1875,
+        "voicePath": "voice/bass_morph_voice.wav"
+      },
+      "voiceState": "current",
+      "result": "fits",
+      "missingMs": 1841
+    },
+    {
+      "kind": "segment",
+      "segmentId": "preset_change",
+      "startMs": 16134,
+      "contentMs": 11136,
+      "holds": [],
+      "narration": {
+        "narrationSegmentId": "preset_change_voice",
+        "source": "voice",
+        "startMs": 16134,
+        "endMs": 27269.25,
+        "voicePath": "voice/preset_change_voice.wav"
+      },
+      "voiceState": "current",
+      "result": "fits",
+      "missingMs": 0
+    }
+  ],
+  "durationMs": 27270
+}
