@@ -65,11 +65,24 @@ export async function writeTrackTo(projectDir: string, fit: NarrationFit, file: 
   }
 }
 
-/** Writes and records the track. A refusal by the project (a stale input) is its own `ProjectError`. */
+/** Forgets the voices of narrations `demo.json` no longer has and gives their IDs. Their files stay in `voice/`. */
+export async function forgetRemovedVoices({ pm, demo }: NarrationProject): Promise<readonly string[]> {
+  const ids = new Set(demo.narration.map((n) => n.id));
+  const removed = pm.entries().flatMap(({ kind, key }) =>
+    (kind === 'voice-audio' && key !== undefined && !ids.has(key) ? [key] : []));
+  for (const key of removed) await pm.forget({ kind: 'voice-audio', key });
+  return removed;
+}
+
+/**
+ * Writes and records the track. Its input is every recorded voice, so the removed ones are forgotten first. A refusal by
+ * the project (a stale input) is its own `ProjectError`.
+ */
 export async function buildNarrationTrack(project: NarrationProject, fit: NarrationFit,
   fs: NarrationFs): Promise<ArtifactEntry> {
   const { pm } = project;
   const relative = expectedPath('narration-track', undefined);
   await writeTrackTo(pm.projectDir, fit, path.join(pm.projectDir, ...relative.split('/')), fs);
+  await forgetRemovedVoices(project);
   return pm.record({ kind: 'narration-track', path: relative });
 }

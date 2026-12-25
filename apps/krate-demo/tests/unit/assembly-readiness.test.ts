@@ -105,6 +105,18 @@ describe('a removed segment that is still recorded (FR-063, R3)', () => {
     expect(await refused(project, 'export')).toEqual([line]);
     expect(await previewed(project)).toEqual([line]);
   });
+
+  it('once run has forgotten its log, export works although its voice file is still recorded', async () => {
+    const project = await buildAssemblyProject(temp.path, { segments: [{ id: 'kept' }, { id: 'removed' }] });
+    await project.editDemo((demo) => ({ ...demo, segments: demo.segments.slice(0, 1), narration: demo.narration.slice(0, 1),
+      targetDurationMs: 5000 }));
+    const { pm } = await project.open();
+    for (const kind of ['execution-log', 'plugin-audio', 'screen-recording'] as const) await pm.forget({ kind, key: 'removed' });
+    expect(pm.entries().filter((e) => e.kind === 'voice-audio').map((e) => e.key)).toEqual(['kept_voice', 'removed_voice']);
+
+    const { code, err } = await run(project, 'export', project.deps(fakeFfmpeg()));
+    expect({ code, err }).toEqual({ code: 0, err: [] });
+  });
 });
 
 describe('a snapshot replaced between the first load and the lock (FR-002)', () => {

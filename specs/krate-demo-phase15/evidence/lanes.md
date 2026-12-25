@@ -124,5 +124,5 @@ No step of the workflow runs FFmpeg for this phase: `npm run test:assembly` is i
 
 `npm run test:assembly` (SC-016 to SC-022 and the frames of SC-028: real FFmpeg on generated recordings, in a temporary
 folder) is not a lane. An agent ran it in T040 on 2026-12-25: `Tests  35 passed (35)`
-(`F:/tmp/krate-demo-phase15/test-assembly.log`). T072 runs it again only if a file of `src/assembly/`,
+(values in `records/closing.md` section 4). T072 runs it again only if a file of `src/assembly/`,
 `src/capture/wav.ts` or `tests/assembly-real/` changed since (`tasks.md:989-990`).

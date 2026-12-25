@@ -296,7 +296,7 @@ place `c` in the content (`src/capture/verify.ts:252-255`):
 section 1.1 confirmed it for 60 to 60 and 60 to 30 fps. The tests use this formula as their expected value.
 
 **Placement (DS7).** The picture area is `width x (height * 10 / 12)`. With `r` the smaller of the two fitting factors, the
-scale is `floor(2 * r) / 2` for `r >= 1`, else `r`. Sizes and offsets are rounded down to even numbers. A factor is kept as
+scale is `floor(2 * r) / 2` for `r >= 1`, else `r`. Sizes are rounded to the nearest even number (a tie goes down: SC-010 allows one pixel), offsets down to even. A factor is kept as
 numerator and denominator and the product is taken first (`size * num / den`), so that an exact size stays exact.
 
 **Preview placement (PD17).** In the 540 px canvas the title band is rows 0 to 44 and the subtitle band rows 495 to 539. In
