@@ -72,7 +72,7 @@ It is made once. A later change of the manual does not replace the page of a tri
 | Record | `specs/krate-demo/trials/<date>-profundum-phase16-<n>/`. No older trial folder is changed. |
 | Pass | `--check` exits 0 with the last line `lane-t16: PASS 1/1 checks`: the record is complete, the first complete round is round 6 or earlier (at most 5 paste-backs), the last round is complete, and the user confirmed that round's `demo.json`. It prints the paste-backs. |
 | If it is red | A missed bar corrects the format text or the catalog, **never the file and never the bar** (FR-016, `spec.md:284`). Then a new attempt starts with `start`. A corrected `plugins/profundum/demo/metadata.json` needs B16 again first. |
-| Status | pending: lane T16 (user), after the manual page and B16 |
+| Status | passed 2026-12-26: round 1 complete, 0 paste-backs, the outline and the narration approved by the user; `specs/krate-demo/trials/2026-12-25-profundum-phase16-1/` |
 
 The user's steps:
 
@@ -100,7 +100,7 @@ The user's steps:
 | What it holds | `trialRecord`: `<trial>`. `demoFile`: `<trial>/rounds/<last round>/demo.json`. `segmentEdit`: `{ "segmentId", "actionIndex", "member": "value" or "to", "value": 0 to 1 }`, one parameter value that differs from the file's. `narrationEdit`: `{ "narrationId", "text" }`, a small change of wording of about the same length, so that the voice still fits. Paths are relative to the repository, with `/`. |
 | Record | `specs/krate-demo-phase16/evidence/acceptance-profundum.json` |
 | Pass | V16's `prepare` accepts it. A16 checks both edits against the demo file before it starts anything. |
-| Status | pending: after lane T16 |
+| Status | done 2026-12-26: `v16-voice.mjs prepare` accepts it, and the demo file with both edits validates with 0 errors |
 
 ## Lane V16: the voice files
 

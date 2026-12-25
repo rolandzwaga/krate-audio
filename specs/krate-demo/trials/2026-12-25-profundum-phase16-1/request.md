@@ -3,11 +3,11 @@
 Write one demo file for the plugin of the attached authoring pack, from the pack and the attached manual.
 
 Video type: short_feature_walkthrough
-Approximate duration:
-Audience:
-Tone:
-Depth:
-Musical style:
+Approximate duration: 45 seconds
+Audience: producers who already use bass synths and want to know what is different here
+Tone: energetic and direct, in short sentences
+Depth: two features only, each shown clearly with a big change you can hear
+Musical style: driving drum and bass lines, short notes in a minor key
 
 The file must also have all of this:
 

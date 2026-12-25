@@ -7,8 +7,9 @@
   "runConfiguration": "specs/krate-demo-phase16/evidence/projects/profundum/run-configuration.json",
   "manual": { "file": "specs/krate-demo-phase16/evidence/projects/profundum/manual.html",
               "url": "https://krateaudio.com/profundum/manual.html" },
-  "demoFile": null,
-  "trialRecord": null,
-  "segmentEdit": null,
-  "narrationEdit": null
+  "demoFile": "specs/krate-demo/trials/2026-12-25-profundum-phase16-1/rounds/1/demo.json",
+  "trialRecord": "specs/krate-demo/trials/2026-12-25-profundum-phase16-1",
+  "segmentEdit": { "segmentId": "the_anchor", "actionIndex": 4, "member": "value", "value": 0.7 },
+  "narrationEdit": { "narrationId": "closing_voice",
+                     "text": "Each factory preset holds two designed sounds. Load one. Sweep the morph. That is Profundum. Free and open source, from Krate Audio." }
 }
