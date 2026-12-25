@@ -1,0 +1,734 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krate-demo:authoring-pack:demo-file:v1",
+  "$comment": "Derived from urn:krate-demo:demo-file:v1 for the authoring pack; validate a demo file with krate-demo validate.",
+  "title": "Krate Demo demo file, version 1",
+  "description": "What a demonstration does and when, in semantic terms (DS1, DS2). Structure only: types, closed objects, required members, enums, the two discriminators, identifier grammars, item counts and string lengths (PD1). Value, duration and MIDI ranges are the validator's semantic rules. FORMAT.md's field reference lists every property path of this schema and moves with it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "pluginId",
+    "pluginVersion",
+    "title",
+    "targetDurationMs",
+    "segments",
+    "narration"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "pluginId": {
+      "$ref": "#/$defs/presentation.v1.common.segmentId"
+    },
+    "pluginVersion": {
+      "type": "string",
+      "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,9}){0,3}$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "targetDurationMs": {
+      "type": "integer"
+    },
+    "demoType": {
+      "enum": [
+        "short_feature_walkthrough"
+      ]
+    },
+    "segments": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/segment"
+      }
+    },
+    "narration": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/narration"
+      }
+    },
+    "shots": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/shot"
+      }
+    },
+    "provenance": {
+      "$ref": "#/$defs/provenance"
+    }
+  },
+  "$defs": {
+    "demoId": {
+      "type": "string",
+      "maxLength": 48,
+      "pattern": "^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$"
+    },
+    "catalogId": {
+      "$ref": "#/$defs/presentation.v1.common.elementId"
+    },
+    "manualAnchor": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z0-9]+(?:[-_.][a-z0-9]+)*$"
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "catalog": {
+          "$ref": "#/$defs/catalogId"
+        },
+        "manual": {
+          "$ref": "#/$defs/manualAnchor"
+        }
+      }
+    },
+    "segment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "purpose",
+        "documentationReferences",
+        "startTimeMs",
+        "actions",
+        "narrationSegmentId"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/demoId"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "documentationReferences": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "$ref": "#/$defs/reference"
+          }
+        },
+        "startTimeMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "featureIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/catalogId"
+          }
+        },
+        "entry": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "presetId": {
+              "$ref": "#/$defs/catalogId"
+            },
+            "parameters": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "parameterId",
+                  "value"
+                ],
+                "properties": {
+                  "parameterId": {
+                    "$ref": "#/$defs/catalogId"
+                  },
+                  "value": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "pageId": {
+              "$ref": "#/$defs/catalogId"
+            },
+            "panels": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 64,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "elementId",
+                  "expanded"
+                ],
+                "properties": {
+                  "elementId": {
+                    "$ref": "#/$defs/presentation.v1.common.elementId"
+                  },
+                  "expanded": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 512,
+          "items": {
+            "$ref": "#/$defs/action"
+          }
+        },
+        "narrationSegmentId": {
+          "$ref": "#/$defs/demoId"
+        }
+      }
+    },
+    "action": {
+      "type": "object",
+      "discriminator": {
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/setParameter"
+        },
+        {
+          "$ref": "#/$defs/sweepParameter"
+        },
+        {
+          "$ref": "#/$defs/wait"
+        },
+        {
+          "$ref": "#/$defs/midi"
+        },
+        {
+          "$ref": "#/$defs/loadPreset"
+        },
+        {
+          "$ref": "#/$defs/selectPage"
+        },
+        {
+          "$ref": "#/$defs/presentation"
+        },
+        {
+          "$ref": "#/$defs/captureMarker"
+        }
+      ]
+    },
+    "setParameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "parameterId",
+        "value"
+      ],
+      "properties": {
+        "type": {
+          "const": "set_parameter"
+        },
+        "parameterId": {
+          "$ref": "#/$defs/catalogId"
+        },
+        "value": {
+          "type": "number"
+        },
+        "rampDurationMs": {
+          "type": "integer"
+        }
+      }
+    },
+    "sweepParameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "parameterId",
+        "from",
+        "to",
+        "durationMs",
+        "halfCycles"
+      ],
+      "properties": {
+        "type": {
+          "const": "sweep_parameter"
+        },
+        "parameterId": {
+          "$ref": "#/$defs/catalogId"
+        },
+        "from": {
+          "type": "number"
+        },
+        "to": {
+          "type": "number"
+        },
+        "durationMs": {
+          "type": "integer"
+        },
+        "halfCycles": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        }
+      }
+    },
+    "wait": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "durationMs"
+      ],
+      "properties": {
+        "type": {
+          "const": "wait"
+        },
+        "durationMs": {
+          "type": "integer"
+        }
+      }
+    },
+    "midi": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "midi"
+        }
+      },
+      "discriminator": {
+        "propertyName": "action"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/playNote"
+        },
+        {
+          "$ref": "#/$defs/playChord"
+        },
+        {
+          "$ref": "#/$defs/playEvents"
+        },
+        {
+          "$ref": "#/$defs/playPattern"
+        }
+      ]
+    },
+    "playNote": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "action",
+        "note",
+        "velocity",
+        "durationMs"
+      ],
+      "properties": {
+        "type": {
+          "const": "midi"
+        },
+        "action": {
+          "const": "play_note"
+        },
+        "note": {
+          "type": "integer"
+        },
+        "velocity": {
+          "type": "integer"
+        },
+        "durationMs": {
+          "type": "integer"
+        },
+        "channel": {
+          "type": "integer"
+        }
+      }
+    },
+    "playChord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "action",
+        "notes",
+        "velocity",
+        "durationMs"
+      ],
+      "properties": {
+        "type": {
+          "const": "midi"
+        },
+        "action": {
+          "const": "play_chord"
+        },
+        "notes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer"
+          }
+        },
+        "velocity": {
+          "type": "integer"
+        },
+        "durationMs": {
+          "type": "integer"
+        },
+        "channel": {
+          "type": "integer"
+        }
+      }
+    },
+    "playEvents": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "action",
+        "events"
+      ],
+      "properties": {
+        "type": {
+          "const": "midi"
+        },
+        "action": {
+          "const": "play_events"
+        },
+        "events": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4096,
+          "items": {
+            "$ref": "#/$defs/midiEvent"
+          }
+        }
+      }
+    },
+    "playPattern": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "action",
+        "patternId"
+      ],
+      "properties": {
+        "type": {
+          "const": "midi"
+        },
+        "action": {
+          "const": "play_pattern"
+        },
+        "patternId": {
+          "$ref": "#/$defs/catalogId"
+        }
+      }
+    },
+    "midiEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "timeMs",
+        "type"
+      ],
+      "properties": {
+        "timeMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "type": {
+          "enum": [
+            "noteOn",
+            "noteOff",
+            "controlChange",
+            "pitchBend"
+          ]
+        },
+        "channel": {
+          "type": "integer"
+        },
+        "note": {
+          "type": "integer"
+        },
+        "velocity": {
+          "type": "integer"
+        },
+        "controller": {
+          "type": "integer"
+        },
+        "value": {
+          "type": "integer"
+        }
+      }
+    },
+    "loadPreset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "presetId"
+      ],
+      "properties": {
+        "type": {
+          "const": "load_preset"
+        },
+        "presetId": {
+          "$ref": "#/$defs/catalogId"
+        }
+      }
+    },
+    "selectPage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "pageId"
+      ],
+      "properties": {
+        "type": {
+          "const": "select_page"
+        },
+        "pageId": {
+          "$ref": "#/$defs/catalogId"
+        }
+      }
+    },
+    "presentation": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "presentation"
+        }
+      },
+      "discriminator": {
+        "propertyName": "action"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/presentationElement"
+        },
+        {
+          "$ref": "#/$defs/presentationElementless"
+        }
+      ]
+    },
+    "presentationElement": {
+      "title": "element",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "action",
+        "elementId"
+      ],
+      "properties": {
+        "type": {
+          "const": "presentation"
+        },
+        "action": {
+          "enum": [
+            "select",
+            "open",
+            "close",
+            "expand",
+            "collapse",
+            "highlight",
+            "clear_highlight",
+            "show_tooltip",
+            "hide_tooltip",
+            "scroll_to"
+          ]
+        },
+        "elementId": {
+          "$ref": "#/$defs/presentation.v1.common.elementId"
+        },
+        "arguments": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "style": {
+              "$ref": "#/$defs/presentation.v1.common.segmentId"
+            },
+            "durationMs": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
+    "presentationElementless": {
+      "title": "elementless",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "action"
+      ],
+      "properties": {
+        "type": {
+          "const": "presentation"
+        },
+        "action": {
+          "enum": [
+            "clear_all_highlights",
+            "reset_presentation_state"
+          ]
+        }
+      }
+    },
+    "captureMarker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "marker"
+      ],
+      "properties": {
+        "type": {
+          "const": "capture_marker"
+        },
+        "marker": {
+          "$ref": "#/$defs/demoId"
+        }
+      }
+    },
+    "narration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "demoSegmentId",
+        "text",
+        "estimatedDurationMs"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/demoId"
+        },
+        "demoSegmentId": {
+          "$ref": "#/$defs/demoId"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "estimatedDurationMs": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pronunciationHints": {
+          "type": "object",
+          "maxProperties": 32,
+          "propertyNames": {
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "deliveryNotes": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "references": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "$ref": "#/$defs/reference"
+          }
+        },
+        "needsReview": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "reason"
+          ],
+          "properties": {
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        }
+      }
+    },
+    "shot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "segmentId",
+        "description"
+      ],
+      "properties": {
+        "segmentId": {
+          "$ref": "#/$defs/demoId"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "manualUrl": {
+          "type": "string"
+        },
+        "manualSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "model": {
+          "type": "string"
+        },
+        "request": {
+          "type": "string"
+        }
+      }
+    },
+    "presentation.v1.common.segmentId": {
+      "type": "string",
+      "maxLength": 48,
+      "pattern": "^(?!.*[0-9]{3})(?!(?:.*_)?[xywh][0-9]+(?:_|$))(?!.*_[0-9]+_[0-9]+(?:_|$))(?!x?(?=[0-9a-f]*[0-9])[0-9a-f]{6,}$)[a-z](?:[a-z0-9]|_(?=[a-z0-9]))*$"
+    },
+    "presentation.v1.common.elementId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^(?!(?:[^.]*\\.){8})(?!.*[^.]{49})(?!.*[0-9]{3})(?!(?:.*[._])?[xywh][0-9]+(?:[._]|$))(?!.*_[0-9]+_[0-9]+(?:[._]|$))(?!(?:.*\\.)?x?(?=[0-9a-f]*[0-9])[0-9a-f]{6,}(?:\\.|$))[a-z](?:[a-z0-9]|_(?=[a-z0-9]))*(?:\\.[a-z](?:[a-z0-9]|_(?=[a-z0-9]))*)*$"
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "profundum",
+  "pluginVersion": "1.1.3.1",
+  "title": "Show and hide the help text of Edge",
+  "targetDurationMs": 4000,
+  "segments": [
+    {
+      "id": "edge_help",
+      "title": "The help text of Edge",
+      "purpose": "Show the help text of the Edge knob for three seconds, then hide it.",
+      "documentationReferences": [
+        {
+          "catalog": "core.edge"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "presentation",
+          "action": "show_tooltip",
+          "elementId": "the_mass.core_edge.tooltip"
+        },
+        {
+          "type": "wait",
+          "durationMs": 3000
+        },
+        {
+          "type": "presentation",
+          "action": "hide_tooltip",
+          "elementId": "the_mass.core_edge.tooltip"
+        },
+        {
+          "type": "wait",
+          "durationMs": 1000
+        }
+      ],
+      "narrationSegmentId": "edge_help_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "edge_help_voice",
+      "demoSegmentId": "edge_help",
+      "text": "Edge lifts the upper harmonics that give the bass its bite.",
+      "estimatedDurationMs": 3500,
+      "references": [
+        {
+          "catalog": "core.edge"
+        },
+        {
+          "manual": "the-mass"
+        }
+      ]
+    }
+  ]
+}

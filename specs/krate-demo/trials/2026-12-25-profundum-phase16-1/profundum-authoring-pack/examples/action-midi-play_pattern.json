@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "profundum",
+  "pluginVersion": "1.1.3.1",
+  "title": "A low octave walk",
+  "targetDurationMs": 4000,
+  "segments": [
+    {
+      "id": "octave_walk",
+      "title": "A low octave walk",
+      "purpose": "Play the catalog's low octave walk pattern on the default sound.",
+      "documentationReferences": [
+        {
+          "catalog": "pattern.low_octave_walk"
+        }
+      ],
+      "startTimeMs": 0,
+      "actions": [
+        {
+          "type": "midi",
+          "action": "play_pattern",
+          "patternId": "pattern.low_octave_walk"
+        },
+        {
+          "type": "wait",
+          "durationMs": 4000
+        }
+      ],
+      "narrationSegmentId": "octave_walk_voice"
+    }
+  ],
+  "narration": [
+    {
+      "id": "octave_walk_voice",
+      "demoSegmentId": "octave_walk",
+      "text": "Four low notes: C, the C above, G and F.",
+      "estimatedDurationMs": 3000,
+      "references": [
+        {
+          "catalog": "pattern.low_octave_walk"
+        },
+        {
+          "manual": "introduction"
+        }
+      ]
+    }
+  ]
+}
