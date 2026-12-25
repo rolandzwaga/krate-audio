@@ -2,21 +2,21 @@
 
 import { ProjectError } from '../project/errors.ts';
 import { exportPackCommand } from './export-pack.ts';
+import { exportCommand } from './export.ts';
 import { HELP_TEXT, packageVersion } from './help.ts';
 import { importVoiceCommand } from './import-voice.ts';
 import { initCommand } from './init.ts';
 import { metadataCommand } from './metadata.ts';
 import { narrationScriptCommand } from './narration-script.ts';
+import { previewCommand } from './preview.ts';
 import { runRunCommand } from './run-command.ts';
 import type { LineSource, SignalSeam } from './run-command.ts';
 import { statusCommand } from './status.ts';
-import { isStubName, stubLine } from './stubs.ts';
 import { parseCommand, TOP_USAGE, UsageError } from './usage.ts';
 import { validateCommand } from './validate.ts';
 import type { CommandName } from './usage.ts';
 
-// 3 stays for the other stubs; run never returns it. 4, 5 and 6 are run's (Phase 10 FR-062, PD12).
-export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+export type ExitCode = 0 | 1 | 2 | 4 | 5 | 6;
 
 export interface CliIo {
   readonly cwd: string;
@@ -30,7 +30,8 @@ export interface CliIo {
 }
 
 /** The commands with a module of their own that parses, prints and exits. */
-type OwnCommand = 'metadata' | 'validate' | 'run' | 'export-pack' | 'narration-script' | 'import-voice' | 'presentation';
+type OwnCommand = 'metadata' | 'validate' | 'run' | 'export-pack' | 'narration-script' | 'import-voice' | 'presentation'
+  | 'preview' | 'export';
 
 async function runCommand(sub: Exclude<CommandName, OwnCommand>, args: readonly string[], io: CliIo): Promise<ExitCode> {
   let parsed;
@@ -66,16 +67,13 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<ExitCo
     io.stdout(`${packageVersion()}\n`);
     return 0;
   }
-  // A stub looks at no argument and touches no file (PD7, R-3).
-  if (isStubName(first)) {
-    io.stderr(stubLine(first));
-    return 3;
-  }
   if (first === 'init' || first === 'status') return runCommand(first, rest, io);
   if (first === 'metadata') return metadataCommand(rest, io);
   if (first === 'export-pack') return exportPackCommand(rest, io);
   if (first === 'narration-script') return narrationScriptCommand(rest, io);
   if (first === 'import-voice') return importVoiceCommand(rest, io);
+  if (first === 'preview') return previewCommand(rest, io);
+  if (first === 'export') return exportCommand(rest, io);
   if (first === 'validate') return validateCommand(rest, io);
   if (first === 'run') return runRunCommand(rest, io);
   if (first === 'presentation') {

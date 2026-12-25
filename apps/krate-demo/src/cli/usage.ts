@@ -3,7 +3,7 @@
 // section 3.18 adds `validate` and `run`, FR-060, FR-061; Phase 8 specs/krate-demo-phase8/plan.md section 3.9 adds
 // `export-pack`, FR-001; Phase 14 specs/krate-demo-phase14/plan.md section 3.13 adds `narration-script` and
 // `import-voice`, DS1; Phase 12 specs/krate-demo-phase12/plan.md section 3.14 adds `presentation`, whose arguments
-// presentation-args.ts parses).
+// presentation-args.ts parses; Phase 15 specs/krate-demo-phase15/plan.md section 3.11 adds `preview` and `export`).
 // util.parseArgs with strict: true (https://nodejs.org/docs/latest-v24.x/api/util.html, util.parseArgs([config])):
 // an unknown option throws ERR_PARSE_ARGS_UNKNOWN_OPTION, an option without its value
 // ERR_PARSE_ARGS_INVALID_OPTION_VALUE (both measured on Node v24.23.0).
@@ -25,6 +25,8 @@ export const EXPORT_PACK_USAGE = 'Usage: krate-demo export-pack <projectDir> --o
 export const NARRATION_SCRIPT_USAGE = 'Usage: krate-demo narration-script <projectDir> --out <dir>';
 export const IMPORT_VOICE_USAGE =
   'Usage: krate-demo import-voice <projectDir> --from <dir> [--confirm-text <id>]...';
+export const PREVIEW_USAGE = 'Usage: krate-demo preview <projectDir>';
+export const EXPORT_USAGE = 'Usage: krate-demo export <projectDir>';
 export const PRESENTATION_USAGE = `Usage: krate-demo presentation <operation> <projectDir> --host <krate_demo_host.exe>
   [--element <id>] [--action <action>] [--style <style>] [--duration-ms <n>] [--timeout-ms <n>] [--hold-ms <n>]
   [--change <element>:<property>=<true|false>]... [--operation-id <id>] [--before <step>]...`;
@@ -42,7 +44,7 @@ export class UsageError extends Error {
 
 export type CommandName =
   | 'init' | 'status' | 'metadata' | 'validate' | 'run' | 'export-pack' | 'narration-script' | 'import-voice'
-  | 'presentation';
+  | 'preview' | 'export' | 'presentation';
 
 export type ParsedCommand =
   | { readonly sub: 'init'; readonly projectDir: string; readonly module: string }
@@ -55,6 +57,8 @@ export type ParsedCommand =
   | { readonly sub: 'narration-script'; readonly projectDir: string; readonly out: string }
   | { readonly sub: 'import-voice'; readonly projectDir: string; readonly from: string;
       readonly confirmText: readonly string[] }
+  | { readonly sub: 'preview'; readonly projectDir: string }
+  | { readonly sub: 'export'; readonly projectDir: string }
   | ParsedPresentationCommand;
 
 const USAGE: Readonly<Record<CommandName, string>> = {
@@ -66,6 +70,8 @@ const USAGE: Readonly<Record<CommandName, string>> = {
   'export-pack': EXPORT_PACK_USAGE,
   'narration-script': NARRATION_SCRIPT_USAGE,
   'import-voice': IMPORT_VOICE_USAGE,
+  preview: PREVIEW_USAGE,
+  export: EXPORT_USAGE,
   presentation: PRESENTATION_USAGE,
 };
 
@@ -104,7 +110,7 @@ export function parseCommand(sub: CommandName, args: readonly string[]): ParsedC
     return projectDir;
   };
 
-  if (sub === 'status' || sub === 'validate') {
+  if (sub === 'status' || sub === 'validate' || sub === 'preview' || sub === 'export') {
     const { positionals } = strictParse(() =>
       parseArgs({ args: [...args], options: {}, strict: true, allowPositionals: true }),
     );

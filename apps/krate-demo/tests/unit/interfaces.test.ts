@@ -49,9 +49,6 @@ const NINE: readonly Expected[] = [
 ];
 
 const TEN: readonly Expected[] = [...NINE, { dir: 'project', name: 'ProjectManager' }];
-const MARKER_ONLY = NINE.filter(
-  (e) => !['host', 'presentation', 'metadata', 'validator', 'engine', 'authoring', 'capture', 'narration'].includes(e.dir),
-);
 
 function readEntry(dir: string): string {
   return fs.readFileSync(path.join(SRC_DIR, dir, 'index.ts'), 'utf8');
@@ -70,11 +67,6 @@ describe('SC-013 interfaces', () => {
     expect(readEntry(dir)).toMatch(new RegExp(String.raw`^export interface ` + name + String.raw`\b`, 'm'));
   });
 
-  it.each(MARKER_ONLY.map((e) => [e.name, e.dir] as const))('%s is the only export of src/%s/index.ts', (_name, dir) => {
-    const exports = readEntry(dir).match(/^export\b/gm) ?? [];
-    expect(exports).toHaveLength(1);
-  });
-
   it.each(NINE)('the doc comment of $name names its responsibility and its phase', (expected) => {
     const comment = docCommentOf(readEntry(expected.dir), expected.name);
     expect(comment).toBeDefined();
@@ -85,8 +77,9 @@ describe('SC-013 interfaces', () => {
     // (krate-demo-phase6 tasks.md T002, krate-demo-phase7 tasks.md T002), and Phase 8 the authoring pack exporter
     // (krate-demo-phase8 tasks.md T002), and Phase 9 the capture controller (krate-demo-phase9 tasks.md T002), and
     // Phase 10 builds the engine (krate-demo-phase10 tasks.md T002, correction 4), and Phase 14 the narration importer
-    // (krate-demo-phase14 tasks.md T002, correction 2).
-    if (!['metadata', 'validator', 'authoring', 'capture', 'engine', 'narration'].includes(expected.dir)) {
+    // (krate-demo-phase14 tasks.md T002, correction 2), and Phase 15 the video compositor (krate-demo-phase15 tasks.md
+    // T003, correction 13).
+    if (!['metadata', 'validator', 'authoring', 'capture', 'engine', 'narration', 'assembly'].includes(expected.dir)) {
       expect(lower).toContain('defines its operations');
     }
   });
@@ -110,10 +103,10 @@ describe('SC-013 interfaces', () => {
     expectTypeOf<CaptureController['component']>().toEqualTypeOf<'capture'>();
     expectTypeOf<keyof NarrationImporter>().toEqualTypeOf<
       'component' | 'writeScript' | 'importVoice' | 'voiceTimings' | 'planHolds' | 'segmentResult' | 'fit'
-      | 'buildNarrationTrack' | 'readiness'
+      | 'buildNarrationTrack' | 'writeTrackTo' | 'readiness'
     >();
     expectTypeOf<NarrationImporter['component']>().toEqualTypeOf<'narration'>();
-    expectTypeOf<keyof VideoCompositor>().toEqualTypeOf<'component'>();
+    expectTypeOf<keyof VideoCompositor>().toEqualTypeOf<'component' | 'build' | 'render' | 'staleArtifacts'>();
     expectTypeOf<VideoCompositor['component']>().toEqualTypeOf<'assembly'>();
     expectTypeOf<keyof AuthoringPackExporter>().toEqualTypeOf<'component' | 'buildPack' | 'exportPack'>();
     expectTypeOf<AuthoringPackExporter['component']>().toEqualTypeOf<'authoring'>();

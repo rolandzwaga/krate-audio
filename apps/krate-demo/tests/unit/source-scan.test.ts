@@ -165,14 +165,14 @@ function startsProcesses(text: string): boolean {
   return PROCESS_IMPORT.test(stripComments(text));
 }
 
-/** The two files outside `host/` that may start a process. */
-const PROCESS_FILES: readonly string[] = ['capture/seams.ts', 'narration/decode.ts'];
+/** The three files outside `host/` that may start a process. */
+const PROCESS_FILES: readonly string[] = ['capture/seams.ts', 'narration/decode.ts', 'assembly/ffmpeg.ts'];
 
 /**
  * The SC-024 scan of one file, `srcPath` relative to src/ with `/` separators (FR-137): `child_process` is allowed
  * under `host/`, in exactly one capture file, `capture/seams.ts` (specs/krate-demo-phase9/plan.md PD11, decision D-2),
- * and in exactly one narration file, `narration/decode.ts` (specs/krate-demo-phase14/plan.md section 3.8);
- * `worker_threads` nowhere.
+ * in exactly one narration file, `narration/decode.ts` (specs/krate-demo-phase14/plan.md section 3.8), and in exactly
+ * one assembly file, `assembly/ffmpeg.ts` (specs/krate-demo-phase15/plan.md section 3.9); `worker_threads` nowhere.
  */
 function startsProcessesAt(srcPath: string, text: string): boolean {
   if (srcPath.startsWith('host/') || PROCESS_FILES.includes(srcPath)) return WORKER_IMPORT.test(stripComments(text));
@@ -253,9 +253,10 @@ describe('SC-024 no process start in src', () => {
   });
 
   // FR-137 (specs/krate-demo-phase5/spec.md; FR-110): src/host/ may start a process, and so may the capture
-  // controller's production seams in src/capture/seams.ts alone (specs/krate-demo-phase9/plan.md PD11, D-2) and the
-  // voice decoder in src/narration/decode.ts alone (specs/krate-demo-phase14/plan.md section 3.8, FR-011).
-  it('child_process is allowed only under src/host/, in src/capture/seams.ts and in src/narration/decode.ts', () => {
+  // controller's production seams in src/capture/seams.ts alone (specs/krate-demo-phase9/plan.md PD11, D-2), the
+  // voice decoder in src/narration/decode.ts alone (specs/krate-demo-phase14/plan.md section 3.8, FR-011) and the
+  // assembly's src/assembly/ffmpeg.ts alone (specs/krate-demo-phase15/plan.md section 3.9).
+  it('child_process is allowed only under src/host/ and in the capture, narration and assembly process files', () => {
     const spawnImport = `import { spawn } from 'node:${'child' + '_process'}';`;
     const workerImport = `import { Worker } from 'node:${'worker' + '_threads'}';`;
     expect(startsProcessesAt('host/launcher.ts', spawnImport)).toBe(false);
@@ -269,6 +270,9 @@ describe('SC-024 no process start in src', () => {
     expect(startsProcessesAt('narration/decode.ts', spawnImport)).toBe(false);
     expect(startsProcessesAt('narration/import.ts', spawnImport)).toBe(true);
     expect(startsProcessesAt('narration/decode.ts', workerImport)).toBe(true);
+    expect(startsProcessesAt('assembly/ffmpeg.ts', spawnImport)).toBe(false);
+    expect(startsProcessesAt('assembly/render.ts', spawnImport)).toBe(true);
+    expect(startsProcessesAt('assembly/ffmpeg.ts', workerImport)).toBe(true);
   });
 });
 

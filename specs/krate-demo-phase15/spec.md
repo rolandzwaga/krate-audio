@@ -174,6 +174,8 @@ Out of scope:
   - Profundum at 960 × 600 gives 1.5, so 1440 × 900. Recorded at a content scale of 1.5 it fits at scale 1 and is sharper.
   - The preview is the export's canvas made smaller: every position, length and font size is the export's times 540 / the
     export's height, with picture sizes and positions rounded to even pixels. The scale rule is not applied again.
+    The preview's picture uses only rows 46 to 493 of 540, the even rows between the bands. [R1] If it would be higher than
+    448 px, it is made smaller by one common factor and centred: Profundum at 960 × 600 is 716 × 448 at (122, 46). [R1]
 
 - **DS8, titles and joins.** Segments follow each other with hard cuts. A crossfade would need extra picture time or
   overlapping audio. The section title appears in the title band and serves as the transition the roadmap names. It
@@ -247,13 +249,16 @@ Out of scope:
 - **FR-063** Before anything is written, both MUST require the manifest state `current` for the `execution-log`, the
   `screen-recording` and the `plugin-audio` of every segment. Otherwise they MUST name each segment, artifact and state and
   exit 1. `readiness` looks at the log only (`apps/krate-demo/src/narration/fit.ts:150`), so it does not see a recording that
-  was changed or deleted. [cross-cutting: provenance]
+  was changed or deleted. `export` MUST also refuse with exit 1, name the segment and the `run` command, and write nothing,
+  when the manifest still holds an execution log of a segment that `demo.json` no longer has. [R3] `preview` is not refused
+  for this. [R3] [cross-cutting: provenance]
 - **FR-006** Neither command MAY start the host, a plugin or the recorder, or change `demo.json`, a recording, an execution
   log or a voice file. [plan §15, last paragraphs]
 - **FR-007** If FFmpeg or ffprobe is missing, both MUST exit 1 with the install hint of `locateTools`
   (`apps/krate-demo/src/capture/ffmpeg-recorder.ts:62`), before writing anything. [:1620]
 - **FR-008** Exit codes MUST follow Phase 10 FR-062: 0 done, 1 refused, 2 usage or a bad configuration file, 4 the render or
-  its check failed, 5 stopped by the user, 6 lock held.
+  its check failed, 5 stopped by the user, 6 lock held. A failed write is exit 4 for every file the two commands write, the
+  track, the subtitles and the assembly included. [R5]
 - **FR-009** Both MUST print progress while rendering, and at the end the path, duration, loudness, true peak, applied gains
   and FFmpeg version.
 
@@ -346,7 +351,9 @@ Out of scope:
   limit instead. The filter MUST NOT wrap any line itself.
 - **FR-065** All drawn text MUST use DS14's filter, font and sizes, read from the assembly.
 - **FR-035** All text MUST be drawn literally. No text may act as a style command, a filter option, a path or a shell
-  argument. [untrusted input]
+  argument. Titles, closing lines, the plugin's name and its vendor MUST first be cleaned as FR-036 cleans the narration. [R4]
+  The assembly's schema MUST refuse a drawn line or a chapter title with a control character or a line break. [R4]
+  [untrusted input]
 
 ### Subtitles
 
@@ -363,7 +370,9 @@ Out of scope:
 
 - **FR-040** The MP4 MUST carry one chapter for the opening title, named after the demo file's `title`, one per segment,
   named after its `title`, and one for the closing card. They MUST cover the whole video without gaps; a gap between two
-  segments belongs to the earlier one, and the lead-in to the first segment (FR-064). [:1598, :1614]
+  segments belongs to the earlier one, and the lead-in to the first segment (FR-064). The closing card's chapter is named
+  after its first line. [R4] If a title is empty after cleaning, nothing is drawn and the chapter is named after the segment's
+  ID, or after `pluginId` for a card. [R4] [:1598, :1614]
 - **FR-041** If the opening title or the closing card has length 0, its card and its chapter MUST be left out.
 
 ### Mix
@@ -476,8 +485,9 @@ source frames start at the pre-roll slate, and the same check on that render fin
 - **SC-002 Readiness.** With one missing, one stale and one non-fitting narration, `export` prints exactly the lines of
   `exportRefusals`, exits 1 and changes 0 files. `preview` on the same project exits 0 and prints the same lines. With one
   recording missing, `preview` exits 1 and names that segment. With every log current, one MKV changed by a byte and another
-  segment's WAV deleted, both commands exit 1, name both segments, artifacts and states, and change 0 files. [FR-004, FR-005,
-  FR-063]
+  segment's WAV deleted, both commands exit 1, name both segments, artifacts and states, and change 0 files. With a segment
+  removed from `demo.json` whose execution log is still recorded, `export` exits 1, names the segment and the `run` command,
+  and changes 0 files, and `preview` exits 0. [R3] [FR-004, FR-005, FR-063]
 - **SC-003 Same project, same bytes.** Two assemblies of one project, built in two processes from two copies of the project
   in different folders, are byte-equal. The file contains no absolute path and no date. Changing one title, one setting or
   one recording changes the bytes. [FR-020, FR-022]
@@ -493,7 +503,9 @@ source frames start at the pre-roll slate, and the same check on that render fin
   local files, and no argument contains a title, a narration text or a closing line. [FR-019, FR-054]
 - **SC-006 Failures leave the old video.** For a render that exits non-zero, a failed check, a changed input, a stall and
   a stop, the previous video's hash is unchanged and no work folder remains. The exit codes are 4, 4, 1, 4 and 5. A full
-  disk is covered by a write that fails. A work folder planted as a dead process leaves it is gone after the next command.
+  disk is covered by a write that fails. A failed write of the track, of the SRT file, of the assembly, of a file in the work
+  folder and of the final rename is exit 4 each, the previous video's hash is unchanged and no work folder remains. [R5]
+  A work folder planted as a dead process leaves it is gone after the next command.
   The stall limit runs on an injected clock: no stop at 59.9 s without progress, a stop at 60 s, and no real waiting. Run
   through both commands, an execution log or a capture record of version 2 is refused with exit 1, the segment's ID and
   both versions; one without a content range or a latency with exit 1 and the segment's ID. [FR-012, FR-013, FR-028,
@@ -502,7 +514,8 @@ source frames start at the pre-roll slate, and the same check on that render fin
   preview, and `status` reports the same states. On one project with all voices current, the preview's assembly differs
   from the export's only in the format members, the frame numbers that follow from the frame rate, the placement, the text
   sizes and the track's path. Every length, position and text size of the preview is the export's times 540 / the export's
-  height, within 1 pixel. A segment 5000 ms short of its narration shows a freeze of 5000 ms. [FR-014, FR-016 to FR-018]
+  height, within 1 pixel, except the picture of a recording that would be higher than 448 px, which has the size and place
+  of DS7. [R1] A segment 5000 ms short of its narration shows a freeze of 5000 ms. [FR-014, FR-016 to FR-018]
 - **SC-008 Contracts.** `node --test contracts/assembly/*.test.mjs`: every valid fixture passes, every invalid one fails
   with the named pointer, an unknown member and `schemaVersion` 2 are refused, and every limit of FR-059 is tested at and
   beyond its edge, and every listed `output` value passes while 1280 × 1024, 50 fps and `av1` fail.
@@ -521,7 +534,8 @@ source frames start at the pre-roll slate, and the same check on that render fin
   and height factors differ by less than one pixel, both sizes are even, and the picture stays in its area. With the
   output at 2560 × 1440, 960 × 600 gives 2 and 1100 × 760 gives 1.5; at 1280 × 720, 960 × 600 gives 1. In every case,
   also with section titles of length 0 and with `drawSubtitles` false, the picture's rectangle overlaps neither band.
-  [FR-029, FR-066]
+  In the preview's canvas, for every size and output above, the picture's rectangle has even sizes and offsets and overlaps
+  neither band. [R2] [FR-029, FR-066]
 - **SC-011 Cues.** For 200 seeded random texts and for a 2000-character text, one with a 300-character word and one with
   no spaces: joining the cues gives the input text with its white space collapsed, no line is over 42 characters, no cue
   is over 2 lines, the first start and last end equal the interval, and the cues touch without overlapping. For 200 random
@@ -578,7 +592,11 @@ source frames start at the pre-roll slate, and the same check on that render fin
   limiter lowers stays on its sample in the limited audio before encoding, and that audio's sample peak is not above the
   limiter's value. [FR-044 to FR-046, FR-049, FR-050]
 - **SC-021 Texts and chapters.** Chapter times are within 1 ms and titles are equal to the input, with `=`, `;`, `#`, `\`,
-  `é` and `{\an8}` in them. In the decoded frames:
+  `é` and `{\an8}` in them. In the gate, a title, a section title, a closing line and a narration with `\n`, `\r\n`, U+2028
+  and `\nDialogue: 0,...` in them give exactly one `Dialogue` line per text, one `[CHAPTER]` per chapter and one SRT block
+  per cue. [R4] A segment title of control characters only gives no text and the segment's ID as chapter title. [R4] In
+  decoded frames a pixel equals the background if it is within 8 of 255 code values of it, and differs if it is further
+  away. [R6] In the decoded frames:
   - Cards: every frame inside the opening title's and the closing card's time shows text and no recorded picture; the first
     frame after the opening title and the last before the closing card show the recorded picture.
   - Section titles: the title band differs from the background in every frame between the two fades, and equals it from
@@ -598,7 +616,8 @@ source frames start at the pre-roll slate, and the same check on that render fin
   background in every frame between the two cards, in the export and in the preview. The SRT file is byte-equal to the one
   of the default render, the section titles and the picture's rectangle are unchanged, and the assembly records
   `drawSubtitles` false. In the gate, `status` after that change reports `assembly-config` and `final-video` as
-  `stale` and `subtitles` as `current`. [FR-039, FR-062, FR-066, FR-068]
+  `stale` and `subtitles` as `current`. In decoded frames a pixel equals the background if it is within 8 of 255 code values
+  of it, and differs if it is further away. [R6] [FR-039, FR-062, FR-066, FR-068]
 
 ### Rulings (gate)
 
@@ -811,4 +830,10 @@ Paths without a prefix are under `apps/krate-demo/`.
 - **Phase 16 owns the outcome "`export` refuses a project whose report does not match".** The refusal itself comes from
   `loadNarrationProject` and works from this phase on.
 - **No `--force`.** To render an unchanged project again, delete the video.
+- **[R1], plan §12.1:** DS7 and SC-007. A 450 px picture from row 45 cannot be drawn in 4:2:0 video without touching a band.
+- **[R2], plan §12.1:** SC-010 also checks the picture's rectangle in the preview's canvas.
+- **[R3], plan §12.1:** FR-063 and SC-002. `export` refuses while a removed segment still has a recorded execution log.
+- **[R4], plan §12.1:** FR-035, FR-040 and SC-021. Every drawn text and chapter title is cleaned, and an empty one has a rule.
+- **[R5], plan §12.1:** FR-008 and SC-006. A failed write is exit 4 for every file the two commands write.
+- **[R6], plan §12.1:** SC-021 and SC-028. The video is lossy, so "equals the background" has a limit of 8 of 255 code values.
 

@@ -94,7 +94,7 @@ describe('SC-023 and FR-012: the engine API types', () => {
     expectTypeOf<RunResult['kind']>().toEqualTypeOf<
       'usage' | 'stage1_failed' | 'dry_run' | 'dry_run_refused' | 'lock_held' | 'ran'
     >();
-    expectTypeOf<ExitCode>().toEqualTypeOf<0 | 1 | 2 | 3 | 4 | 5 | 6>();
+    expectTypeOf<ExitCode>().toEqualTypeOf<0 | 1 | 2 | 4 | 5 | 6>();
   });
 });
 

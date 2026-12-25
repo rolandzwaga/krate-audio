@@ -6,9 +6,11 @@ import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { runCli } from '../../src/cli/run.ts';
+import { readSnapshot } from '../../src/metadata/snapshot.ts';
 import { createNarrationImporter } from '../../src/narration/importer.ts';
 import { openProject } from '../../src/project/index.ts';
 import { expectedPath } from '../../src/project/kinds.ts';
+import { standInAssembly } from '../helpers/assembly-project.ts';
 import { listTree } from '../helpers/listing.ts';
 import { buildNarrationProject } from '../helpers/narration-project.ts';
 import type { NarrationTestProject } from '../helpers/narration-project.ts';
@@ -183,7 +185,9 @@ describe('SC-011', () => {
     for (const kind of ['subtitles', 'assembly-config', 'final-video'] as const) {
       const relative = expectedPath(kind, undefined);
       fs.mkdirSync(path.dirname(path.join(project.dir, relative)), { recursive: true });
-      fs.writeFileSync(path.join(project.dir, relative), `${kind}\n`);
+      // `status` reads the assembly: one that is no assembly would be stale from the start (Phase 15 FR-071).
+      fs.writeFileSync(path.join(project.dir, relative), kind === 'assembly-config'
+        ? standInAssembly(readSnapshot(project.paths.snapshot).plugin) : `${kind}\n`);
       await opened.pm.record({ kind, path: relative });
     }
 

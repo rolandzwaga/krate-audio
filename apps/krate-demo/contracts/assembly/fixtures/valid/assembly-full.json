@@ -1,0 +1,383 @@
+{
+  "schemaVersion": 1,
+  "format": {
+    "width": 1920,
+    "height": 1080,
+    "frameRate": 60,
+    "videoCodec": "h264",
+    "videoPreset": "medium",
+    "crf": 18,
+    "audioCodec": "aac",
+    "audioRate": 48000,
+    "audioBitRate": 256000
+  },
+  "totalFrames": 946,
+  "background": "#141414",
+  "files": [
+    {
+      "path": "media/narration.wav",
+      "sha256": "440f367c16b1d02d86c800596c819d01155e396ddf2fd4db1b2727971050db17"
+    },
+    {
+      "path": "media/segments/fast-sweep/plugin-audio.wav",
+      "sha256": "eb432f9b547ff09dca87542a530002822e9021b09de0a5c9666d8c44d1a1c825"
+    },
+    {
+      "path": "media/segments/fast-sweep/screen-recording.mkv",
+      "sha256": "482b3c68f0e8bbeeccfd5ca4e2ef6db9827144143ba47887208545038236bcad"
+    },
+    {
+      "path": "media/segments/filter-sweep/plugin-audio.wav",
+      "sha256": "489d84134e3861926d3be392c6c87c4de15019504f9fb24ac4c0967eb3042cdf"
+    },
+    {
+      "path": "media/segments/filter-sweep/screen-recording.mkv",
+      "sha256": "e1ae65d80aed88fdb7a7b85d69ac32e596fb5a8accea45187011d4d649516328"
+    }
+  ],
+  "pieces": [
+    {
+      "kind": "card",
+      "fromFrame": 0,
+      "frames": 180
+    },
+    {
+      "kind": "held",
+      "fromFrame": 180,
+      "frames": 30,
+      "file": "media/segments/filter-sweep/screen-recording.mkv",
+      "sourceFrameRate": 60,
+      "sourceFrame": 113,
+      "placement": {
+        "x": 240,
+        "y": 90,
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "kind": "run",
+      "fromFrame": 210,
+      "frames": 121,
+      "file": "media/segments/filter-sweep/screen-recording.mkv",
+      "sourceFrameRate": 60,
+      "sourceFrom": 113,
+      "sourceFrames": 121,
+      "placement": {
+        "x": 240,
+        "y": 90,
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "kind": "held",
+      "fromFrame": 331,
+      "frames": 60,
+      "file": "media/segments/filter-sweep/screen-recording.mkv",
+      "sourceFrameRate": 60,
+      "sourceFrame": 234,
+      "placement": {
+        "x": 240,
+        "y": 90,
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "kind": "run",
+      "fromFrame": 391,
+      "frames": 120,
+      "file": "media/segments/filter-sweep/screen-recording.mkv",
+      "sourceFrameRate": 60,
+      "sourceFrom": 234,
+      "sourceFrames": 120,
+      "placement": {
+        "x": 240,
+        "y": 90,
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "kind": "held",
+      "fromFrame": 511,
+      "frames": 15,
+      "file": "media/segments/filter-sweep/screen-recording.mkv",
+      "sourceFrameRate": 60,
+      "sourceFrame": 353,
+      "placement": {
+        "x": 240,
+        "y": 90,
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "kind": "run",
+      "fromFrame": 526,
+      "frames": 180,
+      "file": "media/segments/fast-sweep/screen-recording.mkv",
+      "sourceFrameRate": 60,
+      "sourceFrom": 111,
+      "sourceFrames": 180,
+      "placement": {
+        "x": 240,
+        "y": 90,
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "kind": "card",
+      "fromFrame": 706,
+      "frames": 240
+    }
+  ],
+  "font": "Segoe UI",
+  "texts": [
+    {
+      "role": "opening_title",
+      "size": 96,
+      "x": 960,
+      "y": 540,
+      "lines": [
+        "Two filter sweeps"
+      ],
+      "fromFrame": 0,
+      "toFrame": 180,
+      "fadeMs": 0
+    },
+    {
+      "role": "section_title",
+      "size": 38,
+      "x": 960,
+      "y": 45,
+      "lines": [
+        "Filter sweep"
+      ],
+      "fromFrame": 210,
+      "toFrame": 450,
+      "fadeMs": 200
+    },
+    {
+      "role": "section_title",
+      "size": 38,
+      "x": 960,
+      "y": 45,
+      "lines": [
+        "The same sweep, faster"
+      ],
+      "fromFrame": 526,
+      "toFrame": 706,
+      "fadeMs": 200
+    },
+    {
+      "role": "subtitle",
+      "size": 40,
+      "x": 960,
+      "y": 1035,
+      "lines": [
+        "Open the filter slowly. The sound gets",
+        "brighter with every step."
+      ],
+      "fromFrame": 222,
+      "toFrame": 420,
+      "fadeMs": 0
+    },
+    {
+      "role": "subtitle",
+      "size": 40,
+      "x": 960,
+      "y": 1035,
+      "lines": [
+        "Here is the same sweep again, twice as",
+        "fast, with more resonance and a longer"
+      ],
+      "fromFrame": 540,
+      "toFrame": 665,
+      "fadeMs": 0
+    },
+    {
+      "role": "subtitle",
+      "size": 40,
+      "x": 960,
+      "y": 1035,
+      "lines": [
+        "tail on every note."
+      ],
+      "fromFrame": 665,
+      "toFrame": 696,
+      "fadeMs": 0
+    },
+    {
+      "role": "closing_line",
+      "size": 56,
+      "x": 960,
+      "y": 498,
+      "lines": [
+        "Filter Synth"
+      ],
+      "fromFrame": 706,
+      "toFrame": 946,
+      "fadeMs": 0
+    },
+    {
+      "role": "closing_line",
+      "size": 56,
+      "x": 960,
+      "y": 582,
+      "lines": [
+        "Example Audio"
+      ],
+      "fromFrame": 706,
+      "toFrame": 946,
+      "fadeMs": 0
+    }
+  ],
+  "cues": [
+    {
+      "narrationSegmentId": "intro",
+      "startMs": 3700,
+      "endMs": 7000,
+      "lines": [
+        "Open the filter slowly. The sound gets",
+        "brighter with every step."
+      ]
+    },
+    {
+      "narrationSegmentId": "faster",
+      "startMs": 9000,
+      "endMs": 11080,
+      "lines": [
+        "Here is the same sweep again, twice as",
+        "fast, with more resonance and a longer"
+      ]
+    },
+    {
+      "narrationSegmentId": "faster",
+      "startMs": 11080,
+      "endMs": 11600,
+      "lines": [
+        "tail on every note."
+      ]
+    }
+  ],
+  "chapters": [
+    {
+      "title": "Two filter sweeps",
+      "startMs": 0,
+      "endMs": 3000
+    },
+    {
+      "title": "Filter sweep",
+      "startMs": 3000,
+      "endMs": 8766
+    },
+    {
+      "title": "The same sweep, faster",
+      "startMs": 8766,
+      "endMs": 11766
+    },
+    {
+      "title": "Filter Synth",
+      "startMs": 11766,
+      "endMs": 15766
+    }
+  ],
+  "audio": {
+    "totalSamples": 756768,
+    "voice": {
+      "file": "media/narration.wav",
+      "atSample": 144000
+    },
+    "plugin": [
+      {
+        "file": "media/segments/filter-sweep/plugin-audio.wav",
+        "sourceRate": 48000,
+        "channels": 2,
+        "fromSample": 96000,
+        "toSample": 192768,
+        "atSample": 168000,
+        "samples": 96768
+      },
+      {
+        "file": "media/segments/filter-sweep/plugin-audio.wav",
+        "sourceRate": 48000,
+        "channels": 2,
+        "fromSample": 192768,
+        "toSample": 288768,
+        "atSample": 312768,
+        "samples": 96000
+      },
+      {
+        "file": "media/segments/fast-sweep/plugin-audio.wav",
+        "sourceRate": 44100,
+        "channels": 2,
+        "fromSample": 88200,
+        "toSample": 220500,
+        "atSample": 420768,
+        "samples": 144000
+      }
+    ],
+    "joinFadeMs": 5,
+    "gainCurve": [
+      {
+        "atSample": 168000,
+        "db": 0
+      },
+      {
+        "atSample": 177600,
+        "db": -12
+      },
+      {
+        "atSample": 335999,
+        "db": -12
+      },
+      {
+        "atSample": 359999,
+        "db": 0
+      },
+      {
+        "atSample": 422400,
+        "db": 0
+      },
+      {
+        "atSample": 432000,
+        "db": -12
+      },
+      {
+        "atSample": 556799,
+        "db": -12
+      },
+      {
+        "atSample": 580799,
+        "db": 0
+      }
+    ],
+    "maxStemGainDb": 24
+  },
+  "settings": {
+    "openingTitleMs": 3000,
+    "closingCardMs": 4000,
+    "sectionTitleMs": 4000,
+    "closingLines": [
+      "Filter Synth",
+      "Example Audio"
+    ],
+    "drawSubtitles": true,
+    "voiceLevelDb": 0,
+    "pluginLevelDb": 0,
+    "loweringDb": 12,
+    "targetLufs": -14,
+    "truePeakDbtp": -1,
+    "output": {
+      "size": {
+        "width": 1920,
+        "height": 1080
+      },
+      "frameRate": 60,
+      "codec": "h264"
+    }
+  }
+}

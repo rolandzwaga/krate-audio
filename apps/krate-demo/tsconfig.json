@@ -19,5 +19,5 @@
     "exactOptionalPropertyTypes": true
   },
   "include": ["src", "tests", "vitest.config.ts", "vitest.host.config.ts", "vitest.capture.config.ts",
-    "vitest.narration.config.ts"]
+    "vitest.narration.config.ts", "vitest.assembly.config.ts"]
 }

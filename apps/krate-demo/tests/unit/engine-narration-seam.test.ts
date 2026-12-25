@@ -276,10 +276,12 @@ describe('SC-015: the interface states and keeps its rules', () => {
       'cover the demonstration only',
       '`fit` and `buildNarrationTrack` take no length for an opening title or a section card.',
       'Phase 15 shifts the picture, the narration, the subtitles and the chapters together by the length of its opening title',
-      'draws section titles over the picture or inside gaps',
+      'draws section titles in a title band of their own',
     ]) {
       expect(doc).toContain(rule);
     }
+    // Corrected in Phase 15 (specs/krate-demo-phase15/spec.md FR-067).
+    expect(doc).not.toContain('over the picture or inside gaps');
   });
 
   it('no member names a speaker, a language, an accent or a speech rate', () => {

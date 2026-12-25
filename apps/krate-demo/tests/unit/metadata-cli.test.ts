@@ -19,13 +19,6 @@ import { stubVst3Roots } from '../helpers/vst3-stubs.ts';
 const METADATA_USAGE = 'Usage: krate-demo metadata <projectDir> --host <krate_demo_host.exe> --sidecar <metadata.json>';
 const INIT_USAGE = 'Usage: krate-demo init <projectDir> --module <bundle.vst3>';
 
-// Phase 4 FR-059's table, copied by hand (export-pack left it in Phase 8, krate-demo-phase8 tasks.md T002;
-// narration-script and import-voice in Phase 14, krate-demo-phase14 tasks.md T002).
-const STUBS: readonly (readonly [string, number])[] = [
-  ['preview', 15],
-  ['export', 15],
-];
-
 const GOLDEN = fileURLToPath(new URL('../fixtures/metadata/init-manifest.phase4.json', import.meta.url));
 
 function packageVersion(): string {
@@ -123,16 +116,6 @@ describe('krate-demo metadata: the command line (FR-051, FR-057, SC-015)', () =>
     const help = runCliChild(['help'], { cwd, env });
     expect(help.status).toBe(2);
     expect(help.stderr).toContain("unknown subcommand 'help'");
-  });
-
-  it('the two stubs still exit 3 with their lines', () => {
-    const { cwd, env } = setup();
-    for (const [stub, phase] of STUBS) {
-      const result = runCliChild([stub], { cwd, env });
-      expect(result.status).toBe(3);
-      expect(result.stdout).toBe('');
-      expect(result.stderr).toBe(`krate-demo ${stub}: not implemented yet (roadmap Phase ${String(phase)})\n`);
-    }
   });
 
   it('init usage text and arguments unchanged: no --host, no --sidecar, and it generates nothing', () => {
