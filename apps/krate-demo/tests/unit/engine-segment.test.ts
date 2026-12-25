@@ -209,6 +209,14 @@ describe('run-time starts', () => {
       .toEqual(cases.map((c) => [[c.parameter, c.clearedBy, RUN_TIME_VALUES[c.parameter],
         `/segments/${String(c.index)}/actions/${String(c.transition)}`]]));
   });
+
+  it('runTimeStarts in the log: entry parameters do not hide the action that cleared', async () => {
+    const demo = profundumDemo();
+    at(segmentsOf(demo), BASS_MORPH).entry = { parameters: [{ parameterId: 'core.edge', value: 0.4 }] };
+    const rc = await context({ demo });
+    expect(logOf(await runSegment(rc, BASS_MORPH)).runTimeStarts.map((s) => [s.parameter, s.clearedBy]))
+      .toEqual([['macro.morph_position', '/segments/1/actions/0']]);
+  });
 });
 
 // ---- FR-019 to FR-021: reset and entry ----------------------------------------------------------------------------
@@ -348,14 +356,20 @@ describe('take request and session options', () => {
 // ---- SC-025, FR-025: the live action ------------------------------------------------------------------------------
 
 describe('the take poll (FR-025)', () => {
-  it('looks at the processed sample at least every 10 ms, the round trip included', async () => {
-    const ROUND_TRIP_MS = 4;
+  /**
+   * the_mass on a host whose k-th `stats()` takes `roundTripMs(k)`: the most time between two questions and between two
+   * answers in the content.
+   */
+  async function maxGaps(roundTripMs: (k: number) => number): Promise<{ asked: number; answered: number }> {
+    const asks: number[] = [];
     const looks: number[] = [];
     const rc = await context({
       wrapHost: wrapWith((host) => ({
         stats: async () => {
+          const wait = roundTripMs(asks.length);
+          asks.push(systemClock.now());
           await new Promise<void>((resolve) => {
-            systemClock.setTimeout(resolve, ROUND_TRIP_MS);
+            systemClock.setTimeout(resolve, wait);
           });
           const stats = await host.stats();
           looks.push(systemClock.now());
@@ -377,10 +391,23 @@ describe('the take poll (FR-025)', () => {
     }
     expect((await running).outcome).toBe('completed');
     const to = rc.capture.calls.find((c) => c.method === 'finish')?.atMs ?? Number.NaN;
-    const during = looks.filter((ms) => ms > from && ms <= to);
-    const gaps = during.slice(1).map((ms, i) => ms - at(during, i));
-    expect(gaps.length).toBeGreaterThan(400); // the_mass has 5.5 s of content
-    expect(Math.max(...gaps)).toBeLessThanOrEqual(10);
+    const max = (times: readonly number[]): number => {
+      const during = times.filter((ms) => ms > from && ms <= to);
+      const gaps = during.slice(1).map((ms, i) => ms - at(during, i));
+      expect(gaps.length).toBeGreaterThan(400); // the_mass has 5.5 s of content
+      return Math.max(...gaps);
+    };
+    return { asked: max(asks), answered: max(looks) };
+  }
+
+  it('looks at the processed sample at least every 10 ms, the round trip included', async () => {
+    expect((await maxGaps(() => 4)).answered).toBeLessThanOrEqual(10);
+  });
+
+  it('polls at least every 10 ms when an answer of the host takes longer than that', async () => {
+    const { asked, answered } = await maxGaps((k) => (k % 50 === 49 ? 30 : 1));
+    expect(asked).toBeLessThanOrEqual(10);
+    expect(answered).toBeLessThanOrEqual(10);
   });
 });
 
@@ -435,10 +462,12 @@ describe('the live load_preset', () => {
 
   it('next piece schedule_in_past', async () => {
     let uploads = 0;
+    let atRefusal = 0;
     const rc = await context({
       wrapHost: wrapWith((host) => ({
         uploadSchedule: (items, o) => {
           uploads += 1;
+          if (uploads === 2) atRefusal = fakeAt(rc).received.length;
           return uploads === 2
             ? Promise.reject(new HostAdapterError('schedule_in_past', 'refused by the test', { path: '/params/baseSample' }))
             : host.uploadSchedule(items, o);
@@ -450,6 +479,13 @@ describe('the live load_preset', () => {
     const log = logOf(result);
     expect(at(log.uploads, 1).result).toEqual({ refused: { name: 'schedule_in_past', message: 'refused by the test' } });
     expect(log.actions.slice(1).every((a) => a.status === 'not_run')).toBe(true);
+    // The same bars as the late preset: the host got no later action's item, and the cleanup starts with these two.
+    const fake = fakeAt(rc);
+    expect(uploads).toBe(2);
+    expect(fake.uploads).toHaveLength(1);
+    expect(at(fake.uploads, 0).entries).toHaveLength(0);
+    expect(methods(fake, atRefusal).filter((m) => m !== 'process.stats').slice(0, 2))
+      .toEqual(['schedule.clear', 'transport.panic']);
   });
 
   it('in-time preset runs later actions', async () => {

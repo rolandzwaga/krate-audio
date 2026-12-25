@@ -296,6 +296,37 @@ describe('resolveStartValues', () => {
     expect(stub.ops).toEqual(['load preset.resonant.glide_path', 'capture', 'read note.portamento', 'entry']);
   });
 
+  const ACTIONS = '/segments/0/actions/';
+  const SET_M = { type: 'set_parameter', parameterId: 'morph.edit_target', value: 1 }; // not automatable: clears
+  const RAMP_Y = { type: 'set_parameter', parameterId: 'macro.morph_position', value: 0.8, rampDurationMs: 1000 };
+  const EDGE = { type: 'set_parameter', parameterId: 'core.edge', value: 0.2 };
+  const LOAD = [{ type: 'load_preset', presetId: 'preset.resonant.glide_path' }, { type: 'wait', durationMs: 300 }];
+  const PARAMETERS = [{ parameterId: 'macro.mass', value: 0.5 }];
+
+  it.each([
+    ['entry parameters, then the clearing set', { parameters: PARAMETERS }, [SET_M, RAMP_Y], `${ACTIONS}0`],
+    ['an entry preset, then the clearing set', { presetId: 'preset.sub.heavy_mass' }, [SET_M, RAMP_Y], `${ACTIONS}0`],
+    ['a live load_preset, then the clearing set', undefined, [...LOAD, SET_M, RAMP_Y], `${ACTIONS}2`],
+    ['a live load_preset, then a set that clears nothing', undefined, [...LOAD, EDGE, RAMP_Y], `${ACTIONS}0`],
+    ['an entry preset, then a set that clears nothing', { presetId: 'preset.sub.heavy_mass' }, [EDGE, RAMP_Y], 'entry'],
+  ])('clearedBy names the last clearing action: %s', async (_name, entry, actions, clearedBy) => {
+    const [first, voice] = [fixture.segments[0], fixture.narration[0]];
+    if (first === undefined || voice === undefined) throw new Error('the fixture lost its first segment');
+    const segmentBase = Object.fromEntries(Object.entries(first).filter(([key]) => key !== 'entry'));
+    const waitedMs = actions.reduce((sum, a) => sum + (a.type === 'wait' && 'durationMs' in a ? a.durationMs : 0), 0);
+    const bytes = demoBytes({ ...fixture, targetDurationMs: 3000 + waitedMs,
+      segments: [{ ...segmentBase, ...(entry === undefined ? {} : { entry }),
+        actions: [...actions, { type: 'wait', durationMs: 3000 }] }],
+      narration: [{ ...voice, estimatedDurationMs: 2000 }] });
+    const demoFilePath = path.join(tmp.path, 'demo.json');
+    fs.writeFileSync(demoFilePath, bytes);
+    const seg = (await compiledFrom(bytes, demoFilePath)).segments[0];
+    if (seg === undefined) throw new Error('no segment');
+    const stub = stubHost({ 'macro.morph_position': 0.1 }, { 'preset.resonant.glide_path': {} });
+    const { starts } = await resolveStartValues(stub.host, seg, stub.entry);
+    expect(starts.map((s) => [s.parameter, s.clearedBy])).toEqual([['macro.morph_position', clearedBy]]);
+  });
+
   it('entry applier rejection propagates', async () => {
     const stub = stubHost({ 'macro.mass': 0.6, 'core.edge': 0.45 }, {});
     const error = new Error('entry_state_failed: the entry hash differs');

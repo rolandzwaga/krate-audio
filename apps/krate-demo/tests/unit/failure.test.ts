@@ -10,7 +10,7 @@ import type { FailureOutcome } from '../../src/engine/failure.ts';
 function segment(id: string, index: number, actionCount: number): CompiledSegment {
   return {
     id, index, startTimeMs: index * 10000, actionCount, durationMs: 8000, durationSamples: 384000,
-    entry: { parameters: [] }, transitions: [], spans: [], midi: [], liveActions: [], markers: [],
+    entry: { parameters: [] }, transitions: [], spans: [], clears: [], midi: [], liveActions: [], markers: [],
     dry: { params: [], notes: [] },
   };
 }

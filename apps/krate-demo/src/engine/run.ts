@@ -37,6 +37,7 @@ import { readRunConfiguration } from './run-configuration.ts';
 import type { RunConfigurationFile } from './run-configuration.ts';
 import { openSession, runSegmentWithRetries } from './segment.ts';
 import type { RunContext, SegmentRunResult, SessionHandle } from './segment.ts';
+import { clearingActionOf } from './start-values.ts';
 
 /** The replay kinds a segment's triple is recorded as (DS13), in the order FR-070 forgets them. */
 const REPLAY_KINDS: readonly ArtifactKind[] = ['execution-log', 'plugin-audio', 'screen-recording'];
@@ -90,34 +91,6 @@ function lockHeld(state: LockState, fallbackPath: string): RunResult {
 
 // ---- The dry-run outline (FR-014) ----------------------------------------------------------------------------------
 
-const ACTION_PATH = /\/actions\/(0|[1-9][0-9]*)$/;
-
-function actionIndex(pointer: string): number {
-  const m = ACTION_PATH.exec(pointer);
-  if (m === null) throw new EngineError('invariant', `${pointer} is not an action path`);
-  return Number(m[1]);
-}
-
-/**
- * The clearing action of the span holding transition `i`: the rule of `clearingActionOf` in src/engine/start-values.ts
- * (the run-time reads' `clearedBy`), applied without a host so the outline names what the run will log.
- */
-function clearedByOf(seg: CompiledSegment, i: number): string {
-  let first = 0;
-  for (const s of seg.spans) if (s <= i) first = s;
-  const opening = seg.transitions[first];
-  if (opening === undefined) throw new EngineError('invariant', `${seg.id}: span ${String(first)} has no transition`);
-  const openingJ = actionIndex(opening.path);
-  const loads = seg.liveActions.filter((l) => l.type === 'load_preset' && actionIndex(l.path) < openingJ);
-  const lastLoad = loads.at(-1);
-  const previous = first > 0 ? seg.transitions[first - 1] : undefined;
-  const previousJ = previous === undefined ? -1 : actionIndex(previous.path);
-  const loadSincePrevious = lastLoad !== undefined && actionIndex(lastLoad.path) > previousJ;
-  const entryClearsNothing = seg.entry.presetId === undefined && seg.entry.parameters.length === 0;
-  if (opening.kind === 'immediate' && !loadSincePrevious && (first > 0 || entryClearsNothing)) return opening.path;
-  return lastLoad?.path ?? 'entry';
-}
-
 /** The `narration_does_not_fit` warnings of the given segments, in their order (specs/krate-demo-phase14/spec.md FR-022). */
 function warningsOf(narration: RunNarration, segments: readonly CompiledSegment[]): Warning[] {
   return segments.flatMap((s) => narration.warnings.get(s.id) ?? []);
@@ -136,8 +109,8 @@ function outlineOf(compiled: CompiledDemo, selected: readonly CompiledSegment[],
       actionCount: seg.actionCount,
       liveActions: seg.liveActions.flatMap((l) => (l.type === 'load_preset'
         ? [{ path: l.path, type: 'load_preset' as const, atMs: l.atMs }] : [])),
-      runTimeStarts: seg.transitions.flatMap((t, i) => (t.fromAtRunTime === true && 'parameter' in t
-        ? [{ path: t.path, parameter: t.parameter, clearedBy: clearedByOf(seg, i) }] : [])),
+      runTimeStarts: seg.transitions.flatMap((t) => (t.fromAtRunTime === true && 'parameter' in t
+        ? [{ path: t.path, parameter: t.parameter, clearedBy: clearingActionOf(seg, t.path) }] : [])),
       markers: seg.markers.map((m) => ({ path: m.path, marker: m.marker, atMs: m.atMs })),
       narration: timingOf(seg.id),
     })),

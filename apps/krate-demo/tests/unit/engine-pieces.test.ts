@@ -285,7 +285,7 @@ function handSegment(over: { transitions?: CompiledTransition[]; midi?: Compiled
   return {
     id: 'hand', index: 0, startTimeMs: 0, actionCount: 10, durationMs, durationSamples: Math.round(durationMs * 48),
     entry: { parameters: [] }, transitions: over.transitions ?? [], spans: (over.transitions ?? []).length > 0 ? [0] : [],
-    midi: over.midi ?? [], liveActions: [], markers: [], dry: { params: [], notes: [] },
+    clears: [], midi: over.midi ?? [], liveActions: [], markers: [], dry: { params: [], notes: [] },
   };
 }
 

@@ -69,6 +69,8 @@
 //   runs/<label>/run-record.json, run-events.jsonl, segments/<id>/execution-log.json, capture-record.json; takes.json
 //   (null.mjs's input); null.json (null.mjs); deterministic-views.json (the exclusion list and the comparisons);
 //   pause-abort.json; hard-kill.json; sessions.json; listing-before.json and listing-after.json (local, .gitignore:112);
+//   poll-period.json (FR-025: the times between the take poll's questions in every run but the killed one, read by
+//   poll-times.mjs; a reading, not a check: compliance judges it);
 //   result.json (pass / fail per check and per SC). No media file enters the repo: the WAV copies the null reads, the
 //   command logs and the projects stay under F:/tmp/krate-demo-phase10/.
 //
@@ -88,9 +90,11 @@ import {
   busyMachine, compareListings, headCommit, listing, phaseBase, RECORDS_DIR, REPO_ROOT, requireLaneB10ForHead,
   sha256File, writeJson,
 } from './lane-common.mjs';
+import { POLL_BAR_MS, pollPeriods } from './poll-times.mjs';
 
 const SCRIPT = 'specs/krate-demo-phase10/evidence/lane-c10.mjs';
 const NULL_SCRIPT = 'specs/krate-demo-phase10/evidence/null.mjs';
+const POLL_SCRIPT = 'specs/krate-demo-phase10/evidence/poll-times.mjs';
 const USAGE = `usage: node ${SCRIPT} (no arguments)`;
 const OUT = `${RECORDS_DIR}/lane-c10`;
 const APP_DIR = path.join(REPO_ROOT, 'apps', 'krate-demo');
@@ -216,13 +220,13 @@ function processesOrError() {
 // ---- the orchestrator's CLI -------------------------------------------------------------------------------------------
 
 // Spawns `node src/cli/main.ts <args>` from apps/krate-demo with stdout and stderr to a log; stdin piped.
-function startCli(label, args, env = process.env) {
+function startCli(label, args, env = process.env, nodeArgs = []) {
   const logFile = `${LOG_DIR}/${label}.log`;
   fs.mkdirSync(path.dirname(logFile), { recursive: true });
   const out = fs.createWriteStream(logFile);
   const t0 = performance.now();
   const startedAt = new Date().toISOString();
-  const child = spawn(process.execPath, [MAIN_TS, ...args], { cwd: APP_DIR, env, windowsHide: true,
+  const child = spawn(process.execPath, [...nodeArgs, MAIN_TS, ...args], { cwd: APP_DIR, env, windowsHide: true,
     stdio: ['pipe', 'pipe', 'pipe'] });
   child.stdin.on('error', () => {});   // a write after the child ended is recorded by the caller, not thrown
   child.stdout.pipe(out, { end: false });
@@ -282,13 +286,17 @@ function metadataRow(project, step, strayInTmpdir) {
 // (when hooks.watchProtocol), the session directories in os.tmpdir() naming its pid, and any pid hooks ask to watch.
 // hooks.onEvent(event, ctl) is called for each event in file order; ctl.write(line) writes one stdin line and returns
 // its time; ctl.endStdin(); ctl.watchPid(pid); ctl.pid. Resolves the run's whole observation.
+const pollRows = [];   // FR-025, one row per driven run
 async function driveRun(m, label, projectDir, extraArgs, hooks = {}) {
   const runsDir = path.join(projectDir, 'execution', 'runs');
   const runsBefore = new Set(listDir(runsDir));
   const tmp = os.tmpdir();
   const sessionsBefore = new Set(listDir(tmp).filter((n) => n.startsWith(SESSION_PREFIX)));
   const args = ['run', projectDir, '--host', m.hostExe, ...extraArgs];
-  const cli = startCli(label, args);
+  const pollFile = `${LOG_DIR}/${label}.poll-times.json`;
+  fs.rmSync(pollFile, { force: true });
+  const cli = startCli(label, args, { ...process.env, KRATE_LANE_POLL_TIMES: pollFile },
+    ['--import', pathToFileURL(abs(POLL_SCRIPT)).href]);
   const st = {
     label, pid: cli.pid, args, logFile: cli.logFile, startedAt: cli.startedAt, t0: cli.t0,
     runDir: null, runId: null, events: [], eventsOffset: 0, eventsRest: Buffer.alloc(0),
@@ -488,6 +496,8 @@ async function driveRun(m, label, projectDir, extraArgs, hooks = {}) {
   for (const s of st.sessions.values()) s.existsAfterRun = fs.existsSync(s.dir);
   const text = fs.existsSync(cli.logFile) ? fs.readFileSync(cli.logFile, 'utf8') : '';
   st.logTail = tailLines(text, 25);
+  st.pollPeriods = fs.existsSync(pollFile) ? pollPeriods(JSON.parse(fs.readFileSync(pollFile, 'utf8'))) : null;
+  pollRows.push({ run: label, takes: st.pollPeriods });
   console.log(`run ${label}: exit ${st.exit.code}${st.timedOut ? ' (hang guard)' : ''}, ${Math.round(st.exit.wallMs)} ms, `
     + `run ${st.runId ?? '(no run directory)'}`);
   return st;
@@ -1131,6 +1141,14 @@ async function main(argv) {
     }
     throw err;
   }
+
+  // ---- FR-025: the poll period, a reading ----------------------------------------------------------------------------
+  const takes = pollRows.flatMap((r) => r.takes ?? []);
+  const summary = { barMs: POLL_BAR_MS, takes: takes.length, gaps: takes.reduce((n, t) => n + t.questions - 1, 0),
+    overBar: takes.reduce((n, t) => n + t.overBar.length, 0), maxMs: takes.reduce((x, t) => Math.max(x, t.maxMs), 0) };
+  writeJson(`${OUT}/poll-period.json`, { route: POLL_SCRIPT, summary, runs: pollRows });
+  record.pollPeriod = summary;
+  console.log(`poll period: ${summary.gaps} gaps in ${summary.takes} takes, ${summary.overBar} over ${POLL_BAR_MS} ms, longest ${summary.maxMs} ms`);
 
   // ---- record -------------------------------------------------------------------------------------------------------
   record.runs = collected.map(runSummary);

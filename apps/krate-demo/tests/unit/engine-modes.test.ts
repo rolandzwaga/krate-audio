@@ -269,6 +269,14 @@ describe('FR-014', () => {
       (await import('node:crypto')).createHash('sha256').update(fs.readFileSync(project.paths.demo)).digest('hex'));
     expect({ segments: result.outline.segments, warnings: result.outline.warnings }).toEqual(PINNED_OUTLINE);
   });
+
+  it('dry run outline: entry parameters do not hide the action that cleared', async () => {
+    const project = await buildProject({ ...PROFUNDUM, segments: PROFUNDUM.segments.map((s) => (s.id === 'bass_morph'
+      ? { ...s, entry: { parameters: [{ parameterId: 'core.edge', value: 0.4 }] } } : s)) });
+    const result = await runOn(rigOn(project), { dryRun: true });
+    if (result.kind !== 'dry_run') throw new Error(`expected a dry run, got ${result.kind}`);
+    expect(result.outline.segments[1]?.runTimeStarts).toEqual(PINNED_OUTLINE.segments[1]?.runTimeStarts);
+  });
 });
 
 // ---- SC-024 -----------------------------------------------------------------------------------------------------------

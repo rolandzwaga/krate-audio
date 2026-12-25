@@ -47,6 +47,7 @@ export interface CompiledSegment {
     readonly panels?: readonly { readonly elementId: string; readonly expanded: boolean }[] };
   readonly transitions: readonly CompiledTransition[];            // file order; atMs absolute (segment-relative)
   readonly spans: readonly number[];                              // PD6: indices into transitions where a span starts (0 first)
+  readonly clears: readonly string[];                             // the validator's clearing actions, file order
   readonly midi: readonly CompiledMidi[];                         // file order; atMs absolute
   readonly liveActions: readonly LiveAction[];
   readonly markers: readonly { readonly path: string; readonly marker: string; readonly atMs: number; readonly sample: number; readonly holdable: boolean }[];
@@ -293,6 +294,7 @@ async function compileSegment(
     entry: { ...resolved.entry, ...shownAtEntry(source.entry, `/segments/${String(resolved.index)}/entry`, index) },
     transitions,
     spans,
+    clears: resolved.clears.map((c) => c.path),
     midi,
     liveActions,
     markers: resolved.markers.map((m) => ({ path: m.path, marker: m.marker, atMs: m.atMs, sample: samples(m.atMs), holdable: m.holdable })),
