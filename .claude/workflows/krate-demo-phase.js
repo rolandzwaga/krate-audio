@@ -31,7 +31,9 @@
 //     (the roadmap's "-m:8" is the ceiling, not the setting);
 //   - the legacy replay arguments of profundum-phase.js are left out: this workflow has no earlier runs;
 //   - args.build_tree {dir, configure} moves every C++ build and gate of a phase into its own build tree
-//     (Phase 1, CQ8: the spike's probe option must never reach the main tree's cache).
+//     (Phase 1, CQ8: the spike's probe option must never reach the main tree's cache);
+//   - args.gate_prefix puts a command in front of every C++ gate and single-case run (Phase 11, PD18: a test
+//     profile of its own, so editor cases neither contact the update server nor touch the user's preset folder).
 export const meta = {
   name: 'krate-demo-phase',
   description: 'Speckit-style pipeline for one Krate Demo roadmap phase (the application that replays an LLM-written demonstration file on a real plugin and produces a video): specify (spec→challenge→clarify-scan), plan (encode grill answers→plan→challenge→tasks), build (implement→gate→comply), verify (comply again after the lanes that need the user). Adversarial agents check every artifact; the user is grilled between specify and plan. Nothing commits.',
@@ -603,6 +605,10 @@ const CONFIGURE_CMD = BT
   : `${CMAKE} --preset windows-x64-release -DGIT_EXECUTABLE="C:/Program Files/Git/cmd/git.exe", plus the
      option ${PLAN} names for ${APP_DIR}/host`
 const GATE_BIN = BT ? ` --bin ${BUILD_DIR}/bin/Release` : ''
+// args.gate_prefix: "node <script>" that runs the command after it (Phase 11: evidence/test-profile.mjs). Default: none,
+// and then every prompt is what it was without this argument.
+if (A.gate_prefix !== undefined && !(typeof A.gate_prefix === 'string' && A.gate_prefix.trim())) throw new Error('args.gate_prefix must be a non-empty string')
+const GATE_PREFIX = A.gate_prefix ? `${A.gate_prefix.trim()} ` : ''
 const gateOut = (name, attempt) => `F:/tmp/gate/${SLUG}-${groupKey(name).replace(/[^A-Za-z0-9]+/g, '_')}-a${attempt}`
 
 // Lane selection from the files a group touches (decided in code, not by the reporter).
@@ -662,7 +668,7 @@ NATIVE LANE (C++: the demo host, the fixture plugin, probes, plugin-side and sha
      NEVER put a plugin bundle target on that line (Profundum, Seraphis, Iterum, ...: any target that is not a test
      executable, krate_demo_host, the fixture plugin or a probe). It installs into the system VST3 folder.
   3. Gate, ONE command over every test executable of step 2:
-       node tools/run-gate.js --share 4${GATE_BIN} --filter ${PERF_FILTER} --out ${out} <test executables> > <gate log under F:/tmp/gate/> 2>&1
+       ${GATE_PREFIX}node tools/run-gate.js --share 4${GATE_BIN} --filter ${PERF_FILTER} --out ${out} <test executables> > <gate log under F:/tmp/gate/> 2>&1
      If step 2 built no test executable (only targets such as a probe program), skip this step and report "no test
      executable in this phase".
      Its last line is GATE GREEN ... or GATE RED .... It runs only the cases the uncommitted change reaches (the default
@@ -702,7 +708,8 @@ const EXEC_RULES = `EXECUTION RULES (violating them fails the gate):
 - NEVER use run_in_background. NEVER use the Monitor tool.
 - A command a hook blocks ("BLOCKED by tools/hooks/...") is a ruling, not an obstacle: never rephrase the command to get past the hook; quote the message in summary. A build or test blocked because the change set holds nothing a compiler sees is "not applicable", not a red.
 - NEVER write outside the repo and F:/tmp. NEVER build a plugin bundle target, NEVER run pluginval, tools/gen-screenshots.js, a recorder, tools/run-cpu-tests.js or anything that installs into a system folder: those lanes belong to the main loop and are listed in ${LANES_DOC}.
-- The moment every lane's last result line is in hand, call StructuredOutput.`
+${GATE_PREFIX ? `- EVERY run of a C++ test executable, run-gate and a single case alike, starts with "${GATE_PREFIX.trim()}" in front of the command (see ${TASKS}). Never run a test executable without it.
+` : ''}- The moment every lane's last result line is in hand, call StructuredOutput.`
 
 const phaseFiles = dispatch.groups.flatMap(groupFiles)
 const phaseHasNative = touchesNative(phaseFiles) || nativeTargets.length > 0 || testTargets.length > 0
@@ -812,7 +819,7 @@ if (stage === 'build') for (const group of dispatch.groups) {
 // ---------------------------------------------------------------------------
 phase('Comply')
 const verifyEpoch = Number.isInteger(A.verify_epoch) ? A.verify_epoch : 1
-const oneCase = `one case by name: npx vitest run -t "<test name>" in ${APP_DIR}; node --test --test-name-pattern "<name>" <file>; or ${BUILD_DIR}/bin/Release/<test executable>.exe "<TestName>"`
+const oneCase = `one case by name: npx vitest run -t "<test name>" in ${APP_DIR}; node --test --test-name-pattern "<name>" <file>; or ${GATE_PREFIX}${BUILD_DIR}/bin/Release/<test executable>.exe "<TestName>"`
 const complyLenses = [
   { key: 'fr', what: `every FR-xxx in ${SPEC}: open the implementation, read the code, confirm the requirement is met. Evidence = file:line + a one-sentence proof from the code you quote.` },
   { key: 'sc', what: `every SC-xxx in ${SPEC}: RUN the specific test or measurement yourself (${oneCase}) and paste the ACTUAL output and numbers vs the threshold. Never paraphrase output. Never run a whole C++ executable, and never one of the lanes no agent runs (${USER_LANES}): take those readings from the record files under ${EVIDENCE}/ and specs/krate-demo/ (quote file and line). An SC whose lane is listed in ${LANES_DOC} and has no record yet is "pending-lane": name the entry and the record it will write, and give the evidence of the automatable part. A probe SC passes only on its numbered entry in ${PROBE_RESULTS}. An SC only the Windows CI run can prove is "pending-ci" with its build-windows / test-windows job and assertion named, plus the local evidence that exists.` },
