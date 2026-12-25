@@ -62,6 +62,40 @@ assigns `expand`, `collapse` and `scroll_to` to the fixture plugin until a produ
 element actions then run on a real plugin in this phase. `scroll_to` on a product plugin stays open until Phase 19 or 20,
 and the compliance file says so.
 
+## Clarifications
+
+### Session 2026-12-25
+
+The answers are the recommended ones, applied under the user's blanket approval of 2026-12-25. They were not answered one
+by one.
+
+- Q1. Which presentation operations may a demo file ask for? A: the ten element actions, `clear_all_highlights`,
+  `reset_presentation_state` and `select_page`. The other five operations stay with the engine, the validator and the
+  command line. [FR-021, FR-009, SC-010]
+- Q2. May a segment's `entry` name the page and the panels it starts with? A: yes, both `entry.pageId` and
+  `entry.panels`, optional, applied before the recording starts; the demo-file schema stays version 1. [FR-022, FR-036,
+  SC-010, SC-014]
+- Q3. Which failures that can be computed from the file must the validator refuse? C: hidden tabs, the number of
+  highlights showing at once and collapsed panels. A new rule `too_many_highlights` takes highlight ends, tab switches and
+  narration holds into account. The validator also follows `expand`, `collapse`, `open`, `close` and `entry.panels`, and
+  refuses an action on an element inside a collapsed panel as `element_unavailable`. [FR-026, FR-068, SC-010, SC-035]
+- Q4. When does `krate-demo presentation <operation>` return, and what decides its exit code? C: it waits for the end of
+  the operation, at most `--timeout-ms` (default 5000), and prints the first answer and the final operation record. Exit 1
+  when the operation ends `failed` or `cancelled`, or when the time is up. Each `--before` step is waited for in the same
+  way, except the last one before `wait_for_presentation_operation`. `--hold-ms <n>` keeps the editor open with the result
+  showing before the reset. [FR-054, FR-055, FR-056, FR-070, SC-021]
+- Q5. May `entry.panels` name a panel on a page that is not the segment's start page? A: no. The validator refuses it as
+  `element_unavailable`, judged after `entry.pageId`. The author expands that panel on camera after selecting its page.
+  [FR-022, FR-026, SC-010]
+- Q6. How does a snapshot tell "no Presentation API" from "made before this phase"? A: the snapshot stays as written.
+  `metadata` and `export-pack` print one line when there is no schema, and the hint of `presentation_unavailable` names both
+  causes: an old snapshot, or a plugin build without the API. [FR-018, FR-024, FR-033, SC-009, SC-010, SC-012]
+- Q7. Does `retries` limit every further attempt? A: yes, one shared budget. Every further attempt counts against
+  `retries`, whatever the cause, and each presentation error gets at most one more attempt even when `retries` is 2 or 3.
+  With `retries: 0` nothing is repeated. [FR-050, SC-018]
+- Q8. What happens to a take when the plugin reports a change that no operation caused? B: the take is kept with a warning
+  in the run report that names the element and the time. Expected ends of timed highlights give none. [FR-069, SC-036]
+
 ## Terms
 
 | Term | Meaning here |
@@ -103,8 +137,8 @@ and the compliance file says so.
 
 ## Decisions made in this spec
 
-These are choices the roadmap or an earlier phase leaves to this phase, with the reason. The two that the roadmap defers
-to the user are under "Open questions".
+These are choices the roadmap or an earlier phase leaves to this phase, with the reason. What the user decided is under
+"Clarifications".
 
 - **DS1. The host confirms, the orchestrator decides.** The bridge transports, caches and tracks. What a failure means
   for a recording is decided in the engine, which knows the demo file. The host holds no plugin-specific name.
@@ -139,11 +173,15 @@ to the user are under "Open questions".
   late in the picture. The contract's "retry once" (`presentation-api.md:652-653`) therefore means one more attempt.
   **One departure from the contract's dispositions:** for `element_unavailable` it says "retry after making it available
   (select its tab), else revise" (`:651`). The engine never selects a tab the file did not ask for, because the take would
-  then show something else than the file says. It goes straight to "else revise".
-- **DS10. The validator follows the selected tabs.** The schema gives each element's parent and each tab's default, so
-  the validator knows, at every action, whether the element is on a page that is showing. An action on a hidden element
-  always fails in the plugin (`presentation-api.md:367-377`); refusing it before the run is part of validating "every
-  referenced element identifier and action" (roadmap :1443-1444). Only tabs are followed; nothing else is predicted.
+  then show something else than the file says. It goes straight to "else revise". Every further attempt comes out of the
+  one `retries` budget (FR-050).
+- **DS10. The validator follows tabs, panels and highlights.** The schema gives each element's parent and each tab's,
+  panel's and section's default, so the validator knows, at every action, whether the element is on a page that is showing
+  and inside no collapsed panel; with the highlight limit of the capabilities it also knows how many highlights are showing.
+  An action on a hidden element and a highlight beyond the limit always fail in the plugin
+  (`presentation-api.md:367-377`, "Highlighting"). The contract calls an element inside a collapsed panel `visible`, although
+  nothing of it shows, so the validator refuses that too. Refusing these before the run is part of validating "every
+  referenced element identifier and action" (roadmap :1443-1444). Popups, tooltips and scrolling are not predicted.
 - **DS11. The mandatory examples of the pack depend on the plugin.** Examples that use presentation are exported only
   when the snapshot holds a schema. Without it they would be invalid files in a pack that promises valid ones.
 - **DS12. An action at the very end of a segment is waited for.** `FORMAT.md` asks for no time after a last action, and the
@@ -254,7 +292,8 @@ decision above.
 
 - **FR-018** `krate-demo metadata` asks the loaded plugin for capabilities and schema in the session it already uses for
   the parameter dump, without opening an editor. If the plugin has the API, the snapshot gets the optional top-level
-  member `presentation` with both answers. If not, the member is absent. [R :1444-1446; DS5]
+  member `presentation` with both answers. If not, the member is absent, and the command prints one line that says the
+  snapshot has no presentation schema. No negative answer is stored. [R :1444-1446; DS5; Clarifications Q6]
 - **FR-019** Generation refuses, before writing anything, a schema that is not valid under the contract, names another
   plugin than the snapshot, has a tab group without exactly one default, has a parent that does not exist or a cycle, or
   has a `relatedParameters` entry that is not a parameter ID of the snapshot. The message names the element. [principle
@@ -267,12 +306,14 @@ decision above.
 - **FR-021** The demo-file actions stay as they are: `presentation` with an element maps to
   `perform_presentation_action`; the element-less `clear_all_highlights` and `reset_presentation_state` map to the
   operations of that name; `select_page` shows that page (DS7), and the engine sends it as one
-  `set_presentation_state`. No other operation can be asked for in a file. [R :1438-1441; Open question Q1]
+  `set_presentation_state`. No other operation can be asked for in a file: schema, state, capabilities, set state and wait
+  stay with the engine, the validator and the command line. [R :1438-1441; Clarifications Q1]
 - **FR-022** A segment's `entry` gains two optional members: `pageId`, a catalog page, and `panels`, a list of at most 64
   `{elementId, expanded}` with each element at most once. They are applied before recording (FR-036 steps 6 and 7).
   Without them the segment starts on the plugin's default page and with its default panels. A file without these members
-  means exactly what it means today, so the schema version stays 1. [R :1453-1454; add. §8.1 steps 6 and 7; Open
-  question Q2]
+  means exactly what it means today, so the schema version stays 1. A member of `panels` must be on a page that shows after
+  `entry.pageId` (FR-026); the author expands any other panel on camera after selecting its page. [R :1453-1454; add. §8.1
+  steps 6 and 7; Clarifications Q2, Q5]
 - **FR-023** `select_page` and `entry.pageId` resolve to the element that has the page's ID and the type `tab` and offers
   `select`; its ancestor tabs are found through `parent`. If the page exists and no such element does, the rule is
   `action_not_supported`, and `allowed` lists the pages that can be shown. An ID that is no page stays `unknown_page`.
@@ -280,23 +321,40 @@ decision above.
 - **FR-024** The checks that exist (`unknown_element`, `unsupported_action`, `invalid_action_arguments`,
   `presentation_unavailable`, `src/validator/rules.ts:105-120`) now run in every command, because every command supplies
   the stored schema (`validate`, stage 1 of `run`, `export-pack`) or the live one (stage 2 of `run`). `entry.panels` goes
-  through the same checks, with `expand` or `collapse` as the action. [R :1443-1444, :1484-1485]
+  through the same checks, with `expand` or `collapse` as the action. The fix hint of `presentation_unavailable` names both
+  causes of a missing schema, a snapshot made before this phase and a plugin build without the Presentation API: run
+  `metadata` again, with a build that has the API. [R :1443-1444, :1484-1485; Clarifications Q6]
 - **FR-025** An element-less action is refused as `unsupported_action` when no element of the schema offers the actions
   it needs: `clear_all_highlights` needs the capability `highlighting`; `reset_presentation_state` needs only a schema.
   [add. §4.1 capabilities]
 - **FR-026** New rule `element_unavailable` (error): the action's element is on a tab that is not selected at that point
-  of the segment. The validator starts from the schema's default tabs, applies `entry.pageId`, and follows `select_page`
-  (the page's tab and all its ancestor tabs become selected), `select` of a tab (that tab only), and
-  `reset_presentation_state`. A `select` of a tab is judged by the contract's own rule: its group's parent must be
-  visible. The finding names the tab that must be selected first. [DS7, DS10; C :367-377]
+  of the segment, or is inside a collapsed panel or section (any ancestor through `parent`; the panel itself is not inside
+  itself). The validator starts from the schema's default tabs and default expansions, applies `entry.pageId` and then
+  `entry.panels`, and follows `select_page` (the page's tab and all its ancestor tabs become selected), `select` of a tab
+  (that tab only), `expand` and `collapse`, `open` and `close` of a panel (their synonyms), and
+  `reset_presentation_state` (all defaults). A `select` of a tab is judged by the contract's own rule, that its group's
+  parent is visible, and by the collapsed-panel rule. A member of `entry.panels` on a page that is not showing after
+  `entry.pageId` is refused under the same rule. A collapsed outer panel does not refuse a member of `entry.panels`,
+  because nothing of it happens on camera and the plugin accepts it. The finding names the tab that must be selected or the
+  panel that must be expanded first. [DS7, DS10; C :367-377; Clarifications Q3, Q5]
+- **FR-068** New rule `too_many_highlights` (error): a `highlight` would make more highlights show at once than the
+  capabilities' maximum. The validator counts per segment, from none, by element (highlighting an element again replaces
+  its highlight and its duration, and adds none). A highlight stops counting at `clear_highlight` of its element, at
+  `clear_all_highlights`, at `reset_presentation_state`, when a followed tab switch hides its element (FR-026), and, when
+  it has a `durationMs`, once its end lies more than `settleMs` (300 ms) in the past: its time starts when the plugin draws
+  it, which may be that much after its cursor time. Collapsing a panel clears nothing, as in the plugin. Narration holds
+  lengthen a timed highlight and move the later actions (`src/engine/compile.ts:127-143`); the verdict holds for the
+  compiled timeline with any holds. The finding names the highlights that are showing. [DS10; C "Highlighting";
+  Clarifications Q3]
 - **FR-027** `FORMAT.md` changes in the same step as the schema and the rules. [R :1440-1441; the rule "the format
   specification and the schema move together"] It gains:
   - the two entry members, and the statement that a segment without them starts on the default tabs and with the default
     panels, which the catalog marks (FR-030);
   - `select_page` as a usable action, and how it differs from `presentation: select` (DS7);
   - one worked example for each of the ten element actions and the two element-less ones;
-  - the rule `element_unavailable`, and the reworded condition for `presentation_unavailable` ("the catalog lists no
-    element");
+  - the rules `element_unavailable` (hidden tabs, collapsed panels and the start-page limit of `entry.panels`) and
+    `too_many_highlights` (how highlights are counted, FR-068), and the reworded condition for `presentation_unavailable`
+    ("the catalog lists no element") with its two causes (FR-024);
   - the chapter on the four timing classes in full, including DS8, DS12 and what "completed" means for each action;
   - in the example of `scroll_to`: an element inside a scroll container is scrolled to before it is highlighted, because a
     highlight that nobody can see fails the take (FR-046);
@@ -330,7 +388,7 @@ decision above.
   panel or section). The author needs the defaults, because FR-026 judges by them. No size, position or other geometry is
   exported. Without a stored schema `elements` is an empty list. [R :1447-1450]
 - **FR-031** The validator's lookup tables (`src/validator/tables.ts:15-25`) gain the elements with their actions and
-  defaults, the highlight styles and the highlight limit, from the same schema the rules judge by. The action table is
+  defaults, the highlight styles and the highlight limit, from the same schema and capabilities the rules judge by. The action table is
   built from it: an element action is `supported` when at least one element offers it, an element-less one by FR-025,
   `select_page` when at least one page has its tab. [R :1448; the roadmap rule "the validator's lookup tables are the
   source of the catalog"]
@@ -342,13 +400,14 @@ decision above.
   actions, and one for `select_page`. The complete example gains presentation actions; a version without them stays, for
   a pack without a schema. The export includes the examples that fit the snapshot (DS11), and every exported example
   validates with no error, no warning and no note. The coverage rule of `src/authoring/examples.ts`, one example per
-  supported action, covers the presentation actions too. [R :1450, "the pack's complete example gains presentation actions"]
+  supported action, covers the presentation actions too. When the snapshot holds no schema, `export-pack` prints one line
+  that says so. [R :1450, "the pack's complete example gains presentation actions"; Clarifications Q6]
 - **FR-034** The export's size line and the record of the lane state the catalog size with and without elements. [Phase
   8 DS7]
 
 ### Engine: before the recording
 
-- **FR-035** `run` validates twice, as today. Stage 2 uses the live schema (DS6). If the stored and the live schema differ
+- **FR-035** `run` validates twice, as today. Stage 2 uses the live schema and capabilities (DS6). If the stored and the live schema differ
   in revision or in content, the run warns with both revisions, and only the result of stage 2 counts. A file that is
   invalid under the live schema stops the run as a validation failure before anything is recorded. Requests that change
   the editor carry the revision and generation the file was validated against. [R :1445-1446]
@@ -453,15 +512,18 @@ decision above.
 
   | Contract error | Reaction |
   |---|---|
-  | `action_execution_failed`, `operation_timeout` | one more attempt, inside the configured `retries`; then the segment fails |
+  | `action_execution_failed`, `operation_timeout` | one more attempt, then the segment fails |
   | `editor_unavailable` | one more attempt, which opens the editor again |
-  | `schema_revision_mismatch` | fetch the schema, validate and compile again, then one more attempt; invalid now: the run stops as a validation failure |
+  | `schema_revision_mismatch` | fetch the schema, validate and compile again; invalid now: the run stops as a validation failure; else one more attempt |
   | `unknown_element`, `unsupported_action`, `invalid_action_arguments`, `element_unavailable` | no retry; reported for the file's author |
   | `operation_cancelled` | no retry; reported with its reason, for example `superseded` or `editor_closed` |
   | `unsupported_api_version` | cannot occur inside a run: FR-002 reports the API as not supported |
 
   A state query that disagrees after `completed`, and a completion that is too late, count as
-  `action_execution_failed`. [DS9]
+  `action_execution_failed`. There is one retry budget, the run configuration's `retries` (0 to 3, default 1). Every "one
+  more attempt" of this table counts against it, together with the further attempts for any other cause. One segment gets
+  at most one further attempt for the same contract error code, also when `retries` is 2 or 3: a second failure with that
+  code ends the segment. With `retries: 0` nothing is repeated. [DS9; Clarifications Q7]
 - **FR-051** Every failed presentation action is reported in the form of a validation finding: the action's path in the
   file, the element, the action, the contract's error code with its reason, the message and a fix hint. The user can
   paste it back to the author. The code is a separate field; the rule stays `action_failed` (or `entry_state_failed`
@@ -470,12 +532,19 @@ decision above.
   attempt starts. [R :1415-1416]
 - **FR-053** The engine and the validator contain no element ID, page name or plugin name. [principle "no plugin-specific
   knowledge"]
+- **FR-069** A change that the plugin reports without an operation identifier while a take is recording does not fail the
+  attempt by itself. The take is kept, and the run record and the run report get the warning
+  `presentation_changed_unexpectedly`, which names the element and the time in the segment. A change is one of `selected`,
+  `open`, `expanded`, `highlighted`, `tooltipVisible` or `scrollFraction` against the state the engine tracks (FR-046);
+  a `visible` or `available` flip is a consequence and gets no warning of its own. The expected end of a timed highlight,
+  its removal no earlier than its `durationMs` after its issue, gives no warning. A must-complete check that no longer
+  agrees still fails the attempt (FR-041). [C "Events", emission rule 3; Clarifications Q8]
 
 ### Command line
 
 - **FR-054** `krate-demo presentation <operation> <projectDir> --host <exe>` runs one of the eight operations, named as in
   the roadmap's table, on the project's plugin. It starts a host, loads the plugin by the project's explicit path, opens
-  the editor only when the operation needs one, prints the result as one JSON document on stdout, resets the
+  the editor only when the operation needs one, prints the result as one JSON document on stdout (FR-070), resets the
   presentation state when it changed it, and shuts the host down. The session gets the `seeds` and the `zoomSeed` of the
   project's run configuration, as `run` passes them (`src/engine/segment.ts:255-263`): a plugin's editor may start an
   update check when it opens, and the seed is what keeps it off the network. An operation that needs an editor is
@@ -484,7 +553,10 @@ decision above.
   accepted: with it the project's author says that this plugin needs no seed, as for the fixture. [R :1421-1423, :1479;
   Safety]
 - **FR-055** Options carry the contract's fields: `--element`, `--action`, `--style`, `--duration-ms`, `--timeout-ms`,
-  `--change <element>:<property>=<true|false>` (repeatable), `--operation-id`. No option takes a position. [R :1479]
+  `--change <element>:<property>=<true|false>` (repeatable), `--operation-id`. `--timeout-ms` (1 to 60000, default 5000) is
+  the longest the command waits for the end of one operation (FR-070). `--hold-ms <n>` (1 to 60000, only with an operation
+  that opens the editor) is the one option that is not a contract field. No option takes a position. [R :1479;
+  Clarifications Q4]
   - `--before <step>` (repeatable) runs a step first, in the same host. A step is
     `perform_presentation_action:<element>:<action>`, `clear_all_highlights` or `reset_presentation_state`; anything else
     is wrong usage. No file format is added.
@@ -492,11 +564,20 @@ decision above.
     `wait_for_presentation_operation` could never be shown to work. That operation takes the identifier of the last
     `--before` step when `--operation-id` is left out.
 - **FR-056** Exit codes follow the existing table (`src/cli/usage.ts`): 0 done; 1 the plugin answered with a contract
-  error, or the plugin has no API (except `get_presentation_capabilities`, which then prints the empty report and exits
+  error, an operation that was waited for ended `failed` or `cancelled` or did not end in time (FR-070), or the plugin has
+  no API (except `get_presentation_capabilities`, which then prints the empty report and exits
   0); 2 wrong usage, including an unknown operation, which lists the eight; 4 the host failed; 5 interrupted; 6 a
   precondition failed, including a run in progress for the project. [R :1479-1480]
 - **FR-057** The command writes no project artifact and records nothing. It is for tests and exploration, and no recorded
   run uses it (roadmap :334-335). The live calls the engine makes itself in a recorded run are DS13.
+- **FR-070** For an operation that changes something (`perform_presentation_action`, `set_presentation_state`,
+  `clear_all_highlights`, `reset_presentation_state`) the command waits for the end of the operation, at most
+  `--timeout-ms`, and prints the plugin's first answer and the final operation record in the one JSON document; when the
+  time is up, the record is the one with the last status. It exits 1 when the operation ends `failed` or `cancelled`, or
+  when the time is up. `wait_for_presentation_operation` exits by the same rule. Each `--before` step is waited for in the
+  same way, and one that fails or runs out of time ends the command with exit 1 before the next step. The exception is the
+  last `--before` step before `wait_for_presentation_operation`: that operation itself waits for it. With `--hold-ms <n>`
+  the editor stays open for n ms with the result showing, after the wait and before the reset. [Clarifications Q4]
 
 ### Fixture plugin, checks and CI
 
@@ -634,9 +715,15 @@ Three plugins serve the Catch2 cases of the host, and each criterion names its o
 
 - **SC-009 Stored schema.** Vitest: the snapshot of the fixture holds its schema; two generations are byte-equal; a plugin
   without the API gives a snapshot equal to today's; each defect of FR-019 is refused, naming the element, with no file
-  written. The change report between two schemas names one added, one removed and one changed element by ID. The parts that recordings depend on have the same hash with and without `presentation`. [FR-018 to FR-020,
-  FR-058]
+  written. Without the API, `metadata` prints the one line of FR-018. The change report between two schemas names one added, one removed and one changed element by ID. The parts that recordings depend on have the same hash with and without `presentation`. [FR-018 to FR-020,
+  FR-058; Clarifications Q6]
 - **SC-010 Rules.** Vitest, accept and reject fixtures. [FR-021 to FR-026]
+  - A file with a `set_presentation_state`, state, schema, capabilities or wait action is refused.
+  - Collapsed panel: an action on an element inside a panel that is collapsed by default is refused, and accepted after
+    `expand`, after `open` and through `entry.panels`; refused again after `collapse`, `close` and a reset. A member of
+    `entry.panels` on a page that is not the start page is `element_unavailable`, and accepted when `entry.pageId` shows its
+    page.
+  - A snapshot without a schema: the hint of `presentation_unavailable` names both causes.
   - `element_unavailable`: refused on a hidden page, accepted after `select_page`, after `select`, and through
     `entry.pageId`. From one top-level page, `select_page` of a page nested under another one is accepted, and so is a
     `highlight` on it afterwards. A `select` of that nested tab alone is accepted only when its parent is visible.
@@ -654,7 +741,7 @@ Three plugins serve the Catch2 cases of the host, and each criterion names its o
   - Fixture snapshot, with examples under `tests/fixtures/authoring/examples`: every element and action of the schema is in
     `catalog.json`, and the exported defaults equal the schema's. One missing and one extra element, action and highlight
     style, a changed default and a changed `maxHighlights` each make the completeness check fail and name it.
-  - Without a schema `elements` is empty and no presentation example is exported.
+  - Without a schema `elements` is empty, no presentation example is exported and `export-pack` prints the one line of FR-033.
   - Profundum: every file under `authoring/examples/profundum` validates with 0 errors, warnings and notes against the
     committed snapshot with a schema (FR-067). The files that use no presentation do so against the one without.
 - **SC-013 Profundum pack.** Lane C12: `export-pack profundum` from the ON build lists all 275 elements with their
@@ -694,8 +781,10 @@ Three plugins serve the Catch2 cases of the host, and each criterion names its o
 - **SC-017 Same sound.** Vitest: the uploaded items, put back on the segment's clock, are equal for a file with and
   without its presentation actions, for every engine fixture that has some. [FR-042, FR-044]
 - **SC-018 Failures.** Vitest: each row of FR-050 gives its number of attempts and its end; the finding has path, element,
-  action, code, message and hint; after each failure notes are released before the reset, the reset comes before the
-  editor closes, and the next segment runs. An `editor.closed` by the user while a highlight is unfinished fails the
+  action, code, message and hint; with `retries: 0` every failure gives one attempt; with `retries: 3` the same
+  code twice ends the segment after 2 attempts, and two different retried causes each take one attempt from the one
+  budget. After each failure notes are released before the reset, the reset comes before the editor closes, and the next
+  segment runs. An `editor.closed` by the user while a highlight is unfinished fails the
   attempt, releases the notes, records the reset as `skipped` and names the highlight. A schema change between two segments
   leads to a new validation. [FR-049 to FR-052]
 - **SC-019 Restoration.** [FR-037, FR-048]
@@ -723,7 +812,11 @@ Three plugins serve the Catch2 cases of the host, and each criterion names its o
   `--change` exits 2; the seeds of the run configuration reach the session; an operation that needs an editor exits 2 with 0
   hosts started when that file is missing or has no `seeds`, and runs when `seeds` is an empty list; a listing of the
   project directory with hashes is equal before and after the command. Lane C12, because the command opens a real editor
-  window: each of the eight operations against the fixture and against Profundum exits 0; an unknown element exits 1 and prints `unknown_element`. [FR-054 to FR-057]
+  window: each of the eight operations against the fixture and against Profundum exits 0; an unknown element exits 1 and prints `unknown_element`. Vitest
+  with a scripted host, for the waiting: the output holds the first answer and the final record; `failed`, `cancelled` and
+  a wait that reaches `--timeout-ms` (5000 when absent) each exit 1; a failing `--before` step exits 1 with nothing after
+  it run; every `--before` step is waited for except the last one before `wait_for_presentation_operation`; with
+  `--hold-ms` the reset is sent no sooner than that after the wait ended, on a fake clock. [FR-054 to FR-057, FR-070]
 - **SC-022 No coordinates.** `node apps/krate-demo/probes/checks/no-input-injection.mjs` and its `--self-test` exit 0 with
   `apps/krate-demo/host/src` and `specs/krate-demo-phase12/evidence` among the roots. The schema test of FR-061 finds 0
   properties outside its list of exceptions, every exception still exists, and a planted property fails it. [FR-013,
@@ -799,6 +892,18 @@ Three plugins serve the Catch2 cases of the host, and each criterion names its o
   reports 0 warnings on the changed C++ files. `node tools/check-build-warnings.js` exits 0 on the log of every build the
   phase makes. [FR-066]
 
+### Added by the clarifications
+
+- **SC-035 Highlight count.** Vitest: with a maximum of N, N highlights are accepted and the next is refused with
+  `too_many_highlights`, naming those showing. It is accepted after `clear_highlight`, `clear_all_highlights`, a reset, a
+  tab switch that hides one, and for one timed highlight whose end is more than 300 ms past, and refused at 300 ms past. A
+  second highlight of the same element adds none. Collapsing a panel frees none. A file accepted without holds has, compiled
+  with holds, never more than N highlights showing. [FR-068]
+- **SC-036 Unexpected changes.** Vitest with a scripted host: a state event without an operation identifier during a take
+  keeps the take and gives the warning `presentation_changed_unexpectedly` with the element and the time, in the run record
+  and the report. The expected end of a timed highlight, events of the engine's own operations and a `visible` flip alone
+  give none; the removal of a timed highlight before its duration gives one. [FR-069]
+
 ### Acceptance lists of the addendum
 
 | Add. §14.5: the host can ... | Proved by |
@@ -836,11 +941,14 @@ entry in `evidence/lanes.md` and its record under `evidence/records/`. Until its
 Each script ends with exit code 0 (passed), 1 (a check failed) or 2 (a precondition is missing; nothing was started). A
 changed seed fails the lane.
 
-Order: Phase 11's lanes B11, W11 and U11, then this phase's build stage, then B12, C12 and CI.
+Order: this phase's build stage, then Phase 11's lanes B11, W11 and U11, then B12, C12 and CI.
 
-- W11 and U11 have passed **before the build stage starts**. W11 accepts only a B11 record that names the current HEAD, with
-  the binaries of that record unchanged (`specs/krate-demo-phase11/evidence/lanes.md:28-29`). Every commit of this phase
-  moves HEAD, and its builds replace the fixture tests in the same tree.
+- W11 and U11 have passed **before B12 starts**, not before the build stage: both need the user, and this phase changes no
+  plugin source, so neither lane's result depends on it (main loop, 2026-12-25; the draft had them first). If one of them
+  fails, Profundum is fixed under Phase 11, B11 runs again and the snapshot of FR-067 is written again before B12. W11
+  accepts only a B11 record that names the current HEAD, with the binaries of that record unchanged
+  (`specs/krate-demo-phase11/evidence/lanes.md:28-29`). Every commit of this phase moves HEAD, and its builds replace the
+  fixture tests in the same tree, so B11 runs again right before W11.
 - W11 is the first look at the ON editor in a real window, and U11 builds the OFF bundle that SC-027 uses.
 - If B11 runs again after B12 for any reason, B12 runs again before C12. If the bundle's SHA-256 has changed, the snapshot of
   FR-067 is written again first.
@@ -868,7 +976,7 @@ Not needed, and why:
 | Demo file (`contracts/demo-file/demo-file.schema.json`) | stays 1; optional `entry.pageId` and `entry.panels`. **`FORMAT.md` changes with it (FR-027)**, and the schema bundled in the pack | the author, outside the application | the validation gate, `schemaVersion` |
 | Validation report (`contracts/validation-report/validation-report.schema.json`) | stays 1; optional member with the identity of the presentation schema (FR-029) | the validation gate | the user, `run`, `validate`; `schemaVersion` |
 | Catalog (`contracts/catalog/catalog.schema.json`) | stays 1; optional `elements` (each with an optional `default`), `highlightStyles`, `maxHighlights` | `export-pack` | the author; the completeness check, `schemaVersion` |
-| Execution log and run record (`contracts/execution/`) | stay 1; `presentationReset` gains three results; optional members for the eight steps, the three states `capturedState`, `verifiedState` and `restoredState` (FR-037), the per-action result and the contract code in a finding | engine | report and later phases; `schemaVersion` |
+| Execution log and run record (`contracts/execution/`) | stay 1; `presentationReset` gains three results; optional members for the eight steps, the three states `capturedState`, `verifiedState` and `restoredState` (FR-037), the per-action result and the contract code in a finding; the run record's warning names gain `presentation_changed_unexpectedly` (FR-069) | engine | report and later phases; `schemaVersion` |
 
 All additions are optional members or added enum values. Files written before this phase stay valid. An older build of
 the application refuses the new members, because every schema is closed; no silent misreading is possible.
@@ -904,6 +1012,8 @@ the application refuses the new members, because every schema is closed; no sile
 | Invalid demo file, or one changed after validation | Refused as today: only a validation result bound to the file's hash reaches the engine |
 | Unknown element, action, page or style | Refused before the run, with the rule and the valid values (FR-023, FR-024) |
 | Element on a page that is not showing | Refused before the run with `element_unavailable`; the finding names the tab to select (FR-026) |
+| Element inside a collapsed panel | Refused before the run with `element_unavailable`; the finding names the panel to expand (FR-026) |
+| `entry.panels` names a panel off the start page | Refused before the run with `element_unavailable` (FR-022, FR-026) |
 | `select_page` of a page nested under one that is not showing | Its ancestor tabs are selected first, in the same request (DS7) |
 | Reset in the same moment as a highlight | The reset waits for the highlight to complete (DS8). It must still complete within 300 ms of its own time (FR-041) |
 | Must-complete action or marker at the very end of a segment | Waited for, at most 300 ms past the final cursor (DS12, FR-045) |
@@ -911,7 +1021,7 @@ the application refuses the new members, because every schema is closed; no sile
 | Reset that changes only hidden elements | No `visibleChanges` entry; the take passes (FR-046) |
 | Highlight on an element scrolled out of view | The contract calls the element `visible` and the plugin accepts it. The picture does not change, so the take fails with `ui_not_updating`. `FORMAT.md` says to scroll to it first (FR-027) |
 | Unknown parameter, preset or pattern; ramp on a parameter that is not automatable | Unchanged: the existing rules apply (Q15) |
-| Snapshot made before this phase, plugin has the API | Presentation actions are refused as `presentation_unavailable`; the hint says to run `metadata` again |
+| Snapshot made before this phase, plugin has the API | Presentation actions are refused as `presentation_unavailable`; the hint names both causes and says to run `metadata` again (FR-024) |
 | Snapshot has a schema, the loaded plugin has none | Stage 2 refuses the presentation actions; nothing is recorded. A file without any runs (FR-035, FR-039) |
 | Stored and live schema differ | Warning, and the live one decides (FR-035) |
 | Schema changes during a run | Validated and compiled again before the next attempt (FR-050, FR-052) |
@@ -919,12 +1029,12 @@ the application refuses the new members, because every schema is closed; no sile
 | Popup open when a tab is selected | The plugin closes it (`presentation-api.md:367-377`); a later `close` succeeds as a no-op if it is still on the visible page, else it is refused by FR-026 |
 | Second popup or tooltip while one is showing | The plugin closes the first; no failure (`presentation-api.md:379-383`) |
 | A second changing request while a popup is still opening | The must-complete rule prevents it in a run. From the CLI the plugin cancels the first with `superseded` |
-| More highlights than the plugin allows | Fails at run time with `too_many_highlights`; one more attempt, then the segment fails. The catalog states the limit |
+| More highlights than the plugin allows | Refused before the run with `too_many_highlights` (FR-068). If the plugin still refuses one at run time: `action_execution_failed`, handled by FR-050. The catalog states the limit |
 | Timed highlight still showing at the segment's end | Allowed; the cleanup removes it |
 | Narration lengthens a highlight | The compiled duration is sent, as Phase 14 computes it |
 | Plugin crashes or hangs during a presentation action | The host dies or is killed by the timeout; the attempt fails as `host_failed`, as today; the cleanup records `skipped` |
 | Someone closes the editor during a run | The plugin ends unfinished operations as `editor_closed`; the attempt fails; notes are released (SC-018, SC-028) |
-| Someone clicks in the plugin during a run | The plugin reports the change without an operation. A must-complete check that no longer agrees fails the attempt; otherwise the change is in the picture. The desktop is left alone during a run |
+| Someone clicks in the plugin during a run | The plugin reports the change without an operation. A must-complete check that no longer agrees fails the attempt; otherwise the take is kept with a warning that names the element and the time (FR-069) |
 | Notes on after an abort | Released before the presentation reset (Safety) |
 | Recorder not running or failing | Unchanged (Phase 9 and 10); the initial state runs before the recorder starts, so its failure costs no recording |
 | Older host | Rung 2 `not_available`, named; the rest works (FR-017) |
@@ -954,7 +1064,7 @@ Read for this spec. Paths without a root are under `apps/krate-demo/`.
 | `src/validator/host-profile.ts:22-27` | `presentationRung: 1`, `pageSelection: false` | rung 2, page selection |
 | `contracts/validation-report/validation-report.schema.json` | closed; no member for the presentation schema | one optional member |
 | `src/validator/semantic-host.ts:40`, `:112-136` | element checks, `action_not_supported`, `presentation_unavailable` | page join, capability check, new rule |
-| `src/validator/rules.ts:100-120` | the rule table | `element_unavailable` |
+| `src/validator/rules.ts:100-120` | the rule table | `element_unavailable`, `too_many_highlights`, the hint of `presentation_unavailable` |
 | `src/validator/gate.ts:35-42`, `:91`, `:174-199` | takes a schema; its identity is on the in-memory result, not in the report | supplied by every command; identity in the report |
 | `src/validator/presentation-intake.ts:55-88` | accepts or refuses a supplied schema | reused |
 | `src/validator/types.ts:68-92` | the 12 presentation actions and their timing classes | unchanged |
@@ -988,7 +1098,7 @@ Names are proposals; the plan fixes them.
 | `host/src/presentation_bridge.{h,cpp}` | FR-001 to FR-008: adapter, cache, operation tracking, event queue |
 | `host/src/presentation_methods.{h,cpp}` | FR-009 to FR-013: the eight methods and the wait |
 | `contracts/host-protocol/presentation-*.schema.json` with fixtures | one schema per method, one for the notification |
-| `src/validator/presentation-state.ts` | FR-023, FR-026: page to tab, and which tabs are selected at each action |
+| `src/validator/presentation-state.ts` | FR-023, FR-026, FR-068: page to tab; selected tabs, expanded panels and showing highlights at each action |
 | `src/engine/presentation.ts` | FR-036, FR-041, FR-048: eight steps, expected state, restoration |
 | `src/cli/presentation.ts` | FR-054 to FR-057 |
 | `authoring/examples/profundum/action-select_page.json`, `action-presentation-*.json` | FR-033 |
@@ -999,24 +1109,6 @@ Names are proposals; the plan fixes them.
 | `specs/krate-demo-phase12/evidence/lane-b12-build.mjs`, `lane-c12.mjs`, `lanes.md` | the lanes |
 
 ---
-
-## Open questions
-
-The roadmap marks "What a demo file can ask for" as "proposed; the spec stage confirms" (:1438). Both questions are part
-of it. The text above is written for the recommended answers.
-
-- **Q1. Is the proposed split confirmed?** A demo file can use the ten element actions, `clear_all_highlights`,
-  `reset_presentation_state` and `select_page`. The other five operations (schema, state, capabilities, set state, wait)
-  stay with the engine, the validator and the command line.
-  **Recommended: yes.** The author then writes only what a viewer sees, and the engine does the waiting and checking.
-- **Q2. May a segment name its start page and its open panels in `entry` (FR-022)?** The initial-state procedure must
-  "select the required initial page" and "expand or collapse relevant panels" (:1453-1454), but the file cannot say today
-  which ones.
-  - **A (recommended):** two optional members, `entry.pageId` and `entry.panels`. The segment starts on the right page;
-    nothing happens on camera.
-  - **B:** no new member. Every segment starts on the plugin's default page, and a file that needs another one begins
-    with `select_page`, on camera, plus at least 300 ms. FR-022 and the two entry fixtures go away, and steps 6 and 7
-    always mean "the defaults".
 
 ## Review notes
 
@@ -1036,39 +1128,3 @@ No review issue was rejected. Where two issues asked for different things, or th
   a sample, so the action gives no entry.
 - **Seeds (FR-054).** The command refuses a run configuration without `seeds`, but accepts an empty list, so that the fixture
   needs no invented seed. `run` keeps its present behaviour.
-
-## Open Clarifications
-
-Ranked by impact. Q1 and Q2 are the two questions of "Open questions" above, under the same numbers.
-
-- **Q1. Which presentation operations may a demo file ask for?** The roadmap leaves this proposal for the spec stage to confirm (:1438).
-  - A: The ten element actions, `clear_all_highlights`, `reset_presentation_state` and `select_page`. The other five operations stay with the engine, the validator and the command line. The spec is written for this.
-  - B: As A, but without the two element-less actions. The author clears each highlight by name; two enum values that exist since Phase 7 are refused or removed.
-  - C: As A, plus a file action for `set_presentation_state` (several changes at once). One action could then switch a tab and open a panel together; it needs a new action type, new validator rules, a timing class and examples.
-- **Q2. May a segment's `entry` name the page and the panels it starts with?**
-  - A: Yes, both: `entry.pageId` and `entry.panels`. The segment starts on the right page and nothing happens on camera. FR-022 is written for this.
-  - B: Only `entry.pageId`. Panels always start at their defaults and are expanded on camera; `entry.panels`, its checks and its fixtures go away.
-  - C: Neither. Every segment starts on the plugin's default page. A file that needs another page begins with `select_page` on camera and waits at least 300 ms.
-- **Q3. Which presentation failures that can be computed from the file must the validator refuse before the run?** It follows the selected tabs (DS10). It does not count highlights against `maxHighlights`, although the catalog lists that limit, and it does not notice an element inside a collapsed panel, which the contract calls visible although nothing of it shows.
-  - A: Tabs only, as written. A ninth highlight on Profundum, or a highlight inside a collapsed panel, passes validation, is recorded, is tried a second time and then fails the segment.
-  - B: Tabs and the number of highlights showing at once. One more rule (`too_many_highlights`), with highlight ends, tab switches and narration holds taken into account. Collapsed panels still fail only at run time.
-  - C: Tabs, the number of highlights, and collapsed panels. As B, and the validator also follows `expand`, `collapse`, `open`, `close` and `entry.panels`, and refuses an action on an element inside a collapsed panel as `element_unavailable`.
-- **Q4. When does `krate-demo presentation <operation>` return for an operation that changes something, and what decides its exit code?** The plugin answers such a request at once with `accepted`, before anything is visible. FR-054 says "prints the result" and FR-056 gives no code for a wait that times out.
-  - A: It waits for the end, at most `--timeout-ms` (default 5000). It prints the first answer and the final operation record. Exit 1 when the operation ends `failed` or `cancelled`, or when the time is up. Each `--before` step is waited for in the same way, except the last one before `wait_for_presentation_operation`.
-  - B: It prints the plugin's first answer and decides the exit code from it. A later failure is not noticed, and `get_presentation_state` after `--before` may show the old state.
-  - C: As A, plus an option `--hold-ms <n>` that keeps the editor open with the result showing before the reset. Without it, the window closes at once and a person exploring by hand sees only a flash.
-- **Q5. May `entry.panels` name a panel on a page that is not the segment's start page?** The plugin refuses a change on a hidden element. FR-026 speaks only of "the action's element", so the case is open.
-  - A: No. The validator refuses it as `element_unavailable`, judged after `entry.pageId`. The author expands that panel on camera after selecting its page.
-  - B: Yes. The engine visits the page off camera, sets the panel, and selects the start page last, in the order a restore already uses (FR-048). A later `select_page` then shows the panel already open.
-- **Q6. How does a snapshot tell "the plugin has no Presentation API" from "made before this phase"?** FR-018 leaves the member `presentation` out in both cases. The hint "run `metadata` again" helps only in the second. An OFF build and an ON build of the same plugin have the same name and version, so taking the wrong bundle is an easy mistake.
-  - A: The snapshot stays as written. `metadata` and `export-pack` print one line when there is no schema, and the hint of `presentation_unavailable` names both causes: an old snapshot, or a plugin build without the API.
-  - B: The snapshot stores the negative answer: `presentation: {supported: false, reason}`. Every message can then name the exact cause. A snapshot of a plugin without the API is no longer equal to today's, so SC-009 changes.
-  - C: Nothing is printed and the hint stays. A user with an OFF build runs `metadata` again and gets the same refusal.
-- **Q7. Does the run configuration's `retries` (0 to 3, default 1) limit every second attempt of FR-050?** The first row says "inside the configured `retries`"; the rows for `editor_unavailable` and `schema_revision_mismatch` say only "one more attempt".
-  - A: Yes, one shared budget. Every further attempt counts against `retries`, whatever the cause, and each presentation error gets at most one more attempt even when `retries` is 2 or 3. With `retries: 0` nothing is repeated.
-  - B: `retries` limits the failed actions only. The attempt after `editor_unavailable` or `schema_revision_mismatch` is always made once and does not count, so it happens even with `retries: 0`.
-  - C: One shared budget without the limit of one per error. With `retries: 3` a failing action is recorded up to four times.
-- **Q8. What happens to a take when the plugin reports a presentation change that no operation caused?** Example: someone clicks another tab during a recording. The plugin reports it without an operation identifier. As written, the take fails only if a later must-complete check disagrees; otherwise the wrong picture is kept without a word. The end of a timed highlight is also reported this way and is expected.
-  - A: Kept as written: no message. The user has to notice it in the video.
-  - B: The take is kept with a warning in the run report that names the element and the time. Expected ends of timed highlights give none.
-  - C: The attempt fails and is repeated once within `retries`. No unexpected picture is ever used, but one stray click costs a recording.
