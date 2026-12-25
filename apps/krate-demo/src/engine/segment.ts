@@ -8,6 +8,7 @@ import * as path from 'node:path';
 
 import { CaptureRefusal, CaptureTakeFailed } from '../capture/errors.ts';
 import type { CaptureController } from '../capture/index.ts';
+import { readCaptureRecord } from '../capture/record.ts';
 import type { CaptureRecord, TakeContent, TakeRequest, TakeStarted } from '../capture/types.ts';
 import { HostAdapterError } from '../host/errors.ts';
 import type { HostAdapter } from '../host/index.ts';
@@ -182,6 +183,13 @@ class StopRequested extends Error {
   }
 }
 
+/** The capture ended the take itself: thrown at the take poll's next look, replaced by the take's record (`#runTake`). */
+class CaptureEnded extends Error {
+  constructor() {
+    super('the capture ended the take');
+  }
+}
+
 /** `openSession` refused before a spawn: a run-ending precondition (FR-044). */
 class SessionRefused extends Error {
   readonly failure: SegmentFailure;
@@ -351,13 +359,15 @@ class Attempt {
   #uploads: UploadEntry[] = [];
   #uploaded = new Set<number>();
   #pieceStarted = new Map<number, string>();
+  /** The wall time the take poll first saw the loop at or past each uploaded action's end (FR-031). */
+  #endedSeen = new Map<string, string>();
   #transitionNumbers = new Map<number, string>();
   #editorOpen = false;
   #captureStarted = false;
   #finished = false;
   #take: TakeStarted | null = null;
   #takeStartedAt = '';
-  #takeFinishedSent = false;
+  #takeFinishedAt: string | null = null;
   #takeCompleted = false;
   #record: CaptureRecord | null = null;
   #lastLoop = -1;
@@ -369,6 +379,8 @@ class Attempt {
   #cleanup: CleanupRecord = emptyCleanupRecord();
   #failure: SegmentFailure | null = null;
   #findingValue: unknown;
+  /** The PD18 hook fired in this attempt: it stops even when `continue` came before its next check (FR-075). */
+  #interrupted = false;
   #stopped: 'aborted' | 'paused' | null = null;
   #hostFailed = false;
   #abortSession = false;
@@ -414,7 +426,7 @@ class Attempt {
       await this.#checkFiles();
     }
     if (this.#failure === null) {
-      if (this.#ctx.control.stopRequested()) this.#stop();
+      if (this.#stopRequested()) this.#stop();
       else await this.#promote();
     }
     if (this.#failure !== null) await this.#runCleanup();
@@ -441,6 +453,7 @@ class Attempt {
     ctx.journal.emit({ type: 'segment_started', segmentId: this.#seg.id, segmentIndex: this.#seg.index,
       attemptId: this.#attemptId, attempt: this.#attempt });
     ctx.control.onAbortOrPause = () => {
+      this.#interrupted = true;
       this.#early ??= fireClearAndPanic(this.#session.host, ctx.deps.clock);
       if (this.#captureStarted && !this.#finished) {
         // The take ends now (FR-050); the cleanup's own capture.abort then returns the same record.
@@ -465,25 +478,38 @@ class Attempt {
     this.#checkStop();
     this.#ctx.journal.emit({ type: 'entry_applied', segmentId: this.#seg.id, attemptId: this.#attemptId,
       entryStateSha256: entryHash, baselineSha256: this.#session.baselineSha256 });
-    this.#starts = await resolveStartValues(host, this.#seg, async () => {
-      await this.#resetAndVerify();
-      const again = await this.#applyEntry();
-      if (again !== entryHash) {
-        throw new AttemptFailed({ category: 'entry_state_failed', path: this.#segPath,
-          message: `the entry state hash ${again} after the run-time reads differs from the attempt's ${entryHash}` });
-      }
-    });
+    this.#starts = await this.#entryStep('the run-time start reads were refused', () =>
+      resolveStartValues(host, this.#seg, async () => {
+        await this.#resetAndVerify();
+        const again = await this.#applyEntry();
+        if (again !== entryHash) {
+          throw new AttemptFailed({ category: 'entry_state_failed', path: this.#segPath,
+            message: `the entry state hash ${again} after the run-time reads differs from the attempt's ${entryHash}` });
+        }
+      }));
     this.#checkStop();
     this.#pieces = cutPieces(this.#seg, this.#starts.starts, this.#rate);
     this.#uploads = this.#pieces.map((p) => ({ index: p.index, actionPaths: [...p.actionPaths], baseMs: p.baseMs,
       atSample: p.baseSamples, result: 'not_sent' }));
   }
 
+  /** FR-019, FR-039: a host refusal while the entry state is reached is `entry_state_failed`; a host end stays one. */
+  async #entryStep<T>(what: string, work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      if (!(error instanceof HostAdapterError) || isHostEnd(error)) throw error;
+      throw new AttemptFailed({ category: 'entry_state_failed', path: this.#segPath, message: `${what}: ${messageOf(error)}` });
+    }
+  }
+
   /** FR-019: the reset, verified against the session's baseline. */
   async #resetAndVerify(): Promise<void> {
     const { host } = this.#session;
-    await host.resetToKnownState();
-    const hash = stateSha256(await host.captureState());
+    const hash = await this.#entryStep('the reset to the session baseline was refused', async () => {
+      await host.resetToKnownState();
+      return stateSha256(await host.captureState());
+    });
     if (hash !== this.#session.baselineSha256) {
       throw new AttemptFailed({ category: 'entry_state_failed', path: this.#segPath,
         message: `the reset state hash ${hash} differs from the session baseline ${this.#session.baselineSha256}` });
@@ -512,7 +538,7 @@ class Attempt {
           message: `the entry parameter ${p.parameterId} = ${String(p.value)} was refused: ${messageOf(error)}` }, p);
       }
     }
-    this.#entryState = await host.captureState();
+    this.#entryState = await this.#entryStep('the entry state could not be captured', () => host.captureState());
     return stateSha256(this.#entryState);
   }
 
@@ -546,8 +572,16 @@ class Attempt {
       contentStartSample: started.contentStartSample, sampleRate: started.sampleRate, blockSize: started.blockSize });
     this.#checkStop();
 
-    await this.#upload(0);
-    await this.#poll();
+    try {
+      await this.#upload(0);
+      await this.#poll();
+    } catch (error) {
+      // FR-045: when the capture ended the take, its record names the failure, whatever the engine ran into after it.
+      if (!(error instanceof StopRequested) && !isHostEnd(error) && ctx.capture.status().state === 'failed') {
+        throw new CaptureTakeFailed(await ctx.capture.abort('the capture ended the take'));
+      }
+      throw error;
+    }
     await this.#finishTake();
   }
 
@@ -612,6 +646,8 @@ class Attempt {
       const loop = Number(stats.samples);
       this.#lastLoop = loop;
       this.#checkStop();
+      if (ctx.capture.status().state === 'failed') throw new CaptureEnded();
+      this.#observeEnds(cs, loop);
       if (pending !== null) {
         const p: Pending = pending;
         if (p.settled !== null) {
@@ -678,6 +714,16 @@ class Attempt {
       }
       if (pending === null && next >= lives.length && loop >= end) return;
       await sleep(ctx, POLL_MS);
+    }
+  }
+
+  /** FR-031: the wall time of each uploaded action whose end the loop has reached since the last poll. */
+  #observeEnds(contentStartSample: number, loop: number): void {
+    const now = wallNow(this.#ctx);
+    for (const a of this.#actions) {
+      const k = this.#pieceOf(a);
+      if (k === null || !this.#uploaded.has(k) || this.#endedSeen.has(a.path)) continue;
+      if (loop >= contentStartSample + this.#endSampleOf(a)) this.#endedSeen.set(a.path, now);
     }
   }
 
@@ -889,7 +935,7 @@ class Attempt {
     if (category === null) {
       this.#abortSession = true;
       this.#failure = { category: 'engine_defect', path: this.#segPath, message: 'a failed take named no category' };
-    } else if (category === 'aborted' && this.#ctx.control.stopRequested()) {
+    } else if (category === 'aborted' && this.#stopRequested()) {
       this.#stop();
     } else if (category === 'host_failed') {
       await this.#hostEnded();
@@ -918,8 +964,13 @@ class Attempt {
     return control.state === 'abort_requested' ? `abort: ${control.abortReason ?? 'requested'}` : 'pause requested';
   }
 
+  /** An abort or a pause was requested, now or earlier in this attempt (a `continue` does not undo the ended take). */
+  #stopRequested(): boolean {
+    return this.#interrupted || this.#ctx.control.stopRequested();
+  }
+
   #checkStop(): void {
-    if (this.#ctx.control.stopRequested()) throw new StopRequested();
+    if (this.#stopRequested()) throw new StopRequested();
   }
 
   /** FR-042 steps 1 to 6 (cleanup.ts), then the session aborted for an engine defect or an editor that never opened. */
@@ -943,10 +994,14 @@ class Attempt {
     }
     if (this.#captureStarted && this.#record === null) {
       try {
-        this.#takeRecord(JSON.parse(Buffer.from(await ctx.deps.fs.readFile(this.#paths.record)).toString('utf8')) as
-          CaptureRecord);
-      } catch {
-        // No record was written (the take never got that far): the log's `capture` stays null.
+        this.#takeRecord(readCaptureRecord(this.#paths.record));
+      } catch (error) {
+        // ENOENT: no record was written (the take never got that far), the log's `capture` stays null. Any other refusal
+        // (another schemaVersion, a record that fails its schema) is named in the attempt's failure.
+        if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT') && this.#failure !== null) {
+          this.#failure = { ...this.#failure, message: `${this.#failure.message}; the capture record was refused: ` +
+            messageOf(error) };
+        }
       }
     }
   }
@@ -956,8 +1011,8 @@ class Attempt {
     if (this.#record !== null) return;
     this.#record = record;
     for (const w of record.warnings) this.#warn(w.name, w.message);
-    if (this.#take !== null && !this.#takeFinishedSent) {
-      this.#takeFinishedSent = true;
+    if (this.#take !== null && this.#takeFinishedAt === null) {
+      this.#takeFinishedAt = wallNow(this.#ctx);
       this.#ctx.journal.emit({ type: 'take_finished', attemptId: this.#attemptId, outcome: record.outcome,
         category: record.category });
     }
@@ -1073,7 +1128,8 @@ class Attempt {
     return this.#take.contentStartSample + this.#sampleOf(a.atMs) <= this.#lastLoop ? 'ok' : 'not_run';
   }
 
-  #actionRecord(a: ResolvedAction, confirmed: ReadonlySet<string>, endedAt: string): ActionRecord {
+  /** `appliedAt`: per transition form, when the `schedule.applied` that completed it was observed. */
+  #actionRecord(a: ResolvedAction, appliedAt: ReadonlyMap<string, string>, endedAt: string): ActionRecord {
     const cs = this.#take?.contentStartSample ?? null;
     const absolute = (sample: number): number | null => (cs === null ? null : cs + sample);
     const sample = this.#sampleOf(a.atMs);
@@ -1084,10 +1140,12 @@ class Attempt {
     const started = status === 'not_run' ? null
       : { wallTime: startWall, sample: live?.started?.sample ?? sample, absoluteSample: absolute(live?.started?.sample ?? sample) };
     const endSample = this.#endSampleOf(a);
+    const endWall = status === 'not_run' ? endedAt
+      : live?.ended?.wallTime ?? appliedAt.get(a.path) ?? this.#endedSeen.get(a.path) ?? this.#takeFinishedAt ?? endedAt;
     const out: { -readonly [K in keyof ActionRecord]: ActionRecord[K] } = {
       path: a.path, type: a.type, timingClass: a.timingClass ?? 'fixed', // a wait has no class (TIMING_CLASS): 'fixed'
       cursorMs: a.atMs, sample, absoluteSample: absolute(sample), status, started,
-      ended: { wallTime: live?.ended?.wallTime ?? endedAt, sample: endSample, absoluteSample: absolute(endSample) },
+      ended: { wallTime: endWall, sample: endSample, absoluteSample: absolute(endSample) },
     };
     const ti = this.#seg.transitions.findLastIndex((t) => t.path === a.path);
     const t = this.#seg.transitions[ti];
@@ -1095,7 +1153,7 @@ class Attempt {
       const before = this.#starts?.before.get(ti);
       if (before !== undefined) out.before = { value: before.value, valueString: before.valueString, source: before.source };
       const readback = this.#readbacks.get(a.path);
-      out.after = { value: restingValue(t), valueString: null, source: 'scheduled', confirmed: confirmed.has(a.path),
+      out.after = { value: restingValue(t), valueString: null, source: 'scheduled', confirmed: appliedAt.has(a.path),
         ...(readback === undefined ? {} : { readback: { value: readback.value, valueString: readback.valueString,
           source: 'read_after_take' as const } }) };
     }
@@ -1114,13 +1172,13 @@ class Attempt {
     const ctx = this.#ctx;
     const seen = this.#seen();
     const window = seen.slice(this.#eventsFrom);
-    const confirmed = new Set<string>();
+    const appliedAt = new Map<string, string>();
     let wavStartSample: number | null = null;
-    for (const { event } of window) {
+    for (const { event, wallTime } of window) {
       if (event.method === 'schedule.applied') {
         for (const n of event.params.completedTransitions) {
           const p = this.#transitionNumbers.get(n);
-          if (p !== undefined) confirmed.add(p);
+          if (p !== undefined) appliedAt.set(p, wallTime);
         }
       } else if (event.method === 'host.log' && event.params.event === 'start') {
         wavStartSample = Number(event.params.fields.startSample);
@@ -1159,7 +1217,7 @@ class Attempt {
       uploads: this.#uploads,
       take: take === null ? null : { takeId: take.takeId, contentStartSample: take.contentStartSample, wavStartSample,
         sampleRate: take.sampleRate, blockSize: take.blockSize, startedAt: this.#takeStartedAt },
-      actions: this.#actions.map((a) => this.#actionRecord(a, confirmed, endedAt)),
+      actions: this.#actions.map((a) => this.#actionRecord(a, appliedAt, endedAt)),
       hostSessionNumber: this.#session.number,
       runRecordPath: relativeTo(ctx, ctx.journal.recordPath),
       hostEvents,

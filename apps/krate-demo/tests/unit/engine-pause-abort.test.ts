@@ -24,7 +24,7 @@ import { driveEngine, settleEngine, useEngineHarness } from '../helpers/engine-r
 import { fakeEngineHost } from '../helpers/fake-engine-host.ts';
 import type { FakeEngineHost } from '../helpers/fake-engine-host.ts';
 import { scriptedCapture } from '../helpers/scripted-capture.ts';
-import type { ScriptedCapture } from '../helpers/scripted-capture.ts';
+import type { CaptureScript, ScriptedCapture } from '../helpers/scripted-capture.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
 
 const temp = useTempDir('krate-demo-p10-pause-abort-');
@@ -91,11 +91,12 @@ function timed(host: HostAdapter, log: Timed[]): HostAdapter {
   });
 }
 
-async function rig(demo: unknown = TWO, runConfiguration: unknown = RUN_CONFIGURATION): Promise<Rig> {
+async function rig(demo: unknown = TWO, runConfiguration: unknown = RUN_CONFIGURATION, script: CaptureScript = {}):
+  Promise<Rig> {
   const project = await buildEngineProject(temp.path, { demo, runConfiguration });
   const host = fakeEngineHost({ clock: systemClock });
   hosts.push(host);
-  const capture = scriptedCapture({}, { clock: systemClock });
+  const capture = scriptedCapture(script, { clock: systemClock });
   const captureStates: Rig['captureStates'] = [];
   capture.onEvent((e: CaptureEvent) => {
     if (e.type === 'state') captureStates.push({ state: e.state, atMs: e.atMs });
@@ -308,6 +309,32 @@ describe('SC-020: pause', () => {
     expectNothingLater(r, mark, beforeContinue);
     expect(r.host.sessions.every((s) => s.soundingNotes().length === 0)).toBe(true);
   });
+
+  it.each([
+    ['mid-take', 'recording', {}],
+    ['while the take is starting', 'starting', { attempts: [{ startDelayMs: 1000 }] }],
+  ] as const)('pause and continue back to back %s: the attempt is paused and the segment runs again (retries 0)',
+    async (_name, state, script) => {
+      const r = await rig(TWO, { ...RUN_CONFIGURATION, retries: 0 }, script);
+      let sent = false;
+      const result = ran(await run(r, () => {
+        if (sent || r.capture.status().state !== state) return;
+        sent = true;
+        r.engine.pause();
+        r.engine.continue();
+      }));
+      expect(sent).toBe(true);
+      expect(result.exitCode).toBe(0);
+      expect(result.record.state).toBe('completed');
+      const attempts = result.record.segments[0]?.attempts ?? [];
+      expect(attempts.map((a) => a.outcome)).toEqual(['paused', 'completed']);
+      expect(attempts.map((a) => a.countsAsRetry)).toEqual([false, false]);
+      expect(r.events.filter((e) => e.type === 'paused' || e.type === 'continued' || e.type === 'retry_scheduled')
+        .map((e) => e.type)).toEqual(['paused', 'continued']);
+      const paused = attemptLog(r, result.record, 0, 0);
+      expect(paused.outcome).toBe('aborted');
+      for (const step of CLEANUP_STEPS) expect(paused.cleanup[step].result, step).toBe('ok');
+    });
 
   it('pause between segments', async () => {
     const r = await rig();

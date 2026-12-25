@@ -19,8 +19,13 @@ import type { Clock } from '../../src/host/clock.ts';
 
 /** How one take (one `start` call) goes. */
 export interface AttemptScript {
-  /** The take fails: `start` rejects `CaptureTakeFailed`, or `finish` resolves a failed record (default: completed). */
-  readonly fail?: { readonly at: 'start' | 'finish'; readonly category: FailureCategory };
+  /**
+   * The take fails: `start` rejects `CaptureTakeFailed`, or `finish` resolves a failed record (default: completed).
+   * `recording`: the take ends by itself `afterMs` (default 1000) after `start` resolved, as the real controller's
+   * `#fail` does: the state is `failed`, the loop stopped, nothing thrown; `finish` or `abort` returns the record.
+   */
+  readonly fail?: { readonly at: 'start' | 'recording' | 'finish'; readonly category: FailureCategory;
+    readonly afterMs?: number };
   /** `start` settles no earlier than this many clock milliseconds after the call (default 0). */
   readonly startDelayMs?: number;
   /** Runs inside `start`, just before it resolves (or rejects with a scripted start failure). */
@@ -98,6 +103,8 @@ interface Take {
   contentStart: number | null;
   /** Set when the take ended; `finish` and `abort` after it return this. */
   completion: Promise<CaptureRecord> | null;
+  /** Set when the take ended by itself mid-recording: the loop stop it started. */
+  ownEnd: Promise<void> | null;
   /** Wakes a `start` waiting out `startDelayMs` when an abort ends the take. */
   wake: (() => void) | null;
 }
@@ -212,6 +219,13 @@ export function scriptedCapture(script: CaptureScript, options: { readonly clock
     t.contentStart = loop + Math.round((CONTENT_LEAD_MS * t.sampleRate) / 1000);
     setState(t, 'recording');
     await t.script.onStart?.(r);
+    if (fail?.at === 'recording') {
+      clock.setTimeout(() => {
+        if (t.completion !== null || t.state !== 'recording') return;
+        t.ownEnd = stopLoop(t);
+        setState(t, 'failed');
+      }, fail.afterMs ?? 1000);
+    }
     return { takeId: r.takeId, contentStartSample: t.contentStart, sampleRate: t.sampleRate,
       blockSize: effective.blockSize };
   };
@@ -233,6 +247,13 @@ export function scriptedCapture(script: CaptureScript, options: { readonly clock
     return end(t, null, { at, category: 'aborted', message: `aborted: ${reason}` }, at === 'recording' && hadLoop);
   };
 
+  /** The record of a take that ended by itself (`fail.at: 'recording'`), whoever asks for it. */
+  const ownEndRecord = async (t: Take, ended: Promise<void>): Promise<CaptureRecord> => {
+    await ended;
+    const category = t.script.fail?.category ?? 'recorder_exited';
+    return end(t, null, { at: 'recording', category, message: `scripted recording failure: ${category}` }, false);
+  };
+
   const status = (): CaptureStatus => ({ state: (current ?? last)?.state ?? 'idle', frames: 0, dropFrames: 0,
     dupFrames: 0, errors: [] });
 
@@ -251,7 +272,7 @@ export function scriptedCapture(script: CaptureScript, options: { readonly clock
           `${current.state}); one take at a time`, { takeId: current.request.takeId });
       }
       const t: Take = { request: take, script: script.attempts?.[attempts] ?? {}, state: 'idle', loopRunning: false,
-        sampleRate: 0, contentStart: null, completion: null, wake: null };
+        sampleRate: 0, contentStart: null, completion: null, ownEnd: null, wake: null };
       attempts += 1;
       current = t;
       last = t;
@@ -263,6 +284,10 @@ export function scriptedCapture(script: CaptureScript, options: { readonly clock
       const t = current;
       if (t === null) throw new CaptureRefusal('no_take', 'no take is in progress');
       if (t.completion !== null) return t.completion;
+      if (t.ownEnd !== null) {
+        t.completion = ownEndRecord(t, t.ownEnd);
+        return t.completion;
+      }
       if (t.state !== 'recording') {
         throw new CaptureRefusal('take_in_progress', `take ${t.request.takeId} has not started (state ${t.state}): ` +
           'finish follows the resolution of start', { takeId: t.request.takeId });
@@ -275,7 +300,7 @@ export function scriptedCapture(script: CaptureScript, options: { readonly clock
       const t = current;
       if (t === null) throw new CaptureRefusal('no_take', `no take is in progress: abort (${reason}) has nothing to end`);
       if (t.completion !== null) return t.completion;
-      t.completion = abortTake(t, reason);
+      t.completion = t.ownEnd === null ? abortTake(t, reason) : ownEndRecord(t, t.ownEnd);
       t.wake?.();
       return t.completion;
     },

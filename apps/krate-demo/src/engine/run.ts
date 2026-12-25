@@ -18,6 +18,7 @@ import type { ValidatedDemo, ValidationContext } from '../validator/gate.ts';
 import type { ValidationReport } from '../validator/report.ts';
 import { runExitCode } from './categories.ts';
 import type { PreconditionReason, RunCategory, Warning } from './categories.ts';
+import { cleanupAttempt } from './cleanup.ts';
 import { compiledFrom } from './compile.ts';
 import type { CompiledDemo, CompiledSegment } from './compile.ts';
 import type { RunControl } from './control.ts';
@@ -510,9 +511,21 @@ async function abortLiveSessions(ctx: RunContext | null, reason: string): Promis
   }
 }
 
-/** Step 15: `shutdown()` on every session (a live one panics and stops; an ended one returns its outcome). */
+/**
+ * Step 15: FR-042's cleanup on each live session, its steps recorded in the session's run record entry, then
+ * `shutdown()` on every session (an ended one returns its outcome). A failed step aborts the session (cleanup.ts).
+ */
 async function endSessions(run: LockedRun, ctx: RunContext | null): Promise<void> {
-  for (const s of ctx?.sessions ?? []) {
+  if (ctx === null) return;
+  for (const s of ctx.sessions) {
+    if (!s.ended) {
+      const { record: cleanup } = await cleanupAttempt(ctx, s, { captureStarted: false, editorOpen: false,
+        hostFailed: false }, null, 'end of the run');
+      await run.journal.update((d) => {
+        const entry = d.hostSessions.find((h) => h.number === s.number);
+        if (entry !== undefined) entry.cleanup = { ...cleanup };
+      });
+    }
     s.ended = true;
     let record;
     try {
@@ -527,7 +540,7 @@ async function endSessions(run: LockedRun, ctx: RunContext | null): Promise<void
       entry.record = structuredClone(record) as RunRecordDraft['hostSessions'][number]['record'];
     });
   }
-  if (ctx !== null) ctx.session = null;
+  ctx.session = null;
 }
 
 /** Step 16 (FR-048, FR-062): the final state by precedence 5, 6, 1, 4, 0 (DS6), `run_ended`, the result. */

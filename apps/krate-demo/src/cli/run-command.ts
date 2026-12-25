@@ -295,13 +295,16 @@ export function renderRunReport(record: RunRecord): string {
 }
 
 /**
- * FR-063: one stderr line per segment-level event (a segment started, ended or is retried; the run paused or
- * continued), null for the run-level and the within-take events, which the run event log keeps.
+ * FR-063: one stderr line per segment-level event of DS10 (a segment started, its entry applied, or ended) and per
+ * control event (a retry, a pause, a continue), null for the run-level and the within-take events, which the run event
+ * log keeps.
  */
 export function progressLine(event: RunEvent): string | null {
   switch (event.type) {
     case 'segment_started':
       return `krate-demo run: segment ${event.segmentId} started, attempt ${String(event.attempt)}\n`;
+    case 'entry_applied':
+      return `krate-demo run: segment ${event.segmentId} entry applied\n`;
     case 'segment_ended':
       return `krate-demo run: segment ${event.segmentId} ${event.outcome}${categorySuffix(event.category, event.reason)}\n`;
     case 'retry_scheduled':

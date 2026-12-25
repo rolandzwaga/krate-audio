@@ -242,7 +242,7 @@ const PROGRESS: readonly (readonly [RunEvent, string | null])[] = [
   [{ schemaVersion: 1, seq: 3, type: 'segment_started', at: AT, runId: RUN_ID, segmentId: 'detail', segmentIndex: 1,
     attemptId: ATTEMPT, attempt: 1 }, 'krate-demo run: segment detail started, attempt 1\n'],
   [{ schemaVersion: 1, seq: 4, type: 'entry_applied', at: AT, runId: RUN_ID, segmentId: 'detail', attemptId: ATTEMPT,
-    entryStateSha256: SHA_DEMO, baselineSha256: SHA_CFG }, null],
+    entryStateSha256: SHA_DEMO, baselineSha256: SHA_CFG }, 'krate-demo run: segment detail entry applied\n'],
   [{ schemaVersion: 1, seq: 5, type: 'take_started', at: AT, runId: RUN_ID, attemptId: ATTEMPT, takeId: 'take-1',
     contentStartSample: 96000, sampleRate: 48000, blockSize: 256 }, null],
   [{ schemaVersion: 1, seq: 6, type: 'action_started', at: AT, runId: RUN_ID, attemptId: ATTEMPT,

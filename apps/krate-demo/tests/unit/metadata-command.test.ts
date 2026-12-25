@@ -262,6 +262,35 @@ describe('metadataCommand (FR-051, FR-055, SC-008, SC-009, SC-015, SC-016)', () 
     return lines.slice(counts + 1, work);
   }
 
+  it("the project's run-configuration.json seeds both host sessions (Phase 10 FR-011); an invalid one refuses", async () => {
+    const s = await setup();
+    const file = path.join(s.projectDir, 'run-configuration.json');
+    const configuration = { schemaVersion: 1, process: { sampleRate: 48000, blockSize: 256, channels: 'stereo' },
+      capture: { videoSize: { width: 1280, height: 720 } },
+      seeds: [{ relativePath: 'settings/editor.json', content: '{"lastOpened":0}' }] };
+    writeJsonFile(file, configuration);
+    const seeded = await run(s);
+    expect(seeded.stderr).toBe('');
+    expect(seeded.code).toBe(0);
+    for (const session of ['dump', 'sampling']) {
+      const record = JSON.parse(fs.readFileSync(path.join(seeded.workDir ?? '', session, 'host-session.json'), 'utf8')) as
+        { seeds: { relativePath: string; sha256Before: string; sha256After: string }[] };
+      expect(record.seeds.map((x) => x.relativePath), session).toEqual(['settings/editor.json']);
+      expect(record.seeds[0]?.sha256After).toBe(record.seeds[0]?.sha256Before);
+    }
+
+    writeJsonFile(file, { ...configuration, schemaVersion: 2 });
+    const before = projectState(s);
+    const hosts = fakeHosts();
+    const { io, out, err } = capture(s);
+    const refused = finish(await metadataCommand(argsOf(s), io, { launcher: hosts.launcher, clock: systemClock }), out, err);
+    expect(refused.code).toBe(1);
+    expect(refused.stderr).toContain('run-configuration.json');
+    expect(refused.stderr).toContain('schemaVersion 2, this build reads 1');
+    expect(hosts.count()).toBe(0);
+    expect(projectState(s)).toEqual(before);
+  });
+
   it('success exits 0, records plugin-build then plugin-metadata, prints counts and the work directory', async () => {
     const s = await setup();
     const writes: { file: string; data: string }[] = [];

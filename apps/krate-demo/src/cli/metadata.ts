@@ -11,6 +11,7 @@ import * as path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { lockHeldLine, readLockState } from '../engine/jobs.ts';
+import { readRunConfiguration } from '../engine/run-configuration.ts';
 import type { Clock } from '../host/clock.ts';
 import { HostAdapterError } from '../host/index.ts';
 import type { HostLauncher } from '../host/launcher.ts';
@@ -141,6 +142,13 @@ export async function metadataCommand(args: readonly string[], io: CliIo, deps?:
       return 6;
     }
     const pm = await openProject(dir, { env: io.env });
+    // Phase 10 FR-011: a project that has its run configuration already gets its seeds in these host sessions too.
+    const cfg = await readRunConfiguration(dir);
+    if (!cfg.ok && cfg.reason !== 'missing') {
+      const at = cfg.pointer === undefined ? '' : `${cfg.pointer === '' ? '/' : cfg.pointer}: `;
+      throw new ProjectError('E_RUN_CONFIGURATION', `${cfg.path}: ${at}${cfg.message}`, cfg.path);
+    }
+    const seeds = cfg.ok ? cfg.configuration.seeds : undefined;
     // FR-051: always a fresh directory under the OS temp directory, kept as the evidence of the host sessions.
     workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'krate-demo-metadata-'));
     for (const session of ['dump', 'sampling']) fs.mkdirSync(path.join(workDir, session));
@@ -152,6 +160,7 @@ export async function metadataCommand(args: readonly string[], io: CliIo, deps?:
       sidecarPath: path.resolve(io.cwd, parsed.sidecar),
       patternDir: DEFAULT_PATTERN_DIR,
       workDir,
+      ...(seeds === undefined ? {} : { seeds }),
       env: io.env,
       ...deps,
     });

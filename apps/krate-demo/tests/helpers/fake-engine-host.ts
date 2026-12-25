@@ -76,6 +76,8 @@ export interface FakeEngineHostOptions {
   readonly editorOpenError?: PerSession<boolean>;
   /** `editor.close` is refused `editor_unavailable` (-32018). */
   readonly editorCloseError?: PerSession<boolean>;
+  /** `editor.close` is never answered and the heartbeats stop: outcome `hung`. */
+  readonly editorCloseHang?: PerSession<boolean>;
   /** A token per spawned session folded into its post-load state: two tokens give two baseline hashes. */
   readonly baselineBySession?: readonly string[];
   /** Transition numbers `schedule.applied` never lists in `completedTransitions` (default: none withheld). */
@@ -376,6 +378,12 @@ class EngineSession implements FakeEngineSession {
         this.core.replyError(id, -32018, 'editor_unavailable');
         return 'none';
       case 'editor.close':
+        if (forSession(options.editorCloseHang, this.index) === true) {
+          this.hung = true;
+          this.#clearTimers();
+          this.core.stopHeartbeats();
+          return 'none';
+        }
         if (forSession(options.editorCloseError, this.index) !== true) return 'auto';
         this.core.replyError(id, -32018, 'editor_unavailable');
         return 'none';

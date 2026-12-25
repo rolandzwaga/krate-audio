@@ -7,19 +7,25 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { createCaptureController } from '../../src/capture/controller.ts';
 import { CaptureRefusal } from '../../src/capture/errors.ts';
 import type { CaptureController } from '../../src/capture/index.ts';
 import type { FailureCategory } from '../../src/capture/types.ts';
 import { runExitCode } from '../../src/engine/categories.ts';
+import type { CleanupStepName } from '../../src/engine/cleanup.ts';
 import type { ExecutionLog } from '../../src/engine/execution-log.ts';
-import { readRunRecord } from '../../src/engine/jobs.ts';
+import { attemptIdOf, readRunRecord } from '../../src/engine/jobs.ts';
 import type { RunRecord } from '../../src/engine/jobs.ts';
 import { runSegmentWithRetries } from '../../src/engine/segment.ts';
 import type { SegmentRunResult } from '../../src/engine/segment.ts';
+import { systemClock } from '../../src/host/clock.ts';
+import { HostAdapterError } from '../../src/host/errors.ts';
 import type { HostAdapter } from '../../src/host/index.ts';
-import { driveEngine, makeRunContext, prepareTestRun, useEngineHarness } from '../helpers/engine-run-context.ts';
+import { TEST_RUN_ID, driveEngine, makeRunContext, prepareTestRun, useEngineHarness } from '../helpers/engine-run-context.ts';
 import type { RunContextOverrides, TestRunContext } from '../helpers/engine-run-context.ts';
+import { fakeFrameSource, fakeMediaProbe, fakeToolRunner } from '../helpers/fake-capture-tools.ts';
 import type { FakeEngineSession } from '../helpers/fake-engine-host.ts';
+import { fakeRecorderLauncher } from '../helpers/fake-recorder.ts';
 import { useTempDir } from '../helpers/temp-dir.ts';
 
 const temp = useTempDir('krate-demo-p10-failures-');
@@ -312,6 +318,80 @@ describe('retry classes (SC-012)', () => {
   });
 });
 
+// ---- FR-042, FR-045: the capture ends the take by itself --------------------------------------------------------------
+
+const CLEANUP_STEPS: readonly CleanupStepName[] = ['scheduleCleared', 'notesReleased', 'captureStopped',
+  'processStopped', 'editorClosed', 'stateReset'];
+
+function expectCleanupOk(log: ExecutionLog): void {
+  for (const step of CLEANUP_STEPS) {
+    expect(log.cleanup[step].result, step).toBe('ok');
+    expect(log.cleanup[step].at, step).not.toBeNull();
+  }
+}
+
+describe('a take the capture ends mid-recording (FR-042, FR-045)', () => {
+  it('real controller: the recorder exits mid-take in every attempt: capture_failed(recorder_exited), one retry',
+    async () => {
+      const RETRIES = 1;
+      const recorders = fakeRecorderLauncher(systemClock, { firstReportAtMs: 50, reportEveryMs: 50, framesPerReport: 3,
+        exitAtMs: 4000 });
+      const client = { x: 8, y: 31, w: 960, h: 600 };
+      const rc = await context({
+        cfg: { retries: RETRIES, capture: { videoSize: { width: client.w, height: client.h } } },
+        wrapCapture: () => createCaptureController({ launchRecorder: recorders.launcher, clock: systemClock,
+          token: () => 0x5eed1234,
+          runTool: fakeToolRunner({ windows: Object.fromEntries([1, 2].map((n) =>
+            [`Krate Demo ${attemptIdOf(TEST_RUN_ID, THE_MASS, n)}`, { found: true as const, client }])) }).run,
+          mediaProbe: fakeMediaProbe(() => ({ facts: 'fail', timesMs: [] })).seam,
+          frameSource: fakeFrameSource({ frames: () => [] }).seam }),
+      });
+      const toolsDir = path.join(temp.path, 'tools');
+      fs.mkdirSync(toolsDir);
+      for (const tool of ['ffmpeg.exe', 'ffprobe.exe']) fs.writeFileSync(path.join(toolsDir, tool), 'not a real tool');
+      const env = { ...rc.ctx.request.env, KRATE_DEMO_FFMPEG: toolsDir };
+      const real: TestRunContext = { ...rc, ctx: { ...rc.ctx, request: { ...rc.ctx.request, env } } };
+      const result = await runSegment(real, THE_MASS);
+      expect(result.attempts.map((a) => a.failure)).toEqual(Array.from({ length: RETRIES + 1 }, () =>
+        expect.objectContaining({ category: 'capture_failed', reason: 'recorder_exited' }) as unknown));
+      expect(result.outcome).toBe('failed');
+      expect(attemptDirs(rc, 'the_mass')).toHaveLength(RETRIES + 1);
+      expect(rc.events.filter((e) => e.type === 'retry_scheduled')).toEqual([
+        expect.objectContaining({ category: 'capture_failed', reason: 'recorder_exited', nextAttempt: 2 })]);
+      expect(recorders.recorders).toHaveLength(RETRIES + 1);
+      for (const k of result.attempts.keys()) {
+        expect(logOf(result, k).capture).toMatchObject({ outcome: 'failed', category: 'recorder_exited' });
+        expectCleanupOk(logOf(result, k));
+      }
+      expect(IN_PROGRESS).not.toContain(real.ctx.capture.status().state);
+      await expectInvariant(real, 1);
+      expect(exitOf([result])).toBe(4);
+    });
+
+  it('the ended take is seen at the next poll, not at the segment end, and the retry completes', async () => {
+    const rc = await context({ capture: { attempts: [{ fail: { at: 'recording', category: 'recorder_exited',
+      afterMs: 2000 } }] } });
+    const result = await runSegment(rc, THE_MASS);
+    expect(result.outcome).toBe('completed');
+    expect(result.attempts.map((a) => a.outcome)).toEqual(['failed', 'completed']);
+    expect(at(result.attempts, 0).failure).toMatchObject({ category: 'capture_failed', reason: 'recorder_exited' });
+    expectCleanupOk(logOf(result, 0));
+    const [started, ended] = rc.capture.calls.filter((c) => c.method !== 'preflight');
+    expect(ended?.method).toBe('abort');
+    expect((ended?.atMs ?? Number.POSITIVE_INFINITY) - (started?.atMs ?? 0)).toBeLessThan(2200);
+  });
+
+  it('a window closed mid-take is not retried', async () => {
+    const rc = await context({ cfg: { retries: 3 }, capture: { attempts: [{ fail: { at: 'recording',
+      category: 'window_closed' } }] } });
+    const result = await runSegment(rc, GLIDE_LINE);
+    expect(result.outcome).toBe('failed');
+    expect(result.failure).toMatchObject({ category: 'capture_failed', reason: 'window_closed' });
+    expect(result.attempts).toHaveLength(1);
+    expectCleanupOk(logOf(result));
+  });
+});
+
 // ---- SC-028: host sessions -----------------------------------------------------------------------------------------
 
 describe('host sessions (SC-028)', () => {
@@ -422,6 +502,74 @@ describe('cleanup and entry failures', () => {
       message: expect.stringContaining('editor_unavailable: editor_unavailable') as unknown }];
     expect(logOf(result).findings).toEqual(expected);
     expect((await runRecord(rc)).findings).toEqual(expected);
+  });
+
+  it.each([
+    ['resetToKnownState', 'resetToKnownState', 1],
+    ['captureState at the reset', 'captureState', 2],
+    ['captureState after the entry', 'captureState', 3],
+    ['getParameterDisplay in the run-time reads', 'getParameterDisplay', 1],
+  ] as const)('a refused %s before the take is entry_state_failed (FR-019, FR-039)', async (_name, method, nth) => {
+    let calls = 0;
+    const rc = await context({ cfg: { retries: 3 }, wrapHost: wrapWith((host) => ({
+      [method]: (...args: unknown[]) => {
+        calls += 1;
+        if (calls === nth) return Promise.reject(new HostAdapterError('not_processing', 'refused by the test'));
+        return (host[method] as (...a: unknown[]) => Promise<unknown>).apply(host, args);
+      },
+    })) });
+    const result = await runSegment(rc, THE_MASS);
+    expect(result.failure).toMatchObject({ category: 'entry_state_failed', path: '/segments/0' });
+    expect(result.failure?.message).toContain('not_processing: refused by the test');
+    expect(result.attempts).toHaveLength(1);
+    expect(rc.capture.calls.filter((c) => c.method === 'start')).toHaveLength(0);
+    expect(logOf(result).findings).toEqual([expect.objectContaining({ ruleId: 'entry_state_failed' })]);
+    await expectInvariant(rc, 1);
+    expect((await runSegment(rc, BASS_MORPH)).outcome).toBe('completed');
+  });
+
+  it('a hung close after a completed take: the segment stays completed, the warning names the hang (FR-071)', async () => {
+    const rc = await context({ host: { editorCloseHang: [true, null] } });
+    const result = await runSegment(rc, THE_MASS);
+    expect(result.outcome).toBe('completed');
+    expect(result.attempts).toHaveLength(1);
+    expect(rc.ctx.warnings).toEqual([expect.objectContaining({ name: 'editor_unavailable_close',
+      message: expect.stringContaining('host_hung') as unknown })]);
+    expect(rc.ctx.pm.entries().filter((e) => e.key === 'the_mass')).toHaveLength(3);
+    expect(at((await runRecord(rc)).hostSessions, 0).record?.outcome).toBe('hung');
+    const next = await runSegment(rc, BASS_MORPH);
+    expect(next.outcome).toBe('completed');
+    expect(logOf(next).hostSessionNumber).toBe(2);
+  });
+
+  it('a capture record of another schemaVersion is refused by name, never embedded', async () => {
+    let uploads = 0;
+    const rc = await context({
+      wrapHost: wrapWith((host) => ({
+        uploadSchedule: (items, o) => {
+          uploads += 1;
+          return uploads === 1 ? Promise.reject(new HostAdapterError('not_processing', 'refused by the test'))
+            : host.uploadSchedule(items, o);
+        },
+      })),
+      // The cleanup's abort ends the take, and its record on disk is one this build cannot read.
+      wrapCapture: (capture): CaptureController => ({
+        ...capture,
+        abort: async (reason) => {
+          const record = await capture.abort(reason);
+          const take = capture.calls.find((c) => c.method === 'start');
+          if (take?.method !== 'start') throw new Error('no take was started');
+          fs.writeFileSync(take.take.paths.record, JSON.stringify({ ...record, schemaVersion: 2 }));
+          return record;
+        },
+      }),
+    });
+    const result = await runSegment(rc, THE_MASS);
+    expect(result.failure?.category).toBe('engine_defect');
+    expect(result.failure?.message).toContain('refused by the test');
+    expect(result.failure?.message).toContain('schemaVersion 2');
+    expect(logOf(result).capture).toBeNull();
+    expect(logOf(result).captureRecordPath).toBeNull();
   });
 
   it('entry_state_failed runs no action, later segments run', async () => {
