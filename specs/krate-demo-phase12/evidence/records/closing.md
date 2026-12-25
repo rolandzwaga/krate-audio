@@ -161,6 +161,7 @@ container in `fixture_state_test.cpp` 397 (before: absent everywhere; FR-060); 3
 | Command | Files analyzed | Errors | Warnings | Finished |
 |---|---|---|---|---|
 | `pwsh -NoProfile -File tools/run-clang-tidy.ps1 -Target krate-demo -BuildDir build/windows-ninja -Jobs 4` | 27 | 0 | 0 | 12:07:01, after the last C++ edit (11:52:56, `host/src/presentation_bridge.cpp`) |
+| the same, after `83848c339` changed `host/tests/presentation_window_test.cpp` | 1 | 0 | 0 | 2026-12-25, before that commit |
 
 - The 27 files are all 25 changed or new `.cpp` files, and two unchanged ones that include a changed header. Two earlier
   passes of the day found 5 warnings and then 1; both were fixed in code, with no suppression added for them.
@@ -190,7 +191,9 @@ its folder there again by itself.
 
 ## Deferred to the main loop at close
 
-After the closing gate, in the order of `evidence/lanes.md`. None has run yet.
+After the closing gate, in the order of `evidence/lanes.md`. When T091 wrote this list, none had run. What has run since, and
+what has to run again, is in the Status rows of `evidence/lanes.md`: steps 1 and 2 are done; B12 and C12 passed at
+`83848c339`, and again at `7db47080d` because `121c2479b` had changed the engine.
 
 1. The phase commit, with `.gitattributes` and without the paths that section 3 marks "No".
 2. Phase 11's B11 again, W11 and U11 (`lanes.md`, "Before B12"): B12 refuses without them.

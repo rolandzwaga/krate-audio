@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "runId": "20261225T133758Z-eae9",
-  "pid": 59680,
+  "runId": "20261225T152927Z-43de",
+  "pid": 32624,
   "mode": "full",
   "segmentIds": [
     "open_menu"
@@ -16,8 +16,8 @@
   "state": "aborted",
   "category": "aborted",
   "reason": null,
-  "startedAt": "2026-12-25T13:37:58.201Z",
-  "endedAt": "2026-12-25T13:38:08.685Z",
+  "startedAt": "2026-12-25T15:29:27.110Z",
+  "endedAt": "2026-12-25T15:29:37.666Z",
   "demoSha256": "93964455717e170bf8ea33673aaf6a15695f24b5b62c7b5a209e81faa1e141bf",
   "runConfigurationSha256": "a9d31a6b81a7e7a6b6a8ca240b3aadaec4d383a9d32df4a4cbbcadd9f6dcdde8",
   "segments": [
@@ -29,15 +29,15 @@
       "reason": null,
       "attempts": [
         {
-          "attemptId": "20261225T133758Z-eae9-0-1",
+          "attemptId": "20261225T152927Z-43de-0-1",
           "attempt": 1,
-          "dir": "execution/segments/open_menu/attempts/20261225T133758Z-eae9-0-1",
+          "dir": "execution/segments/open_menu/attempts/20261225T152927Z-43de-0-1",
           "outcome": "aborted",
           "category": "aborted",
           "reason": null,
           "countsAsRetry": false,
           "hostSessionNumber": 1,
-          "logPath": "execution/segments/open_menu/attempts/20261225T133758Z-eae9-0-1/execution-log.json"
+          "logPath": "execution/segments/open_menu/attempts/20261225T152927Z-43de-0-1/execution-log.json"
         }
       ]
     }
@@ -45,16 +45,16 @@
   "hostSessions": [
     {
       "number": 1,
-      "recordDir": "execution/runs/20261225T133758Z-eae9/host-sessions/1/record",
-      "endedAt": "2026-12-25T13:38:08.680Z",
+      "recordDir": "execution/runs/20261225T152927Z-43de/host-sessions/1/record",
+      "endedAt": "2026-12-25T15:29:37.661Z",
       "record": {
         "schemaVersion": 1,
         "hostExe": "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
-        "hostSha256": "7a0edee6b1b1156771ffaafbce155e4a0ecbb23096f36791aaf710df6e65cecc",
+        "hostSha256": "da3398b538ec0d038718bc9498c7486902f0433cfcb90b249d1e54b882b79460",
         "modulePath": "F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3",
         "protocol": 1,
-        "startedAt": "2026-12-25T13:37:59.463Z",
-        "endedAt": "2026-12-25T13:38:08.680Z",
+        "startedAt": "2026-12-25T15:29:28.420Z",
+        "endedAt": "2026-12-25T15:29:37.661Z",
         "outcome": "stopped",
         "exit": {
           "code": 0,
@@ -62,73 +62,73 @@
         },
         "ok": true,
         "failures": [],
-        "hostLog": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum\\execution\\runs\\20261225T133758Z-eae9\\host-sessions\\1\\work\\host-log.jsonl",
-        "protocolLog": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum\\execution\\runs\\20261225T133758Z-eae9\\host-sessions\\1\\work\\protocol.jsonl",
+        "hostLog": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum\\execution\\runs\\20261225T152927Z-43de\\host-sessions\\1\\work\\host-log.jsonl",
+        "protocolLog": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum\\execution\\runs\\20261225T152927Z-43de\\host-sessions\\1\\work\\protocol.jsonl",
         "runs": [
           {
-            "wavPath": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum\\execution\\segments\\open_menu\\attempts\\20261225T133758Z-eae9-0-1\\plugin-audio.wav",
-            "frames": 258560
+            "wavPath": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\profundum\\execution\\segments\\open_menu\\attempts\\20261225T152927Z-43de-0-1\\plugin-audio.wav",
+            "frames": 258816
           }
         ],
         "lastStats": {
-          "blocks": 1010,
+          "blocks": 1011,
           "droppedLogRecords": 0,
           "lastBlock": {
-            "index": 1009,
-            "projectTimeSamples": 258304
+            "index": 1010,
+            "projectTimeSamples": 258560
           },
-          "lastLatenessNs": "401667",
+          "lastLatenessNs": "131734",
           "lateBlocks": 0,
           "latencySamples": 70,
-          "maxLatenessNs": "2265567",
+          "maxLatenessNs": "3556900",
           "mirrorOverflows": 0,
           "processing": false,
           "run": 1,
-          "samples": 258560,
-          "wavFrames": 258560,
+          "samples": 258816,
+          "wavFrames": 258816,
           "wavRingOverflows": 0
         },
         "lastPanicReleased": [],
         "seeds": [
           {
             "relativePath": "Krate Audio/Profundum/update_state.json",
-            "sha256Before": "1b452476c17175207c2134feda13ab77ab4fec6c9a973d856b6ed66d642b2090",
-            "sha256After": "1b452476c17175207c2134feda13ab77ab4fec6c9a973d856b6ed66d642b2090"
+            "sha256Before": "220e76faf635f6f3b5f7c66e68d517f25fc6515a85a95b0c581efa1f3869e3ce",
+            "sha256After": "220e76faf635f6f3b5f7c66e68d517f25fc6515a85a95b0c581efa1f3869e3ce"
           }
         ],
         "wavMayBeTruncated": false,
-        "sessionStartEpochSeconds": 1798205879
+        "sessionStartEpochSeconds": 1798212568
       },
       "cleanup": {
         "scheduleCleared": {
           "result": "ok",
-          "at": "2026-12-25T13:38:08.374Z",
-          "detail": "dropped 0 entries (3 ms)"
+          "at": "2026-12-25T15:29:37.252Z",
+          "detail": "dropped 0 entries (1 ms)"
         },
         "notesReleased": {
           "result": "ok",
-          "at": "2026-12-25T13:38:08.374Z",
-          "detail": "released 0 notes (3 ms)"
+          "at": "2026-12-25T15:29:37.252Z",
+          "detail": "released 0 notes (1 ms)"
         },
         "captureStopped": {
           "result": "ok",
-          "at": "2026-12-25T13:38:08.374Z",
+          "at": "2026-12-25T15:29:37.252Z",
           "detail": "no take in progress (failed) (0 ms)"
         },
         "processStopped": {
           "result": "ok",
-          "at": "2026-12-25T13:38:08.375Z",
+          "at": "2026-12-25T15:29:37.252Z",
           "detail": "the loop was not running (0 ms)"
         },
         "editorClosed": {
           "result": "ok",
-          "at": "2026-12-25T13:38:08.375Z",
+          "at": "2026-12-25T15:29:37.252Z",
           "detail": "the editor was not open (0 ms)"
         },
         "stateReset": {
           "result": "ok",
-          "at": "2026-12-25T13:38:08.588Z",
-          "detail": "reset verified against the baseline (213 ms)"
+          "at": "2026-12-25T15:29:37.565Z",
+          "detail": "reset verified against the baseline (313 ms)"
         },
         "presentationReset": "not_applicable"
       }
