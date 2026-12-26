@@ -114,7 +114,7 @@ The user's steps:
 | Record | `specs/krate-demo-phase16/evidence/records/lane-v16-profundum/record.json`: names, lengths and hashes, never the folder. Only a `check` that passes writes it. |
 | Pass | `check` exits 0 with the last line `lane-v16: PASS <n>/<n> checks`; `<n>` is 2 plus one per narration entry. |
 | If it is red | The failed line names the entry and the file: missing, more than one, a wrong name, or unreadable. The user corrects the folder and `check` runs again. If the trial's project is gone, both commands refuse; only a further round in T16 makes it again. |
-| Status | pending: lane V16 (user), after lane T16 and the data file |
+| Status | PASS 2026-12-26: `lane-v16: PASS 6/6 checks`. The user supplied four generated voice files. Two of them were retimed to the actions of the demo file (the Anchor: 10 % faster, pauses moved; Bass Morph: longer pauses only) and the user chose the retimed copies |
 
 A repeat asks only for the entries whose ID or text changed; every other entry must still have its recorded file. **To record
 an unchanged text again, delete `record.json` first.** `check` then takes every file of the folder as new.

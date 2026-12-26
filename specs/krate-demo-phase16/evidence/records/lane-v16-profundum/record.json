@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "lane": "v16",
+  "plugin": "profundum",
+  "head": "edd7cdaa2290d21179cc3052c5e06e52c20c0c30",
+  "demoSha256": "264001f3c8de253dcb1ff27ed82f83061091149d2897314fd5d862bba0fd12be",
+  "trialRecord": "specs/krate-demo/trials/2026-12-25-profundum-phase16-1",
+  "pass": true,
+  "files": [
+    {
+      "narrationId": "opening_voice",
+      "text": "This is Profundum. No stacked layers. One bass voice. Two ideas carry it: the Anchor, and Bass Morph.",
+      "name": "opening_voice.wav",
+      "bytes": 663308,
+      "sha256": "2bf1f86b8c4646ca2c3df6f7701e47587c07c6e4a16c14a5783fbef07a3bb186",
+      "durationMs": 7520,
+      "kept": false
+    },
+    {
+      "narrationId": "the_anchor_voice",
+      "text": "First, the Anchor. A clean line. Now fold the Mass. Hard. New harmonics. But the Anchor stays clean. Pull it out. Sub tone gone. Bring it back. There is your floor.",
+      "name": "the_anchor_voice.wav",
+      "bytes": 1021000,
+      "sha256": "7cc6dcb3f4f7ec957ca1d0738a4fa2a4c3693dac9ddd3ac6c1e051ef88db9bce",
+      "durationMs": 11575.479166666666,
+      "kept": false
+    },
+    {
+      "narrationId": "bass_morph_voice",
+      "text": "Next, Bass Morph. Every sound parameter holds two values. A is a clean sub. Now travel to B. A driven growl. Or just jump. Back to A. And B again.",
+      "name": "bass_morph_voice.wav",
+      "bytes": 1049624,
+      "sha256": "60d3ea450411bee8d03049b41f0e35b8bed00c87089c08685d049817fefda87c",
+      "durationMs": 11900,
+      "kept": false
+    },
+    {
+      "narrationId": "closing_voice",
+      "text": "Every factory preset holds two designed sounds. Load one. Sweep the morph. That is Profundum. Free and open source, from Krate Audio.",
+      "name": "closing_voice.wav",
+      "bytes": 839708,
+      "sha256": "16bb09f0e96ff50bf7218ed9773598ca58aca350c746a07aae851e84cf286d00",
+      "durationMs": 9520,
+      "kept": false
+    }
+  ]
+}
