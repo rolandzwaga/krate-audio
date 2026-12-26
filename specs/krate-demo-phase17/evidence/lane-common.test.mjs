@@ -2,6 +2,8 @@
 // Run: node --test specs/krate-demo-phase17/evidence/lane-common.test.mjs
 // Works on planted text and on folders of its own below the phase's scratch root. Builds nothing, reads no system folder.
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -302,6 +304,16 @@ test('runningProcesses: lists this process with its command line', () => {
   const self = common.runningProcesses().find((p) => p.pid === process.pid);
   assert.equal(self.image.toLowerCase(), 'node.exe');
   assert.match(self.commandLine, /lane-common\.test\.mjs/);
+});
+
+test('runningProcesses: an arrow in the command line of another process does not break the list', async () => {
+  const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)', 'a \u2192 b'], { stdio: 'ignore', windowsHide: true });
+  try {
+    await once(child, 'spawn');
+    assert.match(common.runningProcesses().find((p) => p.pid === child.pid).commandLine, /a \u2192 b/);
+  } finally {
+    child.kill();
+  }
 });
 
 // ---- small helpers ----------------------------------------------------------------------------------------------------

@@ -287,7 +287,7 @@ const GATE_SCRIPT = 'run-gate.js';
 export function runningProcesses() {
   const query = "$ErrorActionPreference = 'Stop'; Get-CimInstance Win32_Process | "
     + "Select-Object @{n='pid';e={$_.ProcessId}}, @{n='image';e={$_.Name}}, @{n='commandLine';e={$_.CommandLine}} | "
-    + 'ConvertTo-Json -Compress -AsArray';
+    + 'ConvertTo-Json -Compress -AsArray -EscapeHandling EscapeNonAscii'; // the console code page turns an arrow into 0x1A
   const r = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', query],
     { encoding: 'utf8', windowsHide: true, timeout: TOOL_GUARD_MS, maxBuffer: 64 << 20 });
   if (r.error || r.status !== 0) throw new Error(`process list unreadable: ${r.error?.message ?? r.stderr.trim()}`);
