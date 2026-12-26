@@ -59,7 +59,7 @@
 | Pass | Exit 0, last line `lane-o13: PASS OFF GATE GREEN ... \| ON GATE GREEN ... \| ...`. Both gates ran `Seraphis_PresetStatePaths` and `Seraphis_ProcessAllocatesNothing`, and both build logs name `controller.cpp` |
 | Record | `records/lane-o13/`: `result.json` and one log per step. Shard logs: `F:/tmp/gate/krate-demo-phase13-off` and `-on` |
 | On a red | An OFF case or warning means that the published build changed: fix the code, never an existing assertion. A fingerprint difference means that the ON build sounds different: find the cause, never widen a tolerance |
-| Status | pending: lane O13 |
+| Status | PASS 2026-12-26 at `0f7f965ef`: OFF gate 260 cases, ON gate 312 cases, 57 fingerprint scenarios within their tolerances, 0 warnings. `67893e046` changed one test file since, which only the ON build compiles; its case ran green in the ON build before that commit, and in A13 |
 
 SC-035's other half, clang-tidy, is not in this lane. The closing gate and T092 run it. The main loop repeats it with
 `-Base 7c92c2aeec4136b05fb9b148c6cefb29d1102e47` after the commit only if a file changed since.
@@ -76,7 +76,7 @@ SC-035's other half, clang-tidy, is not in this lane. The closing gate and T092 
 | Pass | Exit 0, last line `lane-a13: PASS <n> cases, 0 AddressSanitizer reports in <m> shard logs`, and `trackedChanges: false` in the record. The gate ran as many cases as the executable lists, among them `Seraphis_PresentationLifecycle`, `Seraphis_PresentationDestroyDuringRequests`, `Seraphis_PresentationTwoEditors` and `Seraphis_PresentationPresetBrowserNested` |
 | Record | `records/lane-a13/`: `result.json`, `configure.log`, `build.log`, `gate.log`. Shard logs: `F:/tmp/gate/krate-demo-phase13-asan` |
 | On a red | A report is a real memory error. `reports` in `result.json` names the shard log and the line; fix the cause. Never exclude a case |
-| Status | pending: lane A13 |
+| Status | PASS 2026-12-26 at `67893e046`, second run: 4 cases, 0 reports in 4 shard logs. The first run, at `0f7f965ef`, was red with 0 reports: `CHECK(requestedMoves > 0)` read 0 in `Seraphis_PresentationDestroyDuringRequests`. Cause: the case's own request thread. While it may begin no operation it passes over the operations and sends only queries; the sanitizer build spends nearly all of that time in two slow queries, so most rounds resumed at the same place and the editor closed before the collapse had its turn (19 to 40 moves in 200 rounds, 0 in 1 of 8 repeats). No request was lost. Fix `67893e046`: each round starts with another request (120 to 139 moves in 18 runs). Rounds, operations per round, request list and assertions are unchanged |
 
 ## Lane B13: the ON bundle
 
@@ -90,7 +90,7 @@ SC-035's other half, clang-tidy, is not in this lane. The closing gate and T092 
 | Pass | Exit 0, last line `lane-b13: PASS bundle check exit 1, pluginval exit 0, 0 warnings, system folders identical` |
 | Record | `records/lane-b13/`: `result.json` with path and SHA-256 of the bundle and the host, which W13 checks, and the logs |
 | On a red | Bundle check exit 0: the option did not reach the bundle. System folders not identical: stop and tell the user which paths changed, before anything else runs |
-| Status | pending: lane B13 |
+| Status | PASS 2026-12-26 at `0f7f965ef`: bundle check exit 1, pluginval exit 0, 0 warnings, system folders identical |
 
 ## Lane W13: the drawer in a real window
 
@@ -105,7 +105,7 @@ SC-035's other half, clang-tidy, is not in this lane. The closing gate and T092 
 | Pass | After `--judge`: exit 0, last line `lane-w13: PASS 2 sessions of 19 frames, every answer is yes` |
 | Record | `records/lane-w13/`: `result.json`, `zoom-100/` and `zoom-150/` with the PNGs, `events.json` and `host-session.json`, and `judgement.md` |
 | On a red | A last line with `FAIL` before the judgement names the zoom and the reason; do not judge such a run. An answer "no" is a red like any other. A notification or another window over the editor spoils a frame: run again, no code change |
-| Status | pending: lane W13 |
+| Status | PASS 2026-12-26 at `0f7f965ef`: 2 sessions of 19 frames, 38 times yes, answered by the main loop, which opened every PNG. Noted in `judgement.md`: from the first opened menu on, the text "Check for Updates" sits about one pixel off. It is the only difference between `default` and `after-reset`, and the view is shared code that this phase does not change |
 
 **W13 is blind to a short delay.** It waits 300 ms before each capture so that the window can paint. A drawer that arrives
 up to 300 ms after `completed` therefore gives a correct picture. Only SC-008 proves the order, because it reads the live
@@ -126,7 +126,7 @@ position remains.
 | Record | `records/lane-u13/`: `result.json` with a row per image, and the logs |
 | Afterwards | Tell the user that Seraphis can be loaded again. The installed plugin is then the OFF build of HEAD, also after a red that came later than that build |
 | On a red | `NO RESULT, repeat the run`: the two base renders differ, so the machine changed the pixels; run it again. An image that differs from the base: compare the kept renders (`keptRenders` in the record). A difference in the OFF render means that the published look changed, which this phase forbids. `.git/config` changed: stop and tell the user. A leftover `base` folder after an interrupted run: delete that one folder by its full name |
-| Status | pending: lane U13 |
+| Status | PASS 2026-12-26 at `67893e046`, second run: bundle check exit 0, pluginval exit 0, 13 images OFF and ON equal to the base. The first run gave NO RESULT: the first base render differed from the second in 3 images by 4 to 12 pixels, while OFF, ON and the second base were byte-equal in all 13. The user had said that no host was running. The installed Seraphis is the OFF build of `67893e046` |
 
 **For the user:** `.git/config` of this repository has had `submodule.extern/vst3sdk.url` set to a local path,
 `F:/projects/iterum/extern/vst3sdk`, since an earlier probe. `.gitmodules` names

@@ -1,0 +1,413 @@
+{
+  "script": "specs/krate-demo-phase13/evidence/lane-u13-off.mjs",
+  "startedAt": "2026-12-26T01:08:58.686Z",
+  "head": "67893e0465ebb0f74736a1fa50222590a4982e81",
+  "phaseBase": "7c92c2aeec4136b05fb9b148c6cefb29d1102e47",
+  "space": {
+    "freeBytes": 4833771520,
+    "onTreeBytes": 1747760363
+  },
+  "stopped": null,
+  "sdkCommits": [
+    "fcf9da0bd27a16f7f03773a3a39822f28f5c8477 base",
+    "054c9143cbb8d47fc4694e473f2ee3b4d951a8f5 cmake",
+    "8bfca19d3b76a61d093951ba9297047f544caea1 doc",
+    "4f547e8e102b47de4a8b8aaf343c73b700786372 pluginterfaces",
+    "586dc5e6c8012c3e4b01c79389375cbe96bdb1da public.sdk",
+    "33b73dfbb87f3fde3bce8c0a10cae934dc66ad34 tutorials",
+    "5db272256172557818b6158cf0bb2c4410bddb25 vstgui4"
+  ],
+  "configure": {
+    "command": "\"C:/Program Files/CMake/bin/cmake.exe\" -S F:/tmp/krate-demo-phase13/base -B F:/tmp/krate-demo-phase13/base/build/off -G Visual Studio 17 2022 -A x64 -DCMAKE_BUILD_TYPE=Release -DSMTG_CXX_STANDARD=20 -DVSTWORK_BUILD_TESTS=ON -DKRATE_PRESENTATION_API=OFF -DVSTWORK_COPY_TO_VST3_FOLDER=OFF -DVSTWORK_INSTALL_PRESETS=OFF -DGIT_EXECUTABLE=C:/Program Files/Git/cmd/git.exe -DFETCHCONTENT_SOURCE_DIR_APPROVALTESTS=F:/projects/iterum/build/windows-x64-release/_deps/approvaltests-src -DFETCHCONTENT_SOURCE_DIR_CATCH2=F:/projects/iterum/build/windows-x64-release/_deps/catch2-src -DFETCHCONTENT_SOURCE_DIR_CLI11=F:/projects/iterum/build/windows-x64-release/_deps/cli11-src -DFETCHCONTENT_SOURCE_DIR_EIGEN3=F:/projects/iterum/build/windows-x64-release/_deps/eigen3-src -DFETCHCONTENT_SOURCE_DIR_HIGHWAY=F:/projects/iterum/build/windows-x64-release/_deps/highway-src -DFETCHCONTENT_SOURCE_DIR_HTTPLIB=F:/projects/iterum/build/windows-x64-release/_deps/httplib-src -DFETCHCONTENT_SOURCE_DIR_NLOHMANN_JSON=F:/projects/iterum/build/windows-x64-release/_deps/nlohmann_json-src -DFETCHCONTENT_SOURCE_DIR_NLOPT=F:/projects/iterum/build/windows-x64-release/_deps/nlopt-src -DFETCHCONTENT_SOURCE_DIR_PFFFT=F:/projects/iterum/build/windows-x64-release/_deps/pffft-src",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase13/evidence/records/lane-u13/configure-base.log"
+  },
+  "builds": {
+    "base": {
+      "command": "\"C:/Program Files/CMake/bin/cmake.exe\" --build F:/tmp/krate-demo-phase13/base/build/off --config Release --target seraphis_tests -- -m:2 /nr:false",
+      "exitCode": 0,
+      "error": null,
+      "log": "specs/krate-demo-phase13/evidence/records/lane-u13/build-base.log"
+    },
+    "off": {
+      "command": "\"C:/Program Files/CMake/bin/cmake.exe\" --build build/windows-x64-release --config Release --target Seraphis seraphis_tests -- -m:2 /nr:false",
+      "exitCode": 0,
+      "error": null,
+      "log": "specs/krate-demo-phase13/evidence/records/lane-u13/build-off.log"
+    },
+    "on": {
+      "command": "\"C:/Program Files/CMake/bin/cmake.exe\" --build build/krate-demo-probes --config Release --target seraphis_tests -- -m:2 /nr:false",
+      "exitCode": 0,
+      "error": null,
+      "log": "specs/krate-demo-phase13/evidence/records/lane-u13/build-on.log"
+    }
+  },
+  "warnings": {
+    "off": {
+      "command": "\"C:\\Program Files\\nodejs\\node.exe\" tools/check-build-warnings.js specs/krate-demo-phase13/evidence/records/lane-u13/build-off.log",
+      "exitCode": 0,
+      "error": null,
+      "log": "specs/krate-demo-phase13/evidence/records/lane-u13/warnings-off.log"
+    },
+    "on": {
+      "command": "\"C:\\Program Files\\nodejs\\node.exe\" tools/check-build-warnings.js specs/krate-demo-phase13/evidence/records/lane-u13/build-on.log",
+      "exitCode": 0,
+      "error": null,
+      "log": "specs/krate-demo-phase13/evidence/records/lane-u13/warnings-on.log"
+    }
+  },
+  "binaries": {
+    "seraphisOff": {
+      "path": "build/windows-x64-release/VST3/Release/Seraphis.vst3/Contents/x86_64-win/Seraphis.vst3",
+      "sha256": "adc3560b72133083e66236e4fcac0e73fc1fa13a59396e45932c9ba007d4b094"
+    },
+    "seraphisTestsBase": {
+      "path": "F:/tmp/krate-demo-phase13/base/build/off/bin/Release/seraphis_tests.exe",
+      "sha256": "067f7bf6dccecc99cc59c4b947abbaf42438b221a1a271fdabf77c0ecf001532"
+    },
+    "seraphisTestsOff": {
+      "path": "build/windows-x64-release/bin/Release/seraphis_tests.exe",
+      "sha256": "ee6eaf555958984ecea9864f190fc2b05edda88fa43949155cbbca514a9b194a"
+    },
+    "seraphisTestsOn": {
+      "path": "build/krate-demo-probes/bin/Release/seraphis_tests.exe",
+      "sha256": "ed83a3a0775a4e2ea1f3c7aa469fb5c3285bf0a02b2875d69d60e815e8bfae6b"
+    }
+  },
+  "missingBinaries": [],
+  "bundleCheck": {
+    "command": "\"C:\\Program Files\\nodejs\\node.exe\" tools/check-presentation-absent.js build/windows-x64-release/VST3/Release/Seraphis.vst3",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase13/evidence/records/lane-u13/bundle-check.log"
+  },
+  "pluginval": {
+    "command": "\"F:\\projects\\iterum\\tools\\pluginval.exe\" --strictness-level 5 --validate F:\\projects\\iterum\\build\\windows-x64-release\\VST3\\Release\\Seraphis.vst3",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase13/evidence/records/lane-u13/pluginval.log",
+    "seedUnchanged": true
+  },
+  "renders": {
+    "base": {
+      "command": "\"C:\\Program Files\\nodejs\\node.exe\" F:/tmp/krate-demo-phase13/base/tools/gen-screenshots.js seraphis --no-build --build-dir F:\\tmp\\krate-demo-phase13\\base\\build\\off --out F:/tmp/krate-demo-phase13/base/renders/base",
+      "exitCode": 0,
+      "error": null,
+      "log": "specs/krate-demo-phase13/evidence/records/lane-u13/render-base.log",
+      "seedUnchanged": true
+    },
+    "off": {
+      "command": "\"C:\\Program Files\\nodejs\\node.exe\" F:/projects/iterum/tools/gen-screenshots.js seraphis --no-build --build-dir F:\\projects\\iterum\\build\\windows-x64-release --out F:/tmp/krate-demo-phase13/base/renders/off",
+      "exitCode": 0,
+      "error": null,
+      "log": "specs/krate-demo-phase13/evidence/records/lane-u13/render-off.log",
+      "seedUnchanged": true
+    },
+    "on": {
+      "command": "\"C:\\Program Files\\nodejs\\node.exe\" F:/projects/iterum/tools/gen-screenshots.js seraphis --no-build --build-dir F:\\projects\\iterum\\build\\krate-demo-probes --out F:/tmp/krate-demo-phase13/base/renders/on",
+      "exitCode": 0,
+      "error": null,
+      "log": "specs/krate-demo-phase13/evidence/records/lane-u13/render-on.log",
+      "seedUnchanged": true
+    },
+    "baseAgain": {
+      "command": "\"C:\\Program Files\\nodejs\\node.exe\" F:/tmp/krate-demo-phase13/base/tools/gen-screenshots.js seraphis --no-build --build-dir F:\\tmp\\krate-demo-phase13\\base\\build\\off --out F:/tmp/krate-demo-phase13/base/renders/baseAgain",
+      "exitCode": 0,
+      "error": null,
+      "log": "specs/krate-demo-phase13/evidence/records/lane-u13/render-baseAgain.log",
+      "seedUnchanged": true
+    }
+  },
+  "comparisons": {
+    "baseAgain": [
+      {
+        "file": "card.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "cloud-view.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "drawer-aether.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "drawer-atmos.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "drawer-body.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "drawer-cloud.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "drawer-fx.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "drawer-life-env.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "drawer-morph.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "edit-mode.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "header.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "hero.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "og-image.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      }
+    ],
+    "off": [
+      {
+        "file": "card.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "cloud-view.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "drawer-aether.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "drawer-atmos.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "drawer-body.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "drawer-cloud.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "drawer-fx.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "drawer-life-env.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "drawer-morph.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "edit-mode.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "header.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "hero.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "og-image.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      }
+    ],
+    "on": [
+      {
+        "file": "card.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "cloud-view.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "drawer-aether.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "drawer-atmos.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "drawer-body.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "drawer-cloud.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "drawer-fx.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "drawer-life-env.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "drawer-morph.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "edit-mode.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "header.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "hero.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      },
+      {
+        "file": "og-image.png",
+        "inBase": true,
+        "inRender": true,
+        "diff": 0,
+        "error": null
+      }
+    ]
+  },
+  "keptRenders": null,
+  "repoConfigUnchanged": {
+    "afterCheckout": true,
+    "atEnd": true
+  },
+  "removeError": null,
+  "passed": true,
+  "failures": [],
+  "lastLine": "lane-u13: PASS bundle check exit 0, pluginval exit 0, 13 images OFF and ON equal to the base",
+  "finishedAt": "2026-12-26T01:10:50.990Z"
+}
