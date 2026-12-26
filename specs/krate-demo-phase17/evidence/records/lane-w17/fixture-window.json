@@ -1,0 +1,24 @@
+{
+  "script": "specs/krate-demo-phase17/evidence/lane-w17.mjs",
+  "startedAt": "2026-12-26T23:02:32.201Z",
+  "head": "92f9248fb6f56339d3df4caa7ad59a178883c629",
+  "phaseBase": "766d9eddb97e0118595ad98303daa044806a3430",
+  "binaries": {
+    "krateDemoHost": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+      "sha256": "07270b8070ef6a00f5424f77d886df98579621ce513afcec73872245eb219e97"
+    },
+    "krateDemoFixture": {
+      "path": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/x86_64-win/KrateDemoFixture.vst3",
+      "sha256": "7b7167aecdd476df9415490eac3c1bf0858d64f3342a2264cd8c6e7fde3b51ef"
+    }
+  },
+  "command": "\"C:\\Program Files\\nodejs\\node.exe\" C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npm-cli.js --prefix apps/krate-demo run test:host -- tests/host-real/presentation-fixture.test.ts",
+  "exitCode": 0,
+  "error": null,
+  "log": "specs/krate-demo-phase17/evidence/records/lane-w17/fixture-window.log",
+  "wallS": 1.81,
+  "lastLine": "Duration  1.18s (tests 81%, transform 10%, import 8%)",
+  "finishedAt": "2026-12-26T23:02:35.348Z",
+  "passed": true
+}

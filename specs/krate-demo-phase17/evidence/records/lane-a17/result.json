@@ -1,0 +1,88 @@
+{
+  "script": "specs/krate-demo-phase17/evidence/lane-a17-asan.mjs",
+  "startedAt": "2026-12-26T21:17:24.635Z",
+  "head": "92f9248fb6f56339d3df4caa7ad59a178883c629",
+  "phaseBase": "766d9eddb97e0118595ad98303daa044806a3430",
+  "filters": {
+    "profundum_tests": "[presentation][lifecycle]~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.],[presentation][conformance]~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.]",
+    "seraphis_tests": "[presentation][lifecycle]~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.],[presentation][conformance]~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.]",
+    "krate_demo_fixture_tests": "[krate-demo][lifecycle]~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.],\"KrateDemoFixture_PresentationConformance\"~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.]"
+  },
+  "configure": {
+    "command": "\"C:/Program Files/CMake/bin/cmake.exe\" -S . -B build-asan -G Visual Studio 17 2022 -A x64 -DENABLE_ASAN=ON -DKRATE_PRESENTATION_API=ON -DVSTWORK_COPY_TO_VST3_FOLDER=OFF -DVSTWORK_INSTALL_PRESETS=OFF -DVSTWORK_BUILD_TESTS=ON",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase17/evidence/records/lane-a17/configure.log",
+    "wallS": 54.804,
+    "lastLine": "-- Build files have been written to: F:/projects/iterum/build-asan"
+  },
+  "build": {
+    "command": "\"C:/Program Files/CMake/bin/cmake.exe\" --build build-asan --config Release --target profundum_tests seraphis_tests krate_demo_fixture_tests -- -m:2 /nr:false",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase17/evidence/records/lane-a17/build.log",
+    "wallS": 553.904,
+    "lastLine": "krate_demo_fixture_tests.vcxproj -> F:\\projects\\iterum\\build-asan\\bin\\Release\\krate_demo_fixture_tests.exe"
+  },
+  "binaries": {
+    "profundum_tests": {
+      "path": "build-asan/bin/Release/profundum_tests.exe",
+      "sha256": "679e6e2813ec66cb03793f734211f7ee3dc363bac934e9a90f4da94e3d14cdc8"
+    },
+    "seraphis_tests": {
+      "path": "build-asan/bin/Release/seraphis_tests.exe",
+      "sha256": "8090d8add2a9c2850ccd62ecb3aa0b9f681e1f6c0aecbabff72b2fae37436720"
+    },
+    "krate_demo_fixture_tests": {
+      "path": "build-asan/bin/Release/krate_demo_fixture_tests.exe",
+      "sha256": "92da0de4ba68f3aafbc341e87f6ab6cc4d3ff8bce522e6651c495291b047819d"
+    }
+  },
+  "listed": {
+    "profundum_tests": [
+      "Profundum_PresentationQueuedAfterClose",
+      "Profundum_PresentationTwoEditors",
+      "Profundum_PresentationConformance",
+      "Profundum_PresentationWrongKey",
+      "Profundum_PresentationLifecycle",
+      "Profundum_PresentationMenuOpenAtClose",
+      "Profundum_PresentationDestroyDuringRequests"
+    ],
+    "seraphis_tests": [
+      "Seraphis_PresentationLifecycle",
+      "Seraphis_PresentationDestroyDuringRequests",
+      "Seraphis_PresentationTwoEditors",
+      "Seraphis_PresentationConformance",
+      "Seraphis_PresentationWrongKey",
+      "Seraphis_PresentationPresetBrowserNested"
+    ],
+    "krate_demo_fixture_tests": [
+      "KrateDemoFixture_EditorUnavailable",
+      "KrateDemoFixture_EditorDestructionCancels",
+      "KrateDemoFixture_OperationIdsAcrossEditors",
+      "KrateDemoFixture_ShutdownResolves",
+      "KrateDemoFixture_StateRestorationRoundTrip",
+      "KrateDemoFixture_DestroyDuringRequests",
+      "KrateDemoFixture_PresentationConformance"
+    ]
+  },
+  "gate": {
+    "command": "\"C:\\Program Files\\nodejs\\node.exe\" tools/run-gate.js --share 4 --base 766d9eddb97e0118595ad98303daa044806a3430 --bin build-asan/bin/Release --filter [presentation][lifecycle]~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.],[presentation][conformance]~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.],[krate-demo][lifecycle]~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.],\"KrateDemoFixture_PresentationConformance\"~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.] --out F:/tmp/krate-demo-phase17/lane-a17-shards profundum_tests seraphis_tests krate_demo_fixture_tests",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase17/evidence/records/lane-a17/gate.log",
+    "wallS": 327.275,
+    "lastLine": "GATE GREEN profundum_tests cases=7 assertions=2884564 | seraphis_tests cases=6 assertions=638409 | krate_demo_fixture_tests cases=7 assertions=22241 wall=311.6s workers=7 logs=F:\\tmp\\krate-demo-phase17\\lane-a17-shards"
+  },
+  "seedUnchanged": true,
+  "shardLogs": {
+    "dir": "F:/tmp/krate-demo-phase17/lane-a17-shards",
+    "count": 20
+  },
+  "cases": 20,
+  "reports": [],
+  "failures": [],
+  "finishedAt": "2026-12-26T21:33:01.483Z",
+  "passed": true,
+  "lastLine": "lane-a17: PASS 20 cases, 0 reports"
+}

@@ -1,0 +1,10 @@
+scope: profundum_tests: 7 of 7 case(s) affected by 243 changed file(s) since 766d9eddb97e0118595ad98303daa044806a3430
+scope: seraphis_tests: 6 of 6 case(s) affected by 243 changed file(s) since 766d9eddb97e0118595ad98303daa044806a3430
+scope: krate_demo_fixture_tests: 7 of 7 case(s) affected by 243 changed file(s) since 766d9eddb97e0118595ad98303daa044806a3430
+crash dumps: a crashing shard writes a minidump to f:/tmp/crashdumps
+heartbeat 5:00: 19/20 shards done; running: profundum_tests#2 4:59
+pass 1 (~[wallclock], 7 workers): 311.6s | pass 2 ([wallclock], 4 workers): 0.0s, 0 case(s)
+profundum_tests: cases=7 assertions=2884564 failed_cases=0 shards=7 slowest_shard=310.6s median_shard=10.5s sharding=pass1 interleaved, pass2 interleaved
+seraphis_tests: cases=6 assertions=638409 failed_cases=0 shards=6 slowest_shard=239.3s median_shard=19.7s sharding=pass1 interleaved, pass2 interleaved
+krate_demo_fixture_tests: cases=7 assertions=22241 failed_cases=0 shards=7 slowest_shard=124.9s median_shard=1.1s sharding=pass1 interleaved, pass2 interleaved
+GATE GREEN profundum_tests cases=7 assertions=2884564 | seraphis_tests cases=6 assertions=638409 | krate_demo_fixture_tests cases=7 assertions=22241 wall=311.6s workers=7 logs=F:\tmp\krate-demo-phase17\lane-a17-shards

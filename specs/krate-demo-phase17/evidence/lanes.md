@@ -7,7 +7,7 @@
   scripts in this folder and those of Phases 11 and 13. Form: `specs/krate-demo-phase16/evidence/lanes.md`.
 - **Phase base:** `766d9eddb97e0118595ad98303daa044806a3430` (`records/start.md`), read by `phaseBase()` in `lane-common.mjs`.
 - **Order:** code committed, O17, S17, A17, B17, W17, CI.
-- **Open now:** all six. Nothing below has run.
+- **Open now:** CI only. The five other lanes passed at HEAD `92f9248fb`.
 
 | Lane | SC | First | Command |
 |---|---|---|---|
@@ -54,7 +54,7 @@
 | Record | `records/lane-o17/`: `result.json` and one log per step. Shard logs: `F:/tmp/gate/krate-demo-phase17-off` and `F:/tmp/gate/krate-demo-phase17-on` |
 | Pass | Exit 0, last line `lane-o17: PASS OFF GATE GREEN ... \| ON GATE GREEN ... \| profundum ... \| seraphis ...`. Both gates ran the four cases that SC-024 names, and both build logs name `controller.cpp` twice. For SC-010, `cases-off.tsv` and `cases-on.tsv` hold `Seraphis_Phase11_ViewSurface_IsExactlyThreePlusSubController`; the script does not check that name |
 | On a red | An OFF case or warning means that the published build changed: fix the code, never an existing assertion. A fingerprint difference means that the ON build sounds different: find the cause, never widen a tolerance. A changed install switch: stop and tell the user |
-| Status | pending |
+| Status | passed 2026-12-26 |
 
 SC-028's other half, clang-tidy, is not in this lane. It has run: `records/tidy.md`. A change of a C++ file after that needs a new run.
 
@@ -71,7 +71,7 @@ SC-028's other half, clang-tidy, is not in this lane. It has run: `records/tidy.
 | Pass | All four gates end with `GATE GREEN`. **Time:** the largest `wall_s` in `shard-times.tsv` of the better of runs 1 and 2 is not above **21.3 s**, the base's figure in `start.md`. **Cases:** the two time runs name every case of `cases-after.txt`, and rule 10 of `phase17-sources.test.mjs` finds no case of `cases-before.txt` lost without a line in `test-edits.md`. **Vocabulary:** exit 0, last line `VOCABULARY PASSED: ...` with 8 types and 10 actions for the fixture |
 | Known before | The first form of the two conformance cases missed the limit (53.6 s and 45.5 s alone). After the remedy of the compliance round the slowest shard took 19.2 s: `records/conformance-time.md` |
 | On a red | Over the time limit: first repeat the pair if something else was running. Otherwise SC-005's order of remedies: sweeps are merged first; if that is not enough, one registered case per group, and the lint then demands every group. **No element, action or zoom step is dropped.** A red case is a defect of the code or the probe. A red vocabulary: the printed lines name what is missing; no record is written |
-| Status | pending |
+| Status | passed 2026-12-26; the time runs were repeated once, see `records/suites/repeat.md` |
 
 1. `mkdir -p specs/krate-demo-phase17/evidence/records/suites`
 2. The time, twice, with `<n>` = 1 and then 2 (plan 7.6, `<ref>` = the phase base):
@@ -119,7 +119,7 @@ twice, which is a red. For a repeat at the same HEAD, delete the folder first, b
 | Record | `records/lane-a17/`: `result.json`, `configure.log`, `build.log`, `gate.log`. Shard logs: `F:/tmp/krate-demo-phase17/lane-a17-shards` |
 | Pass | Exit 0, last line `lane-a17: PASS <n> cases, 0 reports`. The gate ran as many cases as the executables list, with every case of `REQUIRED_CASES` in the script among them |
 | On a red | A report is a real memory error: `reports` in `result.json` names the shard log and the line. Fix the cause; never exclude a case. A required case that is not selected was renamed or lost its tag |
-| Status | pending |
+| Status | passed 2026-12-26 |
 
 ## Lane B17: the bundles, ON and OFF
 
@@ -134,7 +134,7 @@ twice, which is a red. For a repeat at the same HEAD, delete the folder first, b
 | Record | `records/lane-b17/`: `result.json` with the SHA-256 of the binaries, which W17 checks, and the logs |
 | Pass | Exit 0, last line `lane-b17: PASS bundle check exit 1 on 2 ON and exit 0 on 2 OFF bundles, pluginval exit 0 on 2 ON bundles, 0 warnings, system folders identical, install switches OFF` |
 | On a red | A hit in an OFF bundle: presentation code reached the published build. No hit in an ON bundle: the option did not reach it, so the check proves nothing. Pluginval's exit code is its verdict. System folders not identical: stop and tell the user which paths changed, before anything else runs. `off-bundles already exists`: an interrupted run left it; delete that one folder by its full name |
-| Status | pending |
+| Status | passed 2026-12-26 |
 
 ## Lane W17: the real windows
 
@@ -149,7 +149,7 @@ twice, which is a red. For a repeat at the same HEAD, delete the folder first, b
 | Record | `records/lane-w17/`: `fixture-window.log`, `fixture-window.json`, `result.json` and the copies `lane-b11/`, `lane-w11/`, `lane-b13/`, `lane-w13/`, without the listings |
 | Pass | Step 9 exits 0 with the last line `lane-w17: PASS 28 of 28 and 38 of 38 frames judged yes, records of Phases 11 and 13 unchanged` |
 | On a red | See "After a failure" below |
-| Status | pending |
+| Status | passed 2026-12-27; steps 1 to 6 took 8 minutes on the desktop |
 
 | Step | Command | It ends with |
 |---|---|---|

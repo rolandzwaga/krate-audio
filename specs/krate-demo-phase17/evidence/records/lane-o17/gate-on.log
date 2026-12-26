@@ -1,0 +1,16 @@
+scope: profundum_tests: 301 of 301 case(s) affected by 223 changed file(s) since 766d9eddb97e0118595ad98303daa044806a3430
+scope: seraphis_tests: 315 of 315 case(s) affected by 223 changed file(s) since 766d9eddb97e0118595ad98303daa044806a3430
+scope: shared_tests: 668 of 668 case(s) affected by 223 changed file(s) since 766d9eddb97e0118595ad98303daa044806a3430
+scope: krate_demo_fixture_tests: 56 of 56 case(s) affected by 223 changed file(s) since 766d9eddb97e0118595ad98303daa044806a3430
+scope: krate_demo_host_tests: 100 of 101 case(s) affected by 223 changed file(s) since 766d9eddb97e0118595ad98303daa044806a3430
+crash dumps: a crashing shard writes a minidump to f:/tmp/crashdumps
+heartbeat 5:00: 26/149 shards done; running: profundum_tests#25 1:05, profundum_tests#26 0:55, profundum_tests#27 0:47, seraphis_tests#1 0:28, seraphis_tests#2 0:13, seraphis_tests#3 0:04, seraphis_tests#4 0:02
+heartbeat 10:00: 56/149 shards done; running: seraphis_tests#20 2:33, seraphis_tests#21 2:23, seraphis_tests#22 1:39, seraphis_tests#25 1:31, seraphis_tests#26 1:01, seraphis_tests#27 0:25, shared_tests#6 0:00
+pass 1 (~[wallclock], 7 workers): 731.4s | pass 2 ([wallclock], 4 workers): 55.2s, 18 case(s)
+profundum_tests: cases=301 assertions=13579500 failed_cases=0 shards=36 slowest_shard=234.7s median_shard=71.0s sharding=pass1 interleaved, pass2 interleaved
+seraphis_tests: cases=315 assertions=4527090 failed_cases=0 shards=28 slowest_shard=283.9s median_shard=71.8s sharding=pass1 interleaved, pass2 interleaved
+shared_tests: cases=668 assertions=77936 failed_cases=0 shards=28 slowest_shard=31.3s median_shard=1.4s sharding=pass1 interleaved, pass2 interleaved
+krate_demo_fixture_tests: cases=56 assertions=69774 failed_cases=0 shards=28 slowest_shard=13.0s median_shard=0.5s sharding=pass1 interleaved, pass2 interleaved
+krate_demo_host_tests: cases=100 assertions=11500 failed_cases=0 shards=29 slowest_shard=12.0s median_shard=1.1s sharding=pass1 interleaved, pass2 interleaved
+case times: 2328 case(s) -> F:\projects\iterum\specs\krate-demo-phase17\evidence\records\lane-o17\cases-on.tsv
+GATE GREEN profundum_tests cases=301 assertions=13579500 | seraphis_tests cases=315 assertions=4527090 | shared_tests cases=668 assertions=77936 | krate_demo_fixture_tests cases=56 assertions=69774 | krate_demo_host_tests cases=100 assertions=11500 wall=786.6s workers=7 logs=F:\tmp\gate\krate-demo-phase17-on

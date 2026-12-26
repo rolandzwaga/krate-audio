@@ -1,0 +1,48 @@
+# Lane W13: frame judgement (SC-029)
+
+Written by `specs/krate-demo-phase13/evidence/lane-w13-window.mjs`. View each PNG and replace `yes / no` with the answer: does the frame show what its line
+says? Then run `node specs/krate-demo-phase13/evidence/lane-w13-window.mjs --judge`; the lane passes only when every answer is yes.
+
+The picture is taken 300 ms after the operation ended, so a drawer that arrives a little late looks right here. That
+`completed` never comes before the move is proven by SC-008, not by these frames.
+
+| Frame | Must show | SHA-256 | Answer | Note |
+|---|---|---|---|---|
+| `zoom-100/default.png` | the drawer collapsed: only its strip shows and the chevron points up; the strip marks Cloud; no outline, menu, tooltip or browser | fed56dd5c2d8512f134c84d5585362c0c070d479e6f118e4f059d7ad5b2d97c0 | yes |  |
+| `zoom-100/page-cloud.png` | the drawer at its open position with the controls of the Cloud page; the strip marks Cloud; the chevron points down | c178df00eb4bf9c09e18c9d41c03e23cdcb6c9b07d12e7c7656cd3286c3c6a2e | yes |  |
+| `zoom-100/page-morph.png` | the drawer at its open position with the controls of the Morph page; the strip marks Morph; the chevron points down | c1ccc799f5c9fd58c4170d4e0d83ea064b4ee818f83803babe35d5a68ae50a1c | yes |  |
+| `zoom-100/page-body.png` | the drawer at its open position with the controls of the Body page; the strip marks Body; the chevron points down | b71d0e909fd7b3be1965fe46b10dafa2d4a6566b7771ed37bf88da7556086da1 | yes |  |
+| `zoom-100/page-atmos.png` | the drawer at its open position with the controls of the Atmos page; the strip marks Atmos; the chevron points down | b59e3d6d376e999c3481cbe7c0b421426ec974fc6fe5c366b9c28914e7e1720a | yes |  |
+| `zoom-100/page-aether.png` | the drawer at its open position with the controls of the Aether page; the strip marks Aether; the chevron points down | e5ac02a96de920b6b634cbebf3837ae74e0bd58803c84bf7e279127ec13d1752 | yes |  |
+| `zoom-100/page-fx.png` | the drawer at its open position with the controls of the FX page; the strip marks FX; the chevron points down | e491d09ee2d4d64a99188779ce87ec9e7bbf96120d9549ffd5ab888cde5b10f3 | yes |  |
+| `zoom-100/page-life-env.png` | the drawer at its open position with the controls of the Life/Env page; the strip marks Life/Env; the chevron points down | 8d28d2e9632b6b4656af78ee22e76ff46dc32aff43ad15aabddfea43719c2212 | yes |  |
+| `zoom-100/collapsed.png` | the drawer collapsed: no page and no remains of one; the macros and the controls beneath it show again; the chevron points up | 67e38f975ddf1ec1118e06cfd814f1226e301950433e3328bdc138031837efee | yes |  |
+| `zoom-100/highlight-handle.png` | the drawer collapsed; around the DEEP handle one bright cyan outline, and nowhere else | 4d53279b5a5678e46bf3c770ab3ab89d8db40bcd2fc1abf26a6ee2042be81c07 | yes |  |
+| `zoom-100/highlight-page-body.png` | the drawer open on Body; around the Body segment of the strip one bright cyan outline, and nowhere else | 7b3ee43e7730eba6ded677a4d5220f1b3bf539457aee1d81a8d742e983882016 | yes |  |
+| `zoom-100/highlight-body-drive.png` | the drawer open on Body; around the Body Drive control one bright cyan outline, and nowhere else | e53db28c3c368b8f0e6ee1b1d60ffdba91d2dab98c6c3c36bf8594dd13f4e4e3 | yes |  |
+| `zoom-100/highlight-macro-dream.png` | the drawer open; around the Dream macro one bright cyan outline, and nowhere else | 95ab1ef6abf2b1ed8065592937fe898a03aeff28c8bcfb21b59c27a264999e39 | yes |  |
+| `zoom-100/highlight-constellation.png` | the drawer open; around the constellation one bright cyan outline, and nowhere else; it ends at the drawer's top edge and nothing of it lies on the drawer | 95e299e674510e278fc843882d500df4649d0c7175d7d37b956eb58220e47df9 | yes |  |
+| `zoom-100/menu-body-material.png` | the drawer open; the Body Material menu, open and fully drawn, in the editor's own colours (panel, text, accent) and font, inside the frame, nothing shows through it | b65e58489ab7bdb3308b9434611765f1957ee08231727d167b412d9ea717319a | yes |  |
+| `zoom-100/menu-polyphony.png` | the drawer open; the Polyphony menu, open and fully drawn, in the editor's own colours (panel, text, accent) and font, inside the frame, nothing shows through it | 3c2a0358fa8a5d494d30cbf083e2a1e3064a5bbdcc030ddddfb330b11c74f882 | yes |  |
+| `zoom-100/tooltip-delay-feedback.png` | the drawer open on FX; the tooltip of the Delay Feedback control beside it, not covering it, in the editor's own colours (panel, text, accent) and font, inside the frame, nothing shows through it | e982f468dfe3a6dfc692d4163722696f4d8bd7397473e5efb880f9d4138c046c | yes |  |
+| `zoom-100/preset-browser.png` | the preset browser, open, above everything else, with no preset of the user | f5780bcc64884686d3c22409c83aae636eb537b5e666f6a2199aa05e277e4737 | yes |  |
+| `zoom-100/after-reset.png` | the same picture as the frame default: the drawer collapsed, the strip marks Cloud, no outline, menu, tooltip or browser | 079c6068861955d8fe31b0b81c17a7ff470c2acee170b7ac08838bf472942002 | yes | "Check for Updates" lies one pixel lower or further left than in default; known shared text drawing, not part of the state |
+| `zoom-150/default.png` | the drawer collapsed: only its strip shows and the chevron points up; the strip marks Cloud; no outline, menu, tooltip or browser | 26a7a52cbced4dfaa153e3360145539518696c55974f6e2050d0f659532f744b | yes |  |
+| `zoom-150/page-cloud.png` | the drawer at its open position with the controls of the Cloud page; the strip marks Cloud; the chevron points down | 0a7f4b03feeb4a44a7e553be8d053b135e6a8adb5f921553674c16df1ebc5f3d | yes |  |
+| `zoom-150/page-morph.png` | the drawer at its open position with the controls of the Morph page; the strip marks Morph; the chevron points down | e16910c32d30e2692cb70792385d456ebcf4288c99b72c347fbde7761c5a2184 | yes |  |
+| `zoom-150/page-body.png` | the drawer at its open position with the controls of the Body page; the strip marks Body; the chevron points down | d4e6916f9f4859c0dcf8ce6a026af3f11bd225d835e0d83eba0f45b939f250ca | yes |  |
+| `zoom-150/page-atmos.png` | the drawer at its open position with the controls of the Atmos page; the strip marks Atmos; the chevron points down | 726dca7dd314eb8d9c69512a6afc6e039e72412d10deb5530fdf05a5eec79f41 | yes |  |
+| `zoom-150/page-aether.png` | the drawer at its open position with the controls of the Aether page; the strip marks Aether; the chevron points down | b807cd0d75d830f8e8fbf3e608f8857c8fba211bbe0a874b9f85ebbf9c02fd44 | yes |  |
+| `zoom-150/page-fx.png` | the drawer at its open position with the controls of the FX page; the strip marks FX; the chevron points down | 92f5d1fc3dbe3f9130dfa5a13265409e92c458ab1523b825a1c20ee999282418 | yes |  |
+| `zoom-150/page-life-env.png` | the drawer at its open position with the controls of the Life/Env page; the strip marks Life/Env; the chevron points down | c4e67fdbfbf012cc80b66f9cedecccb49edb3a44f27c60cb4ebf2dcca194db93 | yes |  |
+| `zoom-150/collapsed.png` | the drawer collapsed: no page and no remains of one; the macros and the controls beneath it show again; the chevron points up | 4d1ccc28ef251fc3e6f347c722e625d617f46dc9bd427bcbb2a737f30020bb33 | yes |  |
+| `zoom-150/highlight-handle.png` | the drawer collapsed; around the DEEP handle one bright cyan outline, and nowhere else | 7ff66ad6c79bd09dc96ab3fa30133c2aec31a52bbc4755567db3bff811bdd045 | yes |  |
+| `zoom-150/highlight-page-body.png` | the drawer open on Body; around the Body segment of the strip one bright cyan outline, and nowhere else | 1b9aea934447978e8c43fc0a914eca7ac7d9a7033f643dd79f8ddf4ef27c309c | yes |  |
+| `zoom-150/highlight-body-drive.png` | the drawer open on Body; around the Body Drive control one bright cyan outline, and nowhere else | 14f2fbd2cf3ccaed3bb1be578ec878f808fe3771036eab3157241634eab751be | yes |  |
+| `zoom-150/highlight-macro-dream.png` | the drawer open; around the Dream macro one bright cyan outline, and nowhere else | e938a7c4da4b861ae87a9049d76deda18c2c08a2ff1aea51be1bfe29e4eee6ed | yes |  |
+| `zoom-150/highlight-constellation.png` | the drawer open; around the constellation one bright cyan outline, and nowhere else; it ends at the drawer's top edge and nothing of it lies on the drawer | c4d6777ecdd0dee7ed7454b76e97f2e9461760943f64f1ae0c9aa92f32f230b5 | yes |  |
+| `zoom-150/menu-body-material.png` | the drawer open; the Body Material menu, open and fully drawn, in the editor's own colours (panel, text, accent) and font, inside the frame, nothing shows through it | ad141a5b0e4b29cffabd62e2a8d94998ddcbd321fd63058ad10b259a6295b58b | yes |  |
+| `zoom-150/menu-polyphony.png` | the drawer open; the Polyphony menu, open and fully drawn, in the editor's own colours (panel, text, accent) and font, inside the frame, nothing shows through it | c687e81a880c8fdc273f9c6abd48a20939212b7041d3dec164d1c8b2b6a37d36 | yes |  |
+| `zoom-150/tooltip-delay-feedback.png` | the drawer open on FX; the tooltip of the Delay Feedback control beside it, not covering it, in the editor's own colours (panel, text, accent) and font, inside the frame, nothing shows through it | 87598083242cb12be67a57be639b0ec06b2e86cd7b51decb4c3e3576f6a3b19d | yes |  |
+| `zoom-150/preset-browser.png` | the preset browser, open, above everything else, with no preset of the user | 19cd0704ef56890f2a409f1842c5e4862b412ba9fe9cce2795a7ea6f39db73e7 | yes |  |
+| `zoom-150/after-reset.png` | the same picture as the frame default: the drawer collapsed, the strip marks Cloud, no outline, menu, tooltip or browser | 0644f938c5c104fed4ba184a4f5b1b663d83978983599bf65070855a6cba5c9e | yes | "Check for Updates" lies one pixel lower or further left than in default; known shared text drawing, not part of the state |

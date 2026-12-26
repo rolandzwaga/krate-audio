@@ -84,3 +84,15 @@ The only difference, value by value:
 
 **This value belongs to one build.** Every new link of the bundle gives another one, also from the same sources, so lanes O17 and B17 can
 change it. The committed snapshot is right when a new run differs from it in this one value and nothing else.
+
+## Written again after the lanes
+
+2026-12-27, after lane W17 passed at HEAD `92f9248fb`. Lanes O17 and B17 had linked the bundle again: `KrateDemoFixture.vst3` binary
+SHA-256 `7b7167aecdd476df9415490eac3c1bf0858d64f3342a2264cd8c6e7fde3b51ef`, host `07270b8070ef6a00f5424f77d886df98579621ce513afcec73872245eb219e97`.
+The commands above, on two new projects, all exit 0 and give two equal snapshots: SHA-256
+`cbecd4b32f8da0723ae0bd926dd682ef9e3932f208771c8b6b0b6350cb052075`, 9912 bytes. That one is committed now, and the README names it.
+Compared as JSON with the snapshot before, only this value differs:
+
+| Path | Before | After |
+|---|---|---|
+| `build.bundleSha256` | `6e540f576da3a9e3ea4c0f1adad429ebbd3e32679c7aeeee957a38eb62a0edfe` | `6f428fe892fe578a571041a5dfc97821c350bbfee91a18a86801077bda956dfe` |

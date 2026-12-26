@@ -1,0 +1,11 @@
+scope: profundum_tests: 247 of 247 case(s) affected by 217 changed file(s) since 766d9eddb97e0118595ad98303daa044806a3430
+scope: seraphis_tests: 260 of 260 case(s) affected by 217 changed file(s) since 766d9eddb97e0118595ad98303daa044806a3430
+scope: shared_tests: 635 of 635 case(s) affected by 217 changed file(s) since 766d9eddb97e0118595ad98303daa044806a3430
+crash dumps: a crashing shard writes a minidump to f:/tmp/crashdumps
+heartbeat 5:00: 34/92 shards done; running: seraphis_tests#4 1:06, seraphis_tests#7 0:40, seraphis_tests#8 0:40, seraphis_tests#9 0:39, seraphis_tests#10 0:20, seraphis_tests#11 0:12, seraphis_tests#12 0:10
+pass 1 (~[wallclock], 7 workers): 539.9s | pass 2 ([wallclock], 4 workers): 30.1s, 17 case(s)
+profundum_tests: cases=247 assertions=6641565 failed_cases=0 shards=36 slowest_shard=185.8s median_shard=45.8s sharding=pass1 interleaved, pass2 interleaved
+seraphis_tests: cases=260 assertions=983176 failed_cases=0 shards=28 slowest_shard=188.1s median_shard=52.5s sharding=pass1 interleaved, pass2 interleaved
+shared_tests: cases=635 assertions=62291 failed_cases=0 shards=28 slowest_shard=24.0s median_shard=1.2s sharding=pass1 interleaved, pass2 interleaved
+case times: 1684 case(s) -> F:\projects\iterum\specs\krate-demo-phase17\evidence\records\lane-o17\cases-off.tsv
+GATE GREEN profundum_tests cases=247 assertions=6641565 | seraphis_tests cases=260 assertions=983176 | shared_tests cases=635 assertions=62291 wall=570.0s workers=7 logs=F:\tmp\gate\krate-demo-phase17-off

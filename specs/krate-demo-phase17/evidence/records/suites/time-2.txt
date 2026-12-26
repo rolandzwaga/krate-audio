@@ -1,0 +1,8 @@
+scope: all (every case of the filter)
+crash dumps: a crashing shard writes a minidump to f:/tmp/crashdumps
+pass 1 (~[wallclock], 7 workers): 62.7s | pass 2 ([wallclock], 4 workers): 0.0s, 0 case(s)
+profundum_tests: cases=54 assertions=6955050 failed_cases=0 shards=28 slowest_shard=13.6s median_shard=5.6s sharding=pass1 interleaved, pass2 interleaved
+seraphis_tests: cases=55 assertions=5833091 failed_cases=0 shards=28 slowest_shard=20.4s median_shard=6.2s sharding=pass1 interleaved, pass2 interleaved
+shared_tests: cases=33 assertions=15645 failed_cases=0 shards=28 slowest_shard=0.3s median_shard=0.2s sharding=pass1 interleaved, pass2 interleaved
+case times: 338 case(s) -> F:\tmp\krate-demo-phase17\cases-92f9248fb-r2.tsv
+GATE GREEN profundum_tests cases=54 assertions=6955050 | seraphis_tests cases=55 assertions=5833091 | shared_tests cases=33 assertions=15645 wall=62.7s workers=7 logs=F:\tmp\krate-demo-phase17\gate-92f9248fb-r2

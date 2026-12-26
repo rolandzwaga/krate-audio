@@ -1,0 +1,159 @@
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  Catch2.vcxproj -> F:\projects\iterum\build-asan\lib\Release\Catch2.lib
+  base.vcxproj -> F:\projects\iterum\build-asan\lib\Release\base.lib
+  PFFFT.vcxproj -> F:\projects\iterum\build-asan\lib\Release\pffft.lib
+  hwy.vcxproj -> F:\projects\iterum\build-asan\lib\Release\hwy.lib
+  pluginterfaces.vcxproj -> F:\projects\iterum\build-asan\lib\Release\pluginterfaces.lib
+  sdk_common.vcxproj -> F:\projects\iterum\build-asan\lib\Release\sdk_common.lib
+  vstgui.vcxproj -> F:\projects\iterum\build-asan\lib\Release\vstgui.lib
+  KrateDSP.vcxproj -> F:\projects\iterum\build-asan\lib\Release\KrateDSP.lib
+  sdk.vcxproj -> F:\projects\iterum\build-asan\lib\Release\sdk.lib
+  vstgui_uidescription.vcxproj -> F:\projects\iterum\build-asan\lib\Release\vstgui_uidescription.lib
+  krate_presentation_vst3.vcxproj -> F:\projects\iterum\build-asan\lib\Release\krate_presentation_vst3.lib
+  KratePluginsShared.vcxproj -> F:\projects\iterum\build-asan\lib\Release\KratePluginsShared.lib
+  vstgui_support.vcxproj -> F:\projects\iterum\build-asan\lib\Release\vstgui_support.lib
+  Building Custom Rule F:/projects/iterum/plugins/shared/CMakeLists.txt
+  presentation_element_table.cpp
+  presentation_view_state.cpp
+  presentation_operations.cpp
+  presentation_provider.cpp
+  presentation_service.cpp
+  presentation_bindings.cpp
+  presentation_menus.cpp
+  presentation_overlays.cpp
+  presentation_editor.cpp
+  presentation_test_seams.cpp
+  krate_presentation_helper.vcxproj -> F:\projects\iterum\build-asan\lib\Release\krate_presentation_helper.lib
+  controller.cpp
+  panel_sub_controller.cpp
+  presentation_schema.cpp
+  presentation_adapter.cpp
+  profundum_core.vcxproj -> F:\projects\iterum\build-asan\lib\Release\profundum_core.lib
+  unity_7_cxx.cxx
+  unity_6_cxx.cxx
+  unity_5_cxx.cxx
+  unity_4_cxx.cxx
+  unity_3_cxx.cxx
+  unity_2_cxx.cxx
+  unity_1_cxx.cxx
+  unity_0_cxx.cxx
+  test_main.cpp
+  phase11_alloc_test.cpp
+F:\projects\iterum\plugins\profundum\tests\unit\state_v2_test.cpp(319,1): warning C4702: unreachable code [F:\projects\iterum\build-asan\plugins\profundum\tests\profundum_tests.vcxproj]
+  spectrum_frame_test.cpp
+  block_rate_test.cpp
+  rate_stage_attribution_test.cpp
+  memorystream.cpp
+  hostclasses.cpp
+  pluginterfacesupport.cpp
+  vstgui_test_stubs.cpp
+  moduleinit.cpp
+  pluginfactory.cpp
+  presentation_test_window.cpp
+  presentation_session.cpp
+  presentation_test_access.cpp
+  presentation_oracle.cpp
+     Creating library F:/projects/iterum/build-asan/lib/Release/profundum_tests.lib and object F:/projects/iterum/build-asan/lib/Release/profundum_tests.exp
+  profundum_tests.vcxproj -> F:\projects\iterum\build-asan\bin\Release\profundum_tests.exe
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  Catch2.vcxproj -> F:\projects\iterum\build-asan\lib\Release\Catch2.lib
+  base.vcxproj -> F:\projects\iterum\build-asan\lib\Release\base.lib
+  hwy.vcxproj -> F:\projects\iterum\build-asan\lib\Release\hwy.lib
+  PFFFT.vcxproj -> F:\projects\iterum\build-asan\lib\Release\pffft.lib
+  pluginterfaces.vcxproj -> F:\projects\iterum\build-asan\lib\Release\pluginterfaces.lib
+  sdk_common.vcxproj -> F:\projects\iterum\build-asan\lib\Release\sdk_common.lib
+  vstgui.vcxproj -> F:\projects\iterum\build-asan\lib\Release\vstgui.lib
+  KrateDSP.vcxproj -> F:\projects\iterum\build-asan\lib\Release\KrateDSP.lib
+  sdk.vcxproj -> F:\projects\iterum\build-asan\lib\Release\sdk.lib
+  vstgui_uidescription.vcxproj -> F:\projects\iterum\build-asan\lib\Release\vstgui_uidescription.lib
+  krate_presentation_vst3.vcxproj -> F:\projects\iterum\build-asan\lib\Release\krate_presentation_vst3.lib
+  KratePluginsShared.vcxproj -> F:\projects\iterum\build-asan\lib\Release\KratePluginsShared.lib
+  krate_presentation_helper.vcxproj -> F:\projects\iterum\build-asan\lib\Release\krate_presentation_helper.lib
+  vstgui_support.vcxproj -> F:\projects\iterum\build-asan\lib\Release\vstgui_support.lib
+  controller.cpp
+  cloud_view.cpp
+  edit_sub_controller.cpp
+  presentation_schema.cpp
+  presentation_adapter.cpp
+  seraphis_core.vcxproj -> F:\projects\iterum\build-asan\lib\Release\seraphis_core.lib
+  unity_0_cxx.cxx
+  unity_1_cxx.cxx
+  unity_2_cxx.cxx
+  unity_3_cxx.cxx
+  unity_4_cxx.cxx
+  unity_5_cxx.cxx
+  param_continuity_test.cpp
+  block_rate_test.cpp
+  presentation_oracle.cpp
+  presentation_session.cpp
+  presentation_test_access.cpp
+  presentation_test_window.cpp
+     Creating library F:/projects/iterum/build-asan/lib/Release/seraphis_tests.lib and object F:/projects/iterum/build-asan/lib/Release/seraphis_tests.exp
+  seraphis_tests.vcxproj -> F:\projects\iterum\build-asan\bin\Release\seraphis_tests.exe
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  PFFFT.vcxproj -> F:\projects\iterum\build-asan\lib\Release\pffft.lib
+  hwy.vcxproj -> F:\projects\iterum\build-asan\lib\Release\hwy.lib
+  base.vcxproj -> F:\projects\iterum\build-asan\lib\Release\base.lib
+  pluginterfaces.vcxproj -> F:\projects\iterum\build-asan\lib\Release\pluginterfaces.lib
+  vstgui.vcxproj -> F:\projects\iterum\build-asan\lib\Release\vstgui.lib
+  KrateDSP.vcxproj -> F:\projects\iterum\build-asan\lib\Release\KrateDSP.lib
+  vstgui_uidescription.vcxproj -> F:\projects\iterum\build-asan\lib\Release\vstgui_uidescription.lib
+  sdk_common.vcxproj -> F:\projects\iterum\build-asan\lib\Release\sdk_common.lib
+  vstgui_support.vcxproj -> F:\projects\iterum\build-asan\lib\Release\vstgui_support.lib
+  sdk_hosting.vcxproj -> F:\projects\iterum\build-asan\lib\Release\sdk_hosting.lib
+  sdk.vcxproj -> F:\projects\iterum\build-asan\lib\Release\sdk.lib
+  krate_presentation_vst3.vcxproj -> F:\projects\iterum\build-asan\lib\Release\krate_presentation_vst3.lib
+  KratePluginsShared.vcxproj -> F:\projects\iterum\build-asan\lib\Release\KratePluginsShared.lib
+  moduleinfotool.vcxproj -> F:\projects\iterum\build-asan\bin\Release\moduleinfotool.exe
+  fixture_controller.cpp
+  fixture_editor.cpp
+  fixture_live_objects.cpp
+  fixture_operation_tracker.cpp
+  fixture_overlays.cpp
+  fixture_processor.cpp
+  fixture_provider.cpp
+  fixture_snapshot.cpp
+  fixture_test_seams.cpp
+  fixture_ui_dispatcher.cpp
+  fixture_ui_thread_check.cpp
+  krate_demo_fixture_core.vcxproj -> F:\projects\iterum\build-asan\lib\Release\krate_demo_fixture_core.lib
+  Generating ../../../VST3/Release/KrateDemoFixture.vst3/Contents/Resources/editor.uidesc
+  [SMTG] Copied F:/projects/iterum/apps/krate-demo/fixture-plugin/resources/editor.uidesc to F:/projects/iterum/build-asan/VST3/Release/KrateDemoFixture.vst3/Contents/Resources/editor.uidesc
+  fixture_entry.cpp
+     Creating library F:/projects/iterum/build-asan/lib/Release/KrateDemoFixture.lib and object F:/projects/iterum/build-asan/lib/Release/KrateDemoFixture.exp
+  KrateDemoFixture.vcxproj -> F:\projects\iterum\build-asan\VST3\Release\KrateDemoFixture.vst3\Contents\x86_64-win\KrateDemoFixture.vst3
+  [SMTG] Copy PlugIn.ico and desktop.ini and change their attributes.	
+  Catch2.vcxproj -> F:\projects\iterum\build-asan\lib\Release\Catch2.lib
+  fixture_test_main.cpp
+  fixture_test_support.cpp
+  fixture_test_access.cpp
+  fixture_bundle_test.cpp
+  fixture_schema_test.cpp
+  fixture_state_test.cpp
+  fixture_events_test.cpp
+  fixture_errors_test.cpp
+  fixture_async_test.cpp
+  fixture_threads_test.cpp
+  fixture_lifecycle_test.cpp
+  fixture_timer_test.cpp
+  fixture_popup_test.cpp
+  fixture_timing_test.cpp
+  fixture_transport_test.cpp
+  fixture_transport_checks_test.cpp
+  fixture_voice_test.cpp
+  fixture_panel_scroll_test.cpp
+  fixture_conformance_support.cpp
+  fixture_conformance_test.cpp
+  fixture_conformance_negatives_interface_test.cpp
+  fixture_conformance_negatives_behaviour_test.cpp
+  fixture_conformance_negatives_schema_test.cpp
+  fixture_conformance_negatives_lifecycle_test.cpp
+  fixture_conformance_negatives_threading_test.cpp
+  fixture_conformance_negatives_hooks_test.cpp
+  krate_demo_fixture_tests.vcxproj -> F:\projects\iterum\build-asan\bin\Release\krate_demo_fixture_tests.exe

@@ -1,0 +1,152 @@
+{
+  "script": "specs/krate-demo-phase17/evidence/lane-b17-build.mjs",
+  "startedAt": "2026-12-26T21:36:23.812Z",
+  "head": "92f9248fb6f56339d3df4caa7ad59a178883c629",
+  "phaseBase": "766d9eddb97e0118595ad98303daa044806a3430",
+  "stopped": null,
+  "configure": {
+    "command": "\"C:/Program Files/CMake/bin/cmake.exe\" -S F:/projects/iterum -B F:/tmp/krate-demo-phase17/off-bundles -G Visual Studio 17 2022 -A x64 -DCMAKE_BUILD_TYPE=Release -DSMTG_CXX_STANDARD=20 -DKRATE_PRESENTATION_API=OFF -DVSTWORK_COPY_TO_VST3_FOLDER=OFF -DVSTWORK_INSTALL_PRESETS=OFF -DGIT_EXECUTABLE=C:/Program Files/Git/cmd/git.exe -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DFETCHCONTENT_SOURCE_DIR_APPROVALTESTS=F:/projects/iterum/build/krate-demo-probes/_deps/approvaltests-src -DFETCHCONTENT_SOURCE_DIR_CATCH2=F:/projects/iterum/build/krate-demo-probes/_deps/catch2-src -DFETCHCONTENT_SOURCE_DIR_HIGHWAY=F:/projects/iterum/build/krate-demo-probes/_deps/highway-src -DFETCHCONTENT_SOURCE_DIR_HTTPLIB=F:/projects/iterum/build/krate-demo-probes/_deps/httplib-src -DFETCHCONTENT_SOURCE_DIR_NLOHMANN_JSON=F:/projects/iterum/build/krate-demo-probes/_deps/nlohmann_json-src -DFETCHCONTENT_SOURCE_DIR_PFFFT=F:/projects/iterum/build/krate-demo-probes/_deps/pffft-src",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase17/evidence/records/lane-b17/configure-off.log",
+    "wallS": 21.115,
+    "lastLine": "-- Build files have been written to: F:/tmp/krate-demo-phase17/off-bundles"
+  },
+  "builds": {
+    "on": {
+      "command": "\"C:/Program Files/CMake/bin/cmake.exe\" --build build/krate-demo-probes --config Release --target Profundum Seraphis krate_demo_host KrateDemoFixture -- -m:2 /nr:false",
+      "exitCode": 0,
+      "error": null,
+      "log": "specs/krate-demo-phase17/evidence/records/lane-b17/build-on.log",
+      "wallS": 21.856,
+      "lastLine": "[SMTG] Copy PlugIn.ico and desktop.ini and change their attributes."
+    },
+    "off": {
+      "command": "\"C:/Program Files/CMake/bin/cmake.exe\" --build F:/tmp/krate-demo-phase17/off-bundles --config Release --target Profundum Seraphis -- -m:2 /nr:false",
+      "exitCode": 0,
+      "error": null,
+      "log": "specs/krate-demo-phase17/evidence/records/lane-b17/build-off.log",
+      "wallS": 77.941,
+      "lastLine": "[SMTG] Copy PlugIn.ico and desktop.ini and change their attributes."
+    }
+  },
+  "warnings": {
+    "on": {
+      "command": "\"C:\\Program Files\\nodejs\\node.exe\" tools/check-build-warnings.js specs/krate-demo-phase17/evidence/records/lane-b17/build-on.log",
+      "exitCode": 0,
+      "error": null,
+      "log": "specs/krate-demo-phase17/evidence/records/lane-b17/warnings-on.log",
+      "wallS": 0.074,
+      "lastLine": "check-build-warnings: OK (no warnings in specs/krate-demo-phase17/evidence/records/lane-b17/build-on.log)"
+    },
+    "off": {
+      "command": "\"C:\\Program Files\\nodejs\\node.exe\" tools/check-build-warnings.js specs/krate-demo-phase17/evidence/records/lane-b17/build-off.log",
+      "exitCode": 0,
+      "error": null,
+      "log": "specs/krate-demo-phase17/evidence/records/lane-b17/warnings-off.log",
+      "wallS": 0.064,
+      "lastLine": "check-build-warnings: OK (no warnings in specs/krate-demo-phase17/evidence/records/lane-b17/build-off.log)"
+    }
+  },
+  "binaries": {
+    "profundum": {
+      "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
+      "sha256": "d4fb9f1923737697919a8e2875bdc7e23b8f7bd0b37cc71a0a00a0c06c7680ec"
+    },
+    "seraphis": {
+      "path": "build/krate-demo-probes/VST3/Release/Seraphis.vst3/Contents/x86_64-win/Seraphis.vst3",
+      "sha256": "6061921c37976b8c7d50525923f26d5f34d536ebe8c1fe56b8ebbbc0beff8939"
+    },
+    "krateDemoHost": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+      "sha256": "07270b8070ef6a00f5424f77d886df98579621ce513afcec73872245eb219e97"
+    },
+    "krateDemoFixture": {
+      "path": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/x86_64-win/KrateDemoFixture.vst3",
+      "sha256": "7b7167aecdd476df9415490eac3c1bf0858d64f3342a2264cd8c6e7fde3b51ef"
+    },
+    "profundumOff": {
+      "path": "F:/tmp/krate-demo-phase17/off-bundles/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
+      "sha256": "9352811892fbaeb57bbd70feab9cf014273886743b1d3cd73a59db2622576c0f"
+    },
+    "seraphisOff": {
+      "path": "F:/tmp/krate-demo-phase17/off-bundles/VST3/Release/Seraphis.vst3/Contents/x86_64-win/Seraphis.vst3",
+      "sha256": "9e77b8e2fe229449f312d3b65a91ba7ed2aa36308bac1f9f89bd5420dfe1ccbf"
+    }
+  },
+  "missingBinaries": [],
+  "bundleChecks": {
+    "on": {
+      "profundum": {
+        "command": "\"C:\\Program Files\\nodejs\\node.exe\" tools/check-presentation-absent.js build/krate-demo-probes/VST3/Release/Profundum.vst3",
+        "exitCode": 1,
+        "error": null,
+        "log": "specs/krate-demo-phase17/evidence/records/lane-b17/bundle-check-profundum-on.log",
+        "wallS": 0.094,
+        "lastLine": "build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3\\Contents\\x86_64-win\\Profundum.vst3: presentation interface IID (COM order) at offset 4860120",
+        "foundInterface": true
+      },
+      "seraphis": {
+        "command": "\"C:\\Program Files\\nodejs\\node.exe\" tools/check-presentation-absent.js build/krate-demo-probes/VST3/Release/Seraphis.vst3",
+        "exitCode": 1,
+        "error": null,
+        "log": "specs/krate-demo-phase17/evidence/records/lane-b17/bundle-check-seraphis-on.log",
+        "wallS": 0.112,
+        "lastLine": "build\\krate-demo-probes\\VST3\\Release\\Seraphis.vst3\\Contents\\x86_64-win\\Seraphis.vst3: presentation interface IID (COM order) at offset 5030600",
+        "foundInterface": true
+      }
+    },
+    "off": {
+      "profundum": {
+        "command": "\"C:\\Program Files\\nodejs\\node.exe\" tools/check-presentation-absent.js F:/tmp/krate-demo-phase17/off-bundles/VST3/Release/Profundum.vst3",
+        "exitCode": 0,
+        "error": null,
+        "log": "specs/krate-demo-phase17/evidence/records/lane-b17/bundle-check-profundum-off.log",
+        "wallS": 0.099,
+        "lastLine": "check-presentation-absent: no presentation interface IID in 1 bundle(s)",
+        "foundInterface": false
+      },
+      "seraphis": {
+        "command": "\"C:\\Program Files\\nodejs\\node.exe\" tools/check-presentation-absent.js F:/tmp/krate-demo-phase17/off-bundles/VST3/Release/Seraphis.vst3",
+        "exitCode": 0,
+        "error": null,
+        "log": "specs/krate-demo-phase17/evidence/records/lane-b17/bundle-check-seraphis-off.log",
+        "wallS": 0.097,
+        "lastLine": "check-presentation-absent: no presentation interface IID in 1 bundle(s)",
+        "foundInterface": false
+      }
+    }
+  },
+  "pluginval": {
+    "profundum": {
+      "command": "\"F:\\projects\\iterum\\tools\\pluginval.exe\" --strictness-level 5 --validate F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Profundum.vst3",
+      "exitCode": 0,
+      "error": null,
+      "log": "specs/krate-demo-phase17/evidence/records/lane-b17/pluginval-profundum.log",
+      "wallS": 9.06,
+      "lastLine": "Completed tests in pluginval / Restoring default layout",
+      "seedUnchanged": true
+    },
+    "seraphis": {
+      "command": "\"F:\\projects\\iterum\\tools\\pluginval.exe\" --strictness-level 5 --validate F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Seraphis.vst3",
+      "exitCode": 0,
+      "error": null,
+      "log": "specs/krate-demo-phase17/evidence/records/lane-b17/pluginval-seraphis.log",
+      "wallS": 4.153,
+      "lastLine": "Completed tests in pluginval / Restoring default layout",
+      "seedUnchanged": true
+    }
+  },
+  "switchProblems": [],
+  "removeError": null,
+  "listings": {
+    "identical": true,
+    "lines": [
+      "identical"
+    ]
+  },
+  "failures": [],
+  "passed": true,
+  "finishedAt": "2026-12-26T21:38:39.193Z",
+  "lastLine": "lane-b17: PASS bundle check exit 1 on 2 ON and exit 0 on 2 OFF bundles, pluginval exit 0 on 2 ON bundles, 0 warnings, system folders identical, install switches OFF"
+}

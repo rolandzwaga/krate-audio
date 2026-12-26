@@ -1,0 +1,81 @@
+{
+  "head": "92f9248fb6f56339d3df4caa7ad59a178883c629",
+  "gates": [
+    {
+      "output": "specs/krate-demo-phase17/evidence/records/suites/gate-plugins.txt",
+      "logs": "F:\\tmp\\krate-demo-phase17\\close-92f9248fb-plugins",
+      "lastLine": "GATE GREEN profundum_tests cases=54 assertions=6887021 | seraphis_tests cases=55 assertions=2058962 | shared_tests cases=33 assertions=15645 wall=71.7s workers=7 logs=F:\\tmp\\krate-demo-phase17\\close-92f9248fb-plugins"
+    },
+    {
+      "output": "specs/krate-demo-phase17/evidence/records/suites/gate-fixture.txt",
+      "logs": "F:\\tmp\\krate-demo-phase17\\close-92f9248fb-fixture",
+      "lastLine": "GATE GREEN krate_demo_fixture_tests cases=56 assertions=70140 wall=10.7s workers=7 logs=F:\\tmp\\krate-demo-phase17\\close-92f9248fb-fixture"
+    }
+  ],
+  "implementations": {
+    "profundum": {
+      "types": {
+        "tab": 33,
+        "popup": 81,
+        "section": 48,
+        "control": 290,
+        "tooltip": 265,
+        "region": 56
+      },
+      "actions": {
+        "select": 14,
+        "open": 21,
+        "close": 16,
+        "highlight": 305,
+        "clear_highlight": 152,
+        "show_tooltip": 135,
+        "hide_tooltip": 130
+      }
+    },
+    "seraphis": {
+      "types": {
+        "tab": 66,
+        "popup": 84,
+        "panel": 16,
+        "control": 295,
+        "tooltip": 247,
+        "region": 38
+      },
+      "actions": {
+        "select": 22,
+        "open": 20,
+        "close": 17,
+        "expand": 4,
+        "collapse": 3,
+        "highlight": 289,
+        "clear_highlight": 144,
+        "show_tooltip": 126,
+        "hide_tooltip": 121
+      }
+    },
+    "fixture": {
+      "types": {
+        "tab": 18,
+        "popup": 13,
+        "panel": 15,
+        "section": 5,
+        "control": 5,
+        "tooltip": 6,
+        "scroll_container": 6,
+        "region": 8
+      },
+      "actions": {
+        "select": 9,
+        "open": 4,
+        "close": 2,
+        "expand": 4,
+        "collapse": 3,
+        "highlight": 29,
+        "clear_highlight": 16,
+        "show_tooltip": 4,
+        "hide_tooltip": 2,
+        "scroll_to": 3
+      }
+    }
+  }
+}
