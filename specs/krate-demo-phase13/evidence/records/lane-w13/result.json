@@ -1,0 +1,1457 @@
+{
+  "script": "specs/krate-demo-phase13/evidence/lane-w13-window.mjs",
+  "startedAt": "2026-12-26T00:36:11.723Z",
+  "head": "0f7f965efca1e417fe03275c1ade326907598c95",
+  "phaseBase": "7c92c2aeec4136b05fb9b148c6cefb29d1102e47",
+  "binaries": {
+    "seraphis": {
+      "path": "build/krate-demo-probes/VST3/Release/Seraphis.vst3/Contents/x86_64-win/Seraphis.vst3",
+      "sha256": "47600bfd0a45bf1e8877155bb249956a38b1aa69c2104920de48b5ef32244ed1"
+    },
+    "krateDemoHost": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+      "sha256": "7f224bb826f5115f817bb5f1269b0d9bf7331cd983b3679cfb4d303c6e66af02"
+    }
+  },
+  "ffmpeg": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+  "notificationState": "QUNS_ACCEPTS_NOTIFICATIONS",
+  "runs": [
+    {
+      "zoom": 100,
+      "client": {
+        "w": 1000,
+        "h": 700
+      },
+      "dpi": 120,
+      "frames": [
+        {
+          "slug": "default",
+          "sha256": "299687cb9df62198184c9dbeff664a30b9ad69c7561bf32e9340b8055416e251",
+          "width": 1000,
+          "height": 700
+        },
+        {
+          "slug": "page-cloud",
+          "sha256": "4537be14de13d39a96f1cd2fb59d96c8953a2c6ae1b22e062c6b493154e9de3d",
+          "width": 1000,
+          "height": 700
+        },
+        {
+          "slug": "page-morph",
+          "sha256": "347fecd865ea30e64b17bcb67e6dbe2a9fc7937199c765bee6a3c87421fc289f",
+          "width": 1000,
+          "height": 700
+        },
+        {
+          "slug": "page-body",
+          "sha256": "941724a25912156bfe962ddde4f02ff55368b440e0f48504669fffed7452af1e",
+          "width": 1000,
+          "height": 700
+        },
+        {
+          "slug": "page-atmos",
+          "sha256": "e65f960f9cb954411320c01a73276227fae544e26d1ca53924dc091f179fc0d8",
+          "width": 1000,
+          "height": 700
+        },
+        {
+          "slug": "page-aether",
+          "sha256": "932e887653bbb38f2e35c0391aae296f6391d229e16c621f108b76a5987f4dc1",
+          "width": 1000,
+          "height": 700
+        },
+        {
+          "slug": "page-fx",
+          "sha256": "75e1b09531add95065888b94b17760634727770c7e7240ac254e63e7058edbb6",
+          "width": 1000,
+          "height": 700
+        },
+        {
+          "slug": "page-life-env",
+          "sha256": "d9abc46eeaf7183df5a09d16991326f75ff2c38711ba41dc1f13f17122a3ba84",
+          "width": 1000,
+          "height": 700
+        },
+        {
+          "slug": "collapsed",
+          "sha256": "877963c49524d2ca264aa5b7ef84fa51b8a19119d696d1fb1893a657253d85ff",
+          "width": 1000,
+          "height": 700
+        },
+        {
+          "slug": "highlight-handle",
+          "sha256": "7790a9035db0d88bc3475f4ad3eafa10310dc3169b2834a6662438f55ea96ca8",
+          "width": 1000,
+          "height": 700
+        },
+        {
+          "slug": "highlight-page-body",
+          "sha256": "b2e3c03a4b1e53eb07116c86a4407aeb4a11863c04813d3673e6543cbe2b7df9",
+          "width": 1000,
+          "height": 700
+        },
+        {
+          "slug": "highlight-body-drive",
+          "sha256": "c2f0763370fd60f3f84e3fc175be63025dacd83dc70301ea2e824da62679f169",
+          "width": 1000,
+          "height": 700
+        },
+        {
+          "slug": "highlight-macro-dream",
+          "sha256": "127c9af40db6592235d45edc40bfaea56baac76371f614ed0b8bb2c814df6019",
+          "width": 1000,
+          "height": 700
+        },
+        {
+          "slug": "highlight-constellation",
+          "sha256": "a1bbac5241106f1601f83509f3ddd18c50a48dfbbdcd47d1b685c99d8a89183b",
+          "width": 1000,
+          "height": 700
+        },
+        {
+          "slug": "menu-body-material",
+          "sha256": "cb475854dc54aa7c9f6f0a3d290d6f31845632959cbb098e3ca66f22b06636de",
+          "width": 1000,
+          "height": 700
+        },
+        {
+          "slug": "menu-polyphony",
+          "sha256": "9da3985df9b7fc989f7f1b1df8b9f235e196cbc967b231707f613dd772915401",
+          "width": 1000,
+          "height": 700
+        },
+        {
+          "slug": "tooltip-delay-feedback",
+          "sha256": "a9c5f6e951176a6de4c842c1f38762bf992f5b8fe743554300a53bf9870ad9e4",
+          "width": 1000,
+          "height": 700
+        },
+        {
+          "slug": "preset-browser",
+          "sha256": "f5780bcc64884686d3c22409c83aae636eb537b5e666f6a2199aa05e277e4737",
+          "width": 1000,
+          "height": 700
+        },
+        {
+          "slug": "after-reset",
+          "sha256": "079c6068861955d8fe31b0b81c17a7ff470c2acee170b7ac08838bf472942002",
+          "width": 1000,
+          "height": 700
+        }
+      ],
+      "operations": [
+        {
+          "name": "expand drawer",
+          "operationId": 1,
+          "from": 0
+        },
+        {
+          "name": "select page.morph",
+          "operationId": 2,
+          "from": 2
+        },
+        {
+          "name": "select page.body",
+          "operationId": 3,
+          "from": 106
+        },
+        {
+          "name": "select page.atmos",
+          "operationId": 4,
+          "from": 218
+        },
+        {
+          "name": "select page.aether",
+          "operationId": 5,
+          "from": 342
+        },
+        {
+          "name": "select page.fx",
+          "operationId": 6,
+          "from": 486
+        },
+        {
+          "name": "select page.life_env",
+          "operationId": 7,
+          "from": 626
+        },
+        {
+          "name": "collapse drawer",
+          "operationId": 8,
+          "from": 734
+        },
+        {
+          "name": "highlight drawer.handle",
+          "operationId": 9,
+          "from": 736
+        },
+        {
+          "name": "clear_highlight drawer.handle",
+          "operationId": 10,
+          "from": 738
+        },
+        {
+          "name": "expand drawer",
+          "operationId": 11,
+          "from": 740
+        },
+        {
+          "name": "select page.body",
+          "operationId": 12,
+          "from": 742
+        },
+        {
+          "name": "highlight page.body",
+          "operationId": 13,
+          "from": 838
+        },
+        {
+          "name": "clear_highlight page.body",
+          "operationId": 14,
+          "from": 840
+        },
+        {
+          "name": "highlight body.body_drive",
+          "operationId": 15,
+          "from": 842
+        },
+        {
+          "name": "clear_highlight body.body_drive",
+          "operationId": 16,
+          "from": 844
+        },
+        {
+          "name": "highlight macros.macro_dream",
+          "operationId": 17,
+          "from": 846
+        },
+        {
+          "name": "clear_highlight macros.macro_dream",
+          "operationId": 18,
+          "from": 848
+        },
+        {
+          "name": "highlight cloud_view.constellation",
+          "operationId": 19,
+          "from": 850
+        },
+        {
+          "name": "clear_highlight cloud_view.constellation",
+          "operationId": 20,
+          "from": 852
+        },
+        {
+          "name": "open body.body_material",
+          "operationId": 21,
+          "from": 854
+        },
+        {
+          "name": "close body.body_material",
+          "operationId": 22,
+          "from": 856
+        },
+        {
+          "name": "open header.global_polyphony",
+          "operationId": 23,
+          "from": 858
+        },
+        {
+          "name": "close header.global_polyphony",
+          "operationId": 24,
+          "from": 860
+        },
+        {
+          "name": "select page.fx",
+          "operationId": 25,
+          "from": 862
+        },
+        {
+          "name": "show_tooltip fx.fx_delay_feedback.tooltip",
+          "operationId": 26,
+          "from": 982
+        },
+        {
+          "name": "hide_tooltip fx.fx_delay_feedback.tooltip",
+          "operationId": 27,
+          "from": 984
+        },
+        {
+          "name": "open header.preset_browser",
+          "operationId": 28,
+          "from": 986
+        },
+        {
+          "name": "close header.preset_browser",
+          "operationId": 29,
+          "from": 988
+        },
+        {
+          "name": "highlight page.fx",
+          "operationId": 30,
+          "from": 990
+        },
+        {
+          "name": "show_tooltip fx.fx_delay_feedback.tooltip",
+          "operationId": 31,
+          "from": 992
+        },
+        {
+          "name": "open header.preset_browser",
+          "operationId": 32,
+          "from": 994
+        },
+        {
+          "name": "reset",
+          "operationId": 33,
+          "from": 996
+        }
+      ],
+      "states": [
+        {
+          "after": "expand drawer",
+          "elements": {
+            "drawer": {
+              "available": true,
+              "expanded": true,
+              "visible": true
+            }
+          }
+        },
+        {
+          "after": "select page.morph",
+          "elements": {
+            "page.aether": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.atmos": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.body": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.cloud": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.fx": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.life_env": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.morph": {
+              "available": true,
+              "selected": true,
+              "visible": true
+            }
+          }
+        },
+        {
+          "after": "select page.body",
+          "elements": {
+            "page.aether": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.atmos": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.body": {
+              "available": true,
+              "selected": true,
+              "visible": true
+            },
+            "page.cloud": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.fx": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.life_env": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.morph": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            }
+          }
+        },
+        {
+          "after": "select page.atmos",
+          "elements": {
+            "page.aether": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.atmos": {
+              "available": true,
+              "selected": true,
+              "visible": true
+            },
+            "page.body": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.cloud": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.fx": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.life_env": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.morph": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            }
+          }
+        },
+        {
+          "after": "select page.aether",
+          "elements": {
+            "page.aether": {
+              "available": true,
+              "selected": true,
+              "visible": true
+            },
+            "page.atmos": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.body": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.cloud": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.fx": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.life_env": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.morph": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            }
+          }
+        },
+        {
+          "after": "select page.fx",
+          "elements": {
+            "page.aether": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.atmos": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.body": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.cloud": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.fx": {
+              "available": true,
+              "selected": true,
+              "visible": true
+            },
+            "page.life_env": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.morph": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            }
+          }
+        },
+        {
+          "after": "select page.life_env",
+          "elements": {
+            "page.aether": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.atmos": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.body": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.cloud": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.fx": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.life_env": {
+              "available": true,
+              "selected": true,
+              "visible": true
+            },
+            "page.morph": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            }
+          }
+        },
+        {
+          "after": "collapse drawer",
+          "elements": {
+            "drawer": {
+              "available": true,
+              "expanded": false,
+              "visible": true
+            }
+          }
+        },
+        {
+          "after": "expand drawer",
+          "elements": {
+            "drawer": {
+              "available": true,
+              "expanded": true,
+              "visible": true
+            }
+          }
+        },
+        {
+          "after": "select page.body",
+          "elements": {
+            "page.aether": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.atmos": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.body": {
+              "available": true,
+              "selected": true,
+              "visible": true
+            },
+            "page.cloud": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.fx": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.life_env": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.morph": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            }
+          }
+        },
+        {
+          "after": "select page.fx",
+          "elements": {
+            "page.aether": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.atmos": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.body": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.cloud": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.fx": {
+              "available": true,
+              "selected": true,
+              "visible": true
+            },
+            "page.life_env": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.morph": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            }
+          }
+        },
+        {
+          "after": "reset",
+          "elements": {
+            "drawer": {
+              "available": true,
+              "expanded": false,
+              "visible": true
+            },
+            "page.aether": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.atmos": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.body": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.cloud": {
+              "available": true,
+              "selected": true,
+              "visible": true
+            },
+            "page.fx": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.life_env": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.morph": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            }
+          }
+        }
+      ],
+      "problems": [],
+      "droppedEvents": 0,
+      "capturedState": {
+        "component": {
+          "before": "e4779a1a440824cec2014ec2a01e67ad938cd10753a5abd672c9299ee28284f5",
+          "after": "e4779a1a440824cec2014ec2a01e67ad938cd10753a5abd672c9299ee28284f5",
+          "equal": true
+        },
+        "controller": {
+          "before": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "after": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "equal": true
+        }
+      },
+      "outcome": "stopped",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Seraphis/update_state.json",
+          "sha256Before": "d4ee7a939f4206076ef7e4c6a7855347d61037cc7eedb8ea485d5744c6c26088",
+          "sha256After": "d4ee7a939f4206076ef7e4c6a7855347d61037cc7eedb8ea485d5744c6c26088"
+        },
+        {
+          "relativePath": "Krate Audio/Seraphis/ui_state.json",
+          "sha256Before": "6665faa56295fd28548415caf86bc899625b54ae6e43d455fed310409e5ed295",
+          "sha256After": "6665faa56295fd28548415caf86bc899625b54ae6e43d455fed310409e5ed295"
+        }
+      ],
+      "error": null
+    },
+    {
+      "zoom": 150,
+      "client": {
+        "w": 1500,
+        "h": 1050
+      },
+      "dpi": 120,
+      "frames": [
+        {
+          "slug": "default",
+          "sha256": "75ba8cc53b70e82d5fa1b5eaaf16202db0e2734588ae0118854333c4603bd25f",
+          "width": 1500,
+          "height": 1050
+        },
+        {
+          "slug": "page-cloud",
+          "sha256": "916a62a5af256453db618c5a33f4dacf8a736dc80b6e6b626d938637d4b8e21d",
+          "width": 1500,
+          "height": 1050
+        },
+        {
+          "slug": "page-morph",
+          "sha256": "b98cccbb898089b2065789e6bb7d57a5a709e37999c319e8ec073616a86ad920",
+          "width": 1500,
+          "height": 1050
+        },
+        {
+          "slug": "page-body",
+          "sha256": "eedaab5fd76489b630f4c8c172eda24430833b7a38bafe981e7d42ede0e3a6a6",
+          "width": 1500,
+          "height": 1050
+        },
+        {
+          "slug": "page-atmos",
+          "sha256": "185c44be5c5c28a556743e2a5461ee1b246f05f9788bfffb3256b79c132cc1c3",
+          "width": 1500,
+          "height": 1050
+        },
+        {
+          "slug": "page-aether",
+          "sha256": "273ac5474767bedfe35c26243135b843082828f6b242728985b2f0b286de5a3f",
+          "width": 1500,
+          "height": 1050
+        },
+        {
+          "slug": "page-fx",
+          "sha256": "15e9ea7bdfe3250e0dfe9d8f45099bf15fc5a9000b0204382f7bb9ab0e26da56",
+          "width": 1500,
+          "height": 1050
+        },
+        {
+          "slug": "page-life-env",
+          "sha256": "a20b89567290b9e95d5bda887d711e032c3d7cae64989cedaf596d7848c82833",
+          "width": 1500,
+          "height": 1050
+        },
+        {
+          "slug": "collapsed",
+          "sha256": "d8007d8d23c5c24202d6e621571ccde4c6709775bd2440a3902096fddceadb1b",
+          "width": 1500,
+          "height": 1050
+        },
+        {
+          "slug": "highlight-handle",
+          "sha256": "edf03f52a6f3cd8d1ce3512d4ba3bf7468caa519465661ba52316b0a7ac50e05",
+          "width": 1500,
+          "height": 1050
+        },
+        {
+          "slug": "highlight-page-body",
+          "sha256": "95bb40b352a95b73ff8c06061a505818c18f69a44092e37d9bbd44041ce4ae3a",
+          "width": 1500,
+          "height": 1050
+        },
+        {
+          "slug": "highlight-body-drive",
+          "sha256": "162714de9383d08b8b76bc8362f0e94dd0ece1dd20ee47c4223a875ad917ea0e",
+          "width": 1500,
+          "height": 1050
+        },
+        {
+          "slug": "highlight-macro-dream",
+          "sha256": "a2d526662d9e2b965417f03ac6de1c5e6c3b343379fc04e75e37d81f36145082",
+          "width": 1500,
+          "height": 1050
+        },
+        {
+          "slug": "highlight-constellation",
+          "sha256": "9396e218530a045e22bc8c8007d407632fd47d5f7ed10edb134fe90dd0085d3b",
+          "width": 1500,
+          "height": 1050
+        },
+        {
+          "slug": "menu-body-material",
+          "sha256": "3a54a02382c9608dae72073e7b4d8642a022d66a6665541df4c3b260f6a09841",
+          "width": 1500,
+          "height": 1050
+        },
+        {
+          "slug": "menu-polyphony",
+          "sha256": "15e16d1e163d6eeb0ed0b2396b33a6fa43d49282b2956736090aa0c262eb99c6",
+          "width": 1500,
+          "height": 1050
+        },
+        {
+          "slug": "tooltip-delay-feedback",
+          "sha256": "efc4f36ca98865599b15515c48602ef400a5e8c3b3befac7b47086ff7ff0bf93",
+          "width": 1500,
+          "height": 1050
+        },
+        {
+          "slug": "preset-browser",
+          "sha256": "de6d50cf7f348c8deeb5fd8dfb23cf41476243762979283f89fac6755de477df",
+          "width": 1500,
+          "height": 1050
+        },
+        {
+          "slug": "after-reset",
+          "sha256": "0bcf6e4663bde88cb9da1407fb97d0768a3cf310b65093198f645c807ed2b1d6",
+          "width": 1500,
+          "height": 1050
+        }
+      ],
+      "operations": [
+        {
+          "name": "expand drawer",
+          "operationId": 1,
+          "from": 0
+        },
+        {
+          "name": "select page.morph",
+          "operationId": 2,
+          "from": 2
+        },
+        {
+          "name": "select page.body",
+          "operationId": 3,
+          "from": 106
+        },
+        {
+          "name": "select page.atmos",
+          "operationId": 4,
+          "from": 218
+        },
+        {
+          "name": "select page.aether",
+          "operationId": 5,
+          "from": 342
+        },
+        {
+          "name": "select page.fx",
+          "operationId": 6,
+          "from": 486
+        },
+        {
+          "name": "select page.life_env",
+          "operationId": 7,
+          "from": 626
+        },
+        {
+          "name": "collapse drawer",
+          "operationId": 8,
+          "from": 734
+        },
+        {
+          "name": "highlight drawer.handle",
+          "operationId": 9,
+          "from": 736
+        },
+        {
+          "name": "clear_highlight drawer.handle",
+          "operationId": 10,
+          "from": 738
+        },
+        {
+          "name": "expand drawer",
+          "operationId": 11,
+          "from": 740
+        },
+        {
+          "name": "select page.body",
+          "operationId": 12,
+          "from": 742
+        },
+        {
+          "name": "highlight page.body",
+          "operationId": 13,
+          "from": 838
+        },
+        {
+          "name": "clear_highlight page.body",
+          "operationId": 14,
+          "from": 840
+        },
+        {
+          "name": "highlight body.body_drive",
+          "operationId": 15,
+          "from": 842
+        },
+        {
+          "name": "clear_highlight body.body_drive",
+          "operationId": 16,
+          "from": 844
+        },
+        {
+          "name": "highlight macros.macro_dream",
+          "operationId": 17,
+          "from": 846
+        },
+        {
+          "name": "clear_highlight macros.macro_dream",
+          "operationId": 18,
+          "from": 848
+        },
+        {
+          "name": "highlight cloud_view.constellation",
+          "operationId": 19,
+          "from": 850
+        },
+        {
+          "name": "clear_highlight cloud_view.constellation",
+          "operationId": 20,
+          "from": 852
+        },
+        {
+          "name": "open body.body_material",
+          "operationId": 21,
+          "from": 854
+        },
+        {
+          "name": "close body.body_material",
+          "operationId": 22,
+          "from": 856
+        },
+        {
+          "name": "open header.global_polyphony",
+          "operationId": 23,
+          "from": 858
+        },
+        {
+          "name": "close header.global_polyphony",
+          "operationId": 24,
+          "from": 860
+        },
+        {
+          "name": "select page.fx",
+          "operationId": 25,
+          "from": 862
+        },
+        {
+          "name": "show_tooltip fx.fx_delay_feedback.tooltip",
+          "operationId": 26,
+          "from": 982
+        },
+        {
+          "name": "hide_tooltip fx.fx_delay_feedback.tooltip",
+          "operationId": 27,
+          "from": 984
+        },
+        {
+          "name": "open header.preset_browser",
+          "operationId": 28,
+          "from": 986
+        },
+        {
+          "name": "close header.preset_browser",
+          "operationId": 29,
+          "from": 988
+        },
+        {
+          "name": "highlight page.fx",
+          "operationId": 30,
+          "from": 990
+        },
+        {
+          "name": "show_tooltip fx.fx_delay_feedback.tooltip",
+          "operationId": 31,
+          "from": 992
+        },
+        {
+          "name": "open header.preset_browser",
+          "operationId": 32,
+          "from": 994
+        },
+        {
+          "name": "reset",
+          "operationId": 33,
+          "from": 996
+        }
+      ],
+      "states": [
+        {
+          "after": "expand drawer",
+          "elements": {
+            "drawer": {
+              "available": true,
+              "expanded": true,
+              "visible": true
+            }
+          }
+        },
+        {
+          "after": "select page.morph",
+          "elements": {
+            "page.aether": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.atmos": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.body": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.cloud": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.fx": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.life_env": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.morph": {
+              "available": true,
+              "selected": true,
+              "visible": true
+            }
+          }
+        },
+        {
+          "after": "select page.body",
+          "elements": {
+            "page.aether": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.atmos": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.body": {
+              "available": true,
+              "selected": true,
+              "visible": true
+            },
+            "page.cloud": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.fx": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.life_env": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.morph": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            }
+          }
+        },
+        {
+          "after": "select page.atmos",
+          "elements": {
+            "page.aether": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.atmos": {
+              "available": true,
+              "selected": true,
+              "visible": true
+            },
+            "page.body": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.cloud": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.fx": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.life_env": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.morph": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            }
+          }
+        },
+        {
+          "after": "select page.aether",
+          "elements": {
+            "page.aether": {
+              "available": true,
+              "selected": true,
+              "visible": true
+            },
+            "page.atmos": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.body": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.cloud": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.fx": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.life_env": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.morph": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            }
+          }
+        },
+        {
+          "after": "select page.fx",
+          "elements": {
+            "page.aether": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.atmos": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.body": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.cloud": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.fx": {
+              "available": true,
+              "selected": true,
+              "visible": true
+            },
+            "page.life_env": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.morph": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            }
+          }
+        },
+        {
+          "after": "select page.life_env",
+          "elements": {
+            "page.aether": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.atmos": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.body": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.cloud": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.fx": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.life_env": {
+              "available": true,
+              "selected": true,
+              "visible": true
+            },
+            "page.morph": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            }
+          }
+        },
+        {
+          "after": "collapse drawer",
+          "elements": {
+            "drawer": {
+              "available": true,
+              "expanded": false,
+              "visible": true
+            }
+          }
+        },
+        {
+          "after": "expand drawer",
+          "elements": {
+            "drawer": {
+              "available": true,
+              "expanded": true,
+              "visible": true
+            }
+          }
+        },
+        {
+          "after": "select page.body",
+          "elements": {
+            "page.aether": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.atmos": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.body": {
+              "available": true,
+              "selected": true,
+              "visible": true
+            },
+            "page.cloud": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.fx": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.life_env": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.morph": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            }
+          }
+        },
+        {
+          "after": "select page.fx",
+          "elements": {
+            "page.aether": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.atmos": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.body": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.cloud": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.fx": {
+              "available": true,
+              "selected": true,
+              "visible": true
+            },
+            "page.life_env": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.morph": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            }
+          }
+        },
+        {
+          "after": "reset",
+          "elements": {
+            "drawer": {
+              "available": true,
+              "expanded": false,
+              "visible": true
+            },
+            "page.aether": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.atmos": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.body": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.cloud": {
+              "available": true,
+              "selected": true,
+              "visible": true
+            },
+            "page.fx": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.life_env": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            },
+            "page.morph": {
+              "available": true,
+              "selected": false,
+              "visible": true
+            }
+          }
+        }
+      ],
+      "problems": [],
+      "droppedEvents": 0,
+      "capturedState": {
+        "component": {
+          "before": "e4779a1a440824cec2014ec2a01e67ad938cd10753a5abd672c9299ee28284f5",
+          "after": "e4779a1a440824cec2014ec2a01e67ad938cd10753a5abd672c9299ee28284f5",
+          "equal": true
+        },
+        "controller": {
+          "before": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "after": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "equal": true
+        }
+      },
+      "outcome": "stopped",
+      "seeds": [
+        {
+          "relativePath": "Krate Audio/Seraphis/update_state.json",
+          "sha256Before": "e992c1e5896fab6024d2ea97d5277323872584ef743b882bd770500402f06c8a",
+          "sha256After": "e992c1e5896fab6024d2ea97d5277323872584ef743b882bd770500402f06c8a"
+        },
+        {
+          "relativePath": "Krate Audio/Seraphis/ui_state.json",
+          "sha256Before": "d5405c7539d122881d30b9979f42aa842704a36eac34308406cfd73ac97a1df5",
+          "sha256After": "d5405c7539d122881d30b9979f42aa842704a36eac34308406cfd73ac97a1df5"
+        }
+      ],
+      "error": null
+    }
+  ],
+  "finishedAt": "2026-12-26T00:37:18.793Z",
+  "failures": [],
+  "passed": true,
+  "lastLine": "lane-w13: PASS 2 sessions of 19 frames, every answer is yes",
+  "judgedAt": "2026-12-26T00:38:10.882Z"
+}

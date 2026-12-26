@@ -1,0 +1,5 @@
+scope: seraphis_tests: 260 of 260 case(s) affected by 108 changed file(s) since 7c92c2aeec4136b05fb9b148c6cefb29d1102e47
+crash dumps: a crashing shard writes a minidump to f:/tmp/crashdumps
+pass 1 (~[wallclock], 7 workers): 227.5s | pass 2 ([wallclock], 4 workers): 0.0s, 0 case(s)
+seraphis_tests: cases=260 assertions=983176 failed_cases=0 shards=28 slowest_shard=134.1s median_shard=37.1s sharding=pass1 interleaved, pass2 interleaved
+GATE GREEN seraphis_tests cases=260 assertions=983176 wall=227.5s workers=7 logs=F:\tmp\gate\krate-demo-phase13-off

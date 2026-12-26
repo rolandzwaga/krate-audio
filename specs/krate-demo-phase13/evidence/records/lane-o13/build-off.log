@@ -1,0 +1,128 @@
+CMake is re-running because F:/projects/iterum/build/windows-x64-release/plugins/seraphis/CMakeFiles/generate.stamp is out-of-date.
+  the file 'F:/projects/iterum/plugins/seraphis/CMakeLists.txt'
+  is newer than 'F:/projects/iterum/build/windows-x64-release/plugins/seraphis/CMakeFiles/generate.stamp.depend'
+  result='-1'
+-- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26200.
+-- [SMTG] SMTG_VSTGUI_SOURCE_DIR is set to: F:/projects/iterum/extern/vst3sdk/vstgui4
+-- Could NOT find EXPAT (missing: EXPAT_LIBRARY EXPAT_INCLUDE_DIR) 
+-- VSTGUI will use the embedded Expat package!
+-- [SMTG] SMTG_AAX_SDK_PATH is not set. If you need it, please download the AAX SDK!
+-- Could NOT find LIBJACK (missing: LIBJACK_LIBRARIES LIBJACK_INCLUDE_DIR) 
+-- Could NOT find LIBJACK (missing: LIBJACK_LIBRARIES LIBJACK_INCLUDE_DIR) 
+-- [SMTG] LIBJACK_FOUND is not set.
+INFO useCompilerCache() disabled, as not called at root of project
+CMAKE_CXX_COMPILER = C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe
+CMAKE_CXX_COMPILER_ID = MSVC
+CMAKE_CXX_COMPILER_VERSION = 19.44.35230.0
+CMAKE_CXX_FLAGS = /DWIN32 /D_WINDOWS /EHsc
+CMake Deprecation Warning at build/windows-x64-release/_deps/highway-src/CMakeLists.txt:28 (cmake_policy):
+  The OLD behavior for policy CMP0111 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+
+
+-- pffft: TARGET_C_ARCH='none' has no FMA; use -DTARGET_C_ARCH=AVX2 for ~40% fewer FP ops in the convolution loops (requires Haswell/Piledriver or later)
+-- Could NOT find PAPI (missing: PAPI_LIBRARIES PAPI_INCLUDE_DIRS) 
+-- Could NOT find MIPP (missing: MIPP_INCLUDE_DIRS) 
+CMake Warning at build/windows-x64-release/_deps/pffft-src/cmake/FindMIPP.cmake:23 (message):
+  MIPP not found.
+Call Stack (most recent call first):
+  build/windows-x64-release/_deps/pffft-src/CMakeLists.txt:69 (find_package)
+
+
+-- NOT found MIPP
+-- INFO: CMAKE_C_COMPILER_ID is MSVC
+-- INFO: CMAKE_CXX_COMPILER_ID is MSVC
+-- INFO: detected WIN32
+-- INFO: NOT MINGW
+-- INFO: detected MSVC with compiler MSVC
+-- INFO: will not link math lib m, no need for this target
+-- C ARCH for target PFFFT is not set!
+-- C additional options for target PFFFT is not set!
+-- C++ ARCH for target PFDSP is not set!
+-- C++ additional options for target PFDSP is not set!
+-- Using the multi-header code from F:/projects/iterum/build/windows-x64-release/_deps/nlohmann_json-src/include/
+-- [KRATE] dsp_core_tests: unity batches of 8: 49 wrapped files, 3 on their own
+-- [KRATE] dsp_primitives_tests: unity batches of 8: 55 wrapped files, 6 on their own
+-- [KRATE] dsp_processors_tests: unity batches of 8: 149 wrapped files, 7 on their own
+-- [KRATE] dsp_systems_tests: unity batches of 8: 149 wrapped files, 16 on their own
+-- [KRATE] dsp_effects_tests: unity batches of 8: 35 wrapped files, 3 on their own
+-- [KRATE] shared_tests: unity batches of 8: 37 wrapped files, 7 on their own
+-- [ITERUM] Version: 1.2.3 (1.2.3)
+-- [SMTG] Setup running moduleinfotool for Iterum
+-- [KRATE] plugin_tests: unity batches of 8: 54 wrapped files, 18 on their own
+-- [KRATE] approval_tests: unity batches of 8: 0 wrapped files, 1 on their own
+-- [DISRUMPO] Version: 1.2.3 (1.2.3)
+-- [SMTG] Setup running moduleinfotool for Disrumpo
+-- [KRATE] disrumpo_tests: unity batches of 8: 93 wrapped files, 10 on their own
+-- [RUINAE] Version: 1.3.0 (1.3.0)
+-- [SMTG] Setup running moduleinfotool for Ruinae
+-- [KRATE] ruinae_tests: unity batches of 8: 80 wrapped files, 14 on their own
+-- [INNEXUS] Version: 1.1.4 (1.1.4)
+-- [SMTG] Setup running moduleinfotool for Innexus
+-- [KRATE] innexus_tests: unity batches of 8: 77 wrapped files, 10 on their own
+-- [GRADUS] Version: 1.12.0 (1.12.0)
+-- [SMTG] Setup running moduleinfotool for Gradus
+-- [KRATE] gradus_tests: unity batches of 8: 45 wrapped files, 9 on their own
+-- [MEMBRUM] Version: 1.1.3 (1.1.3)
+-- [SMTG] Setup running moduleinfotool for Membrum
+-- [KRATE] membrum_tests: unity batches of 8: 195 wrapped files, 8 on their own
+-- [SERAPHIS] Version: 1.1.3 (1.1.3)
+-- [SMTG] Setup running moduleinfotool for Seraphis
+-- [KRATE] seraphis_tests: unity batches of 8: 33 wrapped files, 12 on their own
+-- [VORAGO] Version: 1.1.3 (1.1.3)
+-- [SMTG] Setup running moduleinfotool for Vorago
+-- [KRATE] vorago_tests: unity batches of 8: 51 wrapped files, 10 on their own
+-- [PROFUNDUM] Version: 1.1.3 (1.1.3)
+-- [SMTG] Setup running moduleinfotool for Profundum
+-- [KRATE] profundum_tests: unity batches of 8: 47 wrapped files, 11 on their own
+-- Configuring done (7.2s)
+-- Generating done (1.2s)
+-- Build files have been written to: F:/projects/iterum/build/windows-x64-release
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  Catch2.vcxproj -> F:\projects\iterum\build\windows-x64-release\lib\Release\Catch2.lib
+  base.vcxproj -> F:\projects\iterum\build\windows-x64-release\lib\Release\base.lib
+  hwy.vcxproj -> F:\projects\iterum\build\windows-x64-release\lib\Release\hwy.lib
+  PFFFT.vcxproj -> F:\projects\iterum\build\windows-x64-release\lib\Release\pffft.lib
+  pluginterfaces.vcxproj -> F:\projects\iterum\build\windows-x64-release\lib\Release\pluginterfaces.lib
+  sdk_common.vcxproj -> F:\projects\iterum\build\windows-x64-release\lib\Release\sdk_common.lib
+  vstgui.vcxproj -> F:\projects\iterum\build\windows-x64-release\lib\Release\vstgui.lib
+  KrateDSP.vcxproj -> F:\projects\iterum\build\windows-x64-release\lib\Release\KrateDSP.lib
+  sdk.vcxproj -> F:\projects\iterum\build\windows-x64-release\lib\Release\sdk.lib
+  vstgui_uidescription.vcxproj -> F:\projects\iterum\build\windows-x64-release\lib\Release\vstgui_uidescription.lib
+  KratePluginsShared.vcxproj -> F:\projects\iterum\build\windows-x64-release\lib\Release\KratePluginsShared.lib
+  vstgui_support.vcxproj -> F:\projects\iterum\build\windows-x64-release\lib\Release\vstgui_support.lib
+  Building Custom Rule F:/projects/iterum/plugins/seraphis/CMakeLists.txt
+  processor.cpp
+  controller.cpp
+  cloud_view.cpp
+  drawer_container.cpp
+  edit_sub_controller.cpp
+  seraphis_core.vcxproj -> F:\projects\iterum\build\windows-x64-release\lib\Release\seraphis_core.lib
+  Building Custom Rule F:/projects/iterum/plugins/seraphis/tests/CMakeLists.txt
+  cmake_pch.cxx
+  unity_4_cxx.cxx
+  unity_3_cxx.cxx
+  unity_2_cxx.cxx
+  unity_1_cxx.cxx
+  unity_0_cxx.cxx
+  test_main.cpp
+  midi_event_test.cpp
+  param_continuity_test.cpp
+  effects_chain_test.cpp
+  cloud_frame_test.cpp
+  block_rate_test.cpp
+  memorystream.cpp
+  hostclasses.cpp
+  pluginterfacesupport.cpp
+  vstgui_test_stubs.cpp
+  moduleinit.cpp
+  pluginfactory.cpp
+     Creating library F:/projects/iterum/build/windows-x64-release/lib/Release/seraphis_tests.lib and object F:/projects/iterum/build/windows-x64-release/lib/Release/seraphis_tests.exp
+  seraphis_tests.vcxproj -> F:\projects\iterum\build\windows-x64-release\bin\Release\seraphis_tests.exe

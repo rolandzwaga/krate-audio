@@ -1,0 +1,70 @@
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Checking File Globs
+  Catch2.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\Catch2.lib
+  base.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\base.lib
+  hwy.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\hwy.lib
+  PFFFT.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\pffft.lib
+  pluginterfaces.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\pluginterfaces.lib
+  sdk_common.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_common.lib
+  sdk.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk.lib
+  vstgui.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui.lib
+  krate_presentation_vst3.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_presentation_vst3.lib
+  KrateDSP.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\KrateDSP.lib
+  vstgui_uidescription.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_uidescription.lib
+  KratePluginsShared.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\KratePluginsShared.lib
+  vstgui_support.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_support.lib
+  Building Custom Rule F:/projects/iterum/plugins/seraphis/CMakeLists.txt
+  processor.cpp
+  controller.cpp
+  cloud_view.cpp
+  drawer_container.cpp
+  edit_sub_controller.cpp
+  presentation_schema.cpp
+  presentation_operations.cpp
+  presentation_provider.cpp
+  presentation_service.cpp
+  presentation_test_seams.cpp
+  presentation_menus.cpp
+  presentation_bindings.cpp
+  presentation_overlays.cpp
+  presentation_editor.cpp
+  seraphis_core.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\seraphis_core.lib
+  Building Custom Rule F:/projects/iterum/plugins/seraphis/tests/CMakeLists.txt
+  cmake_pch.cxx
+  unity_4_cxx.cxx
+  unity_3_cxx.cxx
+  unity_2_cxx.cxx
+  unity_1_cxx.cxx
+  unity_0_cxx.cxx
+  test_main.cpp
+  midi_event_test.cpp
+  param_continuity_test.cpp
+  effects_chain_test.cpp
+  cloud_frame_test.cpp
+  block_rate_test.cpp
+  memorystream.cpp
+  hostclasses.cpp
+  pluginterfacesupport.cpp
+  vstgui_test_stubs.cpp
+  moduleinit.cpp
+  pluginfactory.cpp
+  presentation_test_window.cpp
+  presentation_session.cpp
+  presentation_test_access.cpp
+  presentation_oracle.cpp
+  presentation_conformance_checks.cpp
+  presentation_schema_test.cpp
+  presentation_errors_test.cpp
+  presentation_panel_test.cpp
+  presentation_tabs_test.cpp
+  presentation_highlight_test.cpp
+  presentation_menus_test.cpp
+  presentation_popup_test.cpp
+  presentation_tooltip_test.cpp
+  presentation_state_test.cpp
+  presentation_lifecycle_test.cpp
+  presentation_two_editors_test.cpp
+  presentation_threads_test.cpp
+     Creating library F:/projects/iterum/build/krate-demo-probes/lib/Release/seraphis_tests.lib and object F:/projects/iterum/build/krate-demo-probes/lib/Release/seraphis_tests.exp
+  seraphis_tests.vcxproj -> F:\projects\iterum\build\krate-demo-probes\bin\Release\seraphis_tests.exe

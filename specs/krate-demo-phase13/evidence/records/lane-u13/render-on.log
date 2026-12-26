@@ -1,0 +1,13 @@
+render [screenshots] -> ..\..\tmp\krate-demo-phase13\base\renders\on
+  header.png: 1000 x 32 at (0, 0), 17893 bytes
+  cloud-view.png: 1000 x 638 at (0, 32), 81501 bytes
+  edit-mode.png: 1000 x 700 at (0, 0), 109093 bytes
+  drawer-cloud.png: 1000 x 280 at (0, 420), 34896 bytes
+  drawer-morph.png: 1000 x 280 at (0, 420), 36672 bytes
+  drawer-body.png: 1000 x 280 at (0, 420), 45568 bytes
+  drawer-atmos.png: 1000 x 280 at (0, 420), 48582 bytes
+  drawer-aether.png: 1000 x 280 at (0, 420), 50860 bytes
+  drawer-fx.png: 1000 x 280 at (0, 420), 42566 bytes
+  drawer-life-env.png: 1000 x 280 at (0, 420), 40886 bytes
+  13 shots written to F:\tmp\krate-demo-phase13\base\renders\on
+  All tests passed (323 assertions in 1 test case)

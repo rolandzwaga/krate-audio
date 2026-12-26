@@ -1,0 +1,133 @@
+-- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26200.
+-- The C compiler identification is MSVC 19.44.35230.0
+-- The CXX compiler identification is MSVC 19.44.35230.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- [SMTG] SMTG_VSTGUI_SOURCE_DIR is set to: F:/tmp/krate-demo-phase13/base/extern/vst3sdk/vstgui4
+-- Could NOT find EXPAT (missing: EXPAT_LIBRARY EXPAT_INCLUDE_DIR) 
+-- VSTGUI will use the embedded Expat package!
+-- [SMTG] SMTG_AAX_SDK_PATH is not set. If you need it, please download the AAX SDK!
+-- Could NOT find LIBJACK (missing: LIBJACK_LIBRARIES LIBJACK_INCLUDE_DIR) 
+-- Performing Test SMTG_USE_STDATOMIC_H
+-- Performing Test SMTG_USE_STDATOMIC_H - Failed
+-- Could NOT find LIBJACK (missing: LIBJACK_LIBRARIES LIBJACK_INCLUDE_DIR) 
+-- [SMTG] LIBJACK_FOUND is not set.
+-- Performing Test KRATE_CXX_HAS_WNAN_INFINITY_DISABLED
+-- Performing Test KRATE_CXX_HAS_WNAN_INFINITY_DISABLED - Failed
+-- Performing Test KRATE_CXX_HAS_WVLA_CXX_EXTENSION
+-- Performing Test KRATE_CXX_HAS_WVLA_CXX_EXTENSION - Failed
+-- Performing Test KRATE_CXX_HAS_WUNNECESSARY_VIRTUAL_SPECIFIER
+-- Performing Test KRATE_CXX_HAS_WUNNECESSARY_VIRTUAL_SPECIFIER - Failed
+-- Performing Test KRATE_CXX_HAS_WPRAGMA_MESSAGES
+-- Performing Test KRATE_CXX_HAS_WPRAGMA_MESSAGES - Failed
+INFO useCompilerCache() disabled, as not called at root of project
+CMAKE_CXX_COMPILER = C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe
+CMAKE_CXX_COMPILER_ID = MSVC
+CMAKE_CXX_COMPILER_VERSION = 19.44.35230.0
+CMAKE_CXX_FLAGS = /DWIN32 /D_WINDOWS /EHsc
+CMake Deprecation Warning at F:/projects/iterum/build/windows-x64-release/_deps/highway-src/CMakeLists.txt:28 (cmake_policy):
+  The OLD behavior for policy CMP0111 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+
+
+-- Performing Test ATOMICS_LOCK_FREE_INSTRUCTIONS
+-- Performing Test ATOMICS_LOCK_FREE_INSTRUCTIONS - Success
+-- Performing Test HWY_EMSCRIPTEN
+-- Performing Test HWY_EMSCRIPTEN - Failed
+-- Performing Test HWY_RISCV
+-- Performing Test HWY_RISCV - Failed
+-- Performing Test HWY_HAVE_WIN32_SYNCHRONIZATION_LIB
+-- Performing Test HWY_HAVE_WIN32_SYNCHRONIZATION_LIB - Success
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Failed
+-- Looking for pthread_create in pthreads
+-- Looking for pthread_create in pthreads - not found
+-- Looking for pthread_create in pthread
+-- Looking for pthread_create in pthread - not found
+-- Found Threads: TRUE
+-- Looking for sys/auxv.h
+-- Looking for sys/auxv.h - not found
+-- Looking for asm/hwcap.h
+-- Looking for asm/hwcap.h - not found
+-- pffft: TARGET_C_ARCH='none' has no FMA; use -DTARGET_C_ARCH=AVX2 for ~40% fewer FP ops in the convolution loops (requires Haswell/Piledriver or later)
+-- Could NOT find PAPI (missing: PAPI_LIBRARIES PAPI_INCLUDE_DIRS) 
+-- Could NOT find MIPP (missing: MIPP_INCLUDE_DIRS) 
+CMake Warning at F:/projects/iterum/build/windows-x64-release/_deps/pffft-src/cmake/FindMIPP.cmake:23 (message):
+  MIPP not found.
+Call Stack (most recent call first):
+  F:/projects/iterum/build/windows-x64-release/_deps/pffft-src/CMakeLists.txt:69 (find_package)
+
+
+-- NOT found MIPP
+-- INFO: CMAKE_C_COMPILER_ID is MSVC
+-- INFO: CMAKE_CXX_COMPILER_ID is MSVC
+-- INFO: detected WIN32
+-- INFO: NOT MINGW
+-- INFO: detected MSVC with compiler MSVC
+-- INFO: will not link math lib m, no need for this target
+-- C ARCH for target PFFFT is not set!
+-- C additional options for target PFFFT is not set!
+-- C++ ARCH for target PFDSP is not set!
+-- C++ additional options for target PFDSP is not set!
+-- Looking for GetAddrInfoExCancel
+-- Looking for GetAddrInfoExCancel - found
+-- Using the multi-header code from F:/projects/iterum/build/windows-x64-release/_deps/nlohmann_json-src/include/
+-- [KRATE] dsp_core_tests: unity batches of 8: 49 wrapped files, 3 on their own
+-- [KRATE] dsp_primitives_tests: unity batches of 8: 55 wrapped files, 6 on their own
+-- [KRATE] dsp_processors_tests: unity batches of 8: 149 wrapped files, 7 on their own
+-- [KRATE] dsp_systems_tests: unity batches of 8: 149 wrapped files, 16 on their own
+-- [KRATE] dsp_effects_tests: unity batches of 8: 35 wrapped files, 3 on their own
+-- [KRATE] shared_tests: unity batches of 8: 37 wrapped files, 7 on their own
+-- [ITERUM] Version: 1.2.3 (1.2.3)
+-- [SMTG] Setup running moduleinfotool for Iterum
+-- [KRATE] plugin_tests: unity batches of 8: 54 wrapped files, 18 on their own
+-- [KRATE] approval_tests: unity batches of 8: 0 wrapped files, 1 on their own
+-- [DISRUMPO] Version: 1.2.3 (1.2.3)
+-- [SMTG] Setup running moduleinfotool for Disrumpo
+-- [KRATE] disrumpo_tests: unity batches of 8: 93 wrapped files, 10 on their own
+-- [RUINAE] Version: 1.3.0 (1.3.0)
+-- [SMTG] Setup running moduleinfotool for Ruinae
+-- [KRATE] ruinae_tests: unity batches of 8: 80 wrapped files, 14 on their own
+-- [INNEXUS] Version: 1.1.4 (1.1.4)
+-- [SMTG] Setup running moduleinfotool for Innexus
+-- [KRATE] innexus_tests: unity batches of 8: 77 wrapped files, 10 on their own
+-- [GRADUS] Version: 1.12.0 (1.12.0)
+-- [SMTG] Setup running moduleinfotool for Gradus
+-- [KRATE] gradus_tests: unity batches of 8: 45 wrapped files, 9 on their own
+-- [MEMBRUM] Version: 1.1.3 (1.1.3)
+-- [SMTG] Setup running moduleinfotool for Membrum
+-- [KRATE] membrum_tests: unity batches of 8: 195 wrapped files, 8 on their own
+-- [SERAPHIS] Version: 1.1.3 (1.1.3)
+-- [SMTG] Setup running moduleinfotool for Seraphis
+-- [KRATE] seraphis_tests: unity batches of 8: 33 wrapped files, 12 on their own
+-- [VORAGO] Version: 1.1.3 (1.1.3)
+-- [SMTG] Setup running moduleinfotool for Vorago
+-- [KRATE] vorago_tests: unity batches of 8: 51 wrapped files, 10 on their own
+-- [PROFUNDUM] Version: 1.1.3 (1.1.3)
+-- [SMTG] Setup running moduleinfotool for Profundum
+-- [KRATE] profundum_tests: unity batches of 8: 47 wrapped files, 11 on their own
+-- Configuring done (11.0s)
+-- Generating done (1.2s)
+CMake Warning:
+  Manually-specified variables were not used by the project:
+
+    FETCHCONTENT_SOURCE_DIR_CLI11
+    FETCHCONTENT_SOURCE_DIR_EIGEN3
+    FETCHCONTENT_SOURCE_DIR_NLOPT
+    GIT_EXECUTABLE
+
+
+-- Build files have been written to: F:/tmp/krate-demo-phase13/base/build/off

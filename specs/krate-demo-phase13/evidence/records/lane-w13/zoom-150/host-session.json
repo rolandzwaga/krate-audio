@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "hostExe": "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
+  "hostSha256": "7f224bb826f5115f817bb5f1269b0d9bf7331cd983b3679cfb4d303c6e66af02",
+  "modulePath": "F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Seraphis.vst3",
+  "protocol": 1,
+  "startedAt": "2026-12-26T00:37:05.323Z",
+  "endedAt": "2026-12-26T00:37:18.791Z",
+  "outcome": "stopped",
+  "exit": {
+    "code": 0,
+    "signal": null
+  },
+  "ok": true,
+  "failures": [],
+  "hostLog": "F:\\tmp\\krate-demo-phase13\\w13-gDMuO8\\host-log.jsonl",
+  "protocolLog": "F:\\tmp\\krate-demo-phase13\\w13-gDMuO8\\protocol.jsonl",
+  "runs": [],
+  "lastStats": null,
+  "lastPanicReleased": [],
+  "seeds": [
+    {
+      "relativePath": "Krate Audio/Seraphis/update_state.json",
+      "sha256Before": "e992c1e5896fab6024d2ea97d5277323872584ef743b882bd770500402f06c8a",
+      "sha256After": "e992c1e5896fab6024d2ea97d5277323872584ef743b882bd770500402f06c8a"
+    },
+    {
+      "relativePath": "Krate Audio/Seraphis/ui_state.json",
+      "sha256Before": "d5405c7539d122881d30b9979f42aa842704a36eac34308406cfd73ac97a1df5",
+      "sha256After": "d5405c7539d122881d30b9979f42aa842704a36eac34308406cfd73ac97a1df5"
+    }
+  ],
+  "wavMayBeTruncated": false,
+  "sessionStartEpochSeconds": 1798245425
+}

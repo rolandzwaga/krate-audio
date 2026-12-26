@@ -1,0 +1,54 @@
+{
+  "script": "specs/krate-demo-phase13/evidence/lane-b13-build.mjs",
+  "startedAt": "2026-12-26T00:35:48.282Z",
+  "head": "0f7f965efca1e417fe03275c1ade326907598c95",
+  "phaseBase": "7c92c2aeec4136b05fb9b148c6cefb29d1102e47",
+  "build": {
+    "command": "\"C:/Program Files/CMake/bin/cmake.exe\" --build build/krate-demo-probes --config Release --target Seraphis krate_demo_host -- -m:2 /nr:false",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase13/evidence/records/lane-b13/build.log"
+  },
+  "warnings": {
+    "command": "\"C:\\Program Files\\nodejs\\node.exe\" tools/check-build-warnings.js specs/krate-demo-phase13/evidence/records/lane-b13/build.log",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase13/evidence/records/lane-b13/warnings.log"
+  },
+  "binaries": {
+    "seraphis": {
+      "path": "build/krate-demo-probes/VST3/Release/Seraphis.vst3/Contents/x86_64-win/Seraphis.vst3",
+      "sha256": "47600bfd0a45bf1e8877155bb249956a38b1aa69c2104920de48b5ef32244ed1"
+    },
+    "krateDemoHost": {
+      "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
+      "sha256": "7f224bb826f5115f817bb5f1269b0d9bf7331cd983b3679cfb4d303c6e66af02"
+    }
+  },
+  "missingBinaries": [],
+  "bundleCheck": {
+    "command": "\"C:\\Program Files\\nodejs\\node.exe\" tools/check-presentation-absent.js build/krate-demo-probes/VST3/Release/Seraphis.vst3",
+    "exitCode": 1,
+    "error": null,
+    "log": "specs/krate-demo-phase13/evidence/records/lane-b13/bundle-check.log",
+    "foundInterface": true
+  },
+  "pluginval": {
+    "command": "\"F:\\projects\\iterum\\tools\\pluginval.exe\" --strictness-level 5 --validate F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\Seraphis.vst3",
+    "exitCode": 0,
+    "error": null,
+    "log": "specs/krate-demo-phase13/evidence/records/lane-b13/pluginval.log",
+    "seedUnchanged": true
+  },
+  "listings": {
+    "identical": true,
+    "lines": [
+      "identical"
+    ]
+  },
+  "switchProblems": [],
+  "passed": true,
+  "failures": [],
+  "finishedAt": "2026-12-26T00:36:03.764Z",
+  "lastLine": "lane-b13: PASS bundle check exit 1, pluginval exit 0, 0 warnings, system folders identical"
+}
