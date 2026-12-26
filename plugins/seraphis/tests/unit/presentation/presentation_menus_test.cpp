@@ -360,7 +360,7 @@ struct Pick {
     CHECK(session.edits().empty());  // nothing late from an earlier pick
     userPickRow(session, picked);
     CHECK(session.edits().empty());
-    return {.parameter = static_cast<Steinberg::Vst::ParamID>(menu.tag),
+    return {.parameter = static_cast<Steinberg::Vst::ParamID>(menu.key.controlTag),
             .value = static_cast<double>(picked) / static_cast<double>(rows - 1)};
 }
 
@@ -667,7 +667,7 @@ TEST_CASE("Seraphis_PresentationOptionMenus_StaleSession", "[seraphis][presentat
         REQUIRE(modal != nullptr);
 
         VSTGUI::Optional<VSTGUI::ModalViewSessionID>& stored =
-            ::Seraphis::PresentationTestAccess::storedSession(session.controller());
+            Presentation::PresentationTestAccess::storedSession(session.controller());
         REQUIRE(static_cast<bool>(stored));
         const VSTGUI::ModalViewSessionID right = *stored;
         *stored = right - 1;  // a session that has already ended

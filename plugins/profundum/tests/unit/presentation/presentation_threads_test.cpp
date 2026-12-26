@@ -9,8 +9,8 @@
 #include "profundum_test_fixture.h"
 #include "ui_tree_helpers.h"
 
-#include "controller/presentation_test_seams.h"
 #include "plugin_ids.h"
+#include "presentation/helper/presentation_test_seams.h"
 #include "presentation/presentation_contract.h"
 #include "presentation/vst3/presentation_host_adapter.h"
 
@@ -51,14 +51,14 @@ using namespace ProfundumPluginTest;
 
 namespace {
 
-using ::Profundum::PresentationLockProbe;
-using ::Profundum::PresentationLockStats;
-using ::Profundum::PresentationUiThreadCheck;
 using Presentation::ActionType;
 using Presentation::ElementDefinition;
 using Presentation::ElementType;
 using Presentation::OperationId;
 using Presentation::OperationStatus;
+using Presentation::PresentationLockProbe;
+using Presentation::PresentationLockStats;
+using Presentation::PresentationUiThreadCheck;
 using Steinberg::Vst::ParamID;
 using Steinberg::Vst::ParameterInfo;
 using Steinberg::Vst::ParamValue;
@@ -463,8 +463,8 @@ private:
 /// The probe is process-wide: the case starts it from zero and leaves it without an audio thread.
 class LockProbeScope {
 public:
-    LockProbeScope() { PresentationLockProbe::clear(); }
-    ~LockProbeScope() { PresentationLockProbe::clear(); }
+    LockProbeScope() { PresentationLockProbe::clearProbe(); }
+    ~LockProbeScope() { PresentationLockProbe::clearProbe(); }
     LockProbeScope(const LockProbeScope&) = delete;
     LockProbeScope& operator=(const LockProbeScope&) = delete;
     LockProbeScope(LockProbeScope&&) = delete;
@@ -594,7 +594,7 @@ private:
     std::optional<Steinberg::int16> heldPitch_;
     float peak_ = 0.0F;
     bool processFailed_ = false;
-    ::Profundum::PresentationTrackedMutex seededMutex_;
+    Presentation::PresentationTrackedMutex seededMutex_;
     std::atomic<bool> stop_{false};
     std::atomic<bool> locksRequested_{false};
     std::atomic<bool> locksTaken_{false};
@@ -810,7 +810,7 @@ TEST_CASE("Profundum_PresentationThreads", "[profundum][presentation]") {
     PresentationUiThreadCheck::note();
     CHECK(PresentationUiThreadCheck::violations() == violationsBefore);
     {
-        const ::Profundum::ScopedExpectedUiThreadViolation expected;
+        const Presentation::ScopedExpectedUiThreadViolation expected;
         std::thread([] { PresentationUiThreadCheck::note(); }).join();
     }
     CHECK(PresentationUiThreadCheck::violations() == violationsBefore + 1);

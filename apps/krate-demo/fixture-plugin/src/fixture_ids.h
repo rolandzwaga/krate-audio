@@ -29,7 +29,7 @@ enum : Steinberg::Vst::ParamID {
 };
 
 // The schema revision the fixture publishes (FR-005, DS11). 2: specs/krate-demo-phase12 FR-058 and FR-060 (the plugin
-// id, the related parameter, the panel and the scroll container).
-inline constexpr std::int64_t kFixtureSchemaRevision = 2;
+// id, the related parameter, the panel and the scroll container). 3: specs/krate-demo-phase17 FR-056 (the section).
+inline constexpr std::int64_t kFixtureSchemaRevision = 3;
 
 } // namespace Krate::DemoFixture

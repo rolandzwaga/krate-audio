@@ -284,8 +284,8 @@ describe('Phase 12 FR-059, FR-067 the snapshots with a presentation schema', () 
     if (presentation === undefined) throw new Error('the fixture snapshot has no presentation schema');
     expect(presentationProblems(presentation, snapshot)).toEqual([]);
     expect(presentation.schema.pluginId).toBe('fixture');
-    expect(presentation.schema.schemaRevision).toBe(2);
-    expect(presentation.schema.elements).toHaveLength(8);
+    expect(presentation.schema.schemaRevision).toBe(3);
+    expect(presentation.schema.elements).toHaveLength(9);
     const tabs = presentation.schema.elements.filter((e) => e.type === 'tab').map((e) => e.id);
     expect(tabs).toEqual(['main.controls_tab', 'main.about_tab']);
     // A snapshot sorts its pages by ID; the elements keep the plugin's order.

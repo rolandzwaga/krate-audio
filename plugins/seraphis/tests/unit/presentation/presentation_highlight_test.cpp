@@ -6,10 +6,10 @@
 #include "presentation_oracle.h"
 #include "presentation_session.h"
 
+#include "presentation/helper/presentation_overlays.h"
 #include "presentation/presentation_contract.h"
 #include "ui/drawer_container.h"
 #include "ui/editor_zoom.h"  // frameDesignRect
-#include "ui/presentation_overlays.h"
 
 #include "vstgui/lib/ccolor.h"
 #include "vstgui/lib/cframe.h"
@@ -221,7 +221,7 @@ Outcome moveDrawer(PresentationSession& session, bool open) {
 [[nodiscard]] std::vector<VSTGUI::CView*> drawnHighlights(VSTGUI::CFrame& frame) {
     std::vector<VSTGUI::CView*> views;
     frame.forEachChild([&views](VSTGUI::CView* child) {
-        if (dynamic_cast<::Seraphis::UI::PresentationHighlightView*>(child) != nullptr && child->isVisible()) {
+        if (dynamic_cast<Presentation::PresentationHighlightView*>(child) != nullptr && child->isVisible()) {
             views.push_back(child);
         }
     });
@@ -265,7 +265,7 @@ void checkReported(PresentationSession& session, std::string_view elementId, con
 using Elements = std::vector<const OracleElement*>;
 
 [[nodiscard]] bool onPage(const OracleElement& element) {
-    return element.place != ::Seraphis::ViewPlace::Surface && element.place != ::Seraphis::ViewPlace::Drawer;
+    return drawerPageOf(element) >= 0;
 }
 
 /// By the page to select before they can show; "" = the elements outside the pages.

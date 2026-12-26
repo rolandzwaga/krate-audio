@@ -31,6 +31,8 @@
    Then `start.md` holds the request in the user's words.
 2. Spec, plan and this file are committed. Other uncommitted files (at writing: `macos.txt` and a `demo.json` of Phase 16's trial) are listed in
    `start.md` by name and stay untouched. No two phase workflows run in this working tree at the same time.
+   **Added to rule 1 on 2026-12-26 (main loop):** `FX/src/fixture_provider.h` (two private declarations for the repairs of G12),
+   `apps/krate-demo/host/tests/settings_test.cpp` (the case gets a profile of its own, so shards cannot disturb it) and `tools/lint-odr.js` (`4ee029324`).
 3. **Every commit of this phase has the words `phase 17` in its subject** (PD9). The scope check of T124 depends on it.
 4. `apps/krate-demo/node_modules` exists.
 5. The seven checks of plan 0.1 are answered in `EV/records/start.md`, by the main loop. Check 7 (the base figures) runs through `test-profile.mjs`, which
@@ -365,7 +367,7 @@ T040 to T042 build nothing. The group's gate builds and shows their cases red ag
   `kNotInitialized`; `stopService()` and the destructor do nothing bad.
 - **`Shared_PresentationTableShapes`:** seven tables: no top-level tab group; tabs under a tab; tabs under a panel; no panel; several panels; no popup; no preset browser. For each: the schema document passes the contract's own validator;
   tooltips come after all rows in row order; `selectedTab` is in the state exactly when a top-level group exists and names its selected tab; a label too long for " tooltip" stays the row's label; `note` is appended
-  after a space and `description` replaces the parameter's text; a panel offers `expand` and `collapse` only.
+  after a space and `description` replaces the parameter's text; a panel offers `expand` and `collapse`, never `open` and `close`, and what every other element offers (corrected 2026-12-26, plan 3.1).
 - **`Shared_PresentationHelperViewRoster`:** reads the headers in `KRATE_PRESENTATION_HELPER_DIR`: exactly `PresentationHighlightView` and `PresentationTooltipView` derive from a VSTGUI view, and the only other VSTGUI base is
   `OptionMenuListenerAdapter`. Seeded negatives in memory: a third view class, one of the two missing, another base. Each is reported.
 
@@ -472,6 +474,9 @@ red cases of G5, and runs `node tools/lint-audio-thread-allocations.js`, `node t
 
 Plan 3.1 with all its bullets. `checkElementTable` tests in the order of `TableRule` and reports every problem, not only the first. `ElementModel` precomputes parents, groups, panels in table order, the innermost panel around each row and the element index. `schemaDocument` gives the union
 of the action types over the elements in contract order and the related parameters from `ParameterText::semanticId`. `capabilityDocument` gives what the table declares, with `demo_focus` as the one highlight style and the six operations that need no editor. The text must reproduce both committed listings.
+
+**Done by the main loop on 2026-12-26.** The task stopped on the panel's actions (plan 3.1, now corrected to FR-014 and P13 DS6). The file is written, the seven `[presentation][helper]` cases
+are green, and `tools/lint-odr.js` reads `Outer::Inner` as a nested name (`4ee029324`).
 
 ### T051 [P] — View state and operations
 
@@ -628,6 +633,9 @@ Copy the failing lines into the record.
 
 **Verify:** capped builds of `KrateDemoFixture`, `krate_demo_fixture_tests`, `krate_demo_host`, `krate_demo_host_tests`, one after the other; T080's native cases and the host command green; `node --test apps/krate-demo/fixture-plugin/tests/fixture-isolation.test.mjs` green (rule 16 compares the two files line by line).
 The unit tests that read the snapshot stay red until T082.
+
+**Added 2026-12-26 (main loop):** `FX/tests/fixture_test_support.cpp` (`requireStateEqualsViews` knows the elements by name; it got the section: visible with the editor, no `expanded`) and, in `FX/tests/fixture_state_test.cpp`, the case
+`KrateDemoFixture_SectionHighlightSurvivesTabSwitch` (red without the section in `selectTab`'s exemption, green with it). No assertion was loosened. Both native targets green: 47 and 100 cases.
 
 ### T082 — The snapshot
 

@@ -4,7 +4,10 @@
 
 #include "controller/controller.h"
 #if KRATE_PRESENTATION_API
-#include "controller/presentation_service.h"  // Krate Demo Phase 13, Windows presentation builds only
+// Krate Demo, Windows presentation builds only
+#include "controller/presentation_schema.h"
+#include "presentation/helper/presentation_service.h"  // plugins/shared/src
+#include "ui/presentation_adapter.h"
 #endif
 #include "parameters/component_state.h"
 
@@ -95,13 +98,17 @@ void applyPartialOverridesToFrame(const PartialOverridesState& partials, CloudFr
 }  // namespace
 
 #if KRATE_PRESENTATION_API
-Controller::Controller() : presentation_(std::make_unique<PresentationService>(*this)) {}
+Controller::Controller()
+    : presentation_(std::make_unique<Presentation::PresentationService>(
+          presentationTable(), [this](VSTGUI::VST3Editor& editor) {
+              return std::make_unique<UI::PresentationAdapter>(*this, *editor.getFrame());
+          })) {}
 
 Controller::~Controller() = default;
 
 tresult PLUGIN_API Controller::invokePresentationOperation(const char8* operationName, const char8* request,
                                                            int32 requestBytes, IBStream* response) {
-    return presentation_->invoke(operationName, request, requestBytes, response);
+    return presentation_->invokeTransport(operationName, request, requestBytes, response);
 }
 
 tresult PLUGIN_API Controller::setPresentationEventReceiver(FUnknown* receiver) {
@@ -182,7 +189,7 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context) {
     updateChecker_ = std::make_unique<Krate::Plugins::UpdateChecker>(makeSeraphisUpdateConfig());
 
 #if KRATE_PRESENTATION_API
-    presentation_->start();
+    presentation_->startService();
 #endif
     return kResultOk;
 }
@@ -208,7 +215,7 @@ void Controller::createPresetManager(std::filesystem::path userDirOverride,
 tresult PLUGIN_API Controller::terminate() {
 #if KRATE_PRESENTATION_API
     // First, while the base class still holds the component handler: a menu pick that is still fading reaches the host.
-    presentation_->stop();
+    presentation_->stopService();
 #endif
     // FR-047. The refcount is reset HERE and never in willClose(): willClose
     // fires once per closing view and the count has to survive it to do its

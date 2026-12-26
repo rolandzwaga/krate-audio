@@ -91,6 +91,11 @@ TEST_CASE("KrateDemoHost_InProcessEditorRedirectsProfile", "[krate-demo][host][s
 {
     using Krate::TestSupport::readEnv;
 
+    // The previous values are a profile of this case's own. The one the process started with is shared by every shard
+    // of a gate: another case can write there during this one, and a folder another case left there can show a new time
+    // on the second listing without any write (NTFS refreshes the times in a directory's index lazily).
+    const Krate::DemoHost::Test::RedirectedSettings outer;
+
     const std::optional<std::string> previousAppData = readEnv("APPDATA");
     const std::optional<std::string> previousUserProfile = readEnv("USERPROFILE");
     const OutsideListings outsideBefore = listOutside(previousAppData, previousUserProfile);

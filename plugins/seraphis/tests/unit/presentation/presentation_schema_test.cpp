@@ -4,26 +4,26 @@
 // hand-written list, the live views, the controller's parameters and editor.uidesc. The row table and the bindings are
 // read directly only where SC-002 is about them.
 
-#include "presentation_conformance_checks.h"
 #include "presentation_oracle.h"
 #include "presentation_session.h"
 #include "presentation_test_access.h"
 
 #include "controller/controller.h"
 #include "controller/presentation_schema.h"
+#include "presentation/helper/presentation_bindings.h"
+#include "presentation/helper/presentation_element_table.h"
 #include "presentation/presentation_contract.h"
 #include "presentation/presentation_wire_codec.h"
 #include "ui/drawer_container.h"
 #include "ui/edit_sub_controller.h"  // the session tags
 #include "ui/icon_segment_button.h"
-#include "ui/presentation_bindings.h"
+#include "ui/presentation_adapter.h"
 #include "ui/preset_browser_view.h"
 #include "ui/toggle_button.h"
 #include "ui/update_banner_view.h"  // VersionLabel, UpdateBannerView
 
 #include "pluginterfaces/vst/ivsteditcontroller.h"
 #include "vstgui/lib/controls/ccontrol.h"
-#include "vstgui/lib/controls/ctextlabel.h"
 #include "vstgui/lib/cframe.h"
 #include "vstgui/lib/crect.h"
 #include "vstgui/lib/cview.h"
@@ -57,7 +57,6 @@
 #include <string>
 #include <string_view>
 #include <system_error>
-#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -77,10 +76,12 @@ using json = nlohmann::json;
 using Lines = std::vector<std::string>;
 using Presentation::ActionType;
 using Presentation::ElementDefinition;
+using Presentation::ElementModel;
+using Presentation::ElementRow;
+using Presentation::ElementTable;
 using Presentation::ElementType;
+using Presentation::PresentationBindings;
 using Presentation::PresentationSchema;
-using ::Seraphis::PresentationRow;
-using ::Seraphis::UI::PresentationBindings;
 
 // The spec's numbers (FR-011 to FR-016), not the plugin's constants.
 constexpr std::size_t kElementCount = 245;
@@ -248,42 +249,6 @@ void collectViews(VSTGUI::CViewContainer& container, std::vector<VSTGUI::CView*>
 }
 [[nodiscard]] bool isUpdateBanner(const VSTGUI::CView* view) {
     return dynamic_cast<const Krate::Plugins::UpdateBannerView*>(view) != nullptr;
-}
-
-/// What needs no element: the two custom views of FR-015, a text label, a container that only holds others. Compared by
-/// exact class, so a custom view of a new class, or one that fell back to a plain CView, is not passed over.
-[[nodiscard]] bool mayBeWithoutRow(const VSTGUI::CView* view) {
-    if (tagOf(view) >= 0 || !tooltipOf(view).empty()) {
-        return false;
-    }
-    return isVersionLabel(view) || isUpdateBanner(view) || typeid(*view) == typeid(VSTGUI::CTextLabel) ||
-           typeid(*view) == typeid(VSTGUI::CViewContainer);
-}
-
-/// The reverse direction. A tab is a segment of the strip, and the strip has a row of its own, so tabs do not count.
-/// One line per view that has not exactly one row and is not free to have none.
-[[nodiscard]] Lines viewsWithoutTheirRow(VSTGUI::CFrame& frame, const PresentationBindings& bindings,
-                                         std::span<const PresentationRow> rows) {
-    std::map<const VSTGUI::CView*, std::size_t> rowsOfView;
-    for (std::size_t i = 0; i < rows.size(); ++i) {
-        const ::Seraphis::UI::BoundView* const bound = bindings.find(i);
-        if (rows[i].type != ElementType::Tab && bound != nullptr && bound->view != nullptr) {
-            ++rowsOfView[bound->view];
-        }
-    }
-    std::vector<VSTGUI::CView*> views;
-    collectViews(frame, views);
-    Lines offending;
-    for (const VSTGUI::CView* const view : views) {
-        const auto it = rowsOfView.find(view);
-        const std::size_t count = it == rowsOfView.end() ? 0 : it->second;
-        if (count == 1 || (count == 0 && mayBeWithoutRow(view))) {
-            continue;
-        }
-        offending.push_back(std::format(R"({} rows for the view with tag {}, a {} with the tooltip "{}")", count,
-                                        tagOf(view), typeid(*view).name(), tooltipOf(view)));
-    }
-    return offending;
 }
 
 // ==============================================================================
@@ -736,19 +701,6 @@ TEST_CASE("Seraphis_PresentationDiscovery", "[seraphis][presentation]") {
     };
     REQUIRE(session.transport() != nullptr);  // the interface is found
 
-    const ConformanceHooks hooks{
-        .openEditor = openEditor,
-        .closeEditor = [&session] { session.closeEditor(); },
-        .drain = [&session] { session.drain(); },
-        .transport = [&session] { return session.transport(); },
-        .readViews = [&session] { return readViews(session); },
-        .takeEvents = [&session] { return decodeEvents(session.takeEvents()); },
-        .observeEvents = {},  // for checkPanel only
-        .forbiddenText = {},
-    };
-    checkDiscovery(hooks);
-    session.closeEditor();
-
     // FR-008: 1.0 is agreed, and a range without major 1 is refused, below and above.
     const Presentation::NegotiateResponse agreed = session.negotiate();
     CHECK_FALSE(agreed.error.has_value());
@@ -865,9 +817,13 @@ TEST_CASE("Seraphis_PresentationSchemaMatchesEditor", "[seraphis][presentation]"
     CHECK_THAT(wrongDefaults, Catch::Matchers::IsEmpty());
 
     // ---- Every row has exactly one live view, the tabs the seven segments of the one strip ----
-    const std::span<const PresentationRow> table = ::Seraphis::presentationRows();
+    const ElementModel model(::Seraphis::presentationTable());
+    const std::span<const ElementRow> table = model.rows();
     REQUIRE(table.size() == kRowCount);
-    const PresentationBindings bindings = PresentationBindings::bind(frame);
+    const auto bindingsOf = [&frame, &model](std::span<const ElementRow> rows) {
+        return PresentationBindings::bindRows(frame, model, rows, nullptr);
+    };
+    const PresentationBindings bindings = bindingsOf(table);
     CHECK_THAT(bindings.unboundRows(), Catch::Matchers::IsEmpty());
     const auto* const strip =
         dynamic_cast<const Krate::Plugins::IconSegmentButton*>(viewOf(session, "drawer.tab_switch"));
@@ -875,21 +831,29 @@ TEST_CASE("Seraphis_PresentationSchemaMatchesEditor", "[seraphis][presentation]"
     const std::string segmentNames = strip->getSegmentNames();
     CHECK(static_cast<std::size_t>(std::ranges::count(segmentNames, ',')) + 1 == kTabCount);
 
+    // True when the bindings take the row to move with the drawer: with the drawer open it would show within it. What
+    // the drawer covers shows above it or not at all.
+    const ::Seraphis::UI::PresentationAdapter adapter(session.controller(), frame);
+    const auto movesWithDrawer = [&bindings, &adapter](std::size_t row) {
+        const Presentation::ShownPart part = bindings.shownPart(row, adapter, {true});
+        return part.served && !part.rect.isEmpty() && part.rect.top >= ::Seraphis::UI::DrawerContainer::kOpenRect.top;
+    };
+
     std::set<const VSTGUI::CView*> ownViews;
     std::vector<int> segments;
     for (std::size_t i = 0; i < table.size(); ++i) {
-        const PresentationRow& row = table[i];
+        const ElementRow& row = table[i];
         INFO("row " << i << ", " << row.id);
         CHECK(schema.elements[i].elementId == row.id);  // the element index is the row index
-        CHECK(::Seraphis::findPresentationElement(row.id) == std::optional<std::size_t>(i));
-        const ::Seraphis::UI::BoundView* const bound = bindings.find(i);
-        REQUIRE(bound != nullptr);
-        REQUIRE(bound->view != nullptr);
-        CHECK(bound->view == viewOf(session, row.id));
-        CHECK(bound->insideDrawer == (kOracleElements[i].place != ::Seraphis::ViewPlace::Surface));
+        CHECK(model.elementNamed(row.id) == std::optional<std::size_t>(i));
+        REQUIRE(bindings.isBound(i));
+        const VSTGUI::CView* const view = bindings.viewOfRow(i);
+        REQUIRE(view != nullptr);
+        CHECK(view == viewOf(session, row.id));
+        CHECK(movesWithDrawer(i) == !isOutsideDrawer(kOracleElements[i]));
         if (row.type == ElementType::Tab) {
-            CHECK(bound->view == strip);
-            segments.push_back(bound->segment);
+            CHECK(view == strip);
+            segments.push_back(row.segment);  // a bound one is a segment of the strip; its place is checked below
             const VSTGUI::CRect expected = expectedRect(session, row.id);
             const VSTGUI::CRect live = bindings.liveRect(i);
             CHECK(live.left == Catch::Approx(expected.left).margin(0.01));
@@ -898,26 +862,33 @@ TEST_CASE("Seraphis_PresentationSchemaMatchesEditor", "[seraphis][presentation]"
             CHECK(live.bottom == Catch::Approx(expected.bottom).margin(0.01));
             continue;
         }
-        ownViews.insert(bound->view);
-        CHECK(row.hasTooltip != tooltipOf(bound->view).empty());  // exactly the views with a tooltip have the element
+        ownViews.insert(view);
+        CHECK(row.hasTooltip != tooltipOf(view).empty());  // exactly the views with a tooltip have the element
     }
     CHECK(segments == std::vector<int>{0, 1, 2, 3, 4, 5, 6});
     CHECK(ownViews.size() == kRowCount - kTabCount);  // no view stands for two rows
 
     // The tooltips belong to the rows that say so.
-    REQUIRE(::Seraphis::tooltipRows().size() == kTooltipCount);
+    REQUIRE(model.elementCount() == kRowCount + kTooltipCount);
+    std::vector<std::size_t> tooltipRows;
+    for (std::size_t row = 0; row < table.size(); ++row) {
+        if (table[row].hasTooltip) {
+            tooltipRows.push_back(row);
+        }
+    }
+    REQUIRE(tooltipRows.size() == kTooltipCount);
     for (std::size_t i = 0; i < kTooltipCount; ++i) {
-        const std::size_t row = ::Seraphis::tooltipRows()[i];
+        const std::size_t row = tooltipRows[i];
         INFO("tooltip " << i << " of row " << row);
         REQUIRE(row < table.size());
         CHECK(table[row].hasTooltip);
-        CHECK(::Seraphis::rowOfElement(kRowCount + i) == row);
+        CHECK(model.rowOfElement(kRowCount + i) == row);
         const std::string id = std::string(table[row].id) + ".tooltip";
         CHECK(schema.elements[kRowCount + i].elementId == id);
-        CHECK(::Seraphis::findPresentationElement(id) == std::optional<std::size_t>(kRowCount + i));
+        CHECK(model.elementNamed(id) == std::optional<std::size_t>(kRowCount + i));
     }
 
-    // ---- Every live view has exactly one row, or is free to have none ----
+    // ---- The live views that need an element; Seraphis_PresentationConformance checks that each has one ----
     std::vector<VSTGUI::CView*> views;
     collectViews(frame, views);
     CHECK(std::ranges::count_if(views, isParameterBound) == 110);
@@ -925,33 +896,25 @@ TEST_CASE("Seraphis_PresentationSchemaMatchesEditor", "[seraphis][presentation]"
     CHECK(std::ranges::count_if(views, [](const VSTGUI::CView* view) { return !tooltipOf(view).empty(); }) == 117);
     CHECK(std::ranges::count_if(views, isVersionLabel) == 1);
     CHECK(std::ranges::count_if(views, isUpdateBanner) == 1);
-    CHECK_THAT(viewsWithoutTheirRow(frame, bindings, table), Catch::Matchers::IsEmpty());
 
-    // ---- Seeded: a table without one row leaves a live view over ----
-    const std::size_t dream = required(::Seraphis::findPresentationElement(kDreamRing));
-    REQUIRE(dream < table.size());
-    std::vector<PresentationRow> oneRowShort(table.begin(), table.end());
-    oneRowShort.erase(oneRowShort.begin() + static_cast<std::ptrdiff_t>(dream));
-    const PresentationBindings shortBindings = PresentationBindings::bind(frame, oneRowShort);
-    CHECK_THAT(shortBindings.unboundRows(), Catch::Matchers::IsEmpty());
-    const Lines orphans = viewsWithoutTheirRow(frame, shortBindings, oneRowShort);
-    REQUIRE(orphans.size() == 1);
-    CHECK(orphans.front().starts_with(
-        std::format("0 rows for the view with tag {},", static_cast<std::int32_t>(::Seraphis::kMacroDreamId))));
-
-    // Seeded: the header's switch looked for on the page. Two rows then share one view and one has none.
-    const std::size_t headerFreeze = required(::Seraphis::findPresentationElement("header.atmos_freeze"));
+    // ---- Seeded: the header's switch looked for on the page. It is bound, but not to the view of the oracle ----
+    const std::size_t headerFreeze = required(model.elementNamed("header.atmos_freeze"));
     REQUIRE(headerFreeze < table.size());
-    std::vector<PresentationRow> wrongPlace(table.begin(), table.end());
-    wrongPlace[headerFreeze].key.place = ::Seraphis::ViewPlace::Page3;
-    CHECK(viewsWithoutTheirRow(frame, PresentationBindings::bind(frame, wrongPlace), wrongPlace).size() == 2);
+    std::vector<ElementRow> wrongPlace(table.begin(), table.end());
+    wrongPlace[headerFreeze].key.inside = {.container = hasDrawerClass, .childOfContainer = 3};
+    const PresentationBindings misplaced = bindingsOf(wrongPlace);
+    CHECK_THAT(misplaced.unboundRows(), Catch::Matchers::IsEmpty());
+    CHECK(misplaced.viewOfRow(headerFreeze) != viewOf(session, "header.atmos_freeze"));
+    CHECK(misplaced.viewOfRow(headerFreeze) == viewOf(session, "atmos.atmos_freeze"));
 
     // ---- Seeded: a row with a wrong key ----
-    std::vector<PresentationRow> wrongKey(table.begin(), table.end());
-    wrongKey[dream].key.tag = ::Seraphis::UI::kSessionTagBase - 1;  // no control has it
-    CHECK(PresentationBindings::bind(frame, wrongKey).unboundRows() == std::vector<std::size_t>{dream});
+    const std::size_t dream = required(model.elementNamed(kDreamRing));
+    REQUIRE(dream < table.size());
+    std::vector<ElementRow> wrongKey(table.begin(), table.end());
+    wrongKey[dream].key.controlTag = ::Seraphis::UI::kSessionTagBase - 1;  // no control has it
+    CHECK(bindingsOf(wrongKey).unboundRows() == std::vector<std::size_t>{dream});
 
-    ::Seraphis::PresentationTestAccess::rebind(session.controller(), wrongKey);
+    Presentation::PresentationTestAccess::rebind(session.controller(), wrongKey);
     const Presentation::OperationRecord unbound =
         recordAfterDrain(session, session.perform(kDreamRing, ActionType::Highlight).operationId);
     CHECK(Presentation::toWireName(unbound.status) == "failed");
@@ -964,10 +927,37 @@ TEST_CASE("Seraphis_PresentationSchemaMatchesEditor", "[seraphis][presentation]"
     CHECK(Presentation::toWireName(neighbour.status) == "completed");  // the other rows still work
 
     // The same request succeeds with the real table, so the wrong key was the cause.
-    ::Seraphis::PresentationTestAccess::rebind(session.controller(), table);
+    Presentation::PresentationTestAccess::rebind(session.controller(), table);
     const Presentation::OperationRecord boundAgain =
         recordAfterDrain(session, session.perform(kDreamRing, ActionType::Highlight).operationId);
     CHECK(Presentation::toWireName(boundAgain.status) == "completed");
+}
+
+// SC-006, FR-009: the helper accepts the table, and the open editor has a view for every row of it.
+TEST_CASE("Seraphis_PresentationTable", "[seraphis][presentation]") {
+    using Access = Presentation::PresentationTestAccess;
+    const ElementTable& table = ::Seraphis::presentationTable();
+    Lines problems;
+    for (const Presentation::TableProblem& problem : Presentation::checkElementTable(table)) {
+        problems.push_back(std::format("{}: {}", problem.elementId, Presentation::toText(problem.rule)));
+    }
+    CHECK_THAT(problems, Catch::Matchers::IsEmpty());
+
+    // The seeded negative's rows. Before the session, because the editor refers to them.
+    std::vector<ElementRow> wrongTag(table.rows.begin(), table.rows.end());
+    const auto dream = std::ranges::find(wrongTag, kDreamRing, &ElementRow::id);
+    REQUIRE(dream != wrongTag.end());
+    dream->key.controlTag = ::Seraphis::UI::kSessionTagBase - 1;  // no control has it
+    const auto dreamRow = static_cast<std::size_t>(dream - wrongTag.begin());
+
+    PresentationSession session;
+    session.drain();
+    CHECK_THAT(Access::unboundRows(session.controller()), Catch::Matchers::IsEmpty());
+
+    Access::rebind(session.controller(), wrongTag);
+    CHECK(Access::unboundRows(session.controller()) == std::vector<std::size_t>{dreamRow});
+    Access::rebind(session.controller(), table.rows);
+    CHECK_THAT(Access::unboundRows(session.controller()), Catch::Matchers::IsEmpty());
 }
 
 TEST_CASE("Seraphis_PresentationRelatedParameters", "[seraphis][presentation]") {
@@ -1051,7 +1041,7 @@ TEST_CASE("Seraphis_PresentationSchemaRevision", "[seraphis][presentation]") {
     PresentationSession session;
     session.drain();
     const PresentationSchema schema = schemaOf(session);
-    CHECK(schema.schemaRevision == ::Seraphis::kPresentationSchemaRevision);
+    CHECK(schema.schemaRevision == ::Seraphis::presentationTable().schemaRevision);
     CHECK(schema.schemaGeneration == 1);
 
     const auto schemaDocument = [&session] {
@@ -1240,7 +1230,7 @@ TEST_CASE("Seraphis_PresentationElementText", "[seraphis][presentation]") {
     std::set<std::string> covered;
     Lines partlyCovered;
     for (const OracleElement& oracle : kOracleElements) {
-        if (oracle.place != ::Seraphis::ViewPlace::Surface) {
+        if (!isOutsideDrawer(oracle)) {
             continue;  // moves with the drawer
         }
         const VSTGUI::CRect shown = expectedShownPart(session, oracle.id);

@@ -324,6 +324,16 @@ jobs:
           node tools/lint-process-allocation-probe.js
           node tools/lint-audio-thread-allocations.js --self-test
           node tools/lint-audio-thread-allocations.js
+      # Every plugin proves its Presentation API (Krate Demo) with the shared
+      # conformance probe (tests/test_helpers/presentation_conformance_probe.h).
+      # The probe runs only in a build with KRATE_PRESENTATION_API=ON
+      # (demo-ci.yml), so a plugin without the call would go unnoticed here: the
+      # lint reads the test sources instead. Walks every plugins/ directory; the
+      # list of plugins that do not have the API yet only shrinks.
+      - name: Plugin presentation lint (conformance probe present)
+        run: |
+          node tools/lint-plugin-presentation.js --self-test
+          node tools/lint-plugin-presentation.js
       # Recursive per-sample state (smoothers, phases, envelopes, filter state) is double: its per-sample step
       # shrinks ~4x from 44.1 to 192 kHz and drops below float's resolution (dsp/CLAUDE.md; user ruling 2026-12-08).
       # Its ratchet baseline only shrinks.

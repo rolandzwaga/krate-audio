@@ -222,25 +222,37 @@ With the CMake option `KRATE_PRESENTATION_API` ON, the controller also answers `
 Demo host can select tabs, open popups, highlight controls and show tooltips by element identifier. The option is OFF by
 default and Windows-only, and is **never on in a published build**: every presentation line sits behind
 `#if KRATE_PRESENTATION_API` or the matching CMake `if`. It adds no parameter, no state byte and nothing to the processor.
-Contract: `specs/krate-demo/contracts/presentation-api.md`; spec and plan: `specs/krate-demo-phase11/`.
+Contract: `specs/krate-demo/contracts/presentation-api.md`; specs and plans: `specs/krate-demo-phase11/` and, for the shared
+helper, `specs/krate-demo-phase17/`.
 
-- **Files:** `src/controller/presentation_*` (element table and schema, parameter texts, view state, operations, provider,
-  service, test seams), `src/ui/presentation_*` (view bindings, menus, highlight and tooltip overlays, editor facade),
-  `tests/unit/presentation/` (the cases) and `tests/data/presentation-schema.r<N>.txt` (the committed listings).
-- **Three editor behaviours differ in an ON build:**
+- **The machinery is in `plugins/shared`**, not here: `plugins/shared/src/presentation/helper/` (target
+  `krate_presentation_helper`) holds the provider, the operations, the timer, the view bindings, the menus, and the highlight
+  and tooltip views, for every plugin. Never write a mutex, timer, queue, provider or view class for it in this plugin.
+- **Files here:** `src/controller/presentation_schema.{h,cpp}` (the element table and its class tests),
+  `src/controller/presentation_parameter_texts.h`, `src/ui/presentation_adapter.{h,cpp}` (selects pages and tabs, opens the
+  preset browser), and the guarded blocks in
+  `src/controller/controller.{h,cpp}`. Tests: `tests/unit/presentation/` (the cases) and
+  `tests/data/presentation-schema.r<N>.txt` (the committed listings).
+- **The conformance probe:** `Profundum_PresentationConformance` calls `Krate::TestSupport::checkPresentationConformance`
+  (`tests/test_helpers/presentation_conformance_probe.h`) with this plugin's hooks. `tools/lint-plugin-presentation.js` fails when
+  the call or its CMake line goes. How the parts fit together, and how to read a finding:
+  `specs/krate-demo/contracts/presentation-implementers-guide.md`.
+- **Four editor behaviours differ in an ON build:**
   1. The option menus are drawn inside the frame (VSTGUI's generic menu in the editor's colours), not as native popups.
   2. A reopened editor starts on MAIN / SECTIONS; the published build keeps the page and tab of the session.
   3. The SDK's right-click menu ("UI Zoom") is drawn inside the frame too: the menu theme applies to the whole frame.
+  4. With two editors open on one controller, the one opened last is served. Opening it closes the preset browser of the
+     first and gives it one of its own; closing the first one changes nothing for it.
 - **A changed editor element needs a table row.** Add, change or remove a control, popup, region, section or tab in
   `editor.uidesc`, and its row in `src/controller/presentation_schema.cpp` changes with it; otherwise
   `Profundum_PresentationSchemaMatchesEditor` is red. Only an ON build runs that case.
 - **A changed listing needs a new revision.** From the commit that closes Phase 11 on, every commit that changes the
-  listing raises `schemaRevision` (`kPresentationSchemaRevision` in `presentation_schema.h`) by exactly one and adds
+  listing raises `schemaRevision` (in `presentationTable()`, `presentation_schema.cpp`) by exactly one and adds
   `presentation-schema.r<N>.txt`. Never edit or remove an older listing, released or not.
 - **Tests** (tag `[presentation]`, in the ON tree `build/krate-demo-probes`). Always start `profundum_tests` there through
-  `test-profile.mjs`, which redirects the user's settings and preset folders; add `--base <ref>` for committed work:
+  `test-profile.mjs`, which gives the run a redirected, seeded user profile; add `--base <ref>` for committed work:
   ```bash
-  node specs/krate-demo-phase11/evidence/test-profile.mjs node tools/run-gate.js --bin build/krate-demo-probes/bin/Release \
+  node specs/krate-demo-phase17/evidence/test-profile.mjs node tools/run-gate.js --bin build/krate-demo-probes/bin/Release \
     --share 4 --filter '[presentation]~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.]' profundum_tests
   ```
 

@@ -86,25 +86,10 @@ if(KRATE_PRESENTATION_API)
         src/controller/presentation_schema.h
         src/controller/presentation_schema.cpp
         src/controller/presentation_parameter_texts.h
-        src/controller/presentation_view_state.h
-        src/controller/presentation_operations.h
-        src/controller/presentation_operations.cpp
-        src/controller/presentation_provider.h
-        src/controller/presentation_provider.cpp
-        src/controller/presentation_service.h
-        src/controller/presentation_service.cpp
-        src/controller/presentation_test_seams.h
-        src/controller/presentation_test_seams.cpp
-        src/ui/presentation_bindings.h
-        src/ui/presentation_bindings.cpp
-        src/ui/presentation_menus.h
-        src/ui/presentation_menus.cpp
-        src/ui/presentation_overlays.h
-        src/ui/presentation_overlays.cpp
-        src/ui/presentation_editor.h
-        src/ui/presentation_editor.cpp
+        src/ui/presentation_adapter.h
+        src/ui/presentation_adapter.cpp
     )
-    target_link_libraries(profundum_core PUBLIC krate_presentation_vst3)   # PUBLIC: controller.h's layout depends on it
+    target_link_libraries(profundum_core PUBLIC krate_presentation_helper)   # PUBLIC: controller.h's layout depends on it
 endif()
 
 smtg_add_vst3plugin(${PLUGIN_NAME}

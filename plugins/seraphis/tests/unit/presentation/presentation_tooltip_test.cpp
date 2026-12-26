@@ -11,11 +11,12 @@
 #include "presentation_session.h"
 #include "presentation_test_window.h"
 
+#include "controller/presentation_schema.h"
+#include "presentation/helper/presentation_menus.h"
+#include "presentation/helper/presentation_overlays.h"
 #include "presentation/presentation_contract.h"
 #include "ui/edit_sub_controller.h"
 #include "ui/editor_zoom.h"
-#include "ui/presentation_menus.h"
-#include "ui/presentation_overlays.h"
 #include "ui/preset_browser_view.h"
 
 #include "vstgui/lib/ccolor.h"
@@ -66,11 +67,8 @@ using namespace SeraphisTest;
 namespace {
 
 using Presentation::ActionType;
-using ::Seraphis::ViewKeyKind;
-using ::Seraphis::ViewPlace;
-using ::Seraphis::ViewType;
-using ::Seraphis::UI::PresentationHighlightView;
-using ::Seraphis::UI::PresentationTooltipView;
+using Presentation::PresentationHighlightView;
+using Presentation::PresentationTooltipView;
 
 constexpr std::size_t kNumTooltips = 117;
 constexpr int kNumPages = 7;
@@ -222,21 +220,17 @@ struct UidescNode {
             continue;
         }
         const auto isIt = [&element, &controlTags](const UidescNode& node) {
-            switch (element.kind) {
-                case ViewKeyKind::ControlTag: {
-                    const auto tag = controlTags.find(attributeOf(node, "control-tag"));
-                    return tag != controlTags.end() && tag->second == element.tag;
-                }
-                case ViewKeyKind::SessionTag:
-                    return attributeOf(node, "session-tag") == sessionTagName(element.tag);
-                case ViewKeyKind::ViewType:
-                    return element.viewType == ViewType::ZoomOptionMenu &&
-                           attributeOf(node, "custom-view-name") == "ZoomMenu";
+            if (hasParameterTag(element)) {
+                const auto tag = controlTags.find(attributeOf(node, "control-tag"));
+                return tag != controlTags.end() && tag->second == element.key.controlTag;
             }
-            return false;
+            if (element.key.controlTag != Presentation::kNoTag) {
+                return attributeOf(node, "session-tag") == sessionTagName(element.key.controlTag);
+            }
+            return element.key.viewClass == hasZoomMenuClass && attributeOf(node, "custom-view-name") == "ZoomMenu";
         };
         // The three freezes have a view in the header and one on a page. The file has the drawer after the surface.
-        const bool onSurface = element.place == ViewPlace::Surface;
+        const bool onSurface = isOutsideDrawer(element);
         const auto first = onSurface ? nodes.begin() : drawer;
         const auto last = onSurface ? drawer : nodes.end();
         CAPTURE(element.id);
@@ -421,7 +415,7 @@ void forEachTooltip(PresentationSession& session, const OnShown& onShown) {
     std::size_t shown = 0;
     const auto showAll = [&](const auto& isWanted) {
         for (const OracleElement& element : kOracleElements) {
-            if (element.hasTooltip && isWanted(element.place)) {
+            if (element.hasTooltip && isWanted(element)) {
                 CAPTURE(element.id);
                 act(session, tooltipOf(element.id), ActionType::ShowTooltip);
                 onShown(element);
@@ -429,14 +423,13 @@ void forEachTooltip(PresentationSession& session, const OnShown& onShown) {
             }
         }
     };
-    showAll([](ViewPlace place) { return place == ViewPlace::Surface || place == ViewPlace::Drawer; });
+    showAll([](const OracleElement& element) { return drawerPageOf(element) < 0; });
     act(session, "drawer", ActionType::Expand);
     for (int page = 0; page < kNumPages; ++page) {
         const auto tab = std::ranges::find(kOracleElements, page, &OracleElement::segment);
         REQUIRE(tab != kOracleElements.end());
         act(session, tab->id, ActionType::Select);
-        const int wanted = static_cast<int>(ViewPlace::Page0) + page;
-        showAll([wanted](ViewPlace place) { return static_cast<int>(place) == wanted; });
+        showAll([page](const OracleElement& element) { return drawerPageOf(element) == page; });
     }
     REQUIRE(shown == kNumTooltips);
 }
@@ -817,7 +810,8 @@ TEST_CASE("Seraphis_PresentationLook", "[seraphis][presentation]") {
     REQUIRE_FALSE(isBetween(VSTGUI::kWhiteCColor, panel, text));
 
     // Every colour field of the theme, and its font. The background's alpha is a matter of the installed theme, below.
-    const VSTGUI::GenericOptionMenuTheme theme = ::Seraphis::UI::makeMenuTheme(*description);
+    const VSTGUI::GenericOptionMenuTheme theme =
+        Presentation::makeEditorLook(*description, ::Seraphis::presentationTable().look).menu;
     CHECK(channelDistance(theme.backgroundColor, panel) == 0);
     CHECK(theme.textColor == text);
     CHECK(theme.selectedBackgroundColor == accent);

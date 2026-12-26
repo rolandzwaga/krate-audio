@@ -306,7 +306,7 @@ function probeDefineCheck(root) {
 // probe identifier or probe.* id sits in a preprocessor region that exists only with KRATE_DEMO_FIXTURE_PROBE_POPUPS
 // (#ifdef, #if defined(...), or the #else of #ifndef); the standard bundle's resources/editor.uidesc names no probe.*
 // view, and resources/probe/editor.uidesc (the probe bundle's) is that file plus exactly the two probe views.
-const PROBE_CODE_RE = /probe\.\w|\b\w*Probe(?:Native|Generic|Popup)\w*|\bprobe(?:Native|Generic)\w*|\bplatformTooltipShown_\b/;
+const PROBE_CODE_RE = /\bprobe\.\w|\b\w*Probe(?:Native|Generic|Popup)\w*|\bprobe(?:Native|Generic)\w*|\bplatformTooltipShown_\b/;
 const STANDARD_UIDESC = 'resources/editor.uidesc';
 const PROBE_UIDESC = 'resources/probe/editor.uidesc';
 const PROBE_VIEW_IDS = ['probe.native_popup', 'probe.generic_popup'];
@@ -538,6 +538,8 @@ test('17: self-check, probe code and uidesc rules', () => {
   assertSeedPasses([{ file: 'src/fixture_provider.cpp', append: `#if defined(${PROBE_DEFINE})\n${line}\n#endif` }], probeCodeViolations);
   assertSeedPasses([{ file: 'src/fixture_provider.cpp', append: `#ifndef ${PROBE_DEFINE}\n#else\n${line}\n#endif` }], probeCodeViolations);
   assertSeedPasses([{ file: 'src/fixture_provider.cpp', append: `// ${line}` }], probeCodeViolations);
+  // The shared conformance probe's file name is no probe.* id (specs/krate-demo-phase17).
+  assertSeedPasses([{ file: 'tests/fixture_test_support.cpp', append: '#include "presentation_conformance_probe.h"' }], probeCodeViolations);
   const probeView = '<view class="CView" custom-view-name="probe.native_popup" origin="20, 120" size="160, 24"/>';
   assertSeedFails([{ file: STANDARD_UIDESC, replace: ['</template>', `  ${probeView}\n  </template>`] }],
     probeUidescViolations, STANDARD_UIDESC);

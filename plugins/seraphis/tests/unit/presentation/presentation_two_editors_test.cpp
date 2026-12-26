@@ -143,7 +143,7 @@ template <typename T>
 void checkServed(PresentationSession& session, WhichEditor which) {
     REQUIRE(session.editor(which) != nullptr);
     const bool served =
-        ::Seraphis::PresentationTestAccess::servedEditor(session.controller()) == session.editor(which);
+        Presentation::PresentationTestAccess::servedEditor(session.controller()) == session.editor(which);
     REQUIRE(served);
     CHECK(must(session.lifecycle().result).editorExists);
 
@@ -359,7 +359,7 @@ TEST_CASE("Seraphis_PresentationTwoEditors", "[seraphis][presentation][lifecycle
         const PresentationState firstBefore = readViews(session, kFirst);
 
         session.closeEditor(kSecond);
-        CHECK(::Seraphis::PresentationTestAccess::servedEditor(session.controller()) == nullptr);
+        CHECK(Presentation::PresentationTestAccess::servedEditor(session.controller()) == nullptr);
         CHECK_FALSE(must(session.lifecycle().result).editorExists);
         CHECK(must(session.state().error).code == ErrorCode::EditorUnavailable);
         CHECK(must(session.perform(kDrawer, ActionType::Expand).error).code == ErrorCode::EditorUnavailable);

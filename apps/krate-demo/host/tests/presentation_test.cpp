@@ -447,11 +447,12 @@ TEST_CASE("KrateDemoHost_PresentationDiscoversSchema", "[krate-demo][host][prese
         ids.push_back(element.value("id", std::string{}));
     std::sort(ids.begin(), ids.end());
 
-    // Today's five and the three of plan §3.15, sorted.
+    // Phase 3's five, the three of plan §3.15 and the section of specs/krate-demo-phase17 FR-056, sorted.
     const std::vector<std::string> expected{"about.notes_region",    "about.scroll_area",
                                             "controls.gain_control", "controls.gain_control.tooltip",
                                             "controls.mode_popup",   "controls.tone_panel",
-                                            "main.about_tab",        "main.controls_tab"};
+                                            "main.about_tab",        "main.controls_tab",
+                                            "main.header_section"};
     CHECK(ids == expected);
 
     // No editor was open: an operation that needs one is refused for exactly that.

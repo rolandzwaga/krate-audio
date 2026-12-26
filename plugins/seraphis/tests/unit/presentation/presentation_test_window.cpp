@@ -94,4 +94,13 @@ bool pumpUntil(const std::function<bool()>& predicate, std::chrono::milliseconds
     }
 }
 
+void dispatchWaitingMessages() {
+    constexpr int kMost = 64;
+    MSG message{};
+    for (int i = 0; i < kMost && PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE) != 0; ++i) {
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+}
+
 }  // namespace SeraphisTest

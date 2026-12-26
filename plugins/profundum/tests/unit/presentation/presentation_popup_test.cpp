@@ -558,7 +558,7 @@ TEST_CASE("Profundum_PresentationSupersededOpen", "[profundum][presentation]") {
         Presentation::ActionRequest request;
         request.elementId = std::string(kMenu);
         request.action = ActionType::Close;
-        request.schemaRevision = ::Profundum::kPresentationSchemaRevision + 1;
+        request.schemaRevision = ::Profundum::presentationTable().schemaRevision + 1;
         refuse(request, ErrorCode::SchemaRevisionMismatch);
         request.schemaRevision.reset();
         request.action = ActionType::Open;

@@ -245,7 +245,9 @@ public:
 - Tooltips are derived, never written in a table: `<id>.tooltip`, after all rows, in row order, as both plugins do now.
   Its label is the row's label plus " tooltip"; if that breaks `kMaxLabelLength`, the row's label alone.
 - `actionTypes` of an element = the contract's actions for its type (`isActionAllowedForType`, `presentation_contract.h:611`), in
-  contract order, whose capability (`capabilityForAction`, :636) the plugin declares. A panel gets `expand` and `collapse` only.
+  contract order, whose capability (`capabilityForAction`, :636) the plugin declares, less the pairs the helper does not serve: a panel has
+  `expand` and `collapse` and never their synonyms `open` and `close` (P13 DS6), and a section has neither `expand` nor `collapse`.
+  A panel keeps `highlight`, `clear_highlight` and `scroll_to` (corrected 2026-12-26: "only" contradicted FR-014 and P13 DS6).
 - Texts: `description` replaces the parameter's text; `note` is appended. That one rule gives both committed listings (SC-007).
 - The table check uses `isValidElementId` (:582) and the limits at :221-245. Seven element types are served; `scroll_container` is
   `UnsupportedType` (DS3). More than one `isPresetBrowser` row, or one that is no popup, is `UnsupportedType` as well.
@@ -495,7 +497,8 @@ private:
 It takes a `CFrame` and not a `VST3Editor`, so a made-up editor in `shared_tests` is a frame with views. The service passes
 `editor->getFrame()` and `editor->getUIDescription()`. Tooltip texts are read once in the constructor. The overlay order is looked up
 at each insertion: tooltip below the browser or the menu's modal view, highlight below the tooltip. The seam `holdPanels` makes
-`movePanelTo` skip the adapter call; everything after it runs as usual. Today's facade method `showTooltip` is called
+`movePanelTo` ask the adapter for the position the panel is at already, so the panel stays and the adapter still sets its handle right,
+as with Seraphis' `holdDrawer` (corrected 2026-12-26: a skipped call left the handle wrong). Everything after it runs as usual. Today's facade method `showTooltip` is called
 `presentTooltip`, so that SC-004's rule "0 calls of `showTooltip`" (the platform's) is a plain text search.
 
 ### 3.10 `presentation_test_seams.{h,cpp}`
@@ -568,6 +571,7 @@ The nine rows of the spec hold. These are added; none has a visible effect on ei
 | Browser pointer kept (Profundum), or looked up at each use (Seraphis) | looked up, through the adapter | one browser per frame |
 | `page`, `tab`, `expanded` as fields | by group and by panel | internal |
 | Covered part: `bottom = min(bottom, drawer.top)` (Seraphis), none (Profundum) | `cutAway`, from any side, or refused | the same rectangle for Seraphis' drawer (3.7); Profundum has no panel |
+| An element is in the drawer when its view lies inside the drawer's view (Seraphis), none (Profundum) | in a panel when its view lies inside the panel's view, or the table puts it below the panel | `drawer.handle` and `drawer.tab_switch` lie in the drawer's view and have no parent in the pinned listing; Profundum has no panel |
 
 A further difference found in the build gets a row here before the code is written.
 

@@ -41,7 +41,7 @@ namespace Limits = Presentation::PresentationLimits;
 
 // ------------------------------------------------------------------------------
 // The element table (FR-004, FR-005; plan §3.4 for the probe build; specs/krate-demo-phase12 plan §3.15 for the panel
-// and the scroll container)
+// and the scroll container; specs/krate-demo-phase17 FR-056 for the section)
 // ------------------------------------------------------------------------------
 
 constexpr std::string_view kControlsTab = "main.controls_tab";
@@ -52,6 +52,7 @@ constexpr std::string_view kGainTooltip = "controls.gain_control.tooltip";
 constexpr std::string_view kTonePanel = "controls.tone_panel";
 constexpr std::string_view kScrollArea = "about.scroll_area";
 constexpr std::string_view kNotesRegion = "about.notes_region";
+constexpr std::string_view kHeaderSection = "main.header_section";
 
 #ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS   // the probe variant only (FR-103)
 constexpr std::string_view kProbeNativePopup = "probe.native_popup";
@@ -62,7 +63,7 @@ constexpr std::string_view kPluginId = "fixture";
 #endif
 constexpr std::string_view kDefaultStyle = "demo_focus";
 constexpr std::int64_t kSchemaGeneration = 1;
-// Fewer than the elements that allow highlight (seven, nine in the probe build), so the limit can be reached.
+// Fewer than the elements that allow highlight (eight, ten in the probe build), so the limit can be reached.
 constexpr std::int64_t kMaxHighlights = 4;
 // Notes are pruned (those whose tracker record is gone) once this many are kept; the tracker keeps at most 512.
 constexpr std::size_t kNotesPruneAt = 1024;
@@ -97,6 +98,8 @@ constexpr std::array<ActionType, 4> kScrollAreaActions{ActionType::Highlight, Ac
                                                        ActionType::Highlight, ActionType::Highlight};
 constexpr std::array<ActionType, 4> kRegionActions{ActionType::Highlight, ActionType::ClearHighlight,
                                                    ActionType::ScrollTo, ActionType::Highlight};
+constexpr std::array<ActionType, 4> kSectionActions{ActionType::Highlight, ActionType::ClearHighlight,
+                                                    ActionType::Highlight, ActionType::Highlight};
 
 // Schema order (PD6); a parent always precedes its children.
 constexpr std::array kElements{
@@ -108,6 +111,7 @@ constexpr std::array kElements{
     ElementSpec{.id = kTonePanel, .type = ElementType::Panel, .label = "Tone", .parent = kControlsTab, .actions = kPanelActions, .actionCount = 4, .defaultSelected = false, .relatedParameter = {}},
     ElementSpec{.id = kScrollArea, .type = ElementType::ScrollContainer, .label = "About text", .parent = kAboutTab, .actions = kScrollAreaActions, .actionCount = 2, .defaultSelected = false, .relatedParameter = {}},
     ElementSpec{.id = kNotesRegion, .type = ElementType::Region, .label = "Notes", .parent = kScrollArea, .actions = kRegionActions, .actionCount = 3, .defaultSelected = false, .relatedParameter = {}},
+    ElementSpec{.id = kHeaderSection, .type = ElementType::Section, .label = "Header", .parent = {}, .actions = kSectionActions, .actionCount = 2, .defaultSelected = false, .relatedParameter = {}},
 #ifdef KRATE_DEMO_FIXTURE_PROBE_POPUPS
     ElementSpec{kProbeNativePopup, ElementType::Popup, "Native menu probe", kControlsTab, kPopupActions, 4, false, {}},
     ElementSpec{kProbeGenericPopup, ElementType::Popup, "Generic menu probe", kControlsTab, kPopupActions, 4, false,
@@ -365,24 +369,25 @@ void closePopupIn(FixtureViewHost& host, std::size_t index) {
     return makeError(ErrorCode::OperationTimeout, "the operation did not complete within timeoutMs");
 }
 
-// Step 3: a guard that differs from the plugin's value.
+// Step 3: each guard that differs from the plugin's value, with both values (contract, "Errors").
 [[nodiscard]] std::optional<Presentation::PresentationError> guardError(std::optional<std::int64_t> revision,
                                                                         std::optional<std::int64_t> generation) {
-    if (revision.has_value() && *revision != kFixtureSchemaRevision) {
-        Presentation::PresentationError error =
-            makeError(ErrorCode::SchemaRevisionMismatch, "the schema revision differs");
-        error.expectedSchemaRevision = *revision;
+    const bool revisionDiffers = revision.has_value() && *revision != kFixtureSchemaRevision;
+    const bool generationDiffers = generation.has_value() && *generation != kSchemaGeneration;
+    if (!revisionDiffers && !generationDiffers)
+        return std::nullopt;
+    Presentation::PresentationError error =
+        makeError(ErrorCode::SchemaRevisionMismatch,
+                  revisionDiffers ? "the schema revision differs" : "the schema generation differs");
+    if (revisionDiffers) {
+        error.expectedSchemaRevision = revision;
         error.actualSchemaRevision = kFixtureSchemaRevision;
-        return error;
     }
-    if (generation.has_value() && *generation != kSchemaGeneration) {
-        Presentation::PresentationError error =
-            makeError(ErrorCode::SchemaRevisionMismatch, "the schema generation differs");
-        error.expectedSchemaGeneration = *generation;
+    if (generationDiffers) {
+        error.expectedSchemaGeneration = generation;
         error.actualSchemaGeneration = kSchemaGeneration;
-        return error;
     }
-    return std::nullopt;
+    return error;
 }
 
 // Request-level step 1 of a request that carries guards and a timeout (their ranges).
@@ -1075,7 +1080,11 @@ Presentation::PresentationState FixtureProvider::buildState(const FixtureViewSta
 // Reads the views now, appends the state events of every element that changed since the last step, and remembers the
 // new state. Called after each view mutation, so a close made before an open is reported before it (FR-038).
 void FixtureProvider::step(EventList& events, std::optional<Presentation::OperationId> operationId) {
-    PresentationState current = buildState(views_.readViews());
+    describe(buildState(views_.readViews()), events, operationId);
+}
+
+void FixtureProvider::describe(PresentationState current, EventList& events,
+                               std::optional<Presentation::OperationId> operationId) {
     if (lastSeen_.has_value() && lastSeen_->elements.size() == current.elements.size()) {
         for (std::size_t i = 0; i < current.elements.size(); ++i) {
             const ElementState& before = lastSeen_->elements[i].state;
@@ -1515,12 +1524,33 @@ void FixtureProvider::syncExternal() {
     if (const std::optional<std::size_t> tab = indexOf(views.selectedTab);
         tab.has_value() && kElements[*tab].type == ElementType::Tab)
         clearHiddenSubtree(*tab, events, std::nullopt);
+    describeWhatClosed(events);
     step(events, std::nullopt);
     if (events.empty())
         return;
     publishCurrent();
     for (const PresentationEvent& event : events)
         send(event);
+}
+
+// A user's change of tab has closed what it hid by the time the tick sees it. As with a host's change of tab, the state
+// events that say so come before those of the change itself (specs/krate-demo-phase17 FR-026).
+void FixtureProvider::describeWhatClosed(EventList& events) {
+    if (!lastSeen_.has_value())
+        return;
+    const PresentationState current = buildState(views_.readViews());
+    PresentationState closed = *lastSeen_;
+    for (std::size_t i = 0; i < std::min(closed.elements.size(), current.elements.size()); ++i) {
+        ElementState& element = closed.elements[i].state;
+        const ElementState& now = current.elements[i].state;
+        if (now.open == std::optional<bool>(false))
+            element.open = false;
+        if (now.tooltipVisible == std::optional<bool>(false))
+            element.tooltipVisible = false;
+        if (!now.highlighted.has_value())
+            element.highlighted.reset();
+    }
+    describe(std::move(closed), events, std::nullopt);
 }
 
 void FixtureProvider::expireHighlights() {

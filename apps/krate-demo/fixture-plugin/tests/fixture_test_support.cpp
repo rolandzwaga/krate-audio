@@ -65,6 +65,7 @@ constexpr std::string_view kGainTooltip = "controls.gain_control.tooltip";
 constexpr std::string_view kTonePanel = "controls.tone_panel";
 constexpr std::string_view kScrollArea = "about.scroll_area";
 constexpr std::string_view kNotesRegion = "about.notes_region";
+constexpr std::string_view kHeaderSection = "main.header_section";   // specs/krate-demo-phase17 FR-056
 constexpr double kFractionTolerance = 1e-6;   // the view's position, sent through the codec
 
 // FR-054 issuer: alternating between the two tabs, starting away from the default (main.controls_tab, FR-004), so every
@@ -740,6 +741,10 @@ void requireStateEqualsViews(FixtureSession& session) {
         } else if (id == kScrollArea || id == kNotesRegion) {
             // On the about page. Visibility follows the parents alone: scrolled out of view is still visible.
             REQUIRE(element.visible == std::optional<bool>{views.selectedTab == kAboutTab});
+        } else if (id == kHeaderSection) {
+            // Top level, on no page: visible whenever the editor exists. A section reports no expansion.
+            REQUIRE(element.visible == std::optional<bool>{views.editorOpen});
+            REQUIRE_FALSE(element.expanded.has_value());
         } else {
             FAIL("get_presentation_state names an element the fixture does not have");
         }

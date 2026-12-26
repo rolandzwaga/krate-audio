@@ -273,7 +273,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          if cmake --build build --config ${{ env.BUILD_TYPE }} --parallel --target krate_demo_host krate_demo_host_tests KrateDemoFixture krate_demo_fixture_tests krate_presentation_vst3 shared_tests Profundum profundum_tests Seraphis seraphis_tests 2>&1 | tee build-output.log; then
+          if cmake --build build --config ${{ env.BUILD_TYPE }} --parallel --target krate_demo_host krate_demo_host_tests KrateDemoFixture krate_demo_fixture_tests krate_presentation_vst3 krate_presentation_helper shared_tests Profundum profundum_tests Seraphis seraphis_tests 2>&1 | tee build-output.log; then
             echo "::notice title=Build native targets::demo host, fixture, presentation library, Profundum, Seraphis and their tests built"
           else
             echo "::error title=Build native targets::the native build failed (see build-output.log)"; exit 1

@@ -7,9 +7,9 @@
 #include "presentation_oracle.h"
 #include "presentation_session.h"
 
+#include "presentation/helper/presentation_overlays.h"
 #include "presentation/presentation_contract.h"
 #include "ui/editor_zoom.h"  // frameDesignRect
-#include "ui/presentation_overlays.h"
 
 #include "vstgui/lib/ccolor.h"
 #include "vstgui/lib/cframe.h"
@@ -178,7 +178,7 @@ void checkTooMany(const Presentation::OperationRecord& record) {
 [[nodiscard]] std::vector<VSTGUI::CView*> highlightViews(VSTGUI::CFrame& frame) {
     std::vector<VSTGUI::CView*> views;
     frame.forEachChild([&views](VSTGUI::CView* child) {
-        if (dynamic_cast<::Profundum::UI::PresentationHighlightView*>(child) != nullptr) {
+        if (dynamic_cast<Presentation::PresentationHighlightView*>(child) != nullptr) {
             views.push_back(child);
         }
     });

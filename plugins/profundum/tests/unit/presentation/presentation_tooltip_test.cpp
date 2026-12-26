@@ -9,10 +9,11 @@
 #include "presentation_session.h"
 #include "presentation_test_window.h"
 
-#include "ui/presentation_menus.h"
-#include "ui/presentation_overlays.h"
 #include "ui_tree_helpers.h"
 
+#include "controller/presentation_schema.h"
+#include "presentation/helper/presentation_menus.h"
+#include "presentation/helper/presentation_overlays.h"
 #include "presentation/presentation_contract.h"
 #include "ui/editor_zoom.h"
 #include "ui/preset_browser_view.h"
@@ -58,8 +59,8 @@ using namespace ProfundumPluginTest;
 namespace {
 
 using Presentation::ActionType;
-using ::Profundum::UI::PresentationHighlightView;
-using ::Profundum::UI::PresentationTooltipView;
+using Presentation::PresentationHighlightView;
+using Presentation::PresentationTooltipView;
 
 constexpr std::size_t kNumTooltips = 128;
 constexpr double kTolerance = 0.01;   // SC-011, design units
@@ -551,7 +552,8 @@ TEST_CASE("Profundum_PresentationLook", "[profundum][presentation]") {
     REQUIRE(channelDistance(text, accent) > 3 * kColorTolerance);
 
     // Every colour field of the theme, and its font.
-    const VSTGUI::GenericOptionMenuTheme theme = ::Profundum::UI::makeMenuTheme(*description);
+    const VSTGUI::GenericOptionMenuTheme theme =
+        Presentation::makeEditorLook(*description, ::Profundum::presentationTable().look).menu;
     CHECK(theme.backgroundColor == panel);
     CHECK(theme.textColor == text);
     CHECK(theme.selectedBackgroundColor == accent);

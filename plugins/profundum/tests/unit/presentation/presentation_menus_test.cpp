@@ -85,7 +85,7 @@ struct Surface {
     if (menu.parent == "section.the_anchor" || menu.parent == "section.bass_morph") {
         return {.page = 0, .tab = 0};
     }
-    return {.page = 1, .tab = menu.anchor == "tab-modulation" ? 1 : 0};
+    return {.page = 1, .tab = menu.key.inside.label == "tab-modulation" ? 1 : 0};
 }
 
 /// Shows the menu's page and forgets the events of getting there.
@@ -317,7 +317,7 @@ struct Pick {
     CHECK(session.edits().empty());  // nothing late from an earlier pick
     userPickRow(session, picked);
     CHECK(session.edits().empty());
-    return {.parameter = static_cast<Steinberg::Vst::ParamID>(menu.tag),
+    return {.parameter = static_cast<Steinberg::Vst::ParamID>(menu.key.controlTag),
             .value = static_cast<double>(picked) / static_cast<double>(rows - 1)};
 }
 
@@ -594,7 +594,7 @@ TEST_CASE("Profundum_PresentationOptionMenus_StaleSession", "[profundum][present
         REQUIRE(modal != nullptr);
 
         VSTGUI::Optional<VSTGUI::ModalViewSessionID>& stored =
-            ::Profundum::PresentationTestAccess::storedSession(session.controller());
+            Presentation::PresentationTestAccess::storedSession(session.controller());
         REQUIRE(static_cast<bool>(stored));
         const VSTGUI::ModalViewSessionID right = *stored;
         *stored = right - 1;  // a session that has already ended

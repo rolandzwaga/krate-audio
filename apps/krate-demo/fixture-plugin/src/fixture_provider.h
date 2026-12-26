@@ -111,6 +111,8 @@ private:
     // UI thread.
     [[nodiscard]] Presentation::PresentationState buildState(const FixtureViewState& views) const;
     void step(EventList& events, std::optional<Presentation::OperationId> operationId);
+    void describe(Presentation::PresentationState current, EventList& events,
+                  std::optional<Presentation::OperationId> operationId);
     void publishCurrent();
     void send(Presentation::PresentationEvent event) noexcept;
     void sendTerminal(Presentation::OperationId id) noexcept;
@@ -119,6 +121,7 @@ private:
     void processEntry(FixtureQueuedOperation&& entry);
     void applyEntry(const FixtureQueuedOperation& entry);
     void syncExternal();
+    void describeWhatClosed(EventList& events);
     void expireHighlights();
     void resolveAllCancelled();
     [[nodiscard]] bool elementAvailableNow(std::size_t index) const;

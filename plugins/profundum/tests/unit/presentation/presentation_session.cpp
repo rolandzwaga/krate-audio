@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <exception>
 #include <fstream>
+#include <functional>
 #include <ios>
 #include <iterator>
 #include <mutex>
@@ -120,15 +121,27 @@ void fitWindow(Steinberg::IPlugView& view, NeverShownParentWindow& window) {
 struct PresentationSession::Recording {
     explicit Recording(const PresentationSessionOptions& sessionOptions) : options(sessionOptions) {}
 
+    void receive(std::string_view document) {
+        // Copies, because the observer may cause another event or replace itself.
+        const std::string received(document);
+        const std::function<void(const std::string&)> observer = eventObserver;
+        events.push_back(received);
+        if (observer) {
+            observer(received);
+        }
+    }
+
     PresentationSessionOptions options;
     bool initialized = false;                                     // between initialize and terminate
     EditRecorder handler;                                         // the component handler the controller gets
     std::unique_ptr<Presentation::PresentationHostAdapter> host;  // holds a reference to the controller
-    std::unique_ptr<HeadlessEditor> headless;                     // while a headless editor is open
+    std::unique_ptr<HeadlessEditor> headless;                     // while the first editor is open and headless
 
     // UI thread only, as the plugin's event delivery is.
     std::vector<std::string> events;
-    std::size_t eventsTaken = 0;
+    std::size_t eventsTaken = 0;     // by takeEvents
+    std::size_t documentsTaken = 0;  // by takeEventDocuments
+    std::function<void(const std::string&)> eventObserver;
 
     // The provider calls the two seams from any thread, with its own locks held. Nothing is called with one of these
     // locks held, so they cannot deadlock with it.
@@ -197,7 +210,7 @@ PresentationSession::PresentationSession(const PresentationSessionOptions& optio
     recording->handler.next = &handler_;
 
     // Before initialize, which starts the service.
-    ::Profundum::PresentationTestSeams& seams = ::Profundum::PresentationTestAccess::seams(*controller_);
+    Presentation::PresentationTestSeams& seams = Presentation::PresentationTestAccess::seams(*controller_);
     seams.clock = [recording] {
         const std::scoped_lock lock(recording->clockLock);
         return recording->fixedNow.value_or(std::chrono::steady_clock::now());
@@ -219,14 +232,14 @@ PresentationSession::PresentationSession(const PresentationSessionOptions& optio
         }
     } catch (...) {
         // A throw here runs no destructor, and handler_ would go before the controller.
-        closeEditor();
+        closeEditors();
         releaseController();
         throw;
     }
 }
 
 PresentationSession::~PresentationSession() {
-    closeEditor();
+    closeEditors();
     releaseController();
     try {
         const std::vector<std::string> differences = compareSettings(seed_, redirect_.root());
@@ -240,7 +253,7 @@ PresentationSession::~PresentationSession() {
 }
 
 void PresentationSession::reinitialize() {
-    closeEditor();  // its preset browser and update banner point into what initialize replaces
+    closeEditors();  // their preset browser and update banner point into what initialize replaces
     terminateController();
     const Steinberg::tresult started = controller_->initialize(nullptr);
     REQUIRE(started == Steinberg::kResultOk);
@@ -249,7 +262,7 @@ void PresentationSession::reinitialize() {
     controller_->setComponentHandler(&recording_->handler);
     // terminate dropped the receiver of an earlier start.
     const Steinberg::tresult received = recording_->host->setEventCallback(
-        [recording = recording_.get()](std::string_view document) { recording->events.emplace_back(document); });
+        [recording = recording_.get()](std::string_view document) { recording->receive(document); });
     CHECK(received == Steinberg::kResultOk);
 }
 
@@ -262,48 +275,63 @@ void PresentationSession::terminateController() {
 }
 
 bool PresentationSession::openEditor() {
-    REQUIRE(editor_ == nullptr);
-    if (recording_->options.editor == SessionEditor::Headless) {
-        auto headless = std::make_unique<HeadlessEditor>(controller_.get());
-        if (headless->frame() == nullptr) {
-            return false;
-        }
-        editor_ = headless->editor();
-        recording_->headless = std::move(headless);
-        return true;
+    if (recording_->options.editor != SessionEditor::Headless) {
+        return openRealEditor(WhichEditor::First);
     }
-
-    Krate::TestSupport::ensureVstguiInitialized();
-    const std::string uidescPath = std::string(PROFUNDUM_RESOURCES_DIR) + "/editor.uidesc";
-    editor_ = new Krate::Plugins::KrateVST3Editor(controller_.get(), "editor", uidescPath.c_str());
-    ::Profundum::Controller::configureEditorZoom(*editor_);  // as Controller::createView does
-
-    Steinberg::IPlugView* view = editor_;
-    fitWindow(*view, window_);
-    view->setFrame(&plugFrame_);
-    if (view->attached(window_.handle(), Krate::TestSupport::nativePlatformType()) != Steinberg::kResultTrue) {
-        view->setFrame(nullptr);
-        view->release();
-        editor_ = nullptr;
+    EditorSlot& first = slot(WhichEditor::First);
+    REQUIRE(first.editor == nullptr);
+    auto headless = std::make_unique<HeadlessEditor>(controller_.get());
+    if (headless->frame() == nullptr) {
         return false;
     }
+    first.editor = headless->editor();
+    recording_->headless = std::move(headless);
     return true;
 }
 
-void PresentationSession::closeEditor() {
-    if (editor_ == nullptr) {
+bool PresentationSession::openSecondEditor() { return openRealEditor(WhichEditor::Second); }
+
+bool PresentationSession::openRealEditor(WhichEditor which) {
+    EditorSlot& opened = slot(which);
+    REQUIRE(opened.editor == nullptr);
+    Krate::TestSupport::ensureVstguiInitialized();
+    const std::string uidescPath = std::string(PROFUNDUM_RESOURCES_DIR) + "/editor.uidesc";
+    opened.editor = new Krate::Plugins::KrateVST3Editor(controller_.get(), "editor", uidescPath.c_str());
+    ::Profundum::Controller::configureEditorZoom(*opened.editor);  // as Controller::createView does
+
+    Steinberg::IPlugView* view = opened.editor;
+    fitWindow(*view, opened.window);
+    view->setFrame(&opened.plugFrame);
+    if (view->attached(opened.window.handle(), Krate::TestSupport::nativePlatformType()) != Steinberg::kResultTrue) {
+        view->setFrame(nullptr);
+        view->release();
+        opened.editor = nullptr;
+        return false;
+    }
+    fitWindow(*view, opened.window);  // a remembered zoom step resizes the editor while it opens
+    return true;
+}
+
+void PresentationSession::closeEditor(WhichEditor which) {
+    EditorSlot& closing = slot(which);
+    if (closing.editor == nullptr) {
         return;
     }
-    if (recording_->headless != nullptr) {
+    if (which == WhichEditor::First && recording_->headless != nullptr) {
         recording_->headless.reset();  // holds the editor's one reference
-        editor_ = nullptr;
+        closing.editor = nullptr;
         return;
     }
-    Steinberg::IPlugView* view = editor_;
+    Steinberg::IPlugView* view = closing.editor;
     view->removed();
     view->setFrame(nullptr);
     view->release();
-    editor_ = nullptr;
+    closing.editor = nullptr;
+}
+
+void PresentationSession::closeEditors() {
+    closeEditor(WhichEditor::Second);
+    closeEditor(WhichEditor::First);
 }
 
 void PresentationSession::releaseController() {
@@ -317,29 +345,41 @@ void PresentationSession::releaseController() {
 }
 
 void PresentationSession::drain() {
-    REQUIRE(editor_ != nullptr);
-    const std::uint64_t before = ::Profundum::PresentationTestAccess::tickCount(controller());
+    const bool anyOpen = editor(WhichEditor::First) != nullptr || editor(WhichEditor::Second) != nullptr;
+    REQUIRE(anyOpen);  // without one no tick comes
+    const std::uint64_t before = Presentation::PresentationTestAccess::tickCount(controller());
     const bool ticked =
-        pumpUntil([this, before] { return ::Profundum::PresentationTestAccess::tickCount(controller()) > before; });
+        pumpUntil([this, before] { return Presentation::PresentationTestAccess::tickCount(controller()) > before; });
     REQUIRE(ticked);
 }
 
-void PresentationSession::setZoom(int percent) {
-    REQUIRE(editor_ != nullptr);
-    editor_->setZoomStep(Krate::Plugins::nearestEditorZoomStep(percent / 100.0));
-    // Fails for a percent that is no step, and when the editor kept its previous step.
-    REQUIRE(editor_->getZoomFactor() * 100.0 == Catch::Approx(static_cast<double>(percent)));
-    fitWindow(*editor_, window_);
+void PresentationSession::tickNow() const {
+    const std::uint64_t before = Presentation::PresentationTestAccess::tickCount(controller());
+    dispatchWaitingMessages();
+    if (Presentation::PresentationTestAccess::tickCount(controller()) == before) {
+        Presentation::PresentationTestAccess::fireTimer(controller());
+    }
+    REQUIRE(Presentation::PresentationTestAccess::tickCount(controller()) > before);
 }
 
-void PresentationSession::setContentScale(float scale) {
-    REQUIRE(editor_ != nullptr);
-    Steinberg::IPlugView* view = editor_;
+void PresentationSession::setZoom(int percent, WhichEditor which) {
+    EditorSlot& target = slot(which);
+    REQUIRE(target.editor != nullptr);
+    target.editor->setZoomStep(Krate::Plugins::nearestEditorZoomStep(percent / 100.0));
+    // Fails for a percent that is no step, and when the editor kept its previous step.
+    REQUIRE(target.editor->getZoomFactor() * 100.0 == Catch::Approx(static_cast<double>(percent)));
+    fitWindow(*target.editor, target.window);
+}
+
+void PresentationSession::setContentScale(float scale, WhichEditor which) {
+    EditorSlot& target = slot(which);
+    REQUIRE(target.editor != nullptr);
+    Steinberg::IPlugView* view = target.editor;
     const Steinberg::FUnknownPtr<Steinberg::IPlugViewContentScaleSupport> support(view);
     REQUIRE(support.get() != nullptr);
     const Steinberg::tresult scaled = support->setContentScaleFactor(scale);
     REQUIRE(scaled == Steinberg::kResultOk);
-    fitWindow(*view, window_);
+    fitWindow(*view, target.window);
 }
 
 // ------------------------------------------------------------------------------
@@ -438,7 +478,17 @@ std::vector<Presentation::PresentationEvent> PresentationSession::takeEvents() {
     return taken;
 }
 
+std::vector<std::string> PresentationSession::takeEventDocuments() {
+    const auto first = recording_->events.cbegin() + static_cast<std::ptrdiff_t>(recording_->documentsTaken);
+    recording_->documentsTaken = recording_->events.size();
+    return {first, recording_->events.cend()};
+}
+
 std::vector<std::string> PresentationSession::eventDocuments() const { return recording_->events; }
+
+void PresentationSession::setEventObserver(std::function<void(const std::string& document)> observer) {
+    recording_->eventObserver = std::move(observer);
+}
 
 std::vector<Presentation::OperationRecord> PresentationSession::endedOperations() const {
     const std::scoped_lock lock(recording_->endedLock);

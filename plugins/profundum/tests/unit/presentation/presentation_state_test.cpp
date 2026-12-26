@@ -12,7 +12,6 @@
 //   - what leaves the screen first: the popup, the tooltip, the highlights in schema order, each a change of its own,
 //     then the tab change as one change (FR-024). A reset runs the same sequence.
 
-#include "presentation_conformance_checks.h"
 #include "presentation_oracle.h"
 #include "presentation_session.h"
 #include "presentation_test_access.h"
@@ -565,22 +564,6 @@ void restoreSelection(PresentationSession& session, const std::vector<std::pair<
     checkResults(record.results, changes, {ChangeOutcome::Applied, ChangeOutcome::Applied, ChangeOutcome::Applied});
 }
 
-/// The common checks reach the session through these. An editor that is already open stays the open one.
-[[nodiscard]] ConformanceHooks hooksFor(PresentationSession& session) {
-    ConformanceHooks hooks;
-    hooks.openEditor = [&session] {
-        if (session.editor() == nullptr) {
-            REQUIRE(session.openEditor());
-        }
-    };
-    hooks.closeEditor = [&session] { session.closeEditor(); };
-    hooks.drain = [&session] { session.drain(); };
-    hooks.transport = [&session] { return session.transport(); };
-    hooks.readViews = [&session] { return readViews(session); };
-    hooks.takeEvents = [&session] { return session.takeEvents(); };
-    return hooks;
-}
-
 }  // namespace
 
 // ==============================================================================
@@ -590,15 +573,19 @@ void restoreSelection(PresentationSession& session, const std::vector<std::pair<
 TEST_CASE("Profundum_PresentationStateAndEvents", "[profundum][presentation]") {
     PresentationSession session;
 
-    SECTION("the reported state equals the views") { checkStateEqualsViews(hooksFor(session)); }
-
-    SECTION("the emission rules") { checkEventRules(hooksFor(session)); }
-
     SECTION("a scripted sequence of host requests and user-side changes") {
         EventScript script(session);
         session.drain();
         script.verify();  // opening an editor sends nothing
         checkShown(session, Shown{});
+
+        // Queries send nothing.
+        CHECK_FALSE(session.negotiate().error.has_value());
+        CHECK_FALSE(session.capabilities().error.has_value());
+        CHECK_FALSE(session.schema().error.has_value());
+        CHECK_FALSE(session.lifecycle().error.has_value());
+        session.drain();
+        script.verify();
 
         // The host highlights a control.
         OperationId id = accepted(session.perform("the_mass.core_depth", ActionType::Highlight));
@@ -1304,7 +1291,7 @@ TEST_CASE("Profundum_PresentationSchemaChanged", "[profundum][presentation]") {
     const std::size_t documentsBefore = session.eventDocuments().size();
     CHECK(must(session.schema().result).schemaGeneration == 1);
 
-    ::Profundum::PresentationTestAccess::raiseSchemaGeneration(session.controller());
+    Presentation::PresentationTestAccess::raiseSchemaGeneration(session.controller());
     session.drain();
 
     // The raw document: exactly these four members, so no operationId.

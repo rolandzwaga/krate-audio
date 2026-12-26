@@ -14,10 +14,11 @@
 
 #include "presentation_session.h"
 
-#include "controller/presentation_schema.h"  // ViewKeyKind and ViewClass, the two vocabularies; never a row
 #include "plugin_ids.h"
+#include "presentation/helper/presentation_element_table.h"  // ViewKey, the vocabulary; never a row
+#include "presentation/helper/presentation_overlays.h"
 #include "presentation/presentation_contract.h"
-#include "ui/presentation_overlays.h"
+#include "test_helpers/presentation_frame_walker.h"
 
 #include "vstgui/lib/ccolor.h"
 #include "vstgui/lib/cframe.h"
@@ -27,6 +28,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -36,15 +38,21 @@ namespace ProfundumPluginTest {
 // The elements, by hand
 // ==============================================================================
 
+// The oracle's own class tests: with the plugin's, a wrong one would agree with itself.
+[[nodiscard]] bool hasContainerClass(const VSTGUI::CView& view);
+[[nodiscard]] bool hasSegmentButtonClass(const VSTGUI::CView& view);
+[[nodiscard]] bool hasOptionMenuClass(const VSTGUI::CView& view);
+[[nodiscard]] bool hasTextButtonClass(const VSTGUI::CView& view);
+[[nodiscard]] bool hasTextEditClass(const VSTGUI::CView& view);
+[[nodiscard]] bool hasTextLabelClass(const VSTGUI::CView& view);  // and no text edit
+
 struct OracleElement {
     std::string_view id;
     std::string_view label;
     std::string_view parent;  // element identifier, "" = none
-    std::string_view anchor;  // uidesc-label of the nearest labelled ancestor, "" = none
-    ::Profundum::ViewKeyKind kind;
-    std::int32_t tag;       // ControlTag, SessionTag; -1 otherwise
-    std::string_view name;  // CustomView, Label; "" otherwise, and for a section without a view of its own (DS9)
-    ::Profundum::ViewClass viewClass;
+    /// A tag, a custom-view-name or a uidesc-label, and the uidesc-label of the nearest labelled ancestor in
+    /// `inside.label`, "" = none. A section without a view of its own (DS9) has only the last.
+    Presentation::ViewKey key;
 };
 
 namespace oracle_detail {
@@ -54,36 +62,27 @@ constexpr OracleElement menu(std::string_view id, std::string_view label, std::s
     return {.id = id,
             .label = label,
             .parent = parent,
-            .anchor = anchor,
-            .kind = ::Profundum::ViewKeyKind::ControlTag,
-            .tag = static_cast<std::int32_t>(parameter),
-            .name = "",
-            .viewClass = ::Profundum::ViewClass::OptionMenu};
+            .key = {.controlTag = static_cast<std::int32_t>(parameter),
+                    .inside = {.label = anchor},
+                    .viewClass = hasOptionMenuClass}};
 }
 
 constexpr OracleElement session(std::string_view id, std::string_view label, std::string_view parent,
-                                std::string_view anchor, std::int32_t tag, ::Profundum::ViewClass viewClass) {
+                                std::string_view anchor, std::int32_t tag, Presentation::ViewClassTest viewClass) {
     return {.id = id,
             .label = label,
             .parent = parent,
-            .anchor = anchor,
-            .kind = ::Profundum::ViewKeyKind::SessionTag,
-            .tag = tag,
-            .name = "",
-            .viewClass = viewClass};
+            .key = {.controlTag = tag, .inside = {.label = anchor}, .viewClass = viewClass}};
 }
 
+/// `viewClass` = nullptr: the custom-view-name says which view it is.
 constexpr OracleElement custom(std::string_view id, std::string_view label, std::string_view parent,
                                std::string_view anchor, std::string_view customViewName,
-                               ::Profundum::ViewClass viewClass) {
+                               Presentation::ViewClassTest viewClass) {
     return {.id = id,
             .label = label,
             .parent = parent,
-            .anchor = anchor,
-            .kind = ::Profundum::ViewKeyKind::CustomView,
-            .tag = -1,
-            .name = customViewName,
-            .viewClass = viewClass};
+            .key = {.customViewName = customViewName, .inside = {.label = anchor}, .viewClass = viewClass}};
 }
 
 constexpr OracleElement section(std::string_view id, std::string_view label, std::string_view parent,
@@ -91,11 +90,7 @@ constexpr OracleElement section(std::string_view id, std::string_view label, std
     return {.id = id,
             .label = label,
             .parent = parent,
-            .anchor = anchor,
-            .kind = ::Profundum::ViewKeyKind::Label,
-            .tag = -1,
-            .name = uidescLabel,
-            .viewClass = ::Profundum::ViewClass::Container};
+            .key = {.label = uidescLabel, .inside = {.label = anchor}, .viewClass = hasContainerClass}};
 }
 
 }  // namespace oracle_detail
@@ -134,45 +129,45 @@ inline constexpr std::array<OracleElement, 13> kOracleMenus{{
 /// "\xE2\x86\x92" being the arrow of the copy buttons.
 inline constexpr std::array<OracleElement, 18> kOracleRegions{{
     oracle_detail::session("header.page_switch", "Page Switch", "section.header", "header", 9100,
-                           ::Profundum::ViewClass::SegmentButton),
+                           hasSegmentButtonClass),
     oracle_detail::custom("header.zoom", "Zoom", "section.header", "header", "ZoomSegments",
-                          ::Profundum::ViewClass::SegmentButton),
+                          hasSegmentButtonClass),
     oracle_detail::custom("the_mass.harmonic_display", "Harmonic Display", "section.the_mass", "mass-group",
-                          "HarmonicBarView", ::Profundum::ViewClass::CustomView),
+                          "HarmonicBarView", nullptr),
     oracle_detail::session("bass_morph.endpoint_name_a", "Endpoint A Name", "section.bass_morph", "morph-band", 9210,
-                           ::Profundum::ViewClass::TextEdit),
+                           hasTextEditClass),
     oracle_detail::session("bass_morph.endpoint_name_b", "Endpoint B Name", "section.bass_morph", "morph-band", 9211,
-                           ::Profundum::ViewClass::TextEdit),
+                           hasTextEditClass),
     oracle_detail::session("bass_morph.endpoint_caption_a", "Endpoint A Caption", "section.bass_morph", "morph-band",
-                           9220, ::Profundum::ViewClass::TextLabel),
+                           9220, hasTextLabelClass),
     oracle_detail::session("bass_morph.endpoint_caption_b", "Endpoint B Caption", "section.bass_morph", "morph-band",
-                           9221, ::Profundum::ViewClass::TextLabel),
+                           9221, hasTextLabelClass),
     oracle_detail::session("bass_morph.compare", "Compare", "section.bass_morph", "morph-band", 9200,
-                           ::Profundum::ViewClass::SegmentButton),
+                           hasSegmentButtonClass),
     oracle_detail::session("bass_morph.copy_a_to_b", "Copy A \xE2\x86\x92 B", "section.bass_morph", "morph-band", 9201,
-                           ::Profundum::ViewClass::TextButton),
+                           hasTextButtonClass),
     oracle_detail::session("bass_morph.copy_b_to_a", "Copy B \xE2\x86\x92 A", "section.bass_morph", "morph-band", 9202,
-                           ::Profundum::ViewClass::TextButton),
+                           hasTextButtonClass),
     oracle_detail::session("advanced.tab_switch", "Advanced Tabs", "page.advanced", "page-advanced", 9110,
-                           ::Profundum::ViewClass::SegmentButton),
+                           hasSegmentButtonClass),
     oracle_detail::custom("core_spectrum.harmonic_display", "Harmonic Display", "section.core_spectrum",
-                          "section-core-spectrum", "HarmonicBarView", ::Profundum::ViewClass::CustomView),
+                          "section-core-spectrum", "HarmonicBarView", nullptr),
     oracle_detail::custom("stereo_output.spread_curve", "Spread Curve", "section.stereo_output",
-                          "section-stereo-output", "SpreadCurveView", ::Profundum::ViewClass::CustomView),
+                          "section-stereo-output", "SpreadCurveView", nullptr),
     oracle_detail::session("morph_behaviour.compare", "Compare", "section.morph_behaviour", "section-morph-behaviour",
-                           9203, ::Profundum::ViewClass::SegmentButton),
+                           9203, hasSegmentButtonClass),
     oracle_detail::session("morph_behaviour.copy_a_to_b", "Copy A \xE2\x86\x92 B", "section.morph_behaviour",
-                           "section-morph-behaviour", 9204, ::Profundum::ViewClass::TextButton),
+                           "section-morph-behaviour", 9204, hasTextButtonClass),
     oracle_detail::session("morph_behaviour.copy_b_to_a", "Copy B \xE2\x86\x92 A", "section.morph_behaviour",
-                           "section-morph-behaviour", 9205, ::Profundum::ViewClass::TextButton),
+                           "section-morph-behaviour", 9205, hasTextButtonClass),
     oracle_detail::custom("settings.zoom", "Zoom", "page.settings", "tab-settings", "ZoomSegments",
-                          ::Profundum::ViewClass::SegmentButton),
+                          hasSegmentButtonClass),
     oracle_detail::custom("settings.update_check", "Check for Updates", "page.settings", "tab-settings",
-                          "CheckForUpdatesButton", ::Profundum::ViewClass::CustomView),
+                          "CheckForUpdatesButton", nullptr),
 }};
 
 /// The 14 sections (FR-012), in the spec's order. The last two share the container `tab-modulation` and are the union of
-/// the views of their child elements (DS9): their name is empty.
+/// the views of their child elements (DS9): their key has no label.
 inline constexpr std::array<OracleElement, 14> kOracleSections{{
     oracle_detail::section("section.header", "Header", "", "", "header"),
     oracle_detail::section("section.the_mass", "The Mass", "page.main", "page-main", "mass-group"),
@@ -208,16 +203,24 @@ inline constexpr std::array<OracleElement, 14> kOracleSections{{
 /// width divided by its segment count; for the two DS9 sections the union of their children. Not for a tooltip.
 [[nodiscard]] VSTGUI::CRect expectedRect(PresentationSession& session, std::string_view elementId);
 
+/// expectedRect(), or nothing when the view or one around it is hidden.
+[[nodiscard]] std::optional<VSTGUI::CRect> expectedRectIfShown(PresentationSession& session,
+                                                               std::string_view elementId);
+
 /// The rectangles of the highlight views in the frame, in design coordinates and child order.
 [[nodiscard]] std::vector<VSTGUI::CRect> overlayRects(VSTGUI::CFrame* frame);
 /// Highlight views and tooltip views together: 0 = nothing of the Presentation API is left in the frame.
 [[nodiscard]] std::size_t overlayCount(VSTGUI::CFrame* frame);
 /// The API tooltip that shows, or nullptr. REQUIREs at most one.
-[[nodiscard]] ::Profundum::UI::PresentationTooltipView* tooltipView(VSTGUI::CFrame* frame);
+[[nodiscard]] Presentation::PresentationTooltipView* tooltipView(VSTGUI::CFrame* frame);
 
 /// The state of all 275 elements, in schema order, read from the strips, the visible containers, the modal view, the
 /// preset browser and the overlay views. A view cannot show that a highlight is timed: `persistent` is always true.
 [[nodiscard]] Presentation::PresentationState readViews(PresentationSession& session);
+
+/// Each view of the frame with its element, or the reason why it has none, and each element with the way it shows
+/// (FR-032). The shared walker goes through the frame with this oracle's list. For the frame of an open editor.
+[[nodiscard]] Krate::TestSupport::FrameWalk walkLiveEditor(VSTGUI::CFrame& frame);
 
 // ==============================================================================
 // User-side changes: direct calls on the live views, never operating-system input

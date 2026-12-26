@@ -74,6 +74,12 @@ class KrateVST3Editor;    // plugins/shared/src/ui/krate_vst3_editor.h; configur
 class PresetBrowserView;  // plugins/shared/src/ui/preset_browser_view.h; held by pointer only (Phase 13 T013)
 class UpdateBannerView;   // plugins/shared/src/ui/update_banner_view.h; held by pointer only
 }  // namespace Krate::Plugins
+#if KRATE_PRESENTATION_API
+namespace Krate::Plugins::Presentation {
+class PresentationService;      // plugins/shared/src/presentation/helper/presentation_service.h; held by pointer only
+struct PresentationTestAccess;  // defined only in plugins/profundum/tests
+}  // namespace Krate::Plugins::Presentation
+#endif
 
 namespace Profundum {
 
@@ -86,7 +92,7 @@ class ProfundumPanelSubController;   // ui/panel_sub_controller.h; held by point
 }  // namespace UI
 
 #if KRATE_PRESENTATION_API
-class PresentationService;  // controller/presentation_service.h; held by pointer only
+namespace Presentation = Krate::Plugins::Presentation;
 #endif
 
 // Phase 12 T021 (plan 4.6.1; FR-071, FR-076, FR-091): IDataExchangeReceiver consumer of the one-way 'PRFD'
@@ -122,8 +128,11 @@ public:
     void closePresetBrowser();
 
 private:
-    friend struct PresentationTestAccess;  // defined only in plugins/profundum/tests
-    std::unique_ptr<PresentationService> presentation_;  // never null; started in initialize, stopped in terminate
+    friend struct Presentation::PresentationTestAccess;
+    /// An editor closes that is not the active one: forgets the views that lie in `frame`, the closing editor's.
+    void forgetViewsIn(const VSTGUI::CFrame& frame);
+    // Never null; started in initialize, stopped in terminate.
+    std::unique_ptr<Presentation::PresentationService> presentation_;
 
 public:
 #endif

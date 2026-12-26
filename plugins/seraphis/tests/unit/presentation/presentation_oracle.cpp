@@ -27,10 +27,14 @@
 
 #include <cctype>
 #include <cmath>
+#include <deque>
 #include <iterator>
+#include <map>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #if KRATE_PRESENTATION_API
 
@@ -39,9 +43,6 @@ namespace SeraphisTest {
 namespace {
 
 using Presentation::ElementType;
-using ::Seraphis::ViewKeyKind;
-using ::Seraphis::ViewPlace;
-using ::Seraphis::ViewType;
 
 constexpr int kPageCount = 7;            // the drawer's pages and the segments of its strip
 constexpr double kRectTolerance = 0.01;  // design units
@@ -55,9 +56,10 @@ constexpr double kTooltipSlack = 1.0;    // design units a tooltip may lie off i
 struct LiveView {
     VSTGUI::CView* view = nullptr;
     VSTGUI::CRect rect;  // design coordinates
-    ViewPlace place = ViewPlace::Surface;
-    std::int32_t tag = -1;  // of a control
-    bool visible = false;   // itself and every ancestor
+    bool insideDrawer = false;  // the drawer itself, or below it
+    int page = -1;              // of the drawer
+    std::int32_t tag = -1;      // of a control
+    bool visible = false;       // itself and every ancestor
 };
 
 struct LiveTree {
@@ -68,10 +70,10 @@ struct LiveTree {
     std::vector<const VSTGUI::CViewContainer*> pages;  // in tab order
 };
 
-/// Lists every view below `container`. The drawer's own child containers are its pages, in document order.
-void walk(const VSTGUI::CViewContainer& container, const VSTGUI::CPoint& origin, ViewPlace place, bool visible,
-          LiveTree& tree) {
-    const bool isDrawer = &container == tree.drawer;
+/// Lists every view below `container`, whose own entry is `self`. The drawer's own child containers are its pages, in
+/// document order.
+void walk(const VSTGUI::CViewContainer& container, const LiveView& self, LiveTree& tree) {
+    const bool holdsPages = &container == tree.drawer;
     const std::uint32_t count = container.getNbViews();
     for (std::uint32_t i = 0; i < count; ++i) {
         VSTGUI::CView* const view = container.getView(i);
@@ -82,9 +84,10 @@ void walk(const VSTGUI::CViewContainer& container, const VSTGUI::CPoint& origin,
         LiveView live;
         live.view = view;
         live.rect = view->getViewSize();
-        live.rect.offset(origin.x, origin.y);
-        live.place = place;
-        live.visible = visible && view->isVisible();
+        live.rect.offset(self.rect.left, self.rect.top);
+        live.insideDrawer = self.insideDrawer;
+        live.page = self.page;
+        live.visible = self.visible && view->isVisible();
         if (const auto* const control = dynamic_cast<const VSTGUI::CControl*>(view)) {
             live.tag = control->getTag();
         }
@@ -92,16 +95,16 @@ void walk(const VSTGUI::CViewContainer& container, const VSTGUI::CPoint& origin,
             REQUIRE(tree.drawer == nullptr);  // one drawer per editor
             tree.drawer = drawer;
             tree.drawerRect = live.rect;
-            live.place = ViewPlace::Drawer;
-        } else if (isDrawer && children != nullptr) {
+            live.insideDrawer = true;
+        } else if (holdsPages && children != nullptr) {
             const std::size_t page = tree.pages.size();
             REQUIRE(page < static_cast<std::size_t>(kPageCount));
-            live.place = static_cast<ViewPlace>(static_cast<std::size_t>(ViewPlace::Page0) + page);
+            live.page = static_cast<int>(page);
             tree.pages.push_back(children);
         }
         tree.views.push_back(live);
         if (children != nullptr) {
-            walk(*children, live.rect.getTopLeft(), live.place, live.visible, tree);
+            walk(*children, live, tree);
         }
     }
 }
@@ -119,7 +122,10 @@ void walk(const VSTGUI::CViewContainer& container, const VSTGUI::CPoint& origin,
     const VSTGUI::CViewContainer& root = templateRoot(frame);
     LiveTree tree;
     tree.area = root.getViewSize();
-    walk(root, tree.area.getTopLeft(), ViewPlace::Surface, root.isVisible(), tree);
+    LiveView surface;
+    surface.rect = tree.area;
+    surface.visible = root.isVisible();
+    walk(root, surface, tree);
     REQUIRE(tree.drawer != nullptr);
     REQUIRE(tree.pages.size() == static_cast<std::size_t>(kPageCount));
     return tree;
@@ -129,23 +135,12 @@ void walk(const VSTGUI::CViewContainer& container, const VSTGUI::CPoint& origin,
 // Which view is which element
 // ==============================================================================
 
-[[nodiscard]] bool hasViewType(const VSTGUI::CView* view, ViewType type) {
-    switch (type) {
-        case ViewType::CloudView: return dynamic_cast<const ::Seraphis::UI::CloudView*>(view) != nullptr;
-        case ViewType::DrawerContainer: return dynamic_cast<const ::Seraphis::UI::DrawerContainer*>(view) != nullptr;
-        case ViewType::ZoomOptionMenu: return dynamic_cast<const Krate::Plugins::ZoomOptionMenu*>(view) != nullptr;
-        case ViewType::UpdateCheckButton:
-            return dynamic_cast<const Krate::Plugins::CheckForUpdatesButton*>(view) != nullptr;
-        case ViewType::None: break;
-    }
-    return false;
-}
-
 [[nodiscard]] bool matches(const LiveView& live, const OracleElement& element) {
-    if (live.place != element.place) {
+    if (live.insideDrawer == isOutsideDrawer(element) || live.page != drawerPageOf(element)) {
         return false;
     }
-    return element.kind == ViewKeyKind::ViewType ? hasViewType(live.view, element.viewType) : live.tag == element.tag;
+    const Presentation::ViewKey& key = element.key;
+    return key.viewClass != nullptr ? key.viewClass(*live.view) : live.tag == key.controlTag;
 }
 
 /// The segment of the strip that a tab is.
@@ -194,7 +189,7 @@ struct LiveElement {
     located.element = &element;
     located.view = live.view;
     located.rect = element.type == ElementType::Tab ? segmentRect(live, element.segment) : live.rect;
-    located.shownPart = cutByDrawer(located.rect, element.place != ViewPlace::Surface, tree.drawerRect);
+    located.shownPart = cutByDrawer(located.rect, !isOutsideDrawer(element), tree.drawerRect);
     located.visible = live.visible;
     return located;
 }
@@ -288,7 +283,7 @@ void appendWithoutSpaces(std::string& out, const std::string& text) {
 /// place.
 [[nodiscard]] const LiveElement* tooltipOwner(VSTGUI::CFrame* frame, const std::vector<LiveElement>& elements,
                                               const VSTGUI::CRect& area) {
-    const ::Seraphis::UI::PresentationTooltipView* const tooltip = tooltipView(frame);
+    const Presentation::PresentationTooltipView* const tooltip = tooltipView(frame);
     if (tooltip == nullptr) {
         return nullptr;
     }
@@ -336,7 +331,7 @@ struct MenuFlag : VSTGUI::COptionMenu {
 };
 
 [[nodiscard]] bool isPopupOpen(const VSTGUI::CFrame* frame, const LiveElement& popup) {
-    if (popup.element->kind == ViewKeyKind::SessionTag) {  // the Presets button, the only popup that is no menu
+    if (!hasParameterTag(*popup.element)) {  // the Presets button, the only popup that is no menu
         return std::ranges::any_of(childrenOfFrame<Krate::Plugins::PresetBrowserView>(frame),
                                    [](const auto* browser) { return browser->isOpen(); });
     }
@@ -404,7 +399,68 @@ void press(VSTGUI::CControl& control, float value) {
     control.invalid();
 }
 
+// ==============================================================================
+// The walker's list
+// ==============================================================================
+
+using Krate::TestSupport::FrameListEntry;
+using Krate::TestSupport::FrameWalk;
+using Krate::TestSupport::ShownAs;
+
+/// The views of the template that are no element (spec FR-015). Each is there exactly once in every editor.
+void appendReasons(std::vector<FrameListEntry>& list) {
+    list.push_back({.reason = "the version label: nothing to operate",
+                    .isItsView = [](const VSTGUI::CView& view) {
+                        return dynamic_cast<const Krate::Plugins::VersionLabel*>(&view) != nullptr;
+                    }});
+    list.push_back({.reason = "the update banner: it shows only when there is a newer version",
+                    .isItsView = [](const VSTGUI::CView& view) {
+                        return dynamic_cast<const Krate::Plugins::UpdateBannerView*>(&view) != nullptr;
+                    }});
+}
+
+/// The frame's children above the template come and go, so each one that is there gets an entry of its own. A child of
+/// another kind gets none, and the walker reports it.
+void appendOverlayEntries(const VSTGUI::CFrame& frame, std::vector<FrameListEntry>& list) {
+    const std::uint32_t count = frame.getNbViews();
+    for (std::uint32_t i = 1; i < count; ++i) {  // 0 is the root of the template
+        const VSTGUI::CView* const child = frame.getView(i);
+        std::string_view reason;
+        if (dynamic_cast<const Presentation::PresentationHighlightView*>(child) != nullptr) {
+            reason = "a highlight of the Presentation API";
+        } else if (dynamic_cast<const Presentation::PresentationTooltipView*>(child) != nullptr) {
+            reason = "a tooltip of the Presentation API";
+        } else if (dynamic_cast<const Krate::Plugins::PresetBrowserView*>(child) != nullptr) {
+            reason = "the preset browser: its button is the element";
+        } else if (child != nullptr && child == frame.getModalView()) {
+            reason = "the list of an open menu: the menu is the element";
+        } else {
+            continue;
+        }
+        list.push_back({.reason = reason,
+                        .isItsView = [child](const VSTGUI::CView& view) { return &view == child; },
+                        .skipBelow = true});
+    }
+}
+
 }  // namespace
+
+// ==============================================================================
+// Class tests
+// ==============================================================================
+
+bool hasCloudViewClass(const VSTGUI::CView& view) {
+    return dynamic_cast<const ::Seraphis::UI::CloudView*>(&view) != nullptr;
+}
+bool hasDrawerClass(const VSTGUI::CView& view) {
+    return dynamic_cast<const ::Seraphis::UI::DrawerContainer*>(&view) != nullptr;
+}
+bool hasZoomMenuClass(const VSTGUI::CView& view) {
+    return dynamic_cast<const Krate::Plugins::ZoomOptionMenu*>(&view) != nullptr;
+}
+bool hasUpdateButtonClass(const VSTGUI::CView& view) {
+    return dynamic_cast<const Krate::Plugins::CheckForUpdatesButton*>(&view) != nullptr;
+}
 
 // ==============================================================================
 // Reading the live editor
@@ -422,9 +478,14 @@ VSTGUI::CRect expectedShownPart(PresentationSession& session, std::string_view e
     return theElement(session, elementId, which).shownPart;
 }
 
+std::optional<VSTGUI::CRect> expectedPartIfShown(PresentationSession& session, std::string_view elementId) {
+    const LiveElement element = theElement(session, elementId, WhichEditor::First);
+    return element.visible && !element.shownPart.isEmpty() ? std::optional(element.shownPart) : std::nullopt;
+}
+
 std::vector<VSTGUI::CRect> overlayRects(VSTGUI::CFrame* frame) {
     std::vector<VSTGUI::CRect> rects;
-    for (const auto* highlight : childrenOfFrame<::Seraphis::UI::PresentationHighlightView>(frame)) {
+    for (const auto* highlight : childrenOfFrame<Presentation::PresentationHighlightView>(frame)) {
         if (highlight->isVisible()) {
             rects.push_back(highlight->getViewSize());
         }
@@ -433,12 +494,12 @@ std::vector<VSTGUI::CRect> overlayRects(VSTGUI::CFrame* frame) {
 }
 
 std::size_t overlayCount(VSTGUI::CFrame* frame) {
-    return childrenOfFrame<::Seraphis::UI::PresentationHighlightView>(frame).size() +
-           childrenOfFrame<::Seraphis::UI::PresentationTooltipView>(frame).size();
+    return childrenOfFrame<Presentation::PresentationHighlightView>(frame).size() +
+           childrenOfFrame<Presentation::PresentationTooltipView>(frame).size();
 }
 
-::Seraphis::UI::PresentationTooltipView* tooltipView(VSTGUI::CFrame* frame) {
-    const auto tooltips = childrenOfFrame<::Seraphis::UI::PresentationTooltipView>(frame);
+Presentation::PresentationTooltipView* tooltipView(VSTGUI::CFrame* frame) {
+    const auto tooltips = childrenOfFrame<Presentation::PresentationTooltipView>(frame);
     REQUIRE(tooltips.size() <= 1);
     return tooltips.empty() || !tooltips.front()->isVisible() ? nullptr : tooltips.front();
 }
@@ -488,6 +549,41 @@ Presentation::PresentationState readViews(PresentationSession& session, WhichEdi
     }
     std::ranges::move(tooltips, std::back_inserter(state.elements));
     return state;
+}
+
+FrameWalk walkLiveEditor(VSTGUI::CFrame& frame) {
+    const LiveTree tree = readTree(&frame);
+    std::map<const VSTGUI::CView*, const LiveView*> liveOf;
+    for (const LiveView& live : tree.views) {
+        liveOf.emplace(live.view, &live);
+    }
+
+    std::vector<FrameListEntry> list;
+    std::deque<std::string> tooltipIds;  // the entries point into it
+    for (const OracleElement& element : kOracleElements) {
+        list.push_back({.elementId = element.id,
+                        .parent = element.parent,
+                        .isItsView =
+                            [&liveOf, &element](const VSTGUI::CView& view) {
+                                const auto live = liveOf.find(&view);
+                                return live != liveOf.end() && matches(*live->second, element);
+                            },
+                        .shownAs = element.type == ElementType::Tab ? ShownAs::StripSegment : ShownAs::OwnView,
+                        .segment = element.segment});
+        if (element.hasTooltip) {
+            const std::string& tooltipId = tooltipIds.emplace_back(std::string(element.id) + ".tooltip");
+            list.push_back({.elementId = tooltipId, .parent = element.id, .shownAs = ShownAs::ParentTooltip});
+        }
+    }
+    appendReasons(list);
+    appendOverlayEntries(frame, list);
+
+    FrameWalk walk = Krate::TestSupport::walkFrame(frame, list);
+    for (Krate::TestSupport::WalkedView& walked : walk.views) {
+        // A session tag is no parameter's.
+        std::erase_if(walked.parameters, [](std::int32_t tag) { return tag >= ::Seraphis::UI::kSessionTagBase; });
+    }
+    return walk;
 }
 
 // ==============================================================================

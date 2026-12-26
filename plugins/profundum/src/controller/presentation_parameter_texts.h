@@ -16,20 +16,14 @@
 #if KRATE_PRESENTATION_API
 
 #include "plugin_ids.h"
+#include "presentation/helper/presentation_element_table.h"  // plugins/shared/src
 
 #include <array>
 #include <cstddef>
-#include <cstdint>
-#include <string_view>
 
 namespace Profundum {
 
-struct PresentationParameterText {
-    std::int32_t parameter = -1;  // VST ID
-    std::string_view semanticId;
-    std::string_view title;
-    std::string_view description;
-};
+using PresentationParameterText = Krate::Plugins::Presentation::ParameterText;
 
 inline constexpr std::size_t kNumPresentationParameterTexts = 91;
 inline constexpr std::array<PresentationParameterText, kNumPresentationParameterTexts> kPresentationParameterTexts{{

@@ -4,7 +4,6 @@
 // (COptionMenu::popup(frame, where, callback), as vst3editor.cpp does): it is modal, and no element stands for it. The
 // zoom menu is an element without `open`, and for the API as foreign as the other one (PD6).
 
-#include "presentation_conformance_checks.h"
 #include "presentation_oracle.h"
 #include "presentation_session.h"
 
@@ -857,19 +856,6 @@ TEST_CASE("Seraphis_PresentationTestWindow", "[seraphis][presentation]") {
 // ==============================================================================
 
 TEST_CASE("Seraphis_PresentationLifecycle", "[seraphis][presentation][lifecycle]") {
-    SECTION("the conformance check") {
-        PresentationSession session(kNoEditor);
-        requireReady(session);
-        checkLifecycle({.openEditor = [&session] { REQUIRE(session.openEditor()); },
-                        .closeEditor = [&session] { session.closeEditor(); },
-                        .drain = [&session] { session.drain(); },
-                        .transport = [&session] { return session.transport(); },
-                        .readViews = [&session] { return readViews(session); },
-                        .takeEvents = [&session] { return decodeEvents(session.takeEvents()); },
-                        .observeEvents = {},  // for checkPanel only
-                        .forbiddenText = {}});
-    }
-
     SECTION("before, during and after an editor") {
         PresentationSession session(kNoEditor);
         requireReady(session);

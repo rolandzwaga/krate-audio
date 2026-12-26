@@ -5,15 +5,14 @@
 // starts from the live views (the oracle), and each step of the order in plan section 2.6 is one change of the model.
 // The order is popup, tooltip, page, `expanded`, then the terminal event.
 
-#include "presentation_conformance_checks.h"
 #include "presentation_oracle.h"
 #include "presentation_session.h"
 #include "presentation_test_access.h"
 #include "presentation_test_window.h"
 
+#include "presentation/helper/presentation_overlays.h"
 #include "presentation/presentation_contract.h"
 #include "ui/drawer_container.h"
-#include "ui/presentation_overlays.h"
 
 #include "vstgui/lib/cframe.h"
 #include "vstgui/lib/controls/ccontrol.h"
@@ -31,7 +30,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <optional>
 #include <span>
 #include <string>
@@ -440,34 +438,6 @@ private:
 // Steps of SC-008
 // ==============================================================================
 
-/// The common check reaches the session through these. An editor that is already open stays the open one.
-[[nodiscard]] ConformanceHooks hooksFor(PresentationSession& session) {
-    ConformanceHooks hooks;
-    hooks.openEditor = [&session] {
-        if (session.editor() == nullptr) {
-            const bool opened = session.openEditor();
-            REQUIRE(opened);
-        }
-    };
-    hooks.closeEditor = [&session] { session.closeEditor(); };
-    hooks.drain = [&session] { session.drain(); };
-    hooks.transport = [&session] { return session.transport(); };
-    hooks.readViews = [&session] { return readViews(session); };
-    hooks.takeEvents = [&session] { return decodeEvents(session.takeEvents()); };
-    hooks.observeEvents = [&session](std::function<void(const PresentationEvent&)> observer) {
-        if (!observer) {
-            session.setEventObserver({});
-            return;
-        }
-        session.setEventObserver([observer = std::move(observer)](const std::string& document) {
-            for (const PresentationEvent& event : decodeEvents({document})) {
-                observer(event);
-            }
-        });
-    };
-    return hooks;
-}
-
 /// One move through the API, then the same request again, which is a no-op success.
 void checkMoveAndRepeat(PresentationSession& session, bool open) {
     INFO(Presentation::toWireName(moveAction(open)));
@@ -497,9 +467,9 @@ void checkHeldDrawer(PresentationSession& session, bool open) {
     INFO(Presentation::toWireName(moveAction(open)) << " with the drawer held");
     PanelScript script(session);
     const DrawerWatch watch(session);
-    ::Seraphis::PresentationTestAccess::seams(session.controller()).holdDrawer = true;
+    Presentation::PresentationTestAccess::seams(session.controller()).holdPanels = true;
     const OperationId held = must(moveDrawer(session, open, MovedBy::Api));
-    ::Seraphis::PresentationTestAccess::seams(session.controller()).holdDrawer = false;
+    Presentation::PresentationTestAccess::seams(session.controller()).holdPanels = false;
 
     watch.checkArrived(held, !open);
     script.failed(held, "panel_not_moved");
@@ -550,7 +520,7 @@ struct Shown {
 [[nodiscard]] std::vector<std::string_view> drawerMenus() {
     std::vector<std::string_view> menus;
     for (const OracleElement& element : kOracleElements) {
-        if (element.type == Presentation::ElementType::Popup && element.place != ::Seraphis::ViewPlace::Surface) {
+        if (element.type == Presentation::ElementType::Popup && !isOutsideDrawer(element)) {
             menus.push_back(element.id);
         }
     }
@@ -630,7 +600,7 @@ void checkTooltipStays(PresentationSession& session, std::string_view elementId,
     script.verify();
     checkDrawer(session, false);
 
-    const ::Seraphis::UI::PresentationTooltipView* const view = tooltipView(session.frame());
+    const Presentation::PresentationTooltipView* const view = tooltipView(session.frame());
     const bool stays = view != nullptr;
     REQUIRE(stays);
     const VSTGUI::CRect box = view->getViewSize();
@@ -716,8 +686,6 @@ void checkClickOnHandle(PresentationSession& session, std::string_view menu) {
 
 TEST_CASE("Seraphis_PresentationPanel", "[seraphis][presentation]") {
     PresentationSession session;
-
-    SECTION("the common panel check") { checkPanel(hooksFor(session)); }
 
     SECTION("expand and collapse on each page") {
         agreeOnVersion(session);

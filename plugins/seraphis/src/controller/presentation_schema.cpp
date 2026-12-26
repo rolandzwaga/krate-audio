@@ -1,9 +1,6 @@
 // ==============================================================================
-// Seraphis - the element table and schema of the Presentation API (Krate Demo Phase 13, plan section 3.2)
+// Seraphis - the element table of the Presentation API (Krate Demo Phase 17, plan section 3.11)
 // ==============================================================================
-// The table is checked against the live editor by Seraphis_PresentationSchemaMatchesEditor and against the parameters
-// of the controller by Seraphis_PresentationRelatedParameters.
-//
 // Order: the drawer, its seven tabs, then header, macros, cloud view, the drawer's own strip, the pages in the order of
 // the tabs and the update button; inside an area as in editor.uidesc. The order is part of the committed listing.
 
@@ -13,37 +10,28 @@
 
 #include "controller/presentation_parameter_texts.h"
 #include "plugin_ids.h"
+#include "ui/cloud_view.h"
+#include "ui/drawer_container.h"
 #include "ui/edit_sub_controller.h"  // the session tags
+
+// plugins/shared/src/ui
+#include "ui/update_banner_view.h"
+#include "ui/zoom_control_view.h"
 
 #include "pluginterfaces/vst/vsttypes.h"
 
-#include <algorithm>
 #include <array>
-#include <string>
-#include <vector>
+#include <cstdint>
+#include <string_view>
 
 namespace Seraphis {
 
 namespace {
 
-using Presentation::ActionType;
+namespace Presentation = Krate::Plugins::Presentation;
+using Presentation::ElementRow;
 using Presentation::ElementType;
-
-constexpr std::string_view kPresentationPluginId = "seraphis";
-constexpr std::string_view kPresentationHighlightStyle = "demo_focus";
-constexpr std::int64_t kMaxPresentationHighlights = 8;  // FR-009
-constexpr std::string_view kTooltipSuffix = ".tooltip";
-constexpr std::string_view kTooltipLabelSuffix = " tooltip";
-constexpr std::string_view kDefaultPage = "page.cloud";
-
-/// FR-017: added to the description of every element in kCoveredByOpenDrawer.
-constexpr std::string_view kCoveredSentence =
-    "The open drawer covers it: it cannot be shown while the drawer is open. Collapse the drawer first.";
-
-/// The elements that the open drawer covers completely. Their labels also stand in the drawer's description.
-constexpr std::array<std::string_view, 6> kCoveredByOpenDrawer{
-    "macros.macro_gravity", "macros.macro_dissolve", "macros.macro_entropy",
-    "cloud_view.edit_mode", "cloud_view.blend",      "cloud_view.tilt"};
+using Presentation::ViewKey;
 
 // ==============================================================================
 // Row builders
@@ -52,81 +40,93 @@ constexpr std::array<std::string_view, 6> kCoveredByOpenDrawer{
 /// Where the views of one area lie, and the element they belong to.
 struct PresentationPlace {
     std::string_view parent;
-    ViewPlace place;
+    Presentation::EnclosingPlace inside;
 };
 
-constexpr PresentationPlace kSurface{.parent = "", .place = ViewPlace::Surface};
-constexpr PresentationPlace kDrawerStrip{.parent = "", .place = ViewPlace::Drawer};
-constexpr PresentationPlace kCloudPage{.parent = "page.cloud", .place = ViewPlace::Page0};
-constexpr PresentationPlace kMorphPage{.parent = "page.morph", .place = ViewPlace::Page1};
-constexpr PresentationPlace kBodyPage{.parent = "page.body", .place = ViewPlace::Page2};
-constexpr PresentationPlace kAtmosPage{.parent = "page.atmos", .place = ViewPlace::Page3};
-constexpr PresentationPlace kAetherPage{.parent = "page.aether", .place = ViewPlace::Page4};
-constexpr PresentationPlace kFxPage{.parent = "page.fx", .place = ViewPlace::Page5};
-constexpr PresentationPlace kLifeEnvPage{.parent = "page.life_env", .place = ViewPlace::Page6};
-
-/// A view that stands for one parameter: label and description are the parameter's.
-constexpr PresentationRow controlRow(std::string_view id, const PresentationPlace& place,
-                                     Steinberg::Vst::ParamID parameter) {
-    const auto tag = static_cast<std::int32_t>(parameter);
-    return {.id = id,
-            .type = ElementType::Control,
-            .parent = place.parent,
-            .label = "",
-            .description = "",
-            .parameter = tag,
-            .segment = -1,
-            .hasTooltip = true,
-            .key = {.place = place.place, .kind = ViewKeyKind::ControlTag, .tag = tag, .type = ViewType::None}};
+/// The drawer's child containers are its pages, counted as DrawerContainer::tabPage does.
+constexpr PresentationPlace pagePlace(std::string_view parent, int page) {
+    return {.parent = parent, .inside = {.container = isDrawer, .childOfContainer = page}};
 }
 
-constexpr PresentationRow menuRow(std::string_view id, const PresentationPlace& place,
-                                  Steinberg::Vst::ParamID parameter) {
-    PresentationRow row = controlRow(id, place, parameter);
+constexpr PresentationPlace kSurface{.parent = "", .inside = {.container = isDrawer, .outsideContainer = true}};
+constexpr PresentationPlace kDrawerStrip{.parent = "", .inside = {.container = isDrawer}};
+constexpr PresentationPlace kCloudPage = pagePlace("page.cloud", 0);
+constexpr PresentationPlace kMorphPage = pagePlace("page.morph", 1);
+constexpr PresentationPlace kBodyPage = pagePlace("page.body", 2);
+constexpr PresentationPlace kAtmosPage = pagePlace("page.atmos", 3);
+constexpr PresentationPlace kAetherPage = pagePlace("page.aether", 4);
+constexpr PresentationPlace kFxPage = pagePlace("page.fx", 5);
+constexpr PresentationPlace kLifeEnvPage = pagePlace("page.life_env", 6);
+
+/// A view that stands for one parameter: label and description are the parameter's.
+constexpr ElementRow controlRow(std::string_view id, const PresentationPlace& place,
+                                Steinberg::Vst::ParamID parameter) {
+    const auto tag = static_cast<std::int32_t>(parameter);
+    ElementRow row{.id = id, .type = ElementType::Control, .parent = place.parent, .hasTooltip = true};
+    row.parameters[0] = tag;
+    row.key = {.controlTag = tag, .inside = place.inside};
+    return row;
+}
+
+constexpr ElementRow menuRow(std::string_view id, const PresentationPlace& place, Steinberg::Vst::ParamID parameter) {
+    ElementRow row = controlRow(id, place, parameter);
     row.type = ElementType::Popup;
     return row;
 }
 
-/// The header's second view of a page's switch. `note` is added to the parameter's description.
-constexpr PresentationRow headerSwitchRow(std::string_view id, Steinberg::Vst::ParamID parameter,
-                                          std::string_view note) {
-    PresentationRow row = controlRow(id, kSurface, parameter);
-    row.description = note;
+/// The header's second view of a page's switch.
+constexpr ElementRow headerSwitchRow(std::string_view id, Steinberg::Vst::ParamID parameter, std::string_view note) {
+    ElementRow row = controlRow(id, kSurface, parameter);
+    row.note = note;
     return row;
 }
 
-constexpr PresentationRow viewRow(std::string_view id, ElementType type, std::string_view parent, bool hasTooltip,
-                                  const ViewKey& key, std::string_view label, std::string_view description) {
+/// An element that the open drawer covers completely. Its label also stands in the drawer's description.
+constexpr ElementRow coveredRow(ElementRow row) {
+    row.note = "The open drawer covers it: it cannot be shown while the drawer is open. Collapse the drawer first.";
+    return row;
+}
+
+constexpr ElementRow viewRow(std::string_view id, ElementType type, std::string_view parent, bool hasTooltip,
+                             const ViewKey& key, std::string_view label, std::string_view description) {
     return {.id = id,
             .type = type,
             .parent = parent,
             .label = label,
             .description = description,
-            .parameter = -1,
-            .segment = -1,
             .hasTooltip = hasTooltip,
             .key = key};
 }
 
-constexpr ViewKey sessionKey(ViewPlace place, std::int32_t tag) {
-    return {.place = place, .kind = ViewKeyKind::SessionTag, .tag = tag, .type = ViewType::None};
+constexpr ViewKey sessionKey(const PresentationPlace& place, std::int32_t tag) {
+    return {.controlTag = tag, .inside = place.inside};
 }
 
-constexpr ViewKey typeKey(ViewPlace place, ViewType type) {
-    return {.place = place, .kind = ViewKeyKind::ViewType, .tag = -1, .type = type};
+/// A view without a tag, outside the drawer.
+constexpr ViewKey classKey(Presentation::ViewClassTest viewClass) {
+    return {.inside = kSurface.inside, .viewClass = viewClass};
 }
 
-constexpr PresentationRow sessionRegionRow(std::string_view id, const PresentationPlace& place, std::int32_t tag,
-                                           std::string_view label, std::string_view description) {
-    return viewRow(id, ElementType::Region, place.parent, true, sessionKey(place.place, tag), label, description);
+constexpr ElementRow sessionRegionRow(std::string_view id, const PresentationPlace& place, std::int32_t tag,
+                                      std::string_view label, std::string_view description) {
+    return viewRow(id, ElementType::Region, place.parent, true, sessionKey(place, tag), label, description);
 }
 
 /// A tab is one segment of the strip, and the page of the same number.
-constexpr PresentationRow tabRow(std::string_view id, int segment, std::string_view label,
-                                 std::string_view description) {
-    PresentationRow row = viewRow(id, ElementType::Tab, "drawer", false,
-                                  sessionKey(ViewPlace::Drawer, UI::kTabBarTag), label, description);
+constexpr ElementRow tabRow(std::string_view id, int segment, std::string_view label, std::string_view description) {
+    ElementRow row = viewRow(id, ElementType::Tab, "drawer", false, sessionKey(kDrawerStrip, UI::kTabBarTag), label,
+                             description);
+    row.selectedByDefault = segment == 0;
+    row.rect = Presentation::RectSource::StripSegment;
     row.segment = segment;
+    return row;
+}
+
+/// The one popup that is not a menu: its button belongs to no parameter.
+constexpr ElementRow presetBrowserRow(std::string_view id, std::int32_t tag, std::string_view label,
+                                      std::string_view description) {
+    ElementRow row = viewRow(id, ElementType::Popup, "", false, sessionKey(kSurface, tag), label, description);
+    row.isPresetBrowser = true;
     return row;
 }
 
@@ -134,8 +134,8 @@ constexpr PresentationRow tabRow(std::string_view id, int segment, std::string_v
 // The table
 // ==============================================================================
 
-constexpr auto kPresentationRows = std::to_array<PresentationRow>({
-    viewRow("drawer", ElementType::Panel, "", false, typeKey(ViewPlace::Drawer, ViewType::DrawerContainer), "Drawer",
+constexpr auto kPresentationRows = std::to_array<ElementRow>({
+    viewRow("drawer", ElementType::Panel, "", false, {.viewClass = isDrawer}, "Drawer",
             "The panel along the bottom edge that holds every deep parameter on seven pages. Collapsed, it shows only "
             "its handle and its tabs; selecting a page does not open it. While it is open it covers Gravity, Dissolve, "
             "Entropy, EDIT, Blend A to B and Tilt dB/oct completely, and the lower part of the constellation. Clear "
@@ -164,7 +164,7 @@ constexpr auto kPresentationRows = std::to_array<PresentationRow>({
            "envelope."),
 
     // Header
-    viewRow("header.zoom", ElementType::Region, "", true, typeKey(ViewPlace::Surface, ViewType::ZoomOptionMenu), "Zoom",
+    viewRow("header.zoom", ElementType::Region, "", true, classKey(isZoomMenu), "Zoom",
             "Makes the whole editor larger, from 100 to 200 %. The choice is remembered on this computer, not saved "
             "with the project."),
     controlRow("header.global_master_gain", kSurface, kMasterGainId),
@@ -177,32 +177,33 @@ constexpr auto kPresentationRows = std::to_array<PresentationRow>({
                     "This is the header's switch, within reach on every page; the Aether page has the same one."),
     headerSwitchRow("header.fx_spectral_freeze", kFxSpectralFreezeId,
                     "This is the header's switch, within reach on every page; the FX page has the same one."),
-    viewRow("header.preset_browser", ElementType::Popup, "", false,
-            sessionKey(ViewPlace::Surface, UI::kPresetButtonTag), "Preset Browser",
-            "Finds and loads factory and user presets by category, and saves the current sound as a user preset."),
+    presetBrowserRow("header.preset_browser", UI::kPresetButtonTag, "Preset Browser",
+                     "Finds and loads factory and user presets by category, and saves the current sound as a user "
+                     "preset."),
 
     // Macros
     controlRow("macros.macro_dream", kSurface, kMacroDreamId),
     controlRow("macros.macro_bloom", kSurface, kMacroBloomId),
-    controlRow("macros.macro_gravity", kSurface, kMacroGravityId),
-    controlRow("macros.macro_dissolve", kSurface, kMacroDissolveId),
-    controlRow("macros.macro_entropy", kSurface, kMacroEntropyId),
+    coveredRow(controlRow("macros.macro_gravity", kSurface, kMacroGravityId)),
+    coveredRow(controlRow("macros.macro_dissolve", kSurface, kMacroDissolveId)),
+    coveredRow(controlRow("macros.macro_entropy", kSurface, kMacroEntropyId)),
 
     // Cloud view. The constellation's text follows the code where MANUAL.md differs: the frame is the newest voice's
     // (Processor::publishCloudFrame, step 3), and a silent partial is not drawn (CloudView::emit).
     viewRow("cloud_view.constellation", ElementType::Region, "", false,
-            typeKey(ViewPlace::Surface, ViewType::CloudView), "Constellation",
+            classKey(isCloudView), "Constellation",
             "The live picture of the sound: one point for each partial of the newest sounding voice. Left and right is "
             "its place in the stereo field, up and down its frequency, and the size of the point its level. It needs a "
             "sounding note: in silence it can be empty. Its lower part is covered while the drawer is open."),
-    sessionRegionRow("cloud_view.edit_mode", kSurface, UI::kModeToggleTag, "EDIT",
-                     "Switches the constellation between watching and editing. In Edit mode partials can be dragged to "
-                     "another frequency, stereo position or level, and clicked to mute them."),
-    sessionRegionRow("cloud_view.blend", kSurface, UI::kBlendTag, "Blend A to B",
-                     "Blends the edited spectrum from the slot chosen with Edit slot toward the next one: from slot A "
-                     "toward slot B while Edit slot is at A."),
-    sessionRegionRow("cloud_view.tilt", kSurface, UI::kTiltTag, "Tilt dB/oct",
-                     "Tilts the whole edited spectrum, in dB per octave: darker one way, brighter the other."),
+    coveredRow(sessionRegionRow("cloud_view.edit_mode", kSurface, UI::kModeToggleTag, "EDIT",
+                                "Switches the constellation between watching and editing. In Edit mode partials can be "
+                                "dragged to another frequency, stereo position or level, and clicked to mute them.")),
+    coveredRow(sessionRegionRow("cloud_view.blend", kSurface, UI::kBlendTag, "Blend A to B",
+                                "Blends the edited spectrum from the slot chosen with Edit slot toward the next one: "
+                                "from slot A toward slot B while Edit slot is at A.")),
+    coveredRow(sessionRegionRow("cloud_view.tilt", kSurface, UI::kTiltTag, "Tilt dB/oct",
+                                "Tilts the whole edited spectrum, in dB per octave: darker one way, brighter the "
+                                "other.")),
 
     // The drawer's own strip
     sessionRegionRow("drawer.handle", kDrawerStrip, UI::kDrawerHandleTag, "DEEP",
@@ -327,139 +328,16 @@ constexpr auto kPresentationRows = std::to_array<PresentationRow>({
     controlRow("life_env.env_release", kLifeEnvPage, kEnvReleaseMsId),
 
     viewRow("editor.update_check", ElementType::Region, "", false,
-            typeKey(ViewPlace::Surface, ViewType::UpdateCheckButton), "Check for Updates",
+            classKey(isUpdateCheckButton), "Check for Updates",
             "Checks online for a newer version of Seraphis."),
 });
 
-static_assert(kPresentationRows.size() == kNumPresentationRows);
-static_assert(static_cast<std::size_t>(std::ranges::count(kPresentationRows, true, &PresentationRow::hasTooltip)) ==
-              kNumPresentationTooltips);
-static_assert(kNumPresentationRows + kNumPresentationTooltips == kNumPresentationElements);
-
-/// PD3: the rows without a tooltip are spread over the table, so the tooltips have an index of their own.
-constexpr std::array<std::uint16_t, kNumPresentationTooltips> kTooltipRows = [] {
-    std::array<std::uint16_t, kNumPresentationTooltips> rows{};
-    std::size_t next = 0;
-    for (std::size_t row = 0; row < kPresentationRows.size(); ++row) {
-        if (kPresentationRows[row].hasTooltip) {
-            rows[next++] = static_cast<std::uint16_t>(row);
-        }
-    }
-    return rows;
-}();
-
-// ==============================================================================
-// Reading a row
-// ==============================================================================
-
-/// nullptr when the parameter has no text; the checks below prove that no row has such a parameter.
-constexpr const PresentationParameterText* parameterText(std::int32_t parameter) noexcept {
-    for (const PresentationParameterText& text : kPresentationParameterTexts) {
-        if (text.parameter == parameter) {
-            return &text;
-        }
-    }
-    return nullptr;
+template <class T>
+[[nodiscard]] bool isA(const VSTGUI::CView& view) {
+    return dynamic_cast<const T*>(&view) != nullptr;
 }
 
-constexpr std::string_view labelOf(const PresentationRow& row) noexcept {
-    if (!row.label.empty()) {
-        return row.label;
-    }
-    const PresentationParameterText* text = parameterText(row.parameter);
-    return text == nullptr ? std::string_view{} : text->title;
-}
-
-/// The up to three parts of a description, "" = none: the parameter's text, the row's own, the covered sentence.
-constexpr std::array<std::string_view, 3> descriptionParts(const PresentationRow& row) noexcept {
-    const PresentationParameterText* text = parameterText(row.parameter);
-    const bool covered = std::ranges::find(kCoveredByOpenDrawer, row.id) != kCoveredByOpenDrawer.end();
-    return {text == nullptr ? std::string_view{} : text->description, row.description,
-            covered ? kCoveredSentence : std::string_view{}};
-}
-
-std::string descriptionOf(const PresentationRow& row) {
-    std::string description;
-    for (const std::string_view part : descriptionParts(row)) {
-        if (!description.empty() && !part.empty()) {
-            description += ' ';
-        }
-        description += part;
-    }
-    return description;
-}
-
-// ==============================================================================
-// Compile-time checks
-// ==============================================================================
-
-constexpr bool rowsAreUnique() {
-    for (std::size_t i = 0; i < kPresentationRows.size(); ++i) {
-        const PresentationRow& a = kPresentationRows[i];
-        for (std::size_t j = i + 1; j < kPresentationRows.size(); ++j) {
-            const PresentationRow& b = kPresentationRows[j];
-            const bool sameView = a.key.place == b.key.place && a.key.kind == b.key.kind && a.key.tag == b.key.tag &&
-                                  a.key.type == b.key.type && a.segment == b.segment;
-            if (sameView || a.id == b.id) {
-                return false;
-            }
-        }
-    }
-    return true;
-}
-
-/// The texts are ASCII, so their size is their length.
-constexpr bool everyRowHasItsTexts() {
-    return std::ranges::all_of(kPresentationRows, [](const PresentationRow& row) {
-        std::size_t length = 0;
-        for (const std::string_view part : descriptionParts(row)) {
-            length += part.empty() ? 0 : part.size() + 1;  // with the space between two parts
-        }
-        const std::size_t label = labelOf(row).size();
-        return (row.parameter == -1 || parameterText(row.parameter) != nullptr) && label > 0 &&
-               label + kTooltipLabelSuffix.size() <= Presentation::PresentationLimits::kMaxLabelLength && length > 0 &&
-               length <= Presentation::PresentationLimits::kMaxDescriptionLength;
-    });
-}
-
-constexpr bool coveredElementsExist() {
-    return std::ranges::all_of(kCoveredByOpenDrawer, [](std::string_view id) {
-        return std::ranges::any_of(kPresentationRows, [id](const PresentationRow& row) {
-            return row.id == id && row.key.place == ViewPlace::Surface;
-        });
-    });
-}
-
-static_assert(rowsAreUnique());
-static_assert(everyRowHasItsTexts());
-static_assert(coveredElementsExist());
-
-// ==============================================================================
-// Building the schema
-// ==============================================================================
-
-/// FR-011 to FR-016: the actions are a function of the type.
-std::vector<ActionType> actionsOf(ElementType type) {
-    switch (type) {
-    case ElementType::Panel:
-        return {ActionType::Expand, ActionType::Collapse, ActionType::Highlight, ActionType::ClearHighlight};
-    case ElementType::Tab:
-        return {ActionType::Select, ActionType::Highlight, ActionType::ClearHighlight};
-    case ElementType::Popup:
-        return {ActionType::Open, ActionType::Close, ActionType::Highlight, ActionType::ClearHighlight};
-    case ElementType::Control:
-    case ElementType::Region:
-        return {ActionType::Highlight, ActionType::ClearHighlight};
-    case ElementType::Tooltip:
-        return {ActionType::ShowTooltip, ActionType::HideTooltip};
-    case ElementType::Section:
-    case ElementType::ScrollContainer:
-        break;  // Seraphis has none
-    }
-    return {};
-}
-
-/// FR-009: everything but scrolling.
+/// Everything but scrolling.
 constexpr Presentation::CapabilitySet presentationCapabilitySet() noexcept {
     using Presentation::Capability;
     Presentation::CapabilitySet set;
@@ -472,104 +350,26 @@ constexpr Presentation::CapabilitySet presentationCapabilitySet() noexcept {
     return set;
 }
 
-Presentation::ElementDefinition rowElement(const PresentationRow& row) {
-    Presentation::ElementDefinition element;
-    element.elementId = row.id;
-    element.type = row.type;
-    element.label = labelOf(row);
-    element.description = descriptionOf(row);
-    if (!row.parent.empty()) {
-        element.parent = std::string(row.parent);
-    }
-    element.actions = actionsOf(row.type);
-    if (const PresentationParameterText* text = parameterText(row.parameter); text != nullptr) {
-        element.relatedParameters.emplace_back(text->semanticId);
-    }
-    if (row.type == ElementType::Tab) {
-        element.defaultState =
-            Presentation::ElementDefault{.selected = row.id == kDefaultPage, .expanded = std::nullopt};
-    } else if (row.type == ElementType::Panel) {
-        element.defaultState = Presentation::ElementDefault{.selected = std::nullopt, .expanded = false};
-    }
-    return element;
-}
-
-/// FR-016, FR-017.
-Presentation::ElementDefinition tooltipElement(const PresentationRow& parent) {
-    const std::string parentLabel(labelOf(parent));
-    Presentation::ElementDefinition element;
-    element.elementId = std::string(parent.id) + std::string(kTooltipSuffix);
-    element.type = ElementType::Tooltip;
-    element.label = parentLabel + std::string(kTooltipLabelSuffix);
-    element.description = "Shows the editor's own help text for " + parentLabel + ".";
-    element.parent = std::string(parent.id);
-    element.actions = actionsOf(ElementType::Tooltip);
-    return element;
-}
-
 }  // namespace
 
-std::span<const PresentationRow> presentationRows() noexcept { return kPresentationRows; }
+// ==============================================================================
+// Class tests
+// ==============================================================================
 
-std::span<const std::uint16_t> tooltipRows() noexcept { return kTooltipRows; }
+bool isCloudView(const VSTGUI::CView& view) { return isA<UI::CloudView>(view); }
+bool isDrawer(const VSTGUI::CView& view) { return isA<UI::DrawerContainer>(view); }
+bool isZoomMenu(const VSTGUI::CView& view) { return isA<Krate::Plugins::ZoomOptionMenu>(view); }
+bool isUpdateCheckButton(const VSTGUI::CView& view) { return isA<Krate::Plugins::CheckForUpdatesButton>(view); }
 
-std::size_t rowOfElement(std::size_t element) noexcept {
-    return element < kNumPresentationRows ? element : kTooltipRows[element - kNumPresentationRows];
-}
-
-std::optional<std::size_t> findPresentationElement(std::string_view id) noexcept {
-    const bool isTooltip = id.ends_with(kTooltipSuffix);
-    if (isTooltip) {
-        id.remove_suffix(kTooltipSuffix.size());
-    }
-    const auto found = std::ranges::find(kPresentationRows, id, &PresentationRow::id);
-    if (found == kPresentationRows.end()) {
-        return std::nullopt;
-    }
-    const auto row = static_cast<std::size_t>(found - kPresentationRows.begin());
-    if (!isTooltip) {
-        return row;
-    }
-    if (!found->hasTooltip) {
-        return std::nullopt;
-    }
-    const auto tooltip = std::ranges::lower_bound(kTooltipRows, row);
-    return kNumPresentationRows + static_cast<std::size_t>(tooltip - kTooltipRows.begin());
-}
-
-Presentation::PresentationSchema buildPresentationSchema(std::int64_t generation) {
-    Presentation::PresentationSchema schema;
-    schema.pluginId = kPresentationPluginId;
-    schema.schemaRevision = kPresentationSchemaRevision;
-    schema.schemaGeneration = generation;
-    schema.elements.reserve(kNumPresentationElements);
-    for (const PresentationRow& row : kPresentationRows) {
-        schema.elements.push_back(rowElement(row));
-    }
-    for (const std::uint16_t row : kTooltipRows) {
-        schema.elements.push_back(tooltipElement(kPresentationRows[row]));
-    }
-    // The union over the elements, in the contract's order.
-    schema.actionTypes = {ActionType::Select,         ActionType::Open,        ActionType::Close,
-                          ActionType::Expand,         ActionType::Collapse,    ActionType::Highlight,
-                          ActionType::ClearHighlight, ActionType::ShowTooltip, ActionType::HideTooltip};
-    schema.capabilities = presentationCapabilitySet();
-    schema.highlightStyles.emplace_back(kPresentationHighlightStyle);
-    return schema;
-}
-
-Presentation::PresentationCapabilities presentationCapabilities() {
-    using Presentation::PresentationOperation;
-    Presentation::PresentationCapabilities report;
-    report.pluginId = kPresentationPluginId;
-    report.capabilities = presentationCapabilitySet();
-    report.highlightStyles.emplace_back(kPresentationHighlightStyle);
-    report.maxHighlights = kMaxPresentationHighlights;
-    report.editorIndependentOperations = {
-        PresentationOperation::NegotiatePresentationVersion, PresentationOperation::GetPresentationCapabilities,
-        PresentationOperation::GetLifecycleStatus,           PresentationOperation::GetPresentationSchema,
-        PresentationOperation::GetOperationStatus,           PresentationOperation::CancelOperation};
-    return report;
+const Presentation::ElementTable& presentationTable() noexcept {
+    static constexpr Presentation::ElementTable kTable{.pluginId = "seraphis",
+                                                       .schemaRevision = 1,
+                                                       .capabilities = presentationCapabilitySet(),
+                                                       .maxHighlights = 8,
+                                                       .look = {},  // editor.uidesc has the default names
+                                                       .rows = kPresentationRows,
+                                                       .parameterTexts = kPresentationParameterTexts};
+    return kTable;
 }
 
 }  // namespace Seraphis

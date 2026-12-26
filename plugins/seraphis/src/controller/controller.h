@@ -52,6 +52,12 @@ namespace Krate::Plugins {
 class PresetBrowserView;
 class UpdateBannerView;
 }  // namespace Krate::Plugins
+#if KRATE_PRESENTATION_API
+namespace Krate::Plugins::Presentation {
+class PresentationService;      // plugins/shared/src/presentation/helper/presentation_service.h; held by pointer only
+struct PresentationTestAccess;  // defined only in plugins/seraphis/tests
+}  // namespace Krate::Plugins::Presentation
+#endif
 
 namespace Seraphis::UI {
 // Forward-declared on purpose: controller.h names these three only as raw cache
@@ -64,7 +70,7 @@ class MacroRingKnob;
 namespace Seraphis {
 
 #if KRATE_PRESENTATION_API
-class PresentationService;  // controller/presentation_service.h; held by pointer only
+namespace Presentation = Krate::Plugins::Presentation;
 #endif
 
 // ==============================================================================
@@ -127,8 +133,8 @@ public:
     Steinberg::tresult performEdit(Steinberg::Vst::ParamID tag, Steinberg::Vst::ParamValue valueNormalized) override;
 
 private:
-    friend struct PresentationTestAccess;                // defined only in plugins/seraphis/tests
-    std::unique_ptr<PresentationService> presentation_;  // never null
+    friend struct Presentation::PresentationTestAccess;
+    std::unique_ptr<Presentation::PresentationService> presentation_;  // never null
     Steinberg::Vst::ParamID paramBeingSet_ = Steinberg::Vst::kNoParamId;  // the tag inside setParamNormalized
 
 public:

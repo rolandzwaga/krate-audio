@@ -197,6 +197,28 @@ if(KRATE_PRESENTATION_API)
     target_compile_features(krate_presentation_vst3 PUBLIC cxx_std_20)
     target_compile_definitions(krate_presentation_vst3 PUBLIC KRATE_PRESENTATION_API=1)   # PD13
     target_compile_options(krate_presentation_vst3 PRIVATE /W4 /permissive- /Zc:__cplusplus /wd4100 /wd4458)
+
+    # Krate Demo Phase 17: what two plugins have in common of the Presentation API. Needs VSTGUI, so it is not part of the
+    # transport library, which the headless demo host links.
+    add_library(krate_presentation_helper STATIC
+        src/presentation/helper/presentation_element_table.cpp
+        src/presentation/helper/presentation_view_state.cpp
+        src/presentation/helper/presentation_operations.cpp
+        src/presentation/helper/presentation_provider.cpp
+        src/presentation/helper/presentation_service.cpp
+        src/presentation/helper/presentation_bindings.cpp
+        src/presentation/helper/presentation_menus.cpp
+        src/presentation/helper/presentation_overlays.cpp
+        src/presentation/helper/presentation_editor.cpp
+        src/presentation/helper/presentation_test_seams.cpp)
+    # SYSTEM PRIVATE, as for KratePluginsShared above: every user of the helper has VSTGUI's include folder itself.
+    target_include_directories(krate_presentation_helper SYSTEM PRIVATE
+        ${vst3sdk_SOURCE_DIR}
+        ${vst3sdk_SOURCE_DIR}/vstgui4)
+    target_link_libraries(krate_presentation_helper PUBLIC krate_presentation_vst3 KratePluginsShared)
+    target_compile_features(krate_presentation_helper PUBLIC cxx_std_20)
+    # /wd4100 /wd4458: the warning set of every plugin target (krate_plugin_set_warnings), whose code this is.
+    target_compile_options(krate_presentation_helper PRIVATE /W4 /permissive- /Zc:__cplusplus /wd4100 /wd4458)
 endif()
 
 # ==============================================================================

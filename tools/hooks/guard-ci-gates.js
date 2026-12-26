@@ -71,6 +71,8 @@ const LINTS = [
     { script: 'lint-option-menu-popup.js', what: 'COptionMenu popup that reads its pick after popup() returns (lost on Linux)' },
     { script: 'lint-presentation-api-guard.js', args: ['--self-test'], what: 'presentation guard lint self-test' },
     { script: 'lint-presentation-api-guard.js', what: 'KRATE_PRESENTATION_API outside controller or editor code (FR-113)' },
+    { script: 'lint-plugin-presentation.js', args: ['--self-test'], what: 'plugin presentation lint self-test' },
+    { script: 'lint-plugin-presentation.js', what: 'plugin whose tests do not run the presentation conformance probe, or a stale entry in its list' },
     { script: 'lint-demo-no-ai.js', args: ['--self-test'], what: 'Krate Demo "no AI inside" check self-test (demo-ci.yml)' },
     { script: 'lint-demo-no-ai.js', what: 'Krate Demo model, speech or MCP dependency, or a network call in the application' },
     { script: 'lint-demo-plugin-names.js', args: ['--self-test'], what: 'Krate Demo plugin-name check self-test (demo-ci.yml)' },

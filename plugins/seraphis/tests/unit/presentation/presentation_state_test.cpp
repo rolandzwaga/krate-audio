@@ -13,7 +13,6 @@
 //
 // readViews cannot find a highlight that is not drawn, so no step here leaves one behind the drawer; SC-013 does.
 
-#include "presentation_conformance_checks.h"
 #include "presentation_oracle.h"
 #include "presentation_session.h"
 #include "presentation_test_access.h"
@@ -39,7 +38,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <initializer_list>
 #include <iterator>
 #include <optional>
@@ -382,13 +380,12 @@ public:
     /// The page change as one change: the tabs, and what lies on the pages with its tooltips (contract, "Visibility").
     /// What must leave the page first is written down before it.
     void selectPage(int page, const Cause& cause) {
-        constexpr int kFirstPlace = static_cast<int>(::Seraphis::ViewPlace::Page0);
         Presentation::PresentationState after = model_;
         for (const OracleElement& element : kOracleElements) {
             if (element.segment >= 0) {
                 stateOf(after, element.id).selected = element.segment == page;
             }
-            const int pageOfElement = static_cast<int>(element.place) - kFirstPlace;
+            const int pageOfElement = drawerPageOf(element);
             if (pageOfElement < 0) {
                 continue;  // on the surface, or in the drawer's own strip
             }
@@ -703,33 +700,6 @@ void restoreState(PresentationSession& session, const std::vector<Presentation::
     checkResults(record.results, changes, {ChangeOutcome::Applied, ChangeOutcome::Applied});
 }
 
-/// The common checks reach the session through these. An editor that is already open stays the open one.
-[[nodiscard]] ConformanceHooks hooksFor(PresentationSession& session) {
-    ConformanceHooks hooks;
-    hooks.openEditor = [&session] {
-        if (session.editor() == nullptr) {
-            REQUIRE(session.openEditor());
-        }
-    };
-    hooks.closeEditor = [&session] { session.closeEditor(); };
-    hooks.drain = [&session] { session.drain(); };
-    hooks.transport = [&session] { return session.transport(); };
-    hooks.readViews = [&session] { return readViews(session); };
-    hooks.takeEvents = [&session] { return decodeEvents(session.takeEvents()); };
-    hooks.observeEvents = [&session](const std::function<void(const Presentation::PresentationEvent&)>& observer) {
-        if (!observer) {
-            session.setEventObserver({});
-            return;
-        }
-        session.setEventObserver([observer](const std::string& document) {
-            for (const Presentation::PresentationEvent& event : decodeEvents({document})) {
-                observer(event);
-            }
-        });
-    };
-    return hooks;
-}
-
 }  // namespace
 
 // ==============================================================================
@@ -738,10 +708,6 @@ void restoreState(PresentationSession& session, const std::vector<Presentation::
 
 TEST_CASE("Seraphis_PresentationStateAndEvents", "[seraphis][presentation]") {
     PresentationSession session;
-
-    SECTION("the reported state equals the views") { checkStateEqualsViews(hooksFor(session)); }
-
-    SECTION("the emission rules") { checkEventRules(hooksFor(session)); }
 
     SECTION("a scripted sequence of host requests and user-side changes") {
         const std::string_view menuTooltip = "body.body_material.tooltip";
@@ -756,6 +722,14 @@ TEST_CASE("Seraphis_PresentationStateAndEvents", "[seraphis][presentation]") {
         session.drain();
         script.verify();  // opening an editor sends nothing
         checkDefaultState(session);
+
+        // Queries send nothing.
+        CHECK_FALSE(session.negotiate().error.has_value());
+        CHECK_FALSE(session.capabilities().error.has_value());
+        CHECK_FALSE(session.schema().error.has_value());
+        CHECK_FALSE(session.lifecycle().error.has_value());
+        session.drain();
+        script.verify();
 
         // The host highlights a control that the drawer never touches.
         OperationId id = note(accepted(session.perform(kGain, ActionType::Highlight)));
@@ -1591,7 +1565,7 @@ TEST_CASE("Seraphis_PresentationSchemaChanged", "[seraphis][presentation]") {
     CHECK(describe(earlier.back()) == completedLine(before));
     CHECK(must(session.schema().result).schemaGeneration == 1);
 
-    ::Seraphis::PresentationTestAccess::raiseSchemaGeneration(session.controller());
+    Presentation::PresentationTestAccess::raiseSchemaGeneration(session.controller());
     session.drain();
 
     // Exactly one raw document, with exactly these four members, so no operationId.

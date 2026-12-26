@@ -4,7 +4,6 @@
 // The SDK's right-click menu needs a mouse event to open, which no test sends. ForeignMenu shows a menu the same way
 // (COptionMenu::popup(frame, where, callback), vst3editor.cpp:967): it is modal, and no element stands for it.
 
-#include "presentation_conformance_checks.h"
 #include "presentation_oracle.h"
 #include "presentation_session.h"
 
@@ -720,18 +719,6 @@ void writeText(const std::filesystem::path& file, const std::string& text) {
 // ==============================================================================
 
 TEST_CASE("Profundum_PresentationLifecycle", "[profundum][presentation][lifecycle]") {
-    SECTION("the conformance check") {
-        PresentationSession session(kNoEditor);
-        requireReady(session);
-        checkLifecycle({.openEditor = [&session] { REQUIRE(session.openEditor()); },
-                        .closeEditor = [&session] { session.closeEditor(); },
-                        .drain = [&session] { session.drain(); },
-                        .transport = [&session] { return session.transport(); },
-                        .readViews = [&session] { return readViews(session); },
-                        .takeEvents = [&session] { return session.takeEvents(); },
-                        .forbiddenText = {}});
-    }
-
     SECTION("before, during and after an editor") {
         PresentationSession session(kNoEditor);
         requireReady(session);

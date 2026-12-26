@@ -1668,12 +1668,12 @@ TEST_CASE("Seraphis_Phase11_CustomViews_AreInstantiated",
 // which parses a synthetic source containing exactly that rogue declaration and
 // requires the allowlist check to reject it. Both run on every build.
 //
-// AMENDED BY specs/krate-demo-phase13/spec.md FR-057: the product still has exactly
-// those three views, and a build with KRATE_PRESENTATION_API adds exactly two more,
-// PresentationHighlightView and PresentationTooltipView. Arms 1 and 2 cover every
-// header that is not named `presentation_*`; arm 3 covers exactly those that are.
-// Arm 3 reads files, so it also runs where the option is OFF and the two classes are
-// not compiled.
+// AMENDED BY specs/krate-demo-phase17/spec.md FR-017: the product still has exactly
+// those three views, and the plugin's presentation code declares none. The highlight
+// and the tooltip view are the shared helper's; Shared_PresentationHelperViewRoster
+// (shared_tests) counts them. Arms 1 and 2 cover every header of src/ui/ that is not
+// named `presentation_*`; arm 3 covers exactly those that are, in src/ui/ and in
+// src/controller/. Arm 3 reads files, so it also runs where the option is OFF.
 // =============================================================================
 
 // -----------------------------------------------------------------------------
@@ -1948,8 +1948,8 @@ struct UiHeaderScan {
     return scan;
 }
 
-/// Arm 2 reads the product's headers, arm 3 those named `presentation_*`. Every
-/// header of src/ui/ is in exactly one of the two.
+/// Arm 2 reads the product's headers of src/ui/, arm 3 those named `presentation_*`
+/// there and in src/controller/. Every header of src/ui/ is in exactly one of the two.
 enum class UiHeaders : std::uint8_t { Product, Presentation };
 
 /// ENUMERATED FROM THE DIRECTORY, never hard-coded: FR-026 is a statement about
@@ -1966,19 +1966,24 @@ enum class UiHeaders : std::uint8_t { Product, Presentation };
 /// not.
 [[nodiscard]] std::vector<std::string> uiHeaderPaths(UiHeaders which) {
     std::vector<std::string> files;
-    std::error_code ec;
-    const std::filesystem::path uiDir =
-        std::filesystem::path(std::string(SERAPHIS_SRC_DIR)) / "ui";
-    for (const std::filesystem::directory_entry& entry :
-         std::filesystem::directory_iterator(uiDir, ec)) {
-        std::error_code fileEc;
-        if (!entry.is_regular_file(fileEc)) {
-            continue;
-        }
-        const bool isPresentation = entry.path().filename().string().starts_with("presentation_");
-        if ((entry.path().extension().string() == ".h") &&
-            (isPresentation == (which == UiHeaders::Presentation))) {
-            files.push_back(entry.path().string());
+    std::vector<const char*> dirs{"ui"};
+    if (which == UiHeaders::Presentation) {
+        dirs.push_back("controller");
+    }
+    for (const char* const dir : dirs) {
+        std::error_code ec;
+        for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(
+                 std::filesystem::path(std::string(SERAPHIS_SRC_DIR)) / dir, ec)) {
+            std::error_code fileEc;
+            if (!entry.is_regular_file(fileEc)) {
+                continue;
+            }
+            const bool isPresentation =
+                entry.path().filename().string().starts_with("presentation_");
+            if ((entry.path().extension().string() == ".h") &&
+                (isPresentation == (which == UiHeaders::Presentation))) {
+                files.push_back(entry.path().string());
+            }
         }
     }
     std::sort(files.begin(), files.end());  // stable failure messages
@@ -2018,7 +2023,7 @@ enum class UiHeaders : std::uint8_t { Product, Presentation };
 }
 
 // -----------------------------------------------------------------------------
-// ARM 3's rules (krate-demo-phase13 FR-057), as one function over sources, so the
+// ARM 3's rules (krate-demo-phase17 FR-017), as one function over sources, so the
 // seeded corpora and the real headers go through the same code.
 // -----------------------------------------------------------------------------
 
@@ -2065,11 +2070,11 @@ enum class UiHeaders : std::uint8_t { Product, Presentation };
     return (depth == 0u) ? std::string{} : std::string{"the guard is not closed"};
 }
 
-/// Every breach of FR-057's rules in the `presentation_*` headers; empty = none.
+/// Every breach of FR-017's rules in the plugin's `presentation_*` headers; empty =
+/// none. A view class is one: only the editor adapter's interface may be a base.
 [[nodiscard]] std::vector<std::string> presentationRosterProblems(
     const std::vector<UiSource>& sources) {
     std::vector<std::string> problems;
-    std::vector<std::string> views;
     for (const UiSource& source : sources) {
         const std::string guard = guardProblem(source.code);
         if (!guard.empty()) {
@@ -2078,21 +2083,11 @@ enum class UiHeaders : std::uint8_t { Product, Presentation };
         std::vector<BaseClause> clauses;
         parseBaseClauses(source.file, source.code, clauses);
         for (const BaseClause& clause : clauses) {
-            if (clause.base == "VSTGUI::CView") {
-                views.push_back(clause.derived);
-            } else if (clause.base != "VSTGUI::OptionMenuListenerAdapter") {
+            if (clause.base != "Krate::Plugins::Presentation::EditorAdapter") {
                 problems.push_back(source.file + ": " + clause.derived + " has the base " +
                                    clause.base);
             }
         }
-    }
-    std::sort(views.begin(), views.end());
-    if (views != std::vector<std::string>{"PresentationHighlightView", "PresentationTooltipView"}) {
-        std::string names;
-        for (const std::string& view : views) {
-            names += " " + view;
-        }
-        problems.push_back("the view classes are:" + names);
     }
     return problems;
 }
@@ -2219,41 +2214,38 @@ TEST_CASE("Seraphis_Phase11_ViewSurface_IsExactlyThreePlusSubController", "[ui][
             return "#pragma once\n// prose\n#if KRATE_PRESENTATION_API\n" + body +
                    "#endif  // KRATE_PRESENTATION_API\n";
         };
-        const std::string views =
-            "#include \"vstgui/lib/cview.h\"\n"
-            "class PresentationHighlightView final : public VSTGUI::CView {};\n"
-            "class PresentationTooltipView final : public VSTGUI::CView {};\n"
-            "class Menus final : public VSTGUI::OptionMenuListenerAdapter {};\n";
+        const std::string adapter =
+            "#include \"presentation/helper/presentation_editor_adapter.h\"\n"
+            "class Adapter final : public Krate::Plugins::Presentation::EditorAdapter {};\n";
 
         // The positive control: without it a red below could come from the corpus.
-        const Problems controlProblems = problemsOf(guarded(views));
+        const Problems controlProblems = problemsOf(guarded(adapter));
         CAPTURE(controlProblems);
         REQUIRE(controlProblems.empty());
 
-        // A third view class.
-        CHECK(problemsOf(guarded(views + "class Third final : public VSTGUI::CView {};\n")) ==
-              Problems{"the view classes are: PresentationHighlightView PresentationTooltipView "
-                       "Third"});
+        // A view class.
+        CHECK(problemsOf(guarded(adapter + "class View final : public VSTGUI::CView {};\n")) ==
+              Problems{"probe: View has the base VSTGUI::CView"});
         // Another base, one that arm 2 allows.
-        CHECK(problemsOf(guarded(views + "class Box : public VSTGUI::CViewContainer {};\n")) ==
+        CHECK(problemsOf(guarded(adapter + "class Box : public VSTGUI::CViewContainer {};\n")) ==
               Problems{"probe: Box has the base VSTGUI::CViewContainer"});
         // A line outside the guard: after it, before it, and in a second branch.
-        CHECK(problemsOf(guarded(views) + "struct Stray;\n") ==
+        CHECK(problemsOf(guarded(adapter) + "struct Stray;\n") ==
               Problems{"probe: code after the guard's #endif"});
-        CHECK(problemsOf("#pragma once\nstruct Stray;\n" + guarded(views)) ==
+        CHECK(problemsOf("#pragma once\nstruct Stray;\n" + guarded(adapter)) ==
               Problems{"probe: #pragma once is not followed by #if KRATE_PRESENTATION_API"});
-        CHECK(problemsOf(guarded(views + "#else\nstruct Stray;\n")) ==
+        CHECK(problemsOf(guarded(adapter + "#else\nstruct Stray;\n")) ==
               Problems{"probe: the guard has a second branch"});
     }
 
-    SECTION("arm 3 - src/ui/presentation_*.h adds exactly two views, all inside the guard") {
+    SECTION("arm 3 - the plugin's presentation_*.h add no view, all inside the guard") {
         const std::vector<std::string> headers = uiHeaderPaths(UiHeaders::Presentation);
         INFO("presentation header count: " << headers.size());
-        // presentation_bindings.h, presentation_editor.h, presentation_menus.h,
-        // presentation_overlays.h. A floor, for arm 2's reason.
-        REQUIRE(headers.size() >= 4u);
+        // controller/presentation_parameter_texts.h, controller/presentation_schema.h,
+        // ui/presentation_adapter.h. A floor, for arm 2's reason.
+        REQUIRE(headers.size() >= 3u);
 
-        const UiHeaderScan scan = scanUiHeaders(headers, "PresentationHighlightView");
+        const UiHeaderScan scan = scanUiHeaders(headers, "PresentationAdapter");
         INFO("first unreadable: " << scan.firstUnreadable);
         REQUIRE(scan.filesMissing == 0u);
         REQUIRE(scan.filesScanned == headers.size());

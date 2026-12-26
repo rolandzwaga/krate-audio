@@ -39,4 +39,7 @@ private:
 [[nodiscard]] bool pumpUntil(const std::function<bool()>& predicate,
                              std::chrono::milliseconds limit = std::chrono::seconds(10));
 
+/// Dispatches the messages that wait now and returns. At most 64, so that a timer that is always due cannot hold it.
+void dispatchWaitingMessages();
+
 }  // namespace ProfundumPluginTest

@@ -98,6 +98,9 @@ public:
     void reinitialize();
     /// Pumps messages until the service has finished one more tick; REQUIREs it within 10 s. Needs a served editor.
     void drain();
+    /// Dispatches what waits and finishes one more tick without waiting until the timer is due. For a case with thousands
+    /// of ticks; every other case uses drain(), which proves the timer itself. Needs an open editor.
+    void tickNow() const;
 
     /// One of the five zoom steps, 100 to 200, set on the first editor.
     void setZoom(int percent);

@@ -138,10 +138,16 @@ endif()
 if(KRATE_PRESENTATION_API)
     target_sources(shared_tests PRIVATE
         test_presentation_contract.cpp   # Krate Demo Phase 2 (FR-060)
-        test_presentation_vst3.cpp)      # Phase 3 (7.2)
-    target_link_libraries(shared_tests PRIVATE krate_presentation_vst3)
+        test_presentation_vst3.cpp       # Phase 3 (7.2)
+        # Phase 17 (7.2): the helper that two plugins share, against a made-up editor
+        presentation_helper_editor.cpp
+        test_presentation_helper.cpp
+        test_presentation_helper_bindings.cpp
+        test_presentation_helper_panels.cpp)
+    target_link_libraries(shared_tests PRIVATE krate_presentation_vst3 krate_presentation_helper)
     target_compile_definitions(shared_tests PRIVATE
-        KRATE_PRESENTATION_WIRE_DIR="${CMAKE_SOURCE_DIR}/apps/krate-demo/contracts/presentation")
+        KRATE_PRESENTATION_WIRE_DIR="${CMAKE_SOURCE_DIR}/apps/krate-demo/contracts/presentation"
+        KRATE_PRESENTATION_HELPER_DIR="${CMAKE_SOURCE_DIR}/plugins/shared/src/presentation/helper")
     foreach(_iso presentation_contract_isolation presentation_wire_codec_isolation)   # SC-011
         add_library(${_iso} OBJECT ${_iso}.cpp)
         target_include_directories(${_iso} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)

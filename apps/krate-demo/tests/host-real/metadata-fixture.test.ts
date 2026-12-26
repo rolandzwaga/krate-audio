@@ -45,7 +45,7 @@ const BYPASS_VST_ID = 1;
 /** The elements of fixture_provider.cpp `kElements`, in its order: the plugin's own, never sorted. */
 const FIXTURE_ELEMENT_IDS = [
   'main.controls_tab', 'main.about_tab', 'controls.mode_popup', 'controls.gain_control', 'controls.gain_control.tooltip',
-  'controls.tone_panel', 'about.scroll_area', 'about.notes_region',
+  'controls.tone_panel', 'about.scroll_area', 'about.notes_region', 'main.header_section',
 ];
 
 /** fixture_provider.cpp `fixtureCapabilities`: all ten of the contract. */
@@ -237,8 +237,8 @@ describe('metadata generator on the real fixture (FR-071)', () => {
     const { capabilities, schema } = presentation;
 
     expect(schema.pluginId).toBe('fixture');
-    expect(schema.schemaRevision).toBe(2);
-    expect(schema.elements).toHaveLength(8);
+    expect(schema.schemaRevision).toBe(3);
+    expect(schema.elements).toHaveLength(9);
     expect(schema.elements.map((e) => e.id)).toEqual(FIXTURE_ELEMENT_IDS);
     expect(schema.elements.find((e) => e.id === 'controls.gain_control')?.relatedParameters).toEqual(['output.gain']);
     expect(schema.capabilities).toEqual(FIXTURE_CAPABILITIES);

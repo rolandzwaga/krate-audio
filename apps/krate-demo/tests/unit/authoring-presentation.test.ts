@@ -92,7 +92,7 @@ function reportOf(name: string, snapshot: Snapshot): ValidationReport {
 describe('FR-030 the catalog of a plugin with a presentation schema', () => {
   it('SC-012 every element of the schema is in the catalog, in its order, with its actions and defaults', () => {
     const catalog = catalogOf(packOf(withPreset));
-    expect(schema.elements).toHaveLength(8);
+    expect(schema.elements).toHaveLength(9);
     expect(catalog.elements).toEqual(schema.elements.map((e) => ({
       id: e.id,
       type: e.type,

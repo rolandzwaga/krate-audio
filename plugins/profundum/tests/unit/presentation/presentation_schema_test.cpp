@@ -5,17 +5,17 @@
 // lists, the live views, the sidecar plugins/profundum/demo/metadata.json and editor.uidesc. The row table and the
 // bindings are read directly only where SC-002 is about them.
 
-#include "presentation_conformance_checks.h"
 #include "presentation_oracle.h"
 #include "presentation_session.h"
 #include "presentation_test_access.h"
 
 #include "controller/presentation_schema.h"
 #include "plugin_ids.h"
+#include "presentation/helper/presentation_bindings.h"
+#include "presentation/helper/presentation_element_table.h"
 #include "presentation/presentation_contract.h"
 #include "presentation/presentation_wire_codec.h"
 #include "ui/panel_sub_controller.h"  // kSessionTagBase
-#include "ui/presentation_bindings.h"
 #include "ui_tree_helpers.h"
 
 #include "vstgui/lib/controls/ccontrol.h"
@@ -70,10 +70,15 @@ using json = nlohmann::json;
 using Lines = std::vector<std::string>;
 using Presentation::ActionType;
 using Presentation::ElementDefinition;
+using Presentation::ElementModel;
+using Presentation::ElementRow;
+using Presentation::ElementTable;
 using Presentation::ElementType;
+using Presentation::PresentationBindings;
 using Presentation::PresentationSchema;
-using ::Profundum::PresentationRow;
-using ::Profundum::UI::PresentationBindings;
+
+constexpr std::size_t kRowCount = 147;      // 5 tabs, 14 sections, 96 controls, 14 popups, 18 regions
+constexpr std::size_t kElementCount = 275;  // and the 128 tooltips
 
 constexpr std::string_view kDepthKnob = "the_mass.core_depth";  // on MAIN, so available in a new editor
 constexpr std::string_view kBodyKnob = "the_mass.core_body";
@@ -99,7 +104,7 @@ template <typename T>
     const Presentation::SchemaResponse response = session.schema();
     CHECK_FALSE(response.error.has_value());
     PresentationSchema schema = required(response.result);
-    REQUIRE(schema.elements.size() == ::Profundum::kNumPresentationElements);
+    REQUIRE(schema.elements.size() == kElementCount);
     return schema;
 }
 
@@ -240,35 +245,6 @@ void checkOracleList(const PresentationSchema& schema, const std::array<OracleEl
 [[nodiscard]] bool isParameterBound(const VSTGUI::CView* view) {
     const auto* control = dynamic_cast<const VSTGUI::CControl*>(view);
     return control != nullptr && control->getTag() >= 0 && control->getTag() < ::Profundum::UI::kSessionTagBase;
-}
-
-/// The reverse direction: every parameter-bound view and every view with a tooltip belongs to exactly one row. A tab is
-/// a segment of a strip, and the strip has a row of its own, so tabs do not count. One line per offending view.
-[[nodiscard]] Lines viewsWithoutExactlyOneRow(VSTGUI::CFrame& frame, const PresentationBindings& bindings,
-                                              std::span<const PresentationRow> rows) {
-    std::map<const VSTGUI::CView*, std::size_t> rowsOfView;
-    for (std::size_t i = 0; i < rows.size(); ++i) {
-        const ::Profundum::UI::BoundView* bound = bindings.find(i);
-        if (rows[i].type != ElementType::Tab && bound != nullptr && bound->view != nullptr) {
-            ++rowsOfView[bound->view];
-        }
-    }
-    Lines offending;
-    for (const VSTGUI::CView* view : collectViewsOfType<VSTGUI::CView>(&frame)) {
-        const std::string tooltip = tooltipOf(view);
-        if ((!isParameterBound(view) && tooltip.empty()) || isHeldAtA(view)) {
-            continue;
-        }
-        const auto it = rowsOfView.find(view);
-        const std::size_t count = it == rowsOfView.end() ? 0 : it->second;
-        if (count != 1) {
-            const auto* control = dynamic_cast<const VSTGUI::CControl*>(view);
-            offending.push_back(std::to_string(count) + " rows for the view with tag " +
-                                (control == nullptr ? std::string("none") : std::to_string(control->getTag())) +
-                                " and tooltip \"" + tooltip + "\"");
-        }
-    }
-    return offending;
 }
 
 // ==============================================================================
@@ -548,18 +524,6 @@ TEST_CASE("Profundum_PresentationDiscovery", "[profundum][presentation]") {
     };
     REQUIRE(session.transport() != nullptr);  // the interface is found
 
-    const ConformanceHooks hooks{
-        .openEditor = openEditor,
-        .closeEditor = [&session] { session.closeEditor(); },
-        .drain = [&session] { session.drain(); },
-        .transport = [&session] { return session.transport(); },
-        .readViews = [&session] { return readViews(session); },
-        .takeEvents = [&session] { return session.takeEvents(); },
-        .forbiddenText = {},
-    };
-    checkDiscovery(hooks);
-    session.closeEditor();
-
     // FR-008: 1.0 is agreed, and a range without major 1 is refused, above and below.
     const Presentation::NegotiateResponse agreed = session.negotiate();
     CHECK_FALSE(agreed.error.has_value());
@@ -692,38 +656,43 @@ TEST_CASE("Profundum_PresentationSchemaMatchesEditor", "[profundum][presentation
     CHECK_THAT(wrongTooltips, Catch::Matchers::IsEmpty());
 
     // ---- Every row has exactly one live view ----
-    const std::span<const PresentationRow> table = ::Profundum::presentationRows();
-    REQUIRE(table.size() == ::Profundum::kNumPresentationRows);
-    const PresentationBindings bindings = PresentationBindings::bind(frame);
+    const ElementModel model(::Profundum::presentationTable());
+    const std::span<const ElementRow> table = model.rows();
+    REQUIRE(table.size() == kRowCount);
+    const auto bindingsOf = [&frame, &model](std::span<const ElementRow> rows) {
+        return PresentationBindings::bindRows(frame, model, rows, nullptr);
+    };
+    const PresentationBindings bindings = bindingsOf(table);
     CHECK_THAT(bindings.unboundRows(), Catch::Matchers::IsEmpty());
     std::set<const VSTGUI::CView*> ownViews;
     Lines unions;
     for (std::size_t i = 0; i < table.size(); ++i) {
-        const PresentationRow& row = table[i];
+        const ElementRow& row = table[i];
         INFO("row " << i << ", " << row.id);
         CHECK(schema.elements[i].elementId == row.id);  // the element index is the row index
-        CHECK(::Profundum::findPresentationElement(row.id) == std::optional<std::size_t>(i));
-        const ::Profundum::UI::BoundView* bound = bindings.find(i);
-        REQUIRE(bound != nullptr);
-        if (row.rectSource == ::Profundum::RectSource::UnionOfChildren) {
+        CHECK(model.elementNamed(row.id) == std::optional<std::size_t>(i));
+        REQUIRE(bindings.isBound(i));
+        if (row.rect == Presentation::RectSource::UnionOfChildren) {
             unions.emplace_back(row.id);
             const VSTGUI::CRect expected = expectedRect(session, row.id);
-            CHECK(bound->designRect.left == Catch::Approx(expected.left).margin(0.01));
-            CHECK(bound->designRect.top == Catch::Approx(expected.top).margin(0.01));
-            CHECK(bound->designRect.right == Catch::Approx(expected.right).margin(0.01));
-            CHECK(bound->designRect.bottom == Catch::Approx(expected.bottom).margin(0.01));
+            const VSTGUI::CRect live = bindings.liveRect(i);
+            CHECK(live.left == Catch::Approx(expected.left).margin(0.01));
+            CHECK(live.top == Catch::Approx(expected.top).margin(0.01));
+            CHECK(live.right == Catch::Approx(expected.right).margin(0.01));
+            CHECK(live.bottom == Catch::Approx(expected.bottom).margin(0.01));
             continue;
         }
-        REQUIRE(bound->view != nullptr);
-        CHECK(bound->view == viewOf(session, row.id));
+        const VSTGUI::CView* view = bindings.viewOfRow(i);
+        REQUIRE(view != nullptr);
+        CHECK(view == viewOf(session, row.id));
         if (row.type != ElementType::Tab) {
-            ownViews.insert(bound->view);
+            ownViews.insert(view);
         }
     }
     CHECK(unions == Lines{"section.motion", "section.morph_modulation"});
     CHECK(ownViews.size() == 140);  // 147 rows without the 5 tabs and the 2 unions: no view stands for two rows
 
-    // ---- Every live view has exactly one row ----
+    // ---- The live views that need an element; Profundum_PresentationConformance checks that each has one ----
     std::size_t boundViews = 0;
     std::size_t tooltipViews = 0;
     std::size_t notExposed = 0;
@@ -735,16 +704,15 @@ TEST_CASE("Profundum_PresentationSchemaMatchesEditor", "[profundum][presentation
     CHECK(boundViews == 109);
     CHECK(tooltipViews == 129);
     CHECK(notExposed == 1);
-    CHECK_THAT(viewsWithoutExactlyOneRow(frame, bindings, table), Catch::Matchers::IsEmpty());
 
     // ---- Seeded: a row with a wrong key ----
-    const std::size_t depth = required(::Profundum::findPresentationElement(kDepthKnob));
+    const std::size_t depth = required(model.elementNamed(kDepthKnob));
     REQUIRE(depth < table.size());
-    std::vector<PresentationRow> wrongKey(table.begin(), table.end());
-    wrongKey[depth].key.tag = ::Profundum::UI::kSessionTagBase - 1;  // no control has it
-    CHECK(PresentationBindings::bind(frame, wrongKey).unboundRows() == std::vector<std::size_t>{depth});
+    std::vector<ElementRow> wrongKey(table.begin(), table.end());
+    wrongKey[depth].key.controlTag = ::Profundum::UI::kSessionTagBase - 1;  // no control has it
+    CHECK(bindingsOf(wrongKey).unboundRows() == std::vector<std::size_t>{depth});
 
-    ::Profundum::PresentationTestAccess::rebind(session.controller(), wrongKey);
+    Presentation::PresentationTestAccess::rebind(session.controller(), wrongKey);
     const Presentation::OperationRecord unbound =
         recordAfterDrain(session, session.perform(kDepthKnob, ActionType::Highlight).operationId);
     CHECK(Presentation::toWireName(unbound.status) == "failed");
@@ -757,20 +725,37 @@ TEST_CASE("Profundum_PresentationSchemaMatchesEditor", "[profundum][presentation
     CHECK(Presentation::toWireName(neighbour.status) == "completed");  // the other rows still work
 
     // The same request succeeds with the real table, so the wrong key was the cause.
-    ::Profundum::PresentationTestAccess::rebind(session.controller(), table);
+    Presentation::PresentationTestAccess::rebind(session.controller(), table);
     const Presentation::OperationRecord boundAgain =
         recordAfterDrain(session, session.perform(kDepthKnob, ActionType::Highlight).operationId);
     CHECK(Presentation::toWireName(boundAgain.status) == "completed");
+}
 
-    // ---- Seeded: a live view without a row ----
-    std::vector<PresentationRow> oneRowShort(table.begin(), table.end());
-    oneRowShort.erase(oneRowShort.begin() + static_cast<std::ptrdiff_t>(depth));
-    const PresentationBindings shortBindings = PresentationBindings::bind(frame, oneRowShort);
-    CHECK_THAT(shortBindings.unboundRows(), Catch::Matchers::IsEmpty());
-    const Lines orphans = viewsWithoutExactlyOneRow(frame, shortBindings, oneRowShort);
-    REQUIRE(orphans.size() == 1);
-    const auto depthTag = static_cast<std::int32_t>(::Profundum::kCoreDepthId);
-    CHECK(orphans.front().starts_with("0 rows for the view with tag " + std::to_string(depthTag) + " "));
+// SC-006, FR-009: the helper accepts the table, and the open editor has a view for every row of it.
+TEST_CASE("Profundum_PresentationTable", "[profundum][presentation]") {
+    using Access = Presentation::PresentationTestAccess;
+    const ElementTable& table = ::Profundum::presentationTable();
+    Lines problems;
+    for (const Presentation::TableProblem& problem : Presentation::checkElementTable(table)) {
+        problems.push_back(std::format("{}: {}", problem.elementId, Presentation::toText(problem.rule)));
+    }
+    CHECK_THAT(problems, Catch::Matchers::IsEmpty());
+
+    // The seeded negative's rows. Before the session, because the editor refers to them.
+    std::vector<ElementRow> wrongTag(table.rows.begin(), table.rows.end());
+    const auto depth = std::ranges::find(wrongTag, kDepthKnob, &ElementRow::id);
+    REQUIRE(depth != wrongTag.end());
+    depth->key.controlTag = ::Profundum::UI::kSessionTagBase - 1;  // no control has it
+    const auto depthRow = static_cast<std::size_t>(depth - wrongTag.begin());
+
+    PresentationSession session;
+    session.drain();
+    CHECK_THAT(Access::unboundRows(session.controller()), Catch::Matchers::IsEmpty());
+
+    Access::rebind(session.controller(), wrongTag);
+    CHECK(Access::unboundRows(session.controller()) == std::vector<std::size_t>{depthRow});
+    Access::rebind(session.controller(), table.rows);
+    CHECK_THAT(Access::unboundRows(session.controller()), Catch::Matchers::IsEmpty());
 }
 
 TEST_CASE("Profundum_PresentationRelatedParameters", "[profundum][presentation]") {
@@ -872,7 +857,7 @@ TEST_CASE("Profundum_PresentationSchemaRevision", "[profundum][presentation]") {
     PresentationSession session;
     session.drain();
     const PresentationSchema schema = schemaOf(session);
-    CHECK(schema.schemaRevision == ::Profundum::kPresentationSchemaRevision);
+    CHECK(schema.schemaRevision == ::Profundum::presentationTable().schemaRevision);
     CHECK(schema.schemaGeneration == 1);
 
     const auto schemaDocument = [&session] {

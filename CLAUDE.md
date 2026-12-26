@@ -225,6 +225,16 @@ from 44.1 to 192 kHz** (user rulings B1 to B4, 2026-12-02; `specs/block-rate-aud
   `tools/lint-block-rate-probe-baseline.json` is a ratchet that only shrinks over the host-block reads
   (`getPoint`, `getEvent`, `getEventCount`, `processContext`) still in each plugin's `src/`.
 
+### Every Plugin with the Presentation API Uses the Shared Helper and the Conformance Probe
+
+- The API (Krate Demo; `KRATE_PRESENTATION_API` builds only, never published) is served by `plugins/shared/src/presentation/helper/`
+  (`krate_presentation_helper`). A plugin writes its element table, texts and editor adapter, never machinery of its own.
+- Its tests call `Krate::TestSupport::checkPresentationConformance` (`tests/test_helpers/presentation_conformance_probe.h`).
+- Gated in CI and the commit gate by `tools/lint-plugin-presentation.js` (with `--self-test`), which walks every `plugins/`
+  directory; `tools/lint-plugin-presentation-baseline.json` lists the plugins without the API and only shrinks, so a new
+  plugin has the API from its first push.
+- How to: `specs/krate-demo/contracts/presentation-implementers-guide.md`.
+
 ### krateaudio.com Is Generated and Linted, Never Hand-Assembled
 
 The site (landing pages, manuals, signal-flow pages, root index, sitemap, 404) is built only by `tools/gen-site.js`,

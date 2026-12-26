@@ -15,11 +15,12 @@
 
 #include "presentation_session.h"
 
-#include "controller/presentation_schema.h"  // ViewPlace, ViewKeyKind and ViewType, the vocabularies; never a row
 #include "plugin_ids.h"
+#include "presentation/helper/presentation_element_table.h"  // ViewKey and EnclosingPlace, the vocabulary; never a row
+#include "presentation/helper/presentation_overlays.h"
 #include "presentation/presentation_contract.h"
+#include "test_helpers/presentation_frame_walker.h"
 #include "ui/edit_sub_controller.h"
-#include "ui/presentation_overlays.h"
 
 #include "pluginterfaces/vst/vsttypes.h"
 #include "vstgui/lib/ccolor.h"
@@ -31,6 +32,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -40,71 +42,84 @@ namespace SeraphisTest {
 // The elements, by hand
 // ==============================================================================
 
+// The class of a view that has no tag. The oracle's own tests: with the plugin's, a wrong one would agree with itself.
+[[nodiscard]] bool hasCloudViewClass(const VSTGUI::CView& view);
+[[nodiscard]] bool hasDrawerClass(const VSTGUI::CView& view);
+[[nodiscard]] bool hasZoomMenuClass(const VSTGUI::CView& view);
+[[nodiscard]] bool hasUpdateButtonClass(const VSTGUI::CView& view);
+
 struct OracleElement {
     std::string_view id;
     Presentation::ElementType type;
     std::string_view parent;  // element identifier, "" = none
-    /// Where the view lies. Drawer: the drawer itself and what it holds outside its pages. So every place but Surface
-    /// moves with the drawer.
-    ::Seraphis::ViewPlace place;
-    ::Seraphis::ViewKeyKind kind;
-    std::int32_t tag;  // ControlTag, SessionTag; -1 otherwise
-    ::Seraphis::ViewType viewType;
+    /// A tag or a class, and where the view lies: outside the drawer, on one of its pages, or in it outside its pages.
+    /// The drawer itself lies nowhere.
+    Presentation::ViewKey key;
     int segment;      // tabs: the segment of the strip and the page; -1 otherwise
     bool hasTooltip;  // the view has a tooltip in editor.uidesc, and with it the element `<id>.tooltip`
 };
 
+/// On the surface. Every other element is the drawer or moves with it.
+[[nodiscard]] constexpr bool isOutsideDrawer(const OracleElement& element) {
+    return element.key.inside.outsideContainer;
+}
+/// The page of the drawer that the element lies on, 0 Cloud .. 6; -1 = on none.
+[[nodiscard]] constexpr int drawerPageOf(const OracleElement& element) { return element.key.inside.childOfContainer; }
+/// True for the view of a parameter: its tag is the parameter's ID. A session tag is no parameter's.
+[[nodiscard]] constexpr bool hasParameterTag(const OracleElement& element) {
+    return element.key.controlTag != Presentation::kNoTag &&
+           element.key.controlTag < ::Seraphis::UI::kSessionTagBase;
+}
+
 namespace oracle_detail {
 
 using Presentation::ElementType;
-using ::Seraphis::ViewPlace;
-using ::Seraphis::ViewType;
 
-struct Place {
+/// What the elements of one part of the editor have in common.
+struct Area {
     std::string_view parent;
-    ViewPlace place;
+    Presentation::EnclosingPlace inside;
 };
 
-inline constexpr Place kSurface{.parent = "", .place = ViewPlace::Surface};
-inline constexpr Place kDrawer{.parent = "", .place = ViewPlace::Drawer};
-inline constexpr Place kCloud{.parent = "page.cloud", .place = ViewPlace::Page0};
-inline constexpr Place kMorph{.parent = "page.morph", .place = ViewPlace::Page1};
-inline constexpr Place kBody{.parent = "page.body", .place = ViewPlace::Page2};
-inline constexpr Place kAtmos{.parent = "page.atmos", .place = ViewPlace::Page3};
-inline constexpr Place kAether{.parent = "page.aether", .place = ViewPlace::Page4};
-inline constexpr Place kFx{.parent = "page.fx", .place = ViewPlace::Page5};
-inline constexpr Place kLifeEnv{.parent = "page.life_env", .place = ViewPlace::Page6};
+constexpr Area page(std::string_view parent, int number) {
+    return {.parent = parent, .inside = {.container = hasDrawerClass, .childOfContainer = number}};
+}
 
-constexpr OracleElement parameterView(ElementType type, std::string_view id, const Place& place,
+inline constexpr Area kSurface{.parent = "", .inside = {.container = hasDrawerClass, .outsideContainer = true}};
+inline constexpr Area kDrawerItself{.parent = "", .inside = {}};
+inline constexpr Area kDrawer{.parent = "", .inside = {.container = hasDrawerClass}};
+inline constexpr Area kCloud = page("page.cloud", 0);
+inline constexpr Area kMorph = page("page.morph", 1);
+inline constexpr Area kBody = page("page.body", 2);
+inline constexpr Area kAtmos = page("page.atmos", 3);
+inline constexpr Area kAether = page("page.aether", 4);
+inline constexpr Area kFx = page("page.fx", 5);
+inline constexpr Area kLifeEnv = page("page.life_env", 6);
+
+constexpr OracleElement parameterView(ElementType type, std::string_view id, const Area& area,
                                       Steinberg::Vst::ParamID parameter) {
     return {.id = id,
             .type = type,
-            .parent = place.parent,
-            .place = place.place,
-            .kind = ::Seraphis::ViewKeyKind::ControlTag,
-            .tag = static_cast<std::int32_t>(parameter),
-            .viewType = ViewType::None,
+            .parent = area.parent,
+            .key = {.controlTag = static_cast<std::int32_t>(parameter), .inside = area.inside},
             .segment = -1,
             .hasTooltip = true};
 }
 
-constexpr OracleElement control(std::string_view id, const Place& place, Steinberg::Vst::ParamID parameter) {
-    return parameterView(ElementType::Control, id, place, parameter);
+constexpr OracleElement control(std::string_view id, const Area& area, Steinberg::Vst::ParamID parameter) {
+    return parameterView(ElementType::Control, id, area, parameter);
 }
 
-constexpr OracleElement menu(std::string_view id, const Place& place, Steinberg::Vst::ParamID parameter) {
-    return parameterView(ElementType::Popup, id, place, parameter);
+constexpr OracleElement menu(std::string_view id, const Area& area, Steinberg::Vst::ParamID parameter) {
+    return parameterView(ElementType::Popup, id, area, parameter);
 }
 
-constexpr OracleElement session(ElementType type, std::string_view id, const Place& place, std::int32_t tag,
+constexpr OracleElement session(ElementType type, std::string_view id, const Area& area, std::int32_t tag,
                                 bool hasTooltip) {
     return {.id = id,
             .type = type,
-            .parent = place.parent,
-            .place = place.place,
-            .kind = ::Seraphis::ViewKeyKind::SessionTag,
-            .tag = tag,
-            .viewType = ViewType::None,
+            .parent = area.parent,
+            .key = {.controlTag = tag, .inside = area.inside},
             .segment = -1,
             .hasTooltip = hasTooltip};
 }
@@ -113,23 +128,17 @@ constexpr OracleElement tab(std::string_view id, int segment) {
     return {.id = id,
             .type = ElementType::Tab,
             .parent = "drawer",
-            .place = ViewPlace::Drawer,
-            .kind = ::Seraphis::ViewKeyKind::SessionTag,
-            .tag = ::Seraphis::UI::kTabBarTag,
-            .viewType = ViewType::None,
+            .key = {.controlTag = ::Seraphis::UI::kTabBarTag, .inside = kDrawer.inside},
             .segment = segment,
             .hasTooltip = false};
 }
 
-constexpr OracleElement typed(ElementType type, std::string_view id, const Place& place, ViewType viewType,
-                              bool hasTooltip) {
+constexpr OracleElement typed(ElementType type, std::string_view id, const Area& area,
+                              Presentation::ViewClassTest viewClass, bool hasTooltip) {
     return {.id = id,
             .type = type,
-            .parent = place.parent,
-            .place = place.place,
-            .kind = ::Seraphis::ViewKeyKind::ViewType,
-            .tag = -1,
-            .viewType = viewType,
+            .parent = area.parent,
+            .key = {.inside = area.inside, .viewClass = viewClass},
             .segment = -1,
             .hasTooltip = hasTooltip};
 }
@@ -139,8 +148,8 @@ constexpr OracleElement typed(ElementType type, std::string_view id, const Place
 /// All 128 elements that are not tooltips, in the order of the schema (plan section 3.2): the drawer, the tabs, the
 /// header, the macros, the constellation's views, the drawer's own strip, the seven pages, the update button.
 inline constexpr std::array<OracleElement, 128> kOracleElements{{
-    oracle_detail::typed(Presentation::ElementType::Panel, "drawer", oracle_detail::kDrawer,
-                         ::Seraphis::ViewType::DrawerContainer, false),
+    oracle_detail::typed(Presentation::ElementType::Panel, "drawer", oracle_detail::kDrawerItself,
+                         hasDrawerClass, false),
     oracle_detail::tab("page.cloud", 0),
     oracle_detail::tab("page.morph", 1),
     oracle_detail::tab("page.body", 2),
@@ -149,7 +158,7 @@ inline constexpr std::array<OracleElement, 128> kOracleElements{{
     oracle_detail::tab("page.fx", 5),
     oracle_detail::tab("page.life_env", 6),
     oracle_detail::typed(Presentation::ElementType::Region, "header.zoom", oracle_detail::kSurface,
-                         ::Seraphis::ViewType::ZoomOptionMenu, true),
+                         hasZoomMenuClass, true),
     oracle_detail::control("header.global_master_gain", oracle_detail::kSurface, ::Seraphis::kMasterGainId),
     oracle_detail::menu("header.global_polyphony", oracle_detail::kSurface, ::Seraphis::kPolyphonyId),
     oracle_detail::control("header.global_soft_limit", oracle_detail::kSurface, ::Seraphis::kSoftLimitId),
@@ -165,7 +174,7 @@ inline constexpr std::array<OracleElement, 128> kOracleElements{{
     oracle_detail::control("macros.macro_dissolve", oracle_detail::kSurface, ::Seraphis::kMacroDissolveId),
     oracle_detail::control("macros.macro_entropy", oracle_detail::kSurface, ::Seraphis::kMacroEntropyId),
     oracle_detail::typed(Presentation::ElementType::Region, "cloud_view.constellation", oracle_detail::kSurface,
-                         ::Seraphis::ViewType::CloudView, false),
+                         hasCloudViewClass, false),
     oracle_detail::session(Presentation::ElementType::Region, "cloud_view.edit_mode", oracle_detail::kSurface,
                            ::Seraphis::UI::kModeToggleTag, true),
     oracle_detail::session(Presentation::ElementType::Region, "cloud_view.blend", oracle_detail::kSurface,
@@ -280,7 +289,7 @@ inline constexpr std::array<OracleElement, 128> kOracleElements{{
     oracle_detail::control("life_env.env_stage_two", oracle_detail::kLifeEnv, ::Seraphis::kEnvStage1MsId),
     oracle_detail::control("life_env.env_release", oracle_detail::kLifeEnv, ::Seraphis::kEnvReleaseMsId),
     oracle_detail::typed(Presentation::ElementType::Region, "editor.update_check", oracle_detail::kSurface,
-                         ::Seraphis::ViewType::UpdateCheckButton, false),
+                         hasUpdateButtonClass, false),
 }};
 
 static_assert(std::ranges::count(kOracleElements, Presentation::ElementType::Panel, &OracleElement::type) == 1);
@@ -308,6 +317,10 @@ static_assert(std::ranges::count(kOracleElements, true, &OracleElement::hasToolt
 [[nodiscard]] VSTGUI::CRect expectedShownPart(PresentationSession& session, std::string_view elementId,
                                               WhichEditor which = WhichEditor::First);
 
+/// expectedShownPart(), or nothing when the drawer covers all of it or its page is not the selected one.
+[[nodiscard]] std::optional<VSTGUI::CRect> expectedPartIfShown(PresentationSession& session,
+                                                               std::string_view elementId);
+
 /// The rectangles of the highlight views that are drawn, in design coordinates and child order. One that is in the
 /// frame but hidden is left out.
 [[nodiscard]] std::vector<VSTGUI::CRect> overlayRects(VSTGUI::CFrame* frame);
@@ -315,7 +328,7 @@ static_assert(std::ranges::count(kOracleElements, true, &OracleElement::hasToolt
 /// frame.
 [[nodiscard]] std::size_t overlayCount(VSTGUI::CFrame* frame);
 /// The API tooltip that shows, or nullptr. REQUIREs at most one.
-[[nodiscard]] ::Seraphis::UI::PresentationTooltipView* tooltipView(VSTGUI::CFrame* frame);
+[[nodiscard]] Presentation::PresentationTooltipView* tooltipView(VSTGUI::CFrame* frame);
 /// The preset browsers that are children of the frame, open or hidden.
 [[nodiscard]] std::size_t browserCount(VSTGUI::CFrame* frame);
 
@@ -325,6 +338,10 @@ static_assert(std::ranges::count(kOracleElements, true, &OracleElement::hasToolt
 /// here.
 [[nodiscard]] Presentation::PresentationState readViews(PresentationSession& session,
                                                         WhichEditor which = WhichEditor::First);
+
+/// Each view of the frame with its element, or the reason why it has none, and each element with the way it shows
+/// (FR-032). The shared walker goes through the frame with this oracle's list. For the frame of an open editor.
+[[nodiscard]] Krate::TestSupport::FrameWalk walkLiveEditor(VSTGUI::CFrame& frame);
 
 // ==============================================================================
 // User-side changes: direct calls on the live views, never operating-system input

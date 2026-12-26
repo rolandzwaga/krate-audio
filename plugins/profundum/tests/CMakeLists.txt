@@ -178,8 +178,6 @@ if(KRATE_PRESENTATION_API)
         unit/presentation/presentation_test_access.cpp
         unit/presentation/presentation_oracle.h
         unit/presentation/presentation_oracle.cpp
-        unit/presentation/presentation_conformance_checks.h
-        unit/presentation/presentation_conformance_checks.cpp
         unit/presentation/presentation_menus_test.cpp
         unit/presentation/presentation_schema_test.cpp
         unit/presentation/presentation_errors_test.cpp
@@ -190,6 +188,8 @@ if(KRATE_PRESENTATION_API)
         unit/presentation/presentation_state_test.cpp
         unit/presentation/presentation_lifecycle_test.cpp
         unit/presentation/presentation_threads_test.cpp
+        unit/presentation/presentation_two_editors_test.cpp
+        unit/presentation/presentation_conformance_test.cpp
     )
     target_link_libraries(profundum_tests PRIVATE nlohmann_json::nlohmann_json)
     target_compile_definitions(profundum_tests PRIVATE

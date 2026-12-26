@@ -1,13 +1,12 @@
 // Krate Demo Phase 11: errors and bounds of the Presentation API (SC-005, SC-032; FR-029, FR-032 to FR-034, FR-053).
 //
-// The common half of both cases is in the conformance checks, which name no Profundum element. This file adds the
-// spec's rows with Profundum's own elements, and the internal names that no document may hold.
+// The common half of both cases is in the conformance probe (presentation_conformance_test.cpp), which names no
+// Profundum element. This file adds the spec's rows with Profundum's own elements, and the internal names that no
+// document may hold.
 //
 // Requests are JSON documents: a request that breaks a bound cannot be built, or its answer decoded, with the typed
 // helpers (the answer to a malformed mutating request carries no operation identifier).
 
-#include "presentation_conformance_checks.h"
-#include "presentation_oracle.h"
 #include "presentation_session.h"
 
 #include "presentation/presentation_contract.h"
@@ -64,22 +63,6 @@ constexpr std::string_view kHiddenTooltip = "core_spectrum.core_depth.tooltip";
 
 constexpr std::string_view kUnknownElement = "page.missing";
 constexpr std::string_view kMalformedElement = "Page.Main";
-
-/// The hooks of a session. Opening an open editor and closing a closed one do nothing.
-[[nodiscard]] ConformanceHooks hooksOf(PresentationSession& session) {
-    return {.openEditor =
-                [&session] {
-                    if (session.editor() == nullptr) {
-                        REQUIRE(session.openEditor());
-                    }
-                },
-            .closeEditor = [&session] { session.closeEditor(); },
-            .drain = [&session] { session.drain(); },
-            .transport = [&session] { return session.transport(); },
-            .readViews = [&session] { return readViews(session); },
-            .takeEvents = [&session] { return session.takeEvents(); },
-            .forbiddenText = {}};
-}
 
 // ---- Request documents ----
 
@@ -415,11 +398,6 @@ void checkHoldsNone(const std::string& document, const std::vector<std::string>&
 }  // namespace
 
 TEST_CASE("Profundum_PresentationErrors", "[profundum][presentation]") {
-    {
-        PresentationSession session;
-        checkErrors(hooksOf(session));
-    }
-
     PresentationSession session;
     session.drain();
     const json fresh = stateDocument(session);
@@ -438,16 +416,15 @@ TEST_CASE("Profundum_PresentationErrors", "[profundum][presentation]") {
 
 TEST_CASE("Profundum_PresentationBounds", "[profundum][presentation]") {
     PresentationSession session;
-    ConformanceHooks hooks = hooksOf(session);
-    hooks.forbiddenText = forbiddenNames();
-    hooks.forbiddenOutsideSchema.assign(kTagsThatAreTitles.begin(), kTagsThatAreTitles.end());
-    checkBounds(hooks);
+    session.drain();
+    std::vector<std::string> all = forbiddenNames();
+
+    // The conformance probe searches the schema and the records too, but not for the tag numbers.
+    constexpr std::string_view kGetSchema = Presentation::toWireName(PresentationOperation::GetPresentationSchema);
+    checkHoldsNone(session.call(kGetSchema, json::object()).dump(), all);
 
     // The names that a schema may hold, in the documents that hold no label: the other responses and every event.
-    std::vector<std::string> all = hooks.forbiddenText;
     all.insert(all.end(), kTagsThatAreTitles.begin(), kTagsThatAreTitles.end());
-    hooks.openEditor();
-    session.drain();
     checkHoldsNone(stateDocument(session).dump(), all);
     for (const PresentationOperation operation :
          {PresentationOperation::GetPresentationCapabilities, PresentationOperation::GetLifecycleStatus}) {
@@ -466,6 +443,11 @@ TEST_CASE("Profundum_PresentationBounds", "[profundum][presentation]") {
         const json response = session.call(kPerform, request);
         CHECK(response.contains("error"));
         checkHoldsNone(response.dump(), all);
+        if (response.contains("operationId")) {  // not in the answer to a malformed request
+            const json operation = with(json::object(), "operationId", response.at("operationId"));
+            checkHoldsNone(session.call(kGetOperation, operation).dump(), all);
+            checkHoldsNone(session.call(kCancel, operation).dump(), all);
+        }
     }
     session.drain();  // sends the terminal events of the refused requests
     const std::vector<std::string> events = session.eventDocuments();

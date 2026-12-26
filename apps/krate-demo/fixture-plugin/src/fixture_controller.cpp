@@ -49,6 +49,7 @@ namespace {
 // The semantic ids of the uidesc's custom views (resources/editor.uidesc, FR-004) and the page host.
 constexpr std::string_view kControlsTabId = "main.controls_tab";
 constexpr std::string_view kAboutTabId = "main.about_tab";
+constexpr std::string_view kHeaderSectionId = "main.header_section";
 constexpr std::string_view kPagesId = "fixture.pages";
 constexpr std::string_view kModePopupId = "controls.mode_popup";
 constexpr std::string_view kGainControlId = "controls.gain_control";
@@ -95,12 +96,25 @@ std::vector<std::string> modePopupOptions() {
 
 // A tab button or a popup trigger: a plugin-drawn box with its label. A left click runs onClick after the event, so a
 // click that adds or removes a frame overlay never changes the frame's children inside the frame's own dispatch
-// (VSTGUI's own pattern, coptionmenu.cpp:433-436); without an event in progress it runs at once.
-class FixtureButtonView final : public VSTGUI::CView {
+// (VSTGUI's own pattern, coptionmenu.cpp:433-436); without an event in progress it runs at once. A control without a tag
+// and without a value of its own: valueChanged() is the click, and the mouse handler calls it.
+class FixtureButtonView final : public VSTGUI::CControl {
 public:
     FixtureButtonView(std::string label, bool active, std::function<void()> onClick)
-        : CView(VSTGUI::CRect(0.0, 0.0, 0.0, 0.0)), label_(std::move(label)), onClick_(std::move(onClick)),
-          active_(active) {}
+        : CControl(VSTGUI::CRect(0.0, 0.0, 0.0, 0.0), nullptr, -1), label_(std::move(label)),
+          onClick_(std::move(onClick)), active_(active) {
+        CControl::setDefaultValue(CControl::getValue());   // so that VSTGUI's Ctrl+click never counts as a click
+    }
+
+    void valueChanged() override {
+        if (!onClick_)
+            return;
+        VSTGUI::CFrame* frame = getFrame();
+        if (frame == nullptr || !frame->doAfterEventProcessing(onClick_))
+            onClick_();
+    }
+
+    CLASS_METHODS_NOCOPY(FixtureButtonView, CControl)
 
     void setActive(bool active) {
         if (active == active_)
@@ -126,9 +140,7 @@ private:
     VSTGUI::CMouseEventResult onMouseDown(VSTGUI::CPoint& /*where*/, const VSTGUI::CButtonState& buttons) override {
         if (!buttons.isLeftButton() || !onClick_)
             return VSTGUI::kMouseEventNotHandled;
-        VSTGUI::CFrame* frame = getFrame();
-        if (frame == nullptr || !frame->doAfterEventProcessing(onClick_))
-            onClick_();
+        valueChanged();
         return VSTGUI::kMouseDownEventHandledButDontNeedMovedOrUpEvents;
     }
 
@@ -424,6 +436,8 @@ VSTGUI::CView* FixtureController::createCustomView(VSTGUI::UTF8StringPtr name,
     if (id == kControlsTabId || id == kAboutTabId) {
         view = new FixtureButtonView(id == kControlsTabId ? "Controls" : "About", id == kControlsTabId,
                                      [this, tab = std::string(id)] { selectTab(tab); });
+    } else if (id == kHeaderSectionId) {
+        view = new VSTGUI::CView(VSTGUI::CRect(0.0, 0.0, 0.0, 0.0));   // draws nothing: only a highlight's target
     } else if (id == kPagesId) {
         auto* pages = new FixturePageHost([this] { setPanelExpanded(!readViews().panelExpanded); });
         views_[std::string(kTonePanelId)] = pages->tonePanel();
@@ -436,6 +450,7 @@ VSTGUI::CView* FixtureController::createCustomView(VSTGUI::UTF8StringPtr name,
         view = new VSTGUI::CSlider(VSTGUI::CRect(0.0, 0.0, 0.0, 0.0), nullptr, -1, 0, 0, nullptr, nullptr);
         // controls.gain_control.tooltip has no uidesc view: it is the FixtureTooltipView overlay bound to this control.
         views_[std::string(kGainTooltipId)] = view;
+        view->setTooltipText(kGainTooltipText);   // the control holds the element's text (specs/krate-demo-phase17 FR-032)
     } else if (id == kModePopupId) {
         view = new FixtureButtonView("Mode", false, [this] {
             if (modePopup_ != nullptr)
@@ -574,7 +589,7 @@ bool FixtureController::viewsExist() const noexcept {
 }
 
 // FR-035: leaving the controls page closes its popup and hides its tooltip, and leaving either page clears its
-// highlights, so the views never show anything of a hidden element. The two tabs stay visible.
+// highlights, so the views never show anything of a hidden element. The two tabs and the section stay visible.
 void FixtureController::selectTab(std::string_view tabId) noexcept {
     uiCheck_.checkMutation("FixtureController::selectTab");
     auto* host = dynamic_cast<FixturePageHost*>(viewOf(kPagesId));
@@ -587,7 +602,7 @@ void FixtureController::selectTab(std::string_view tabId) noexcept {
     }
     std::vector<std::string> hidden;
     for (const auto& entry : highlights_) {
-        if (entry.first == kControlsTabId || entry.first == kAboutTabId)
+        if (entry.first == kControlsTabId || entry.first == kAboutTabId || entry.first == kHeaderSectionId)
             continue;
         const bool onAboutPage = entry.first == kScrollAreaId || entry.first == kNotesRegionId;
         if (onAboutPage == controls)

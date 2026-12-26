@@ -48,6 +48,8 @@ constexpr std::string_view kAboutTab = "main.about_tab";
 constexpr std::string_view kModePopup = "controls.mode_popup";
 constexpr std::string_view kGainControl = "controls.gain_control";
 constexpr std::string_view kGainTooltip = "controls.gain_control.tooltip";
+// The section of specs/krate-demo-phase17 FR-056. It offers neither expand nor collapse.
+constexpr std::string_view kHeaderSection = "main.header_section";
 // A well-formed identifier the fixture's schema does not declare.
 constexpr std::string_view kUnknownElement = "controls.no_such_element";
 // presentation-api.md "Highlighting": highlight without a style, and highlighted = true, use demo_focus.
@@ -394,13 +396,13 @@ TEST_CASE("KrateDemoFixture_CompleteState", "[krate-demo][fixture][state]") {
         REQUIRE(state.selected.has_value() == (definition.type == ElementType::Tab));
         REQUIRE(state.open.has_value() == (definition.type == ElementType::Popup));
         REQUIRE(state.tooltipVisible.has_value() == (definition.type == ElementType::Tooltip));
-        REQUIRE(state.expanded.has_value() == (definition.type == ElementType::Panel));   // the fixture has no section
+        REQUIRE(state.expanded.has_value() == (definition.type == ElementType::Panel));   // the fixture's section has none
         REQUIRE(state.scrollFraction.has_value() == (definition.type == ElementType::ScrollContainer));
         REQUIRE_FALSE(state.highlighted.has_value());     // nothing highlighted in the default state
     }
 
-    // The five FR-004 elements are all there.
-    for (const std::string_view id : {kControlsTab, kAboutTab, kModePopup, kGainControl, kGainTooltip})
+    // The five FR-004 elements and the section are all there.
+    for (const std::string_view id : {kControlsTab, kAboutTab, kModePopup, kGainControl, kGainTooltip, kHeaderSection})
         static_cast<void>(stateOf(report, id));
     requireVisibilityFollowsTabs(session, document, report);
 
@@ -429,6 +431,12 @@ TEST_CASE("KrateDemoFixture_SetStateAllOrNothing", "[krate-demo][fixture][state]
     unknownElement.changes = {change(kAboutTab, StateProperty::Selected, true),
                               change(kUnknownElement, StateProperty::Highlighted, true)};
     requireRejectedWhole(session, unknownElement, 1, ErrorCode::UnknownElement);
+
+    // expanded is a property of a section, but the fixture's offers no expand (specs/krate-demo-phase17 FR-056).
+    StateChangeRequest expandSection;
+    expandSection.changes = {change(kModePopup, StateProperty::Open, true),
+                             change(kHeaderSection, StateProperty::Expanded, true)};
+    requireRejectedWhole(session, expandSection, 1, ErrorCode::UnsupportedAction);
 
     // Still the default: none of the valid changes above was applied.
     requireDefaults(session);
@@ -614,6 +622,26 @@ TEST_CASE("KrateDemoFixture_VisibilityAndTabSwitch", "[krate-demo][fixture][stat
     REQUIRE(stateOf(report, kModePopup).open == std::optional<bool>{false});
     REQUIRE(stateOf(report, kGainTooltip).tooltipVisible == std::optional<bool>{false});
     requireVisibilityFollowsTabs(session, schema(session), report);
+
+    ds7.requireClean();
+}
+
+// specs/krate-demo-phase17 FR-056: the section is on no page, so a tab switch hides nothing of it.
+TEST_CASE("KrateDemoFixture_SectionHighlightSurvivesTabSwitch", "[krate-demo][fixture][state]") {
+    constexpr std::string_view kSection = "main.header_section";
+    FixtureDs7DeltaGuard ds7;
+    FixtureSession session;
+    session.openEditor();
+    negotiate(session);
+
+    performCompleted(session, action(kSection, ActionType::Highlight));
+    REQUIRE(isHighlightedInViews(session, kSection));
+    for (const std::string_view tab : {kAboutTab, kControlsTab}) {
+        INFO("selected " << tab);
+        performCompleted(session, action(tab, ActionType::Select));
+        REQUIRE(isHighlightedInViews(session, kSection));
+        requireStateEqualsViews(session);
+    }
 
     ds7.requireClean();
 }

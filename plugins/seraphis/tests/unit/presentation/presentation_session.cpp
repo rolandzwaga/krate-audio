@@ -270,7 +270,7 @@ PresentationSession::Impl::Impl(const PresentationSessionOptions& sessionOptions
       options(sessionOptions),
       controller(Steinberg::owned(new ::Seraphis::Controller())) {
     // Before initialize, which starts the service.
-    ::Seraphis::PresentationTestSeams& seams = ::Seraphis::PresentationTestAccess::seams(*controller);
+    Presentation::PresentationTestSeams& seams = Presentation::PresentationTestAccess::seams(*controller);
     seams.clock = [this] {
         const std::scoped_lock lock(clockLock);
         return fixedNow.value_or(std::chrono::steady_clock::now());
@@ -383,11 +383,20 @@ bool PresentationSession::openSecondEditor() {
 void PresentationSession::closeEditor(WhichEditor which) { impl_->slot(which).close(); }
 
 void PresentationSession::drain() {
-    using Access = ::Seraphis::PresentationTestAccess;
+    using Access = Presentation::PresentationTestAccess;
     REQUIRE(Access::servedEditor(controller()) != nullptr);  // without one no tick comes
     const std::uint64_t before = Access::tickCount(controller());
     const bool ticked = pumpUntil([this, before] { return Access::tickCount(controller()) > before; });
     REQUIRE(ticked);
+}
+
+void PresentationSession::tickNow() const {
+    const std::uint64_t before = Presentation::PresentationTestAccess::tickCount(controller());
+    dispatchWaitingMessages();
+    if (Presentation::PresentationTestAccess::tickCount(controller()) == before) {
+        Presentation::PresentationTestAccess::fireTimer(controller());
+    }
+    REQUIRE(Presentation::PresentationTestAccess::tickCount(controller()) > before);
 }
 
 void PresentationSession::setZoom(int percent) {

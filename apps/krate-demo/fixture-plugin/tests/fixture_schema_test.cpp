@@ -1,8 +1,9 @@
 // Krate Demo fixture tests: the fixture's presentation schema (specs/krate-demo-phase3 tasks.md T063; plan §7.1 rows
-// KrateDemoFixture_GatedSchemaHasEightElements, _SchemaStableWithAndWithoutEditor, _SchemaValidatesAgainstHelpers;
+// KrateDemoFixture_GatedSchemaHasNineElements, _SchemaStableWithAndWithoutEditor, _SchemaValidatesAgainstHelpers;
 // FR-005, FR-039, FR-103, SC-020; the panel and the scroll container: specs/krate-demo-phase12 plan §3.15, FR-058,
-// FR-060). Every case reads the schema through FixtureSession's typed calls and applies no view
-// mutation, so each holds FixtureDs7DeltaGuard in Ds7Mode::ViolationsOnly (plan §7.1 column DS7 = 0).
+// FR-060; the section: specs/krate-demo-phase17 FR-056, SC-033). Every case reads the schema through FixtureSession's
+// typed calls and applies no view mutation, so each holds FixtureDs7DeltaGuard in Ds7Mode::ViolationsOnly (plan §7.1
+// column DS7 = 0).
 
 #include "fixture_test_optional.h"
 #include "fixture_test_support.h"
@@ -29,14 +30,16 @@ using Presentation::ElementDefinition;
 using Presentation::ElementType;
 using Presentation::PresentationSchema;
 
-// The five elements of phase 3 FR-004, in FR-004's order, then the three of phase 12 plan §3.15.
-constexpr std::array<std::string_view, 8> kFixtureElementIds{
+// The five elements of phase 3 FR-004, in FR-004's order, then the three of phase 12 plan §3.15, then
+// the section of phase 17 FR-056.
+constexpr std::array<std::string_view, 9> kFixtureElementIds{
     "main.controls_tab", "main.about_tab", "controls.mode_popup", "controls.gain_control",
-    "controls.gain_control.tooltip", "controls.tone_panel", "about.scroll_area", "about.notes_region"};
+    "controls.gain_control.tooltip", "controls.tone_panel", "about.scroll_area", "about.notes_region",
+    "main.header_section"};
 
 // One element: its type and, in add. §4.3 order, exactly the actions it offers. A phase 3 element offers its type's row
 // of presentation-api.md:198-207 minus scroll_to (FR-005; plan §7.1 row SchemaValidatesAgainstHelpers, binding); the
-// others offer what phase 12 plan §3.15 lists.
+// others offer what phase 12 plan §3.15 and phase 17 FR-056 list.
 struct ExpectedElement {
     std::string_view elementId;
     ElementType type;
@@ -59,6 +62,7 @@ std::vector<ExpectedElement> expectedElements() {
         {.elementId = "about.notes_region",
          .type = ElementType::Region,
          .actions = {ActionType::Highlight, ActionType::ClearHighlight, ActionType::ScrollTo}},
+        {.elementId = "main.header_section", .type = ElementType::Section, .actions = {ActionType::Highlight, ActionType::ClearHighlight}},
     };
 }
 
@@ -152,10 +156,10 @@ void requireSameSchema(const PresentationSchema& a, const PresentationSchema& b)
 
 } // namespace
 
-// FR-103, SC-020: the gated KrateDemoFixture (no KRATE_DEMO_FIXTURE_PROBE_POPUPS) declares exactly the eight elements
+// FR-103, SC-020: the gated KrateDemoFixture (no KRATE_DEMO_FIXTURE_PROBE_POPUPS) declares exactly the nine elements
 // and no probe. element. Phase 12 FR-058: its plugin id and its related parameter are the sidecar's; FR-060: the panel
-// and the scroll container sit where plan §3.15 puts them.
-TEST_CASE("KrateDemoFixture_GatedSchemaHasEightElements", "[krate-demo][fixture][schema]") {
+// and the scroll container sit where plan §3.15 puts them. Phase 17 FR-056: the section is top level, without a default.
+TEST_CASE("KrateDemoFixture_GatedSchemaHasNineElements", "[krate-demo][fixture][schema]") {
     FixtureDs7DeltaGuard guard(Ds7Mode::ViolationsOnly);   // reads the schema only
     FixtureSession session;
     requireNegotiated(session);
@@ -183,6 +187,11 @@ TEST_CASE("KrateDemoFixture_GatedSchemaHasEightElements", "[krate-demo][fixture]
         if (element->defaultState.has_value())
             CHECK(element->defaultState->expanded == row.expanded);
     }
+    const ElementDefinition* header = findElement(schema, "main.header_section");
+    REQUIRE(header != nullptr);
+    CHECK(header->label == "Header");
+    CHECK_FALSE(header->parent.has_value());
+    CHECK_FALSE(header->defaultState.has_value());
 
     guard.requireClean();
 }
@@ -213,7 +222,7 @@ TEST_CASE("KrateDemoFixture_SchemaStableWithAndWithoutEditor", "[krate-demo][fix
     guard.requireClean();
 }
 
-// FR-005: the Presentation_* helpers accept the schema and the capabilities; schemaRevision 2 (phase 12 FR-060); the
+// FR-005: the Presentation_* helpers accept the schema and the capabilities; schemaRevision 3 (phase 17 FR-056); the
 // capability set and each element's actions list, in add. §4.3 order, are the expected ones. The helpers check
 // only a subset (isActionAllowedForType), so the equality is what catches a dropped action.
 TEST_CASE("KrateDemoFixture_SchemaValidatesAgainstHelpers", "[krate-demo][fixture][schema]") {
@@ -237,7 +246,7 @@ TEST_CASE("KrateDemoFixture_SchemaValidatesAgainstHelpers", "[krate-demo][fixtur
         REQUIRE_FALSE(failure.has_value());
     }
 
-    CHECK(schema.schemaRevision == 2);   // phase 12 FR-060
+    CHECK(schema.schemaRevision == 3);   // phase 17 FR-056
     CHECK(schema.capabilities == expectedCapabilities());
     CHECK(capabilities.capabilities == expectedCapabilities());
 

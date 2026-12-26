@@ -11,6 +11,7 @@
 #include "ui/adsr_display.h"
 #include "ui/editor_zoom.h"
 #include "ui/preset_browser_view.h"
+#include "ui/update_banner_view.h"
 
 #include "vstgui/lib/cbitmap.h"
 #include "vstgui/lib/cdatabrowser.h"
@@ -35,12 +36,14 @@
 #include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <deque>
 #include <fstream>
 #include <iterator>
 #include <map>
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <typeinfo>
 #include <utility>
 #include <vector>
@@ -52,8 +55,6 @@ namespace ProfundumPluginTest {
 namespace {
 
 using Presentation::ElementType;
-using ::Profundum::ViewClass;
-using ::Profundum::ViewKeyKind;
 
 constexpr std::int32_t kSessionTagBase = 9000;      // from here on a tag is a session tag, not a parameter
 constexpr double kRectTolerance = 0.01;             // design units
@@ -155,35 +156,19 @@ void walk(const VSTGUI::CViewContainer& container, const VSTGUI::CPoint& origin,
 // Which view is which element
 // ==============================================================================
 
-[[nodiscard]] bool hasClass(const VSTGUI::CView* view, ViewClass viewClass) {
-    switch (viewClass) {
-        case ViewClass::Container: return view->asViewContainer() != nullptr;
-        case ViewClass::SegmentButton: return dynamic_cast<const VSTGUI::CSegmentButton*>(view) != nullptr;
-        case ViewClass::OptionMenu: return dynamic_cast<const VSTGUI::COptionMenu*>(view) != nullptr;
-        case ViewClass::TextButton: return dynamic_cast<const VSTGUI::CTextButton*>(view) != nullptr;
-        case ViewClass::TextEdit: return dynamic_cast<const VSTGUI::CTextEdit*>(view) != nullptr;
-        case ViewClass::TextLabel:
-            return dynamic_cast<const VSTGUI::CTextLabel*>(view) != nullptr &&
-                   dynamic_cast<const VSTGUI::CTextEdit*>(view) == nullptr;
-        case ViewClass::CustomView: return true;  // its custom-view-name says which one it is
-        default: return false;                    // no list of the oracle uses another class
-    }
-}
-
 [[nodiscard]] bool matches(const LiveView& live, const OracleElement& element) {
-    if (live.anchor != element.anchor || !hasClass(live.view, element.viewClass)) {
+    const Presentation::ViewKey& key = element.key;
+    if (live.anchor != key.inside.label || (key.viewClass != nullptr && !key.viewClass(*live.view))) {
         return false;
     }
-    switch (element.kind) {
-        case ViewKeyKind::ControlTag:
-        case ViewKeyKind::SessionTag: {
-            const auto* control = dynamic_cast<const VSTGUI::CControl*>(live.view);
-            return control != nullptr && control->getTag() == element.tag;
-        }
-        case ViewKeyKind::CustomView: return live.customName == element.name;
-        case ViewKeyKind::Label: return !element.name.empty() && live.label == element.name;
+    if (key.controlTag != Presentation::kNoTag) {
+        const auto* control = dynamic_cast<const VSTGUI::CControl*>(live.view);
+        return control != nullptr && control->getTag() == key.controlTag;
     }
-    return false;
+    if (!key.customViewName.empty()) {
+        return live.customName == key.customViewName;
+    }
+    return !key.label.empty() && live.label == key.label;
 }
 
 /// The one live view of a list entry.
@@ -242,7 +227,8 @@ void walk(const VSTGUI::CViewContainer& container, const VSTGUI::CPoint& origin,
     }
     INFO("the section of parameter " << parameter << " below " << anchor);
     const auto found = std::ranges::find_if(
-        kOracleSections, [&anchor](const OracleElement& section) { return !anchor.empty() && section.name == anchor; });
+        kOracleSections,
+        [&anchor](const OracleElement& section) { return !anchor.empty() && section.key.label == anchor; });
     REQUIRE(found != kOracleSections.end());
     return found->id;
 }
@@ -340,9 +326,9 @@ struct LiveElement {
     element.id = std::string(section.id);
     element.type = ElementType::Section;
     element.parent = section.parent;
-    if (section.name.empty()) {
+    if (section.key.label.empty()) {
         element.rect = unionOfChildren(leaves, section.id);
-        element.shown = theLabelled(views, section.anchor).shown;
+        element.shown = theLabelled(views, section.key.inside.label).shown;
     } else {
         const LiveView& container = theView(views, section);
         element.view = container.view;
@@ -421,7 +407,7 @@ template <class T>
 [[nodiscard]] std::set<const LiveElement*> highlightedElements(const VSTGUI::CFrame* frame,
                                                                const std::vector<LiveElement>& elements) {
     std::set<const LiveElement*> owners;
-    for (const auto* highlight : childrenOfFrame<::Profundum::UI::PresentationHighlightView>(frame)) {
+    for (const auto* highlight : childrenOfFrame<Presentation::PresentationHighlightView>(frame)) {
         if (!highlight->isVisible()) {
             continue;
         }
@@ -454,7 +440,7 @@ void appendWithoutSpaces(std::string& out, const std::string& text) {
 /// The element whose tooltip shows: its view has the same tooltip text (wrapping changes white space only); of several
 /// with that text, the one the box lies at, a shown one before a hidden one.
 [[nodiscard]] const LiveElement* tooltipOwner(VSTGUI::CFrame* frame, const std::vector<LiveElement>& elements) {
-    const ::Profundum::UI::PresentationTooltipView* tooltip = tooltipView(frame);
+    const Presentation::PresentationTooltipView* tooltip = tooltipView(frame);
     if (tooltip == nullptr) {
         return nullptr;
     }
@@ -552,7 +538,95 @@ void pressKey(VSTGUI::CDataBrowser& list, VSTGUI::VirtualKey key) {
     REQUIRE(consumed);
 }
 
+// ==============================================================================
+// The walker's list
+// ==============================================================================
+
+using Krate::TestSupport::FrameListEntry;
+using Krate::TestSupport::FrameWalk;
+using Krate::TestSupport::ShownAs;
+
+/// A control or the PRESETS button. FR-013 names it from its live view, so it has no row in the hand-written lists.
+struct NamedLeaf {
+    std::string_view parent;
+    std::vector<std::int32_t> parameters;  // empty = the control's tag
+};
+
+[[nodiscard]] bool hasOwnRow(std::string_view id) {
+    const auto isIt = [id](const OracleElement& row) { return row.id == id; };
+    return std::ranges::any_of(kOracleRegions, isIt) || std::ranges::any_of(kOracleMenus, isIt);
+}
+
+/// The envelope display draws and edits seven parameters; every other view has the one of its tag (empty).
+[[nodiscard]] std::vector<std::int32_t> parametersOf(const VSTGUI::CView* view) {
+    if (dynamic_cast<const Krate::Plugins::ADSRDisplay*>(view) == nullptr) {
+        return {};
+    }
+    return {::Profundum::kAmpAttackId,       ::Profundum::kAmpDecayId,      ::Profundum::kAmpSustainId,
+            ::Profundum::kAmpReleaseId,      ::Profundum::kAmpAttackCurveId, ::Profundum::kAmpDecayCurveId,
+            ::Profundum::kAmpReleaseCurveId};
+}
+
+/// The views of the template that are no element. Each is there exactly once in every editor.
+void appendReasons(std::vector<FrameListEntry>& list) {
+    list.push_back({.reason = "the version label: nothing to operate",
+                    .isItsView = [](const VSTGUI::CView& view) {
+                        return dynamic_cast<const Krate::Plugins::VersionLabel*>(&view) != nullptr;
+                    }});
+    list.push_back({.reason = "the update banner: it shows only when there is a newer version",
+                    .isItsView = [](const VSTGUI::CView& view) {
+                        return dynamic_cast<const Krate::Plugins::UpdateBannerView*>(&view) != nullptr;
+                    }});
+    list.push_back({.reason = "the Held at A label: hidden until the anchor lock dims its section",
+                    .isItsView = [](const VSTGUI::CView& view) {
+                        return stringAttribute(&view, VSTGUI::UIViewCreator::ViewCreator::labelAttrID) == "held-at-a";
+                    }});
+}
+
+/// The frame's children above the template come and go, so each one that is there gets an entry of its own. A child of
+/// another kind gets none, and the walker reports it.
+void appendOverlayEntries(const VSTGUI::CFrame& frame, std::vector<FrameListEntry>& list) {
+    const std::uint32_t count = frame.getNbViews();
+    for (std::uint32_t i = 1; i < count; ++i) {  // 0 is the root of the template
+        const VSTGUI::CView* const child = frame.getView(i);
+        std::string_view reason;
+        if (dynamic_cast<const Presentation::PresentationHighlightView*>(child) != nullptr) {
+            reason = "a highlight of the Presentation API";
+        } else if (dynamic_cast<const Presentation::PresentationTooltipView*>(child) != nullptr) {
+            reason = "a tooltip of the Presentation API";
+        } else if (dynamic_cast<const Krate::Plugins::PresetBrowserView*>(child) != nullptr) {
+            reason = "the preset browser: its button is the element";
+        } else if (child != nullptr && child == frame.getModalView()) {
+            reason = "the list of an open menu: the menu is the element";
+        } else {
+            continue;
+        }
+        list.push_back({.reason = reason,
+                        .isItsView = [child](const VSTGUI::CView& view) { return &view == child; },
+                        .skipBelow = true});
+    }
+}
+
 }  // namespace
+
+// ==============================================================================
+// Class tests
+// ==============================================================================
+
+bool hasContainerClass(const VSTGUI::CView& view) { return view.asViewContainer() != nullptr; }
+bool hasSegmentButtonClass(const VSTGUI::CView& view) {
+    return dynamic_cast<const VSTGUI::CSegmentButton*>(&view) != nullptr;
+}
+bool hasOptionMenuClass(const VSTGUI::CView& view) {
+    return dynamic_cast<const VSTGUI::COptionMenu*>(&view) != nullptr;
+}
+bool hasTextButtonClass(const VSTGUI::CView& view) {
+    return dynamic_cast<const VSTGUI::CTextButton*>(&view) != nullptr;
+}
+bool hasTextEditClass(const VSTGUI::CView& view) { return dynamic_cast<const VSTGUI::CTextEdit*>(&view) != nullptr; }
+bool hasTextLabelClass(const VSTGUI::CView& view) {
+    return dynamic_cast<const VSTGUI::CTextLabel*>(&view) != nullptr && !hasTextEditClass(view);
+}
 
 // ==============================================================================
 // Reading the live editor
@@ -566,21 +640,26 @@ VSTGUI::CRect expectedRect(PresentationSession& session, std::string_view elemen
     return theElement(session, elementId).rect;
 }
 
+std::optional<VSTGUI::CRect> expectedRectIfShown(PresentationSession& session, std::string_view elementId) {
+    const LiveElement element = theElement(session, elementId);
+    return element.shown ? std::optional(element.rect) : std::nullopt;
+}
+
 std::vector<VSTGUI::CRect> overlayRects(VSTGUI::CFrame* frame) {
     std::vector<VSTGUI::CRect> rects;
-    for (const auto* highlight : childrenOfFrame<::Profundum::UI::PresentationHighlightView>(frame)) {
+    for (const auto* highlight : childrenOfFrame<Presentation::PresentationHighlightView>(frame)) {
         rects.push_back(highlight->getViewSize());
     }
     return rects;
 }
 
 std::size_t overlayCount(VSTGUI::CFrame* frame) {
-    return childrenOfFrame<::Profundum::UI::PresentationHighlightView>(frame).size() +
-           childrenOfFrame<::Profundum::UI::PresentationTooltipView>(frame).size();
+    return childrenOfFrame<Presentation::PresentationHighlightView>(frame).size() +
+           childrenOfFrame<Presentation::PresentationTooltipView>(frame).size();
 }
 
-::Profundum::UI::PresentationTooltipView* tooltipView(VSTGUI::CFrame* frame) {
-    const auto tooltips = childrenOfFrame<::Profundum::UI::PresentationTooltipView>(frame);
+Presentation::PresentationTooltipView* tooltipView(VSTGUI::CFrame* frame) {
+    const auto tooltips = childrenOfFrame<Presentation::PresentationTooltipView>(frame);
     REQUIRE(tooltips.size() <= 1);
     return tooltips.empty() || !tooltips.front()->isVisible() ? nullptr : tooltips.front();
 }
@@ -626,6 +705,74 @@ Presentation::PresentationState readViews(PresentationSession& session) {
     std::ranges::move(tooltips, std::back_inserter(state.elements));
     REQUIRE(state.elements.size() == 275);
     return state;
+}
+
+FrameWalk walkLiveEditor(VSTGUI::CFrame& frame) {
+    const std::vector<LiveView> views = liveViews(&frame);
+    std::map<const VSTGUI::CView*, const LiveView*> liveOf;
+    std::map<const VSTGUI::CView*, std::string> leafIdOf;
+    std::map<std::string, NamedLeaf> leaves;  // two views with one identifier share an entry: the walker reports them
+    for (const LiveView& live : views) {
+        liveOf.emplace(live.view, &live);
+        const std::optional<LiveElement> leaf = leafElement(live);
+        if (leaf.has_value() && !hasOwnRow(leaf->id)) {
+            leafIdOf.emplace(live.view, leaf->id);
+            leaves.try_emplace(leaf->id, NamedLeaf{.parent = leaf->parent, .parameters = parametersOf(live.view)});
+        }
+    }
+    const auto viewOfOwnRow = [&liveOf](const OracleElement& row) {
+        return [&liveOf, &row](const VSTGUI::CView& view) {
+            const auto live = liveOf.find(&view);
+            return live != liveOf.end() && matches(*live->second, row);
+        };
+    };
+
+    std::vector<FrameListEntry> list;
+    std::deque<std::string> tooltipIds;  // the entries point into it
+    const auto addTooltipOf = [&list, &tooltipIds](std::string_view id) {
+        const std::string& tooltipId = tooltipIds.emplace_back(std::string(id) + ".tooltip");
+        list.push_back({.elementId = tooltipId, .parent = id, .shownAs = ShownAs::ParentTooltip});
+    };
+    for (const OracleTab& tab : kTabs) {
+        list.push_back({.elementId = tab.id,
+                        .parent = tab.parent,
+                        .isItsView = viewOfOwnRow(theRegion(tab.strip)),
+                        .shownAs = ShownAs::StripSegment,
+                        .segment = static_cast<int>(tab.segment)});
+    }
+    for (const OracleElement& section : kOracleSections) {
+        if (section.key.label.empty()) {
+            list.push_back({.elementId = section.id, .parent = section.parent, .shownAs = ShownAs::Composite});
+        } else {
+            list.push_back({.elementId = section.id, .parent = section.parent, .isItsView = viewOfOwnRow(section)});
+        }
+    }
+    const auto addOwnRow = [&](const OracleElement& row) {
+        list.push_back({.elementId = row.id, .parent = row.parent, .isItsView = viewOfOwnRow(row)});
+        addTooltipOf(row.id);
+    };
+    std::ranges::for_each(kOracleMenus, addOwnRow);
+    std::ranges::for_each(kOracleRegions, addOwnRow);
+    for (const auto& [id, leaf] : leaves) {
+        list.push_back({.elementId = id,
+                        .parent = leaf.parent,
+                        .isItsView =
+                            [&leafIdOf, &name = id](const VSTGUI::CView& view) {
+                                const auto found = leafIdOf.find(&view);
+                                return found != leafIdOf.end() && found->second == name;
+                            },
+                        .parameters = leaf.parameters});
+        addTooltipOf(id);
+    }
+    appendReasons(list);
+    appendOverlayEntries(frame, list);
+
+    FrameWalk walk = Krate::TestSupport::walkFrame(frame, list);
+    for (Krate::TestSupport::WalkedView& walked : walk.views) {
+        // A session tag is no parameter's.
+        std::erase_if(walked.parameters, [](std::int32_t tag) { return tag >= kSessionTagBase; });
+    }
+    return walk;
 }
 
 // ==============================================================================

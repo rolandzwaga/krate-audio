@@ -207,8 +207,8 @@ const PRESENTATION_PLANTED: readonly PlantedCase[] = [
 ];
 
 describe('checkCatalogComplete over a presentation schema (krate-demo-phase12 FR-032, SC-012)', () => {
-  it('no difference for the fixture plugin, whose catalog has 8 elements', () => {
-    expect(fixtureCatalog.elements).toHaveLength(8);
+  it('no difference for the fixture plugin, whose catalog has 9 elements', () => {
+    expect(fixtureCatalog.elements).toHaveLength(9);
     expect(checkCatalogComplete(fixtureCatalog, fixtureTables)).toEqual([]);
   });
 

@@ -9,9 +9,8 @@
 #include "seraphis_test_fixture.h"
 
 #include "controller/controller.h"
-#include "controller/presentation_schema.h"
-#include "controller/presentation_test_seams.h"
 #include "plugin_ids.h"
+#include "presentation/helper/presentation_test_seams.h"
 #include "presentation/presentation_contract.h"
 #include "presentation/vst3/presentation_host_adapter.h"
 #include "processor/cloud_frame.h"
@@ -57,15 +56,15 @@ using namespace SeraphisTest;
 
 namespace {
 
-using ::Seraphis::PresentationLockProbe;
-using ::Seraphis::PresentationLockStats;
-using ::Seraphis::PresentationUiThreadCheck;
 using Presentation::ActionType;
 using Presentation::ElementDefinition;
 using Presentation::ElementType;
 using Presentation::OperationId;
 using Presentation::OperationStatus;
 using Presentation::PresentationError;
+using Presentation::PresentationLockProbe;
+using Presentation::PresentationLockStats;
+using Presentation::PresentationUiThreadCheck;
 using Steinberg::Vst::ParamID;
 using Steinberg::Vst::ParameterInfo;
 using Steinberg::Vst::ParamValue;
@@ -557,8 +556,8 @@ private:
 /// The probe is process-wide: the case starts it from zero and leaves it without an audio thread.
 class CleanLockProbe {
 public:
-    CleanLockProbe() { PresentationLockProbe::clear(); }
-    ~CleanLockProbe() { PresentationLockProbe::clear(); }
+    CleanLockProbe() { PresentationLockProbe::clearProbe(); }
+    ~CleanLockProbe() { PresentationLockProbe::clearProbe(); }
     CleanLockProbe(const CleanLockProbe&) = delete;
     CleanLockProbe& operator=(const CleanLockProbe&) = delete;
     CleanLockProbe(CleanLockProbe&&) = delete;
@@ -674,7 +673,7 @@ private:
     std::optional<Steinberg::int16> heldPitch_;
     float peak_ = 0.0F;
     bool processFailed_ = false;
-    ::Seraphis::PresentationTrackedMutex seededMutex_;
+    Presentation::PresentationTrackedMutex seededMutex_;
     std::atomic<bool> stop_{false};
     std::atomic<bool> locksRequested_{false};
     std::atomic<bool> locksTaken_{false};
@@ -713,7 +712,7 @@ struct MovedParameter {
         REQUIRE(object != nullptr);
         MovedParameter entry{.id = id, .stepCount = object->getInfo().stepCount, .views = {}};
         for (const OracleElement& element : kOracleElements) {
-            if (element.kind != ::Seraphis::ViewKeyKind::ControlTag || !std::cmp_equal(element.tag, id)) {
+            if (!hasParameterTag(element) || !std::cmp_equal(element.key.controlTag, id)) {
                 continue;
             }
             auto* const control = dynamic_cast<VSTGUI::CControl*>(viewOf(session, element.id));
@@ -954,7 +953,7 @@ TEST_CASE("Seraphis_PresentationThreads", "[seraphis][presentation]") {
     PresentationUiThreadCheck::note();
     CHECK(PresentationUiThreadCheck::violations() == violationsBefore);
     {
-        const ::Seraphis::ScopedExpectedUiThreadViolation expected;
+        const Presentation::ScopedExpectedUiThreadViolation expected;
         std::thread([] { PresentationUiThreadCheck::note(); }).join();
     }
     CHECK(PresentationUiThreadCheck::violations() == violationsBefore + 1);

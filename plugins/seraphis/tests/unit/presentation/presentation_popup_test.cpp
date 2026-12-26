@@ -8,9 +8,9 @@
 #include "presentation_session.h"
 
 #include "controller/presentation_schema.h"
+#include "presentation/helper/presentation_overlays.h"
 #include "presentation/presentation_contract.h"
 #include "ui/outline_button.h"
-#include "ui/presentation_overlays.h"
 #include "ui/preset_browser_view.h"
 
 #include "vstgui/lib/cbuttonstate.h"
@@ -571,8 +571,8 @@ void checkOverlaysBelowBrowser(PresentationSession& session, std::size_t expecte
         if (child == browser) {
             break;  // later children are drawn above it
         }
-        if (dynamic_cast<const ::Seraphis::UI::PresentationHighlightView*>(child) != nullptr ||
-            dynamic_cast<const ::Seraphis::UI::PresentationTooltipView*>(child) != nullptr) {
+        if (dynamic_cast<const Presentation::PresentationHighlightView*>(child) != nullptr ||
+            dynamic_cast<const Presentation::PresentationTooltipView*>(child) != nullptr) {
             ++below;
         }
     }
@@ -820,7 +820,7 @@ TEST_CASE("Seraphis_PresentationPendingOpen", "[seraphis][presentation]") {
         Presentation::ActionRequest request;
         request.elementId = std::string(kMenu);
         request.action = ActionType::Close;
-        request.schemaRevision = ::Seraphis::kPresentationSchemaRevision + 1;
+        request.schemaRevision = ::Seraphis::presentationTable().schemaRevision + 1;
         refuse(request, ErrorCode::SchemaRevisionMismatch);
         request.schemaRevision.reset();
         request.action = ActionType::Open;

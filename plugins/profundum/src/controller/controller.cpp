@@ -31,7 +31,10 @@
 
 #include "controller/controller.h"
 #if KRATE_PRESENTATION_API
-#include "controller/presentation_service.h"  // Krate Demo Phase 11, Windows presentation builds only
+// Krate Demo, Windows presentation builds only
+#include "controller/presentation_schema.h"
+#include "presentation/helper/presentation_service.h"  // plugins/shared/src
+#include "ui/presentation_adapter.h"
 #endif
 #include "parameters/component_state.h"
 
@@ -99,13 +102,17 @@ using namespace Steinberg;
 using namespace Steinberg::Vst;
 
 #if KRATE_PRESENTATION_API
-Controller::Controller() : presentation_(std::make_unique<PresentationService>(*this)) {}
+Controller::Controller()
+    : presentation_(std::make_unique<Presentation::PresentationService>(
+          presentationTable(), [this](VSTGUI::VST3Editor& editor) {
+              return std::make_unique<UI::PresentationAdapter>(*this, *editor.getFrame());
+          })) {}
 
 Controller::~Controller() = default;
 
 tresult PLUGIN_API Controller::invokePresentationOperation(const char8* operationName, const char8* request,
                                                            int32 requestBytes, IBStream* response) {
-    return presentation_->invoke(operationName, request, requestBytes, response);
+    return presentation_->invokeTransport(operationName, request, requestBytes, response);
 }
 
 tresult PLUGIN_API Controller::setPresentationEventReceiver(FUnknown* receiver) {
@@ -128,6 +135,27 @@ void Controller::closePresetBrowser() {
     if (presetBrowserIsOpen()) {
         presetBrowserView_->close();
     }
+}
+
+// No panel_: the editor opened last has registered its own, and a panel unregisters itself when it is destroyed.
+void Controller::forgetViewsIn(const VSTGUI::CFrame& frame) {
+    const auto forget = [&frame](auto*& view) {
+        if (view != nullptr && view->getFrame() == &frame) {
+            view = nullptr;
+        }
+    };
+    for (auto& slots : ringKnobs_) {
+        for (OffsetRingKnob*& knob : slots) {
+            forget(knob);
+        }
+    }
+    for (UI::HarmonicBarView*& bars : barViews_) {
+        forget(bars);
+    }
+    forget(spreadView_);
+    forget(adsrDisplay_);
+    forget(morphIndicator_);
+    forget(updateBannerView_);  // its destructor stops the polling
 }
 #endif  // KRATE_PRESENTATION_API
 
@@ -157,7 +185,7 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context) {
     field_ = std::make_unique<Krate::DSP::BassStereoField>();
     refreshSpreadModel();
 #if KRATE_PRESENTATION_API
-    presentation_->start();
+    presentation_->startService();
 #endif
     return kResultOk;
 }
@@ -177,7 +205,7 @@ void Controller::createPresetManager(std::filesystem::path userDirOverride,
 tresult PLUGIN_API Controller::terminate() {
 #if KRATE_PRESENTATION_API
     // First, while the base class still holds the component handler: a menu pick that is still fading reaches the host.
-    presentation_->stop();
+    presentation_->stopService();
 #endif
     stopEditorSyncTimer();  // a host that tears down without willClose must not leave the timer firing
     // updateChecker_ and presetManager_ stay until the destructor: an editor a host has not
@@ -941,6 +969,13 @@ VSTGUI::IController* Controller::createSubController(VSTGUI::UTF8StringPtr name,
 }
 
 void Controller::didOpen(VSTGUI::VST3Editor* editor) {
+#if KRATE_PRESENTATION_API
+    if (activeEditor_ != nullptr && activeEditor_ != editor) {
+        // Another editor is still open. The new one is served from here on and gets a browser of its own below.
+        closePresetBrowser();
+        presetBrowserView_ = nullptr;  // the other editor's frame owns it
+    }
+#endif
     activeEditor_ = editor;
     // Phase 13 FR-030 (Vorago controller.cpp:383-392): the browser overlay lives in the frame, closed until the
     // header button opens it; its own save dialog is the save path.
@@ -971,14 +1006,27 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
     }
 #if KRATE_PRESENTATION_API
     if (frame != nullptr) {
-        presentation_->editorOpened(*editor);
+        // DS7: every editor starts on MAIN / SECTIONS, also beside another one that shows a different page. The adapter
+        // then marks the segments the strips draw, which showPageAndTab leaves as they were.
+        showPageAndTab(0, 0);
+        UI::PresentationAdapter(*this, *frame).selectSegment("", 0);
+        presentation_->editorOpened(editor);
     }
 #endif
 }
 
-void Controller::willClose(VSTGUI::VST3Editor* /*editor*/) {
 #if KRATE_PRESENTATION_API
-    presentation_->editorClosing();  // first: the views and the browser are still there
+void Controller::willClose(VSTGUI::VST3Editor* editor) {
+    presentation_->editorClosing(editor);  // first: the views and the browser are still there
+    if (editor != activeEditor_) {
+        // The editor opened last stays served: its page, its browser and the sync timer go on.
+        if (editor != nullptr && editor->getFrame() != nullptr) {
+            forgetViewsIn(*editor->getFrame());
+        }
+        return;
+    }
+#else
+void Controller::willClose(VSTGUI::VST3Editor* /*editor*/) {
 #endif
     // Phase 13 FR-030 (Vorago controller.cpp:411-418): close() unhooks the frame's keyboard hook while the frame is
     // still alive; the frame owns and destroys the view.
@@ -1031,7 +1079,8 @@ void Controller::openPresetBrowser() {
         return;
     }
 #if KRATE_PRESENTATION_API
-    presentation_->presetBrowserOpening();  // closes an open menu (FR-027)
+    // Closes an open menu (FR-027). Always false here: the adapter reopens no browser, open() below shows it.
+    static_cast<void>(presentation_->presetBrowserOpening());
 #endif
     presetBrowserView_->open();
 }
