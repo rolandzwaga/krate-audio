@@ -11,7 +11,7 @@
           "segmentId": "editor_tour",
           "log": "specs/krate-demo-phase12/evidence/records/lane-c12/runs/profundum/segments/editor_tour/execution-log.json",
           "wav": "F:/tmp/krate-demo-phase12/lane-c12/media/profundum/editor_tour.wav",
-          "wavSha256": "9bc08a1ef4bb78c03c6d1ae4c60c94b434c4a3ff0592b6fac297da5ab0972ef5"
+          "wavSha256": "c04ba3739a73a0e3c855c38564c33ff445302a608b4c5456d94ec13f25ecbfca"
         }
       ]
     },
@@ -24,7 +24,7 @@
           "segmentId": "editor_tour",
           "log": "specs/krate-demo-phase12/evidence/records/lane-c12/runs/profundum-plain/segments/editor_tour/execution-log.json",
           "wav": "F:/tmp/krate-demo-phase12/lane-c12/media/profundum-plain/editor_tour.wav",
-          "wavSha256": "d1e895ccf72d520b116d29cf8e49a6ae6d9604955d4c3bbe317b482dc9f91db0"
+          "wavSha256": "7e7f905df540be10706b1fb84a633adb1c5218453516aa327702be1a20bfae6c"
         }
       ]
     },
@@ -37,7 +37,7 @@
           "segmentId": "editor_tour",
           "log": "specs/krate-demo-phase12/evidence/records/lane-c12/runs/fixture/segments/editor_tour/execution-log.json",
           "wav": "F:/tmp/krate-demo-phase12/lane-c12/media/fixture/editor_tour.wav",
-          "wavSha256": "e5537177363cb070388f80cde4fbc020a4023930929fc68e6e7c50433290d920"
+          "wavSha256": "aac01e162fd0ca4b263097f8f4167f364515f15ddf97f7428f489ae95d26c68f"
         }
       ]
     },
@@ -50,7 +50,7 @@
           "segmentId": "editor_tour",
           "log": "specs/krate-demo-phase12/evidence/records/lane-c12/runs/fixture-plain/segments/editor_tour/execution-log.json",
           "wav": "F:/tmp/krate-demo-phase12/lane-c12/media/fixture-plain/editor_tour.wav",
-          "wavSha256": "266698a3676a0b8d294364aa39b3b205d32f02044e35c7f59bd9b0ed626b29c5"
+          "wavSha256": "8024e907a9900fd845d2720aa6a5c2cc83a9702b5a564d4fde84495fa64b8ca5"
         }
       ]
     }

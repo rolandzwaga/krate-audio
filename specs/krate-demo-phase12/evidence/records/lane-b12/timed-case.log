@@ -1,6 +1,6 @@
 Filters: "KrateDemoHost_PresentationRealtimeBound"
-Randomness seeded to: 4279658333
-P12-PRESENTATION-REALTIME-RESULT {"bars":{"lastBlockLatenessNs":50000000,"maxLatenessNs":50000000,"medianLatenessNs":1000000,"p99LatenessNs":20000000},"blocks":2000,"case":"KrateDemoHost_PresentationRealtimeBound","droppedLogRecords":0,"lastBlockLatenessNs":601134,"maxLatenessNs":9240634,"medianLatenessNs":897450,"operations":200,"p99LatenessNs":4009567,"skippedBlocks":0}
+Randomness seeded to: 1023498553
+P12-PRESENTATION-REALTIME-RESULT {"bars":{"lastBlockLatenessNs":50000000,"maxLatenessNs":50000000,"medianLatenessNs":1000000,"p99LatenessNs":20000000},"blocks":2000,"case":"KrateDemoHost_PresentationRealtimeBound","droppedLogRecords":0,"lastBlockLatenessNs":280834,"maxLatenessNs":16669734,"medianLatenessNs":334950,"operations":200,"p99LatenessNs":8117000,"skippedBlocks":0}
 ===============================================================================
 All tests passed (1268 assertions in 1 test case)
 

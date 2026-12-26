@@ -1,11 +1,11 @@
 {
   "script": "specs/krate-demo-phase12/evidence/lane-b12-build.mjs",
-  "startedAt": "2026-12-25T15:22:49.098Z",
-  "head": "7db47080d9db8633e0d026390127f005ff4e24a2",
+  "startedAt": "2026-12-26T01:24:22.391Z",
+  "head": "aaf96dbc75013fa5dc1703efdd8b5ce9735131f2",
   "phaseBase": "0573715300ca3a8a58e2acccf11f3d4ab594c1d4",
   "laneB11": {
-    "head": "4c29cc47f4f808befe0bb04c19586fd782acecf8",
-    "finishedAt": "2026-12-25T11:58:06.101Z",
+    "head": "aaf96dbc75013fa5dc1703efdd8b5ce9735131f2",
+    "finishedAt": "2026-12-26T01:23:37.569Z",
     "lastLine": "lane-b11: PASS bundle check exit 1, KrateDemoFixture_ProfundumThroughBundle passed, pluginval exit 0, system folders identical"
   },
   "changedSources": [
@@ -18,6 +18,7 @@
     "apps/krate-demo/fixture-plugin/tests/fixture_state_test.cpp",
     "apps/krate-demo/fixture-plugin/tests/fixture_test_support.cpp",
     "apps/krate-demo/fixture-plugin/tests/fixture_threads_test.cpp",
+    "apps/krate-demo/host/src/editor_window.cpp",
     "apps/krate-demo/host/src/errors.cpp",
     "apps/krate-demo/host/src/host_app.cpp",
     "apps/krate-demo/host/src/host_methods.cpp",
@@ -33,7 +34,8 @@
     "apps/krate-demo/host/tests/presentation_window_test.cpp",
     "apps/krate-demo/host/tests/protocol_test.cpp",
     "apps/krate-demo/host/tests/slate_drawn_test.cpp",
-    "apps/krate-demo/host/tests/test_double_plugin.cpp"
+    "apps/krate-demo/host/tests/test_double_plugin.cpp",
+    "apps/krate-demo/host/tests/window_test.cpp"
   ],
   "build": {
     "command": "\"C:/Program Files/CMake/bin/cmake.exe\" --build build/krate-demo-probes --config Release --target krate_demo_host krate_demo_host_tests KrateDemoFixture krate_demo_fixture_tests -- -m:2 /nr:false",
@@ -51,19 +53,19 @@
   "binaries": {
     "krateDemoHost": {
       "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
-      "sha256": "da3398b538ec0d038718bc9498c7486902f0433cfcb90b249d1e54b882b79460"
+      "sha256": "07270b8070ef6a00f5424f77d886df98579621ce513afcec73872245eb219e97"
     },
     "krateDemoHostTests": {
       "path": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe",
-      "sha256": "f99d82f90f2f51741c7a9ab5ad6f78bf0b48b6d286a9d465fc08fc7d4cd26bc3"
+      "sha256": "2dce6540830ae0006aa6eca0ad3c959a659e10bec16ac79f4c23fe17fd802b98"
     },
     "fixture": {
       "path": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/x86_64-win/KrateDemoFixture.vst3",
-      "sha256": "8a7297dd535f3675364ea3aa820784ac89753d04452ea669f3084e329c8cef50"
+      "sha256": "8c8ae3ff0aab93ba82c1e56ae89780f6361eecdacfd8de5734a587feb12d6d1e"
     },
     "krateDemoFixtureTests": {
       "path": "build/krate-demo-probes/bin/Release/krate_demo_fixture_tests.exe",
-      "sha256": "769eb61b8247a6b9c879e58ec79b57a9ddf2645e838e3e3319e17e8bf6be58b5"
+      "sha256": "99793a3ac381c50413d790be0058c24d87380bbe31f7fd532d96f726df2e9117"
     },
     "profundum": {
       "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
@@ -94,6 +96,6 @@
   },
   "passed": true,
   "failures": [],
-  "finishedAt": "2026-12-25T15:25:04.405Z",
-  "lastLine": "lane-b12: PASS 25 changed C++ files compiled, 0 warnings, system folders and Profundum bundle identical, KrateDemoHost_PresentationRealtimeBound passed"
+  "finishedAt": "2026-12-26T01:26:01.194Z",
+  "lastLine": "lane-b12: PASS 27 changed C++ files compiled, 0 warnings, system folders and Profundum bundle identical, KrateDemoHost_PresentationRealtimeBound passed"
 }
