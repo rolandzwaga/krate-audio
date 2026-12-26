@@ -1078,7 +1078,7 @@ TEST_CASE("Seraphis_PresentationDestroyDuringRequests", "[seraphis][presentation
             requests.allowOperations(kOperationsPerRound);
             REQUIRE(session.openEditor());
             // Again: while the editor opens, the thread can use up the first ones, each refused (editor_unavailable).
-            // Each round starts with another request, so each of them is applied in some rounds, however slow the build.
+            // Each round starts with another request, so a slow build does not begin every round with the same one.
             requests.continueAt(round);
             requests.allowOperations(kOperationsPerRound);
             const DrawerContainer* const drawer = session.controller().drawer();
