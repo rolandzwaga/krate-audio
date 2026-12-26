@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "runId": "20261225T152850Z-5081",
-  "attemptId": "20261225T152850Z-5081-0-1",
+  "runId": "20261226T012859Z-0808",
+  "attemptId": "20261226T012859Z-0808-0-1",
   "attempt": 1,
   "segment": {
     "id": "editor_tour",
@@ -9,15 +9,15 @@
     "path": "/segments/0"
   },
   "demoSha256": "bc2c05d21ed55f09509379ff88ac2735418e07d0ec4e24d79eb049155a4e52a4",
-  "snapshotSha256": "36677eb17c8eb66c36dd17eab78e69620bf628603664744674ab9013d0d55ff5",
-  "validationReportSha256": "cb9520676fb16ba1e1a8e572988e683cb480cbfd06abb8894a6330d2ccf6c062",
+  "snapshotSha256": "1ba2a293e1037c84cbe28d27dd3bab6ee77f7d65fea128c9a843e7ac0039cc89",
+  "validationReportSha256": "c3f541a5de142ba85cfb2f71024ab9b0828952e625f9f0f1f245b78d468403fb",
   "pluginBuild": {
     "pluginVersion": "0.1.0",
-    "bundleSha256": "0819249b53d176c5b45119c4bac7d929319a13c95cc6a4072c45be634980b9fa"
+    "bundleSha256": "d969460bdd0e8851c442c91af4878c78c5eed9b2860e02a8eca9ceada5f96af8"
   },
   "host": {
     "version": "0.3.0",
-    "exeSha256": "da3398b538ec0d038718bc9498c7486902f0433cfcb90b249d1e54b882b79460"
+    "exeSha256": "07270b8070ef6a00f5424f77d886df98579621ce513afcec73872245eb219e97"
   },
   "runConfiguration": {
     "schemaVersion": 1,
@@ -40,8 +40,8 @@
   "outcome": "completed",
   "category": null,
   "reason": null,
-  "startedAt": "2026-12-25T15:28:52.009Z",
-  "endedAt": "2026-12-25T15:29:25.376Z",
+  "startedAt": "2026-12-26T01:29:00.789Z",
+  "endedAt": "2026-12-26T01:29:29.317Z",
   "entry": {
     "resetVerified": true,
     "baselineSha256": "afebd6cfffd5d97cc1ca9f3f276ec01bd4e3705b9bb2cf2360c1437e4d7314e4",
@@ -85,12 +85,12 @@
     }
   ],
   "take": {
-    "takeId": "20261225T152850Z-5081-0-1",
+    "takeId": "20261226T012859Z-0808-0-1",
     "contentStartSample": 144000,
     "wavStartSample": 0,
     "sampleRate": 48000,
     "blockSize": 256,
-    "startedAt": "2026-12-25T15:28:55.068Z"
+    "startedAt": "2026-12-26T01:29:03.468Z"
   },
   "actions": [
     {
@@ -102,12 +102,12 @@
       "absoluteSample": 144000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:28:56.399Z",
+        "wallTime": "2026-12-26T01:29:04.834Z",
         "sample": 0,
         "absoluteSample": 144000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:02.399Z",
+        "wallTime": "2026-12-26T01:29:10.834Z",
         "sample": 288000,
         "absoluteSample": 432000
       },
@@ -139,12 +139,12 @@
       "absoluteSample": 144000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:28:56.399Z",
+        "wallTime": "2026-12-26T01:29:04.834Z",
         "sample": 0,
         "absoluteSample": 144000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:28:56.400Z",
+        "wallTime": "2026-12-26T01:29:04.834Z",
         "sample": 0,
         "absoluteSample": 144000
       }
@@ -158,12 +158,12 @@
       "absoluteSample": 168000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:28:56.901Z",
+        "wallTime": "2026-12-26T01:29:05.339Z",
         "sample": 24000,
         "absoluteSample": 168000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:28:56.902Z",
+        "wallTime": "2026-12-26T01:29:05.339Z",
         "sample": 24000,
         "absoluteSample": 168000
       }
@@ -177,12 +177,12 @@
       "absoluteSample": 216000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:28:57.897Z",
+        "wallTime": "2026-12-26T01:29:06.335Z",
         "sample": 72000,
         "absoluteSample": 216000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:28:57.897Z",
+        "wallTime": "2026-12-26T01:29:06.335Z",
         "sample": 72000,
         "absoluteSample": 216000
       },
@@ -200,12 +200,12 @@
       "absoluteSample": 216000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:28:57.897Z",
+        "wallTime": "2026-12-26T01:29:06.335Z",
         "sample": 72000,
         "absoluteSample": 216000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:28:57.897Z",
+        "wallTime": "2026-12-26T01:29:06.335Z",
         "sample": 72000,
         "absoluteSample": 216000
       }
@@ -219,12 +219,12 @@
       "absoluteSample": 240000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:28:58.398Z",
+        "wallTime": "2026-12-26T01:29:06.837Z",
         "sample": 96000,
         "absoluteSample": 240000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:28:58.398Z",
+        "wallTime": "2026-12-26T01:29:06.837Z",
         "sample": 96000,
         "absoluteSample": 240000
       }
@@ -238,12 +238,12 @@
       "absoluteSample": 288000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:28:59.396Z",
+        "wallTime": "2026-12-26T01:29:07.833Z",
         "sample": 144000,
         "absoluteSample": 288000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:28:59.396Z",
+        "wallTime": "2026-12-26T01:29:07.833Z",
         "sample": 144000,
         "absoluteSample": 288000
       },
@@ -261,12 +261,12 @@
       "absoluteSample": 288000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:28:59.396Z",
+        "wallTime": "2026-12-26T01:29:07.833Z",
         "sample": 144000,
         "absoluteSample": 288000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:28:59.396Z",
+        "wallTime": "2026-12-26T01:29:07.833Z",
         "sample": 144000,
         "absoluteSample": 288000
       }
@@ -280,12 +280,12 @@
       "absoluteSample": 312000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:28:59.897Z",
+        "wallTime": "2026-12-26T01:29:08.332Z",
         "sample": 168000,
         "absoluteSample": 312000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:28:59.897Z",
+        "wallTime": "2026-12-26T01:29:08.332Z",
         "sample": 168000,
         "absoluteSample": 312000
       }
@@ -299,12 +299,12 @@
       "absoluteSample": 360000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:00.902Z",
+        "wallTime": "2026-12-26T01:29:09.337Z",
         "sample": 216000,
         "absoluteSample": 360000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:00.903Z",
+        "wallTime": "2026-12-26T01:29:09.337Z",
         "sample": 216000,
         "absoluteSample": 360000
       },
@@ -322,12 +322,12 @@
       "absoluteSample": 360000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:00.903Z",
+        "wallTime": "2026-12-26T01:29:09.337Z",
         "sample": 216000,
         "absoluteSample": 360000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:00.903Z",
+        "wallTime": "2026-12-26T01:29:09.337Z",
         "sample": 216000,
         "absoluteSample": 360000
       }
@@ -341,12 +341,12 @@
       "absoluteSample": 384000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:01.400Z",
+        "wallTime": "2026-12-26T01:29:09.832Z",
         "sample": 240000,
         "absoluteSample": 384000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:01.400Z",
+        "wallTime": "2026-12-26T01:29:09.832Z",
         "sample": 240000,
         "absoluteSample": 384000
       }
@@ -360,12 +360,12 @@
       "absoluteSample": 432000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:02.398Z",
+        "wallTime": "2026-12-26T01:29:10.834Z",
         "sample": 288000,
         "absoluteSample": 432000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:02.399Z",
+        "wallTime": "2026-12-26T01:29:10.834Z",
         "sample": 288000,
         "absoluteSample": 432000
       },
@@ -383,12 +383,12 @@
       "absoluteSample": 432000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:02.399Z",
+        "wallTime": "2026-12-26T01:29:10.834Z",
         "sample": 288000,
         "absoluteSample": 432000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:02.399Z",
+        "wallTime": "2026-12-26T01:29:10.834Z",
         "sample": 288000,
         "absoluteSample": 432000
       }
@@ -402,12 +402,12 @@
       "absoluteSample": 456000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:02.899Z",
+        "wallTime": "2026-12-26T01:29:11.334Z",
         "sample": 312000,
         "absoluteSample": 456000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:02.899Z",
+        "wallTime": "2026-12-26T01:29:11.334Z",
         "sample": 312000,
         "absoluteSample": 456000
       }
@@ -421,12 +421,12 @@
       "absoluteSample": 504000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:03.899Z",
+        "wallTime": "2026-12-26T01:29:12.334Z",
         "sample": 360000,
         "absoluteSample": 504000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:03.899Z",
+        "wallTime": "2026-12-26T01:29:12.334Z",
         "sample": 360000,
         "absoluteSample": 504000
       },
@@ -444,12 +444,12 @@
       "absoluteSample": 504000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:03.899Z",
+        "wallTime": "2026-12-26T01:29:12.334Z",
         "sample": 360000,
         "absoluteSample": 504000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:03.899Z",
+        "wallTime": "2026-12-26T01:29:12.334Z",
         "sample": 360000,
         "absoluteSample": 504000
       }
@@ -463,12 +463,12 @@
       "absoluteSample": 528000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:04.399Z",
+        "wallTime": "2026-12-26T01:29:12.838Z",
         "sample": 384000,
         "absoluteSample": 528000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:04.399Z",
+        "wallTime": "2026-12-26T01:29:12.838Z",
         "sample": 384000,
         "absoluteSample": 528000
       }
@@ -482,12 +482,12 @@
       "absoluteSample": 552000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:04.900Z",
+        "wallTime": "2026-12-26T01:29:13.334Z",
         "sample": 408000,
         "absoluteSample": 552000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:10.899Z",
+        "wallTime": "2026-12-26T01:29:19.339Z",
         "sample": 696000,
         "absoluteSample": 840000
       },
@@ -519,12 +519,12 @@
       "absoluteSample": 552000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:04.900Z",
+        "wallTime": "2026-12-26T01:29:13.334Z",
         "sample": 408000,
         "absoluteSample": 552000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:06.900Z",
+        "wallTime": "2026-12-26T01:29:15.335Z",
         "sample": 504000,
         "absoluteSample": 648000
       },
@@ -554,12 +554,12 @@
       "absoluteSample": 552000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:04.900Z",
+        "wallTime": "2026-12-26T01:29:13.334Z",
         "sample": 408000,
         "absoluteSample": 552000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:04.900Z",
+        "wallTime": "2026-12-26T01:29:13.334Z",
         "sample": 408000,
         "absoluteSample": 552000
       }
@@ -573,12 +573,12 @@
       "absoluteSample": 600000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:05.900Z",
+        "wallTime": "2026-12-26T01:29:14.336Z",
         "sample": 456000,
         "absoluteSample": 600000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:05.900Z",
+        "wallTime": "2026-12-26T01:29:14.336Z",
         "sample": 456000,
         "absoluteSample": 600000
       },
@@ -596,12 +596,12 @@
       "absoluteSample": 600000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:05.900Z",
+        "wallTime": "2026-12-26T01:29:14.336Z",
         "sample": 456000,
         "absoluteSample": 600000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:05.900Z",
+        "wallTime": "2026-12-26T01:29:14.336Z",
         "sample": 456000,
         "absoluteSample": 600000
       }
@@ -615,12 +615,12 @@
       "absoluteSample": 672000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:07.398Z",
+        "wallTime": "2026-12-26T01:29:15.831Z",
         "sample": 528000,
         "absoluteSample": 672000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:07.398Z",
+        "wallTime": "2026-12-26T01:29:15.832Z",
         "sample": 528000,
         "absoluteSample": 672000
       }
@@ -634,12 +634,12 @@
       "absoluteSample": 696000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:07.898Z",
+        "wallTime": "2026-12-26T01:29:16.336Z",
         "sample": 552000,
         "absoluteSample": 696000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:07.898Z",
+        "wallTime": "2026-12-26T01:29:16.336Z",
         "sample": 552000,
         "absoluteSample": 696000
       }
@@ -653,12 +653,12 @@
       "absoluteSample": 744000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:08.902Z",
+        "wallTime": "2026-12-26T01:29:17.338Z",
         "sample": 600000,
         "absoluteSample": 744000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:08.902Z",
+        "wallTime": "2026-12-26T01:29:17.338Z",
         "sample": 600000,
         "absoluteSample": 744000
       },
@@ -676,12 +676,12 @@
       "absoluteSample": 744000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:08.902Z",
+        "wallTime": "2026-12-26T01:29:17.338Z",
         "sample": 600000,
         "absoluteSample": 744000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:08.902Z",
+        "wallTime": "2026-12-26T01:29:17.338Z",
         "sample": 600000,
         "absoluteSample": 744000
       }
@@ -695,12 +695,12 @@
       "absoluteSample": 768000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:09.399Z",
+        "wallTime": "2026-12-26T01:29:17.832Z",
         "sample": 624000,
         "absoluteSample": 768000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:09.399Z",
+        "wallTime": "2026-12-26T01:29:17.832Z",
         "sample": 624000,
         "absoluteSample": 768000
       }
@@ -714,12 +714,12 @@
       "absoluteSample": 792000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:09.899Z",
+        "wallTime": "2026-12-26T01:29:18.333Z",
         "sample": 648000,
         "absoluteSample": 792000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:09.899Z",
+        "wallTime": "2026-12-26T01:29:18.333Z",
         "sample": 648000,
         "absoluteSample": 792000
       }
@@ -733,12 +733,12 @@
       "absoluteSample": 840000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:10.899Z",
+        "wallTime": "2026-12-26T01:29:19.339Z",
         "sample": 696000,
         "absoluteSample": 840000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:10.899Z",
+        "wallTime": "2026-12-26T01:29:19.339Z",
         "sample": 696000,
         "absoluteSample": 840000
       },
@@ -756,12 +756,12 @@
       "absoluteSample": 840000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:10.899Z",
+        "wallTime": "2026-12-26T01:29:19.339Z",
         "sample": 696000,
         "absoluteSample": 840000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:10.899Z",
+        "wallTime": "2026-12-26T01:29:19.339Z",
         "sample": 696000,
         "absoluteSample": 840000
       }
@@ -775,12 +775,12 @@
       "absoluteSample": 864000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:11.397Z",
+        "wallTime": "2026-12-26T01:29:19.833Z",
         "sample": 720000,
         "absoluteSample": 864000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:11.397Z",
+        "wallTime": "2026-12-26T01:29:19.834Z",
         "sample": 720000,
         "absoluteSample": 864000
       }
@@ -794,12 +794,12 @@
       "absoluteSample": 888000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:11.899Z",
+        "wallTime": "2026-12-26T01:29:20.333Z",
         "sample": 744000,
         "absoluteSample": 888000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:11.899Z",
+        "wallTime": "2026-12-26T01:29:20.333Z",
         "sample": 744000,
         "absoluteSample": 888000
       }
@@ -813,12 +813,12 @@
       "absoluteSample": 936000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:12.902Z",
+        "wallTime": "2026-12-26T01:29:21.338Z",
         "sample": 792000,
         "absoluteSample": 936000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:12.903Z",
+        "wallTime": "2026-12-26T01:29:21.338Z",
         "sample": 792000,
         "absoluteSample": 936000
       },
@@ -836,23 +836,23 @@
       "absoluteSample": 936000,
       "status": "ok",
       "started": {
-        "wallTime": "2026-12-25T15:29:12.903Z",
+        "wallTime": "2026-12-26T01:29:21.338Z",
         "sample": 792000,
         "absoluteSample": 936000
       },
       "ended": {
-        "wallTime": "2026-12-25T15:29:12.903Z",
+        "wallTime": "2026-12-26T01:29:21.338Z",
         "sample": 792000,
         "absoluteSample": 936000
       }
     }
   ],
   "hostSessionNumber": 1,
-  "runRecordPath": "execution/runs/20261225T152850Z-5081/run-record.json",
+  "runRecordPath": "execution/runs/20261226T012859Z-0808/run-record.json",
   "hostEvents": [
     {
       "method": "host.ready",
-      "wallTime": "2026-12-25T15:28:51.860Z",
+      "wallTime": "2026-12-26T01:29:00.670Z",
       "params": {
         "capabilities": {
           "blockSize": {
@@ -926,12 +926,12 @@
           }
         },
         "hostVersion": "0.3.0",
-        "pid": 44388
+        "pid": 20240
       }
     },
     {
       "method": "editor.closed",
-      "wallTime": "2026-12-25T15:29:25.363Z",
+      "wallTime": "2026-12-26T01:29:29.298Z",
       "params": {
         "byUser": false
       }
@@ -939,7 +939,7 @@
   ],
   "capture": {
     "schemaVersion": 1,
-    "takeId": "20261225T152850Z-5081-0-1",
+    "takeId": "20261226T012859Z-0808-0-1",
     "outcome": "completed",
     "category": null,
     "failures": [],
@@ -1055,14 +1055,14 @@
           "arg": "-y"
         },
         {
-          "arg": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture\\execution\\segments\\editor_tour\\attempts\\20261225T152850Z-5081-0-1\\screen-recording.mkv"
+          "arg": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture\\execution\\segments\\editor_tour\\attempts\\20261226T012859Z-0808-0-1\\screen-recording.mkv"
         }
       ],
-      "startDelayMs": 649.3770000000004,
+      "startDelayMs": 626.7768000000001,
       "exitCode": 0,
       "killed": false,
       "progressEnded": true,
-      "frames": 1286,
+      "frames": 1288,
       "dropFrames": 0,
       "dupFrames": 0,
       "reports": 42
@@ -1078,16 +1078,16 @@
     },
     "files": {
       "video": {
-        "path": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture\\execution\\segments\\editor_tour\\attempts\\20261225T152850Z-5081-0-1\\screen-recording.mkv",
-        "bytes": 1349666,
-        "sha256": "6a73075c0cfb0d1760798bb35bb09394fdb87c973e5434f86fe9bf8202bf4584"
+        "path": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture\\execution\\segments\\editor_tour\\attempts\\20261226T012859Z-0808-0-1\\screen-recording.mkv",
+        "bytes": 1351432,
+        "sha256": "699a81b0409078f4612629cfd90e7418db2dd553077fbbdd899705da97700148"
       },
       "wav": {
-        "path": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture\\execution\\segments\\editor_tour\\attempts\\20261225T152850Z-5081-0-1\\plugin-audio.wav",
-        "bytes": 8312890,
-        "sha256": "266698a3676a0b8d294364aa39b3b205d32f02044e35c7f59bd9b0ed626b29c5"
+        "path": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture\\execution\\segments\\editor_tour\\attempts\\20261226T012859Z-0808-0-1\\plugin-audio.wav",
+        "bytes": 8316986,
+        "sha256": "8024e907a9900fd845d2720aa6a5c2cc83a9702b5a564d4fde84495fa64b8ca5"
       },
-      "log": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture\\execution\\segments\\editor_tour\\attempts\\20261225T152850Z-5081-0-1\\capture-log.jsonl"
+      "log": "F:\\tmp\\krate-demo-phase12\\lane-c12\\projects\\fixture\\execution\\segments\\editor_tour\\attempts\\20261226T012859Z-0808-0-1\\capture-log.jsonl"
     },
     "content": {
       "startSample": 144000,
@@ -1096,15 +1096,15 @@
     "slates": {
       "preRoll": {
         "slateId": 1,
-        "scheduledSample": 55488,
-        "drawnSample": 55783,
-        "removedSample": 79980,
-        "firstFrame": 62,
-        "firstFrameMs": 1033,
+        "scheduledSample": 54208,
+        "drawnSample": 54540,
+        "removedSample": 78332,
+        "firstFrame": 61,
+        "firstFrameMs": 1017,
         "lastFrame": 91,
         "lastFrameMs": 1517,
-        "consecutiveFrames": 30,
-        "offsetMs": -129.14583333333326,
+        "consecutiveFrames": 31,
+        "offsetMs": -119.25,
         "size": {
           "width": 600,
           "height": 400
@@ -1113,15 +1113,15 @@
       },
       "postRoll": {
         "slateId": 2,
-        "scheduledSample": 1008064,
-        "drawnSample": 1008649,
-        "removedSample": 1032449,
+        "scheduledSample": 1008320,
+        "drawnSample": 1008407,
+        "removedSample": 1032212,
         "firstFrame": 1253,
         "firstFrameMs": 20883,
         "lastFrame": 1282,
         "lastFrameMs": 21367,
         "consecutiveFrames": 30,
-        "offsetMs": -130.52083333333212,
+        "offsetMs": -125.47916666666788,
         "size": {
           "width": 600,
           "height": 400
@@ -1130,72 +1130,72 @@
       }
     },
     "latency": {
-      "preRollOffsetMs": -129.14583333333326,
-      "postRollOffsetMs": -130.52083333333212,
-      "residualMs": -1.3749999999988631
+      "preRollOffsetMs": -119.25,
+      "postRollOffsetMs": -125.47916666666788,
+      "residualMs": -6.229166666667879
     },
     "markers": [
       {
         "path": "/segments/0/actions/3",
         "marker": "about_page",
         "sample": 216000,
-        "videoMs": 4370.854166666667,
+        "videoMs": 4380.75,
         "frameIndex": 262
       },
       {
         "path": "/segments/0/actions/6",
         "marker": "notes_region",
         "sample": 288000,
-        "videoMs": 5870.854166666667,
+        "videoMs": 5880.75,
         "frameIndex": 352
       },
       {
         "path": "/segments/0/actions/9",
         "marker": "controls_page",
         "sample": 360000,
-        "videoMs": 7370.854166666667,
+        "videoMs": 7380.75,
         "frameIndex": 442
       },
       {
         "path": "/segments/0/actions/12",
         "marker": "tone_panel_expanded",
         "sample": 432000,
-        "videoMs": 8870.854166666666,
+        "videoMs": 8880.75,
         "frameIndex": 532
       },
       {
         "path": "/segments/0/actions/15",
         "marker": "tone_panel_highlight",
         "sample": 504000,
-        "videoMs": 10370.854166666666,
+        "videoMs": 10380.75,
         "frameIndex": 622
       },
       {
         "path": "/segments/0/actions/21",
         "marker": "gain_highlight",
         "sample": 600000,
-        "videoMs": 12370.854166666666,
+        "videoMs": 12380.75,
         "frameIndex": 742
       },
       {
         "path": "/segments/0/actions/25",
         "marker": "mode_popup",
         "sample": 744000,
-        "videoMs": 15370.854166666666,
+        "videoMs": 15380.75,
         "frameIndex": 922
       },
       {
         "path": "/segments/0/actions/29",
         "marker": "gain_tooltip",
         "sample": 840000,
-        "videoMs": 17370.854166666668,
+        "videoMs": 17380.75,
         "frameIndex": 1042
       },
       {
         "path": "/segments/0/actions/33",
         "marker": "tone_panel_collapsed",
         "sample": 936000,
-        "videoMs": 19370.854166666668,
+        "videoMs": 19380.75,
         "frameIndex": 1162
       }
     ],
@@ -1228,9 +1228,9 @@
         "name": "started",
         "pass": true,
         "category": null,
-        "message": "first frame after 649.377 ms",
+        "message": "first frame after 626.777 ms",
         "measured": {
-          "startDelayMs": 649.3770000000004
+          "startDelayMs": 626.7768000000001
         },
         "bar": {
           "startTimeoutMs": 10000
@@ -1240,11 +1240,11 @@
         "name": "source",
         "pass": true,
         "category": null,
-        "message": "both slates found (30 and 30 frames); no uniform frame between them",
+        "message": "both slates found (31 and 30 frames); no uniform frame between them",
         "measured": {
-          "preConsecutive": 30,
+          "preConsecutive": 31,
           "postConsecutive": 30,
-          "preFirstMs": 1033,
+          "preFirstMs": 1017,
           "uniformFrames": 0
         },
         "bar": {
@@ -1256,10 +1256,10 @@
         "name": "audio",
         "pass": true,
         "category": null,
-        "message": "1039104 frames at 48000 Hz, 2 channels, every sample finite, audible where expected",
+        "message": "1039616 frames at 48000 Hz, 2 channels, every sample finite, audible where expected",
         "measured": {
-          "frames": 1039104,
-          "expectedFrames": 1039104,
+          "frames": 1039616,
+          "expectedFrames": 1039616,
           "sampleRate": 48000,
           "channels": 2,
           "finite": true,
@@ -1286,14 +1286,14 @@
         "name": "readable",
         "pass": true,
         "category": null,
-        "message": "h264 yuv444p 600 x 400 at 60/1, 1286 frames",
+        "message": "h264 yuv444p 600 x 400 at 60/1, 1288 frames",
         "measured": {
           "codec": "h264",
           "pixFmt": "yuv444p",
           "width": 600,
           "height": 400,
           "frameRate": "60/1",
-          "frames": 1286,
+          "frames": 1288,
           "dropRatio": 0
         },
         "bar": {
@@ -1307,11 +1307,11 @@
         "name": "duration",
         "pass": true,
         "category": null,
-        "message": "1286 frames within [1245.301, 1304.204]",
+        "message": "1288 frames within [1246.352, 1304.872]",
         "measured": {
-          "frames": 1286,
-          "lo": 1245.30102789,
-          "hi": 1304.2037900699997
+          "frames": 1288,
+          "lo": 1246.3524762299999,
+          "hi": 1304.87150403
         },
         "bar": {
           "tolerance": 0.005
@@ -1321,9 +1321,9 @@
         "name": "latency",
         "pass": true,
         "category": null,
-        "message": "residual -1.375 ms within one frame period",
+        "message": "residual -6.229 ms within one frame period",
         "measured": {
-          "residualMs": -1.3749999999988631
+          "residualMs": -6.229166666667879
         },
         "bar": {
           "maxMs": 16.666666666666668
@@ -1383,26 +1383,26 @@
         0.07874015718698502,
         0.07874015718698502
       ],
-      "rmsDbfs": -30.20076628733821,
-      "frames": 1039104,
+      "rmsDbfs": -30.202905669065725,
+      "frames": 1039616,
       "sampleRate": 48000,
       "channels": 2
     },
     "notificationState": "QUNS_ACCEPTS_NOTIFICATIONS",
     "outputIdx": 0
   },
-  "captureRecordPath": "execution/segments/editor_tour/attempts/20261225T152850Z-5081-0-1/capture-record.json",
-  "captureLogPath": "execution/segments/editor_tour/attempts/20261225T152850Z-5081-0-1/capture-log.jsonl",
+  "captureRecordPath": "execution/segments/editor_tour/attempts/20261226T012859Z-0808-0-1/capture-record.json",
+  "captureLogPath": "execution/segments/editor_tour/attempts/20261226T012859Z-0808-0-1/capture-log.jsonl",
   "artifacts": [
     {
       "kind": "screen-recording",
       "path": "media/segments/editor_tour/screen-recording.mkv",
-      "sha256": "6a73075c0cfb0d1760798bb35bb09394fdb87c973e5434f86fe9bf8202bf4584"
+      "sha256": "699a81b0409078f4612629cfd90e7418db2dd553077fbbdd899705da97700148"
     },
     {
       "kind": "plugin-audio",
       "path": "media/segments/editor_tour/plugin-audio.wav",
-      "sha256": "266698a3676a0b8d294364aa39b3b205d32f02044e35c7f59bd9b0ed626b29c5"
+      "sha256": "8024e907a9900fd845d2720aa6a5c2cc83a9702b5a564d4fde84495fa64b8ca5"
     }
   ],
   "findings": [],
@@ -1440,7 +1440,7 @@
     },
     "presentationReset": {
       "result": "ok",
-      "at": "2026-12-25T15:29:25.341Z"
+      "at": "2026-12-26T01:29:29.280Z"
     }
   },
   "narrationTiming": {
@@ -1502,27 +1502,27 @@
       {
         "name": "open_editor",
         "result": "ok",
-        "at": "2026-12-25T15:28:52.071Z"
+        "at": "2026-12-26T01:29:00.853Z"
       },
       {
         "name": "discover_schema",
         "result": "ok",
-        "at": "2026-12-25T15:28:52.078Z"
+        "at": "2026-12-26T01:29:00.866Z"
       },
       {
         "name": "query_state",
         "result": "ok",
-        "at": "2026-12-25T15:28:52.082Z"
+        "at": "2026-12-26T01:29:00.871Z"
       },
       {
         "name": "clear_highlights",
         "result": "ok",
-        "at": "2026-12-25T15:28:52.100Z"
+        "at": "2026-12-26T01:29:00.893Z"
       },
       {
         "name": "close_popups",
         "result": "ok",
-        "at": "2026-12-25T15:28:52.113Z"
+        "at": "2026-12-26T01:29:00.906Z"
       },
       {
         "name": "select_page",
@@ -1537,7 +1537,7 @@
       {
         "name": "verify",
         "result": "ok",
-        "at": "2026-12-25T15:28:52.114Z"
+        "at": "2026-12-26T01:29:00.908Z"
       }
     ],
     "capturedState": {

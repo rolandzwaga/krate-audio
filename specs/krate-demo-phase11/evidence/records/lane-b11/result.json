@@ -1,7 +1,7 @@
 {
   "script": "specs/krate-demo-phase11/evidence/lane-b11-build.mjs",
-  "startedAt": "2026-12-25T11:57:50.717Z",
-  "head": "4c29cc47f4f808befe0bb04c19586fd782acecf8",
+  "startedAt": "2026-12-26T01:23:24.276Z",
+  "head": "aaf96dbc75013fa5dc1703efdd8b5ce9735131f2",
   "phaseBase": "c91dfcbdb168404528c1b2347d46b0f87ce5cbe4",
   "build": {
     "command": "\"C:/Program Files/CMake/bin/cmake.exe\" --build build/krate-demo-probes --config Release --target Profundum krate_demo_fixture_tests krate_demo_host_spike -- -m:2 /nr:false",
@@ -22,7 +22,7 @@
     },
     "krateDemoFixtureTests": {
       "path": "build/krate-demo-probes/bin/Release/krate_demo_fixture_tests.exe",
-      "sha256": "176d39ff99a7950e3b972681da866154fbc110d40597cc73de379897e0e5bc32"
+      "sha256": "769eb61b8247a6b9c879e58ec79b57a9ddf2645e838e3e3319e17e8bf6be58b5"
     },
     "krateDemoHostSpike": {
       "path": "build/krate-demo-probes/bin/Release/krate_demo_host_spike.exe",
@@ -63,6 +63,6 @@
   },
   "passed": true,
   "failures": [],
-  "finishedAt": "2026-12-25T11:58:06.101Z",
+  "finishedAt": "2026-12-26T01:23:37.569Z",
   "lastLine": "lane-b11: PASS bundle check exit 1, KrateDemoFixture_ProfundumThroughBundle passed, pluginval exit 0, system folders identical"
 }
