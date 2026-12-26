@@ -8,14 +8,14 @@ MSBuild version 17.14.60+43b635718 for .NET Framework
   base.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\base.lib
   vstgui.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui.lib
   sdk_common.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_common.lib
-  vstgui_uidescription.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_uidescription.lib
-  vstgui_support.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_support.lib
   sdk_hosting.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk_hosting.lib
   sdk.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\sdk.lib
+  vstgui_uidescription.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_uidescription.lib
+  moduleinfotool.vcxproj -> F:\projects\iterum\build\krate-demo-probes\bin\Release\moduleinfotool.exe
   krate_presentation_vst3.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\krate_presentation_vst3.lib
+  vstgui_support.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\vstgui_support.lib
   KratePluginsShared.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\KratePluginsShared.lib
   profundum_core.vcxproj -> F:\projects\iterum\build\krate-demo-probes\lib\Release\profundum_core.lib
-  moduleinfotool.vcxproj -> F:\projects\iterum\build\krate-demo-probes\bin\Release\moduleinfotool.exe
   Profundum.vcxproj -> F:\projects\iterum\build\krate-demo-probes\VST3\Release\Profundum.vst3\Contents\x86_64-win\Profundum.vst3
   [SMTG] Copy PlugIn.ico and desktop.ini and change their attributes.	
 MSBuild version 17.14.60+43b635718 for .NET Framework

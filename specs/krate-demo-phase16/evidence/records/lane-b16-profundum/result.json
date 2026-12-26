@@ -2,14 +2,14 @@
   "schemaVersion": 1,
   "lane": "b16",
   "plugin": "profundum",
-  "head": "a7a3b8a8d79b997751dd4ca49b4fa068e483caad",
+  "head": "15f14d954c198d7741d343c4b64ed3c37681c8b1",
   "phaseBase": "cc9928aecb8e39975a4de492b97ac345517fcc42",
   "pass": true,
   "binaries": {
     "host": {
       "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
       "bytes": 1182720,
-      "sha256": "7f224bb826f5115f817bb5f1269b0d9bf7331cd983b3679cfb4d303c6e66af02"
+      "sha256": "07270b8070ef6a00f5424f77d886df98579621ce513afcec73872245eb219e97"
     },
     "plugin": {
       "path": "build/krate-demo-probes/VST3/Release/Profundum.vst3/Contents/x86_64-win/Profundum.vst3",
