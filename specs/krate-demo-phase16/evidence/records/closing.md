@@ -132,3 +132,9 @@ No agent ran any of these. `D` stands for `specs/krate-demo-phase16/evidence/acc
 
 **PENDING-CI:** SC-019, workflow `demo-ci.yml`, job `orchestrator-windows`, with the steps in `E/lanes.md`, "PENDING-CI". It
 stays pending until the user opens the roadmap's one pull request.
+
+## After the lanes (2026-12-26, at `fadc9764b`)
+
+- `npx vitest run` in `apps/krate-demo`: 245 files, 4895 tests passed, none failed. It covers the orchestrator changes of
+  `0f7f965ef`, which came after the run in section 2.
+- `npx eslint .`: exit 0, no finding.

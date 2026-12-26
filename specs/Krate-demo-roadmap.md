@@ -1635,6 +1635,8 @@ Needs from the user: FFmpeg installed.
 
 ### Phase 16: End-to-End Workflow and First-Prototype Acceptance
 
+**Status: ✅ COMPLETE (PENDING-CI: 1 item(s)) (2026-12-26)** — see specs/krate-demo-phase16/compliance.md
+
 **Spec:** `krate-demo-phase16`
 
 Plan §15 and §19.5. **Milestone 5 exit: produce a complete short demonstration from manual to final MP4.** Under
