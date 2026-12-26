@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "runId": "20261225T143026Z-206d",
-  "pid": 30608,
+  "runId": "20261226T012120Z-35a2",
+  "pid": 60104,
   "mode": "full",
   "segmentIds": [
     "the_mass",
@@ -18,8 +18,8 @@
   "state": "interrupted",
   "category": "interrupted",
   "reason": null,
-  "startedAt": "2026-12-25T14:30:26.808Z",
-  "endedAt": "2026-12-25T14:30:41.216Z",
+  "startedAt": "2026-12-26T01:21:20.513Z",
+  "endedAt": "2026-12-26T01:21:32.918Z",
   "demoSha256": "d3124c180a48e942ed6eaa61cbf1c9aed37aa6036c813c378c11cd77c75dc052",
   "runConfigurationSha256": "a9d31a6b81a7e7a6b6a8ca240b3aadaec4d383a9d32df4a4cbbcadd9f6dcdde8",
   "segments": [
@@ -31,9 +31,9 @@
       "reason": null,
       "attempts": [
         {
-          "attemptId": "20261225T143026Z-206d-0-1",
+          "attemptId": "20261226T012120Z-35a2-0-1",
           "attempt": 1,
-          "dir": "execution/segments/the_mass/attempts/20261225T143026Z-206d-0-1",
+          "dir": "execution/segments/the_mass/attempts/20261226T012120Z-35a2-0-1",
           "outcome": "interrupted",
           "category": null,
           "reason": null,
@@ -63,7 +63,7 @@
   "hostSessions": [
     {
       "number": 1,
-      "recordDir": "execution/runs/20261225T143026Z-206d/host-sessions/1/record",
+      "recordDir": "execution/runs/20261226T012120Z-35a2/host-sessions/1/record",
       "endedAt": null,
       "record": null
     }

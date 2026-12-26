@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "runId": "20261225T142803Z-91ba",
-  "pid": 16112,
+  "runId": "20261226T011923Z-7eb4",
+  "pid": 47616,
   "mode": "full",
   "segmentIds": [
     "gain_ramp",
@@ -17,8 +17,8 @@
   "state": "completed",
   "category": null,
   "reason": null,
-  "startedAt": "2026-12-25T14:28:03.612Z",
-  "endedAt": "2026-12-25T14:28:30.234Z",
+  "startedAt": "2026-12-26T01:19:23.432Z",
+  "endedAt": "2026-12-26T01:19:48.214Z",
   "demoSha256": "e244e521ac2a4c6adbfd3f590254073cc53f53aa2aff6adecb953a2f76fd421e",
   "runConfigurationSha256": "b2ede97a777f4b73c94b833dde0360eca182813007c504b771f60455643d78a3",
   "segments": [
@@ -30,15 +30,15 @@
       "reason": null,
       "attempts": [
         {
-          "attemptId": "20261225T142803Z-91ba-0-1",
+          "attemptId": "20261226T011923Z-7eb4-0-1",
           "attempt": 1,
-          "dir": "execution/segments/gain_ramp/attempts/20261225T142803Z-91ba-0-1",
+          "dir": "execution/segments/gain_ramp/attempts/20261226T011923Z-7eb4-0-1",
           "outcome": "completed",
           "category": null,
           "reason": null,
           "countsAsRetry": false,
           "hostSessionNumber": 1,
-          "logPath": "execution/segments/gain_ramp/attempts/20261225T142803Z-91ba-0-1/execution-log.json"
+          "logPath": "execution/segments/gain_ramp/attempts/20261226T011923Z-7eb4-0-1/execution-log.json"
         }
       ]
     },
@@ -50,15 +50,15 @@
       "reason": null,
       "attempts": [
         {
-          "attemptId": "20261225T142803Z-91ba-1-1",
+          "attemptId": "20261226T011923Z-7eb4-1-1",
           "attempt": 1,
-          "dir": "execution/segments/gain_sweep/attempts/20261225T142803Z-91ba-1-1",
+          "dir": "execution/segments/gain_sweep/attempts/20261226T011923Z-7eb4-1-1",
           "outcome": "completed",
           "category": null,
           "reason": null,
           "countsAsRetry": false,
           "hostSessionNumber": 1,
-          "logPath": "execution/segments/gain_sweep/attempts/20261225T142803Z-91ba-1-1/execution-log.json"
+          "logPath": "execution/segments/gain_sweep/attempts/20261226T011923Z-7eb4-1-1/execution-log.json"
         }
       ]
     }
@@ -66,16 +66,16 @@
   "hostSessions": [
     {
       "number": 1,
-      "recordDir": "execution/runs/20261225T142803Z-91ba/host-sessions/1/record",
-      "endedAt": "2026-12-25T14:28:30.229Z",
+      "recordDir": "execution/runs/20261226T011923Z-7eb4/host-sessions/1/record",
+      "endedAt": "2026-12-26T01:19:48.210Z",
       "record": {
         "schemaVersion": 1,
         "hostExe": "F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
-        "hostSha256": "7a0edee6b1b1156771ffaafbce155e4a0ecbb23096f36791aaf710df6e65cecc",
+        "hostSha256": "7f224bb826f5115f817bb5f1269b0d9bf7331cd983b3679cfb4d303c6e66af02",
         "modulePath": "F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\KrateDemoFixture.vst3",
         "protocol": 1,
-        "startedAt": "2026-12-25T14:28:04.941Z",
-        "endedAt": "2026-12-25T14:28:30.229Z",
+        "startedAt": "2026-12-26T01:19:24.425Z",
+        "endedAt": "2026-12-26T01:19:48.210Z",
         "outcome": "stopped",
         "exit": {
           "code": 0,
@@ -83,71 +83,71 @@
         },
         "ok": true,
         "failures": [],
-        "hostLog": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\runs\\20261225T142803Z-91ba\\host-sessions\\1\\work\\host-log.jsonl",
-        "protocolLog": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\runs\\20261225T142803Z-91ba\\host-sessions\\1\\work\\protocol.jsonl",
+        "hostLog": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\runs\\20261226T011923Z-7eb4\\host-sessions\\1\\work\\host-log.jsonl",
+        "protocolLog": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\runs\\20261226T011923Z-7eb4\\host-sessions\\1\\work\\protocol.jsonl",
         "runs": [
           {
-            "wavPath": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_ramp\\attempts\\20261225T142803Z-91ba-0-1\\plugin-audio.wav",
-            "frames": 405248
+            "wavPath": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_ramp\\attempts\\20261226T011923Z-7eb4-0-1\\plugin-audio.wav",
+            "frames": 400640
           },
           {
-            "wavPath": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_sweep\\attempts\\20261225T142803Z-91ba-1-1\\plugin-audio.wav",
-            "frames": 377600
+            "wavPath": "F:\\tmp\\krate-demo-phase10\\fixture\\execution\\segments\\gain_sweep\\attempts\\20261226T011923Z-7eb4-1-1\\plugin-audio.wav",
+            "frames": 377344
           }
         ],
         "lastStats": {
-          "blocks": 1475,
+          "blocks": 1474,
           "droppedLogRecords": 0,
           "lastBlock": {
-            "index": 1474,
-            "projectTimeSamples": 377344
+            "index": 1473,
+            "projectTimeSamples": 377088
           },
-          "lastLatenessNs": "444367",
-          "lateBlocks": 2,
+          "lastLatenessNs": "521900",
+          "lateBlocks": 0,
           "latencySamples": 0,
-          "maxLatenessNs": "12866500",
+          "maxLatenessNs": "3824200",
           "mirrorOverflows": 0,
           "processing": false,
           "run": 2,
-          "samples": 377600,
-          "wavFrames": 377600,
+          "samples": 377344,
+          "wavFrames": 377344,
           "wavRingOverflows": 0
         },
         "lastPanicReleased": [],
         "seeds": [],
         "wavMayBeTruncated": false,
-        "sessionStartEpochSeconds": 1798208884
+        "sessionStartEpochSeconds": 1798247964
       },
       "cleanup": {
         "scheduleCleared": {
           "result": "ok",
-          "at": "2026-12-25T14:28:30.146Z",
+          "at": "2026-12-26T01:19:48.114Z",
           "detail": "dropped 0 entries (1 ms)"
         },
         "notesReleased": {
           "result": "ok",
-          "at": "2026-12-25T14:28:30.146Z",
+          "at": "2026-12-26T01:19:48.114Z",
           "detail": "released 0 notes (1 ms)"
         },
         "captureStopped": {
           "result": "ok",
-          "at": "2026-12-25T14:28:30.146Z",
+          "at": "2026-12-26T01:19:48.114Z",
           "detail": "no take in progress (completed) (0 ms)"
         },
         "processStopped": {
           "result": "ok",
-          "at": "2026-12-25T14:28:30.148Z",
+          "at": "2026-12-26T01:19:48.116Z",
           "detail": "the loop was not running (2 ms)"
         },
         "editorClosed": {
           "result": "ok",
-          "at": "2026-12-25T14:28:30.148Z",
+          "at": "2026-12-26T01:19:48.116Z",
           "detail": "the editor was not open (0 ms)"
         },
         "stateReset": {
           "result": "ok",
-          "at": "2026-12-25T14:28:30.152Z",
-          "detail": "reset verified against the baseline (4 ms)"
+          "at": "2026-12-26T01:19:48.122Z",
+          "detail": "reset verified against the baseline (6 ms)"
         },
         "presentationReset": "not_applicable"
       }
