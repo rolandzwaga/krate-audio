@@ -1863,6 +1863,12 @@ Components:
   `demoType` value in the schema, a structure template and a duration range in `AUTHORING.md` (the plan's "planner
   guidance", addressed to the author), an example file in the pack, and a validator rule that holds a file to the
   duration range of the type it declares.
+- 🆕 **Talk, then listen (user, 2026-12-26, after watching the Phase 16 video).** The pace of that video suits a quick
+  overview. In the in-depth formats (feature deep dive, sound-design tutorial) the voice describes a function and then
+  pauses, the synth plays alone, and only then the voice goes on, so that the resulting sound gets the emphasis. The
+  templates of these formats follow this order. The spec decides whether the demo file needs a way to start an action
+  when the narration has ended: today a segment has one narration entry, which starts with the segment, and the time
+  after the voice can only be written from its estimated length.
 - 🆕 The new-version feature update: `krate-demo catalog-diff <old snapshot> <new snapshot>` reports the parameters,
   values, presets and presentation elements added, removed, renamed or changed between two plugin versions, and
   `export-pack` can include the report, so the author is told what is new. The difference between the two manuals
@@ -1898,6 +1904,9 @@ Plan §14 later enhancements and Milestone 7's "visual callouts and zooms".
 Components:
 - 🆕 Animated control highlights; cropping / zooming into plugin sections; callout labels; branded intro / outro
   templates; waveform or spectrum overlays; side-by-side before / after comparisons.
+- 🔶 **Emphasis on the control that is being changed (user, 2026-12-26, after watching the Phase 16 video).** That video
+  already draws the thin cyan `demo_focus` frame around each control it changes, and the user still asked for a
+  highlight. The spec treats the present frame as too weak and shows the user stronger styles to choose from.
 - 🆕 The rule the plan sets: visual emphasis is driven by semantic metadata or editor instructions, never by the
   LLM knowing absolute control coordinates. Where a feature needs to highlight a specific control, the
   plugin-provided semantic overlay (the Presentation API's `highlight`) is the first route, and a separate UI
