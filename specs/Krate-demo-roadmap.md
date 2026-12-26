@@ -1708,6 +1708,8 @@ The plan's Milestone 6 and the addendum's Phase E. The Presentation API must sup
 
 ### Phase 17: Shared Presentation SDK, Conformance Suite and Documentation
 
+**Status: ✅ COMPLETE (PENDING-CI: 2 item(s)) (2026-12-27)** — see specs/krate-demo-phase17/compliance.md
+
 **Spec:** `krate-demo-phase17`
 
 The addendum's §13 and the first three items of its Phase E: extract common functionality into the shared plugin
