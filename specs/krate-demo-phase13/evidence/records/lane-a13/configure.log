@@ -81,6 +81,6 @@ Call Stack (most recent call first):
 -- [SMTG] Setup running moduleinfotool for Profundum
 -- [KRATE] profundum_tests: unity batches of 8: 57 wrapped files, 16 on their own
 -- [SMTG] Setup running moduleinfotool for KrateDemoFixture
--- Configuring done (9.4s)
+-- Configuring done (9.6s)
 -- Generating done (1.4s)
 -- Build files have been written to: F:/projects/iterum/build-asan

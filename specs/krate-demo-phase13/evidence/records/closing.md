@@ -116,7 +116,8 @@ paragraph was added in the compliance remediation, which read the log and did no
   remediation) changes a `.cpp` or `.h` file, so both cover the same files.
 
 SC-035's other half, zero compiler warnings, is lane O13. After the phase commit the main loop repeats clang-tidy
-with `-Base 7c92c2aeec4136b05fb9b148c6cefb29d1102e47` only if a C++ file changed since.
+with `-Base 7c92c2aeec4136b05fb9b148c6cefb29d1102e47` only if a C++ file changed since. One did, so it ran again on 2026-12-26:
+28 files, 0 errors, 0 warnings (`records/clang-tidy-after-commit.log`).
 
 ## 6. Deferred to the main loop at close
 

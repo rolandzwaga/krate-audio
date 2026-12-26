@@ -1501,6 +1501,8 @@ Needs from the user: a real desktop session for the recorded cases.
 
 ### Phase 13: Panel Coverage on a Second Krate Plugin (Seraphis)
 
+**Status: ✅ COMPLETE (PENDING-CI: 2 item(s)) (2026-12-26)** — see specs/krate-demo-phase13/compliance.md
+
 **Spec:** `krate-demo-phase13`
 
 Closes the two acceptance criteria Profundum cannot: add. §14.6 item 5 on a product plugin, and item 1 as far as the

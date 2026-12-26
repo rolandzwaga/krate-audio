@@ -16,49 +16,27 @@ MSBuild version 17.14.60+43b635718 for .NET Framework
   vstgui_support.vcxproj -> F:\projects\iterum\build-asan\lib\Release\vstgui_support.lib
   seraphis_core.vcxproj -> F:\projects\iterum\build-asan\lib\Release\seraphis_core.lib
   unity_5_cxx.cxx
-F:\projects\iterum\build-asan\_deps\catch2-src\src\catch2\internal\catch_decomposer.hpp(345,5): warning C4388: '==': signed/unsigned mismatch [F:\projects\iterum\build-asan\plugins\seraphis\tests\seraphis_tests.vcxproj]
-  (compiling source file 'CMakeFiles/seraphis_tests.dir/Unity/unity_5_cxx.cxx')
-      F:\projects\iterum\build-asan\_deps\catch2-src\src\catch2\internal\catch_decomposer.hpp(345,5):
-      the template instantiation context (the oldest one first) is
-          F:\projects\iterum\plugins\seraphis\tests\unit\presentation\presentation_tooltip_test.cpp(648,9):
-          see reference to function template instantiation 'Catch::BinaryExpr<size_t,int> Catch::operator ==<size_t,int>(Catch::ExprLhs<size_t> &&,RhsT)' being compiled
-          with
-          [
-              RhsT=int
-          ]
-  
-F:\projects\iterum\build-asan\_deps\catch2-src\src\catch2\internal\catch_decomposer.hpp(402,5): warning C4388: '>': signed/unsigned mismatch [F:\projects\iterum\build-asan\plugins\seraphis\tests\seraphis_tests.vcxproj]
-  (compiling source file 'CMakeFiles/seraphis_tests.dir/Unity/unity_5_cxx.cxx')
-      F:\projects\iterum\build-asan\_deps\catch2-src\src\catch2\internal\catch_decomposer.hpp(402,5):
-      the template instantiation context (the oldest one first) is
-          F:\projects\iterum\plugins\seraphis\tests\unit\presentation\presentation_tooltip_test.cpp(663,13):
-          see reference to function template instantiation 'Catch::BinaryExpr<size_t,int> Catch::operator ><size_t,int>(Catch::ExprLhs<size_t> &&,RhsT)' being compiled
-          with
-          [
-              RhsT=int
-          ]
-  
-F:\projects\iterum\build-asan\_deps\catch2-src\src\catch2\internal\catch_decomposer.hpp(403,5): warning C4388: '>=': signed/unsigned mismatch [F:\projects\iterum\build-asan\plugins\seraphis\tests\seraphis_tests.vcxproj]
-  (compiling source file 'CMakeFiles/seraphis_tests.dir/Unity/unity_5_cxx.cxx')
-      F:\projects\iterum\build-asan\_deps\catch2-src\src\catch2\internal\catch_decomposer.hpp(403,5):
-      the template instantiation context (the oldest one first) is
-          F:\projects\iterum\plugins\seraphis\tests\unit\presentation\presentation_lifecycle_test.cpp(180,5):
-          see reference to function template instantiation 'Catch::BinaryExpr<size_t,int> Catch::operator >=<size_t,int>(Catch::ExprLhs<size_t> &&,RhsT)' being compiled
-          with
-          [
-              RhsT=int
-          ]
-  
-F:\projects\iterum\build-asan\_deps\catch2-src\src\catch2\internal\catch_decomposer.hpp(401,5): warning C4388: '<=': signed/unsigned mismatch [F:\projects\iterum\build-asan\plugins\seraphis\tests\seraphis_tests.vcxproj]
-  (compiling source file 'CMakeFiles/seraphis_tests.dir/Unity/unity_5_cxx.cxx')
-      F:\projects\iterum\build-asan\_deps\catch2-src\src\catch2\internal\catch_decomposer.hpp(401,5):
-      the template instantiation context (the oldest one first) is
-          F:\projects\iterum\plugins\seraphis\tests\unit\presentation\presentation_two_editors_test.cpp(158,5):
-          see reference to function template instantiation 'Catch::BinaryExpr<size_t,int> Catch::operator <=<size_t,int>(Catch::ExprLhs<size_t> &&,RhsT)' being compiled
-          with
-          [
-              RhsT=int
-          ]
-  
+  unity_4_cxx.cxx
+  unity_3_cxx.cxx
+  unity_2_cxx.cxx
+  unity_1_cxx.cxx
+  unity_0_cxx.cxx
+  test_main.cpp
+  midi_event_test.cpp
+  param_continuity_test.cpp
+  effects_chain_test.cpp
+  cloud_frame_test.cpp
+  block_rate_test.cpp
+  memorystream.cpp
+  hostclasses.cpp
+  pluginterfacesupport.cpp
+  vstgui_test_stubs.cpp
+  moduleinit.cpp
+  pluginfactory.cpp
+  presentation_test_window.cpp
+  presentation_session.cpp
+  presentation_test_access.cpp
+  presentation_oracle.cpp
+  presentation_conformance_checks.cpp
      Creating library F:/projects/iterum/build-asan/lib/Release/seraphis_tests.lib and object F:/projects/iterum/build-asan/lib/Release/seraphis_tests.exp
   seraphis_tests.vcxproj -> F:\projects\iterum\build-asan\bin\Release\seraphis_tests.exe
