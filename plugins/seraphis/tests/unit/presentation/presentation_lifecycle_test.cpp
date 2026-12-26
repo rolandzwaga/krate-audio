@@ -490,6 +490,9 @@ public:
 
     /// How many more operations it may begin; the queries go on without a limit.
     void allowOperations(int count) { allowedOperations_.store(count); }
+    /// The thread goes on with this request (modulo their number) after the one it is sending now.
+    /// Without this, a slow build resumes each time after the slowest query, and some operations never get a turn.
+    void continueAt(int request) { restartAt_.store(request); }
     /// True once `count` more requests have returned.
     [[nodiscard]] bool waitForMore(int count) const {
         const std::int64_t target = sent_.load() + count;
@@ -514,6 +517,9 @@ public:
 private:
     void run(const std::stop_token& token) {
         for (std::size_t next = 0; !token.stop_requested(); ++next) {
+            if (const int first = restartAt_.exchange(kNoRestart); first != kNoRestart) {
+                next = static_cast<std::size_t>(first);
+            }
             const WireRequest& request = requests_[next % requests_.size()];
             if (beginsOperation(request.operation)) {
                 if (allowedOperations_.load() <= 0) {
@@ -538,9 +544,12 @@ private:
         }
     }
 
+    static constexpr int kNoRestart = -1;
+
     Presentation::IPresentationTransport* transport_;
     std::vector<WireRequest> requests_;
     std::atomic<int> allowedOperations_{0};
+    std::atomic<int> restartAt_{kNoRestart};
     std::atomic<bool> refusalsExpected_{false};
     std::atomic<std::int64_t> sent_{0};
     int unanswered_ = 0;
@@ -1069,6 +1078,8 @@ TEST_CASE("Seraphis_PresentationDestroyDuringRequests", "[seraphis][presentation
             requests.allowOperations(kOperationsPerRound);
             REQUIRE(session.openEditor());
             // Again: while the editor opens, the thread can use up the first ones, each refused (editor_unavailable).
+            // Each round starts with another request, so each of them is applied in some rounds, however slow the build.
+            requests.continueAt(round);
             requests.allowOperations(kOperationsPerRound);
             const DrawerContainer* const drawer = session.controller().drawer();
             REQUIRE(drawer != nullptr);
