@@ -1,0 +1,1 @@
+krate-demo export: E_REPORT_INVALID: validation-report has errors: demo.json is not valid; run krate-demo validate first

@@ -132,7 +132,7 @@ an unchanged text again, delete `record.json` first.** `check` then takes every 
 | Record | `specs/krate-demo-phase16/evidence/records/lane-a16-profundum/`: `result.json`, `judgement.md`, `frames/`, `trace.json`, `logs/`. Each run that is not refused replaces the folder. The two system listings in it stay local (`.gitignore:112`). The project, its copies and the videos stay in `F:/tmp/krate-demo-phase16/profundum/lane-a16/`, where U16 needs them. |
 | Pass | The run ends with `lane-a16: pending-judgement: 25/25 checks passed; ...` and **exit 1**, which is right: the judgement is open. Then `--judge` exits 0 with the last line `lane-a16: PASS 25/25 checks`. |
 | If it is red | The last line names the checks; `result.json` and `logs/` hold the reasons. A cause on the desktop (another window in a frame, a notification): A16 again. `fit`: the user records that entry shorter (V16), or content feedback asks for less text. A failed regeneration check whose message says that the change is too long: a smaller edit in the data file. Anything else is a defect of the application or the script: fix it, then A16 again. No check and no bar is loosened. |
-| Status | pending: lane A16, after Phase 14's U14, C14 and ruling, Phase 15's A15 and U15, and lanes B16, T16 and V16 |
+| Status | PASS 2026-12-26 at `9dcc58d6e`: `lane-a16: PASS 25/25 checks`; the final video is 54.85 s, 1920 x 1080 at 60 frames per second |
 
 ## Lane U16: the user's review
 

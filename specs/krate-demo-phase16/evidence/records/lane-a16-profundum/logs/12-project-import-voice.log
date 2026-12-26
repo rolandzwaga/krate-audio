@@ -1,0 +1,6 @@
+imported opening_voice from opening_voice.wav: 7520 ms, estimated 7300 ms
+imported the_anchor_voice from the_anchor_voice.wav: 11575 ms, estimated 12500 ms
+imported bass_morph_voice from bass_morph_voice.wav: 11900 ms, estimated 12300 ms
+imported closing_voice from closing_voice.wav: 9520 ms, estimated 7900 ms
+no narration track yet:
+  no current recording: opening, the_anchor, bass_morph, closing; run krate-demo run <projectDir> --host <exe> --segment opening --segment the_anchor --segment bass_morph --segment closing, then import the same folder again
