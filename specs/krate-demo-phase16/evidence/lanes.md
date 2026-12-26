@@ -58,7 +58,7 @@ It is made once. A later change of the manual does not replace the page of a tri
 | Pass | Exit 0 and the last line `lane-b16: PASS 5/5 checks`: `build`, `build.warnings`, `binary.host`, `binary.plugin`, `usable`. |
 | If it is red | `usable` with "changed since the build": a file the binaries are built from is not committed. Commit it, then run again. Anything else is a build defect. |
 | Valid until | Something changed under `plugins/`, `dsp/`, `cmake/`, `extern/`, `apps/krate-demo/host/` or in `CMakeLists.txt`, or another build replaced one of the binaries. A commit that touches none of these is fine. T16 (`start`) and A16 check it themselves. |
-| Status | PASS 2026-12-26 at `15f14d954`: `lane-b16: PASS 5/5 checks`. It ran again after Phase 13 changed files under `plugins/` |
+| Status | PASS 2026-12-26 at `83653fb31`: `lane-b16: PASS 5/5 checks`. It ran again after Phase 13 changed files under `plugins/`, and once more after `b9d52ede8` changed `cmake/KrateTestPch.cmake` |
 
 ## Lane T16: the trial
 
