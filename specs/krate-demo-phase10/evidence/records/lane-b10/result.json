@@ -2,8 +2,8 @@
   "script": "specs/krate-demo-phase10/evidence/lane-b10-build.mjs",
   "command": "node specs/krate-demo-phase10/evidence/lane-b10-build.mjs",
   "task": "T024 (lane B10; plan §10.1)",
-  "startedAt": "2026-12-25T14:19:36.357Z",
-  "head": "121c2479bb60d3302cbf932519fc1e565db62778",
+  "startedAt": "2026-12-26T01:12:46.105Z",
+  "head": "5910e5b2f4d8fdac72471e8538c54a1b9d65be80",
   "phaseBase": "fc2b66d8e0495b356982066add6099ccbc2021e2",
   "environment": {
     "trackedChanges": true,
@@ -21,7 +21,7 @@
     "exitCode": 0,
     "signal": null,
     "error": null,
-    "wallMs": 10407,
+    "wallMs": 7104,
     "timedOut": false,
     "log": "specs/krate-demo-phase10/evidence/records/lane-b10/build.log",
     "logTail": [
@@ -39,8 +39,8 @@
       "  KrateDemoFixture.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\VST3\\Release\\KrateDemoFixture.vst3\\Contents\\x86_64-win\\KrateDemoFixture.vst3",
       "  [SMTG] Copy PlugIn.ico and desktop.ini and change their attributes.\t",
       "  krate_demo_host_sdk_glue.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\krate_demo_host_sdk_glue.lib",
-      "  krate_demo_host_platform_glue.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\apps\\krate-demo\\host\\krate_demo_host_platform_glue.dir\\Release\\krate_demo_host_platform_glue.lib",
       "  Catch2.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\Catch2.lib",
+      "  krate_demo_host_platform_glue.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\apps\\krate-demo\\host\\krate_demo_host_platform_glue.dir\\Release\\krate_demo_host_platform_glue.lib",
       "  krate_demo_host_core.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\krate_demo_host_core.lib",
       "  krate_demo_host.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host.exe",
       "  krate_demo_host_tests.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\krate_demo_host_tests.exe",
@@ -56,9 +56,9 @@
       "  sdk_common.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk_common.lib",
       "  sdk.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk.lib",
       "  sdk_hosting.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\sdk_hosting.lib",
-      "  vstgui_support.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\vstgui_support.lib",
       "  krate_presentation_vst3.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\krate_presentation_vst3.lib",
       "  KratePluginsShared.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\KratePluginsShared.lib",
+      "  vstgui_support.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\vstgui_support.lib",
       "  moduleinfotool.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\bin\\Release\\moduleinfotool.exe",
       "  krate_demo_fixture_core.vcxproj -> F:\\projects\\iterum\\build\\krate-demo-probes\\lib\\Release\\krate_demo_fixture_core.lib",
       "  Generating ../../../VST3/Release/KrateDemoFixture.vst3/Contents/Resources/editor.uidesc",
@@ -80,24 +80,24 @@
       "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
       "present": true,
       "size": 1182720,
-      "mtime": "2026-12-25T13:31:46.593Z",
-      "sha256": "7a0edee6b1b1156771ffaafbce155e4a0ecbb23096f36791aaf710df6e65cecc"
+      "mtime": "2026-12-25T20:29:16.110Z",
+      "sha256": "7f224bb826f5115f817bb5f1269b0d9bf7331cd983b3679cfb4d303c6e66af02"
     },
     "krateDemoHostTests": {
       "name": "krate_demo_host_tests.exe",
       "path": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe",
       "present": true,
-      "size": 7388160,
-      "mtime": "2026-12-25T13:32:45.631Z",
-      "sha256": "84f6d7672912f682a26551252f192c097400143f52c11790a8c22e127682a12d"
+      "size": 7391232,
+      "mtime": "2026-12-25T20:29:17.293Z",
+      "sha256": "3f96d31afb543c7294271f21b845da9b4e86492044588ae9c73c44293e55f452"
     },
     "fixture": {
       "name": "KrateDemoFixture.vst3",
       "path": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/x86_64-win/KrateDemoFixture.vst3",
       "present": true,
       "size": 4781056,
-      "mtime": "2026-12-25T13:31:57.347Z",
-      "sha256": "a7d907bea325b6de4e9e1af1017ae82e0c51c90faf27a43f1e5e3bcc681bae8f"
+      "mtime": "2026-12-25T15:23:27.861Z",
+      "sha256": "8a7297dd535f3675364ea3aa820784ac89753d04452ea669f3084e329c8cef50"
     },
     "profundum": {
       "name": "Profundum.vst3",
@@ -118,7 +118,7 @@
         "signal": null,
         "error": null,
         "timedOut": false,
-        "wallMs": 10407
+        "wallMs": 7104
       }
     },
     {
@@ -141,8 +141,8 @@
         "path": "build/krate-demo-probes/bin/Release/krate_demo_host.exe",
         "present": true,
         "size": 1182720,
-        "mtime": "2026-12-25T13:31:46.593Z",
-        "sha256": "7a0edee6b1b1156771ffaafbce155e4a0ecbb23096f36791aaf710df6e65cecc"
+        "mtime": "2026-12-25T20:29:16.110Z",
+        "sha256": "7f224bb826f5115f817bb5f1269b0d9bf7331cd983b3679cfb4d303c6e66af02"
       }
     },
     {
@@ -153,9 +153,9 @@
         "name": "krate_demo_host_tests.exe",
         "path": "build/krate-demo-probes/bin/Release/krate_demo_host_tests.exe",
         "present": true,
-        "size": 7388160,
-        "mtime": "2026-12-25T13:32:45.631Z",
-        "sha256": "84f6d7672912f682a26551252f192c097400143f52c11790a8c22e127682a12d"
+        "size": 7391232,
+        "mtime": "2026-12-25T20:29:17.293Z",
+        "sha256": "3f96d31afb543c7294271f21b845da9b4e86492044588ae9c73c44293e55f452"
       }
     },
     {
@@ -167,8 +167,8 @@
         "path": "build/krate-demo-probes/VST3/Release/KrateDemoFixture.vst3/Contents/x86_64-win/KrateDemoFixture.vst3",
         "present": true,
         "size": 4781056,
-        "mtime": "2026-12-25T13:31:57.347Z",
-        "sha256": "a7d907bea325b6de4e9e1af1017ae82e0c51c90faf27a43f1e5e3bcc681bae8f"
+        "mtime": "2026-12-25T15:23:27.861Z",
+        "sha256": "8a7297dd535f3675364ea3aa820784ac89753d04452ea669f3084e329c8cef50"
       }
     },
     {
@@ -185,7 +185,7 @@
       }
     }
   ],
-  "finishedAt": "2026-12-25T14:19:46.864Z",
+  "finishedAt": "2026-12-26T01:12:53.288Z",
   "pass": true,
   "lastLine": "lane-b10-build: PASS 6/6 checks"
 }

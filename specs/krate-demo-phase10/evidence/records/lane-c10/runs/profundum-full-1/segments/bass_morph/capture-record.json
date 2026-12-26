@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "takeId": "20261225T142045Z-80e0-1-1",
+  "takeId": "20261226T011343Z-ee29-1-1",
   "outcome": "completed",
   "category": null,
   "failures": [],
@@ -116,14 +116,14 @@
         "arg": "-y"
       },
       {
-        "arg": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\bass_morph\\attempts\\20261225T142045Z-80e0-1-1\\screen-recording.mkv"
+        "arg": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\bass_morph\\attempts\\20261226T011343Z-ee29-1-1\\screen-recording.mkv"
       }
     ],
-    "startDelayMs": 652.9844000000012,
+    "startDelayMs": 604.0485000000008,
     "exitCode": 0,
     "killed": false,
     "progressEnded": true,
-    "frames": 551,
+    "frames": 554,
     "dropFrames": 0,
     "dupFrames": 0,
     "reports": 18
@@ -139,16 +139,16 @@
   },
   "files": {
     "video": {
-      "path": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\bass_morph\\attempts\\20261225T142045Z-80e0-1-1\\screen-recording.mkv",
-      "bytes": 1241045,
-      "sha256": "7f9ef78a2fcedce2b0b44830009742a063cc6c714b862708c8b30c09e3a079c4"
+      "path": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\bass_morph\\attempts\\20261226T011343Z-ee29-1-1\\screen-recording.mkv",
+      "bytes": 1243743,
+      "sha256": "27be16b3c33ff7756aa11c3cdb65ff7b203a914d0a000256239004514d03c95d"
     },
     "wav": {
-      "path": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\bass_morph\\attempts\\20261225T142045Z-80e0-1-1\\plugin-audio.wav",
-      "bytes": 4132922,
-      "sha256": "dd3e3c5bd100d74a791a38bf2f5508a1626ca0db17377f06995a43de0cb0ef42"
+      "path": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\bass_morph\\attempts\\20261226T011343Z-ee29-1-1\\plugin-audio.wav",
+      "bytes": 4124730,
+      "sha256": "80835171f120805aab889c9b0606db2377d86e0b57749208126c3c1bf4e00ac4"
     },
-    "log": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\bass_morph\\attempts\\20261225T142045Z-80e0-1-1\\capture-log.jsonl"
+    "log": "F:\\tmp\\krate-demo-phase10\\profundum\\execution\\segments\\bass_morph\\attempts\\20261226T011343Z-ee29-1-1\\capture-log.jsonl"
   },
   "content": {
     "startSample": 144000,
@@ -157,15 +157,15 @@
   "slates": {
     "preRoll": {
       "slateId": 1,
-      "scheduledSample": 55744,
-      "drawnSample": 56173,
-      "removedSample": 80953,
-      "firstFrame": 62,
-      "firstFrameMs": 1033,
-      "lastFrame": 92,
-      "lastFrameMs": 1533,
-      "consecutiveFrames": 31,
-      "offsetMs": -137.27083333333326,
+      "scheduledSample": 53184,
+      "drawnSample": 53491,
+      "removedSample": 77105,
+      "firstFrame": 61,
+      "firstFrameMs": 1017,
+      "lastFrame": 90,
+      "lastFrameMs": 1500,
+      "consecutiveFrames": 30,
+      "offsetMs": -97.39583333333326,
       "size": {
         "width": 960,
         "height": 600
@@ -175,14 +175,14 @@
     "postRoll": {
       "slateId": 2,
       "scheduledSample": 408000,
-      "drawnSample": 408111,
-      "removedSample": 432107,
-      "firstFrame": 501,
-      "firstFrameMs": 8350,
-      "lastFrame": 531,
-      "lastFrameMs": 8850,
-      "consecutiveFrames": 31,
-      "offsetMs": -152.3125,
+      "drawnSample": 408249,
+      "removedSample": 432253,
+      "firstFrame": 505,
+      "firstFrameMs": 8417,
+      "lastFrame": 534,
+      "lastFrameMs": 8900,
+      "consecutiveFrames": 30,
+      "offsetMs": -88.1875,
       "size": {
         "width": 960,
         "height": 600
@@ -191,9 +191,9 @@
     }
   },
   "latency": {
-    "preRollOffsetMs": -137.27083333333326,
-    "postRollOffsetMs": -152.3125,
-    "residualMs": -15.041666666666742
+    "preRollOffsetMs": -97.39583333333326,
+    "postRollOffsetMs": -88.1875,
+    "residualMs": 9.208333333333258
   },
   "markers": [],
   "checks": [
@@ -225,9 +225,9 @@
       "name": "started",
       "pass": true,
       "category": null,
-      "message": "first frame after 652.984 ms",
+      "message": "first frame after 604.049 ms",
       "measured": {
-        "startDelayMs": 652.9844000000012
+        "startDelayMs": 604.0485000000008
       },
       "bar": {
         "startTimeoutMs": 10000
@@ -237,11 +237,11 @@
       "name": "source",
       "pass": true,
       "category": null,
-      "message": "both slates found (31 and 31 frames); no uniform frame between them",
+      "message": "both slates found (30 and 30 frames); no uniform frame between them",
       "measured": {
-        "preConsecutive": 31,
-        "postConsecutive": 31,
-        "preFirstMs": 1033,
+        "preConsecutive": 30,
+        "postConsecutive": 30,
+        "preFirstMs": 1017,
         "uniformFrames": 0
       },
       "bar": {
@@ -253,10 +253,10 @@
       "name": "audio",
       "pass": true,
       "category": null,
-      "message": "516608 frames at 48000 Hz, 2 channels, every sample finite, audible where expected",
+      "message": "515584 frames at 48000 Hz, 2 channels, every sample finite, audible where expected",
       "measured": {
-        "frames": 516608,
-        "expectedFrames": 516608,
+        "frames": 515584,
+        "expectedFrames": 515584,
         "sampleRate": 48000,
         "channels": 2,
         "finite": true,
@@ -283,14 +283,14 @@
       "name": "readable",
       "pass": true,
       "category": null,
-      "message": "h264 yuv444p 960 x 600 at 60/1, 551 frames",
+      "message": "h264 yuv444p 960 x 600 at 60/1, 554 frames",
       "measured": {
         "codec": "h264",
         "pixFmt": "yuv444p",
         "width": 960,
         "height": 600,
         "frameRate": "60/1",
-        "frames": 551,
+        "frames": 554,
         "dropRatio": 0
       },
       "bar": {
@@ -304,11 +304,11 @@
       "name": "duration",
       "pass": true,
       "category": null,
-      "message": "551 frames within [498.412, 566.077]",
+      "message": "554 frames within [501.501, 564.76]",
       "measured": {
-        "frames": 551,
-        "lo": 498.41232744,
-        "hi": 566.0767783799998
+        "frames": 554,
+        "lo": 501.5011338,
+        "hi": 564.7599469800001
       },
       "bar": {
         "tolerance": 0.005
@@ -318,9 +318,9 @@
       "name": "latency",
       "pass": true,
       "category": null,
-      "message": "residual -15.042 ms within one frame period",
+      "message": "residual 9.208 ms within one frame period",
       "measured": {
-        "residualMs": -15.041666666666742
+        "residualMs": 9.208333333333258
       },
       "bar": {
         "maxMs": 16.666666666666668
@@ -362,10 +362,10 @@
       "name": "ui_updates",
       "pass": true,
       "category": null,
-      "message": "threshold 0 over 76 settle pairs; 0 of 0 visible changes seen",
+      "message": "threshold 0 over 81 settle pairs; 0 of 0 visible changes seen",
       "measured": {
         "threshold": 0,
-        "pairs": 76,
+        "pairs": 81,
         "seen": 0,
         "missed": 0
       },
@@ -380,8 +380,8 @@
       0.8875948786735535,
       0.8912386298179626
     ],
-    "rmsDbfs": -21.79428133117115,
-    "frames": 516608,
+    "rmsDbfs": -21.78566437433822,
+    "frames": 515584,
     "sampleRate": 48000,
     "channels": 2
   },

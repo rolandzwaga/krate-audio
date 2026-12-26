@@ -1,23 +1,23 @@
 {
   "run": "profundum-pause-abort",
-  "runId": "20261225T142945Z-3cce",
-  "pid": 34000,
+  "runId": "20261226T012048Z-655d",
+  "pid": 36120,
   "timeBase": "ms since the run was spawned (lane clock)",
   "writes": [
     {
       "line": "pause",
-      "at": "2026-12-25T14:30:16.751Z",
-      "ms": 31985.1
+      "at": "2026-12-26T01:21:12.557Z",
+      "ms": 24310.7
     },
     {
       "line": "continue",
-      "at": "2026-12-25T14:30:18.581Z",
-      "ms": 33816.1
+      "at": "2026-12-26T01:21:14.170Z",
+      "ms": 25923.6
     },
     {
       "line": "abort",
-      "at": "2026-12-25T14:30:23.257Z",
-      "ms": 38492
+      "at": "2026-12-26T01:21:17.732Z",
+      "ms": 29485.2
     }
   ],
   "events": [
@@ -26,901 +26,901 @@
       "seq": 0,
       "attemptId": null,
       "segmentId": null,
-      "eventAt": "2026-12-25T14:29:45.590Z",
-      "seenAt": "2026-12-25T14:29:45.691Z",
-      "ms": 925.8
+      "eventAt": "2026-12-26T01:20:48.828Z",
+      "seenAt": "2026-12-26T01:20:48.889Z",
+      "ms": 642.8
     },
     {
       "type": "host_started",
       "seq": 1,
       "attemptId": null,
       "segmentId": null,
-      "eventAt": "2026-12-25T14:29:47.423Z",
-      "seenAt": "2026-12-25T14:29:47.432Z",
-      "ms": 2666.2
+      "eventAt": "2026-12-26T01:20:50.011Z",
+      "seenAt": "2026-12-26T01:20:50.027Z",
+      "ms": 1780.8
     },
     {
       "type": "gate_passed",
       "seq": 2,
       "attemptId": null,
       "segmentId": null,
-      "eventAt": "2026-12-25T14:29:47.556Z",
-      "seenAt": "2026-12-25T14:29:47.574Z",
-      "ms": 2808
+      "eventAt": "2026-12-26T01:20:50.105Z",
+      "seenAt": "2026-12-26T01:20:50.106Z",
+      "ms": 1859.5
     },
     {
       "type": "segment_started",
       "seq": 3,
-      "attemptId": "20261225T142945Z-3cce-0-1",
+      "attemptId": "20261226T012048Z-655d-0-1",
       "segmentId": "the_mass",
-      "eventAt": "2026-12-25T14:29:47.562Z",
-      "seenAt": "2026-12-25T14:29:47.574Z",
-      "ms": 2808.1
+      "eventAt": "2026-12-26T01:20:50.110Z",
+      "seenAt": "2026-12-26T01:20:50.122Z",
+      "ms": 1875
     },
     {
       "type": "entry_applied",
       "seq": 4,
-      "attemptId": "20261225T142945Z-3cce-0-1",
+      "attemptId": "20261226T012048Z-655d-0-1",
       "segmentId": "the_mass",
-      "eventAt": "2026-12-25T14:29:47.875Z",
-      "seenAt": "2026-12-25T14:29:47.884Z",
-      "ms": 3118.1
+      "eventAt": "2026-12-26T01:20:50.270Z",
+      "seenAt": "2026-12-26T01:20:50.278Z",
+      "ms": 2031.8
     },
     {
       "type": "take_started",
       "seq": 5,
-      "attemptId": "20261225T142945Z-3cce-0-1",
+      "attemptId": "20261226T012048Z-655d-0-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:29:51.489Z",
-      "seenAt": "2026-12-25T14:29:51.501Z",
-      "ms": 6735.9
+      "eventAt": "2026-12-26T01:20:53.354Z",
+      "seenAt": "2026-12-26T01:20:53.365Z",
+      "ms": 5118.9
     },
     {
       "type": "action_started",
       "seq": 6,
-      "attemptId": "20261225T142945Z-3cce-0-1",
+      "attemptId": "20261226T012048Z-655d-0-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:29:52.848Z",
-      "seenAt": "2026-12-25T14:29:52.860Z",
-      "ms": 8094.4
+      "eventAt": "2026-12-26T01:20:54.735Z",
+      "seenAt": "2026-12-26T01:20:54.749Z",
+      "ms": 6502.1
     },
     {
       "type": "action_started",
       "seq": 7,
-      "attemptId": "20261225T142945Z-3cce-0-1",
+      "attemptId": "20261226T012048Z-655d-0-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:29:52.849Z",
-      "seenAt": "2026-12-25T14:29:52.860Z",
-      "ms": 8094.5
+      "eventAt": "2026-12-26T01:20:54.736Z",
+      "seenAt": "2026-12-26T01:20:54.749Z",
+      "ms": 6502.1
     },
     {
       "type": "action_started",
       "seq": 8,
-      "attemptId": "20261225T142945Z-3cce-0-1",
+      "attemptId": "20261226T012048Z-655d-0-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:29:52.851Z",
-      "seenAt": "2026-12-25T14:29:52.860Z",
-      "ms": 8094.5
+      "eventAt": "2026-12-26T01:20:54.736Z",
+      "seenAt": "2026-12-26T01:20:54.749Z",
+      "ms": 6502.1
     },
     {
       "type": "action_started",
       "seq": 9,
-      "attemptId": "20261225T142945Z-3cce-0-1",
+      "attemptId": "20261226T012048Z-655d-0-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:29:54.844Z",
-      "seenAt": "2026-12-25T14:29:54.855Z",
-      "ms": 10089.6
+      "eventAt": "2026-12-26T01:20:56.737Z",
+      "seenAt": "2026-12-26T01:20:56.752Z",
+      "ms": 8505.5
     },
     {
       "type": "action_started",
       "seq": 10,
-      "attemptId": "20261225T142945Z-3cce-0-1",
+      "attemptId": "20261226T012048Z-655d-0-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:29:54.844Z",
-      "seenAt": "2026-12-25T14:29:54.855Z",
-      "ms": 10089.7
+      "eventAt": "2026-12-26T01:20:56.737Z",
+      "seenAt": "2026-12-26T01:20:56.752Z",
+      "ms": 8505.5
     },
     {
       "type": "action_started",
       "seq": 11,
-      "attemptId": "20261225T142945Z-3cce-0-1",
+      "attemptId": "20261226T012048Z-655d-0-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:29:54.844Z",
-      "seenAt": "2026-12-25T14:29:54.855Z",
-      "ms": 10089.7
+      "eventAt": "2026-12-26T01:20:56.737Z",
+      "seenAt": "2026-12-26T01:20:56.752Z",
+      "ms": 8505.5
     },
     {
       "type": "action_started",
       "seq": 12,
-      "attemptId": "20261225T142945Z-3cce-0-1",
+      "attemptId": "20261226T012048Z-655d-0-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:29:58.345Z",
-      "seenAt": "2026-12-25T14:29:58.355Z",
-      "ms": 13589.5
+      "eventAt": "2026-12-26T01:21:00.234Z",
+      "seenAt": "2026-12-26T01:21:00.252Z",
+      "ms": 12005
     },
     {
       "type": "take_finished",
       "seq": 13,
-      "attemptId": "20261225T142945Z-3cce-0-1",
+      "attemptId": "20261226T012048Z-655d-0-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:12.492Z",
-      "seenAt": "2026-12-25T14:30:12.509Z",
-      "ms": 27743.4
+      "eventAt": "2026-12-26T01:21:09.228Z",
+      "seenAt": "2026-12-26T01:21:09.235Z",
+      "ms": 20988.1
     },
     {
       "type": "action_ended",
       "seq": 14,
-      "attemptId": "20261225T142945Z-3cce-0-1",
+      "attemptId": "20261226T012048Z-655d-0-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:12.856Z",
-      "seenAt": "2026-12-25T14:30:12.864Z",
-      "ms": 28099
+      "eventAt": "2026-12-26T01:21:09.486Z",
+      "seenAt": "2026-12-26T01:21:09.496Z",
+      "ms": 21249.7
     },
     {
       "type": "action_ended",
       "seq": 15,
-      "attemptId": "20261225T142945Z-3cce-0-1",
+      "attemptId": "20261226T012048Z-655d-0-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:12.856Z",
-      "seenAt": "2026-12-25T14:30:12.864Z",
-      "ms": 28099.1
+      "eventAt": "2026-12-26T01:21:09.486Z",
+      "seenAt": "2026-12-26T01:21:09.496Z",
+      "ms": 21249.7
     },
     {
       "type": "action_ended",
       "seq": 16,
-      "attemptId": "20261225T142945Z-3cce-0-1",
+      "attemptId": "20261226T012048Z-655d-0-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:12.856Z",
-      "seenAt": "2026-12-25T14:30:12.864Z",
-      "ms": 28099.1
+      "eventAt": "2026-12-26T01:21:09.486Z",
+      "seenAt": "2026-12-26T01:21:09.496Z",
+      "ms": 21249.7
     },
     {
       "type": "action_ended",
       "seq": 17,
-      "attemptId": "20261225T142945Z-3cce-0-1",
+      "attemptId": "20261226T012048Z-655d-0-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:12.856Z",
-      "seenAt": "2026-12-25T14:30:12.865Z",
-      "ms": 28099.1
+      "eventAt": "2026-12-26T01:21:09.486Z",
+      "seenAt": "2026-12-26T01:21:09.496Z",
+      "ms": 21249.7
     },
     {
       "type": "action_ended",
       "seq": 18,
-      "attemptId": "20261225T142945Z-3cce-0-1",
+      "attemptId": "20261226T012048Z-655d-0-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:12.856Z",
-      "seenAt": "2026-12-25T14:30:12.865Z",
-      "ms": 28099.2
+      "eventAt": "2026-12-26T01:21:09.486Z",
+      "seenAt": "2026-12-26T01:21:09.496Z",
+      "ms": 21249.8
     },
     {
       "type": "action_ended",
       "seq": 19,
-      "attemptId": "20261225T142945Z-3cce-0-1",
+      "attemptId": "20261226T012048Z-655d-0-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:12.856Z",
-      "seenAt": "2026-12-25T14:30:12.865Z",
-      "ms": 28099.2
+      "eventAt": "2026-12-26T01:21:09.486Z",
+      "seenAt": "2026-12-26T01:21:09.496Z",
+      "ms": 21249.8
     },
     {
       "type": "action_ended",
       "seq": 20,
-      "attemptId": "20261225T142945Z-3cce-0-1",
+      "attemptId": "20261226T012048Z-655d-0-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:12.856Z",
-      "seenAt": "2026-12-25T14:30:12.865Z",
-      "ms": 28099.2
+      "eventAt": "2026-12-26T01:21:09.486Z",
+      "seenAt": "2026-12-26T01:21:09.496Z",
+      "ms": 21249.8
     },
     {
       "type": "segment_ended",
       "seq": 21,
-      "attemptId": "20261225T142945Z-3cce-0-1",
+      "attemptId": "20261226T012048Z-655d-0-1",
       "segmentId": "the_mass",
-      "eventAt": "2026-12-25T14:30:12.856Z",
-      "seenAt": "2026-12-25T14:30:12.865Z",
-      "ms": 28099.2
+      "eventAt": "2026-12-26T01:21:09.486Z",
+      "seenAt": "2026-12-26T01:21:09.496Z",
+      "ms": 21249.8
     },
     {
       "type": "segment_started",
       "seq": 22,
-      "attemptId": "20261225T142945Z-3cce-1-1",
+      "attemptId": "20261226T012048Z-655d-1-1",
       "segmentId": "bass_morph",
-      "eventAt": "2026-12-25T14:30:12.863Z",
-      "seenAt": "2026-12-25T14:30:12.882Z",
-      "ms": 28117
+      "eventAt": "2026-12-26T01:21:09.490Z",
+      "seenAt": "2026-12-26T01:21:09.496Z",
+      "ms": 21249.8
     },
     {
       "type": "entry_applied",
       "seq": 23,
-      "attemptId": "20261225T142945Z-3cce-1-1",
+      "attemptId": "20261226T012048Z-655d-1-1",
       "segmentId": "bass_morph",
-      "eventAt": "2026-12-25T14:30:13.196Z",
-      "seenAt": "2026-12-25T14:30:13.215Z",
-      "ms": 28449.2
+      "eventAt": "2026-12-26T01:21:09.621Z",
+      "seenAt": "2026-12-26T01:21:09.636Z",
+      "ms": 21389.9
     },
     {
       "type": "take_started",
       "seq": 24,
-      "attemptId": "20261225T142945Z-3cce-1-1",
+      "attemptId": "20261226T012048Z-655d-1-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:16.734Z",
-      "seenAt": "2026-12-25T14:30:16.749Z",
-      "ms": 31983.3
+      "eventAt": "2026-12-26T01:21:12.547Z",
+      "seenAt": "2026-12-26T01:21:12.556Z",
+      "ms": 24309.7
     },
     {
       "type": "take_finished",
       "seq": 25,
-      "attemptId": "20261225T142945Z-3cce-1-1",
+      "attemptId": "20261226T012048Z-655d-1-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:18.546Z",
-      "seenAt": "2026-12-25T14:30:18.557Z",
-      "ms": 33791.4
+      "eventAt": "2026-12-26T01:21:14.148Z",
+      "seenAt": "2026-12-26T01:21:14.152Z",
+      "ms": 25905.8
     },
     {
       "type": "action_ended",
       "seq": 26,
-      "attemptId": "20261225T142945Z-3cce-1-1",
+      "attemptId": "20261226T012048Z-655d-1-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:18.551Z",
-      "seenAt": "2026-12-25T14:30:18.557Z",
-      "ms": 33791.5
+      "eventAt": "2026-12-26T01:21:14.151Z",
+      "seenAt": "2026-12-26T01:21:14.170Z",
+      "ms": 25923.4
     },
     {
       "type": "action_ended",
       "seq": 27,
-      "attemptId": "20261225T142945Z-3cce-1-1",
+      "attemptId": "20261226T012048Z-655d-1-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:18.551Z",
-      "seenAt": "2026-12-25T14:30:18.557Z",
-      "ms": 33791.6
+      "eventAt": "2026-12-26T01:21:14.151Z",
+      "seenAt": "2026-12-26T01:21:14.170Z",
+      "ms": 25923.4
     },
     {
       "type": "action_ended",
       "seq": 28,
-      "attemptId": "20261225T142945Z-3cce-1-1",
+      "attemptId": "20261226T012048Z-655d-1-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:18.551Z",
-      "seenAt": "2026-12-25T14:30:18.557Z",
-      "ms": 33791.6
+      "eventAt": "2026-12-26T01:21:14.151Z",
+      "seenAt": "2026-12-26T01:21:14.170Z",
+      "ms": 25923.4
     },
     {
       "type": "action_ended",
       "seq": 29,
-      "attemptId": "20261225T142945Z-3cce-1-1",
+      "attemptId": "20261226T012048Z-655d-1-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:18.551Z",
-      "seenAt": "2026-12-25T14:30:18.557Z",
-      "ms": 33791.6
+      "eventAt": "2026-12-26T01:21:14.152Z",
+      "seenAt": "2026-12-26T01:21:14.170Z",
+      "ms": 25923.4
     },
     {
       "type": "action_ended",
       "seq": 30,
-      "attemptId": "20261225T142945Z-3cce-1-1",
+      "attemptId": "20261226T012048Z-655d-1-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:18.551Z",
-      "seenAt": "2026-12-25T14:30:18.557Z",
-      "ms": 33791.6
+      "eventAt": "2026-12-26T01:21:14.152Z",
+      "seenAt": "2026-12-26T01:21:14.170Z",
+      "ms": 25923.5
     },
     {
       "type": "action_ended",
       "seq": 31,
-      "attemptId": "20261225T142945Z-3cce-1-1",
+      "attemptId": "20261226T012048Z-655d-1-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:18.551Z",
-      "seenAt": "2026-12-25T14:30:18.557Z",
-      "ms": 33791.7
+      "eventAt": "2026-12-26T01:21:14.152Z",
+      "seenAt": "2026-12-26T01:21:14.170Z",
+      "ms": 25923.5
     },
     {
       "type": "action_ended",
       "seq": 32,
-      "attemptId": "20261225T142945Z-3cce-1-1",
+      "attemptId": "20261226T012048Z-655d-1-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:18.551Z",
-      "seenAt": "2026-12-25T14:30:18.557Z",
-      "ms": 33791.7
+      "eventAt": "2026-12-26T01:21:14.152Z",
+      "seenAt": "2026-12-26T01:21:14.170Z",
+      "ms": 25923.5
     },
     {
       "type": "action_ended",
       "seq": 33,
-      "attemptId": "20261225T142945Z-3cce-1-1",
+      "attemptId": "20261226T012048Z-655d-1-1",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:18.552Z",
-      "seenAt": "2026-12-25T14:30:18.557Z",
-      "ms": 33791.7
+      "eventAt": "2026-12-26T01:21:14.152Z",
+      "seenAt": "2026-12-26T01:21:14.170Z",
+      "ms": 25923.5
     },
     {
       "type": "segment_ended",
       "seq": 34,
-      "attemptId": "20261225T142945Z-3cce-1-1",
+      "attemptId": "20261226T012048Z-655d-1-1",
       "segmentId": "bass_morph",
-      "eventAt": "2026-12-25T14:30:18.552Z",
-      "seenAt": "2026-12-25T14:30:18.557Z",
-      "ms": 33791.7
+      "eventAt": "2026-12-26T01:21:14.152Z",
+      "seenAt": "2026-12-26T01:21:14.170Z",
+      "ms": 25923.5
     },
     {
       "type": "paused",
       "seq": 35,
-      "attemptId": "20261225T142945Z-3cce-1-1",
+      "attemptId": "20261226T012048Z-655d-1-1",
       "segmentId": "bass_morph",
-      "eventAt": "2026-12-25T14:30:18.555Z",
-      "seenAt": "2026-12-25T14:30:18.581Z",
-      "ms": 33816
+      "eventAt": "2026-12-26T01:21:14.154Z",
+      "seenAt": "2026-12-26T01:21:14.170Z",
+      "ms": 25923.6
     },
     {
       "type": "continued",
       "seq": 36,
       "attemptId": null,
       "segmentId": "bass_morph",
-      "eventAt": "2026-12-25T14:30:18.584Z",
-      "seenAt": "2026-12-25T14:30:18.597Z",
-      "ms": 33831.7
+      "eventAt": "2026-12-26T01:21:14.171Z",
+      "seenAt": "2026-12-26T01:21:14.186Z",
+      "ms": 25939.2
     },
     {
       "type": "segment_started",
       "seq": 37,
-      "attemptId": "20261225T142945Z-3cce-1-2",
+      "attemptId": "20261226T012048Z-655d-1-2",
       "segmentId": "bass_morph",
-      "eventAt": "2026-12-25T14:30:18.586Z",
-      "seenAt": "2026-12-25T14:30:18.597Z",
-      "ms": 33831.8
+      "eventAt": "2026-12-26T01:21:14.173Z",
+      "seenAt": "2026-12-26T01:21:14.186Z",
+      "ms": 25939.2
     },
     {
       "type": "entry_applied",
       "seq": 38,
-      "attemptId": "20261225T142945Z-3cce-1-2",
+      "attemptId": "20261226T012048Z-655d-1-2",
       "segmentId": "bass_morph",
-      "eventAt": "2026-12-25T14:30:18.907Z",
-      "seenAt": "2026-12-25T14:30:18.922Z",
-      "ms": 34156.3
+      "eventAt": "2026-12-26T01:21:14.312Z",
+      "seenAt": "2026-12-26T01:21:14.324Z",
+      "ms": 26078
     },
     {
       "type": "take_started",
       "seq": 39,
-      "attemptId": "20261225T142945Z-3cce-1-2",
+      "attemptId": "20261226T012048Z-655d-1-2",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:22.495Z",
-      "seenAt": "2026-12-25T14:30:22.507Z",
-      "ms": 37742
+      "eventAt": "2026-12-26T01:21:17.233Z",
+      "seenAt": "2026-12-26T01:21:17.246Z",
+      "ms": 28999.3
     },
     {
       "type": "take_finished",
       "seq": 40,
-      "attemptId": "20261225T142945Z-3cce-1-2",
+      "attemptId": "20261226T012048Z-655d-1-2",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:25.003Z",
-      "seenAt": "2026-12-25T14:30:25.008Z",
-      "ms": 40242.7
+      "eventAt": "2026-12-26T01:21:19.297Z",
+      "seenAt": "2026-12-26T01:21:19.299Z",
+      "ms": 31052.6
     },
     {
       "type": "action_ended",
       "seq": 41,
-      "attemptId": "20261225T142945Z-3cce-1-2",
+      "attemptId": "20261226T012048Z-655d-1-2",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:25.008Z",
-      "seenAt": "2026-12-25T14:30:25.023Z",
-      "ms": 40258
+      "eventAt": "2026-12-26T01:21:19.300Z",
+      "seenAt": "2026-12-26T01:21:19.314Z",
+      "ms": 31067.9
     },
     {
       "type": "action_ended",
       "seq": 42,
-      "attemptId": "20261225T142945Z-3cce-1-2",
+      "attemptId": "20261226T012048Z-655d-1-2",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:25.008Z",
-      "seenAt": "2026-12-25T14:30:25.023Z",
-      "ms": 40258
+      "eventAt": "2026-12-26T01:21:19.300Z",
+      "seenAt": "2026-12-26T01:21:19.314Z",
+      "ms": 31068
     },
     {
       "type": "action_ended",
       "seq": 43,
-      "attemptId": "20261225T142945Z-3cce-1-2",
+      "attemptId": "20261226T012048Z-655d-1-2",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:25.008Z",
-      "seenAt": "2026-12-25T14:30:25.023Z",
-      "ms": 40258
+      "eventAt": "2026-12-26T01:21:19.300Z",
+      "seenAt": "2026-12-26T01:21:19.314Z",
+      "ms": 31068
     },
     {
       "type": "action_ended",
       "seq": 44,
-      "attemptId": "20261225T142945Z-3cce-1-2",
+      "attemptId": "20261226T012048Z-655d-1-2",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:25.008Z",
-      "seenAt": "2026-12-25T14:30:25.023Z",
-      "ms": 40258.1
+      "eventAt": "2026-12-26T01:21:19.300Z",
+      "seenAt": "2026-12-26T01:21:19.314Z",
+      "ms": 31068
     },
     {
       "type": "action_ended",
       "seq": 45,
-      "attemptId": "20261225T142945Z-3cce-1-2",
+      "attemptId": "20261226T012048Z-655d-1-2",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:25.008Z",
-      "seenAt": "2026-12-25T14:30:25.023Z",
-      "ms": 40258.1
+      "eventAt": "2026-12-26T01:21:19.300Z",
+      "seenAt": "2026-12-26T01:21:19.314Z",
+      "ms": 31068
     },
     {
       "type": "action_ended",
       "seq": 46,
-      "attemptId": "20261225T142945Z-3cce-1-2",
+      "attemptId": "20261226T012048Z-655d-1-2",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:25.008Z",
-      "seenAt": "2026-12-25T14:30:25.024Z",
-      "ms": 40258.1
+      "eventAt": "2026-12-26T01:21:19.300Z",
+      "seenAt": "2026-12-26T01:21:19.315Z",
+      "ms": 31068.1
     },
     {
       "type": "action_ended",
       "seq": 47,
-      "attemptId": "20261225T142945Z-3cce-1-2",
+      "attemptId": "20261226T012048Z-655d-1-2",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:25.008Z",
-      "seenAt": "2026-12-25T14:30:25.024Z",
-      "ms": 40258.2
+      "eventAt": "2026-12-26T01:21:19.300Z",
+      "seenAt": "2026-12-26T01:21:19.315Z",
+      "ms": 31068.1
     },
     {
       "type": "action_ended",
       "seq": 48,
-      "attemptId": "20261225T142945Z-3cce-1-2",
+      "attemptId": "20261226T012048Z-655d-1-2",
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:25.008Z",
-      "seenAt": "2026-12-25T14:30:25.024Z",
-      "ms": 40258.2
+      "eventAt": "2026-12-26T01:21:19.300Z",
+      "seenAt": "2026-12-26T01:21:19.315Z",
+      "ms": 31068.1
     },
     {
       "type": "segment_ended",
       "seq": 49,
-      "attemptId": "20261225T142945Z-3cce-1-2",
+      "attemptId": "20261226T012048Z-655d-1-2",
       "segmentId": "bass_morph",
-      "eventAt": "2026-12-25T14:30:25.008Z",
-      "seenAt": "2026-12-25T14:30:25.024Z",
-      "ms": 40258.3
+      "eventAt": "2026-12-26T01:21:19.300Z",
+      "seenAt": "2026-12-26T01:21:19.315Z",
+      "ms": 31068.1
     },
     {
       "type": "run_ended",
       "seq": 50,
       "attemptId": null,
       "segmentId": null,
-      "eventAt": "2026-12-25T14:30:25.395Z",
-      "seenAt": "2026-12-25T14:30:25.399Z",
-      "ms": 40633.1
+      "eventAt": "2026-12-26T01:21:19.520Z",
+      "seenAt": "2026-12-26T01:21:19.532Z",
+      "ms": 31285.3
     }
   ],
   "protocol": [
     {
-      "seq": 2910,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 2929,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "request",
       "method": "schedule.clear",
-      "id": 1425,
-      "seenAt": "2026-12-25T14:29:59.776Z",
-      "ms": 15010.3
+      "id": 1436,
+      "seenAt": "2026-12-26T01:21:01.601Z",
+      "ms": 13354.3
     },
     {
-      "seq": 2911,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 2930,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "request",
       "method": "transport.panic",
-      "id": 1426,
-      "seenAt": "2026-12-25T14:29:59.776Z",
-      "ms": 15010.4,
+      "id": 1437,
+      "seenAt": "2026-12-26T01:21:01.601Z",
+      "ms": 13354.3,
       "released": null
     },
     {
-      "seq": 2912,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 2931,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "response",
       "method": "schedule.clear",
-      "id": 1425,
-      "seenAt": "2026-12-25T14:29:59.791Z",
-      "ms": 15025.5
+      "id": 1436,
+      "seenAt": "2026-12-26T01:21:01.601Z",
+      "ms": 13354.3
     },
     {
-      "seq": 2914,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 2932,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "response",
       "method": "transport.panic",
-      "id": 1426,
-      "seenAt": "2026-12-25T14:29:59.791Z",
-      "ms": 15025.5,
+      "id": 1437,
+      "seenAt": "2026-12-26T01:21:01.616Z",
+      "ms": 13369.6,
       "released": []
     },
     {
-      "seq": 2915,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 2933,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "request",
       "method": "transport.panic",
-      "id": 1427,
-      "seenAt": "2026-12-25T14:29:59.791Z",
-      "ms": 15025.5,
+      "id": 1438,
+      "seenAt": "2026-12-26T01:21:01.616Z",
+      "ms": 13369.6,
       "released": null
     },
     {
-      "seq": 2916,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 2934,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "response",
       "method": "transport.panic",
-      "id": 1427,
-      "seenAt": "2026-12-25T14:29:59.791Z",
-      "ms": 15025.5,
+      "id": 1438,
+      "seenAt": "2026-12-26T01:21:01.616Z",
+      "ms": 13369.6,
       "released": []
     },
     {
-      "seq": 2917,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 2935,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "request",
       "method": "process.stop",
-      "id": 1428,
-      "seenAt": "2026-12-25T14:29:59.791Z",
-      "ms": 15025.5,
+      "id": 1439,
+      "seenAt": "2026-12-26T01:21:01.616Z",
+      "ms": 13369.6,
       "released": null
     },
     {
-      "seq": 2925,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 2943,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "response",
       "method": "process.stop",
-      "id": 1428,
-      "seenAt": "2026-12-25T14:30:01.404Z",
-      "ms": 16638.1,
+      "id": 1439,
+      "seenAt": "2026-12-26T01:21:03.221Z",
+      "ms": 14974.6,
       "released": []
+    },
+    {
+      "seq": 3093,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
+      "kind": "request",
+      "method": "schedule.clear",
+      "id": 1490,
+      "seenAt": "2026-12-26T01:21:12.571Z",
+      "ms": 24324.6
+    },
+    {
+      "seq": 3094,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
+      "kind": "request",
+      "method": "transport.panic",
+      "id": 1491,
+      "seenAt": "2026-12-26T01:21:12.571Z",
+      "ms": 24324.7,
+      "released": null
+    },
+    {
+      "seq": 3095,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
+      "kind": "request",
+      "method": "transport.panic",
+      "id": 1492,
+      "seenAt": "2026-12-26T01:21:12.571Z",
+      "ms": 24324.7,
+      "released": null
+    },
+    {
+      "seq": 3097,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
+      "kind": "response",
+      "method": "schedule.clear",
+      "id": 1490,
+      "seenAt": "2026-12-26T01:21:12.571Z",
+      "ms": 24324.7
     },
     {
       "seq": 3100,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
-      "kind": "request",
-      "method": "schedule.clear",
-      "id": 1480,
-      "seenAt": "2026-12-25T14:30:16.764Z",
-      "ms": 31999.1
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
+      "kind": "response",
+      "method": "transport.panic",
+      "id": 1491,
+      "seenAt": "2026-12-26T01:21:12.571Z",
+      "ms": 24324.7,
+      "released": []
     },
     {
       "seq": 3101,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
-      "kind": "request",
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
+      "kind": "response",
       "method": "transport.panic",
-      "id": 1481,
-      "seenAt": "2026-12-25T14:30:16.764Z",
-      "ms": 31999.1,
-      "released": null
+      "id": 1492,
+      "seenAt": "2026-12-26T01:21:12.571Z",
+      "ms": 24324.7,
+      "released": []
     },
     {
       "seq": 3102,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "request",
       "method": "transport.panic",
-      "id": 1482,
-      "seenAt": "2026-12-25T14:30:16.764Z",
-      "ms": 31999.1,
+      "id": 1494,
+      "seenAt": "2026-12-26T01:21:12.571Z",
+      "ms": 24324.7,
       "released": null
     },
     {
-      "seq": 3104,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 3105,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
+      "kind": "request",
+      "method": "transport.panic",
+      "id": 1496,
+      "seenAt": "2026-12-26T01:21:12.571Z",
+      "ms": 24324.7,
+      "released": null
+    },
+    {
+      "seq": 3106,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "response",
-      "method": "schedule.clear",
-      "id": 1480,
-      "seenAt": "2026-12-25T14:30:16.764Z",
-      "ms": 31999.1
+      "method": "transport.panic",
+      "id": 1494,
+      "seenAt": "2026-12-26T01:21:12.571Z",
+      "ms": 24324.7,
+      "released": []
     },
     {
       "seq": 3107,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "response",
       "method": "transport.panic",
-      "id": 1481,
-      "seenAt": "2026-12-25T14:30:16.765Z",
-      "ms": 31999.1,
+      "id": 1496,
+      "seenAt": "2026-12-26T01:21:12.571Z",
+      "ms": 24324.7,
       "released": []
     },
     {
       "seq": 3108,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
-      "kind": "response",
-      "method": "transport.panic",
-      "id": 1482,
-      "seenAt": "2026-12-25T14:30:16.765Z",
-      "ms": 31999.1,
-      "released": []
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
+      "kind": "request",
+      "method": "process.stop",
+      "id": 1497,
+      "seenAt": "2026-12-26T01:21:12.571Z",
+      "ms": 24324.7,
+      "released": null
     },
     {
       "seq": 3109,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
-      "kind": "request",
-      "method": "transport.panic",
-      "id": 1484,
-      "seenAt": "2026-12-25T14:30:16.765Z",
-      "ms": 31999.1,
-      "released": null
-    },
-    {
-      "seq": 3112,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
-      "kind": "request",
-      "method": "transport.panic",
-      "id": 1486,
-      "seenAt": "2026-12-25T14:30:16.765Z",
-      "ms": 31999.1,
-      "released": null
-    },
-    {
-      "seq": 3113,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
-      "kind": "response",
-      "method": "transport.panic",
-      "id": 1484,
-      "seenAt": "2026-12-25T14:30:16.780Z",
-      "ms": 32015,
-      "released": []
-    },
-    {
-      "seq": 3114,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
-      "kind": "response",
-      "method": "transport.panic",
-      "id": 1486,
-      "seenAt": "2026-12-25T14:30:16.780Z",
-      "ms": 32015.1,
-      "released": []
-    },
-    {
-      "seq": 3115,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "request",
       "method": "process.stop",
-      "id": 1487,
-      "seenAt": "2026-12-25T14:30:16.780Z",
-      "ms": 32015.1,
+      "id": 1498,
+      "seenAt": "2026-12-26T01:21:12.571Z",
+      "ms": 24324.7,
       "released": null
     },
     {
       "seq": 3116,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
-      "kind": "request",
-      "method": "process.stop",
-      "id": 1488,
-      "seenAt": "2026-12-25T14:30:16.780Z",
-      "ms": 32015.1,
-      "released": null
-    },
-    {
-      "seq": 3124,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "response",
       "method": "process.stop",
-      "id": 1487,
-      "seenAt": "2026-12-25T14:30:18.130Z",
-      "ms": 33364.9,
+      "id": 1497,
+      "seenAt": "2026-12-26T01:21:13.938Z",
+      "ms": 25691.8,
       "released": []
     },
     {
-      "seq": 3125,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 3117,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "response",
       "method": "process.stop",
-      "id": 1488,
-      "seenAt": "2026-12-25T14:30:18.130Z",
-      "ms": 33364.9,
+      "id": 1498,
+      "seenAt": "2026-12-26T01:21:13.938Z",
+      "ms": 25691.8,
       "released": []
     },
     {
-      "seq": 3553,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 3440,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "request",
       "method": "schedule.clear",
-      "id": 1687,
-      "seenAt": "2026-12-25T14:30:23.264Z",
-      "ms": 38498.4
+      "id": 1647,
+      "seenAt": "2026-12-26T01:21:17.736Z",
+      "ms": 29489.2
     },
     {
-      "seq": 3554,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 3441,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "request",
       "method": "transport.panic",
-      "id": 1688,
-      "seenAt": "2026-12-25T14:30:23.264Z",
-      "ms": 38498.4,
+      "id": 1648,
+      "seenAt": "2026-12-26T01:21:17.736Z",
+      "ms": 29489.2,
       "released": null
     },
     {
-      "seq": 3555,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 3442,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "request",
       "method": "transport.panic",
-      "id": 1689,
-      "seenAt": "2026-12-25T14:30:23.264Z",
-      "ms": 38498.4,
+      "id": 1649,
+      "seenAt": "2026-12-26T01:21:17.736Z",
+      "ms": 29489.2,
       "released": null
     },
     {
-      "seq": 3557,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 3444,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "response",
       "method": "schedule.clear",
-      "id": 1687,
-      "seenAt": "2026-12-25T14:30:23.264Z",
-      "ms": 38498.4
+      "id": 1647,
+      "seenAt": "2026-12-26T01:21:17.736Z",
+      "ms": 29489.2
     },
     {
-      "seq": 3560,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 3446,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "response",
       "method": "transport.panic",
-      "id": 1688,
-      "seenAt": "2026-12-25T14:30:23.264Z",
-      "ms": 38498.5,
+      "id": 1648,
+      "seenAt": "2026-12-26T01:21:17.759Z",
+      "ms": 29512.4,
       "released": []
     },
     {
-      "seq": 3562,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 3447,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "response",
       "method": "transport.panic",
-      "id": 1689,
-      "seenAt": "2026-12-25T14:30:23.264Z",
-      "ms": 38498.5,
+      "id": 1649,
+      "seenAt": "2026-12-26T01:21:17.759Z",
+      "ms": 29512.4,
       "released": []
     },
     {
-      "seq": 3563,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 3448,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "request",
       "method": "transport.panic",
-      "id": 1692,
-      "seenAt": "2026-12-25T14:30:23.264Z",
-      "ms": 38498.5,
+      "id": 1651,
+      "seenAt": "2026-12-26T01:21:17.759Z",
+      "ms": 29512.4,
       "released": null
     },
     {
-      "seq": 3565,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 3452,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "request",
       "method": "transport.panic",
-      "id": 1693,
-      "seenAt": "2026-12-25T14:30:23.287Z",
-      "ms": 38521.7,
+      "id": 1653,
+      "seenAt": "2026-12-26T01:21:17.759Z",
+      "ms": 29512.4,
       "released": null
     },
     {
-      "seq": 3566,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 3453,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "response",
       "method": "transport.panic",
-      "id": 1692,
-      "seenAt": "2026-12-25T14:30:23.287Z",
-      "ms": 38521.7,
+      "id": 1651,
+      "seenAt": "2026-12-26T01:21:17.759Z",
+      "ms": 29512.4,
       "released": []
     },
     {
-      "seq": 3567,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 3454,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "response",
       "method": "transport.panic",
-      "id": 1693,
-      "seenAt": "2026-12-25T14:30:23.287Z",
-      "ms": 38521.7,
+      "id": 1653,
+      "seenAt": "2026-12-26T01:21:17.759Z",
+      "ms": 29512.4,
       "released": []
     },
     {
-      "seq": 3568,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 3455,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "request",
       "method": "process.stop",
-      "id": 1694,
-      "seenAt": "2026-12-25T14:30:23.287Z",
-      "ms": 38521.8,
+      "id": 1654,
+      "seenAt": "2026-12-26T01:21:17.759Z",
+      "ms": 29512.5,
       "released": null
     },
     {
-      "seq": 3569,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 3456,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "request",
       "method": "process.stop",
-      "id": 1695,
-      "seenAt": "2026-12-25T14:30:23.287Z",
-      "ms": 38521.8,
+      "id": 1655,
+      "seenAt": "2026-12-26T01:21:17.759Z",
+      "ms": 29512.5,
       "released": null
     },
     {
-      "seq": 3577,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 3464,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "response",
       "method": "process.stop",
-      "id": 1694,
-      "seenAt": "2026-12-25T14:30:24.636Z",
-      "ms": 39870.2,
+      "id": 1654,
+      "seenAt": "2026-12-26T01:21:19.116Z",
+      "ms": 30869.6,
       "released": []
     },
     {
-      "seq": 3578,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 3465,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "response",
       "method": "process.stop",
-      "id": 1695,
-      "seenAt": "2026-12-25T14:30:24.636Z",
-      "ms": 39870.2,
+      "id": 1655,
+      "seenAt": "2026-12-26T01:21:19.116Z",
+      "ms": 30869.7,
       "released": []
     },
     {
-      "seq": 3602,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 3488,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "request",
       "method": "schedule.clear",
-      "id": 1705,
-      "seenAt": "2026-12-25T14:30:25.024Z",
-      "ms": 40258.6
+      "id": 1665,
+      "seenAt": "2026-12-26T01:21:19.315Z",
+      "ms": 31068.2
     },
     {
-      "seq": 3603,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 3489,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "request",
       "method": "transport.panic",
-      "id": 1706,
-      "seenAt": "2026-12-25T14:30:25.024Z",
-      "ms": 40258.6,
+      "id": 1666,
+      "seenAt": "2026-12-26T01:21:19.315Z",
+      "ms": 31068.2,
       "released": null
     },
     {
-      "seq": 3604,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 3490,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "response",
       "method": "schedule.clear",
-      "id": 1705,
-      "seenAt": "2026-12-25T14:30:25.024Z",
-      "ms": 40258.6
+      "id": 1665,
+      "seenAt": "2026-12-26T01:21:19.315Z",
+      "ms": 31068.3
     },
     {
-      "seq": 3605,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 3491,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "response",
       "method": "transport.panic",
-      "id": 1706,
-      "seenAt": "2026-12-25T14:30:25.024Z",
-      "ms": 40258.6,
+      "id": 1666,
+      "seenAt": "2026-12-26T01:21:19.315Z",
+      "ms": 31068.3,
       "released": []
     },
     {
-      "seq": 3614,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 3499,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "request",
       "method": "transport.panic",
-      "id": 1710,
-      "seenAt": "2026-12-25T14:30:25.309Z",
-      "ms": 40543.9,
+      "id": 1670,
+      "seenAt": "2026-12-26T01:21:19.438Z",
+      "ms": 31191.3,
       "released": null
     },
     {
-      "seq": 3615,
-      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261225T142945Z-3cce/host-sessions/1/work/protocol.jsonl",
+      "seq": 3500,
+      "file": "F:/tmp/krate-demo-phase10/profundum/execution/runs/20261226T012048Z-655d/host-sessions/1/work/protocol.jsonl",
       "kind": "response",
       "method": "transport.panic",
-      "id": 1710,
-      "seenAt": "2026-12-25T14:30:25.309Z",
-      "ms": 40543.9,
+      "id": 1670,
+      "seenAt": "2026-12-26T01:21:19.438Z",
+      "ms": 31191.3,
       "released": []
     }
   ],
   "pause": {
-    "writeMs": 31985.1,
-    "scheduleClear": 31999.1,
-    "panic": 31999.1,
+    "writeMs": 24310.7,
+    "scheduleClear": 24324.6,
+    "panic": 24324.7,
     "panicAfterWriteMs": 14,
-    "loopStop": 33364.9,
+    "loopStop": 25691.8,
     "stopReleasedNotes": []
   },
   "continue": {
-    "writeMs": 33816.1
+    "writeMs": 25923.6
   },
   "abort": {
-    "writeMs": 38492,
-    "scheduleClear": 38498.4,
-    "panic": 38498.4,
-    "panicAfterWriteMs": 6.5,
-    "loopStop": 39870.2,
-    "loopStopAfterWriteMs": 1378.3,
+    "writeMs": 29485.2,
+    "scheduleClear": 29489.2,
+    "panic": 29489.2,
+    "panicAfterWriteMs": 4,
+    "loopStop": 30869.6,
+    "loopStopAfterWriteMs": 1384.5,
     "stopReleasedNotes": [],
     "recorders": [
       {
         "name": "ffmpeg.exe",
-        "pid": 48232,
-        "parentPid": 34000,
-        "created": "2026-12-25T15:30:20.8317330+01:00",
-        "exitedAfterAbortMs": 6.8
+        "pid": 21116,
+        "parentPid": 36120,
+        "created": "2026-12-26T02:21:15.6385620+01:00",
+        "exitedAfterAbortMs": 4.8
       }
     ]
   },
@@ -939,8 +939,8 @@
     "code": 5,
     "signal": null,
     "error": null,
-    "wallMs": 40660.4534,
-    "endedAt": "2026-12-25T14:30:25.426Z"
+    "wallMs": 31292.062800000014,
+    "endedAt": "2026-12-26T01:21:19.539Z"
   },
   "note": "each protocol line is timed when the lane first saw it (polled every 10 ms; the protocol log carries no time), so a measured latency can only be longer than the real one"
 }
