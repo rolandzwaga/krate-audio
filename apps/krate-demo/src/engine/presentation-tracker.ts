@@ -12,6 +12,9 @@ import type { LiveAction } from './compile.ts';
 const PROPERTIES = ['selected', 'open', 'expanded', 'highlighted', 'tooltipVisible', 'scrollFraction'] as const;
 type Property = typeof PROPERTIES[number];
 
+/** What a change that an operation caused can be about. */
+const COMPARED = [...PROPERTIES, 'visible', 'available'] as const;
+
 type State = PresentationElementState | undefined;
 
 /** A property that is not reported counts as not set. */
@@ -30,19 +33,34 @@ function differs(a: State, b: State, property: Property | 'visible' | 'available
 /** Whether a change from `before` to `after` can be seen (FR-046). */
 const shows = (before: State, after: State): boolean => before?.visible === true || after?.visible === true;
 
+/**
+ * True when all that changed is that the element's highlight went, while a panel or section above it is collapsed: the
+ * highlight was not drawn, so no pixel moves (specs/krate-demo-phase13/spec.md FR-063). `states`: from before the change.
+ */
+function onlyHiddenHighlightRemoved(
+  index: PresentationIndex, states: ReadonlyMap<string, PresentationElementState>, elementId: string,
+  before: State, after: State,
+): boolean {
+  if (before?.highlighted === undefined || after === undefined || after.highlighted !== undefined) return false;
+  if (COMPARED.some((p) => p !== 'highlighted' && differs(before, after, p))) return false;
+  return index.ancestors(elementId).some((id) => states.get(id)?.expanded === false);
+}
+
 const statesOf = (doc: PresentationStateDocument): Map<string, PresentationElementState> =>
   new Map(Object.entries(doc.state.elements));
 
 /** What the plugin reported, kept current by events between queries. */
 export class PresentationTracker {
+  readonly #index: PresentationIndex;
   #states: Map<string, PresentationElementState>;
   #needsResync = false;
   readonly #visibleOperations = new Set<number>();
   readonly #expiries = new Map<string, number>();
   #unexpected = new Map<string, { readonly properties: Set<Property>; count: number; readonly firstMs: number; lastMs: number }>();
 
-  /** The states carry their own `visible`, so nothing is asked of the index. */
-  constructor(_index: PresentationIndex, state: PresentationStateDocument) {
+  /** The states carry their own `visible`; the index tells what an element is in. */
+  constructor(index: PresentationIndex, state: PresentationStateDocument) {
+    this.#index = index;
     this.#states = statesOf(state);
   }
 
@@ -59,9 +77,11 @@ export class PresentationTracker {
         case 'element_visibility_changed': {
           const { elementId, state, operationId } = event;
           const before = this.#states.get(elementId);
-          this.#states.set(elementId, state);
           if (operationId === undefined) this.#judge(elementId, before, state, at.ms);
-          else if (shows(before, state)) this.#visibleOperations.add(operationId);
+          else if (shows(before, state) && !onlyHiddenHighlightRemoved(this.#index, this.#states, elementId, before, state)) {
+            this.#visibleOperations.add(operationId);
+          }
+          this.#states.set(elementId, state);
           break;
         }
         case 'action_completed':
@@ -84,12 +104,16 @@ export class PresentationTracker {
     this.#needsResync = false;
     const changedVisibly = [...new Set([...before.keys(), ...this.#states.keys()])].some((id) => {
       const [was, is] = [before.get(id), this.#states.get(id)];
-      return shows(was, is) && [...PROPERTIES, 'visible' as const, 'available' as const].some((p) => differs(was, is, p));
+      return shows(was, is) && COMPARED.some((p) => differs(was, is, p))
+        && !onlyHiddenHighlightRemoved(this.#index, before, id, was, is);
     });
     if (changedVisibly) for (const operationId of running) this.#visibleOperations.add(operationId);
   }
 
-  /** True when an event of the operation was about an element visible before or after it (FR-046). */
+  /**
+   * True when an event of the operation was about an element visible before or after it (FR-046), other than the removal of
+   * a highlight in a collapsed panel (specs/krate-demo-phase13/spec.md FR-063).
+   */
   changedVisibly(operationId: number): boolean {
     return this.#visibleOperations.has(operationId);
   }

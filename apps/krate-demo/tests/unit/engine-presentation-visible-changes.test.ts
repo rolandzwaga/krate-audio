@@ -1,7 +1,8 @@
 // SC-033: what the recording is told about the changes that the plugin reported (specs/krate-demo-phase12/spec.md FR-046;
 // plan.md section 3.12 "Finish"; tasks.md T072). Every case drives `runSegmentWithRetries` on the fake engine host with the
 // scripted plugin (tests/helpers/fake-presentation.ts), the scripted capture and vitest's fake timers. A block is 10 ms, the
-// step of the clock, so the loop's sample and the clock agree at every look.
+// step of the clock, so the loop's sample and the clock agree at every look. A hidden highlight that goes: SC-041
+// (specs/krate-demo-phase13/spec.md FR-063).
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -56,6 +57,8 @@ const selectPage = (pageId: string): Json => ({ type: 'select_page', pageId });
 const RESET = act('reset_presentation_state');
 const POPUP = 'osc.wave_popup';
 const PANEL = 'env.envelope_panel';
+/** A control in PANEL, which is collapsed by default. */
+const IN_PANEL = 'env.attack_control';
 
 interface Ran {
   readonly result: SegmentRunResult; readonly log: ExecutionLog; readonly contentStart: number;
@@ -134,6 +137,45 @@ describe('a reset that changes hidden elements', () => {
       wait(400), RESET, wait(400)]);
     expectCompleted(ran);
     expect(ran.content.visibleChanges).toEqual(at(ran.log, 0, 2, 4, 6));
+  });
+});
+
+describe('an action that removes a highlight in a panel', () => {
+  const REMOVALS: readonly [string, Json][] = [['clear_all_highlights', act('clear_all_highlights')],
+    ['reset_presentation_state', RESET]];
+  /** The control is highlighted while the panel is expanded. */
+  const LIT = [act('expand', PANEL), wait(400), act('highlight', IN_PANEL), wait(400)];
+
+  it.each(REMOVALS)('%s with only a hidden highlight: no entry', async (_, removal) => {
+    const ran = await run([...LIT, act('collapse', PANEL), wait(400), removal, wait(400)]);
+    expectCompleted(ran);
+    expect(ran.log.actions[6]?.live?.presentation?.status).toBe('completed');
+    expect(ran.content.visibleChanges).toEqual(at(ran.log, 0, 2, 4));
+  });
+
+  it.each(REMOVALS)('%s with the panel expanded: one entry', async (_, removal) => {
+    const ran = await run([...LIT, removal, wait(400)]);
+    expectCompleted(ran);
+    expect(ran.content.visibleChanges).toEqual(at(ran.log, 0, 2, 4));
+  });
+
+  it.each(REMOVALS)('%s with the highlight of the collapsed panel itself: one entry', async (_, removal) => {
+    const ran = await run([act('highlight', PANEL), wait(500), removal, wait(500)]);
+    expectCompleted(ran);
+    expect(ran.content.visibleChanges).toEqual(at(ran.log, 0, 2));
+  });
+
+  it.each(REMOVALS)('%s with a hidden highlight and one outside the panel: one entry', async (_, removal) => {
+    const ran = await run([...LIT, act('collapse', PANEL), wait(400), act('highlight', 'main.voice_region'), wait(400),
+      removal, wait(400)]);
+    expectCompleted(ran);
+    expect(ran.content.visibleChanges).toEqual(at(ran.log, 0, 2, 4, 6, 8));
+  });
+
+  it('a reset with a hidden highlight and a popup that shows: one entry', async () => {
+    const ran = await run([...LIT, act('collapse', PANEL), wait(400), act('open', POPUP), wait(400), RESET, wait(400)]);
+    expectCompleted(ran);
+    expect(ran.content.visibleChanges).toEqual(at(ran.log, 0, 2, 4, 6, 8));
   });
 });
 

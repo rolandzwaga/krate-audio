@@ -3,6 +3,9 @@
 // ==============================================================================
 
 #include "controller/controller.h"
+#if KRATE_PRESENTATION_API
+#include "controller/presentation_service.h"  // Krate Demo Phase 13, Windows presentation builds only
+#endif
 #include "parameters/component_state.h"
 
 #include "parameters/aether_params.h"
@@ -91,6 +94,54 @@ void applyPartialOverridesToFrame(const PartialOverridesState& partials, CloudFr
 
 }  // namespace
 
+#if KRATE_PRESENTATION_API
+Controller::Controller() : presentation_(std::make_unique<PresentationService>(*this)) {}
+
+Controller::~Controller() = default;
+
+tresult PLUGIN_API Controller::invokePresentationOperation(const char8* operationName, const char8* request,
+                                                           int32 requestBytes, IBStream* response) {
+    return presentation_->invoke(operationName, request, requestBytes, response);
+}
+
+tresult PLUGIN_API Controller::setPresentationEventReceiver(FUnknown* receiver) {
+    return presentation_->setReceiver(receiver);
+}
+
+Krate::Plugins::PresetBrowserView* Controller::openPresetBrowserIn(VSTGUI::CFrame& frame,
+                                                                   Krate::Plugins::PresetBrowserView* hidden) {
+    if (hidden != nullptr) {
+        hidden->onCategoryTabChanged(-1);  // "All" with nothing selected, like a new browser
+        presetBrowserView_ = hidden;
+        presetBrowserView_->open();
+        return presetBrowserView_;
+    }
+    if (presetManager_ == nullptr) {
+        return nullptr;
+    }
+    // togglePresetBrowser's construction, repeated: factoring it out would change the published build's text.
+    std::vector<std::string> tabLabels = makeSeraphisPresetTabLabels();
+    presetBrowserView_ = new Krate::Plugins::PresetBrowserView(
+        Krate::Plugins::frameDesignRect(frame), presetManager_.get(), std::move(tabLabels));
+    frame.addView(presetBrowserView_);
+    presetBrowserView_->open();
+    return presetBrowserView_;
+}
+
+void Controller::forgetPresetBrowser(const Krate::Plugins::PresetBrowserView* view) noexcept {
+    if (presetBrowserView_ == view) {
+        presetBrowserView_ = nullptr;
+    }
+}
+
+tresult Controller::performEdit(Vst::ParamID tag, Vst::ParamValue valueNormalized) {
+    if (tag == paramBeingSet_) {
+        return kResultOk;  // the echo of the edit that is setting this tag (controller.h)
+    }
+    return EditControllerEx1::performEdit(tag, valueNormalized);
+}
+#endif  // KRATE_PRESENTATION_API
+
 tresult PLUGIN_API Controller::initialize(FUnknown* context) {
     const tresult result = EditControllerEx1::initialize(context);
     if (result != kResultOk) {
@@ -130,6 +181,9 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context) {
 
     updateChecker_ = std::make_unique<Krate::Plugins::UpdateChecker>(makeSeraphisUpdateConfig());
 
+#if KRATE_PRESENTATION_API
+    presentation_->start();
+#endif
     return kResultOk;
 }
 
@@ -152,6 +206,10 @@ void Controller::createPresetManager(std::filesystem::path userDirOverride,
 }
 
 tresult PLUGIN_API Controller::terminate() {
+#if KRATE_PRESENTATION_API
+    // First, while the base class still holds the component handler: a menu pick that is still fading reaches the host.
+    presentation_->stop();
+#endif
     // FR-047. The refcount is reset HERE and never in willClose(): willClose
     // fires once per closing view and the count has to survive it to do its
     // job, while terminate() fires once per plugin instance. A count left
@@ -170,6 +228,15 @@ tresult PLUGIN_API Controller::terminate() {
 // Phase 11 T018 - FR-046 re-seed source 1: the 409-412 slot dropdowns
 // ==============================================================================
 tresult PLUGIN_API Controller::setParamNormalized(Vst::ParamID tag, Vst::ParamValue value) {
+#if KRATE_PRESENTATION_API
+    // The echo guard of performEdit. Restored on every return: a set of another ID can be nested.
+    struct ParamBeingSet {
+        Vst::ParamID* slot;
+        Vst::ParamID previous;
+        ~ParamBeingSet() { *slot = previous; }
+    };
+    const ParamBeingSet guard{.slot = &paramBeingSet_, .previous = std::exchange(paramBeingSet_, tag)};
+#endif
     const tresult result = EditControllerEx1::setParamNormalized(tag, value);
 
     if (tag >= kMorphState0Id && tag <= kMorphState3Id) {
@@ -402,9 +469,17 @@ void Controller::didOpen(VSTGUI::VST3Editor* editor) {
         message.a = 1.0f;
         sendEditMessage(message);
     }
+#if KRATE_PRESENTATION_API
+    presentation_->editorOpened(editor);  // last: the page and the tree are complete
+#endif
 }
 
+#if KRATE_PRESENTATION_API
+void Controller::willClose(VSTGUI::VST3Editor* editor) {
+    presentation_->editorClosing(editor);  // first: the frame, the menus and the browser are still alive
+#else
 void Controller::willClose(VSTGUI::VST3Editor* /*editor*/) {
+#endif
     // The frame is about to destroy every view below, so the caches are dropped
     // FIRST - a cached raw pointer that outlives its frame is precisely the
     // editor-lifecycle use-after-free the ASan/valgrind lanes exist to catch
@@ -471,6 +546,13 @@ void Controller::togglePresetBrowser() {
         presetBrowserView_ = nullptr;
         return;
     }
+
+#if KRATE_PRESENTATION_API
+    // Closes an open menu; true when it opened the frame's hidden browser again, so no second one is made.
+    if (presentation_->presetBrowserOpening()) {
+        return;
+    }
+#endif
 
     // "All" first, then the config's own subcategory list, so the browser's tabs
     // cannot drift from makeSeraphisPresetConfig()'s single source of truth.

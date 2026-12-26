@@ -1,0 +1,1961 @@
+schemaRevision 1
+[drawer]
+type panel
+label Drawer
+parent -
+actions expand collapse highlight clear_highlight
+related -
+default not_expanded
+description The panel along the bottom edge that holds every deep parameter on seven pages. Collapsed, it shows only its handle and its tabs; selecting a page does not open it. While it is open it covers Gravity, Dissolve, Entropy, EDIT, Blend A to B and Tilt dB/oct completely, and the lower part of the constellation. Clear every highlight on something that opening or closing the drawer hides before the drawer moves.
+[page.cloud]
+type tab
+label Cloud
+parent drawer
+actions select highlight clear_highlight
+related -
+default selected
+description The Cloud page of the drawer: the harmonic cloud, the additive core of 64 partials per voice, with its spectrum, drift, stereo spread and partial envelopes.
+[page.morph]
+type tab
+label Morph
+parent drawer
+actions select highlight clear_highlight
+related -
+default not_selected
+description The Morph page of the drawer: the travel between up to four spectral slots, how it is driven, and the spectrum in each slot.
+[page.body]
+type tab
+label Body
+parent drawer
+actions select highlight clear_highlight
+related -
+default not_selected
+description The Body page of the drawer: the resonant body that the cloud speaks through, its material, and the diffuse wash behind it.
+[page.atmos]
+type tab
+label Atmos
+parent drawer
+actions select highlight clear_highlight
+related -
+default not_selected
+description The Atmos page of the drawer: the granular atmosphere, a layer of grains that are captured from the sound itself and scattered again.
+[page.aether]
+type tab
+label Aether
+parent drawer
+actions select highlight clear_highlight
+related -
+default not_selected
+description The Aether page of the drawer: the space engine, a reverb with shimmer, bloom, spectral diffusion and a slow movement of its own.
+[page.fx]
+type tab
+label FX
+parent drawer
+actions select highlight clear_highlight
+related -
+default not_selected
+description The FX page of the drawer: the final stage with saturation, the spectral delay, the spectral freeze and the stereo stage.
+[page.life_env]
+type tab
+label Life/Env
+parent drawer
+actions select highlight clear_highlight
+related -
+default not_selected
+description The Life/Env page of the drawer: the slow orbit of each voice across the stereo field, and the voice envelope.
+[header.zoom]
+type region
+label Zoom
+parent -
+actions highlight clear_highlight
+related -
+default -
+description Makes the whole editor larger, from 100 to 200 %. The choice is remembered on this computer, not saved with the project.
+[header.global_master_gain]
+type control
+label Master Gain
+parent -
+actions highlight clear_highlight
+related global.master_gain
+default -
+description The overall output level of the whole instrument, from silence up to +6 dB, with unity gain at the centre.
+[header.global_polyphony]
+type popup
+label Polyphony
+parent -
+actions open close highlight clear_highlight
+related global.polyphony
+default -
+description The highest number of voices that can sound at the same time, 1 to 16. It is the main lever for the CPU load, because long releases keep voices busy for a long time.
+[header.global_soft_limit]
+type control
+label Soft Limit
+parent -
+actions highlight clear_highlight
+related global.soft_limit
+default -
+description Switches the tape-style saturation of the output on or off. The true-peak limiter at the end of the output always stays on.
+[header.global_seed]
+type popup
+label Seed
+parent -
+actions open close highlight clear_highlight
+related global.seed
+default -
+description Chooses one of 16 random seeds for the drift, the grains and the reverb modulation. Another seed gives a different take on the same texture without changing any other setting.
+[header.atmos_freeze]
+type control
+label Atmos Freeze
+parent -
+actions highlight clear_highlight
+related atmos.freeze
+default -
+description Suspends the atmosphere on its current material. This is the header's switch, within reach on every page; the Atmos page has the same one.
+[header.aether_freeze]
+type control
+label Aether Freeze
+parent -
+actions highlight clear_highlight
+related aether.freeze
+default -
+description Holds the reverb tail forever without losing its energy, so that a chord can stand while something new is played over it. This is the header's switch, within reach on every page; the Aether page has the same one.
+[header.fx_spectral_freeze]
+type control
+label Spectral Freeze
+parent -
+actions highlight clear_highlight
+related fx.spectral_freeze
+default -
+description Captures the current spectrum and holds it for as long as the switch is on. This is the header's switch, within reach on every page; the FX page has the same one.
+[header.preset_browser]
+type popup
+label Preset Browser
+parent -
+actions open close highlight clear_highlight
+related -
+default -
+description Finds and loads factory and user presets by category, and saves the current sound as a user preset.
+[macros.macro_dream]
+type control
+label Dream
+parent -
+actions highlight clear_highlight
+related macro.dream
+default -
+description A macro that purifies the harmonics, deepens the reverb and calms entropy. At 0 it changes nothing; at full the cloud is a pure, weightless harmonic stack inside a slowly breathing space.
+[macros.macro_bloom]
+type control
+label Bloom
+parent -
+actions highlight clear_highlight
+related macro.bloom
+default -
+description A macro that opens the upper partials, adds shimmer and width, and morphs toward slot B. At 0 it changes nothing; at full the sound is bright, wide and shimmering.
+[macros.macro_gravity]
+type control
+label Gravity
+parent -
+actions highlight clear_highlight
+related macro.gravity
+default -
+description A macro with two directions, neutral at the centre. Turned down it moves toward air: rich, bright, undamped and in a small space. Turned up it moves toward stone: sparse, dark, damped and in a huge space. The open drawer covers it: it cannot be shown while the drawer is open. Collapse the drawer first.
+[macros.macro_dissolve]
+type control
+label Dissolve
+parent -
+actions highlight clear_highlight
+related macro.dissolve
+default -
+description A macro that melts the tone into granular fog: a louder and more blurred atmosphere, slower envelopes and a little spectral delay. At 0 it changes nothing. The open drawer covers it: it cannot be shown while the drawer is open. Collapse the drawer first.
+[macros.macro_entropy]
+type control
+label Entropy
+parent -
+actions highlight clear_highlight
+related macro.entropy
+default -
+description A macro that decays order into jitter, detuning and the partial death and rebirth of harmonics, and lets the stereo image wander. At 0 it changes nothing. The open drawer covers it: it cannot be shown while the drawer is open. Collapse the drawer first.
+[cloud_view.constellation]
+type region
+label Constellation
+parent -
+actions highlight clear_highlight
+related -
+default -
+description The live picture of the sound: one point for each partial of the newest sounding voice. Left and right is its place in the stereo field, up and down its frequency, and the size of the point its level. It needs a sounding note: in silence it can be empty. Its lower part is covered while the drawer is open.
+[cloud_view.edit_mode]
+type region
+label EDIT
+parent -
+actions highlight clear_highlight
+related -
+default -
+description Switches the constellation between watching and editing. In Edit mode partials can be dragged to another frequency, stereo position or level, and clicked to mute them. The open drawer covers it: it cannot be shown while the drawer is open. Collapse the drawer first.
+[cloud_view.blend]
+type region
+label Blend A to B
+parent -
+actions highlight clear_highlight
+related -
+default -
+description Blends the edited spectrum from the slot chosen with Edit slot toward the next one: from slot A toward slot B while Edit slot is at A. The open drawer covers it: it cannot be shown while the drawer is open. Collapse the drawer first.
+[cloud_view.tilt]
+type region
+label Tilt dB/oct
+parent -
+actions highlight clear_highlight
+related -
+default -
+description Tilts the whole edited spectrum, in dB per octave: darker one way, brighter the other. The open drawer covers it: it cannot be shown while the drawer is open. Collapse the drawer first.
+[drawer.handle]
+type region
+label DEEP
+parent -
+actions highlight clear_highlight
+related -
+default -
+description The handle that opens and closes the drawer with the deep parameters. It stays in view while the drawer is collapsed.
+[drawer.tab_switch]
+type region
+label Drawer Tabs
+parent -
+actions highlight clear_highlight
+related -
+default -
+description The row of seven tabs that chooses the page of the drawer. It stays in view while the drawer is collapsed.
+[cloud.cloud_richness]
+type control
+label Cloud Richness
+parent page.cloud
+actions highlight clear_highlight
+related cloud.richness
+default -
+description How many of the 64 partials are active and how fast they roll off. Low values are close to a plain tone, high values are full and dense.
+[cloud.cloud_inharmonicity]
+type control
+label Cloud Inharmonicity
+parent page.cloud
+actions highlight clear_highlight
+related cloud.inharmonicity
+default -
+description Stretches the partials off the harmonic grid, from a pure tone through the slight stretch of a piano toward a bell.
+[cloud.cloud_tilt]
+type control
+label Cloud Tilt
+parent page.cloud
+actions highlight clear_highlight
+related cloud.tilt
+default -
+description The slope of the spectrum, from -12 to +12 dB per octave: dark below zero, bright above, neutral at the centre.
+[cloud.cloud_mutation]
+type control
+label Cloud Mutation
+parent page.cloud
+actions highlight clear_highlight
+related cloud.mutation
+default -
+description How fast the levels of the partials are slowly and randomly re-weighted, so that a held note keeps changing colour.
+[cloud.cloud_gravity]
+type control
+label Cloud Gravity
+parent page.cloud
+actions highlight clear_highlight
+related cloud.gravity
+default -
+description Bends the spacing of the partials: above the centre they are spread apart, below it they are pulled together. At the centre they stay where the other settings put them.
+[cloud.cloud_drift_depth]
+type control
+label Cloud Drift Depth
+parent page.cloud
+actions highlight clear_highlight
+related cloud.drift_depth
+default -
+description How far each partial drifts in pitch on its own, from 0 to 50 cents.
+[cloud.cloud_drift_smoothness]
+type control
+label Cloud Drift Smoothness
+parent page.cloud
+actions highlight clear_highlight
+related cloud.drift_smoothness
+default -
+description How slow and smooth the pitch drift of the partials is. It is heard only while they drift: with Cloud Drift Depth or the Entropy macro above 0.
+[cloud.cloud_stereo_spread]
+type control
+label Cloud Stereo Spread
+parent page.cloud
+actions highlight clear_highlight
+related cloud.stereo_spread
+default -
+description Spreads the individual partials across the stereo field.
+[cloud.cloud_attack]
+type control
+label Cloud Attack
+parent page.cloud
+actions highlight clear_highlight
+related cloud.attack
+default -
+description The attack time of each partial's own envelope, from 0.05 to 30 seconds.
+[cloud.cloud_decay]
+type control
+label Cloud Decay
+parent page.cloud
+actions highlight clear_highlight
+related cloud.decay
+default -
+description The decay time of each partial's own envelope, from 0.05 to 60 seconds.
+[cloud.cloud_env_offset_spread]
+type control
+label Cloud Env Offset Spread
+parent page.cloud
+actions highlight clear_highlight
+related cloud.env_offset_spread
+default -
+description Staggers the attacks of the partials so that they enter one after another. With a slow attack the note builds itself up piece by piece.
+[morph.morph_entropy]
+type control
+label Morph Entropy
+parent page.morph
+actions highlight clear_highlight
+related morph.entropy
+default -
+description Decays the order of the spectrum: first the levels jitter, then the phases smear, then partials die away.
+[morph.morph_bloom]
+type control
+label Morph Bloom
+parent page.morph
+actions highlight clear_highlight
+related morph.bloom
+default -
+description Delays the high partials behind the low ones, so that a morph blooms upward instead of moving all at once.
+[morph.morph_position]
+type control
+label Morph Position
+parent page.morph
+actions highlight clear_highlight
+related morph.position
+default -
+description Where the sound sits between the spectral slots, from slot A at 0 to slot D at 3, as far as Morph State Count allows. It is in charge while Morph Travel Mode is External.
+[morph.morph_travel_mode]
+type popup
+label Morph Travel Mode
+parent page.morph
+actions open close highlight clear_highlight
+related morph.travel_mode
+default -
+description What moves the morph: External follows Morph Position, Spline travels along a smooth path of its own.
+[morph.morph_travel_rate]
+type control
+label Morph Travel Rate
+parent page.morph
+actions highlight clear_highlight
+related morph.travel_rate
+default -
+description How fast the morph moves between the slots, from one journey in ten minutes to one per second. In External mode it limits how fast the sound follows Morph Position.
+[morph.morph_sync]
+type control
+label Morph Sync
+parent page.morph
+actions highlight clear_highlight
+related morph.sync
+default -
+description Locks the travel rate of the morph to the host tempo. Morph Sync Note then sets the length of a journey.
+[morph.morph_sync_note]
+type popup
+label Morph Sync Note
+parent page.morph
+actions open close highlight clear_highlight
+related morph.sync_note
+default -
+description The length of one journey while Morph Sync is on, from a sixteenth note to eight bars.
+[morph.morph_waypoint_interval]
+type control
+label Morph Waypoint Interval
+parent page.morph
+actions highlight clear_highlight
+related morph.waypoint_interval
+default -
+description The time between two waypoints of the path in Spline mode, from 0.5 to 30 seconds.
+[morph.morph_state_count]
+type popup
+label Morph State Count
+parent page.morph
+actions open close highlight clear_highlight
+related morph.state_count
+default -
+description How many spectral slots the morph travels between: 2, 3 or 4.
+[morph.morph_state_a]
+type popup
+label Morph State 1
+parent page.morph
+actions open close highlight clear_highlight
+related morph.state_a
+default -
+description The factory spectrum in slot A, where the morph starts: Sine Stack, Bell, Choir, Glass, Breath, Hollow, Metal, Organ, Vowel or Shimmer.
+[morph.morph_state_b]
+type popup
+label Morph State 2
+parent page.morph
+actions open close highlight clear_highlight
+related morph.state_b
+default -
+description The factory spectrum in slot B, the second stop of the morph. It offers the same ten spectra as slot A.
+[morph.morph_state_c]
+type popup
+label Morph State 3
+parent page.morph
+actions open close highlight clear_highlight
+related morph.state_c
+default -
+description The factory spectrum in slot C, the third stop of the morph. It offers the same ten spectra as slot A and is used when Morph State Count is 3 or 4.
+[morph.morph_state_d]
+type popup
+label Morph State 4
+parent page.morph
+actions open close highlight clear_highlight
+related morph.state_d
+default -
+description The factory spectrum in slot D, the last stop of the morph. It offers the same ten spectra as slot A and is used when Morph State Count is 4.
+[morph.edit_slot]
+type region
+label Edit slot
+parent page.morph
+actions highlight clear_highlight
+related -
+default -
+description Chooses the morph slot, A to D, that editing in the constellation writes to.
+[body.body_material]
+type popup
+label Body Material
+parent page.body
+actions open close highlight clear_highlight
+related body.material
+default -
+description The resonant body that the harmonic cloud speaks through: Glass, Strings, Metal Plate, Chamber or Ice.
+[body.body_resonance]
+type control
+label Body Resonance
+parent page.body
+actions highlight clear_highlight
+related body.resonance
+default -
+description How long and how strongly the body rings.
+[body.body_damping]
+type control
+label Body Damping
+parent page.body
+actions highlight clear_highlight
+related body.damping
+default -
+description Damps the high modes of the body, which makes it darker and shorter.
+[body.body_key_tracking]
+type control
+label Body Key Tracking
+parent page.body
+actions highlight clear_highlight
+related body.key_tracking
+default -
+description How far the body retunes with the played note.
+[body.body_drive]
+type control
+label Body Drive
+parent page.body
+actions highlight clear_highlight
+related body.drive
+default -
+description How hard the cloud drives the resonator. With Body Input AGC off, high values can overload it.
+[body.body_mix]
+type control
+label Body Mix
+parent page.body
+actions highlight clear_highlight
+related body.mix
+default -
+description The blend between the dry harmonic cloud and the sound of the resonating body.
+[body.body_cloud_mix]
+type control
+label Body Cloud Mix
+parent page.body
+actions highlight clear_highlight
+related body.cloud_mix
+default -
+description The amount of the slow, diffuse wash that follows the resonator.
+[body.body_cloud_decay]
+type control
+label Body Cloud Decay
+parent page.body
+actions highlight clear_highlight
+related body.cloud_decay
+default -
+description The decay time of the wash behind the body, from 0.1 to 30 seconds.
+[body.body_cloud_size]
+type control
+label Body Cloud Size
+parent page.body
+actions highlight clear_highlight
+related body.cloud_size
+default -
+description The size of the diffusion network that makes the wash behind the body.
+[body.body_cloud_damping]
+type control
+label Body Cloud Damping
+parent page.body
+actions highlight clear_highlight
+related body.cloud_damping
+default -
+description Darkens the wash behind the body as it decays.
+[body.body_width]
+type control
+label Body Width
+parent page.body
+actions highlight clear_highlight
+related body.width
+default -
+description The stereo width of what the body puts out.
+[body.body_input_agc]
+type control
+label Body Input AGC
+parent page.body
+actions highlight clear_highlight
+related body.input_agc
+default -
+description Evens out the level that feeds the resonator. Switched off, Body Drive can overload the resonator.
+[body.body_resonator_bypass]
+type control
+label Body Resonator Bypass
+parent page.body
+actions highlight clear_highlight
+related body.resonator_bypass
+default -
+description Bypasses the modal resonator and keeps only the wash behind it, for a diffuse sound without a body.
+[atmos.atmos_level]
+type control
+label Atmos Level
+parent page.atmos
+actions highlight clear_highlight
+related atmos.level
+default -
+description The level of the granular atmosphere, a layer of grains that are captured from the sound itself.
+[atmos.atmos_blur]
+type control
+label Atmos Blur
+parent page.atmos
+actions highlight clear_highlight
+related atmos.blur
+default -
+description Smears the phases of the grains into fog, from recognisable material toward mist.
+[atmos.atmos_density]
+type control
+label Atmos Density
+parent page.atmos
+actions highlight clear_highlight
+related atmos.density
+default -
+description How many grains start per second, from 0.1 to 20. High values overlap into a solid wash.
+[atmos.atmos_grain_size]
+type control
+label Atmos Grain Size
+parent page.atmos
+actions highlight clear_highlight
+related atmos.grain_size
+default -
+description The length of each grain, from 0.05 to 30 seconds.
+[atmos.atmos_drift_depth]
+type control
+label Atmos Drift Depth
+parent page.atmos
+actions highlight clear_highlight
+related atmos.drift_depth
+default -
+description How strongly each grain drifts in pitch. Atmos Drift Range sets how far it can go.
+[atmos.atmos_pan_spread]
+type control
+label Atmos Pan Spread
+parent page.atmos
+actions highlight clear_highlight
+related atmos.pan_spread
+default -
+description Spreads the grains across the stereo field.
+[atmos.atmos_decorrelation]
+type control
+label Atmos Decorrelation
+parent page.atmos
+actions highlight clear_highlight
+related atmos.decorrelation
+default -
+description Makes the left and right channels of the atmosphere less alike, for a wider and more diffuse image.
+[atmos.atmos_freeze_mix]
+type control
+label Atmos Freeze Mix
+parent page.atmos
+actions highlight clear_highlight
+related atmos.freeze_mix
+default -
+description Blends the frozen spectrum into the stream of grains.
+[atmos.atmos_freeze]
+type control
+label Atmos Freeze
+parent page.atmos
+actions highlight clear_highlight
+related atmos.freeze
+default -
+description Suspends the atmosphere on its current material.
+[atmos.atmos_drift_smoothness]
+type control
+label Atmos Drift Smoothness
+parent page.atmos
+actions highlight clear_highlight
+related atmos.drift_smoothness
+default -
+description How slow and smooth the pitch drift of the grains is.
+[atmos.atmos_drift_range]
+type control
+label Atmos Drift Range
+parent page.atmos
+actions highlight clear_highlight
+related atmos.drift_range
+default -
+description The largest pitch drift of a grain, from 0 to 12 semitones.
+[atmos.atmos_jitter]
+type control
+label Atmos Jitter
+parent page.atmos
+actions highlight clear_highlight
+related atmos.jitter
+default -
+description Randomises when the grains start, which makes the texture looser and less rhythmic.
+[atmos.atmos_position]
+type control
+label Atmos Position
+parent page.atmos
+actions highlight clear_highlight
+related atmos.position
+default -
+description How far back in the captured sound the grains are read, from 0 to 30 seconds. At 0 the atmosphere follows the voice almost live.
+[atmos.atmos_position_spread]
+type control
+label Atmos Position Spread
+parent page.atmos
+actions highlight clear_highlight
+related atmos.position_spread
+default -
+description Scatters the places where the grains are read around Atmos Position.
+[atmos.atmos_pitch]
+type control
+label Atmos Pitch
+parent page.atmos
+actions highlight clear_highlight
+related atmos.pitch
+default -
+description Transposes the grains by up to 24 semitones down or up. At the centre they keep their pitch.
+[atmos.atmos_pitch_spread]
+type control
+label Atmos Pitch Spread
+parent page.atmos
+actions highlight clear_highlight
+related atmos.pitch_spread
+default -
+description Scatters the pitch of the individual grains at random.
+[atmos.atmos_grain_envelope]
+type popup
+label Atmos Grain Envelope
+parent page.atmos
+actions open close highlight clear_highlight
+related atmos.grain_envelope
+default -
+description The shape in which each grain fades in and out, from soft to abrupt: Hann, Trapezoid, Sine, Blackman, Linear or Exponential.
+[aether.aether_mix]
+type control
+label Aether Mix
+parent page.aether
+actions highlight clear_highlight
+related aether.mix
+default -
+description The amount of the Aether reverb, the space engine of Seraphis, in the output.
+[aether.aether_size]
+type control
+label Aether Size
+parent page.aether
+actions highlight clear_highlight
+related aether.size
+default -
+description The size of the space, from a small chamber to an impossibly large one.
+[aether.aether_density]
+type control
+label Aether Density
+parent page.aether
+actions highlight clear_highlight
+related aether.density
+default -
+description How densely the reverb diffuses. Higher values make the tail smoother.
+[aether.aether_decay]
+type control
+label Aether Decay
+parent page.aether
+actions highlight clear_highlight
+related aether.decay
+default -
+description The decay time of the reverb, from 0.5 to 60 seconds.
+[aether.aether_freeze]
+type control
+label Aether Freeze
+parent page.aether
+actions highlight clear_highlight
+related aether.freeze
+default -
+description Holds the reverb tail forever without losing its energy, so that a chord can stand while something new is played over it.
+[aether.aether_dimensionality]
+type control
+label Aether Dimensionality
+parent page.aether
+actions highlight clear_highlight
+related aether.dimensionality
+default -
+description The character of the space, from a flat plate to a hall with many dimensions.
+[aether.aether_damping]
+type control
+label Aether Damping
+parent page.aether
+actions highlight clear_highlight
+related aether.damping
+default -
+description Darkens the reverb tail as it decays.
+[aether.aether_pre_delay]
+type control
+label Aether Pre-Delay
+parent page.aether
+actions highlight clear_highlight
+related aether.pre_delay
+default -
+description The time before the reverb starts, from 0 to 200 ms.
+[aether.aether_mod_depth]
+type control
+label Aether Mod Depth
+parent page.aether
+actions highlight clear_highlight
+related aether.mod_depth
+default -
+description How strongly the delay lines inside the reverb are modulated.
+[aether.aether_mod_smoothness]
+type control
+label Aether Mod Smoothness
+parent page.aether
+actions highlight clear_highlight
+related aether.mod_smoothness
+default -
+description How slow and smooth the modulation inside the reverb is.
+[aether.aether_shimmer_octave]
+type control
+label Aether Shimmer Octave
+parent page.aether
+actions highlight clear_highlight
+related aether.shimmer_octave
+default -
+description How much of the reverb is sent into the shimmer an octave higher, inside the tail.
+[aether.aether_shimmer_fifth]
+type control
+label Aether Shimmer Fifth
+parent page.aether
+actions highlight clear_highlight
+related aether.shimmer_fifth
+default -
+description How much of the reverb is sent into the shimmer a fifth higher, inside the tail.
+[aether.aether_bloom_send]
+type control
+label Aether Bloom Send
+parent page.aether
+actions highlight clear_highlight
+related aether.bloom_send
+default -
+description How much is sent into the bloom stage, which reinforces the held partials inside the reverb.
+[aether.aether_bloom_decay]
+type control
+label Aether Bloom Decay
+parent page.aether
+actions highlight clear_highlight
+related aether.bloom_decay
+default -
+description How long the sympathetic resonance of the bloom stage rings on.
+[aether.aether_spectral_diffusion]
+type control
+label Aether Spectral Diffusion
+parent page.aether
+actions highlight clear_highlight
+related aether.spectral_diffusion
+default -
+description Smears the spectrum of the tail, which gives it an underwater character.
+[aether.aether_size_breath]
+type control
+label Aether Size Breath
+parent page.aether
+actions highlight clear_highlight
+related aether.size_breath
+default -
+description How strongly the size of the space slowly breathes in and out.
+[aether.aether_tide_depth]
+type control
+label Aether Tide Depth
+parent page.aether
+actions highlight clear_highlight
+related aether.tide_depth
+default -
+description How strongly a very slow tide moves through the space.
+[aether.aether_width]
+type control
+label Aether Width
+parent page.aether
+actions highlight clear_highlight
+related aether.width
+default -
+description The stereo width of the reverb tail.
+[fx.fx_saturation]
+type control
+label FX Saturation
+parent page.fx
+actions highlight clear_highlight
+related fx.saturation
+default -
+description The amount of tape-style saturation on the output, a gentle ceiling. It is heard only while Soft Limit in the header is on.
+[fx.fx_delay_mix]
+type control
+label Delay Mix
+parent page.fx
+actions highlight clear_highlight
+related fx.delay_mix
+default -
+description The amount of the spectral delay in the output. At 0 the delay is heard only as far as the Dissolve macro adds it.
+[fx.fx_delay_time]
+type control
+label Delay Time
+parent page.fx
+actions highlight clear_highlight
+related fx.delay_time
+default -
+description The delay time while Delay Sync is off, from 0 to 2000 ms.
+[fx.fx_delay_spread]
+type control
+label Delay Spread
+parent page.fx
+actions highlight clear_highlight
+related fx.delay_spread
+default -
+description Spreads the delay time across the spectrum by up to 2000 ms, so that lows and highs repeat at different times.
+[fx.fx_delay_spread_direction]
+type popup
+label Delay Spread Dir
+parent page.fx
+actions open close highlight clear_highlight
+related fx.delay_spread_direction
+default -
+description The direction in which Delay Spread runs across the spectrum: from low to high, from high to low, or from the centre outward.
+[fx.fx_delay_feedback]
+type control
+label Delay Feedback
+parent page.fx
+actions highlight clear_highlight
+related fx.delay_feedback
+default -
+description How much of the delay is fed back into it, up to 95 %. It stays stable at every setting of Delay Tilt.
+[fx.fx_delay_tilt]
+type control
+label Delay Tilt
+parent page.fx
+actions highlight clear_highlight
+related fx.delay_tilt
+default -
+description Biases the feedback of the delay toward the low or the high end of the spectrum. The centre treats both alike.
+[fx.fx_delay_diffusion]
+type control
+label Delay Diffusion
+parent page.fx
+actions highlight clear_highlight
+related fx.delay_diffusion
+default -
+description Smears the repeats of the delay into a wash.
+[fx.fx_delay_width]
+type control
+label Delay Width
+parent page.fx
+actions highlight clear_highlight
+related fx.delay_width
+default -
+description The stereo width of the delay repeats.
+[fx.fx_delay_sync]
+type control
+label Delay Sync
+parent page.fx
+actions highlight clear_highlight
+related fx.delay_sync
+default -
+description Locks the delay time to the host tempo. Delay Sync Note then sets it.
+[fx.fx_delay_sync_note]
+type popup
+label Delay Sync Note
+parent page.fx
+actions open close highlight clear_highlight
+related fx.delay_sync_note
+default -
+description The delay time as a note length while Delay Sync is on, from a 1/64 triplet to a 1/8 triplet.
+[fx.fx_spectral_freeze]
+type control
+label Spectral Freeze
+parent page.fx
+actions highlight clear_highlight
+related fx.spectral_freeze
+default -
+description Captures the current spectrum and holds it for as long as the switch is on.
+[fx.fx_stereo_width]
+type control
+label Stereo Width
+parent page.fx
+actions highlight clear_highlight
+related fx.stereo_width
+default -
+description The stereo width of the whole output, from mono at 0 % through normal at 100 % to very wide at 200 %.
+[fx.fx_wander_depth]
+type control
+label Wander Depth
+parent page.fx
+actions highlight clear_highlight
+related fx.wander_depth
+default -
+description How far the stereo width slowly and randomly wanders.
+[fx.fx_wander_rate]
+type control
+label Wander Rate
+parent page.fx
+actions highlight clear_highlight
+related fx.wander_rate
+default -
+description How smooth the random wander of the stereo width and position is. Higher values drift more slowly, not faster.
+[fx.fx_azimuth_depth]
+type control
+label Azimuth Depth
+parent page.fx
+actions highlight clear_highlight
+related fx.azimuth_depth
+default -
+description How far the stereo position slowly and randomly wanders from side to side.
+[life_env.life_spatial_depth]
+type control
+label Spatial Depth
+parent page.life_env
+actions highlight clear_highlight
+related life.spatial_depth
+default -
+description How far each voice wanders across the stereo field on its own slow orbit.
+[life_env.life_spatial_rate]
+type control
+label Spatial Rate
+parent page.life_env
+actions highlight clear_highlight
+related life.spatial_rate
+default -
+description The speed of the orbit of each voice, from 0.01 to 0.5 Hz: one round takes between 100 and 2 seconds.
+[life_env.life_spatial_coupling]
+type control
+label Spatial Coupling
+parent page.life_env
+actions highlight clear_highlight
+related life.spatial_coupling
+default -
+description How tightly the two axes of the orbit lock together.
+[life_env.life_spatial_growth]
+type control
+label Spatial Growth
+parent page.life_env
+actions highlight clear_highlight
+related life.spatial_growth
+default -
+description Whether the orbit of each voice shrinks or widens with time: it shrinks below the centre, widens above it and keeps its size at the centre.
+[life_env.life_voice_width]
+type control
+label Voice Width
+parent page.life_env
+actions highlight clear_highlight
+related life.voice_width
+default -
+description The stereo width of each individual voice, from 50 to 150 %.
+[life_env.env_mode]
+type popup
+label Envelope Mode
+parent page.life_env
+actions open close highlight clear_highlight
+related env.mode
+default -
+description How a note begins: Standard walks through the two envelope stages, Growth replaces them with one slow swell, so that the note arrives instead of starting.
+[life_env.env_growth_duration]
+type control
+label Growth Duration
+parent page.life_env
+actions highlight clear_highlight
+related env.growth_duration
+default -
+description The length of the swell in Growth mode, from 1 to 60 seconds.
+[life_env.env_stage_one]
+type control
+label Env Stage 0
+parent page.life_env
+actions highlight clear_highlight
+related env.stage_one
+default -
+description The time of the first stage of the voice envelope, from 1 ms to 10 seconds. It is used in Standard mode.
+[life_env.env_stage_two]
+type control
+label Env Stage 1
+parent page.life_env
+actions highlight clear_highlight
+related env.stage_two
+default -
+description The time of the second stage of the voice envelope, from 1 ms to 10 seconds. It is used in Standard mode.
+[life_env.env_release]
+type control
+label Env Release
+parent page.life_env
+actions highlight clear_highlight
+related env.release
+default -
+description How long a voice takes to fade after its note ends, from 1 ms to 10 seconds.
+[editor.update_check]
+type region
+label Check for Updates
+parent -
+actions highlight clear_highlight
+related -
+default -
+description Checks online for a newer version of Seraphis.
+[header.zoom.tooltip]
+type tooltip
+label Zoom tooltip
+parent header.zoom
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Zoom.
+[header.global_master_gain.tooltip]
+type tooltip
+label Master Gain tooltip
+parent header.global_master_gain
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Master Gain.
+[header.global_polyphony.tooltip]
+type tooltip
+label Polyphony tooltip
+parent header.global_polyphony
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Polyphony.
+[header.global_soft_limit.tooltip]
+type tooltip
+label Soft Limit tooltip
+parent header.global_soft_limit
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Soft Limit.
+[header.global_seed.tooltip]
+type tooltip
+label Seed tooltip
+parent header.global_seed
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Seed.
+[header.atmos_freeze.tooltip]
+type tooltip
+label Atmos Freeze tooltip
+parent header.atmos_freeze
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Atmos Freeze.
+[header.aether_freeze.tooltip]
+type tooltip
+label Aether Freeze tooltip
+parent header.aether_freeze
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Aether Freeze.
+[header.fx_spectral_freeze.tooltip]
+type tooltip
+label Spectral Freeze tooltip
+parent header.fx_spectral_freeze
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Spectral Freeze.
+[macros.macro_dream.tooltip]
+type tooltip
+label Dream tooltip
+parent macros.macro_dream
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Dream.
+[macros.macro_bloom.tooltip]
+type tooltip
+label Bloom tooltip
+parent macros.macro_bloom
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Bloom.
+[macros.macro_gravity.tooltip]
+type tooltip
+label Gravity tooltip
+parent macros.macro_gravity
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Gravity.
+[macros.macro_dissolve.tooltip]
+type tooltip
+label Dissolve tooltip
+parent macros.macro_dissolve
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Dissolve.
+[macros.macro_entropy.tooltip]
+type tooltip
+label Entropy tooltip
+parent macros.macro_entropy
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Entropy.
+[cloud_view.edit_mode.tooltip]
+type tooltip
+label EDIT tooltip
+parent cloud_view.edit_mode
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for EDIT.
+[cloud_view.blend.tooltip]
+type tooltip
+label Blend A to B tooltip
+parent cloud_view.blend
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Blend A to B.
+[cloud_view.tilt.tooltip]
+type tooltip
+label Tilt dB/oct tooltip
+parent cloud_view.tilt
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Tilt dB/oct.
+[drawer.handle.tooltip]
+type tooltip
+label DEEP tooltip
+parent drawer.handle
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for DEEP.
+[drawer.tab_switch.tooltip]
+type tooltip
+label Drawer Tabs tooltip
+parent drawer.tab_switch
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Drawer Tabs.
+[cloud.cloud_richness.tooltip]
+type tooltip
+label Cloud Richness tooltip
+parent cloud.cloud_richness
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Cloud Richness.
+[cloud.cloud_inharmonicity.tooltip]
+type tooltip
+label Cloud Inharmonicity tooltip
+parent cloud.cloud_inharmonicity
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Cloud Inharmonicity.
+[cloud.cloud_tilt.tooltip]
+type tooltip
+label Cloud Tilt tooltip
+parent cloud.cloud_tilt
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Cloud Tilt.
+[cloud.cloud_mutation.tooltip]
+type tooltip
+label Cloud Mutation tooltip
+parent cloud.cloud_mutation
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Cloud Mutation.
+[cloud.cloud_gravity.tooltip]
+type tooltip
+label Cloud Gravity tooltip
+parent cloud.cloud_gravity
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Cloud Gravity.
+[cloud.cloud_drift_depth.tooltip]
+type tooltip
+label Cloud Drift Depth tooltip
+parent cloud.cloud_drift_depth
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Cloud Drift Depth.
+[cloud.cloud_drift_smoothness.tooltip]
+type tooltip
+label Cloud Drift Smoothness tooltip
+parent cloud.cloud_drift_smoothness
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Cloud Drift Smoothness.
+[cloud.cloud_stereo_spread.tooltip]
+type tooltip
+label Cloud Stereo Spread tooltip
+parent cloud.cloud_stereo_spread
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Cloud Stereo Spread.
+[cloud.cloud_attack.tooltip]
+type tooltip
+label Cloud Attack tooltip
+parent cloud.cloud_attack
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Cloud Attack.
+[cloud.cloud_decay.tooltip]
+type tooltip
+label Cloud Decay tooltip
+parent cloud.cloud_decay
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Cloud Decay.
+[cloud.cloud_env_offset_spread.tooltip]
+type tooltip
+label Cloud Env Offset Spread tooltip
+parent cloud.cloud_env_offset_spread
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Cloud Env Offset Spread.
+[morph.morph_entropy.tooltip]
+type tooltip
+label Morph Entropy tooltip
+parent morph.morph_entropy
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Entropy.
+[morph.morph_bloom.tooltip]
+type tooltip
+label Morph Bloom tooltip
+parent morph.morph_bloom
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Bloom.
+[morph.morph_position.tooltip]
+type tooltip
+label Morph Position tooltip
+parent morph.morph_position
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Position.
+[morph.morph_travel_mode.tooltip]
+type tooltip
+label Morph Travel Mode tooltip
+parent morph.morph_travel_mode
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Travel Mode.
+[morph.morph_travel_rate.tooltip]
+type tooltip
+label Morph Travel Rate tooltip
+parent morph.morph_travel_rate
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Travel Rate.
+[morph.morph_sync.tooltip]
+type tooltip
+label Morph Sync tooltip
+parent morph.morph_sync
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Sync.
+[morph.morph_sync_note.tooltip]
+type tooltip
+label Morph Sync Note tooltip
+parent morph.morph_sync_note
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Sync Note.
+[morph.morph_waypoint_interval.tooltip]
+type tooltip
+label Morph Waypoint Interval tooltip
+parent morph.morph_waypoint_interval
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph Waypoint Interval.
+[morph.morph_state_count.tooltip]
+type tooltip
+label Morph State Count tooltip
+parent morph.morph_state_count
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph State Count.
+[morph.morph_state_a.tooltip]
+type tooltip
+label Morph State 1 tooltip
+parent morph.morph_state_a
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph State 1.
+[morph.morph_state_b.tooltip]
+type tooltip
+label Morph State 2 tooltip
+parent morph.morph_state_b
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph State 2.
+[morph.morph_state_c.tooltip]
+type tooltip
+label Morph State 3 tooltip
+parent morph.morph_state_c
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph State 3.
+[morph.morph_state_d.tooltip]
+type tooltip
+label Morph State 4 tooltip
+parent morph.morph_state_d
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Morph State 4.
+[morph.edit_slot.tooltip]
+type tooltip
+label Edit slot tooltip
+parent morph.edit_slot
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Edit slot.
+[body.body_material.tooltip]
+type tooltip
+label Body Material tooltip
+parent body.body_material
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Body Material.
+[body.body_resonance.tooltip]
+type tooltip
+label Body Resonance tooltip
+parent body.body_resonance
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Body Resonance.
+[body.body_damping.tooltip]
+type tooltip
+label Body Damping tooltip
+parent body.body_damping
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Body Damping.
+[body.body_key_tracking.tooltip]
+type tooltip
+label Body Key Tracking tooltip
+parent body.body_key_tracking
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Body Key Tracking.
+[body.body_drive.tooltip]
+type tooltip
+label Body Drive tooltip
+parent body.body_drive
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Body Drive.
+[body.body_mix.tooltip]
+type tooltip
+label Body Mix tooltip
+parent body.body_mix
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Body Mix.
+[body.body_cloud_mix.tooltip]
+type tooltip
+label Body Cloud Mix tooltip
+parent body.body_cloud_mix
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Body Cloud Mix.
+[body.body_cloud_decay.tooltip]
+type tooltip
+label Body Cloud Decay tooltip
+parent body.body_cloud_decay
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Body Cloud Decay.
+[body.body_cloud_size.tooltip]
+type tooltip
+label Body Cloud Size tooltip
+parent body.body_cloud_size
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Body Cloud Size.
+[body.body_cloud_damping.tooltip]
+type tooltip
+label Body Cloud Damping tooltip
+parent body.body_cloud_damping
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Body Cloud Damping.
+[body.body_width.tooltip]
+type tooltip
+label Body Width tooltip
+parent body.body_width
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Body Width.
+[body.body_input_agc.tooltip]
+type tooltip
+label Body Input AGC tooltip
+parent body.body_input_agc
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Body Input AGC.
+[body.body_resonator_bypass.tooltip]
+type tooltip
+label Body Resonator Bypass tooltip
+parent body.body_resonator_bypass
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Body Resonator Bypass.
+[atmos.atmos_level.tooltip]
+type tooltip
+label Atmos Level tooltip
+parent atmos.atmos_level
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Atmos Level.
+[atmos.atmos_blur.tooltip]
+type tooltip
+label Atmos Blur tooltip
+parent atmos.atmos_blur
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Atmos Blur.
+[atmos.atmos_density.tooltip]
+type tooltip
+label Atmos Density tooltip
+parent atmos.atmos_density
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Atmos Density.
+[atmos.atmos_grain_size.tooltip]
+type tooltip
+label Atmos Grain Size tooltip
+parent atmos.atmos_grain_size
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Atmos Grain Size.
+[atmos.atmos_drift_depth.tooltip]
+type tooltip
+label Atmos Drift Depth tooltip
+parent atmos.atmos_drift_depth
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Atmos Drift Depth.
+[atmos.atmos_pan_spread.tooltip]
+type tooltip
+label Atmos Pan Spread tooltip
+parent atmos.atmos_pan_spread
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Atmos Pan Spread.
+[atmos.atmos_decorrelation.tooltip]
+type tooltip
+label Atmos Decorrelation tooltip
+parent atmos.atmos_decorrelation
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Atmos Decorrelation.
+[atmos.atmos_freeze_mix.tooltip]
+type tooltip
+label Atmos Freeze Mix tooltip
+parent atmos.atmos_freeze_mix
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Atmos Freeze Mix.
+[atmos.atmos_freeze.tooltip]
+type tooltip
+label Atmos Freeze tooltip
+parent atmos.atmos_freeze
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Atmos Freeze.
+[atmos.atmos_drift_smoothness.tooltip]
+type tooltip
+label Atmos Drift Smoothness tooltip
+parent atmos.atmos_drift_smoothness
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Atmos Drift Smoothness.
+[atmos.atmos_drift_range.tooltip]
+type tooltip
+label Atmos Drift Range tooltip
+parent atmos.atmos_drift_range
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Atmos Drift Range.
+[atmos.atmos_jitter.tooltip]
+type tooltip
+label Atmos Jitter tooltip
+parent atmos.atmos_jitter
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Atmos Jitter.
+[atmos.atmos_position.tooltip]
+type tooltip
+label Atmos Position tooltip
+parent atmos.atmos_position
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Atmos Position.
+[atmos.atmos_position_spread.tooltip]
+type tooltip
+label Atmos Position Spread tooltip
+parent atmos.atmos_position_spread
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Atmos Position Spread.
+[atmos.atmos_pitch.tooltip]
+type tooltip
+label Atmos Pitch tooltip
+parent atmos.atmos_pitch
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Atmos Pitch.
+[atmos.atmos_pitch_spread.tooltip]
+type tooltip
+label Atmos Pitch Spread tooltip
+parent atmos.atmos_pitch_spread
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Atmos Pitch Spread.
+[atmos.atmos_grain_envelope.tooltip]
+type tooltip
+label Atmos Grain Envelope tooltip
+parent atmos.atmos_grain_envelope
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Atmos Grain Envelope.
+[aether.aether_mix.tooltip]
+type tooltip
+label Aether Mix tooltip
+parent aether.aether_mix
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Aether Mix.
+[aether.aether_size.tooltip]
+type tooltip
+label Aether Size tooltip
+parent aether.aether_size
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Aether Size.
+[aether.aether_density.tooltip]
+type tooltip
+label Aether Density tooltip
+parent aether.aether_density
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Aether Density.
+[aether.aether_decay.tooltip]
+type tooltip
+label Aether Decay tooltip
+parent aether.aether_decay
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Aether Decay.
+[aether.aether_freeze.tooltip]
+type tooltip
+label Aether Freeze tooltip
+parent aether.aether_freeze
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Aether Freeze.
+[aether.aether_dimensionality.tooltip]
+type tooltip
+label Aether Dimensionality tooltip
+parent aether.aether_dimensionality
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Aether Dimensionality.
+[aether.aether_damping.tooltip]
+type tooltip
+label Aether Damping tooltip
+parent aether.aether_damping
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Aether Damping.
+[aether.aether_pre_delay.tooltip]
+type tooltip
+label Aether Pre-Delay tooltip
+parent aether.aether_pre_delay
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Aether Pre-Delay.
+[aether.aether_mod_depth.tooltip]
+type tooltip
+label Aether Mod Depth tooltip
+parent aether.aether_mod_depth
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Aether Mod Depth.
+[aether.aether_mod_smoothness.tooltip]
+type tooltip
+label Aether Mod Smoothness tooltip
+parent aether.aether_mod_smoothness
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Aether Mod Smoothness.
+[aether.aether_shimmer_octave.tooltip]
+type tooltip
+label Aether Shimmer Octave tooltip
+parent aether.aether_shimmer_octave
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Aether Shimmer Octave.
+[aether.aether_shimmer_fifth.tooltip]
+type tooltip
+label Aether Shimmer Fifth tooltip
+parent aether.aether_shimmer_fifth
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Aether Shimmer Fifth.
+[aether.aether_bloom_send.tooltip]
+type tooltip
+label Aether Bloom Send tooltip
+parent aether.aether_bloom_send
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Aether Bloom Send.
+[aether.aether_bloom_decay.tooltip]
+type tooltip
+label Aether Bloom Decay tooltip
+parent aether.aether_bloom_decay
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Aether Bloom Decay.
+[aether.aether_spectral_diffusion.tooltip]
+type tooltip
+label Aether Spectral Diffusion tooltip
+parent aether.aether_spectral_diffusion
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Aether Spectral Diffusion.
+[aether.aether_size_breath.tooltip]
+type tooltip
+label Aether Size Breath tooltip
+parent aether.aether_size_breath
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Aether Size Breath.
+[aether.aether_tide_depth.tooltip]
+type tooltip
+label Aether Tide Depth tooltip
+parent aether.aether_tide_depth
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Aether Tide Depth.
+[aether.aether_width.tooltip]
+type tooltip
+label Aether Width tooltip
+parent aether.aether_width
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Aether Width.
+[fx.fx_saturation.tooltip]
+type tooltip
+label FX Saturation tooltip
+parent fx.fx_saturation
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for FX Saturation.
+[fx.fx_delay_mix.tooltip]
+type tooltip
+label Delay Mix tooltip
+parent fx.fx_delay_mix
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Delay Mix.
+[fx.fx_delay_time.tooltip]
+type tooltip
+label Delay Time tooltip
+parent fx.fx_delay_time
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Delay Time.
+[fx.fx_delay_spread.tooltip]
+type tooltip
+label Delay Spread tooltip
+parent fx.fx_delay_spread
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Delay Spread.
+[fx.fx_delay_spread_direction.tooltip]
+type tooltip
+label Delay Spread Dir tooltip
+parent fx.fx_delay_spread_direction
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Delay Spread Dir.
+[fx.fx_delay_feedback.tooltip]
+type tooltip
+label Delay Feedback tooltip
+parent fx.fx_delay_feedback
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Delay Feedback.
+[fx.fx_delay_tilt.tooltip]
+type tooltip
+label Delay Tilt tooltip
+parent fx.fx_delay_tilt
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Delay Tilt.
+[fx.fx_delay_diffusion.tooltip]
+type tooltip
+label Delay Diffusion tooltip
+parent fx.fx_delay_diffusion
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Delay Diffusion.
+[fx.fx_delay_width.tooltip]
+type tooltip
+label Delay Width tooltip
+parent fx.fx_delay_width
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Delay Width.
+[fx.fx_delay_sync.tooltip]
+type tooltip
+label Delay Sync tooltip
+parent fx.fx_delay_sync
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Delay Sync.
+[fx.fx_delay_sync_note.tooltip]
+type tooltip
+label Delay Sync Note tooltip
+parent fx.fx_delay_sync_note
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Delay Sync Note.
+[fx.fx_spectral_freeze.tooltip]
+type tooltip
+label Spectral Freeze tooltip
+parent fx.fx_spectral_freeze
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Spectral Freeze.
+[fx.fx_stereo_width.tooltip]
+type tooltip
+label Stereo Width tooltip
+parent fx.fx_stereo_width
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Stereo Width.
+[fx.fx_wander_depth.tooltip]
+type tooltip
+label Wander Depth tooltip
+parent fx.fx_wander_depth
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Wander Depth.
+[fx.fx_wander_rate.tooltip]
+type tooltip
+label Wander Rate tooltip
+parent fx.fx_wander_rate
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Wander Rate.
+[fx.fx_azimuth_depth.tooltip]
+type tooltip
+label Azimuth Depth tooltip
+parent fx.fx_azimuth_depth
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Azimuth Depth.
+[life_env.life_spatial_depth.tooltip]
+type tooltip
+label Spatial Depth tooltip
+parent life_env.life_spatial_depth
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Spatial Depth.
+[life_env.life_spatial_rate.tooltip]
+type tooltip
+label Spatial Rate tooltip
+parent life_env.life_spatial_rate
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Spatial Rate.
+[life_env.life_spatial_coupling.tooltip]
+type tooltip
+label Spatial Coupling tooltip
+parent life_env.life_spatial_coupling
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Spatial Coupling.
+[life_env.life_spatial_growth.tooltip]
+type tooltip
+label Spatial Growth tooltip
+parent life_env.life_spatial_growth
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Spatial Growth.
+[life_env.life_voice_width.tooltip]
+type tooltip
+label Voice Width tooltip
+parent life_env.life_voice_width
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Voice Width.
+[life_env.env_mode.tooltip]
+type tooltip
+label Envelope Mode tooltip
+parent life_env.env_mode
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Envelope Mode.
+[life_env.env_growth_duration.tooltip]
+type tooltip
+label Growth Duration tooltip
+parent life_env.env_growth_duration
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Growth Duration.
+[life_env.env_stage_one.tooltip]
+type tooltip
+label Env Stage 0 tooltip
+parent life_env.env_stage_one
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Env Stage 0.
+[life_env.env_stage_two.tooltip]
+type tooltip
+label Env Stage 1 tooltip
+parent life_env.env_stage_two
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Env Stage 1.
+[life_env.env_release.tooltip]
+type tooltip
+label Env Release tooltip
+parent life_env.env_release
+actions show_tooltip hide_tooltip
+related -
+default -
+description Shows the editor's own help text for Env Release.

@@ -273,8 +273,8 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          if cmake --build build --config ${{ env.BUILD_TYPE }} --parallel --target krate_demo_host krate_demo_host_tests KrateDemoFixture krate_demo_fixture_tests krate_presentation_vst3 shared_tests Profundum profundum_tests 2>&1 | tee build-output.log; then
-            echo "::notice title=Build native targets::demo host, fixture, presentation library, Profundum and their tests built"
+          if cmake --build build --config ${{ env.BUILD_TYPE }} --parallel --target krate_demo_host krate_demo_host_tests KrateDemoFixture krate_demo_fixture_tests krate_presentation_vst3 shared_tests Profundum profundum_tests Seraphis seraphis_tests 2>&1 | tee build-output.log; then
+            echo "::notice title=Build native targets::demo host, fixture, presentation library, Profundum, Seraphis and their tests built"
           else
             echo "::error title=Build native targets::the native build failed (see build-output.log)"; exit 1
           fi
@@ -289,18 +289,18 @@ jobs:
             echo "::error title=Compiler warning check::the native build log holds a compiler warning"; exit 1
           fi
 
-      # Positive control for ci.yml build-windows' bundle check: the ON fixture and the ON Profundum hold the interface,
-      # so the check must find it in each (exit 1). Exit 0 is a blind check; exit 2 is a missing or empty bundle, never
-      # a pass.
+      # Positive control for ci.yml build-windows' bundle check: the ON fixture, Profundum and Seraphis bundles hold the
+      # interface, so the check must find it in each (exit 1). Exit 0 is a blind check; exit 2 is a missing or empty
+      # bundle, never a pass.
       - name: Presentation bundle check positive control
         shell: bash
         run: |
-          for bundle in KrateDemoFixture.vst3 Profundum.vst3; do
+          for bundle in KrateDemoFixture.vst3 Profundum.vst3 Seraphis.vst3; do
             rc=0
             node tools/check-presentation-absent.js "build/VST3/Release/$bundle" || rc=$?
             if [ "$rc" -ne 1 ]; then echo "::error title=Presentation bundle check positive control::the bundle check cannot see the presentation interface in $bundle (exit $rc, expected 1)"; exit 1; fi
           done
-          echo "::notice title=Presentation bundle check positive control::the bundle check found the presentation interface in the fixture and in Profundum (exit 1 each, as expected)"
+          echo "::notice title=Presentation bundle check positive control::the bundle check found the presentation interface in the fixture, in Profundum and in Seraphis (exit 1 each, as expected)"
 
       # The demo host's gate message logs (SC-026 gate half): host_test_support writes them when the variable is set.
       - name: Create host message directory
@@ -343,6 +343,23 @@ jobs:
           node tools/run-gate.js --bin build/bin --out build/gate-logs --scope all --filter "[presentation]$T,[ui]$T,[lifecycle]$T" profundum_tests || fail "a Profundum presentation, ui or lifecycle case failed (see the GATE RED line)"  # gate-all-ok: CI, three tag groups
           cmp "$S" "$RUNNER_TEMP/update-seed.json" || fail "a case changed the seeded update_state.json"
           echo "::notice title=Run Profundum editor and presentation tests::the presentation, ui and lifecycle cases passed with the option ON and the settings seed is unchanged"
+
+      # Seraphis' editor cases with the option ON (specs/krate-demo-phase13 FR-058, plan section 8.4), as Profundum's
+      # above: the exclusions in every comma part, and a profile, seed copy and log folder of its own.
+      - name: Run Seraphis editor and presentation tests
+        shell: bash
+        env:
+          APPDATA: ${{ runner.temp }}/seraphis-profile
+        run: |
+          fail() { echo "::error title=Run Seraphis editor and presentation tests::$1"; exit 1; }
+          T='~[.]~[long]~[performance]~[perf]~[benchmark]~[!benchmark]'
+          S="$APPDATA/Krate Audio/Seraphis/update_state.json"
+          mkdir -p "$APPDATA/Krate Audio/Seraphis" || fail "cannot create the redirected settings folder"
+          printf '{"last_check_epoch":%s}' "$(date +%s)" > "$S" || fail "cannot write the update-check seed"
+          cp "$S" "$RUNNER_TEMP/seraphis-update-seed.json" || fail "cannot copy the update-check seed"
+          node tools/run-gate.js --bin build/bin --out build/gate-logs-seraphis --scope all --filter "[presentation]$T,[ui]$T,[lifecycle]$T,[controller]$T,[cloud_view]$T,[drawer]$T" seraphis_tests || fail "a Seraphis presentation, ui, lifecycle, controller, cloud_view or drawer case failed (see the GATE RED line)"  # gate-all-ok: CI, six tag groups
+          cmp "$S" "$RUNNER_TEMP/seraphis-update-seed.json" || fail "a case changed the seeded update_state.json"
+          echo "::notice title=Run Seraphis editor and presentation tests::the presentation, ui, lifecycle, controller, cloud_view and drawer cases passed with the option ON and the settings seed is unchanged"
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
