@@ -41,11 +41,11 @@ drawer page, open a menu, show a tooltip or highlight a control, and read back w
 - With the option OFF, which is every published build, Seraphis is the plugin it is today and holds no presentation
   code.
 - With the option ON it has the same parameters, state bytes, presets and sound.
-- Two editor behaviours differ in the ON build only: option menus are drawn inside the frame, and so is the SDK's
+- These editor behaviours differ in the ON build only: option menus are drawn inside the frame, and so is the SDK's
   right-click menu, because the menu theme applies to the whole frame (P11 DS5 and its plan PD16). Profundum's third
   difference does not occur here: every new Seraphis editor already opens with the drawer collapsed on the Cloud page
   (`controller.cpp:389-391`, `drawer_container.h:61`). With two editors open on one controller there is one more: opening
-  the second closes the menus and the preset browser of the first (FR-051).
+  the second closes the menus and the preset browser of the first (FR-051). And a user's edit of a control reaches the host once (FR-031), because `Controller::performEdit` drops the echo of VSTGUI's `ParameterChangeListener` (`vst3editor.cpp:226-233`, `:350`); the published build sends the same `performEdit` twice.
 
 ## Scope
 
@@ -348,11 +348,13 @@ from the demo host is a lane script on the same host session API (SC-029).
   reached, the operation is `failed`, `action_execution_failed`, reason `panel_not_moved`. After an API change the
   handle's chevron shows the drawer's real position.
 - **FR-026. What collapsing does to the rest.** Before the drawer moves: an open menu that belongs to an element inside
-  the drawer closes, then a tooltip of such an element hides. Each is reported with the `operationId` of the collapse,
-  because Phase 12's tracker counts a change without one as unexpected. Then `expanded` changes. Highlights stay in the
-  state (DS10). The preset browser, the header menus and tooltips outside the drawer are not affected.
-  - When the user collapses the drawer, the plugin learns of it at the next drain, after the drawer has moved. The
-    tooltip then hides. Only the order of the events is fixed: tooltip, then `expanded`, without an `operationId`.
+  the drawer closes, then a tooltip hides whose element will no longer show in the collapsed drawer. Each is reported with
+  the `operationId` of the collapse, because Phase 12's tracker counts a change without one as unexpected. Then `expanded`
+  changes. Highlights stay in the state (DS10). The preset browser, the header menus and tooltips outside the drawer are
+  not affected. Neither is a tooltip on `drawer.handle` or on the tab strip: both still show in the collapsed strip.
+  - When the user collapses the drawer, the plugin learns of it at the next drain, after the drawer has moved. A
+    tooltip whose element no longer shows then hides. Only the order of the events is fixed: tooltip, then `expanded`,
+    without an `operationId`.
   - A user cannot collapse the drawer while a menu of the same editor is open. The in-frame menu takes the click: it only
     closes the menu (`genericoptionmenu.cpp:596`, :650-664). If a drain still finds the drawer collapsed with a menu of
     the drawer open (the handle of a second editor can do that, FR-051), the menu closes in the same way, first.
@@ -376,8 +378,10 @@ from the demo host is a lane script on the same host session API (SC-029).
   by a collapse, a page change, a reset, the editor closing or `terminate`.
 - **FR-032. Preset browser.** `open` shows the browser and `close` closes it. No preset is loaded, saved or deleted.
   - Seraphis creates the browser when it is opened, and the browser's own close button only hides it; the controller then
-    still holds the hidden view (`controller.cpp:457-485`). So `open` asks `isOpen()`, removes a hidden leftover first and
-    opens a new one. The reported state is `isOpen()`, not whether the controller holds a view.
+    still holds the hidden view (`controller.cpp:457-485`). So `open` asks `isOpen()` and shows a hidden browser of the
+    frame again; it creates one only when the frame has none. No browser is removed from the frame, because a file dialog
+    of the browser can be on the stack, and the frame never holds more than one. The reported state is `isOpen()`, not
+    whether the controller holds a view.
   - An open browser lies above every highlight and tooltip, also above those added before it.
 - **FR-033. One popup.** At most one popup is open, counting the 14 menus and the browser together, whoever opened it.
   Opening a second closes the first and reports that first. (P11 FR-027)
@@ -752,7 +756,8 @@ wins. The compliance table lists the sub-checks one by one.
     again, reset. For each expand and collapse the host saw the state event before the terminal event, both with the
     operation's identifier, and no state event without one.
   - Each frame is captured after the host has received the terminal event of the step before it and before the host sends
-    its next request. So a drawer that reports a position it has not reached shows in the picture.
+    its next request, after a pause of 300 ms in which the window paints. So a drawer that is still wrong after the pause
+    shows in the picture. A shorter delay does not: that `completed` never comes before the move is proven by SC-008 alone.
   - The component state that the host captures before the first request and after the reset is byte-equal, and the session
     ends cleanly.
   - These 19 frames per session are captured in this order. A missing frame fails the lane. The main loop answers each
@@ -795,7 +800,9 @@ wins. The compliance table lists the sub-checks one by one.
   `plugins/seraphis/resources/`, `src/processor/`, `src/parameters/`, `src/preset/`, `src/engine/`, `src/update/`,
   `src/plugin_ids.h`, `src/ui/drawer_container.*`, `tests/block_rate_baseline.txt`, `plugins/profundum/`,
   `plugins/shared/src/`, `dsp/`, `apps/krate-demo/` outside `src/engine/` and `tests/` (FR-063), `MANUAL.md`,
-  `CHANGELOG.md` and `version.json`. [FR-001, FR-003, FR-004, FR-056, FR-063]
+  `CHANGELOG.md` and `version.json`. Outside `apps/krate-demo/` the check takes the whole diff from the phase base,
+  whatever the commits are called. Inside `apps/krate-demo/` it leaves out the commits that name another phase and not this
+  one, because Phase 16 is built on the same branch (plan PD13). [FR-001, FR-003, FR-004, FR-056, FR-063]
 - **SC-035.** Zero compiler warnings in both trees (`tools/check-build-warnings.js`). In each tree the log comes from a
   capped build of `seraphis_tests` after the object folders of `seraphis_tests` and `seraphis_core` were removed, because an
   incremental log shows only what it compiled; the log must name `controller.cpp`.
@@ -863,7 +870,7 @@ when a precondition is missing.
 
 | Lane | Who | First | What is run | Record |
 |---|---|---|---|---|
-| A13 | main loop | Nothing else running; `build-asan` is ON with both install switches OFF | Capped RelWithDebInfo build of `seraphis_tests`, then the `[presentation][lifecycle]` cases through `run-gate.js` | `records/lane-a13/` (SC-028) |
+| A13 | main loop | Nothing else running; `build-asan` is ON with both install switches OFF | Capped Release build of `seraphis_tests` with `/Zi`, then the `[presentation][lifecycle]` cases through `run-gate.js` | `records/lane-a13/` (SC-028) |
 | B13 | main loop | Nothing else running; the script checks that both install switches of `build/krate-demo-probes` are OFF | Capped build of `Seraphis` and `krate_demo_host` in that tree; the bundle check; `tools/pluginval.exe --strictness-level 5` on the ON bundle by path, with a redirected profile | `records/lane-b13/` (SC-036) |
 | W13 | main loop, on the user's unlocked desktop, unattended | B13 passed for HEAD; notifications off; FFmpeg with `ddagrab`; `npm ci` done in `apps/krate-demo` | The two host sessions of SC-029, with no project and no sidecar | `records/lane-w13/`: `result.json`, the event log, frames, `judgement.md` (SC-029) |
 | U13 | main loop, after the user's step | **The user unloads Seraphis from every host.** This build installs into the system VST3 folder and the preset folder. The script needs `--plugin-unloaded` | Capped build of `seraphis_tests` in a checkout of the phase base (OFF, both install switches OFF, no bundle target), then of `Seraphis` and `seraphis_tests` in `build/windows-x64-release` (OFF) and of `seraphis_tests` in `build/krate-demo-probes` (ON); the bundle check; pluginval at strictness 5; then, with no build in between, the screenshots of base, OFF, ON and base again through `node tools/gen-screenshots.js seraphis --no-build --out <scratch>/...`, and the pixel compare | `records/lane-u13/`: the phase base, HEAD, a row per image (SC-037) |

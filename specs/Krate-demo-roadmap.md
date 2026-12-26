@@ -1369,6 +1369,8 @@ Components:
 - 🆕 Popups and tooltips shown through the API are drawn inside the plugin frame (D7, per the Phase 3 finding).
 - 🔶 Page and tab selection runs the editor's own selection path (the code a user's click reaches). It simulates no
   input, and it sets no parameter: the page and tab strips are session tags (plan §8).
+  Note (Phase 13): on Seraphis, `select` on a drawer page changes only the page and does not open the drawer; `expand`
+  does that (DS7 of `specs/krate-demo-phase13/spec.md`).
 - 🆕 The schema is built from the live editor (the views that carry parameter tags) plus a small structured table
   for the elements that are not controls. Either source is allowed by the addendum (generated dynamically, or
   assembled from structured metadata maintained alongside the GUI); the requirement is that the schema reflects the
@@ -1754,6 +1756,10 @@ Seraphis (Q11), which already carries the Presentation API from Phase 13.
 
 Components:
 - 🆕 `plugins/seraphis/demo/metadata.json` and the generated catalog snapshot.
+- 🔶 The sidecar takes its semantic parameter IDs word for word from Appendix A of `specs/krate-demo-phase13/spec.md`. Its
+  page IDs are the IDs of the tab elements, `page.cloud`, `page.morph`, `page.body`, `page.atmos`, `page.aether`,
+  `page.fx` and `page.life_env`, because `select_page` finds a page only when the catalog page and the tab element have
+  the same ID (Phase 12 DS7).
 - 🆕 The Seraphis authoring pack, written by the unchanged `export-pack`.
 - 🆕 One hand-written and one LLM-written short demonstration, run through the unchanged pipeline to a final MP4.
   The LLM-written one is an authoring trial like Phase 8's (the Seraphis pack and the Seraphis manual), recorded

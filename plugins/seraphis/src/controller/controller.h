@@ -29,6 +29,9 @@
 #include "update/update_checker.h"
 #include "processor/cloud_frame.h"
 #include "ui/edit_message.h"
+#if KRATE_PRESENTATION_API
+#include "presentation/vst3/presentation_transport.h"  // plugins/shared/src (Krate Demo Phase 3)
+#endif
 
 #include <krate/dsp/processors/spectral_state.h>
 
@@ -59,6 +62,10 @@ class MacroRingKnob;
 }  // namespace Seraphis::UI
 
 namespace Seraphis {
+
+#if KRATE_PRESENTATION_API
+class PresentationService;  // controller/presentation_service.h; held by pointer only
+#endif
 
 // ==============================================================================
 // Phase 11 T018 - the gesture throttle (FR-048, SC-027, plan 7.4)
@@ -91,10 +98,44 @@ struct EditThrottle {
 
 class Controller : public Steinberg::Vst::EditControllerEx1,
                    public VSTGUI::VST3EditorDelegate,
-                   public Steinberg::Vst::IDataExchangeReceiver {
+                   public Steinberg::Vst::IDataExchangeReceiver
+#if KRATE_PRESENTATION_API
+                 , public Krate::Plugins::Presentation::IPresentationTransport
+#endif
+{
 public:
+#if KRATE_PRESENTATION_API
+    // ---- Krate Demo Phase 13 (specs/krate-demo-phase13 plan 3.1): Windows presentation builds only ----
+    Controller();
+    ~Controller() override;  // both out of line: PresentationService is incomplete here
+    /// IPresentationTransport, forwarded to the service. Any non-audio thread.
+    Steinberg::tresult PLUGIN_API invokePresentationOperation(const Steinberg::char8* operationName,
+                                                              const Steinberg::char8* request,
+                                                              Steinberg::int32 requestBytes,
+                                                              Steinberg::IBStream* response) override;
+    /// UI thread.
+    Steinberg::tresult PLUGIN_API setPresentationEventReceiver(Steinberg::FUnknown* receiver) override;
+    /// Opens the preset browser in `frame` and caches it: `hidden`, a closed browser of that frame, or, when that is
+    /// nullptr, a new one made as togglePresetBrowser does. nullptr = not possible. UI thread.
+    Krate::Plugins::PresetBrowserView* openPresetBrowserIn(VSTGUI::CFrame& frame,
+                                                           Krate::Plugins::PresetBrowserView* hidden);
+    /// Drops the cached pointer when it is `view`. The view stays in its frame, closed and hidden. UI thread.
+    void forgetPresetBrowser(const Krate::Plugins::PresetBrowserView* view) noexcept;
+    /// Drops VSTGUI's echo, so that a user's edit reaches the host once (FR-031, SC-017, SC-027). VST3Editor's
+    /// performEdit calls setParamNormalized first (vst3editor.cpp:226-233). The synchronous update then calls
+    /// valueChanged() on the control that is still editing (:349), which performs the same edit again. UI thread.
+    Steinberg::tresult performEdit(Steinberg::Vst::ParamID tag, Steinberg::Vst::ParamValue valueNormalized) override;
+
+private:
+    friend struct PresentationTestAccess;                // defined only in plugins/seraphis/tests
+    std::unique_ptr<PresentationService> presentation_;  // never null
+    Steinberg::Vst::ParamID paramBeingSet_ = Steinberg::Vst::kNoParamId;  // the tag inside setParamNormalized
+
+public:
+#else
     Controller() = default;
     ~Controller() override = default;
+#endif
 
     static Steinberg::FUnknown* createInstance(void* /*context*/) {
         return static_cast<Steinberg::Vst::IEditController*>(new Controller());
@@ -244,6 +285,9 @@ public:
     OBJ_METHODS(Controller, EditControllerEx1)
     DEFINE_INTERFACES
         DEF_INTERFACE(Steinberg::Vst::IDataExchangeReceiver)
+#if KRATE_PRESENTATION_API
+        DEF_INTERFACE(Krate::Plugins::Presentation::IPresentationTransport)
+#endif
     END_DEFINE_INTERFACES(EditControllerEx1)
     DELEGATE_REFCOUNT(EditControllerEx1)
 

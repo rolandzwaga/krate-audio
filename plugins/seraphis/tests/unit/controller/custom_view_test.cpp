@@ -1667,6 +1667,13 @@ TEST_CASE("Seraphis_Phase11_CustomViews_AreInstantiated",
 // and is_base_of transitive over it), and the scanner's own negative control,
 // which parses a synthetic source containing exactly that rogue declaration and
 // requires the allowlist check to reject it. Both run on every build.
+//
+// AMENDED BY specs/krate-demo-phase13/spec.md FR-057: the product still has exactly
+// those three views, and a build with KRATE_PRESENTATION_API adds exactly two more,
+// PresentationHighlightView and PresentationTooltipView. Arms 1 and 2 cover every
+// header that is not named `presentation_*`; arm 3 covers exactly those that are.
+// Arm 3 reads files, so it also runs where the option is OFF and the two classes are
+// not compiled.
 // =============================================================================
 
 // -----------------------------------------------------------------------------
@@ -1863,8 +1870,12 @@ void parseBaseClauses(const std::string& file, const std::string& code,
         skipSpaces(code, i);
         // An export macro (`class VSTGUI_API CView`) sits between the keyword and
         // the name: two identifiers in a row means the first one was the macro.
-        if ((i < code.size()) && isWordChar(code[i])) {
-            derived = readToken(code, i, false);
+        // `final` sits after the name and is never the name.
+        while ((i < code.size()) && isWordChar(code[i])) {
+            const std::string word = readToken(code, i, false);
+            if (word != "final") {
+                derived = word;
+            }
             skipSpaces(code, i);
         }
         if ((i >= code.size()) || (code[i] != ':')) {
@@ -1893,6 +1904,11 @@ void parseBaseClauses(const std::string& file, const std::string& code,
     }
 }
 
+struct UiSource {
+    std::string file;
+    std::string code;  // after strippedUiSource
+};
+
 struct UiHeaderScan {
     std::size_t filesScanned = 0;
     std::size_t filesMissing = 0;
@@ -1904,6 +1920,7 @@ struct UiHeaderScan {
     /// corpus really is src/ui/ and not some readable but wrong directory.
     std::size_t witnesses = 0;
     std::vector<BaseClause> clauses;
+    std::vector<UiSource> sources;
     std::string firstUnreadable;
 };
 
@@ -1926,23 +1943,28 @@ struct UiHeaderScan {
         scan.codeBytes += code.size();
         scan.witnesses += countUiOccurrences(code, witness);
         parseBaseClauses(path, code, scan.clauses);
+        scan.sources.push_back(UiSource{.file = path, .code = code});
     }
     return scan;
 }
 
+/// Arm 2 reads the product's headers, arm 3 those named `presentation_*`. Every
+/// header of src/ui/ is in exactly one of the two.
+enum class UiHeaders : std::uint8_t { Product, Presentation };
+
 /// ENUMERATED FROM THE DIRECTORY, never hard-coded: FR-026 is a statement about
 /// the whole of src/ui/, so a hard-coded list would silently stop covering a
-/// header a later task adds. The `>= 5` floor at the call site is what keeps a
+/// header a later task adds. The floor at each call site is what keeps a
 /// wrong or empty directory red rather than vacuously green.
 ///
 /// KNOWN BLIND SPOT, stated rather than papered over: the corpus is `*.h` only,
 /// as the task specifies, so a view class defined ENTIRELY inside one of the
-/// three src/ui/ .cpp files would be invisible to this arm. It is not a hole
+/// product's three src/ui/ .cpp files would be invisible to this arm. It is not a hole
 /// today - none of those three TUs declares a class or struct at all - and arm 1
 /// would still catch such a class the moment anything named it from a header.
 /// Widening the corpus to `.cpp` is the fix if that ever changes; allowlisting is
 /// not.
-[[nodiscard]] std::vector<std::string> uiHeaderPaths() {
+[[nodiscard]] std::vector<std::string> uiHeaderPaths(UiHeaders which) {
     std::vector<std::string> files;
     std::error_code ec;
     const std::filesystem::path uiDir =
@@ -1953,7 +1975,9 @@ struct UiHeaderScan {
         if (!entry.is_regular_file(fileEc)) {
             continue;
         }
-        if (entry.path().extension().string() == ".h") {
+        const bool isPresentation = entry.path().filename().string().starts_with("presentation_");
+        if ((entry.path().extension().string() == ".h") &&
+            (isPresentation == (which == UiHeaders::Presentation))) {
             files.push_back(entry.path().string());
         }
     }
@@ -1991,6 +2015,86 @@ struct UiHeaderScan {
         }
     }
     return {};
+}
+
+// -----------------------------------------------------------------------------
+// ARM 3's rules (krate-demo-phase13 FR-057), as one function over sources, so the
+// seeded corpora and the real headers go through the same code.
+// -----------------------------------------------------------------------------
+
+/// The non-blank lines of `code` with ALL white space removed: `#  if X` and
+/// `#if X` both read `#ifX`.
+[[nodiscard]] std::vector<std::string> compactLines(const std::string& code) {
+    std::vector<std::string> lines;
+    std::string line;
+    for (const char c : code + '\n') {
+        if (!isSpaceChar(c)) {
+            line.push_back(c);
+        } else if ((c == '\n') && !line.empty()) {
+            lines.push_back(line);
+            line.clear();
+        }
+    }
+    return lines;
+}
+
+/// What stands outside `#if KRATE_PRESENTATION_API` besides `#pragma once`, or ""
+/// when the guard encloses the whole file.
+[[nodiscard]] std::string guardProblem(const std::string& code) {
+    const std::vector<std::string> lines = compactLines(code);
+    if (lines.empty() || (lines[0] != "#pragmaonce")) {
+        return "does not start with #pragma once";
+    }
+    if ((lines.size() < 2u) || (lines[1] != "#ifKRATE_PRESENTATION_API")) {
+        return "#pragma once is not followed by #if KRATE_PRESENTATION_API";
+    }
+    std::size_t depth = 1;
+    for (std::size_t n = 2; n < lines.size(); ++n) {
+        const std::string& line = lines[n];
+        if (depth == 0u) {
+            return "code after the guard's #endif";
+        }
+        if (line.starts_with("#if")) {
+            ++depth;
+        } else if (line.starts_with("#endif")) {
+            --depth;
+        } else if ((depth == 1u) && line.starts_with("#el")) {
+            return "the guard has a second branch";  // #else, #elif: compiled when OFF
+        }
+    }
+    return (depth == 0u) ? std::string{} : std::string{"the guard is not closed"};
+}
+
+/// Every breach of FR-057's rules in the `presentation_*` headers; empty = none.
+[[nodiscard]] std::vector<std::string> presentationRosterProblems(
+    const std::vector<UiSource>& sources) {
+    std::vector<std::string> problems;
+    std::vector<std::string> views;
+    for (const UiSource& source : sources) {
+        const std::string guard = guardProblem(source.code);
+        if (!guard.empty()) {
+            problems.push_back(source.file + ": " + guard);
+        }
+        std::vector<BaseClause> clauses;
+        parseBaseClauses(source.file, source.code, clauses);
+        for (const BaseClause& clause : clauses) {
+            if (clause.base == "VSTGUI::CView") {
+                views.push_back(clause.derived);
+            } else if (clause.base != "VSTGUI::OptionMenuListenerAdapter") {
+                problems.push_back(source.file + ": " + clause.derived + " has the base " +
+                                   clause.base);
+            }
+        }
+    }
+    std::sort(views.begin(), views.end());
+    if (views != std::vector<std::string>{"PresentationHighlightView", "PresentationTooltipView"}) {
+        std::string names;
+        for (const std::string& view : views) {
+            names += " " + view;
+        }
+        problems.push_back("the view classes are:" + names);
+    }
+    return problems;
 }
 
 }  // namespace
@@ -2059,8 +2163,8 @@ TEST_CASE("Seraphis_Phase11_ViewSurface_IsExactlyThreePlusSubController", "[ui][
         CHECK(isAllowedBase(clauses[2].base));
     }
 
-    SECTION("arm 2 - every base in src/ui/*.h is on the enumerated allowlist") {
-        const std::vector<std::string> headers = uiHeaderPaths();
+    SECTION("arm 2 - every base in the product's src/ui/*.h is on the enumerated allowlist") {
+        const std::vector<std::string> headers = uiHeaderPaths(UiHeaders::Product);
         INFO("src/ui header count: " << headers.size());
         // cloud_view.h, drawer_container.h, edit_message.h, edit_sub_controller.h,
         // macro_ring_knob.h. A floor, not an equality: a later header is allowed,
@@ -2103,6 +2207,61 @@ TEST_CASE("Seraphis_Phase11_ViewSurface_IsExactlyThreePlusSubController", "[ui][
         // the scan agrees with arm 1's negative assertion.
         CHECK(baseOf(scan, "SeraphisEditSubController") == "VSTGUI::DelegationController");
         CHECK_FALSE(isViewBase(baseOf(scan, "SeraphisEditSubController")));
+    }
+
+    SECTION("arm 3's rules - each one's seeded negative, run FIRST") {
+        using Problems = std::vector<std::string>;
+        const auto problemsOf = [](const std::string& source) {
+            return presentationRosterProblems(
+                {UiSource{.file = "probe", .code = strippedUiSource(source)}});
+        };
+        const auto guarded = [](const std::string& body) {
+            return "#pragma once\n// prose\n#if KRATE_PRESENTATION_API\n" + body +
+                   "#endif  // KRATE_PRESENTATION_API\n";
+        };
+        const std::string views =
+            "#include \"vstgui/lib/cview.h\"\n"
+            "class PresentationHighlightView final : public VSTGUI::CView {};\n"
+            "class PresentationTooltipView final : public VSTGUI::CView {};\n"
+            "class Menus final : public VSTGUI::OptionMenuListenerAdapter {};\n";
+
+        // The positive control: without it a red below could come from the corpus.
+        const Problems controlProblems = problemsOf(guarded(views));
+        CAPTURE(controlProblems);
+        REQUIRE(controlProblems.empty());
+
+        // A third view class.
+        CHECK(problemsOf(guarded(views + "class Third final : public VSTGUI::CView {};\n")) ==
+              Problems{"the view classes are: PresentationHighlightView PresentationTooltipView "
+                       "Third"});
+        // Another base, one that arm 2 allows.
+        CHECK(problemsOf(guarded(views + "class Box : public VSTGUI::CViewContainer {};\n")) ==
+              Problems{"probe: Box has the base VSTGUI::CViewContainer"});
+        // A line outside the guard: after it, before it, and in a second branch.
+        CHECK(problemsOf(guarded(views) + "struct Stray;\n") ==
+              Problems{"probe: code after the guard's #endif"});
+        CHECK(problemsOf("#pragma once\nstruct Stray;\n" + guarded(views)) ==
+              Problems{"probe: #pragma once is not followed by #if KRATE_PRESENTATION_API"});
+        CHECK(problemsOf(guarded(views + "#else\nstruct Stray;\n")) ==
+              Problems{"probe: the guard has a second branch"});
+    }
+
+    SECTION("arm 3 - src/ui/presentation_*.h adds exactly two views, all inside the guard") {
+        const std::vector<std::string> headers = uiHeaderPaths(UiHeaders::Presentation);
+        INFO("presentation header count: " << headers.size());
+        // presentation_bindings.h, presentation_editor.h, presentation_menus.h,
+        // presentation_overlays.h. A floor, for arm 2's reason.
+        REQUIRE(headers.size() >= 4u);
+
+        const UiHeaderScan scan = scanUiHeaders(headers, "PresentationHighlightView");
+        INFO("first unreadable: " << scan.firstUnreadable);
+        REQUIRE(scan.filesMissing == 0u);
+        REQUIRE(scan.filesScanned == headers.size());
+        REQUIRE(scan.witnesses > 0u);
+
+        const std::vector<std::string> problems = presentationRosterProblems(scan.sources);
+        CAPTURE(problems);
+        CHECK(problems.empty());
     }
 }
 
