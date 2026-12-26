@@ -765,7 +765,7 @@ one step and every example is validated again.
 | `apps/krate-demo/tests/unit/assembly-readiness.test.ts`, `assembly-inputs.test.ts`, `engine-narration-seam.test.ts`, `assembly-preview.test.ts` | 60-94; 440-482; 155-168; 271-284 | **Change:** the pinned refusal lines without a command (SC-006); the last file is added by [R5] |
 | `tools/lint-demo-plugin-names.js` | 21-109 | Reuse: its rule for plugin names, `shared` excluded |
 | `apps/krate-demo/tests/fixtures/demo-files/profundum-reference/run-configuration.json` | whole | Reuse: the model for A16's run configuration, with the update-state seed |
-| `specs/krate-demo-phase8/evidence/lane-common.mjs`, `lane-t8-trial.mjs` | 57-268; 1-660 | Reuse by import, with the counting of FR-013; not changed (DS6) |
+| `specs/krate-demo-phase8/evidence/lane-common.mjs`, `lane-t8-trial.mjs` | 57-268; 1-660 | Reuse by import, with the counting of FR-013; not changed (DS6), except that `2aae47aa1` lets `lane-t8-trial.mjs` take a demo file an LLM saved itself |
 | `specs/krate-demo-phase12/evidence/lane-c12.mjs` | 1-110, 436-449 | Model: frames, `judgement.md`, `--judge`, the verdict `pending-judgement` |
 | `specs/krate-demo-phase14/evidence/lane-common.mjs`, `lane-c14.mjs` | 1-130; 1-420, 545-600 | Reuse: listings, install check, hashes. Model: voice folder rules, commands as child processes, the voice with added silence |
 | `specs/krate-demo-phase15/evidence/lane-common.mjs` | 1-60 | Reuse: record reading, loading application modules, the list of checks |

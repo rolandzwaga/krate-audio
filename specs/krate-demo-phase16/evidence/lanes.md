@@ -41,7 +41,7 @@
 | Record | `specs/krate-demo-phase16/evidence/projects/profundum/manual.html`. `.gitattributes` keeps its bytes (`-text`), because its SHA-256 goes into the request and the demo file. |
 | Pass | Exit 0, the last line starts with `gen-site: ok, wrote`, and the committed file has the SHA-256 of the generated one. |
 | If it is red | `E_SITE_PANDOC`: pandoc is missing or refused the manual. `E_SITE_LINT`: a page breaks a site rule, which is a defect of that page. The copy is never edited by hand. |
-| Status | pending |
+| Status | done 2026-12-25: rendered, copied byte for byte and committed in `a7a3b8a8d` |
 
 It is made once. A later change of the manual does not replace the page of a trial: each trial keeps its own copy.
 
