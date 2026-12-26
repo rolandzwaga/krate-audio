@@ -155,7 +155,8 @@ found no class, struct or enum named `ElementRow`, `ElementTable`, `ElementModel
 `ShownRect` or `WalkedElement`. `ViewKey`, `RectSource`, `HighlightMark`,
 `TooltipLook`, `MenuCloseResult`, `PresentationProvider`, `PresentationService`, `PresentationOperations`, `PresentationEditor`, `PresentationMenus`,
 `PresentationBindings`, `PresentationViewState` and the seam types exist only in namespaces `Profundum` and `Seraphis`, whose copies
-are deleted. `tools/lint-odr.js` runs after G2, G3 and G4.
+are deleted. Two exceptions stay, with other qualified names (`EV/records/odr-search.md`): `Krate::DemoFixture::ScopedExpectedUiThreadViolation`,
+and `PresentationTestAccess` in `Profundum` and `Seraphis`, defined only in the plugins' tests. `tools/lint-odr.js` runs after G2, G3 and G4.
 
 **Function names (FR-003).** The audio-thread lint reads `plugins/shared/src` and follows an unresolved call by its name
 (`tools/lint-audio-thread-allocations.js:45, :146-147`). So no helper function is called `begin`, `end`, `find`, `start`, `stop`,

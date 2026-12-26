@@ -280,7 +280,7 @@ changes, no threshold moves.
 2. **STOP AND SURFACE** (a planned stop) when the file or any of these is missing. Say which, and quote the command of plan 7.6 for the figures. The same when V16, A16 or U16 is open and the record holds no
    request of the user in the user's words. **An agent never answers a check itself and never runs the base figures.**
 3. ODR search over `dsp/ plugins/ tests/ apps/krate-demo` for every type name of plan section 3, the corrections above, and `ShownPart`, `ShownResult`, `PanelMove`, `EditorLook`, `PresentationTestAccess`.
-   Accepted: the names in namespaces `Profundum` and `Seraphis` whose files this phase deletes, and test-local names in the plugins' own test namespaces. Record each hit with file and line.
+   Accepted: the names in namespaces `Profundum` and `Seraphis` whose files this phase deletes, and test-local names in the plugins' own test namespaces. Also accepted (decision of 2026-12-26, `odr-search.md`): `Krate::DemoFixture::ScopedExpectedUiThreadViolation`, and `PresentationTestAccess` in `Profundum` and `Seraphis`. Record each hit with file and line.
    Any other hit is STOP AND SURFACE.
 
 **Gate:** none.

@@ -211,8 +211,8 @@ Non-goals:
     after it no event is sent; identifiers go on rising over editors and over a re-initialised controller.
 - **FR-008. What a request can touch.** The helper calls no parameter edit function and offers the plugin no hook for one.
   Every identifier, argument and collection is checked by the contract's bounds before use (add. §12).
-- **FR-009. A wrong table is found by a test, before a host sees it.** A pure function checks a table, and the probe and each
-  plugin's tests call it. It names the row and the rule for each of: an identifier that breaks the rules or appears twice; an
+- **FR-009. A wrong table is found by a test, before a host sees it.** A pure function checks a table; `shared_tests` and one case
+  of each plugin call it. The probe does not: FR-019 forbids it the helper's headers. It names the row and the rule for each of: an identifier that breaks the rules or appears twice; an
   unknown or cyclic parent; a tab group without exactly one default; a label or description out of bounds; a tooltip without
   text; a composite without a child that has a view; a `scroll_container`; more than 4096 elements. More than one panel is not an
   error (FR-058). In a running
@@ -233,7 +233,9 @@ Non-goals:
   rewrite leaves the committed schema listings byte-identical (FR-014) and changes no existing assertion (FR-015).
 - **FR-058. Several panels, no timed panels.** The helper serves any number of panels. Each has its own expansion state:
   `expand`, `collapse`, `open` and `close` of one panel change no other panel, and its state, the availability and the covered
-  part of its content, `set_presentation_state`, capture and restore, and reset work for each panel on its own. A made-up table
+  part of its content, `set_presentation_state`, capture and restore, and reset work for each panel on its own. An element whose
+  uncovered part is not one rectangle is not served: an action that needs it on the screen fails with
+  `action_execution_failed`, `panel_shape_not_served`. A made-up table
   in `shared_tests` proves it. A panel that moves over time (timed or animated) is not served before Phases 19 and 20 and is
   refused loudly: when the adapter's move returns and the panel is not at the asked position, the operation fails with
   `action_execution_failed` and the reason `panel_not_moved`, as Seraphis answers today. It is never reported `completed`, and
@@ -254,7 +256,7 @@ Non-goals:
     `presentation_overlays.*`.
   - **New:** the adapter of FR-005 item 5.
   - The `#if KRATE_PRESENTATION_API` blocks in both `controller.{h,cpp}` change only where a name or a signature of the service
-    changes.
+    changes, and in Profundum also in `didOpen` and `willClose`, for rows 1 and 3 of FR-013 (plan, PD5).
 - **FR-013. Where the copies differ, both plugins behave as follows:**
 
   | Difference today | Taken for both | Visible effect |
@@ -705,7 +707,8 @@ of either would let the other plugin ask the update server. Everything below is 
   hook. [FR-037]
 - **SC-033.** The fixture's section: the changed tests of FR-056 are seen red before the element exists and are green after it, in
   `krate_demo_fixture_tests`, in `krate_demo_host_tests` (tag `[krate-demo][host][presentation]`) and in `apps/krate-demo` with
-  `npm test` and `npm run test:host -- tests/host-real/metadata-fixture.test.ts tests/host-real/presentation-fixture.test.ts`.
+  `npm test` and `npm run test:host -- tests/host-real/metadata-fixture.test.ts`.
+  `presentation-fixture.test.ts` opens a real window, so the main loop runs it in lane W17.
   Two runs of the generator give the same snapshot, equal to the committed one. `git diff <phase base>` is empty for
   `apps/krate-demo/tests/fixtures/authoring/` and the fixture's `demo.json`. [DS6, FR-056]
 
@@ -801,7 +804,7 @@ it passed, 1 when a check failed and 2 when a precondition is missing.
 |---|---|---|---|---|
 | A17 | main loop | Nothing else running; `build-asan` is ON with both install switches OFF | Capped build of `profundum_tests`, `seraphis_tests` and `krate_demo_fixture_tests` with AddressSanitizer, then the cases of SC-016 through `run-gate.js` | `specs/krate-demo-phase17/evidence/records/lane-a17/` (SC-016) |
 | B17 | main loop | Code committed; the script checks that both install switches are OFF in each tree it uses | The listing of the system VST3 folders and of `ProgramData\Krate Audio`; a capped build of the ON bundles in `build/krate-demo-probes` and of the OFF bundles in a tree of its own; the bundle check on all four; pluginval at strictness 5 on the two ON bundles by path, with a redirected profile; the listing again, equal to the first, and the switches read again | `records/lane-b17/` (SC-029) |
-| W17 | main loop, on the user's desktop, unattended | B17 passed; nothing uncommitted in the record folders of Phases 11 and 13 that the lane uses. **The user** unlocks the desktop, turns notifications off and agrees to the session; FFmpeg with `ddagrab` | The six steps below the table | `records/lane-w17/`: `result.json` and the four copied record folders (SC-030) |
+| W17 | main loop, on the user's desktop, unattended | B17 passed; nothing uncommitted in the record folders of Phases 11 and 13 that the lane uses. **The user** unlocks the desktop, turns notifications off and agrees to the session; FFmpeg with `ddagrab` | The six steps below the table and, between steps 1 and 2, the fixture's window case (`tests/host-real/presentation-fixture.test.ts`, SC-033) | `records/lane-w17/`: `result.json` and the four copied record folders (SC-030) |
 | CI | **user** | The user opens the one roadmap pull request into `main` | `native-windows`, `build-windows`, the lint job | job log lines in `compliance.md` (SC-031) |
 
 - **Lane W17, step by step.** The scripts of Phases 11 and 13 are not changed. Each deletes and writes again the record folder of
@@ -824,7 +827,7 @@ it passed, 1 when a check failed and 2 when a precondition is missing.
   6. The same call then restores the four folders from git, and passes only when git shows no change in them. It restores also
      when the judgement failed, but only after the copy has been compared with the original.
 - **Order:** code committed, A17, B17, W17, then CI. An agent may run the gates of SC-011 to SC-014 and SC-024, the fingerprints of
-  SC-025, the builds of SC-028 and the host cases of SC-033, one at a time: they build test executables, the demo host and the
+  SC-025, the builds of SC-028 and `metadata-fixture.test.ts` of SC-033, which opens no editor, one at a time: they build test executables, the demo host and the
   fixture only and install nothing.
 - **Phase 16 comes first** (FR-060). Its lane B16 is valid only until something changes under `plugins/`, `dsp/`, `cmake/`,
   `extern/`, `apps/krate-demo/host/` or in `CMakeLists.txt` (`specs/krate-demo-phase16/evidence/lanes.md:60`), and its lanes
@@ -853,8 +856,8 @@ interface is internal to this repository and has no version: a change of it chan
 
 - **Where plugins are loaded from.** The probe and all tests build the controller and the processor in process. Lanes load
   bundles from their build tree by explicit path, never from a system VST3 folder.
-- **Installing.** No build of this phase installs anything. Each lane script checks both install switches first and refuses
-  otherwise.
+- **Installing.** No build of this phase installs anything. Lanes A17 and B17 check both install switches first and refuse
+  otherwise. `off-tree.mjs` builds test executables only and leaves the switches of the user's product tree as they are.
 - **Settings.** Every presentation case redirects the settings folder (`tests/test_helpers/scoped_settings_dir.h`) and seeds the
   update state, so that no editor contacts the update server (P11 FR-056). The older editor cases do not, so every gate also runs
   in the redirected profile of `test-profile.mjs`, which seeds the update state of both plugins and turns the run red when either
@@ -966,7 +969,7 @@ For the challenge step. Each point is decided above; these are the places where 
    opens one editor.
 7. **Lane C12 (a recorded run through the whole pipeline) is not repeated.** The host, the engine and the recorder do not change,
    the answers of both plugins are proven equal by SC-005 to SC-007, and the picture by SC-030. The fixture's new section is
-   covered by the headless host cases of SC-033.
+   covered by the host cases of SC-033 and, in a real window, by lane W17.
 8. **The probe replaces the thirteen single calls in existing cases (FR-022).** Keeping them would run every group twice in the
    gate, whose slowest shard for Profundum already took 254.7 s once
    (`specs/krate-demo-phase11/evidence/records/lane-o11/gate.log`). Nothing they checked is lost: the group is the same code.
