@@ -147,7 +147,7 @@ an unchanged text again, delete `record.json` first.** `check` then takes every 
 | Record | `specs/krate-demo-phase16/evidence/records/lane-u16-profundum/record.json`. The main loop writes `answers` (six times `"yes"` or `"no"`, in this order) and `pass` (true only with six times yes), from the user's own answers only. `keptCopy` says that a checked copy was made, never where. |
 | Pass | All six answers in the record are "yes". The first command's `lane-u16: PASS 1/1 checks` says only that the video is the right one. The copy passes with `lane-u16: PASS 2/2 checks`. |
 | If an answer is no | It is a question to the user: is it the file, the voice or the application? See "Order and restarts". |
-| Status | pending: lane U16 (user), after lane A16 |
+| Status | PASS 2026-12-26: the user watched the video and answered all six questions with yes; the checked copy of the project: `lane-u16: PASS 2/2 checks` |
 
 ## Acceptance record
 
@@ -161,7 +161,7 @@ an unchanged text again, delete `record.json` first.** `check` then takes every 
 | Record | Its output, quoted in `specs/krate-demo-phase16/compliance.md`. |
 | Pass | Exit 0 and the last line `check-acceptance: PASS 30/30 rows (10 of 10 steps, 13 of 13 goals, 7 of 7 clauses)`. |
 | If it is red | One line per problem. An open row: its evidence is missing. A record about another video or demo file: the lane it names has to run again. |
-| Status | pending: after lane U16. Until then all 30 rows are open and exit 1 is right. |
+| Status | PASS 2026-12-26: `check-acceptance: PASS 30/30 rows (10 of 10 steps, 13 of 13 goals, 7 of 7 clauses)` |
 
 ## Lane CI: Windows CI on the roadmap pull request
 
