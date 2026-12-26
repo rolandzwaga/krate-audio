@@ -8,7 +8,7 @@
   `specs/krate-demo-phase11/evidence/lanes.md`.
 - **Phase base:** `7c92c2aeec4136b05fb9b148c6cefb29d1102e47` (`records/start.md:3`).
 - **Order:** commit, O13, A13, B13, W13, U13, B10, C10, B11, B12, C12, then CI.
-- **Open now:** all of them. No lane has run, and the phase is not committed yet.
+- **Open now:** only CI. All other lanes passed on 2026-12-26.
 
 | Lane | SC | First | Command |
 |---|---|---|---|
@@ -62,7 +62,8 @@
 | Status | PASS 2026-12-26 at `0f7f965ef`: OFF gate 260 cases, ON gate 312 cases, 57 fingerprint scenarios within their tolerances, 0 warnings. `67893e046` changed one test file since, which only the ON build compiles; its case ran green in the ON build before that commit, and in A13 |
 
 SC-035's other half, clang-tidy, is not in this lane. The closing gate and T092 run it. The main loop repeats it with
-`-Base 7c92c2aeec4136b05fb9b148c6cefb29d1102e47` after the commit only if a file changed since.
+`-Base 7c92c2aeec4136b05fb9b148c6cefb29d1102e47` after the commit only if a file changed since. Repeated on 2026-12-26 after the
+last C++ change: 28 files, 0 errors, 0 warnings (`records/clang-tidy-after-commit.log`).
 
 ## Lane A13: AddressSanitizer
 
@@ -76,7 +77,7 @@ SC-035's other half, clang-tidy, is not in this lane. The closing gate and T092 
 | Pass | Exit 0, last line `lane-a13: PASS <n> cases, 0 AddressSanitizer reports in <m> shard logs`, and `trackedChanges: false` in the record. The gate ran as many cases as the executable lists, among them `Seraphis_PresentationLifecycle`, `Seraphis_PresentationDestroyDuringRequests`, `Seraphis_PresentationTwoEditors` and `Seraphis_PresentationPresetBrowserNested` |
 | Record | `records/lane-a13/`: `result.json`, `configure.log`, `build.log`, `gate.log`. Shard logs: `F:/tmp/gate/krate-demo-phase13-asan` |
 | On a red | A report is a real memory error. `reports` in `result.json` names the shard log and the line; fix the cause. Never exclude a case |
-| Status | PASS 2026-12-26 at `67893e046`, second run: 4 cases, 0 reports in 4 shard logs. The first run, at `0f7f965ef`, was red with 0 reports: `CHECK(requestedMoves > 0)` read 0 in `Seraphis_PresentationDestroyDuringRequests`. Cause: the case's own request thread. While it may begin no operation it passes over the operations and sends only queries; the sanitizer build spends nearly all of that time in two slow queries, so most rounds resumed at the same place and the editor closed before the collapse had its turn (19 to 40 moves in 200 rounds, 0 in 1 of 8 repeats). No request was lost. Fix `67893e046`: each round starts with another request (120 to 139 moves in 18 runs). Rounds, operations per round, request list and assertions are unchanged |
+| Status | PASS 2026-12-26 at `a95ec9036`, third run: 4 cases, 0 AddressSanitizer reports in 4 shard logs; `check-build-warnings.js` finds no warning in its build log. It ran again after `b9d52ede8`, which removed 4 C4388 warnings from this tree's build. The second run, at `67893e046`, had passed too. The first run, at `0f7f965ef`, was red with 0 reports: `CHECK(requestedMoves > 0)` read 0 in `Seraphis_PresentationDestroyDuringRequests`. Cause: the case's own request thread. While it may begin no operation it passes over the operations and sends only queries; the sanitizer build spends nearly all of that time in two slow queries, so most rounds resumed at the same place and the editor closed before the collapse had its turn (19 to 40 moves in 200 rounds, 0 in 1 of 8 repeats). No request was lost. Fix `67893e046`: each round starts with another request (120 to 139 moves in 18 runs). Rounds, operations per round, request list and assertions are unchanged |
 
 ## Lane B13: the ON bundle
 

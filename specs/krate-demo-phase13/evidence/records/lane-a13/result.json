@@ -1,7 +1,7 @@
 {
   "script": "specs/krate-demo-phase13/evidence/lane-a13-asan.mjs",
-  "startedAt": "2026-12-26T01:02:14.695Z",
-  "head": "67893e0465ebb0f74736a1fa50222590a4982e81",
+  "startedAt": "2026-12-26T01:47:25.084Z",
+  "head": "a95ec903602c1468cf2d0e02410dcf93c618ec4c",
   "phaseBase": "7c92c2aeec4136b05fb9b148c6cefb29d1102e47",
   "trackedChanges": false,
   "filter": "[presentation][lifecycle]~[performance]~[perf]~[benchmark]~[!benchmark]~[long]~[.]",
@@ -10,7 +10,7 @@
     "exitCode": 0,
     "error": null,
     "log": "specs/krate-demo-phase13/evidence/records/lane-a13/configure.log",
-    "wallS": 10.852,
+    "wallS": 11.017,
     "lastLine": "-- Build files have been written to: F:/projects/iterum/build-asan"
   },
   "build": {
@@ -18,12 +18,12 @@
     "exitCode": 0,
     "error": null,
     "log": "specs/krate-demo-phase13/evidence/records/lane-a13/build.log",
-    "wallS": 13.393,
+    "wallS": 34.911,
     "lastLine": "seraphis_tests.vcxproj -> F:\\projects\\iterum\\build-asan\\bin\\Release\\seraphis_tests.exe"
   },
   "binary": {
     "path": "build-asan/bin/Release/seraphis_tests.exe",
-    "sha256": "0535350149892b6b930b520f95abf76239e22c6e6e9ba225ee4514975f5bcbcb"
+    "sha256": "9f92e3eb9860fff400eadf802a782b5e6b1734965d88f85a59ca3fae6affac05"
   },
   "listed": [
     "Seraphis_PresentationLifecycle",
@@ -36,8 +36,8 @@
     "exitCode": 0,
     "error": null,
     "log": "specs/krate-demo-phase13/evidence/records/lane-a13/gate.log",
-    "wallS": 69.462,
-    "lastLine": "GATE GREEN seraphis_tests cases=4 assertions=38949 wall=57.0s workers=7 logs=F:\\tmp\\gate\\krate-demo-phase13-asan"
+    "wallS": 59.901,
+    "lastLine": "GATE GREEN seraphis_tests cases=4 assertions=39485 wall=59.5s workers=7 logs=F:\\tmp\\gate\\krate-demo-phase13-asan"
   },
   "seedUnchanged": true,
   "shardLogs": {
@@ -46,7 +46,7 @@
   },
   "cases": 4,
   "reports": [],
-  "finishedAt": "2026-12-26T01:03:48.576Z",
+  "finishedAt": "2026-12-26T01:49:11.094Z",
   "failures": [],
   "passed": true,
   "lastLine": "lane-a13: PASS 4 cases, 0 AddressSanitizer reports in 4 shard logs"
